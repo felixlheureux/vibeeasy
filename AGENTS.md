@@ -1237,6 +1237,16 @@ Do not store the prefix string as the database primary key merely for convenienc
 
 Do not create a second random public ID when the same UUIDv7 can back both internal and external representations.
 
+### External Provider Resource Naming
+
+When naming external cloud provider resources (such as Cloudflare Worker scripts, D1 databases, R2 buckets, SQS queues):
+
+Use the entity's full unique identity (e.g. canonical Crockford Base32 `id.Encode(uuid)` or full hyphenless UUIDv7 string).
+
+Never truncate UUIDv7 prefixes (e.g. `appID.String()[:8]`). In UUIDv7, the leading characters represent Unix millisecond timestamps; truncating to a prefix causes all resources created within the same minute to collide across apps and workspaces.
+
+All external resource names must be deterministically generated via a single authoritative helper in the provider package.
+
 ---
 
 # 19. ID Parsing
@@ -1624,6 +1634,12 @@ credentials
 AWS/Cloudflare resource IDs unless part of the intended public contract
 ```
 
+### Diagnostic Integrity: Public vs Internal Shielding
+
+Transport adapters (HTTP and MCP) must **never return raw internal error strings (`err.Error()`)** for unexpected errors. Return a safe generic message (`"An internal error occurred"`) to the caller, and log the raw technical details with correlation IDs internally.
+
+When an async operation fails, the workflow must persist a stable `error_code` and a safe, human-meaningful `error_message` directly on the `operations` table, and mark the deployment as `failed`. Never leave `operations.error_code` as NULL or deployments stranded in `pending`.
+
 ---
 
 # 31. Validation Errors
@@ -1772,6 +1788,14 @@ COMMIT
 ```
 
 Never hold a transaction open during remote network operations.
+
+### Transaction Composition and bun.IDB
+
+Store, repository, and workflow checkpoint methods must accept `bun.IDB` (matching both `*bun.DB` and `bun.Tx`) or provide an explicit `Tx` variant so callers can compose atomic operations.
+
+**Never open nested transactions on `*bun.DB` inside an existing `RunInTx`.** Opening an inner `RunInTx` on `*bun.DB` while holding an outer transaction deadlocks connection pools with low `MaxOpenConns` limits and creates split-brain partial commits.
+
+Finalizing an operation (marking it `succeeded` or `failed`), updating deployment status (`active` or `failed`), and releasing the environment lock (`is_busy = false WHERE active_operation_id = ?`) **must commit together in a single atomic database transaction**.
 
 ---
 
@@ -2034,6 +2058,12 @@ workflow version
 
 The domain slice owns the actual workflow semantics.
 
+### Never Substitute User Code with Stubs
+
+Workflow and deployment engines must never deploy synthetic "OK" fallback scripts or empty bundles when user code is unreadable, corrupted, or missing an entrypoint.
+
+If an artifact is invalid, fail the workflow phase immediately with a descriptive, typed `INVALID_ARTIFACT` error and mark the deployment failed. Silent substitution masks deployment errors and produces false-positive health checks.
+
 ---
 
 # 44. Worker Ownership
@@ -2073,11 +2103,15 @@ Do not rely on process death detection alone.
 
 Do not rely on SQS visibility timeout as the lease.
 
-A worker should periodically heartbeat while running long steps.
+A worker executing an operation that involves external network calls or migrations **must run a managed background heartbeat loop** that extends the lease in PostgreSQL.
 
-If it loses the lease/fence, it must stop committing local workflow state.
+If the heartbeat fails or the worker loses the lease fence, it must immediately cancel execution context and stop committing local workflow state.
 
-It may not assume external requests already sent were cancelled.
+A background recovery scanner must periodically discover expired running operations and re-enqueue them.
+
+Never return `nil` (eagerly ACKing queue messages) on transient lease acquisition errors.
+
+If a worker queue consumer terminates unexpectedly, supervise loops and fail the worker process fast so the container orchestrator can restart it. Never leave a worker process running as a zombie when its consumer loop has died.
 
 ---
 
@@ -2940,6 +2974,14 @@ Do not use SQLite as a substitute.
 
 Database/API integration tests must use Testcontainers PostgreSQL with the same major PostgreSQL version as production.
 
+### Local Development Database Protection
+
+Tests must **never execute destructive queries (`DELETE FROM workspaces`, `TRUNCATE`) against the default local development database (`vibeeasy_dev`)**.
+
+Running package tests (`go test ./...`) must never wipe out or alter a developer's local development environment.
+
+Database-backed unit or integration tests must strictly run against disposable Testcontainers PostgreSQL or an explicitly isolated test database URL.
+
 The test harness should:
 
 ```text
@@ -3116,6 +3158,14 @@ outcome unknown
 provider succeeds but local persistence fails
 ```
 
+### Provider Interface Parity
+
+Provider interfaces must be designed so that `SDKClient` and `FakeClient` implement the exact same Go methods.
+
+Do not use runtime type assertions (`if c.sdk == nil`) to branch between real and fake provider behaviors.
+
+Domain logic (such as SQL migration ledger tracking) must live in the domain package and call the provider interface uniformly. Never duplicate domain logic inside fakes.
+
 ---
 
 # 85. Async Integration Tests
@@ -3256,6 +3306,78 @@ operation reaches correct final state
 
 ---
 
+# Test-First Engineering: New Capabilities and Defect Reproduction
+
+Do not treat tests as an afterthought written after code is complete. In this repository, tests are the authoritative executable specification of platform invariants.
+
+### 1. When Implementing New Capabilities
+
+When adding a new API endpoint, MCP tool, workflow phase, or domain capability, follow the **Contract-First → Test-First** lifecycle:
+
+```text
+1. Contract & Invariants:
+   - Define the endpoint in api/openapi.yaml or MCP tool schema.
+   - Define stable error codes in internal/apperror.
+
+2. Write the Integration Test First (The Specification):
+   - Write a realistic Testcontainers API integration test in tests/integration/.
+   - Assert:
+     * successful execution and returned prefixed resource IDs
+     * idempotency replay (same key returns same entity without re-running)
+     * multi-tenant boundary (foreign workspace access is hidden)
+     * durable operation creation (for async/long-running workflows)
+   - Verify the test compiles and fails (e.g. endpoint not found or unimplemented).
+
+3. Implement the Vertical Slice:
+   - Implement the application service method.
+   - Connect the thin HTTP/MCP adapter.
+   - Execute database queries and transactional outbox emission.
+
+4. Failure & Concurrency Hardening:
+   - Add tests for edge cases: duplicate payload conflict, environment busy, or cancellation.
+   - Run tests and verify the entire suite passes.
+```
+
+### 2. When Repairing Existing Defects
+
+When fixing a defect involving:
+
+```text
+lease fencing or worker takeover
+transaction deadlocks or connection pool exhaustion
+race conditions or concurrent idempotency collisions
+cross-tenant data or provider resource leakage
+operation or environment lock stranding
+state machine transitions or cancellation
+```
+
+**do not modify implementation code until you have written a failing reproduction test.**
+
+The workflow is strictly:
+
+```text
+1. Write an integration or acceptance test exercising the realistic failure condition.
+2. Run the test and verify it FAILS against the current codebase (proving the defect exists).
+3. Apply the targeted, minimal fix in the authoritative service or workflow.
+4. Run the test and verify it PASSES.
+5. Ensure the full test suite remains green.
+```
+
+A bug fix for a distributed invariant is not complete without an automated test proving it cannot happen again.
+
+### Exceptions (When Test-First Is Not Required)
+
+Do not write pre-tests for:
+
+```text
+trivial typos or wording changes
+code deduplication and dead-code deletion
+static schema or documentation updates
+simple error code mappings verified by existing HTTP suites
+```
+
+---
+
 # 90. Real Cloudflare Tests
 
 Maintain a separate real-provider critical-path suite.
@@ -3332,6 +3454,30 @@ operation state
 ```
 
 These are contract rules, not documentation suggestions.
+
+---
+
+# Automated Contract Parity and Anti-Drift
+
+Every public surface, documentation guide, and agent interface must be backed by an automated verification gate to prevent drift:
+
+1. **Agent Skills (`SKILL.md`)**:
+   Must have an automated contract test (`tests/contract/skill_parity_test.go`) asserting:
+   - every MCP tool registered in Go is documented
+   - no obsolete or renamed tools are documented
+   - all required input schema properties (including `idempotency_key`) appear in examples
+
+2. **OpenAPI**:
+   - HTTP route adapters must implement `oapi-codegen` generated `ServerInterface` so contract breaking changes cause compile-time failures (`go build ./...`).
+   - CI must verify `git diff --exit-code api/openapi.gen.go` after regeneration.
+   - API integration tests must validate live JSON responses against `api/openapi.yaml`.
+
+3. **HTTP and MCP Parity**:
+   - Semantic validation lives in application services, never in transport handlers.
+   - Error recovery guidance (`next_actions`) must come from a single canonical helper in `internal/apperror`.
+
+4. **Client Application Schemas**:
+   - Customer app manifests (e.g. `apps/testboard/manifest.json`) must be validated against `schema/manifest.schema.json` in automated tests.
 
 ---
 
