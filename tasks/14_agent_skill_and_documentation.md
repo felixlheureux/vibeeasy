@@ -79,7 +79,7 @@ docs/
 
 ## 4. Implementation Subtasks
 
-- [ ] **14.1 Implement `agent/skill/SKILL.md`:**
+- [x] **14.1 Implement `agent/skill/SKILL.md`:**
   - Frontmatter: name `vibeeasy-agent`, description of platform capabilities.
   - Step-by-step instructions for:
     - Creating and inspecting apps.
@@ -89,15 +89,15 @@ docs/
     - Inspecting step errors and searching logs on failure.
   - Specialized rule files in `agent/skill/rules/`.
 
-- [ ] **14.2 Write Root Repository Files (`AGENTS.md`, `README.md`, `CONTRIBUTING.md`):**
+- [x] **14.2 Write Root Repository Files (`AGENTS.md`, `README.md`, `CONTRIBUTING.md`):**
   - Populate `AGENTS.md` with error rules, DX rules, and architectural invariants.
   - Populate `README.md` with architecture overview and quickstart (`make setup`, `./dev.sh`).
   - Populate `CONTRIBUTING.md` with PR guidelines, linting, and testing workflows.
 
-- [ ] **14.3 Author Comprehensive Architecture Guides (`docs/`):**
+- [x] **14.3 Author Comprehensive Architecture Guides (`docs/`):**
   - Write `docs/architecture.md`, `docs/backend.md`, `docs/local-development.md`, `docs/errors.md`, `docs/operations.md`, `docs/app-standard.md`.
 
-- [ ] **14.4 Implement OpenAPI Spec & Code Generation:**
+- [x] **14.4 Implement OpenAPI Spec & Code Generation:**
   - Write `api/openapi.yaml` covering all endpoints, parameters, schemas, and Stripe error envelopes.
   - Configure `oapi-codegen` to generate Echo v5 server interfaces.
   - Add `make openapi-gen` and `make openapi-check` targets to root `Makefile`.

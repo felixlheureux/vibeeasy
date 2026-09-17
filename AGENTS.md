@@ -24,48 +24,112 @@ If the requested change would violate a rule below, stop and explain the conflic
 
 # 1. Product Context
 
-VibeEasy is not an app builder.
+VibeEasy is an **agent-first application platform** designed from the ground up for AI coding agents to build, deploy, operate, diagnose, and evolve full-stack applications seamlessly.
 
-VibeEasy is the operational home for applications that may have been created by coding agents or other development tools.
+The principal actor is not a developer manually configuring infrastructure.
 
-The intended user mental model is:
+The principal actor is an agent working on behalf of a human.
 
-```text
-AI/dev tool builds the app
-        ↓
-VibeEasy runs and operates it
-```
-
-Users should think in outcomes:
+The intended model is:
 
 ```text
-app is online
-database works
-auth works
-email works
-payments work
-domain works
-deployment succeeded
-logs explain failures
+Human
+  │
+  │ intent / approval / judgment
+  ▼
+Agent
+  │
+  ├── Skill
+  ├── MCP
+  └── API
+       │
+       ▼
+    VibeEasy
+       │
+       ▼
+Application + infrastructure
 ```
 
-Users should not need to understand:
+Humans remain the owners and decision-makers.
+
+Humans:
+
+```text
+define intent
+approve sensitive actions
+inspect outcomes
+make judgment calls
+intervene when needed
+```
+
+Agents:
+
+```text
+modify application code
+provision/bind platform capabilities
+deploy
+inspect operations
+search logs
+diagnose failures
+retry safely
+verify outcomes
+evolve the app over time
+```
+
+The platform should therefore expose machine-operable primitives:
+
+```text
+predictable APIs
+stable prefixed resource IDs
+structured errors
+idempotent mutations
+durable operations
+machine-readable logs
+explicit recovery states
+safe defaults
+constrained capabilities
+deterministic application conventions
+```
+
+A request such as:
+
+> "Add user uploads to this app."
+
+should be executable by an agent end to end:
+
+```text
+understand supported capability
+modify code
+bind storage
+build artifact
+upload artifact
+deploy
+inspect operation
+verify runtime
+diagnose if needed
+report completion
+```
+
+without requiring the human to understand:
 
 ```text
 Workers for Platforms
 D1 internals
+R2 implementation details
 SQS
 IAM
 SES
 dispatch namespaces
-provider resource IDs
+provider-specific resource IDs
 ```
 
-Provider details are implementation details.
+VibeEasy is not infrastructure exposed to developers with an AI layer added afterward.
 
-The agent is a primary operator of the platform, so APIs and errors must be predictable and machine-readable.
+It is an application framework and operating platform built for agents as first-class actors.
 
----
+**Agent-first does not mean agent-only.** The codebase must remain concise, understandable, reviewable, and maintainable by a human engineer.
+
+Provider details remain implementation details.
 
 # 2. Product Priorities
 
@@ -171,6 +235,163 @@ Do not add infrastructure dependencies before they solve a concrete problem.
 ```
 
 ---
+
+## Human Maintainability and Single Source of Truth
+
+Agent-first must never become human-hostile.
+
+The codebase should optimize for:
+
+```text
+one obvious implementation path
+one source of truth
+small local reasoning surface
+clear ownership
+explicit dependencies
+minimal indirection
+minimal behavioral duplication
+predictable naming
+straightforward tests
+```
+
+Do not accept duplicated behavior merely because it makes one agent task easier in isolation.
+
+The core rule is:
+
+> A concept should have one authoritative implementation and many callers, not many implementations that must stay synchronized.
+
+This applies especially to:
+
+```text
+business rules
+authorization rules
+validation rules
+error mappings
+resource prefix registries
+state transitions
+provider capability mappings
+artifact/manifest rules
+migration compatibility rules
+operation phase definitions
+retry classifications
+serialization contracts
+```
+
+Bad:
+
+```text
+HTTP handler validates deployment state
+MCP handler repeats the same validation
+```
+
+Good:
+
+```text
+HTTP adapter ─┐
+              ├── DeploySandbox service
+MCP adapter  ─┘
+```
+
+Bad:
+
+```text
+apps package has one prefix map
+API package has another
+tests define a third copy
+```
+
+Good:
+
+```text
+platform/id
+→ canonical prefix registry
+→ reused by API, MCP, logs, and tests
+```
+
+Bad:
+
+```text
+Cloudflare adapter classifies provider failures
+deployment workflow separately reclassifies the same SDK errors
+```
+
+Good:
+
+```text
+provider adapter
+→ normalized provider outcome
+→ workflow consumes normalized semantics
+```
+
+### Acceptable duplication
+
+Not all duplication is harmful.
+
+Small local duplication is acceptable when it reduces coupling and does **not** create two sources of truth.
+
+Examples:
+
+```text
+two tiny request DTOs that happen to share fields
+two local formatting helpers
+similar test setup
+simple glue code
+```
+
+Do not create an abstraction merely to remove a few repeated lines.
+
+Use this test:
+
+> If this behavior changes, will a human need to remember to update more than one place?
+
+If yes, prefer one authoritative implementation.
+
+If no, small duplication may be clearer than a shared abstraction.
+
+### Avoid speculative DRY
+
+Do not create:
+
+```text
+generic mapper frameworks
+generic validation engines
+shared "utils" dumping grounds
+generic domain base classes
+generic repository layers
+generic cloud-resource abstractions
+```
+
+just to eliminate superficial repetition.
+
+Prefer:
+
+```text
+domain-owned helper
+small capability interface
+canonical registry
+single service method
+explicit function
+```
+
+The objective is not minimum line count.
+
+The objective is minimum **conceptual surface area** while preserving correctness, security, recovery, and testability.
+
+A human should be able to answer:
+
+```text
+Where is this behavior defined?
+What calls it?
+What owns this state?
+What test proves it?
+```
+
+without discovering competing implementations.
+
+When changing an existing concept, modify the authoritative path instead of creating a second implementation beside it.
+
+If the existing path is difficult to extend, improve the appropriate boundary rather than bypassing it with duplicate logic.
+
 
 # 5. Approved Backend Stack
 
@@ -4128,8 +4349,10 @@ Before making a non-trivial change:
    - provider behavior
    - security boundary
    - artifact format
-5. Reuse existing patterns.
-6. Do not invent a second pattern.
+5. Identify the authoritative implementation of the behavior being changed.
+6. Reuse that implementation path instead of creating a duplicate.
+7. Reuse existing patterns.
+8. Do not invent a second pattern.
 
 Do not produce code first and discover architecture later.
 
@@ -4169,6 +4392,8 @@ verify generated code if changed
 verify no secrets/logging leaks
 verify no direct provider SDK leak
 verify no new architecture pattern was introduced
+verify no duplicate source of truth was created
+verify a human has one obvious place to change the behavior later
 verify docs/Skill updated if contract changed
 ```
 
@@ -4240,6 +4465,14 @@ use SQLite instead of Postgres in backend integration tests
 
 write duplicate handler/service/repository tests for the same happy path
 
+create a second implementation of the same business rule for convenience
+
+duplicate behavior across HTTP and MCP adapters instead of sharing application services
+
+duplicate canonical mappings/registries that must remain synchronized
+
+create parallel code paths without a migration/removal plan
+
 introduce a CLI dependency for core functionality
 
 build a universal cloud/provider abstraction for hypothetical portability
@@ -4303,3 +4536,7 @@ When in doubt, optimize for this:
 And for the implementation itself:
 
 > The common path should be boring, fast, explicit, safe, and testable through the same API our users and agents rely on.
+
+And:
+
+> Agent-first must never become human-hostile. Keep one source of truth, one obvious code path, and the smallest conceptual surface area that preserves correctness.

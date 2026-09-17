@@ -82,7 +82,7 @@ tests/
 
 ## 4. Implementation Subtasks
 
-- [ ] **13.1 Implement TestBoard Application Code (`apps/testboard`):**
+- [x] **13.1 Implement TestBoard Application Code (`apps/testboard`):**
   - Configure Hono router handling notes API with D1 binding.
   - Define Drizzle schema:
     ```typescript
@@ -95,30 +95,30 @@ tests/
     ```
   - Create React frontend with note creation form and list.
 
-- [ ] **13.2 Create Build & Packaging Script (`scripts/build-artifact.sh`):**
+- [x] **13.2 Create Build & Packaging Script (`scripts/build-artifact.sh`):**
   - Build Vite frontend into `dist/client`.
   - Bundle Hono worker using esbuild/Vite into `dist/worker/index.js`.
   - Copy Drizzle SQL migrations into `dist/migrations/`.
   - Generate `manifest.json` referencing entrypoint, asset directory, logical database binding `primary_database`, and migration checksums.
   - Package into `.tar.gz` archive.
 
-- [ ] **13.3 Implement Acceptance Scenario 1 (`sandbox_deploy_test.go`):**
+- [x] **13.3 Implement Acceptance Scenario 1 (`sandbox_deploy_test.go`):**
   - Run packaging script.
   - Execute end-to-end deployment via platform API.
   - Assert HTTP 200 on deployed sandbox URL and perform CRUD operations on notes.
 
-- [ ] **13.4 Implement Acceptance Scenario 2 (`migration_preservation_test.go`):**
+- [x] **13.4 Implement Acceptance Scenario 2 (`migration_preservation_test.go`):**
   - Seed notes in sandbox database.
   - Apply `0002_add_completed.sql` migration.
   - Deploy updated artifact.
   - Assert that all initial notes are intact with `completed = false` and new notes support `completed = true`.
 
-- [ ] **13.5 Implement Acceptance Scenario 3 (`log_diagnosis_test.go`):**
+- [x] **13.5 Implement Acceptance Scenario 3 (`log_diagnosis_test.go`):**
   - Deploy intentionally failing handler.
   - Query platform `logs.search` endpoint.
   - Verify error message is indexed and retrievable by app and environment ID.
 
-- [ ] **13.6 Implement Acceptance Scenario 4 (`crash_recovery_test.go`):**
+- [x] **13.6 Implement Acceptance Scenario 4 (`crash_recovery_test.go`):**
   - Inject test hook killing worker process mid-execution.
   - Verify restarted worker resumes and completes the deployment successfully.
 

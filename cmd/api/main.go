@@ -11,14 +11,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/vibeeasy/platform/internal/apps"
 	"github.com/vibeeasy/platform/internal/artifacts"
-	"github.com/vibeeasy/platform/internal/deployments"
-	"github.com/vibeeasy/platform/internal/operations"
-	"github.com/vibeeasy/platform/internal/platform/clock"
+	"github.com/vibeeasy/platform/internal/bootstrap"
 	"github.com/vibeeasy/platform/internal/platform/config"
 	"github.com/vibeeasy/platform/internal/platform/database"
-	platformHTTP "github.com/vibeeasy/platform/internal/platform/http"
 	"github.com/vibeeasy/platform/internal/platform/logging"
 	"github.com/vibeeasy/platform/internal/providers/cloudflare"
 )
@@ -47,7 +43,6 @@ func main() {
 	defer db.Close()
 
 	// 2. Platform components
-	clk := clock.New()
 	storage, err := artifacts.NewLocalStorage(".data/artifacts")
 	if err != nil {
 		logger.Error("failed to initialize artifact storage", "error", err)
@@ -62,27 +57,13 @@ func main() {
 		cfClient = cloudflare.NewFakeClient()
 	}
 
-	// 3. Domain services
-	appsSvc := apps.NewService(db)
-	artSvc := artifacts.NewService(db, storage, clk)
-	opsStore := operations.NewStore(db)
-	opsSvc := operations.NewService(db, opsStore)
-	depSvc := deployments.NewService(db, artSvc, opsStore, clk)
-
-	// 4. HTTP Server
-	serverCfg := platformHTTP.Config{
-		Port:  cfg.Port,
-		IsDev: cfg.Environment == config.EnvDevelopment,
-	}
-	srv := platformHTTP.NewServer(serverCfg)
-	v1 := srv.V1Group()
-
-	// Register domain routes
-	apps.NewHandler(appsSvc).RegisterRoutes(v1)
-	artifacts.NewHandler(artSvc).RegisterRoutes(v1)
-	deployments.NewHandler(depSvc).RegisterRoutes(v1)
-	operations.NewHandler(opsSvc).RegisterRoutes(v1)
-	cloudflare.NewLogsHandler(cfClient, appsSvc).RegisterRoutes(v1)
+	// 3. Centralized bootstrap
+	services := bootstrap.NewServices(db, storage, nil)
+	srv := bootstrap.NewAPIServer(services, bootstrap.APIConfig{
+		Port:       cfg.Port,
+		IsDev:      cfg.Environment == config.EnvDevelopment,
+		Cloudflare: cfClient,
+	})
 
 	// 5. Graceful shutdown
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

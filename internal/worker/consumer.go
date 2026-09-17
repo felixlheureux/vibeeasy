@@ -1,0 +1,114 @@
+package worker
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+
+	"github.com/google/uuid"
+	"github.com/uptrace/bun"
+	"github.com/vibeeasy/platform/internal/platform/queue"
+)
+
+// WorkflowHandler is the function signature invoked when a worker successfully claims an operation.
+type WorkflowHandler func(ctx context.Context, opID uuid.UUID, payload map[string]any, leaseOwner string, leaseGeneration int) error
+
+// Consumer coordinates reading operation queue events, acquiring leases, and dispatching workflows.
+type Consumer struct {
+	db           *bun.DB
+	q            queue.Queue
+	leaseManager *LeaseManager
+	logger       *slog.Logger
+	handlers     map[string]WorkflowHandler
+}
+
+// NewConsumer creates an operation Consumer.
+func NewConsumer(db *bun.DB, q queue.Queue, leaseManager *LeaseManager, logger *slog.Logger) *Consumer {
+	return &Consumer{
+		db:           db,
+		q:            q,
+		leaseManager: leaseManager,
+		logger:       logger,
+		handlers:     make(map[string]WorkflowHandler),
+	}
+}
+
+// RegisterHandler registers a workflow handler for a given operation type (e.g. "deploy_sandbox").
+func (c *Consumer) RegisterHandler(opType string, handler WorkflowHandler) {
+	c.handlers[opType] = handler
+}
+
+// Start runs the consumer loop for operation events until ctx is canceled.
+func (c *Consumer) Start(ctx context.Context) error {
+	c.logger.Info("starting operation queue consumer loop")
+	return c.q.Consume(ctx, "operation.created", func(msgCtx context.Context, msg queue.Message) error {
+		return c.processMessage(msgCtx, msg)
+	})
+}
+
+func (c *Consumer) processMessage(ctx context.Context, msg queue.Message) error {
+	var payload map[string]any
+	if err := json.Unmarshal(msg.Body, &payload); err != nil {
+		c.logger.Error("failed to unmarshal operation event payload", "error", err)
+		return nil // discard malformed message
+	}
+
+	opIDStr, _ := payload["operation_id"].(string)
+	opType, _ := payload["type"].(string)
+
+	opID, err := uuid.Parse(opIDStr)
+	if err != nil {
+		c.logger.Error("invalid operation_id in queue payload", "operation_id", opIDStr, "error", err)
+		return nil
+	}
+
+	// 1. Attempt to claim operation lease
+	gen, err := c.leaseManager.AcquireLease(ctx, opID)
+	if err != nil {
+		c.logger.Debug("could not acquire lease for operation (likely already claimed or terminal)",
+			"operation_id", opID,
+			"error", err,
+		)
+		return nil
+	}
+
+	handler, exists := c.handlers[opType]
+	if !exists {
+		c.logger.Error("no workflow handler registered for operation type",
+			"type", opType,
+			"operation_id", opID,
+		)
+		_ = c.leaseManager.ReleaseLease(ctx, opID, gen)
+		return nil
+	}
+
+	c.logger.Info("claimed operation lease, dispatching workflow",
+		"operation_id", opID,
+		"type", opType,
+		"lease_generation", gen,
+		"lease_owner", c.leaseManager.workerID,
+	)
+
+	// 2. Execute workflow under active lease
+	wfErr := handler(ctx, opID, payload, c.leaseManager.workerID, gen)
+	if wfErr != nil {
+		c.logger.Error("workflow execution failed",
+			"operation_id", opID,
+			"error", wfErr,
+		)
+	} else {
+		c.logger.Info("workflow execution completed successfully",
+			"operation_id", opID,
+		)
+	}
+
+	// 3. Release lease
+	_ = c.leaseManager.ReleaseLease(ctx, opID, gen)
+
+	return wfErr
+}
+
+// LeaseManager returns the underlying LeaseManager.
+func (c *Consumer) LeaseManager() *LeaseManager {
+	return c.leaseManager
+}

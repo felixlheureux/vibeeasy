@@ -43,14 +43,16 @@ func LoggingMiddleware() echo.MiddlewareFunc {
 		return func(c *echo.Context) error {
 			start := time.Now()
 			err := next(c)
-			duration := time.Since(start)
-
 			req := c.Request()
+			duration := time.Since(start)
 			_, status := echo.ResolveResponseStatus(c.Response(), err)
-			if err != nil && status == 200 {
+			if err != nil {
 				var appErr *apperror.Error
+				var echoErr *echo.HTTPError
 				if errors.As(err, &appErr) {
 					status, _, _ = mapAppError(appErr.Code)
+				} else if errors.As(err, &echoErr) {
+					status = echoErr.Code
 				}
 			}
 

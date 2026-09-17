@@ -3,6 +3,7 @@ package queue
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -16,9 +17,9 @@ import (
 type DevQueueMessage struct {
 	bun.BaseModel `bun:"table:dev_queue_messages,alias:dqm"`
 
-	ID             uuid.UUID  `bun:"id,pk,type:uuid"`
-	QueueName      string     `bun:"queue_name"`
-	Payload        []byte     `bun:"payload,type:jsonb"`
+	ID             uuid.UUID       `bun:"id,pk,type:uuid"`
+	QueueName      string          `bun:"queue_name"`
+	Payload        json.RawMessage `bun:"payload,type:jsonb"`
 	AvailableAt    time.Time  `bun:"available_at"`
 	ClaimedBy      *string    `bun:"claimed_by"`
 	ClaimExpiresAt *time.Time `bun:"claim_expires_at"`
@@ -56,10 +57,21 @@ func (q *DevQueue) Publish(ctx context.Context, queueName string, body []byte, d
 		return fmt.Errorf("generate dev queue message id: %w", err)
 	}
 
+	var raw json.RawMessage
+	if json.Valid(body) {
+		raw = json.RawMessage(body)
+	} else {
+		data, err := json.Marshal(string(body))
+		if err != nil {
+			return fmt.Errorf("marshal dev queue payload: %w", err)
+		}
+		raw = json.RawMessage(data)
+	}
+
 	msg := &DevQueueMessage{
 		ID:          msgID,
 		QueueName:   queueName,
-		Payload:     body,
+		Payload:     raw,
 		AvailableAt: now.Add(delay),
 		Attempts:    0,
 		CreatedAt:   now,
@@ -98,9 +110,15 @@ func (q *DevQueue) Consume(ctx context.Context, queueName string, handler func(c
 			continue
 		}
 
+		body := []byte(claimed.Payload)
+		var str string
+		if len(claimed.Payload) > 0 && claimed.Payload[0] == '"' && json.Unmarshal(claimed.Payload, &str) == nil {
+			body = []byte(str)
+		}
+
 		msg := Message{
 			ID:       claimed.ID.String(),
-			Body:     claimed.Payload,
+			Body:     body,
 			Attempts: claimed.Attempts,
 			Ack: func(ackCtx context.Context) error {
 				now := time.Now().UTC()
@@ -126,6 +144,7 @@ func (q *DevQueue) Consume(ctx context.Context, queueName string, handler func(c
 			// after claim_expires_at lapses.
 			continue
 		}
+		_ = msg.Ack(ctx)
 	}
 }
 

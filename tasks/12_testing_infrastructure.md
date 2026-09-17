@@ -68,20 +68,20 @@ tests/
 
 ## 4. Implementation Subtasks
 
-- [ ] **12.1 Implement Testcontainers PostgreSQL Harness (`internal/testapp/postgres.go`):**
+- [x] **12.1 Implement Testcontainers PostgreSQL Harness (`internal/testapp/postgres.go`):**
   - Use `github.com/testcontainers/testcontainers-go/modules/postgres`.
   - Wait strategy: wait for port readiness and `SELECT 1`.
   - Run Goose migrations.
   - Implement `Snapshot()` and `Restore()`.
 
-- [ ] **12.2 Implement Test Application Harness (`internal/testapp/app.go`, `client.go`):**
+- [x] **12.2 Implement Test Application Harness (`internal/testapp/app.go`, `client.go`):**
   - Boot complete production Echo application and worker runtime.
   - Attach in-memory test queue and mock Cloudflare provider.
   - Start `httptest.Server`.
   - Provide authenticated test client: `app.ClientAs(actor)`.
   - Assertion helpers: `res.RequireStatus(t, code)`, `res.Decode[T](t)`.
 
-- [ ] **12.3 Implement Core Critical-Path Test Suites (`tests/integration/`):**
+- [x] **12.3 Implement Core Critical-Path Test Suites (`tests/integration/`):**
   - **`TestDeploySandbox_HappyPath`:**
     - Create app via `POST /v1/apps`.
     - Upload artifact via `POST /v1/artifacts`.

@@ -1,6 +1,7 @@
 package outbox
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -21,7 +22,7 @@ type Event struct {
 	AggregateType string            `bun:"aggregate_type"`
 	AggregateID   uuid.UUID         `bun:"aggregate_id,type:uuid"`
 	EventType     string            `bun:"event_type"`
-	Payload       []byte            `bun:"payload,type:jsonb"`
+	Payload       json.RawMessage   `bun:"payload,type:jsonb"`
 	Headers       map[string]string `bun:"headers,type:jsonb"`
 	Status        string            `bun:"status"`
 	Attempts      int               `bun:"attempts"`

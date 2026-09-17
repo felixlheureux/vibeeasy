@@ -57,6 +57,32 @@ func (f *FakeClient) EnsureDatabase(ctx context.Context, appID uuid.UUID, envNam
 	return dbID, nil
 }
 
+// GetLedger returns a copy of the migration ledger for the given database ID.
+func (f *FakeClient) GetLedger(databaseID string) map[string]string {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+
+	copyLedger := make(map[string]string)
+	if l, exists := f.ledgers[databaseID]; exists {
+		for k, v := range l {
+			copyLedger[k] = v
+		}
+	}
+	return copyLedger
+}
+
+// GetSQLHistory returns a copy of the executed SQL statements for the given database ID.
+func (f *FakeClient) GetSQLHistory(databaseID string) []string {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+
+	history, exists := f.sqlHistory[databaseID]
+	if !exists {
+		return nil
+	}
+	return append([]string(nil), history...)
+}
+
 // ExecuteSQL records SQL execution and tracks ledger writes.
 func (f *FakeClient) ExecuteSQL(ctx context.Context, databaseID string, statements []string) error {
 	f.mu.Lock()

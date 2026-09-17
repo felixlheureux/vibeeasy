@@ -99,3 +99,12 @@ migration:
 
 clean:
 	@rm -rf bin/ tmp/ *.out
+
+openapi-gen:
+	@echo "==> Generating OpenAPI models..."
+	@go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.4.1 --config=api/oapi-codegen.cfg.yaml api/openapi.yaml
+	@echo "==> OpenAPI generation complete."
+
+openapi-check: openapi-gen
+	@git diff --exit-code api/openapi.gen.go || (echo "ERROR: Generated OpenAPI code is out of date with api/openapi.yaml. Run 'make openapi-gen'." && exit 1)
+

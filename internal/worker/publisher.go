@@ -44,14 +44,30 @@ func (p *Publisher) Start(ctx context.Context) error {
 			p.logger.Info("stopping outbox publisher loop")
 			return ctx.Err()
 		case <-ticker.C:
-			if err := p.publishBatch(ctx); err != nil {
+			if _, err := p.publishBatch(ctx); err != nil {
 				p.logger.Error("failed to publish outbox batch", "error", err)
 			}
 		}
 	}
 }
 
-func (p *Publisher) publishBatch(ctx context.Context) error {
+// Flush drains and publishes all pending outbox events immediately.
+func (p *Publisher) Flush(ctx context.Context) (int, error) {
+	total := 0
+	for {
+		count, err := p.publishBatch(ctx)
+		if err != nil {
+			return total, err
+		}
+		total += count
+		if count == 0 {
+			break
+		}
+	}
+	return total, nil
+}
+
+func (p *Publisher) publishBatch(ctx context.Context) (int, error) {
 	var events []outbox.Event
 	err := p.db.NewSelect().
 		Model(&events).
@@ -60,9 +76,14 @@ func (p *Publisher) publishBatch(ctx context.Context) error {
 		Limit(p.batchSize).
 		Scan(ctx)
 	if err != nil {
-		return database.Normalize(fmt.Errorf("select pending outbox events: %w", err))
+		return 0, database.Normalize(fmt.Errorf("select pending outbox events: %w", err))
 	}
 
+	if len(events) == 0 {
+		return 0, nil
+	}
+
+	publishedCount := 0
 	for _, event := range events {
 		// Queue name maps to event type (or "platform-events")
 		queueName := "platform-events"
@@ -97,8 +118,10 @@ func (p *Publisher) publishBatch(ctx context.Context) error {
 				"event_id", event.ID,
 				"error", err,
 			)
+		} else {
+			publishedCount++
 		}
 	}
 
-	return nil
+	return publishedCount, nil
 }

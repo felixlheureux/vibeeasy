@@ -8,12 +8,8 @@ import (
 	"syscall"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/vibeeasy/platform/internal/apps"
 	"github.com/vibeeasy/platform/internal/artifacts"
-	"github.com/vibeeasy/platform/internal/deployments"
-	mcpPlatform "github.com/vibeeasy/platform/internal/mcp"
-	"github.com/vibeeasy/platform/internal/operations"
-	"github.com/vibeeasy/platform/internal/platform/clock"
+	"github.com/vibeeasy/platform/internal/bootstrap"
 	"github.com/vibeeasy/platform/internal/platform/config"
 	"github.com/vibeeasy/platform/internal/platform/database"
 	"github.com/vibeeasy/platform/internal/platform/logging"
@@ -42,7 +38,6 @@ func main() {
 	defer db.Close()
 
 	// 2. Platform components
-	clk := clock.New()
 	storage, err := artifacts.NewLocalStorage(".data/artifacts")
 	if err != nil {
 		logger.Error("failed to initialize artifact storage", "error", err)
@@ -56,23 +51,9 @@ func main() {
 		cfClient = cloudflare.NewFakeClient()
 	}
 
-	// 3. Domain services
-	appsSvc := apps.NewService(db)
-	artSvc := artifacts.NewService(db, storage, clk)
-	opsStore := operations.NewStore(db)
-	opsSvc := operations.NewService(db, opsStore)
-	depSvc := deployments.NewService(db, artSvc, opsStore, clk)
-
-	// 4. MCP Server
-	serverCfg := mcpPlatform.Config{
-		DB:          db,
-		Apps:        appsSvc,
-		Artifacts:   artSvc,
-		Deployments: depSvc,
-		Operations:  opsSvc,
-		Cloudflare:  cfClient,
-	}
-	srv := mcpPlatform.NewServer(serverCfg)
+	// 3. Centralized bootstrap
+	services := bootstrap.NewServices(db, storage, nil)
+	srv := bootstrap.NewMCPServer(db, services, cfClient, nil)
 
 	// 5. Stdio Transport execution
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

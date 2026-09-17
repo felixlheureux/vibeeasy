@@ -1,0 +1,601 @@
+openapi: 3.0.3
+info:
+  title: VibeEasy Platform API
+  description: Authoritative REST API for the VibeEasy agent-first application platform.
+  version: 1.0.0
+servers:
+  - url: /v1
+    description: VibeEasy API v1
+
+paths:
+  /apps:
+    get:
+      summary: List applications
+      operationId: listApps
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+        - name: starting_after
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of applications
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppListResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ErrorResponse'
+
+    post:
+      summary: Create an application
+      operationId: createApp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAppRequest'
+      responses:
+        '201':
+          description: Application created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/App'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /apps/{id}:
+    get:
+      summary: Get application by ID
+      operationId: getApp
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            example: app_01m2r0ecybf55arrmfw5xyjxsa
+      responses:
+        '200':
+          description: Application details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/App'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /artifacts:
+    post:
+      summary: Upload an artifact bundle
+      operationId: uploadArtifact
+      parameters:
+        - name: app_id
+          in: query
+          required: true
+          schema:
+            type: string
+            example: app_01m2r0ecybf55arrmfw5xyjxsa
+      requestBody:
+        required: true
+        content:
+          application/gzip:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '201':
+          description: Artifact uploaded and validated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Artifact'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /artifacts/{id}:
+    get:
+      summary: Get artifact details
+      operationId: getArtifact
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            example: art_01m2r0ecybf55arrmfw5xyjxsa
+      responses:
+        '200':
+          description: Artifact details and manifest
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Artifact'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /environments/{id}/deploy:
+    post:
+      summary: Deploy an artifact to an environment
+      operationId: deployEnvironment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            example: env_01m2r0ecybf55arrmfw5xyjxsa
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeployRequest'
+      responses:
+        '202':
+          description: Deployment accepted, operation initiated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeployResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /operations/{id}:
+    get:
+      summary: Get operation status
+      operationId: getOperation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            example: op_01m2r0ecybf55arrmfw5xyjxsa
+      responses:
+        '200':
+          description: Operation status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /operations/{id}/steps:
+    get:
+      summary: List operation checkpoints and steps
+      operationId: getOperationSteps
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            example: op_01m2r0ecybf55arrmfw5xyjxsa
+      responses:
+        '200':
+          description: Operation step checkpoints
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationStepListResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /operations/{id}/cancel:
+    post:
+      summary: Cancel a running operation
+      operationId: cancelOperation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            example: op_01m2r0ecybf55arrmfw5xyjxsa
+      responses:
+        '200':
+          description: Cancellation requested
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: cancellation_requested
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /logs:
+    get:
+      summary: Search scoped application runtime logs
+      operationId: searchLogs
+      parameters:
+        - name: app_id
+          in: query
+          required: true
+          schema:
+            type: string
+            example: app_01m2r0ecybf55arrmfw5xyjxsa
+        - name: environment
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: level
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [debug, info, warn, error]
+        - name: query
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: List of scoped runtime log entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogListResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ErrorResponse'
+
+components:
+  responses:
+    ErrorResponse:
+      description: Structured Stripe-like error envelope
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    App:
+      type: object
+      required:
+        - id
+        - object
+        - name
+        - slug
+        - created_at
+      properties:
+        id:
+          type: string
+          example: app_01m2r0ecybf55arrmfw5xyjxsa
+        object:
+          type: string
+          example: app
+        workspace_id:
+          type: string
+          example: wsp_01m2r0ecybf55arrmfw5xyjxsa
+        name:
+          type: string
+          example: TestBoard
+        slug:
+          type: string
+          example: testboard
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateAppRequest:
+      type: object
+      required:
+        - name
+        - slug
+      properties:
+        name:
+          type: string
+          example: TestBoard
+        slug:
+          type: string
+          example: testboard
+
+    AppListResponse:
+      type: object
+      required:
+        - object
+        - data
+        - has_more
+        - url
+      properties:
+        object:
+          type: string
+          example: list
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/App'
+        has_more:
+          type: boolean
+        url:
+          type: string
+          example: /v1/apps
+
+    Artifact:
+      type: object
+      required:
+        - id
+        - object
+        - app_id
+        - sha256
+        - status
+        - size_bytes
+        - created_at
+      properties:
+        id:
+          type: string
+          example: art_01m2r0ecybf55arrmfw5xyjxsa
+        object:
+          type: string
+          example: artifact
+        app_id:
+          type: string
+          example: app_01m2r0ecybf55arrmfw5xyjxsa
+        sha256:
+          type: string
+          example: 4bbddea50df5b594801b08d8c8f9675ccaaf5d8be79e98dd219b004c244a5596
+        status:
+          type: string
+          example: ready
+        size_bytes:
+          type: integer
+          example: 224500
+        manifest:
+          type: object
+        created_at:
+          type: string
+          format: date-time
+
+    DeployRequest:
+      type: object
+      required:
+        - artifact_id
+      properties:
+        artifact_id:
+          type: string
+          example: art_01m2r0ecybf55arrmfw5xyjxsa
+
+    DeployResponse:
+      type: object
+      required:
+        - operation
+        - deployment
+      properties:
+        operation:
+          $ref: '#/components/schemas/Operation'
+        deployment:
+          type: object
+          properties:
+            id:
+              type: string
+              example: dep_01m2r0ecybf55arrmfw5xyjxsa
+            status:
+              type: string
+              example: pending
+
+    Operation:
+      type: object
+      required:
+        - id
+        - object
+        - type
+        - status
+        - current_phase
+        - requested_at
+      properties:
+        id:
+          type: string
+          example: op_01m2r0ecybf55arrmfw5xyjxsa
+        object:
+          type: string
+          example: operation
+        type:
+          type: string
+          example: deploy_sandbox
+        status:
+          type: string
+          enum: [pending, running, succeeded, failed, cancelled, waiting]
+          example: succeeded
+        current_phase:
+          type: string
+          example: complete
+        requested_at:
+          type: string
+          format: date-time
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+        error_code:
+          type: string
+          example: MIGRATION_FAILED
+
+    OperationStep:
+      type: object
+      required:
+        - id
+        - object
+        - operation_id
+        - name
+        - status
+      properties:
+        id:
+          type: string
+          example: op_01m2r0ecybf55arrmfw5xyjxsa
+        object:
+          type: string
+          example: operation_step
+        operation_id:
+          type: string
+        name:
+          type: string
+          example: migrate
+        status:
+          type: string
+          example: succeeded
+        attempt:
+          type: integer
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+        error_code:
+          type: string
+        output:
+          type: object
+
+    OperationStepListResponse:
+      type: object
+      required:
+        - object
+        - data
+        - has_more
+        - url
+      properties:
+        object:
+          type: string
+          example: list
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperationStep'
+        has_more:
+          type: boolean
+        url:
+          type: string
+
+    LogEntry:
+      type: object
+      required:
+        - timestamp
+        - app_id
+        - env_name
+        - level
+        - message
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        app_id:
+          type: string
+        env_name:
+          type: string
+        level:
+          type: string
+          example: error
+        message:
+          type: string
+        request_id:
+          type: string
+          example: req_01m2r0ecybf55arrmfw5xyjxsa
+
+    LogListResponse:
+      type: object
+      required:
+        - object
+        - data
+        - has_more
+        - url
+      properties:
+        object:
+          type: string
+          example: list
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogEntry'
+        has_more:
+          type: boolean
+        url:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorPayload'
+
+    ErrorPayload:
+      type: object
+      required:
+        - type
+        - code
+        - message
+        - request_id
+        - retryable
+      properties:
+        type:
+          type: string
+          example: invalid_request_error
+        code:
+          type: string
+          example: VALIDATION_FAILED
+        message:
+          type: string
+          example: Field 'name' is required
+        param:
+          type: string
+          example: name
+        request_id:
+          type: string
+          example: req_01m2r0ecybf55arrmfw5xyjxsa
+        retryable:
+          type: boolean
+          example: false
+        details:
+          type: object
+        next_actions:
+          type: array
+          items:
+            type: string

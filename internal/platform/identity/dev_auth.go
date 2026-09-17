@@ -70,6 +70,18 @@ func ResolveBearerToken(authHeader string, isDev bool) (Actor, error) {
 			}, nil
 
 		default:
+			if strings.HasPrefix(token, "test-actor:") {
+				tokParts := strings.Split(token, ":")
+				if len(tokParts) >= 4 {
+					return Actor{
+						WorkspaceID: tokParts[1],
+						ID:          tokParts[2],
+						Role:        tokParts[3],
+						Type:        ActorTypeHuman,
+						Email:       fmt.Sprintf("%s@vibeeasy.test", tokParts[2]),
+					}, nil
+				}
+			}
 			return Actor{}, apperror.New(apperror.CodeUnauthorized, "invalid bearer token")
 		}
 	}
@@ -93,4 +105,13 @@ func ValidateOrigin(origin string, allowedOrigins []string) error {
 	}
 
 	return apperror.New(apperror.CodeForbidden, fmt.Sprintf("origin '%s' is not allowed", origin))
+}
+
+// TestToken formats an actor into a development test token recognized by ResolveBearerToken.
+func TestToken(actor Actor) string {
+	role := actor.Role
+	if role == "" {
+		role = "member"
+	}
+	return fmt.Sprintf("test-actor:%s:%s:%s", actor.WorkspaceID, actor.ID, role)
 }

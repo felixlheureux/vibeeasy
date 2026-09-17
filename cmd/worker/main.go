@@ -3,15 +3,18 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 
+	"github.com/vibeeasy/platform/internal/artifacts"
+	"github.com/vibeeasy/platform/internal/bootstrap"
 	"github.com/vibeeasy/platform/internal/platform/config"
 	"github.com/vibeeasy/platform/internal/platform/database"
 	"github.com/vibeeasy/platform/internal/platform/logging"
 	"github.com/vibeeasy/platform/internal/platform/queue"
-	"github.com/vibeeasy/platform/internal/worker"
+	"github.com/vibeeasy/platform/internal/providers/cloudflare"
 )
 
 func main() {
@@ -36,10 +39,32 @@ func main() {
 	}
 	defer db.Close()
 
-	// In development, use DevQueue backed by PostgreSQL
+	// 1. Platform components
+	storage, err := artifacts.NewLocalStorage(".data/artifacts")
+	if err != nil {
+		logger.Error("failed to initialize artifact storage", "error", err)
+		os.Exit(1)
+	}
+
+	var cfClient cloudflare.Client
+	if cfg.Cloudflare.Enabled && cfg.Cloudflare.AccountID != "" && cfg.Cloudflare.APIToken != "" {
+		cfClient = cloudflare.NewSDKClient(cfg.Cloudflare.APIToken, cfg.Cloudflare.AccountID)
+	} else {
+		cfClient = cloudflare.NewFakeClient()
+	}
+
+	services := bootstrap.NewServices(db, storage, nil)
 	devQueue := queue.NewDevQueue(db, "worker-main")
 
-	engine := worker.NewEngine(db, devQueue, logger)
+	engine, _ := bootstrap.NewWorkerEngine(bootstrap.WorkerConfig{
+		DB:          db,
+		Queue:       devQueue,
+		Services:    services,
+		Cloudflare:  cfClient,
+		Storage:     storage,
+		ProbeClient: http.DefaultClient,
+		Logger:      logger,
+	})
 
 	if err := engine.Start(ctx); err != nil {
 		logger.Error("worker engine error", "error", err)

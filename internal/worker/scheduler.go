@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"time"
@@ -22,9 +23,9 @@ const (
 type ScheduledTask struct {
 	bun.BaseModel `bun:"table:scheduled_tasks,alias:st"`
 
-	ID        uuid.UUID `bun:"id,pk,type:uuid"`
-	TaskType  string    `bun:"task_type"`
-	Payload   []byte    `bun:"payload,type:jsonb"`
+	ID        uuid.UUID       `bun:"id,pk,type:uuid"`
+	TaskType  string          `bun:"task_type"`
+	Payload   json.RawMessage `bun:"payload,type:jsonb"`
 	RunAt     time.Time `bun:"run_at"`
 	Status    string    `bun:"status"`
 	Attempts  int       `bun:"attempts"`

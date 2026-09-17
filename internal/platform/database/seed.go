@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/uptrace/bun"
+	"github.com/vibeeasy/platform/internal/platform/identity"
 )
 
 // SeedDevData populates the development database with baseline entities idempotently:
@@ -18,10 +19,7 @@ func SeedDevData(ctx context.Context, db *bun.DB) error {
 	now := time.Now().UTC()
 
 	// 1. Ensure personal workspace exists
-	workspaceID, err := uuid.NewV7()
-	if err != nil {
-		return fmt.Errorf("generate workspace uuid: %w", err)
-	}
+	workspaceID := identity.DevWorkspaceUUID
 
 	res, err := db.NewInsert().
 		Model(&struct {
@@ -59,10 +57,7 @@ func SeedDevData(ctx context.Context, db *bun.DB) error {
 	workspaceID = existingWorkspace.ID
 
 	// 2. Ensure dev user exists
-	userID, err := uuid.NewV7()
-	if err != nil {
-		return fmt.Errorf("generate user uuid: %w", err)
-	}
+	userID := identity.DevAdminUUID
 
 	_, err = db.NewInsert().
 		Model(&struct {
