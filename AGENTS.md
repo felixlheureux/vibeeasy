@@ -24,9 +24,9 @@ If the requested change would violate a rule below, stop and explain the conflic
 
 # 1. Product Context
 
-VibeEasy is an **agent-first application platform** designed from the ground up for AI coding agents to build, deploy, operate, diagnose, and evolve full-stack applications seamlessly.
+VibeEasy is an **agent-first full-stack application platform**. AI agents are the primary operational actors, while humans retain ownership, oversight, configuration, approvals, and control through a first-class dashboard.
 
-The principal actor is not a developer manually configuring infrastructure.
+The principal actor for day-to-day operations is not a developer manually configuring infrastructure.
 
 The principal actor is an agent working on behalf of a human.
 
@@ -226,6 +226,14 @@ Domain logic does not depend on Echo or HTTP.
 
 MCP and HTTP call the same application services.
 
+Human and agent surfaces are different presentations of the same platform capabilities.
+
+Dashboard, REST, and MCP must not implement independent business rules.
+
+Human UI should expose outcomes and governance; agent interfaces should expose precise machine-operable actions.
+
+Both converge on the same application services and authorization model.
+
 PostgreSQL owns durable control-plane state.
 
 Bun is the normal persistence layer.
@@ -245,6 +253,16 @@ Workflows are explicit Go code.
 Workers execute operations only while holding a valid fenced lease.
 
 SQS visibility timeout is not operation ownership.
+
+Source code is a first-class durable platform resource.
+
+An app's editable source workspace is distinct from builds, artifacts, and deployments.
+
+Agents must be able to inspect and modify source through stable machine-oriented interfaces without requiring a local filesystem.
+
+Every build references an immutable source revision, and every deployment must remain traceable back to the exact revision that produced it.
+
+VibeEasy favors explicit, stable, low-magic application primitives because agents must be able to inspect, modify, debug, and recover applications deterministically.
 
 Artifacts must be durable and ready before deployment is accepted.
 
@@ -920,6 +938,15 @@ apps.create
 apps.inspect
 apps.health
 
+source.list
+source.read
+source.search
+source.apply_changes
+source.diff
+source.history
+
+builds.create
+
 artifacts.create
 artifacts.upload
 artifacts.finalize
@@ -1212,8 +1239,10 @@ usr_   user
 wsp_   workspace
 app_   app
 env_   environment
-art_   artifact
+src_   source workspace
+rev_   source revision
 bld_   build
+art_   artifact
 dep_   deployment
 op_    operation
 dom_   domain
@@ -2371,16 +2400,101 @@ Do not split them into separate deployable services unless operational evidence 
 
 ---
 
-# 56. Artifact Model
+# 56. Source Workspace, Build, and Artifact Model
 
-Separate:
+The core platform lifecycle separates four distinct concerns:
 
 ```text
-Source Revision
-→ Build
-→ Artifact
-→ Deployment
+Source Workspace (src_)
+  │
+  ├── files, revisions (rev_), current revision
+  │
+  ▼
+Build (bld_)
+  │
+  ├── execution against an immutable source revision
+  │
+  ▼
+Artifact (art_)
+  │
+  ├── immutable, content-addressed deployable package
+  │
+  ▼
+Deployment (dep_)
+  │
+  └── running artifact instance in an environment (env_)
 ```
+
+### Concept Distinctions
+
+```text
+SOURCE WORKSPACE
+actual editable codebase
+persistent
+human-readable
+agent-editable
+versioned
+
+BUILD
+execution of build against a specific source revision
+
+ARTIFACT
+immutable deployable output
+
+DEPLOYMENT
+artifact running in an environment
+```
+
+Source code is a first-class durable platform resource.
+
+An app's editable source workspace is distinct from builds, artifacts, and deployments.
+
+Agents must be able to inspect and modify source through stable machine-oriented interfaces without requiring a local filesystem.
+
+Every build references an immutable source revision, and every deployment must remain traceable back to the exact revision that produced it:
+
+```text
+dep_... → art_... → bld_... → rev_...
+```
+
+### Git-Backed Semantics
+
+The source workspace uses Git semantics underneath (trees, commits, diffs, content-addressing), but exposes machine-operable primitives:
+- `source.list`
+- `source.read`
+- `source.search`
+- `source.apply_changes`
+- `source.diff`
+- `source.history`
+
+### Atomic Changesets & Optimistic Concurrency
+
+The primary mutation mechanism for source code is an atomic changeset, not individual ad-hoc file writes:
+
+```json
+{
+  "base_revision_id": "rev_...",
+  "message": "Add completed state to notes",
+  "changes": [
+    { "op": "write", "path": "src/components/Note.tsx", "content": "..." },
+    { "op": "delete", "path": "src/old.ts" }
+  ]
+}
+```
+
+If `base_revision_id` does not match the app's current revision, the mutation is rejected with `SOURCE_REVISION_CONFLICT`. This provides optimistic concurrency across the entire codebase and prevents agents or humans from silently overwriting concurrent changes.
+
+### Remote Isolated Builds
+
+Build execution runs customer/untrusted code (`npm run build`, `vite build`).
+
+**Never execute customer builds inside the control-plane API or worker process.**
+
+Remote builds must execute inside an isolated build runner sandbox. The narrow VibeEasy App Standard (TypeScript, Vite, React, Hono, Drizzle) ensures builds remain deterministic and predictable.
+
+### Local-First Compatibility
+
+Local coding agents with filesystem access may continue to build locally and upload finalized artifacts directly, attaching the corresponding `source_revision_id` for full provenance and traceability.
 
 Artifacts are immutable.
 
@@ -2637,21 +2751,21 @@ Keep provider-internal retries bounded.
 
 ---
 
-# 65. Customer Runtime Stack
+# 65. Customer Application Standard (v1)
 
-The supported customer application stack is intentionally narrow.
-
-Initial expected stack:
+The supported customer application stack is intentionally narrow and low-magic:
 
 ```text
 TypeScript
-React
-Vite
-Hono
-Zod
-Drizzle
-Better Auth
-VibeEasy SDK
+React + Vite SPA
+TanStack Router (file-based in src/routes/)
+Tailwind CSS + shadcn/ui
+Hono on Cloudflare Workers
+Hono RPC + Zod
+Drizzle ORM
+Cloudflare D1 (SQLite)
+@vibeeasy/sdk
+Vitest + pnpm
 ```
 
 Runtime:
@@ -2663,6 +2777,13 @@ R2
 Cloudflare Queues
 Workers Observability
 ```
+
+### Application Principles
+1. **Explicit Client/Server Boundary**: React is a client SPA; Hono is the worker API. Client calls use typed Hono RPC (`hc<AppType>('/api')`).
+2. **Narrow Search Space**: An agent must be able to inspect the tree in seconds and know where UI (`src/routes/`, `src/components/`), server behavior (`src/server/`), schema (`src/db/schema.ts`), and migrations (`migrations/`) live.
+3. **No SSR by Default**: VibeEasy applications (SaaS tools, dashboards, portals, CRUD apps) run as edge-hosted SPAs. Avoid SSR hydration, React Server Components, and bundler-level server function magic.
+4. **Single Full-Stack Directory**: Avoid frontend/backend monorepos (`apps/web`, `apps/api`, `packages/db`).
+5. **Canonical Starter**: Local scaffolding (`npx create-vibeeasy-app`) and remote cloud workspace provisioning (`apps.create`) consume the identical `packages/app-template` starter.
 
 Do not turn VibeEasy into a generic arbitrary-runtime platform during MVP work.
 

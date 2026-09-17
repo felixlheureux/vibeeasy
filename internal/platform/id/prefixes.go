@@ -8,8 +8,10 @@ const (
 	PrefixWorkspace   = "wsp_"
 	PrefixApp         = "app_"
 	PrefixEnvironment = "env_"
-	PrefixArtifact    = "art_"
+	PrefixSource      = "src_"
+	PrefixRevision    = "rev_"
 	PrefixBuild       = "bld_"
+	PrefixArtifact    = "art_"
 	PrefixDeployment  = "dep_"
 	PrefixOperation   = "op_"
 	PrefixDomain      = "dom_"
@@ -26,8 +28,10 @@ var validPrefixes = map[string]struct{}{
 	PrefixWorkspace:   {},
 	PrefixApp:         {},
 	PrefixEnvironment: {},
-	PrefixArtifact:    {},
+	PrefixSource:      {},
+	PrefixRevision:    {},
 	PrefixBuild:       {},
+	PrefixArtifact:    {},
 	PrefixDeployment:  {},
 	PrefixOperation:   {},
 	PrefixDomain:      {},

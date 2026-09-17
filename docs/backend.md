@@ -37,6 +37,8 @@ Do not create generic mapper frameworks, generic repository layers, generic clou
 ### Vertical Domain Slices
 All business features reside in domain packages under `internal/`:
 - `internal/apps/`
+- `internal/source/`
+- `internal/builds/`
 - `internal/artifacts/`
 - `internal/deployments/`
 - `internal/operations/`

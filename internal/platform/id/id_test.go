@@ -121,3 +121,24 @@ func TestID_NewRequestID(t *testing.T) {
 		t.Errorf("expected valid request ID parse, got: %v", err)
 	}
 }
+
+func TestID_SourceAndRevisionPrefixes(t *testing.T) {
+	prefixes := []string{PrefixSource, PrefixRevision, PrefixBuild, PrefixArtifact, PrefixDeployment}
+	for _, p := range prefixes {
+		if !IsValidPrefix(p) {
+			t.Errorf("expected prefix %s to be valid", p)
+		}
+		newID := MustNew(p)
+		if !strings.HasPrefix(newID, p) {
+			t.Errorf("expected %s to have prefix %s", newID, p)
+		}
+		parsed, err := Parse(p, newID)
+		if err != nil {
+			t.Errorf("failed to parse %s: %v", newID, err)
+		}
+		if parsed == uuid.Nil {
+			t.Errorf("parsed UUID for %s should not be nil", newID)
+		}
+	}
+}
+

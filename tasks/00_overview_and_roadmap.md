@@ -2,12 +2,12 @@
 
 **Sources of Truth:**
 1. [`AGENTS.md`](../AGENTS.md) — Authoritative Agent Engineering Contract (Highest Precedence)
-2. [`backend_dx_architecture_v3.md`](../backend_dx_architecture_v3.md) — Working Architecture Specification
+2. [`docs/`](../docs/) — Architecture & Specifications (`docs/architecture.md`, `docs/backend.md`, etc.)
 
 **Precedence Hierarchy (per `AGENTS.md`):**
 1. Direct human instruction in the current task.
 2. `AGENTS.md`.
-3. Architecture documents (`backend_dx_architecture_v3.md`, `docs/`).
+3. Architecture documents in `docs/`.
 4. Existing consistent code patterns.
 5. Agent preference.
 

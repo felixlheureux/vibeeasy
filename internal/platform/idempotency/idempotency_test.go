@@ -14,11 +14,12 @@ import (
 )
 
 type mockStore struct {
+	clk     clock.Clock
 	records map[string]*Record
 }
 
-func newMockStore() *mockStore {
-	return &mockStore{records: make(map[string]*Record)}
+func newMockStore(clk clock.Clock) *mockStore {
+	return &mockStore{clk: clk, records: make(map[string]*Record)}
 }
 
 func (m *mockStore) key(wspID uuid.UUID, action, key string) string {
@@ -28,7 +29,11 @@ func (m *mockStore) key(wspID uuid.UUID, action, key string) string {
 func (m *mockStore) Get(ctx context.Context, workspaceID uuid.UUID, action, key string) (*Record, error) {
 	k := m.key(workspaceID, action, key)
 	if rec, ok := m.records[k]; ok {
-		if rec.ExpiresAt.After(time.Now().UTC()) {
+		now := time.Now().UTC()
+		if m.clk != nil {
+			now = m.clk.Now()
+		}
+		if rec.ExpiresAt.After(now) {
 			return rec, nil
 		}
 	}
@@ -72,8 +77,8 @@ type sampleResponse struct {
 }
 
 func TestExecute_Idempotency(t *testing.T) {
-	store := newMockStore()
 	clk := clock.NewMock(time.Date(2026, 9, 16, 20, 0, 0, 0, time.UTC))
+	store := newMockStore(clk)
 	wspID := uuid.New()
 
 	params := Params{
