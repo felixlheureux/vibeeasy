@@ -31,7 +31,7 @@ The framework deliberately prioritizes **narrow search spaces and operational pr
 | **Frontend** | React + Vite | SPA architecture; fast HMR in dev; static assets in prod |
 | **Client Router**| TanStack Router | Type-safe, file-based routing (`src/routes/`) without meta-framework SSR |
 | **Styling & UI** | Tailwind CSS + shadcn/ui | Predictable, composable utility styling and UI components |
-| **Server Runtime**| Hono on Cloudflare Workers | Microsecond cold starts, zero-dependency WinterCG runtime |
+| **Server Runtime**| Hono on Cloudflare Workers | Lightweight, explicit HTTP Worker runtime; zero-dependency WinterCG standard |
 | **Server API** | Hono RPC + Zod | End-to-end type safety between client and server without code-gen |
 | **Database ORM** | Drizzle ORM | Type-safe SQL queries, schema definitions, and migration generation |
 | **Database** | Cloudflare D1 (SQLite) | Edge SQLite database provisioned per environment |
@@ -44,7 +44,7 @@ The framework deliberately prioritizes **narrow search spaces and operational pr
 - ✖ **No React Server Components (RSC):** Avoids multi-tier compilation and vendor lock-in.
 - ✖ **No compiler-level server functions:** Client/server communication occurs via explicit, typed HTTP endpoints.
 - ✖ **No monorepos:** No `apps/web`, `apps/api`, or `packages/shared`. Full-stack apps live in a unified directory.
-- ✖ **No duplicated API schemas:** Hono routes export `AppType`, consumed directly by `hc<AppType>()`.
+- ✖ **No duplicated API schemas:** Hono routes export `AppType`, consumed directly by `hc<AppType>()`. Zod request validators may live in shared domain modules (`src/shared/`) when reused, but there must not be a second client-side copy of the API contract. Hono `AppType` remains authoritative for transport typing.
 
 ---
 
@@ -120,10 +120,19 @@ export const notesRoutes = new Hono()
 import { Hono } from 'hono';
 import { notesRoutes } from './routes/notes';
 
-export const app = new Hono().basePath('/api')
+// Mount modular sub-routers under the typed API router
+const api = new Hono()
   .route('/notes', notesRoutes);
 
-export type AppType = typeof app;
+// AppType exports the API router for end-to-end type safety via Hono RPC
+export type AppType = typeof api;
+
+// Root Worker application
+const app = new Hono()
+  .get('/health', (c) => c.json({ status: 'healthy' }))
+  .route('/api', api);
+
+export default app;
 ```
 
 ### Client Typed Consumer (`src/api.ts` & `src/routes/index.tsx`)
@@ -230,8 +239,8 @@ The build pipeline compiles the application into an immutable artifact:
 5. **Archive Packaging:** Compresses `manifest.json`, `worker/`, `assets/`, and `migrations/` into a content-addressed `app.tar.gz`.
 
 ### Health Check Invariant
-Every customer worker must expose a `GET /health` route returning HTTP 200:
+Every customer worker must expose a root `GET /health` route returning HTTP 200:
 ```typescript
 app.get('/health', (c) => c.json({ status: 'healthy' }));
 ```
-The VibeEasy deployment engine probes this route during Phase 6 (`health_check`) before switching live edge traffic to the new deployment.
+The deployment engine probes this route after the Worker update becomes live. In App Standard v1 this is post-deploy verification, not pre-activation gating.

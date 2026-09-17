@@ -2573,15 +2573,28 @@ Untrusted customer code runs inside isolated preview sandboxes and must never ex
 The domain defines a narrow capability interface:
 
 ```go
+type SyncPreviewCommand struct {
+    PreviewID          string
+    ExpectedRevisionID string
+    TargetRevisionID   string
+    SyncGeneration     int64
+    Diff               FileDiff
+}
+
 type PreviewRuntime interface {
     Start(ctx context.Context, cmd StartPreviewCommand) (PreviewState, error)
-    UpdateFiles(ctx context.Context, previewID string, diff FileDiff) error
+    Sync(ctx context.Context, cmd SyncPreviewCommand) error
     Inspect(ctx context.Context, previewID string) (PreviewState, error)
     Reset(ctx context.Context, previewID string) error
     Restart(ctx context.Context, previewID string) error
     Stop(ctx context.Context, previewID string) error
 }
 ```
+
+#### Runtime Fencing & Correctness Invariants
+- **Single Mutating Operation**: Only one mutating runtime operation may execute against a preview at a time.
+- **Sync Generation Fencing**: Runtime synchronization is fenced by a monotonic preview sync generation (`SyncGeneration`), independent of database operation leases. The provider adapter or bridge worker rejects any sync request carrying a stale generation.
+- **Snapshot Convergence Fallback**: When recovering from errors, lease loss, or multi-revision desynchronization, the adapter converges directly to a target revision snapshot rather than applying stale incremental diffs.
 
 #### Current Provider Implementation (Cloudflare Sandbox)
 - Cloudflare Sandbox on Cloudflare Containers serves as the initial `PreviewRuntime` implementation.
@@ -2606,8 +2619,8 @@ type PreviewRuntime interface {
 ### Latency Taxonomy
 
 - **Cold Preview Startup**: Seconds / implementation-dependent (allocating the sandbox, restoring workspace snapshot, lockfile-aware dependency check, and launching Vite + workerd).
-- **Warm Incremental Edit**: Sub-second where HMR/reload permits (filesystem diff applied to running sandbox; Vite client HMR or server worker reload).
-- **Authoritative Deployment**: 15–30s (full isolated build, tarball packaging, content-addressed artifact upload, Cloudflare WfP dispatch script upload, migration ledger check, and post-deploy health probe verification).
+- **Warm Incremental Edit**: Typically sub-second where HMR/reload permits (filesystem diff applied to running sandbox; Vite client HMR or server worker reload).
+- **Authoritative Deployment**: Slower than preview; measured and optimized separately (full isolated build, tarball packaging, content-addressed artifact upload, Cloudflare WfP dispatch script upload, migration ledger check, and post-deploy health probe verification).
 
 ---
 
