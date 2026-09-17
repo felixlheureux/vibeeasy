@@ -1,0 +1,104 @@
+package worker
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/uptrace/bun"
+	"github.com/vibeeasy/platform/internal/platform/database"
+	"github.com/vibeeasy/platform/internal/platform/outbox"
+	"github.com/vibeeasy/platform/internal/platform/queue"
+)
+
+// Publisher scans pending outbox events and dispatches them to the configured queue.
+type Publisher struct {
+	db           *bun.DB
+	q            queue.Queue
+	logger       *slog.Logger
+	pollInterval time.Duration
+	batchSize    int
+}
+
+// NewPublisher creates an outbox Publisher.
+func NewPublisher(db *bun.DB, q queue.Queue, logger *slog.Logger) *Publisher {
+	return &Publisher{
+		db:           db,
+		q:            q,
+		logger:       logger,
+		pollInterval: 250 * time.Millisecond,
+		batchSize:    50,
+	}
+}
+
+// Start runs the outbox publishing loop until context is canceled.
+func (p *Publisher) Start(ctx context.Context) error {
+	p.logger.Info("starting outbox publisher loop")
+	ticker := time.NewTicker(p.pollInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			p.logger.Info("stopping outbox publisher loop")
+			return ctx.Err()
+		case <-ticker.C:
+			if err := p.publishBatch(ctx); err != nil {
+				p.logger.Error("failed to publish outbox batch", "error", err)
+			}
+		}
+	}
+}
+
+func (p *Publisher) publishBatch(ctx context.Context) error {
+	var events []outbox.Event
+	err := p.db.NewSelect().
+		Model(&events).
+		Where("status = ?", outbox.StatusPending).
+		Order("created_at ASC").
+		Limit(p.batchSize).
+		Scan(ctx)
+	if err != nil {
+		return database.Normalize(fmt.Errorf("select pending outbox events: %w", err))
+	}
+
+	for _, event := range events {
+		// Queue name maps to event type (or "platform-events")
+		queueName := "platform-events"
+		if event.EventType != "" {
+			queueName = event.EventType
+		}
+
+		if err := p.q.Publish(ctx, queueName, event.Payload, 0); err != nil {
+			p.logger.Error("failed to dispatch outbox event to queue",
+				"event_id", event.ID,
+				"event_type", event.EventType,
+				"error", err,
+			)
+			_, _ = p.db.NewUpdate().
+				Model((*outbox.Event)(nil)).
+				Set("attempts = attempts + 1").
+				Where("id = ?", event.ID).
+				Exec(ctx)
+			continue
+		}
+
+		now := time.Now().UTC()
+		event.Status = outbox.StatusPublished
+		event.PublishedAt = &now
+		_, err = p.db.NewUpdate().
+			Model(&event).
+			Column("status", "published_at").
+			WherePK().
+			Exec(ctx)
+		if err != nil {
+			p.logger.Error("failed to mark outbox event published",
+				"event_id", event.ID,
+				"error", err,
+			)
+		}
+	}
+
+	return nil
+}
