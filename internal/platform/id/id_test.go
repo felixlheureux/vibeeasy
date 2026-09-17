@@ -123,7 +123,7 @@ func TestID_NewRequestID(t *testing.T) {
 }
 
 func TestID_SourceAndRevisionPrefixes(t *testing.T) {
-	prefixes := []string{PrefixSource, PrefixRevision, PrefixBuild, PrefixArtifact, PrefixDeployment}
+	prefixes := []string{PrefixSource, PrefixRevision, PrefixPreview, PrefixBuild, PrefixArtifact, PrefixDeployment}
 	for _, p := range prefixes {
 		if !IsValidPrefix(p) {
 			t.Errorf("expected prefix %s to be valid", p)

@@ -256,7 +256,17 @@ SQS visibility timeout is not operation ownership.
 
 Source code is a first-class durable platform resource.
 
-An app's editable source workspace is distinct from builds, artifacts, and deployments.
+An app's editable source workspace is distinct from builds, artifacts, previews, and deployments.
+
+VibeEasy has two application execution loops.
+
+Preview is a mutable, ephemeral projection of a durable source workspace optimized for rapid iteration. Every VibeEasy-managed preview executes a durable source revision and automatically converges toward the workspace's desired revision. Preview runtimes never provide an independent source-code mutation path.
+
+Deployment is an immutable, auditable projection of a specific source revision, materialized through Build → Artifact → Deployment and optimized for reproducibility, correctness, and recovery.
+
+Source revisions are the sole durable source of truth for application code. Source mutation must remain independent of preview availability.
+
+Never weaken deployment guarantees to accelerate preview, and never burden preview with release machinery unnecessary for experimentation.
 
 Agents must be able to inspect and modify source through stable machine-oriented interfaces without requiring a local filesystem.
 
@@ -945,6 +955,12 @@ source.apply_changes
 source.diff
 source.history
 
+preview.start
+preview.inspect
+preview.reset
+preview.restart
+preview.stop
+
 builds.create
 
 artifacts.create
@@ -967,7 +983,14 @@ idempotency_key
 
 Long-running tools return an operation immediately.
 
-Do not hold an MCP call open while waiting for a deployment to finish.
+Do not hold an MCP call open while waiting for a deployment or preview to finish.
+
+### Preview MCP Tool Rules
+
+- `preview.start`, `preview.reset`, `preview.restart`, `preview.stop` require `idempotency_key` and return an `operation` (`op_`) when asynchronous.
+- `preview.inspect` returns current preview state (`id`, `status`, `desired_revision_id`, `current_revision_id`, `url`, `access_policy`, `created_at`, `last_activity_at`, `expires_at`).
+- All preview and runtime logs are queried exclusively through `logs.search({ preview_id: "prv_...", ... })`.
+- Code changes flow exclusively through `source.apply_changes`. Preview runtimes never expose file mutation tools (`preview.sync` is forbidden).
 
 ---
 
@@ -1241,6 +1264,7 @@ app_   app
 env_   environment
 src_   source workspace
 rev_   source revision
+prv_   preview
 bld_   build
 art_   artifact
 dep_   deployment
@@ -2400,72 +2424,215 @@ Do not split them into separate deployable services unless operational evidence 
 
 ---
 
-# 56. Source Workspace, Build, and Artifact Model
+# 56. Source Workspace, Preview, Build, Artifact, and Deployment Model
 
-The core platform lifecycle separates four distinct concerns:
+VibeEasy has two application execution loops:
 
 ```text
 Source Workspace (src_)
   │
-  ├── files, revisions (rev_), current revision
-  │
-  ▼
-Build (bld_)
-  │
-  ├── execution against an immutable source revision
-  │
-  ▼
-Artifact (art_)
-  │
-  ├── immutable, content-addressed deployable package
-  │
-  ▼
-Deployment (dep_)
-  │
-  └── running artifact instance in an environment (env_)
+  └── Revision (rev_)
+        │
+        ┌──────┴──────┐
+        │             │
+        ▼             ▼
+     Preview        Build
+      prv_          bld_
+     mutable          │
+    ephemeral         ▼
+    fast/HMR       Artifact
+                     art_
+                      │
+                      ▼
+                  Deployment
+                     dep_
+                 authoritative
 ```
+
+### Core Invariants
+
+> **Source is truth. Preview is experimentation. Artifact is reproducibility. Deployment is reality.**
+
+1. **Two Execution Loops**:
+   - **Fast Loop (Preview, `prv_`)**: Mutable, ephemeral projection of a durable source workspace optimized for rapid iteration, sub-second HMR where supported, and local simulated resources.
+   - **Release Loop (Build → Artifact → Deployment)**: Immutable, auditable projection of a specific source revision, materialized through an isolated build sandbox, content-addressed artifact packaging, migration ledger checks, and authoritative deployment to Cloudflare Workers for Platforms.
+2. **Sole Durable Source of Truth**: Source revisions (`rev_`) are the sole durable source of truth for application code. Source mutation must remain independent of preview availability.
+3. **No Independent Mutation Path**: Preview runtimes never provide an independent source-code mutation path. Code changes flow exclusively through `source.apply_changes`.
+4. **Managed vs. Unmanaged Development**:
+   - Every VibeEasy-managed `prv_` resource may execute only code represented by a durable VibeEasy `rev_`.
+   - Local unmanaged development using `pnpm dev` may naturally execute uncommitted local working-tree changes on a developer or agent's local filesystem and is not a `prv_` resource.
+5. **Separation of Concerns**: Never weaken deployment guarantees to accelerate preview, and never burden preview with release machinery unnecessary for experimentation.
+
+---
 
 ### Concept Distinctions
 
 ```text
-SOURCE WORKSPACE
+SOURCE WORKSPACE (src_)
 actual editable codebase
 persistent
 human-readable
 agent-editable
 versioned
 
-BUILD
-execution of build against a specific source revision
+REVISION (rev_)
+immutable snapshot of the codebase at a specific point in time
+sole source of truth bridging both preview and release loops
 
-ARTIFACT
-immutable deployable output
+PREVIEW (prv_)
+mutable, ephemeral development session tracking a source workspace
+Vite HMR + workerd runtime
+isolated simulated resources (.data/ for D1, R2, KV, queues)
+disposable development data
 
-DEPLOYMENT
-artifact running in an environment
+BUILD (bld_)
+isolated execution of build against a specific immutable source revision
+produces a content-addressed artifact bundle
+
+ARTIFACT (art_)
+immutable, content-addressed deployable package
+manifest, bundled worker, client assets, migration SQL files
+
+DEPLOYMENT (dep_)
+immutable artifact running in a live Cloudflare WfP environment
+authoritative environment migration ledger
+post-deploy health probe verification
+audited durable operation
 ```
 
-Source code is a first-class durable platform resource.
+---
 
-An app's editable source workspace is distinct from builds, artifacts, and deployments.
+### Asynchronous Convergence & Reconciliation
 
-Agents must be able to inspect and modify source through stable machine-oriented interfaces without requiring a local filesystem.
+Creating a durable source revision must never depend on an ephemeral preview runtime being healthy.
 
-Every build references an immutable source revision, and every deployment must remain traceable back to the exact revision that produced it:
+When an agent or human updates code:
+1. `source.apply_changes` validates base revision, commits `rev_n+1`, writes an outbox event, and returns success immediately.
+2. An asynchronous preview worker/reconciler observes the new revision and updates active previews tracking that workspace.
+3. If the preview runtime is unreachable or broken, source revisions continue to succeed uninterrupted.
+
+The reconciler operates on a desired-state model:
+- **Desired State**: Workspace current revision (`desired_revision_id`)
+- **Observed State**: Preview active revision (`current_revision_id`)
+
+If multiple revisions arrive while a preview is offline or restarting (e.g. `rev_11 → rev_12 → rev_13`), the reconciler converges directly to the latest desired revision (`rev_13`) upon recovery.
+
+#### Preview Resource Model (`prv_`)
+
+```text
+prv_
+├── id
+├── app_id
+├── source_workspace_id
+├── desired_revision_id
+├── current_revision_id
+├── status (starting | ready | syncing | error | stopping | stopped)
+├── last_error_code
+├── access_policy (private | shareable | public)
+├── created_at
+├── last_activity_at
+└── expires_at
+```
+
+When an update is in progress, the resource clearly exposes convergence state:
+```json
+{
+  "id": "prv_01k7...",
+  "status": "syncing",
+  "desired_revision_id": "rev_01k7...43",
+  "current_revision_id": "rev_01k7...42",
+  "last_error_code": null
+}
+```
+
+If convergence fails (e.g. invalid syntax crashing the worker on start or broken migrations), the preview moves to `status: "error"` with an explicit `last_error_code` and durable operation details rather than remaining permanently ambiguous.
+
+---
+
+### Preview MCP & Mutation Lifecycle
+
+Preview operations follow standard platform idempotency and durable operation rules:
+
+| Tool | Mutation Type | Parameters | Semantics |
+|---|---|---|---|
+| `preview.start` | Mutating (asynchronous `op_`) | `app_id`, `idempotency_key` | Starts or resumes a workspace-scoped preview session. |
+| `preview.inspect` | Read-only | `preview_id` | Returns preview state, current/desired revision, status, last error code, URL, access policy. |
+| `preview.restart` | Mutating (asynchronous `op_`) | `preview_id`, `idempotency_key` | Restarts compute/runtime processes; **preserves** simulated data (`.data/`), `src_`, and `rev_`. |
+| `preview.reset` | Mutating (asynchronous `op_`) | `preview_id`, `idempotency_key` | Clears derived/simulated runtime state (`.data/` D1, R2, KV, queues, caches); recreates local bindings; reapplies migrations; executes optional standard seed hook if defined by the app; converges to `desired_revision_id`; **preserves** `src_` and `rev_`. Never mutates source code. |
+| `preview.stop` | Mutating (asynchronous `op_`) | `preview_id`, `idempotency_key` | Shuts down compute and releases resources; preserves source workspace and revisions. |
+
+All preview logs are queried through the canonical logging interface: `logs.search({ preview_id: "prv_...", ... })`.
+
+---
+
+### Capability Abstraction vs. Provider Implementation
+
+Untrusted customer code runs inside isolated preview sandboxes and must never execute directly inside the VibeEasy control-plane process or share control-plane credentials.
+
+#### Locked Architecture Contract
+The domain defines a narrow capability interface:
+
+```go
+type PreviewRuntime interface {
+    Start(ctx context.Context, cmd StartPreviewCommand) (PreviewState, error)
+    UpdateFiles(ctx context.Context, previewID string, diff FileDiff) error
+    Inspect(ctx context.Context, previewID string) (PreviewState, error)
+    Reset(ctx context.Context, previewID string) error
+    Restart(ctx context.Context, previewID string) error
+    Stop(ctx context.Context, previewID string) error
+}
+```
+
+#### Current Provider Implementation (Cloudflare Sandbox)
+- Cloudflare Sandbox on Cloudflare Containers serves as the initial `PreviewRuntime` implementation.
+- Because the Sandbox SDK (`@cloudflare/sandbox`) is a TypeScript Worker API, the Go backend communicates via HTTP with a VibeEasy-owned Sandbox Bridge Worker.
+- The TypeScript Worker contains provider mechanics only (container lifecycle, file sync, process management), not VibeEasy business logic.
+- Outbound egress proxying mediates external service requests (e.g. Stripe, Resend), preventing plaintext production credentials from leaking into untrusted agent code.
+
+---
+
+### Preview URL & Access Control
+
+1. **Routing Identity**: The public API identifier (`prv_...`) and the network routing token are independent. Routing URLs follow `https://<token>.preview.vibeeasy.dev`.
+2. **Access Policies**:
+   - `private` (default): Accessible only to authenticated dashboard sessions or authorized agents presenting a scoped authorization header.
+   - `shareable` (explicit opt-in): Accessible via an unguessable signed routing token.
+   - `public` (explicit opt-in): Accessible without authentication for external review.
+3. **No Query-String Bearer Tokens**: Access tokens must never be placed in query parameters (`?token=...`) to prevent token leakage in browser history, logs, analytics, and referrers.
+4. **WebSocket Support**: The preview gateway transparently proxies WebSocket connections (`/@vite/client`) with authentication headers intact to support Vite HMR.
+
+---
+
+### Latency Taxonomy
+
+- **Cold Preview Startup**: Seconds / implementation-dependent (allocating the sandbox, restoring workspace snapshot, lockfile-aware dependency check, and launching Vite + workerd).
+- **Warm Incremental Edit**: Sub-second where HMR/reload permits (filesystem diff applied to running sandbox; Vite client HMR or server worker reload).
+- **Authoritative Deployment**: 15–30s (full isolated build, tarball packaging, content-addressed artifact upload, Cloudflare WfP dispatch script upload, migration ledger check, and post-deploy health probe verification).
+
+---
+
+### Git as Interoperability, Not Mandatory Storage Engine
+
+The domain contract for source code is:
+- source workspace (`src_`)
+- immutable revision history (`rev_`)
+- atomic changesets
+- diff calculation
+- optimistic concurrency (`SOURCE_REVISION_CONFLICT`)
+
+Whether the internal persistence layer is implemented via Git, PostgreSQL metadata with R2 content objects, or a hybrid, is an internal implementation choice.
+
+Git is an interoperability mechanism (cloning, push, GitHub sync, MCP export), not a requirement that dictates domain boundaries.
+
+---
+
+### Complete Provenance Chain
+
+Every deployment remains strictly traceable back to the exact code revision that produced it:
 
 ```text
 dep_... → art_... → bld_... → rev_...
 ```
-
-### Git-Backed Semantics
-
-The source workspace uses Git semantics underneath (trees, commits, diffs, content-addressing), but exposes machine-operable primitives:
-- `source.list`
-- `source.read`
-- `source.search`
-- `source.apply_changes`
-- `source.diff`
-- `source.history`
 
 ### Atomic Changesets & Optimistic Concurrency
 

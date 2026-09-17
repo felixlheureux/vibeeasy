@@ -10,6 +10,7 @@ const (
 	PrefixEnvironment = "env_"
 	PrefixSource      = "src_"
 	PrefixRevision    = "rev_"
+	PrefixPreview     = "prv_"
 	PrefixBuild       = "bld_"
 	PrefixArtifact    = "art_"
 	PrefixDeployment  = "dep_"
@@ -30,6 +31,7 @@ var validPrefixes = map[string]struct{}{
 	PrefixEnvironment: {},
 	PrefixSource:      {},
 	PrefixRevision:    {},
+	PrefixPreview:     {},
 	PrefixBuild:       {},
 	PrefixArtifact:    {},
 	PrefixDeployment:  {},
