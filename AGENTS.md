@@ -52,14 +52,45 @@ Application + infrastructure
 
 Humans remain the owners and decision-makers.
 
+VibeEasy has two first-class actor types with different primary responsibilities:
+
+```text
+AGENT
+build
+modify
+deploy
+diagnose
+operate
+verify
+recover
+
+HUMAN
+own
+configure
+approve
+inspect
+govern
+pay
+manage
+override
+```
+
+Humans use the dashboard for ownership, governance, configuration, approvals, billing, and observability.
+
 Humans:
 
 ```text
 define intent
-approve sensitive actions
-inspect outcomes
+manage workspaces and users
+inspect apps and environments
+connect integrations such as Stripe
+manage domains
+create/rotate/revoke secrets and keys
+review billing and usage
+inspect deployments and logs
+approve sensitive/destructive actions
 make judgment calls
-intervene when needed
+intervene or override when needed
 ```
 
 Agents:
@@ -924,6 +955,214 @@ If a CLI is introduced later, it must be a thin client over the same public API.
 Do not place business logic in the CLI.
 
 ---
+
+
+# Human Dashboard Contract
+
+The human dashboard is a first-class product surface.
+
+Agent-first does **not** mean dashboard-less.
+
+The dashboard exists primarily for:
+
+```text
+ownership
+governance
+configuration
+approvals
+billing
+user/workspace management
+integration setup
+secret/key management
+observability
+manual intervention
+```
+
+Expected human-facing capabilities include:
+
+```text
+Account & workspace
+- sign in
+- manage workspace
+- invite/remove users
+- manage roles/permissions
+
+Apps
+- list apps
+- inspect health/status
+- inspect environments
+- inspect current deployment
+- inspect deployment history
+- archive/delete where allowed
+
+Integrations
+- connect Stripe
+- configure domains
+- configure email
+- manage source integrations where applicable
+
+Secrets & keys
+- create
+- replace/rotate
+- revoke
+- inspect bindings
+- never re-display plaintext after creation
+
+Billing & usage
+- current spend
+- usage by app
+- invoices
+- limits/budgets
+- payment/account status
+
+Observability
+- recent deployments
+- failed operations
+- basic logs
+- errors
+- request/deployment correlation
+- health and usage
+
+Approvals / sensitive actions
+- production deployment where required
+- domain purchase
+- Stripe onboarding
+- destructive actions
+- expensive capability enablement
+```
+
+The default dashboard should be **outcome-oriented**, not provider-oriented.
+
+Good:
+
+```text
+BookingThing
+
+Online
+Production: Healthy
+
+Last deployment
+2 minutes ago · succeeded
+
+Database
+Healthy
+
+Email
+Configured
+
+Payments
+Connected
+
+Usage this month
+$3.82
+
+Recent issues
+None
+```
+
+Bad:
+
+```text
+SQS queue URL
+D1 database UUID
+Cloudflare dispatch namespace
+SES configuration set
+R2 bucket name
+```
+
+Provider internals may be visible in explicitly advanced/debug views when useful, but they are not the primary product language.
+
+## Shared Capability Rule
+
+Human and agent surfaces are different presentations of the same platform capabilities.
+
+The intended architecture is:
+
+```text
+React Dashboard
+      │
+      ▼
+REST API ───────────────┐
+                        │
+MCP Adapter ────────────┼── Application Services
+                        │
+future CLI ─────────────┘
+```
+
+The dashboard normally calls the REST API.
+
+MCP calls the same application services through its adapter.
+
+Do **not** create independent dashboard business logic.
+
+Bad:
+
+```text
+dashboard Stripe-connect logic
++
+MCP Stripe-connect logic
++
+API Stripe-connect logic
+```
+
+Good:
+
+```text
+Dashboard → REST ─┐
+                  ├── payments.ConnectAccount(...)
+MCP ──────────────┘
+```
+
+The same rule applies to:
+
+```text
+secret rotation
+domain configuration
+deployment actions
+user/workspace management
+billing limits
+integration enablement
+app lifecycle actions
+```
+
+Authorization and idempotency must be consistent regardless of the initiating surface.
+
+The dashboard is not a privileged shortcut around application services.
+
+## Human UI vs Agent Interface
+
+Optimize each surface for its principal actor.
+
+Human UI should emphasize:
+
+```text
+status
+outcomes
+history
+approvals
+configuration
+billing
+governance
+readability
+safe manual controls
+```
+
+Agent interfaces should emphasize:
+
+```text
+precise actions
+stable schemas
+structured errors
+idempotency
+machine-readable state
+operation IDs
+recovery guidance
+```
+
+Both surfaces must operate on the same underlying platform concepts.
+
+Do not create separate domain models for "dashboard behavior" and "agent behavior."
+
 
 # 16. API Design Philosophy
 
@@ -3649,6 +3888,32 @@ cross-workspace case tested where relevant
 
 ---
 
+
+# New Dashboard Feature Checklist
+
+Before considering a dashboard feature complete:
+
+```text
+uses REST API/application services rather than duplicating business logic
+uses VibeEasy concepts rather than provider internals
+authorization matches API/MCP semantics
+sensitive actions require appropriate confirmation/approval
+secret values are not re-displayed after creation unless explicitly designed
+errors preserve stable platform codes/messages
+loading/async operation state is represented clearly
+long-running actions surface operation status rather than blocking
+human-readable outcome/status is prioritized over infrastructure detail
+API integration tests cover the underlying behavior
+UI tests focus on important interaction/state behavior, not duplicating backend tests
+```
+
+Ask:
+
+> Is this merely another presentation of an existing platform capability?
+
+If yes, extend the existing service/API path instead of creating new business logic in the dashboard.
+
+
 # 121. New MCP Tool Checklist
 
 Before considering a new MCP tool complete:
@@ -4469,6 +4734,10 @@ create a second implementation of the same business rule for convenience
 
 duplicate behavior across HTTP and MCP adapters instead of sharing application services
 
+implement business rules directly in the dashboard that differ from API/MCP behavior
+
+create separate dashboard-only domain semantics for an existing platform capability
+
 duplicate canonical mappings/registries that must remain synchronized
 
 create parallel code paths without a migration/removal plan
@@ -4540,3 +4809,7 @@ And for the implementation itself:
 And:
 
 > Agent-first must never become human-hostile. Keep one source of truth, one obvious code path, and the smallest conceptual surface area that preserves correctness.
+
+And:
+
+> Agents are the primary operational actors; humans are first-class owners and governors. Dashboard, REST, MCP, and any future CLI are different presentations of the same platform capabilities, not separate implementations of them.
