@@ -11,6 +11,7 @@ import (
 	"github.com/vibeeasy/platform/internal/operations"
 	"github.com/vibeeasy/platform/internal/platform/identity"
 	"github.com/vibeeasy/platform/internal/providers/cloudflare"
+	"github.com/vibeeasy/platform/internal/source"
 )
 
 // Server coordinates MCP tools and connects to domain services.
@@ -18,6 +19,7 @@ type Server struct {
 	mcpServer *mcp.Server
 	db        *bun.DB
 	appsSvc   *apps.Service
+	sourceSvc *source.Service
 	artSvc    *artifacts.Service
 	depSvc    *deployments.Service
 	opsSvc    *operations.Service
@@ -29,6 +31,7 @@ type Server struct {
 type Config struct {
 	DB          *bun.DB
 	Apps        *apps.Service
+	Source      *source.Service
 	Artifacts   *artifacts.Service
 	Deployments *deployments.Service
 	Operations  *operations.Service
@@ -61,6 +64,7 @@ func NewServer(cfg Config) *Server {
 		mcpServer: mcpSrv,
 		db:        cfg.DB,
 		appsSvc:   cfg.Apps,
+		sourceSvc: cfg.Source,
 		artSvc:    cfg.Artifacts,
 		depSvc:    cfg.Deployments,
 		opsSvc:    cfg.Operations,
@@ -69,6 +73,7 @@ func NewServer(cfg Config) *Server {
 	}
 
 	s.registerAppTools()
+	s.registerSourceTools()
 	s.registerArtifactTools()
 	s.registerDeployTools()
 	s.registerOperationTools()

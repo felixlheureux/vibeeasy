@@ -78,7 +78,7 @@ func TestContract_OpenAPIResponseParity(t *testing.T) {
 			Header:  resp.Headers,
 			Body:    io.NopCloser(bytes.NewReader(resp.Body)),
 			Options: &openapi3filter.Options{
-				IncludeFullRequestValidation: false,
+				IncludeResponseStatus: true,
 			},
 		}
 
@@ -198,6 +198,7 @@ func createValidTarGzBundle(t *testing.T) []byte {
 
 	manifestContent := []byte(`{
 		"manifest_version": 1,
+		"runtime": "cloudflare-worker",
 		"entrypoint": "worker/index.js",
 		"assets": { "directory": "assets" }
 	}`)

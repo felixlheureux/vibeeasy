@@ -96,9 +96,10 @@ func TestAcceptance_Scenario4_MidDeploymentWorkerCrashAndResumption(t *testing.T
 	// Step 1: validate_artifact
 	_ = opsStore.CheckpointStep(ctx, opUUID, operations.PhaseValidateArtifact, operations.StatusSucceeded, operations.PhaseValidateArtifact, operations.StatusRunning, "crashed-worker-1", 1, nil, nil, nil)
 	// Step 2: ensure_database (outputs d1_database_id)
-	d1DBID := "d1_fake_crash_recovery_db"
+	d1DBID := "d1_crash_test_123"
 	_ = opsStore.CheckpointStep(ctx, opUUID, operations.PhaseEnsureDatabase, operations.StatusSucceeded, operations.PhaseEnsureDatabase, operations.StatusRunning, "crashed-worker-1", 1, nil, map[string]any{
 		"d1_database_id": d1DBID,
+		"database_id":    d1DBID,
 	}, nil)
 	// Step 3: migrate
 	_ = opsStore.CheckpointStep(ctx, opUUID, operations.PhaseMigrate, operations.StatusSucceeded, operations.PhaseMigrate, operations.StatusRunning, "crashed-worker-1", 1, nil, map[string]any{

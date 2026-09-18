@@ -24,6 +24,7 @@ import (
 	"github.com/vibeeasy/platform/internal/platform/identity"
 	"github.com/vibeeasy/platform/internal/platform/queue"
 	"github.com/vibeeasy/platform/internal/providers/cloudflare"
+	"github.com/vibeeasy/platform/internal/source"
 	"github.com/vibeeasy/platform/internal/worker"
 )
 
@@ -33,12 +34,14 @@ type App struct {
 	DBURL           string
 	Server          *httptest.Server
 	Apps            *apps.Service
+	Source          *source.Service
 	Artifacts       *artifacts.Service
 	Deployments     *deployments.Service
 	Operations      *operations.Service
 	Cloudflare      *cloudflare.FakeClient
 	Storage         artifacts.Storage
 	StorageDir      string
+	SourceStorageDir string
 	Queue           *queue.DevQueue
 	Worker          *worker.Engine
 	WorkflowEngine  *deployments.WorkflowEngine
@@ -66,7 +69,7 @@ func NewApp(ctx context.Context, harness *PostgresHarness) (*App, error) {
 		return nil, fmt.Errorf("seed dev data: %w", err)
 	}
 
-	// 3. Artifact storage in temp dir
+	// 3. Artifact and Source storage in temp dirs
 	storageDir, err := os.MkdirTemp("", "testapp-artifacts-*")
 	if err != nil {
 		dbCleanup()
@@ -79,6 +82,20 @@ func NewApp(ctx context.Context, harness *PostgresHarness) (*App, error) {
 		return nil, fmt.Errorf("initialize artifact storage: %w", err)
 	}
 
+	sourceStorageDir, err := os.MkdirTemp("", "testapp-source-*")
+	if err != nil {
+		_ = os.RemoveAll(storageDir)
+		dbCleanup()
+		return nil, fmt.Errorf("create source storage dir: %w", err)
+	}
+	sourceStorage, err := source.NewLocalStorage(sourceStorageDir)
+	if err != nil {
+		_ = os.RemoveAll(sourceStorageDir)
+		_ = os.RemoveAll(storageDir)
+		dbCleanup()
+		return nil, fmt.Errorf("initialize source storage: %w", err)
+	}
+
 	// 4. Platform primitives
 	clk := clock.NewMock(time.Now().UTC())
 	cfFake := cloudflare.NewFakeClient()
@@ -87,6 +104,7 @@ func NewApp(ctx context.Context, harness *PostgresHarness) (*App, error) {
 
 	// 5. Centralized bootstrap
 	services := bootstrap.NewServices(db, storage, clk)
+	services.Source.SetStorage(sourceStorage)
 	srv := bootstrap.NewAPIServer(services, bootstrap.APIConfig{
 		Port:       0,
 		IsDev:      true,
@@ -108,23 +126,25 @@ func NewApp(ctx context.Context, harness *PostgresHarness) (*App, error) {
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 
 	app := &App{
-		DB:             db,
-		DBURL:          dbURL,
-		Server:         ts,
-		Apps:           services.Apps,
-		Artifacts:      services.Artifacts,
-		Deployments:    services.Deployments,
-		Operations:     services.Operations,
-		Cloudflare:     cfFake,
-		Storage:        storage,
-		StorageDir:     storageDir,
-		Queue:          devQueue,
-		Worker:         workerEngine,
-		WorkflowEngine: wfEngine,
-		Clock:          clk,
-		workerCtx:      workerCtx,
-		workerCancel:   workerCancel,
-		dbCleanup:      dbCleanup,
+		DB:               db,
+		DBURL:            dbURL,
+		Server:           ts,
+		Apps:             services.Apps,
+		Source:           services.Source,
+		Artifacts:        services.Artifacts,
+		Deployments:      services.Deployments,
+		Operations:       services.Operations,
+		Cloudflare:       cfFake,
+		Storage:          storage,
+		StorageDir:       storageDir,
+		SourceStorageDir: sourceStorageDir,
+		Queue:            devQueue,
+		Worker:           workerEngine,
+		WorkflowEngine:   wfEngine,
+		Clock:            clk,
+		workerCtx:        workerCtx,
+		workerCancel:     workerCancel,
+		dbCleanup:        dbCleanup,
 	}
 
 	// Start background worker engine
@@ -173,9 +193,12 @@ func (a *App) Drain() {
 		a.dbCleanup()
 	}
 
-	// 4. Cleanup artifacts temp dir
+	// 4. Cleanup artifacts and source temp dirs
 	if a.StorageDir != "" {
 		_ = os.RemoveAll(a.StorageDir)
+	}
+	if a.SourceStorageDir != "" {
+		_ = os.RemoveAll(a.SourceStorageDir)
 	}
 }
 

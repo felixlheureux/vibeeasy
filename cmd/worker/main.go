@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/vibeeasy/platform/internal/artifacts"
 	"github.com/vibeeasy/platform/internal/bootstrap"
@@ -57,15 +58,15 @@ func main() {
 	devQueue := queue.NewDevQueue(db, "worker-main")
 
 	engine, _ := bootstrap.NewWorkerEngine(bootstrap.WorkerConfig{
-		DB:          db,
-		Queue:       devQueue,
-		Services:    services,
-		Cloudflare:  cfClient,
-		Storage:     storage,
+		DB:         db,
+		Queue:      devQueue,
+		Services:   services,
+		Cloudflare: cfClient,
+		Storage:    storage,
 		ProbeClient: &http.Client{
 			Timeout: 5 * time.Second,
 		},
-		Logger:      logger,
+		Logger: logger,
 	})
 
 	if err := engine.Start(ctx); err != nil {

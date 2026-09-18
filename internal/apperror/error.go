@@ -91,6 +91,10 @@ func NotFound(resource string, id string) *Error {
 		code = CodeSecretNotFound
 	case "domain":
 		code = CodeDomainNotFound
+	case "source_workspace":
+		code = CodeSourceWorkspaceNotFound
+	case "source_revision":
+		code = CodeSourceRevisionNotFound
 	default:
 		code = Code("RESOURCE_NOT_FOUND")
 	}
@@ -118,6 +122,10 @@ func NextActions(code Code) []string {
 		return []string{"artifacts.get"}
 	case CodeMigrationFailed, CodeDeploymentFailed, CodeHealthCheckFailed:
 		return []string{"operations.get"}
+	case CodeSourceRevisionConflict:
+		return []string{"source.history", "source.read", "source.diff"}
+	case CodeSourceWorkspaceNotFound, CodeSourceRevisionNotFound:
+		return []string{"source.history"}
 	default:
 		return nil
 	}

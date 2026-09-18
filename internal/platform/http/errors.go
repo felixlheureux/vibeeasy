@@ -130,7 +130,9 @@ func mapAppError(code apperror.Code) (int, string, []string) {
 		apperror.CodeOperationNotFound,
 		apperror.CodeDeploymentNotFound,
 		apperror.CodeSecretNotFound,
-		apperror.CodeDomainNotFound:
+		apperror.CodeDomainNotFound,
+		apperror.CodeSourceWorkspaceNotFound,
+		apperror.CodeSourceRevisionNotFound:
 		return http.StatusNotFound, "not_found_error", nextActions
 
 	// 409 Conflict
@@ -139,7 +141,8 @@ func mapAppError(code apperror.Code) (int, string, []string) {
 		apperror.CodeIdempotencyConflict,
 		apperror.CodeWorkspaceSlugAlreadyExists,
 		apperror.CodeAppSlugAlreadyExists,
-		apperror.CodeEnvironmentAlreadyExists:
+		apperror.CodeEnvironmentAlreadyExists,
+		apperror.CodeSourceRevisionConflict:
 		return http.StatusConflict, "conflict_error", nextActions
 
 	// 422 Unprocessable Entity
@@ -147,7 +150,8 @@ func mapAppError(code apperror.Code) (int, string, []string) {
 		apperror.CodeArtifactInvalid,
 		apperror.CodeInvalidState,
 		apperror.CodeInvalidID,
-		apperror.CodeArtifactNotReady:
+		apperror.CodeArtifactNotReady,
+		apperror.CodeIdempotencyPayloadMismatch:
 		return http.StatusUnprocessableEntity, "invalid_request_error", nextActions
 
 	// 401 Unauthorized

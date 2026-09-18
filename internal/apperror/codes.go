@@ -13,8 +13,11 @@ const (
 	CodeDeploymentNotFound     Code = "DEPLOYMENT_NOT_FOUND"
 	CodeSecretNotFound         Code = "SECRET_NOT_FOUND"
 	CodeDomainNotFound         Code = "DOMAIN_NOT_FOUND"
+	CodeSourceWorkspaceNotFound Code = "SOURCE_WORKSPACE_NOT_FOUND"
+	CodeSourceRevisionNotFound  Code = "SOURCE_REVISION_NOT_FOUND"
 
 	// State and operational conflicts
+	CodeSourceRevisionConflict Code = "SOURCE_REVISION_CONFLICT"
 	CodeEnvironmentBusy        Code = "ENVIRONMENT_BUSY"
 	CodeInvalidState           Code = "INVALID_STATE"
 	CodeArtifactNotReady       Code = "ARTIFACT_NOT_READY"
@@ -27,6 +30,7 @@ const (
 	CodeDomainNotVerified      Code = "DOMAIN_NOT_VERIFIED"
 	CodeDomainUnavailable      Code = "DOMAIN_UNAVAILABLE"
 	CodeIdempotencyConflict    Code = "IDEMPOTENCY_CONFLICT"
+	CodeIdempotencyPayloadMismatch Code = "IDEMPOTENCY_PAYLOAD_MISMATCH"
 	CodeWorkspaceSlugAlreadyExists Code = "WORKSPACE_SLUG_ALREADY_EXISTS"
 	CodeAppSlugAlreadyExists       Code = "APP_SLUG_ALREADY_EXISTS"
 	CodeEnvironmentAlreadyExists   Code = "ENVIRONMENT_ALREADY_EXISTS"

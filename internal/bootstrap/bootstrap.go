@@ -18,12 +18,14 @@ import (
 	"github.com/vibeeasy/platform/internal/platform/identity"
 	"github.com/vibeeasy/platform/internal/platform/queue"
 	"github.com/vibeeasy/platform/internal/providers/cloudflare"
+	"github.com/vibeeasy/platform/internal/source"
 	"github.com/vibeeasy/platform/internal/worker"
 )
 
 // Services encapsulates the shared business services of the VibeEasy platform.
 type Services struct {
 	Apps        *apps.Service
+	Source      *source.Service
 	Artifacts   *artifacts.Service
 	Operations  *operations.Service
 	Deployments *deployments.Service
@@ -37,6 +39,7 @@ func NewServices(db *bun.DB, storage artifacts.Storage, clk clock.Clock) *Servic
 	}
 
 	appsSvc := apps.NewService(db)
+	sourceSvc := source.NewService(db, nil, appsSvc, nil)
 	artSvc := artifacts.NewService(db, storage, clk)
 	opsStore := operations.NewStore(db)
 	opsSvc := operations.NewService(db, opsStore)
@@ -44,6 +47,7 @@ func NewServices(db *bun.DB, storage artifacts.Storage, clk clock.Clock) *Servic
 
 	return &Services{
 		Apps:        appsSvc,
+		Source:      sourceSvc,
 		Artifacts:   artSvc,
 		Operations:  opsSvc,
 		Deployments: depSvc,
@@ -71,6 +75,7 @@ func NewAPIServer(services *Services, cfg APIConfig) *platformHTTP.Server {
 	v1 := srv.V1Group()
 
 	apps.NewHandler(services.Apps).RegisterRoutes(v1)
+	source.NewHandler(services.Source).RegisterRoutes(v1)
 	artifacts.NewHandler(services.Artifacts).RegisterRoutes(v1)
 	deployments.NewHandler(services.Deployments).RegisterRoutes(v1)
 	operations.NewHandler(services.Operations).RegisterRoutes(v1)
@@ -122,6 +127,7 @@ func NewMCPServer(db *bun.DB, services *Services, cf cloudflare.Client, actor *i
 	return mcpPlatform.NewServer(mcpPlatform.Config{
 		DB:          db,
 		Apps:        services.Apps,
+		Source:      services.Source,
 		Artifacts:   services.Artifacts,
 		Deployments: services.Deployments,
 		Operations:  services.Operations,

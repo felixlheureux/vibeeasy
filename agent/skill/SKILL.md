@@ -28,6 +28,12 @@ VibeEasy exposes machine-operable primitives via MCP stdio tools.
 | `apps.create` | Creates a new application and its default sandbox environment | `name` (required), `idempotency_key` (required), `slug` (optional) |
 | `apps.inspect` | Inspects an application configuration and its default environments | `app_id` (required, prefixed `app_...`) |
 | `apps.health` | Inspects application and environment runtime health decoupled from in-flight deployment attempts | `app_id` (required), `environment_id` (required) |
+| `source.list` | List all files in an immutable source revision | `app_id` (required), `revision_id` (optional), `prefix` (optional) |
+| `source.read` | Read the exact content of a file at an immutable source revision | `app_id` (required), `path` (required), `revision_id` (optional) |
+| `source.search` | Search file contents within an immutable source revision | `app_id` (required), `query` (required), `revision_id` (optional), `path_prefix` (optional) |
+| `source.apply_changes` | Atomically apply a multi-file changeset to create a new immutable revision without executing compute or preview | `app_id` (required), `idempotency_key` (required), `message` (required), `operations` (required), `base_revision_id` (optional) |
+| `source.diff` | Calculate structural diff between two immutable revisions | `app_id` (required), `to_revision_id` (required), `from_revision_id` (optional) |
+| `source.history` | Retrieve revision history for an application source workspace | `app_id` (required), `limit` (optional) |
 | `artifacts.upload` | Uploads, validates, and stores a content-addressed application artifact bundle | `app_id` (required), `idempotency_key` (required), `archive_base64` or `file_path` |
 | `sandbox.deploy` | Triggers an asynchronous sandbox deployment of an artifact bundle | `environment_id` (required), `artifact_id` (required), `idempotency_key` (required) |
 | `operations.get` | Inspects the active phase, execution status, and step checkpoints of an operation | `operation_id` (required, prefixed `op_...`) |

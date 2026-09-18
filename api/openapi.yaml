@@ -675,6 +675,7 @@ components:
           example: Field 'name' is required
         param:
           type: string
+          nullable: true
           example: name
         request_id:
           type: string
@@ -684,6 +685,7 @@ components:
           example: false
         details:
           type: object
+          nullable: true
         next_actions:
           type: array
           items:
