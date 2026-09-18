@@ -38,17 +38,25 @@ func (h *Handler) Create(c *echo.Context) error {
 		return err
 	}
 
+	cmd.IdempotencyKey = c.Request().Header.Get("Idempotency-Key")
+
 	actor, err := identity.ActorFromContext(c.Request().Context())
 	if err != nil {
 		return err
 	}
 
-	app, _, err := h.svc.Create(c.Request().Context(), actor, cmd)
+	app, env, err := h.svc.Create(c.Request().Context(), actor, cmd)
 	if err != nil {
 		return err
 	}
 
-	return c.JSON(http.StatusCreated, app.ToResponse())
+	appResp := app.ToResponse()
+	if env != nil {
+		envResp := env.ToResponse()
+		appResp.DefaultEnvironment = &envResp
+	}
+
+	return c.JSON(http.StatusCreated, appResp)
 }
 
 // List handles GET /v1/apps.

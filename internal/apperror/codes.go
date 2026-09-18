@@ -7,6 +7,7 @@ const (
 	// Resource errors
 	CodeAppNotFound            Code = "APP_NOT_FOUND"
 	CodeWorkspaceNotFound      Code = "WORKSPACE_NOT_FOUND"
+	CodeEnvironmentNotFound    Code = "ENVIRONMENT_NOT_FOUND"
 	CodeArtifactNotFound       Code = "ARTIFACT_NOT_FOUND"
 	CodeOperationNotFound      Code = "OPERATION_NOT_FOUND"
 	CodeDeploymentNotFound     Code = "DEPLOYMENT_NOT_FOUND"

@@ -2,7 +2,6 @@ package cloudflare
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	cf "github.com/cloudflare/cloudflare-go/v4"
@@ -12,7 +11,7 @@ import (
 
 // EnsureDatabase provisions or retrieves a tenant's D1 database for the given app and environment.
 func (c *SDKClient) EnsureDatabase(ctx context.Context, appID uuid.UUID, envName string) (string, error) {
-	dbName := fmt.Sprintf("d1_vibeeasy_%s_%s", appID.String()[:8], envName)
+	dbName := DatabaseName(appID, envName)
 
 	// List databases to check if it already exists
 	list, err := c.client.D1.Database.List(ctx, d1.DatabaseListParams{

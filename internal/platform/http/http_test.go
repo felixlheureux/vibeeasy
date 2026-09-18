@@ -43,10 +43,10 @@ func setupTestServer(t *testing.T) (*platformHTTP.Server, *bun.DB, uuid.UUID, st
 	wspUUID := identity.DevWorkspaceUUID
 	wspPrefixed := identity.DevWorkspaceID
 
-	_, _ = db.ExecContext(ctx, "DELETE FROM workspaces WHERE id = ?", wspUUID)
-	_, err = db.ExecContext(ctx, "INSERT INTO workspaces (id, name, slug) VALUES (?, 'DevWsp', ?)", wspUUID, "wsp-"+wspUUID.String()[:8])
+	// Ensure workspace exists without deleting developer's existing data
+	_, err = db.ExecContext(ctx, "INSERT INTO workspaces (id, name, slug) VALUES (?, 'DevWsp', ?) ON CONFLICT (id) DO NOTHING", wspUUID, "wsp-"+wspUUID.String()[:8])
 	if err != nil {
-		t.Fatalf("insert workspace: %v", err)
+		t.Fatalf("ensure workspace: %v", err)
 	}
 
 	server := platformHTTP.NewServer(platformHTTP.Config{
@@ -163,8 +163,12 @@ func TestHTTP_ValidationFormatting(t *testing.T) {
 func TestHTTP_AppsAndCursorPagination(t *testing.T) {
 	server, db, wspUUID, _ := setupTestServer(t)
 	defer db.Close()
+
+	var createdAppUUIDs []uuid.UUID
 	defer func() {
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM workspaces WHERE id = ?", wspUUID)
+		for _, aid := range createdAppUUIDs {
+			_, _ = db.ExecContext(context.Background(), "DELETE FROM apps WHERE id = ?", aid)
+		}
 	}()
 
 	appsSvc := apps.NewService(db)
@@ -188,6 +192,7 @@ func TestHTTP_AppsAndCursorPagination(t *testing.T) {
 		if err != nil {
 			t.Fatalf("failed to create app: %v", err)
 		}
+		createdAppUUIDs = append(createdAppUUIDs, app.ID)
 		createdIDs = append(createdIDs, id.Format(id.PrefixApp, app.ID))
 	}
 
@@ -237,8 +242,12 @@ func TestHTTP_AppsAndCursorPagination(t *testing.T) {
 func TestHTTP_IdempotentDeploy(t *testing.T) {
 	server, db, wspUUID, _ := setupTestServer(t)
 	defer db.Close()
+
+	var createdAppID uuid.UUID
 	defer func() {
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM workspaces WHERE id = ?", wspUUID)
+		if createdAppID != uuid.Nil {
+			_, _ = db.ExecContext(context.Background(), "DELETE FROM apps WHERE id = ?", createdAppID)
+		}
 	}()
 
 	ctx := context.Background()
@@ -256,6 +265,7 @@ func TestHTTP_IdempotentDeploy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create app: %v", err)
 	}
+	createdAppID = app.ID
 
 	// Insert mock ready artifact
 	artID := uuid.New()
@@ -295,11 +305,13 @@ func TestHTTP_IdempotentDeploy(t *testing.T) {
 		"artifact_id": artPrefixed,
 	})
 
+	key := "k-deploy-" + uuid.New().String()[:8]
+
 	// First request with Idempotency-Key
 	req := httptest.NewRequest(http.MethodPost, "/v1/environments/"+envPrefixed+"/deploy", bytes.NewReader(deployPayload))
 	req.Header.Set("Authorization", "Bearer dev-admin-token")
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Idempotency-Key", "k-deploy-1")
+	req.Header.Set("Idempotency-Key", key)
 	rec := httptest.NewRecorder()
 	server.Echo.ServeHTTP(rec, req)
 
@@ -319,7 +331,7 @@ func TestHTTP_IdempotentDeploy(t *testing.T) {
 	req2 := httptest.NewRequest(http.MethodPost, "/v1/environments/"+envPrefixed+"/deploy", bytes.NewReader(deployPayload))
 	req2.Header.Set("Authorization", "Bearer dev-admin-token")
 	req2.Header.Set("Content-Type", "application/json")
-	req2.Header.Set("Idempotency-Key", "k-deploy-1")
+	req2.Header.Set("Idempotency-Key", key)
 	rec2 := httptest.NewRecorder()
 	server.Echo.ServeHTTP(rec2, req2)
 

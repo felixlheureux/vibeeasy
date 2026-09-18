@@ -135,6 +135,10 @@ const app = new Hono()
 export default app;
 ```
 
+> [!NOTE]
+> **Post-Deployment Health Check Probe:**
+> Immediately following script deployment, the VibeEasy engine probes the deployed worker URL with an HTTP GET request (sending `User-Agent: VibeEasy-HealthProbe/1.0`). Applications must return an HTTP 2xx status code within the timeout window to confirm cold-start and runtime readiness. If health checking fails, the deployment operation enters a failure state and rollback procedures engage.
+
 ### Client Typed Consumer (`src/api.ts` & `src/routes/index.tsx`)
 ```typescript
 // src/api.ts
@@ -176,6 +180,22 @@ export default defineConfig({
 ```
 
 During deployment, the VibeEasy deployment engine translates these logical bindings into concrete Cloudflare Workers bindings (`c.env.DB`, `c.env.STORAGE`).
+
+### Database Identity and Growth Path
+
+Database configuration distinguishes three concepts:
+
+| Concept | Meaning |
+|---|---|
+| Logical resource (`primary_database`) | Stable application requirement managed by VibeEasy |
+| Engine (`sqlite`, future `postgres`) | SQL, schema, transaction, and migration semantics visible to the agent |
+| Provider (D1, future managed PostgreSQL host) | Physical infrastructure and credentials managed by VibeEasy |
+
+Standard v1 supports D1/SQLite. The existing `type: 'd1'` configuration remains the v1 format; this distinction does not introduce a new configuration schema or claim PostgreSQL support today.
+
+Keep database initialization and schema in `src/db/`, queries in explicit server-side service modules, and engine-specific SQL in `migrations/`. Avoid scattering `env.DB.prepare(...)` throughout routes. Keep the client API independent of the database provider without inventing a universal query framework.
+
+Managed PostgreSQL is a future growth path for applications whose requirements justify it. The agent must know the engine while provider identities and credentials remain hidden. Moving from SQLite to PostgreSQL may require schema/query changes, data conversion, validation, and a controlled cutover; it is not a configuration-only switch. Preview and checks must use the chosen engine's semantics when that support is implemented. Code rollback does not reverse data migration or reconcile writes made after cutover.
 
 ---
 

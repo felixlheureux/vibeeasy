@@ -143,6 +143,27 @@ func TestAuthorization_WorkspaceAccess(t *testing.T) {
 			t.Errorf("expected system actor to access any workspace, got: %v", err)
 		}
 	})
+
+	t.Run("access foreign child resource masks as child resource not found", func(t *testing.T) {
+		err := AuthorizeResourceAccess(tenantActor, "wsp_foreign", "app", "app_456")
+		if err == nil {
+			t.Fatal("expected error, got nil")
+		}
+		var appErr *apperror.Error
+		if !errors.As(err, &appErr) {
+			t.Fatalf("expected apperror.Error, got %T", err)
+		}
+		if appErr.Code != apperror.CodeAppNotFound {
+			t.Errorf("expected CodeAppNotFound, got: %v", appErr.Code)
+		}
+		if appErr.Message != "app 'app_456' not found" {
+			t.Errorf("expected app 'app_456' not found, got: %s", appErr.Message)
+		}
+		// Confirm foreign workspace ID is NOT leaked in message or details
+		if appErr.Details["resource"] != "app" || appErr.Details["id"] != "app_456" {
+			t.Errorf("unexpected details: %v", appErr.Details)
+		}
+	})
 }
 
 func TestAuthorization_Roles(t *testing.T) {

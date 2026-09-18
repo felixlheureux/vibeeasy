@@ -25,17 +25,16 @@ VibeEasy exposes machine-operable primitives via MCP stdio tools.
 
 | MCP Tool | Description | Key Parameters |
 |---|---|---|
-| `apps.create` | Creates a new application | `name` (string), `slug` (alphanumeric hyphenated) |
-| `apps.inspect` | Retrieves application and its environments | `app_id` (prefixed `app_...`) |
-| `apps.health` | Checks platform connectivity | None |
-| `artifacts.create` | Uploads and registers an artifact bundle | `app_id`, `archive_base64` (tar.gz) |
-| `artifacts.finalize` | Finalizes uploaded artifact to ready state | `artifact_id` (prefixed `art_...`) |
-| `sandbox.deploy` | Deploys a ready artifact to sandbox | `environment_id` (`env_...`), `artifact_id` (`art_...`), `idempotency_key` (required) |
-| `operations.get` | Polls progress and checkpoints of an operation | `operation_id` (`op_...`) |
-| `logs.search` | Queries scoped runtime logs for diagnosis | `app_id` (required), `environment`, `level`, `query`, `limit` |
+| `apps.create` | Creates a new application and its default sandbox environment | `name` (required), `idempotency_key` (required), `slug` (optional) |
+| `apps.inspect` | Inspects an application configuration and its default environments | `app_id` (required, prefixed `app_...`) |
+| `apps.health` | Inspects application and environment runtime health decoupled from in-flight deployment attempts | `app_id` (required), `environment_id` (required) |
+| `artifacts.upload` | Uploads, validates, and stores a content-addressed application artifact bundle | `app_id` (required), `idempotency_key` (required), `archive_base64` or `file_path` |
+| `sandbox.deploy` | Triggers an asynchronous sandbox deployment of an artifact bundle | `environment_id` (required), `artifact_id` (required), `idempotency_key` (required) |
+| `operations.get` | Inspects the active phase, execution status, and step checkpoints of an operation | `operation_id` (required, prefixed `op_...`) |
+| `logs.search` | Queries scoped runtime execution logs emitted by deployed applications | `app_id` (required), `environment_id` (optional), `level` (optional), `query` (optional), `limit` (optional) |
 
 ### Invariant: Idempotency Keys on Mutations
-All mutating actions (e.g. `sandbox.deploy`) strictly require a unique `idempotency_key` (e.g. `idem-deploy-<uuid>`):
+All mutating actions (e.g. `sandbox.deploy`, `apps.create`, `artifacts.upload`) strictly require a unique `idempotency_key` (e.g. `idem-deploy-<uuid>`):
 - Replaying the same key with identical parameters returns the existing operation without re-executing.
 - If a deployment is already in progress, the matching idempotency key resolves to the original operation rather than returning an `ENVIRONMENT_BUSY` conflict.
 
@@ -49,7 +48,8 @@ Before deploying, ensure the app and target sandbox environment exist:
 // Call apps.create
 {
   "name": "My Application",
-  "slug": "my-app"
+  "slug": "my-app",
+  "idempotency_key": "idem-create-app-123"
 }
 // Returns { "id": "app_01...", "environments": [{ "id": "env_01...", "name": "sandbox" }] }
 ```
@@ -90,7 +90,14 @@ tar -czf artifact.tar.gz -C dist manifest.json worker assets migrations
 ```
 
 ### Step 3: Deploy to Sandbox
-1. Call `artifacts.create` with the base64-encoded `.tar.gz` data.
+1. Call `artifacts.upload` with the base64-encoded `.tar.gz` data or local `file_path`:
+```json
+{
+  "app_id": "app_01...",
+  "archive_base64": "<base64_encoded_tar_gz>",
+  "idempotency_key": "idem-upload-123"
+}
+```
 2. Call `sandbox.deploy`:
 ```json
 {

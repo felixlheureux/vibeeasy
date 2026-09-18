@@ -11,9 +11,13 @@ import (
 
 // Probe performs HTTP health checks against a deployed sandbox URL.
 func Probe(ctx context.Context, targetURL string, httpClient *http.Client, maxAttempts int) error {
+	timeout := 5 * time.Second
+	if httpClient != nil && httpClient.Timeout > 0 {
+		timeout = httpClient.Timeout
+	}
 	if httpClient == nil {
 		httpClient = &http.Client{
-			Timeout: 5 * time.Second,
+			Timeout: timeout,
 		}
 	}
 
@@ -25,13 +29,16 @@ func Probe(ctx context.Context, targetURL string, httpClient *http.Client, maxAt
 	var lastStatus int
 
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
+		attemptCtx, attemptCancel := context.WithTimeout(ctx, timeout)
+		req, err := http.NewRequestWithContext(attemptCtx, http.MethodGet, targetURL, nil)
 		if err != nil {
+			attemptCancel()
 			return apperror.New(apperror.CodeHealthCheckFailed, fmt.Sprintf("invalid health check URL %q: %v", targetURL, err))
 		}
 		req.Header.Set("User-Agent", "VibeEasy-HealthProbe/1.0")
 
 		resp, err := httpClient.Do(req)
+		attemptCancel()
 		if err == nil {
 			_ = resp.Body.Close()
 			if resp.StatusCode >= 200 && resp.StatusCode < 300 {

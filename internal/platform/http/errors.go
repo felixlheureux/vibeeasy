@@ -119,60 +119,60 @@ func CentralizedHTTPErrorHandler(c *echo.Context, err error) {
 
 // mapAppError maps application error codes to HTTP status, error category type, and next actions.
 func mapAppError(code apperror.Code) (int, string, []string) {
+	nextActions := apperror.NextActions(code)
+
 	switch code {
 	// 404 Not Found
 	case apperror.CodeAppNotFound,
 		apperror.CodeWorkspaceNotFound,
+		apperror.CodeEnvironmentNotFound,
 		apperror.CodeArtifactNotFound,
 		apperror.CodeOperationNotFound,
 		apperror.CodeDeploymentNotFound,
 		apperror.CodeSecretNotFound,
 		apperror.CodeDomainNotFound:
-		return http.StatusNotFound, "not_found_error", nil
+		return http.StatusNotFound, "not_found_error", nextActions
 
 	// 409 Conflict
-	case apperror.CodeEnvironmentBusy:
-		return http.StatusConflict, "conflict_error", []string{"operations.get"}
-	case apperror.CodeDeploymentAlreadyActive:
-		return http.StatusConflict, "conflict_error", []string{"deployments.get"}
-	case apperror.CodeIdempotencyConflict,
+	case apperror.CodeEnvironmentBusy,
+		apperror.CodeDeploymentAlreadyActive,
+		apperror.CodeIdempotencyConflict,
 		apperror.CodeWorkspaceSlugAlreadyExists,
 		apperror.CodeAppSlugAlreadyExists,
 		apperror.CodeEnvironmentAlreadyExists:
-		return http.StatusConflict, "conflict_error", nil
+		return http.StatusConflict, "conflict_error", nextActions
 
 	// 422 Unprocessable Entity
 	case apperror.CodeValidationFailed,
 		apperror.CodeArtifactInvalid,
 		apperror.CodeInvalidState,
-		apperror.CodeInvalidID:
-		return http.StatusUnprocessableEntity, "invalid_request_error", nil
-	case apperror.CodeArtifactNotReady:
-		return http.StatusUnprocessableEntity, "invalid_request_error", []string{"artifacts.get"}
+		apperror.CodeInvalidID,
+		apperror.CodeArtifactNotReady:
+		return http.StatusUnprocessableEntity, "invalid_request_error", nextActions
 
 	// 401 Unauthorized
 	case apperror.CodeUnauthorized:
-		return http.StatusUnauthorized, "authentication_error", nil
+		return http.StatusUnauthorized, "authentication_error", nextActions
 
 	// 403 Forbidden
 	case apperror.CodeForbidden:
-		return http.StatusForbidden, "authorization_error", nil
+		return http.StatusForbidden, "authorization_error", nextActions
 
 	// 429 Rate Limited
 	case apperror.CodeProviderRateLimited:
-		return http.StatusTooManyRequests, "rate_limit_error", nil
+		return http.StatusTooManyRequests, "rate_limit_error", nextActions
 
 	// 503 Provider Unavailable
 	case apperror.CodeProviderUnavailable:
-		return http.StatusServiceUnavailable, "provider_error", nil
+		return http.StatusServiceUnavailable, "provider_error", nextActions
 
 	// 500 / 502 Workflow / Migration failure
 	case apperror.CodeMigrationFailed,
 		apperror.CodeDeploymentFailed,
 		apperror.CodeHealthCheckFailed:
-		return http.StatusBadGateway, "provider_error", []string{"operations.get"}
+		return http.StatusBadGateway, "provider_error", nextActions
 
 	default:
-		return http.StatusInternalServerError, "api_error", nil
+		return http.StatusInternalServerError, "api_error", nextActions
 	}
 }

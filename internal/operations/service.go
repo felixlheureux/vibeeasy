@@ -42,7 +42,9 @@ func (s *Service) Get(ctx context.Context, actor identity.Actor, opID uuid.UUID)
 		return nil, database.Normalize(fmt.Errorf("get operation: %w", err))
 	}
 
-	if err := identity.AuthorizeWorkspaceAccess(actor, id.Format(id.PrefixWorkspace, op.WorkspaceID)); err != nil {
+	wspPrefixed := id.Format(id.PrefixWorkspace, op.WorkspaceID)
+	opPrefixed := id.Format(id.PrefixOperation, opID)
+	if err := identity.AuthorizeResourceAccess(actor, wspPrefixed, "operation", opPrefixed); err != nil {
 		return nil, err
 	}
 

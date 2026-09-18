@@ -248,7 +248,7 @@ A PostgreSQL-backed development queue provides local cross-process delivery.
 
 Operations own long-running workflow state.
 
-Workflows are explicit Go code.
+Durable multi-step operations are implemented as explicit Go workflows. Simple asynchronous work should remain simple.
 
 Workers execute operations only while holding a valid fenced lease.
 
@@ -260,7 +260,7 @@ An app's editable source workspace is distinct from builds, artifacts, previews,
 
 VibeEasy has two application execution loops.
 
-Preview is a mutable, ephemeral projection of a durable source workspace optimized for rapid iteration. Every VibeEasy-managed preview executes a durable source revision and automatically converges toward the workspace's desired revision. Preview runtimes never provide an independent source-code mutation path.
+Preview is a mutable, ephemeral projection of an explicitly selected durable source revision. Source edits never start, wake, or update a preview. The agent requests preview execution when its changes are ready to inspect; reconciliation converges only toward that selected revision, never implicitly toward workspace head. Preview runtimes never provide an independent source-code mutation path.
 
 Deployment is an immutable, auditable projection of a specific source revision, materialized through Build → Artifact → Deployment and optimized for reproducibility, correctness, and recovery.
 
@@ -957,6 +957,7 @@ source.history
 
 preview.start
 preview.inspect
+preview.set_revision
 preview.reset
 preview.restart
 preview.stop
@@ -987,7 +988,8 @@ Do not hold an MCP call open while waiting for a deployment or preview to finish
 
 ### Preview MCP Tool Rules
 
-- `preview.start`, `preview.reset`, `preview.restart`, `preview.stop` require `idempotency_key` and return an `operation` (`op_`) when asynchronous.
+- `preview.start`, `preview.set_revision`, `preview.reset`, `preview.restart`, `preview.stop` require `idempotency_key` and return an `operation` (`op_`) when asynchronous.
+- `preview.start` explicitly selects an initial `revision_id`; `preview.set_revision` selects a subsequent revision with `expected_generation` concurrency protection. Source edits never trigger either action. Restart and reset preserve the selected target.
 - `preview.inspect` returns current preview state (`id`, `status`, `desired_revision_id`, `current_revision_id`, `url`, `access_policy`, `created_at`, `last_activity_at`, `expires_at`).
 - All preview and runtime logs are queried exclusively through `logs.search({ preview_id: "prv_...", ... })`.
 - Code changes flow exclusively through `source.apply_changes`. Preview runtimes never expose file mutation tools (`preview.sync` is forbidden).
@@ -2084,7 +2086,7 @@ A worker restart resumes from durable state.
 
 # 43. Workflow Code
 
-Workflows are explicit Go code.
+Durable multi-step operations are implemented as explicit Go workflows. Simple asynchronous work should remain simple; a single delivery task does not need a multi-phase workflow merely because it runs in the background.
 
 Do not create:
 
@@ -2454,7 +2456,7 @@ Source Workspace (src_)
 > **Source is truth. Preview is experimentation. Artifact is reproducibility. Deployment is reality.**
 
 1. **Two Execution Loops**:
-   - **Fast Loop (Preview, `prv_`)**: Mutable, ephemeral projection of a durable source workspace optimized for rapid iteration, sub-second HMR where supported, and local simulated resources.
+   - **Fast Loop (Preview, `prv_`)**: Mutable, ephemeral projection of an explicitly selected durable revision, optimized for rapid iteration, sub-second HMR where supported, and local simulated resources. Source edits do not trigger execution.
    - **Release Loop (Build → Artifact → Deployment)**: Immutable, auditable projection of a specific source revision, materialized through an isolated build sandbox, content-addressed artifact packaging, migration ledger checks, and authoritative deployment to Cloudflare Workers for Platforms.
 2. **Sole Durable Source of Truth**: Source revisions (`rev_`) are the sole durable source of truth for application code. Source mutation must remain independent of preview availability.
 3. **No Independent Mutation Path**: Preview runtimes never provide an independent source-code mutation path. Code changes flow exclusively through `source.apply_changes`.
@@ -2480,7 +2482,7 @@ immutable snapshot of the codebase at a specific point in time
 sole source of truth bridging both preview and release loops
 
 PREVIEW (prv_)
-mutable, ephemeral development session tracking a source workspace
+mutable, ephemeral development session pinned to an explicitly selected revision
 Vite HMR + workerd runtime
 isolated simulated resources (.data/ for D1, R2, KV, queues)
 disposable development data
@@ -2508,14 +2510,16 @@ Creating a durable source revision must never depend on an ephemeral preview run
 
 When an agent or human updates code:
 1. `source.apply_changes` validates base revision, commits `rev_n+1`, writes an outbox event, and returns success immediately.
-2. An asynchronous preview worker/reconciler observes the new revision and updates active previews tracking that workspace.
-3. If the preview runtime is unreachable or broken, source revisions continue to succeed uninterrupted.
+2. Source revision events never start, wake, synchronize, or change the target of a preview. Source writes also do not implicitly request checks, builds, or deployments.
+3. Once a change is coherent enough to inspect, the agent explicitly requests `preview.start` with an initial revision or `preview.set_revision` for an existing preview. This creates a durable operation to execute the selected revision.
+4. If the preview runtime is unreachable or broken, source revisions continue to succeed uninterrupted.
 
 The reconciler operates on a desired-state model:
-- **Desired State**: Workspace current revision (`desired_revision_id`)
+- **Source Head**: Newest committed source revision (`source.head_revision_id`), independent of preview state.
+- **Desired State**: Explicitly selected preview revision (`desired_revision_id`).
 - **Observed State**: Preview active revision (`current_revision_id`)
 
-If multiple revisions arrive while a preview is offline or restarting (e.g. `rev_11 → rev_12 → rev_13`), the reconciler converges directly to the latest desired revision (`rev_13`) upon recovery.
+If multiple preview targets are explicitly selected while a preview is offline or restarting, the reconciler converges to the latest accepted target upon recovery. Merely committing newer source revisions never changes that target. Restart and reset use the selected target, never workspace head. An explicitly stopped preview stays stopped until an explicit start or target-selection request resumes it.
 
 #### Preview Resource Model (`prv_`)
 
@@ -2555,9 +2559,10 @@ Preview operations follow standard platform idempotency and durable operation ru
 
 | Tool | Mutation Type | Parameters | Semantics |
 |---|---|---|---|
-| `preview.start` | Mutating (asynchronous `op_`) | `app_id`, `idempotency_key` | Starts or resumes a workspace-scoped preview session. |
+| `preview.start` | Mutating (asynchronous `op_`) | `app_id`, `revision_id`, `idempotency_key` | Creates and starts a workspace-scoped preview at the explicitly selected revision. For an existing preview, use `preview.set_revision` to select a target or resume it. Never infers workspace head. |
+| `preview.set_revision` | Mutating (asynchronous `op_`) | `preview_id`, `revision_id`, `expected_generation`, `idempotency_key` | Selects the revision to execute and inspect; resumes a stopped preview if necessary. Advances the target generation and reconciles only toward this target. |
 | `preview.inspect` | Read-only | `preview_id` | Returns preview state, current/desired revision, status, last error code, URL, access policy. |
-| `preview.restart` | Mutating (asynchronous `op_`) | `preview_id`, `idempotency_key` | Restarts compute/runtime processes; **preserves** simulated data (`.data/`), `src_`, and `rev_`. |
+| `preview.restart` | Mutating (asynchronous `op_`) | `preview_id`, `idempotency_key` | Restarts compute/runtime processes at the selected target; **preserves** simulated data (`.data/`), `src_`, and `rev_`. Never selects workspace head. |
 | `preview.reset` | Mutating (asynchronous `op_`) | `preview_id`, `idempotency_key` | Clears derived/simulated runtime state (`.data/` D1, R2, KV, queues, caches); recreates local bindings; reapplies migrations; executes optional standard seed hook if defined by the app; converges to `desired_revision_id`; **preserves** `src_` and `rev_`. Never mutates source code. |
 | `preview.stop` | Mutating (asynchronous `op_`) | `preview_id`, `idempotency_key` | Shuts down compute and releases resources; preserves source workspace and revisions. |
 
@@ -2568,6 +2573,8 @@ All preview logs are queried through the canonical logging interface: `logs.sear
 ### Capability Abstraction vs. Provider Implementation
 
 Untrusted customer code runs inside isolated preview sandboxes and must never execute directly inside the VibeEasy control-plane process or share control-plane credentials.
+
+Capability interfaces are controlled replacement boundaries: they contain provider dependencies, but do not promise interchangeable implementations. Replacement must preserve isolation, lifecycle, networking, logging, and recovery guarantees. Checks, builds, and previews may share provider mechanics while retaining their separate domain semantics. Do not add speculative provider implementations.
 
 #### Locked Architecture Contract
 The domain defines a narrow capability interface:
@@ -2823,6 +2830,8 @@ Do not misrepresent this as zero-downtime safe activation.
 
 Candidate deployments, routing switches, and reliable code rollback belong to the later safe-deployment milestone.
 
+Before selecting a routing mechanism, define observable activation behavior: which deployment new requests may reach, whether in-flight requests complete on the old deployment, the permitted stale-routing interval, failure outcomes, the authoritative routing state after a control-plane crash, and exactly what rollback changes. Do not describe activation as "atomic-enough" or lock a Durable Object/KV design before establishing and validating these guarantees.
+
 ---
 
 # 62. Provider Adapters
@@ -2966,6 +2975,8 @@ Workers Observability
 5. **Canonical Starter**: Local scaffolding (`npx create-vibeeasy-app`) and remote cloud workspace provisioning (`apps.create`) consume the identical `packages/app-template` starter.
 
 Do not turn VibeEasy into a generic arbitrary-runtime platform during MVP work.
+
+The database capability distinguishes logical identity (`primary_database`), application-visible engine semantics (`sqlite` or, in a future standard, `postgres`), and provider implementation (D1 or a managed PostgreSQL host). Standard v1 supports D1/SQLite only. Keep database setup in `src/db/`, queries in explicit server modules, and migrations engine-specific; do not scatter raw D1 access throughout routes. PostgreSQL support is a future managed capability, not a promised configuration-only switch. Do not build a universal database abstraction or a second provider until required. See `docs/app-standard.md` for the growth-path contract.
 
 ---
 

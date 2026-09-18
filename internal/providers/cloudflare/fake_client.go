@@ -13,12 +13,14 @@ import (
 
 // FakeClient provides an in-memory, deterministic simulation of Cloudflare APIs.
 type FakeClient struct {
-	mu          sync.RWMutex
-	databases   map[string]string            // dbName -> databaseUUID
-	sqlHistory  map[string][]string          // databaseUUID -> executed SQL statements
-	ledgers     map[string]map[string]string // databaseUUID -> (migration_id -> checksum)
-	deployments map[string]DeployWorkerRequest
-	logs        map[string][]LogEntry // appID -> logs
+	mu             sync.RWMutex
+	databases      map[string]string            // dbName -> databaseUUID
+	sqlHistory     map[string][]string          // databaseUUID -> executed SQL statements
+	ledgers        map[string]map[string]string // databaseUUID -> (migration_id -> checksum)
+	ledgerOrder    map[string][]string          // databaseUUID -> []migration_id in applied order
+	deployments    map[string]DeployWorkerRequest
+	uploadedAssets map[string][]AssetFile
+	logs           map[string][]LogEntry // appID -> logs
 
 	// Injected errors for testing failure handling
 	InjectEnsureDatabaseError error
@@ -29,11 +31,13 @@ type FakeClient struct {
 // NewFakeClient creates an initialized in-memory FakeClient.
 func NewFakeClient() *FakeClient {
 	return &FakeClient{
-		databases:   make(map[string]string),
-		sqlHistory:  make(map[string][]string),
-		ledgers:     make(map[string]map[string]string),
-		deployments: make(map[string]DeployWorkerRequest),
-		logs:        make(map[string][]LogEntry),
+		databases:      make(map[string]string),
+		sqlHistory:     make(map[string][]string),
+		ledgers:        make(map[string]map[string]string),
+		ledgerOrder:    make(map[string][]string),
+		deployments:    make(map[string]DeployWorkerRequest),
+		uploadedAssets: make(map[string][]AssetFile),
+		logs:           make(map[string][]LogEntry),
 	}
 }
 
@@ -46,7 +50,7 @@ func (f *FakeClient) EnsureDatabase(ctx context.Context, appID uuid.UUID, envNam
 		return "", f.InjectEnsureDatabaseError
 	}
 
-	dbName := fmt.Sprintf("d1_vibeeasy_%s_%s", appID.String()[:8], envName)
+	dbName := DatabaseName(appID, envName)
 	if id, exists := f.databases[dbName]; exists {
 		return id, nil
 	}
@@ -54,6 +58,7 @@ func (f *FakeClient) EnsureDatabase(ctx context.Context, appID uuid.UUID, envNam
 	dbID := uuid.New().String()
 	f.databases[dbName] = dbID
 	f.ledgers[dbID] = make(map[string]string)
+	f.ledgerOrder[dbID] = nil
 	return dbID, nil
 }
 
@@ -112,6 +117,7 @@ func (f *FakeClient) ExecuteSQL(ctx context.Context, databaseID string, statemen
 					migID := strings.Trim(strings.TrimSpace(vals[0]), "'")
 					csum := strings.Trim(strings.TrimSpace(vals[1]), "'")
 					f.ledgers[databaseID][migID] = csum
+					f.ledgerOrder[databaseID] = append(f.ledgerOrder[databaseID], migID)
 				}
 			}
 		}
@@ -120,58 +126,59 @@ func (f *FakeClient) ExecuteSQL(ctx context.Context, databaseID string, statemen
 	return nil
 }
 
-// ApplyMigrations applies migrations using the in-memory ledger state.
+// GetAppliedMigrations returns the in-memory migration ledger for databaseID.
+func (f *FakeClient) GetAppliedMigrations(ctx context.Context, databaseID string) (map[string]string, []string, error) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+
+	csums := make(map[string]string)
+	if l, exists := f.ledgers[databaseID]; exists {
+		for k, v := range l {
+			csums[k] = v
+		}
+	}
+	order := append([]string(nil), f.ledgerOrder[databaseID]...)
+	return csums, order, nil
+}
+
+// ApplyMigrations applies migrations using the unified migration ledger runner.
 func (f *FakeClient) ApplyMigrations(
 	ctx context.Context,
 	databaseID string,
 	artifactID string,
 	migrations []Migration,
 ) error {
+	return RunMigrations(ctx, f, databaseID, artifactID, migrations)
+}
+
+// UploadAssets records uploaded static assets for testing.
+func (f *FakeClient) UploadAssets(ctx context.Context, req UploadAssetsRequest) (UploadAssetsResult, error) {
 	f.mu.Lock()
-	ledger, exists := f.ledgers[databaseID]
+	defer f.mu.Unlock()
+
+	if len(req.Assets) == 0 {
+		return UploadAssetsResult{}, nil
+	}
+
+	f.uploadedAssets[req.ScriptName] = append([]AssetFile(nil), req.Assets...)
+	jwt := fmt.Sprintf("jwt_fake_assets_%s_%d", req.ScriptName, len(req.Assets))
+
+	return UploadAssetsResult{
+		JWT:        jwt,
+		AssetCount: len(req.Assets),
+	}, nil
+}
+
+// GetUploadedAssets retrieves uploaded assets for a script name.
+func (f *FakeClient) GetUploadedAssets(scriptName string) []AssetFile {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+
+	assets, exists := f.uploadedAssets[scriptName]
 	if !exists {
-		ledger = make(map[string]string)
-		f.ledgers[databaseID] = ledger
+		return nil
 	}
-	f.mu.Unlock()
-
-	for _, mig := range migrations {
-		f.mu.RLock()
-		existingChecksum, alreadyApplied := ledger[mig.ID]
-		f.mu.RUnlock()
-
-		if alreadyApplied {
-			if !strings.EqualFold(existingChecksum, mig.SHA256) {
-				return apperror.New(
-					apperror.CodeMigrationFailed,
-					fmt.Sprintf("destructive drift detected for migration %q: ledger checksum %s does not match artifact checksum %s", mig.ID, existingChecksum, mig.SHA256),
-				)
-			}
-			// Idempotent skip
-			continue
-		}
-
-		// Execute migration
-		if err := f.ExecuteSQL(ctx, databaseID, []string{mig.SQL}); err != nil {
-			return apperror.Wrap(
-				apperror.CodeMigrationFailed,
-				fmt.Sprintf("failed to apply migration %q: %v", mig.ID, err),
-				err,
-			)
-		}
-
-		// Record in ledger
-		recordSQL := fmt.Sprintf(
-			"INSERT INTO _vibeeasy_migrations (migration_id, checksum, artifact_id, applied_at) VALUES ('%s', '%s', '%s', '%s');",
-			escapeSQL(mig.ID),
-			escapeSQL(mig.SHA256),
-			escapeSQL(artifactID),
-			time.Now().UTC().Format(time.RFC3339),
-		)
-		_ = f.ExecuteSQL(ctx, databaseID, []string{recordSQL})
-	}
-
-	return nil
+	return append([]AssetFile(nil), assets...)
 }
 
 // DeployWorker records a deployed script.
@@ -188,6 +195,14 @@ func (f *FakeClient) DeployWorker(ctx context.Context, req DeployWorkerRequest) 
 		DeploymentID: fmt.Sprintf("dep_%s_%d", req.ScriptName, time.Now().Unix()),
 		AvailableAt:  time.Now().UTC(),
 	}, nil
+}
+
+// GetDeployment returns the recorded deployment request for a script name.
+func (f *FakeClient) GetDeployment(scriptName string) (DeployWorkerRequest, bool) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	req, ok := f.deployments[scriptName]
+	return req, ok
 }
 
 // AddLog appends a simulated log entry for testing.

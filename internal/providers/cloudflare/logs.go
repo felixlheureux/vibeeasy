@@ -3,31 +3,16 @@ package cloudflare
 import (
 	"context"
 	"strings"
-	"time"
 
 	"github.com/vibeeasy/platform/internal/apperror"
+	"github.com/vibeeasy/platform/internal/apps"
 )
 
-// LogFilter specifies search and scoping criteria for runtime application logs.
-type LogFilter struct {
-	AppID       string
-	Environment string
-	StartTime   time.Time
-	EndTime     time.Time
-	Query       string
-	Level       string
-	Limit       int
-}
+// LogFilter alias for apps.LogFilter
+type LogFilter = apps.LogFilter
 
-// LogEntry represents an individual runtime log emitted by a customer Worker.
-type LogEntry struct {
-	Timestamp time.Time `json:"timestamp"`
-	AppID     string    `json:"app_id"`
-	EnvName   string    `json:"env_name"`
-	Level     string    `json:"level"`
-	Message   string    `json:"message"`
-	RequestID string    `json:"request_id,omitempty"`
-}
+// LogEntry alias for apps.LogEntry
+type LogEntry = apps.LogEntry
 
 // SearchLogs queries Cloudflare Workers Observability API strictly scoped by application tenant.
 func (c *SDKClient) SearchLogs(ctx context.Context, filter LogFilter) ([]LogEntry, error) {
@@ -44,7 +29,8 @@ func (c *SDKClient) SearchLogs(ctx context.Context, filter LogFilter) ([]LogEntr
 		filter.Limit = 50
 	}
 
-	// In production, queries Cloudflare Observability API / GraphQL analytics filtered by script tag
-	// For Checkpoint 1, returns empty or filtered entries
-	return []LogEntry{}, nil
+	return nil, apperror.New(
+		apperror.CodeProviderUnavailable,
+		"runtime log aggregation is not configured (requires Cloudflare Workers Observability or Logpush pipeline)",
+	)
 }

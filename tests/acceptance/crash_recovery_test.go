@@ -140,19 +140,24 @@ func TestAcceptance_Scenario4_MidDeploymentWorkerCrashAndResumption(t *testing.T
 
 	var stepsList struct {
 		Data []struct {
-			StepNumber int            `json:"step_number"`
-			StepName   string         `json:"step_name"`
-			Status     string         `json:"status"`
-			Output     map[string]any `json:"output"`
+			ID     string         `json:"id"`
+			Name   string         `json:"name"`
+			Status string         `json:"status"`
+			Output map[string]any `json:"output"`
 		} `json:"data"`
 	}
 	stepsRes.Decode(t, &stepsList)
 
+	var foundEnsureDB bool
 	for _, s := range stepsList.Data {
-		if s.StepName == "ensure_database" {
+		if s.Name == "ensure_database" {
+			foundEnsureDB = true
 			if dbID, _ := s.Output["database_id"].(string); dbID != "d1_crash_test_123" {
 				t.Errorf("expected step 1 preserved output database_id 'd1_crash_test_123', got '%s'", dbID)
 			}
 		}
+	}
+	if !foundEnsureDB {
+		t.Fatalf("expected step 'ensure_database' to be found in checkpoints list, but got %d steps", len(stepsList.Data))
 	}
 }

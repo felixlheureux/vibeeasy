@@ -2,41 +2,18 @@ package worker
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/uptrace/bun"
+	"github.com/vibeeasy/platform/internal/operations"
 	"github.com/vibeeasy/platform/internal/platform/database"
 )
 
 // ErrFencedOut indicates that another worker has claimed the operation lease
 // with a higher generation number, requiring this worker to abort immediately.
-var ErrFencedOut = errors.New("worker has been fenced out by a newer lease generation")
-
-// OperationStatus represents valid lifecycle statuses for operations.
-type OperationStatus string
-
-const (
-	StatusPending   OperationStatus = "pending"
-	StatusRunning   OperationStatus = "running"
-	StatusSucceeded OperationStatus = "succeeded"
-	StatusFailed    OperationStatus = "failed"
-	StatusCancelled OperationStatus = "cancelled"
-)
-
-// Operation is the database model representation of an operation.
-type Operation struct {
-	bun.BaseModel `bun:"table:operations,alias:op"`
-
-	ID              uuid.UUID       `bun:"id,pk,type:uuid"`
-	LeaseOwner      *string         `bun:"lease_owner"`
-	LeaseExpiresAt  *time.Time      `bun:"lease_expires_at"`
-	LeaseGeneration int             `bun:"lease_generation"`
-	Status          OperationStatus `bun:"status"`
-	StartedAt       *time.Time      `bun:"started_at"`
-}
+var ErrFencedOut = operations.ErrFencedOut
 
 // LeaseManager coordinates monotonic operation leases and heartbeat extensions.
 type LeaseManager struct {
@@ -65,15 +42,16 @@ func (lm *LeaseManager) AcquireLease(ctx context.Context, operationID uuid.UUID)
 
 	var newGeneration int
 	err := lm.db.NewUpdate().
-		Model((*Operation)(nil)).
+		Model((*operations.Operation)(nil)).
 		Set("lease_owner = ?", lm.workerID).
 		Set("lease_expires_at = ?", expiresAt).
 		Set("lease_generation = lease_generation + 1").
-		Set("status = ?", StatusRunning).
+		Set("attempt = attempt + 1").
+		Set("status = ?", operations.StatusRunning).
 		Set("started_at = COALESCE(started_at, ?)", now).
 		Where("id = ?", operationID).
 		Where("lease_expires_at IS NULL OR lease_expires_at <= ?", now).
-		Where("status IN (?)", bun.List([]OperationStatus{StatusPending, StatusRunning})).
+		Where("status IN (?)", bun.List([]string{operations.StatusPending, operations.StatusRunning})).
 		Returning("lease_generation").
 		Scan(ctx, &newGeneration)
 	if err != nil {
@@ -90,7 +68,7 @@ func (lm *LeaseManager) ExtendLease(ctx context.Context, operationID uuid.UUID, 
 	expiresAt := now.Add(lm.duration)
 
 	res, err := lm.db.NewUpdate().
-		Model((*Operation)(nil)).
+		Model((*operations.Operation)(nil)).
 		Set("lease_expires_at = ?", expiresAt).
 		Where("id = ?", operationID).
 		Where("lease_owner = ?", lm.workerID).
@@ -115,7 +93,7 @@ func (lm *LeaseManager) ExtendLease(ctx context.Context, operationID uuid.UUID, 
 // ReleaseLease releases the lease upon successful operation completion or termination.
 func (lm *LeaseManager) ReleaseLease(ctx context.Context, operationID uuid.UUID, generation int) error {
 	_, err := lm.db.NewUpdate().
-		Model((*Operation)(nil)).
+		Model((*operations.Operation)(nil)).
 		Set("lease_owner = NULL").
 		Set("lease_expires_at = NULL").
 		Where("id = ?", operationID).

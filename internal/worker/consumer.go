@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/uptrace/bun"
+	"github.com/vibeeasy/platform/internal/platform/logging"
 	"github.com/vibeeasy/platform/internal/platform/queue"
 )
 
@@ -62,10 +64,17 @@ func (c *Consumer) processMessage(ctx context.Context, msg queue.Message) error 
 		return nil
 	}
 
+	reqID, _ := payload["request_id"].(string)
+	logger := c.logger
+	if reqID != "" {
+		logger = logger.With("request_id", reqID)
+		ctx = logging.WithRequestID(ctx, reqID)
+	}
+
 	// 1. Attempt to claim operation lease
 	gen, err := c.leaseManager.AcquireLease(ctx, opID)
 	if err != nil {
-		c.logger.Debug("could not acquire lease for operation (likely already claimed or terminal)",
+		logger.Debug("could not acquire lease for operation (likely already claimed or terminal)",
 			"operation_id", opID,
 			"error", err,
 		)
@@ -74,7 +83,7 @@ func (c *Consumer) processMessage(ctx context.Context, msg queue.Message) error 
 
 	handler, exists := c.handlers[opType]
 	if !exists {
-		c.logger.Error("no workflow handler registered for operation type",
+		logger.Error("no workflow handler registered for operation type",
 			"type", opType,
 			"operation_id", opID,
 		)
@@ -82,15 +91,45 @@ func (c *Consumer) processMessage(ctx context.Context, msg queue.Message) error 
 		return nil
 	}
 
-	c.logger.Info("claimed operation lease, dispatching workflow",
+	logger.Info("claimed operation lease, dispatching workflow",
 		"operation_id", opID,
 		"type", opType,
 		"lease_generation", gen,
 		"lease_owner", c.leaseManager.workerID,
 	)
 
-	// 2. Execute workflow under active lease
-	wfErr := handler(ctx, opID, payload, c.leaseManager.workerID, gen)
+	// 2. Execute workflow under active lease with managed background heartbeat
+	wfCtx, cancelWf := context.WithCancel(ctx)
+	defer cancelWf()
+
+	heartbeatDone := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-heartbeatDone:
+				return
+			case <-wfCtx.Done():
+				return
+			case <-ticker.C:
+				if err := c.leaseManager.ExtendLease(ctx, opID, gen); err != nil {
+					c.logger.Error("failed to extend operation lease, halting workflow execution",
+						"operation_id", opID,
+						"lease_generation", gen,
+						"error", err,
+					)
+					cancelWf()
+					return
+				}
+			}
+		}
+	}()
+
+	wfErr := handler(wfCtx, opID, payload, c.leaseManager.workerID, gen)
+	close(heartbeatDone)
+
 	if wfErr != nil {
 		c.logger.Error("workflow execution failed",
 			"operation_id", opID,

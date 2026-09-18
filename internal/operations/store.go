@@ -39,72 +39,93 @@ func (s *Store) CheckpointStep(
 	output map[string]any,
 	errorCode *string,
 ) error {
+	return database.RunInTx(ctx, s.db, func(ctx context.Context, tx bun.Tx) error {
+		return s.CheckpointStepTx(ctx, tx, opID, stepName, stepStatus, currentPhase, opStatus, leaseOwner, leaseGen, input, output, errorCode)
+	})
+}
+
+// CheckpointStepTx commits a step's progress and updates operation phase within an existing transaction.
+func (s *Store) CheckpointStepTx(
+	ctx context.Context,
+	tx bun.Tx,
+	opID uuid.UUID,
+	stepName string,
+	stepStatus string,
+	currentPhase string,
+	opStatus string,
+	leaseOwner string,
+	leaseGen int,
+	input map[string]any,
+	output map[string]any,
+	errorCode *string,
+) error {
 	now := time.Now().UTC()
 
-	return database.RunInTx(ctx, s.db, func(ctx context.Context, tx bun.Tx) error {
-		// 1. Checkpoint and fence verify on operations table
-		upd := tx.NewUpdate().
-			Model((*Operation)(nil)).
-			Set("current_phase = ?", currentPhase).
-			Where("id = ?", opID).
-			Where("lease_owner = ?", leaseOwner).
-			Where("lease_generation = ?", leaseGen)
+	// 1. Checkpoint and fence verify on operations table
+	upd := tx.NewUpdate().
+		Model((*Operation)(nil)).
+		Set("current_phase = ?", currentPhase).
+		Where("id = ?", opID).
+		Where("lease_owner = ?", leaseOwner).
+		Where("lease_generation = ?", leaseGen)
 
-		if opStatus != "" {
-			upd = upd.Set("status = ?", opStatus)
-			if opStatus == StatusSucceeded || opStatus == StatusFailed || opStatus == StatusCancelled {
-				upd = upd.Set("completed_at = ?", now)
-			}
+	if opStatus != "" {
+		upd = upd.Set("status = ?", opStatus)
+		if opStatus == StatusSucceeded || opStatus == StatusFailed || opStatus == StatusCancelled {
+			upd = upd.Set("completed_at = ?", now)
 		}
+		if opStatus == StatusFailed && errorCode != nil {
+			upd = upd.Set("error_code = ?", *errorCode)
+		}
+	}
 
-		res, err := upd.Exec(ctx)
-		if err != nil {
-			return database.Normalize(fmt.Errorf("update operation checkpoint: %w", err))
-		}
+	res, err := upd.Exec(ctx)
+	if err != nil {
+		return database.Normalize(fmt.Errorf("update operation checkpoint: %w", err))
+	}
 
-		rows, err := res.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("check operation update rows: %w", err)
-		}
-		if rows == 0 {
-			return ErrFencedOut
-		}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("check operation update rows: %w", err)
+	}
+	if rows == 0 {
+		return ErrFencedOut
+	}
 
-		// 2. Upsert step record
-		stepID, err := uuid.NewV7()
-		if err != nil {
-			return fmt.Errorf("generate step id: %w", err)
-		}
+	// 2. Upsert step record
+	stepID, err := uuid.NewV7()
+	if err != nil {
+		return fmt.Errorf("generate step id: %w", err)
+	}
 
-		step := &OperationStep{
-			ID:          stepID,
-			OperationID: opID,
-			Name:        stepName,
-			Status:      stepStatus,
-			Attempt:     1,
-			StartedAt:   &now,
-			Input:       input,
-			Output:      output,
-			ErrorCode:   errorCode,
-		}
-		if stepStatus == StatusSucceeded || stepStatus == StatusFailed {
-			step.CompletedAt = &now
-		}
+	step := &OperationStep{
+		ID:          stepID,
+		OperationID: opID,
+		Name:        stepName,
+		Status:      stepStatus,
+		Attempt:     1,
+		StartedAt:   &now,
+		Input:       input,
+		Output:      output,
+		ErrorCode:   errorCode,
+	}
+	if stepStatus == StatusSucceeded || stepStatus == StatusFailed {
+		step.CompletedAt = &now
+	}
 
-		_, err = tx.NewInsert().
-			Model(step).
-			On("CONFLICT (operation_id, name) DO UPDATE").
-			Set("status = EXCLUDED.status").
-			Set("output = EXCLUDED.output").
-			Set("completed_at = EXCLUDED.completed_at").
-			Set("error_code = EXCLUDED.error_code").
-			Exec(ctx)
-		if err != nil {
-			return database.Normalize(fmt.Errorf("upsert operation step: %w", err))
-		}
+	_, err = tx.NewInsert().
+		Model(step).
+		On("CONFLICT (operation_id, name) DO UPDATE").
+		Set("status = EXCLUDED.status").
+		Set("output = EXCLUDED.output").
+		Set("completed_at = EXCLUDED.completed_at").
+		Set("error_code = EXCLUDED.error_code").
+		Exec(ctx)
+	if err != nil {
+		return database.Normalize(fmt.Errorf("upsert operation step: %w", err))
+	}
 
-		return nil
-	})
+	return nil
 }
 
 // GetStepRecords returns all recorded step checkpoints for an operation.

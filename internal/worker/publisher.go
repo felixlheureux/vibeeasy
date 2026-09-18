@@ -91,17 +91,34 @@ func (p *Publisher) publishBatch(ctx context.Context) (int, error) {
 			queueName = event.EventType
 		}
 
+		const maxPublishAttempts = 10
 		if err := p.q.Publish(ctx, queueName, event.Payload, 0); err != nil {
+			newAttempts := event.Attempts + 1
 			p.logger.Error("failed to dispatch outbox event to queue",
 				"event_id", event.ID,
 				"event_type", event.EventType,
+				"attempts", newAttempts,
 				"error", err,
 			)
-			_, _ = p.db.NewUpdate().
-				Model((*outbox.Event)(nil)).
-				Set("attempts = attempts + 1").
-				Where("id = ?", event.ID).
-				Exec(ctx)
+
+			if newAttempts >= maxPublishAttempts {
+				p.logger.Error("outbox event exceeded max publish attempts, marking failed",
+					"event_id", event.ID,
+					"attempts", newAttempts,
+				)
+				_, _ = p.db.NewUpdate().
+					Model((*outbox.Event)(nil)).
+					Set("attempts = ?", newAttempts).
+					Set("status = ?", outbox.StatusFailed).
+					Where("id = ?", event.ID).
+					Exec(ctx)
+			} else {
+				_, _ = p.db.NewUpdate().
+					Model((*outbox.Event)(nil)).
+					Set("attempts = ?", newAttempts).
+					Where("id = ?", event.ID).
+					Exec(ctx)
+			}
 			continue
 		}
 

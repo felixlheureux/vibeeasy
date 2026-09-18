@@ -11,27 +11,58 @@ import (
 	"github.com/google/uuid"
 	"github.com/uptrace/bun"
 	"github.com/vibeeasy/platform/internal/apperror"
+	"github.com/vibeeasy/platform/internal/platform/clock"
 	"github.com/vibeeasy/platform/internal/platform/database"
 	"github.com/vibeeasy/platform/internal/platform/id"
 	"github.com/vibeeasy/platform/internal/platform/identity"
+	"github.com/vibeeasy/platform/internal/platform/idempotency"
 )
 
 var slugRegex = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
 // CreateAppCommand contains inputs for creating a new application.
 type CreateAppCommand struct {
-	Name string `json:"name" validate:"required,min=1,max=100"`
-	Slug string `json:"slug" validate:"omitempty,min=3,max=50"`
+	Name           string `json:"name" validate:"required,min=1,max=100"`
+	Slug           string `json:"slug" validate:"omitempty,min=3,max=50"`
+	IdempotencyKey string `json:"-"`
+}
+
+// CreateAppResult wraps the created app and environment for idempotency caching.
+type CreateAppResult struct {
+	App         *App         `json:"app"`
+	Environment *Environment `json:"environment"`
 }
 
 // Service manages application entities and their environments.
 type Service struct {
-	db *bun.DB
+	db               *bun.DB
+	idempotencyStore idempotency.Store
+	clock            clock.Clock
+	logSearcher      LogSearcher
 }
 
 // NewService creates an apps Service.
 func NewService(db *bun.DB) *Service {
-	return &Service{db: db}
+	return &Service{
+		db:               db,
+		idempotencyStore: idempotency.NewSQLStore(db),
+		clock:            clock.New(),
+	}
+}
+
+// NewServiceWithStore creates an apps Service with custom store and clock.
+func NewServiceWithStore(db *bun.DB, store idempotency.Store, clk clock.Clock) *Service {
+	if clk == nil {
+		clk = clock.New()
+	}
+	if store == nil {
+		store = idempotency.NewSQLStore(db)
+	}
+	return &Service{
+		db:               db,
+		idempotencyStore: store,
+		clock:            clk,
+	}
 }
 
 // Create provisions a new app and its default 'sandbox' environment atomically.
@@ -45,64 +76,92 @@ func (s *Service) Create(ctx context.Context, actor identity.Actor, cmd CreateAp
 		return nil, nil, err
 	}
 
+	name := strings.TrimSpace(cmd.Name)
+	if name == "" {
+		return nil, nil, apperror.Validation("name is required", map[string]string{"name": "must not be empty"})
+	}
+	if len(name) > 100 {
+		return nil, nil, apperror.Validation("name must not exceed 100 characters", map[string]string{"name": "max length 100"})
+	}
+
 	slug := strings.TrimSpace(strings.ToLower(cmd.Slug))
 	if slug == "" {
-		slug = generateSlug(cmd.Name)
+		slug = generateSlug(name)
 	}
 
 	if !slugRegex.MatchString(slug) {
-		return nil, nil, apperror.New(
-			apperror.CodeValidationFailed,
+		return nil, nil, apperror.Validation(
 			"slug must contain only lowercase alphanumeric characters and hyphens",
+			map[string]string{"slug": "invalid format"},
 		)
 	}
 
-	appID, err := uuid.NewV7()
-	if err != nil {
-		return nil, nil, apperror.Internal(err)
+	params := idempotency.Params{
+		WorkspaceID:      wspUUID,
+		ActorID:          actor.ID,
+		Action:           "apps.create",
+		Key:              cmd.IdempotencyKey,
+		TargetResourceID: slug,
+		Payload: map[string]string{
+			"name": name,
+			"slug": slug,
+		},
 	}
 
-	envID, err := uuid.NewV7()
-	if err != nil {
-		return nil, nil, apperror.Internal(err)
-	}
-
-	now := time.Now().UTC()
-	app := &App{
-		ID:          appID,
-		WorkspaceID: wspUUID,
-		Name:        strings.TrimSpace(cmd.Name),
-		Slug:        slug,
-		CreatedAt:   now,
-		UpdatedAt:   now,
-	}
-
-	env := &Environment{
-		ID:        envID,
-		AppID:     appID,
-		Name:      "sandbox",
-		IsBusy:    false,
-		CreatedAt: now,
-		UpdatedAt: now,
-	}
-
-	err = database.RunInTx(ctx, s.db, func(ctx context.Context, tx bun.Tx) error {
-		_, err := tx.NewInsert().Model(app).Exec(ctx)
+	res, err := idempotency.Execute(ctx, s.db, s.idempotencyStore, s.clock, params, func(ctx context.Context, tx bun.Tx) (idempotency.Result[CreateAppResult], error) {
+		appID, err := uuid.NewV7()
 		if err != nil {
-			return database.Normalize(err)
+			return idempotency.Result[CreateAppResult]{}, apperror.Internal(err)
+		}
+
+		envID, err := uuid.NewV7()
+		if err != nil {
+			return idempotency.Result[CreateAppResult]{}, apperror.Internal(err)
+		}
+
+		now := s.clock.Now().UTC()
+		app := &App{
+			ID:          appID,
+			WorkspaceID: wspUUID,
+			Name:        name,
+			Slug:        slug,
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		}
+
+		env := &Environment{
+			ID:        envID,
+			AppID:     appID,
+			Name:      "sandbox",
+			IsBusy:    false,
+			CreatedAt: now,
+			UpdatedAt: now,
+		}
+
+		_, err = tx.NewInsert().Model(app).Exec(ctx)
+		if err != nil {
+			return idempotency.Result[CreateAppResult]{}, database.Normalize(err)
 		}
 
 		_, err = tx.NewInsert().Model(env).Exec(ctx)
 		if err != nil {
-			return database.Normalize(err)
+			return idempotency.Result[CreateAppResult]{}, database.Normalize(err)
 		}
-		return nil
+
+		return idempotency.Result[CreateAppResult]{
+			Value: CreateAppResult{
+				App:         app,
+				Environment: env,
+			},
+			ResultType: "app",
+			ResultID:   appID,
+		}, nil
 	})
 	if err != nil {
 		return nil, nil, err
 	}
 
-	return app, env, nil
+	return res.App, res.Environment, nil
 }
 
 // List returns a cursor-paginated list of applications in the caller's workspace.
@@ -167,7 +226,8 @@ func (s *Service) Get(ctx context.Context, actor identity.Actor, appID uuid.UUID
 	}
 
 	wspPrefixed := id.Format(id.PrefixWorkspace, app.WorkspaceID)
-	if err := identity.AuthorizeWorkspaceAccess(actor, wspPrefixed); err != nil {
+	appPrefixed := id.Format(id.PrefixApp, app.ID)
+	if err := identity.AuthorizeResourceAccess(actor, wspPrefixed, "app", appPrefixed); err != nil {
 		return nil, err
 	}
 
@@ -218,6 +278,88 @@ func (s *Service) GetEnvironmentByName(ctx context.Context, actor identity.Actor
 	return env, nil
 }
 
+// EnvironmentHealth represents active serving status decoupled from latest in-flight deployment.
+type EnvironmentHealth struct {
+	Status              string  `json:"status"`
+	AppID               string  `json:"app_id"`
+	EnvironmentID       string  `json:"environment_id"`
+	IsBusy              bool    `json:"is_busy"`
+	ActiveDeploymentID  *string `json:"active_deployment_id,omitempty"`
+	ActiveDeploymentURL *string `json:"active_deployment_url,omitempty"`
+	LatestAttemptID     *string `json:"latest_attempt_id,omitempty"`
+	LatestAttemptStatus *string `json:"latest_attempt_status,omitempty"`
+	ActiveOperationID   *string `json:"active_operation_id,omitempty"`
+}
+
+// GetEnvironmentHealth computes the health of an environment, decoupling active serving deployment from the latest in-flight attempt.
+func (s *Service) GetEnvironmentHealth(ctx context.Context, actor identity.Actor, envID uuid.UUID) (*EnvironmentHealth, error) {
+	env, app, err := s.GetEnvironment(ctx, actor, envID)
+	if err != nil {
+		return nil, err
+	}
+
+	type depRecord struct {
+		ID         uuid.UUID  `bun:"id,type:uuid"`
+		Status     string     `bun:"status"`
+		URL        *string    `bun:"url"`
+		CreatedAt  time.Time  `bun:"created_at"`
+		DeployedAt *time.Time `bun:"deployed_at"`
+	}
+
+	var activeDep depRecord
+	err = s.db.NewSelect().
+		Table("deployments").
+		Column("id", "status", "url", "created_at", "deployed_at").
+		Where("environment_id = ?", envID).
+		Where("status = ?", "active").
+		Order("deployed_at DESC").
+		Limit(1).
+		Scan(ctx, &activeDep)
+
+	hasActive := (err == nil)
+
+	var latestDep depRecord
+	err = s.db.NewSelect().
+		Table("deployments").
+		Column("id", "status", "url", "created_at", "deployed_at").
+		Where("environment_id = ?", envID).
+		Order("created_at DESC").
+		Limit(1).
+		Scan(ctx, &latestDep)
+
+	hasLatest := (err == nil)
+
+	health := &EnvironmentHealth{
+		AppID:         id.Format(id.PrefixApp, app.ID),
+		EnvironmentID: id.Format(id.PrefixEnvironment, env.ID),
+		IsBusy:        env.IsBusy,
+	}
+
+	if env.ActiveOperationID != nil {
+		opStr := id.Format(id.PrefixOperation, *env.ActiveOperationID)
+		health.ActiveOperationID = &opStr
+	}
+
+	if hasActive {
+		activeIDStr := id.Format(id.PrefixDeployment, activeDep.ID)
+		health.ActiveDeploymentID = &activeIDStr
+		health.ActiveDeploymentURL = activeDep.URL
+		health.Status = "healthy"
+	} else if hasLatest && latestDep.Status == "failed" {
+		health.Status = "unhealthy"
+	} else {
+		health.Status = "not_deployed"
+	}
+
+	if hasLatest {
+		latestIDStr := id.Format(id.PrefixDeployment, latestDep.ID)
+		health.LatestAttemptID = &latestIDStr
+		health.LatestAttemptStatus = &latestDep.Status
+	}
+
+	return health, nil
+}
+
 func generateSlug(name string) string {
 	lower := strings.ToLower(strings.TrimSpace(name))
 	reg := regexp.MustCompile(`[^a-z0-9]+`)
@@ -230,4 +372,40 @@ func generateSlug(name string) string {
 		slug = slug[:50]
 	}
 	return slug
+}
+
+// SetLogSearcher configures the log search capability provider for the apps service.
+func (s *Service) SetLogSearcher(searcher LogSearcher) {
+	s.logSearcher = searcher
+}
+
+// SearchLogs verifies app authorization and queries runtime logs through the configured log searcher.
+func (s *Service) SearchLogs(ctx context.Context, actor identity.Actor, filter LogFilter) ([]LogEntry, error) {
+	if strings.TrimSpace(filter.AppID) == "" {
+		return nil, apperror.Validation("app_id is required", map[string]string{"app_id": "must not be empty"})
+	}
+
+	appUUID, err := id.Parse(id.PrefixApp, filter.AppID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Verify actor authorization to this app
+	_, err = s.Get(ctx, actor, appUUID)
+	if err != nil {
+		return nil, err
+	}
+
+	if s.logSearcher == nil {
+		return nil, apperror.New(
+			apperror.CodeProviderUnavailable,
+			"runtime log aggregation is not configured (requires Cloudflare Workers Observability or Logpush pipeline)",
+		)
+	}
+
+	if filter.Limit <= 0 {
+		filter.Limit = 50
+	}
+
+	return s.logSearcher.SearchLogs(ctx, filter)
 }

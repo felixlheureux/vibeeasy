@@ -29,7 +29,7 @@ func RequestIDMiddleware() echo.MiddlewareFunc {
 			c.Response().Header().Set("Request-Id", reqID)
 			c.Set("request_id", reqID)
 
-			ctx := logging.WithFields(c.Request().Context(), logging.AttrRequestID(reqID))
+			ctx := logging.WithRequestID(c.Request().Context(), reqID)
 			c.SetRequest(c.Request().WithContext(ctx))
 
 			return next(c)

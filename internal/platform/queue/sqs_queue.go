@@ -21,17 +21,15 @@ func NewSQSQueue(cfg config.AWSConfig) *SQSQueue {
 // Publish sends a message to AWS SQS.
 func (s *SQSQueue) Publish(ctx context.Context, queueName string, body []byte, delay time.Duration) error {
 	if !s.cfg.Enabled {
-		return fmt.Errorf("AWS SQS queue is not enabled")
+		return fmt.Errorf("AWS SQS queue is not enabled in configuration")
 	}
-	// AWS SDK SQS SendMessage implementation will be completed in production cloud platform checkpoint
-	return nil
+	return fmt.Errorf("AWS SQS queue adapter is not yet implemented: AWS SDK integration pending production cloud platform checkpoint")
 }
 
 // Consume polls messages from AWS SQS.
 func (s *SQSQueue) Consume(ctx context.Context, queueName string, handler func(ctx context.Context, msg Message) error) error {
 	if !s.cfg.Enabled {
-		return fmt.Errorf("AWS SQS queue is not enabled")
+		return fmt.Errorf("AWS SQS queue is not enabled in configuration")
 	}
-	// AWS SDK SQS ReceiveMessage / DeleteMessage loop
-	return nil
+	return fmt.Errorf("AWS SQS queue adapter is not yet implemented: AWS SDK integration pending production cloud platform checkpoint")
 }

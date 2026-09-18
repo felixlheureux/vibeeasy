@@ -22,13 +22,14 @@ type App struct {
 
 // AppResponse is the public Stripe-like JSON representation.
 type AppResponse struct {
-	ID          string    `json:"id"`
-	Object      string    `json:"object"`
-	WorkspaceID string    `json:"workspace_id"`
-	Name        string    `json:"name"`
-	Slug        string    `json:"slug"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID                 string               `json:"id"`
+	Object             string               `json:"object"`
+	WorkspaceID        string               `json:"workspace_id"`
+	Name               string               `json:"name"`
+	Slug               string               `json:"slug"`
+	CreatedAt          time.Time            `json:"created_at"`
+	UpdatedAt          time.Time            `json:"updated_at"`
+	DefaultEnvironment *EnvironmentResponse `json:"default_environment,omitempty"`
 }
 
 // ToResponse formats an App entity into its public API shape.

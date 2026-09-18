@@ -8,7 +8,6 @@ import (
 	"github.com/vibeeasy/platform/internal/apperror"
 	"github.com/vibeeasy/platform/internal/apps"
 	platformHTTP "github.com/vibeeasy/platform/internal/platform/http"
-	"github.com/vibeeasy/platform/internal/platform/id"
 	"github.com/vibeeasy/platform/internal/platform/identity"
 )
 
@@ -40,18 +39,7 @@ func (h *LogsHandler) SearchLogs(c *echo.Context) error {
 
 	appIDStr := c.QueryParam("app_id")
 	if appIDStr == "" {
-		return apperror.New(apperror.CodeValidationFailed, "app_id query param is required")
-	}
-
-	appUUID, err := id.Parse(id.PrefixApp, appIDStr)
-	if err != nil {
-		return err
-	}
-
-	// Verify actor has access to this app
-	_, err = h.appsSvc.Get(c.Request().Context(), actor, appUUID)
-	if err != nil {
-		return err
+		return apperror.Validation("app_id query param is required", map[string]string{"app_id": "must not be empty"})
 	}
 
 	limit := 50
@@ -61,15 +49,15 @@ func (h *LogsHandler) SearchLogs(c *echo.Context) error {
 		}
 	}
 
-	filter := LogFilter{
-		AppID:       id.Format(id.PrefixApp, appUUID),
+	filter := apps.LogFilter{
+		AppID:       appIDStr,
 		Environment: c.QueryParam("environment"),
 		Query:       c.QueryParam("query"),
 		Level:       c.QueryParam("level"),
 		Limit:       limit,
 	}
 
-	logs, err := h.cfClient.SearchLogs(c.Request().Context(), filter)
+	logs, err := h.appsSvc.SearchLogs(c.Request().Context(), actor, filter)
 	if err != nil {
 		return err
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/vibeeasy/platform/internal/platform/id"
 	"github.com/vibeeasy/platform/internal/platform/identity"
 	"github.com/vibeeasy/platform/internal/platform/idempotency"
+	"github.com/vibeeasy/platform/internal/platform/logging"
 	"github.com/vibeeasy/platform/internal/platform/outbox"
 )
 
@@ -110,7 +111,8 @@ func (s *Service) DeploySandbox(
 	}
 
 	wspPrefixed := id.Format(id.PrefixWorkspace, app.WorkspaceID)
-	if err := identity.AuthorizeWorkspaceAccess(actor, wspPrefixed); err != nil {
+	envPrefixed := id.Format(id.PrefixEnvironment, env.ID)
+	if err := identity.AuthorizeResourceAccess(actor, wspPrefixed, "environment", envPrefixed); err != nil {
 		return zero, err
 	}
 
@@ -223,8 +225,11 @@ func (s *Service) DeploySandbox(
 				Status:         operations.StatusPending,
 				CurrentPhase:   operations.PhaseInitialized,
 				IdempotencyKey: keyPtr,
-				RequestedBy:    actor.ID,
-				RequestedAt:    now,
+				RequestedBy:     actor.ID,
+				RequestedAt:     now,
+				Attempt:         0,
+				MaxAttempts:     5,
+				WorkflowVersion: 1,
 			}
 			_, err = tx.NewInsert().Model(op).Exec(ctx)
 			if err != nil {
@@ -232,6 +237,12 @@ func (s *Service) DeploySandbox(
 			}
 
 			// Write transactional outbox event
+			reqID := logging.RequestIDFromContext(ctx)
+			headers := map[string]string{}
+			if reqID != "" {
+				headers["request_id"] = reqID
+			}
+
 			err = outbox.Enqueue(
 				ctx,
 				tx,
@@ -242,8 +253,9 @@ func (s *Service) DeploySandbox(
 					"operation_id":  opID.String(),
 					"deployment_id": depID.String(),
 					"type":          "deploy_sandbox",
+					"request_id":    reqID,
 				},
-				nil,
+				headers,
 			)
 			if err != nil {
 				return resZero, err
@@ -278,7 +290,8 @@ func (s *Service) Get(ctx context.Context, actor identity.Actor, depID uuid.UUID
 	}
 
 	wspPrefixed := id.Format(id.PrefixWorkspace, dep.WorkspaceID)
-	if err := identity.AuthorizeWorkspaceAccess(actor, wspPrefixed); err != nil {
+	depPrefixed := id.Format(id.PrefixDeployment, depID)
+	if err := identity.AuthorizeResourceAccess(actor, wspPrefixed, "deployment", depPrefixed); err != nil {
 		return nil, err
 	}
 

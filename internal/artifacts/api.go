@@ -20,6 +20,7 @@ type ArtifactResponse struct {
 	AppID           string         `json:"app_id"`
 	SHA256          string         `json:"sha256"`
 	ByteSize        int64          `json:"byte_size"`
+	SizeBytes       int64          `json:"size_bytes"`
 	ManifestVersion int            `json:"manifest_version"`
 	Manifest        map[string]any `json:"manifest"`
 	Status          string         `json:"status"`
@@ -36,6 +37,7 @@ func FormatResponse(a *Artifact) ArtifactResponse {
 		AppID:           id.Format(id.PrefixApp, a.AppID),
 		SHA256:          a.SHA256,
 		ByteSize:        a.ByteSize,
+		SizeBytes:       a.ByteSize,
 		ManifestVersion: a.ManifestVersion,
 		Manifest:        a.Manifest,
 		Status:          a.Status,

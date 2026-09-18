@@ -60,10 +60,10 @@ Modular Monolith
 Each business capability is self-contained in `internal/<domain>`:
 - `apps`: Manages workspaces, applications, environments, and authorization.
 - `source`: Manages durable code workspaces, immutable revisions (`rev_`), and atomic changeset mutations with optimistic concurrency.
-- `previews`: Manages ephemeral, workspace-scoped preview sessions (`prv_`), asynchronous convergence to desired source revisions, and runtime lifecycle via `PreviewRuntime`.
+- `previews`: Manages ephemeral, workspace-scoped preview sessions (`prv_`), asynchronous execution of explicitly selected source revisions, and runtime lifecycle via `PreviewRuntime`. Source edits never trigger preview execution.
 - `builds`: Coordinates isolated build executions (`bld_`) transforming source revisions into deployable artifacts.
 - `artifacts`: Manages content-addressed uploads, manifest parsing, and deduplication (`art_`).
-- `deployments`: Coordinates the 7-phase deployment workflow, post-deploy health check verification, and environment ledger updates (`dep_`).
+- `deployments`: Coordinates the 7-phase deployment workflow, executing automated HTTP GET probes (`VibeEasy-HealthProbe/1.0`) against the deployed sandbox endpoint to verify cold-start and runtime readiness before updating the environment ledger (`dep_`).
 - `operations`: Manages durable operation records, step checkpoints, and heartbeat tracking (`op_`).
 - `audit`: Records security-sensitive mutation logs.
 
@@ -74,6 +74,8 @@ To prevent dual-write inconsistencies between the control-plane database and mes
 3. The queue consumer claims events and dispatches them to registered workflow handlers.
 
 ### Durable Operations & Lease Fencing
+
+Durable multi-step operations use explicit Go workflows. Simple asynchronous delivery remains simple and does not require a multi-phase workflow. PostgreSQL, SQS in production, and the PostgreSQL development queue remain the current execution architecture. Cloudflare Workflows is an optional experiment, not an adopted replacement; any change must demonstrate less maintained machinery without duplicating business semantics.
 Long-running background tasks (e.g. deployments, builds, preview lifecycle actions) are represented as durable operations in PostgreSQL:
 - Workers must acquire a leased lock with a monotonic `lease_generation` fencing token before executing a workflow.
 - Workers periodically heartbeat to extend their lease.
@@ -84,7 +86,7 @@ Long-running background tasks (e.g. deployments, builds, preview lifecycle actio
 
 ## 3. Application Lifecycle: Two Execution Loops
 
-VibeEasy organizes execution around two decoupled application loops, bridged by immutable source revisions:
+VibeEasy organizes execution around two decoupled application loops, bridged by immutable source revisions (for detailed operational, concurrency, and execution semantics, see the [Remote Workspace & Execution Contract](workspace-contract.md)):
 
 ```text
 Source Workspace (src_)
@@ -111,18 +113,22 @@ Source Workspace (src_)
 
 > **Source is truth. Preview is experimentation. Artifact is reproducibility. Deployment is reality.**
 
-1. **Fast Loop (Preview, `prv_`)**: Mutable, ephemeral development session tracking a source workspace. Runs Vite HMR + `workerd` with local simulated resources (`.data/` for D1, R2, KV, queues). Warm incremental edits can be sub-second where HMR/reload permits, without packaging artifacts or triggering cloud deployments.
+1. **Fast Loop (Preview, `prv_`)**: Mutable, ephemeral development session pinned to an explicitly selected revision. Runs Vite HMR + `workerd` with local simulated resources (`.data/` for D1, R2, KV, queues). Explicit revision updates can use incremental synchronization and HMR without packaging artifacts or triggering cloud deployments.
 2. **Release Loop (Build → Artifact → Deployment)**: Immutable, auditable progression from code revision to content-addressed artifact bundle, followed by deployment to Cloudflare Workers for Platforms with migration ledger verification.
 3. **Sole Durable Source of Truth**: Source revisions (`rev_`) are the sole durable source of truth. Creating a source revision must never depend on preview availability.
 4. **No Independent Mutation Path**: Preview runtimes never provide an independent source-code mutation path. Code changes flow exclusively through `source.apply_changes`.
 5. **Separation of Concerns**: Never weaken deployment guarantees to accelerate preview, and never burden preview with release machinery unnecessary for experimentation.
 
 ### Asynchronous Convergence
-Creating a source revision commits immediately to the database and emits an outbox event. An asynchronous reconciler operates on a desired-state model:
-- **Desired State**: Workspace current revision (`desired_revision_id`)
-- **Observed State**: Preview active revision (`current_revision_id`)
+Creating a source revision commits immediately to the database and advances `source.head_revision_id`. It never starts, wakes, synchronizes, or retargets a preview, and does not implicitly request checks, builds, or deployments. The agent explicitly requests preview execution when its change is ready to inspect: `preview.start(app_id, revision_id, idempotency_key)` for an initial preview, or `preview.set_revision` for an existing preview.
 
-If multiple revisions arrive while a preview is offline or restarting (e.g. `rev_11 → rev_12 → rev_13`), the reconciler converges directly to the latest desired revision (`rev_13`) upon recovery.
+An asynchronous reconciler executes that explicit request using a desired-state model:
+- **Desired State**: Preview target revision (`desired_revision_id`, explicitly updated via `preview.set_revision`)
+- **Observed State**: Preview active revision (`current_revision_id`, last revision passing synchronization and readiness checks)
+
+If multiple revisions are selected while a preview is offline or restarting, the reconciler converges directly to the latest targeted revision upon recovery.
+
+New source revisions leave the preview pinned. Restart and reset preserve its selected target; neither reads workspace head to choose code. Explicitly stopped previews remain stopped until requested again. For example, committing `rev_41`, `rev_42`, and `rev_43` leaves a preview on `rev_40` until the agent selects `rev_43`. `builds.create(rev_43)` independently requests a release build of that exact revision.
 
 ```json
 {
@@ -135,6 +141,14 @@ If multiple revisions arrive while a preview is offline or restarting (e.g. `rev
 ```
 
 Preview statuses: `starting`, `ready`, `syncing`, `error`, `stopping`, `stopped`. If a revision fails to start, the preview moves to `status: "error"` with an explicit `last_error_code` and durable operation details rather than remaining ambiguous.
+
+### Provider Boundaries and Release Guarantees
+
+VibeEasy owns product state and operational guarantees. Managed infrastructure implements focused capabilities behind controlled replacement boundaries. An interface contains a dependency; replacing its provider still requires validating isolation, lifecycle, networking, logs, and recovery. Checks, builds, and previews share Sandbox mechanics without sharing one domain lifecycle. Cloudflare Artifacts remains an optional source-storage evaluation, not a launch dependency.
+
+Candidate deployment and routing activation remain a later safe-deployment milestone. Define new-request routing, in-flight completion, acceptable propagation delay, activation failure, crash recovery authority, and code-rollback behavior before choosing a routing store. No per-request Durable Object lookup or KV propagation guarantee is adopted here.
+
+Customer database capability has separate logical identity, engine semantics, and provider implementation. D1/SQLite is supported in v1; managed PostgreSQL is a future growth path with engine-specific source and data migration. See the [application standard](app-standard.md). The control-plane database remains PostgreSQL.
 
 ### Complete Provenance Chain
 Every authoritative deployment remains strictly traceable back to the exact code revision that produced it:
@@ -163,4 +177,3 @@ The platform exposes deterministic primitives tailored for AI coding agents:
 1. **Opaque Prefixed Identifiers**: Every resource uses Crockford Base32-encoded UUIDv7 with fixed canonical prefixes (`usr_`, `wsp_`, `app_`, `env_`, `src_`, `rev_`, `prv_`, `bld_`, `art_`, `dep_`, `op_`, `req_`).
 2. **Deterministic Error Responses**: Safe structured error envelopes containing stable codes (`APP_NOT_FOUND`, `SOURCE_REVISION_CONFLICT`, `INVALID_ARTIFACT`, etc.) and request IDs.
 3. **Strict Idempotency**: All mutating operations accept an `Idempotency-Key` header, guaranteeing safe replays during network disconnects or retries.
-

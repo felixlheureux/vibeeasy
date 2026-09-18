@@ -79,6 +79,8 @@ func NotFound(resource string, id string) *Error {
 		code = CodeAppNotFound
 	case "workspace":
 		code = CodeWorkspaceNotFound
+	case "environment":
+		code = CodeEnvironmentNotFound
 	case "artifact":
 		code = CodeArtifactNotFound
 	case "operation":
@@ -102,6 +104,22 @@ func NotFound(resource string, id string) *Error {
 			"resource": resource,
 			"id":       id,
 		},
+	}
+}
+
+// NextActions returns canonical recommended machine-operable follow-up actions for a given error code.
+func NextActions(code Code) []string {
+	switch code {
+	case CodeEnvironmentBusy:
+		return []string{"operations.get"}
+	case CodeDeploymentAlreadyActive:
+		return []string{"deployments.get"}
+	case CodeArtifactNotReady:
+		return []string{"artifacts.get"}
+	case CodeMigrationFailed, CodeDeploymentFailed, CodeHealthCheckFailed:
+		return []string{"operations.get"}
+	default:
+		return nil
 	}
 }
 

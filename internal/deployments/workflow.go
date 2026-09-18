@@ -5,12 +5,12 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/uptrace/bun"
@@ -55,31 +55,56 @@ type ExecutionContext struct {
 	LeaseGeneration int
 }
 
-// Execute runs the sandbox deployment workflow through all 7 phases with checkpoint resumption.
+// Execute runs the sandbox deployment workflow through all 7 modular phases with checkpoint resumption.
 func (e *WorkflowEngine) Execute(ctx context.Context, ec ExecutionContext) error {
-	// 1. Load operation and deployment records
-	op := new(operations.Operation)
-	err := e.db.NewSelect().
-		Model(op).
-		Where("id = ?", ec.OperationID).
-		Scan(ctx)
+	state, err := e.loadWorkflowState(ctx, ec)
 	if err != nil {
-		return database.Normalize(fmt.Errorf("load operation: %w", err))
+		return err
+	}
+
+	phases := []func(context.Context, ExecutionContext, *workflowState) error{
+		e.phaseValidateArtifact,
+		e.phaseEnsureDatabase,
+		e.phaseMigrate,
+		e.phaseUploadAssets,
+		e.phaseDeployWorker,
+		e.phaseHealthcheck,
+		e.phaseActivateDeployment,
+	}
+
+	for _, phase := range phases {
+		if err := phase(ctx, ec, state); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (e *WorkflowEngine) loadWorkflowState(ctx context.Context, ec ExecutionContext) (*workflowState, error) {
+	op := new(operations.Operation)
+	err := e.db.NewSelect().Model(op).Where("id = ?", ec.OperationID).Scan(ctx)
+	if err != nil {
+		return nil, database.Normalize(fmt.Errorf("load operation: %w", err))
 	}
 
 	dep := new(Deployment)
-	err = e.db.NewSelect().
-		Model(dep).
-		Where("id = ?", ec.DeploymentID).
-		Scan(ctx)
+	err = e.db.NewSelect().Model(dep).Where("id = ?", ec.DeploymentID).Scan(ctx)
 	if err != nil {
-		return database.Normalize(fmt.Errorf("load deployment: %w", err))
+		return nil, database.Normalize(fmt.Errorf("load deployment: %w", err))
 	}
 
-	// 2. Load existing step checkpoints for crash recovery
+	art := new(artifacts.Artifact)
+	err = e.db.NewSelect().Model(art).Where("id = ?", dep.ArtifactID).Scan(ctx)
+	if err != nil {
+		return nil, database.Normalize(fmt.Errorf("load artifact: %w", err))
+	}
+
+	manifest, _ := art.ManifestTyped()
+
 	stepRecords, err := e.operationsStore.GetStepRecords(ctx, ec.OperationID)
 	if err != nil {
-		return fmt.Errorf("load step checkpoints: %w", err)
+		return nil, fmt.Errorf("load step checkpoints: %w", err)
 	}
 
 	succeededSteps := make(map[string]operations.OperationStep)
@@ -89,294 +114,70 @@ func (e *WorkflowEngine) Execute(ctx context.Context, ec ExecutionContext) error
 		}
 	}
 
-	var d1DatabaseID string
-	var deployedURL string
-
-	// Phase 1: validate_artifact
-	if _, done := succeededSteps[operations.PhaseValidateArtifact]; !done {
-		if err := e.checkCancellation(ctx, op.ID); err != nil {
-			return err
-		}
-
-		art := new(artifacts.Artifact)
-		err := e.db.NewSelect().
-			Model(art).
-			Where("id = ?", dep.ArtifactID).
-			Scan(ctx)
-		if err != nil {
-			return e.failOperation(ctx, ec, operations.PhaseValidateArtifact, "ARTIFACT_NOT_FOUND", "artifact not found")
-		}
-
-		if art.Status != artifacts.StatusReady {
-			return e.failOperation(ctx, ec, operations.PhaseValidateArtifact, "ARTIFACT_NOT_READY", "artifact is not in ready status")
-		}
-
-		if art.WorkspaceID != dep.WorkspaceID || art.AppID != dep.AppID {
-			return e.failOperation(ctx, ec, operations.PhaseValidateArtifact, "ARTIFACT_INVALID", "artifact does not belong to deployment workspace/app")
-		}
-
-		err = e.operationsStore.CheckpointStep(
-			ctx, op.ID, operations.PhaseValidateArtifact,
-			operations.StatusSucceeded, operations.PhaseValidateArtifact,
-			operations.StatusRunning, ec.LeaseOwner, ec.LeaseGeneration,
-			nil, nil, nil,
-		)
-		if err != nil {
-			return err
-		}
+	state := &workflowState{
+		op:             op,
+		dep:            dep,
+		art:            art,
+		manifest:       manifest,
+		succeededSteps: succeededSteps,
 	}
 
-	// Phase 2: ensure_database
-	if step, done := succeededSteps[operations.PhaseEnsureDatabase]; done {
+	if step, ok := succeededSteps[operations.PhaseEnsureDatabase]; ok {
 		if id, ok := step.Output["d1_database_id"].(string); ok {
-			d1DatabaseID = id
-		}
-	} else {
-		if err := e.checkCancellation(ctx, op.ID); err != nil {
-			return err
-		}
-
-		art := new(artifacts.Artifact)
-		_ = e.db.NewSelect().Model(art).Where("id = ?", dep.ArtifactID).Scan(ctx)
-		manifest, _ := art.ManifestTyped()
-
-		hasD1 := false
-		if manifest != nil {
-			for _, b := range manifest.Bindings {
-				if b.Type == "d1" {
-					hasD1 = true
-					break
-				}
-			}
-		}
-
-		var output map[string]any
-		if hasD1 {
-			dbID, err := e.cloudflareClient.EnsureDatabase(ctx, dep.AppID, "sandbox")
-			if err != nil {
-				return e.failOperation(ctx, ec, operations.PhaseEnsureDatabase, "DATABASE_PROVISION_FAILED", err.Error())
-			}
-			d1DatabaseID = dbID
-			output = map[string]any{"d1_database_id": dbID}
-		}
-
-		err := e.operationsStore.CheckpointStep(
-			ctx, op.ID, operations.PhaseEnsureDatabase,
-			operations.StatusSucceeded, operations.PhaseEnsureDatabase,
-			operations.StatusRunning, ec.LeaseOwner, ec.LeaseGeneration,
-			nil, output, nil,
-		)
-		if err != nil {
-			return err
+			state.d1DatabaseID = id
 		}
 	}
-
-	// Phase 3: migrate
-	if _, done := succeededSteps[operations.PhaseMigrate]; !done {
-		if err := e.checkCancellation(ctx, op.ID); err != nil {
-			return err
-		}
-
-		art := new(artifacts.Artifact)
-		_ = e.db.NewSelect().Model(art).Where("id = ?", dep.ArtifactID).Scan(ctx)
-		manifest, _ := art.ManifestTyped()
-
-		if d1DatabaseID != "" && manifest != nil && len(manifest.Migrations) > 0 {
-			// Extract migration SQL contents from stored artifact archive
-			migMap, err := extractFilesFromArchive(art.StoragePath)
-			if err != nil {
-				return e.failOperation(ctx, ec, operations.PhaseMigrate, "ARTIFACT_READ_FAILED", err.Error())
-			}
-
-			var migs []cloudflare.Migration
-			for _, m := range manifest.Migrations {
-				sqlContent := migMap[filepath.Clean(m.Path)]
-				migs = append(migs, cloudflare.Migration{
-					ID:     m.ID,
-					Path:   m.Path,
-					SHA256: m.SHA256,
-					SQL:    string(sqlContent),
-				})
-			}
-
-			err = e.cloudflareClient.ApplyMigrations(ctx, d1DatabaseID, art.ID.String(), migs)
-			if err != nil {
-				return e.failOperation(ctx, ec, operations.PhaseMigrate, "MIGRATION_FAILED", err.Error())
-			}
-		}
-
-		err := e.operationsStore.CheckpointStep(
-			ctx, op.ID, operations.PhaseMigrate,
-			operations.StatusSucceeded, operations.PhaseMigrate,
-			operations.StatusRunning, ec.LeaseOwner, ec.LeaseGeneration,
-			nil, nil, nil,
-		)
-		if err != nil {
-			return err
+	if step, ok := succeededSteps[operations.PhaseUploadAssets]; ok {
+		if jwt, ok := step.Output["jwt"].(string); ok {
+			state.assetsJWT = jwt
 		}
 	}
-
-	// Phase 4: upload_assets
-	if _, done := succeededSteps[operations.PhaseUploadAssets]; !done {
-		if err := e.checkCancellation(ctx, op.ID); err != nil {
-			return err
-		}
-
-		// Assets upload is idempotent
-		err := e.operationsStore.CheckpointStep(
-			ctx, op.ID, operations.PhaseUploadAssets,
-			operations.StatusSucceeded, operations.PhaseUploadAssets,
-			operations.StatusRunning, ec.LeaseOwner, ec.LeaseGeneration,
-			nil, nil, nil,
-		)
-		if err != nil {
-			return err
-		}
-	}
-
-	// Phase 5: deploy_worker
-	if step, done := succeededSteps[operations.PhaseDeployWorker]; done {
+	if step, ok := succeededSteps[operations.PhaseDeployWorker]; ok {
 		if u, ok := step.Output["url"].(string); ok {
-			deployedURL = u
-		}
-	} else {
-		if err := e.checkCancellation(ctx, op.ID); err != nil {
-			return err
-		}
-
-		art := new(artifacts.Artifact)
-		_ = e.db.NewSelect().Model(art).Where("id = ?", dep.ArtifactID).Scan(ctx)
-		manifest, _ := art.ManifestTyped()
-
-		entrypointContent := []byte("export default { fetch() { return new Response('OK'); } };")
-		if manifest != nil {
-			migMap, err := extractFilesFromArchive(art.StoragePath)
-			if err == nil && len(migMap[filepath.Clean(manifest.Entrypoint)]) > 0 {
-				entrypointContent = migMap[filepath.Clean(manifest.Entrypoint)]
-			}
-		}
-
-		scriptName := fmt.Sprintf("app_%s_sandbox", dep.AppID.String()[:8])
-		d1Bindings := make(map[string]string)
-		if d1DatabaseID != "" && manifest != nil {
-			for _, b := range manifest.Bindings {
-				if b.Type == "d1" {
-					d1Bindings[b.Name] = d1DatabaseID
-				}
-			}
-		}
-
-		deployRes, err := e.cloudflareClient.DeployWorker(ctx, cloudflare.DeployWorkerRequest{
-			DispatchNamespace: "platform-dev",
-			ScriptName:        scriptName,
-			ScriptContent:     entrypointContent,
-			D1Databases:       d1Bindings,
-		})
-		if err != nil {
-			return e.failOperation(ctx, ec, operations.PhaseDeployWorker, "DEPLOYMENT_FAILED", err.Error())
-		}
-
-		_ = deployRes
-		deployedURL = fmt.Sprintf("https://%s.vibeeasy.dev", scriptName)
-
-		output := map[string]any{"url": deployedURL}
-		err = e.operationsStore.CheckpointStep(
-			ctx, op.ID, operations.PhaseDeployWorker,
-			operations.StatusSucceeded, operations.PhaseDeployWorker,
-			operations.StatusRunning, ec.LeaseOwner, ec.LeaseGeneration,
-			nil, output, nil,
-		)
-		if err != nil {
-			return err
+			state.deployedURL = u
 		}
 	}
 
-	// Phase 6: health_check
-	if _, done := succeededSteps[operations.PhaseHealthCheck]; !done {
-		if err := e.checkCancellation(ctx, op.ID); err != nil {
-			return err
-		}
-
-		if deployedURL != "" {
-			err := Probe(ctx, deployedURL, e.httpClient, 3)
-			if err != nil {
-				return e.failOperation(ctx, ec, operations.PhaseHealthCheck, "HEALTH_CHECK_FAILED", err.Error())
-			}
-		}
-
-		err := e.operationsStore.CheckpointStep(
-			ctx, op.ID, operations.PhaseHealthCheck,
-			operations.StatusSucceeded, operations.PhaseHealthCheck,
-			operations.StatusRunning, ec.LeaseOwner, ec.LeaseGeneration,
-			nil, nil, nil,
-		)
-		if err != nil {
-			return err
-		}
-	}
-
-	// Phase 7: complete
-	now := time.Now().UTC()
-	return database.RunInTx(ctx, e.db, func(ctx context.Context, tx bun.Tx) error {
-		// 1. Mark deployment active and update URL
-		dep.Status = StatusActive
-		dep.DeployedAt = &now
-		dep.URL = &deployedURL
-
-		_, err := tx.NewUpdate().
-			Model(dep).
-			Column("status", "deployed_at", "url").
-			WherePK().
-			Exec(ctx)
-		if err != nil {
-			return fmt.Errorf("update deployment: %w", err)
-		}
-
-		// 2. Mark previous deployments for this environment as superseded
-		_, err = tx.NewUpdate().
-			Model((*Deployment)(nil)).
-			Set("status = ?", StatusSuperseded).
-			Where("environment_id = ?", dep.EnvironmentID).
-			Where("id != ?", dep.ID).
-			Where("status = ?", StatusActive).
-			Exec(ctx)
-		if err != nil {
-			return fmt.Errorf("supersede old deployments: %w", err)
-		}
-
-		// 3. Clear environment is_busy mutex lock
-		_, err = tx.NewUpdate().
-			Table("environments").
-			Set("is_busy = false").
-			Set("active_operation_id = NULL").
-			Where("id = ?", dep.EnvironmentID).
-			Exec(ctx)
-		if err != nil {
-			return fmt.Errorf("unlock environment: %w", err)
-		}
-
-		// 4. Mark operation completed & succeeded
-		err = e.operationsStore.CheckpointStep(
-			ctx, op.ID, operations.PhaseComplete,
-			operations.StatusSucceeded, operations.PhaseComplete,
-			operations.StatusSucceeded, ec.LeaseOwner, ec.LeaseGeneration,
-			nil, map[string]any{"deployment_id": dep.ID.String(), "url": deployedURL}, nil,
-		)
-		if err != nil {
-			return err
-		}
-
-		return nil
-	})
+	return state, nil
 }
 
-func (e *WorkflowEngine) checkCancellation(ctx context.Context, opID uuid.UUID) error {
+func (e *WorkflowEngine) checkCancellation(ctx context.Context, ec ExecutionContext, phase string) error {
 	op := new(operations.Operation)
-	err := e.db.NewSelect().Model(op).Where("id = ?", opID).Scan(ctx)
+	err := e.db.NewSelect().Model(op).Where("id = ?", ec.OperationID).Scan(ctx)
 	if err != nil {
 		return err
 	}
 	if op.CancellationRequested {
+		_ = database.RunInTx(ctx, e.db, func(ctx context.Context, tx bun.Tx) error {
+			// 1. Mark deployment cancelled
+			_, _ = tx.NewUpdate().
+				Model((*Deployment)(nil)).
+				Set("status = ?", StatusFailed).
+				Where("id = ?", ec.DeploymentID).
+				Exec(ctx)
+
+			// 2. Fenced checkpoint step as cancelled
+			cancelCode := "CANCELLED"
+			err := e.operationsStore.CheckpointStepTx(
+				ctx, tx, ec.OperationID, phase,
+				operations.StatusCancelled, phase,
+				operations.StatusCancelled, ec.LeaseOwner, ec.LeaseGeneration,
+				nil, nil, &cancelCode,
+			)
+			if err != nil {
+				return err
+			}
+
+			// 3. Unlock environment if we hold the valid lease
+			_, _ = tx.NewUpdate().
+				Table("environments").
+				Set("is_busy = false").
+				Set("active_operation_id = NULL").
+				Where("id = ?", op.EnvironmentID).
+				Exec(ctx)
+
+			return nil
+		})
 		return apperror.New(apperror.CodeInvalidState, "workflow execution cancelled")
 	}
 	return nil
@@ -389,23 +190,60 @@ func (e *WorkflowEngine) failOperation(
 	errCode string,
 	errMsg string,
 ) error {
-	// Release environment lock upon terminal failure
-	op := new(operations.Operation)
-	if err := e.db.NewSelect().Model(op).Where("id = ?", ec.OperationID).Scan(ctx); err == nil {
-		_, _ = e.db.NewUpdate().
-			Table("environments").
-			Set("is_busy = false").
-			Set("active_operation_id = NULL").
-			Where("id = ?", op.EnvironmentID).
-			Exec(ctx)
+	var provErr *cloudflare.ProviderError
+	if errors.As(fmt.Errorf("%s", errMsg), &provErr) || (provErr != nil && provErr.Outcome == cloudflare.OutcomeNeedsReconcile) {
+		// If Cloudflare mutation timed out or requires reconciliation, freeze operation in waiting status
+		// and DO NOT clear environment is_busy lock to prevent races.
+		reason := "needs_reconciliation"
+		_ = database.RunInTx(ctx, e.db, func(ctx context.Context, tx bun.Tx) error {
+			_, _ = tx.NewUpdate().
+				Model((*operations.Operation)(nil)).
+				Set("status = ?", operations.StatusWaiting).
+				Set("waiting_reason = ?", reason).
+				Set("error_code = ?", errCode).
+				Set("error_message = ?", errMsg).
+				Where("id = ?", ec.OperationID).
+				Where("lease_owner = ?", ec.LeaseOwner).
+				Where("lease_generation = ?", ec.LeaseGeneration).
+				Exec(ctx)
+			return nil
+		})
+		return apperror.New(apperror.CodeProviderUnavailable, errMsg)
 	}
 
-	_ = e.operationsStore.CheckpointStep(
-		ctx, ec.OperationID, phase,
-		operations.StatusFailed, phase,
-		operations.StatusFailed, ec.LeaseOwner, ec.LeaseGeneration,
-		nil, nil, &errCode,
-	)
+	_ = database.RunInTx(ctx, e.db, func(ctx context.Context, tx bun.Tx) error {
+		// 1. Mark deployment failed
+		_, _ = tx.NewUpdate().
+			Model((*Deployment)(nil)).
+			Set("status = ?", StatusFailed).
+			Where("id = ?", ec.DeploymentID).
+			Exec(ctx)
+
+		// 2. Atomically checkpoint failure step gated on lease_generation and lease_owner
+		err := e.operationsStore.CheckpointStepTx(
+			ctx, tx, ec.OperationID, phase,
+			operations.StatusFailed, phase,
+			operations.StatusFailed, ec.LeaseOwner, ec.LeaseGeneration,
+			nil, nil, &errCode,
+		)
+		if err != nil {
+			// Fenced out by newer generation or lease owner mismatch
+			return err
+		}
+
+		// 3. Only release environment lock if we were NOT fenced out
+		op := new(operations.Operation)
+		if err := tx.NewSelect().Model(op).Where("id = ?", ec.OperationID).Scan(ctx); err == nil {
+			_, _ = tx.NewUpdate().
+				Table("environments").
+				Set("is_busy = false").
+				Set("active_operation_id = NULL").
+				Where("id = ?", op.EnvironmentID).
+				Exec(ctx)
+		}
+
+		return nil
+	})
 
 	return apperror.New(apperror.Code(errCode), errMsg)
 }

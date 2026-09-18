@@ -33,7 +33,7 @@ func EnsureLedgerTable(ctx context.Context, client Client, databaseID string) er
 	return client.ExecuteSQL(ctx, databaseID, []string{migrationLedgerTableSQL})
 }
 
-// RunMigrations applies pending migrations to a D1 database using VibeEasy's authoritative ledger.
+// RunMigrations applies pending migrations to a D1 database using VibeEasy's authoritative ledger engine.
 func RunMigrations(
 	ctx context.Context,
 	client Client,
@@ -47,26 +47,19 @@ func RunMigrations(
 	}
 
 	// 2. Fetch already applied migrations
-	appliedMap, err := getAppliedMigrations(ctx, client, databaseID)
+	appliedMap, appliedOrder, err := client.GetAppliedMigrations(ctx, databaseID)
 	if err != nil {
 		return fmt.Errorf("read migration ledger: %w", err)
 	}
 
-	// 3. Process migrations in sequence
-	for _, mig := range migrations {
-		existingChecksum, alreadyApplied := appliedMap[mig.ID]
-		if alreadyApplied {
-			if !strings.EqualFold(existingChecksum, mig.SHA256) {
-				return apperror.New(
-					apperror.CodeMigrationFailed,
-					fmt.Sprintf("destructive drift detected for migration %q: ledger checksum %s does not match artifact checksum %s", mig.ID, existingChecksum, mig.SHA256),
-				)
-			}
-			// Safe idempotent no-op: already applied with matching checksum
-			continue
-		}
+	// 3. Evaluate migration plan using unified ledger engine
+	plan, err := EvaluateLedger(appliedMap, appliedOrder, migrations, artifactID, time.Now().UTC())
+	if err != nil {
+		return err
+	}
 
-		// Execute new migration SQL
+	// 4. Apply each pending migration
+	for i, mig := range plan.Pending {
 		if err := client.ExecuteSQL(ctx, databaseID, []string{mig.SQL}); err != nil {
 			return apperror.Wrap(
 				apperror.CodeMigrationFailed,
@@ -75,20 +68,9 @@ func RunMigrations(
 			)
 		}
 
-		// Insert ledger record
-		now := time.Now().UTC().Format(time.RFC3339)
-		recordSQL := fmt.Sprintf(
-			"INSERT INTO _vibeeasy_migrations (migration_id, checksum, artifact_id, applied_at) VALUES ('%s', '%s', '%s', '%s');",
-			escapeSQL(mig.ID),
-			escapeSQL(mig.SHA256),
-			escapeSQL(artifactID),
-			now,
-		)
-		if err := client.ExecuteSQL(ctx, databaseID, []string{recordSQL}); err != nil {
+		if err := client.ExecuteSQL(ctx, databaseID, []string{plan.InsertSQL[i]}); err != nil {
 			return fmt.Errorf("record migration %q in ledger: %w", mig.ID, err)
 		}
-
-		appliedMap[mig.ID] = mig.SHA256
 	}
 
 	return nil
@@ -104,23 +86,19 @@ func (c *SDKClient) ApplyMigrations(
 	return RunMigrations(ctx, c, databaseID, artifactID, migrations)
 }
 
-func getAppliedMigrations(ctx context.Context, client Client, databaseID string) (map[string]string, error) {
-	sdkClient, ok := client.(*SDKClient)
-	if !ok {
-		// If using fake client or mock, it provides its own method
-		return nil, nil
-	}
-
-	query := "SELECT migration_id, checksum FROM _vibeeasy_migrations;"
-	res, err := sdkClient.client.D1.Database.Query(ctx, databaseID, d1.DatabaseQueryParams{
-		AccountID: cf.F(sdkClient.accountID),
+// GetAppliedMigrations fetches the migration ledger from D1.
+func (c *SDKClient) GetAppliedMigrations(ctx context.Context, databaseID string) (map[string]string, []string, error) {
+	query := "SELECT migration_id, checksum FROM _vibeeasy_migrations ORDER BY applied_at ASC, rowid ASC;"
+	res, err := c.client.D1.Database.Query(ctx, databaseID, d1.DatabaseQueryParams{
+		AccountID: cf.F(c.accountID),
 		Sql:       cf.F(query),
 	})
 	if err != nil {
-		return nil, NormalizeError(err, false)
+		return nil, nil, NormalizeError(err, false)
 	}
 
 	applied := make(map[string]string)
+	var order []string
 	if res != nil && len(res.Result) > 0 {
 		for _, qRes := range res.Result {
 			for _, row := range qRes.Results {
@@ -129,13 +107,14 @@ func getAppliedMigrations(ctx context.Context, client Client, databaseID string)
 					csum, _ := rMap["checksum"].(string)
 					if id != "" {
 						applied[id] = csum
+						order = append(order, id)
 					}
 				}
 			}
 		}
 	}
 
-	return applied, nil
+	return applied, order, nil
 }
 
 func escapeSQL(s string) string {

@@ -70,7 +70,11 @@ func main() {
 	defer stop()
 
 	go func() {
-		addr := fmt.Sprintf(":%d", cfg.Port)
+		host := ""
+		if cfg.Environment == config.EnvDevelopment {
+			host = "127.0.0.1"
+		}
+		addr := fmt.Sprintf("%s:%d", host, cfg.Port)
 		logger.Info("HTTP server listening", slog.String("addr", addr))
 		if err := srv.Start(addr); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("HTTP server error", "error", err)

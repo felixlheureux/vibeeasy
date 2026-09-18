@@ -62,7 +62,9 @@ func main() {
 		Services:    services,
 		Cloudflare:  cfClient,
 		Storage:     storage,
-		ProbeClient: http.DefaultClient,
+		ProbeClient: &http.Client{
+			Timeout: 5 * time.Second,
+		},
 		Logger:      logger,
 	})
 

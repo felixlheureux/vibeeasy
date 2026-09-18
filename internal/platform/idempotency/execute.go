@@ -83,20 +83,7 @@ func Execute[T any](
 		}
 
 		// Replay cached outcome
-		var cachedValue T
-		if len(existing.ResponsePayload) > 0 {
-			data := existing.ResponsePayload
-			if len(data) > 0 && data[0] == '"' {
-				var unescaped string
-				if err := json.Unmarshal(data, &unescaped); err == nil {
-					data = json.RawMessage(unescaped)
-				}
-			}
-			if err := json.Unmarshal(data, &cachedValue); err != nil {
-				return zero, fmt.Errorf("unmarshal cached idempotency payload: %w", err)
-			}
-		}
-		return cachedValue, nil
+		return decodePayload[T](existing.ResponsePayload)
 	}
 
 	// 3. New mutation: execute business logic and commit record atomically
@@ -112,7 +99,36 @@ func Execute[T any](
 	}
 
 	var finalResult Result[T]
-	err = database.RunInTx(ctx, db, func(ctx context.Context, tx bun.Tx) error {
+	runBody := func(ctx context.Context, tx bun.Tx) error {
+		if db != nil {
+			// Serialize concurrent identical requests within the workspace
+			lockKey := fmt.Sprintf("%s:%s:%s", params.WorkspaceID, params.Action, key)
+			_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtext(?))", lockKey)
+			if err != nil {
+				return database.Normalize(fmt.Errorf("acquire idempotency lock: %w", err))
+			}
+
+			// Re-verify if a concurrent request completed while waiting for the lock
+			lockedExisting, err := store.Get(ctx, params.WorkspaceID, params.Action, key)
+			if err != nil {
+				return err
+			}
+			if lockedExisting != nil {
+				if lockedExisting.RequestFingerprint != fingerprint {
+					return apperror.New(
+						apperror.CodeIdempotencyConflict,
+						"idempotency key has already been used with a different request payload",
+					)
+				}
+				cached, err := decodePayload[T](lockedExisting.ResponsePayload)
+				if err != nil {
+					return err
+				}
+				finalResult = Result[T]{Value: cached}
+				return nil
+			}
+		}
+
 		var err error
 		finalResult, err = fn(ctx, tx)
 		if err != nil {
@@ -139,11 +155,34 @@ func Execute[T any](
 		}
 
 		return store.Save(ctx, tx, record)
-	})
+	}
+
+	if db != nil {
+		err = database.RunInTx(ctx, db, runBody)
+	} else {
+		err = runBody(ctx, bun.Tx{})
+	}
 
 	if err != nil {
 		return zero, err
 	}
 
 	return finalResult.Value, nil
+}
+
+func decodePayload[T any](data []byte) (T, error) {
+	var val T
+	if len(data) == 0 {
+		return val, nil
+	}
+	if data[0] == '"' {
+		var unescaped string
+		if err := json.Unmarshal(data, &unescaped); err == nil {
+			data = json.RawMessage(unescaped)
+		}
+	}
+	if err := json.Unmarshal(data, &val); err != nil {
+		return val, fmt.Errorf("unmarshal cached idempotency payload: %w", err)
+	}
+	return val, nil
 }

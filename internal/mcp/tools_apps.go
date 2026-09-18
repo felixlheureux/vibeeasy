@@ -38,8 +38,9 @@ func (s *Server) registerAppTools() {
 		}
 
 		app, env, err := s.appsSvc.Create(ctx, s.actor, apps.CreateAppCommand{
-			Name: args.Name,
-			Slug: args.Slug,
+			Name:           args.Name,
+			Slug:           args.Slug,
+			IdempotencyKey: args.IdempotencyKey,
 		})
 		if err != nil {
 			return FormatToolError(err), nil, nil
@@ -86,21 +87,11 @@ func (s *Server) registerAppTools() {
 			return FormatToolError(err), nil, nil
 		}
 
-		env, app, err := s.appsSvc.GetEnvironment(ctx, s.actor, envUUID)
+		health, err := s.appsSvc.GetEnvironmentHealth(ctx, s.actor, envUUID)
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
 
-		status := "healthy"
-		if env.IsBusy {
-			status = "busy"
-		}
-
-		return FormatToolResult(map[string]any{
-			"status":         status,
-			"app_id":         id.Format(id.PrefixApp, app.ID),
-			"environment_id": id.Format(id.PrefixEnvironment, env.ID),
-			"is_busy":        env.IsBusy,
-		}), nil, nil
+		return FormatToolResult(health), nil, nil
 	})
 }

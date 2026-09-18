@@ -47,6 +47,13 @@ func (s *Service) Upload(
 	appID uuid.UUID,
 	stream io.Reader,
 ) (*Artifact, error) {
+	if stream == nil {
+		return nil, apperror.Validation("upload stream is required", map[string]string{"stream": "must not be nil"})
+	}
+	if appID == uuid.Nil {
+		return nil, apperror.Validation("app_id is required", map[string]string{"app_id": "must not be empty"})
+	}
+
 	// 1. Resolve app and authorize actor
 	app := new(appRecord)
 	err := s.db.NewSelect().
@@ -60,7 +67,9 @@ func (s *Service) Upload(
 		return nil, database.Normalize(fmt.Errorf("lookup app for artifact upload: %w", err))
 	}
 
-	if err := identity.AuthorizeWorkspaceAccess(actor, id.Format(id.PrefixWorkspace, app.WorkspaceID)); err != nil {
+	wspPrefixed := id.Format(id.PrefixWorkspace, app.WorkspaceID)
+	appPrefixed := id.Format(id.PrefixApp, app.ID)
+	if err := identity.AuthorizeResourceAccess(actor, wspPrefixed, "app", appPrefixed); err != nil {
 		return nil, err
 	}
 
@@ -78,16 +87,17 @@ func (s *Service) Upload(
 		}
 	}()
 
-	// 3. Deduplication: Check if identical artifact already exists in ready state for this workspace
+	// 3. Deduplication: Check if identical artifact already exists in ready state for this app
 	existing := new(Artifact)
 	err = s.db.NewSelect().
 		Model(existing).
 		Where("workspace_id = ?", app.WorkspaceID).
+		Where("app_id = ?", appID).
 		Where("sha256 = ?", hash).
 		Where("status = ?", StatusReady).
 		Scan(ctx)
 	if err == nil {
-		// Existing artifact matches content hash; return without re-storing
+		// Existing artifact matches content hash for this app; return without re-storing
 		return existing, nil
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return nil, database.Normalize(fmt.Errorf("check artifact deduplication: %w", err))
@@ -156,7 +166,9 @@ func (s *Service) Get(ctx context.Context, actor identity.Actor, artifactID uuid
 		return nil, database.Normalize(fmt.Errorf("get artifact: %w", err))
 	}
 
-	if err := identity.AuthorizeWorkspaceAccess(actor, id.Format(id.PrefixWorkspace, artifact.WorkspaceID)); err != nil {
+	wspPrefixed := id.Format(id.PrefixWorkspace, artifact.WorkspaceID)
+	artPrefixed := id.Format(id.PrefixArtifact, artifactID)
+	if err := identity.AuthorizeResourceAccess(actor, wspPrefixed, "artifact", artPrefixed); err != nil {
 		return nil, err
 	}
 
@@ -177,7 +189,9 @@ func (s *Service) ListByApp(ctx context.Context, actor identity.Actor, appID uui
 		return nil, database.Normalize(fmt.Errorf("lookup app: %w", err))
 	}
 
-	if err := identity.AuthorizeWorkspaceAccess(actor, id.Format(id.PrefixWorkspace, app.WorkspaceID)); err != nil {
+	wspPrefixed := id.Format(id.PrefixWorkspace, app.WorkspaceID)
+	appPrefixed := id.Format(id.PrefixApp, app.ID)
+	if err := identity.AuthorizeResourceAccess(actor, wspPrefixed, "app", appPrefixed); err != nil {
 		return nil, err
 	}
 

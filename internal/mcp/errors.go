@@ -39,19 +39,7 @@ func FormatToolError(err error) *mcp.CallToolResult {
 		payload.Message = appErr.Message
 		payload.Retryable = appErr.Retryable
 		payload.Details = appErr.Details
-
-		switch appErr.Code {
-		case apperror.CodeEnvironmentBusy:
-			payload.NextActions = []string{"operations.get"}
-		case apperror.CodeDeploymentAlreadyActive:
-			payload.NextActions = []string{"deployments.get"}
-		case apperror.CodeArtifactNotReady:
-			payload.NextActions = []string{"artifacts.get"}
-		case apperror.CodeMigrationFailed, apperror.CodeHealthCheckFailed:
-			payload.NextActions = []string{"operations.get"}
-		}
-	} else {
-		payload.Message = err.Error()
+		payload.NextActions = apperror.NextActions(appErr.Code)
 	}
 
 	resp := ToolErrorResponse{Error: payload}

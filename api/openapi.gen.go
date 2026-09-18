@@ -27,13 +27,26 @@ const (
 
 // App defines model for App.
 type App struct {
-	CreatedAt   time.Time  `json:"created_at"`
-	Id          string     `json:"id"`
-	Name        string     `json:"name"`
-	Object      string     `json:"object"`
-	Slug        string     `json:"slug"`
-	UpdatedAt   *time.Time `json:"updated_at,omitempty"`
-	WorkspaceId *string    `json:"workspace_id,omitempty"`
+	CreatedAt          time.Time    `json:"created_at"`
+	DefaultEnvironment *Environment `json:"default_environment,omitempty"`
+	Id                 string       `json:"id"`
+	Name               string       `json:"name"`
+	Object             string       `json:"object"`
+	Slug               string       `json:"slug"`
+	UpdatedAt          *time.Time   `json:"updated_at,omitempty"`
+	WorkspaceId        *string      `json:"workspace_id,omitempty"`
+}
+
+// Environment defines model for Environment.
+type Environment struct {
+	ActiveOperationId *string    `json:"active_operation_id,omitempty"`
+	AppId             string     `json:"app_id"`
+	CreatedAt         time.Time  `json:"created_at"`
+	Id                string     `json:"id"`
+	IsBusy            bool       `json:"is_busy"`
+	Name              string     `json:"name"`
+	Object            string     `json:"object"`
+	UpdatedAt         time.Time  `json:"updated_at"`
 }
 
 // AppListResponse defines model for AppListResponse.
@@ -46,14 +59,18 @@ type AppListResponse struct {
 
 // Artifact defines model for Artifact.
 type Artifact struct {
-	AppId     string                  `json:"app_id"`
-	CreatedAt time.Time               `json:"created_at"`
-	Id        string                  `json:"id"`
-	Manifest  *map[string]interface{} `json:"manifest,omitempty"`
-	Object    string                  `json:"object"`
-	Sha256    string                  `json:"sha256"`
-	SizeBytes int                     `json:"size_bytes"`
-	Status    string                  `json:"status"`
+	AppId           string                  `json:"app_id"`
+	ByteSize        int64                   `json:"byte_size"`
+	CreatedAt       time.Time               `json:"created_at"`
+	FinalizedAt     *time.Time              `json:"finalized_at,omitempty"`
+	Id              string                  `json:"id"`
+	Manifest        *map[string]interface{} `json:"manifest,omitempty"`
+	ManifestVersion *int                    `json:"manifest_version,omitempty"`
+	Object          string                  `json:"object"`
+	Sha256          string                  `json:"sha256"`
+	SizeBytes       int64                   `json:"size_bytes"`
+	Status          string                  `json:"status"`
+	WorkspaceId     *string                 `json:"workspace_id,omitempty"`
 }
 
 // CreateAppRequest defines model for CreateAppRequest.

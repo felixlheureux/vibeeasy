@@ -6,6 +6,26 @@ import (
 )
 
 type loggerContextKey struct{}
+type requestIDContextKey struct{}
+
+// WithRequestID stores the request ID in context and enriches the logger with AttrRequestID.
+func WithRequestID(ctx context.Context, reqID string) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx = context.WithValue(ctx, requestIDContextKey{}, reqID)
+	return WithFields(ctx, AttrRequestID(reqID))
+}
+
+// RequestIDFromContext extracts the request ID from context if present.
+func RequestIDFromContext(ctx context.Context) string {
+	if ctx != nil {
+		if id, ok := ctx.Value(requestIDContextKey{}).(string); ok {
+			return id
+		}
+	}
+	return ""
+}
 
 // WithLogger returns a new Context with the provided logger attached.
 func WithLogger(ctx context.Context, logger *slog.Logger) context.Context {

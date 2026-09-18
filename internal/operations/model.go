@@ -82,6 +82,10 @@ type OperationResponse struct {
 	ErrorCode             *string    `json:"error_code,omitempty"`
 	ErrorMessage          *string    `json:"error_message,omitempty"`
 	CancellationRequested bool       `json:"cancellation_requested"`
+	Attempt               int        `json:"attempt"`
+	MaxAttempts           int        `json:"max_attempts"`
+	WorkflowVersion       int        `json:"workflow_version"`
+	NextRunAt             *time.Time `json:"next_run_at,omitempty"`
 }
 
 // ToResponse formats an Operation entity into its public API shape.
@@ -103,6 +107,10 @@ func (o *Operation) ToResponse() OperationResponse {
 		ErrorCode:             o.ErrorCode,
 		ErrorMessage:          o.ErrorMessage,
 		CancellationRequested: o.CancellationRequested,
+		Attempt:               o.Attempt,
+		MaxAttempts:           o.MaxAttempts,
+		WorkflowVersion:       o.WorkflowVersion,
+		NextRunAt:             o.NextRunAt,
 	}
 }
 

@@ -19,6 +19,21 @@ func AuthorizeWorkspaceAccess(actor Actor, targetWorkspaceID string) error {
 	return nil
 }
 
+// AuthorizeResourceAccess enforces tenant isolation when accessing a child resource (e.g. app, deployment).
+// If unauthorized, it returns a NotFound error for the requested child resource rather than leaking
+// the owning workspace ID.
+func AuthorizeResourceAccess(actor Actor, resourceWorkspaceID string, resourceType string, resourceID string) error {
+	if actor.IsSystem() {
+		return nil
+	}
+
+	if actor.WorkspaceID == "" || actor.WorkspaceID != resourceWorkspaceID {
+		return apperror.NotFound(resourceType, resourceID)
+	}
+
+	return nil
+}
+
 // AuthorizeAdmin verifies that the actor has administrative privileges in their workspace.
 func AuthorizeAdmin(actor Actor) error {
 	if actor.IsSystem() {

@@ -15,6 +15,7 @@ import (
 
 // TestResponse wraps an HTTP response with test assertion helpers.
 type TestResponse struct {
+	Request    *http.Request
 	StatusCode int
 	Headers    http.Header
 	Body       []byte
@@ -153,6 +154,7 @@ func (c *TestClient) do(t *testing.T, method, path string, body io.Reader, heade
 	}
 
 	res := &TestResponse{
+		Request:    req,
 		StatusCode: resp.StatusCode,
 		Headers:    resp.Header,
 		Body:       respBody,

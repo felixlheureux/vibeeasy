@@ -10,6 +10,9 @@ import (
 // RunInTx executes a function within a database transaction, automatically handling
 // commit, rollback on error or panic, and error normalization.
 func RunInTx(ctx context.Context, db *bun.DB, fn func(ctx context.Context, tx bun.Tx) error) error {
+	if db == nil {
+		return fn(ctx, bun.Tx{})
+	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return Normalize(fmt.Errorf("begin transaction: %w", err))

@@ -40,11 +40,16 @@ func TestAPI_AppsLifecycle(t *testing.T) {
 	createRes.RequireStatus(t, http.StatusCreated)
 
 	var appData struct {
-		ID        string `json:"id"`
-		Object    string `json:"object"`
-		Name      string `json:"name"`
-		Slug      string `json:"slug"`
-		CreatedAt string `json:"created_at"`
+		ID                 string `json:"id"`
+		Object             string `json:"object"`
+		Name               string `json:"name"`
+		Slug               string `json:"slug"`
+		CreatedAt          string `json:"created_at"`
+		DefaultEnvironment *struct {
+			ID     string `json:"id"`
+			Name   string `json:"name"`
+			IsBusy bool   `json:"is_busy"`
+		} `json:"default_environment"`
 	}
 	createRes.Decode(t, &appData)
 
@@ -57,8 +62,42 @@ func TestAPI_AppsLifecycle(t *testing.T) {
 	if appData.Slug != slug {
 		t.Errorf("expected slug '%s', got '%s'", slug, appData.Slug)
 	}
+	if appData.DefaultEnvironment == nil {
+		t.Fatalf("expected default_environment in create response, got nil")
+	}
+	if !strings.HasPrefix(appData.DefaultEnvironment.ID, string(id.PrefixEnvironment)) {
+		t.Errorf("expected environment ID prefix '%s', got '%s'", id.PrefixEnvironment, appData.DefaultEnvironment.ID)
+	}
+	if appData.DefaultEnvironment.Name != "sandbox" {
+		t.Errorf("expected environment name 'sandbox', got '%s'", appData.DefaultEnvironment.Name)
+	}
 
-	// 3. Duplicate slug returns 409 Conflict
+	// 2b. Idempotent create: repeating with same Idempotency-Key returns identical app
+	idemKey := "idem-create-" + slug
+	idemSlug := fmt.Sprintf("idem-app-%d", time.Now().UnixNano()%1000000)
+	headers := map[string]string{"Idempotency-Key": idemKey}
+	firstIdem := client.PostJSON(t, "/v1/apps", map[string]any{
+		"name": "Idempotent App",
+		"slug": idemSlug,
+	}, headers)
+	firstIdem.RequireStatus(t, http.StatusCreated)
+
+	secondIdem := client.PostJSON(t, "/v1/apps", map[string]any{
+		"name": "Idempotent App",
+		"slug": idemSlug,
+	}, headers)
+	secondIdem.RequireStatus(t, http.StatusCreated)
+
+	var idemData1, idemData2 struct {
+		ID string `json:"id"`
+	}
+	firstIdem.Decode(t, &idemData1)
+	secondIdem.Decode(t, &idemData2)
+	if idemData1.ID != idemData2.ID {
+		t.Errorf("expected idempotent calls to return identical app ID, got %s and %s", idemData1.ID, idemData2.ID)
+	}
+
+	// 3. Duplicate slug without matching idempotency key returns 409 Conflict
 	dupRes := client.PostJSON(t, "/v1/apps", map[string]any{
 		"name": "Another App",
 		"slug": slug,

@@ -60,6 +60,10 @@ type APIConfig struct {
 
 // NewAPIServer constructs the Echo HTTP server with all middleware and routes registered.
 func NewAPIServer(services *Services, cfg APIConfig) *platformHTTP.Server {
+	if cfg.Cloudflare != nil {
+		services.Apps.SetLogSearcher(cfg.Cloudflare)
+	}
+
 	srv := platformHTTP.NewServer(platformHTTP.Config{
 		Port:  cfg.Port,
 		IsDev: cfg.IsDev,
@@ -111,6 +115,10 @@ func NewWorkerEngine(cfg WorkerConfig) (*worker.Engine, *deployments.WorkflowEng
 
 // NewMCPServer constructs the agent-facing MCP server with all domain tools registered.
 func NewMCPServer(db *bun.DB, services *Services, cf cloudflare.Client, actor *identity.Actor) *mcpPlatform.Server {
+	if cf != nil {
+		services.Apps.SetLogSearcher(cf)
+	}
+
 	return mcpPlatform.NewServer(mcpPlatform.Config{
 		DB:          db,
 		Apps:        services.Apps,

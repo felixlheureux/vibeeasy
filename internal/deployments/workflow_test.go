@@ -2,6 +2,7 @@ package deployments
 
 import (
 	"archive/tar"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -447,5 +448,360 @@ func TestWorkflow_FencedOutRejection(t *testing.T) {
 	}
 	if !errors.Is(err, operations.ErrFencedOut) {
 		t.Fatalf("expected ErrFencedOut, got %v", err)
+	}
+}
+
+func TestWorkflow_InvalidArtifactFailsPhase5WithoutDummyScript(t *testing.T) {
+	cfg, err := config.Load()
+	if err != nil {
+		t.Skip("skipping test; config load failed:", err)
+	}
+
+	db, err := database.Connect(cfg.Database)
+	if err != nil {
+		t.Skip("skipping test; database connection failed:", err)
+	}
+	defer db.Close()
+
+	ctx := context.Background()
+	wspID := uuid.New()
+	appID := uuid.New()
+	envID := uuid.New()
+	depID := uuid.New()
+	opID := uuid.New()
+	artID := uuid.New()
+
+	_, _ = db.ExecContext(ctx, "INSERT INTO workspaces (id, name, slug) VALUES (?, 'TestWsp', ?)", wspID, "wsp-"+wspID.String()[:8])
+	defer func() {
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM workspaces WHERE id = ?", wspID)
+	}()
+
+	_, _ = db.ExecContext(ctx, "INSERT INTO apps (id, workspace_id, name, slug) VALUES (?, ?, 'App', ?)", appID, wspID, "app-"+appID.String()[:8])
+	_, _ = db.ExecContext(ctx, "INSERT INTO environments (id, app_id, name, is_busy, active_operation_id) VALUES (?, ?, 'sandbox', true, ?)", envID, appID, opID)
+
+	tempDir, _ := os.MkdirTemp("", "deploy-invalid-art-*")
+	defer os.RemoveAll(tempDir)
+
+	// Create an archive that is completely missing worker/index.js
+	archivePath := tempDir + "/test_missing_entrypoint.tar.gz"
+	outFile, _ := os.Create(archivePath)
+	hasher := sha256.New()
+	mw := io.MultiWriter(outFile, hasher)
+	gw := gzip.NewWriter(mw)
+	tw := tar.NewWriter(gw)
+	_ = tw.WriteHeader(&tar.Header{Name: "other.txt", Mode: 0644, Size: 4, Typeflag: tar.TypeReg})
+	_, _ = tw.Write([]byte("test"))
+	_ = tw.Close()
+	_ = gw.Close()
+	_ = outFile.Close()
+
+	info, _ := os.Stat(archivePath)
+	artHash := hex.EncodeToString(hasher.Sum(nil))
+	size := info.Size()
+
+	art := &artifacts.Artifact{
+		ID:              artID,
+		WorkspaceID:     wspID,
+		AppID:           appID,
+		SHA256:          artHash,
+		ByteSize:        size,
+		ManifestVersion: 1,
+		Manifest:        map[string]any{"manifest_version": 1, "runtime": "cloudflare-worker", "entrypoint": "worker/index.js"},
+		Status:          artifacts.StatusReady,
+		StoragePath:     archivePath,
+		CreatedAt:       time.Now().UTC(),
+	}
+	_, _ = db.NewInsert().Model(art).Exec(ctx)
+
+	_, _ = db.ExecContext(ctx, `
+		INSERT INTO deployments (id, workspace_id, app_id, environment_id, artifact_id, status)
+		VALUES (?, ?, ?, ?, ?, 'pending');
+	`, depID, wspID, appID, envID, artID)
+
+	_, _ = db.ExecContext(ctx, `
+		INSERT INTO operations (id, type, workspace_id, app_id, environment_id, status, requested_by, lease_owner, lease_generation)
+		VALUES (?, 'deploy_sandbox', ?, ?, ?, 'running', 'tester', 'worker-1', 1);
+	`, opID, wspID, appID, envID)
+
+	opsStore := operations.NewStore(db)
+	cfFake := cloudflare.NewFakeClient()
+	storage, _ := artifacts.NewLocalStorage(tempDir)
+	engine := NewWorkflowEngine(db, opsStore, cfFake, storage, nil)
+
+	err = engine.Execute(ctx, ExecutionContext{
+		OperationID:     opID,
+		DeploymentID:    depID,
+		LeaseOwner:      "worker-1",
+		LeaseGeneration: 1,
+	})
+
+	if err == nil {
+		t.Fatal("expected execution error on missing entrypoint, got nil")
+	}
+
+	// Verify that NO worker script was deployed to Cloudflare
+	scriptName := cloudflare.ScriptName(appID, "sandbox")
+	if deployedReq, exists := cfFake.GetDeployment(scriptName); exists {
+		t.Fatalf("expected no script deployed, but found deployed script: %s", string(deployedReq.ScriptContent))
+	}
+}
+
+func TestWorkflow_StaleWorkerCannotUnlockEnvironmentOnFailure(t *testing.T) {
+	cfg, err := config.Load()
+	if err != nil {
+		t.Skip("skipping test; config load failed:", err)
+	}
+
+	db, err := database.Connect(cfg.Database)
+	if err != nil {
+		t.Skip("skipping test; database connection failed:", err)
+	}
+	defer db.Close()
+
+	ctx := context.Background()
+	wspID := uuid.New()
+	appID := uuid.New()
+	envID := uuid.New()
+	depID := uuid.New()
+	opID := uuid.New()
+
+	_, _ = db.ExecContext(ctx, "INSERT INTO workspaces (id, name, slug) VALUES (?, 'TestWsp', ?)", wspID, "wsp-"+wspID.String()[:8])
+	defer func() {
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM workspaces WHERE id = ?", wspID)
+	}()
+
+	_, _ = db.ExecContext(ctx, "INSERT INTO apps (id, workspace_id, name, slug) VALUES (?, ?, 'App', ?)", appID, wspID, "app-"+appID.String()[:8])
+	_, _ = db.ExecContext(ctx, "INSERT INTO environments (id, app_id, name, is_busy, active_operation_id) VALUES (?, ?, 'sandbox', true, ?)", envID, appID, opID)
+
+	_, _ = db.ExecContext(ctx, `
+		INSERT INTO deployments (id, workspace_id, app_id, environment_id, artifact_id, status)
+		VALUES (?, ?, ?, ?, ?, 'pending');
+	`, depID, wspID, appID, envID, uuid.New())
+
+	// Operation was taken over by worker-B with lease_generation = 2
+	_, _ = db.ExecContext(ctx, `
+		INSERT INTO operations (id, type, workspace_id, app_id, environment_id, status, requested_by, lease_owner, lease_generation)
+		VALUES (?, 'deploy_sandbox', ?, ?, ?, 'running', 'tester', 'worker-B', 2);
+	`, opID, wspID, appID, envID)
+
+	opsStore := operations.NewStore(db)
+	engine := NewWorkflowEngine(db, opsStore, cloudflare.NewFakeClient(), nil, nil)
+
+	// Worker-A (stale, lease_generation = 1) encounters a failure and calls failOperation
+	staleEC := ExecutionContext{
+		OperationID:     opID,
+		DeploymentID:    depID,
+		LeaseOwner:      "worker-A",
+		LeaseGeneration: 1,
+	}
+
+	_ = engine.failOperation(ctx, staleEC, operations.PhaseValidateArtifact, "ARTIFACT_NOT_FOUND", "stale worker failed")
+
+	// Verify environment remains busy and locked
+	var isBusy bool
+	var activeOpID uuid.UUID
+	err = db.NewSelect().
+		Table("environments").
+		Column("is_busy", "active_operation_id").
+		Where("id = ?", envID).
+		Scan(ctx, &isBusy, &activeOpID)
+	if err != nil {
+		t.Fatalf("query environment: %v", err)
+	}
+
+	if !isBusy {
+		t.Fatal("security violation: stale worker cleared environment is_busy lock!")
+	}
+	if activeOpID != opID {
+		t.Fatalf("expected active_operation_id %s, got %s", opID, activeOpID)
+	}
+}
+
+func TestWorkflow_StaticAssetsUploadAndBinding(t *testing.T) {
+	cfg, err := config.Load()
+	if err != nil {
+		t.Skip("skipping test; config load failed:", err)
+	}
+
+	db, err := database.Connect(cfg.Database)
+	if err != nil {
+		t.Skip("skipping test; database connection failed:", err)
+	}
+	defer db.Close()
+
+	ctx := context.Background()
+
+	// 1. Setup workspace, app, env, and artifact
+	wspID := uuid.New()
+	appID := uuid.New()
+	envID := uuid.New()
+	artID := uuid.New()
+	depID := uuid.New()
+	opID := uuid.New()
+
+	_, err = db.ExecContext(ctx, "INSERT INTO workspaces (id, name, slug) VALUES (?, 'Test Wsp Assets', ?)", wspID, "wsp-"+wspID.String()[:8])
+	if err != nil {
+		t.Fatalf("insert workspace: %v", err)
+	}
+	defer func() {
+		_, _ = db.ExecContext(ctx, "DELETE FROM workspaces WHERE id = ?", wspID)
+	}()
+
+	_, err = db.ExecContext(ctx, "INSERT INTO apps (id, workspace_id, name, slug) VALUES (?, ?, 'Assets App', ?)", appID, wspID, "app-"+appID.String()[:8])
+	if err != nil {
+		t.Fatalf("insert app: %v", err)
+	}
+
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO environments (id, app_id, name, is_busy, active_operation_id)
+		VALUES (?, ?, 'sandbox', true, ?)
+	`, envID, appID, opID)
+	if err != nil {
+		t.Fatalf("insert environment: %v", err)
+	}
+
+	// Create archive with static assets
+	tempArchive, err := os.CreateTemp("", "artifact-assets-*.tar.gz")
+	if err != nil {
+		t.Fatalf("create temp archive: %v", err)
+	}
+	archivePath := tempArchive.Name()
+	tempArchive.Close()
+	defer os.Remove(archivePath)
+
+	manifest := artifacts.ManifestV1{
+		ManifestVersion: 1,
+		Runtime:         "cloudflare-worker",
+		Entrypoint:      "worker/index.js",
+		Assets: &artifacts.AssetsConfig{
+			Directory: "dist/client",
+		},
+	}
+	manifestBytes, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatalf("marshal manifest: %v", err)
+	}
+
+	outFile, err := os.Create(archivePath)
+	if err != nil {
+		t.Fatalf("open archive for writing: %v", err)
+	}
+	gw := gzip.NewWriter(outFile)
+	tw := tar.NewWriter(gw)
+
+	writeFile := func(name string, content []byte) {
+		hdr := &tar.Header{
+			Name:     name,
+			Mode:     0644,
+			Size:     int64(len(content)),
+			Typeflag: tar.TypeReg,
+		}
+		if err := tw.WriteHeader(hdr); err != nil {
+			t.Fatalf("write tar header: %v", err)
+		}
+		if _, err := tw.Write(content); err != nil {
+			t.Fatalf("write tar content: %v", err)
+		}
+	}
+
+	indexHTML := []byte("<!DOCTYPE html><html><body><h1>Hello VibeEasy</h1></body></html>")
+	styleCSS := []byte("body { background: #121212; color: #fff; }")
+
+	writeFile("manifest.json", manifestBytes)
+	writeFile("worker/index.js", []byte("export default { fetch() { return new Response('OK'); } };"))
+	writeFile("dist/client/index.html", indexHTML)
+	writeFile("dist/client/assets/style.css", styleCSS)
+
+	tw.Close()
+	gw.Close()
+	outFile.Close()
+
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO artifacts (id, workspace_id, app_id, sha256, byte_size, manifest_version, manifest, status, storage_path)
+		VALUES (?, ?, ?, 'hashassets', 1234, 1, ?, 'ready', ?)
+	`, artID, wspID, appID, string(manifestBytes), archivePath)
+	if err != nil {
+		t.Fatalf("insert artifact: %v", err)
+	}
+
+	scriptName := cloudflare.ScriptName(appID, "sandbox")
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO deployments (id, workspace_id, app_id, environment_id, artifact_id, status)
+		VALUES (?, ?, ?, ?, ?, 'pending')
+	`, depID, wspID, appID, envID, artID)
+	if err != nil {
+		t.Fatalf("insert deployment: %v", err)
+	}
+
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO operations (id, type, workspace_id, app_id, environment_id, status, requested_by, lease_owner, lease_generation)
+		VALUES (?, 'deploy_sandbox', ?, ?, ?, 'running', 'tester', 'worker-1', 1)
+	`, opID, wspID, appID, envID)
+	if err != nil {
+		t.Fatalf("insert operation: %v", err)
+	}
+
+	probeServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("OK"))
+	}))
+	defer probeServer.Close()
+
+	opsStore := operations.NewStore(db)
+	fakeCF := cloudflare.NewFakeClient()
+	engine := NewWorkflowEngine(db, opsStore, fakeCF, nil, mockServerClient(probeServer))
+
+	ec := ExecutionContext{
+		OperationID:     opID,
+		DeploymentID:    depID,
+		LeaseOwner:      "worker-1",
+		LeaseGeneration: 1,
+	}
+
+	err = engine.Execute(ctx, ec)
+	if err != nil {
+		t.Fatalf("workflow execution failed: %v", err)
+	}
+
+	// 1. Verify Phase 4 uploaded assets
+	uploaded := fakeCF.GetUploadedAssets(scriptName)
+	if len(uploaded) != 2 {
+		t.Fatalf("expected 2 uploaded asset files, got %d", len(uploaded))
+	}
+
+	foundHTML := false
+	foundCSS := false
+	for _, a := range uploaded {
+		if a.Path == "index.html" && bytes.Equal(a.Content, indexHTML) {
+			foundHTML = true
+		}
+		if a.Path == "assets/style.css" && bytes.Equal(a.Content, styleCSS) {
+			foundCSS = true
+		}
+	}
+	if !foundHTML {
+		t.Error("expected index.html to be uploaded with exact content")
+	}
+	if !foundCSS {
+		t.Error("expected assets/style.css to be uploaded with exact content")
+	}
+
+	// 2. Verify Phase 5 deployed worker with AssetsJWT
+	depReq, ok := fakeCF.GetDeployment(scriptName)
+	if !ok {
+		t.Fatalf("deployment request for %s not found in fake CF", scriptName)
+	}
+	if depReq.AssetsJWT == "" {
+		t.Fatal("expected non-empty AssetsJWT bound to deployed worker")
+	}
+
+	// 3. Verify deployment marked active
+	var depStatus string
+	err = db.NewSelect().Table("deployments").Column("status").Where("id = ?", depID).Scan(ctx, &depStatus)
+	if err != nil {
+		t.Fatalf("query deployment status: %v", err)
+	}
+	if depStatus != "active" {
+		t.Fatalf("expected deployment status 'active', got %s", depStatus)
 	}
 }

@@ -2,7 +2,6 @@ package idempotency
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -46,6 +45,17 @@ func (m *mockStore) Save(ctx context.Context, tx bun.Tx, record *Record) error {
 	return nil
 }
 
+func (m *mockStore) ReclaimExpired(ctx context.Context, before time.Time) (int64, error) {
+	var count int64
+	for k, r := range m.records {
+		if !r.ExpiresAt.After(before) {
+			delete(m.records, k)
+			count++
+		}
+	}
+	return count, nil
+}
+
 func TestFingerprint(t *testing.T) {
 	fp1, err := ComputeFingerprint("app_1", map[string]string{"name": "test"})
 	if err != nil {
@@ -77,7 +87,8 @@ type sampleResponse struct {
 }
 
 func TestExecute_Idempotency(t *testing.T) {
-	clk := clock.NewMock(time.Date(2026, 9, 16, 20, 0, 0, 0, time.UTC))
+	initialTime := time.Now().UTC()
+	clk := clock.NewMock(initialTime)
 	store := newMockStore(clk)
 	wspID := uuid.New()
 
@@ -88,49 +99,26 @@ func TestExecute_Idempotency(t *testing.T) {
 		Key:              "idemp-key-1",
 		TargetResourceID: "env_sandbox",
 		Payload:          map[string]string{"artifact_id": "art_1"},
+		TTL:              24 * time.Hour,
 	}
 
 	execCount := 0
 	sampleOpID := uuid.New()
 
-	run := func() (sampleResponse, error) {
-		// Mock store does not require real db transaction for this test
-		// Simulate Execute with nil db by calling logic or using store directly
-		fp, _ := ComputeFingerprint(params.TargetResourceID, params.Payload)
-		existing, err := store.Get(context.Background(), params.WorkspaceID, params.Action, params.Key)
-		if err != nil {
-			return sampleResponse{}, err
-		}
-		if existing != nil {
-			if existing.RequestFingerprint != fp {
-				return sampleResponse{}, apperror.New(apperror.CodeIdempotencyConflict, "conflict")
-			}
-			var val sampleResponse
-			_ = json.Unmarshal(existing.ResponsePayload, &val)
-			return val, nil
-		}
-
+	businessLogic := func(ctx context.Context, tx bun.Tx) (Result[sampleResponse], error) {
 		execCount++
-		resp := sampleResponse{OperationID: sampleOpID.String(), Status: "started"}
-		payloadBytes, _ := json.Marshal(resp)
-		_ = store.Save(context.Background(), bun.Tx{}, &Record{
-			ID:                 uuid.New(),
-			WorkspaceID:        params.WorkspaceID,
-			ActorID:            params.ActorID,
-			Action:             params.Action,
-			Key:                params.Key,
-			RequestFingerprint: fp,
-			ResultType:         "operation",
-			ResultID:           sampleOpID,
-			ResponsePayload:    payloadBytes,
-			CreatedAt:          clk.Now(),
-			ExpiresAt:          clk.Now().Add(24 * time.Hour),
-		})
-		return resp, nil
+		return Result[sampleResponse]{
+			Value: sampleResponse{
+				OperationID: sampleOpID.String(),
+				Status:      "started",
+			},
+			ResultType: "operation",
+			ResultID:   sampleOpID,
+		}, nil
 	}
 
-	// 1. Initial execution
-	res1, err := run()
+	// 1. Initial execution through production Execute
+	res1, err := Execute(context.Background(), nil, store, clk, params, businessLogic)
 	if err != nil {
 		t.Fatalf("first execution failed: %v", err)
 	}
@@ -142,7 +130,7 @@ func TestExecute_Idempotency(t *testing.T) {
 	}
 
 	// 2. Duplicate request with same key and same payload -> replays cached outcome
-	res2, err := run()
+	res2, err := Execute(context.Background(), nil, store, clk, params, businessLogic)
 	if err != nil {
 		t.Fatalf("replay execution failed: %v", err)
 	}
@@ -154,13 +142,27 @@ func TestExecute_Idempotency(t *testing.T) {
 	}
 
 	// 3. Duplicate request with same key and DIFFERENT payload -> CodeIdempotencyConflict
-	params.Payload = map[string]string{"artifact_id": "art_2_different"}
-	_, err = run()
+	conflictParams := params
+	conflictParams.Payload = map[string]string{"artifact_id": "art_2_different"}
+	_, err = Execute(context.Background(), nil, store, clk, conflictParams, businessLogic)
 	if err == nil {
 		t.Fatal("expected conflict error, got nil")
 	}
 	var appErr *apperror.Error
 	if !errors.As(err, &appErr) || appErr.Code != apperror.CodeIdempotencyConflict {
 		t.Errorf("expected CodeIdempotencyConflict, got: %v", err)
+	}
+
+	// 4. Advancing clock past TTL -> key expires and business logic executes again
+	clk.Advance(25 * time.Hour)
+	res3, err := Execute(context.Background(), nil, store, clk, params, businessLogic)
+	if err != nil {
+		t.Fatalf("execution after expiry failed: %v", err)
+	}
+	if execCount != 2 {
+		t.Errorf("expected execCount 2 after expiration, got %d", execCount)
+	}
+	if res3.OperationID != sampleOpID.String() {
+		t.Errorf("expected op ID %s, got %s", sampleOpID, res3.OperationID)
 	}
 }

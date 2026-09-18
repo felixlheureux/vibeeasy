@@ -130,7 +130,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Artifact'
+  /environments/{id}:
+    get:
+      summary: Get environment details
+      operationId: getEnvironment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            example: env_01m2r0ecybf55arrmfw5xyjxsa
+      responses:
+        '200':
+          description: Environment details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Environment'
         '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '422':
           $ref: '#/components/responses/ErrorResponse'
 
   /environments/{id}/deploy:
@@ -321,6 +341,45 @@ components:
         updated_at:
           type: string
           format: date-time
+        default_environment:
+          $ref: '#/components/schemas/Environment'
+
+    Environment:
+      type: object
+      required:
+        - id
+        - object
+        - app_id
+        - name
+        - is_busy
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          example: env_01m2r0ecybf55arrmfw5xyjxsa
+        object:
+          type: string
+          example: environment
+        app_id:
+          type: string
+          example: app_01m2r0ecybf55arrmfw5xyjxsa
+        name:
+          type: string
+          example: sandbox
+        is_busy:
+          type: boolean
+          example: false
+        active_operation_id:
+          type: string
+          nullable: true
+          example: op_01m2r0ecybf55arrmfw5xyjxsa
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
 
     CreateAppRequest:
       type: object
@@ -364,7 +423,7 @@ components:
         - app_id
         - sha256
         - status
-        - size_bytes
+        - byte_size
         - created_at
       properties:
         id:
@@ -373,6 +432,9 @@ components:
         object:
           type: string
           example: artifact
+        workspace_id:
+          type: string
+          example: wsp_01m2r0ecybf55arrmfw5xyjxsa
         app_id:
           type: string
           example: app_01m2r0ecybf55arrmfw5xyjxsa
@@ -382,12 +444,21 @@ components:
         status:
           type: string
           example: ready
+        byte_size:
+          type: integer
+          example: 224500
         size_bytes:
           type: integer
           example: 224500
+        manifest_version:
+          type: integer
+          example: 1
         manifest:
           type: object
         created_at:
+          type: string
+          format: date-time
+        finalized_at:
           type: string
           format: date-time
 
@@ -456,6 +527,24 @@ components:
         error_code:
           type: string
           example: MIGRATION_FAILED
+        error_message:
+          type: string
+          example: migration failed at step 02
+        cancellation_requested:
+          type: boolean
+          example: false
+        attempt:
+          type: integer
+          example: 1
+        max_attempts:
+          type: integer
+          example: 5
+        workflow_version:
+          type: integer
+          example: 1
+        next_run_at:
+          type: string
+          format: date-time
 
     OperationStep:
       type: object

@@ -23,7 +23,7 @@ import (
 	"github.com/vibeeasy/platform/internal/providers/cloudflare"
 )
 
-func setupTestMCP(t *testing.T) (*mcp.ClientSession, *bun.DB, func()) {
+func setupTestMCP(t *testing.T) (*mcp.ClientSession, *bun.DB, uuid.UUID, func()) {
 	t.Helper()
 
 	cfg, err := config.Load()
@@ -38,10 +38,18 @@ func setupTestMCP(t *testing.T) (*mcp.ClientSession, *bun.DB, func()) {
 
 	ctx := context.Background()
 
-	// Ensure dev workspace exists
-	wspUUID := identity.DevWorkspaceUUID
-	_, _ = db.ExecContext(ctx, "DELETE FROM workspaces WHERE id = ?", wspUUID)
-	_, err = db.ExecContext(ctx, "INSERT INTO workspaces (id, name, slug) VALUES (?, 'MCPWsp', ?)", wspUUID, "wsp-"+wspUUID.String()[:8])
+	// Use a dedicated, isolated test workspace to avoid mutating the developer's local workspace
+	testWspUUID := uuid.New()
+	testWspID := id.Format(id.PrefixWorkspace, testWspUUID)
+	testActor := identity.Actor{
+		ID:          identity.DevAgentID,
+		Type:        identity.ActorTypeAgent,
+		WorkspaceID: testWspID,
+		Email:       "test-agent@vibeeasy.local",
+		Role:        "admin",
+	}
+
+	_, err = db.ExecContext(ctx, "INSERT INTO workspaces (id, name, slug) VALUES (?, 'MCPWsp', ?)", testWspUUID, "wsp-"+testWspUUID.String()[:8])
 	if err != nil {
 		t.Fatalf("insert workspace: %v", err)
 	}
@@ -63,6 +71,7 @@ func setupTestMCP(t *testing.T) (*mcp.ClientSession, *bun.DB, func()) {
 		Deployments: depSvc,
 		Operations:  opsSvc,
 		Cloudflare:  cfClient,
+		Actor:       &testActor,
 	})
 
 	clientTransport, serverTransport := mcp.NewInMemoryTransports()
@@ -82,15 +91,15 @@ func setupTestMCP(t *testing.T) (*mcp.ClientSession, *bun.DB, func()) {
 	cleanup := func() {
 		_ = session.Close()
 		serverCancel()
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM workspaces WHERE id = ?", wspUUID)
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM workspaces WHERE id = ?", testWspUUID)
 		db.Close()
 	}
 
-	return session, db, cleanup
+	return session, db, testWspUUID, cleanup
 }
 
 func TestMCP_ListTools(t *testing.T) {
-	session, _, cleanup := setupTestMCP(t)
+	session, _, _, cleanup := setupTestMCP(t)
 	defer cleanup()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -107,12 +116,14 @@ func TestMCP_ListTools(t *testing.T) {
 		"apps.health":      false,
 		"artifacts.upload": false,
 		"sandbox.deploy":   false,
-		"sandbox.reset":    false,
 		"operations.get":   false,
 		"logs.search":      false,
 	}
 
 	for _, tool := range list.Tools {
+		if tool.Name == "sandbox.reset" {
+			t.Errorf("dangerous sandbox.reset tool should not be registered in MCP server")
+		}
 		if _, ok := expectedTools[tool.Name]; ok {
 			expectedTools[tool.Name] = true
 		}
@@ -126,7 +137,7 @@ func TestMCP_ListTools(t *testing.T) {
 }
 
 func TestMCP_AppsCreateAndInspect(t *testing.T) {
-	session, _, cleanup := setupTestMCP(t)
+	session, _, _, cleanup := setupTestMCP(t)
 	defer cleanup()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -185,7 +196,7 @@ func TestMCP_AppsCreateAndInspect(t *testing.T) {
 }
 
 func TestMCP_IdempotentDeploy(t *testing.T) {
-	session, db, cleanup := setupTestMCP(t)
+	session, db, wspUUID, cleanup := setupTestMCP(t)
 	defer cleanup()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -232,7 +243,6 @@ func TestMCP_IdempotentDeploy(t *testing.T) {
 	appUUID := uuid.New()
 	envUUID := uuid.New()
 	artUUID := uuid.New()
-	wspUUID := identity.DevWorkspaceUUID
 
 	_, _ = db.ExecContext(ctx, "INSERT INTO apps (id, workspace_id, name, slug) VALUES (?, ?, 'MCPDeployApp', ?)", appUUID, wspUUID, "mcp-deploy-"+appUUID.String()[:6])
 	_, _ = db.ExecContext(ctx, "INSERT INTO environments (id, app_id, name, is_busy) VALUES (?, ?, 'sandbox', false)", envUUID, appUUID)
@@ -300,7 +310,7 @@ func TestMCP_IdempotentDeploy(t *testing.T) {
 }
 
 func TestMCP_OperationsGetMissing(t *testing.T) {
-	session, _, cleanup := setupTestMCP(t)
+	session, _, _, cleanup := setupTestMCP(t)
 	defer cleanup()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

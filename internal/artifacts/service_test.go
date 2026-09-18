@@ -165,7 +165,7 @@ func TestArtifactService_UploadAndDeduplication(t *testing.T) {
 		t.Fatalf("expected artifact file on disk at %s: %v", art1.StoragePath, err)
 	}
 
-	// 5. Test Deduplication: Upload exact same archive again
+	// 5. Test Deduplication: Upload exact same archive again for same app
 	art2, err := svc.Upload(ctx, actor, appID, bytes.NewReader(archiveBytes))
 	if err != nil {
 		t.Fatalf("deduplicated upload failed: %v", err)
@@ -173,6 +173,28 @@ func TestArtifactService_UploadAndDeduplication(t *testing.T) {
 
 	if art2.ID != art1.ID {
 		t.Fatalf("expected deduplication to return same artifact ID %s, got %s", art1.ID, art2.ID)
+	}
+
+	// 6. Test Multi-App Scoping: Second app in same workspace uploads exact same archive
+	appID2 := uuid.New()
+	_, err = db.ExecContext(ctx, "INSERT INTO apps (id, workspace_id, name, slug) VALUES (?, ?, 'Test App 2', ?)", appID2, wspID, "app-"+appID2.String()[:8])
+	if err != nil {
+		t.Fatalf("insert second app: %v", err)
+	}
+
+	art3, err := svc.Upload(ctx, actor, appID2, bytes.NewReader(archiveBytes))
+	if err != nil {
+		t.Fatalf("second app upload identical archive failed: %v", err)
+	}
+
+	if art3.ID == art1.ID {
+		t.Fatalf("expected second app to get distinct artifact ID, got %s", art3.ID)
+	}
+	if art3.AppID != appID2 {
+		t.Fatalf("expected artifact AppID %s, got %s", appID2, art3.AppID)
+	}
+	if art3.StoragePath != art1.StoragePath {
+		t.Fatalf("expected physical storage reuse at %s, got %s", art1.StoragePath, art3.StoragePath)
 	}
 }
 
@@ -302,8 +324,8 @@ func TestArtifactService_ValidationErrors(t *testing.T) {
 		}
 
 		var appErr *apperror.Error
-		if !errors.As(err, &appErr) || appErr.Code != apperror.CodeWorkspaceNotFound {
-			t.Fatalf("expected CodeWorkspaceNotFound, got %v", err)
+		if !errors.As(err, &appErr) || appErr.Code != apperror.CodeAppNotFound {
+			t.Fatalf("expected CodeAppNotFound, got %v", err)
 		}
 	})
 }
