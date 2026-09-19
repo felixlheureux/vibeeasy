@@ -88,8 +88,8 @@ func NewServices(
 		panic("sbRuntime is required for bootstrap.NewServices")
 	}
 
-	appsSvc := apps.NewService(db)
 	repoSvc := repositories.NewService(db, gitProvider)
+	appsSvc := apps.NewService(db, repoSvc.AsProvisioner())
 	sbSvc := sandbox.NewService(sbRuntime, appsSvc, repoSvc)
 	artSvc := artifacts.NewService(db, storage, clk)
 	opsStore := operations.NewStore(db)

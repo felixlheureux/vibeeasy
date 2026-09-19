@@ -8,16 +8,17 @@ export const WorkspaceStateSchema = z.object({
   branch: z.string(),
   head_sha: z.string().nullable().optional(),
   dev_process_id: z.string().nullable().optional(),
+  dev_process_pid: z.number().nullable().optional(),
   dev_process_port: z.number().nullable().optional(),
 });
 
 export const HydrateRequestSchema = z.object({
-  repository: z.string().min(1),
+  repository_full_name: z.string().min(1),
   branch: z.string().min(1),
 });
 
 export const EnsureRequestSchema = z.object({
-  repository: z.string().min(1),
+  repository_full_name: z.string().min(1),
   branch: z.string().min(1),
 });
 

@@ -188,27 +188,27 @@ func (f *FakeRuntime) Inspect(ctx context.Context, appID string) (*InspectResult
 	defer f.mu.RUnlock()
 
 	pid := 101
+	procID := fmt.Sprintf("proc-%s", appID)
 	port := 5173
 	state := "stopped"
+	status := "cold"
 	if _, ok := f.sandboxes[appID]; ok {
 		state = "running"
+		status = "ready"
 	}
 
 	return &InspectResult{
-		Status: "ready",
+		Status: status,
 		DevServer: InspectDevServer{
-			State: state,
-			PID:   &pid,
-			Port:  &port,
+			State:     state,
+			ProcessID: &procID,
+			PID:       &pid,
+			Port:      &port,
 		},
 		Workspace: InspectWorkspace{
 			Path: "/workspace/app",
 		},
 	}, nil
-}
-
-func (f *FakeRuntime) SandboxURL(ctx context.Context, appID string) (string, error) {
-	return fmt.Sprintf("https://%s.sandbox.vibeeasy.dev", appID), nil
 }
 
 func (f *FakeRuntime) DestroySandbox(ctx context.Context, appID string) error {

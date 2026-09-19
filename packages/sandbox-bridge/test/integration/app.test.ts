@@ -110,6 +110,7 @@ function createMockEnv(overrides?: Partial<SandboxEnv>): SandboxEnv {
       };
     },
     fetch: async () => new Response("proxied ok"),
+    destroy: async () => {},
   };
 
   return {
@@ -175,7 +176,7 @@ describe("Sandbox Bridge HTTP API", () => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        repository: "https://github.com/vibeeasy/test-app.git",
+        repository_full_name: "vibeeasy/test-app",
         branch: "vibeeasy/dev",
       }),
     });
@@ -195,7 +196,7 @@ describe("Sandbox Bridge HTTP API", () => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        repository: "https://github.com/vibeeasy/test-app.git",
+        repository_full_name: "vibeeasy/test-app",
         branch: "vibeeasy/dev",
       }),
     });

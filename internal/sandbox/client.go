@@ -24,30 +24,28 @@ type BridgeClient struct {
 // NewBridgeClient constructs a new client talking to the Sandbox Bridge.
 func NewBridgeClient(baseURL string, apiSecret string) *BridgeClient {
 	return &BridgeClient{
-		baseURL:   strings.TrimRight(baseURL, "/"),
-		apiSecret: apiSecret,
-		httpClient: &http.Client{
-			Timeout: 45 * time.Second,
-		},
+		baseURL:    strings.TrimRight(baseURL, "/"),
+		apiSecret:  apiSecret,
+		httpClient: &http.Client{},
 	}
 }
 
 type hydrateBridgeReq struct {
-	Repository string `json:"repository"`
-	Branch     string `json:"branch"`
+	RepositoryFullName string `json:"repository_full_name"`
+	Branch             string `json:"branch"`
 }
 
 func (c *BridgeClient) Hydrate(ctx context.Context, appID string, spec WorkspaceSpec) error {
 	reqBody := hydrateBridgeReq{
-		Repository: spec.Repository,
-		Branch:     spec.Branch,
+		RepositoryFullName: spec.RepositoryFullName,
+		Branch:             spec.Branch,
 	}
 	return c.doJSON(ctx, http.MethodPost, fmt.Sprintf("/v1/workspaces/%s/hydrate", appID), reqBody, nil)
 }
 
 type ensureBridgeReq struct {
-	Repository string `json:"repository"`
-	Branch     string `json:"branch"`
+	RepositoryFullName string `json:"repository_full_name"`
+	Branch             string `json:"branch"`
 }
 
 type ensureBridgeResp struct {
@@ -55,17 +53,19 @@ type ensureBridgeResp struct {
 	URL        string `json:"url"`
 	SandboxURL string `json:"sandbox_url"`
 	Workspace  struct {
-		WorkspaceID string  `json:"workspace_id"`
-		Status      string  `json:"status"`
-		Branch      string  `json:"branch"`
-		HeadSHA     *string `json:"head_sha"`
+		WorkspaceID   string  `json:"workspace_id"`
+		Status        string  `json:"status"`
+		Branch        string  `json:"branch"`
+		HeadSHA       *string `json:"head_sha"`
+		DevProcessID  *string `json:"dev_process_id"`
+		DevProcessPID *int    `json:"dev_process_pid"`
 	} `json:"workspace"`
 }
 
 func (c *BridgeClient) Ensure(ctx context.Context, appID string, spec WorkspaceSpec) (*SandboxInfo, error) {
 	reqBody := ensureBridgeReq{
-		Repository: spec.Repository,
-		Branch:     spec.Branch,
+		RepositoryFullName: spec.RepositoryFullName,
+		Branch:             spec.Branch,
 	}
 
 	var resp ensureBridgeResp
@@ -253,27 +253,42 @@ func (c *BridgeClient) Logs(ctx context.Context, appID string, limit int) (*Sand
 	return &SandboxLogs{DevServer: lines}, nil
 }
 
+type inspectBridgeResp struct {
+	Workspace struct {
+		WorkspaceID    string  `json:"workspace_id"`
+		Status         string  `json:"status"`
+		Branch         string  `json:"branch"`
+		HeadSHA        *string `json:"head_sha"`
+		DevProcessID   *string `json:"dev_process_id"`
+		DevProcessPID  *int    `json:"dev_process_pid"`
+		DevProcessPort *int    `json:"dev_process_port"`
+	} `json:"workspace"`
+}
+
 func (c *BridgeClient) Inspect(ctx context.Context, appID string) (*InspectResult, error) {
-	var res InspectResult
-	err := c.doJSON(ctx, http.MethodGet, fmt.Sprintf("/v1/workspaces/%s/inspect", appID), nil, &res)
+	var resp inspectBridgeResp
+	err := c.doJSON(ctx, http.MethodGet, fmt.Sprintf("/v1/workspaces/%s", appID), nil, &resp)
 	if err != nil {
 		return nil, err
 	}
-	return &res, nil
-}
 
-type urlBridgeResp struct {
-	URL   string `json:"url"`
-	AppID string `json:"app_id"`
-}
-
-func (c *BridgeClient) SandboxURL(ctx context.Context, appID string) (string, error) {
-	var resp urlBridgeResp
-	err := c.doJSON(ctx, http.MethodGet, fmt.Sprintf("/v1/workspaces/%s/url", appID), nil, &resp)
-	if err != nil {
-		return "", err
+	state := "stopped"
+	if resp.Workspace.Status == "ready" && resp.Workspace.DevProcessID != nil {
+		state = "running"
 	}
-	return resp.URL, nil
+
+	return &InspectResult{
+		Status: resp.Workspace.Status,
+		DevServer: InspectDevServer{
+			State:     state,
+			ProcessID: resp.Workspace.DevProcessID,
+			PID:       resp.Workspace.DevProcessPID,
+			Port:      resp.Workspace.DevProcessPort,
+		},
+		Workspace: InspectWorkspace{
+			Path: "/workspace/app",
+		},
+	}, nil
 }
 
 func (c *BridgeClient) DestroySandbox(ctx context.Context, appID string) error {

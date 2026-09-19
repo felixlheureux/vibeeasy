@@ -26,14 +26,14 @@ func TestBridgeClient_AllOperations(t *testing.T) {
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/workspaces/"+appID+"/hydrate":
 			var body struct {
-				Repository string `json:"repository"`
-				Branch     string `json:"branch"`
+				RepositoryFullName string `json:"repository_full_name"`
+				Branch             string `json:"branch"`
 			}
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
-			if body.Repository != "vibeeasy/app-123" || body.Branch != "vibeeasy/dev" {
+			if body.RepositoryFullName != "vibeeasy/app-123" || body.Branch != "vibeeasy/dev" {
 				http.Error(w, "unexpected spec", http.StatusBadRequest)
 				return
 			}
@@ -110,25 +110,18 @@ func TestBridgeClient_AllOperations(t *testing.T) {
 				"dev_server": ["ready in 100ms", "VITE v5.0 ready"]
 			}`))
 
-		case r.Method == http.MethodGet && r.URL.Path == "/v1/workspaces/"+appID+"/inspect":
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/workspaces/"+appID:
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(`{
-				"status": "ready",
-				"dev_server": {
-					"state": "running",
-					"pid": 42,
-					"port": 5173
-				},
 				"workspace": {
-					"path": "/workspace/app"
+					"workspace_id": "` + appID + `",
+					"status": "ready",
+					"branch": "vibeeasy/dev",
+					"head_sha": "abc1234",
+					"dev_process_id": "proc-42",
+					"dev_process_pid": 42,
+					"dev_process_port": 5173
 				}
-			}`))
-
-		case r.Method == http.MethodGet && r.URL.Path == "/v1/workspaces/"+appID+"/url":
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{
-				"url": "https://test.sandbox.vibeeasy.dev",
-				"app_id": "` + appID + `"
 			}`))
 
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/workspaces/"+appID+"/destroy":
@@ -144,8 +137,8 @@ func TestBridgeClient_AllOperations(t *testing.T) {
 	client := sandbox.NewBridgeClient(server.URL, secret)
 	ctx := context.Background()
 	spec := sandbox.WorkspaceSpec{
-		Repository: "vibeeasy/app-123",
-		Branch:     "vibeeasy/dev",
+		RepositoryFullName: "vibeeasy/app-123",
+		Branch:             "vibeeasy/dev",
 	}
 
 	// 1. Hydrate
@@ -226,20 +219,11 @@ func TestBridgeClient_AllOperations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Inspect failed: %v", err)
 	}
-	if insp.DevServer.State != "running" || *insp.DevServer.PID != 42 {
+	if insp.DevServer.State != "running" || insp.DevServer.PID == nil || *insp.DevServer.PID != 42 || insp.DevServer.ProcessID == nil || *insp.DevServer.ProcessID != "proc-42" {
 		t.Fatalf("unexpected inspect: %+v", insp)
 	}
 
-	// 10. SandboxURL
-	url, err := client.SandboxURL(ctx, appID)
-	if err != nil {
-		t.Fatalf("SandboxURL failed: %v", err)
-	}
-	if url != "https://test.sandbox.vibeeasy.dev" {
-		t.Fatalf("unexpected url: %s", url)
-	}
-
-	// 11. DestroySandbox
+	// 10. DestroySandbox
 	if err := client.DestroySandbox(ctx, appID); err != nil {
 		t.Fatalf("DestroySandbox failed: %v", err)
 	}
@@ -286,8 +270,8 @@ func TestBridgeClient_BridgeOutputShapeParity(t *testing.T) {
 
 	// Verify Ensure extracts workspace.status and sandbox_url
 	info, err := client.Ensure(ctx, appID, sandbox.WorkspaceSpec{
-		Repository: "vibeeasy/app-parity",
-		Branch:     "vibeeasy/dev",
+		RepositoryFullName: "vibeeasy/app-parity",
+		Branch:             "vibeeasy/dev",
 	})
 	if err != nil {
 		t.Fatalf("Ensure failed: %v", err)

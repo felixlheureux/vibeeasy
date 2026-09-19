@@ -73,6 +73,21 @@ func (s *Service) CreateRepository(ctx context.Context, appID uuid.UUID, appName
 	return s.EnsureRepository(ctx, appID, appName)
 }
 
+// ProvisionerAdapter adapts repositories.Service to apps.RepositoryProvisioner.
+type ProvisionerAdapter struct {
+	svc *Service
+}
+
+func (a *ProvisionerAdapter) EnsureRepository(ctx context.Context, appID uuid.UUID, appName string) error {
+	_, err := a.svc.EnsureRepository(ctx, appID, appName)
+	return err
+}
+
+// AsProvisioner returns an apps.RepositoryProvisioner backed by this service.
+func (s *Service) AsProvisioner() *ProvisionerAdapter {
+	return &ProvisionerAdapter{svc: s}
+}
+
 // GetByAppID returns the repository for the given application.
 func (s *Service) GetByAppID(ctx context.Context, appID uuid.UUID) (*Repository, error) {
 	repo := new(Repository)

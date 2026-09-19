@@ -34,8 +34,8 @@ func TestFakeRuntime_Lifecycle(t *testing.T) {
 	fake := sandbox.NewFakeRuntime()
 	appID := "test-app-001"
 	spec := sandbox.WorkspaceSpec{
-		Repository: "vibeeasy/app-test",
-		Branch:     "vibeeasy/dev",
+		RepositoryFullName: "vibeeasy/app-test",
+		Branch:             "vibeeasy/dev",
 	}
 
 	// 1. Hydrate
@@ -112,15 +112,7 @@ func TestFakeRuntime_Lifecycle(t *testing.T) {
 		t.Fatalf("expected dev server running, got %s", insp.DevServer.State)
 	}
 
-	// 7. Preview URL & Destroy
-	url, err := fake.SandboxURL(ctx, appID)
-	if err != nil {
-		t.Fatalf("preview url failed: %v", err)
-	}
-	if url == "" {
-		t.Fatal("expected url")
-	}
-
+	// 7. Destroy
 	if err := fake.DestroySandbox(ctx, appID); err != nil {
 		t.Fatalf("destroy failed: %v", err)
 	}

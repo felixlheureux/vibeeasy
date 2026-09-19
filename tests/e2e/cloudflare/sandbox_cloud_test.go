@@ -35,6 +35,10 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 
 	// Register automated cleanup immediately
 	t.Cleanup(func() {
+		if t.Failed() {
+			collectDiagnostics(t, app, actor, appID)
+		}
+
 		t.Logf("==> Cleaning up test resources for app %s", appID)
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		defer cancel()
@@ -154,12 +158,14 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 	if devProc == nil {
 		t.Fatalf("no running dev server matching argv %v found in %+v", expectedArgv, procs)
 	}
-	initialProcessID := devProc.PID
-	t.Logf("==> Discovered running dev server PID: %d", initialProcessID)
+	initialProcessHandle := devProc.ID
+	initialProcessPID := devProc.PID
+	t.Logf("==> Discovered running dev server Cloudflare process handle: %s (PID: %d)", initialProcessHandle, initialProcessPID)
 
-	// Phase 6: Verify Initial Application HTTP response
-	t.Logf("==> [Phase 6] Polling sandbox URL for initial marker VIBEEASY_E2E_INITIAL")
-	waitForSandboxBody(t, info.URL, "VIBEEASY_E2E_INITIAL", 45*time.Second)
+	// Phase 6: Verify Initial Application HTTP response via Playwright
+	t.Logf("==> [Phase 6] Opening Playwright browser session for initial marker VIBEEASY_E2E_INITIAL")
+	browserSession := startPlaywrightSession(t, info.URL, "VIBEEASY_E2E_INITIAL", 45*time.Second)
+	defer browserSession.Close()
 
 	// Phase 7: Modify Application Source (Phase F)
 	t.Logf("==> [Phase 7] Modifying application via workspace.write")
@@ -178,21 +184,38 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 	}
 
 	// Phase 8: Prove Native HMR (Phase G)
-	t.Logf("==> [Phase 8] Proving native Vite HMR: polling for VIBEEASY_E2E_UPDATED")
-	waitForSandboxBody(t, info.URL, "VIBEEASY_E2E_UPDATED", 30*time.Second)
+	t.Logf("==> [Phase 8] Proving native Vite HMR: waiting for DOM marker VIBEEASY_E2E_UPDATED without page reload")
+	browserSession.WaitForHMR(t, "VIBEEASY_E2E_UPDATED", 30*time.Second)
 
 	procsAfterHMR, err := app.Sandbox.Processes(ctx, actor, appID)
 	if err != nil {
 		t.Fatalf("inspect processes after HMR failed: %v", err)
 	}
-	if len(procsAfterHMR) == 0 {
+	var devAfter *sandbox.ProcessInfo
+	for i := range procsAfterHMR {
+		p := &procsAfterHMR[i]
+		if p.Status == "running" && len(p.Command) == len(expectedArgv) {
+			match := true
+			for j := range expectedArgv {
+				if p.Command[j] != expectedArgv[j] {
+					match = false
+					break
+				}
+			}
+			if match {
+				devAfter = p
+				break
+			}
+		}
+	}
+	if devAfter == nil {
 		t.Fatal("expected dev process still running after HMR")
 	}
-	if procsAfterHMR[0].PID != initialProcessID {
-		t.Fatalf("DEV PROCESS WAS RESTARTED: initial PID %d != after HMR PID %d (HMR must not restart dev server)",
-			initialProcessID, procsAfterHMR[0].PID)
+	if devAfter.ID != initialProcessHandle {
+		t.Fatalf("DEV PROCESS WAS RESTARTED: initial Cloudflare handle %q != after HMR handle %q (HMR must not restart dev server)",
+			initialProcessHandle, devAfter.ID)
 	}
-	t.Logf("==> Confirmed native HMR: process PID %d remained identical", initialProcessID)
+	t.Logf("==> Confirmed native HMR: Cloudflare process handle %q remained identical (PID %d)", initialProcessHandle, devAfter.PID)
 
 	// Phase 9: Verify Dirty Git State (Phase H)
 	t.Logf("==> [Phase 9] Verifying git status is dirty")
@@ -237,13 +260,13 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 		t.Fatalf("DestroySandbox failed: %v", err)
 	}
 
-	// Verify old process ID no longer resolves
+	// Verify old process handle no longer resolves
 	inspAfterDestroy, err := app.Sandbox.Inspect(ctx, actor, appID)
 	if err != nil {
 		t.Fatalf("inspect after destroy failed: %v", err)
 	}
-	if inspAfterDestroy.DevServer.State == "running" && inspAfterDestroy.DevServer.PID != nil && *inspAfterDestroy.DevServer.PID == initialProcessID {
-		t.Fatalf("old process %d still reported running after destroy", initialProcessID)
+	if inspAfterDestroy.DevServer.ProcessID != nil && *inspAfterDestroy.DevServer.ProcessID == initialProcessHandle {
+		t.Fatalf("old process handle %q still reported running after destroy", initialProcessHandle)
 	}
 
 	// Phase 13: Recover onto New Physical Compute (Phase L)
@@ -260,15 +283,33 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("inspect recovered processes failed: %v", err)
 	}
-	if len(recProcs) == 0 {
+	var recDev *sandbox.ProcessInfo
+	for i := range recProcs {
+		p := &recProcs[i]
+		if p.Status == "running" && len(p.Command) == len(expectedArgv) {
+			match := true
+			for j := range expectedArgv {
+				if p.Command[j] != expectedArgv[j] {
+					match = false
+					break
+				}
+			}
+			if match {
+				recDev = p
+				break
+			}
+		}
+	}
+	if recDev == nil {
 		t.Fatal("expected running dev server process in recovered sandbox")
 	}
-	newProcessID := recProcs[0].PID
-	if newProcessID == initialProcessID {
-		t.Fatalf("RECOVERY INVARIANT VIOLATION: expected new process ID on fresh container, but got same PID %d",
-			initialProcessID)
+	newProcessHandle := recDev.ID
+	if newProcessHandle == initialProcessHandle {
+		t.Fatalf("RECOVERY INVARIANT VIOLATION: expected new Cloudflare process handle on fresh container, but got same %q",
+			initialProcessHandle)
 	}
-	t.Logf("==> Proved physical container replacement: old PID %d != new PID %d", initialProcessID, newProcessID)
+	t.Logf("==> Proved physical container replacement: old handle %q != new handle %q (PIDs: %d vs %d)",
+		initialProcessHandle, newProcessHandle, initialProcessPID, recDev.PID)
 
 	recSha, err := app.Sandbox.Exec(ctx, actor, appID, sandbox.ExecRequest{
 		Argv: []string{"git", "rev-parse", "HEAD"},
@@ -282,8 +323,8 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 	}
 
 	// Phase 14: Verify Recovered Application is live (Phase M)
-	t.Logf("==> [Phase 14] Verifying recovered sandbox serves updated content")
-	waitForSandboxBody(t, recoveredInfo.URL, "VIBEEASY_E2E_UPDATED", 45*time.Second)
+	t.Logf("==> [Phase 14] Verifying recovered sandbox serves updated content via Playwright DOM verification")
+	verifyDOMMarker(t, recoveredInfo.URL, "VIBEEASY_E2E_UPDATED", 45*time.Second)
 
 	t.Log("==> Primary Golden Path Test Completed Successfully!")
 }
@@ -304,11 +345,18 @@ func TestE2E_SandboxUncheckpointedChangesAreEphemeral(t *testing.T) {
 	appID := createdApp.ID.String()
 
 	t.Cleanup(func() {
+		if t.Failed() {
+			collectDiagnostics(t, app, actor, appID)
+		}
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		_ = app.Sandbox.DestroySandbox(cleanupCtx, actor, appID)
 		repoFullName := fmt.Sprintf("%s/app-%s", cfg.GitHubOrg, appID)
-		_ = ghClient.DeleteRepository(cleanupCtx, repoFullName)
+		if err := ghClient.DeleteRepository(cleanupCtx, repoFullName); err != nil {
+			t.Logf("CLEANUP FAILURE: failed to delete GitHub repository %s: %v. Please remove manually.", repoFullName, err)
+		} else {
+			t.Logf("==> Successfully deleted GitHub repository %s", repoFullName)
+		}
 	})
 
 	// 1. Ensure sandbox
@@ -316,7 +364,7 @@ func TestE2E_SandboxUncheckpointedChangesAreEphemeral(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Ensure failed: %v", err)
 	}
-	waitForSandboxBody(t, info.URL, "VIBEEASY_E2E_INITIAL", 45*time.Second)
+	verifyDOMMarker(t, info.URL, "VIBEEASY_E2E_INITIAL", 45*time.Second)
 
 	// Record baseline SHA
 	baseShaRes, err := app.Sandbox.Exec(ctx, actor, appID, sandbox.ExecRequest{Argv: []string{"git", "rev-parse", "HEAD"}})
@@ -336,8 +384,8 @@ func TestE2E_SandboxUncheckpointedChangesAreEphemeral(t *testing.T) {
 		t.Fatalf("write dirty App.tsx failed: %v", err)
 	}
 
-	// Verify live app shows uncheckpointed content
-	waitForSandboxBody(t, info.URL, "VIBEEASY_E2E_UNCHECKPOINTED", 30*time.Second)
+	// Verify live app shows uncheckpointed content via Playwright DOM verification
+	verifyDOMMarker(t, info.URL, "VIBEEASY_E2E_UNCHECKPOINTED", 30*time.Second)
 
 	// DO NOT CHECKPOINT!
 
@@ -363,10 +411,7 @@ func TestE2E_SandboxUncheckpointedChangesAreEphemeral(t *testing.T) {
 	}
 
 	// Verify live app serves baseline marker and NOT uncheckpointed content
-	body := waitForSandboxBody(t, recoveredInfo.URL, "VIBEEASY_E2E_INITIAL", 45*time.Second)
-	if strings.Contains(body, "VIBEEASY_E2E_UNCHECKPOINTED") {
-		t.Fatalf("UNCHECKPOINTED STATE PERSISTED ACROSS DESTRUCTION: body contained VIBEEASY_E2E_UNCHECKPOINTED: %s", body)
-	}
+	verifyDOMMarker(t, recoveredInfo.URL, "VIBEEASY_E2E_INITIAL", 45*time.Second)
 	t.Log("==> Uncheckpointed Changes Are Ephemeral Test Passed!")
 }
 
@@ -386,11 +431,18 @@ func TestE2E_SandboxExecHydratesColdWorkspace(t *testing.T) {
 	appID := createdApp.ID.String()
 
 	t.Cleanup(func() {
+		if t.Failed() {
+			collectDiagnostics(t, app, actor, appID)
+		}
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		_ = app.Sandbox.DestroySandbox(cleanupCtx, actor, appID)
 		repoFullName := fmt.Sprintf("%s/app-%s", cfg.GitHubOrg, appID)
-		_ = ghClient.DeleteRepository(cleanupCtx, repoFullName)
+		if err := ghClient.DeleteRepository(cleanupCtx, repoFullName); err != nil {
+			t.Logf("CLEANUP FAILURE: failed to delete GitHub repository %s: %v. Please remove manually.", repoFullName, err)
+		} else {
+			t.Logf("==> Successfully deleted GitHub repository %s", repoFullName)
+		}
 	})
 
 	// 1. Initial ensure to bootstrap

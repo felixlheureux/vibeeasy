@@ -171,7 +171,10 @@ func TestHTTP_AppsAndCursorPagination(t *testing.T) {
 		}
 	}()
 
-	appsSvc := apps.NewService(db)
+	mockProvisioner := apps.RepositoryProvisionerFunc(func(ctx context.Context, appID uuid.UUID, appName string) error {
+		return nil
+	})
+	appsSvc := apps.NewService(db, mockProvisioner)
 	v1 := server.V1Group()
 	apps.NewHandler(appsSvc).RegisterRoutes(v1)
 
@@ -257,7 +260,10 @@ func TestHTTP_IdempotentDeploy(t *testing.T) {
 		WorkspaceID: id.Format(id.PrefixWorkspace, wspUUID),
 	}
 
-	appsSvc := apps.NewService(db)
+	mockProvisioner := apps.RepositoryProvisionerFunc(func(ctx context.Context, appID uuid.UUID, appName string) error {
+		return nil
+	})
+	appsSvc := apps.NewService(db, mockProvisioner)
 	app, env, err := appsSvc.Create(ctx, adminActor, apps.CreateAppCommand{
 		Name: "DeployApp",
 		Slug: "deploy-app-" + wspUUID.String()[:6],

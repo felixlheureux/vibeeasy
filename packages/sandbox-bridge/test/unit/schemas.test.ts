@@ -7,24 +7,24 @@ import {
 } from "../../src/http/schemas.js";
 
 describe("HTTP API schemas", () => {
-  it("validates EnsureRequestSchema with mandatory repository and branch", () => {
+  it("validates EnsureRequestSchema with mandatory repository_full_name and branch", () => {
     const parsed = EnsureRequestSchema.parse({
-      repository: "https://github.com/vibeeasy/app-123.git",
+      repository_full_name: "vibeeasy/app-123",
       branch: "vibeeasy/dev",
     });
     expect(parsed.branch).toBe("vibeeasy/dev");
-    expect(parsed.repository).toBe("https://github.com/vibeeasy/app-123.git");
+    expect(parsed.repository_full_name).toBe("vibeeasy/app-123");
 
     // Missing branch must fail validation (no defaults at bridge boundary)
-    expect(() => EnsureRequestSchema.parse({ repository: "https://github.com/org/repo.git" })).toThrow();
+    expect(() => EnsureRequestSchema.parse({ repository_full_name: "org/repo" })).toThrow();
   });
 
   it("validates HydrateRequestSchema", () => {
     const parsed = HydrateRequestSchema.parse({
-      repository: "https://github.com/vibeeasy/app-123.git",
+      repository_full_name: "vibeeasy/app-123",
       branch: "vibeeasy/dev",
     });
-    expect(parsed.repository).toBe("https://github.com/vibeeasy/app-123.git");
+    expect(parsed.repository_full_name).toBe("vibeeasy/app-123");
     expect(parsed.branch).toBe("vibeeasy/dev");
   });
 

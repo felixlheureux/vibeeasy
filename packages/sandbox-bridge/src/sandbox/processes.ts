@@ -66,18 +66,14 @@ export async function runCommand(
  * - command == exact DEV_SERVER_ARGV
  */
 export async function findDevServerProcess(sandbox: ISandbox): Promise<ProcessStatus | null> {
-  try {
-    const procs = await sandbox.listProcesses();
-    const found = procs.find((p) => {
-      if (p.state !== "running") return false;
-      if (p.cwd && p.cwd !== APP_DIR) return false;
-      if (!p.command || p.command.length !== DEV_SERVER_ARGV.length) return false;
-      return p.command.every((arg, idx) => arg === DEV_SERVER_ARGV[idx]);
-    });
-    return found || null;
-  } catch {
-    return null;
-  }
+  const procs = await sandbox.listProcesses();
+  const found = procs.find((p) => {
+    if (p.state !== "running") return false;
+    if (p.cwd !== APP_DIR) return false;
+    if (!p.command || p.command.length !== DEV_SERVER_ARGV.length) return false;
+    return p.command.every((arg, idx) => arg === DEV_SERVER_ARGV[idx]);
+  });
+  return found || null;
 }
 
 /**

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -33,25 +34,45 @@ type CreateAppResult struct {
 	Environment *Environment `json:"environment"`
 }
 
+// RepositoryProvisioner defines the narrow capability needed by apps to guarantee source persistence exists.
+type RepositoryProvisioner interface {
+	EnsureRepository(ctx context.Context, appID uuid.UUID, appName string) error
+}
+
+// RepositoryProvisionerFunc allows a standalone function to satisfy RepositoryProvisioner.
+type RepositoryProvisionerFunc func(ctx context.Context, appID uuid.UUID, appName string) error
+
+func (f RepositoryProvisionerFunc) EnsureRepository(ctx context.Context, appID uuid.UUID, appName string) error {
+	return f(ctx, appID, appName)
+}
+
 // Service manages application entities and their environments.
 type Service struct {
 	db               *bun.DB
 	idempotencyStore idempotency.Store
 	clock            clock.Clock
 	logSearcher      LogSearcher
+	repoProvisioner  RepositoryProvisioner
 }
 
-// NewService creates an apps Service.
-func NewService(db *bun.DB) *Service {
+// NewService creates an apps Service with required repository provisioner.
+func NewService(db *bun.DB, repoProvisioner RepositoryProvisioner) *Service {
+	if repoProvisioner == nil {
+		panic("repoProvisioner is required for apps.Service")
+	}
 	return &Service{
 		db:               db,
 		idempotencyStore: idempotency.NewSQLStore(db),
 		clock:            clock.New(),
+		repoProvisioner:  repoProvisioner,
 	}
 }
 
-// NewServiceWithStore creates an apps Service with custom store and clock.
-func NewServiceWithStore(db *bun.DB, store idempotency.Store, clk clock.Clock) *Service {
+// NewServiceWithStore creates an apps Service with custom store, clock, and repository provisioner.
+func NewServiceWithStore(db *bun.DB, store idempotency.Store, clk clock.Clock, repoProvisioner RepositoryProvisioner) *Service {
+	if repoProvisioner == nil {
+		panic("repoProvisioner is required for apps.Service")
+	}
 	if clk == nil {
 		clk = clock.New()
 	}
@@ -62,6 +83,7 @@ func NewServiceWithStore(db *bun.DB, store idempotency.Store, clk clock.Clock) *
 		db:               db,
 		idempotencyStore: store,
 		clock:            clk,
+		repoProvisioner:  repoProvisioner,
 	}
 }
 
@@ -159,6 +181,10 @@ func (s *Service) Create(ctx context.Context, actor identity.Actor, cmd CreateAp
 	})
 	if err != nil {
 		return nil, nil, err
+	}
+
+	if err := s.repoProvisioner.EnsureRepository(ctx, res.App.ID, res.App.Name); err != nil {
+		return nil, nil, fmt.Errorf("provision application repository: %w", err)
 	}
 
 	return res.App, res.Environment, nil

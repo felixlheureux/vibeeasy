@@ -7,7 +7,7 @@ export interface CheckpointResult {
 }
 
 export interface WorkspaceSpec {
-  repository: string;
+  repository_full_name: string;
   branch: string;
 }
 
@@ -15,32 +15,29 @@ export class GitManager {
   /**
    * Ensures the workspace Git working tree is hydrated and on the expected branch.
    * If physical compute woke cold, this transparently clones the repository.
+   * Container processes run clean Git commands with no credentials in argv.
    */
   async hydrateWorkspace(
     sandbox: ISandbox,
-    spec: WorkspaceSpec,
-    gitToken?: string | undefined
+    spec: WorkspaceSpec
   ): Promise<void> {
-    if (!spec.repository || spec.repository.trim() === "") {
-      throw new Error("Repository URL is required for workspace hydration");
+    if (!spec.repository_full_name || spec.repository_full_name.trim() === "") {
+      throw new Error("repository_full_name is required for workspace hydration");
     }
     if (!spec.branch || spec.branch.trim() === "") {
-      throw new Error("Branch name is required for workspace hydration");
+      throw new Error("branch is required for workspace hydration");
     }
 
+    const cloneURL = `https://github.com/${spec.repository_full_name}.git`;
     await sandbox.mkdir(APP_DIR, { recursive: true });
 
     // Check if .git exists
     const checkGit = await runCommand(sandbox, ["test", "-d", `${APP_DIR}/.git`]);
 
     if (checkGit.exit_code !== 0) {
-      // Working tree is empty / cold container: clone from authoritative source
-      const cloneArgs: [string, ...string[]] = ["git"];
-      if (gitToken) {
-        const authHeader = `AUTHORIZATION: basic ${btoa("x-access-token:" + gitToken)}`;
-        cloneArgs.push("-c", `http.extraheader=${authHeader}`);
-      }
-      cloneArgs.push("clone", "--branch", spec.branch, spec.repository, APP_DIR);
+      // Clean clone without credentials in argv.
+      // Trusted Cloudflare outbound handler injects credentials outside container.
+      const cloneArgs: [string, ...string[]] = ["git", "clone", "--branch", spec.branch, cloneURL, APP_DIR];
 
       const cloneRes = await runCommand(sandbox, cloneArgs);
       if (cloneRes.exit_code !== 0) {
@@ -79,8 +76,7 @@ export class GitManager {
    */
   async checkpoint(
     sandbox: ISandbox,
-    message?: string | undefined,
-    gitToken?: string | undefined
+    message?: string | undefined
   ): Promise<CheckpointResult> {
     const branch = "vibeeasy/dev";
 
@@ -123,13 +119,8 @@ export class GitManager {
         throw new Error(`Git commit failed with code ${commitRes.exit_code}: ${commitRes.stderr}`);
       }
 
-      const pushArgs: [string, ...string[]] = ["git"];
-      if (gitToken) {
-        const authHeader = `AUTHORIZATION: basic ${btoa("x-access-token:" + gitToken)}`;
-        pushArgs.push("-c", `http.extraheader=${authHeader}`);
-      }
-      pushArgs.push("push", "origin", `HEAD:${branch}`);
-
+      // Push without credentials in argv
+      const pushArgs: [string, ...string[]] = ["git", "push", "origin", `HEAD:${branch}`];
       const pushRes = await runCommand(sandbox, pushArgs, { cwd: APP_DIR });
       if (pushRes.exit_code !== 0) {
         throw new Error(`Git push failed with code ${pushRes.exit_code}: ${pushRes.stderr || pushRes.stdout}`);

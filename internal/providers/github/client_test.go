@@ -199,7 +199,7 @@ func TestClient_EnsureRepository_FullLifecycle(t *testing.T) {
 
 		// 5. Get initial commit details to find tree SHA
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/"+expectedRepo+"/git/commits/commit_init_sha":
-			_, _ = w.Write([]byte(`{"sha":"commit_init_sha","tree":{"sha":"tree_base_sha"}}`))
+			_, _ = w.Write([]byte(`{"sha":"commit_init_sha","commit":{"message":"Initial commit"},"tree":{"sha":"tree_base_sha"}}`))
 
 		// 6. Create Git blobs
 		case r.Method == http.MethodPost && r.URL.Path == "/repos/"+expectedRepo+"/git/blobs":
@@ -223,7 +223,15 @@ func TestClient_EnsureRepository_FullLifecycle(t *testing.T) {
 			devCreated = true
 			_, _ = w.Write([]byte(`{"ref":"refs/heads/vibeeasy/dev","object":{"sha":"commit_starter_sha"}}`))
 
-		// 11. Delete repo
+		// 11. Verify dev ref
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/"+expectedRepo+"/git/refs/heads/vibeeasy/dev":
+			if !devCreated {
+				http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
+				return
+			}
+			_, _ = w.Write([]byte(`{"ref":"refs/heads/vibeeasy/dev","object":{"sha":"commit_starter_sha"}}`))
+
+		// 12. Delete repo
 		case r.Method == http.MethodDelete && r.URL.Path == "/repos/"+expectedRepo:
 			w.WriteHeader(http.StatusNoContent)
 
@@ -260,5 +268,84 @@ func TestClient_EnsureRepository_FullLifecycle(t *testing.T) {
 	// Verify DeleteRepository
 	if err := client.DeleteRepository(ctx, repo.ID); err != nil {
 		t.Fatalf("DeleteRepository failed: %v", err)
+	}
+}
+
+func TestClient_EnsureRepository_PartialRetry_NoDuplicateBootstrap(t *testing.T) {
+	appID := uuid.New()
+	appName := "retry-app"
+	expectedRepo := fmt.Sprintf("vibeeasy/app-%s", appID.String())
+
+	var devBranchCreated bool
+	var newCommitsCount int
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		switch {
+		// Repo exists
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/"+expectedRepo:
+			_, _ = w.Write([]byte(fmt.Sprintf(`{"id":42,"full_name":"%s","clone_url":"https://github.com/%s.git"}`, expectedRepo, expectedRepo)))
+
+		// Main branch already exists and points to starter commit
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/"+expectedRepo+"/git/refs/heads/main":
+			_, _ = w.Write([]byte(`{"ref":"refs/heads/main","object":{"sha":"commit_starter_existing"}}`))
+
+		// Commit details report Bootstrap commit already exists
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/"+expectedRepo+"/git/commits/commit_starter_existing":
+			_, _ = w.Write([]byte(`{
+				"sha":"commit_starter_existing",
+				"commit":{"message":"Bootstrap VibeEasy starter application"},
+				"tree":{"sha":"existing_tree_sha"}
+			}`))
+
+		// dev branch check: initially 404, then 200
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/"+expectedRepo+"/git/refs/heads/vibeeasy/dev":
+			if !devBranchCreated {
+				http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
+				return
+			}
+			_, _ = w.Write([]byte(`{"ref":"refs/heads/vibeeasy/dev","object":{"sha":"commit_starter_existing"}}`))
+
+		// Create dev branch ref
+		case r.Method == http.MethodPost && r.URL.Path == "/repos/"+expectedRepo+"/git/refs":
+			devBranchCreated = true
+			_, _ = w.Write([]byte(`{"ref":"refs/heads/vibeeasy/dev","object":{"sha":"commit_starter_existing"}}`))
+
+		// If any commit creation occurs, count it (must remain 0)
+		case r.Method == http.MethodPost && r.URL.Path == "/repos/"+expectedRepo+"/git/commits":
+			newCommitsCount++
+			_, _ = w.Write([]byte(`{"sha":"new_commit"}`))
+
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client := github.NewClient(github.Config{
+		Token:   "pat_test_token",
+		BaseURL: server.URL,
+	})
+
+	ctx := context.Background()
+
+	// First ensure: creates missing vibeeasy/dev ref without re-creating commits
+	repo1, err := client.EnsureRepository(ctx, appID, appName)
+	if err != nil {
+		t.Fatalf("first EnsureRepository failed: %v", err)
+	}
+
+	// Second ensure: fully idempotent, returns existing repo
+	repo2, err := client.EnsureRepository(ctx, appID, appName)
+	if err != nil {
+		t.Fatalf("second EnsureRepository failed: %v", err)
+	}
+
+	if repo1.ID != expectedRepo || repo2.ID != expectedRepo {
+		t.Fatalf("unexpected repo ID: %s, %s", repo1.ID, repo2.ID)
+	}
+	if newCommitsCount != 0 {
+		t.Fatalf("DUPLICATE COMMITS DETECTED: expected 0 new commits on retry, got %d", newCommitsCount)
 	}
 }

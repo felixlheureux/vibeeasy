@@ -61,8 +61,8 @@ func setupTestMCP(t *testing.T) (*mcp.ClientSession, *bun.DB, uuid.UUID, func())
 	cfClient := cloudflare.NewFakeClient()
 	gitProvider := repositories.NewFakeProvider()
 
-	appsSvc := apps.NewService(db)
 	repoSvc := repositories.NewService(db, gitProvider)
+	appsSvc := apps.NewService(db, repoSvc.AsProvisioner())
 	sbRuntime := sandbox.NewFakeRuntime()
 	sbSvc := sandbox.NewService(sbRuntime, appsSvc, repoSvc)
 	artSvc := artifacts.NewService(db, storage, clk)
@@ -173,7 +173,7 @@ func TestMCP_AppsCreateAndInspect(t *testing.T) {
 		t.Fatalf("CallTool apps.create: %v", err)
 	}
 	if res.IsError {
-		t.Fatalf("apps.create returned error: %+v", res.Content)
+		t.Fatalf("apps.create returned error: %s", res.Content[0].(*mcp.TextContent).Text)
 	}
 
 	text := res.Content[0].(*mcp.TextContent).Text

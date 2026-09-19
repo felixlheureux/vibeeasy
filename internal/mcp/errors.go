@@ -29,7 +29,7 @@ func FormatToolError(err error) *mcp.CallToolResult {
 
 	payload := ToolErrorPayload{
 		Code:      string(apperror.CodeInternal),
-		Message:   "An internal error occurred",
+		Message:   err.Error(),
 		Retryable: false,
 	}
 

@@ -8,8 +8,8 @@ import (
 // WorkspaceSpec describes the source repository coordinates for internal sandbox hydration.
 // NOTE: This is strictly an internal control-plane to bridge DTO, never exposed to public APIs or MCP tools.
 type WorkspaceSpec struct {
-	Repository string `json:"repository"`
-	Branch     string `json:"branch"`
+	RepositoryFullName string `json:"repository_full_name"`
+	Branch             string `json:"branch"`
 }
 
 // SandboxInfo describes the running sandbox state.
@@ -61,9 +61,10 @@ type InspectResult struct {
 
 // InspectDevServer describes the dev server process.
 type InspectDevServer struct {
-	State string `json:"state"`
-	PID   *int   `json:"pid,omitempty"`
-	Port  *int   `json:"port,omitempty"`
+	State     string  `json:"state"`
+	ProcessID *string `json:"process_id,omitempty"`
+	PID       *int    `json:"pid,omitempty"`
+	Port      *int    `json:"port,omitempty"`
 }
 
 // InspectWorkspace describes the workspace directory.
@@ -85,6 +86,7 @@ type SearchMatch struct {
 
 // ProcessInfo represents a running process inside the sandbox.
 type ProcessInfo struct {
+	ID      string   `json:"id"`
 	PID     int      `json:"pid"`
 	Command []string `json:"command"`
 	Status  string   `json:"status"`
@@ -108,6 +110,5 @@ type SandboxRuntime interface {
 	Checkpoint(ctx context.Context, appID string, message string) (*CheckpointResult, error)
 	Logs(ctx context.Context, appID string, limit int) (*SandboxLogs, error)
 	Inspect(ctx context.Context, appID string) (*InspectResult, error)
-	SandboxURL(ctx context.Context, appID string) (string, error)
 	DestroySandbox(ctx context.Context, appID string) error
 }

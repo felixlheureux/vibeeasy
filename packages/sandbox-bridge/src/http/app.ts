@@ -85,6 +85,7 @@ export function createApp(defaultEnv: SandboxEnv) {
           branch: state.branch,
           head_sha: state.head_sha,
           dev_process_id: state.dev_process_id,
+          dev_process_pid: state.dev_process_pid,
           dev_process_port: state.dev_process_port,
         },
       },
@@ -99,7 +100,7 @@ export function createApp(defaultEnv: SandboxEnv) {
     const sandbox = getSandboxInstance(currentEnv, id);
     const mgr = new WorkspaceManager();
 
-    await mgr.hydrate(sandbox, { repository: body.repository, branch: body.branch }, currentEnv.GITHUB_TOKEN);
+    await mgr.hydrate(sandbox, { repository_full_name: body.repository_full_name, branch: body.branch });
 
     return c.json({ status: "cold", message: "Workspace hydrated" }, 200);
   });
@@ -111,14 +112,10 @@ export function createApp(defaultEnv: SandboxEnv) {
     const sandbox = getSandboxInstance(currentEnv, id);
     const mgr = new WorkspaceManager();
 
-    const state = await mgr.ensure(
-      sandbox,
-      {
-        repository: body.repository,
-        branch: body.branch,
-      },
-      currentEnv.GITHUB_TOKEN
-    );
+    const state = await mgr.ensure(sandbox, {
+      repository_full_name: body.repository_full_name,
+      branch: body.branch,
+    });
 
     const secret = currentEnv.SANDBOX_ACCESS_SECRET || currentEnv.PREVIEW_SECRET;
     if (!secret) {
@@ -137,6 +134,7 @@ export function createApp(defaultEnv: SandboxEnv) {
           branch: state.branch,
           head_sha: state.head_sha,
           dev_process_id: state.dev_process_id,
+          dev_process_pid: state.dev_process_pid,
           dev_process_port: state.dev_process_port,
         },
         sandbox_url: sandboxUrl,
@@ -167,7 +165,7 @@ export function createApp(defaultEnv: SandboxEnv) {
     const sandbox = getSandboxInstance(currentEnv, id);
     const mgr = new WorkspaceManager();
 
-    const result = await mgr.checkpoint(sandbox, body.message, currentEnv.GITHUB_TOKEN);
+    const result = await mgr.checkpoint(sandbox, body.message);
     return c.json(result, 200);
   });
 

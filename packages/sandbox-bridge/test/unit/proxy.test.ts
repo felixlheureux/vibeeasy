@@ -8,6 +8,7 @@ it("forwards requests through sandbox fetch to port 5173", async () => {
     branch: "vibeeasy/dev",
     head_sha: "abc1234",
     dev_process_id: "proc_1",
+    dev_process_pid: 1234,
     dev_process_port: 5173,
   };
   const seen: Request[] = [];
@@ -41,6 +42,7 @@ it("returns 503 if workspace is not ready", async () => {
     branch: "vibeeasy/dev",
     head_sha: null,
     dev_process_id: null,
+    dev_process_pid: null,
     dev_process_port: null,
   };
   const sandbox = {

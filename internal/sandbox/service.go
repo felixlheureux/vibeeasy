@@ -50,14 +50,14 @@ func (s *Service) resolveAppAndSpec(ctx context.Context, actor identity.Actor, r
 		return nil, WorkspaceSpec{}, err
 	}
 
-	repo, err := s.repoSvc.EnsureRepository(ctx, app.ID, app.Name)
+	repo, err := s.repoSvc.GetByAppID(ctx, app.ID)
 	if err != nil {
-		return nil, WorkspaceSpec{}, fmt.Errorf("ensure repository: %w", err)
+		return nil, WorkspaceSpec{}, fmt.Errorf("get repository: %w", err)
 	}
 
 	spec := WorkspaceSpec{
-		Repository: repo.ProviderRepositoryID,
-		Branch:     repo.DevelopmentBranch,
+		RepositoryFullName: repo.ProviderRepositoryID,
+		Branch:             repo.DevelopmentBranch,
 	}
 	return app, spec, nil
 }
@@ -173,7 +173,12 @@ func (s *Service) Processes(ctx context.Context, actor identity.Actor, rawAppID 
 		if insp.DevServer.PID != nil {
 			pid = *insp.DevServer.PID
 		}
+		procID := ""
+		if insp.DevServer.ProcessID != nil {
+			procID = *insp.DevServer.ProcessID
+		}
 		procs = append(procs, ProcessInfo{
+			ID:      procID,
 			PID:     pid,
 			Command: []string{"pnpm", "dev", "--host", "0.0.0.0", "--port", "5173"},
 			Status:  "running",

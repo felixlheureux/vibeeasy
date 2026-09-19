@@ -1,11 +1,16 @@
 package cloudflare_test
 
 import (
+	"bufio"
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -191,5 +196,128 @@ func assertValidGitSHA(t *testing.T, sha string) {
 	}
 	if trimmed == "c0ffee1" || trimmed == "abcdef123456" {
 		t.Fatalf("SHA cannot be a mock fixture: %s", sha)
+	}
+}
+
+type PlaywrightSession struct {
+	cmd    *exec.Cmd
+	stdin  io.WriteCloser
+	stdout *bufio.Reader
+}
+
+func getHMRScriptPath() string {
+	_, filename, _, _ := runtime.Caller(0)
+	return filepath.Join(filepath.Dir(filename), "hmr_browser.mjs")
+}
+
+func startPlaywrightSession(t *testing.T, targetURL string, initialMarker string, timeout time.Duration) *PlaywrightSession {
+	t.Helper()
+	scriptPath := getHMRScriptPath()
+	cmd := exec.Command("node", scriptPath, "interactive")
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatalf("stdin pipe: %v", err)
+	}
+	stdoutPipe, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatalf("stdout pipe: %v", err)
+	}
+	cmd.Stderr = os.Stderr
+
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start playwright interactive session: %v", err)
+	}
+
+	reader := bufio.NewReader(stdoutPipe)
+	session := &PlaywrightSession{
+		cmd:    cmd,
+		stdin:  stdin,
+		stdout: reader,
+	}
+
+	timeoutMs := int(timeout.Milliseconds())
+	fmt.Fprintf(stdin, "OPEN %s %s %d\n", targetURL, initialMarker, timeoutMs)
+
+	line, err := reader.ReadString('\n')
+	if err != nil {
+		t.Fatalf("read OPEN response: %v", err)
+	}
+	trimmed := strings.TrimSpace(line)
+	if !strings.HasPrefix(trimmed, "READY ") {
+		t.Fatalf("playwright open failed: %s", trimmed)
+	}
+	t.Logf("==> Playwright page ready, instance ID: %s", strings.TrimPrefix(trimmed, "READY "))
+	return session
+}
+
+func (s *PlaywrightSession) WaitForHMR(t *testing.T, updatedMarker string, timeout time.Duration) {
+	t.Helper()
+	timeoutMs := int(timeout.Milliseconds())
+	fmt.Fprintf(s.stdin, "WAIT_HMR %s %d\n", updatedMarker, timeoutMs)
+
+	line, err := s.stdout.ReadString('\n')
+	if err != nil {
+		t.Fatalf("read WAIT_HMR response: %v", err)
+	}
+	trimmed := strings.TrimSpace(line)
+	if trimmed != "HMR_SUCCESS" {
+		t.Fatalf("HMR assertion failed: %s", trimmed)
+	}
+	t.Logf("==> Verified native browser HMR: DOM updated and page instance survived without reload")
+}
+
+func (s *PlaywrightSession) Close() {
+	if s.stdin != nil {
+		fmt.Fprintf(s.stdin, "CLOSE\n")
+		_ = s.stdin.Close()
+	}
+	if s.cmd != nil && s.cmd.Process != nil {
+		_ = s.cmd.Wait()
+	}
+}
+
+func verifyDOMMarker(t *testing.T, targetURL string, expectedMarker string, timeout time.Duration) {
+	t.Helper()
+	scriptPath := getHMRScriptPath()
+	timeoutMs := int(timeout.Milliseconds())
+	cmd := exec.Command("node", scriptPath, "check", targetURL, expectedMarker, strconv.Itoa(timeoutMs))
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("verify DOM marker %q on %s failed: %v (output: %s)", expectedMarker, targetURL, err, string(out))
+	}
+	t.Logf("==> Confirmed DOM marker %q on %s", expectedMarker, targetURL)
+}
+
+func collectDiagnostics(t *testing.T, app *testapp.App, actor identity.Actor, appID string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	t.Log("===> [DIAGNOSTIC DUMP ON FAILURE]")
+	insp, err := app.Sandbox.Inspect(ctx, actor, appID)
+	if err == nil {
+		t.Logf("DIAGNOSTIC Inspect: status=%s path=%s dev_state=%s dev_proc_id=%v dev_pid=%v",
+			insp.Status, insp.Workspace.Path, insp.DevServer.State, insp.DevServer.ProcessID, insp.DevServer.PID)
+	} else {
+		t.Logf("DIAGNOSTIC Inspect error: %v", err)
+	}
+
+	procs, err := app.Sandbox.Processes(ctx, actor, appID)
+	if err == nil {
+		t.Logf("DIAGNOSTIC Processes: count=%d", len(procs))
+		for _, p := range procs {
+			t.Logf("  proc id=%s pid=%d status=%s cmd=%v", p.ID, p.PID, p.Status, p.Command)
+		}
+	} else {
+		t.Logf("DIAGNOSTIC Processes error: %v", err)
+	}
+
+	statusRes, err := app.Sandbox.Exec(ctx, actor, appID, sandbox.ExecRequest{
+		Argv: []string{"git", "status", "--porcelain"},
+	})
+	if err == nil {
+		t.Logf("DIAGNOSTIC git status: %s", strings.TrimSpace(statusRes.Stdout))
+	} else {
+		t.Logf("DIAGNOSTIC git status error: %v", err)
 	}
 }

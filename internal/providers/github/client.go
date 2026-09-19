@@ -42,9 +42,13 @@ type Client struct {
 	httpClient *http.Client
 	org        string
 
-	tokenMu        sync.Mutex
-	cachedToken    string
-	tokenExpiresAt time.Time
+	tokenMu    sync.Mutex
+	tokenCache map[string]cachedToken
+}
+
+type cachedToken struct {
+	token     string
+	expiresAt time.Time
 }
 
 // NewClient constructs a new managed GitHub client.
@@ -67,6 +71,7 @@ func NewClient(cfg Config) *Client {
 		baseURL:    baseURL,
 		httpClient: client,
 		org:        org,
+		tokenCache: make(map[string]cachedToken),
 	}
 }
 
@@ -125,6 +130,10 @@ func (c *Client) EnsureRepository(ctx context.Context, appID uuid.UUID, appName 
 		}
 		repoFullName = existing.FullName
 	} else {
+		if !isNotFound(err) {
+			return nil, fmt.Errorf("check github repository %s: %w", repoFullName, err)
+		}
+
 		// 2. Create private repository in the organization (without auto_init to control initial commits)
 		createReq := map[string]any{
 			"name":        repoName,
@@ -135,11 +144,7 @@ func (c *Client) EnsureRepository(ctx context.Context, appID uuid.UUID, appName 
 		var created ghRepoResp
 		err = c.do(ctx, http.MethodPost, fmt.Sprintf("/orgs/%s/repos", c.org), createReq, &created)
 		if err != nil {
-			// Fallback to user repo endpoint if org endpoint fails or credentials belong to user account
-			err = c.do(ctx, http.MethodPost, "/user/repos", createReq, &created)
-			if err != nil {
-				return nil, fmt.Errorf("create github repository %s: %w", repoFullName, err)
-			}
+			return nil, fmt.Errorf("create github repository %s: %w", repoFullName, err)
 		}
 		repoFullName = created.FullName
 	}
@@ -149,6 +154,10 @@ func (c *Client) EnsureRepository(ctx context.Context, appID uuid.UUID, appName 
 	var mainRef ghRefResp
 	err = c.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/git/refs/heads/%s", repoFullName, repositories.DefaultBranch), nil, &mainRef)
 	if err != nil {
+		if !isNotFound(err) {
+			return nil, fmt.Errorf("check main branch ref: %w", err)
+		}
+
 		initContentReq := map[string]any{
 			"message": "Initial commit",
 			"content": base64.StdEncoding.EncodeToString([]byte(fmt.Sprintf("# %s\n\nVibeEasy application repository.\n", appName))),
@@ -165,96 +174,119 @@ func (c *Client) EnsureRepository(ctx context.Context, appID uuid.UUID, appName 
 		}
 	}
 
-	// 4. Resolve initial commit tree SHA
-	var initialCommit ghCommitResp
-	err = c.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/git/commits/%s", repoFullName, mainRef.Object.SHA), nil, &initialCommit)
+	// 4. Resolve main commit details
+	var mainCommit ghCommitResp
+	err = c.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/git/commits/%s", repoFullName, mainRef.Object.SHA), nil, &mainCommit)
 	if err != nil {
-		return nil, fmt.Errorf("resolve initial commit details: %w", err)
-	}
-	baseTreeSHA := initialCommit.Tree.SHA
-
-	// 5. Construct starter application tree using Git Data API
-	starterFiles, err := StarterFiles()
-	if err != nil {
-		return nil, fmt.Errorf("load starter application files: %w", err)
+		return nil, fmt.Errorf("resolve main commit details: %w", err)
 	}
 
-	type treeEntry struct {
-		Path string `json:"path"`
-		Mode string `json:"mode"`
-		Type string `json:"type"`
-		SHA  string `json:"sha"`
-	}
-	var treeEntries []treeEntry
+	starterCommitSHA := mainRef.Object.SHA
+	// If main does not yet have the bootstrap starter commit, build and apply it
+	if mainCommit.Commit.Message != "Bootstrap VibeEasy starter application" {
+		baseTreeSHA := mainCommit.Tree.SHA
 
-	for relPath, content := range starterFiles {
-		blobReq := map[string]string{
-			"content":  base64.StdEncoding.EncodeToString(content),
-			"encoding": "base64",
+		// 5. Construct starter application tree using Git Data API
+		starterFiles, err := StarterFiles()
+		if err != nil {
+			return nil, fmt.Errorf("load starter application files: %w", err)
 		}
-		var blobResp struct {
+
+		type treeEntry struct {
+			Path string `json:"path"`
+			Mode string `json:"mode"`
+			Type string `json:"type"`
+			SHA  string `json:"sha"`
+		}
+		var treeEntries []treeEntry
+
+		for relPath, content := range starterFiles {
+			blobReq := map[string]string{
+				"content":  base64.StdEncoding.EncodeToString(content),
+				"encoding": "base64",
+			}
+			var blobResp struct {
+				SHA string `json:"sha"`
+			}
+			err = c.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/git/blobs", repoFullName), blobReq, &blobResp)
+			if err != nil {
+				return nil, fmt.Errorf("create git blob for %s: %w", relPath, err)
+			}
+			treeEntries = append(treeEntries, treeEntry{
+				Path: relPath,
+				Mode: "100644",
+				Type: "blob",
+				SHA:  blobResp.SHA,
+			})
+		}
+
+		type ghTreeResp struct {
 			SHA string `json:"sha"`
 		}
-		err = c.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/git/blobs", repoFullName), blobReq, &blobResp)
-		if err != nil {
-			return nil, fmt.Errorf("create git blob for %s: %w", relPath, err)
+		treeReq := map[string]any{
+			"base_tree": baseTreeSHA,
+			"tree":      treeEntries,
 		}
-		treeEntries = append(treeEntries, treeEntry{
-			Path: relPath,
-			Mode: "100644",
-			Type: "blob",
-			SHA:  blobResp.SHA,
-		})
+		var newTree ghTreeResp
+		err = c.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/git/trees", repoFullName), treeReq, &newTree)
+		if err != nil {
+			return nil, fmt.Errorf("create git tree for starter application: %w", err)
+		}
+
+		// 6. Create starter commit with initial commit as parent
+		type ghCreateCommitResp struct {
+			SHA string `json:"sha"`
+		}
+		commitReq := map[string]any{
+			"message": "Bootstrap VibeEasy starter application",
+			"tree":    newTree.SHA,
+			"parents": []string{mainRef.Object.SHA},
+		}
+		var starterCommit ghCreateCommitResp
+		err = c.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/git/commits", repoFullName), commitReq, &starterCommit)
+		if err != nil {
+			return nil, fmt.Errorf("create starter commit: %w", err)
+		}
+
+		// 7. Update main branch to point at starter commit
+		updateMainReq := map[string]any{
+			"sha":   starterCommit.SHA,
+			"force": true,
+		}
+		err = c.do(ctx, http.MethodPatch, fmt.Sprintf("/repos/%s/git/refs/heads/%s", repoFullName, repositories.DefaultBranch), updateMainReq, nil)
+		if err != nil {
+			return nil, fmt.Errorf("update main branch to starter commit: %w", err)
+		}
+		starterCommitSHA = starterCommit.SHA
 	}
 
-	type ghTreeResp struct {
-		SHA string `json:"sha"`
-	}
-	treeReq := map[string]any{
-		"base_tree": baseTreeSHA,
-		"tree":      treeEntries,
-	}
-	var newTree ghTreeResp
-	err = c.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/git/trees", repoFullName), treeReq, &newTree)
-	if err != nil {
-		return nil, fmt.Errorf("create git tree for starter application: %w", err)
-	}
-
-	// 6. Create starter commit with initial commit as parent
-	type ghCreateCommitResp struct {
-		SHA string `json:"sha"`
-	}
-	commitReq := map[string]any{
-		"message": "Bootstrap VibeEasy starter application",
-		"tree":    newTree.SHA,
-		"parents": []string{mainRef.Object.SHA},
-	}
-	var starterCommit ghCreateCommitResp
-	err = c.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/git/commits", repoFullName), commitReq, &starterCommit)
-	if err != nil {
-		return nil, fmt.Errorf("create starter commit: %w", err)
-	}
-
-	// 7. Update main branch to point at starter commit
-	updateMainReq := map[string]any{
-		"sha":   starterCommit.SHA,
-		"force": true,
-	}
-	err = c.do(ctx, http.MethodPatch, fmt.Sprintf("/repos/%s/git/refs/heads/%s", repoFullName, repositories.DefaultBranch), updateMainReq, nil)
-	if err != nil {
-		return nil, fmt.Errorf("update main branch to starter commit: %w", err)
-	}
-
-	// 8. Create vibeeasy/dev branch pointing to exact same starter commit
+	// 8. Create or update vibeeasy/dev branch pointing to exact starterCommitSHA
 	branchReq := map[string]string{
 		"ref": fmt.Sprintf("refs/heads/%s", repositories.DevelopmentBranch),
-		"sha": starterCommit.SHA,
+		"sha": starterCommitSHA,
 	}
 	var devRef ghRefResp
 	err = c.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/git/refs", repoFullName), branchReq, &devRef)
 	if err != nil {
-		// If branch ref already existed, update it
-		_ = c.do(ctx, http.MethodPatch, fmt.Sprintf("/repos/%s/git/refs/heads/%s", repoFullName, repositories.DevelopmentBranch), updateMainReq, nil)
+		// If ref already exists (422), update it via PATCH
+		patchDevReq := map[string]any{
+			"sha":   starterCommitSHA,
+			"force": true,
+		}
+		patchErr := c.do(ctx, http.MethodPatch, fmt.Sprintf("/repos/%s/git/refs/heads/%s", repoFullName, repositories.DevelopmentBranch), patchDevReq, nil)
+		if patchErr != nil {
+			return nil, fmt.Errorf("patch dev branch ref to starter commit: %w", patchErr)
+		}
+	}
+
+	// Verify dev branch ref points to expected starterCommitSHA
+	var verifiedDevRef ghRefResp
+	err = c.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/git/refs/heads/%s", repoFullName, repositories.DevelopmentBranch), nil, &verifiedDevRef)
+	if err != nil {
+		return nil, fmt.Errorf("verify dev branch ref: %w", err)
+	}
+	if verifiedDevRef.Object.SHA != starterCommitSHA {
+		return nil, fmt.Errorf("dev branch ref SHA mismatch: got %s, expected %s", verifiedDevRef.Object.SHA, starterCommitSHA)
 	}
 
 	return &repositories.ProviderRepository{
@@ -319,9 +351,9 @@ func (c *Client) GetInstallationToken(ctx context.Context, repoID string) (strin
 	c.tokenMu.Lock()
 	defer c.tokenMu.Unlock()
 
-	// Return cached token if still valid for at least 5 minutes
-	if c.cachedToken != "" && time.Now().Add(5*time.Minute).Before(c.tokenExpiresAt) {
-		return c.cachedToken, nil
+	cacheKey := repoID
+	if entry, ok := c.tokenCache[cacheKey]; ok && time.Now().Add(5*time.Minute).Before(entry.expiresAt) {
+		return entry.token, nil
 	}
 
 	jwtStr, err := SignGitHubAppJWT(c.cfg.AppID, c.cfg.PrivateKey, time.Now())
@@ -330,13 +362,35 @@ func (c *Client) GetInstallationToken(ctx context.Context, repoID string) (strin
 	}
 
 	tokenURL := fmt.Sprintf("%s/app/installations/%d/access_tokens", c.baseURL, c.cfg.InstallationID)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, nil)
+	var bodyReader io.Reader
+	if repoID != "" {
+		repoShortName := repoID
+		if idx := strings.LastIndex(repoID, "/"); idx != -1 {
+			repoShortName = repoID[idx+1:]
+		}
+		scopedBody := map[string]any{
+			"repositories": []string{repoShortName},
+			"permissions": map[string]string{
+				"contents": "write",
+			},
+		}
+		scopedData, err := json.Marshal(scopedBody)
+		if err != nil {
+			return "", fmt.Errorf("marshal scoped token request: %w", err)
+		}
+		bodyReader = bytes.NewReader(scopedData)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, bodyReader)
 	if err != nil {
 		return "", fmt.Errorf("create installation token request: %w", err)
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	req.Header.Set("Authorization", "Bearer "+jwtStr)
+	if bodyReader != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -354,9 +408,11 @@ func (c *Client) GetInstallationToken(ctx context.Context, repoID string) (strin
 		return "", fmt.Errorf("decode installation token response: %w", err)
 	}
 
-	c.cachedToken = tokResp.Token
-	c.tokenExpiresAt = tokResp.ExpiresAt
-	return c.cachedToken, nil
+	c.tokenCache[cacheKey] = cachedToken{
+		token:     tokResp.Token,
+		expiresAt: tokResp.ExpiresAt,
+	}
+	return tokResp.Token, nil
 }
 
 // SignGitHubAppJWT signs an RS256 JWT for GitHub App authentication conforming to GitHub's specification:
@@ -458,4 +514,12 @@ func (c *Client) do(ctx context.Context, method, path string, body any, out any)
 	}
 
 	return nil
+}
+
+func isNotFound(err error) bool {
+	var appErr *apperror.Error
+	if errors.As(err, &appErr) {
+		return appErr.Code == "RESOURCE_NOT_FOUND" || strings.Contains(string(appErr.Code), "NOT_FOUND")
+	}
+	return false
 }
