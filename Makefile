@@ -58,7 +58,7 @@ test:
 
 test-cloud:
 	@echo "==> Running real-cloud provider and E2E test suite..."
-	@VIBEEASY_CLOUD_TESTS=true go test -v -count=1 -timeout=15m ./tests/e2e/cloudflare/... ./tests/contract/... -run 'TestCloud|TestContract_Cloudflare|TestE2E_RealCloud'
+	@VIBEEASY_CLOUD_TESTS=true go test -v -count=1 -timeout=15m ./tests/e2e/cloudflare/... ./tests/contract/... -run 'TestCloud|TestContract_Cloudflare|TestE2E_'
 
 check:
 	@echo "==> Checking sandbox bridge package..."

@@ -13,6 +13,10 @@ import (
 var sharedHarness *testapp.PostgresHarness
 
 func TestMain(m *testing.M) {
+	if os.Getenv("VIBEEASY_CLOUD_TESTS") != "true" {
+		os.Exit(m.Run())
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 

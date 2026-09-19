@@ -244,3 +244,70 @@ func TestBridgeClient_AllOperations(t *testing.T) {
 		t.Fatalf("DestroySandbox failed: %v", err)
 	}
 }
+
+func TestBridgeClient_BridgeOutputShapeParity(t *testing.T) {
+	appID := "test-app-parity"
+	secret := "bridge-secret"
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/workspaces/"+appID+"/ensure":
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{
+				"workspace": {
+					"workspace_id": "` + appID + `",
+					"status": "ready",
+					"branch": "vibeeasy/dev",
+					"head_sha": "def456",
+					"dev_process_id": "proc_123",
+					"dev_process_port": 5173
+				},
+				"sandbox_url": "https://bridge.host/s/v1.tok123/"
+			}`))
+
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/workspaces/"+appID+"/logs":
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{
+				"process_id": "proc_123",
+				"stdout": "VITE v5.4.14 ready in 150 ms\n➜  Local:   http://localhost:5173/\n",
+				"stderr": "",
+				"truncated": false,
+				"status": "running"
+			}`))
+
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client := sandbox.NewBridgeClient(server.URL, secret)
+	ctx := context.Background()
+
+	// Verify Ensure extracts workspace.status and sandbox_url
+	info, err := client.Ensure(ctx, appID, sandbox.WorkspaceSpec{
+		Repository: "vibeeasy/app-parity",
+		Branch:     "vibeeasy/dev",
+	})
+	if err != nil {
+		t.Fatalf("Ensure failed: %v", err)
+	}
+	if info.Status != "ready" {
+		t.Fatalf("expected status 'ready', got '%s'", info.Status)
+	}
+	if info.URL != "https://bridge.host/s/v1.tok123/" {
+		t.Fatalf("expected sandbox_url parsed, got '%s'", info.URL)
+	}
+
+	// Verify Logs parses stdout into lines
+	logs, err := client.Logs(ctx, appID, 50)
+	if err != nil {
+		t.Fatalf("Logs failed: %v", err)
+	}
+	if len(logs.DevServer) != 2 {
+		t.Fatalf("expected 2 lines in DevServer logs, got %d: %+v", len(logs.DevServer), logs.DevServer)
+	}
+	if logs.DevServer[0] != "VITE v5.4.14 ready in 150 ms" {
+		t.Fatalf("unexpected line 0: %s", logs.DevServer[0])
+	}
+}

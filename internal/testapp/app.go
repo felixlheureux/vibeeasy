@@ -62,12 +62,20 @@ type AppOption func(*appOptions)
 
 type appOptions struct {
 	sandboxRuntime sandbox.SandboxRuntime
+	gitProvider    repositories.GitProvider
 }
 
 // WithSandboxRuntime overrides the default FakeRuntime with a custom sandbox runtime implementation.
 func WithSandboxRuntime(rt sandbox.SandboxRuntime) AppOption {
 	return func(o *appOptions) {
 		o.sandboxRuntime = rt
+	}
+}
+
+// WithGitProvider overrides the default FakeGitProvider with a custom Git provider implementation.
+func WithGitProvider(gp repositories.GitProvider) AppOption {
+	return func(o *appOptions) {
+		o.gitProvider = gp
 	}
 }
 
@@ -116,7 +124,10 @@ func NewApp(ctx context.Context, harness *PostgresHarness, opts ...AppOption) (*
 	} else if f, ok := sbRuntime.(*sandbox.FakeRuntime); ok {
 		fakeSB = f
 	}
-	gitProvider := repositories.NewFakeProvider()
+	gitProvider := opt.gitProvider
+	if gitProvider == nil {
+		gitProvider = repositories.NewFakeProvider()
+	}
 
 	// 5. Centralized bootstrap
 	services := bootstrap.NewServices(db, storage, clk, gitProvider, sbRuntime)

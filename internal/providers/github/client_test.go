@@ -1,0 +1,264 @@
+package github_test
+
+import (
+	"context"
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/vibeeasy/platform/internal/providers/github"
+)
+
+func generateTestRSAKey(t *testing.T) (*rsa.PrivateKey, string) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("generate rsa key: %v", err)
+	}
+	keyBytes := x509.MarshalPKCS1PrivateKey(key)
+	pemBlock := &pem.Block{
+		Type:  "RSA PRIVATE KEY",
+		Bytes: keyBytes,
+	}
+	pemStr := string(pem.EncodeToMemory(pemBlock))
+	return key, pemStr
+}
+
+func TestSignGitHubAppJWT_ClaimsAndVerification(t *testing.T) {
+	privKey, pemStr := generateTestRSAKey(t)
+	appID := int64(123456)
+	fixedNow := time.Date(2026, 9, 19, 12, 0, 0, 0, time.UTC)
+
+	jwtStr, err := github.SignGitHubAppJWT(appID, pemStr, fixedNow)
+	if err != nil {
+		t.Fatalf("sign jwt failed: %v", err)
+	}
+
+	parts := strings.Split(jwtStr, ".")
+	if len(parts) != 3 {
+		t.Fatalf("expected 3 parts in jwt, got %d", len(parts))
+	}
+
+	// 1. Verify Header
+	headerBytes, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil {
+		t.Fatalf("decode header: %v", err)
+	}
+	var header map[string]string
+	if err := json.Unmarshal(headerBytes, &header); err != nil {
+		t.Fatalf("unmarshal header: %v", err)
+	}
+	if header["alg"] != "RS256" || header["typ"] != "JWT" {
+		t.Fatalf("unexpected header: %+v", header)
+	}
+
+	// 2. Verify Claims
+	payloadBytes, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		t.Fatalf("decode payload: %v", err)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(payloadBytes, &payload); err != nil {
+		t.Fatalf("unmarshal payload: %v", err)
+	}
+
+	expectedISS := fmt.Sprintf("%d", appID)
+	if payload["iss"] != expectedISS {
+		t.Fatalf("expected iss %s, got %v", expectedISS, payload["iss"])
+	}
+
+	// iat must be fixedNow - 60s
+	expectedIAT := float64(fixedNow.Add(-60 * time.Second).Unix())
+	if payload["iat"] != expectedIAT {
+		t.Fatalf("expected iat %v, got %v", expectedIAT, payload["iat"])
+	}
+
+	// exp must be fixedNow + 10m
+	expectedEXP := float64(fixedNow.Add(10 * time.Minute).Unix())
+	if payload["exp"] != expectedEXP {
+		t.Fatalf("expected exp %v, got %v", expectedEXP, payload["exp"])
+	}
+
+	// 3. Cryptographically verify signature with public key
+	signedContent := parts[0] + "." + parts[1]
+	hasher := sha256.New()
+	hasher.Write([]byte(signedContent))
+	hashed := hasher.Sum(nil)
+
+	sigBytes, err := base64.RawURLEncoding.DecodeString(parts[2])
+	if err != nil {
+		t.Fatalf("decode signature: %v", err)
+	}
+
+	if err := rsa.VerifyPKCS1v15(&privKey.PublicKey, crypto.SHA256, hashed, sigBytes); err != nil {
+		t.Fatalf("rsa signature verification failed: %v", err)
+	}
+}
+
+func TestClient_GetInstallationTokenCaching(t *testing.T) {
+	_, pemStr := generateTestRSAKey(t)
+	appID := int64(123456)
+	installationID := int64(789)
+
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == fmt.Sprintf("/app/installations/%d/access_tokens", installationID) {
+			calls++
+			w.Header().Set("Content-Type", "application/json")
+			// Token valid for 1 hour
+			expires := time.Now().Add(1 * time.Hour).Format(time.RFC3339)
+			_, _ = w.Write([]byte(fmt.Sprintf(`{"token":"ghs_test_%d","expires_at":"%s"}`, calls, expires)))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer server.Close()
+
+	client := github.NewClient(github.Config{
+		AppID:          appID,
+		PrivateKey:     pemStr,
+		InstallationID: installationID,
+		BaseURL:        server.URL,
+	})
+
+	ctx := context.Background()
+
+	// First call -> exchanges token
+	tok1, err := client.GetInstallationToken(ctx, "vibeeasy/app-1")
+	if err != nil {
+		t.Fatalf("first token call failed: %v", err)
+	}
+	if tok1 != "ghs_test_1" {
+		t.Fatalf("expected ghs_test_1, got %s", tok1)
+	}
+	if calls != 1 {
+		t.Fatalf("expected 1 call, got %d", calls)
+	}
+
+	// Second call -> returns cached token, no new request
+	tok2, err := client.GetInstallationToken(ctx, "vibeeasy/app-1")
+	if err != nil {
+		t.Fatalf("second token call failed: %v", err)
+	}
+	if tok2 != tok1 {
+		t.Fatalf("expected cached token %s, got %s", tok1, tok2)
+	}
+	if calls != 1 {
+		t.Fatalf("expected still 1 call due to cache, got %d", calls)
+	}
+}
+
+func TestClient_EnsureRepository_FullLifecycle(t *testing.T) {
+	appID := uuid.New()
+	appName := "test-app"
+	expectedRepo := fmt.Sprintf("vibeeasy/app-%s", appID.String())
+
+	var mainCreated bool
+	var devCreated bool
+	var blobsCount int
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		switch {
+		// 1. Check repo exists -> 404 initially
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/"+expectedRepo:
+			if !mainCreated {
+				http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
+				return
+			}
+			_, _ = w.Write([]byte(fmt.Sprintf(`{"id":1,"full_name":"%s","clone_url":"https://github.com/%s.git"}`, expectedRepo, expectedRepo)))
+
+		// 2. Create repo
+		case r.Method == http.MethodPost && r.URL.Path == "/orgs/vibeeasy/repos":
+			_, _ = w.Write([]byte(fmt.Sprintf(`{"id":1,"full_name":"%s","clone_url":"https://github.com/%s.git"}`, expectedRepo, expectedRepo)))
+
+		// 3. Get main branch ref -> 404 on empty repo, then 200 after README created
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/"+expectedRepo+"/git/refs/heads/main":
+			if !mainCreated {
+				http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
+				return
+			}
+			_, _ = w.Write([]byte(`{"ref":"refs/heads/main","object":{"sha":"commit_init_sha"}}`))
+
+		// 4. Create README.md via Contents API
+		case r.Method == http.MethodPut && r.URL.Path == "/repos/"+expectedRepo+"/contents/README.md":
+			mainCreated = true
+			_, _ = w.Write([]byte(`{"content":{"name":"README.md"},"commit":{"sha":"commit_init_sha"}}`))
+
+		// 5. Get initial commit details to find tree SHA
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/"+expectedRepo+"/git/commits/commit_init_sha":
+			_, _ = w.Write([]byte(`{"sha":"commit_init_sha","tree":{"sha":"tree_base_sha"}}`))
+
+		// 6. Create Git blobs
+		case r.Method == http.MethodPost && r.URL.Path == "/repos/"+expectedRepo+"/git/blobs":
+			blobsCount++
+			_, _ = w.Write([]byte(fmt.Sprintf(`{"sha":"blob_sha_%d"}`, blobsCount)))
+
+		// 7. Create tree
+		case r.Method == http.MethodPost && r.URL.Path == "/repos/"+expectedRepo+"/git/trees":
+			_, _ = w.Write([]byte(`{"sha":"tree_starter_sha"}`))
+
+		// 8. Create starter commit
+		case r.Method == http.MethodPost && r.URL.Path == "/repos/"+expectedRepo+"/git/commits":
+			_, _ = w.Write([]byte(`{"sha":"commit_starter_sha"}`))
+
+		// 9. Update main ref
+		case r.Method == http.MethodPatch && r.URL.Path == "/repos/"+expectedRepo+"/git/refs/heads/main":
+			_, _ = w.Write([]byte(`{"ref":"refs/heads/main","object":{"sha":"commit_starter_sha"}}`))
+
+		// 10. Create vibeeasy/dev ref
+		case r.Method == http.MethodPost && r.URL.Path == "/repos/"+expectedRepo+"/git/refs":
+			devCreated = true
+			_, _ = w.Write([]byte(`{"ref":"refs/heads/vibeeasy/dev","object":{"sha":"commit_starter_sha"}}`))
+
+		// 11. Delete repo
+		case r.Method == http.MethodDelete && r.URL.Path == "/repos/"+expectedRepo:
+			w.WriteHeader(http.StatusNoContent)
+
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client := github.NewClient(github.Config{
+		Token:   "pat_test_token",
+		BaseURL: server.URL,
+	})
+
+	ctx := context.Background()
+	repo, err := client.EnsureRepository(ctx, appID, appName)
+	if err != nil {
+		t.Fatalf("EnsureRepository failed: %v", err)
+	}
+
+	if repo.ID != expectedRepo {
+		t.Fatalf("expected repo ID %s, got %s", expectedRepo, repo.ID)
+	}
+	if !mainCreated {
+		t.Fatal("expected main branch initialized via Contents API")
+	}
+	if !devCreated {
+		t.Fatal("expected vibeeasy/dev branch created")
+	}
+	if blobsCount == 0 {
+		t.Fatal("expected starter files created as git blobs")
+	}
+
+	// Verify DeleteRepository
+	if err := client.DeleteRepository(ctx, repo.ID); err != nil {
+		t.Fatalf("DeleteRepository failed: %v", err)
+	}
+}

@@ -51,11 +51,14 @@ type ensureBridgeReq struct {
 }
 
 type ensureBridgeResp struct {
-	Status    string `json:"status"`
-	URL       string `json:"url"`
-	Workspace struct {
-		Branch  string  `json:"branch"`
-		HeadSHA *string `json:"head_sha"`
+	Status     string `json:"status"`
+	URL        string `json:"url"`
+	SandboxURL string `json:"sandbox_url"`
+	Workspace  struct {
+		WorkspaceID string  `json:"workspace_id"`
+		Status      string  `json:"status"`
+		Branch      string  `json:"branch"`
+		HeadSHA     *string `json:"head_sha"`
 	} `json:"workspace"`
 }
 
@@ -71,11 +74,20 @@ func (c *BridgeClient) Ensure(ctx context.Context, appID string, spec WorkspaceS
 		return nil, err
 	}
 
+	status := resp.Status
+	if status == "" {
+		status = resp.Workspace.Status
+	}
+	urlStr := resp.URL
+	if urlStr == "" {
+		urlStr = resp.SandboxURL
+	}
+
 	return &SandboxInfo{
 		AppID:     appID,
-		Status:    resp.Status,
+		Status:    status,
 		Branch:    resp.Workspace.Branch,
-		URL:       resp.URL,
+		URL:       urlStr,
 		CreatedAt: time.Now(),
 	}, nil
 }
@@ -202,17 +214,43 @@ func (c *BridgeClient) Checkpoint(ctx context.Context, appID string, message str
 	return &res, nil
 }
 
+type bridgeLogsResp struct {
+	ProcessID *string  `json:"process_id"`
+	Stdout    string   `json:"stdout"`
+	Stderr    string   `json:"stderr"`
+	Truncated bool     `json:"truncated"`
+	Status    string   `json:"status"`
+	DevServer []string `json:"dev_server,omitempty"`
+}
+
 func (c *BridgeClient) Logs(ctx context.Context, appID string, limit int) (*SandboxLogs, error) {
 	endpoint := fmt.Sprintf("/v1/workspaces/%s/logs", appID)
 	if limit > 0 {
 		endpoint = fmt.Sprintf("%s?limit=%d", endpoint, limit)
 	}
-	var logs SandboxLogs
-	err := c.doJSON(ctx, http.MethodGet, endpoint, nil, &logs)
+	var raw bridgeLogsResp
+	err := c.doJSON(ctx, http.MethodGet, endpoint, nil, &raw)
 	if err != nil {
 		return nil, err
 	}
-	return &logs, nil
+
+	lines := raw.DevServer
+	if len(lines) == 0 && (raw.Stdout != "" || raw.Stderr != "") {
+		fullText := raw.Stdout
+		if raw.Stderr != "" {
+			if fullText != "" {
+				fullText += "\n"
+			}
+			fullText += raw.Stderr
+		}
+		for _, l := range strings.Split(fullText, "\n") {
+			if trimmed := strings.TrimSpace(l); trimmed != "" {
+				lines = append(lines, trimmed)
+			}
+		}
+	}
+
+	return &SandboxLogs{DevServer: lines}, nil
 }
 
 func (c *BridgeClient) Inspect(ctx context.Context, appID string) (*InspectResult, error) {

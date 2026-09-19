@@ -54,7 +54,7 @@ describe("GitManager unit tests", () => {
     // Verify git add, commit, and push were invoked
     const cmds = executed.map((c) => c.join(" "));
     expect(cmds.some((c) => c.includes("git add -A"))).toBe(true);
-    expect(cmds.some((c) => c.includes("git commit -m Save feature"))).toBe(true);
+    expect(cmds.some((c) => c.includes("commit -m Save feature"))).toBe(true);
     expect(cmds.some((c) => c.includes("git push origin HEAD:vibeeasy/dev"))).toBe(true);
   });
 

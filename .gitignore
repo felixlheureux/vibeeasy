@@ -9,6 +9,7 @@
 dist/
 node_modules/
 *.tar.gz
+.data
 
 # Test artifacts
 *.test

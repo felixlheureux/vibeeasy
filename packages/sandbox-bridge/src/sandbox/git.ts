@@ -105,7 +105,20 @@ export class GitManager {
       }
 
       const commitMsg = message && message.trim().length > 0 ? message.trim() : "Workspace checkpoint";
-      const commitRes = await runCommand(sandbox, ["git", "commit", "-m", commitMsg], { cwd: APP_DIR });
+      const commitRes = await runCommand(
+        sandbox,
+        [
+          "git",
+          "-c",
+          "user.name=VibeEasy Agent",
+          "-c",
+          "user.email=agent@vibeeasy.dev",
+          "commit",
+          "-m",
+          commitMsg,
+        ],
+        { cwd: APP_DIR }
+      );
       if (commitRes.exit_code !== 0) {
         throw new Error(`Git commit failed with code ${commitRes.exit_code}: ${commitRes.stderr}`);
       }
