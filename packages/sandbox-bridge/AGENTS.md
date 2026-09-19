@@ -74,19 +74,43 @@ VibeEasy Go Control Plane
 
 # 2. Key Architectural Invariants
 
-1. **No Bridge-Local Database**: The bridge does not maintain a secondary SQLite/Drizzle database.
-   - GitHub is the source of truth for code.
-   - Go / PostgreSQL owns durable product state, operations, and leases.
-   - The bridge inspects actual runtime reality rather than maintaining a shadow state machine.
-2. **Reality-Based Reconciliation**: When `ensure` is called:
-   - Does `/workspace/app` have a Git repo? If no, clone or initialize it.
-   - Is it on `vibeeasy/dev`? If no, checkout branch.
-   - Does `package.json` exist and `node_modules` missing? If yes, `pnpm install`.
-   - Is the dev server process running? If no, launch `pnpm dev --host 0.0.0.0 --port 5173`.
-   - Return ready status, process ID, port, and head SHA.
-3. **No HMR Interference**: Dev server runs natively on `0.0.0.0:5173`. Vite/Next/Hono detects file changes via Linux inotify and manages WebSockets. The bridge simply forwards traffic over `/s/:token/*`.
-4. **Sacred Working Tree**: `/workspace/app` is a normal, standard Git working tree. No revision tarballs, no snapshot digests, no source manifests.
-5. **Ambiguous Exec**: Shell commands run natively in the container. The bridge does not attempt to fake distributed exactly-once shell execution.
+1. **No Bridge-Local Database & Stateless Worker**:
+   - The bridge does not maintain a secondary SQLite database or in-memory isolate state machines.
+   - GitHub is the source of truth for code; PostgreSQL owns durable control-plane state.
+   - Inspect actual Cloudflare Sandbox reality via `sandbox.listProcesses()` on every request.
+2. **Exact Process Matching**:
+   - The standard dev server is identified strictly by:
+     - `state == "running"`
+     - `cwd == "/workspace/app"`
+     - `command == ["pnpm", "dev", "--host", "0.0.0.0", "--port", "5173"]`
+   - Never use substring matching or `command.includes("dev")`.
+3. **Transparent Cold-Container Recovery via Dedicated Hydration**:
+   - Cloudflare containers are disposable.
+   - `hydrate(spec)` ensures `/workspace/app` is cloned from `vibeeasy/dev` if cold or replaced.
+   - Read/write/exec operations require workspace hydration, but **do not require dev server health** (allowing agents to debug and repair broken applications).
+   - `ensure(spec)` guarantees both workspace hydration AND running dev server on port 5173.
+4. **Observation-Only Logs & Inspect**:
+   - `Logs` and `Inspect` strictly observe existing container state. They never wake, recreate, or hydrate a container.
+   - If the dev process is not running, return `{ process_id: null, stdout: "", stderr: "", truncated: false, status: "not_running" }`.
+5. **Outbound Git Credential Injection**:
+   - The Worker acts as the outbound credential handler for `github.com`.
+   - Credentials are never stored in `/workspace/app`, `.git/config`, or container process environment variables.
+6. **Sacred Working Tree & Strict Checkpoint**:
+   - `/workspace/app` is a normal, standard Git working tree.
+   - `checkpoint` verifies `status --porcelain`, runs `add -A`, `commit`, `push origin HEAD:vibeeasy/dev`, and `rev-parse HEAD`.
+   - Every step must exit with code 0. Never fabricate success or return fake commit SHAs.
+   - Uncheckpointed Sandbox edits are ephemeral; if compute is replaced before checkpoint, uncommitted edits are lost.
+7. **All Commands Use Argv**:
+   - Wire contract and execution use `argv: string[]`. No shell string splitting (`split(" ")`).
+   - Short commands check exit code.
+8. **Path Containment for Raw Filesystem APIs**:
+   - File endpoints (`/file`, `/files`) operate on raw bytes directly via `sandbox.readFile`, `sandbox.writeFile`, and `sandbox.listFiles`.
+   - All paths are strictly validated and contained under `/workspace/app`.
+9. **Fail-Closed Security**:
+   - Missing `API_SECRET` in production yields HTTP 500 configuration failure (bypassed only if `LOCAL_DEV_AUTH_BYPASS === "true"`).
+   - Signed sandbox URLs (`/s/:token/*`) encode `v1.workspace_id.expires_at.nonce.hmac`. Expired or tampered tokens return 404.
+10. **No Public Stop / Reset**:
+    - Compute lifecycle is managed by Cloudflare. Public agent tools do not expose stop/reset. Internal `destroy` is reserved for lifecycle testing.
 
 ---
 

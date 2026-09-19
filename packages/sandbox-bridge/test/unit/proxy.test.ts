@@ -6,14 +6,16 @@ it("forwards requests through sandbox fetch to port 5173", async () => {
   const state: WorkspaceStatusResult = {
     status: "ready",
     branch: "vibeeasy/dev",
+    head_sha: "abc1234",
+    dev_process_id: "proc_1",
     dev_process_port: 5173,
   };
   const seen: Request[] = [];
   const sandbox = {
     fetch: async (request: Request) => {
       expect(request).toBeInstanceOf(Request);
-      expect(request.headers.get("x-sandbox-preview-port")).toBe("5173");
-      expect(request.headers.get("x-sandbox-preview-proxy")).toBe("1");
+      expect(request.headers.get("x-vibeeasy-sandbox-port")).toBe("5173");
+      expect(request.headers.get("x-vibeeasy-sandbox-proxy")).toBe("1");
       seen.push(request);
       return new Response("upstream ok");
     },
@@ -37,6 +39,9 @@ it("returns 503 if workspace is not ready", async () => {
   const state: WorkspaceStatusResult = {
     status: "cold",
     branch: "vibeeasy/dev",
+    head_sha: null,
+    dev_process_id: null,
+    dev_process_port: null,
   };
   const sandbox = {
     fetch: async () => new Response("ok"),

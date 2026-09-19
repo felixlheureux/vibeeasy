@@ -23,6 +23,7 @@ type Config struct {
 	Database     DatabaseConfig
 	Logging      LoggingConfig
 	Cloudflare   CloudflareConfig
+	GitHub       GitHubConfig
 	AWS          AWSConfig
 }
 
@@ -39,15 +40,26 @@ type LoggingConfig struct {
 	Format string `env:"LOG_FORMAT" envDefault:"text"`
 }
 
-// CloudflareConfig holds optional Cloudflare Workers for Platforms settings.
+// CloudflareConfig holds optional Cloudflare Workers for Platforms and Sandbox Bridge settings.
 type CloudflareConfig struct {
-	Enabled               bool   `env:"CLOUDFLARE_ENABLED" envDefault:"false"`
-	Environment           string `env:"CF_ENV" envDefault:"development"`
-	AccountID             string `env:"CLOUDFLARE_ACCOUNT_ID"`
-	APIToken              string `env:"CLOUDFLARE_API_TOKEN"`
-	SandboxBridgeURL      string `env:"CF_SANDBOX_BRIDGE_URL"`
-	SandboxBridgeToken    string `env:"CF_SANDBOX_BRIDGE_TOKEN"`
-	PreviewRuntimeEnabled bool   `env:"CF_PREVIEW_RUNTIME_ENABLED" envDefault:"false"`
+	Enabled             bool   `env:"CLOUDFLARE_ENABLED" envDefault:"false"`
+	Environment         string `env:"CF_ENV" envDefault:"development"`
+	AccountID           string `env:"CLOUDFLARE_ACCOUNT_ID"`
+	APIToken            string `env:"CLOUDFLARE_API_TOKEN"`
+	SandboxEnabled      bool   `env:"CF_SANDBOX_ENABLED" envDefault:"false"`
+	SandboxBridgeURL    string `env:"CF_SANDBOX_BRIDGE_URL"`
+	SandboxBridgeToken  string `env:"CF_SANDBOX_BRIDGE_TOKEN"`
+	SandboxAccessSecret string `env:"CF_SANDBOX_ACCESS_SECRET"`
+}
+
+// GitHubConfig holds managed repository integration settings.
+type GitHubConfig struct {
+	Enabled        bool   `env:"GITHUB_ENABLED" envDefault:"false"`
+	AppID          int64  `env:"GITHUB_APP_ID"`
+	PrivateKey     string `env:"GITHUB_APP_PRIVATE_KEY"`
+	InstallationID int64  `env:"GITHUB_INSTALLATION_ID"`
+	Token          string `env:"GITHUB_TOKEN"`
+	Organization   string `env:"GITHUB_ORGANIZATION" envDefault:"vibeeasy"`
 }
 
 // AWSConfig holds optional AWS SQS and S3 settings.
@@ -102,9 +114,32 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("CLOUDFLARE_API_TOKEN is required when CLOUDFLARE_ENABLED is true")
 		}
 	}
-	if c.Cloudflare.PreviewRuntimeEnabled {
+	if c.Cloudflare.SandboxEnabled {
 		if strings.TrimSpace(c.Cloudflare.SandboxBridgeURL) == "" {
-			return fmt.Errorf("CF_SANDBOX_BRIDGE_URL is required when CF_PREVIEW_RUNTIME_ENABLED is true")
+			return fmt.Errorf("CF_SANDBOX_BRIDGE_URL is required when CF_SANDBOX_ENABLED is true")
+		}
+		if strings.TrimSpace(c.Cloudflare.SandboxBridgeToken) == "" {
+			return fmt.Errorf("CF_SANDBOX_BRIDGE_TOKEN is required when CF_SANDBOX_ENABLED is true")
+		}
+	}
+
+	// Validate GitHub when enabled
+	if c.GitHub.Enabled {
+		if c.GitHub.Token == "" && (c.GitHub.AppID == 0 || c.GitHub.PrivateKey == "" || c.GitHub.InstallationID == 0) {
+			return fmt.Errorf("GITHUB_TOKEN or (GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, and GITHUB_INSTALLATION_ID) required when GITHUB_ENABLED is true")
+		}
+	}
+
+	// In production, Sandbox and GitHub MUST be enabled and configured
+	if c.IsProduction() {
+		if !c.Cloudflare.SandboxEnabled {
+			return fmt.Errorf("CF_SANDBOX_ENABLED must be true in production")
+		}
+		if !c.GitHub.Enabled {
+			return fmt.Errorf("GITHUB_ENABLED must be true in production")
+		}
+		if strings.TrimSpace(c.Cloudflare.SandboxAccessSecret) == "" {
+			return fmt.Errorf("CF_SANDBOX_ACCESS_SECRET is required in production")
 		}
 	}
 

@@ -1,11 +1,9 @@
 FROM node:22-bookworm-slim
 
-# Install system utilities needed for building and extracting revisions
+# Install essential system utilities
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     git \
-    tar \
-    gzip \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
@@ -14,7 +12,7 @@ RUN corepack enable && corepack prepare pnpm@10.17.1 --activate
 
 # Setup default workspace directory
 WORKDIR /workspace
-RUN mkdir -p /workspace/source /workspace/.data
+RUN mkdir -p /workspace/app
 
 EXPOSE 5173 3000
 

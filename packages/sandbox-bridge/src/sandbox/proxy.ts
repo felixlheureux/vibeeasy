@@ -35,8 +35,8 @@ export class SandboxProxyHandler {
       redirect: "manual",
     });
 
-    upstreamReq.headers.set("x-sandbox-preview-proxy", "1");
-    upstreamReq.headers.set("x-sandbox-preview-port", String(targetPort));
+    upstreamReq.headers.set("x-vibeeasy-sandbox-proxy", "1");
+    upstreamReq.headers.set("x-vibeeasy-sandbox-port", String(targetPort));
 
     try {
       return await sandbox.fetch(upstreamReq);

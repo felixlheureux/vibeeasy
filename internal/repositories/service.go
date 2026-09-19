@@ -20,42 +20,57 @@ type Service struct {
 
 // NewService creates a new repositories Service.
 func NewService(db *bun.DB, provider GitProvider) *Service {
+	if db == nil {
+		panic("db is required for repositories.Service")
+	}
+	if provider == nil {
+		panic("provider is required for repositories.Service")
+	}
 	return &Service{
 		db:       db,
 		provider: provider,
 	}
 }
 
-// CreateRepository provisions a repository for an app.
-func (s *Service) CreateRepository(ctx context.Context, appID uuid.UUID, appName, slug string) (*Repository, error) {
-	var provRepoID string
-	if s.provider != nil {
-		pRepo, err := s.provider.CreateRepository(ctx, appName, slug)
-		if err != nil {
-			return nil, fmt.Errorf("create git repository: %w", err)
-		}
-		provRepoID = pRepo.ID
-	} else {
-		provRepoID = fmt.Sprintf("vibeeasy/%s", slug)
+// EnsureRepository provisions or recovers the managed Git repository for an app deterministically.
+func (s *Service) EnsureRepository(ctx context.Context, appID uuid.UUID, appName string) (*Repository, error) {
+	existing, err := s.GetByAppID(ctx, appID)
+	if err == nil {
+		return existing, nil
+	}
+
+	pRepo, err := s.provider.EnsureRepository(ctx, appID, appName)
+	if err != nil {
+		return nil, fmt.Errorf("ensure git repository: %w", err)
 	}
 
 	repo := &Repository{
 		ID:                   uuid.New(),
 		AppID:                appID,
 		Provider:             ProviderGitHub,
-		ProviderRepositoryID: provRepoID,
+		ProviderRepositoryID: pRepo.ID,
 		DefaultBranch:        DefaultBranch,
 		DevelopmentBranch:    DevelopmentBranch,
 		CreatedAt:            time.Now(),
 		UpdatedAt:            time.Now(),
 	}
 
-	_, err := s.db.NewInsert().Model(repo).Exec(ctx)
+	_, err = s.db.NewInsert().
+		Model(repo).
+		On("CONFLICT (app_id) DO UPDATE").
+		Set("provider_repository_id = EXCLUDED.provider_repository_id").
+		Set("updated_at = EXCLUDED.updated_at").
+		Exec(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("insert repository: %w", err)
 	}
 
 	return repo, nil
+}
+
+// CreateRepository provisions a repository for an app (backward-compatible delegate to EnsureRepository).
+func (s *Service) CreateRepository(ctx context.Context, appID uuid.UUID, appName, slug string) (*Repository, error) {
+	return s.EnsureRepository(ctx, appID, appName)
 }
 
 // GetByAppID returns the repository for the given application.
@@ -79,14 +94,6 @@ func (s *Service) MergeDevIntoMain(ctx context.Context, appID uuid.UUID) (*Commi
 	repo, err := s.GetByAppID(ctx, appID)
 	if err != nil {
 		return nil, err
-	}
-
-	if s.provider == nil {
-		// Mock commit for testing when provider is nil
-		return &CommitInfo{
-			SHA:     "mock-sha-dev-to-main",
-			Message: "Merge vibeeasy/dev into main",
-		}, nil
 	}
 
 	return s.provider.MergeBranch(ctx, repo.ProviderRepositoryID, repo.DevelopmentBranch, repo.DefaultBranch)

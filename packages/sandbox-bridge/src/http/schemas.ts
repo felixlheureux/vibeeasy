@@ -11,21 +11,23 @@ export const WorkspaceStateSchema = z.object({
   dev_process_port: z.number().nullable().optional(),
 });
 
+export const HydrateRequestSchema = z.object({
+  repository: z.string().min(1),
+  branch: z.string().min(1),
+});
+
 export const EnsureRequestSchema = z.object({
-  repository: z.string(),
-  branch: z.string().default("vibeeasy/dev"),
-  dev_command: z.string().optional(),
-  dev_port: z.number().int().optional(),
+  repository: z.string().min(1),
+  branch: z.string().min(1),
 });
 
 export const EnsureResponseSchema = z.object({
   workspace: WorkspaceStateSchema,
-  preview_url: z.string().optional(),
+  sandbox_url: z.string().optional(),
 });
 
 export const ExecRequestSchema = z.object({
-  command: z.string().min(1),
-  args: z.array(z.string()).optional(),
+  argv: z.array(z.string()).min(1),
   cwd: z.string().optional(),
   env: z.record(z.string()).optional(),
   timeout_ms: z.number().int().optional(),
@@ -35,16 +37,35 @@ export const ExecResultSchema = z.object({
   exit_code: z.number().int(),
   stdout: z.string(),
   stderr: z.string(),
+  timed_out: z.boolean(),
+  truncated: z.boolean(),
 });
 
 export const CheckpointRequestSchema = z.object({
   message: z.string().optional(),
-  branch: z.string().default("vibeeasy/dev"),
 });
 
 export const CheckpointResultSchema = z.object({
   commit_sha: z.string(),
   branch: z.string(),
+});
+
+export const FileEntrySchema = z.object({
+  path: z.string(),
+  is_dir: z.boolean(),
+  size: z.number(),
+});
+
+export const FileListResponseSchema = z.object({
+  files: z.array(FileEntrySchema),
+});
+
+export const LogsResponseSchema = z.object({
+  process_id: z.string().nullable(),
+  stdout: z.string(),
+  stderr: z.string(),
+  truncated: z.boolean(),
+  status: z.string(),
 });
 
 export const LifecycleResponseSchema = z.object({

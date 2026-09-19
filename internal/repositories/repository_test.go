@@ -11,15 +11,16 @@ import (
 
 type mockGitProvider struct {
 	createdAppName string
-	createdSlug    string
+	createdAppID   uuid.UUID
 }
 
-func (m *mockGitProvider) CreateRepository(ctx context.Context, appName, slug string) (*repositories.ProviderRepository, error) {
+func (m *mockGitProvider) EnsureRepository(ctx context.Context, appID uuid.UUID, appName string) (*repositories.ProviderRepository, error) {
 	m.createdAppName = appName
-	m.createdSlug = slug
+	m.createdAppID = appID
+	repoID := "vibeeasy/app-" + appID.String()
 	return &repositories.ProviderRepository{
-		ID:            "vibeeasy/" + slug,
-		CloneURL:      "https://github.com/vibeeasy/" + slug + ".git",
+		ID:            repoID,
+		CloneURL:      "https://github.com/" + repoID + ".git",
 		DefaultBranch: "main",
 	}, nil
 }
@@ -51,7 +52,7 @@ func TestRepository_ModelAndPrefix(t *testing.T) {
 		ID:                   repoID,
 		AppID:                appID,
 		Provider:             repositories.ProviderGitHub,
-		ProviderRepositoryID: "vibeeasy/my-app",
+		ProviderRepositoryID: "vibeeasy/app-123",
 		DefaultBranch:        repositories.DefaultBranch,
 		DevelopmentBranch:    repositories.DevelopmentBranch,
 	}
@@ -76,13 +77,15 @@ func TestRepository_ModelAndPrefix(t *testing.T) {
 func TestMockGitProvider(t *testing.T) {
 	ctx := context.Background()
 	mock := &mockGitProvider{}
+	appID := uuid.New()
 
-	repo, err := mock.CreateRepository(ctx, "Test App", "test-app")
+	repo, err := mock.EnsureRepository(ctx, appID, "Test App")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if repo.ID != "vibeeasy/test-app" {
-		t.Fatalf("unexpected repo ID: %s", repo.ID)
+	expectedID := "vibeeasy/app-" + appID.String()
+	if repo.ID != expectedID {
+		t.Fatalf("unexpected repo ID: %s, expected %s", repo.ID, expectedID)
 	}
 
 	commit, err := mock.MergeBranch(ctx, repo.ID, "vibeeasy/dev", "main")
@@ -91,5 +94,36 @@ func TestMockGitProvider(t *testing.T) {
 	}
 	if commit.SHA != "merged-sha-abc1234" {
 		t.Fatalf("unexpected commit SHA: %s", commit.SHA)
+	}
+}
+
+func TestFakeGitProvider(t *testing.T) {
+	ctx := context.Background()
+	fake := repositories.NewFakeProvider()
+	appID := uuid.New()
+
+	repo, err := fake.EnsureRepository(ctx, appID, "Fake App")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	expectedID := "vibeeasy/app-" + appID.String()
+	if repo.ID != expectedID {
+		t.Fatalf("unexpected repo ID: %s, expected %s", repo.ID, expectedID)
+	}
+
+	commit, err := fake.MergeBranch(ctx, repo.ID, "vibeeasy/dev", "main")
+	if err != nil {
+		t.Fatalf("unexpected merge error: %v", err)
+	}
+	if commit.SHA == "" {
+		t.Fatal("expected non-empty commit SHA")
+	}
+
+	token, err := fake.GetInstallationToken(ctx, repo.ID)
+	if err != nil {
+		t.Fatalf("unexpected token error: %v", err)
+	}
+	if token == "" {
+		t.Fatal("expected non-empty token")
 	}
 }

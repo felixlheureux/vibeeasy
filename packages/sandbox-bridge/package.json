@@ -7,8 +7,9 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "types": "wrangler types",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "typecheck": "pnpm types && tsc --noEmit",
+    "test": "vitest run",
+    "check": "pnpm typecheck && pnpm test"
   },
   "dependencies": {
     "@cloudflare/sandbox": "0.13.0-next.751.1",

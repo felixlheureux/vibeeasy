@@ -256,13 +256,19 @@ SQS visibility timeout is not operation ownership.
 
 GitHub is the sole source of truth for application source code.
 
+Managed application repositories are owned and operated by VibeEasy. End users never need a GitHub account, GitHub authorization, repository configuration, branch management, or Git credentials. GitHub is an internal implementation detail of VibeEasy source persistence.
+
+Do not expose GitHub repository URLs, provider IDs, branch names, commit SHAs, GitHub installation details, or credentials in normal user-facing APIs or UI unless explicitly required for an integration/export feature.
+
+Managed repositories are deterministically named 'vibeeasy/app-<appID>' using the immutable app ID. Repository provisioning is idempotent: checks existence, creates private repo with initial commit on 'main', and initializes branch reference 'vibeeasy/dev'.
+
 A VibeEasy app has exactly two runtime concepts:
 1. Sandbox
 2. Production
 
 Sandbox is a mutable Git checkout (branch 'vibeeasy/dev' at '/workspace/app') running inside Cloudflare Sandbox. It provides coding agents a full remote development computer with filesystem, shell, processes, package manager, tests, and live Vite HMR preview.
 
-The VibeEasy Sandbox is logically persistent but physically disposable. If physical compute sleeps or dies, VibeEasy recreates it by cloning/fetching 'vibeeasy/dev' from GitHub.
+The VibeEasy Sandbox is logically persistent but physically disposable. If physical compute sleeps or dies, VibeEasy recreates it by cloning/fetching 'vibeeasy/dev' from GitHub. Uncheckpointed Sandbox edits are ephemeral; milestone checkpointing is expected.
 
 Production is an immutable deployment built from an exact commit SHA on 'main' and served via Cloudflare Workers for Platforms.
 

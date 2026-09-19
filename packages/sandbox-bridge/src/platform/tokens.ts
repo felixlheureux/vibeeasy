@@ -42,13 +42,23 @@ async function getHmacKey(secret: string): Promise<CryptoKey> {
 }
 
 /**
- * Creates a self-routing, cryptographically signed workspace access token.
- * Token structure: base64url(workspaceId).nonce.base64url(hmac)
+ * Creates a self-routing, cryptographically signed, expiring workspace access token.
+ * Token structure: v1.base64url(workspaceId).expiresAt.nonce.base64url(hmac)
  */
-export async function createWorkspaceToken(workspaceId: string, secret: string): Promise<string> {
+export async function createWorkspaceToken(
+  workspaceId: string,
+  secret: string,
+  ttlSeconds: number = 86400 // default 24h expiration
+): Promise<string> {
+  if (!workspaceId || !secret) {
+    throw new Error("workspaceId and secret are required to sign tokens");
+  }
+
   const enc = new TextEncoder();
   const idBytes = enc.encode(workspaceId);
   const b64Id = base64UrlEncode(idBytes);
+
+  const expiresAt = String(Date.now() + ttlSeconds * 1000);
 
   // Generate 8-byte random nonce (16 hex chars)
   const nonceBytes = new Uint8Array(8);
@@ -57,28 +67,32 @@ export async function createWorkspaceToken(workspaceId: string, secret: string):
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 
-  const payload = enc.encode(`${workspaceId}:${nonce}`);
+  const payload = enc.encode(`v1:${workspaceId}:${expiresAt}:${nonce}`);
   const key = await getHmacKey(secret);
   const sigBuffer = await crypto.subtle.sign("HMAC", key, payload);
   const b64Sig = base64UrlEncode(new Uint8Array(sigBuffer));
 
-  return `${b64Id}.${nonce}.${b64Sig}`;
+  return `v1.${b64Id}.${expiresAt}.${nonce}.${b64Sig}`;
 }
 
 /**
- * Verifies a self-routing token's HMAC signature and recovers the target workspaceId.
- * Returns null if the signature is invalid or tampered with.
+ * Verifies a self-routing token's HMAC signature and expiration, recovering the target workspaceId.
+ * Returns null if the signature is invalid, expired, or tampered with.
  */
 export async function verifyAndExtractWorkspaceId(token: string, secret: string): Promise<string | null> {
   if (!token || !secret) return null;
 
   const parts = token.split(".");
-  if (parts.length !== 3) return null;
+  if (parts.length !== 5) return null;
 
-  const b64Id = parts[0];
-  const nonce = parts[1];
-  const b64Sig = parts[2];
-  if (!b64Id || !nonce || !b64Sig) return null;
+  const [version, b64Id, expiresAt, nonce, b64Sig] = parts;
+  if (version !== "v1" || !b64Id || !expiresAt || !nonce || !b64Sig) return null;
+
+  // Check expiration
+  const exp = parseInt(expiresAt, 10);
+  if (isNaN(exp) || exp <= Date.now()) {
+    return null; // Expired or malformed timestamp
+  }
 
   const idBytes = base64UrlDecode(b64Id);
   if (!idBytes) return null;
@@ -88,7 +102,7 @@ export async function verifyAndExtractWorkspaceId(token: string, secret: string)
   if (!sigBytes) return null;
 
   const enc = new TextEncoder();
-  const payload = enc.encode(`${workspaceId}:${nonce}`);
+  const payload = enc.encode(`v1:${workspaceId}:${expiresAt}:${nonce}`);
   const key = await getHmacKey(secret);
   const expectedSigBuffer = await crypto.subtle.sign("HMAC", key, payload);
   const expectedSigBytes = new Uint8Array(expectedSigBuffer);

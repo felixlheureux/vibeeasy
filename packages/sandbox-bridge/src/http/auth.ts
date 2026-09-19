@@ -1,12 +1,15 @@
 import type { MiddlewareHandler } from "hono";
 import { BridgeError } from "./errors.js";
 
-export function createAuthMiddleware(expectedSecret?: string): MiddlewareHandler {
+export function createAuthMiddleware(expectedSecret?: string, bypassDevAuth = false): MiddlewareHandler {
   return async (c, next) => {
-    // If no secret configured (e.g. local dev / test), allow through
-    if (!expectedSecret) {
+    if (bypassDevAuth) {
       await next();
       return;
+    }
+
+    if (!expectedSecret || expectedSecret.trim() === "") {
+      throw new BridgeError("INTERNAL_ERROR", "Bridge API secret is not configured", 500);
     }
 
     const authHeader = c.req.header("Authorization");

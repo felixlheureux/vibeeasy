@@ -7,7 +7,10 @@ import {
   ErrorResponseSchema,
   ExecRequestSchema,
   ExecResultSchema,
+  FileListResponseSchema,
+  HydrateRequestSchema,
   LifecycleResponseSchema,
+  LogsResponseSchema,
   WorkspaceStateSchema,
 } from "./schemas.js";
 
@@ -28,6 +31,21 @@ export const getStateRoute = createRoute({
     },
     401: { content: { "application/json": { schema: ErrorResponseSchema } }, description: "Unauthorized" },
     404: { content: { "application/json": { schema: ErrorResponseSchema } }, description: "Workspace not found" },
+  },
+});
+
+export const hydrateRoute = createRoute({
+  method: "post",
+  path: "/v1/workspaces/{id}/hydrate",
+  request: {
+    params: IdParamSchema,
+    body: { content: { "application/json": { schema: HydrateRequestSchema } } },
+  },
+  responses: {
+    200: { content: { "application/json": { schema: LifecycleResponseSchema } }, description: "Workspace hydrated from Git" },
+    400: { content: { "application/json": { schema: ErrorResponseSchema } }, description: "Bad request" },
+    401: { content: { "application/json": { schema: ErrorResponseSchema } }, description: "Unauthorized" },
+    500: { content: { "application/json": { schema: ErrorResponseSchema } }, description: "Hydration error" },
   },
 });
 
@@ -76,27 +94,44 @@ export const checkpointRoute = createRoute({
   },
 });
 
-export const recreateRoute = createRoute({
-  method: "post",
-  path: "/v1/workspaces/{id}/recreate",
+export const getFilesRoute = createRoute({
+  method: "get",
+  path: "/v1/workspaces/{id}/files",
   request: {
     params: IdParamSchema,
+    query: z.object({
+      path: z.string().optional(),
+    }),
   },
   responses: {
-    200: { content: { "application/json": { schema: LifecycleResponseSchema } }, description: "Workspace container reset" },
+    200: { content: { "application/json": { schema: FileListResponseSchema } }, description: "List of files" },
     400: { content: { "application/json": { schema: ErrorResponseSchema } }, description: "Bad request" },
     401: { content: { "application/json": { schema: ErrorResponseSchema } }, description: "Unauthorized" },
+    500: { content: { "application/json": { schema: ErrorResponseSchema } }, description: "Filesystem error" },
   },
 });
 
-export const stopRoute = createRoute({
-  method: "post",
-  path: "/v1/workspaces/{id}/stop",
+export const getLogsRoute = createRoute({
+  method: "get",
+  path: "/v1/workspaces/{id}/logs",
   request: {
     params: IdParamSchema,
   },
   responses: {
-    200: { content: { "application/json": { schema: LifecycleResponseSchema } }, description: "Workspace dev server stopped" },
+    200: { content: { "application/json": { schema: LogsResponseSchema } }, description: "Dev server logs" },
+    401: { content: { "application/json": { schema: ErrorResponseSchema } }, description: "Unauthorized" },
+    500: { content: { "application/json": { schema: ErrorResponseSchema } }, description: "Error fetching logs" },
+  },
+});
+
+export const destroyRoute = createRoute({
+  method: "post",
+  path: "/v1/workspaces/{id}/destroy",
+  request: {
+    params: IdParamSchema,
+  },
+  responses: {
+    200: { content: { "application/json": { schema: LifecycleResponseSchema } }, description: "Workspace container destroyed" },
     400: { content: { "application/json": { schema: ErrorResponseSchema } }, description: "Bad request" },
     401: { content: { "application/json": { schema: ErrorResponseSchema } }, description: "Unauthorized" },
   },

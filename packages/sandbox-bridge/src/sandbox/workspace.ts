@@ -1,119 +1,122 @@
 import type { ISandbox } from "@cloudflare/sandbox";
-import { GitManager, APP_DIR, type CheckpointResult } from "./git.js";
-import { ProcessManager, type ExecResult } from "./processes.js";
-
-export interface EnsureWorkspaceOptions {
-  repository: string;
-  branch?: string | undefined;
-  devCommand?: string | undefined;
-  devPort?: number | undefined;
-}
+import { GitManager, type WorkspaceSpec, type CheckpointResult } from "./git.js";
+import {
+  APP_DIR,
+  DEV_SERVER_PORT,
+  findDevServerProcess,
+  startDevServer,
+  stopDevServer,
+  runCommand,
+} from "./processes.js";
 
 export interface WorkspaceStatusResult {
   status: "ready" | "cold" | "stopped";
   branch: string;
-  head_sha?: string | null | undefined;
-  dev_process_id?: string | null | undefined;
-  dev_process_port?: number | null | undefined;
+  head_sha: string | null;
+  dev_process_id: string | null;
+  dev_process_port: number | null;
 }
 
 export class WorkspaceManager {
   private git = new GitManager();
-  private processes = new ProcessManager();
-  private activeDevProcessId: string | null = null;
-  private activeDevPort: number = 5173;
 
-  async ensure(sandbox: ISandbox, opts: EnsureWorkspaceOptions): Promise<WorkspaceStatusResult> {
-    const branch = opts.branch ?? "vibeeasy/dev";
-    const port = opts.devPort ?? 5173;
+  /**
+   * Dedicated hydration primitive: guarantees working tree is cloned and on the expected branch.
+   * Does NOT start dev server or install dependencies.
+   */
+  async hydrate(
+    sandbox: ISandbox,
+    spec: WorkspaceSpec,
+    gitToken?: string | undefined
+  ): Promise<void> {
+    await this.git.hydrateWorkspace(sandbox, spec, gitToken);
+  }
 
-    // 1. Inspect reality: ensure git repository exists on branch
-    await this.git.ensureRepo(sandbox, opts.repository, branch);
+  /**
+   * Ensures the entire development sandbox:
+   * 1. Hydrates Git repository
+   * 2. Runs pnpm install --frozen-lockfile if node_modules missing
+   * 3. Discovers or launches pnpm dev
+   * 4. Verifies port 5173 is open and responding
+   */
+  async ensure(
+    sandbox: ISandbox,
+    spec: WorkspaceSpec,
+    gitToken?: string | undefined
+  ): Promise<WorkspaceStatusResult> {
+    // 1. Hydrate Git checkout
+    await this.git.hydrateWorkspace(sandbox, spec, gitToken);
 
     // 2. Install dependencies if package.json exists and node_modules does not
-    const pkgCheck = await sandbox.exec(["test", "-f", `${APP_DIR}/package.json`]);
-    const pkgOut = await pkgCheck.output({ encoding: "utf8" });
-    if (pkgOut.exitCode === 0) {
-      const nmCheck = await sandbox.exec(["test", "-d", `${APP_DIR}/node_modules`]);
-      const nmOut = await nmCheck.output({ encoding: "utf8" });
-      if (nmOut.exitCode !== 0) {
-        const installProc = await sandbox.exec(["pnpm", "install"], { cwd: APP_DIR });
-        await installProc.output({ encoding: "utf8" });
+    const pkgCheck = await runCommand(sandbox, ["test", "-f", `${APP_DIR}/package.json`]);
+    if (pkgCheck.exit_code === 0) {
+      const nmCheck = await runCommand(sandbox, ["test", "-d", `${APP_DIR}/node_modules`]);
+      if (nmCheck.exit_code !== 0) {
+        const installRes = await runCommand(sandbox, ["pnpm", "install", "--frozen-lockfile"], { cwd: APP_DIR });
+        if (installRes.exit_code !== 0) {
+          throw new Error(`pnpm install failed with exit code ${installRes.exit_code}: ${installRes.stderr || installRes.stdout}`);
+        }
       }
     }
 
-    // 3. Check if dev server is running
-    let isRunning = false;
-    if (this.activeDevProcessId) {
-      isRunning = await this.processes.isProcessRunning(sandbox, this.activeDevProcessId);
-    }
-
-    if (!isRunning) {
-      const launch = await this.processes.startDevServer(sandbox, opts.devCommand, port);
-      this.activeDevProcessId = launch.processId;
-      this.activeDevPort = launch.port;
+    // 3. Inspect actual processes for running dev server
+    let devProc = await findDevServerProcess(sandbox);
+    if (!devProc) {
+      const launch = await startDevServer(sandbox);
+      const headSha = await this.git.getHeadSha(sandbox);
+      return {
+        status: "ready",
+        branch: spec.branch,
+        head_sha: headSha,
+        dev_process_id: launch.processId,
+        dev_process_port: launch.port,
+      };
     }
 
     const headSha = await this.git.getHeadSha(sandbox);
-
     return {
       status: "ready",
-      branch,
+      branch: spec.branch,
       head_sha: headSha,
-      dev_process_id: this.activeDevProcessId,
-      dev_process_port: this.activeDevPort,
+      dev_process_id: devProc.id,
+      dev_process_port: DEV_SERVER_PORT,
     };
   }
 
-  async inspect(sandbox: ISandbox, branch = "vibeeasy/dev"): Promise<WorkspaceStatusResult> {
-    let isRunning = false;
-    if (this.activeDevProcessId) {
-      isRunning = await this.processes.isProcessRunning(sandbox, this.activeDevProcessId);
-    }
-
+  /**
+   * Inspects current runtime reality.
+   * Observation only: does not wake container or launch processes.
+   */
+  async inspect(sandbox: ISandbox, defaultBranch = "vibeeasy/dev"): Promise<WorkspaceStatusResult> {
+    const devProc = await findDevServerProcess(sandbox);
     const headSha = await this.git.getHeadSha(sandbox);
 
     return {
-      status: isRunning ? "ready" : "cold",
-      branch,
+      status: devProc ? "ready" : "cold",
+      branch: defaultBranch,
       head_sha: headSha,
-      dev_process_id: isRunning ? this.activeDevProcessId : null,
-      dev_process_port: isRunning ? this.activeDevPort : null,
+      dev_process_id: devProc ? devProc.id : null,
+      dev_process_port: devProc ? DEV_SERVER_PORT : null,
     };
   }
 
-  async exec(
-    sandbox: ISandbox,
-    command: string,
-    args?: string[] | undefined,
-    cwd?: string | undefined,
-    env?: Record<string, string> | undefined,
-    timeoutMs?: number | undefined
-  ): Promise<ExecResult> {
-    return this.processes.execCommand(sandbox, command, args, cwd, env, timeoutMs);
-  }
-
+  /**
+   * Checkpoints working tree to vibeeasy/dev.
+   */
   async checkpoint(
     sandbox: ISandbox,
-    message: string | undefined,
-    branch: string
+    message?: string | undefined,
+    gitToken?: string | undefined
   ): Promise<CheckpointResult> {
-    return this.git.checkpoint(sandbox, message, branch);
+    return this.git.checkpoint(sandbox, message, gitToken);
   }
 
-  async recreate(sandbox: ISandbox): Promise<void> {
-    if (this.activeDevProcessId) {
-      await this.processes.stopProcess(sandbox, this.activeDevProcessId);
-      this.activeDevProcessId = null;
-    }
-    // Remove working tree
-    await sandbox.exec(["rm", "-rf", APP_DIR]);
-  }
-
-  async stop(sandbox: ISandbox): Promise<void> {
-    if (this.activeDevProcessId) {
-      await this.processes.stopProcess(sandbox, this.activeDevProcessId);
-      this.activeDevProcessId = null;
-    }
+  /**
+   * Internal lifecycle helper: stops dev server and removes working tree.
+   * Used for recovery testing.
+   */
+  async destroy(sandbox: ISandbox): Promise<void> {
+    await stopDevServer(sandbox);
+    await runCommand(sandbox, ["rm", "-rf", APP_DIR]);
   }
 }
