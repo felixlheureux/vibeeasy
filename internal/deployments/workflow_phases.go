@@ -48,7 +48,7 @@ func (e *WorkflowEngine) phaseValidateArtifact(ctx context.Context, ec Execution
 		ctx, s.op.ID, operations.PhaseValidateArtifact,
 		operations.StatusSucceeded, operations.PhaseValidateArtifact,
 		operations.StatusRunning, ec.LeaseOwner, ec.LeaseGeneration,
-		nil, nil, nil,
+		nil, nil, nil, nil,
 	)
 }
 
@@ -88,7 +88,7 @@ func (e *WorkflowEngine) phaseEnsureDatabase(ctx context.Context, ec ExecutionCo
 		ctx, s.op.ID, operations.PhaseEnsureDatabase,
 		operations.StatusSucceeded, operations.PhaseEnsureDatabase,
 		operations.StatusRunning, ec.LeaseOwner, ec.LeaseGeneration,
-		nil, output, nil,
+		nil, output, nil, nil,
 	)
 }
 
@@ -128,7 +128,7 @@ func (e *WorkflowEngine) phaseMigrate(ctx context.Context, ec ExecutionContext, 
 		ctx, s.op.ID, operations.PhaseMigrate,
 		operations.StatusSucceeded, operations.PhaseMigrate,
 		operations.StatusRunning, ec.LeaseOwner, ec.LeaseGeneration,
-		nil, nil, nil,
+		nil, nil, nil, nil,
 	)
 }
 
@@ -190,7 +190,7 @@ func (e *WorkflowEngine) phaseUploadAssets(ctx context.Context, ec ExecutionCont
 		ctx, s.op.ID, operations.PhaseUploadAssets,
 		operations.StatusSucceeded, operations.PhaseUploadAssets,
 		operations.StatusRunning, ec.LeaseOwner, ec.LeaseGeneration,
-		nil, output, nil,
+		nil, output, nil, nil,
 	)
 }
 
@@ -248,7 +248,7 @@ func (e *WorkflowEngine) phaseDeployWorker(ctx context.Context, ec ExecutionCont
 		ctx, s.op.ID, operations.PhaseDeployWorker,
 		operations.StatusSucceeded, operations.PhaseDeployWorker,
 		operations.StatusRunning, ec.LeaseOwner, ec.LeaseGeneration,
-		nil, output, nil,
+		nil, output, nil, nil,
 	)
 }
 
@@ -272,7 +272,7 @@ func (e *WorkflowEngine) phaseHealthcheck(ctx context.Context, ec ExecutionConte
 		ctx, s.op.ID, operations.PhaseHealthCheck,
 		operations.StatusSucceeded, operations.PhaseHealthCheck,
 		operations.StatusRunning, ec.LeaseOwner, ec.LeaseGeneration,
-		nil, nil, nil,
+		nil, nil, nil, nil,
 	)
 }
 
@@ -321,7 +321,7 @@ func (e *WorkflowEngine) phaseActivateDeployment(ctx context.Context, ec Executi
 			ctx, tx, s.op.ID, operations.PhaseComplete,
 			operations.StatusSucceeded, operations.PhaseComplete,
 			operations.StatusSucceeded, ec.LeaseOwner, ec.LeaseGeneration,
-			nil, map[string]any{"deployment_id": s.dep.ID.String(), "url": s.deployedURL}, nil,
+			nil, map[string]any{"deployment_id": s.dep.ID.String(), "url": s.deployedURL}, nil, nil,
 		)
 		if err != nil {
 			return err

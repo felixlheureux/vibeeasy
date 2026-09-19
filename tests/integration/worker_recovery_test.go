@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vibeeasy/platform/internal/deployments"
 	"github.com/vibeeasy/platform/internal/operations"
 	"github.com/vibeeasy/platform/internal/platform/id"
 	"github.com/vibeeasy/platform/internal/testapp"
@@ -79,10 +78,6 @@ func TestDeploySandbox_WorkerCrashAndResumption(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse operation ID: %v", err)
 	}
-	depUUID, err := id.Parse(id.PrefixDeployment, deployData.Deployment.ID)
-	if err != nil {
-		t.Fatalf("parse deployment ID: %v", err)
-	}
 
 	// 3. Simulate crash after Step 3 (migrate):
 	// Pre-record Step 1, Step 2, and Step 3 as already succeeded with checkpoint output
@@ -91,33 +86,48 @@ func TestDeploySandbox_WorkerCrashAndResumption(t *testing.T) {
 	_, _ = app.DB.ExecContext(ctx, "UPDATE operations SET lease_owner = 'worker-1', lease_generation = 1, status = 'running' WHERE id = ?", opUUID)
 
 	// Step 1: validate_artifact
-	_ = opsStore.CheckpointStep(ctx, opUUID, operations.PhaseValidateArtifact, operations.StatusSucceeded, operations.PhaseValidateArtifact, operations.StatusRunning, "worker-1", 1, nil, nil, nil)
+	_ = opsStore.CheckpointStep(ctx, opUUID, operations.PhaseValidateArtifact, operations.StatusSucceeded, operations.PhaseValidateArtifact, operations.StatusRunning, "worker-1", 1, nil, nil, nil, nil)
 	// Step 2: ensure_database (outputs d1_database_id)
 	d1DBID := "d1_fake_crash_recovery_db"
 	_ = opsStore.CheckpointStep(ctx, opUUID, operations.PhaseEnsureDatabase, operations.StatusSucceeded, operations.PhaseEnsureDatabase, operations.StatusRunning, "worker-1", 1, nil, map[string]any{
 		"d1_database_id": d1DBID,
-	}, nil)
+	}, nil, nil)
 	// Step 3: migrate
 	step3Time := time.Now().UTC().Add(-5 * time.Minute)
 	_ = opsStore.CheckpointStep(ctx, opUUID, operations.PhaseMigrate, operations.StatusSucceeded, operations.PhaseMigrate, operations.StatusRunning, "worker-1", 1, nil, map[string]any{
 		"migrations_applied": []string{"0001_init"},
 		"checkpoint_at":      step3Time.Format(time.RFC3339),
-	}, nil)
+	}, nil, nil)
 
-	_, _ = app.DB.ExecContext(ctx, "UPDATE operations SET lease_owner = 'worker-resumption', lease_generation = 2 WHERE id = ?", opUUID)
+	past := time.Now().UTC().Add(-1 * time.Hour)
+	_, _ = app.DB.ExecContext(ctx, "UPDATE operations SET lease_owner = 'crashed-worker', lease_expires_at = ?, lease_generation = 1 WHERE id = ?", past, opUUID)
 
-	// 4. Start fresh worker execution resuming this operation
-	// Lease generation 2 represents the second worker taking over
-	freshWorkerEC := deployments.ExecutionContext{
-		OperationID:     opUUID,
-		DeploymentID:    depUUID,
-		LeaseOwner:      "worker-resumption",
-		LeaseGeneration: 2,
+	// 4. Trigger engine recovery and flush outbox so worker consumer recovers via operations.input
+	recovered, err := app.Worker.RecoverExpiredBatch(ctx)
+	if err != nil {
+		t.Fatalf("RecoverExpiredBatch failed: %v", err)
+	}
+	if recovered < 1 {
+		t.Fatalf("expected at least 1 recovered operation, got %d", recovered)
 	}
 
-	err = app.WorkflowEngine.Execute(ctx, freshWorkerEC)
+	flushed, err := app.FlushOutbox(ctx)
 	if err != nil {
-		t.Fatalf("workflow execution after crash failed: %v", err)
+		t.Fatalf("FlushOutbox failed: %v", err)
+	}
+	if flushed < 1 {
+		t.Fatalf("expected at least 1 event flushed, got %d", flushed)
+	}
+
+	// Wait for worker consumer to finish execution
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		o := new(operations.Operation)
+		_ = app.DB.NewSelect().Model(o).Where("id = ?", opUUID).Scan(ctx)
+		if o.Status == operations.StatusSucceeded {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 
 	// 5. Assert operation succeeded

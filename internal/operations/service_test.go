@@ -73,7 +73,7 @@ func TestOperationsService(t *testing.T) {
 	svc := NewService(db, store)
 
 	// 1. Checkpoint a step
-	err = store.CheckpointStep(ctx, opID, PhaseMigrate, StatusSucceeded, PhaseMigrate, StatusRunning, "w1", 1, nil, map[string]any{"migrated": true}, nil)
+	err = store.CheckpointStep(ctx, opID, PhaseMigrate, StatusSucceeded, PhaseMigrate, StatusRunning, "w1", 1, nil, map[string]any{"migrated": true}, nil, nil)
 	if err != nil {
 		t.Fatalf("checkpoint step: %v", err)
 	}

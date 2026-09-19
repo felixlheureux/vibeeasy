@@ -94,17 +94,17 @@ func TestAcceptance_Scenario4_MidDeploymentWorkerCrashAndResumption(t *testing.T
 	_, _ = app.DB.ExecContext(ctx, "UPDATE operations SET lease_owner = 'crashed-worker-1', lease_generation = 1, status = 'running' WHERE id = ?", opUUID)
 
 	// Step 1: validate_artifact
-	_ = opsStore.CheckpointStep(ctx, opUUID, operations.PhaseValidateArtifact, operations.StatusSucceeded, operations.PhaseValidateArtifact, operations.StatusRunning, "crashed-worker-1", 1, nil, nil, nil)
+	_ = opsStore.CheckpointStep(ctx, opUUID, operations.PhaseValidateArtifact, operations.StatusSucceeded, operations.PhaseValidateArtifact, operations.StatusRunning, "crashed-worker-1", 1, nil, nil, nil, nil)
 	// Step 2: ensure_database (outputs d1_database_id)
 	d1DBID := "d1_crash_test_123"
 	_ = opsStore.CheckpointStep(ctx, opUUID, operations.PhaseEnsureDatabase, operations.StatusSucceeded, operations.PhaseEnsureDatabase, operations.StatusRunning, "crashed-worker-1", 1, nil, map[string]any{
 		"d1_database_id": d1DBID,
 		"database_id":    d1DBID,
-	}, nil)
+	}, nil, nil)
 	// Step 3: migrate
 	_ = opsStore.CheckpointStep(ctx, opUUID, operations.PhaseMigrate, operations.StatusSucceeded, operations.PhaseMigrate, operations.StatusRunning, "crashed-worker-1", 1, nil, map[string]any{
 		"migrations_applied": []string{"0001_initial_notes"},
-	}, nil)
+	}, nil, nil)
 
 	// Worker 1 crashes; Worker 2 acquires operation with generation 2
 	_, _ = app.DB.ExecContext(ctx, "UPDATE operations SET lease_owner = 'recovered-worker-2', lease_generation = 2 WHERE id = ?", opUUID)

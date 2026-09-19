@@ -57,7 +57,6 @@ func (c *Consumer) processMessage(ctx context.Context, msg queue.Message) error 
 	}
 
 	opIDStr, _ := payload["operation_id"].(string)
-	opType, _ := payload["type"].(string)
 
 	opID, err := uuid.Parse(opIDStr)
 	if err != nil {
@@ -82,24 +81,40 @@ func (c *Consumer) processMessage(ctx context.Context, msg queue.Message) error 
 		return nil
 	}
 
-	handler, exists := c.handlers[opType]
+	leaseReleased := false
+	defer func() {
+		if !leaseReleased {
+			_ = c.leaseManager.ReleaseLease(context.Background(), opID, gen)
+		}
+	}()
+
+	// 2. Load authoritative operation from PostgreSQL
+	op := new(operations.Operation)
+	if err := c.db.NewSelect().Model(op).Where("id = ?", opID).Scan(ctx); err != nil {
+		logger.Error("failed to load operation for claimed lease",
+			"operation_id", opID,
+			"error", err,
+		)
+		return nil
+	}
+
+	handler, exists := c.handlers[op.Type]
 	if !exists {
 		logger.Error("no workflow handler registered for operation type",
-			"type", opType,
+			"type", op.Type,
 			"operation_id", opID,
 		)
-		_ = c.leaseManager.ReleaseLease(ctx, opID, gen)
 		return nil
 	}
 
 	logger.Info("claimed operation lease, dispatching workflow",
 		"operation_id", opID,
-		"type", opType,
+		"type", op.Type,
 		"lease_generation", gen,
 		"lease_owner", c.leaseManager.workerID,
 	)
 
-	// 2. Execute workflow under active lease with managed background heartbeat
+	// 3. Execute workflow under active lease with managed background heartbeat
 	wfCtx, cancelWf := context.WithCancel(ctx)
 	defer cancelWf()
 
@@ -128,7 +143,12 @@ func (c *Consumer) processMessage(ctx context.Context, msg queue.Message) error 
 		}
 	}()
 
-	wfErr := handler(wfCtx, opID, payload, c.leaseManager.workerID, gen)
+	opPayload := op.Input
+	if opPayload == nil {
+		opPayload = make(map[string]any)
+	}
+
+	wfErr := handler(wfCtx, opID, opPayload, c.leaseManager.workerID, gen)
 	close(heartbeatDone)
 
 	if wfErr != nil {
@@ -142,7 +162,8 @@ func (c *Consumer) processMessage(ctx context.Context, msg queue.Message) error 
 		)
 	}
 
-	// 3. Release lease
+	// 4. Release lease
+	leaseReleased = true
 	_ = c.leaseManager.ReleaseLease(ctx, opID, gen)
 
 	return wfErr

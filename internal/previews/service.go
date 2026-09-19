@@ -13,9 +13,8 @@ import (
 	"github.com/vibeeasy/platform/internal/platform/clock"
 	"github.com/vibeeasy/platform/internal/platform/database"
 	"github.com/vibeeasy/platform/internal/platform/id"
-	"github.com/vibeeasy/platform/internal/platform/identity"
 	"github.com/vibeeasy/platform/internal/platform/idempotency"
-	"github.com/vibeeasy/platform/internal/platform/logging"
+	"github.com/vibeeasy/platform/internal/platform/identity"
 	"github.com/vibeeasy/platform/internal/source"
 )
 
@@ -67,7 +66,7 @@ func (s *Service) resolveAppEnvironmentID(ctx context.Context, appID uuid.UUID) 
 	err := s.db.NewSelect().
 		Table("environments").
 		Column("id").
-		Where("app_id = ?", appID).
+		Where("app_id = ? AND name = ?", appID, "sandbox").
 		Limit(1).
 		Scan(ctx, &envID)
 	if err != nil {
@@ -120,6 +119,7 @@ func (s *Service) insertOperationTx(
 	envID uuid.UUID,
 	opType string,
 	idempKey string,
+	input map[string]any,
 ) (*operations.Operation, error) {
 	opID, err := uuid.NewV7()
 	if err != nil {
@@ -146,6 +146,7 @@ func (s *Service) insertOperationTx(
 		Attempt:         0,
 		MaxAttempts:     3,
 		WorkflowVersion: 1,
+		Input:           input,
 	}
 
 	if _, err := tx.NewInsert().Model(op).Exec(ctx); err != nil {
@@ -220,7 +221,7 @@ func (s *Service) Start(
 					return resZero, apperror.New(
 						apperror.CodePreviewConflict,
 						"preview is already active; use preview.set_revision to retarget",
-					)
+					).WithNextActions("preview.inspect", "preview.set_revision")
 				}
 				previewID = existing.ID
 				newGen, resumeErr := s.store.Resume(ctx, tx, existing.ID, cmd.RevisionID)
@@ -249,20 +250,20 @@ func (s *Service) Start(
 				}
 			}
 
-			op, err := s.insertOperationTx(ctx, tx, actor, app.ID, app.WorkspaceID, envID, OperationTypeStart, cmd.IdempotencyKey)
+			op, err := s.insertOperationTx(
+				ctx, tx, actor, app.ID, app.WorkspaceID, envID,
+				OperationTypeStart, cmd.IdempotencyKey,
+				map[string]any{
+					"preview_id":         previewID.String(),
+					"generation":         generation,
+					"target_revision_id": cmd.RevisionID.String(),
+				},
+			)
 			if err != nil {
 				return resZero, err
 			}
 
-			reqID := logging.RequestIDFromContext(ctx)
-			err = EnqueueOperationEvent(ctx, tx, OperationEventPayload{
-				OperationID:      op.ID,
-				PreviewID:        previewID,
-				Generation:       generation,
-				Type:             OperationTypeStart,
-				TargetRevisionID: &cmd.RevisionID,
-				RequestID:        reqID,
-			})
+			err = EnqueueOperationEvent(ctx, tx, op.ID)
 			if err != nil {
 				return resZero, err
 			}
@@ -300,10 +301,24 @@ func (s *Service) InspectByAppID(
 	if err != nil {
 		return nil, err
 	}
-	return s.Inspect(ctx, actor, prv.ID)
+
+	app := new(appRecord)
+	err = s.db.NewSelect().Model(app).Where("id = ?", prv.AppID).Scan(ctx)
+	if err != nil {
+		return nil, database.Normalize(fmt.Errorf("lookup app: %w", err))
+	}
+
+	wspPrefixed := id.Format(id.PrefixWorkspace, app.WorkspaceID)
+	prvPrefixed := id.Format(id.PrefixPreview, prv.ID)
+	if err := identity.AuthorizeResourceAccess(actor, wspPrefixed, "preview", prvPrefixed); err != nil {
+		return nil, err
+	}
+
+	resp := prv.ToResponse()
+	return &resp, nil
 }
 
-// SetRevision explicitly retargets an immutable source revision on a preview session.
+// SetRevision updates the preview to point to a new target revision and initiates synchronization.
 func (s *Service) SetRevision(
 	ctx context.Context,
 	actor identity.Actor,
@@ -345,20 +360,20 @@ func (s *Service) SetRevision(
 				return resZero, genErr
 			}
 
-			op, err := s.insertOperationTx(ctx, tx, actor, pc.app.ID, pc.app.WorkspaceID, pc.envID, OperationTypeSync, cmd.IdempotencyKey)
+			op, err := s.insertOperationTx(
+				ctx, tx, actor, pc.app.ID, pc.app.WorkspaceID, pc.envID,
+				OperationTypeSync, cmd.IdempotencyKey,
+				map[string]any{
+					"preview_id":         pc.preview.ID.String(),
+					"generation":         newGen,
+					"target_revision_id": cmd.RevisionID.String(),
+				},
+			)
 			if err != nil {
 				return resZero, err
 			}
 
-			reqID := logging.RequestIDFromContext(ctx)
-			err = EnqueueOperationEvent(ctx, tx, OperationEventPayload{
-				OperationID:      op.ID,
-				PreviewID:        pc.preview.ID,
-				Generation:       newGen,
-				Type:             OperationTypeSync,
-				TargetRevisionID: &cmd.RevisionID,
-				RequestID:        reqID,
-			})
+			err = EnqueueOperationEvent(ctx, tx, op.ID)
 			if err != nil {
 				return resZero, err
 			}
@@ -383,10 +398,6 @@ func (s *Service) Reset(
 		return nil, err
 	}
 
-	if pc.preview.DesiredRevisionID == nil {
-		return nil, apperror.New(apperror.CodeInvalidState, "cannot reset preview with no targeted revision")
-	}
-
 	idemParams := idempotency.Params{
 		WorkspaceID:      pc.app.WorkspaceID,
 		ActorID:          actor.ID,
@@ -407,25 +418,25 @@ func (s *Service) Reset(
 		func(ctx context.Context, tx bun.Tx) (idempotency.Result[*operations.Operation], error) {
 			var resZero idempotency.Result[*operations.Operation]
 
-			newGen, genErr := s.store.IncrementGeneration(ctx, tx, pc.preview.ID, StatusSyncing)
+			resetRes, genErr := s.store.PrepareReset(ctx, tx, pc.preview.ID)
 			if genErr != nil {
 				return resZero, genErr
 			}
 
-			op, err := s.insertOperationTx(ctx, tx, actor, pc.app.ID, pc.app.WorkspaceID, pc.envID, OperationTypeReset, cmd.IdempotencyKey)
+			op, err := s.insertOperationTx(
+				ctx, tx, actor, pc.app.ID, pc.app.WorkspaceID, pc.envID,
+				OperationTypeReset, cmd.IdempotencyKey,
+				map[string]any{
+					"preview_id":         pc.preview.ID.String(),
+					"generation":         resetRes.Generation,
+					"target_revision_id": resetRes.DesiredRevisionID.String(),
+				},
+			)
 			if err != nil {
 				return resZero, err
 			}
 
-			reqID := logging.RequestIDFromContext(ctx)
-			err = EnqueueOperationEvent(ctx, tx, OperationEventPayload{
-				OperationID:      op.ID,
-				PreviewID:        pc.preview.ID,
-				Generation:       newGen,
-				Type:             OperationTypeReset,
-				TargetRevisionID: pc.preview.DesiredRevisionID,
-				RequestID:        reqID,
-			})
+			err = EnqueueOperationEvent(ctx, tx, op.ID)
 			if err != nil {
 				return resZero, err
 			}
@@ -450,16 +461,6 @@ func (s *Service) Restart(
 		return nil, err
 	}
 
-	if pc.preview.Status == StatusStopped {
-		return nil, apperror.New(
-			apperror.CodePreviewConflict,
-			"cannot restart stopped preview; use preview.start to resume",
-		).WithDetails(map[string]any{
-			"status": pc.preview.Status,
-			"id":     pc.prvPrefixed,
-		})
-	}
-
 	idemParams := idempotency.Params{
 		WorkspaceID:      pc.app.WorkspaceID,
 		ActorID:          actor.ID,
@@ -480,24 +481,24 @@ func (s *Service) Restart(
 		func(ctx context.Context, tx bun.Tx) (idempotency.Result[*operations.Operation], error) {
 			var resZero idempotency.Result[*operations.Operation]
 
-			newGen, genErr := s.store.IncrementGeneration(ctx, tx, pc.preview.ID, StatusStarting)
+			restartRes, genErr := s.store.PrepareRestart(ctx, tx, pc.preview.ID)
 			if genErr != nil {
 				return resZero, genErr
 			}
 
-			op, err := s.insertOperationTx(ctx, tx, actor, pc.app.ID, pc.app.WorkspaceID, pc.envID, OperationTypeRestart, cmd.IdempotencyKey)
+			op, err := s.insertOperationTx(
+				ctx, tx, actor, pc.app.ID, pc.app.WorkspaceID, pc.envID,
+				OperationTypeRestart, cmd.IdempotencyKey,
+				map[string]any{
+					"preview_id": pc.preview.ID.String(),
+					"generation": restartRes.Generation,
+				},
+			)
 			if err != nil {
 				return resZero, err
 			}
 
-			reqID := logging.RequestIDFromContext(ctx)
-			err = EnqueueOperationEvent(ctx, tx, OperationEventPayload{
-				OperationID: op.ID,
-				PreviewID:   pc.preview.ID,
-				Generation:  newGen,
-				Type:        OperationTypeRestart,
-				RequestID:   reqID,
-			})
+			err = EnqueueOperationEvent(ctx, tx, op.ID)
 			if err != nil {
 				return resZero, err
 			}
@@ -542,24 +543,24 @@ func (s *Service) Stop(
 		func(ctx context.Context, tx bun.Tx) (idempotency.Result[*operations.Operation], error) {
 			var resZero idempotency.Result[*operations.Operation]
 
-			newGen, genErr := s.store.IncrementGeneration(ctx, tx, pc.preview.ID, StatusStopping)
+			newGen, genErr := s.store.PrepareStop(ctx, tx, pc.preview.ID)
 			if genErr != nil {
 				return resZero, genErr
 			}
 
-			op, err := s.insertOperationTx(ctx, tx, actor, pc.app.ID, pc.app.WorkspaceID, pc.envID, OperationTypeStop, cmd.IdempotencyKey)
+			op, err := s.insertOperationTx(
+				ctx, tx, actor, pc.app.ID, pc.app.WorkspaceID, pc.envID,
+				OperationTypeStop, cmd.IdempotencyKey,
+				map[string]any{
+					"preview_id": pc.preview.ID.String(),
+					"generation": newGen,
+				},
+			)
 			if err != nil {
 				return resZero, err
 			}
 
-			reqID := logging.RequestIDFromContext(ctx)
-			err = EnqueueOperationEvent(ctx, tx, OperationEventPayload{
-				OperationID: op.ID,
-				PreviewID:   pc.preview.ID,
-				Generation:  newGen,
-				Type:        OperationTypeStop,
-				RequestID:   reqID,
-			})
+			err = EnqueueOperationEvent(ctx, tx, op.ID)
 			if err != nil {
 				return resZero, err
 			}

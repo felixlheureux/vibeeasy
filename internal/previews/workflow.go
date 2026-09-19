@@ -76,6 +76,9 @@ func (e *WorkflowEngine) ExecuteStart(
 		Files:            files,
 	})
 	if err != nil {
+		if errors.Is(err, ErrStaleGeneration) {
+			return e.checkpointCancelledTx(ctx, opID, "start_runtime", leaseOwner, leaseGen)
+		}
 		return e.failOperation(ctx, opID, prvID, gen, "start_runtime", apperror.CodeInternal, fmt.Sprintf("runtime start failed: %v", err), leaseOwner, leaseGen)
 	}
 
@@ -126,6 +129,9 @@ func (e *WorkflowEngine) ExecuteSync(
 		Files:              files,
 	})
 	if err != nil {
+		if errors.Is(err, ErrStaleGeneration) {
+			return e.checkpointCancelledTx(ctx, opID, "sync_runtime", leaseOwner, leaseGen)
+		}
 		return e.failOperation(ctx, opID, prvID, gen, "sync_runtime", apperror.CodeInternal, fmt.Sprintf("runtime sync failed: %v", err), leaseOwner, leaseGen)
 	}
 
@@ -144,33 +150,37 @@ func (e *WorkflowEngine) ExecuteReset(
 	if err != nil {
 		return err
 	}
+	if ev.TargetRevisionID == nil {
+		return errors.New("target_revision_id is required for reset_preview")
+	}
 	prvID := ev.PreviewID
+	targetRevID := *ev.TargetRevisionID
 	gen := ev.Generation
 
 	prv, err := e.store.GetByID(ctx, prvID)
 	if err != nil {
 		return err
 	}
-	if prv.DesiredRevisionID == nil {
-		return fmt.Errorf("preview %s has no desired revision", prvID)
-	}
 
-	files, err := e.sourceSvc.ReadRevisionFiles(ctx, prv.AppID, *prv.DesiredRevisionID)
+	files, err := e.sourceSvc.ReadRevisionFiles(ctx, prv.AppID, targetRevID)
 	if err != nil {
 		return e.failOperation(ctx, opID, prvID, gen, "materialize_source", apperror.CodeInternal, fmt.Sprintf("materialize files: %v", err), leaseOwner, leaseGen)
 	}
 
 	err = e.runtime.Reset(ctx, ResetRequest{
 		PreviewID:        prvID,
-		TargetRevisionID: *prv.DesiredRevisionID,
+		TargetRevisionID: targetRevID,
 		Generation:       gen,
 		Files:            files,
 	})
 	if err != nil {
+		if errors.Is(err, ErrStaleGeneration) {
+			return e.checkpointCancelledTx(ctx, opID, "reset_runtime", leaseOwner, leaseGen)
+		}
 		return e.failOperation(ctx, opID, prvID, gen, "reset_runtime", apperror.CodeInternal, fmt.Sprintf("runtime reset failed: %v", err), leaseOwner, leaseGen)
 	}
 
-	return e.checkpointReadyTx(ctx, opID, prvID, *prv.DesiredRevisionID, gen, prv.URL, leaseOwner, leaseGen)
+	return e.checkpointReadyTx(ctx, opID, prvID, targetRevID, gen, prv.URL, leaseOwner, leaseGen)
 }
 
 // ExecuteRestart runs the restart_preview workflow.
@@ -198,15 +208,13 @@ func (e *WorkflowEngine) ExecuteRestart(
 		Generation: gen,
 	})
 	if err != nil {
+		if errors.Is(err, ErrStaleGeneration) {
+			return e.checkpointCancelledTx(ctx, opID, "restart_runtime", leaseOwner, leaseGen)
+		}
 		return e.failOperation(ctx, opID, prvID, gen, "restart_runtime", apperror.CodeInternal, fmt.Sprintf("runtime restart failed: %v", err), leaseOwner, leaseGen)
 	}
 
-	targetRev := uuid.Nil
-	if prv.DesiredRevisionID != nil {
-		targetRev = *prv.DesiredRevisionID
-	}
-
-	return e.checkpointReadyTx(ctx, opID, prvID, targetRev, gen, prv.URL, leaseOwner, leaseGen)
+	return e.checkpointRestartedTx(ctx, opID, prvID, gen, prv.URL, leaseOwner, leaseGen)
 }
 
 // ExecuteStop runs the stop_preview workflow.
@@ -229,6 +237,9 @@ func (e *WorkflowEngine) ExecuteStop(
 		Generation: gen,
 	})
 	if err != nil {
+		if errors.Is(err, ErrStaleGeneration) {
+			return e.checkpointCancelledTx(ctx, opID, "stop_runtime", leaseOwner, leaseGen)
+		}
 		return e.failOperation(ctx, opID, prvID, gen, "stop_runtime", apperror.CodeInternal, fmt.Sprintf("runtime stop failed: %v", err), leaseOwner, leaseGen)
 	}
 
@@ -252,23 +263,7 @@ func (e *WorkflowEngine) checkpointReadyTx(
 	}
 
 	return database.RunInTx(ctx, e.db, func(ctx context.Context, tx bun.Tx) error {
-		var updated bool
-		var err error
-		if targetRevID != uuid.Nil {
-			updated, err = e.store.CheckpointReady(ctx, tx, prvID, targetRevID, gen, url)
-		} else {
-			res, updErr := tx.NewUpdate().
-				Model((*Preview)(nil)).
-				Set("status = ?", StatusReady).
-				Set("updated_at = CURRENT_TIMESTAMP").
-				Where("id = ? AND sync_generation = ?", prvID, gen).
-				Exec(ctx)
-			if updErr == nil {
-				rows, _ := res.RowsAffected()
-				updated = rows > 0
-			}
-			err = updErr
-		}
+		updated, err := e.store.CheckpointReady(ctx, tx, prvID, targetRevID, gen, url)
 		if err != nil {
 			return err
 		}
@@ -277,7 +272,37 @@ func (e *WorkflowEngine) checkpointReadyTx(
 			ctx, tx, opID, "ready",
 			operations.StatusSucceeded, "complete",
 			operations.StatusSucceeded, leaseOwner, leaseGen,
-			nil, map[string]any{"superseded": !updated, "url": url}, nil,
+			nil, map[string]any{"superseded": !updated, "url": url}, nil, nil,
+		)
+	})
+}
+
+func (e *WorkflowEngine) checkpointRestartedTx(
+	ctx context.Context,
+	opID uuid.UUID,
+	prvID uuid.UUID,
+	gen int64,
+	fallbackURL *string,
+	leaseOwner string,
+	leaseGen int,
+) error {
+	rState, _ := e.runtime.Inspect(ctx, prvID)
+	url := rState.URL
+	if url == "" && fallbackURL != nil {
+		url = *fallbackURL
+	}
+
+	return database.RunInTx(ctx, e.db, func(ctx context.Context, tx bun.Tx) error {
+		updated, err := e.store.CheckpointRestarted(ctx, tx, prvID, gen, url)
+		if err != nil {
+			return err
+		}
+
+		return e.operationsStore.CheckpointStepTx(
+			ctx, tx, opID, "restart",
+			operations.StatusSucceeded, "complete",
+			operations.StatusSucceeded, leaseOwner, leaseGen,
+			nil, map[string]any{"superseded": !updated, "url": url}, nil, nil,
 		)
 	})
 }
@@ -300,7 +325,24 @@ func (e *WorkflowEngine) checkpointStoppedTx(
 			ctx, tx, opID, "stopped",
 			operations.StatusSucceeded, "complete",
 			operations.StatusSucceeded, leaseOwner, leaseGen,
-			nil, map[string]any{"superseded": !updated}, nil,
+			nil, map[string]any{"superseded": !updated}, nil, nil,
+		)
+	})
+}
+
+func (e *WorkflowEngine) checkpointCancelledTx(
+	ctx context.Context,
+	opID uuid.UUID,
+	stepName string,
+	leaseOwner string,
+	leaseGen int,
+) error {
+	return database.RunInTx(ctx, e.db, func(ctx context.Context, tx bun.Tx) error {
+		return e.operationsStore.CheckpointStepTx(
+			ctx, tx, opID, stepName,
+			operations.StatusCancelled, "cancelled",
+			operations.StatusCancelled, leaseOwner, leaseGen,
+			nil, map[string]any{"superseded": true}, nil, nil,
 		)
 	})
 }
@@ -324,7 +366,7 @@ func (e *WorkflowEngine) failOperation(
 			ctx, tx, opID, stepName,
 			operations.StatusFailed, "failed",
 			operations.StatusFailed, leaseOwner, leaseGen,
-			nil, nil, &errStr,
+			nil, nil, &errStr, &errMsg,
 		)
 	})
 

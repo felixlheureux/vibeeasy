@@ -343,9 +343,9 @@ func TestWorkflow_CrashResumption(t *testing.T) {
 	opsStore := operations.NewStore(db)
 
 	// Seed existing steps 1, 2, 3 as succeeded under previous generation
-	_ = opsStore.CheckpointStep(ctx, opID, operations.PhaseValidateArtifact, operations.StatusSucceeded, operations.PhaseValidateArtifact, operations.StatusRunning, "worker-2", 2, nil, nil, nil)
-	_ = opsStore.CheckpointStep(ctx, opID, operations.PhaseEnsureDatabase, operations.StatusSucceeded, operations.PhaseEnsureDatabase, operations.StatusRunning, "worker-2", 2, nil, map[string]any{"d1_database_id": "mock_db_123"}, nil)
-	_ = opsStore.CheckpointStep(ctx, opID, operations.PhaseMigrate, operations.StatusSucceeded, operations.PhaseMigrate, operations.StatusRunning, "worker-2", 2, nil, nil, nil)
+	_ = opsStore.CheckpointStep(ctx, opID, operations.PhaseValidateArtifact, operations.StatusSucceeded, operations.PhaseValidateArtifact, operations.StatusRunning, "worker-2", 2, nil, nil, nil, nil)
+	_ = opsStore.CheckpointStep(ctx, opID, operations.PhaseEnsureDatabase, operations.StatusSucceeded, operations.PhaseEnsureDatabase, operations.StatusRunning, "worker-2", 2, nil, map[string]any{"d1_database_id": "mock_db_123"}, nil, nil)
+	_ = opsStore.CheckpointStep(ctx, opID, operations.PhaseMigrate, operations.StatusSucceeded, operations.PhaseMigrate, operations.StatusRunning, "worker-2", 2, nil, nil, nil, nil)
 
 	cfFake := cloudflare.NewFakeClient()
 	storage, _ := artifacts.NewLocalStorage(tempDir)

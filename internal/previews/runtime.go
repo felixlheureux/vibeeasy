@@ -46,10 +46,11 @@ type StopRequest struct {
 
 // RuntimeState reflects the observed state of a preview runtime.
 type RuntimeState struct {
-	Status            string
-	CurrentRevisionID *uuid.UUID
-	URL               string
-	ErrorCode         *string
+	Status             string
+	CurrentRevisionID  *uuid.UUID
+	URL                string
+	ErrorCode          *string
+	AcceptedGeneration int64
 }
 
 // PreviewRuntime defines the narrow provider capability boundary for preview compute.

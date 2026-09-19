@@ -40,7 +40,11 @@ func CentralizedHTTPErrorHandler(c *echo.Context, err error) {
 
 	var appErr *apperror.Error
 	if errors.As(err, &appErr) {
-		status, errType, nextActions := mapAppError(appErr.Code)
+		status, errType, defaultNextActions := mapAppError(appErr.Code)
+		nextActions := defaultNextActions
+		if len(appErr.NextActions) > 0 {
+			nextActions = appErr.NextActions
+		}
 
 		payload := ErrorResponse{
 			Error: ErrorPayload{

@@ -61,10 +61,11 @@ type Operation struct {
 	CancellationRequested bool       `bun:"cancellation_requested"`
 	Attempt               int        `bun:"attempt"`
 	MaxAttempts           int        `bun:"max_attempts"`
-	NextRunAt             *time.Time `bun:"next_run_at"`
-	LeaseOwner            *string    `bun:"lease_owner"`
-	LeaseExpiresAt        *time.Time `bun:"lease_expires_at"`
-	LeaseGeneration       int        `bun:"lease_generation"`
+	NextRunAt             *time.Time     `bun:"next_run_at"`
+	LeaseOwner            *string        `bun:"lease_owner"`
+	LeaseExpiresAt        *time.Time     `bun:"lease_expires_at"`
+	LeaseGeneration       int            `bun:"lease_generation"`
+	Input                 map[string]any `bun:"input,type:jsonb" json:"-"`
 }
 
 // PublicID returns the prefixed public identifier (e.g. "op_01k...").

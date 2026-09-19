@@ -38,9 +38,10 @@ func (s *Store) CheckpointStep(
 	input map[string]any,
 	output map[string]any,
 	errorCode *string,
+	errorMessage *string,
 ) error {
 	return database.RunInTx(ctx, s.db, func(ctx context.Context, tx bun.Tx) error {
-		return s.CheckpointStepTx(ctx, tx, opID, stepName, stepStatus, currentPhase, opStatus, leaseOwner, leaseGen, input, output, errorCode)
+		return s.CheckpointStepTx(ctx, tx, opID, stepName, stepStatus, currentPhase, opStatus, leaseOwner, leaseGen, input, output, errorCode, errorMessage)
 	})
 }
 
@@ -58,6 +59,7 @@ func (s *Store) CheckpointStepTx(
 	input map[string]any,
 	output map[string]any,
 	errorCode *string,
+	errorMessage *string,
 ) error {
 	now := time.Now().UTC()
 
@@ -74,8 +76,13 @@ func (s *Store) CheckpointStepTx(
 		if opStatus == StatusSucceeded || opStatus == StatusFailed || opStatus == StatusCancelled {
 			upd = upd.Set("completed_at = ?", now)
 		}
-		if opStatus == StatusFailed && errorCode != nil {
-			upd = upd.Set("error_code = ?", *errorCode)
+		if opStatus == StatusFailed {
+			if errorCode != nil {
+				upd = upd.Set("error_code = ?", *errorCode)
+			}
+			if errorMessage != nil {
+				upd = upd.Set("error_message = ?", *errorMessage)
+			}
 		}
 	}
 
@@ -140,4 +147,17 @@ func (s *Store) GetStepRecords(ctx context.Context, opID uuid.UUID) ([]Operation
 		return nil, database.Normalize(fmt.Errorf("select operation steps: %w", err))
 	}
 	return steps, nil
+}
+
+// GetByID retrieves an operation by ID.
+func (s *Store) GetByID(ctx context.Context, opID uuid.UUID) (*Operation, error) {
+	op := new(Operation)
+	err := s.db.NewSelect().
+		Model(op).
+		Where("id = ?", opID).
+		Scan(ctx)
+	if err != nil {
+		return nil, database.Normalize(fmt.Errorf("select operation: %w", err))
+	}
+	return op, nil
 }

@@ -215,19 +215,22 @@ func (s *Service) DeploySandbox(
 				keyPtr = &cmd.IdempotencyKey
 			}
 			op := &operations.Operation{
-				ID:             opID,
-				Type:           "deploy_sandbox",
-				WorkspaceID:    app.WorkspaceID,
-				AppID:          app.ID,
-				EnvironmentID:  env.ID,
-				Status:         operations.StatusPending,
-				CurrentPhase:   operations.PhaseInitialized,
-				IdempotencyKey: keyPtr,
+				ID:              opID,
+				Type:            operations.TypeDeploySandbox,
+				WorkspaceID:     app.WorkspaceID,
+				AppID:           app.ID,
+				EnvironmentID:   env.ID,
+				Status:          operations.StatusPending,
+				CurrentPhase:    operations.PhaseInitialized,
+				IdempotencyKey:  keyPtr,
 				RequestedBy:     actor.ID,
 				RequestedAt:     now,
 				Attempt:         0,
 				MaxAttempts:     5,
 				WorkflowVersion: 1,
+				Input: map[string]any{
+					"deployment_id": depID.String(),
+				},
 			}
 			_, err = tx.NewInsert().Model(op).Exec(ctx)
 			if err != nil {
@@ -235,11 +238,7 @@ func (s *Service) DeploySandbox(
 			}
 
 			// Write transactional outbox event
-			err = EnqueueOperationEvent(ctx, tx, OperationEventPayload{
-				OperationID:  opID,
-				DeploymentID: depID,
-				Type:         operations.TypeDeploySandbox,
-			})
+			err = EnqueueOperationEvent(ctx, tx, opID)
 			if err != nil {
 				return resZero, err
 			}

@@ -124,6 +124,40 @@ func (e *Engine) Start(ctx context.Context) error {
 	return fatalErr
 }
 
+// RecoverExpiredBatch scans for running operations whose leases have expired,
+// re-enqueues their wake-up events to the outbox, and returns the number of operations recovered.
+func (e *Engine) RecoverExpiredBatch(ctx context.Context) (int, error) {
+	now := time.Now().UTC()
+	var expiredOps []operations.Operation
+	err := e.db.NewSelect().
+		Model(&expiredOps).
+		Where("status = ?", operations.StatusRunning).
+		Where("lease_expires_at IS NOT NULL AND lease_expires_at <= ?", now).
+		Limit(20).
+		Scan(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("scan expired operations: %w", err)
+	}
+
+	count := 0
+	for _, op := range expiredOps {
+		e.logger.Warn("discovered orphaned operation with expired lease, re-enqueueing event",
+			"operation_id", op.ID,
+			"lease_generation", op.LeaseGeneration,
+			"lease_owner", op.LeaseOwner,
+		)
+		err := database.RunInTx(ctx, e.db, func(ctx context.Context, tx bun.Tx) error {
+			return outbox.Enqueue(ctx, tx, operations.TopicOperation, op.ID, operations.EventTypeCreated, map[string]any{
+				"operation_id": op.ID.String(),
+			}, nil)
+		})
+		if err == nil {
+			count++
+		}
+	}
+	return count, nil
+}
+
 func (e *Engine) startRecoveryLoop(ctx context.Context) error {
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
@@ -133,31 +167,8 @@ func (e *Engine) startRecoveryLoop(ctx context.Context) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-ticker.C:
-			now := time.Now().UTC()
-			var expiredOps []operations.Operation
-			err := e.db.NewSelect().
-				Model(&expiredOps).
-				Where("status = ?", operations.StatusRunning).
-				Where("lease_expires_at IS NOT NULL AND lease_expires_at <= ?", now).
-				Limit(20).
-				Scan(ctx)
-			if err != nil {
-				e.logger.Error("failed to scan expired operations", "error", err)
-				continue
-			}
-
-			for _, op := range expiredOps {
-				e.logger.Warn("discovered orphaned operation with expired lease, re-enqueueing event",
-					"operation_id", op.ID,
-					"lease_generation", op.LeaseGeneration,
-					"lease_owner", op.LeaseOwner,
-				)
-				_ = database.RunInTx(ctx, e.db, func(ctx context.Context, tx bun.Tx) error {
-					return outbox.Enqueue(ctx, tx, operations.TopicOperation, op.ID, operations.EventTypeCreated, map[string]any{
-						"operation_id": op.ID.String(),
-						"type":         op.Type,
-					}, nil)
-				})
+			if _, err := e.RecoverExpiredBatch(ctx); err != nil {
+				e.logger.Error("failed to recover expired operations batch", "error", err)
 			}
 		}
 	}

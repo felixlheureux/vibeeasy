@@ -25,85 +25,58 @@ const (
 	EventTypeCreated    = operations.EventTypeCreated
 )
 
-// OperationEventPayload defines the strongly-typed schema for preview operations delivered via outbox.
-type OperationEventPayload struct {
-	OperationID      uuid.UUID  `json:"operation_id"`
-	PreviewID        uuid.UUID  `json:"preview_id"`
-	Generation       int64      `json:"generation"`
-	Type             string     `json:"type"`
-	TargetRevisionID *uuid.UUID `json:"target_revision_id,omitempty"`
-	RequestID        string     `json:"request_id,omitempty"`
-}
-
-// EnqueueOperationEvent enqueues a strongly-typed preview operation event to the transactional outbox.
+// EnqueueOperationEvent enqueues a pure operation wake-up event to the transactional outbox.
 func EnqueueOperationEvent(
 	ctx context.Context,
 	tx bun.Tx,
-	payload OperationEventPayload,
+	opID uuid.UUID,
 ) error {
-	if payload.OperationID == uuid.Nil {
+	if opID == uuid.Nil {
 		return errors.New("operation_id is required")
 	}
-	if payload.PreviewID == uuid.Nil {
-		return errors.New("preview_id is required")
-	}
-	if payload.Type == "" {
-		return errors.New("operation type is required")
-	}
 
-	reqID := payload.RequestID
-	if reqID == "" {
-		reqID = logging.RequestIDFromContext(ctx)
-		payload.RequestID = reqID
-	}
-
+	reqID := logging.RequestIDFromContext(ctx)
 	headers := map[string]string{}
 	if reqID != "" {
 		headers["request_id"] = reqID
 	}
 
 	bodyMap := map[string]any{
-		"operation_id": payload.OperationID.String(),
-		"preview_id":   payload.PreviewID.String(),
-		"generation":   payload.Generation,
-		"type":         payload.Type,
-		"request_id":   reqID,
-	}
-	if payload.TargetRevisionID != nil {
-		bodyMap["target_revision_id"] = payload.TargetRevisionID.String()
+		"operation_id": opID.String(),
 	}
 
 	return outbox.Enqueue(
 		ctx,
 		tx,
 		EventTopicOperation,
-		payload.OperationID,
+		opID,
 		EventTypeCreated,
 		bodyMap,
 		headers,
 	)
 }
 
-// ParseOperationPayload decodes and validates a raw queue payload into a strongly-typed OperationEventPayload.
-func ParseOperationPayload(raw map[string]any) (OperationEventPayload, error) {
+// OperationPayload represents the durable workflow arguments stored in operations.input.
+type OperationPayload struct {
+	PreviewID        uuid.UUID  `json:"preview_id"`
+	Generation       int64      `json:"generation"`
+	TargetRevisionID *uuid.UUID `json:"target_revision_id,omitempty"`
+}
+
+// ParseOperationPayload decodes and validates operation input parameters from operations.input.
+func ParseOperationPayload(raw map[string]any) (OperationPayload, error) {
 	bytes, err := json.Marshal(raw)
 	if err != nil {
-		return OperationEventPayload{}, fmt.Errorf("marshal raw payload: %w", err)
+		return OperationPayload{}, fmt.Errorf("marshal raw payload: %w", err)
 	}
 
-	var p OperationEventPayload
+	var p OperationPayload
 	if err := json.Unmarshal(bytes, &p); err != nil {
-		return OperationEventPayload{}, fmt.Errorf("unmarshal operation payload: %w", err)
+		return OperationPayload{}, fmt.Errorf("unmarshal operation payload: %w", err)
 	}
 
-	if p.OperationID == uuid.Nil {
-		return OperationEventPayload{}, errors.New("missing or invalid operation_id in payload")
-	}
 	if p.PreviewID == uuid.Nil {
-		return OperationEventPayload{}, errors.New("missing or invalid preview_id in payload")
-	}
-	if p.Type == "" {
-		return OperationEventPayload{}, errors.New("missing operation type in payload")
+		return OperationPayload{}, errors.New("missing or invalid preview_id in payload")
 	}
 
 	return p, nil

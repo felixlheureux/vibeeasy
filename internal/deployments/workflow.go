@@ -162,7 +162,7 @@ func (e *WorkflowEngine) checkCancellation(ctx context.Context, ec ExecutionCont
 				ctx, tx, ec.OperationID, phase,
 				operations.StatusCancelled, phase,
 				operations.StatusCancelled, ec.LeaseOwner, ec.LeaseGeneration,
-				nil, nil, &cancelCode,
+				nil, nil, &cancelCode, nil,
 			)
 			if err != nil {
 				return err
@@ -224,7 +224,7 @@ func (e *WorkflowEngine) failOperation(
 			ctx, tx, ec.OperationID, phase,
 			operations.StatusFailed, phase,
 			operations.StatusFailed, ec.LeaseOwner, ec.LeaseGeneration,
-			nil, nil, &errCode,
+			nil, nil, &errCode, &errMsg,
 		)
 		if err != nil {
 			// Fenced out by newer generation or lease owner mismatch

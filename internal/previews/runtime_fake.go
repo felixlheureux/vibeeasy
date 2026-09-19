@@ -17,6 +17,12 @@ var ErrStaleGeneration = errors.New("runtime command generation is superseded")
 // ErrGenerationConflict indicates equal generation was submitted with differing command parameters.
 var ErrGenerationConflict = errors.New("runtime command generation conflict: differing command at same generation")
 
+type fakeControlFence struct {
+	acceptedGeneration int64
+	acceptedCommand    string
+	acceptedRevisionID *uuid.UUID
+}
+
 type fakePreviewSession struct {
 	previewID          uuid.UUID
 	appID              uuid.UUID
@@ -37,6 +43,7 @@ type fakePreviewSession struct {
 type FakeRuntime struct {
 	mu              sync.RWMutex
 	sessions        map[uuid.UUID]*fakePreviewSession
+	fences          map[uuid.UUID]*fakeControlFence
 	simulatedErrors map[uuid.UUID]string
 	globalError     string
 }
@@ -45,6 +52,7 @@ type FakeRuntime struct {
 func NewFakeRuntime() *FakeRuntime {
 	return &FakeRuntime{
 		sessions:        make(map[uuid.UUID]*fakePreviewSession),
+		fences:          make(map[uuid.UUID]*fakeControlFence),
 		simulatedErrors: make(map[uuid.UUID]string),
 	}
 }
@@ -70,6 +78,44 @@ func (f *FakeRuntime) SetGlobalError(errMsg string) {
 	f.globalError = errMsg
 }
 
+func (f *FakeRuntime) checkAndAdvanceFence(
+	previewID uuid.UUID,
+	generation int64,
+	command string,
+	revisionID *uuid.UUID,
+) error {
+	fence, exists := f.fences[previewID]
+	if !exists {
+		fence = &fakeControlFence{}
+		f.fences[previewID] = fence
+	}
+
+	if generation < fence.acceptedGeneration {
+		return ErrStaleGeneration
+	}
+	if generation == fence.acceptedGeneration {
+		if fence.acceptedCommand == command {
+			if revisionID == nil && fence.acceptedRevisionID == nil {
+				return nil // idempotent retry
+			}
+			if revisionID != nil && fence.acceptedRevisionID != nil && *revisionID == *fence.acceptedRevisionID {
+				return nil // idempotent retry
+			}
+		}
+		return ErrGenerationConflict
+	}
+
+	fence.acceptedGeneration = generation
+	fence.acceptedCommand = command
+	if revisionID != nil {
+		revCopy := *revisionID
+		fence.acceptedRevisionID = &revCopy
+	} else {
+		fence.acceptedRevisionID = nil
+	}
+	return nil
+}
+
 // Start creates or resumes the runtime session.
 func (f *FakeRuntime) Start(ctx context.Context, req StartRequest) (string, error) {
 	f.mu.Lock()
@@ -82,19 +128,17 @@ func (f *FakeRuntime) Start(ctx context.Context, req StartRequest) (string, erro
 		return "", errors.New(errStr)
 	}
 
-	session, exists := f.sessions[req.PreviewID]
-	if exists {
-		// Fencing rules
-		if req.Generation < session.acceptedGeneration {
-			return session.url, ErrStaleGeneration
-		}
-		if req.Generation == session.acceptedGeneration {
-			if session.acceptedCommand == "start" && session.acceptedRevisionID != nil && *session.acceptedRevisionID == req.TargetRevisionID {
-				return session.url, nil // idempotent retry
+	if err := f.checkAndAdvanceFence(req.PreviewID, req.Generation, "start", &req.TargetRevisionID); err != nil {
+		if errors.Is(err, ErrStaleGeneration) {
+			if session, ok := f.sessions[req.PreviewID]; ok {
+				return session.url, err
 			}
-			return "", ErrGenerationConflict
 		}
-	} else {
+		return "", err
+	}
+
+	session, exists := f.sessions[req.PreviewID]
+	if !exists {
 		session = &fakePreviewSession{
 			previewID: req.PreviewID,
 			appID:     req.AppID,
@@ -120,18 +164,25 @@ func (f *FakeRuntime) Inspect(ctx context.Context, previewID uuid.UUID) (Runtime
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 
+	var acceptedGen int64
+	if fence, ok := f.fences[previewID]; ok {
+		acceptedGen = fence.acceptedGeneration
+	}
+
 	session, exists := f.sessions[previewID]
 	if !exists {
 		return RuntimeState{
-			Status: StatusStopped,
+			Status:             StatusStopped,
+			AcceptedGeneration: acceptedGen,
 		}, nil
 	}
 
 	return RuntimeState{
-		Status:            session.status,
-		CurrentRevisionID: session.currentRevisionID,
-		URL:               session.url,
-		ErrorCode:         session.lastErrorCode,
+		Status:             session.status,
+		CurrentRevisionID:  session.currentRevisionID,
+		URL:                session.url,
+		ErrorCode:          session.lastErrorCode,
+		AcceptedGeneration: acceptedGen,
 	}, nil
 }
 
@@ -147,19 +198,13 @@ func (f *FakeRuntime) SyncRevision(ctx context.Context, req SyncRevisionRequest)
 		return errors.New(errStr)
 	}
 
+	if err := f.checkAndAdvanceFence(req.PreviewID, req.Generation, "sync", &req.TargetRevisionID); err != nil {
+		return err
+	}
+
 	session, exists := f.sessions[req.PreviewID]
 	if !exists {
 		return fmt.Errorf("preview %s runtime session not found", req.PreviewID)
-	}
-
-	if req.Generation < session.acceptedGeneration {
-		return ErrStaleGeneration
-	}
-	if req.Generation == session.acceptedGeneration {
-		if session.acceptedCommand == "sync" && session.acceptedRevisionID != nil && *session.acceptedRevisionID == req.TargetRevisionID {
-			return nil // idempotent retry
-		}
-		return ErrGenerationConflict
 	}
 
 	session.acceptedGeneration = req.Generation
@@ -186,19 +231,13 @@ func (f *FakeRuntime) Reset(ctx context.Context, req ResetRequest) error {
 		return errors.New(errStr)
 	}
 
+	if err := f.checkAndAdvanceFence(req.PreviewID, req.Generation, "reset", &req.TargetRevisionID); err != nil {
+		return err
+	}
+
 	session, exists := f.sessions[req.PreviewID]
 	if !exists {
 		return fmt.Errorf("preview %s runtime session not found", req.PreviewID)
-	}
-
-	if req.Generation < session.acceptedGeneration {
-		return ErrStaleGeneration
-	}
-	if req.Generation == session.acceptedGeneration {
-		if session.acceptedCommand == "reset" && session.acceptedRevisionID != nil && *session.acceptedRevisionID == req.TargetRevisionID {
-			return nil // idempotent retry
-		}
-		return ErrGenerationConflict
 	}
 
 	session.acceptedGeneration = req.Generation
@@ -226,19 +265,13 @@ func (f *FakeRuntime) Restart(ctx context.Context, req RestartRequest) error {
 		return errors.New(errStr)
 	}
 
+	if err := f.checkAndAdvanceFence(req.PreviewID, req.Generation, "restart", nil); err != nil {
+		return err
+	}
+
 	session, exists := f.sessions[req.PreviewID]
 	if !exists {
 		return fmt.Errorf("preview %s runtime session not found", req.PreviewID)
-	}
-
-	if req.Generation < session.acceptedGeneration {
-		return ErrStaleGeneration
-	}
-	if req.Generation == session.acceptedGeneration {
-		if session.acceptedCommand == "restart" {
-			return nil // idempotent retry
-		}
-		return ErrGenerationConflict
 	}
 
 	session.acceptedGeneration = req.Generation
@@ -262,19 +295,13 @@ func (f *FakeRuntime) Stop(ctx context.Context, req StopRequest) error {
 		return errors.New(errStr)
 	}
 
+	if err := f.checkAndAdvanceFence(req.PreviewID, req.Generation, "stop", nil); err != nil {
+		return err
+	}
+
 	session, exists := f.sessions[req.PreviewID]
 	if !exists {
 		return nil
-	}
-
-	if req.Generation < session.acceptedGeneration {
-		return ErrStaleGeneration
-	}
-	if req.Generation == session.acceptedGeneration {
-		if session.acceptedCommand == "stop" {
-			return nil // idempotent retry
-		}
-		return ErrGenerationConflict
 	}
 
 	session.acceptedGeneration = req.Generation

@@ -80,6 +80,9 @@ fi
 echo "Starting PostgreSQL via docker compose..."
 docker compose -f docker/docker-compose.yml up -d postgres >/dev/null 2>&1
 
+echo "Running schema migrations..."
+go run ./cmd/migrate up
+
 # Tail postgres logs into DB_LOG
 docker compose -f docker/docker-compose.yml logs -f --tail=10 postgres > "$DB_LOG" 2>&1 &
 PID_DB_LOG=$!
@@ -104,7 +107,7 @@ start_mcp() {
     if [ -n "$PID_MCP" ] && kill -0 "$PID_MCP" 2>/dev/null; then
         kill "$PID_MCP" 2>/dev/null || true
     fi
-    go run ./cmd/mcp >> "$MCP_LOG" 2>&1 &
+    tail -f /dev/null | go run ./cmd/mcp >> "$MCP_LOG" 2>&1 &
     PID_MCP=$!
 }
 

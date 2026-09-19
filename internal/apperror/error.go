@@ -8,11 +8,18 @@ import (
 // Error is the authoritative application error type across all domain services.
 // It is transport-agnostic and separates client-safe semantics from internal technical causes.
 type Error struct {
-	Code      Code           `json:"code"`
-	Message   string         `json:"message"`
-	Cause     error          `json:"-"`
-	Retryable bool           `json:"retryable"`
-	Details   map[string]any `json:"details,omitempty"`
+	Code        Code           `json:"code"`
+	Message     string         `json:"message"`
+	Cause       error          `json:"-"`
+	Retryable   bool           `json:"retryable"`
+	Details     map[string]any `json:"details,omitempty"`
+	NextActions []string       `json:"next_actions,omitempty"`
+}
+
+// WithNextActions attaches recommended follow-up actions to this specific error.
+func (e *Error) WithNextActions(actions ...string) *Error {
+	e.NextActions = actions
+	return e
 }
 
 // Error implements the standard error interface, returning client-safe message.
