@@ -16,21 +16,20 @@ import (
 	platformHTTP "github.com/vibeeasy/platform/internal/platform/http"
 	"github.com/vibeeasy/platform/internal/platform/identity"
 	"github.com/vibeeasy/platform/internal/platform/queue"
-	"github.com/vibeeasy/platform/internal/previews"
 	"github.com/vibeeasy/platform/internal/providers/cloudflare"
-	"github.com/vibeeasy/platform/internal/source"
+	"github.com/vibeeasy/platform/internal/repositories"
+	"github.com/vibeeasy/platform/internal/sandbox"
 	"github.com/vibeeasy/platform/internal/worker"
 )
 
 // Services encapsulates the shared business services of the VibeEasy platform.
 type Services struct {
 	Apps         *apps.Service
-	Source       *source.Service
+	Repositories *repositories.Service
+	Sandbox      *sandbox.Service
 	Artifacts    *artifacts.Service
 	Operations   *operations.Service
 	Deployments  *deployments.Service
-	Previews     *previews.Service
-	PreviewStore *previews.Store
 	OpsStore     *operations.Store
 }
 
@@ -41,22 +40,20 @@ func NewServices(db *bun.DB, storage artifacts.Storage, clk clock.Clock) *Servic
 	}
 
 	appsSvc := apps.NewService(db)
-	sourceSvc := source.NewService(db, nil, appsSvc, nil)
+	repoSvc := repositories.NewService(db, nil)
+	sbSvc := sandbox.NewService(nil)
 	artSvc := artifacts.NewService(db, storage, clk)
 	opsStore := operations.NewStore(db)
 	opsSvc := operations.NewService(db, opsStore)
 	depSvc := deployments.NewService(db, artSvc, opsStore, clk)
-	prvStore := previews.NewStore(db)
-	prvSvc := previews.NewService(db, prvStore, sourceSvc, clk)
 
 	return &Services{
 		Apps:         appsSvc,
-		Source:       sourceSvc,
+		Repositories: repoSvc,
+		Sandbox:      sbSvc,
 		Artifacts:    artSvc,
 		Operations:   opsSvc,
 		Deployments:  depSvc,
-		Previews:     prvSvc,
-		PreviewStore: prvStore,
 		OpsStore:     opsStore,
 	}
 }
@@ -81,8 +78,7 @@ func NewAPIServer(services *Services, cfg APIConfig) *platformHTTP.Server {
 	v1 := srv.V1Group()
 
 	apps.NewHandler(services.Apps).RegisterRoutes(v1)
-	source.NewHandler(services.Source).RegisterRoutes(v1)
-	previews.NewHandler(services.Previews).RegisterRoutes(v1)
+	sandbox.NewHandler(services.Sandbox).RegisterRoutes(v1)
 	artifacts.NewHandler(services.Artifacts).RegisterRoutes(v1)
 	deployments.NewHandler(services.Deployments).RegisterRoutes(v1)
 	operations.NewHandler(services.Operations).RegisterRoutes(v1)
@@ -93,26 +89,19 @@ func NewAPIServer(services *Services, cfg APIConfig) *platformHTTP.Server {
 
 // WorkerConfig specifies configuration for the asynchronous background worker engine.
 type WorkerConfig struct {
-	DB             *bun.DB
-	Queue          queue.Queue
-	Services       *Services
-	Cloudflare     cloudflare.Client
-	Storage        artifacts.Storage
-	PreviewRuntime previews.PreviewRuntime
-	ProbeClient    *http.Client
-	Logger         *slog.Logger
+	DB          *bun.DB
+	Queue       queue.Queue
+	Services    *Services
+	Cloudflare  cloudflare.Client
+	Storage     artifacts.Storage
+	ProbeClient *http.Client
+	Logger      *slog.Logger
 }
 
 // NewWorkerEngine constructs the background worker engine with all workflow handlers registered.
-func NewWorkerEngine(cfg WorkerConfig) (*worker.Engine, *deployments.WorkflowEngine, *previews.WorkflowEngine) {
+func NewWorkerEngine(cfg WorkerConfig) (*worker.Engine, *deployments.WorkflowEngine) {
 	engine := worker.NewEngine(cfg.DB, cfg.Queue, cfg.Logger)
 	wfEngine := deployments.NewWorkflowEngine(cfg.DB, cfg.Services.OpsStore, cfg.Cloudflare, cfg.Storage, cfg.ProbeClient)
-
-	prvRuntime := cfg.PreviewRuntime
-	if prvRuntime == nil {
-		prvRuntime = previews.NewFakeRuntime()
-	}
-	prvWfEngine := previews.NewWorkflowEngine(cfg.DB, cfg.Services.PreviewStore, cfg.Services.OpsStore, cfg.Services.Source, prvRuntime)
 
 	engine.RegisterHandler(operations.TypeDeploySandbox, func(ctx context.Context, opID uuid.UUID, payload map[string]any, leaseOwner string, leaseGen int) error {
 		p, err := deployments.ParseOperationPayload(payload)
@@ -128,27 +117,7 @@ func NewWorkerEngine(cfg WorkerConfig) (*worker.Engine, *deployments.WorkflowEng
 		return wfEngine.Execute(ctx, ec)
 	})
 
-	engine.RegisterHandler(previews.OperationTypeStart, func(ctx context.Context, opID uuid.UUID, payload map[string]any, leaseOwner string, leaseGen int) error {
-		return prvWfEngine.ExecuteStart(ctx, opID, payload, leaseOwner, leaseGen)
-	})
-
-	engine.RegisterHandler(previews.OperationTypeSync, func(ctx context.Context, opID uuid.UUID, payload map[string]any, leaseOwner string, leaseGen int) error {
-		return prvWfEngine.ExecuteSync(ctx, opID, payload, leaseOwner, leaseGen)
-	})
-
-	engine.RegisterHandler(previews.OperationTypeReset, func(ctx context.Context, opID uuid.UUID, payload map[string]any, leaseOwner string, leaseGen int) error {
-		return prvWfEngine.ExecuteReset(ctx, opID, payload, leaseOwner, leaseGen)
-	})
-
-	engine.RegisterHandler(previews.OperationTypeRestart, func(ctx context.Context, opID uuid.UUID, payload map[string]any, leaseOwner string, leaseGen int) error {
-		return prvWfEngine.ExecuteRestart(ctx, opID, payload, leaseOwner, leaseGen)
-	})
-
-	engine.RegisterHandler(previews.OperationTypeStop, func(ctx context.Context, opID uuid.UUID, payload map[string]any, leaseOwner string, leaseGen int) error {
-		return prvWfEngine.ExecuteStop(ctx, opID, payload, leaseOwner, leaseGen)
-	})
-
-	return engine, wfEngine, prvWfEngine
+	return engine, wfEngine
 }
 
 // NewMCPServer constructs the agent-facing MCP server with all domain tools registered.
@@ -158,14 +127,14 @@ func NewMCPServer(db *bun.DB, services *Services, cf cloudflare.Client, actor *i
 	}
 
 	return mcpPlatform.NewServer(mcpPlatform.Config{
-		DB:          db,
-		Apps:        services.Apps,
-		Source:      services.Source,
-		Artifacts:   services.Artifacts,
-		Deployments: services.Deployments,
-		Operations:  services.Operations,
-		Previews:    services.Previews,
-		Cloudflare:  cf,
-		Actor:       actor,
+		DB:           db,
+		Apps:         services.Apps,
+		Repositories: services.Repositories,
+		Sandbox:      services.Sandbox,
+		Artifacts:    services.Artifacts,
+		Deployments:  services.Deployments,
+		Operations:   services.Operations,
+		Cloudflare:   cf,
+		Actor:        actor,
 	})
 }

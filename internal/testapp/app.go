@@ -23,33 +23,31 @@ import (
 	"github.com/vibeeasy/platform/internal/platform/database"
 	"github.com/vibeeasy/platform/internal/platform/identity"
 	"github.com/vibeeasy/platform/internal/platform/queue"
-	"github.com/vibeeasy/platform/internal/previews"
 	"github.com/vibeeasy/platform/internal/providers/cloudflare"
-	"github.com/vibeeasy/platform/internal/source"
+	"github.com/vibeeasy/platform/internal/repositories"
+	"github.com/vibeeasy/platform/internal/sandbox"
 	"github.com/vibeeasy/platform/internal/worker"
 )
 
 // App encapsulates the running test control-plane application and worker runtime.
 type App struct {
-	DB              *bun.DB
-	DBURL           string
-	Server          *httptest.Server
-	Apps            *apps.Service
-	Source          *source.Service
-	Artifacts       *artifacts.Service
-	Deployments     *deployments.Service
-	Operations      *operations.Service
-	Previews        *previews.Service
-	PreviewRuntime  *previews.FakeRuntime
-	Cloudflare      *cloudflare.FakeClient
-	Storage         artifacts.Storage
-	StorageDir      string
-	SourceStorageDir string
-	Queue           *queue.DevQueue
-	Worker          *worker.Engine
-	WorkflowEngine  *deployments.WorkflowEngine
-	PreviewWorkflowEngine *previews.WorkflowEngine
-	Clock           *clock.MockClock
+	DB             *bun.DB
+	DBURL          string
+	Server         *httptest.Server
+	Apps           *apps.Service
+	Repositories   *repositories.Service
+	Sandbox        *sandbox.Service
+	Artifacts      *artifacts.Service
+	Deployments    *deployments.Service
+	Operations     *operations.Service
+	SandboxRuntime *sandbox.FakeRuntime
+	Cloudflare     *cloudflare.FakeClient
+	Storage        artifacts.Storage
+	StorageDir     string
+	Queue          *queue.DevQueue
+	Worker         *worker.Engine
+	WorkflowEngine *deployments.WorkflowEngine
+	Clock          *clock.MockClock
 
 	workerCtx    context.Context
 	workerCancel context.CancelFunc
@@ -63,13 +61,13 @@ type App struct {
 type AppOption func(*appOptions)
 
 type appOptions struct {
-	previewRuntime previews.PreviewRuntime
+	sandboxRuntime sandbox.SandboxRuntime
 }
 
-// WithPreviewRuntime overrides the default FakeRuntime with a custom preview runtime implementation.
-func WithPreviewRuntime(rt previews.PreviewRuntime) AppOption {
+// WithSandboxRuntime overrides the default FakeRuntime with a custom sandbox runtime implementation.
+func WithSandboxRuntime(rt sandbox.SandboxRuntime) AppOption {
 	return func(o *appOptions) {
-		o.previewRuntime = rt
+		o.sandboxRuntime = rt
 	}
 }
 
@@ -91,7 +89,7 @@ func NewApp(ctx context.Context, harness *PostgresHarness, opts ...AppOption) (*
 		return nil, fmt.Errorf("seed dev data: %w", err)
 	}
 
-	// 3. Artifact and Source storage in temp dirs
+	// 3. Artifact storage in temp dir
 	storageDir, err := os.MkdirTemp("", "testapp-artifacts-*")
 	if err != nil {
 		dbCleanup()
@@ -104,20 +102,6 @@ func NewApp(ctx context.Context, harness *PostgresHarness, opts ...AppOption) (*
 		return nil, fmt.Errorf("initialize artifact storage: %w", err)
 	}
 
-	sourceStorageDir, err := os.MkdirTemp("", "testapp-source-*")
-	if err != nil {
-		_ = os.RemoveAll(storageDir)
-		dbCleanup()
-		return nil, fmt.Errorf("create source storage dir: %w", err)
-	}
-	sourceStorage, err := source.NewLocalStorage(sourceStorageDir)
-	if err != nil {
-		_ = os.RemoveAll(sourceStorageDir)
-		_ = os.RemoveAll(storageDir)
-		dbCleanup()
-		return nil, fmt.Errorf("initialize source storage: %w", err)
-	}
-
 	// 4. Platform primitives
 	clk := clock.NewMock(time.Now().UTC())
 	cfFake := cloudflare.NewFakeClient()
@@ -126,7 +110,6 @@ func NewApp(ctx context.Context, harness *PostgresHarness, opts ...AppOption) (*
 
 	// 5. Centralized bootstrap
 	services := bootstrap.NewServices(db, storage, clk)
-	services.Source.SetStorage(sourceStorage)
 	srv := bootstrap.NewAPIServer(services, bootstrap.APIConfig{
 		Port:       0,
 		IsDev:      true,
@@ -135,51 +118,40 @@ func NewApp(ctx context.Context, harness *PostgresHarness, opts ...AppOption) (*
 	ts := httptest.NewServer(srv.Echo)
 
 	probeClient := newMockProbeClient()
-	var prvFake *previews.FakeRuntime
-	prvRuntime := opt.previewRuntime
-	if prvRuntime == nil {
-		prvFake = previews.NewFakeRuntime()
-		prvRuntime = prvFake
-	} else if fake, ok := prvRuntime.(*previews.FakeRuntime); ok {
-		prvFake = fake
-	}
 
-	workerEngine, wfEngine, prvWfEngine := bootstrap.NewWorkerEngine(bootstrap.WorkerConfig{
-		DB:             db,
-		Queue:          devQueue,
-		Services:       services,
-		Cloudflare:     cfFake,
-		Storage:        storage,
-		PreviewRuntime: prvRuntime,
-		ProbeClient:    probeClient,
-		Logger:         logger,
+	workerEngine, wfEngine := bootstrap.NewWorkerEngine(bootstrap.WorkerConfig{
+		DB:          db,
+		Queue:       devQueue,
+		Services:    services,
+		Cloudflare:  cfFake,
+		Storage:     storage,
+		ProbeClient: probeClient,
+		Logger:      logger,
 	})
 
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 
 	app := &App{
-		DB:                    db,
-		DBURL:                 dbURL,
-		Server:                ts,
-		Apps:                  services.Apps,
-		Source:                services.Source,
-		Artifacts:             services.Artifacts,
-		Deployments:           services.Deployments,
-		Operations:            services.Operations,
-		Previews:              services.Previews,
-		PreviewRuntime:        prvFake,
-		Cloudflare:            cfFake,
-		Storage:               storage,
-		StorageDir:            storageDir,
-		SourceStorageDir:      sourceStorageDir,
-		Queue:                 devQueue,
-		Worker:                workerEngine,
-		WorkflowEngine:        wfEngine,
-		PreviewWorkflowEngine: prvWfEngine,
-		Clock:                 clk,
-		workerCtx:             workerCtx,
-		workerCancel:          workerCancel,
-		dbCleanup:             dbCleanup,
+		DB:             db,
+		DBURL:          dbURL,
+		Server:         ts,
+		Apps:           services.Apps,
+		Repositories:   services.Repositories,
+		Sandbox:        services.Sandbox,
+		Artifacts:      services.Artifacts,
+		Deployments:    services.Deployments,
+		Operations:     services.Operations,
+		SandboxRuntime: nil,
+		Cloudflare:     cfFake,
+		Storage:        storage,
+		StorageDir:     storageDir,
+		Queue:          devQueue,
+		Worker:         workerEngine,
+		WorkflowEngine: wfEngine,
+		Clock:          clk,
+		workerCtx:      workerCtx,
+		workerCancel:   workerCancel,
+		dbCleanup:      dbCleanup,
 	}
 
 	// Start background worker engine
@@ -228,12 +200,9 @@ func (a *App) Drain() {
 		a.dbCleanup()
 	}
 
-	// 4. Cleanup artifacts and source temp dirs
+	// 4. Cleanup artifacts temp dir
 	if a.StorageDir != "" {
 		_ = os.RemoveAll(a.StorageDir)
-	}
-	if a.SourceStorageDir != "" {
-		_ = os.RemoveAll(a.SourceStorageDir)
 	}
 }
 

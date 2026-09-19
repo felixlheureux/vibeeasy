@@ -254,25 +254,30 @@ Workers execute operations only while holding a valid fenced lease.
 
 SQS visibility timeout is not operation ownership.
 
-Source code is a first-class durable platform resource.
+GitHub is the sole source of truth for application source code.
 
-An app's editable source workspace is distinct from builds, artifacts, previews, and deployments.
+A VibeEasy app has exactly two runtime concepts:
+1. Sandbox
+2. Production
 
-VibeEasy has two application execution loops.
+Sandbox is a mutable Git checkout (branch 'vibeeasy/dev' at '/workspace/app') running inside Cloudflare Sandbox. It provides coding agents a full remote development computer with filesystem, shell, processes, package manager, tests, and live Vite HMR preview.
 
-Preview is a mutable, ephemeral projection of an explicitly selected durable source revision. Source edits never start, wake, or update a preview. The agent requests preview execution when its changes are ready to inspect; reconciliation converges only toward that selected revision, never implicitly toward workspace head. Preview runtimes never provide an independent source-code mutation path.
+The VibeEasy Sandbox is logically persistent but physically disposable. If physical compute sleeps or dies, VibeEasy recreates it by cloning/fetching 'vibeeasy/dev' from GitHub.
 
-Deployment is an immutable, auditable projection of a specific source revision, materialized through Build → Artifact → Deployment and optimized for reproducibility, correctness, and recovery.
+Production is an immutable deployment built from an exact commit SHA on 'main' and served via Cloudflare Workers for Platforms.
 
-Source revisions are the sole durable source of truth for application code. Source mutation must remain independent of preview availability.
+'workspace.checkpoint' commits and pushes current workspace changes to 'vibeeasy/dev'.
 
-Never weaken deployment guarantees to accelerate preview, and never burden preview with release machinery unnecessary for experimentation.
+'production.deploy' merges 'vibeeasy/dev' into 'main' and initiates a deterministic build and deployment from that exact commit.
 
-Agents must be able to inspect and modify source through stable machine-oriented interfaces without requiring a local filesystem.
-
-Every build references an immutable source revision, and every deployment must remain traceable back to the exact revision that produced it.
-
-VibeEasy favors explicit, stable, low-magic application primitives because agents must be able to inspect, modify, debug, and recover applications deterministically.
+Strict prohibitions — do not introduce:
+- source manifests
+- source blobs
+- VibeEasy-owned filesystem revisions
+- Preview resources or prv_ identifiers
+- revision-to-preview synchronization
+- generic environments
+unless architecture.md is explicitly changed first.
 
 Artifacts must be durable and ready before deployment is accepted.
 
@@ -948,31 +953,20 @@ apps.create
 apps.inspect
 apps.health
 
-source.list
-source.read
-source.search
-source.apply_changes
-source.diff
-source.history
+workspace.list
+workspace.read
+workspace.write
+workspace.search
+workspace.exec
+workspace.processes
+workspace.logs
+workspace.preview
+workspace.checkpoint
 
-preview.start
-preview.inspect
-preview.set_revision
-preview.reset
-preview.restart
-preview.stop
-
-builds.create
-
-artifacts.create
-artifacts.upload
-artifacts.finalize
-
-sandbox.deploy
-sandbox.reset
+production.deploy
+production.status
 
 operations.get
-
 logs.search
 ```
 
@@ -984,15 +978,15 @@ idempotency_key
 
 Long-running tools return an operation immediately.
 
-Do not hold an MCP call open while waiting for a deployment or preview to finish.
+Do not hold an MCP call open while waiting for a deployment to finish.
 
-### Preview MCP Tool Rules
+### Workspace & Production MCP Tool Rules
 
-- `preview.start`, `preview.set_revision`, `preview.reset`, `preview.restart`, `preview.stop` require `idempotency_key` and return an `operation` (`op_`) when asynchronous.
-- `preview.start` explicitly selects an initial `revision_id`; `preview.set_revision` selects a subsequent revision with `expected_generation` concurrency protection. Source edits never trigger either action. Restart and reset preserve the selected target.
-- `preview.inspect` returns current preview state (`id`, `status`, `desired_revision_id`, `current_revision_id`, `url`, `access_policy`, `created_at`, `last_activity_at`, `expires_at`).
-- All preview and runtime logs are queried exclusively through `logs.search({ preview_id: "prv_...", ... })`.
-- Code changes flow exclusively through `source.apply_changes`. Preview runtimes never expose file mutation tools (`preview.sync` is forbidden).
+- `workspace.checkpoint` commits and pushes current workspace changes to `vibeeasy/dev` and returns the new commit SHA.
+- `production.deploy` merges `vibeeasy/dev` into `main`, records the commit SHA, and triggers an asynchronous production deployment (returns `op_` operation).
+- `workspace.exec` gives the agent standard command-line capabilities (e.g. `pnpm add`, `pnpm test`, `pnpm lint`, `pnpm build`) inside `/workspace/app`.
+- `workspace.preview` returns the authenticated live development preview URL.
+- Code changes flow natively inside the workspace via `workspace.write` or shell tools.
 
 ---
 

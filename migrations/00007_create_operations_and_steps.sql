@@ -22,7 +22,8 @@ CREATE TABLE operations (
     next_run_at TIMESTAMPTZ,
     lease_owner VARCHAR(100),
     lease_expires_at TIMESTAMPTZ,
-    lease_generation INT NOT NULL DEFAULT 0
+    lease_generation INT NOT NULL DEFAULT 0,
+    input JSONB NOT NULL DEFAULT '{}'::jsonb
 );
 
 CREATE INDEX idx_operations_env_active ON operations (environment_id)
@@ -44,5 +45,5 @@ CREATE TABLE operation_steps (
 );
 
 -- +goose Down
-DROP TABLE operation_steps;
-DROP TABLE operations;
+DROP TABLE IF EXISTS operation_steps;
+DROP TABLE IF EXISTS operations;

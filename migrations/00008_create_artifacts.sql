@@ -8,14 +8,13 @@ CREATE TABLE artifacts (
     manifest_version INT NOT NULL DEFAULT 1,
     manifest JSONB NOT NULL,
     status VARCHAR(50) NOT NULL DEFAULT 'uploading',
-    storage_path VARCHAR(255) NOT NULL,
+    storage_path VARCHAR(500) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    finalized_at TIMESTAMPTZ,
-    CONSTRAINT uq_artifacts_workspace_sha UNIQUE (workspace_id, sha256)
+    finalized_at TIMESTAMPTZ
 );
 
-CREATE INDEX idx_artifacts_app_ready ON artifacts (app_id, created_at DESC)
-WHERE status = 'ready';
+CREATE INDEX idx_artifacts_app ON artifacts (app_id);
+CREATE INDEX idx_artifacts_sha ON artifacts (app_id, sha256);
 
 -- +goose Down
-DROP TABLE artifacts;
+DROP TABLE IF EXISTS artifacts;

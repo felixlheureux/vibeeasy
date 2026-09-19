@@ -60,6 +60,8 @@ vibeeasy/platform/
 ├── internal/
 │   ├── bootstrap/       # Centralized wiring (Single Source of Truth for services)
 │   ├── apps/            # Applications and environments domain slice
+│   ├── repositories/    # Managed Git repository integration (GitHub)
+│   ├── sandbox/         # Development sandbox runtime (Cloudflare Sandbox)
 │   ├── artifacts/       # Content-addressed artifact storage and manifest engine
 │   ├── deployments/     # Deployment workflow engine and phase coordination
 │   ├── operations/      # Durable operations, step checkpoints, and recovery

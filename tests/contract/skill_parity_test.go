@@ -116,14 +116,7 @@ func TestContract_SkillParity(t *testing.T) {
 	// 6. Enforce idempotency key requirement on mutating tools
 	mutatingTools := []string{
 		"apps.create",
-		"artifacts.upload",
-		"sandbox.deploy",
-		"source.apply_changes",
-		"preview.start",
-		"preview.set_revision",
-		"preview.reset",
-		"preview.restart",
-		"preview.stop",
+		"production.deploy",
 	}
 	for _, mTool := range mutatingTools {
 		tool, ok := registeredTools[mTool]

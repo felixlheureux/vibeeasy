@@ -82,6 +82,153 @@ paths:
         '422':
           $ref: '#/components/responses/ErrorResponse'
 
+  /apps/{app_id}/sandbox/ensure:
+    post:
+      summary: Ensure development sandbox is running
+      operationId: ensureSandbox
+      parameters:
+        - name: app_id
+          in: path
+          required: true
+          schema:
+            type: string
+            example: app_01m2r0ecybf55arrmfw5xyjxsa
+      responses:
+        '200':
+          description: Sandbox status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  app_id:
+                    type: string
+                  status:
+                    type: string
+                  branch:
+                    type: string
+                  url:
+                    type: string
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /apps/{app_id}/sandbox/exec:
+    post:
+      summary: Execute command in sandbox
+      operationId: execSandbox
+      parameters:
+        - name: app_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - command
+              properties:
+                command:
+                  type: array
+                  items:
+                    type: string
+                cwd:
+                  type: string
+      responses:
+        '200':
+          description: Command execution output
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  exit_code:
+                    type: integer
+                  stdout:
+                    type: string
+                  stderr:
+                    type: string
+
+  /apps/{app_id}/sandbox/checkpoint:
+    post:
+      summary: Checkpoint changes and push to development branch
+      operationId: checkpointSandbox
+      parameters:
+        - name: app_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                message:
+                  type: string
+      responses:
+        '200':
+          description: Checkpoint commit info
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  commit_sha:
+                    type: string
+                  message:
+                    type: string
+
+  /apps/{app_id}/sandbox/preview:
+    get:
+      summary: Get live preview URL
+      operationId: getSandboxPreview
+      parameters:
+        - name: app_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Preview URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                  app_id:
+                    type: string
+
+  /apps/{app_id}/sandbox/logs:
+    get:
+      summary: Get sandbox logs
+      operationId: getSandboxLogs
+      parameters:
+        - name: app_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Sandbox logs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  logs:
+                    type: array
+                    items:
+                      type: string
+
   /artifacts:
     post:
       summary: Upload an artifact bundle

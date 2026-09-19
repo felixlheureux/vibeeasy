@@ -53,6 +53,10 @@ func TestContract_OpenAPIResponseParity(t *testing.T) {
 		t.Fatalf("failed to construct openapi router: %v", err)
 	}
 
+	if sharedHarness == nil {
+		t.Skip("Postgres harness unavailable (Docker not running)")
+	}
+
 	app, err := testapp.NewApp(ctx, sharedHarness)
 	if err != nil {
 		t.Fatalf("failed to bootstrap test app: %v", err)

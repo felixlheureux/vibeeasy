@@ -20,6 +20,7 @@ const (
 	PrefixEvent       = "evt_"
 	PrefixJob         = "job_"
 	PrefixRequest     = "req_"
+	PrefixRepository  = "repo_"
 )
 
 var validPrefixes = map[string]struct{}{
@@ -41,6 +42,7 @@ var validPrefixes = map[string]struct{}{
 	PrefixEvent:       {},
 	PrefixJob:         {},
 	PrefixRequest:     {},
+	PrefixRepository:  {},
 }
 
 // IsValidPrefix checks if the given prefix is registered in the platform registry.
