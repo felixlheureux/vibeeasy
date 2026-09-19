@@ -2,8 +2,9 @@ package cloudflare_test
 
 import (
 	"context"
-	"encoding/base64"
+	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"os"
@@ -44,7 +45,7 @@ func loadTestBoardSourceActions(t *testing.T) []map[string]any {
 		}
 		if d.IsDir() {
 			name := d.Name()
-			if name == "node_modules" || name == "dist" || name == ".data" || name == ".git" {
+			if name == "node_modules" || name == "dist" || name == ".data" || name == ".git" || name == ".wrangler" {
 				return filepath.SkipDir
 			}
 			return nil
@@ -66,9 +67,9 @@ func loadTestBoardSourceActions(t *testing.T) []map[string]any {
 		}
 
 		actions = append(actions, map[string]any{
-			"type":    "add_file",
+			"type":    "create",
 			"path":    relPath,
-			"content": base64.StdEncoding.EncodeToString(content),
+			"content": string(content),
 		})
 		return nil
 	})
@@ -121,6 +122,32 @@ func waitForPreviewState(t *testing.T, client *testapp.TestClient, previewID str
 	return previewStatusResult{}
 }
 
+// Exercise the real Hono/D1 API, not Vite's HTML fallback.
+func previewNotes(t *testing.T, ctx context.Context, url, method string, body io.Reader) []map[string]any {
+	t.Helper()
+	req, err := http.NewRequestWithContext(ctx, method, url+"/api/notes", body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
+		t.Fatalf("notes API: HTTP %d", resp.StatusCode)
+	}
+	if method == http.MethodPost {
+		return nil
+	}
+	var notes []map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&notes); err != nil {
+		t.Fatal(err)
+	}
+	return notes
+}
+
 func TestE2E_RealCloudPreviewLifecycle(t *testing.T) {
 	if os.Getenv("VIBEEASY_CLOUD_TESTS") != "true" {
 		t.Skip("skipping real-cloud preview E2E test: VIBEEASY_CLOUD_TESTS is not set to true")
@@ -152,7 +179,7 @@ func TestE2E_RealCloudPreviewLifecycle(t *testing.T) {
 	appRes := client.PostJSON(t, "/v1/apps", map[string]any{
 		"name": appName,
 		"slug": fmt.Sprintf("e2e-testboard-%d", time.Now().UnixNano()%1000000),
-	})
+	}, map[string]string{"Idempotency-Key": "create-app"})
 	appRes.RequireStatus(t, http.StatusCreated)
 
 	var appData struct {
@@ -164,9 +191,9 @@ func TestE2E_RealCloudPreviewLifecycle(t *testing.T) {
 	// 3. Commit TestBoard source code to create rev_1
 	tbActions := loadTestBoardSourceActions(t)
 	rev1Res := client.PostJSON(t, fmt.Sprintf("/v1/sources/%s/changesets", appID), map[string]any{
-		"message": "Initial TestBoard source commit",
-		"actions": tbActions,
-	})
+		"message":    "Initial TestBoard source commit",
+		"operations": tbActions,
+	}, map[string]string{"Idempotency-Key": "initial-source"})
 	rev1Res.RequireStatus(t, http.StatusCreated)
 
 	var rev1Data struct {
@@ -234,15 +261,16 @@ func TestE2E_RealCloudPreviewLifecycle(t *testing.T) {
 
 	// 8. Prove source edit does NOT execute
 	rev2Res := client.PostJSON(t, fmt.Sprintf("/v1/sources/%s/changesets", appID), map[string]any{
-		"message": "Add test comment without preview retarget",
-		"actions": []map[string]any{
+		"message":          "Add test comment without preview retarget",
+		"base_revision_id": rev1ID,
+		"operations": []map[string]any{
 			{
-				"type":    "add_file",
+				"type":    "create",
 				"path":    "README.md",
-				"content": base64.StdEncoding.EncodeToString([]byte("# TestBoard Preview Evolution\n")),
+				"content": "# TestBoard Preview Evolution\n",
 			},
 		},
-	})
+	}, map[string]string{"Idempotency-Key": "edit-source"})
 	rev2Res.RequireStatus(t, http.StatusCreated)
 	var rev2Data struct {
 		RevisionID string `json:"revision_id"`
@@ -259,7 +287,7 @@ func TestE2E_RealCloudPreviewLifecycle(t *testing.T) {
 	// 9. Explicit retarget E2E: preview.set_revision(rev_2)
 	idempKeySync := fmt.Sprintf("idemp_e2e_sync_%d", time.Now().UnixNano())
 	syncRes := client.PutJSON(t, fmt.Sprintf("/v1/previews/%s/target", previewID), map[string]any{
-		"target_revision_id": rev2ID,
+		"revision_id": rev2ID,
 	}, map[string]string{
 		"Idempotency-Key": idempKeySync,
 	})
@@ -277,8 +305,15 @@ func TestE2E_RealCloudPreviewLifecycle(t *testing.T) {
 		t.Fatalf("expected current_revision_id = %s, got %v", rev2ID, prvRev2.CurrentRevisionID)
 	}
 
-	// 10. Restart E2E
-	restartRes := client.PostJSON(t, fmt.Sprintf("/v1/previews/%s/restart", previewID), map[string]any{})
+	// 10. Restart must preserve actual local D1 data.
+	previewNotes(t, ctx, previewURL, http.MethodPost, strings.NewReader(`{"title":"Preserve across restart"}`))
+	beforeRestart := previewNotes(t, ctx, previewURL, http.MethodGet, nil)
+	if len(beforeRestart) != 1 {
+		t.Fatalf("expected one note, got %v", beforeRestart)
+	}
+
+	// Restart E2E
+	restartRes := client.PostJSON(t, fmt.Sprintf("/v1/previews/%s/restart", previewID), map[string]any{}, map[string]string{"Idempotency-Key": "restartRes"})
 	restartRes.RequireStatus(t, http.StatusAccepted)
 	var restartOp struct {
 		ID string `json:"id"`
@@ -287,8 +322,13 @@ func TestE2E_RealCloudPreviewLifecycle(t *testing.T) {
 	_, _ = app.FlushOutbox(ctx)
 	waitForOperationSuccess(t, client, restartOp.ID, 2*time.Minute)
 
+	afterRestart := previewNotes(t, ctx, previewURL, http.MethodGet, nil)
+	if len(afterRestart) != 1 || afterRestart[0]["id"] != beforeRestart[0]["id"] {
+		t.Fatalf("restart lost note: %v", afterRestart)
+	}
+
 	// 11. Reset E2E
-	resetRes := client.PostJSON(t, fmt.Sprintf("/v1/previews/%s/reset", previewID), map[string]any{})
+	resetRes := client.PostJSON(t, fmt.Sprintf("/v1/previews/%s/reset", previewID), map[string]any{}, map[string]string{"Idempotency-Key": "resetRes"})
 	resetRes.RequireStatus(t, http.StatusAccepted)
 	var resetOp struct {
 		ID string `json:"id"`
@@ -297,8 +337,12 @@ func TestE2E_RealCloudPreviewLifecycle(t *testing.T) {
 	_, _ = app.FlushOutbox(ctx)
 	waitForOperationSuccess(t, client, resetOp.ID, 3*time.Minute)
 
+	if notes := previewNotes(t, ctx, previewURL, http.MethodGet, nil); len(notes) != 0 {
+		t.Fatalf("reset retained notes: %v", notes)
+	}
+
 	// 12. Stop / Resume E2E
-	stopRes := client.PostJSON(t, fmt.Sprintf("/v1/previews/%s/stop", previewID), map[string]any{})
+	stopRes := client.PostJSON(t, fmt.Sprintf("/v1/previews/%s/stop", previewID), map[string]any{}, map[string]string{"Idempotency-Key": "stopRes"})
 	stopRes.RequireStatus(t, http.StatusAccepted)
 	var stopOp struct {
 		ID string `json:"id"`
@@ -313,14 +357,14 @@ func TestE2E_RealCloudPreviewLifecycle(t *testing.T) {
 	}
 
 	// Attempt restart while stopped -> expect 409 conflict
-	conflictRestartRes := client.PostJSON(t, fmt.Sprintf("/v1/previews/%s/restart", previewID), map[string]any{})
+	conflictRestartRes := client.PostJSON(t, fmt.Sprintf("/v1/previews/%s/restart", previewID), map[string]any{}, map[string]string{"Idempotency-Key": "conflictRestartRes"})
 	conflictRestartRes.RequireStatus(t, http.StatusConflict)
 
 	// Resume via start
 	resumeRes := client.PostJSON(t, "/v1/previews", map[string]any{
 		"app_id":      appID,
 		"revision_id": rev2ID,
-	})
+	}, map[string]string{"Idempotency-Key": "resume"})
 	resumeRes.RequireStatus(t, http.StatusAccepted)
 	var resumeOp struct {
 		ID string `json:"id"`
@@ -336,7 +380,7 @@ func TestE2E_RealCloudPreviewLifecycle(t *testing.T) {
 
 	// 13. Idempotency replay E2E
 	dupSyncRes := client.PutJSON(t, fmt.Sprintf("/v1/previews/%s/target", previewID), map[string]any{
-		"target_revision_id": rev2ID,
+		"revision_id": rev2ID,
 	}, map[string]string{
 		"Idempotency-Key": idempKeySync,
 	})

@@ -15,7 +15,7 @@ func NormalizeBridgeError(statusCode int, errResp *BridgeErrorResponse, rawErr e
 	if rawErr != nil {
 		return &ProviderError{
 			Kind:    "bridge_network_error",
-			Outcome: OutcomeSafeToRetry,
+			Outcome: OutcomeNeedsReconcile,
 			Err:     rawErr,
 		}
 	}
@@ -55,14 +55,14 @@ func NormalizeBridgeError(statusCode int, errResp *BridgeErrorResponse, rawErr e
 			Err:     apperror.NotFound("preview", msg),
 		}
 
-	case http.StatusBadRequest:
+	case http.StatusBadRequest, http.StatusUnprocessableEntity:
 		return &ProviderError{
 			Kind:    "bad_request",
 			Outcome: OutcomeTerminal,
 			Err:     apperror.New(apperror.CodeValidationFailed, msg),
 		}
 
-	case http.StatusGatewayTimeout, http.StatusRequestTimeout:
+	case http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout, http.StatusRequestTimeout:
 		return &ProviderError{
 			Kind:    "timeout",
 			Outcome: OutcomeNeedsReconcile,

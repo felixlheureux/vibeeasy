@@ -4,6 +4,22 @@
 **Architecture References:** AGENTS.md Sections 14, 15, 110, 111, 112, 113, 130; docs/architecture.md; docs/app-standard.md  
 **Prerequisites:** Task 08 (Cloudflare Provider), Task 09 (Workflows), Task 13 (TestBoard), Milestone 2 (Ephemeral Previews)  
 
+## Status — hardening in progress; milestone not complete
+
+Local verification now covers generation/fingerprint-fenced completion writes, process
+checkpoint recovery, ambiguous provider response reconciliation, and TestBoard's
+Vite + Hono + local D1 development loop. The public E2E requests now use the source
+and preview API contracts and explicit mutation idempotency keys. Restart/reset
+E2E assertions exercise actual D1 notes.
+
+Deployment is explicitly on hold at the owner's request. Acceptance criterion 2
+is **not met**: no successful live `make test-cloud` run has been recorded.
+Before closing this task, record a deployed bridge's complete E2E result, including
+cold startup, authenticated HTTP/assets/WebSocket routing, container replacement,
+restart data preservation, reset data removal, and broken-app recovery. The bridge
+logs endpoint still exposes lifecycle messages rather than process stdout/stderr;
+that inspectability requirement also remains open.
+
 ---
 
 ## 1. Objective
@@ -64,7 +80,7 @@ The primary question this milestone answers is:
    - **Application files / process / .data** live in the disposable container.
 4. **Deterministic Revision Snapshot**:
    - Revisions are packed as deterministic `.tar.gz` archives with alphabetized paths, normalized timestamps (0), standard permissions (0644/0755), and content digests.
-   - The Bridge extracts the archive into `/workspace/source`.
+   - The Bridge extracts each archive into `/workspace/revisions/<revision_id>/`, preserving the source manifest modes.
 5. **Strict `pnpm` Only**:
    - `corepack enable` -> `pnpm install --frozen-lockfile` -> `pnpm dev`.
    - Requires `pnpm-lock.yaml`. Unsupported setups fail with terminal errors.
@@ -114,8 +130,8 @@ The primary question this milestone answers is:
   }
   ```
 - **Internal API (Bearer Auth)**:
-  - `POST /v1/previews/:preview_id/start`: Receives tarball snapshot stream + generation. Applies fence. Materializes `/workspace/source`. Executes `pnpm install --frozen-lockfile`. Starts `pnpm dev` via `sandbox.exec(['pnpm', 'dev', '--host', '0.0.0.0', '--port', '5173'])`. Probes `/health`. Returns Worker-fronted preview URL.
-  - `POST /v1/previews/:preview_id/sync`: Applies fence. Extracts new snapshot archive into `/workspace/source`. Verifies health.
+  - `POST /v1/previews/:preview_id/start`: Receives tarball snapshot stream + generation. Applies fence. Materializes an isolated revision directory. Executes `pnpm install --frozen-lockfile`. Starts `pnpm dev` via `sandbox.exec(['pnpm', 'dev', '--host', '0.0.0.0', '--port', '5173'])`. Probes `/health`. Returns Worker-fronted preview URL.
+  - `POST /v1/previews/:preview_id/sync`: Applies fence. Extracts the snapshot into its isolated revision directory. Verifies health.
   - `POST /v1/previews/:preview_id/reset`: Applies fence. Stops process. Deletes `/workspace/.data/`. Reapplies migrations. Restarts process. Verifies health.
   - `POST /v1/previews/:preview_id/restart`: Applies fence. Recycles active process handle (`process.kill()`). Re-executes `pnpm dev`. Verifies health.
   - `POST /v1/previews/:preview_id/stop`: Applies fence. Terminates process. Marks status = `stopped`.

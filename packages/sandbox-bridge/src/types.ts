@@ -1,5 +1,4 @@
-import type { DurableObjectNamespace } from "@cloudflare/workers-types";
-import type { Sandbox } from "./bridge_do.js";
+import type { Sandbox } from "@cloudflare/sandbox";
 
 // Command execution state machine
 export type CommandState = "accepted" | "applying" | "applied" | "terminal_failed";
@@ -14,6 +13,7 @@ export interface FenceRecord {
   command_state: CommandState;
   current_revision_id: string | null;
   dev_process_id: string | null;
+  dev_process_generation?: number | null;
   dev_process_revision_id: string | null;
   preview_token: string;
   status: PreviewStatus;

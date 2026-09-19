@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Enable corepack and activate pnpm
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN corepack enable && corepack prepare pnpm@10.17.1 --activate
 
 # Setup default workspace directory
 WORKDIR /workspace
@@ -18,4 +18,5 @@ RUN mkdir -p /workspace/source /workspace/.data
 
 EXPOSE 5173 3000
 
-CMD ["tail", "-f", "/dev/null"]
+COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/sandbox /sandbox
+ENTRYPOINT ["/sandbox"]

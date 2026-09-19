@@ -1,3 +1,4 @@
+import type { Sandbox } from "@cloudflare/sandbox";
 import type { FenceRecord } from "./types.js";
 
 /**
@@ -10,7 +11,7 @@ import type { FenceRecord } from "./types.js";
  */
 export class PreviewProxyHandler {
   async handleProxyRequest(
-    sandbox: any,
+    sandbox: Pick<Sandbox, "containerFetch">,
     fence: FenceRecord,
     request: Request,
     subpath: string,
@@ -25,7 +26,11 @@ export class PreviewProxyHandler {
 
     const url = new URL(request.url);
     const upstreamUrl = new URL(url.toString());
-    upstreamUrl.pathname = subpath || "/";
+    // Vite assets/HMR use the configured preview base; application API paths
+    // remain rooted at /api and /health inside the Worker.
+    if (subpath === "/health" || subpath.startsWith("/api/")) {
+      upstreamUrl.pathname = subpath;
+    }
 
     // Build upstream request preserving method, headers, and body
     const upstreamReq = new Request(upstreamUrl.toString(), {
@@ -36,12 +41,8 @@ export class PreviewProxyHandler {
     });
 
     try {
-      // Use documented containerFetch forwarding primitive on the sandbox instance
-      if (typeof sandbox.containerFetch === "function") {
-        return await sandbox.containerFetch(upstreamReq, targetPort);
-      }
-      // Fallback to fetch if containerFetch is not directly available
-      return await sandbox.fetch(upstreamReq);
+      // Verified against the pinned preview SDK's public Sandbox type.
+      return await sandbox.containerFetch(upstreamReq, targetPort);
     } catch (err: any) {
       return new Response(`Error proxying to sandbox preview: ${err.message || String(err)}`, {
         status: 502,

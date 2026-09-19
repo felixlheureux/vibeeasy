@@ -26,7 +26,7 @@ describe("GenerationFenceManager in real DO SQLite storage", () => {
 
       // 2. Mark completed mutation as 'applied' with dev_process_id
       const appliedFence = fenceManager.markApplied(
-        previewId,
+        previewId, 1, "cmd=start:rev=rev_1:digest=sha256:111",
         "rev_1",
         "proc_dev_101",
         "https://preview.vibeeasy.dev/p/prvtok_test_1",
@@ -95,7 +95,7 @@ describe("GenerationFenceManager in real DO SQLite storage", () => {
 
       // 8. Terminal failure records 'terminal_failed' state
       const failedFence = fenceManager.markFailed(
-        previewId,
+        previewId, 2, "cmd=sync:rev=rev_2:digest=sha256:222",
         "INSTALL_FAILED",
         "missing package lockfile"
       );

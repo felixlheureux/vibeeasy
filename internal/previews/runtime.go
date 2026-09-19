@@ -13,6 +13,7 @@ type StartRequest struct {
 	TargetRevisionID uuid.UUID
 	Generation       int64
 	Files            map[string][]byte
+	Modes            map[string]string
 }
 
 // SyncRevisionRequest encapsulates parameters to synchronize a running preview to a new target revision.
@@ -22,6 +23,7 @@ type SyncRevisionRequest struct {
 	ExpectedRevisionID *uuid.UUID
 	Generation         int64
 	Files              map[string][]byte
+	Modes              map[string]string
 }
 
 // ResetRequest encapsulates parameters to wipe disposable preview state and reinitialize bindings/migrations.
@@ -30,12 +32,16 @@ type ResetRequest struct {
 	TargetRevisionID uuid.UUID
 	Generation       int64
 	Files            map[string][]byte
+	Modes            map[string]string
 }
 
 // RestartRequest encapsulates parameters to recycle active preview compute.
 type RestartRequest struct {
-	PreviewID  uuid.UUID
-	Generation int64
+	TargetRevisionID uuid.UUID
+	Files            map[string][]byte
+	Modes            map[string]string
+	PreviewID        uuid.UUID
+	Generation       int64
 }
 
 // StopRequest encapsulates parameters to stop and release active preview compute.

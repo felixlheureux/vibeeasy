@@ -1,5 +1,5 @@
-import { Sandbox as BaseSandbox } from "@cloudflare/sandbox";
-import type { DurableObjectState } from "@cloudflare/workers-types";
+import { verifyAndExtractPreviewId } from "./tokens.js";
+import { Sandbox as BaseSandbox, getSandbox } from "@cloudflare/sandbox";
 import type { Env } from "./types.js";
 import { GenerationFenceManager } from "./fence.js";
 import { ContainerManager } from "./container.js";
@@ -50,6 +50,13 @@ export class Sandbox extends BaseSandbox<Env> {
   }
 
   override async fetch(request: Request): Promise<Response> {
-    return await this.router.handle(request, this, this.logBuffer);
+    const path = new URL(request.url).pathname;
+    const previewId = path.startsWith("/p/")
+      ? await verifyAndExtractPreviewId(path.split("/")[2], this.env.PREVIEW_SIGNING_SECRET || this.env.BRIDGE_AUTH_TOKEN || "test-secret")
+      : path.split("/")[3];
+    if (!previewId) return new Response("Invalid preview", { status: 404 });
+    // getSandbox decorates RPC process descriptors with the SDK handle methods.
+    const client = getSandbox(this.env.Sandbox, previewId);
+    return await this.router.handle(request, client, this.logBuffer);
   }
 }

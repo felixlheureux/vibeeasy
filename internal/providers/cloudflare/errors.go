@@ -122,3 +122,6 @@ func safeErrorMessage(apierr *cf.Error) string {
 	return fmt.Sprintf("HTTP %d", apierr.StatusCode)
 }
 
+// Retry semantics are exposed without making workflows depend on provider types.
+func (e *ProviderError) NeedsReconciliation() bool { return e.Outcome == OutcomeNeedsReconcile }
+func (e *ProviderError) SafeToRetry() bool         { return e.Outcome == OutcomeSafeToRetry }

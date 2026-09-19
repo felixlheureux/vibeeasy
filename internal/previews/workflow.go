@@ -63,7 +63,7 @@ func (e *WorkflowEngine) ExecuteStart(
 		return err
 	}
 
-	files, err := e.sourceSvc.ReadRevisionFiles(ctx, prv.AppID, targetRevID)
+	files, modes, err := e.sourceSvc.ReadRevisionFilesWithModes(ctx, prv.AppID, targetRevID)
 	if err != nil {
 		return e.failOperation(ctx, opID, prvID, gen, "materialize_source", apperror.CodeInternal, fmt.Sprintf("materialize files: %v", err), leaseOwner, leaseGen)
 	}
@@ -74,12 +74,10 @@ func (e *WorkflowEngine) ExecuteStart(
 		TargetRevisionID: targetRevID,
 		Generation:       gen,
 		Files:            files,
+		Modes:            modes,
 	})
 	if err != nil {
-		if errors.Is(err, ErrStaleGeneration) {
-			return e.checkpointCancelledTx(ctx, opID, "start_runtime", leaseOwner, leaseGen)
-		}
-		return e.failOperation(ctx, opID, prvID, gen, "start_runtime", apperror.CodeInternal, fmt.Sprintf("runtime start failed: %v", err), leaseOwner, leaseGen)
+		return e.handleRuntimeFailure(ctx, err, opID, prvID, gen, &targetRevID, "start_runtime", leaseOwner, leaseGen)
 	}
 
 	var fallbackURL *string
@@ -116,7 +114,7 @@ func (e *WorkflowEngine) ExecuteSync(
 		return err
 	}
 
-	files, err := e.sourceSvc.ReadRevisionFiles(ctx, prv.AppID, targetRevID)
+	files, modes, err := e.sourceSvc.ReadRevisionFilesWithModes(ctx, prv.AppID, targetRevID)
 	if err != nil {
 		return e.failOperation(ctx, opID, prvID, gen, "materialize_source", apperror.CodeInternal, fmt.Sprintf("materialize files: %v", err), leaseOwner, leaseGen)
 	}
@@ -127,12 +125,10 @@ func (e *WorkflowEngine) ExecuteSync(
 		ExpectedRevisionID: prv.CurrentRevisionID,
 		Generation:         gen,
 		Files:              files,
+		Modes:              modes,
 	})
 	if err != nil {
-		if errors.Is(err, ErrStaleGeneration) {
-			return e.checkpointCancelledTx(ctx, opID, "sync_runtime", leaseOwner, leaseGen)
-		}
-		return e.failOperation(ctx, opID, prvID, gen, "sync_runtime", apperror.CodeInternal, fmt.Sprintf("runtime sync failed: %v", err), leaseOwner, leaseGen)
+		return e.handleRuntimeFailure(ctx, err, opID, prvID, gen, &targetRevID, "sync_runtime", leaseOwner, leaseGen)
 	}
 
 	return e.checkpointReadyTx(ctx, opID, prvID, targetRevID, gen, prv.URL, leaseOwner, leaseGen)
@@ -162,7 +158,7 @@ func (e *WorkflowEngine) ExecuteReset(
 		return err
 	}
 
-	files, err := e.sourceSvc.ReadRevisionFiles(ctx, prv.AppID, targetRevID)
+	files, modes, err := e.sourceSvc.ReadRevisionFilesWithModes(ctx, prv.AppID, targetRevID)
 	if err != nil {
 		return e.failOperation(ctx, opID, prvID, gen, "materialize_source", apperror.CodeInternal, fmt.Sprintf("materialize files: %v", err), leaseOwner, leaseGen)
 	}
@@ -172,12 +168,10 @@ func (e *WorkflowEngine) ExecuteReset(
 		TargetRevisionID: targetRevID,
 		Generation:       gen,
 		Files:            files,
+		Modes:            modes,
 	})
 	if err != nil {
-		if errors.Is(err, ErrStaleGeneration) {
-			return e.checkpointCancelledTx(ctx, opID, "reset_runtime", leaseOwner, leaseGen)
-		}
-		return e.failOperation(ctx, opID, prvID, gen, "reset_runtime", apperror.CodeInternal, fmt.Sprintf("runtime reset failed: %v", err), leaseOwner, leaseGen)
+		return e.handleRuntimeFailure(ctx, err, opID, prvID, gen, &targetRevID, "reset_runtime", leaseOwner, leaseGen)
 	}
 
 	return e.checkpointReadyTx(ctx, opID, prvID, targetRevID, gen, prv.URL, leaseOwner, leaseGen)
@@ -203,15 +197,25 @@ func (e *WorkflowEngine) ExecuteRestart(
 		return err
 	}
 
+	var files map[string][]byte
+	var modes map[string]string
+	var revision uuid.UUID
+	if prv.CurrentRevisionID != nil {
+		revision = *prv.CurrentRevisionID
+		files, modes, err = e.sourceSvc.ReadRevisionFilesWithModes(ctx, prv.AppID, revision)
+		if err != nil {
+			return err
+		}
+	}
 	err = e.runtime.Restart(ctx, RestartRequest{
-		PreviewID:  prvID,
-		Generation: gen,
+		TargetRevisionID: revision,
+		Files:            files,
+		Modes:            modes,
+		PreviewID:        prvID,
+		Generation:       gen,
 	})
 	if err != nil {
-		if errors.Is(err, ErrStaleGeneration) {
-			return e.checkpointCancelledTx(ctx, opID, "restart_runtime", leaseOwner, leaseGen)
-		}
-		return e.failOperation(ctx, opID, prvID, gen, "restart_runtime", apperror.CodeInternal, fmt.Sprintf("runtime restart failed: %v", err), leaseOwner, leaseGen)
+		return e.handleRuntimeFailure(ctx, err, opID, prvID, gen, prv.CurrentRevisionID, "restart_runtime", leaseOwner, leaseGen)
 	}
 
 	return e.checkpointRestartedTx(ctx, opID, prvID, gen, prv.URL, leaseOwner, leaseGen)
@@ -237,10 +241,7 @@ func (e *WorkflowEngine) ExecuteStop(
 		Generation: gen,
 	})
 	if err != nil {
-		if errors.Is(err, ErrStaleGeneration) {
-			return e.checkpointCancelledTx(ctx, opID, "stop_runtime", leaseOwner, leaseGen)
-		}
-		return e.failOperation(ctx, opID, prvID, gen, "stop_runtime", apperror.CodeInternal, fmt.Sprintf("runtime stop failed: %v", err), leaseOwner, leaseGen)
+		return e.handleRuntimeFailure(ctx, err, opID, prvID, gen, nil, "stop_runtime", leaseOwner, leaseGen)
 	}
 
 	return e.checkpointStoppedTx(ctx, opID, prvID, gen, leaseOwner, leaseGen)
@@ -371,4 +372,48 @@ func (e *WorkflowEngine) failOperation(
 	})
 
 	return apperror.New(errCode, errMsg)
+}
+
+// runtimeRecovery is implemented by normalized provider errors, never SDK errors.
+type runtimeRecovery interface {
+	NeedsReconciliation() bool
+	SafeToRetry() bool
+}
+
+func (e *WorkflowEngine) handleRuntimeFailure(ctx context.Context, cause error,
+	opID, prvID uuid.UUID, gen int64, revision *uuid.UUID, phase, owner string, leaseGen int) error {
+	if errors.Is(cause, ErrStaleGeneration) {
+		return e.checkpointCancelledTx(ctx, opID, phase, owner, leaseGen)
+	}
+	var recovery runtimeRecovery
+	if errors.As(cause, &recovery) {
+		if recovery.NeedsReconciliation() {
+			state, err := e.runtime.Inspect(ctx, prvID)
+			if err != nil {
+				return fmt.Errorf("inspect interrupted preview: %w", err)
+			}
+			if state.AcceptedGeneration > gen {
+				return e.checkpointCancelledTx(ctx, opID, phase, owner, leaseGen)
+			}
+			if state.AcceptedGeneration == gen {
+				if phase == "stop_runtime" && state.Status == StatusStopped {
+					return e.checkpointStoppedTx(ctx, opID, prvID, gen, owner, leaseGen)
+				}
+				if state.Status == StatusReady && revision != nil && state.CurrentRevisionID != nil && *revision == *state.CurrentRevisionID {
+					if phase == "restart_runtime" {
+						return e.checkpointRestartedTx(ctx, opID, prvID, gen, &state.URL, owner, leaseGen)
+					}
+					return e.checkpointReadyTx(ctx, opID, prvID, *revision, gen, &state.URL, owner, leaseGen)
+				}
+			}
+			// Leave the operation running. Queue redelivery / expired-lease recovery
+			// replays the identical generation against the bridge's durable checkpoint.
+			return fmt.Errorf("preview requires reconciliation: %w", cause)
+		}
+		if recovery.SafeToRetry() {
+			return cause
+		}
+	}
+	return e.failOperation(ctx, opID, prvID, gen, phase, apperror.CodeInternal,
+		"Preview execution failed.", owner, leaseGen)
 }

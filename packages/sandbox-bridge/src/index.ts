@@ -1,4 +1,3 @@
-import type { ExecutionContext } from "@cloudflare/workers-types";
 import type { Env, BridgeErrorResponse } from "./types.js";
 import { Sandbox } from "./bridge_do.js";
 import { authenticateBearer } from "./auth.js";

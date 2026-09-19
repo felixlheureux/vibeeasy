@@ -717,26 +717,34 @@ func isBinary(data []byte) bool {
 
 // ReadRevisionFiles loads all files for a given revision and returns a map of clean path -> file content.
 func (s *Service) ReadRevisionFiles(ctx context.Context, appID uuid.UUID, revID uuid.UUID) (map[string][]byte, error) {
+	files, _, err := s.ReadRevisionFilesWithModes(ctx, appID, revID)
+	return files, err
+}
+
+// ReadRevisionFilesWithModes preserves the immutable manifest's permission bits.
+func (s *Service) ReadRevisionFilesWithModes(ctx context.Context, appID uuid.UUID, revID uuid.UUID) (map[string][]byte, map[string]string, error) {
 	ws, err := s.store.GetWorkspaceByAppID(ctx, appID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	manifest, err := s.loadManifest(ctx, ws.WorkspaceID, revID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	files := make(map[string][]byte, len(manifest.Files))
+	modes := make(map[string]string, len(manifest.Files))
 	for filePath, fileInfo := range manifest.Files {
 		blobBytes, err := s.storage.GetBlob(ctx, ws.WorkspaceID, fileInfo.Blob)
 		if err != nil {
-			return nil, fmt.Errorf("read blob %s for %s: %w", fileInfo.Blob, filePath, err)
+			return nil, nil, fmt.Errorf("read blob %s for %s: %w", fileInfo.Blob, filePath, err)
 		}
 		files[filePath] = blobBytes
+		modes[filePath] = fileInfo.Mode
 	}
 
-	return files, nil
+	return files, modes, nil
 }
 
 // ValidateRevisionBelongsToApp verifies that revID exists and belongs to app's source workspace.

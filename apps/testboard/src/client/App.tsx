@@ -17,9 +17,9 @@ export default function App() {
 
   const fetchNotes = async () => {
     try {
-      const res = await fetch('/api/notes');
+      const res = await fetch(`${import.meta.env.BASE_URL}api/notes`);
       if (res.ok) {
-        const data = await res.json();
+        const data = await res.json() as Note[];
         setNotes(data);
       }
     } catch (err: any) {
@@ -38,13 +38,13 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/notes', {
+      const res = await fetch(`${import.meta.env.BASE_URL}api/notes`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, content }),
       });
       if (!res.ok) {
-        const data = await res.json();
+        const data = await res.json() as { error?: string };
         throw new Error(data.error || 'Failed to create note');
       }
       setTitle('');
@@ -59,7 +59,7 @@ export default function App() {
 
   const handleDelete = async (id: string) => {
     try {
-      const res = await fetch(`/api/notes/${id}`, { method: 'DELETE' });
+      const res = await fetch(`${import.meta.env.BASE_URL}api/notes/${id}`, { method: 'DELETE' });
       if (res.ok) {
         setNotes((prev) => prev.filter((n) => n.id !== id));
       }

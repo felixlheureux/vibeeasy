@@ -31,3 +31,8 @@ coverage.html
 # Local logs
 *.log
 .dev-logs/
+
+# Local preview and package-manager state
+.data/
+.wrangler/
+.pnpm-store/

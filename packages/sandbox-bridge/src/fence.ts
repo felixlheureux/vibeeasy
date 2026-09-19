@@ -1,4 +1,3 @@
-import type { DurableObjectStorage } from "@cloudflare/workers-types";
 import {
   type FenceRecord,
   type PreviewStatus,
@@ -39,6 +38,10 @@ export class GenerationFenceManager {
         updated_at TEXT NOT NULL
       );
     `);
+    const columns = this.storage.sql.exec("PRAGMA table_info(preview_fences)").toArray();
+    if (!columns.some((column) => column.name === "dev_process_generation")) {
+      this.storage.sql.exec("ALTER TABLE preview_fences ADD COLUMN dev_process_generation INTEGER");
+    }
   }
 
   getFence(previewId: string): FenceRecord | null {
@@ -159,6 +162,7 @@ export class GenerationFenceManager {
     fence.accepted_command = command;
     fence.accepted_fingerprint = fingerprint;
     fence.command_state = "applying";
+    fence.status = "pending";
     fence.error_code = null;
     fence.error_message = null;
     fence.updated_at = new Date().toISOString();
@@ -167,70 +171,57 @@ export class GenerationFenceManager {
     return { action: "proceed", fence };
   }
 
-  markApplied(
-    previewId: string,
-    currentRevisionId: string | null,
-    devProcessId: string | null,
-    url: string | null,
-    status: PreviewStatus = "ready"
-  ): FenceRecord {
+  assertCurrent(previewId: string, generation: number, fingerprint: string): FenceRecord {
     const fence = this.getFence(previewId);
-    if (!fence) {
-      throw new Error(`cannot mark applied: fence not found for ${previewId}`);
+    if (!fence || fence.accepted_generation !== generation) {
+      throw new StaleGenerationError(fence?.accepted_generation ?? 0);
     }
-
-    fence.command_state = "applied";
-    fence.status = status;
-    if (currentRevisionId !== null) {
-      fence.current_revision_id = currentRevisionId;
-      fence.dev_process_revision_id = currentRevisionId;
+    if (fence.accepted_fingerprint !== fingerprint) {
+      throw new GenerationConflictError(generation);
     }
-    if (devProcessId !== null) {
-      fence.dev_process_id = devProcessId;
-    }
-    if (url !== null) {
-      fence.url = url;
-    }
-    fence.error_code = null;
-    fence.error_message = null;
-    fence.updated_at = new Date().toISOString();
-
-    this.saveFence(fence);
     return fence;
   }
 
-  markFailed(previewId: string, errorCode: string, errorMessage: string): FenceRecord {
-    const fence = this.getFence(previewId);
-    if (!fence) {
-      throw new Error(`cannot mark failed: fence not found for ${previewId}`);
+  private checkpoint(previewId: string, generation: number, fingerprint: string,
+    changes: Partial<FenceRecord>): FenceRecord {
+    const entries = Object.entries({ ...changes, updated_at: new Date().toISOString() });
+    const result = this.storage.sql.exec(
+      `UPDATE preview_fences SET ${entries.map(([key]) => `${key} = ?`).join(", ")}
+       WHERE preview_id = ? AND accepted_generation = ? AND accepted_fingerprint = ?
+       RETURNING *`,
+      ...entries.map(([, value]) => value as string | number | null),
+      previewId, generation, fingerprint,
+    ).toArray();
+    if (result.length === 0) {
+      this.assertCurrent(previewId, generation, fingerprint);
+      throw new Error("preview checkpoint failed");
     }
-
-    fence.command_state = "terminal_failed";
-    fence.status = "error";
-    fence.error_code = errorCode;
-    fence.error_message = errorMessage;
-    fence.updated_at = new Date().toISOString();
-
-    this.saveFence(fence);
-    return fence;
+    return result[0] as unknown as FenceRecord;
   }
 
-  updateDevProcess(previewId: string, devProcessId: string | null, revId: string | null): void {
-    const fence = this.getFence(previewId);
-    if (!fence) return;
-    fence.dev_process_id = devProcessId;
-    if (revId) {
-      fence.dev_process_revision_id = revId;
-    }
-    fence.updated_at = new Date().toISOString();
-    this.saveFence(fence);
+  markApplied(previewId: string, generation: number, fingerprint: string,
+    currentRevisionId: string | null, devProcessId: string | null,
+    url: string | null, status: PreviewStatus = "ready"): FenceRecord {
+    return this.checkpoint(previewId, generation, fingerprint, {
+      command_state: "applied", status, current_revision_id: currentRevisionId,
+      dev_process_revision_id: devProcessId ? currentRevisionId : null,
+      dev_process_id: devProcessId, dev_process_generation: devProcessId ? generation : null, url, error_code: null, error_message: null,
+    });
   }
 
-  updateStatus(previewId: string, status: PreviewStatus): void {
-    const fence = this.getFence(previewId);
-    if (!fence) return;
-    fence.status = status;
-    fence.updated_at = new Date().toISOString();
-    this.saveFence(fence);
+  markFailed(previewId: string, generation: number, fingerprint: string,
+    errorCode: string, errorMessage: string): FenceRecord {
+    return this.checkpoint(previewId, generation, fingerprint, {
+      command_state: "terminal_failed", status: "error",
+      error_code: errorCode, error_message: errorMessage,
+    });
+  }
+
+  updateDevProcess(previewId: string, generation: number, fingerprint: string,
+    devProcessId: string | null, revId: string | null): void {
+    this.checkpoint(previewId, generation, fingerprint, {
+      dev_process_id: devProcessId, dev_process_revision_id: revId,
+      dev_process_generation: devProcessId ? generation : null,
+    });
   }
 }

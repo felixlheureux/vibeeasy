@@ -30,7 +30,7 @@ app.get('/api/notes', async (c) => {
 
 // Create a new note
 app.post('/api/notes', async (c) => {
-  const body = await c.req.json<{ title?: string; content?: string }>().catch(() => ({}));
+  const body: { title?: string; content?: string } = await c.req.json<{ title?: string; content?: string }>().catch(() => ({}));
   if (!body.title || typeof body.title !== 'string' || body.title.trim() === '') {
     return c.json({ error: 'Title is required' }, 400);
   }

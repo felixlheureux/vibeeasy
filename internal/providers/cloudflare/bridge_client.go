@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/vibeeasy/platform/internal/platform/logging"
+	"github.com/vibeeasy/platform/internal/source"
 )
 
 // BridgeClient interacts with the Sandbox Bridge Worker over HTTP/JSON & tar stream.
@@ -63,20 +64,20 @@ func (c *BridgeClient) parseResponse(resp *http.Response) (*BridgeRuntimeRespons
 	defer resp.Body.Close()
 	respBytes, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, NormalizeBridgeError(resp.StatusCode, nil, fmt.Errorf("read response body: %w", err))
+		return nil, normalizeBridgeRequestError(resp.Request.Method, resp.StatusCode, nil, fmt.Errorf("read response body: %w", err))
 	}
 
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		var runtimeResp BridgeRuntimeResponse
 		if err := json.Unmarshal(respBytes, &runtimeResp); err != nil {
-			return nil, NormalizeBridgeError(resp.StatusCode, nil, fmt.Errorf("decode bridge response: %w", err))
+			return nil, normalizeBridgeRequestError(resp.Request.Method, resp.StatusCode, nil, fmt.Errorf("decode bridge response: %w", err))
 		}
 		return &runtimeResp, nil
 	}
 
 	var errResp BridgeErrorResponse
 	_ = json.Unmarshal(respBytes, &errResp)
-	return nil, NormalizeBridgeError(resp.StatusCode, &errResp, nil)
+	return nil, normalizeBridgeRequestError(resp.Request.Method, resp.StatusCode, &errResp, nil)
 }
 
 // Start invokes the bridge to start or resume a preview sandbox session.
@@ -155,6 +156,7 @@ func (c *BridgeClient) Restart(
 	ctx context.Context,
 	previewID uuid.UUID,
 	gen int64,
+	snapshot *source.RevisionSnapshot,
 ) (*BridgeRuntimeResponse, error) {
 	path := fmt.Sprintf("/v1/previews/%s/restart", previewID)
 	reqBody, _ := json.Marshal(SimpleCommandRequest{Generation: gen, Command: "restart"})
@@ -162,7 +164,14 @@ func (c *BridgeClient) Restart(
 		"X-Preview-Generation": fmt.Sprintf("%d", gen),
 	}
 
-	resp, err := c.doRequest(ctx, http.MethodPost, path, bytes.NewReader(reqBody), "application/json", headers)
+	contentType := "application/json"
+	if snapshot != nil {
+		reqBody = snapshot.Archive
+		contentType = "application/gzip"
+		headers["X-Revision-ID"] = snapshot.RevisionID.String()
+		headers["X-Snapshot-Digest"] = snapshot.Digest
+	}
+	resp, err := c.doRequest(ctx, http.MethodPost, path, bytes.NewReader(reqBody), contentType, headers)
 	if err != nil {
 		return nil, NormalizeBridgeError(0, nil, err)
 	}
@@ -193,7 +202,7 @@ func (c *BridgeClient) Inspect(ctx context.Context, previewID uuid.UUID) (*Bridg
 	path := fmt.Sprintf("/v1/previews/%s", previewID)
 	resp, err := c.doRequest(ctx, http.MethodGet, path, nil, "", nil)
 	if err != nil {
-		return nil, NormalizeBridgeError(0, nil, err)
+		return nil, normalizeBridgeRequestError(http.MethodGet, 0, nil, err)
 	}
 	return c.parseResponse(resp)
 }
@@ -203,7 +212,7 @@ func (c *BridgeClient) Logs(ctx context.Context, previewID uuid.UUID) ([]string,
 	path := fmt.Sprintf("/v1/previews/%s/logs", previewID)
 	resp, err := c.doRequest(ctx, http.MethodGet, path, nil, "", nil)
 	if err != nil {
-		return nil, NormalizeBridgeError(0, nil, err)
+		return nil, normalizeBridgeRequestError(http.MethodGet, 0, nil, err)
 	}
 	defer resp.Body.Close()
 
@@ -211,7 +220,7 @@ func (c *BridgeClient) Logs(ctx context.Context, previewID uuid.UUID) ([]string,
 		respBytes, _ := io.ReadAll(resp.Body)
 		var errResp BridgeErrorResponse
 		_ = json.Unmarshal(respBytes, &errResp)
-		return nil, NormalizeBridgeError(resp.StatusCode, &errResp, nil)
+		return nil, normalizeBridgeRequestError(resp.Request.Method, resp.StatusCode, &errResp, nil)
 	}
 
 	var logsResp BridgeLogsResponse
@@ -219,4 +228,14 @@ func (c *BridgeClient) Logs(ctx context.Context, previewID uuid.UUID) ([]string,
 		return nil, err
 	}
 	return logsResp.Logs, nil
+}
+
+func normalizeBridgeRequestError(method string, status int, response *BridgeErrorResponse, cause error) error {
+	err := NormalizeBridgeError(status, response, cause)
+	if method == http.MethodGet {
+		if provider, ok := err.(*ProviderError); ok && provider.Outcome == OutcomeNeedsReconcile {
+			provider.Outcome = OutcomeSafeToRetry
+		}
+	}
+	return err
 }

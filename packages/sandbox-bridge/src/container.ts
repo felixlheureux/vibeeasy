@@ -1,3 +1,4 @@
+import type { ISandbox, SandboxProcess } from "@cloudflare/sandbox";
 import { ValidationError, ContainerExecutionError } from "./types.js";
 
 /**
@@ -9,13 +10,15 @@ import { ValidationError, ContainerExecutionError } from "./types.js";
  * 3. Never destructively overwrites the active revision until the new revision passes
  *    extraction, strict lockfile validation, dependency installation, and health checks.
  */
+export type ContainerSandbox = Pick<ISandbox, "exec" | "getProcess" | "mkdir" | "writeFile">;
+
 export class ContainerManager {
   revisionDir(revisionId: string): string {
     return `/workspace/revisions/${revisionId}`;
   }
 
   async unpackRevision(
-    sandbox: any,
+    sandbox: ContainerSandbox,
     revisionId: string,
     tarBytes: Uint8Array
   ): Promise<void> {
@@ -50,7 +53,7 @@ export class ContainerManager {
     }
   }
 
-  async validateLockfile(sandbox: any, revisionId: string): Promise<void> {
+  async validateLockfile(sandbox: ContainerSandbox, revisionId: string): Promise<void> {
     const revPath = this.revisionDir(revisionId);
     const lockCheckProc = await sandbox.exec([
       "test",
@@ -65,11 +68,11 @@ export class ContainerManager {
     }
   }
 
-  async installDependencies(sandbox: any, revisionId: string): Promise<void> {
+  async installDependencies(sandbox: ContainerSandbox, revisionId: string): Promise<void> {
     const revPath = this.revisionDir(revisionId);
     const installProc = await sandbox.exec(
       ["pnpm", "install", "--frozen-lockfile"],
-      { cwd: revPath }
+      { cwd: revPath, timeout: 120000 }
     );
     const installOut = await installProc.output({ encoding: "utf8" });
     if (installOut.exitCode !== 0) {
@@ -81,49 +84,41 @@ export class ContainerManager {
   }
 
   async startDevServer(
-    sandbox: any,
-    revisionId: string
+    sandbox: ContainerSandbox,
+    revisionId: string,
+    onLaunch: (processId: string) => void,
+    base = "/"
   ): Promise<{ processId: string }> {
     const revPath = this.revisionDir(revisionId);
     const proc = await sandbox.exec(
       ["pnpm", "dev", "--host", "0.0.0.0", "--port", "5173"],
-      { cwd: revPath }
+      { cwd: revPath, env: { VIBEEASY_PREVIEW_DATA_DIR: "/workspace/.data", VIBEEASY_PREVIEW_BASE: base } }
     );
 
-    // Wait for native port readiness probe via SDK
-    try {
-      await proc.waitForPort(5173, {
-        mode: "http",
-        path: "/health",
-        status: 200,
-        timeout: 15000,
-      });
-    } catch (err: any) {
-      // Capture error log excerpt if available
-      throw new ContainerExecutionError(
-        "DEV_SERVER_START_FAILED",
-        `dev server health check failed on port 5173 (/health): ${err.message || String(err)}`
-      );
-    }
-
+    onLaunch(proc.id);
+    await this.waitForReady(proc);
     return { processId: proc.id };
   }
 
-  async stopProcess(sandbox: any, processId: string | null): Promise<void> {
+  async waitForReady(proc: SandboxProcess): Promise<void> {
+    await proc.waitForPort(5173, {
+      mode: "http", path: "/health", status: 200, timeout: 15000,
+    });
+  }
+
+  async stopProcess(sandbox: ContainerSandbox, processId: string | null): Promise<void> {
     if (!processId) return;
-    try {
-      const proc = await sandbox.getProcess(processId);
-      if (proc) {
-        await proc.kill(15);
-      }
-    } catch (_) {
-      // Process or container already terminated
+    const proc = await sandbox.getProcess(processId);
+    if (proc) {
+      await proc.kill(15);
+      await proc.waitForExit({ timeout: 15000 });
     }
   }
 
-  async wipeDisposableData(sandbox: any): Promise<void> {
+  async wipeDisposableData(sandbox: ContainerSandbox): Promise<void> {
     const rmProc = await sandbox.exec(["rm", "-rf", "/workspace/.data"]);
-    await rmProc.output({ encoding: "utf8" });
+    const result = await rmProc.output({ encoding: "utf8" });
+    if (result.exitCode !== 0) throw new ContainerExecutionError("RESET_FAILED", "could not clear preview data");
     await sandbox.mkdir("/workspace/.data", { recursive: true });
   }
 }

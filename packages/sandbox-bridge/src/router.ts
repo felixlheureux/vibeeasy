@@ -1,12 +1,17 @@
+import { ProcessExitedBeforeReadyError, ProcessSpawnFailedError, InvalidProcessCwdError } from "@cloudflare/sandbox";
+import type { Sandbox } from "@cloudflare/sandbox";
 import {
   BridgeError,
+  ValidationError,
+  ContainerExecutionError,
+  type FenceRecord,
   type BridgeRuntimeResponse,
   type BridgeErrorResponse,
   type BridgeLogsResponse,
   type Env,
 } from "./types.js";
 import { GenerationFenceManager } from "./fence.js";
-import { ContainerManager } from "./container.js";
+import { ContainerManager, type ContainerSandbox } from "./container.js";
 import { PreviewProxyHandler } from "./proxy.js";
 import { computeFingerprint } from "./fingerprint.js";
 import { createPreviewToken, verifyAndExtractPreviewId } from "./tokens.js";
@@ -31,7 +36,7 @@ export class RequestRouter {
 
   async handle(
     request: Request,
-    sandboxDO: any,
+    sandboxDO: ContainerSandbox & Pick<Sandbox, "containerFetch">,
     logBuffer: string[]
   ): Promise<Response> {
     const url = new URL(request.url);
@@ -66,15 +71,15 @@ export class RequestRouter {
       if (request.method === "POST") {
         switch (action) {
           case "start":
-            return await this.handleStart(previewId, request, url, sandboxDO, logBuffer);
+            return await this.mutate(previewId, request, sandboxDO, logBuffer, "start");
           case "sync":
-            return await this.handleSync(previewId, request, sandboxDO, logBuffer);
+            return await this.mutate(previewId, request, sandboxDO, logBuffer, "sync");
           case "reset":
-            return await this.handleReset(previewId, request, sandboxDO, logBuffer);
+            return await this.mutate(previewId, request, sandboxDO, logBuffer, "reset");
           case "restart":
-            return await this.handleRestart(previewId, request, sandboxDO, logBuffer);
+            return await this.mutate(previewId, request, sandboxDO, logBuffer, "restart");
           case "stop":
-            return await this.handleStop(previewId, request, sandboxDO, logBuffer);
+            return await this.mutate(previewId, request, sandboxDO, logBuffer, "stop");
           default:
             return new Response(
               JSON.stringify({ error: "unknown_action", code: "UNKNOWN_ACTION", message: `unknown action: ${action}` }),
@@ -133,331 +138,106 @@ export class RequestRouter {
     });
   }
 
-  private async handleStart(
-    previewId: string,
-    request: Request,
-    url: URL,
-    sandboxDO: any,
-    logBuffer: string[]
-  ): Promise<Response> {
-    const gen = parseInt(request.headers.get("X-Preview-Generation") || "0", 10);
-    const revisionId = request.headers.get("X-Revision-ID") || "";
-    const digest = request.headers.get("X-Snapshot-Digest") || "";
+  // Serialize container side effects, including duplicate same-generation requests.
+  // SQLite remains authoritative across eviction; the queue only prevents live overlap.
+  private mutationTail: Promise<unknown> = Promise.resolve();
 
-    const fingerprint = computeFingerprint("start", { revisionId, digest });
-    const signingSecret = this.env.PREVIEW_SIGNING_SECRET || this.env.BRIDGE_AUTH_TOKEN || "test-secret";
-    const initialToken = await createPreviewToken(previewId, signingSecret);
-
-    const evalResult = this.fenceManager.evaluateFence(
-      previewId,
-      gen,
-      "start",
-      fingerprint,
-      initialToken
-    );
-
-    if (evalResult.action === "idempotent_replay") {
-      return this.formatSuccessResponse(evalResult.fence);
-    }
-    if (evalResult.action === "terminal_failed") {
-      return this.formatStoredErrorResponse(evalResult.fence);
-    }
-
-    try {
-      const tarBytes = new Uint8Array(await request.arrayBuffer());
-
-      // 1. Unpack snapshot into isolated revision directory
-      await this.containerManager.unpackRevision(sandboxDO, revisionId, tarBytes);
-
-      // 2. Strict lockfile validation
-      await this.containerManager.validateLockfile(sandboxDO, revisionId);
-
-      // 3. Install dependencies in revision directory
-      await this.containerManager.installDependencies(sandboxDO, revisionId);
-
-      // 4. Stop existing dev process if one was recorded in SQLite
-      if (evalResult.fence.dev_process_id) {
-        await this.containerManager.stopProcess(sandboxDO, evalResult.fence.dev_process_id);
-      }
-
-      // 5. Start dev server and probe health
-      const { processId } = await this.containerManager.startDevServer(sandboxDO, revisionId);
-      logBuffer.push(`[sandbox] dev server started for ${previewId} rev=${revisionId} pid=${processId}`);
-
-      // 6. Build preview URL
-      const host = request.headers.get("Host") || url.host;
-      const proto = request.headers.get("X-Forwarded-Proto") || "https";
-      const previewUrl = `${proto}://${host}/p/${evalResult.fence.preview_token}`;
-
-      // 7. Mark applied in SQLite
-      const updatedFence = this.fenceManager.markApplied(
-        previewId,
-        revisionId,
-        processId,
-        previewUrl,
-        "ready"
-      );
-
-      return this.formatSuccessResponse(updatedFence);
-    } catch (err: any) {
-      const code = err.code || "RUNTIME_START_FAILED";
-      const msg = err.message || "failed to start sandbox preview";
-      this.fenceManager.markFailed(previewId, code, msg);
-      throw err;
-    }
+  private mutate(previewId: string, request: Request, sandbox: ContainerSandbox,
+    logs: string[], command: string): Promise<Response> {
+    const result = this.mutationTail.then(() => this.executeMutation(previewId, request, sandbox, logs, command));
+    this.mutationTail = result.catch(() => {});
+    return result;
   }
 
-  private async handleSync(
-    previewId: string,
-    request: Request,
-    sandboxDO: any,
-    logBuffer: string[]
-  ): Promise<Response> {
-    const gen = parseInt(request.headers.get("X-Preview-Generation") || "0", 10);
-    const targetRevId = request.headers.get("X-Target-Revision-ID") || "";
+  private async executeMutation(previewId: string, request: Request, sandbox: ContainerSandbox,
+    logs: string[], command: string): Promise<Response> {
+    const body = request.headers.get("Content-Type")?.includes("application/json") ||
+      command === "stop" || command === "restart"
+      ? await request.clone().json().catch(() => ({})) as { generation?: number } : {};
+    const gen = body.generation ?? Number(request.headers.get("X-Preview-Generation"));
+    if (!Number.isSafeInteger(gen) || gen < 1) throw new ValidationError("positive generation required");
+    const prior = this.fenceManager.getFence(previewId);
+    const revision = request.headers.get("X-Revision-ID") || request.headers.get("X-Target-Revision-ID") ||
+      (command === "restart" ? prior?.current_revision_id : "") || "";
+    if (command !== "stop" && !/^[a-zA-Z0-9_-]+$/.test(revision)) {
+      throw new ValidationError("valid revision required");
+    }
     const digest = request.headers.get("X-Snapshot-Digest") || "";
-
-    const fingerprint = computeFingerprint("sync", { revisionId: targetRevId, digest });
-    const signingSecret = this.env.PREVIEW_SIGNING_SECRET || this.env.BRIDGE_AUTH_TOKEN || "test-secret";
-    const initialToken = await createPreviewToken(previewId, signingSecret);
-
-    const evalResult = this.fenceManager.evaluateFence(
-      previewId,
-      gen,
-      "sync",
-      fingerprint,
-      initialToken
-    );
-
-    if (evalResult.action === "idempotent_replay") {
-      return this.formatSuccessResponse(evalResult.fence);
-    }
-    if (evalResult.action === "terminal_failed") {
-      return this.formatStoredErrorResponse(evalResult.fence);
-    }
-
+    const fingerprint = computeFingerprint(command, command === "stop" ? {} :
+      command === "restart" ? { revisionId: revision } : { revisionId: revision, digest });
+    const secret = this.env.PREVIEW_SIGNING_SECRET || this.env.BRIDGE_AUTH_TOKEN || "test-secret";
+    const token = await createPreviewToken(previewId, secret);
+    const evaluated = this.fenceManager.evaluateFence(previewId, gen, command, fingerprint, token);
+    if (evaluated.action === "idempotent_replay") return this.formatSuccessResponse(evaluated.fence);
+    if (evaluated.action === "terminal_failed") return this.formatStoredErrorResponse(evaluated.fence);
+    const current = () => this.fenceManager.assertCurrent(previewId, gen, fingerprint);
+    const previewUrl = evaluated.fence.url || `${new URL(request.url).origin}/p/${evaluated.fence.preview_token}`;
     try {
-      const tarBytes = new Uint8Array(await request.arrayBuffer());
-
-      // Materialize new revision in isolated directory
-      await this.containerManager.unpackRevision(sandboxDO, targetRevId, tarBytes);
-      await this.containerManager.validateLockfile(sandboxDO, targetRevId);
-      await this.containerManager.installDependencies(sandboxDO, targetRevId);
-
-      // Stop old dev process
-      if (evalResult.fence.dev_process_id) {
-        await this.containerManager.stopProcess(sandboxDO, evalResult.fence.dev_process_id);
+      if (command === "stop") {
+        await this.containerManager.stopProcess(sandbox, current().dev_process_id);
+        return this.formatSuccessResponse(this.fenceManager.markApplied(
+          previewId, gen, fingerprint, evaluated.fence.current_revision_id, null, previewUrl, "stopped"));
       }
-
-      // Launch new dev server in target revision directory
-      const { processId } = await this.containerManager.startDevServer(sandboxDO, targetRevId);
-      logBuffer.push(`[sandbox] synced to revision ${targetRevId} pid=${processId}`);
-
-      const updatedFence = this.fenceManager.markApplied(
-        previewId,
-        targetRevId,
-        processId,
-        evalResult.fence.url,
-        "ready"
-      );
-
-      return this.formatSuccessResponse(updatedFence);
-    } catch (err: any) {
-      const code = err.code || "SYNC_FAILED";
-      const msg = err.message || "failed to sync preview revision";
-      this.fenceManager.markFailed(previewId, code, msg);
-      throw err;
-    }
-  }
-
-  private async handleReset(
-    previewId: string,
-    request: Request,
-    sandboxDO: any,
-    logBuffer: string[]
-  ): Promise<Response> {
-    const gen = parseInt(request.headers.get("X-Preview-Generation") || "0", 10);
-    const targetRevId = request.headers.get("X-Target-Revision-ID") || "";
-    const digest = request.headers.get("X-Snapshot-Digest") || "";
-
-    const fingerprint = computeFingerprint("reset", { revisionId: targetRevId, digest });
-    const signingSecret = this.env.PREVIEW_SIGNING_SECRET || this.env.BRIDGE_AUTH_TOKEN || "test-secret";
-    const initialToken = await createPreviewToken(previewId, signingSecret);
-
-    const evalResult = this.fenceManager.evaluateFence(
-      previewId,
-      gen,
-      "reset",
-      fingerprint,
-      initialToken
-    );
-
-    if (evalResult.action === "idempotent_replay") {
-      return this.formatSuccessResponse(evalResult.fence);
-    }
-    if (evalResult.action === "terminal_failed") {
-      return this.formatStoredErrorResponse(evalResult.fence);
-    }
-
-    try {
-      // 1. Stop existing process
-      if (evalResult.fence.dev_process_id) {
-        await this.containerManager.stopProcess(sandboxDO, evalResult.fence.dev_process_id);
-      }
-
-      // 2. Wipe disposable local database state
-      await this.containerManager.wipeDisposableData(sandboxDO);
-
-      // 3. If new snapshot bytes are attached, unpack them; otherwise reuse target directory
-      const revisionToRun = targetRevId || evalResult.fence.current_revision_id || "";
-      if (request.body) {
-        const tarBytes = new Uint8Array(await request.arrayBuffer());
-        if (tarBytes.length > 0) {
-          await this.containerManager.unpackRevision(sandboxDO, revisionToRun, tarBytes);
-          await this.containerManager.validateLockfile(sandboxDO, revisionToRun);
-          await this.containerManager.installDependencies(sandboxDO, revisionToRun);
+      // Only a launch checkpoint from this command can be resumed. A previous
+      // generation's process must not turn restart/reset into a no-op.
+      const saved = evaluated.fence;
+      if (evaluated.action === "reconcile_and_finish" && saved.dev_process_revision_id === revision &&
+          saved.dev_process_id && saved.dev_process_generation === gen) {
+        const processId = saved.dev_process_id;
+        const proc = await sandbox.getProcess(processId);
+        current();
+        if (proc) {
+          await this.containerManager.waitForReady(proc);
+          return this.formatSuccessResponse(this.fenceManager.markApplied(
+            previewId, gen, fingerprint, revision, saved.dev_process_id, previewUrl));
         }
       }
-
-      // 4. Relaunch dev server
-      const { processId } = await this.containerManager.startDevServer(sandboxDO, revisionToRun);
-      logBuffer.push(`[sandbox] reset completed, wiped .data/, restarted dev server pid=${processId}`);
-
-      const updatedFence = this.fenceManager.markApplied(
-        previewId,
-        revisionToRun,
-        processId,
-        evalResult.fence.url,
-        "ready"
-      );
-
-      return this.formatSuccessResponse(updatedFence);
-    } catch (err: any) {
-      const code = err.code || "RESET_FAILED";
-      const msg = err.message || "failed to reset preview";
-      this.fenceManager.markFailed(previewId, code, msg);
-      throw err;
-    }
-  }
-
-  private async handleRestart(
-    previewId: string,
-    request: Request,
-    sandboxDO: any,
-    logBuffer: string[]
-  ): Promise<Response> {
-    const body = (await request.json().catch(() => ({}))) as any;
-    const gen = body.generation || parseInt(request.headers.get("X-Preview-Generation") || "0", 10);
-
-    const fence = this.fenceManager.getFence(previewId);
-    const activeRev = fence?.current_revision_id || "";
-    const fingerprint = computeFingerprint("restart", { revisionId: activeRev });
-    const signingSecret = this.env.PREVIEW_SIGNING_SECRET || this.env.BRIDGE_AUTH_TOKEN || "test-secret";
-    const initialToken = await createPreviewToken(previewId, signingSecret);
-
-    const evalResult = this.fenceManager.evaluateFence(
-      previewId,
-      gen,
-      "restart",
-      fingerprint,
-      initialToken
-    );
-
-    if (evalResult.action === "idempotent_replay") {
-      return this.formatSuccessResponse(evalResult.fence);
-    }
-    if (evalResult.action === "terminal_failed") {
-      return this.formatStoredErrorResponse(evalResult.fence);
-    }
-
-    try {
-      // Recycle process: stop existing process
-      if (evalResult.fence.dev_process_id) {
-        await this.containerManager.stopProcess(sandboxDO, evalResult.fence.dev_process_id);
+      if (command !== "restart" || request.headers.get("Content-Type") === "application/gzip") {
+        const archive = new Uint8Array(await request.arrayBuffer());
+        current();
+        await this.containerManager.unpackRevision(sandbox, revision, archive);
+        current();
+        await this.containerManager.validateLockfile(sandbox, revision);
+        current();
+        await this.containerManager.installDependencies(sandbox, revision);
+        current();
       }
-
-      // Relaunch strictly using current durable revision directory
-      const revToStart = evalResult.fence.current_revision_id;
-      if (!revToStart) {
-        throw new Error("cannot restart preview with no active revision");
+      // Stop the previous launch before replacing it.
+      const oldId = current().dev_process_id;
+      if (oldId) {
+        await this.containerManager.stopProcess(sandbox, oldId);
+        current();
+        this.fenceManager.updateDevProcess(previewId, gen, fingerprint, null, null);
       }
-
-      const { processId } = await this.containerManager.startDevServer(sandboxDO, revToStart);
-      logBuffer.push(`[sandbox] restarted dev process pid=${processId}`);
-
-      const updatedFence = this.fenceManager.markApplied(
-        previewId,
-        revToStart,
-        processId,
-        evalResult.fence.url,
-        "ready"
-      );
-
-      return this.formatSuccessResponse(updatedFence);
-    } catch (err: any) {
-      const code = err.code || "RESTART_FAILED";
-      const msg = err.message || "failed to restart preview";
-      this.fenceManager.markFailed(previewId, code, msg);
-      throw err;
-    }
-  }
-
-  private async handleStop(
-    previewId: string,
-    request: Request,
-    sandboxDO: any,
-    logBuffer: string[]
-  ): Promise<Response> {
-    const body = (await request.json().catch(() => ({}))) as any;
-    const gen = body.generation || parseInt(request.headers.get("X-Preview-Generation") || "0", 10);
-
-    const fingerprint = computeFingerprint("stop", {});
-    const signingSecret = this.env.PREVIEW_SIGNING_SECRET || this.env.BRIDGE_AUTH_TOKEN || "test-secret";
-    const initialToken = await createPreviewToken(previewId, signingSecret);
-
-    const evalResult = this.fenceManager.evaluateFence(
-      previewId,
-      gen,
-      "stop",
-      fingerprint,
-      initialToken
-    );
-
-    if (evalResult.action === "idempotent_replay") {
-      return this.formatSuccessResponse(evalResult.fence);
-    }
-    if (evalResult.action === "terminal_failed") {
-      return this.formatStoredErrorResponse(evalResult.fence);
-    }
-
-    try {
-      if (evalResult.fence.dev_process_id) {
-        await this.containerManager.stopProcess(sandboxDO, evalResult.fence.dev_process_id);
+      if (command === "reset") {
+        await this.containerManager.wipeDisposableData(sandbox);
+        current();
       }
-
-      logBuffer.push(`[sandbox] stopped preview compute for ${previewId}`);
-
-      const updatedFence = this.fenceManager.markApplied(
-        previewId,
-        evalResult.fence.current_revision_id,
-        null,
-        evalResult.fence.url,
-        "stopped"
-      );
-
-      return this.formatSuccessResponse(updatedFence);
-    } catch (err: any) {
-      const code = err.code || "STOP_FAILED";
-      const msg = err.message || "failed to stop preview";
-      this.fenceManager.markFailed(previewId, code, msg);
-      throw err;
+      const { processId } = await this.containerManager.startDevServer(sandbox, revision, (pid) => {
+        this.fenceManager.updateDevProcess(previewId, gen, fingerprint, pid, revision);
+      }, `/p/${evaluated.fence.preview_token}/`);
+      logs.push(`[sandbox] ${command} revision=${revision} pid=${processId}`);
+      if (logs.length > 200) logs.splice(0, logs.length - 200);
+      return this.formatSuccessResponse(this.fenceManager.markApplied(
+        previewId, gen, fingerprint, revision, processId, previewUrl));
+    } catch (err) {
+      current();
+      if (err instanceof ProcessExitedBeforeReadyError || err instanceof ProcessSpawnFailedError || err instanceof InvalidProcessCwdError || err instanceof ValidationError ||
+          (err instanceof ContainerExecutionError && err.code === "ARCHIVE_EXTRACTION_FAILED")) {
+        const code = err instanceof BridgeError ? err.code : "INVALID_PREVIEW_COMMAND";
+        this.fenceManager.markFailed(previewId, gen, fingerprint, code, err.message);
+        throw new BridgeError(422, code, err.message);
+      }
+      // Unknown SDK/transport failures can occur after a side effect. Keep the
+      // launch checkpoint for the next identical command to reconcile.
+      throw new BridgeError(503, "PREVIEW_NEEDS_RECONCILIATION", "preview execution interrupted; retry the same command");
     }
   }
 
   private async handleProxy(
     request: Request,
     url: URL,
-    sandboxDO: any
+    sandboxDO: ContainerSandbox & Pick<Sandbox, "containerFetch">
   ): Promise<Response> {
     // Path: /p/:token/*
     const segments = url.pathname.slice(3).split("/");
@@ -484,7 +264,7 @@ export class RequestRouter {
     return await this.proxyHandler.handleProxyRequest(sandboxDO, fence, request, subpath);
   }
 
-  private formatSuccessResponse(fence: any): Response {
+  private formatSuccessResponse(fence: FenceRecord): Response {
     const resp: BridgeRuntimeResponse = {
       preview_id: fence.preview_id,
       status: fence.status,
@@ -501,7 +281,7 @@ export class RequestRouter {
     });
   }
 
-  private formatStoredErrorResponse(fence: any): Response {
+  private formatStoredErrorResponse(fence: FenceRecord): Response {
     const errResp: BridgeErrorResponse = {
       error: "terminal_failure",
       code: fence.error_code || "RUNTIME_ERROR",

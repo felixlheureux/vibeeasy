@@ -10,6 +10,7 @@ import (
 	"io"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,9 +25,9 @@ type RevisionSnapshot struct {
 }
 
 // CreateRevisionSnapshot packs files into a reproducible, deterministic tar.gz archive.
-func CreateRevisionSnapshot(revisionID uuid.UUID, files map[string][]byte) (*RevisionSnapshot, error) {
+func CreateRevisionSnapshot(revisionID uuid.UUID, files map[string][]byte, modes ...map[string]string) (*RevisionSnapshot, error) {
 	var buf bytes.Buffer
-	digest, err := WriteRevisionArchive(&buf, files)
+	digest, err := WriteRevisionArchive(&buf, files, modes...)
 	if err != nil {
 		return nil, fmt.Errorf("write revision archive: %w", err)
 	}
@@ -40,7 +41,7 @@ func CreateRevisionSnapshot(revisionID uuid.UUID, files map[string][]byte) (*Rev
 
 // WriteRevisionArchive writes a deterministic, sorted tar.gz archive of the files to w,
 // returning the hex-encoded SHA-256 digest of the compressed stream.
-func WriteRevisionArchive(w io.Writer, files map[string][]byte) (string, error) {
+func WriteRevisionArchive(w io.Writer, files map[string][]byte, modes ...map[string]string) (string, error) {
 	hasher := sha256.New()
 	multiWriter := io.MultiWriter(w, hasher)
 
@@ -72,10 +73,12 @@ func WriteRevisionArchive(w io.Writer, files map[string][]byte) (string, error) 
 			content = []byte{}
 		}
 
-		// Standard mode: 0755 for scripts or bin, 0644 for regular files
 		mode := int64(0644)
-		if strings.HasSuffix(p, ".sh") || strings.HasPrefix(p, "bin/") || strings.HasPrefix(p, "scripts/") {
-			mode = 0755
+		if len(modes) > 0 && modes[0][p] != "" {
+			mode, err = strconv.ParseInt(modes[0][p], 8, 64)
+			if err != nil || (mode != 0644 && mode != 0755) {
+				return "", fmt.Errorf("invalid source mode for %s", p)
+			}
 		}
 
 		hdr := &tar.Header{
