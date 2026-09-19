@@ -2,7 +2,10 @@
 function base64UrlEncode(bytes: Uint8Array): string {
   let binary = "";
   for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
+    const b = bytes[i];
+    if (b !== undefined) {
+      binary += String.fromCharCode(b);
+    }
   }
   return btoa(binary)
     .replace(/\+/g, "-")
@@ -39,12 +42,12 @@ async function getHmacKey(secret: string): Promise<CryptoKey> {
 }
 
 /**
- * Creates a self-routing, cryptographically signed preview token.
- * Token structure: base64url(previewId).nonce.base64url(hmac)
+ * Creates a self-routing, cryptographically signed workspace access token.
+ * Token structure: base64url(workspaceId).nonce.base64url(hmac)
  */
-export async function createPreviewToken(previewId: string, secret: string): Promise<string> {
+export async function createWorkspaceToken(workspaceId: string, secret: string): Promise<string> {
   const enc = new TextEncoder();
-  const idBytes = enc.encode(previewId);
+  const idBytes = enc.encode(workspaceId);
   const b64Id = base64UrlEncode(idBytes);
 
   // Generate 8-byte random nonce (16 hex chars)
@@ -54,7 +57,7 @@ export async function createPreviewToken(previewId: string, secret: string): Pro
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 
-  const payload = enc.encode(`${previewId}:${nonce}`);
+  const payload = enc.encode(`${workspaceId}:${nonce}`);
   const key = await getHmacKey(secret);
   const sigBuffer = await crypto.subtle.sign("HMAC", key, payload);
   const b64Sig = base64UrlEncode(new Uint8Array(sigBuffer));
@@ -63,30 +66,33 @@ export async function createPreviewToken(previewId: string, secret: string): Pro
 }
 
 /**
- * Verifies a self-routing token's HMAC signature and recovers the target previewId.
+ * Verifies a self-routing token's HMAC signature and recovers the target workspaceId.
  * Returns null if the signature is invalid or tampered with.
  */
-export async function verifyAndExtractPreviewId(token: string, secret: string): Promise<string | null> {
+export async function verifyAndExtractWorkspaceId(token: string, secret: string): Promise<string | null> {
   if (!token || !secret) return null;
 
   const parts = token.split(".");
   if (parts.length !== 3) return null;
 
-  const [b64Id, nonce, b64Sig] = parts;
+  const b64Id = parts[0];
+  const nonce = parts[1];
+  const b64Sig = parts[2];
+  if (!b64Id || !nonce || !b64Sig) return null;
+
   const idBytes = base64UrlDecode(b64Id);
   if (!idBytes) return null;
 
-  const previewId = new TextDecoder().decode(idBytes);
+  const workspaceId = new TextDecoder().decode(idBytes);
   const sigBytes = base64UrlDecode(b64Sig);
   if (!sigBytes) return null;
 
   const enc = new TextEncoder();
-  const payload = enc.encode(`${previewId}:${nonce}`);
+  const payload = enc.encode(`${workspaceId}:${nonce}`);
   const key = await getHmacKey(secret);
   const expectedSigBuffer = await crypto.subtle.sign("HMAC", key, payload);
   const expectedSigBytes = new Uint8Array(expectedSigBuffer);
 
-  // Reject unexpected lengths upfront before timingSafeEqual
   if (sigBytes.length !== expectedSigBytes.length) {
     return null;
   }
@@ -94,5 +100,5 @@ export async function verifyAndExtractPreviewId(token: string, secret: string): 
   const isValid = crypto.subtle.timingSafeEqual(sigBytes, expectedSigBytes);
   if (!isValid) return null;
 
-  return previewId;
+  return workspaceId;
 }

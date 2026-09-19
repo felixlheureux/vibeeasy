@@ -1,28 +1,54 @@
 import { it, expect } from "vitest";
-import { PreviewProxyHandler } from "../../src/proxy.js";
-import type { FenceRecord } from "../../src/types.js";
+import { SandboxProxyHandler } from "../../src/sandbox/proxy.js";
+import type { WorkspaceStatusResult } from "../../src/sandbox/workspace.js";
 
-it("forwards Vite base paths and rooted API requests through containerFetch", async () => {
-  const fence = { status: "ready" } as FenceRecord;
+it("forwards requests through sandbox fetch to port 5173", async () => {
+  const state: WorkspaceStatusResult = {
+    status: "ready",
+    branch: "vibeeasy/dev",
+    dev_process_port: 5173,
+  };
   const seen: Request[] = [];
   const sandbox = {
-    containerFetch: async (request: Request | string | URL, port?: number | RequestInit) => {
-      expect(port).toBe(5173);
+    fetch: async (request: Request) => {
       expect(request).toBeInstanceOf(Request);
-      seen.push(request as Request);
-      return new Response("upstream");
+      expect(request.headers.get("x-sandbox-preview-port")).toBe("5173");
+      expect(request.headers.get("x-sandbox-preview-proxy")).toBe("1");
+      seen.push(request);
+      return new Response("upstream ok");
     },
   };
-  const proxy = new PreviewProxyHandler();
-  await proxy.handleProxyRequest(sandbox, fence,
-    new Request("https://bridge/p/token/@vite/client?x=1"), "/@vite/client");
-  expect(new URL(seen[0].url).pathname).toBe("/p/token/@vite/client");
-  expect(new URL(seen[0].url).search).toBe("?x=1");
-  await proxy.handleProxyRequest(sandbox, fence,
-    new Request("https://bridge/p/token/api/notes", {method:"POST", body:'{"title":"note"}'}), "/api/notes");
-  expect(new URL(seen[1].url).pathname).toBe("/api/notes");
-  expect(await seen[1].text()).toBe('{"title":"note"}');
-  await proxy.handleProxyRequest(sandbox, fence,
-    new Request("https://bridge/p/token/health"), "/health");
-  expect(new URL(seen[2].url).pathname).toBe("/health");
+  const proxy = new SandboxProxyHandler();
+  const res = await proxy.handleProxyRequest(
+    sandbox,
+    state,
+    new Request("https://bridge/s/token/@vite/client?x=1"),
+    "/@vite/client?x=1",
+    5173
+  );
+
+  expect(res.status).toBe(200);
+  expect(await res.text()).toBe("upstream ok");
+  expect(new URL(seen[0]!.url).pathname).toBe("/@vite/client");
+  expect(new URL(seen[0]!.url).search).toBe("?x=1");
+});
+
+it("returns 503 if workspace is not ready", async () => {
+  const state: WorkspaceStatusResult = {
+    status: "cold",
+    branch: "vibeeasy/dev",
+  };
+  const sandbox = {
+    fetch: async () => new Response("ok"),
+  };
+  const proxy = new SandboxProxyHandler();
+  const res = await proxy.handleProxyRequest(
+    sandbox,
+    state,
+    new Request("https://bridge/s/token/"),
+    "/",
+    5173
+  );
+
+  expect(res.status).toBe(503);
 });
