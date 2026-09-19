@@ -20,6 +20,14 @@ const (
 	PhaseComplete         = "complete"
 )
 
+// Canonical operation outbox topics and events
+const (
+	TopicOperation   = "operation"
+	EventTypeCreated = "operation.created"
+
+	TypeDeploySandbox = "deploy_sandbox"
+)
+
 // Standard status values for operations and steps
 const (
 	StatusPending   = "pending"

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/uptrace/bun"
+	"github.com/vibeeasy/platform/internal/operations"
 	"github.com/vibeeasy/platform/internal/platform/logging"
 	"github.com/vibeeasy/platform/internal/platform/queue"
 )
@@ -43,7 +44,7 @@ func (c *Consumer) RegisterHandler(opType string, handler WorkflowHandler) {
 // Start runs the consumer loop for operation events until ctx is canceled.
 func (c *Consumer) Start(ctx context.Context) error {
 	c.logger.Info("starting operation queue consumer loop")
-	return c.q.Consume(ctx, "operation.created", func(msgCtx context.Context, msg queue.Message) error {
+	return c.q.Consume(ctx, operations.EventTypeCreated, func(msgCtx context.Context, msg queue.Message) error {
 		return c.processMessage(msgCtx, msg)
 	})
 }

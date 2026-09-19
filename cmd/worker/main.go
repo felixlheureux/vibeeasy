@@ -57,7 +57,7 @@ func main() {
 	services := bootstrap.NewServices(db, storage, nil)
 	devQueue := queue.NewDevQueue(db, "worker-main")
 
-	engine, _ := bootstrap.NewWorkerEngine(bootstrap.WorkerConfig{
+	engine, _, _ := bootstrap.NewWorkerEngine(bootstrap.WorkerConfig{
 		DB:         db,
 		Queue:      devQueue,
 		Services:   services,

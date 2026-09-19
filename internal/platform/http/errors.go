@@ -132,7 +132,8 @@ func mapAppError(code apperror.Code) (int, string, []string) {
 		apperror.CodeSecretNotFound,
 		apperror.CodeDomainNotFound,
 		apperror.CodeSourceWorkspaceNotFound,
-		apperror.CodeSourceRevisionNotFound:
+		apperror.CodeSourceRevisionNotFound,
+		apperror.CodePreviewNotFound:
 		return http.StatusNotFound, "not_found_error", nextActions
 
 	// 409 Conflict
@@ -142,7 +143,8 @@ func mapAppError(code apperror.Code) (int, string, []string) {
 		apperror.CodeWorkspaceSlugAlreadyExists,
 		apperror.CodeAppSlugAlreadyExists,
 		apperror.CodeEnvironmentAlreadyExists,
-		apperror.CodeSourceRevisionConflict:
+		apperror.CodeSourceRevisionConflict,
+		apperror.CodePreviewConflict:
 		return http.StatusConflict, "conflict_error", nextActions
 
 	// 422 Unprocessable Entity

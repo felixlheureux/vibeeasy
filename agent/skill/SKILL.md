@@ -34,13 +34,19 @@ VibeEasy exposes machine-operable primitives via MCP stdio tools.
 | `source.apply_changes` | Atomically apply a multi-file changeset to create a new immutable revision without executing compute or preview | `app_id` (required), `idempotency_key` (required), `message` (required), `operations` (required), `base_revision_id` (optional) |
 | `source.diff` | Calculate structural diff between two immutable revisions | `app_id` (required), `to_revision_id` (required), `from_revision_id` (optional) |
 | `source.history` | Retrieve revision history for an application source workspace | `app_id` (required), `limit` (optional) |
+| `preview.start` | Start or resume an ephemeral preview session for an application at an explicitly selected source revision | `app_id` (required), `revision_id` (required), `idempotency_key` (required) |
+| `preview.inspect` | Inspect the live status, targeted revision, and URL of a preview session | `preview_id` (required) |
+| `preview.set_revision` | Explicitly targets an immutable source revision on a preview session | `preview_id` (required), `revision_id` (required), `idempotency_key` (required) |
+| `preview.reset` | Reset disposable preview state, clear local bindings, and reapply migrations for the targeted revision | `preview_id` (required), `idempotency_key` (required) |
+| `preview.restart` | Recycle active preview compute while preserving state and targeted revision | `preview_id` (required), `idempotency_key` (required) |
+| `preview.stop` | Stop and release active compute resources for a preview session | `preview_id` (required), `idempotency_key` (required) |
 | `artifacts.upload` | Uploads, validates, and stores a content-addressed application artifact bundle | `app_id` (required), `idempotency_key` (required), `archive_base64` or `file_path` |
 | `sandbox.deploy` | Triggers an asynchronous sandbox deployment of an artifact bundle | `environment_id` (required), `artifact_id` (required), `idempotency_key` (required) |
 | `operations.get` | Inspects the active phase, execution status, and step checkpoints of an operation | `operation_id` (required, prefixed `op_...`) |
 | `logs.search` | Queries scoped runtime execution logs emitted by deployed applications | `app_id` (required), `environment_id` (optional), `level` (optional), `query` (optional), `limit` (optional) |
 
 ### Invariant: Idempotency Keys on Mutations
-All mutating actions (e.g. `sandbox.deploy`, `apps.create`, `artifacts.upload`) strictly require a unique `idempotency_key` (e.g. `idem-deploy-<uuid>`):
+All mutating actions (e.g. `sandbox.deploy`, `apps.create`, `artifacts.upload`, `preview.start`, `preview.set_revision`, `preview.reset`, `preview.restart`, `preview.stop`) strictly require a unique `idempotency_key` (e.g. `idem-deploy-<uuid>`):
 - Replaying the same key with identical parameters returns the existing operation without re-executing.
 - If a deployment is already in progress, the matching idempotency key resolves to the original operation rather than returning an `ENVIRONMENT_BUSY` conflict.
 

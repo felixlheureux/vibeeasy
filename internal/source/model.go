@@ -9,6 +9,12 @@ import (
 	"github.com/vibeeasy/platform/internal/platform/id"
 )
 
+// Canonical source outbox topics and events
+const (
+	TopicSourceRevision      = "source_revision"
+	EventTypeRevisionCreated = "source.revision_created"
+)
+
 // SourceWorkspace represents an app's editable source workspace.
 type SourceWorkspace struct {
 	bun.BaseModel `bun:"table:source_workspaces,alias:sw"`

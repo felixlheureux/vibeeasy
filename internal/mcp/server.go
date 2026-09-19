@@ -10,21 +10,23 @@ import (
 	"github.com/vibeeasy/platform/internal/deployments"
 	"github.com/vibeeasy/platform/internal/operations"
 	"github.com/vibeeasy/platform/internal/platform/identity"
+	"github.com/vibeeasy/platform/internal/previews"
 	"github.com/vibeeasy/platform/internal/providers/cloudflare"
 	"github.com/vibeeasy/platform/internal/source"
 )
 
 // Server coordinates MCP tools and connects to domain services.
 type Server struct {
-	mcpServer *mcp.Server
-	db        *bun.DB
-	appsSvc   *apps.Service
-	sourceSvc *source.Service
-	artSvc    *artifacts.Service
-	depSvc    *deployments.Service
-	opsSvc    *operations.Service
-	cfClient  cloudflare.Client
-	actor     identity.Actor
+	mcpServer   *mcp.Server
+	db          *bun.DB
+	appsSvc     *apps.Service
+	sourceSvc   *source.Service
+	artSvc      *artifacts.Service
+	depSvc      *deployments.Service
+	opsSvc      *operations.Service
+	previewsSvc *previews.Service
+	cfClient    cloudflare.Client
+	actor       identity.Actor
 }
 
 // Config holds dependencies and actor identity for the MCP server.
@@ -35,6 +37,7 @@ type Config struct {
 	Artifacts   *artifacts.Service
 	Deployments *deployments.Service
 	Operations  *operations.Service
+	Previews    *previews.Service
 	Cloudflare  cloudflare.Client
 	Actor       *identity.Actor
 }
@@ -61,19 +64,21 @@ func NewServer(cfg Config) *Server {
 	}
 
 	s := &Server{
-		mcpServer: mcpSrv,
-		db:        cfg.DB,
-		appsSvc:   cfg.Apps,
-		sourceSvc: cfg.Source,
-		artSvc:    cfg.Artifacts,
-		depSvc:    cfg.Deployments,
-		opsSvc:    cfg.Operations,
-		cfClient:  cfg.Cloudflare,
-		actor:     actor,
+		mcpServer:   mcpSrv,
+		db:          cfg.DB,
+		appsSvc:     cfg.Apps,
+		sourceSvc:   cfg.Source,
+		artSvc:      cfg.Artifacts,
+		depSvc:      cfg.Deployments,
+		opsSvc:      cfg.Operations,
+		previewsSvc: cfg.Previews,
+		cfClient:    cfg.Cloudflare,
+		actor:       actor,
 	}
 
 	s.registerAppTools()
 	s.registerSourceTools()
+	s.registerPreviewTools()
 	s.registerArtifactTools()
 	s.registerDeployTools()
 	s.registerOperationTools()

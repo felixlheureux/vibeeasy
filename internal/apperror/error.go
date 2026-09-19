@@ -95,6 +95,8 @@ func NotFound(resource string, id string) *Error {
 		code = CodeSourceWorkspaceNotFound
 	case "source_revision":
 		code = CodeSourceRevisionNotFound
+	case "preview":
+		code = CodePreviewNotFound
 	default:
 		code = Code("RESOURCE_NOT_FOUND")
 	}
@@ -126,6 +128,10 @@ func NextActions(code Code) []string {
 		return []string{"source.history", "source.read", "source.diff"}
 	case CodeSourceWorkspaceNotFound, CodeSourceRevisionNotFound:
 		return []string{"source.history"}
+	case CodePreviewNotFound:
+		return []string{"preview.start"}
+	case CodePreviewConflict:
+		return []string{"preview.inspect", "preview.set_revision"}
 	default:
 		return nil
 	}

@@ -17,8 +17,6 @@ import (
 	"github.com/vibeeasy/platform/internal/platform/id"
 	"github.com/vibeeasy/platform/internal/platform/identity"
 	"github.com/vibeeasy/platform/internal/platform/idempotency"
-	"github.com/vibeeasy/platform/internal/platform/logging"
-	"github.com/vibeeasy/platform/internal/platform/outbox"
 )
 
 // DeploySandboxCommand contains parameters to initiate a sandbox deployment.
@@ -237,26 +235,11 @@ func (s *Service) DeploySandbox(
 			}
 
 			// Write transactional outbox event
-			reqID := logging.RequestIDFromContext(ctx)
-			headers := map[string]string{}
-			if reqID != "" {
-				headers["request_id"] = reqID
-			}
-
-			err = outbox.Enqueue(
-				ctx,
-				tx,
-				"operation",
-				opID,
-				"operation.created",
-				map[string]any{
-					"operation_id":  opID.String(),
-					"deployment_id": depID.String(),
-					"type":          "deploy_sandbox",
-					"request_id":    reqID,
-				},
-				headers,
-			)
+			err = EnqueueOperationEvent(ctx, tx, OperationEventPayload{
+				OperationID:  opID,
+				DeploymentID: depID,
+				Type:         operations.TypeDeploySandbox,
+			})
 			if err != nil {
 				return resZero, err
 			}

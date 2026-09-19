@@ -111,6 +111,26 @@ func (c *TestClient) PostJSON(t *testing.T, path string, payload any, headers ..
 	return c.do(t, http.MethodPost, path, bodyReader, h)
 }
 
+// PutJSON performs an authenticated PUT request with JSON-encoded payload.
+func (c *TestClient) PutJSON(t *testing.T, path string, payload any, headers ...map[string]string) *TestResponse {
+	t.Helper()
+	var bodyReader io.Reader
+	if payload != nil {
+		data, err := json.Marshal(payload)
+		if err != nil {
+			t.Fatalf("failed to marshal JSON request payload: %v", err)
+		}
+		bodyReader = bytes.NewReader(data)
+	}
+	h := map[string]string{"Content-Type": "application/json"}
+	if len(headers) > 0 {
+		for k, v := range headers[0] {
+			h[k] = v
+		}
+	}
+	return c.do(t, http.MethodPut, path, bodyReader, h)
+}
+
 // Delete performs an authenticated DELETE request.
 func (c *TestClient) Delete(t *testing.T, path string, headers ...map[string]string) *TestResponse {
 	t.Helper()

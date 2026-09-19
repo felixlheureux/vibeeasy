@@ -714,3 +714,46 @@ func isBinary(data []byte) bool {
 	}
 	return bytes.IndexByte(data[:checkLen], 0) != -1
 }
+
+// ReadRevisionFiles loads all files for a given revision and returns a map of clean path -> file content.
+func (s *Service) ReadRevisionFiles(ctx context.Context, appID uuid.UUID, revID uuid.UUID) (map[string][]byte, error) {
+	ws, err := s.store.GetWorkspaceByAppID(ctx, appID)
+	if err != nil {
+		return nil, err
+	}
+
+	manifest, err := s.loadManifest(ctx, ws.WorkspaceID, revID)
+	if err != nil {
+		return nil, err
+	}
+
+	files := make(map[string][]byte, len(manifest.Files))
+	for filePath, fileInfo := range manifest.Files {
+		blobBytes, err := s.storage.GetBlob(ctx, ws.WorkspaceID, fileInfo.Blob)
+		if err != nil {
+			return nil, fmt.Errorf("read blob %s for %s: %w", fileInfo.Blob, filePath, err)
+		}
+		files[filePath] = blobBytes
+	}
+
+	return files, nil
+}
+
+// ValidateRevisionBelongsToApp verifies that revID exists and belongs to app's source workspace.
+func (s *Service) ValidateRevisionBelongsToApp(ctx context.Context, appID uuid.UUID, revID uuid.UUID) (*SourceRevision, *SourceWorkspace, error) {
+	ws, err := s.store.GetWorkspaceByAppID(ctx, appID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	rev, err := s.store.GetRevision(ctx, revID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if rev.SourceWorkspaceID != ws.ID {
+		return nil, nil, apperror.New(apperror.CodeValidationFailed, "revision does not belong to this application's source workspace")
+	}
+
+	return rev, ws, nil
+}

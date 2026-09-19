@@ -23,6 +23,7 @@ import (
 	"github.com/vibeeasy/platform/internal/platform/database"
 	"github.com/vibeeasy/platform/internal/platform/identity"
 	"github.com/vibeeasy/platform/internal/platform/queue"
+	"github.com/vibeeasy/platform/internal/previews"
 	"github.com/vibeeasy/platform/internal/providers/cloudflare"
 	"github.com/vibeeasy/platform/internal/source"
 	"github.com/vibeeasy/platform/internal/worker"
@@ -38,6 +39,8 @@ type App struct {
 	Artifacts       *artifacts.Service
 	Deployments     *deployments.Service
 	Operations      *operations.Service
+	Previews        *previews.Service
+	PreviewRuntime  *previews.FakeRuntime
 	Cloudflare      *cloudflare.FakeClient
 	Storage         artifacts.Storage
 	StorageDir      string
@@ -45,6 +48,7 @@ type App struct {
 	Queue           *queue.DevQueue
 	Worker          *worker.Engine
 	WorkflowEngine  *deployments.WorkflowEngine
+	PreviewWorkflowEngine *previews.WorkflowEngine
 	Clock           *clock.MockClock
 
 	workerCtx    context.Context
@@ -113,38 +117,43 @@ func NewApp(ctx context.Context, harness *PostgresHarness) (*App, error) {
 	ts := httptest.NewServer(srv.Echo)
 
 	probeClient := newMockProbeClient()
-	workerEngine, wfEngine := bootstrap.NewWorkerEngine(bootstrap.WorkerConfig{
-		DB:          db,
-		Queue:       devQueue,
-		Services:    services,
-		Cloudflare:  cfFake,
-		Storage:     storage,
-		ProbeClient: probeClient,
-		Logger:      logger,
+	prvFake := previews.NewFakeRuntime()
+	workerEngine, wfEngine, prvWfEngine := bootstrap.NewWorkerEngine(bootstrap.WorkerConfig{
+		DB:             db,
+		Queue:          devQueue,
+		Services:       services,
+		Cloudflare:     cfFake,
+		Storage:        storage,
+		PreviewRuntime: prvFake,
+		ProbeClient:    probeClient,
+		Logger:         logger,
 	})
 
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 
 	app := &App{
-		DB:               db,
-		DBURL:            dbURL,
-		Server:           ts,
-		Apps:             services.Apps,
-		Source:           services.Source,
-		Artifacts:        services.Artifacts,
-		Deployments:      services.Deployments,
-		Operations:       services.Operations,
-		Cloudflare:       cfFake,
-		Storage:          storage,
-		StorageDir:       storageDir,
-		SourceStorageDir: sourceStorageDir,
-		Queue:            devQueue,
-		Worker:           workerEngine,
-		WorkflowEngine:   wfEngine,
-		Clock:            clk,
-		workerCtx:        workerCtx,
-		workerCancel:     workerCancel,
-		dbCleanup:        dbCleanup,
+		DB:                    db,
+		DBURL:                 dbURL,
+		Server:                ts,
+		Apps:                  services.Apps,
+		Source:                services.Source,
+		Artifacts:             services.Artifacts,
+		Deployments:           services.Deployments,
+		Operations:            services.Operations,
+		Previews:              services.Previews,
+		PreviewRuntime:        prvFake,
+		Cloudflare:            cfFake,
+		Storage:               storage,
+		StorageDir:            storageDir,
+		SourceStorageDir:      sourceStorageDir,
+		Queue:                 devQueue,
+		Worker:                workerEngine,
+		WorkflowEngine:        wfEngine,
+		PreviewWorkflowEngine: prvWfEngine,
+		Clock:                 clk,
+		workerCtx:             workerCtx,
+		workerCancel:          workerCancel,
+		dbCleanup:             dbCleanup,
 	}
 
 	// Start background worker engine

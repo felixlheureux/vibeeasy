@@ -15,9 +15,11 @@ const (
 	CodeDomainNotFound         Code = "DOMAIN_NOT_FOUND"
 	CodeSourceWorkspaceNotFound Code = "SOURCE_WORKSPACE_NOT_FOUND"
 	CodeSourceRevisionNotFound  Code = "SOURCE_REVISION_NOT_FOUND"
+	CodePreviewNotFound         Code = "PREVIEW_NOT_FOUND"
 
 	// State and operational conflicts
 	CodeSourceRevisionConflict Code = "SOURCE_REVISION_CONFLICT"
+	CodePreviewConflict        Code = "PREVIEW_CONFLICT"
 	CodeEnvironmentBusy        Code = "ENVIRONMENT_BUSY"
 	CodeInvalidState           Code = "INVALID_STATE"
 	CodeArtifactNotReady       Code = "ARTIFACT_NOT_READY"

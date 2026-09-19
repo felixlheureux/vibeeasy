@@ -169,9 +169,9 @@ func (s *Store) CommitRevisionTx(ctx context.Context, rev *SourceRevision, prevH
 		err = outbox.Enqueue(
 			ctx,
 			tx,
-			"source_revision",
+			TopicSourceRevision,
 			rev.ID,
-			"source.revision_created",
+			EventTypeRevisionCreated,
 			map[string]any{
 				"revision_id":         id.Format(id.PrefixRevision, rev.ID),
 				"source_workspace_id": id.Format(id.PrefixSource, rev.SourceWorkspaceID),

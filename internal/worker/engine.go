@@ -153,9 +153,9 @@ func (e *Engine) startRecoveryLoop(ctx context.Context) error {
 					"lease_owner", op.LeaseOwner,
 				)
 				_ = database.RunInTx(ctx, e.db, func(ctx context.Context, tx bun.Tx) error {
-					return outbox.Enqueue(ctx, tx, "operation", op.ID, "operation.created", map[string]any{
+					return outbox.Enqueue(ctx, tx, operations.TopicOperation, op.ID, operations.EventTypeCreated, map[string]any{
 						"operation_id": op.ID.String(),
-						"type":         "deploy_sandbox",
+						"type":         op.Type,
 					}, nil)
 				})
 			}
