@@ -11,6 +11,7 @@ help:
 	@echo "  make setup            Validate prerequisites, init .env, install deps, start DB, run migrations"
 	@echo "  make build            Build all 4 binaries (api, worker, mcp, migrate)"
 	@echo "  make test             Run test suite with race detector"
+	@echo "  make test-cloud       Run Cloudflare provider & E2E suite (requires cloud config)"
 	@echo "  make check            Run linter (golangci-lint/go vet) and test suite"
 	@echo "  make db-start         Start PostgreSQL container in background"
 	@echo "  make db-stop          Stop PostgreSQL container"
@@ -54,6 +55,10 @@ build:
 test:
 	@echo "==> Running test suite..."
 	@go test -v -race ./...
+
+test-cloud:
+	@echo "==> Running real-cloud provider and E2E test suite..."
+	@VIBEEASY_CLOUD_TESTS=true go test -v -count=1 -timeout=15m ./tests/e2e/cloudflare/... ./tests/contract/... -run 'TestCloud|TestContract_Cloudflare|TestE2E_RealCloud'
 
 check:
 	@echo "==> Running static analysis..."

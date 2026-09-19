@@ -97,6 +97,7 @@ The implementation is broken down across explicit checkpoints as defined in Arch
 | **13** | [`13_testboard_acceptance_app.md`](./13_testboard_acceptance_app.md) | Checkpoint 1 & 2 | 71, 72 | 08, 09, 10, 11, 12 |
 | **14** | [`14_agent_skill_and_documentation.md`](./14_agent_skill_and_documentation.md) | Checkpoint 2 | 38, 67, 74, 75, 76 | 10, 11, 13 |
 | **15** | [`15_checkpoint3_and_later_features.md`](./15_checkpoint3_and_later_features.md) | Checkpoint 3+ | 19, 21, 72, 73 | 08, 09, 10, 14 |
+| **16** | [`16_milestone_3_real_sandbox_execution.md`](./16_milestone_3_real_sandbox_execution.md) | Milestone 3 | 14, 15, 110, 111, 112, 113, 130 | 08, 09, 13 |
 
 ---
 

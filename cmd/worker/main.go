@@ -15,6 +15,7 @@ import (
 	"github.com/vibeeasy/platform/internal/platform/database"
 	"github.com/vibeeasy/platform/internal/platform/logging"
 	"github.com/vibeeasy/platform/internal/platform/queue"
+	"github.com/vibeeasy/platform/internal/previews"
 	"github.com/vibeeasy/platform/internal/providers/cloudflare"
 )
 
@@ -54,15 +55,26 @@ func main() {
 		cfClient = cloudflare.NewFakeClient()
 	}
 
+	var prvRuntime previews.PreviewRuntime
+	if cfg.Cloudflare.PreviewRuntimeEnabled && cfg.Cloudflare.SandboxBridgeURL != "" {
+		bridgeClient := cloudflare.NewBridgeClient(cfg.Cloudflare.SandboxBridgeURL, cfg.Cloudflare.SandboxBridgeToken, nil)
+		prvRuntime = cloudflare.NewPreviewRuntime(bridgeClient, logger)
+		logger.Info("using real Cloudflare Sandbox preview runtime", "bridge_url", cfg.Cloudflare.SandboxBridgeURL)
+	} else {
+		prvRuntime = previews.NewFakeRuntime()
+		logger.Info("using in-memory FakeRuntime for preview execution")
+	}
+
 	services := bootstrap.NewServices(db, storage, nil)
 	devQueue := queue.NewDevQueue(db, "worker-main")
 
 	engine, _, _ := bootstrap.NewWorkerEngine(bootstrap.WorkerConfig{
-		DB:         db,
-		Queue:      devQueue,
-		Services:   services,
-		Cloudflare: cfClient,
-		Storage:    storage,
+		DB:             db,
+		Queue:          devQueue,
+		Services:       services,
+		Cloudflare:     cfClient,
+		Storage:        storage,
+		PreviewRuntime: prvRuntime,
 		ProbeClient: &http.Client{
 			Timeout: 5 * time.Second,
 		},

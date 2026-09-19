@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "vite",
     "build:client": "vite build",
     "build:server": "esbuild src/server/index.ts --bundle --format=esm --target=es2022 --platform=neutral --outfile=dist/worker/index.js",
     "build": "npm run build:client && npm run build:server"

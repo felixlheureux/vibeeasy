@@ -41,10 +41,13 @@ type LoggingConfig struct {
 
 // CloudflareConfig holds optional Cloudflare Workers for Platforms settings.
 type CloudflareConfig struct {
-	Enabled     bool   `env:"CLOUDFLARE_ENABLED" envDefault:"false"`
-	Environment string `env:"CF_ENV" envDefault:"development"`
-	AccountID   string `env:"CLOUDFLARE_ACCOUNT_ID"`
-	APIToken    string `env:"CLOUDFLARE_API_TOKEN"`
+	Enabled               bool   `env:"CLOUDFLARE_ENABLED" envDefault:"false"`
+	Environment           string `env:"CF_ENV" envDefault:"development"`
+	AccountID             string `env:"CLOUDFLARE_ACCOUNT_ID"`
+	APIToken              string `env:"CLOUDFLARE_API_TOKEN"`
+	SandboxBridgeURL      string `env:"CF_SANDBOX_BRIDGE_URL"`
+	SandboxBridgeToken    string `env:"CF_SANDBOX_BRIDGE_TOKEN"`
+	PreviewRuntimeEnabled bool   `env:"CF_PREVIEW_RUNTIME_ENABLED" envDefault:"false"`
 }
 
 // AWSConfig holds optional AWS SQS and S3 settings.
@@ -97,6 +100,11 @@ func (c *Config) Validate() error {
 		}
 		if strings.TrimSpace(c.Cloudflare.APIToken) == "" {
 			return fmt.Errorf("CLOUDFLARE_API_TOKEN is required when CLOUDFLARE_ENABLED is true")
+		}
+	}
+	if c.Cloudflare.PreviewRuntimeEnabled {
+		if strings.TrimSpace(c.Cloudflare.SandboxBridgeURL) == "" {
+			return fmt.Errorf("CF_SANDBOX_BRIDGE_URL is required when CF_PREVIEW_RUNTIME_ENABLED is true")
 		}
 	}
 

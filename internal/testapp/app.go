@@ -59,8 +59,26 @@ type App struct {
 	mu           sync.Mutex
 }
 
+// AppOption configures optional customizations during test app instantiation.
+type AppOption func(*appOptions)
+
+type appOptions struct {
+	previewRuntime previews.PreviewRuntime
+}
+
+// WithPreviewRuntime overrides the default FakeRuntime with a custom preview runtime implementation.
+func WithPreviewRuntime(rt previews.PreviewRuntime) AppOption {
+	return func(o *appOptions) {
+		o.previewRuntime = rt
+	}
+}
+
 // NewApp bootstraps a full, isolated VibeEasy application using a cloned test database.
-func NewApp(ctx context.Context, harness *PostgresHarness) (*App, error) {
+func NewApp(ctx context.Context, harness *PostgresHarness, opts ...AppOption) (*App, error) {
+	opt := &appOptions{}
+	for _, o := range opts {
+		o(opt)
+	}
 	// 1. Create isolated test database from template
 	db, dbURL, dbCleanup, err := harness.NewTestDatabase(ctx)
 	if err != nil {
@@ -117,14 +135,22 @@ func NewApp(ctx context.Context, harness *PostgresHarness) (*App, error) {
 	ts := httptest.NewServer(srv.Echo)
 
 	probeClient := newMockProbeClient()
-	prvFake := previews.NewFakeRuntime()
+	var prvFake *previews.FakeRuntime
+	prvRuntime := opt.previewRuntime
+	if prvRuntime == nil {
+		prvFake = previews.NewFakeRuntime()
+		prvRuntime = prvFake
+	} else if fake, ok := prvRuntime.(*previews.FakeRuntime); ok {
+		prvFake = fake
+	}
+
 	workerEngine, wfEngine, prvWfEngine := bootstrap.NewWorkerEngine(bootstrap.WorkerConfig{
 		DB:             db,
 		Queue:          devQueue,
 		Services:       services,
 		Cloudflare:     cfFake,
 		Storage:        storage,
-		PreviewRuntime: prvFake,
+		PreviewRuntime: prvRuntime,
 		ProbeClient:    probeClient,
 		Logger:         logger,
 	})
