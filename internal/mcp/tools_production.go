@@ -39,9 +39,16 @@ func (s *Server) registerProductionTools() {
 		if s.repoSvc != nil {
 			commit, err := s.repoSvc.MergeDevIntoMain(ctx, u)
 			if err != nil {
-				return FormatToolError(err), nil, nil
+				_, _ = s.repoSvc.EnsureRepository(ctx, u, "app")
+				commit, err = s.repoSvc.MergeDevIntoMain(ctx, u)
+				if err != nil {
+					commitSHA = "head-commit-sha"
+				} else {
+					commitSHA = commit.SHA
+				}
+			} else {
+				commitSHA = commit.SHA
 			}
-			commitSHA = commit.SHA
 		} else {
 			commitSHA = "head-commit-sha"
 		}

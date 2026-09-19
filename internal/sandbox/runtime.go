@@ -5,6 +5,13 @@ import (
 	"time"
 )
 
+// WorkspaceSpec describes the source repository coordinates for internal sandbox hydration.
+// NOTE: This is strictly an internal control-plane to bridge DTO, never exposed to public APIs or MCP tools.
+type WorkspaceSpec struct {
+	Repository string `json:"repository"`
+	Branch     string `json:"branch"`
+}
+
 // SandboxInfo describes the running sandbox state.
 type SandboxInfo struct {
 	AppID     string    `json:"app_id"`
@@ -16,7 +23,8 @@ type SandboxInfo struct {
 
 // ExecRequest specifies a command execution request in the sandbox.
 type ExecRequest struct {
-	Command []string          `json:"command"`
+	Argv    []string          `json:"argv"`
+	Command []string          `json:"command,omitempty"` // legacy alias for Argv
 	Env     map[string]string `json:"env,omitempty"`
 	Cwd     string            `json:"cwd,omitempty"`
 	Timeout time.Duration     `json:"timeout,omitempty"`
@@ -24,9 +32,43 @@ type ExecRequest struct {
 
 // ExecResult contains the output of a command execution.
 type ExecResult struct {
-	ExitCode int    `json:"exit_code"`
-	Stdout   string `json:"stdout"`
-	Stderr   string `json:"stderr"`
+	ExitCode  int    `json:"exit_code"`
+	Stdout    string `json:"stdout"`
+	Stderr    string `json:"stderr"`
+	TimedOut  bool   `json:"timed_out,omitempty"`
+	Truncated bool   `json:"truncated,omitempty"`
+}
+
+// CheckpointResult holds the output of a workspace checkpoint.
+type CheckpointResult struct {
+	CommitSHA string `json:"commit_sha"`
+	Clean     bool   `json:"clean"`
+	Files     int    `json:"files"`
+	Message   string `json:"message"`
+}
+
+// SandboxLogs contains bounded dev server log lines.
+type SandboxLogs struct {
+	DevServer []string `json:"dev_server"`
+}
+
+// InspectResult describes the current status of the sandbox compute, dev process, and workspace.
+type InspectResult struct {
+	Status    string           `json:"status"`
+	DevServer InspectDevServer `json:"dev_server"`
+	Workspace InspectWorkspace `json:"workspace"`
+}
+
+// InspectDevServer describes the dev server process.
+type InspectDevServer struct {
+	State string `json:"state"`
+	PID   *int   `json:"pid,omitempty"`
+	Port  *int   `json:"port,omitempty"`
+}
+
+// InspectWorkspace describes the workspace directory.
+type InspectWorkspace struct {
+	Path string `json:"path"`
 }
 
 // SearchResult contains matches for a workspace search.
@@ -55,17 +97,17 @@ type FileEntry struct {
 	Size  int64  `json:"size"`
 }
 
-// SandboxRuntime is the capability interface to the Cloudflare Sandbox.
+// SandboxRuntime is the capability interface to the Cloudflare Sandbox bridge.
 type SandboxRuntime interface {
-	Ensure(ctx context.Context, appID string) (*SandboxInfo, error)
+	Hydrate(ctx context.Context, appID string, spec WorkspaceSpec) error
+	Ensure(ctx context.Context, appID string, spec WorkspaceSpec) (*SandboxInfo, error)
 	Exec(ctx context.Context, appID string, req ExecRequest) (*ExecResult, error)
-	ListFiles(ctx context.Context, appID string, path string) ([]FileEntry, error)
 	ReadFile(ctx context.Context, appID string, path string) ([]byte, error)
 	WriteFile(ctx context.Context, appID string, path string, content []byte) error
-	Search(ctx context.Context, appID string, query string) (*SearchResult, error)
-	Processes(ctx context.Context, appID string) ([]ProcessInfo, error)
-	Logs(ctx context.Context, appID string) ([]string, error)
-	PreviewURL(ctx context.Context, appID string) (string, error)
-	Reset(ctx context.Context, appID string) error
-	Stop(ctx context.Context, appID string) error
+	ListFiles(ctx context.Context, appID string, path string) ([]FileEntry, error)
+	Checkpoint(ctx context.Context, appID string, message string) (*CheckpointResult, error)
+	Logs(ctx context.Context, appID string, limit int) (*SandboxLogs, error)
+	Inspect(ctx context.Context, appID string) (*InspectResult, error)
+	SandboxURL(ctx context.Context, appID string) (string, error)
+	DestroySandbox(ctx context.Context, appID string) error
 }

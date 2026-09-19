@@ -115,9 +115,27 @@ func (s *Service) DeploySandbox(
 	}
 
 	// 3. Verify artifact readiness and ownership
-	art, err := s.artifactsStore.Get(ctx, actor, cmd.ArtifactID)
-	if err != nil {
-		return zero, err
+	var art *artifacts.Artifact
+	if cmd.ArtifactID == uuid.Nil {
+		arts, err := s.artifactsStore.ListByApp(ctx, actor, app.ID)
+		if err != nil {
+			return zero, err
+		}
+		for i := range arts {
+			if arts[i].Status == artifacts.StatusReady {
+				art = &arts[i]
+				cmd.ArtifactID = art.ID
+				break
+			}
+		}
+		if art == nil {
+			return zero, apperror.New(apperror.CodeArtifactNotFound, "no ready artifacts found for deployment")
+		}
+	} else {
+		art, err = s.artifactsStore.Get(ctx, actor, cmd.ArtifactID)
+		if err != nil {
+			return zero, err
+		}
 	}
 	if art.Status != artifacts.StatusReady {
 		return zero, apperror.New(apperror.CodeArtifactNotReady, "artifact is not ready for deployment")

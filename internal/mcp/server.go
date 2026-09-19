@@ -63,17 +63,12 @@ func NewServer(cfg Config) *Server {
 		actor = *cfg.Actor
 	}
 
-	sbSvc := cfg.Sandbox
-	if sbSvc == nil {
-		sbSvc = sandbox.NewService(nil)
-	}
-
 	s := &Server{
 		mcpServer: mcpSrv,
 		db:        cfg.DB,
 		appsSvc:   cfg.Apps,
 		repoSvc:   cfg.Repositories,
-		sbSvc:     sbSvc,
+		sbSvc:     cfg.Sandbox,
 		artSvc:    cfg.Artifacts,
 		depSvc:    cfg.Deployments,
 		opsSvc:    cfg.Operations,

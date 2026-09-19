@@ -14,6 +14,7 @@ type FakeRuntime struct {
 	sandboxes map[string]*SandboxInfo
 	files     map[string]map[string][]byte // appID -> path -> content
 	logs      map[string][]string
+	specs     map[string]WorkspaceSpec
 }
 
 // NewFakeRuntime constructs a new in-memory FakeRuntime.
@@ -22,19 +23,36 @@ func NewFakeRuntime() *FakeRuntime {
 		sandboxes: make(map[string]*SandboxInfo),
 		files:     make(map[string]map[string][]byte),
 		logs:      make(map[string][]string),
+		specs:     make(map[string]WorkspaceSpec),
 	}
 }
 
-func (f *FakeRuntime) Ensure(ctx context.Context, appID string) (*SandboxInfo, error) {
+func (f *FakeRuntime) Hydrate(ctx context.Context, appID string, spec WorkspaceSpec) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
+	f.specs[appID] = spec
+	if _, exists := f.files[appID]; !exists {
+		f.files[appID] = make(map[string][]byte)
+	}
+	return nil
+}
+
+func (f *FakeRuntime) Ensure(ctx context.Context, appID string, spec WorkspaceSpec) (*SandboxInfo, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.specs[appID] = spec
 	sb, ok := f.sandboxes[appID]
 	if !ok {
+		branch := spec.Branch
+		if branch == "" {
+			branch = "vibeeasy/dev"
+		}
 		sb = &SandboxInfo{
 			AppID:     appID,
 			Status:    "ready",
-			Branch:    "vibeeasy/dev",
+			Branch:    branch,
 			URL:       fmt.Sprintf("https://%s.sandbox.vibeeasy.dev", appID),
 			CreatedAt: time.Now(),
 		}
@@ -50,15 +68,37 @@ func (f *FakeRuntime) Exec(ctx context.Context, appID string, req ExecRequest) (
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	cmdStr := strings.Join(req.Command, " ")
+	argv := req.Argv
+	if len(argv) == 0 {
+		argv = req.Command
+	}
+
+	cmdStr := strings.Join(argv, " ")
 	f.logs[appID] = append(f.logs[appID], "$ "+cmdStr)
 
-	// Simulated checkpoint command
-	if len(req.Command) >= 2 && req.Command[0] == "git" && req.Command[1] == "commit" {
-		return &ExecResult{
-			ExitCode: 0,
-			Stdout:   "[vibeeasy/dev c0ffee1] Commit changes\n 1 file changed, 1 insertion(+)",
-		}, nil
+	// Simulated git grep command
+	if len(argv) >= 2 && argv[0] == "git" && argv[1] == "grep" {
+		query := ""
+		if len(argv) >= 4 && argv[2] == "-n" && argv[3] == "--" {
+			query = argv[4]
+		} else if len(argv) >= 3 {
+			query = argv[len(argv)-1]
+		}
+		var matches []string
+		if appFiles, ok := f.files[appID]; ok {
+			for p, content := range appFiles {
+				lines := strings.Split(string(content), "\n")
+				for i, line := range lines {
+					if strings.Contains(line, query) {
+						matches = append(matches, fmt.Sprintf("%s:%d:%s", p, i+1, line))
+					}
+				}
+			}
+		}
+		if len(matches) == 0 {
+			return &ExecResult{ExitCode: 1, Stdout: "", Stderr: ""}, nil
+		}
+		return &ExecResult{ExitCode: 0, Stdout: strings.Join(matches, "\n")}, nil
 	}
 
 	return &ExecResult{
@@ -115,76 +155,69 @@ func (f *FakeRuntime) WriteFile(ctx context.Context, appID string, path string, 
 	return nil
 }
 
-func (f *FakeRuntime) Search(ctx context.Context, appID string, query string) (*SearchResult, error) {
+func (f *FakeRuntime) Checkpoint(ctx context.Context, appID string, message string) (*CheckpointResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return &CheckpointResult{
+		CommitSHA: "c0ffee1",
+		Clean:     false,
+		Files:     1,
+		Message:   message,
+	}, nil
+}
+
+func (f *FakeRuntime) Logs(ctx context.Context, appID string, limit int) (*SandboxLogs, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 
-	res := &SearchResult{Matches: []SearchMatch{}}
-	appFiles, ok := f.files[appID]
-	if !ok {
-		return res, nil
+	devLogs := f.logs[appID]
+	if limit > 0 && len(devLogs) > limit {
+		devLogs = devLogs[len(devLogs)-limit:]
 	}
-
-	for p, content := range appFiles {
-		lines := strings.Split(string(content), "\n")
-		for i, line := range lines {
-			if strings.Contains(line, query) {
-				res.Matches = append(res.Matches, SearchMatch{
-					Path:       p,
-					LineNumber: i + 1,
-					LineText:   line,
-				})
-			}
-		}
+	if devLogs == nil {
+		devLogs = []string{}
 	}
-	return res, nil
+	return &SandboxLogs{
+		DevServer: devLogs,
+	}, nil
 }
 
-func (f *FakeRuntime) Processes(ctx context.Context, appID string) ([]ProcessInfo, error) {
-	return []ProcessInfo{
-		{
-			PID:     101,
-			Command: []string{"pnpm", "run", "dev"},
-			Status:  "running",
+func (f *FakeRuntime) Inspect(ctx context.Context, appID string) (*InspectResult, error) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+
+	pid := 101
+	port := 5173
+	state := "stopped"
+	if _, ok := f.sandboxes[appID]; ok {
+		state = "running"
+	}
+
+	return &InspectResult{
+		Status: "ready",
+		DevServer: InspectDevServer{
+			State: state,
+			PID:   &pid,
+			Port:  &port,
+		},
+		Workspace: InspectWorkspace{
+			Path: "/workspace/app",
 		},
 	}, nil
 }
 
-func (f *FakeRuntime) Logs(ctx context.Context, appID string) ([]string, error) {
-	f.mu.RLock()
-	defer f.mu.RUnlock()
-
-	logs, ok := f.logs[appID]
-	if !ok {
-		return []string{}, nil
-	}
-	return logs, nil
+func (f *FakeRuntime) SandboxURL(ctx context.Context, appID string) (string, error) {
+	return fmt.Sprintf("https://%s.sandbox.vibeeasy.dev", appID), nil
 }
 
-func (f *FakeRuntime) PreviewURL(ctx context.Context, appID string) (string, error) {
-	sb, err := f.Ensure(ctx, appID)
-	if err != nil {
-		return "", err
-	}
-	return sb.URL, nil
-}
-
-func (f *FakeRuntime) Reset(ctx context.Context, appID string) error {
+func (f *FakeRuntime) DestroySandbox(ctx context.Context, appID string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	delete(f.files, appID)
 	delete(f.logs, appID)
 	delete(f.sandboxes, appID)
-	return nil
-}
-
-func (f *FakeRuntime) Stop(ctx context.Context, appID string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-
-	if sb, ok := f.sandboxes[appID]; ok {
-		sb.Status = "stopped"
-	}
+	delete(f.specs, appID)
 	return nil
 }

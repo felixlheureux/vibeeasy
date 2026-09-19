@@ -57,8 +57,20 @@ func main() {
 		cfClient = cloudflare.NewFakeClient()
 	}
 
+	gitProvider, err := bootstrap.ResolveGitProvider(cfg, logger)
+	if err != nil {
+		logger.Error("failed to resolve Git provider", "error", err)
+		os.Exit(1)
+	}
+
+	sbRuntime, err := bootstrap.ResolveSandboxRuntime(cfg, logger)
+	if err != nil {
+		logger.Error("failed to resolve Sandbox runtime", "error", err)
+		os.Exit(1)
+	}
+
 	// 3. Centralized bootstrap
-	services := bootstrap.NewServices(db, storage, nil)
+	services := bootstrap.NewServices(db, storage, nil, gitProvider, sbRuntime)
 	srv := bootstrap.NewAPIServer(services, bootstrap.APIConfig{
 		Port:       cfg.Port,
 		IsDev:      cfg.Environment == config.EnvDevelopment,

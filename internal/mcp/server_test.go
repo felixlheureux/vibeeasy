@@ -21,6 +21,8 @@ import (
 	"github.com/vibeeasy/platform/internal/platform/id"
 	"github.com/vibeeasy/platform/internal/platform/identity"
 	"github.com/vibeeasy/platform/internal/providers/cloudflare"
+	"github.com/vibeeasy/platform/internal/repositories"
+	"github.com/vibeeasy/platform/internal/sandbox"
 )
 
 func setupTestMCP(t *testing.T) (*mcp.ClientSession, *bun.DB, uuid.UUID, func()) {
@@ -57,21 +59,27 @@ func setupTestMCP(t *testing.T) (*mcp.ClientSession, *bun.DB, uuid.UUID, func())
 	clk := clock.New()
 	storage, _ := artifacts.NewLocalStorage(t.TempDir())
 	cfClient := cloudflare.NewFakeClient()
+	gitProvider := repositories.NewFakeProvider()
 
 	appsSvc := apps.NewService(db)
+	repoSvc := repositories.NewService(db, gitProvider)
+	sbRuntime := sandbox.NewFakeRuntime()
+	sbSvc := sandbox.NewService(sbRuntime, appsSvc, repoSvc)
 	artSvc := artifacts.NewService(db, storage, clk)
 	opsStore := operations.NewStore(db)
 	opsSvc := operations.NewService(db, opsStore)
 	depSvc := deployments.NewService(db, artSvc, opsStore, clk)
 
 	srv := mcpPlatform.NewServer(mcpPlatform.Config{
-		DB:          db,
-		Apps:        appsSvc,
-		Artifacts:   artSvc,
-		Deployments: depSvc,
-		Operations:  opsSvc,
-		Cloudflare:  cfClient,
-		Actor:       &testActor,
+		DB:           db,
+		Apps:         appsSvc,
+		Repositories: repoSvc,
+		Sandbox:      sbSvc,
+		Artifacts:    artSvc,
+		Deployments:  depSvc,
+		Operations:   opsSvc,
+		Cloudflare:   cfClient,
+		Actor:        &testActor,
 	})
 
 	clientTransport, serverTransport := mcp.NewInMemoryTransports()
@@ -111,13 +119,22 @@ func TestMCP_ListTools(t *testing.T) {
 	}
 
 	expectedTools := map[string]bool{
-		"apps.create":      false,
-		"apps.inspect":     false,
-		"apps.health":      false,
-		"artifacts.upload": false,
-		"sandbox.deploy":   false,
-		"operations.get":   false,
-		"logs.search":      false,
+		"apps.create":          false,
+		"apps.inspect":         false,
+		"apps.health":          false,
+		"workspace.list":       false,
+		"workspace.read":       false,
+		"workspace.write":      false,
+		"workspace.search":     false,
+		"workspace.exec":       false,
+		"workspace.processes":  false,
+		"workspace.logs":       false,
+		"workspace.preview":    false,
+		"workspace.checkpoint": false,
+		"production.deploy":    false,
+		"production.status":    false,
+		"operations.get":       false,
+		"logs.search":          false,
 	}
 
 	for _, tool := range list.Tools {
@@ -204,14 +221,13 @@ func TestMCP_IdempotentDeploy(t *testing.T) {
 
 	// 1a. Missing idempotency key rejected by MCP schema validation
 	badRes, err := session.CallTool(ctx, &mcp.CallToolParams{
-		Name: "sandbox.deploy",
+		Name: "production.deploy",
 		Arguments: map[string]any{
-			"environment_id": "env_01m2pftmmae99bm74dfjcyhv4a",
-			"artifact_id":    "art_01m2pftmmae99bm74dfjcyhv4a",
+			"app_id": "app_01m2pftmmae99bm74dfjcyhv4a",
 		},
 	})
 	if err != nil {
-		t.Fatalf("CallTool sandbox.deploy: %v", err)
+		t.Fatalf("CallTool production.deploy: %v", err)
 	}
 	if !badRes.IsError {
 		t.Fatal("expected IsError=true when idempotency_key is omitted")
@@ -219,15 +235,14 @@ func TestMCP_IdempotentDeploy(t *testing.T) {
 
 	// 1b. Blank idempotency key rejected with VALIDATION_FAILED application error
 	blankRes, err := session.CallTool(ctx, &mcp.CallToolParams{
-		Name: "sandbox.deploy",
+		Name: "production.deploy",
 		Arguments: map[string]any{
-			"environment_id":  "env_01m2pftmmae99bm74dfjcyhv4a",
-			"artifact_id":     "art_01m2pftmmae99bm74dfjcyhv4a",
+			"app_id":          "app_01m2pftmmae99bm74dfjcyhv4a",
 			"idempotency_key": "   ",
 		},
 	})
 	if err != nil {
-		t.Fatalf("CallTool sandbox.deploy with blank key: %v", err)
+		t.Fatalf("CallTool production.deploy with blank key: %v", err)
 	}
 	if !blankRes.IsError {
 		t.Fatal("expected IsError=true when idempotency_key is blank")
@@ -239,16 +254,15 @@ func TestMCP_IdempotentDeploy(t *testing.T) {
 		t.Errorf("expected code VALIDATION_FAILED, got %s (body: %s)", errPayload.Error.Code, text)
 	}
 
-	// 2. Setup app, environment, and artifact in DB
+	// 2. Setup app and environment in DB
 	appUUID := uuid.New()
 	envUUID := uuid.New()
-	artUUID := uuid.New()
 
 	_, _ = db.ExecContext(ctx, "INSERT INTO apps (id, workspace_id, name, slug) VALUES (?, ?, 'MCPDeployApp', ?)", appUUID, wspUUID, "mcp-deploy-"+appUUID.String()[:6])
 	_, _ = db.ExecContext(ctx, "INSERT INTO environments (id, app_id, name, is_busy) VALUES (?, ?, 'sandbox', false)", envUUID, appUUID)
 
 	art := &artifacts.Artifact{
-		ID:              artUUID,
+		ID:              uuid.New(),
 		WorkspaceID:     wspUUID,
 		AppID:           appUUID,
 		SHA256:          "dummy_hash",
@@ -260,26 +274,27 @@ func TestMCP_IdempotentDeploy(t *testing.T) {
 	}
 	_, _ = db.NewInsert().Model(art).Exec(ctx)
 
-	envPrefixed := id.Format(id.PrefixEnvironment, envUUID)
-	artPrefixed := id.Format(id.PrefixArtifact, artUUID)
+	appPrefixed := id.Format(id.PrefixApp, appUUID)
 
 	// First deploy call
 	deployRes1, err := session.CallTool(ctx, &mcp.CallToolParams{
-		Name: "sandbox.deploy",
+		Name: "production.deploy",
 		Arguments: map[string]any{
-			"environment_id":  envPrefixed,
-			"artifact_id":     artPrefixed,
+			"app_id":          appPrefixed,
 			"idempotency_key": "k-mcp-deploy-1",
 		},
 	})
 	if err != nil {
-		t.Fatalf("CallTool sandbox.deploy: %v", err)
+		t.Fatalf("CallTool production.deploy: %v", err)
 	}
 	if deployRes1.IsError {
 		t.Fatalf("deploy returned error: %s", deployRes1.Content[0].(*mcp.TextContent).Text)
 	}
 
-	var result1 deployments.DeployResult
+	var result1 struct {
+		Operation  operations.OperationResponse `json:"operation"`
+		CommitSHA  string                       `json:"commit_sha"`
+	}
 	_ = json.Unmarshal([]byte(deployRes1.Content[0].(*mcp.TextContent).Text), &result1)
 	if !strings.HasPrefix(result1.Operation.ID, "op_") {
 		t.Errorf("expected op_... ID, got %s", result1.Operation.ID)
@@ -287,21 +302,23 @@ func TestMCP_IdempotentDeploy(t *testing.T) {
 
 	// Replay deploy call with SAME idempotency key
 	deployRes2, err := session.CallTool(ctx, &mcp.CallToolParams{
-		Name: "sandbox.deploy",
+		Name: "production.deploy",
 		Arguments: map[string]any{
-			"environment_id":  envPrefixed,
-			"artifact_id":     artPrefixed,
+			"app_id":          appPrefixed,
 			"idempotency_key": "k-mcp-deploy-1",
 		},
 	})
 	if err != nil {
-		t.Fatalf("CallTool replay sandbox.deploy: %v", err)
+		t.Fatalf("CallTool replay production.deploy: %v", err)
 	}
 	if deployRes2.IsError {
 		t.Fatalf("deploy replay returned error: %s", deployRes2.Content[0].(*mcp.TextContent).Text)
 	}
 
-	var result2 deployments.DeployResult
+	var result2 struct {
+		Operation  operations.OperationResponse `json:"operation"`
+		CommitSHA  string                       `json:"commit_sha"`
+	}
 	_ = json.Unmarshal([]byte(deployRes2.Content[0].(*mcp.TextContent).Text), &result2)
 
 	if result1.Operation.ID != result2.Operation.ID {

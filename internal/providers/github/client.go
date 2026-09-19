@@ -221,7 +221,7 @@ func (c *Client) do(ctx context.Context, method, path string, body any, out any)
 			return apperror.NotFound("github_resource", path)
 		}
 		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-			return apperror.Unauthorized("github authentication failed")
+			return apperror.New(apperror.CodeUnauthorized, "github authentication failed")
 		}
 		return apperror.Internal(fmt.Errorf("github api %s returned %d: %s", path, resp.StatusCode, string(respBytes)))
 	}

@@ -108,8 +108,18 @@ func NewApp(ctx context.Context, harness *PostgresHarness, opts ...AppOption) (*
 	devQueue := queue.NewDevQueue(db, "test-worker-"+uuid.New().String()[:8])
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 
+	sbRuntime := opt.sandboxRuntime
+	var fakeSB *sandbox.FakeRuntime
+	if sbRuntime == nil {
+		fakeSB = sandbox.NewFakeRuntime()
+		sbRuntime = fakeSB
+	} else if f, ok := sbRuntime.(*sandbox.FakeRuntime); ok {
+		fakeSB = f
+	}
+	gitProvider := repositories.NewFakeProvider()
+
 	// 5. Centralized bootstrap
-	services := bootstrap.NewServices(db, storage, clk)
+	services := bootstrap.NewServices(db, storage, clk, gitProvider, sbRuntime)
 	srv := bootstrap.NewAPIServer(services, bootstrap.APIConfig{
 		Port:       0,
 		IsDev:      true,
@@ -141,7 +151,7 @@ func NewApp(ctx context.Context, harness *PostgresHarness, opts ...AppOption) (*
 		Artifacts:      services.Artifacts,
 		Deployments:    services.Deployments,
 		Operations:     services.Operations,
-		SandboxRuntime: nil,
+		SandboxRuntime: fakeSB,
 		Cloudflare:     cfFake,
 		Storage:        storage,
 		StorageDir:     storageDir,

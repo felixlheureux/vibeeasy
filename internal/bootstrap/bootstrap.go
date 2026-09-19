@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -13,14 +14,50 @@ import (
 	mcpPlatform "github.com/vibeeasy/platform/internal/mcp"
 	"github.com/vibeeasy/platform/internal/operations"
 	"github.com/vibeeasy/platform/internal/platform/clock"
+	"github.com/vibeeasy/platform/internal/platform/config"
 	platformHTTP "github.com/vibeeasy/platform/internal/platform/http"
 	"github.com/vibeeasy/platform/internal/platform/identity"
 	"github.com/vibeeasy/platform/internal/platform/queue"
 	"github.com/vibeeasy/platform/internal/providers/cloudflare"
+	"github.com/vibeeasy/platform/internal/providers/github"
 	"github.com/vibeeasy/platform/internal/repositories"
 	"github.com/vibeeasy/platform/internal/sandbox"
 	"github.com/vibeeasy/platform/internal/worker"
 )
+
+// ResolveGitProvider returns the configured GitHub client, or in development, an explicit in-memory double.
+func ResolveGitProvider(cfg *config.Config, logger *slog.Logger) (repositories.GitProvider, error) {
+	if cfg.GitHub.Enabled {
+		return github.NewClient(github.Config{
+			AppID:          cfg.GitHub.AppID,
+			PrivateKey:     cfg.GitHub.PrivateKey,
+			InstallationID: cfg.GitHub.InstallationID,
+			Token:          cfg.GitHub.Token,
+			Organization:   cfg.GitHub.Organization,
+		}), nil
+	}
+	if cfg.IsProduction() {
+		return nil, errors.New("GitHub integration is required in production")
+	}
+	if logger != nil {
+		logger.Info("using in-memory fake Git provider for local development")
+	}
+	return repositories.NewFakeProvider(), nil
+}
+
+// ResolveSandboxRuntime returns the configured Cloudflare Sandbox bridge client, or in development, an explicit in-memory double.
+func ResolveSandboxRuntime(cfg *config.Config, logger *slog.Logger) (sandbox.SandboxRuntime, error) {
+	if cfg.Cloudflare.SandboxEnabled {
+		return sandbox.NewBridgeClient(cfg.Cloudflare.SandboxBridgeURL, cfg.Cloudflare.SandboxBridgeToken), nil
+	}
+	if cfg.IsProduction() {
+		return nil, errors.New("sandbox bridge is required in production")
+	}
+	if logger != nil {
+		logger.Info("using in-memory fake sandbox runtime for local development")
+	}
+	return sandbox.NewFakeRuntime(), nil
+}
 
 // Services encapsulates the shared business services of the VibeEasy platform.
 type Services struct {
@@ -34,14 +71,26 @@ type Services struct {
 }
 
 // NewServices instantiates all core domain services with their shared persistence dependencies.
-func NewServices(db *bun.DB, storage artifacts.Storage, clk clock.Clock) *Services {
+func NewServices(
+	db *bun.DB,
+	storage artifacts.Storage,
+	clk clock.Clock,
+	gitProvider repositories.GitProvider,
+	sbRuntime sandbox.SandboxRuntime,
+) *Services {
 	if clk == nil {
 		clk = clock.New()
 	}
+	if gitProvider == nil {
+		panic("gitProvider is required for bootstrap.NewServices")
+	}
+	if sbRuntime == nil {
+		panic("sbRuntime is required for bootstrap.NewServices")
+	}
 
 	appsSvc := apps.NewService(db)
-	repoSvc := repositories.NewService(db, nil)
-	sbSvc := sandbox.NewService(nil)
+	repoSvc := repositories.NewService(db, gitProvider)
+	sbSvc := sandbox.NewService(sbRuntime, appsSvc, repoSvc)
 	artSvc := artifacts.NewService(db, storage, clk)
 	opsStore := operations.NewStore(db)
 	opsSvc := operations.NewService(db, opsStore)

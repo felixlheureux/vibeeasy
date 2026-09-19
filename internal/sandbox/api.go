@@ -3,9 +3,9 @@ package sandbox
 import (
 	"net/http"
 
-	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 	"github.com/vibeeasy/platform/internal/platform/id"
+	"github.com/vibeeasy/platform/internal/platform/identity"
 )
 
 // Handler handles HTTP requests for sandbox operations.
@@ -29,13 +29,12 @@ func (h *Handler) RegisterRoutes(g *echo.Group) {
 }
 
 func (h *Handler) handleEnsure(c *echo.Context) error {
-	rawAppID := c.Param("app_id")
-	appID, err := ParseAppID(rawAppID)
+	actor, err := identity.ActorFromContext(c.Request().Context())
 	if err != nil {
 		return err
 	}
 
-	info, err := h.service.Ensure(c.Request().Context(), appID)
+	info, err := h.service.Ensure(c.Request().Context(), actor, c.Param("app_id"))
 	if err != nil {
 		return err
 	}
@@ -43,14 +42,14 @@ func (h *Handler) handleEnsure(c *echo.Context) error {
 }
 
 type execRequestBody struct {
-	Command []string          `json:"command"`
+	Argv    []string          `json:"argv"`
+	Command []string          `json:"command,omitempty"`
 	Env     map[string]string `json:"env,omitempty"`
 	Cwd     string            `json:"cwd,omitempty"`
 }
 
 func (h *Handler) handleExec(c *echo.Context) error {
-	rawAppID := c.Param("app_id")
-	appID, err := ParseAppID(rawAppID)
+	actor, err := identity.ActorFromContext(c.Request().Context())
 	if err != nil {
 		return err
 	}
@@ -60,10 +59,15 @@ func (h *Handler) handleExec(c *echo.Context) error {
 		return err
 	}
 
-	res, err := h.service.Exec(c.Request().Context(), appID, ExecRequest{
-		Command: req.Command,
-		Env:     req.Env,
-		Cwd:     req.Cwd,
+	argv := req.Argv
+	if len(argv) == 0 {
+		argv = req.Command
+	}
+
+	res, err := h.service.Exec(c.Request().Context(), actor, c.Param("app_id"), ExecRequest{
+		Argv: argv,
+		Env:  req.Env,
+		Cwd:  req.Cwd,
 	})
 	if err != nil {
 		return err
@@ -76,8 +80,7 @@ type checkpointRequestBody struct {
 }
 
 func (h *Handler) handleCheckpoint(c *echo.Context) error {
-	rawAppID := c.Param("app_id")
-	appID, err := ParseAppID(rawAppID)
+	actor, err := identity.ActorFromContext(c.Request().Context())
 	if err != nil {
 		return err
 	}
@@ -85,7 +88,7 @@ func (h *Handler) handleCheckpoint(c *echo.Context) error {
 	var req checkpointRequestBody
 	_ = c.Bind(&req)
 
-	res, err := h.service.Checkpoint(c.Request().Context(), appID, req.Message)
+	res, err := h.service.Checkpoint(c.Request().Context(), actor, c.Param("app_id"), req.Message)
 	if err != nil {
 		return err
 	}
@@ -93,39 +96,37 @@ func (h *Handler) handleCheckpoint(c *echo.Context) error {
 }
 
 func (h *Handler) handlePreview(c *echo.Context) error {
-	rawAppID := c.Param("app_id")
-	appID, err := ParseAppID(rawAppID)
+	actor, err := identity.ActorFromContext(c.Request().Context())
 	if err != nil {
 		return err
 	}
 
-	url, err := h.service.PreviewURL(c.Request().Context(), appID)
+	appUUID, err := ParseAppUUID(c.Param("app_id"))
+	if err != nil {
+		return err
+	}
+
+	url, err := h.service.PreviewURL(c.Request().Context(), actor, appUUID.String())
 	if err != nil {
 		return err
 	}
 	return c.JSON(http.StatusOK, map[string]string{
 		"url":    url,
-		"app_id": id.Format(id.PrefixApp, uMustParse(appID)),
+		"app_id": id.Format(id.PrefixApp, appUUID),
 	})
 }
 
 func (h *Handler) handleLogs(c *echo.Context) error {
-	rawAppID := c.Param("app_id")
-	appID, err := ParseAppID(rawAppID)
+	actor, err := identity.ActorFromContext(c.Request().Context())
 	if err != nil {
 		return err
 	}
 
-	logs, err := h.service.Logs(c.Request().Context(), appID)
+	logs, err := h.service.Logs(c.Request().Context(), actor, c.Param("app_id"))
 	if err != nil {
 		return err
 	}
 	return c.JSON(http.StatusOK, map[string]any{
 		"logs": logs,
 	})
-}
-
-func uMustParse(raw string) uuid.UUID {
-	u, _ := uuid.Parse(raw)
-	return u
 }

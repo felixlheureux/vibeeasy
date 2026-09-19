@@ -70,7 +70,7 @@ func (s *Server) registerWorkspaceTools() {
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
-		files, err := s.sbSvc.ListFiles(ctx, u.String(), args.Path)
+		files, err := s.sbSvc.ListFiles(ctx, s.actor, u.String(), args.Path)
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
@@ -85,7 +85,7 @@ func (s *Server) registerWorkspaceTools() {
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
-		content, err := s.sbSvc.ReadFile(ctx, u.String(), args.Path)
+		content, err := s.sbSvc.ReadFile(ctx, s.actor, u.String(), args.Path)
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
@@ -100,7 +100,7 @@ func (s *Server) registerWorkspaceTools() {
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
-		if err := s.sbSvc.WriteFile(ctx, u.String(), args.Path, []byte(args.Content)); err != nil {
+		if err := s.sbSvc.WriteFile(ctx, s.actor, u.String(), args.Path, []byte(args.Content)); err != nil {
 			return FormatToolError(err), nil, nil
 		}
 		return FormatToolResult(map[string]any{"status": "ok", "path": args.Path}), nil, nil
@@ -114,7 +114,7 @@ func (s *Server) registerWorkspaceTools() {
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
-		res, err := s.sbSvc.Search(ctx, u.String(), args.Query)
+		res, err := s.sbSvc.Search(ctx, s.actor, u.String(), args.Query)
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
@@ -129,9 +129,9 @@ func (s *Server) registerWorkspaceTools() {
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
-		res, err := s.sbSvc.Exec(ctx, u.String(), sandbox.ExecRequest{
-			Command: args.Command,
-			Cwd:     args.Cwd,
+		res, err := s.sbSvc.Exec(ctx, s.actor, u.String(), sandbox.ExecRequest{
+			Argv: args.Command,
+			Cwd:  args.Cwd,
 		})
 		if err != nil {
 			return FormatToolError(err), nil, nil
@@ -147,7 +147,7 @@ func (s *Server) registerWorkspaceTools() {
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
-		procs, err := s.sbSvc.Processes(ctx, u.String())
+		procs, err := s.sbSvc.Processes(ctx, s.actor, u.String())
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
@@ -162,7 +162,7 @@ func (s *Server) registerWorkspaceTools() {
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
-		logs, err := s.sbSvc.Logs(ctx, u.String())
+		logs, err := s.sbSvc.Logs(ctx, s.actor, u.String())
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
@@ -177,7 +177,7 @@ func (s *Server) registerWorkspaceTools() {
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
-		url, err := s.sbSvc.PreviewURL(ctx, u.String())
+		url, err := s.sbSvc.PreviewURL(ctx, s.actor, u.String())
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
@@ -192,7 +192,7 @@ func (s *Server) registerWorkspaceTools() {
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}
-		res, err := s.sbSvc.Checkpoint(ctx, u.String(), args.Message)
+		res, err := s.sbSvc.Checkpoint(ctx, s.actor, u.String(), args.Message)
 		if err != nil {
 			return FormatToolError(err), nil, nil
 		}

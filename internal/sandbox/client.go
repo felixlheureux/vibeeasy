@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -26,225 +27,228 @@ func NewBridgeClient(baseURL string, apiSecret string) *BridgeClient {
 		baseURL:   strings.TrimRight(baseURL, "/"),
 		apiSecret: apiSecret,
 		httpClient: &http.Client{
-			Timeout: 30 * time.Second,
+			Timeout: 45 * time.Second,
 		},
 	}
+}
+
+type hydrateBridgeReq struct {
+	Repository string `json:"repository"`
+	Branch     string `json:"branch"`
+}
+
+func (c *BridgeClient) Hydrate(ctx context.Context, appID string, spec WorkspaceSpec) error {
+	reqBody := hydrateBridgeReq{
+		Repository: spec.Repository,
+		Branch:     spec.Branch,
+	}
+	return c.doJSON(ctx, http.MethodPost, fmt.Sprintf("/v1/workspaces/%s/hydrate", appID), reqBody, nil)
 }
 
 type ensureBridgeReq struct {
 	Repository string `json:"repository"`
 	Branch     string `json:"branch"`
-	DevCommand string `json:"dev_command,omitempty"`
-	DevPort    int    `json:"dev_port,omitempty"`
 }
 
 type ensureBridgeResp struct {
+	Status    string `json:"status"`
+	URL       string `json:"url"`
 	Workspace struct {
-		WorkspaceID    string  `json:"workspace_id"`
-		Status         string  `json:"status"`
-		Branch         string  `json:"branch"`
-		HeadSHA        *string `json:"head_sha"`
-		DevProcessID   *string `json:"dev_process_id"`
-		DevProcessPort *int    `json:"dev_process_port"`
+		Branch  string  `json:"branch"`
+		HeadSHA *string `json:"head_sha"`
 	} `json:"workspace"`
-	PreviewURL string `json:"preview_url"`
 }
 
-func (c *BridgeClient) Ensure(ctx context.Context, appID string) (*SandboxInfo, error) {
+func (c *BridgeClient) Ensure(ctx context.Context, appID string, spec WorkspaceSpec) (*SandboxInfo, error) {
 	reqBody := ensureBridgeReq{
-		Repository: "", // filled by caller or Git info
-		Branch:     "vibeeasy/dev",
+		Repository: spec.Repository,
+		Branch:     spec.Branch,
 	}
 
 	var resp ensureBridgeResp
-	err := c.doRequest(ctx, http.MethodPost, fmt.Sprintf("/v1/workspaces/%s/ensure", appID), reqBody, &resp)
+	err := c.doJSON(ctx, http.MethodPost, fmt.Sprintf("/v1/workspaces/%s/ensure", appID), reqBody, &resp)
 	if err != nil {
 		return nil, err
 	}
 
 	return &SandboxInfo{
-		AppID:     resp.Workspace.WorkspaceID,
-		Status:    resp.Workspace.Status,
+		AppID:     appID,
+		Status:    resp.Status,
 		Branch:    resp.Workspace.Branch,
-		URL:       resp.PreviewURL,
+		URL:       resp.URL,
 		CreatedAt: time.Now(),
 	}, nil
 }
 
 type execBridgeReq struct {
-	Command   string            `json:"command"`
-	Args      []string          `json:"args,omitempty"`
+	Argv      []string          `json:"argv"`
 	Cwd       string            `json:"cwd,omitempty"`
 	Env       map[string]string `json:"env,omitempty"`
 	TimeoutMS int               `json:"timeout_ms,omitempty"`
 }
 
 type execBridgeResp struct {
-	ExitCode int    `json:"exit_code"`
-	Stdout   string `json:"stdout"`
-	Stderr   string `json:"stderr"`
+	ExitCode  int    `json:"exit_code"`
+	Stdout    string `json:"stdout"`
+	Stderr    string `json:"stderr"`
+	TimedOut  bool   `json:"timed_out,omitempty"`
+	Truncated bool   `json:"truncated,omitempty"`
 }
 
 func (c *BridgeClient) Exec(ctx context.Context, appID string, req ExecRequest) (*ExecResult, error) {
-	if len(req.Command) == 0 {
-		return nil, apperror.Validation("command cannot be empty", nil)
+	argv := req.Argv
+	if len(argv) == 0 {
+		argv = req.Command
 	}
-
-	command := req.Command[0]
-	var args []string
-	if len(req.Command) > 1 {
-		args = req.Command[1:]
+	if len(argv) == 0 {
+		return nil, apperror.Validation("command argv cannot be empty", nil)
 	}
 
 	bridgeReq := execBridgeReq{
-		Command:   command,
-		Args:      args,
+		Argv:      argv,
 		Cwd:       req.Cwd,
 		Env:       req.Env,
 		TimeoutMS: int(req.Timeout.Milliseconds()),
 	}
 
 	var resp execBridgeResp
-	err := c.doRequest(ctx, http.MethodPost, fmt.Sprintf("/v1/workspaces/%s/exec", appID), bridgeReq, &resp)
+	err := c.doJSON(ctx, http.MethodPost, fmt.Sprintf("/v1/workspaces/%s/exec", appID), bridgeReq, &resp)
 	if err != nil {
 		return nil, err
 	}
 
 	return &ExecResult{
-		ExitCode: resp.ExitCode,
-		Stdout:   resp.Stdout,
-		Stderr:   resp.Stderr,
+		ExitCode:  resp.ExitCode,
+		Stdout:    resp.Stdout,
+		Stderr:    resp.Stderr,
+		TimedOut:  resp.TimedOut,
+		Truncated: resp.Truncated,
 	}, nil
 }
 
 func (c *BridgeClient) ReadFile(ctx context.Context, appID string, path string) ([]byte, error) {
-	res, err := c.Exec(ctx, appID, ExecRequest{
-		Command: []string{"cat", path},
-	})
+	endpoint := fmt.Sprintf("/v1/workspaces/%s/file?path=%s", appID, url.QueryEscape(path))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+endpoint, nil)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("create read file request: %w", err)
 	}
-	if res.ExitCode != 0 {
+	c.setAuth(req)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("do read file request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusNotFound {
 		return nil, apperror.NotFound("file", path)
 	}
-	return []byte(res.Stdout), nil
+	if resp.StatusCode >= 400 {
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		return nil, apperror.Internal(fmt.Errorf("bridge read file error %d: %s", resp.StatusCode, string(bodyBytes)))
+	}
+
+	return io.ReadAll(resp.Body)
 }
 
 func (c *BridgeClient) WriteFile(ctx context.Context, appID string, path string, content []byte) error {
-	dir := path
-	if idx := strings.LastIndex(path, "/"); idx != -1 {
-		dir = path[:idx]
+	endpoint := fmt.Sprintf("/v1/workspaces/%s/file?path=%s", appID, url.QueryEscape(path))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, c.baseURL+endpoint, bytes.NewReader(content))
+	if err != nil {
+		return fmt.Errorf("create write file request: %w", err)
 	}
-	if dir != "" {
-		_, _ = c.Exec(ctx, appID, ExecRequest{
-			Command: []string{"mkdir", "-p", dir},
-		})
+	req.Header.Set("Content-Type", "application/octet-stream")
+	c.setAuth(req)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("do write file request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 {
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		return apperror.Internal(fmt.Errorf("bridge write file error %d: %s", resp.StatusCode, string(bodyBytes)))
 	}
 
-	// Use shell to write file safely
-	res, err := c.Exec(ctx, appID, ExecRequest{
-		Command: []string{"sh", "-c", fmt.Sprintf("cat << 'EOF' > %s\n%s\nEOF", path, string(content))},
-	})
-	if err != nil {
-		return err
-	}
-	if res.ExitCode != 0 {
-		return apperror.Internal(fmt.Errorf("failed to write file %s: %s", path, res.Stderr))
-	}
 	return nil
 }
 
+type listFilesBridgeResp struct {
+	Files []FileEntry `json:"files"`
+}
+
 func (c *BridgeClient) ListFiles(ctx context.Context, appID string, path string) ([]FileEntry, error) {
-	if path == "" {
-		path = "."
-	}
-	res, err := c.Exec(ctx, appID, ExecRequest{
-		Command: []string{"find", path, "-maxdepth", "2"},
-	})
+	endpoint := fmt.Sprintf("/v1/workspaces/%s/files?path=%s", appID, url.QueryEscape(path))
+	var resp listFilesBridgeResp
+	err := c.doJSON(ctx, http.MethodGet, endpoint, nil, &resp)
 	if err != nil {
 		return nil, err
 	}
-	if res.ExitCode != 0 {
-		return nil, apperror.NotFound("path", path)
-	}
-
-	var entries []FileEntry
-	for _, line := range strings.Split(res.Stdout, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			continue
-		}
-		entries = append(entries, FileEntry{
-			Path: trimmed,
-		})
-	}
-	return entries, nil
+	return resp.Files, nil
 }
 
-func (c *BridgeClient) Search(ctx context.Context, appID string, query string) (*SearchResult, error) {
-	res, err := c.Exec(ctx, appID, ExecRequest{
-		Command: []string{"grep", "-rn", query, "."},
-	})
+type checkpointBridgeReq struct {
+	Message string `json:"message"`
+}
+
+func (c *BridgeClient) Checkpoint(ctx context.Context, appID string, message string) (*CheckpointResult, error) {
+	reqBody := checkpointBridgeReq{Message: message}
+	var res CheckpointResult
+	err := c.doJSON(ctx, http.MethodPost, fmt.Sprintf("/v1/workspaces/%s/checkpoint", appID), reqBody, &res)
 	if err != nil {
 		return nil, err
 	}
-
-	var matches []SearchMatch
-	for _, line := range strings.Split(res.Stdout, "\n") {
-		parts := strings.SplitN(line, ":", 3)
-		if len(parts) >= 3 {
-			matches = append(matches, SearchMatch{
-				Path:     parts[0],
-				LineText: parts[2],
-			})
-		}
-	}
-	return &SearchResult{Matches: matches}, nil
+	return &res, nil
 }
 
-func (c *BridgeClient) Processes(ctx context.Context, appID string) ([]ProcessInfo, error) {
-	res, err := c.Exec(ctx, appID, ExecRequest{
-		Command: []string{"ps", "aux"},
-	})
+func (c *BridgeClient) Logs(ctx context.Context, appID string, limit int) (*SandboxLogs, error) {
+	endpoint := fmt.Sprintf("/v1/workspaces/%s/logs", appID)
+	if limit > 0 {
+		endpoint = fmt.Sprintf("%s?limit=%d", endpoint, limit)
+	}
+	var logs SandboxLogs
+	err := c.doJSON(ctx, http.MethodGet, endpoint, nil, &logs)
 	if err != nil {
 		return nil, err
 	}
+	return &logs, nil
+}
 
-	var procs []ProcessInfo
-	for _, line := range strings.Split(res.Stdout, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			continue
-		}
-		procs = append(procs, ProcessInfo{
-			Command: []string{trimmed},
-			Status:  "running",
-		})
+func (c *BridgeClient) Inspect(ctx context.Context, appID string) (*InspectResult, error) {
+	var res InspectResult
+	err := c.doJSON(ctx, http.MethodGet, fmt.Sprintf("/v1/workspaces/%s/inspect", appID), nil, &res)
+	if err != nil {
+		return nil, err
 	}
-	return procs, nil
+	return &res, nil
 }
 
-func (c *BridgeClient) Logs(ctx context.Context, appID string) ([]string, error) {
-	return []string{}, nil
+type urlBridgeResp struct {
+	URL   string `json:"url"`
+	AppID string `json:"app_id"`
 }
 
-func (c *BridgeClient) PreviewURL(ctx context.Context, appID string) (string, error) {
-	info, err := c.Ensure(ctx, appID)
+func (c *BridgeClient) SandboxURL(ctx context.Context, appID string) (string, error) {
+	var resp urlBridgeResp
+	err := c.doJSON(ctx, http.MethodGet, fmt.Sprintf("/v1/workspaces/%s/url", appID), nil, &resp)
 	if err != nil {
 		return "", err
 	}
-	return info.URL, nil
+	return resp.URL, nil
 }
 
-func (c *BridgeClient) Reset(ctx context.Context, appID string) error {
-	return c.doRequest(ctx, http.MethodPost, fmt.Sprintf("/v1/workspaces/%s/recreate", appID), nil, nil)
+func (c *BridgeClient) DestroySandbox(ctx context.Context, appID string) error {
+	return c.doJSON(ctx, http.MethodPost, fmt.Sprintf("/v1/workspaces/%s/destroy", appID), nil, nil)
 }
 
-func (c *BridgeClient) Stop(ctx context.Context, appID string) error {
-	return c.doRequest(ctx, http.MethodPost, fmt.Sprintf("/v1/workspaces/%s/stop", appID), nil, nil)
+func (c *BridgeClient) setAuth(req *http.Request) {
+	if c.apiSecret != "" {
+		req.Header.Set("Authorization", "Bearer "+c.apiSecret)
+	}
 }
 
-func (c *BridgeClient) doRequest(ctx context.Context, method string, path string, reqBody any, respBody any) error {
+func (c *BridgeClient) doJSON(ctx context.Context, method string, path string, reqBody any, respBody any) error {
 	var bodyReader io.Reader
 	if reqBody != nil {
 		data, err := json.Marshal(reqBody)
@@ -259,10 +263,10 @@ func (c *BridgeClient) doRequest(ctx context.Context, method string, path string
 		return fmt.Errorf("create request: %w", err)
 	}
 
-	req.Header.Set("Content-Type", "application/json")
-	if c.apiSecret != "" {
-		req.Header.Set("Authorization", "Bearer "+c.apiSecret)
+	if reqBody != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
+	c.setAuth(req)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -270,12 +274,18 @@ func (c *BridgeClient) doRequest(ctx context.Context, method string, path string
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNotFound {
+		return apperror.NotFound("resource", path)
+	}
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		return apperror.New(apperror.CodeUnauthorized, "sandbox bridge unauthorized")
+	}
 	if resp.StatusCode >= 400 {
 		bodyBytes, _ := io.ReadAll(resp.Body)
-		return apperror.Internal(fmt.Errorf("bridge returned %d: %s", resp.StatusCode, string(bodyBytes)))
+		return apperror.Internal(fmt.Errorf("bridge error %d: %s", resp.StatusCode, string(bodyBytes)))
 	}
 
-	if respBody != nil {
+	if respBody != nil && resp.StatusCode != http.StatusNoContent {
 		if err := json.NewDecoder(resp.Body).Decode(respBody); err != nil {
 			return fmt.Errorf("decode response: %w", err)
 		}

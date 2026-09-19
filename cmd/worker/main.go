@@ -54,7 +54,19 @@ func main() {
 		cfClient = cloudflare.NewFakeClient()
 	}
 
-	services := bootstrap.NewServices(db, storage, nil)
+	gitProvider, err := bootstrap.ResolveGitProvider(cfg, logger)
+	if err != nil {
+		logger.Error("failed to resolve Git provider", "error", err)
+		os.Exit(1)
+	}
+
+	sbRuntime, err := bootstrap.ResolveSandboxRuntime(cfg, logger)
+	if err != nil {
+		logger.Error("failed to resolve Sandbox runtime", "error", err)
+		os.Exit(1)
+	}
+
+	services := bootstrap.NewServices(db, storage, nil, gitProvider, sbRuntime)
 	devQueue := queue.NewDevQueue(db, "worker-main")
 
 	engine, _ := bootstrap.NewWorkerEngine(bootstrap.WorkerConfig{

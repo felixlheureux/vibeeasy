@@ -61,6 +61,8 @@ test-cloud:
 	@VIBEEASY_CLOUD_TESTS=true go test -v -count=1 -timeout=15m ./tests/e2e/cloudflare/... ./tests/contract/... -run 'TestCloud|TestContract_Cloudflare|TestE2E_RealCloud'
 
 check:
+	@echo "==> Checking sandbox bridge package..."
+	@(cd packages/sandbox-bridge && pnpm check)
 	@echo "==> Running static analysis..."
 	@go vet ./...
 	@if which golangci-lint >/dev/null 2>&1; then \
