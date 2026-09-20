@@ -41,6 +41,7 @@ const (
 	CodeEmailNotConfigured     Code = "EMAIL_NOT_CONFIGURED"
 	CodePaymentsNotConfigured  Code = "PAYMENTS_NOT_CONFIGURED"
 	CodeSpendingLimitReached   Code = "SPENDING_LIMIT_REACHED"
+	CodeConfigurationError     Code = "CONFIGURATION_ERROR"
 
 	// Provider errors
 	CodeProviderUnavailable    Code = "PROVIDER_UNAVAILABLE"

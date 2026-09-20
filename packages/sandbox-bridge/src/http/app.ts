@@ -15,7 +15,7 @@ import {
 import { listWorkspaceFiles, readWorkspaceFile, writeWorkspaceFile } from "../sandbox/files.js";
 import { getDevServerLogs, runCommand } from "../sandbox/processes.js";
 import { SandboxProxyHandler } from "../sandbox/proxy.js";
-import { getSandboxInstance, type SandboxEnv } from "../sandbox/runtime.js";
+import { getSandboxInstance, withKeepAlive, type SandboxEnv } from "../sandbox/runtime.js";
 import { WorkspaceManager } from "../sandbox/workspace.js";
 import { createWorkspaceToken, verifyAndExtractWorkspaceId } from "../platform/tokens.js";
 
@@ -112,7 +112,9 @@ export function createApp(defaultEnv: SandboxEnv) {
     const sandbox = getSandboxInstance(currentEnv, id);
     const mgr = new WorkspaceManager();
 
-    await mgr.hydrate(sandbox, { repository_full_name: body.repository_full_name, branch: body.branch });
+    await withKeepAlive(sandbox, () =>
+      mgr.hydrate(sandbox, { repository_full_name: body.repository_full_name, branch: body.branch })
+    );
 
     return c.json({ status: "cold", message: "Workspace hydrated" }, 200);
   });
@@ -124,10 +126,12 @@ export function createApp(defaultEnv: SandboxEnv) {
     const sandbox = getSandboxInstance(currentEnv, id);
     const mgr = new WorkspaceManager();
 
-    const state = await mgr.ensure(sandbox, {
-      repository_full_name: body.repository_full_name,
-      branch: body.branch,
-    });
+    const state = await withKeepAlive(sandbox, () =>
+      mgr.ensure(sandbox, {
+        repository_full_name: body.repository_full_name,
+        branch: body.branch,
+      })
+    );
 
     const secret = currentEnv.SANDBOX_ACCESS_SECRET || currentEnv.PREVIEW_SECRET;
     if (!secret) {
@@ -150,6 +154,7 @@ export function createApp(defaultEnv: SandboxEnv) {
           dev_process_port: state.dev_process_port,
         },
         sandbox_url: sandboxUrl,
+        timings_ms: state.timings_ms,
       },
       200
     );
@@ -161,11 +166,13 @@ export function createApp(defaultEnv: SandboxEnv) {
     const currentEnv = resolveEnv(c);
     const sandbox = getSandboxInstance(currentEnv, id);
 
-    const result = await runCommand(sandbox, body.argv as [string, ...string[]], {
-      cwd: body.cwd,
-      env: body.env,
-      timeoutMs: body.timeout_ms,
-    });
+    const result = await withKeepAlive(sandbox, () =>
+      runCommand(sandbox, body.argv as [string, ...string[]], {
+        cwd: body.cwd,
+        env: body.env,
+        timeoutMs: body.timeout_ms,
+      })
+    );
 
     return c.json(result, 200);
   });
@@ -177,7 +184,7 @@ export function createApp(defaultEnv: SandboxEnv) {
     const sandbox = getSandboxInstance(currentEnv, id);
     const mgr = new WorkspaceManager();
 
-    const result = await mgr.checkpoint(sandbox, body.message);
+    const result = await withKeepAlive(sandbox, () => mgr.checkpoint(sandbox, body.message));
     return c.json(result, 200);
   });
 

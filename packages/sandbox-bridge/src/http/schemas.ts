@@ -22,9 +22,17 @@ export const EnsureRequestSchema = z.object({
   branch: z.string().min(1),
 });
 
+export const WorkspaceTimingsSchema = z.object({
+  git_hydrate_ms: z.number(),
+  dependency_install_ms: z.number(),
+  dev_server_ready_ms: z.number(),
+  ensure_total_ms: z.number(),
+});
+
 export const EnsureResponseSchema = z.object({
   workspace: WorkspaceStateSchema,
   sandbox_url: z.string().optional(),
+  timings_ms: WorkspaceTimingsSchema.optional(),
 });
 
 export const ExecRequestSchema = z.object({

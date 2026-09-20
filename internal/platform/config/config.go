@@ -58,8 +58,9 @@ type GitHubConfig struct {
 	AppID          int64  `env:"GITHUB_APP_ID"`
 	PrivateKey     string `env:"GITHUB_APP_PRIVATE_KEY"`
 	InstallationID int64  `env:"GITHUB_INSTALLATION_ID"`
-	Token          string `env:"GITHUB_TOKEN"`
-	Organization   string `env:"GITHUB_ORGANIZATION" envDefault:"vibeeasy"`
+	Token           string `env:"GITHUB_TOKEN"`
+	Organization    string `env:"GITHUB_ORGANIZATION" envDefault:"vibeeasy"`
+	StarterTemplate string `env:"GITHUB_STARTER_TEMPLATE" envDefault:"vibeeasy/starter"`
 }
 
 // AWSConfig holds optional AWS SQS and S3 settings.

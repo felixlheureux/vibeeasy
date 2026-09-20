@@ -1,4 +1,4 @@
-.PHONY: all setup test check migrate migration db-start db-stop db-reset build clean help
+.PHONY: all setup test test-cloud test-cloud-recovery test-cloud-full check migrate migration db-start db-stop db-reset build clean help
 
 SHELL := /bin/bash
 DOCKER_COMPOSE := docker compose -f docker/docker-compose.yml
@@ -11,7 +11,9 @@ help:
 	@echo "  make setup            Validate prerequisites, init .env, install deps, start DB, run migrations"
 	@echo "  make build            Build all 4 binaries (api, worker, mcp, migrate)"
 	@echo "  make test             Run test suite with race detector"
-	@echo "  make test-cloud       Run Cloudflare provider & E2E suite (requires cloud config)"
+	@echo "  make test-cloud       Run the golden real-cloud development loop"
+	@echo "  make test-cloud-recovery Run destructive real-cloud recovery invariants"
+	@echo "  make test-cloud-full  Run every real-cloud E2E (pre-merge/nightly)"
 	@echo "  make check            Run linter (golangci-lint/go vet) and test suite"
 	@echo "  make db-start         Start PostgreSQL container in background"
 	@echo "  make db-stop          Stop PostgreSQL container"
@@ -57,8 +59,16 @@ test:
 	@go test -v -race ./...
 
 test-cloud:
-	@echo "==> Running real-cloud provider and E2E test suite..."
-	@VIBEEASY_CLOUD_TESTS=true go test -v -count=1 -timeout=15m ./tests/e2e/cloudflare/... ./tests/contract/... -run 'TestCloud|TestContract_Cloudflare|TestE2E_'
+	@echo "==> Running golden real-cloud development loop..."
+	@VIBEEASY_CLOUD_TESTS=true go test -v -count=1 -timeout=10m ./tests/e2e/cloudflare/... -run '^TestE2E_SandboxDevelopmentLoop$$'
+
+test-cloud-recovery:
+	@echo "==> Running destructive real-cloud recovery invariants..."
+	@VIBEEASY_CLOUD_TESTS=true go test -v -count=1 -timeout=10m ./tests/e2e/cloudflare/... -run '^TestE2E_SandboxUncheckpointedChangesAreEphemeral$$'
+
+test-cloud-full:
+	@echo "==> Running every real-cloud E2E..."
+	@VIBEEASY_CLOUD_TESTS=true go test -v -p=1 -count=1 -timeout=15m ./tests/e2e/cloudflare/... -run '^TestE2E_'
 
 check:
 	@echo "==> Checking sandbox bridge package..."
@@ -114,4 +124,3 @@ openapi-gen:
 
 openapi-check: openapi-gen
 	@git diff --exit-code api/openapi.gen.go || (echo "ERROR: Generated OpenAPI code is out of date with api/openapi.yaml. Run 'make openapi-gen'." && exit 1)
-

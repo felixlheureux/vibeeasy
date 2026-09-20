@@ -177,6 +177,15 @@ func Internal(cause error) *Error {
 	}
 }
 
+// Configuration creates a configuration error indicating a missing or misconfigured platform prerequisite.
+func Configuration(message string) *Error {
+	return &Error{
+		Code:      CodeConfigurationError,
+		Message:   message,
+		Retryable: false,
+	}
+}
+
 // GetCode extracts the platform Code from an error if it is an *Error, or returns CodeInternal.
 func GetCode(err error) Code {
 	if err == nil {

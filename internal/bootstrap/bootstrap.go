@@ -29,11 +29,12 @@ import (
 func ResolveGitProvider(cfg *config.Config, logger *slog.Logger) (repositories.GitProvider, error) {
 	if cfg.GitHub.Enabled {
 		return github.NewClient(github.Config{
-			AppID:          cfg.GitHub.AppID,
-			PrivateKey:     cfg.GitHub.PrivateKey,
-			InstallationID: cfg.GitHub.InstallationID,
-			Token:          cfg.GitHub.Token,
-			Organization:   cfg.GitHub.Organization,
+			AppID:           cfg.GitHub.AppID,
+			PrivateKey:      cfg.GitHub.PrivateKey,
+			InstallationID:  cfg.GitHub.InstallationID,
+			Token:           cfg.GitHub.Token,
+			Organization:    cfg.GitHub.Organization,
+			StarterTemplate: cfg.GitHub.StarterTemplate,
 		}), nil
 	}
 	if cfg.IsProduction() {

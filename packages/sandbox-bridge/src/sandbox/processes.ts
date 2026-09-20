@@ -45,19 +45,38 @@ export async function runCommand(
 
   const proc = await sandbox.exec(argv, execOpts);
 
-  const out = await proc.output({
-    encoding: "utf8",
-    maxBytes: MAX_OUTPUT_BYTES,
-    timeout: processTimeout + 5_000,
-  });
+  try {
+    const out = await proc.output({
+      encoding: "utf8",
+      maxBytes: MAX_OUTPUT_BYTES,
+      timeout: processTimeout + 5_000,
+    });
 
-  return {
-    exit_code: out.exitCode,
-    stdout: out.stdout || "",
-    stderr: out.stderr || "",
-    timed_out: Boolean(out.timedOut),
-    truncated: Boolean(out.truncated),
-  };
+    return {
+      exit_code: out.exitCode,
+      stdout: out.stdout || "",
+      stderr: out.stderr || "",
+      timed_out: Boolean(out.timedOut),
+      truncated: Boolean(out.truncated),
+    };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("did not complete within")) {
+      try {
+        await proc.kill();
+      } catch {
+        // ignore
+      }
+      return {
+        exit_code: -1,
+        stdout: "",
+        stderr: `Command timed out: ${msg}`,
+        timed_out: true,
+        truncated: false,
+      };
+    }
+    throw err;
+  }
 }
 
 /**

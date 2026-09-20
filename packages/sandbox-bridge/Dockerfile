@@ -10,6 +10,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Enable corepack and activate pnpm
 RUN corepack enable && corepack prepare pnpm@10.17.1 --activate
 
+# Pre-cache canonical starter dependencies into explicit /pnpm/store
+COPY internal/providers/github/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
+RUN cd /tmp/starter \
+    && pnpm fetch --frozen-lockfile --store-dir /pnpm/store \
+    && rm -rf /tmp/starter
+
 # Setup default workspace directory
 WORKDIR /workspace
 RUN mkdir -p /workspace/app

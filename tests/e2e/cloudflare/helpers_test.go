@@ -59,17 +59,12 @@ func loadDotEnvIfNeeded() {
 			os.Setenv(key, val)
 		}
 	}
+	if err := scanner.Err(); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: scanning .env file: %v\n", err)
+	}
 }
 
-func loadCloudConfig(t *testing.T) cloudConfig {
-	t.Helper()
-
-	loadDotEnvIfNeeded()
-
-	if os.Getenv("VIBEEASY_CLOUD_TESTS") != "true" {
-		t.Skip("real cloud tests disabled (set VIBEEASY_CLOUD_TESTS=true to enable)")
-	}
-
+func getCloudConfig() (cloudConfig, error) {
 	bridgeURL := strings.TrimSpace(os.Getenv("CF_SANDBOX_BRIDGE_URL"))
 	bridgeToken := strings.TrimSpace(os.Getenv("CF_SANDBOX_BRIDGE_TOKEN"))
 	appIDStr := strings.TrimSpace(os.Getenv("GITHUB_APP_ID"))
@@ -114,17 +109,17 @@ func loadCloudConfig(t *testing.T) cloudConfig {
 	}
 
 	if len(missing) > 0 {
-		t.Fatalf("missing required real-cloud configuration environment variables: %s", strings.Join(missing, ", "))
+		return cloudConfig{}, fmt.Errorf("missing required real-cloud configuration environment variables: %s", strings.Join(missing, ", "))
 	}
 
 	appID, err := strconv.ParseInt(appIDStr, 10, 64)
 	if err != nil {
-		t.Fatalf("invalid GITHUB_APP_ID: %v", err)
+		return cloudConfig{}, fmt.Errorf("invalid GITHUB_APP_ID: %v", err)
 	}
 
 	installID, err := strconv.ParseInt(installIDStr, 10, 64)
 	if err != nil {
-		t.Fatalf("invalid GITHUB_INSTALLATION_ID: %v", err)
+		return cloudConfig{}, fmt.Errorf("invalid GITHUB_INSTALLATION_ID: %v", err)
 	}
 
 	return cloudConfig{
@@ -134,7 +129,23 @@ func loadCloudConfig(t *testing.T) cloudConfig {
 		GitHubPrivateKey:     privKey,
 		GitHubInstallationID: installID,
 		GitHubOrg:            org,
+	}, nil
+}
+
+func loadCloudConfig(t *testing.T) cloudConfig {
+	t.Helper()
+
+	loadDotEnvIfNeeded()
+
+	if os.Getenv("VIBEEASY_CLOUD_TESTS") != "true" {
+		t.Skip("real cloud tests disabled (set VIBEEASY_CLOUD_TESTS=true to enable)")
 	}
+
+	cfg, err := getCloudConfig()
+	if err != nil {
+		t.Fatalf("%v", err)
+	}
+	return cfg
 }
 
 func createE2EApp(t *testing.T, ctx context.Context, cfg cloudConfig) (*testapp.App, *github.Client, *sandbox.BridgeClient, identity.Actor) {

@@ -12,13 +12,22 @@ type WorkspaceSpec struct {
 	Branch             string `json:"branch"`
 }
 
+// WorkspaceTimings captures internal operation stopwatch durations in milliseconds.
+type WorkspaceTimings struct {
+	GitHydrateMs        int64 `json:"git_hydrate_ms"`
+	DependencyInstallMs int64 `json:"dependency_install_ms"`
+	DevServerReadyMs    int64 `json:"dev_server_ready_ms"`
+	EnsureTotalMs       int64 `json:"ensure_total_ms"`
+}
+
 // SandboxInfo describes the running sandbox state.
 type SandboxInfo struct {
-	AppID     string    `json:"app_id"`
-	Status    string    `json:"status"` // ready, starting, stopped, error
-	Branch    string    `json:"branch"`
-	URL       string    `json:"url"`
-	CreatedAt time.Time `json:"created_at"`
+	AppID     string            `json:"app_id"`
+	Status    string            `json:"status"` // ready, starting, stopped, error
+	Branch    string            `json:"branch"`
+	URL       string            `json:"url"`
+	Timings   *WorkspaceTimings `json:"timings_ms,omitempty"`
+	CreatedAt time.Time         `json:"created_at"`
 }
 
 // ExecRequest specifies a command execution request in the sandbox.

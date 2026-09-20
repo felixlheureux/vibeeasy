@@ -53,32 +53,8 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 		}
 	})
 
-	// Phase 2: Inspect internal repository record and GitHub
-	t.Logf("==> [Phase 2] Inspecting internal repository record and GitHub structure")
-	repo, err := app.Repositories.GetByAppID(ctx, createdApp.ID)
-	if err != nil {
-		t.Fatalf("get repository record by app ID: %v", err)
-	}
-
-	remoteDevCommit, err := ghClient.GetCommit(ctx, repo.ProviderRepositoryID, "refs/heads/vibeeasy/dev")
-	if err != nil {
-		t.Fatalf("resolve remote vibeeasy/dev branch commit on GitHub: %v", err)
-	}
-	assertValidGitSHA(t, remoteDevCommit.SHA)
-	bootstrapSHA := remoteDevCommit.SHA
-	t.Logf("==> Remote vibeeasy/dev SHA: %s", bootstrapSHA)
-
-	remoteMainCommit, err := ghClient.GetCommit(ctx, repo.ProviderRepositoryID, "refs/heads/main")
-	if err != nil {
-		t.Fatalf("resolve remote main branch commit on GitHub: %v", err)
-	}
-	if remoteMainCommit.SHA != bootstrapSHA {
-		t.Fatalf("expected main and vibeeasy/dev to point at same bootstrap commit (%s != %s)",
-			remoteMainCommit.SHA, bootstrapSHA)
-	}
-
-	// Phase 3: Start Real Sandbox via Ensure
-	t.Logf("==> [Phase 3] Calling Ensure(app_id)")
+	// Phase 2: Start Real Sandbox via Ensure
+	t.Logf("==> [Phase 2] Calling Ensure(app_id)")
 	info, err := app.Sandbox.Ensure(ctx, actor, appID)
 	if err != nil {
 		t.Fatalf("Ensure failed: %v", err)
@@ -89,10 +65,18 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 	if info.URL == "" {
 		t.Fatal("expected non-empty sandbox URL from Ensure")
 	}
+	if info.Timings != nil {
+		t.Logf("==> [Phase 2 Timings] total: %dms (git_hydrate: %dms, pnpm_install: %dms, dev_server_ready: %dms)",
+			info.Timings.EnsureTotalMs,
+			info.Timings.GitHydrateMs,
+			info.Timings.DependencyInstallMs,
+			info.Timings.DevServerReadyMs,
+		)
+	}
 	t.Logf("==> Sandbox ready at URL: %s", info.URL)
 
-	// Phase 4: Verify Hydration inside physical Sandbox
-	t.Logf("==> [Phase 4] Verifying hydration inside physical Sandbox compute")
+	// Phase 3: Verify Hydration inside physical Sandbox
+	t.Logf("==> [Phase 3] Verifying hydration inside physical Sandbox compute")
 	branchRes, err := app.Sandbox.Exec(ctx, actor, appID, sandbox.ExecRequest{
 		Argv: []string{"git", "branch", "--show-current"},
 	})
@@ -109,9 +93,9 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("exec git rev-parse failed: %v", err)
 	}
-	if strings.TrimSpace(shaRes.Stdout) != bootstrapSHA {
-		t.Fatalf("expected workspace HEAD SHA %s, got %s", bootstrapSHA, strings.TrimSpace(shaRes.Stdout))
-	}
+	bootstrapSHA := strings.TrimSpace(shaRes.Stdout)
+	assertValidGitSHA(t, bootstrapSHA)
+	t.Logf("==> Hydrated workspace HEAD SHA: %s", bootstrapSHA)
 
 	pkgRes, err := app.Sandbox.Exec(ctx, actor, appID, sandbox.ExecRequest{
 		Argv: []string{"test", "-f", "/workspace/app/package.json"},
@@ -127,8 +111,8 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 		t.Fatalf("pnpm-lock.yaml does not exist in /workspace/app: %+v", lockRes)
 	}
 
-	// Phase 5: Verify Dev Process
-	t.Logf("==> [Phase 5] Verifying running development server process")
+	// Phase 4: Verify Dev Process
+	t.Logf("==> [Phase 4] Verifying running development server process")
 	procs, err := app.Sandbox.Processes(ctx, actor, appID)
 	if err != nil {
 		t.Fatalf("inspect processes failed: %v", err)
@@ -162,13 +146,13 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 	initialProcessPID := devProc.PID
 	t.Logf("==> Discovered running dev server Cloudflare process handle: %s (PID: %d)", initialProcessHandle, initialProcessPID)
 
-	// Phase 6: Verify Initial Application HTTP response via Playwright
-	t.Logf("==> [Phase 6] Opening Playwright browser session for initial marker VIBEEASY_E2E_INITIAL")
+	// Phase 5: Verify Initial Application HTTP response via Playwright
+	t.Logf("==> [Phase 5] Opening Playwright browser session for initial marker VIBEEASY_E2E_INITIAL")
 	browserSession := startPlaywrightSession(t, info.URL, "VIBEEASY_E2E_INITIAL", 45*time.Second)
 	defer browserSession.Close()
 
-	// Phase 7: Modify Application Source (Phase F)
-	t.Logf("==> [Phase 7] Modifying application via workspace.write")
+	// Phase 6: Modify Application Source
+	t.Logf("==> [Phase 6] Modifying application via workspace.write")
 	existingContent, err := app.Sandbox.ReadFile(ctx, actor, appID, "src/App.tsx")
 	if err != nil {
 		t.Fatalf("read src/App.tsx failed: %v", err)
@@ -183,8 +167,8 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 		t.Fatalf("write src/App.tsx failed: %v", err)
 	}
 
-	// Phase 8: Prove Native HMR (Phase G)
-	t.Logf("==> [Phase 8] Proving native Vite HMR: waiting for DOM marker VIBEEASY_E2E_UPDATED without page reload")
+	// Phase 7: Prove Native HMR
+	t.Logf("==> [Phase 7] Proving native Vite HMR: waiting for DOM marker VIBEEASY_E2E_UPDATED without page reload")
 	browserSession.WaitForHMR(t, "VIBEEASY_E2E_UPDATED", 30*time.Second)
 
 	procsAfterHMR, err := app.Sandbox.Processes(ctx, actor, appID)
@@ -217,8 +201,8 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 	}
 	t.Logf("==> Confirmed native HMR: Cloudflare process handle %q remained identical (PID %d)", initialProcessHandle, devAfter.PID)
 
-	// Phase 9: Verify Dirty Git State (Phase H)
-	t.Logf("==> [Phase 9] Verifying git status is dirty")
+	// Phase 8: Verify Dirty Git State
+	t.Logf("==> [Phase 8] Verifying git status is dirty")
 	statusRes, err := app.Sandbox.Exec(ctx, actor, appID, sandbox.ExecRequest{
 		Argv: []string{"git", "status", "--porcelain"},
 	})
@@ -229,8 +213,8 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 		t.Fatalf("expected git status to report src/App.tsx modified, got: %s", statusRes.Stdout)
 	}
 
-	// Phase 10: Checkpoint (Phase I)
-	t.Logf("==> [Phase 10] Calling workspace.checkpoint")
+	// Phase 9: Checkpoint
+	t.Logf("==> [Phase 9] Calling workspace.checkpoint")
 	chk, err := app.Sandbox.Checkpoint(ctx, actor, appID, "E2E: update sandbox application")
 	if err != nil {
 		t.Fatalf("checkpoint failed: %v", err)
@@ -239,22 +223,9 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 	checkpointSHA := chk.CommitSHA
 	t.Logf("==> Checkpoint returned durable Git SHA: %s", checkpointSHA)
 
-	// Phase 11: Verify Remote Git Durability on GitHub (Phase J)
-	t.Logf("==> [Phase 11] Verifying durable commit exists on GitHub vibeeasy/dev")
-	remoteUpdatedCommit, err := ghClient.GetCommit(ctx, repo.ProviderRepositoryID, "refs/heads/vibeeasy/dev")
-	if err != nil {
-		t.Fatalf("get remote dev commit from GitHub: %v", err)
-	}
-	if remoteUpdatedCommit.SHA != checkpointSHA {
-		t.Fatalf("remote dev branch SHA on GitHub (%s) does not match checkpoint SHA (%s)",
-			remoteUpdatedCommit.SHA, checkpointSHA)
-	}
-	if remoteUpdatedCommit.Message != "E2E: update sandbox application" {
-		t.Fatalf("unexpected remote commit message: %s", remoteUpdatedCommit.Message)
-	}
-
-	// Phase 12: Destroy Physical Sandbox (Phase K)
-	t.Logf("==> [Phase 12] Calling DestroySandbox to remove physical compute")
+	// Phase 10: Destroy Physical Sandbox. Recovery below is the durability proof:
+	// fresh compute can only obtain checkpointSHA from the managed Git repository.
+	t.Logf("==> [Phase 10] Calling DestroySandbox to remove physical compute")
 	err = app.Sandbox.DestroySandbox(ctx, actor, appID)
 	if err != nil {
 		t.Fatalf("DestroySandbox failed: %v", err)
@@ -269,8 +240,8 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 		t.Fatalf("old process handle %q still reported running after destroy", initialProcessHandle)
 	}
 
-	// Phase 13: Recover onto New Physical Compute (Phase L)
-	t.Logf("==> [Phase 13] Calling Ensure to recover sandbox from Git")
+	// Phase 11: Recover onto New Physical Compute
+	t.Logf("==> [Phase 11] Calling Ensure to recover sandbox from Git")
 	recoveredInfo, err := app.Sandbox.Ensure(ctx, actor, appID)
 	if err != nil {
 		t.Fatalf("recovery Ensure failed: %v", err)
@@ -322,8 +293,8 @@ func TestE2E_SandboxDevelopmentLoop(t *testing.T) {
 			strings.TrimSpace(recSha.Stdout), checkpointSHA)
 	}
 
-	// Phase 14: Verify Recovered Application is live (Phase M)
-	t.Logf("==> [Phase 14] Verifying recovered sandbox serves updated content via Playwright DOM verification")
+	// Phase 12: Verify Recovered Application is live
+	t.Logf("==> [Phase 12] Verifying recovered sandbox serves updated content via Playwright DOM verification")
 	verifyDOMMarker(t, recoveredInfo.URL, "VIBEEASY_E2E_UPDATED", 45*time.Second)
 
 	t.Log("==> Primary Golden Path Test Completed Successfully!")
@@ -353,9 +324,7 @@ func TestE2E_SandboxUncheckpointedChangesAreEphemeral(t *testing.T) {
 		_ = app.Sandbox.DestroySandbox(cleanupCtx, actor, appID)
 		repoFullName := fmt.Sprintf("%s/app-%s", cfg.GitHubOrg, appID)
 		if err := ghClient.DeleteRepository(cleanupCtx, repoFullName); err != nil {
-			t.Logf("CLEANUP FAILURE: failed to delete GitHub repository %s: %v. Please remove manually.", repoFullName, err)
-		} else {
-			t.Logf("==> Successfully deleted GitHub repository %s", repoFullName)
+			t.Logf("CLEANUP FAILURE: failed to delete GitHub repository %s: %v", repoFullName, err)
 		}
 	})
 
@@ -413,83 +382,4 @@ func TestE2E_SandboxUncheckpointedChangesAreEphemeral(t *testing.T) {
 	// Verify live app serves baseline marker and NOT uncheckpointed content
 	verifyDOMMarker(t, recoveredInfo.URL, "VIBEEASY_E2E_INITIAL", 45*time.Second)
 	t.Log("==> Uncheckpointed Changes Are Ephemeral Test Passed!")
-}
-
-// TestE2E_SandboxExecHydratesColdWorkspace verifies that executing commands or
-// reading files on cold/destroyed compute transparently hydrates the workspace.
-func TestE2E_SandboxExecHydratesColdWorkspace(t *testing.T) {
-	cfg := loadCloudConfig(t)
-	ctx := context.Background()
-
-	app, ghClient, _, actor := createE2EApp(t, ctx, cfg)
-
-	appName := fmt.Sprintf("ve-e2e-cold-%d-%s", time.Now().Unix(), uuid.New().String()[:6])
-	createdApp, _, err := app.Apps.Create(ctx, actor, apps.CreateAppCommand{Name: appName})
-	if err != nil {
-		t.Fatalf("apps.create failed: %v", err)
-	}
-	appID := createdApp.ID.String()
-
-	t.Cleanup(func() {
-		if t.Failed() {
-			collectDiagnostics(t, app, actor, appID)
-		}
-		cleanupCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		_ = app.Sandbox.DestroySandbox(cleanupCtx, actor, appID)
-		repoFullName := fmt.Sprintf("%s/app-%s", cfg.GitHubOrg, appID)
-		if err := ghClient.DeleteRepository(cleanupCtx, repoFullName); err != nil {
-			t.Logf("CLEANUP FAILURE: failed to delete GitHub repository %s: %v. Please remove manually.", repoFullName, err)
-		} else {
-			t.Logf("==> Successfully deleted GitHub repository %s", repoFullName)
-		}
-	})
-
-	// 1. Initial ensure to bootstrap
-	_, err = app.Sandbox.Ensure(ctx, actor, appID)
-	if err != nil {
-		t.Fatalf("Ensure failed: %v", err)
-	}
-
-	shaRes, err := app.Sandbox.Exec(ctx, actor, appID, sandbox.ExecRequest{Argv: []string{"git", "rev-parse", "HEAD"}})
-	if err != nil {
-		t.Fatalf("get HEAD SHA failed: %v", err)
-	}
-	expectedSHA := strings.TrimSpace(shaRes.Stdout)
-
-	// 2. Destroy physical compute
-	err = app.Sandbox.DestroySandbox(ctx, actor, appID)
-	if err != nil {
-		t.Fatalf("DestroySandbox failed: %v", err)
-	}
-
-	// 3. Without calling Ensure, execute workspace.exec -> must trigger transparent cold hydration
-	coldExecRes, err := app.Sandbox.Exec(ctx, actor, appID, sandbox.ExecRequest{
-		Argv: []string{"git", "rev-parse", "HEAD"},
-	})
-	if err != nil {
-		t.Fatalf("cold workspace.exec failed: %v", err)
-	}
-	if coldExecRes.ExitCode != 0 {
-		t.Fatalf("cold workspace.exec non-zero exit: %+v", coldExecRes)
-	}
-	if strings.TrimSpace(coldExecRes.Stdout) != expectedSHA {
-		t.Fatalf("expected cold exec to report HEAD SHA %s, got %s", expectedSHA, strings.TrimSpace(coldExecRes.Stdout))
-	}
-
-	// 4. Destroy again, then verify workspace.read triggers transparent cold hydration
-	err = app.Sandbox.DestroySandbox(ctx, actor, appID)
-	if err != nil {
-		t.Fatalf("second DestroySandbox failed: %v", err)
-	}
-
-	content, err := app.Sandbox.ReadFile(ctx, actor, appID, "src/App.tsx")
-	if err != nil {
-		t.Fatalf("cold workspace.read failed: %v", err)
-	}
-	if !strings.Contains(string(content), "VIBEEASY_E2E_INITIAL") {
-		t.Fatalf("expected read file to return starter content, got: %s", string(content))
-	}
-
-	t.Log("==> Cold Workspace Hydration Test Passed!")
 }

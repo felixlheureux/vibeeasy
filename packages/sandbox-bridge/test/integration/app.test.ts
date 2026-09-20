@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { createApp } from "../../src/http/app.js";
 import type { SandboxEnv } from "../../src/sandbox/runtime.js";
 
@@ -6,6 +6,7 @@ function createMockEnv(overrides?: Partial<SandboxEnv>): SandboxEnv {
   let devRunning = false;
 
   const mockSandbox = {
+    setKeepAlive: vi.fn().mockResolvedValue(undefined),
     mkdir: async () => {},
     readFile: async (path: string) => {
       return { content: btoa("console.log('hello world');") };

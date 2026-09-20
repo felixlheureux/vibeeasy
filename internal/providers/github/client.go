@@ -14,7 +14,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
+	mrand "math/rand/v2"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -26,24 +29,37 @@ import (
 
 // Config configures the GitHub App provider client.
 type Config struct {
-	AppID          int64
-	PrivateKey     string
-	InstallationID int64
-	Token          string // personal access token fallback for local dev
-	Organization   string
-	BaseURL        string
-	HTTPClient     *http.Client
+	AppID           int64
+	PrivateKey      string
+	InstallationID  int64
+	Token           string // personal access token fallback for local dev
+	Organization    string
+	StarterTemplate string // e.g. "vibeeasy/starter"
+	BaseURL         string
+	HTTPClient      *http.Client
 }
 
 // Client implements repositories.GitProvider for GitHub.
 type Client struct {
-	cfg        Config
-	baseURL    string
-	httpClient *http.Client
-	org        string
+	cfg             Config
+	baseURL         string
+	httpClient      *http.Client
+	org             string
+	starterTemplate string
 
 	tokenMu    sync.Mutex
 	tokenCache map[string]cachedToken
+
+	templateMu        sync.RWMutex
+	templateValidated bool
+
+	// Rate limiting:
+	// Local mutation mutex enforces >= 1.0s spacing for single-process operation and test suites.
+	// In multi-replica production (e.g. multiple Cloud Run instances), repository provisioning
+	// is globally rate-limited via a Cloud Tasks queue.
+	mutationMu   sync.Mutex
+	lastMutation time.Time
+	readSem      chan struct{}
 }
 
 type cachedToken struct {
@@ -65,13 +81,19 @@ func NewClient(cfg Config) *Client {
 	if org == "" {
 		org = "vibeeasy"
 	}
+	starterTemplate := cfg.StarterTemplate
+	if starterTemplate == "" {
+		starterTemplate = "vibeeasy/starter"
+	}
 
 	return &Client{
-		cfg:        cfg,
-		baseURL:    baseURL,
-		httpClient: client,
-		org:        org,
-		tokenCache: make(map[string]cachedToken),
+		cfg:             cfg,
+		baseURL:         baseURL,
+		httpClient:      client,
+		org:             org,
+		starterTemplate: starterTemplate,
+		tokenCache:      make(map[string]cachedToken),
+		readSem:         make(chan struct{}, 10), // max 10 concurrent in-flight GETs
 	}
 }
 
@@ -107,8 +129,51 @@ type ghInstallationTokenResp struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
+type ghTemplateRepoResp struct {
+	FullName   string `json:"full_name"`
+	IsTemplate bool   `json:"is_template"`
+	Private    bool   `json:"private"`
+}
+
+func (c *Client) validateTemplatePrerequisite(ctx context.Context) error {
+	c.templateMu.RLock()
+	if c.templateValidated {
+		c.templateMu.RUnlock()
+		return nil
+	}
+	c.templateMu.RUnlock()
+
+	c.templateMu.Lock()
+	defer c.templateMu.Unlock()
+	if c.templateValidated {
+		return nil
+	}
+
+	templatePath := fmt.Sprintf("/repos/%s", c.starterTemplate)
+	var repo ghTemplateRepoResp
+	err := c.do(ctx, http.MethodGet, templatePath, nil, &repo)
+	if err != nil {
+		return apperror.Configuration(fmt.Sprintf("starter template repository %q does not exist or is inaccessible: %v", c.starterTemplate, err)).WithCause(err)
+	}
+
+	if !repo.IsTemplate {
+		return apperror.Configuration(fmt.Sprintf("starter template repository %q has is_template=false; please enable template repository setting on GitHub", c.starterTemplate))
+	}
+
+	c.templateValidated = true
+	return nil
+}
+
+type generateRepoReq struct {
+	Owner              string `json:"owner"`
+	Name               string `json:"name"`
+	Description        string `json:"description"`
+	Private            bool   `json:"private"`
+	IncludeAllBranches bool   `json:"include_all_branches"`
+}
+
 // EnsureRepository provisions or verifies a deterministic private managed repository for an app,
-// ensuring the starter application files are initialized on main and mirrored on vibeeasy/dev.
+// generating it from the starter template repository and initializing vibeeasy/dev.
 func (c *Client) EnsureRepository(ctx context.Context, appID uuid.UUID, appName string) (*repositories.ProviderRepository, error) {
 	repoName := fmt.Sprintf("app-%s", appID.String())
 	repoFullName := fmt.Sprintf("%s/%s", c.org, repoName)
@@ -117,176 +182,89 @@ func (c *Client) EnsureRepository(ctx context.Context, appID uuid.UUID, appName 
 	var existing ghRepoResp
 	err := c.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s", repoFullName), nil, &existing)
 	if err == nil {
-		// Verify if vibeeasy/dev branch already exists (idempotent check)
+		// Existing repo: check if vibeeasy/dev branch already exists.
+		// If vibeeasy/dev already exists, NEVER reset it to main: active development intentionally diverges.
 		var devRef ghRefResp
 		devErr := c.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/git/refs/heads/%s", existing.FullName, repositories.DevelopmentBranch), nil, &devRef)
 		if devErr == nil && devRef.Object.SHA != "" {
-			// Repository already fully initialized, do nothing destructive
 			return &repositories.ProviderRepository{
 				ID:            existing.FullName,
 				CloneURL:      existing.CloneURL,
 				DefaultBranch: repositories.DefaultBranch,
 			}, nil
 		}
-		repoFullName = existing.FullName
-	} else {
-		if !isNotFound(err) {
-			return nil, fmt.Errorf("check github repository %s: %w", repoFullName, err)
+
+		// Partial provisioning repair: repository exists, but vibeeasy/dev does not exist.
+		// Repair by fetching current main SHA and creating vibeeasy/dev.
+		var mainRef ghRefResp
+		mainErr := c.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/git/refs/heads/%s", existing.FullName, repositories.DefaultBranch), nil, &mainRef)
+		if mainErr != nil {
+			return nil, fmt.Errorf("read main branch to repair missing %s: %w", repositories.DevelopmentBranch, mainErr)
 		}
 
-		// 2. Create private repository in the organization (without auto_init to control initial commits)
-		createReq := map[string]any{
-			"name":        repoName,
-			"description": fmt.Sprintf("VibeEasy source storage for %s", appName),
-			"private":     true,
-			"auto_init":   false,
+		createDevReq := map[string]any{
+			"ref": fmt.Sprintf("refs/heads/%s", repositories.DevelopmentBranch),
+			"sha": mainRef.Object.SHA,
 		}
-		var created ghRepoResp
-		err = c.do(ctx, http.MethodPost, fmt.Sprintf("/orgs/%s/repos", c.org), createReq, &created)
-		if err != nil {
-			return nil, fmt.Errorf("create github repository %s: %w", repoFullName, err)
+		var createdDevRef ghRefResp
+		if err := c.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/git/refs", existing.FullName), createDevReq, &createdDevRef); err != nil {
+			return nil, fmt.Errorf("repair %s branch: %w", repositories.DevelopmentBranch, err)
 		}
-		repoFullName = created.FullName
+
+		return &repositories.ProviderRepository{
+			ID:            existing.FullName,
+			CloneURL:      existing.CloneURL,
+			DefaultBranch: repositories.DefaultBranch,
+		}, nil
 	}
 
-	// 3. Establish initial commit on main if branch does not exist yet.
-	// GitHub Contents API PUT /contents/<path> is the documented way to initialize an empty repository.
-	var mainRef ghRefResp
-	err = c.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/git/refs/heads/%s", repoFullName, repositories.DefaultBranch), nil, &mainRef)
+	if !isNotFound(err) {
+		return nil, fmt.Errorf("check github repository %s: %w", repoFullName, err)
+	}
+
+	// 2. Validate template prerequisite (cached per client instance)
+	if err := c.validateTemplatePrerequisite(ctx); err != nil {
+		return nil, err
+	}
+
+	// 3. Generate repository from template in one single provisioning mutation
+	genReq := generateRepoReq{
+		Owner:              c.org,
+		Name:               repoName,
+		Description:        fmt.Sprintf("VibeEasy source storage for %s", appName),
+		Private:            true,
+		IncludeAllBranches: false,
+	}
+	var created ghRepoResp
+	genPath := fmt.Sprintf("/repos/%s/generate", c.starterTemplate)
+	if err := c.do(ctx, http.MethodPost, genPath, genReq, &created); err != nil {
+		return nil, fmt.Errorf("generate repository from template %s: %w", c.starterTemplate, err)
+	}
+	repoFullName = created.FullName
+
+	// 4. Read main ref with short bounded readiness retry (handling GitHub post-generation replication)
+	mainSHA, err := c.waitForMainRef(ctx, repoFullName)
 	if err != nil {
-		if !isNotFound(err) {
-			return nil, fmt.Errorf("check main branch ref: %w", err)
-		}
-
-		initContentReq := map[string]any{
-			"message": "Initial commit",
-			"content": base64.StdEncoding.EncodeToString([]byte(fmt.Sprintf("# %s\n\nVibeEasy application repository.\n", appName))),
-			"branch":  repositories.DefaultBranch,
-		}
-		err = c.do(ctx, http.MethodPut, fmt.Sprintf("/repos/%s/contents/README.md", repoFullName), initContentReq, nil)
-		if err != nil {
-			return nil, fmt.Errorf("initialize repository README on main: %w", err)
-		}
-
-		err = c.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/git/refs/heads/%s", repoFullName, repositories.DefaultBranch), nil, &mainRef)
-		if err != nil {
-			return nil, fmt.Errorf("resolve main branch ref after initialization: %w", err)
-		}
+		return nil, fmt.Errorf("resolve main branch on generated repository %s: %w", repoFullName, err)
 	}
 
-	// 4. Resolve main commit details
-	var mainCommit ghCommitResp
-	err = c.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/git/commits/%s", repoFullName, mainRef.Object.SHA), nil, &mainCommit)
-	if err != nil {
-		return nil, fmt.Errorf("resolve main commit details: %w", err)
-	}
-
-	starterCommitSHA := mainRef.Object.SHA
-	// If main does not yet have the bootstrap starter commit, build and apply it
-	if mainCommit.Commit.Message != "Bootstrap VibeEasy starter application" {
-		baseTreeSHA := mainCommit.Tree.SHA
-
-		// 5. Construct starter application tree using Git Data API
-		starterFiles, err := StarterFiles()
-		if err != nil {
-			return nil, fmt.Errorf("load starter application files: %w", err)
-		}
-
-		type treeEntry struct {
-			Path string `json:"path"`
-			Mode string `json:"mode"`
-			Type string `json:"type"`
-			SHA  string `json:"sha"`
-		}
-		var treeEntries []treeEntry
-
-		for relPath, content := range starterFiles {
-			blobReq := map[string]string{
-				"content":  base64.StdEncoding.EncodeToString(content),
-				"encoding": "base64",
-			}
-			var blobResp struct {
-				SHA string `json:"sha"`
-			}
-			err = c.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/git/blobs", repoFullName), blobReq, &blobResp)
-			if err != nil {
-				return nil, fmt.Errorf("create git blob for %s: %w", relPath, err)
-			}
-			treeEntries = append(treeEntries, treeEntry{
-				Path: relPath,
-				Mode: "100644",
-				Type: "blob",
-				SHA:  blobResp.SHA,
-			})
-		}
-
-		type ghTreeResp struct {
-			SHA string `json:"sha"`
-		}
-		treeReq := map[string]any{
-			"base_tree": baseTreeSHA,
-			"tree":      treeEntries,
-		}
-		var newTree ghTreeResp
-		err = c.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/git/trees", repoFullName), treeReq, &newTree)
-		if err != nil {
-			return nil, fmt.Errorf("create git tree for starter application: %w", err)
-		}
-
-		// 6. Create starter commit with initial commit as parent
-		type ghCreateCommitResp struct {
-			SHA string `json:"sha"`
-		}
-		commitReq := map[string]any{
-			"message": "Bootstrap VibeEasy starter application",
-			"tree":    newTree.SHA,
-			"parents": []string{mainRef.Object.SHA},
-		}
-		var starterCommit ghCreateCommitResp
-		err = c.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/git/commits", repoFullName), commitReq, &starterCommit)
-		if err != nil {
-			return nil, fmt.Errorf("create starter commit: %w", err)
-		}
-
-		// 7. Update main branch to point at starter commit
-		updateMainReq := map[string]any{
-			"sha":   starterCommit.SHA,
-			"force": true,
-		}
-		err = c.do(ctx, http.MethodPatch, fmt.Sprintf("/repos/%s/git/refs/heads/%s", repoFullName, repositories.DefaultBranch), updateMainReq, nil)
-		if err != nil {
-			return nil, fmt.Errorf("update main branch to starter commit: %w", err)
-		}
-		starterCommitSHA = starterCommit.SHA
-	}
-
-	// 8. Create or update vibeeasy/dev branch pointing to exact starterCommitSHA
-	branchReq := map[string]string{
+	// 5. Create vibeeasy/dev pointing to main SHA
+	createDevReq := map[string]any{
 		"ref": fmt.Sprintf("refs/heads/%s", repositories.DevelopmentBranch),
-		"sha": starterCommitSHA,
+		"sha": mainSHA,
 	}
-	var devRef ghRefResp
-	err = c.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/git/refs", repoFullName), branchReq, &devRef)
-	if err != nil {
-		// If ref already exists (422), update it via PATCH
-		patchDevReq := map[string]any{
-			"sha":   starterCommitSHA,
-			"force": true,
-		}
-		patchErr := c.do(ctx, http.MethodPatch, fmt.Sprintf("/repos/%s/git/refs/heads/%s", repoFullName, repositories.DevelopmentBranch), patchDevReq, nil)
-		if patchErr != nil {
-			return nil, fmt.Errorf("patch dev branch ref to starter commit: %w", patchErr)
-		}
+	var createdDevRef ghRefResp
+	if err := c.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/git/refs", repoFullName), createDevReq, &createdDevRef); err != nil {
+		return nil, fmt.Errorf("create %s branch on %s: %w", repositories.DevelopmentBranch, repoFullName, err)
 	}
 
-	// Verify dev branch ref points to expected starterCommitSHA
-	var verifiedDevRef ghRefResp
-	err = c.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/git/refs/heads/%s", repoFullName, repositories.DevelopmentBranch), nil, &verifiedDevRef)
-	if err != nil {
-		return nil, fmt.Errorf("verify dev branch ref: %w", err)
+	// 6. Verify vibeeasy/dev ref resolved and matches main SHA
+	var verifyDevRef ghRefResp
+	if err := c.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/git/refs/heads/%s", repoFullName, repositories.DevelopmentBranch), nil, &verifyDevRef); err != nil {
+		return nil, fmt.Errorf("verify %s branch on %s: %w", repositories.DevelopmentBranch, repoFullName, err)
 	}
-	if verifiedDevRef.Object.SHA != starterCommitSHA {
-		return nil, fmt.Errorf("dev branch ref SHA mismatch: got %s, expected %s", verifiedDevRef.Object.SHA, starterCommitSHA)
+	if verifyDevRef.Object.SHA != mainSHA {
+		return nil, fmt.Errorf("verified %s branch SHA mismatch: got %s, expected %s", repositories.DevelopmentBranch, verifyDevRef.Object.SHA, mainSHA)
 	}
 
 	return &repositories.ProviderRepository{
@@ -294,6 +272,44 @@ func (c *Client) EnsureRepository(ctx context.Context, appID uuid.UUID, appName 
 		CloneURL:      fmt.Sprintf("https://github.com/%s.git", repoFullName),
 		DefaultBranch: repositories.DefaultBranch,
 	}, nil
+}
+
+func (c *Client) waitForMainRef(ctx context.Context, repoFullName string) (string, error) {
+	backoffs := []time.Duration{
+		250 * time.Millisecond,
+		500 * time.Millisecond,
+		1000 * time.Millisecond,
+		2000 * time.Millisecond,
+	}
+
+	for attempt := 0; attempt <= len(backoffs); attempt++ {
+		var mainRef ghRefResp
+		err := c.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/git/refs/heads/%s", repoFullName, repositories.DefaultBranch), nil, &mainRef)
+		if err == nil && mainRef.Object.SHA != "" {
+			return mainRef.Object.SHA, nil
+		}
+
+		if attempt < len(backoffs) {
+			wait := backoffs[attempt]
+			select {
+			case <-ctx.Done():
+				return "", ctx.Err()
+			case <-time.After(wait):
+			}
+		}
+	}
+	return "", fmt.Errorf("main branch ref did not become ready on %s after retries", repoFullName)
+}
+
+// ResetBranch forcefully updates a branch ref to a target commit SHA.
+func (c *Client) ResetBranch(ctx context.Context, repoID, branch, targetSHA string) error {
+	reqBody := map[string]any{
+		"sha":   targetSHA,
+		"force": true,
+	}
+	var res ghRefResp
+	path := fmt.Sprintf("/repos/%s/git/refs/heads/%s", repoID, branch)
+	return c.do(ctx, http.MethodPatch, path, reqBody, &res)
 }
 
 // DeleteRepository permanently deletes a GitHub repository (used by E2E test cleanup).
@@ -495,7 +511,53 @@ func SignGitHubAppJWT(appID int64, privateKeyPEM string, now time.Time) (string,
 	return signingInput + "." + sigB64, nil
 }
 
+func (c *Client) beforeRequest(ctx context.Context, method string) (func(), error) {
+	switch method {
+	case http.MethodPost, http.MethodPatch, http.MethodPut, http.MethodDelete:
+		c.mutationMu.Lock()
+		defer c.mutationMu.Unlock()
+
+		wait := time.Second - time.Since(c.lastMutation)
+		if wait > 0 {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(wait):
+			}
+		}
+		c.lastMutation = time.Now()
+		return func() {}, nil
+
+	case http.MethodGet, http.MethodHead:
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case c.readSem <- struct{}{}:
+			return func() { <-c.readSem }, nil
+		}
+
+	default:
+		return func() {}, nil
+	}
+}
+
+func sanitizeEndpointPath(path string) string {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	for i, part := range parts {
+		if strings.HasPrefix(part, "app-") || len(part) == 36 || len(part) == 40 {
+			parts[i] = "{id}"
+		}
+	}
+	return "/" + strings.Join(parts, "/")
+}
+
 func (c *Client) do(ctx context.Context, method, path string, body any, out any) error {
+	cleanup, err := c.beforeRequest(ctx, method)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+
 	var bodyData []byte
 	if body != nil {
 		var err error
@@ -506,7 +568,7 @@ func (c *Client) do(ctx context.Context, method, path string, body any, out any)
 	}
 
 	maxAttempts := 5
-	delay := 1500 * time.Millisecond
+	backoff := 1500 * time.Millisecond
 	var lastResp *http.Response
 
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
@@ -537,15 +599,63 @@ func (c *Client) do(ctx context.Context, method, path string, body any, out any)
 			return apperror.Internal(fmt.Errorf("github api request failed: %w", err))
 		}
 
-		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
-			lastResp = resp
+		isThrottled := resp.StatusCode == http.StatusTooManyRequests
+		var bodyBytes []byte
+		if resp.StatusCode == http.StatusForbidden {
+			rateRemaining := resp.Header.Get("X-RateLimit-Remaining")
+			bodyBytes, _ = io.ReadAll(resp.Body)
 			resp.Body.Close()
+			msg := strings.ToLower(string(bodyBytes))
+			if strings.Contains(msg, "rate limit") || strings.Contains(msg, "secondary") || rateRemaining == "0" {
+				isThrottled = true
+			}
+			resp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+		}
+
+		if isThrottled || resp.StatusCode == http.StatusServiceUnavailable {
+			lastResp = resp
+			retryAfterHeader := resp.Header.Get("Retry-After")
+			rateRemaining := resp.Header.Get("X-RateLimit-Remaining")
+			rateResetHeader := resp.Header.Get("X-RateLimit-Reset")
+
+			var waitDuration time.Duration
+			if retryAfterHeader != "" {
+				if seconds, parseErr := strconv.Atoi(retryAfterHeader); parseErr == nil && seconds > 0 {
+					waitDuration = time.Duration(seconds) * time.Second
+				}
+			} else if rateRemaining == "0" && rateResetHeader != "" {
+				if resetUnix, parseErr := strconv.ParseInt(rateResetHeader, 10, 64); parseErr == nil {
+					resetTime := time.Unix(resetUnix, 0)
+					if sleepSec := time.Until(resetTime); sleepSec > 0 {
+						waitDuration = sleepSec
+					}
+				}
+			} else {
+				// Secondary abuse limit without header: wait minimum 60s base with jitter
+				jitter := time.Duration(mrand.IntN(5000)) * time.Millisecond
+				waitDuration = max(60*time.Second, backoff) + jitter
+				backoff = backoff * 2
+			}
+
+			endpointFamily := sanitizeEndpointPath(path)
+			slog.Warn("github rate limit reached, backing off",
+				"github.status", resp.StatusCode,
+				"github.request_method", method,
+				"github.endpoint_family", endpointFamily,
+				"github.retry_after", retryAfterHeader,
+				"github.rate_remaining", rateRemaining,
+				"github.rate_reset", rateResetHeader,
+				"github.retry_attempt", attempt,
+				"github.wait_duration", waitDuration.String(),
+			)
+
+			resp.Body.Close()
+
 			if attempt < maxAttempts {
 				select {
 				case <-ctx.Done():
 					return ctx.Err()
-				case <-time.After(delay):
-					delay = min(delay*2, 10*time.Second)
+				case <-time.After(waitDuration):
 					continue
 				}
 			}

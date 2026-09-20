@@ -39,17 +39,29 @@ export class GitManager {
     if (checkGit.exit_code !== 0) {
       // Clean clone without credentials in argv.
       // Trusted Cloudflare outbound handler injects credentials outside container.
-      const cloneArgs: [string, ...string[]] = ["git", "clone", "--branch", spec.branch, cloneURL, APP_DIR];
+      const cloneArgs: [string, ...string[]] = [
+        "git",
+        "-c",
+        "http.lowSpeedLimit=1000",
+        "-c",
+        "http.lowSpeedTime=10",
+        "clone",
+        "--branch",
+        spec.branch,
+        cloneURL,
+        APP_DIR,
+      ];
 
       let cloneRes: ExecResult | null = null;
       const maxCloneAttempts = 3;
       for (let attempt = 1; attempt <= maxCloneAttempts; attempt++) {
-        cloneRes = await runCommand(sandbox, cloneArgs, { timeoutMs: 120_000 });
+        cloneRes = await runCommand(sandbox, cloneArgs, { timeoutMs: 25_000 });
         if (cloneRes.exit_code === 0) {
           break;
         }
         const errText = `${cloneRes.stderr} ${cloneRes.stdout}`;
         const isTransient =
+          cloneRes.timed_out ||
           errText.includes("429") ||
           errText.includes("503") ||
           errText.includes("hung up") ||
@@ -58,6 +70,9 @@ export class GitManager {
           errText.includes("Connection reset");
 
         if (isTransient && attempt < maxCloneAttempts) {
+          // Clean up partial working directory before retry
+          await runCommand(sandbox, ["rm", "-rf", APP_DIR]);
+          await sandbox.mkdir(APP_DIR, { recursive: true });
           await new Promise((resolve) => setTimeout(resolve, attempt * 2000));
           continue;
         }

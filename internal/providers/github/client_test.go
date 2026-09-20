@@ -164,66 +164,48 @@ func TestClient_EnsureRepository_FullLifecycle(t *testing.T) {
 	appName := "test-app"
 	expectedRepo := fmt.Sprintf("vibeeasy/app-%s", appID.String())
 
-	var mainCreated bool
+	var templateChecked bool
+	var templateGenerated bool
 	var devCreated bool
-	var blobsCount int
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 
 		switch {
+		// Template validation
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/vibeeasy/starter":
+			templateChecked = true
+			_, _ = w.Write([]byte(`{"full_name":"vibeeasy/starter","is_template":true}`))
+
 		// 1. Check repo exists -> 404 initially
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/"+expectedRepo:
-			if !mainCreated {
+			if !templateGenerated {
 				http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
 				return
 			}
 			_, _ = w.Write([]byte(fmt.Sprintf(`{"id":1,"full_name":"%s","clone_url":"https://github.com/%s.git"}`, expectedRepo, expectedRepo)))
 
-		// 2. Create repo
-		case r.Method == http.MethodPost && r.URL.Path == "/orgs/vibeeasy/repos":
+		// 2. Generate repo from template
+		case r.Method == http.MethodPost && r.URL.Path == "/repos/vibeeasy/starter/generate":
+			templateGenerated = true
+			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(fmt.Sprintf(`{"id":1,"full_name":"%s","clone_url":"https://github.com/%s.git"}`, expectedRepo, expectedRepo)))
 
-		// 3. Get main branch ref -> 404 on empty repo, then 200 after README created
+		// 3. Get main branch ref
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/"+expectedRepo+"/git/refs/heads/main":
-			if !mainCreated {
+			if !templateGenerated {
 				http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
 				return
 			}
-			_, _ = w.Write([]byte(`{"ref":"refs/heads/main","object":{"sha":"commit_init_sha"}}`))
-
-		// 4. Create README.md via Contents API
-		case r.Method == http.MethodPut && r.URL.Path == "/repos/"+expectedRepo+"/contents/README.md":
-			mainCreated = true
-			_, _ = w.Write([]byte(`{"content":{"name":"README.md"},"commit":{"sha":"commit_init_sha"}}`))
-
-		// 5. Get initial commit details to find tree SHA
-		case r.Method == http.MethodGet && r.URL.Path == "/repos/"+expectedRepo+"/git/commits/commit_init_sha":
-			_, _ = w.Write([]byte(`{"sha":"commit_init_sha","commit":{"message":"Initial commit"},"tree":{"sha":"tree_base_sha"}}`))
-
-		// 6. Create Git blobs
-		case r.Method == http.MethodPost && r.URL.Path == "/repos/"+expectedRepo+"/git/blobs":
-			blobsCount++
-			_, _ = w.Write([]byte(fmt.Sprintf(`{"sha":"blob_sha_%d"}`, blobsCount)))
-
-		// 7. Create tree
-		case r.Method == http.MethodPost && r.URL.Path == "/repos/"+expectedRepo+"/git/trees":
-			_, _ = w.Write([]byte(`{"sha":"tree_starter_sha"}`))
-
-		// 8. Create starter commit
-		case r.Method == http.MethodPost && r.URL.Path == "/repos/"+expectedRepo+"/git/commits":
-			_, _ = w.Write([]byte(`{"sha":"commit_starter_sha"}`))
-
-		// 9. Update main ref
-		case r.Method == http.MethodPatch && r.URL.Path == "/repos/"+expectedRepo+"/git/refs/heads/main":
 			_, _ = w.Write([]byte(`{"ref":"refs/heads/main","object":{"sha":"commit_starter_sha"}}`))
 
-		// 10. Create vibeeasy/dev ref
+		// 4. Create vibeeasy/dev ref
 		case r.Method == http.MethodPost && r.URL.Path == "/repos/"+expectedRepo+"/git/refs":
 			devCreated = true
+			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`{"ref":"refs/heads/vibeeasy/dev","object":{"sha":"commit_starter_sha"}}`))
 
-		// 11. Verify dev ref
+		// 5. Verify dev ref
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/"+expectedRepo+"/git/refs/heads/vibeeasy/dev":
 			if !devCreated {
 				http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
@@ -231,7 +213,7 @@ func TestClient_EnsureRepository_FullLifecycle(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`{"ref":"refs/heads/vibeeasy/dev","object":{"sha":"commit_starter_sha"}}`))
 
-		// 12. Delete repo
+		// 6. Delete repo
 		case r.Method == http.MethodDelete && r.URL.Path == "/repos/"+expectedRepo:
 			w.WriteHeader(http.StatusNoContent)
 
@@ -255,14 +237,14 @@ func TestClient_EnsureRepository_FullLifecycle(t *testing.T) {
 	if repo.ID != expectedRepo {
 		t.Fatalf("expected repo ID %s, got %s", expectedRepo, repo.ID)
 	}
-	if !mainCreated {
-		t.Fatal("expected main branch initialized via Contents API")
+	if !templateChecked {
+		t.Fatal("expected starter template validated")
+	}
+	if !templateGenerated {
+		t.Fatal("expected repo generated from starter template")
 	}
 	if !devCreated {
-		t.Fatal("expected vibeeasy/dev branch created")
-	}
-	if blobsCount == 0 {
-		t.Fatal("expected starter files created as git blobs")
+		t.Fatal("expected vibeeasy/dev branch created from starter commit")
 	}
 
 	// Verify DeleteRepository
@@ -349,3 +331,108 @@ func TestClient_EnsureRepository_PartialRetry_NoDuplicateBootstrap(t *testing.T)
 		t.Fatalf("DUPLICATE COMMITS DETECTED: expected 0 new commits on retry, got %d", newCommitsCount)
 	}
 }
+
+func TestClient_EnsureRepository_TemplateNotConfigured(t *testing.T) {
+	appID := uuid.New()
+	appName := "invalid-template-app"
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodGet && r.URL.Path == "/repos/vibeeasy/starter" {
+			_, _ = w.Write([]byte(`{"full_name":"vibeeasy/starter","is_template":false}`))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer server.Close()
+
+	client := github.NewClient(github.Config{
+		Token:   "pat_test_token",
+		BaseURL: server.URL,
+	})
+
+	ctx := context.Background()
+	_, err := client.EnsureRepository(ctx, appID, appName)
+	if err == nil {
+		t.Fatal("expected EnsureRepository to fail when is_template is false")
+	}
+	if !strings.Contains(err.Error(), "is_template=false") {
+		t.Fatalf("expected error to mention is_template=false, got: %v", err)
+	}
+}
+
+func TestClient_ResetBranch(t *testing.T) {
+	repoID := "vibeeasy/app-fixture"
+	branch := "vibeeasy/dev"
+	targetSHA := "baseline_commit_sha_12345"
+
+	var patchReceived bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPatch && r.URL.Path == fmt.Sprintf("/repos/%s/git/refs/heads/%s", repoID, branch) {
+			patchReceived = true
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Fatalf("decode patch body: %v", err)
+			}
+			if body["sha"] != targetSHA {
+				t.Fatalf("expected sha %s, got %v", targetSHA, body["sha"])
+			}
+			if body["force"] != true {
+				t.Fatalf("expected force=true, got %v", body["force"])
+			}
+			_, _ = w.Write([]byte(fmt.Sprintf(`{"ref":"refs/heads/%s","object":{"sha":"%s"}}`, branch, targetSHA)))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer server.Close()
+
+	client := github.NewClient(github.Config{
+		Token:   "pat_test_token",
+		BaseURL: server.URL,
+	})
+
+	ctx := context.Background()
+	err := client.ResetBranch(ctx, repoID, branch, targetSHA)
+	if err != nil {
+		t.Fatalf("ResetBranch failed: %v", err)
+	}
+	if !patchReceived {
+		t.Fatal("expected PATCH request to reset branch")
+	}
+}
+
+func TestClient_RateLimiter_RetryAfter(t *testing.T) {
+	attempts := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		attempts++
+		if attempts == 1 {
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = w.Write([]byte(`{"message":"You have exceeded a secondary rate limit."}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"full_name":"vibeeasy/starter","is_template":true}`))
+	}))
+	defer server.Close()
+
+	client := github.NewClient(github.Config{
+		Token:   "pat_test_token",
+		BaseURL: server.URL,
+	})
+
+	ctx := context.Background()
+	start := time.Now()
+	_, err := client.EnsureRepository(ctx, uuid.New(), "retry-app")
+	// Will fail on generate since server doesn't mock everything, but must have retried after >= 1s
+	elapsed := time.Since(start)
+	if attempts < 2 {
+		t.Fatalf("expected at least 2 attempts after 429, got %d (err: %v)", attempts, err)
+	}
+	if elapsed < 1*time.Second {
+		t.Fatalf("expected elapsed time >= 1s, got %v", elapsed)
+	}
+}
+

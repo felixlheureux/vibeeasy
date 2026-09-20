@@ -49,9 +49,10 @@ type ensureBridgeReq struct {
 }
 
 type ensureBridgeResp struct {
-	Status     string `json:"status"`
-	URL        string `json:"url"`
-	SandboxURL string `json:"sandbox_url"`
+	Status     string            `json:"status"`
+	URL        string            `json:"url"`
+	SandboxURL string            `json:"sandbox_url"`
+	Timings    *WorkspaceTimings `json:"timings_ms,omitempty"`
 	Workspace  struct {
 		WorkspaceID   string  `json:"workspace_id"`
 		Status        string  `json:"status"`
@@ -88,6 +89,7 @@ func (c *BridgeClient) Ensure(ctx context.Context, appID string, spec WorkspaceS
 		Status:    status,
 		Branch:    resp.Workspace.Branch,
 		URL:       urlStr,
+		Timings:   resp.Timings,
 		CreatedAt: time.Now(),
 	}, nil
 }

@@ -109,13 +109,22 @@ export async function getScopedInstallationToken(
 
     if (res.status === 429 || res.status === 503) {
       const retryAfterHeader = res.headers.get("retry-after");
-      let waitMs = delayMs;
+      let parsedWaitSec: number | null = null;
       if (retryAfterHeader) {
         const parsed = parseInt(retryAfterHeader, 10);
         if (!isNaN(parsed) && parsed > 0) {
-          waitMs = parsed * 1000;
+          parsedWaitSec = parsed;
         }
       }
+
+      if (parsedWaitSec && parsedWaitSec > 15) {
+        console.warn(
+          `[github-token] GitHub returned ${res.status} on installation token with Retry-After ${parsedWaitSec}s (> 15s). Failing fast.`
+        );
+        throw new Error(`GitHub rate limit exceeded on installation token. Retry-After: ${parsedWaitSec}s`);
+      }
+
+      let waitMs = parsedWaitSec ? parsedWaitSec * 1000 : delayMs;
       console.warn(
         `[github-token] GitHub returned ${res.status} on installation token, backing off for ${waitMs}ms (attempt ${attempt}/${maxAttempts})...`
       );

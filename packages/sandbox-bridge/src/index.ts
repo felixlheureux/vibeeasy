@@ -59,7 +59,7 @@ export async function authenticatedGithubHandler(
       }
     }
 
-    const maxAttempts = 5;
+    const maxAttempts = 3;
     let delayMs = 1500;
     let lastResponse: Response | null = null;
 
@@ -69,6 +69,7 @@ export async function authenticatedGithubHandler(
         method: request.method,
         headers: fetchHeaders,
         redirect: "follow",
+        signal: AbortSignal.timeout(20_000),
       };
       if (bodyBytes && bodyBytes.byteLength > 0) {
         fetchInit.body = bodyBytes;
@@ -79,19 +80,39 @@ export async function authenticatedGithubHandler(
       if (resp.status === 429 || resp.status === 503) {
         lastResponse = resp;
         const retryAfterHeader = resp.headers.get("retry-after");
-        let waitMs = delayMs;
+        let parsedWaitSec: number | null = null;
         if (retryAfterHeader) {
           const parsed = parseInt(retryAfterHeader, 10);
           if (!isNaN(parsed) && parsed > 0) {
-            waitMs = parsed * 1000;
+            parsedWaitSec = parsed;
           }
         }
+
+        // If GitHub demands > 15s wait (e.g. secondary rate limit 300s), fail fast
+        // rather than hanging the container execution and blowing past timeouts.
+        if (parsedWaitSec && parsedWaitSec > 15) {
+          console.warn(
+            `[outbound-github] GitHub returned ${resp.status} on ${targetURL.pathname} with Retry-After ${parsedWaitSec}s (> 15s). Failing fast to prevent container hang.`
+          );
+          return new Response(
+            `GitHub rate limit exceeded. Retry-After: ${parsedWaitSec}s.`,
+            {
+              status: 429,
+              headers: {
+                "Retry-After": String(parsedWaitSec),
+                "Content-Type": "text/plain",
+              },
+            }
+          );
+        }
+
+        let waitMs = parsedWaitSec ? parsedWaitSec * 1000 : delayMs;
         console.warn(
           `[outbound-github] GitHub returned ${resp.status} on ${targetURL.pathname}, backing off for ${waitMs}ms (attempt ${attempt}/${maxAttempts})...`
         );
         if (attempt < maxAttempts) {
           await new Promise((resolve) => setTimeout(resolve, waitMs));
-          delayMs = Math.min(delayMs * 2, 10000);
+          delayMs = Math.min(delayMs * 2, 8000);
           continue;
         }
       }
