@@ -82,29 +82,60 @@ export async function getScopedInstallationToken(
     ? repoFullName.split("/").pop()!
     : repoFullName;
 
-  const res = await fetch(
-    `https://api.github.com/app/installations/${env.GITHUB_INSTALLATION_ID}/access_tokens`,
-    {
-      method: "POST",
-      headers: {
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        Authorization: `Bearer ${jwt}`,
-        "Content-Type": "application/json",
-        "User-Agent": "VibeEasy-Sandbox-Bridge",
-      },
-      body: JSON.stringify({
-        repositories: [repoShortName],
-        permissions: {
-          contents: "write",
-        },
-      }),
-    }
-  );
+  const maxAttempts = 4;
+  let delayMs = 1500;
+  let res: Response | null = null;
 
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Failed to create scoped installation token (${res.status}): ${text}`);
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    res = await fetch(
+      `https://api.github.com/app/installations/${env.GITHUB_INSTALLATION_ID}/access_tokens`,
+      {
+        method: "POST",
+        headers: {
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+          Authorization: `Bearer ${jwt}`,
+          "Content-Type": "application/json",
+          "User-Agent": "VibeEasy-Sandbox-Bridge",
+        },
+        body: JSON.stringify({
+          repositories: [repoShortName],
+          permissions: {
+            contents: "write",
+          },
+        }),
+      }
+    );
+
+    if (res.status === 429 || res.status === 503) {
+      const retryAfterHeader = res.headers.get("retry-after");
+      let waitMs = delayMs;
+      if (retryAfterHeader) {
+        const parsed = parseInt(retryAfterHeader, 10);
+        if (!isNaN(parsed) && parsed > 0) {
+          waitMs = parsed * 1000;
+        }
+      }
+      console.warn(
+        `[github-token] GitHub returned ${res.status} on installation token, backing off for ${waitMs}ms (attempt ${attempt}/${maxAttempts})...`
+      );
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
+        delayMs = Math.min(delayMs * 2, 8000);
+        continue;
+      }
+    }
+
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`Failed to create scoped installation token (${res.status}): ${text}`);
+    }
+
+    break;
+  }
+
+  if (!res || !res.ok) {
+    throw new Error("Failed to create scoped installation token after retries");
   }
 
   const data = (await res.json()) as { token: string; expires_at: string };

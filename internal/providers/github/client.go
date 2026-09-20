@@ -362,7 +362,7 @@ func (c *Client) GetInstallationToken(ctx context.Context, repoID string) (strin
 	}
 
 	tokenURL := fmt.Sprintf("%s/app/installations/%d/access_tokens", c.baseURL, c.cfg.InstallationID)
-	var bodyReader io.Reader
+	var scopedData []byte
 	if repoID != "" {
 		repoShortName := repoID
 		if idx := strings.LastIndex(repoID, "/"); idx != -1 {
@@ -374,37 +374,69 @@ func (c *Client) GetInstallationToken(ctx context.Context, repoID string) (strin
 				"contents": "write",
 			},
 		}
-		scopedData, err := json.Marshal(scopedBody)
+		var err error
+		scopedData, err = json.Marshal(scopedBody)
 		if err != nil {
 			return "", fmt.Errorf("marshal scoped token request: %w", err)
 		}
-		bodyReader = bytes.NewReader(scopedData)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, bodyReader)
-	if err != nil {
-		return "", fmt.Errorf("create installation token request: %w", err)
-	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	req.Header.Set("Authorization", "Bearer "+jwtStr)
-	if bodyReader != nil {
-		req.Header.Set("Content-Type", "application/json")
+	maxAttempts := 5
+	delay := 1500 * time.Millisecond
+	var lastResp *http.Response
+
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		var reqReader io.Reader
+		if len(scopedData) > 0 {
+			reqReader = bytes.NewReader(scopedData)
+		}
+
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, reqReader)
+		if err != nil {
+			return "", fmt.Errorf("create installation token request: %w", err)
+		}
+		req.Header.Set("Accept", "application/vnd.github+json")
+		req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+		req.Header.Set("Authorization", "Bearer "+jwtStr)
+		if len(scopedData) > 0 {
+			req.Header.Set("Content-Type", "application/json")
+		}
+
+		resp, err := c.httpClient.Do(req)
+		if err != nil {
+			return "", apperror.Internal(fmt.Errorf("request installation token: %w", err))
+		}
+
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
+			lastResp = resp
+			resp.Body.Close()
+			if attempt < maxAttempts {
+				select {
+				case <-ctx.Done():
+					return "", ctx.Err()
+				case <-time.After(delay):
+					delay = min(delay*2, 10*time.Second)
+					continue
+				}
+			}
+		}
+
+		lastResp = resp
+		break
 	}
 
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return "", apperror.Internal(fmt.Errorf("request installation token: %w", err))
+	if lastResp == nil {
+		return "", apperror.Internal(errors.New("installation token request produced no response"))
 	}
-	defer resp.Body.Close()
+	defer lastResp.Body.Close()
 
-	if resp.StatusCode >= 400 {
-		respBytes, _ := io.ReadAll(resp.Body)
-		return "", apperror.Internal(fmt.Errorf("installation token request returned %d: %s", resp.StatusCode, string(respBytes)))
+	if lastResp.StatusCode >= 400 {
+		respBytes, _ := io.ReadAll(lastResp.Body)
+		return "", apperror.Internal(fmt.Errorf("installation token request returned %d: %s", lastResp.StatusCode, string(respBytes)))
 	}
 
 	var tokResp ghInstallationTokenResp
-	if err := json.NewDecoder(resp.Body).Decode(&tokResp); err != nil {
+	if err := json.NewDecoder(lastResp.Body).Decode(&tokResp); err != nil {
 		return "", fmt.Errorf("decode installation token response: %w", err)
 	}
 
@@ -464,51 +496,86 @@ func SignGitHubAppJWT(appID int64, privateKeyPEM string, now time.Time) (string,
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body any, out any) error {
-	var bodyReader io.Reader
+	var bodyData []byte
 	if body != nil {
-		data, err := json.Marshal(body)
+		var err error
+		bodyData, err = json.Marshal(body)
 		if err != nil {
 			return err
 		}
-		bodyReader = bytes.NewReader(data)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bodyReader)
-	if err != nil {
-		return err
+	maxAttempts := 5
+	delay := 1500 * time.Millisecond
+	var lastResp *http.Response
+
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		var bodyReader io.Reader
+		if len(bodyData) > 0 {
+			bodyReader = bytes.NewReader(bodyData)
+		}
+
+		req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bodyReader)
+		if err != nil {
+			return err
+		}
+
+		req.Header.Set("Accept", "application/vnd.github+json")
+		req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+		if len(bodyData) > 0 {
+			req.Header.Set("Content-Type", "application/json")
+		}
+
+		// Attach authentication: either explicit PAT or cached App installation token
+		token, err := c.GetInstallationToken(ctx, "")
+		if err == nil && token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+
+		resp, err := c.httpClient.Do(req)
+		if err != nil {
+			return apperror.Internal(fmt.Errorf("github api request failed: %w", err))
+		}
+
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
+			lastResp = resp
+			resp.Body.Close()
+			if attempt < maxAttempts {
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(delay):
+					delay = min(delay*2, 10*time.Second)
+					continue
+				}
+			}
+		}
+
+		lastResp = resp
+		break
 	}
 
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+	if lastResp == nil {
+		return apperror.Internal(errors.New("github api request produced no response"))
 	}
+	defer lastResp.Body.Close()
 
-	// Attach authentication: either explicit PAT or cached App installation token
-	token, err := c.GetInstallationToken(ctx, "")
-	if err == nil && token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return apperror.Internal(fmt.Errorf("github api request failed: %w", err))
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 {
-		respBytes, _ := io.ReadAll(resp.Body)
-		if resp.StatusCode == http.StatusNotFound {
+	if lastResp.StatusCode >= 400 {
+		respBytes, _ := io.ReadAll(lastResp.Body)
+		if lastResp.StatusCode == http.StatusNotFound {
 			return apperror.NotFound("github_resource", path)
 		}
-		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		if lastResp.StatusCode == http.StatusConflict && strings.Contains(string(respBytes), "Git Repository is empty") {
+			return apperror.NotFound("github_resource", path)
+		}
+		if lastResp.StatusCode == http.StatusUnauthorized || lastResp.StatusCode == http.StatusForbidden {
 			return apperror.New(apperror.CodeUnauthorized, "github authentication failed")
 		}
-		return apperror.Internal(fmt.Errorf("github api %s returned %d: %s", path, resp.StatusCode, string(respBytes)))
+		return apperror.Internal(fmt.Errorf("github api %s returned %d: %s", path, lastResp.StatusCode, string(respBytes)))
 	}
 
 	if out != nil {
-		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+		if err := json.NewDecoder(lastResp.Body).Decode(out); err != nil {
 			return fmt.Errorf("decode github response: %w", err)
 		}
 	}
@@ -520,6 +587,9 @@ func isNotFound(err error) bool {
 	var appErr *apperror.Error
 	if errors.As(err, &appErr) {
 		return appErr.Code == "RESOURCE_NOT_FOUND" || strings.Contains(string(appErr.Code), "NOT_FOUND")
+	}
+	if err != nil && (strings.Contains(err.Error(), "Git Repository is empty") || strings.Contains(err.Error(), "409")) {
+		return true
 	}
 	return false
 }

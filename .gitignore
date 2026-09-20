@@ -21,6 +21,7 @@ coverage.html
 !.env.example
 .env.local
 .env.*.local
+*.pem
 
 # IDE and OS
 .DS_Store

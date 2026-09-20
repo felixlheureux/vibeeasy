@@ -1,4 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { getCookie } from "hono/cookie";
 import { createAuthMiddleware } from "./auth.js";
 import { BridgeError, handleHttpError } from "./errors.js";
 import {
@@ -35,7 +36,11 @@ export function createApp(defaultEnv: SandboxEnv) {
     return c.json({ status: "healthy", timestamp: new Date().toISOString() });
   });
 
-  // Signed Sandbox Preview Proxy (/s/:token/*)
+  // Signed Sandbox Preview Proxy (/s/:token and /s/:token/*)
+  app.all("/s/:token", async (c) => {
+    return c.redirect(`/s/${c.req.param("token")}/`, 302);
+  });
+
   app.all("/s/:token/*", async (c) => {
     const token = c.req.param("token");
     const currentEnv = resolveEnv(c);
@@ -59,12 +64,19 @@ export function createApp(defaultEnv: SandboxEnv) {
     const prefix = `/s/${token}`;
     const subpath = url.pathname.slice(prefix.length) || "/";
 
-    return proxy.handleProxyRequest(sandbox, state, c.req.raw, subpath, state.dev_process_port || 5173);
+    const res = await proxy.handleProxyRequest(sandbox, state, c.req.raw, subpath, state.dev_process_port || 5173);
+    const headers = new Headers(res.headers);
+    headers.append("Set-Cookie", `ve_sandbox_token=${token}; Path=/; SameSite=Lax; HttpOnly`);
+    return new Response(res.body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers,
+    });
   });
 
   // Protected /v1/* API Routes
   const api = new OpenAPIHono<{ Bindings: SandboxEnv }>();
-  api.use("*", (c, next) => {
+  api.use("/v1/*", (c, next) => {
     const currentEnv = resolveEnv(c);
     const bypassDevAuth = currentEnv.LOCAL_DEV_AUTH_BYPASS === "true";
     return createAuthMiddleware(currentEnv.API_SECRET, bypassDevAuth)(c, next);
@@ -267,6 +279,32 @@ export function createApp(defaultEnv: SandboxEnv) {
       version: "1.0.0",
       description: "Thin adapter between VibeEasy control plane and Cloudflare Sandbox",
     },
+  });
+
+  // Fallback for subresources (Vite scripts, CSS, assets, HMR WebSocket) authenticated by ve_sandbox_token cookie
+  app.all("*", async (c) => {
+    const currentEnv = resolveEnv(c);
+    const secret = currentEnv.SANDBOX_ACCESS_SECRET || currentEnv.PREVIEW_SECRET;
+    if (!secret) {
+      return c.text("Not Found", 404);
+    }
+
+    const token = getCookie(c, "ve_sandbox_token");
+    if (!token) {
+      return c.text("Not Found", 404);
+    }
+
+    const workspaceId = await verifyAndExtractWorkspaceId(token, secret);
+    if (!workspaceId) {
+      return c.text("Not Found: Invalid or expired sandbox access token", 404);
+    }
+
+    const sandbox = getSandboxInstance(currentEnv, workspaceId);
+    const mgr = new WorkspaceManager();
+    const state = await mgr.inspect(sandbox);
+
+    const url = new URL(c.req.url);
+    return proxy.handleProxyRequest(sandbox, state, c.req.raw, url.pathname + url.search, state.dev_process_port || 5173);
   });
 
   return app;

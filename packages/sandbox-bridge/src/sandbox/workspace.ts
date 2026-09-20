@@ -83,7 +83,10 @@ export class WorkspaceManager {
     if (pkgCheck.exit_code === 0) {
       const nmCheck = await runCommand(sandbox, ["test", "-d", `${APP_DIR}/node_modules`]);
       if (nmCheck.exit_code !== 0) {
-        const installRes = await runCommand(sandbox, ["pnpm", "install", "--frozen-lockfile"], { cwd: APP_DIR });
+        const installRes = await runCommand(sandbox, ["pnpm", "install", "--frozen-lockfile"], {
+          cwd: APP_DIR,
+          timeoutMs: 180_000,
+        });
         if (installRes.exit_code !== 0) {
           throw new Error(`pnpm install failed with exit code ${installRes.exit_code}: ${installRes.stderr || installRes.stdout}`);
         }

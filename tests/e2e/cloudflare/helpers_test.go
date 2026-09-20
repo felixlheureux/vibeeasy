@@ -16,8 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
-	"github.com/vibeeasy/platform/internal/platform/id"
 	"github.com/vibeeasy/platform/internal/platform/identity"
 	"github.com/vibeeasy/platform/internal/providers/github"
 	"github.com/vibeeasy/platform/internal/sandbox"
@@ -33,8 +31,40 @@ type cloudConfig struct {
 	GitHubOrg            string
 }
 
+func loadDotEnvIfNeeded() {
+	_, filename, _, ok := runtime.Caller(0)
+	if !ok {
+		return
+	}
+	envPath := filepath.Join(filepath.Dir(filename), "../../../.env")
+	file, err := os.Open(envPath)
+	if err != nil {
+		return
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		parts := strings.SplitN(line, "=", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		key := strings.TrimSpace(parts[0])
+		val := strings.Trim(strings.TrimSpace(parts[1]), `"'`)
+		if os.Getenv(key) == "" && val != "" {
+			os.Setenv(key, val)
+		}
+	}
+}
+
 func loadCloudConfig(t *testing.T) cloudConfig {
 	t.Helper()
+
+	loadDotEnvIfNeeded()
 
 	if os.Getenv("VIBEEASY_CLOUD_TESTS") != "true" {
 		t.Skip("real cloud tests disabled (set VIBEEASY_CLOUD_TESTS=true to enable)")
@@ -48,6 +78,22 @@ func loadCloudConfig(t *testing.T) cloudConfig {
 	org := strings.TrimSpace(os.Getenv("GITHUB_ORGANIZATION"))
 	if org == "" {
 		org = "vibeeasy"
+	}
+
+	// Support path to .pem file as well as raw PEM string
+	if privKey != "" && !strings.HasPrefix(privKey, "-----BEGIN") {
+		resolvedPath := privKey
+		if !filepath.IsAbs(resolvedPath) {
+			_, callerFile, _, ok := runtime.Caller(0)
+			if ok {
+				resolvedPath = filepath.Join(filepath.Dir(callerFile), "../../../", privKey)
+			}
+		}
+		if _, err := os.Stat(resolvedPath); err == nil {
+			if content, err := os.ReadFile(resolvedPath); err == nil {
+				privKey = strings.TrimSpace(string(content))
+			}
+		}
 	}
 
 	var missing []string
@@ -121,12 +167,7 @@ func createE2EApp(t *testing.T, ctx context.Context, cfg cloudConfig) (*testapp.
 	})
 
 	// Use the seeded development workspace and user
-	actor := identity.Actor{
-		ID:          id.Format(id.PrefixUser, uuid.MustParse("018f0000-0000-7000-8000-000000000002")),
-		WorkspaceID: id.Format(id.PrefixWorkspace, uuid.MustParse("018f0000-0000-7000-8000-000000000001")),
-		Role:        "owner",
-		Type:        identity.ActorTypeHuman,
-	}
+	actor := testapp.DevAdminActor()
 
 	return app, ghClient, sbClient, actor
 }

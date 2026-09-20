@@ -14,28 +14,96 @@ export async function authenticatedGithubHandler(
   env: SandboxEnv,
   ctx: { containerId: string; className?: string; params?: any }
 ): Promise<Response> {
-  const url = new URL(request.url);
-  const allowedRepository = ctx.params?.allowedRepository || getSandboxAllowedRepositoryById(ctx.containerId);
-  if (!allowedRepository) {
-    return new Response("Forbidden: no repository policy configured for container", { status: 403 });
+  try {
+    const url = new URL(request.url);
+    const allowedRepository = ctx.params?.allowedRepository || getSandboxAllowedRepositoryById(ctx.containerId);
+    if (!allowedRepository) {
+      console.error(`[outbound-github] Forbidden: no repository policy configured for container ${ctx.containerId}`);
+      return new Response("Forbidden: no repository policy configured for container", { status: 403 });
+    }
+
+    // Validate Git smart-HTTP repository path (allowing with or without .git suffix):
+    const path = url.pathname;
+    const baseWithGit = `/${allowedRepository}.git`;
+    const baseWithoutGit = `/${allowedRepository}`;
+    const allowed =
+      path === baseWithGit ||
+      path.startsWith(baseWithGit + "/") ||
+      path === baseWithoutGit ||
+      path.startsWith(baseWithoutGit + "/");
+
+    if (!allowed) {
+      console.error(`[outbound-github] Forbidden: request path '${path}' not allowed for repo '${allowedRepository}'`);
+      return new Response(`Forbidden: container is only authorized to access ${allowedRepository}`, { status: 403 });
+    }
+
+    const token = await getScopedInstallationToken(env, allowedRepository);
+    const headers = new Headers(request.headers);
+    const basicAuth = btoa(`x-access-token:${token}`);
+    headers.set("Authorization", `Basic ${basicAuth}`);
+
+    // Always connect to GitHub securely over https from the worker
+    const targetURL = new URL(request.url);
+    targetURL.protocol = "https:";
+    // TODO : Variables like that should be config, not magic values
+    targetURL.hostname = "github.com";
+
+    headers.delete("host");
+    headers.set("Host", "github.com");
+
+    let bodyBytes: ArrayBuffer | null = null;
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      bodyBytes = await request.arrayBuffer();
+      if (bodyBytes.byteLength > 0) {
+        headers.set("Content-Length", String(bodyBytes.byteLength));
+      }
+    }
+
+    const maxAttempts = 5;
+    let delayMs = 1500;
+    let lastResponse: Response | null = null;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const fetchHeaders = new Headers(headers);
+      const fetchInit: RequestInit = {
+        method: request.method,
+        headers: fetchHeaders,
+        redirect: "follow",
+      };
+      if (bodyBytes && bodyBytes.byteLength > 0) {
+        fetchInit.body = bodyBytes;
+      }
+
+      const resp = await fetch(new Request(targetURL.toString(), fetchInit));
+
+      if (resp.status === 429 || resp.status === 503) {
+        lastResponse = resp;
+        const retryAfterHeader = resp.headers.get("retry-after");
+        let waitMs = delayMs;
+        if (retryAfterHeader) {
+          const parsed = parseInt(retryAfterHeader, 10);
+          if (!isNaN(parsed) && parsed > 0) {
+            waitMs = parsed * 1000;
+          }
+        }
+        console.warn(
+          `[outbound-github] GitHub returned ${resp.status} on ${targetURL.pathname}, backing off for ${waitMs}ms (attempt ${attempt}/${maxAttempts})...`
+        );
+        if (attempt < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, waitMs));
+          delayMs = Math.min(delayMs * 2, 10000);
+          continue;
+        }
+      }
+
+      return resp;
+    }
+
+    return lastResponse!;
+  } catch (err: any) {
+    console.error(`[outbound-github] Internal error handling GitHub request: ${err.message}`, err);
+    return new Response(`Internal error: ${err.message}`, { status: 500 });
   }
-
-  // Validate Git smart-HTTP repository path exactly:
-  // const base = `/${allowedRepository}.git`;
-  // allowed = path === base || path.startsWith(base + "/");
-  const path = url.pathname;
-  const base = `/${allowedRepository}.git`;
-  const allowed = path === base || path.startsWith(base + "/");
-  if (!allowed) {
-    return new Response(`Forbidden: container is only authorized to access ${allowedRepository}`, { status: 403 });
-  }
-
-  const token = await getScopedInstallationToken(env, allowedRepository);
-  const headers = new Headers(request.headers);
-  const basicAuth = btoa(`x-access-token:${token}`);
-  headers.set("Authorization", `Basic ${basicAuth}`);
-
-  return fetch(new Request(request, { headers }));
 }
 
 export class ContainerProxy extends BaseContainerProxy {
@@ -56,11 +124,18 @@ export class ContainerProxy extends BaseContainerProxy {
 }
 
 export class Sandbox extends BaseSandbox {
-  static override outboundHandlers = {
-    ...((BaseSandbox as any).outboundHandlers ?? {}),
-    authenticatedGithub: authenticatedGithubHandler,
-  };
+  override defaultPort = 5173;
 }
+(Sandbox as any).prototype.defaultPort = 5173;
+(BaseSandbox as any).prototype.defaultPort = 5173;
+
+// Register outbound handler via setter so it populates outboundHandlersRegistry
+(Sandbox as any).outboundHandlers = {
+  authenticatedGithub: authenticatedGithubHandler,
+};
+(BaseSandbox as any).outboundHandlers = {
+  authenticatedGithub: authenticatedGithubHandler,
+};
 
 export default {
   async fetch(request: Request, env: SandboxEnv, ctx: ExecutionContext): Promise<Response> {

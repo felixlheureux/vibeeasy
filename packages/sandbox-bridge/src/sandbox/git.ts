@@ -1,5 +1,5 @@
 import type { ISandbox } from "@cloudflare/sandbox";
-import { APP_DIR, runCommand } from "./processes.js";
+import { APP_DIR, runCommand, type ExecResult } from "./processes.js";
 
 export interface CheckpointResult {
   commit_sha: string;
@@ -28,7 +28,9 @@ export class GitManager {
       throw new Error("branch is required for workspace hydration");
     }
 
-    const cloneURL = `https://github.com/${spec.repository_full_name}.git`;
+    // Use cleartext http:// so container supervisor intercepts outbound traffic on port 80.
+    // The Worker authenticatedGithubHandler rewrites to https:// and injects credentials.
+    const cloneURL = `http://github.com/${spec.repository_full_name}.git`;
     await sandbox.mkdir(APP_DIR, { recursive: true });
 
     // Check if .git exists
@@ -39,8 +41,26 @@ export class GitManager {
       // Trusted Cloudflare outbound handler injects credentials outside container.
       const cloneArgs: [string, ...string[]] = ["git", "clone", "--branch", spec.branch, cloneURL, APP_DIR];
 
-      const cloneRes = await runCommand(sandbox, cloneArgs);
-      if (cloneRes.exit_code !== 0) {
+      let cloneRes: ExecResult | null = null;
+      const maxCloneAttempts = 3;
+      for (let attempt = 1; attempt <= maxCloneAttempts; attempt++) {
+        cloneRes = await runCommand(sandbox, cloneArgs, { timeoutMs: 120_000 });
+        if (cloneRes.exit_code === 0) {
+          break;
+        }
+        const errText = `${cloneRes.stderr} ${cloneRes.stdout}`;
+        const isTransient =
+          errText.includes("429") ||
+          errText.includes("503") ||
+          errText.includes("hung up") ||
+          errText.includes("timed out") ||
+          errText.includes("RPC failed") ||
+          errText.includes("Connection reset");
+
+        if (isTransient && attempt < maxCloneAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, attempt * 2000));
+          continue;
+        }
         throw new Error(`Git clone failed with code ${cloneRes.exit_code}: ${cloneRes.stderr || cloneRes.stdout}`);
       }
     } else {
@@ -121,8 +141,26 @@ export class GitManager {
 
       // Push without credentials in argv
       const pushArgs: [string, ...string[]] = ["git", "push", "origin", `HEAD:${branch}`];
-      const pushRes = await runCommand(sandbox, pushArgs, { cwd: APP_DIR });
-      if (pushRes.exit_code !== 0) {
+      let pushRes: ExecResult | null = null;
+      const maxPushAttempts = 4;
+      for (let attempt = 1; attempt <= maxPushAttempts; attempt++) {
+        pushRes = await runCommand(sandbox, pushArgs, { cwd: APP_DIR });
+        if (pushRes.exit_code === 0) {
+          break;
+        }
+        const errText = `${pushRes.stderr} ${pushRes.stdout}`;
+        const isTransient =
+          errText.includes("429") ||
+          errText.includes("503") ||
+          errText.includes("hung up") ||
+          errText.includes("timed out") ||
+          errText.includes("RPC failed") ||
+          errText.includes("Connection reset");
+
+        if (isTransient && attempt < maxPushAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, attempt * 2000));
+          continue;
+        }
         throw new Error(`Git push failed with code ${pushRes.exit_code}: ${pushRes.stderr || pushRes.stdout}`);
       }
     }

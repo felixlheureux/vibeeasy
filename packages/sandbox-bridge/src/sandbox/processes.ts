@@ -34,13 +34,14 @@ export async function runCommand(
   }
 ): Promise<ExecResult> {
   const processTimeout = options?.timeoutMs ?? 60_000;
-  const execOpts: { cwd: string; timeout: number; env?: Record<string, string> } = {
+  const execOpts: { cwd: string; timeout: number; env: Record<string, string> } = {
     cwd: options?.cwd || APP_DIR,
     timeout: processTimeout,
+    env: {
+      GIT_TERMINAL_PROMPT: "0",
+      ...(options?.env || {}),
+    },
   };
-  if (options?.env !== undefined) {
-    execOpts.env = options.env;
-  }
 
   const proc = await sandbox.exec(argv, execOpts);
 
