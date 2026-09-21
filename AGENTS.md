@@ -1,37 +1,1352 @@
 # VibeEasy Platform — Agent Engineering Contract
 
-This is the active contract for this TypeScript repository. Human instructions in the current task take precedence. Keep `dicussions/` intact unless a human explicitly asks to change it.
+This file is the operating contract for coding agents working in `vibeeasy/platform`.
 
-## Product and architecture
+It is intentionally prescriptive. Its purpose is to prevent architectural drift, duplicate sources of truth, unsafe shortcuts, brittle tests, accidental provider coupling, and infrastructure decisions that conflict with the product.
 
-VibeEasy is an agent-first application platform. Agents build and operate apps; humans own workspaces, governance, approvals, billing, and oversight. The REST API is authoritative. MCP and REST call the same application services and enforce the same authorization rules.
+If instructions disagree, use this precedence unless a human explicitly says otherwise:
 
-The MVP has two Cloudflare Workers:
+1. Direct human instruction in the current task.
+2. This `AGENTS.md`.
+3. Current architecture documents in `docs/`.
+4. Existing code patterns that are consistent with the above.
+5. Your own preference.
 
-- `apps/platform` owns REST, MCP, Better Auth, PostgreSQL through Hyperdrive, managed GitHub repositories, direct Sandbox SDK operations, preview routing, and future deployment workflows.
-- `apps/dispatch` only routes production requests to Workers for Platforms user Workers. It must not acquire Neon, GitHub, auth, or Sandbox bindings.
+Do not create a second architectural pattern because it feels cleaner locally. If a requested change conflicts with a hard invariant below, surface the conflict instead of silently bypassing it.
 
-Customer source lives in managed private GitHub repositories. A Sandbox is a disposable physical container backed by the `vibeeasy/dev` branch. Production is built from an exact commit on `main`. The platform Worker calls `getSandbox()` directly; do not reintroduce a Sandbox Bridge HTTP service or client. Untrusted app code stays inside the Sandbox container. The Worker outbound Git handler restricts each container to its assigned repository and injects a scoped token.
+---
 
-`packages/db` owns PostgreSQL schema and Drizzle migrations. `packages/protocol` owns shared public IDs and production script naming used by platform and dispatch. `templates/starter` is the canonical customer app. OpenTofu owns long-lived Neon, Hyperdrive, and dispatch namespace infrastructure; runtime APIs manage app-specific resources.
+# 1. Product Context
 
-## Implementation rules
+VibeEasy is an **agent-first remote application development platform**.
 
-- Use pnpm 10.17.1 via Corepack. Do not use npm for workspace installs, scripts, or lockfiles.
-- Keep business rules in application services, not Hono or MCP handlers. Both surfaces must call the same service.
-- Use explicit dependencies and narrow provider boundaries. Do not add packages or services for single-use code without a concrete reason.
-- Keep provider credentials out of Sandbox containers, logs, responses, and source repositories.
-- Mutations require idempotency keys and durable semantics. Do not expose a mutation as an MCP tool until its retry behavior is implemented.
-- Preserve request IDs, structured safe errors, prefixed UUIDv7 public IDs, and workspace membership checks. Never accept a resource ID with the wrong prefix.
-- Keep GitHub App tokens scoped to one repository for Sandbox Git operations. Never forward GitHub redirects with an authorization header.
-- Keep CIMD metadata retrieval fail-closed until a Workers transport resolves and pins public IPs while verifying TLS for the original hostname.
-- Do not claim cloud parity from local tests or Wrangler dry-runs. The real development loop and production dispatch fixture must pass in a configured cloud environment.
-- Never run OpenTofu apply or deploy production resources as a side effect of ordinary tests.
+The product goal is a headless cloud IDE and application platform that any capable LLM or coding agent can use to build, run, inspect, debug, checkpoint, and eventually deploy an application without making the human understand cloud infrastructure.
 
-## Repository workflow
+The intended model is:
 
-- Read `docs/architecture.md` and `docs/rebuild-progress.md` before changing architecture or resuming incomplete work.
-- Update `docs/rebuild-progress.md` after substantial work, failed checks, or new blockers. Record exact tests run and their limits.
-- Run `corepack pnpm check` with `VIBEEASY_TEST_DATABASE_URL` pointing to an isolated PostgreSQL database for integration tests. Run `corepack pnpm --filter vibeeasy-starter build` when changing the starter.
-- Keep the active docs aligned with code. Remove dead routes, scripts, dependencies, and docs when retiring an architecture path.
-- Preserve unrelated user changes. Ask before changing `dicussions/`.
+```text
+Human
+  │
+  │ intent / approval / judgment
+  ▼
+Agent or LLM
+  │
+  ├── MCP
+  └── REST
+       │
+       ▼
+  VibeEasy Platform
+       │
+       ├── managed source
+       ├── disposable development Sandbox
+       ├── platform capabilities
+       └── production deployment
+```
+
+Humans own workspaces, apps, approvals, billing, domains, integrations, and oversight. Agents perform development and operational work on their behalf.
+
+VibeEasy does **not** provide or pay for LLM inference. Users bring their own model, agent, or provider. VibeEasy provides the remote development environment, application runtime, deployment path, and managed platform capabilities.
+
+A human should be able to ask for an app in ordinary language. The agent should be able to:
+
+```text
+create the app
+inspect its source
+edit files
+run commands
+install dependencies
+run tests
+observe processes and logs
+preview the app
+checkpoint durable source
+deploy an exact tested version
+verify production
+recover from failures
+```
+
+without exposing implementation details such as GitHub App credentials, Cloudflare dispatch namespaces, provider resource IDs, Hyperdrive internals, D1 IDs, or deployment plumbing.
+
+**Agent-first does not mean agent-only.** The repository must remain concise, understandable, reviewable, and maintainable by a human engineer.
+
+---
+
+# 2. Product Priorities
+
+When choosing between two reasonable designs, use this order:
+
+1. Ship useful product behavior quickly.
+2. Secure by default.
+3. Correct under realistic failures and retries.
+4. Simple to understand, test, and operate.
+5. Efficient enough for real use.
+6. Scalable without a fundamental rewrite.
+7. Good engineering and learning value.
+
+Do not optimize VibeEasy as a research project.
+
+Do not introduce infrastructure because it is interesting.
+
+Do not solve hypothetical scale before the current product path works end to end.
+
+---
+
+# 3. Current Architecture
+
+The MVP is a modular TypeScript monolith deployed primarily on Cloudflare.
+
+```text
+agent / future console
+        │
+        ▼
+apps/platform
+Hono REST + MCP + Better Auth
+        │
+        ├── packages/db
+        │      ↓
+        │   Hyperdrive
+        │      ↓
+        │   Neon PostgreSQL
+        │
+        ├── GitHub App
+        │      ↓
+        │   private VibeEasy-managed repositories
+        │
+        ├── getSandbox()
+        │      ↓
+        │   Sandbox Durable Object
+        │      ↓
+        │   isolated container
+        │
+        └── future deployment Workflow
+               ↓
+          Workers for Platforms
+
+production request
+        ↓
+apps/dispatch
+        ↓
+dispatch namespace
+        ↓
+customer Worker
+```
+
+There are two deployable Worker applications for the MVP:
+
+- `apps/platform`: REST, MCP, Better Auth, PostgreSQL through Hyperdrive, GitHub, direct Sandbox SDK access, preview routing, and future deployment workflows.
+- `apps/dispatch`: production hostname routing to Workers for Platforms user Workers only.
+
+Do not reintroduce a separate Sandbox Bridge HTTP service. The platform Worker calls the Cloudflare Sandbox SDK directly.
+
+Do not split the platform into microservices unless a concrete operational or security requirement justifies the boundary. If a future split is required, prefer Cloudflare-native bindings such as Service Bindings over public internal HTTP APIs.
+
+Customer applications must continue serving production traffic when the VibeEasy control plane is unavailable.
+
+---
+
+# 4. Non-Negotiable Product and Architecture Invariants
+
+## 4.1 One authoritative application-service path
+
+REST is the authoritative public API surface. MCP is the primary machine interface for coding agents.
+
+REST and MCP must call the same application services and enforce the same authorization and business rules.
+
+Do not implement business behavior independently in:
+
+```text
+Hono route
+MCP tool
+future console action
+Workflow step
+```
+
+Adapters parse/validate transport input, call application services, and map results to transport output.
+
+## 4.2 PostgreSQL is the durable VibeEasy state store
+
+Neon PostgreSQL is the authoritative database for VibeEasy platform state.
+
+Keep platform entities together in PostgreSQL, including:
+
+```text
+auth state
+workspaces
+workspace membership
+apps
+repository metadata
+deployments
+idempotency records
+future billing/usage metadata
+future domains and capability metadata
+```
+
+Do not split related VibeEasy business state into D1 merely because execution happens on Cloudflare.
+
+D1 is primarily a customer-application database primitive, not a second VibeEasy control-plane database.
+
+Cloudflare Workflows, Durable Objects, Sandboxes, Workers for Platforms, D1, R2, KV, and Queues may own their native runtime state. PostgreSQL stores VibeEasy's durable business representation of those resources.
+
+## 4.3 GitHub is the durable source of truth for customer source
+
+A managed private GitHub repository is the authoritative durable source for each VibeEasy app.
+
+Managed repositories are VibeEasy-owned infrastructure. End users do not need to know GitHub exists.
+
+Never require users to:
+
+```text
+connect GitHub
+choose a repository
+manage branches
+manage tokens
+understand commits
+```
+
+Do not expose repository URLs, provider IDs, installation IDs, branch names, raw commit SHAs, or credentials in ordinary user-facing APIs/UI unless an explicit integration/export feature requires them.
+
+The current branch model is:
+
+```text
+main          = production-intended source
+vibeeasy/dev  = durable development checkpoints
+```
+
+A managed repository is deterministically named:
+
+```text
+vibeeasy/app-<full internal app UUID>
+```
+
+Repository provisioning must be idempotent.
+
+If the repository already exists and `vibeeasy/dev` exists, never reset or synchronize the development branch to `main`. Divergence is expected during development.
+
+If `vibeeasy/dev` is missing, repair it from the current `main` SHA.
+
+The canonical starter repository/template is infrastructure. Runtime application creation may generate from it, but must not mutate or auto-repair the template itself.
+
+## 4.4 Sandbox is logically persistent and physically disposable
+
+A VibeEasy app has two user-facing runtime concepts:
+
+```text
+Sandbox
+Production
+```
+
+Sandbox is a mutable checkout of `vibeeasy/dev` at:
+
+```text
+/workspace/app
+```
+
+It runs inside Cloudflare Sandbox and provides the agent with filesystem, shell, processes, package management, tests, and live development preview.
+
+Physical Sandbox compute is disposable.
+
+The logical workspace must recover from durable GitHub source:
+
+```text
+app metadata
+  ↓
+managed repository
+  ↓
+create/wake Sandbox
+  ↓
+clone/fetch vibeeasy/dev
+  ↓
+install dependencies as needed
+  ↓
+start development server as needed
+```
+
+Uncheckpointed changes are intentionally ephemeral.
+
+`workspace.checkpoint` commits and pushes development changes to `vibeeasy/dev`.
+
+Every workspace operation that requires the checkout must behave correctly when the physical Sandbox is cold or newly recreated. Do not require callers to manually call `ensure` before `read`, `write`, `exec`, or `checkpoint` unless the public contract explicitly says so.
+
+Observation-only operations should not wake compute when they can truthfully inspect runtime state without doing so.
+
+## 4.5 Production is immutable and exact
+
+Production is an immutable build/deploy of an exact commit on `main`.
+
+The intended flow is:
+
+```text
+tested vibeeasy/dev SHA
+  ↓
+production.deploy
+  ↓
+advance/merge to main
+  ↓
+resolve exact resulting SHA
+  ↓
+clean deterministic build
+  ↓
+Workers for Platforms deployment
+  ↓
+health verification
+  ↓
+activate deployment
+```
+
+Never deploy an ambiguous moving branch reference and later pretend it represents an immutable deployment.
+
+The database must record the exact source SHA used for every deployment.
+
+Code rollback does not imply database rollback.
+
+## 4.6 Infrastructure ownership is explicit
+
+OpenTofu owns long-lived VibeEasy platform infrastructure such as:
+
+```text
+Neon project
+Hyperdrive configuration
+Workers for Platforms dispatch namespace
+future long-lived DNS/R2/platform resources when needed
+```
+
+Worker code is deployed through Wrangler/CI.
+
+Dynamic per-app resources are created through provider APIs/SDKs at runtime.
+
+Runtime product code must never shell out to `tofu apply` to provision an app.
+
+Do not commit OpenTofu state, plan files, secrets, or `.tfvars` containing credentials.
+
+## 4.7 Dispatch remains tiny
+
+`apps/dispatch` is a production routing Worker.
+
+It may know:
+
+```text
+canonical app ID
+production script naming
+apps domain
+dispatch namespace
+```
+
+It must not acquire:
+
+```text
+Neon/Hyperdrive
+GitHub
+Better Auth
+Sandbox
+billing
+workspace business logic
+```
+
+Keep dispatch independently understandable and stable.
+
+---
+
+# 5. Human Maintainability and Single Source of Truth
+
+Agent-first must never become human-hostile.
+
+Optimize for:
+
+```text
+one obvious implementation path
+one source of truth
+small local reasoning surface
+clear ownership
+explicit dependencies
+minimal indirection
+minimal behavioral duplication
+predictable naming
+straightforward tests
+```
+
+The core rule is:
+
+> A concept should have one authoritative implementation and many callers, not many implementations that must stay synchronized.
+
+This applies especially to:
+
+```text
+business rules
+authorization
+validation semantics
+public ID encoding
+production script naming
+state transitions
+provider capability mappings
+retry classifications
+GitHub source rules
+Sandbox lifecycle rules
+deployment activation
+serialization contracts
+```
+
+Bad:
+
+```text
+REST validates an app transition
+MCP repeats the same transition logic
+```
+
+Good:
+
+```text
+REST ─┐
+      ├── application service
+MCP  ─┘
+```
+
+Bad:
+
+```text
+platform Worker has one app-ID encoder
+dispatch Worker has another
+tests implement a third
+```
+
+Good:
+
+```text
+packages/protocol
+→ canonical implementation
+→ platform + dispatch + tests reuse it
+```
+
+## Acceptable duplication
+
+Not all repeated lines deserve an abstraction.
+
+Small local duplication is acceptable when it reduces coupling and does not create competing behavior.
+
+Examples:
+
+```text
+tiny transport DTOs
+small formatting helpers
+similar test setup
+simple adapter glue
+```
+
+Use this test:
+
+> If this behavior changes, will a human need to remember to update more than one place?
+
+If yes, prefer one authoritative implementation.
+
+If no, local duplication may be clearer than a shared abstraction.
+
+## Avoid speculative DRY
+
+Do not create generic frameworks merely to remove a few repeated lines.
+
+Avoid:
+
+```text
+generic repository layers
+generic cloud-resource frameworks
+base service classes
+service locators
+large utility dumping grounds
+runtime dependency-injection containers
+generic validation engines
+universal provider abstractions
+```
+
+Prefer:
+
+```text
+small explicit function
+consuming-domain interface
+application service
+canonical registry
+narrow provider adapter
+```
+
+The objective is not minimum line count. The objective is minimum conceptual surface area while preserving correctness, security, recovery, and testability.
+
+A human should be able to answer:
+
+```text
+Where is this behavior defined?
+Who calls it?
+What owns this state?
+What test proves it?
+```
+
+without discovering competing implementations.
+
+---
+
+# 6. Approved Stack
+
+Use these choices unless a human explicitly changes them.
+
+| Concern | Choice |
+|---|---|
+| Runtime language | TypeScript |
+| Package manager | pnpm 10.17.1 via Corepack |
+| Platform HTTP | Hono |
+| Agent protocol | Official MCP TypeScript SDK |
+| Authentication/OAuth | Better Auth |
+| Validation | Zod where runtime validation is required |
+| Platform database | PostgreSQL |
+| Managed PostgreSQL | Neon |
+| Worker-to-Postgres access | Cloudflare Hyperdrive |
+| PostgreSQL driver | `pg` |
+| ORM/query layer | Drizzle ORM |
+| Schema migrations | Drizzle Kit migrations |
+| Customer development compute | Cloudflare Sandbox |
+| Customer production runtime | Cloudflare Workers for Platforms |
+| Source persistence | VibeEasy-managed private GitHub repositories |
+| GitHub API | Octokit + GitHub App auth |
+| Infrastructure as code | OpenTofu |
+| Worker deployment | Wrangler / CI |
+| Tests | Vitest + real PostgreSQL integration + focused real-provider/cloud acceptance |
+| Formatting/linting | Biome |
+
+Do not replace these because of personal preference during unrelated work.
+
+Examples requiring explicit architectural approval:
+
+```text
+Hono → another HTTP framework
+Drizzle → Prisma/another ORM
+Neon/Postgres → another control-plane database
+Better Auth → another auth stack
+Workers for Platforms → another production runtime
+GitHub source → custom source manifests/blob store
+OpenTofu → Pulumi/CDK/Terraform-specific workflow
+pnpm → npm/yarn/bun package management
+```
+
+---
+
+# 7. Technologies We Do Not Add Without a Concrete Requirement
+
+Do not introduce these preemptively:
+
+```text
+Redis
+Kafka
+NATS
+Temporal
+Kubernetes
+service mesh
+Elasticsearch
+ClickHouse
+generic workflow engine
+custom source storage engine
+second control-plane database
+second auth system
+second internal RPC framework
+generic provider abstraction layer
+large mocking framework
+```
+
+A library or service must solve a demonstrated current problem.
+
+"Could be useful later" is not enough.
+
+---
+
+# 8. Repository Ownership
+
+Current high-level structure:
+
+```text
+apps/
+├── platform/          # REST, MCP, auth, GitHub, Sandbox, preview, future workflows
+└── dispatch/          # production hostname → user Worker routing only
+
+packages/
+├── db/                # PostgreSQL schema, migrations, database client
+└── protocol/          # truly shared protocol primitives such as IDs/script naming
+
+templates/
+└── starter/           # canonical customer application starter
+
+infra/                 # OpenTofu long-lived platform infrastructure
+
+docs/                  # active architecture and operational documentation
+
+dicussions/            # preserved design discussions; do not casually rewrite
+```
+
+Do not create top-level generic folders such as:
+
+```text
+controllers/
+services/
+repositories/
+models/
+utils/
+```
+
+Business behavior belongs near the domain that owns it.
+
+Do not extract a new workspace package solely because code is reusable in theory. Extract shared packages only when multiple real consumers need the same authoritative behavior.
+
+`packages/protocol` must remain small and cross-runtime. Do not turn it into a dumping ground for platform-only business logic.
+
+`packages/db` owns database infrastructure and schema. It must not become a centralized home for every application query or business rule.
+
+---
+
+# 9. Application Services and Boundaries
+
+Keep business rules in application services or focused domain modules.
+
+Examples:
+
+```text
+apps/platform/src/apps/
+apps/platform/src/deployments/
+apps/platform/src/sandbox/
+apps/platform/src/github/
+```
+
+A service may directly use Drizzle when the query is part of that domain's behavior. Do not add a generic repository layer simply to hide SQL/Drizzle.
+
+Provider boundaries should be narrow and capability-oriented.
+
+Good:
+
+```ts
+interface RepositoryProvisioner {
+  ensureRepository(appId: string, appName: string): Promise<ManagedRepository>
+}
+```
+
+Bad:
+
+```ts
+interface GenericCloudProvider {
+  createResource(...): Promise<any>
+  updateResource(...): Promise<any>
+}
+```
+
+Interfaces should generally be owned by the code that consumes the capability, not by the provider adapter.
+
+Provider SDK types must not leak through business-service contracts unless they are intentionally part of a provider-specific module.
+
+Keep dependencies explicit through constructors or function parameters. Avoid hidden mutable globals for business dependencies.
+
+Caching immutable/provider client setup at Worker-isolate scope is acceptable when it does not create hidden business state or weaken testability.
+
+---
+
+# 10. Database and Transaction Rules
+
+PostgreSQL stores durable platform state.
+
+## Transactions
+
+Use transactions for operations that must commit atomically inside PostgreSQL.
+
+Do **not** keep a database transaction open across external network calls such as:
+
+```text
+GitHub API
+Cloudflare API
+Neon API
+Stripe API
+email provider
+```
+
+Preferred pattern:
+
+```text
+transaction: claim durable intent / create local state
+commit
+external provider call
+transaction: persist provider result / advance state
+```
+
+Design recovery so a retry can continue safely after either transaction or provider failure.
+
+## Foreign keys and constraints
+
+Prefer real database constraints for real invariants:
+
+```text
+foreign keys
+unique indexes
+not-null constraints
+check constraints
+```
+
+Do not enforce relational integrity only in TypeScript when PostgreSQL can enforce it directly.
+
+## Migrations
+
+Schema changes must be represented by committed Drizzle migrations.
+
+Never edit an already-applied migration to change history. Add a new migration.
+
+Review generated SQL before committing it.
+
+For destructive or large data changes, describe rollback/recovery and migration ordering explicitly.
+
+Do not assume application rollback reverses database changes.
+
+## Connection handling
+
+Workers access PostgreSQL through Hyperdrive using ordinary Postgres/Drizzle behavior.
+
+Keep per-request/client connection usage bounded. Do not invent application-level connection pooling on top of Hyperdrive without evidence it is needed.
+
+---
+
+# 11. Idempotency and Durable Mutations
+
+Every externally callable mutation must have intentional retry semantics.
+
+Use durable idempotency for operations where clients/agents may retry after timeouts or network failures.
+
+Idempotency keys are scoped by actor/workspace/operation and must detect reuse with a different request payload.
+
+A mutation must never return fake success before the durable state needed to resume/reconcile it exists.
+
+For provider-backed mutations:
+
+```text
+persist intent/claim
+call provider outside DB transaction
+persist provider identity/result
+make retry resume safely
+```
+
+Do not add an MCP mutation before its retry behavior is understood.
+
+Not every shell command can be made exactly-once. For arbitrary `workspace.exec`, explicitly document at-least-once/unknown-outcome behavior when a timeout can occur after side effects.
+
+Do not pretend idempotency exists merely because a request contains an `Idempotency-Key` header.
+
+Expired idempotency records need an intentional cleanup policy before scale makes them unbounded.
+
+---
+
+# 12. Public IDs and Contracts
+
+Public VibeEasy IDs use prefixed UUIDv7 values with canonical Crockford encoding.
+
+Examples:
+
+```text
+usr_...
+wsp_...
+app_...
+dep_...
+req_...
+```
+
+The canonical implementation belongs in `packages/protocol`.
+
+Reject the wrong resource prefix.
+
+Reject non-canonical alternate encodings. If an ID is parsed, re-encoding it should produce exactly the original public ID.
+
+Do not expose raw internal UUIDs as public resource identifiers unless an explicit migration requires it.
+
+Transport contracts should have one authoritative definition when multiple consumers must stay synchronized.
+
+Do not maintain handwritten duplicate schemas in REST, MCP, tests, and clients when the same semantic contract can be shared safely.
+
+Do not create a heavy code-generation pipeline unless it solves a real synchronization problem.
+
+---
+
+# 13. GitHub Integration Rules
+
+The GitHub App is privileged infrastructure. Treat it as a security boundary.
+
+## Provisioning token
+
+Control-plane repository provisioning may use the permissions required to generate/manage VibeEasy-owned repositories.
+
+Keep provisioning credentials inside the platform Worker/secret environment only.
+
+## Sandbox Git token
+
+Sandbox Git operations must use a short-lived installation token restricted to exactly one managed repository with the minimum required permission, currently `contents:write`.
+
+The token must never enter:
+
+```text
+/workspace/app
+container environment variables
+Git remote URL
+Git config
+process argv
+logs
+API responses
+```
+
+The trusted Worker outbound handler injects Git credentials outside the container.
+
+Validate the exact managed smart-HTTP repository path, not merely a string prefix that could match another repository.
+
+Never forward an authorization header through a GitHub redirect.
+
+Do not trust `containerId` to be the VibeEasy app UUID. Pass explicit trusted repository policy from platform state.
+
+Prefer using persisted repository identity (`full_name` + numeric provider repository ID) instead of rediscovering the same identity for every Git request.
+
+GitHub failures must not expose credentials or raw sensitive provider payloads to users/agents.
+
+Rate-limit handling must respect provider retry metadata. Do not retry earlier than `Retry-After` or hammer secondary limits.
+
+---
+
+# 14. Sandbox and Remote-IDE Rules
+
+The Sandbox is untrusted customer/agent execution space.
+
+Never place platform secrets into the container unless a specific product capability intentionally grants a scoped credential.
+
+## Development server standard
+
+The current MVP runtime contract is:
+
+```text
+cwd  = /workspace/app
+argv = pnpm dev --host 0.0.0.0 --port 5173
+port = 5173
+```
+
+The application framework owns HMR semantics. VibeEasy does not implement HMR itself.
+
+VibeEasy only:
+
+```text
+edits files
+runs commands
+manages the dev process
+proxies preview traffic
+observes runtime state
+```
+
+Dev-server discovery must match the actual process contract, not merely guess that any process listening on 5173 is the application.
+
+Readiness means the configured development port is actually ready, not merely that process creation returned successfully.
+
+## Hydration
+
+Operations requiring the checkout must transparently recover a cold workspace.
+
+At minimum:
+
+```text
+read
+write
+list/search
+exec
+checkpoint
+preview ensure
+```
+
+must not assume a previous request left `/workspace/app` hydrated.
+
+Hydration configures the Git outbound policy before any clone/fetch/push.
+
+## Dependency installation
+
+Use the canonical lockfile and frozen installs.
+
+The Sandbox image may pre-cache dependencies/stores as an optimization, but the Git repository remains authoritative source.
+
+Do not claim a cold-start target until it is measured in the real cloud path.
+
+## Keepalive and concurrency
+
+`setKeepAlive()` is Sandbox-global, not an operation-scoped lease.
+
+Until a stronger concurrency model exists, assume at most one active mutating/command operation per app Sandbox and enforce serialization where concurrent calls could corrupt workspace or Git state.
+
+Do not rely only on comments to make unsafe concurrency correct.
+
+## Output bounds
+
+Shell output, logs, file reads, and browser/diagnostic output must be bounded. Avoid unbounded buffering into Worker memory.
+
+Return explicit truncation metadata when output is truncated.
+
+---
+
+# 15. Preview Security
+
+Preview traffic reaches untrusted generated application code.
+
+Never forward platform credentials into customer preview code.
+
+Before proxying to the Sandbox, strip or isolate at least:
+
+```text
+Authorization
+Better Auth/session cookies
+OAuth control cookies
+VibeEasy preview-control cookies
+internal platform headers
+provider credentials
+```
+
+Prefer a dedicated preview hostname/domain from the platform API/auth hostname even if both hosts route to the same Worker implementation.
+
+Preview access tokens must be:
+
+```text
+cryptographically signed
+expiring
+tamper-resistant
+scoped to one app/workspace
+```
+
+Do not leak internal app UUIDs or secrets through insecure unsigned routing tokens.
+
+Generated application responses must not be able to overwrite reserved VibeEasy control cookies.
+
+Do not make arbitrary unknown platform routes fall through into a preview merely because a cookie exists.
+
+Preview/proxy errors returned to users must not expose internal provider secrets or stack traces.
+
+---
+
+# 16. Authentication, Authorization, and MCP Security
+
+Better Auth is the platform auth system.
+
+Do not add a parallel auth mechanism for MCP, REST, or the future console.
+
+Authorization is resource-based and must be checked before provider or Sandbox access.
+
+For app operations:
+
+```text
+resolve authenticated actor
+resolve app/workspace membership
+only then contact GitHub/Cloudflare/Sandbox
+```
+
+Return resource-not-found style errors when appropriate to avoid leaking the existence of inaccessible resources.
+
+MCP tools must enforce OAuth scopes as well as workspace/app authorization.
+
+CIMD metadata retrieval remains fail-closed until the Workers implementation safely:
+
+```text
+resolves once
+rejects special-use/private addresses
+pins the selected address
+preserves TLS verification for the original hostname
+rejects unsafe redirects
+```
+
+Do not replace this with `fetch()` after a DNS pre-check; that reintroduces DNS rebinding/SSRF risk.
+
+Sign-in and consent flows are human authorization surfaces. Do not silently auto-consent privileged scopes merely to simplify testing.
+
+Secrets belong in Worker/CI secret stores or approved encrypted infrastructure state, never source control.
+
+---
+
+# 17. Deployment Rules
+
+Deployment is a durable business operation, not a thin wrapper around a Cloudflare upload call.
+
+A deployment should record:
+
+```text
+app
+exact source SHA
+status/result
+workflow/provider identity when relevant
+production Worker identity
+URL
+failure classification
+start/finish timestamps
+```
+
+Separate deployment execution outcome from which deployment is currently serving production.
+
+Recommended semantic model:
+
+```text
+deployment.status = queued | building | deploying | succeeded | failed | cancelled
+apps.active_deployment_id = currently serving successful deployment
+```
+
+Do not encode "currently active" redundantly in both a deployment row and the app pointer unless there is a very clear invariant and database enforcement.
+
+A failed new deployment must leave the previous active production deployment serving traffic.
+
+Activation happens only after successful build/upload and health verification.
+
+Production script naming must use the canonical helper in `packages/protocol`; do not rebuild naming logic inside deployment code.
+
+Workers for Platforms runtime/API types belong in a provider/deployment boundary, not throughout business services.
+
+Customer resource provisioning such as D1/R2/KV should use runtime provider APIs, not OpenTofu.
+
+---
+
+# 18. Customer Application Standard
+
+`templates/starter` is the executable source of truth for the current supported app shape.
+
+`docs/app-standard.md` must describe what the canonical starter and deployment path actually support today.
+
+Do not document future dependencies/capabilities as if they are already part of the starter.
+
+The initial standard intentionally favors explicit, stable primitives that are easy for agents to inspect and debug.
+
+Current product direction:
+
+```text
+TypeScript
+React + Vite
+Hono
+Cloudflare Worker runtime
+D1 + Drizzle for standard-v1 customer database
+pnpm
+```
+
+Additional UI/router/SDK/capability dependencies are added only when the starter actually adopts them.
+
+Do not create multiple customer app architectures in the MVP.
+
+A future Postgres upgrade path for successful customer apps is allowed, but SQLite/D1 → Postgres is a real engine migration with schema/query/data semantics. Never pretend it is only a provider configuration switch.
+
+---
+
+# 19. Testing Philosophy
+
+Tests should prove product invariants, not maximize mock count.
+
+Favor a small number of high-value realistic tests over many tests that duplicate implementation details.
+
+## Unit tests
+
+Use unit tests for deterministic local rules such as:
+
+```text
+ID encoding/parsing
+path validation
+request/response mapping
+production script naming
+token signing/verification
+provider error normalization
+state-transition rules
+```
+
+## PostgreSQL integration tests
+
+Database/application-service behavior should run against real PostgreSQL whenever the database semantics matter.
+
+Test things such as:
+
+```text
+foreign keys
+unique constraints
+transactions
+idempotency conflicts
+provider-failure recovery
+membership authorization
+migration ordering
+```
+
+Mocks are acceptable for the remote provider boundary while testing local transaction/recovery behavior.
+
+Do not mock PostgreSQL and then claim database integration coverage.
+
+## Provider contract tests
+
+Critical assumptions about GitHub/Cloudflare APIs must have focused tests against development provider environments.
+
+Examples:
+
+```text
+GitHub template generation permissions
+repo-scoped installation token behavior
+Sandbox outbound Git auth
+Workers for Platforms deployment/upload behavior
+Hyperdrive connectivity
+```
+
+Keep these narrow so failures identify a provider-contract problem instead of re-running the entire product.
+
+## Real cloud golden E2E
+
+The core VibeEasy product requires a real cloud acceptance path proving at least:
+
+```text
+create app
+managed repository exists
+ensure real Sandbox
+clone durable dev branch
+start real dev server
+load rendered preview
+edit source
+observe HMR without dev-process replacement
+checkpoint
+verify remote dev SHA
+destroy physical Sandbox
+recover from GitHub
+verify recovered app
+```
+
+Also maintain a destructive recovery invariant:
+
+```text
+uncheckpointed edit
+→ verify visible
+→ destroy Sandbox
+→ recover
+→ edit is gone
+```
+
+Do not claim cloud parity from mocked tests, local Wrangler, bundling, Docker image build, or dry-run deployment.
+
+## Production acceptance
+
+Before production deployment is considered complete, prove:
+
+```text
+exact source SHA build
+Workers for Platforms upload
+health check
+activation
+production dispatch routing
+failed deployment preserves previous active version
+```
+
+## Test speed
+
+Ordinary PR CI should stay fast and local where possible.
+
+Expensive/destructive real-cloud suites should be explicit, targeted, and run manually/nightly/pre-release as appropriate rather than making every edit wait on them.
+
+Do not weaken a meaningful integration/E2E test merely to make it faster. Fix fixture reuse, test scope, provider call count, or test architecture instead.
+
+## No fabricated success
+
+If a test was skipped because credentials/environment were missing, say it was skipped.
+
+If Wrangler bundled successfully, say it bundled successfully. Do not call that a deployed or working cloud test.
+
+If a provider test has not run, do not claim provider behavior is verified.
+
+---
+
+# 20. CI and Local Validation
+
+Use the pinned workspace tooling.
+
+Primary local validation:
+
+```bash
+corepack pnpm install --frozen-lockfile
+corepack pnpm db:migrate
+corepack pnpm check
+corepack pnpm --filter vibeeasy-starter build
+```
+
+`VIBEEASY_TEST_DATABASE_URL` should point to an isolated PostgreSQL database when running integration tests.
+
+When changing infrastructure, also run formatting/validation for the affected OpenTofu environment(s). Validation must never provision resources.
+
+When changing Cloudflare Worker configuration, use Wrangler local/dry-run checks as syntax/configuration evidence only.
+
+When changing the Sandbox SDK or image, keep the `@cloudflare/sandbox` package and copied `cloudflare/sandbox` container-server version exactly paired, then rerun the real cloud golden E2E before considering the upgrade accepted.
+
+Do not add production deployment or OpenTofu apply side effects to ordinary unit/integration tests.
+
+---
+
+# 21. Errors, Logging, and Observability
+
+External errors must be safe and structured.
+
+Do not return raw exceptions, provider payloads, stack traces, secrets, SQL, or internal configuration to users/agents.
+
+Keep stable machine-readable error codes separate from human-readable messages.
+
+Public HTTP requests should carry a request ID that appears in both the response header and structured error body where relevant.
+
+Log enough internal context to diagnose failures, but never log:
+
+```text
+GitHub tokens
+private keys
+Better Auth secrets
+session cookies
+Authorization headers
+Hyperdrive credentials
+customer secrets
+raw OAuth tokens
+```
+
+Prefer structured fields over embedding all context in free-form strings.
+
+Classify failures when the distinction changes retry/recovery behavior, for example:
+
+```text
+validation/auth → do not retry
+conflict → caller action or idempotent replay
+provider rate limit → retry according to provider metadata
+transient provider failure → safe retry/reconcile
+unknown deployment outcome → inspect/reconcile before retrying blindly
+```
+
+Metrics/timings must describe what they actually measure. Do not label a partial phase as end-to-end readiness.
+
+---
+
+# 22. Security Rules
+
+Assume customer source and code are untrusted.
+
+Security boundaries that must remain explicit:
+
+```text
+platform Worker secrets vs Sandbox container
+platform auth cookies vs preview app
+one app repository vs another app repository
+one workspace membership vs another workspace
+control-plane provider credentials vs customer runtime
+OpenTofu state vs source control
+```
+
+Use least privilege.
+
+Never solve a credential problem by broadening a Sandbox token to the entire organization/account.
+
+Never accept user-controlled provider identities without validating they belong to the authorized VibeEasy resource.
+
+Validate path traversal and repository routing strictly.
+
+Avoid open redirects and credential-forwarding redirects.
+
+Use HTTPS to providers.
+
+Do not add SSRF-capable URL fetch features without explicit URL/IP/TLS/redirect controls.
+
+When a security boundary is uncertain, prefer fail-closed behavior and document the missing capability.
+
+---
+
+# 23. Performance and Cost Discipline
+
+Optimize measured bottlenecks, not imagined ones.
+
+Useful areas to instrument:
+
+```text
+Git hydration time
+dependency installation time
+dev-server readiness time
+total Sandbox ensure time
+GitHub provider calls per operation
+build/deploy phase durations
+```
+
+Do not claim performance targets until measured in the real environment.
+
+Avoid repeated provider calls for information already held in trusted durable state.
+
+Cache stable setup or short-lived provider credentials only when scope and invalidation are clear.
+
+Do not keep Sandboxes alive for an entire human session. Keepalive is for bounded operations, then release it.
+
+VibeEasy cost is primarily platform runtime/infrastructure, not model tokens. Do not add architecture around token metering as a platform-core concern unless the business model changes.
+
+---
+
+# 24. Documentation Rules
+
+Active documentation must match the code that exists now.
+
+Keep these aligned:
+
+```text
+README.md
+docs/architecture.md
+docs/platform-infrastructure.md
+docs/app-standard.md
+AGENTS.md
+```
+
+Historical migration logs and design discussions should not masquerade as current architecture.
+
+If a migration/status document becomes stale after completion, archive it or replace it with a concise current-status document.
+
+Do not leave dead architecture instructions such as references to removed Go services, removed Sandbox Bridge clients, removed OpenAPI contracts, or deleted commands in active docs.
+
+`dicussions/` contains preserved project discussions/notes. Keep it intact unless a human explicitly asks to reorganize or rewrite it.
+
+When a substantial architecture or provider assumption changes, update the relevant current doc in the same change.
+
+---
+
+# 25. Change Discipline for Agents
+
+Before editing:
+
+1. Read this file.
+2. Read the relevant current architecture doc.
+3. Inspect the existing implementation and tests.
+4. Identify the authoritative path for the behavior being changed.
+
+While editing:
+
+```text
+preserve unrelated user work
+prefer the smallest correct change
+reuse the established path
+keep dependencies explicit
+do not introduce parallel architectures
+add/adjust tests for the invariant being changed
+```
+
+After editing:
+
+```text
+run the narrow relevant tests first
+run broader checks when the change warrants it
+state exactly what passed, failed, or was skipped
+update active docs when behavior/architecture changed
+remove dead code/dependencies made obsolete by the change
+```
+
+Do not respond to a failing production-path test by weakening the assertion until it passes.
+
+Do not silently replace a real provider path with a mock in order to claim completion.
+
+Do not make speculative cleanup across unrelated modules while implementing a focused feature.
+
+If the existing architecture makes the feature awkward, first determine whether the problem is a real missing boundary or merely local inconvenience.
+
+---
+
+# 26. Current Near-Term Priorities
+
+Unless a human changes the plan, finish the product foundation in this order:
+
+1. Make all workspace operations recover correctly from a cold/disposable Sandbox.
+2. Harden the preview trust boundary so platform auth/credentials never reach customer code.
+3. Restore and pass the real TypeScript cloud golden development-loop E2E.
+4. Complete authenticated MCP OAuth/CIMD and scope acceptance.
+5. Enforce per-app Sandbox mutation serialization.
+6. Expose the complete headless-IDE MCP surface needed to build an app.
+7. Reduce unnecessary GitHub API calls while preserving repo-scoped credentials.
+8. Tighten public-ID canonicalization and deployment database invariants before production data exists.
+9. Provision and verify the development Neon/Hyperdrive/dispatch infrastructure with OpenTofu.
+10. Implement exact-SHA production deployment and real dispatch acceptance.
+11. Add browser/console observability and the human console after the core agent loop is proven.
+
+Do not restart macro-architecture design unless a concrete blocker invalidates one of the hard invariants above.
+
+The next source of truth should come from running the real product path, not from adding another abstraction.
