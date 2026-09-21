@@ -1,8 +1,10 @@
-# Task 10 — Documentation Cleanup and IaC CI Validation
+# Task 10 — Archive Legacy Docs and Validate IaC in CI
 
 ## Goal
 
-Make active docs describe the current TypeScript/Cloudflare platform and add non-mutating OpenTofu validation to CI.
+Finish separating historical migration material from active documentation and add non-mutating OpenTofu validation to CI.
+
+The authoritative documentation map, current app standard, documentation-impact rules, and `docs:check` already exist. Preserve them.
 
 No product runtime behavior should change in this task.
 
@@ -22,42 +24,23 @@ to:
 docs/archive/typescript-rebuild-2026-09.md
 ```
 
-Then remove the active `docs/rebuild-progress.md` path.
-
-### Add current status
-
-Create `docs/status.md` containing only current information:
-
-- working functionality
-- not implemented functionality
-- known blockers/risks
-- next milestone
-- last real cloud acceptance result/date
-
-Do not carry stale Go/bridge migration instructions into this file.
-
-### Rewrite app standard to reality
-
-Update `docs/app-standard.md` so the authoritative v1 standard matches the actual canonical starter currently supported.
-
-Current baseline should describe only what actually exists, centered on:
+Also move the superseded implementation-decision note:
 
 ```text
-TypeScript
-React + Vite
-Hono
-Cloudflare Workers
-D1 + Drizzle
-pnpm
+docs/unified-platform-worker.md
 ```
 
-Remove active-contract claims about dependencies/features the starter does not yet contain, such as TanStack Router, Tailwind, shadcn/ui, `@vibeeasy/sdk`, or `vibeeasy.config.ts`, unless the starter has genuinely adopted them before this task runs.
+to an appropriate file under `docs/archive/`.
 
-Preserve future aspirations in a design/roadmap discussion if useful, not in the active v1 contract.
+Then remove both historical paths from the active `docs/` root.
 
-### Update cross-links
+Do not create a separate `docs/status.md`. Current implementation status belongs in `tasks/README.md`, CI results, and tests; duplicating it in another manually maintained status file would create a new drift source.
 
-Make `README.md`, `docs/architecture.md`, and `AGENTS.md` links point to active docs rather than the archived migration log where appropriate.
+### Verify active documentation
+
+Run `corepack pnpm docs:check` and ensure active docs do not depend on archived migration material.
+
+Do not rewrite `docs/app-standard.md` back to the older aspirational TanStack/Tailwind/shadcn/SDK design. The active v1 standard intentionally follows the starter that actually exists.
 
 ## CI changes
 
@@ -79,9 +62,9 @@ Do not require real Cloudflare or Neon credentials merely to validate static IaC
 
 ## Acceptance criteria
 
-- active docs contain no stale Go/Sandbox Bridge architecture instructions
-- app standard matches the starter that exists
-- migration history is preserved but clearly archived
+- historical Go/Sandbox Bridge migration instructions are preserved only as archive/history
+- active docs contain no links to the archived migration files
+- `corepack pnpm docs:check` passes
 - CI checks IaC formatting/validation
 - CI never provisions infrastructure
 
@@ -90,6 +73,7 @@ Do not require real Cloudflare or Neon credentials merely to validate static IaC
 Run:
 
 ```bash
+corepack pnpm docs:check
 corepack pnpm check
 corepack pnpm --filter vibeeasy-starter build
 tofu fmt -check -recursive infra
@@ -102,3 +86,4 @@ Run the same `tofu init -backend=false` / `tofu validate` pattern documented by 
 - No runtime deployment.
 - No OpenTofu apply.
 - No customer app feature additions.
+- No new manually maintained status document.

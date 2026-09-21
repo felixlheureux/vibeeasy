@@ -12,9 +12,23 @@ VibeEasy is an agent-first application platform. Agents build and operate custom
 | `packages/protocol` | Prefixed IDs and production Worker naming shared by both Workers |
 | `templates/starter` | Canonical React, Hono, D1, Vite customer app |
 | `infra` | OpenTofu for long-lived Neon and Cloudflare resources |
-| `dicussions` | Preserved project discussions and notes |
+| `docs` | Active architecture and operational documentation |
+| `tasks` | Small scoped execution queue for unfinished work |
+| `dicussions` | Preserved project discussions and notes; non-authoritative |
 
 The platform Worker owns Sandbox operations directly. GitHub stores app source; the Sandbox checkout uses `vibeeasy/dev`, and production builds use exact commits on `main`. The separate dispatch Worker serves production user Workers. See [architecture](docs/architecture.md) and [infrastructure ownership](docs/platform-infrastructure.md).
+
+## Agent onboarding
+
+A fresh coding agent should read, in order:
+
+1. [`AGENTS.md`](AGENTS.md)
+2. [`docs/README.md`](docs/README.md)
+3. one scoped file from [`tasks/`](tasks/README.md), if working from the execution queue
+4. the relevant active domain document
+5. the current code and tests
+
+Historical migration/design material is not an implementation contract. The [documentation contract](docs/README.md) defines what is authoritative and how documentation drift is handled.
 
 ## Local development
 
@@ -32,4 +46,4 @@ The platform Worker needs `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `SANDBOX_ACCE
 
 Dispatch config requires `VIBEEASY_DISPATCH_NAMESPACE` from OpenTofu and `VIBEEASY_APPS_DOMAIN`. Run `corepack pnpm --filter @vibeeasy/dispatch config:deploy` before its Wrangler deployment. A host of `app_<canonical ID>.<apps domain>` maps to the `app-<canonical ID>` user Worker script.
 
-[Local development](docs/local-development.md) has the setup details. [Rebuild progress](docs/rebuild-progress.md) records completed work, checks, and remaining cloud acceptance gaps. Local tests and Wrangler dry-runs have passed; real Cloudflare and GitHub development-loop acceptance has not yet passed.
+[Local development](docs/local-development.md) has the setup details. The current unfinished work is tracked only in the [`tasks/` queue](tasks/README.md); architecture docs intentionally do not duplicate phase/progress status. Real Cloudflare and GitHub development-loop acceptance has not yet passed.

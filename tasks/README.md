@@ -1,21 +1,23 @@
 # VibeEasy Remaining Work
 
-This folder is the execution queue for the remaining work identified after reviewing `main` at commit `ce4bf915a187b711b5c58e8fda225b4cca064827`.
+This folder is the execution queue for unfinished work. Take **one task at a time**. Do not combine tasks unless a human explicitly asks for it.
 
-## How to use these tasks
-
-Take **one task at a time**. Do not combine tasks unless a human explicitly asks for it.
+## Agent start sequence
 
 For every task:
 
-1. Read `AGENTS.md` first.
-2. Read the task file completely.
-3. Inspect the current implementation before editing.
-4. Preserve unrelated user work.
-5. Run the narrow tests listed in the task first.
-6. Run `corepack pnpm check` before considering the task complete unless the task explicitly says otherwise.
-7. Report exactly what passed, failed, or was skipped.
-8. Do not weaken tests or replace real production paths with mocks merely to make the task pass.
+1. Read [`../AGENTS.md`](../AGENTS.md).
+2. Read the [`documentation contract`](../docs/README.md).
+3. Read the selected task file completely.
+4. Inspect the current implementation and tests before editing; tasks describe desired outcomes, not permission to overwrite newer correct work.
+5. Identify documentation impact using the ownership map in `docs/README.md`.
+6. Run the narrow tests listed in the task first.
+7. Run `corepack pnpm check` before considering the task complete unless the task explicitly says otherwise.
+8. Report exactly what passed, failed, or was skipped.
+9. Report `Docs impact: ...` explicitly.
+10. Do not weaken tests or replace real production paths with mocks merely to make the task pass.
+
+If a task contradicts current `AGENTS.md`, active docs, or code that has clearly moved forward, stop treating the task text as authoritative. Reconcile the intended outcome instead of reintroducing old architecture.
 
 ## Order
 
@@ -31,10 +33,12 @@ For every task:
 10. [`10-docs-and-iac-ci.md`](10-docs-and-iac-ci.md)
 11. [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md)
 12. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md)
-13. [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md) — local/deployed Worker secret configuration cleanup; can be done after Task 02 and before real cloud/deployment work.
+13. [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md)
 
-## Current state
+## Live status policy
 
-The interrupted migration already landed most cold-workspace hydration work and part of the dedicated preview-origin work. The current `main` commit is not green: CI fails during TypeScript compilation in `apps/platform/test/preview-security.test.ts`.
+This queue, current CI results, and the code/tests are the live implementation-status sources. Do not duplicate phase percentages or "currently implemented" checklists into architecture docs; those become stale quickly.
 
-Do not restart Phase 1 from scratch. Preserve the hydration work that already exists.
+When a task is completed, either remove/mark it complete in this queue in the same change or make the completion state unambiguous. Do not leave finished tasks looking pending indefinitely.
+
+Historical migration notes belong under `docs/archive/` or `dicussions/`, not here.

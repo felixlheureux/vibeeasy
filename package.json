@@ -6,9 +6,10 @@
   "scripts": {
     "typecheck": "node \"$npm_execpath\" -r --if-present typecheck",
     "test": "node \"$npm_execpath\" -r --if-present test",
-    "check": "node \"$npm_execpath\" typecheck && node \"$npm_execpath\" test && node \"$npm_execpath\" lint",
+    "check": "node \"$npm_execpath\" typecheck && node \"$npm_execpath\" test && node \"$npm_execpath\" lint && node \"$npm_execpath\" docs:check",
     "lint": "biome check .",
     "format": "biome format --write .",
+    "docs:check": "node scripts/check-docs.mjs",
     "db:generate": "node \"$npm_execpath\" --filter @vibeeasy/db generate",
     "db:migrate": "node \"$npm_execpath\" --filter @vibeeasy/db migrate",
     "auth:generate": "node \"$npm_execpath\" --filter @vibeeasy/platform exec auth generate --config ./auth-schema.config.ts --adapter drizzle --dialect postgresql --output ../../packages/db/src/schema/auth.ts --yes && biome check --write packages/db/src/schema/auth.ts",

@@ -11,13 +11,17 @@ DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy_dev corepack p
 VIBEEASY_TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy_dev corepack pnpm check
 ```
 
-`pnpm check` runs TypeScript typechecks, Vitest tests, and Biome. PostgreSQL integration tests run only when `VIBEEASY_TEST_DATABASE_URL` is set. Use an isolated database for tests that may create and clean rows. Build the starter separately with `corepack pnpm --filter vibeeasy-starter build`.
+`pnpm check` runs TypeScript typechecks, Vitest tests, Biome, and documentation consistency checks. PostgreSQL integration tests run only when `VIBEEASY_TEST_DATABASE_URL` is set. Use an isolated database for tests that may create and clean rows. Build the starter separately with `corepack pnpm --filter vibeeasy-starter build`.
 
 ## Platform Worker
 
-Create ignored `apps/platform/.dev.vars` with `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `SANDBOX_ACCESS_SECRET`, `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY_PKCS8`, `GITHUB_ORGANIZATION`, and `GITHUB_STARTER_TEMPLATE`. Set `BETTER_AUTH_URL` to the local Worker origin such as `http://localhost:8787`. Use a private PKCS8 PEM for the GitHub App key.
+Local Worker secrets use ignored `apps/platform/.dev.vars`; do not use root `.env` as a second Worker secret convention. The current Worker needs `BETTER_AUTH_SECRET`, `SANDBOX_ACCESS_SECRET`, `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, and `GITHUB_APP_PRIVATE_KEY_PKCS8`. Non-sensitive Worker configuration such as URLs, hostnames, organization/template names, and sleep policy belongs in Wrangler configuration rather than being promoted to secrets merely for convenience.
+
+Task 13 finishes the committed `.dev.vars.example` and Wrangler `secrets.required` contract. Until that task lands, inspect `apps/platform/src/env.ts` and the task before assuming a configuration key's classification.
 
 Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` in the shell to the local PostgreSQL URL. Then run `corepack pnpm dev:api`. The command generates ignored `apps/platform/wrangler.generated.jsonc` with a local placeholder Hyperdrive ID. Deployment config generation refuses a placeholder and requires `VIBEEASY_HYPERDRIVE_ID` from OpenTofu output.
+
+`DATABASE_URL` used by Drizzle migration tooling and `VIBEEASY_TEST_DATABASE_URL` used by integration tests are process/tooling configuration, not Worker secret bindings.
 
 ## Dispatch Worker
 
@@ -25,4 +29,14 @@ Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` in the shell to t
 
 ## Cloud acceptance
 
-Local tests and Wrangler dry-runs verify code and bindings but do not exercise provider behavior. Cloud acceptance requires a configured Neon/Hyperdrive environment, GitHub App, private starter template, Cloudflare account, Sandbox container deployment, and a fixture app/repository. Record commands and results in [rebuild progress](rebuild-progress.md). Do not delete or repurpose an existing provider resource merely to run a test.
+Local tests and Wrangler dry-runs verify code and bindings but do not exercise provider behavior. Cloud acceptance requires a configured Neon/Hyperdrive environment, GitHub App, private starter template, Cloudflare account, Sandbox container deployment, and a fixture app/repository. Do not claim cloud behavior from a local bundle or skipped test. Current cloud acceptance work is tracked in the [`tasks/` queue](../tasks/README.md).
+
+## Documentation checks
+
+Run:
+
+```bash
+corepack pnpm docs:check
+```
+
+This verifies the authoritative doc set and local Markdown links. See the [documentation contract](README.md) for the required documentation-impact process when code changes.
