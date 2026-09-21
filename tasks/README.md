@@ -31,6 +31,7 @@ For every task:
 10. [`10-docs-and-iac-ci.md`](10-docs-and-iac-ci.md)
 11. [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md)
 12. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md)
+13. [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md) — local/deployed Worker secret configuration cleanup; can be done after Task 02 and before real cloud/deployment work.
 
 ## Current state
 
