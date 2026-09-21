@@ -8,6 +8,7 @@ import { createAuth } from "../auth/auth.js";
 import type { Env } from "../env.js";
 import { mcpToolError, normalizeError, VibeEasyError } from "../errors.js";
 import { createGitHubClient } from "../github/client.js";
+import type { Telemetry } from "../observability.js";
 import { SandboxService } from "../sandbox/service.js";
 
 function toolResult(value: unknown) {
@@ -20,6 +21,7 @@ function registerTools(
   sandbox: SandboxService,
   actor: Actor,
   scopes: ReadonlySet<string>,
+  telemetry: Telemetry,
 ) {
   const run = async <T>(scope: string, action: () => Promise<T>) => {
     if (!scopes.has(scope)) throw createInsufficientScopeError([scope]);
@@ -27,9 +29,7 @@ function registerTools(
       return toolResult(await action());
     } catch (error) {
       const normalized = normalizeError(error);
-      if (normalized.definition.reporting === "reportable")
-        console.error("MCP tool failed", { code: normalized.code });
-      return mcpToolError(normalized);
+      return mcpToolError(normalized, telemetry.capture(error));
     }
   };
 
@@ -92,7 +92,11 @@ function registerTools(
   return server;
 }
 
-export async function handleMcp(request: Request, env: Env): Promise<Response> {
+export async function handleMcp(
+  request: Request,
+  env: Env,
+  telemetry: Telemetry,
+): Promise<Response> {
   const db = createDb(env);
   try {
     const auth = createAuth(env, db);
@@ -110,7 +114,15 @@ export async function handleMcp(request: Request, env: Env): Promise<Response> {
             createGitHubClient(env).ensureRepository(appId, name),
         };
         const apps = new AppsService(db, github);
-        const sandbox = new SandboxService(db, apps, env);
+        const actorTelemetry = telemetry.child({ actor_id: actor.userId });
+        const sandbox = new SandboxService(
+          db,
+          apps,
+          env,
+          undefined,
+          undefined,
+          actorTelemetry,
+        );
         const handler = createMcpHandler(
           () =>
             registerTools(
@@ -119,6 +131,7 @@ export async function handleMcp(request: Request, env: Env): Promise<Response> {
               sandbox,
               actor,
               scopes,
+              actorTelemetry,
             ),
           { legacy: "reject" },
         );

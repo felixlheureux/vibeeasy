@@ -17,6 +17,12 @@ production request → apps/dispatch → dispatch namespace → app user Worker
 
 The platform Worker owns the control plane. REST and MCP adapters call the same application services. Authorization is checked before provider or Sandbox access. Durable VibeEasy state lives in PostgreSQL. A request ID follows each public HTTP request. Public resource IDs use UUIDv7 with type prefixes from `packages/protocol`.
 
+## Observability and correlation
+
+Platform telemetry uses structured, allowlisted console objects. Each request has a `request_id`; each attempt has a `trace_id`; one logical operation has an `operation_id` that can continue across retries; each concrete error occurrence has an `error_id`. A client may supply a UUID `Operation-Id` header to correlate retries, and the platform returns the selected ID in that header. The ID is correlation metadata, not authorization or durable idempotency. Services receive context explicitly, so nested work retains authorized actor and app identifiers without isolate-global request state. Spans record duration and outcome for work such as workspace ensure and checkpoint; events mark meaningful state changes. Errors are captured once at the HTTP or MCP boundary, while lower layers enrich context and rethrow.
+
+Events carry platform service, environment, and immutable release identifier. Deploy configuration stamps the Git commit SHA; local development uses `local`. Telemetry excludes request bodies, secrets, source, command output, and customer application logs. The latter remain a separate trust domain. Exporters and external error reporting are separate release work.
+
 ## Public errors and retries
 
 `packages/protocol` defines each stable error code once with a safe title and detail, HTTP status, retry class, and reporting class. REST exposes these as RFC 9457 `application/problem+json` responses with `code`, `retry`, and `error_id`; MCP tool failures expose the same code and retry class in tool result content. Domain/tool errors are not MCP protocol errors. Messages are for people and may change; agents should branch on codes and retry classes. Unknown failures use `internal.unexpected`, and provider response bodies and causes never enter public error payloads.

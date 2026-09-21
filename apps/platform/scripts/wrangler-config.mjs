@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +19,24 @@ if (mode === "deploy" && id === placeholder)
 
 const base = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
 base.hyperdrive = [{ binding: "HYPERDRIVE", id }];
+const release =
+  mode === "local"
+    ? "local"
+    : (process.env.VIBEEASY_RELEASE ??
+      execFileSync("git", ["rev-parse", "HEAD"], {
+        cwd: root,
+        encoding: "utf8",
+      }).trim());
+if (mode === "deploy" && !/^[0-9a-f]{40}$/.test(release))
+  throw new Error("VIBEEASY_RELEASE must be a full Git commit SHA");
+base.vars = {
+  ...base.vars,
+  VIBEEASY_ENVIRONMENT:
+    mode === "local"
+      ? "local"
+      : (process.env.VIBEEASY_ENVIRONMENT ?? "production"),
+  VIBEEASY_RELEASE: release,
+};
 writeFileSync(
   join(root, "wrangler.generated.jsonc"),
   `${JSON.stringify(base, null, 2)}\n`,

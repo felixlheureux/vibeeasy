@@ -1,5 +1,7 @@
 # Local development
 
+The generated local Worker configuration labels structured platform telemetry with environment and release `local`. Deployment configuration stamps the current Git commit SHA by default; `VIBEEASY_RELEASE` may supply a full 40-character Git SHA and `VIBEEASY_ENVIRONMENT` may set the deployment environment.
+
 ## Prerequisites
 
 Install Node.js 22+, Corepack, Docker, and OpenTofu for infrastructure validation. This workspace uses pnpm 10.17.1. Run commands from the repository root.

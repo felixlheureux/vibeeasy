@@ -23,7 +23,7 @@ If a task contradicts current `AGENTS.md`, active docs, or code that has clearly
 
 Complete these before returning to the normal product queue. They establish the contracts that all later Sandbox, REST, MCP, deployment, maintenance, SDK, and control-panel work should reuse rather than retrofit later.
 
-1. [`15-structured-observability-context.md`](15-structured-observability-context.md)
+Completed: [`15-structured-observability-context.md`](15-structured-observability-context.md).
 
 Completed: [`14-canonical-error-contract.md`](14-canonical-error-contract.md).
 

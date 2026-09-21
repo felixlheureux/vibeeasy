@@ -4,6 +4,7 @@ import {
 } from "@cloudflare/sandbox";
 import type { Env } from "../env.js";
 import { createGitHubClient } from "../github/client.js";
+import { requestTelemetry } from "../observability.js";
 
 /**
  * Dynamic outbound handler for GitHub Git operations.
@@ -15,13 +16,17 @@ export async function authenticatedGithubHandler(
   env: Env,
   ctx: { containerId: string; className?: string; params?: any },
 ): Promise<Response> {
+  const telemetry = requestTelemetry(env).child({
+    provider: "github",
+    provider_operation: "git_outbound",
+  });
   try {
     const url = new URL(request.url);
     const allowedRepository = ctx.params?.allowedRepository;
     if (!allowedRepository) {
-      console.error(
-        `[outbound-github] Forbidden: no repository policy configured for container ${ctx.containerId}`,
-      );
+      telemetry.warn("github.policy_denied", {
+        error_code: "repository_policy_missing",
+      });
       return new Response(
         "Forbidden: no repository policy configured for container",
         { status: 403 },
@@ -34,9 +39,9 @@ export async function authenticatedGithubHandler(
     const allowed = path === baseWithGit || path.startsWith(baseWithGit + "/");
 
     if (!allowed) {
-      console.error(
-        `[outbound-github] Forbidden: request path '${path}' not allowed for repo '${allowedRepository}'`,
-      );
+      telemetry.warn("github.policy_denied", {
+        error_code: "repository_path_denied",
+      });
       return new Response(
         `Forbidden: container is only authorized to access ${allowedRepository}`,
         { status: 403 },
@@ -85,11 +90,8 @@ export async function authenticatedGithubHandler(
       return new Response("GitHub redirect refused", { status: 502 });
     }
     return response;
-  } catch (err: any) {
-    console.error(
-      `[outbound-github] Internal error handling GitHub request: ${err.message}`,
-      err,
-    );
+  } catch (err: unknown) {
+    telemetry.capture(err);
     return new Response("GitHub proxy failed", { status: 502 });
   }
 }

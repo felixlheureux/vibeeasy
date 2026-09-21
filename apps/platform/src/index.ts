@@ -7,6 +7,7 @@ import type { Env } from "./env.js";
 import { normalizeError, restError, VibeEasyError } from "./errors.js";
 import { createGitHubClient } from "./github/client.js";
 import { handleMcp } from "./mcp/server.js";
+import { requestTelemetry, type Telemetry } from "./observability.js";
 import { Sandbox } from "./sandbox/container.js";
 import { SandboxProxyHandler } from "./sandbox/proxy.js";
 import { getSandboxInstance } from "./sandbox/runtime.js";
@@ -16,29 +17,41 @@ import { WorkspaceManager } from "./sandbox/workspace.js";
 
 export { Sandbox };
 
-type AppContext = Context<{ Bindings: Env }>;
+type AppBindings = { Bindings: Env; Variables: { telemetry: Telemetry } };
+type AppContext = Context<AppBindings>;
 
 // ---------- Platform API app ----------
-const api = new Hono<{ Bindings: Env }>();
+const api = new Hono<AppBindings>();
 
 api.use("*", async (c, next) => {
-  c.header("Request-Id", newId("request"));
+  const started = Date.now();
+  const requestId = newId("request");
+  const suppliedOperationId = c.req.header("Operation-Id");
+  const operationId =
+    suppliedOperationId &&
+    /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(suppliedOperationId)
+      ? suppliedOperationId
+      : crypto.randomUUID();
+  c.set("telemetry", requestTelemetry(c.env, requestId, operationId));
   await next();
+  c.header("Request-Id", requestId);
+  c.header("Operation-Id", operationId);
+  c.get("telemetry").info("request.completed", {
+    duration_ms: Date.now() - started,
+    outcome: c.res.status >= 500 ? "failed" : "succeeded",
+  });
 });
 
 api.onError((error, c) => {
   const normalized = normalizeError(error);
-  if (normalized.definition.reporting === "reportable")
-    console.error("Control-plane request failed", { code: normalized.code });
-  return restError(normalized, c.res.headers.get("Request-Id") ?? undefined);
+  const errorId = c.get("telemetry").capture(error);
+  return restError(normalized, errorId);
 });
 
-api.notFound((c) =>
-  restError(
-    new VibeEasyError("request.not_found"),
-    c.res.headers.get("Request-Id") ?? undefined,
-  ),
-);
+api.notFound((c) => {
+  const error = new VibeEasyError("request.not_found");
+  return restError(error, c.get("telemetry").capture(error));
+});
 
 async function withActor<T>(
   c: AppContext,
@@ -54,6 +67,8 @@ async function withActor<T>(
       ensureRepository: (appId: string, name: string) =>
         createGitHubClient(c.env).ensureRepository(appId, name),
     };
+    const actor = { userId: session.user.id };
+    c.set("telemetry", c.get("telemetry").child({ actor_id: actor.userId }));
     return await action(db, new AppsService(db, github), {
       userId: session.user.id,
     });
@@ -64,7 +79,7 @@ async function withActor<T>(
 
 api.get("/health", (c) => c.json({ status: "ok" }));
 
-api.post("/mcp", (c) => handleMcp(c.req.raw, c.env));
+api.post("/mcp", (c) => handleMcp(c.req.raw, c.env, c.get("telemetry")));
 api.on(["GET", "DELETE"], "/mcp", (c) => c.text("Method Not Allowed", 405));
 
 async function authHandler(c: AppContext) {
@@ -122,7 +137,14 @@ api.get("/v1/apps/:appId", async (c) => {
 });
 
 function sandboxService(c: AppContext, db: Database, apps: AppsService) {
-  return new SandboxService(db, apps, c.env);
+  return new SandboxService(
+    db,
+    apps,
+    c.env,
+    undefined,
+    undefined,
+    c.get("telemetry"),
+  );
 }
 
 api.get("/v1/apps/:appId/sandbox", async (c) => {
@@ -146,14 +168,16 @@ api.post("/v1/apps/:appId/sandbox/ensure", async (c) => {
 });
 
 // ---------- Sandbox preview app ----------
-const preview = new Hono<{ Bindings: Env }>();
+const preview = new Hono<AppBindings>();
+preview.use("*", async (c, next) => {
+  c.set("telemetry", requestTelemetry(c.env));
+  await next();
+});
 const proxy = new SandboxProxyHandler();
 
-preview.onError((error) => {
+preview.onError((error, c) => {
   const normalized = normalizeError(error);
-  if (normalized.definition.reporting === "reportable")
-    console.error("Preview request failed", { code: normalized.code });
-  return restError(normalized);
+  return restError(normalized, c.get("telemetry").capture(error));
 });
 preview.notFound(() => restError(new VibeEasyError("preview.not_found")));
 

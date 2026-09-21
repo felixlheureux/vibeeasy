@@ -2,6 +2,8 @@ import type { Sandbox } from "@cloudflare/sandbox";
 import type { HyperdriveBinding } from "@vibeeasy/db";
 
 export interface Env {
+  VIBEEASY_ENVIRONMENT?: string;
+  VIBEEASY_RELEASE?: string;
   HYPERDRIVE: HyperdriveBinding;
   Sandbox: DurableObjectNamespace<Sandbox<any>>;
   BETTER_AUTH_SECRET: string;

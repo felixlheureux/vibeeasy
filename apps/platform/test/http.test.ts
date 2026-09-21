@@ -33,12 +33,28 @@ describe("control-plane HTTP boundary", () => {
     expect(response.headers.get("Content-Type")).toContain(
       "application/problem+json",
     );
-    expect(await response.json()).toMatchObject({
+    const problem = (await response.json()) as { error_id: string };
+    expect(problem).toMatchObject({
       code: "request.validation_failed",
-      error_id: requestId,
+      error_id: expect.any(String),
       retry: "never",
       status: 400,
     });
+    expect(problem.error_id).not.toBe(requestId);
+    expect(response.headers.get("Operation-Id")).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("preserves a caller operation ID across separate requests", async () => {
+    const operationId = crypto.randomUUID();
+    const responses = await Promise.all([
+      app.request("/v1/unknown", { headers: { "Operation-Id": operationId } }),
+      app.request("/v1/unknown", { headers: { "Operation-Id": operationId } }),
+    ]);
+    expect(responses[0]?.headers.get("Operation-Id")).toBe(operationId);
+    expect(responses[1]?.headers.get("Operation-Id")).toBe(operationId);
+    expect(responses[0]?.headers.get("Request-Id")).not.toBe(
+      responses[1]?.headers.get("Request-Id"),
+    );
   });
 
   it.skipIf(!process.env.VIBEEASY_TEST_DATABASE_URL)(

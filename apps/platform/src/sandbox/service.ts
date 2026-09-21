@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import type { Actor, AppsService } from "../apps/service.js";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
+import type { Telemetry } from "../observability.js";
 import {
   listWorkspaceFiles,
   readWorkspaceFile,
@@ -17,7 +18,7 @@ import {
   withKeepAlive,
 } from "./runtime.js";
 import { createWorkspaceToken } from "./tokens.js";
-import { WorkspaceManager } from "./workspace.js";
+import { WorkspaceManager, type WorkspaceStatusResult } from "./workspace.js";
 
 export class SandboxService {
   constructor(
@@ -32,6 +33,7 @@ export class SandboxService {
       WorkspaceManager,
       "inspect" | "ensure" | "checkpoint" | "hydrate"
     > = new WorkspaceManager(),
+    private readonly telemetry?: Telemetry,
   ) {}
 
   /**
@@ -41,7 +43,7 @@ export class SandboxService {
    * Sandbox transparently recovers from durable GitHub source.
    */
   private async authorizedWorkspace(actor: Actor, appPublicId: string) {
-    await this.apps.get(actor, appPublicId);
+    const app = await this.apps.get(actor, appPublicId);
     const appId = parseId("app", appPublicId);
     const sandbox = this.sandboxForApp(this.env, appId);
     const [repository] = await this.db
@@ -66,7 +68,7 @@ export class SandboxService {
       branch: repository.branch,
       repository_id: repository.providerRepositoryNumber,
     };
-    return { appId, sandbox, spec };
+    return { appId, workspaceId: app.workspace_id, sandbox, spec };
   }
 
   /**
@@ -85,13 +87,29 @@ export class SandboxService {
    * Full ensure: hydrate + install dependencies + start dev server + preview token.
    */
   async ensure(actor: Actor, appPublicId: string, origin: string) {
-    const { appId, sandbox, spec } = await this.authorizedWorkspace(
-      actor,
-      appPublicId,
-    );
-    const state = await withKeepAlive(sandbox, () =>
-      this.workspace.ensure(sandbox, spec),
-    );
+    const { appId, workspaceId, sandbox, spec } =
+      await this.authorizedWorkspace(actor, appPublicId);
+    const telemetry = this.telemetry?.child({
+      app_id: appPublicId,
+      workspace_id: workspaceId,
+    });
+    const action = () =>
+      withKeepAlive(sandbox, () => this.workspace.ensure(sandbox, spec));
+    let state: WorkspaceStatusResult;
+    try {
+      state = telemetry
+        ? await telemetry.span("workspace.ensure", action)
+        : await action();
+    } catch (error) {
+      telemetry?.warn("workspace.failed", {
+        error_code:
+          error instanceof VibeEasyError ? error.code : "internal.unexpected",
+      });
+      throw error;
+    }
+    telemetry?.info("workspace.ready", {
+      duration_ms: state.timings_ms?.ensure_total_ms,
+    });
     if (!this.env.SANDBOX_ACCESS_SECRET)
       throw new Error("SANDBOX_ACCESS_SECRET is not configured");
     const token = await createWorkspaceToken(
@@ -110,14 +128,32 @@ export class SandboxService {
    * Hydrates first so a cold/recycled Sandbox transparently recovers.
    */
   async checkpoint(actor: Actor, appPublicId: string, message?: string) {
-    const { sandbox, spec } = await this.authorizedWorkspace(
+    const { sandbox, spec, workspaceId } = await this.authorizedWorkspace(
       actor,
       appPublicId,
     );
-    return withKeepAlive(sandbox, async () => {
-      await this.workspace.hydrate(sandbox, spec);
-      return this.workspace.checkpoint(sandbox, message);
+    const action = () =>
+      withKeepAlive(sandbox, async () => {
+        await this.workspace.hydrate(sandbox, spec);
+        return this.workspace.checkpoint(sandbox, message);
+      });
+    const telemetry = this.telemetry?.child({
+      app_id: appPublicId,
+      workspace_id: workspaceId,
     });
+    try {
+      const result = telemetry
+        ? await telemetry.span("workspace.checkpoint", action)
+        : await action();
+      telemetry?.info("checkpoint.completed");
+      return result;
+    } catch (error) {
+      telemetry?.warn("checkpoint.failed", {
+        error_code:
+          error instanceof VibeEasyError ? error.code : "internal.unexpected",
+      });
+      throw error;
+    }
   }
 
   /**
@@ -125,13 +161,28 @@ export class SandboxService {
    * Hydrates first so a cold/recycled Sandbox transparently recovers.
    */
   async exec(actor: Actor, appPublicId: string, argv: [string, ...string[]]) {
-    const { sandbox, spec } = await this.authorizedWorkspace(
+    const { sandbox, spec, workspaceId } = await this.authorizedWorkspace(
       actor,
       appPublicId,
     );
     return withKeepAlive(sandbox, async () => {
       await this.workspace.hydrate(sandbox, spec);
+      const telemetry = this.telemetry?.child({
+        app_id: appPublicId,
+        workspace_id: workspaceId,
+      });
+      const started = Date.now();
       const result = await runCommand(sandbox, argv);
+      telemetry?.info("workspace.exec", {
+        executable: argv[0],
+        duration_ms: Date.now() - started,
+        exit_code: result.exit_code,
+        outcome: result.timed_out
+          ? "unknown"
+          : result.exit_code === 0
+            ? "succeeded"
+            : "failed",
+      });
       if (result.timed_out)
         throw new VibeEasyError("execution.outcome_unknown");
       return result;
