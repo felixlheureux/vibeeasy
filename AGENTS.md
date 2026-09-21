@@ -1168,40 +1168,113 @@ Do not add production deployment or OpenTofu apply side effects to ordinary unit
 
 # 21. Errors, Logging, and Observability
 
-External errors must be safe and structured.
+Errors, logs, traces, and external reporting must share one coherent platform contract.
 
-Do not return raw exceptions, provider payloads, stack traces, secrets, SQL, or internal configuration to users/agents.
+## Canonical error semantics
 
-Keep stable machine-readable error codes separate from human-readable messages.
+REST, MCP, the future control panel, Workflows, and internal callers must use the same underlying VibeEasy error definitions. Do not implement independent error taxonomies per transport.
 
-Public HTTP requests should carry a request ID that appears in both the response header and structured error body where relevant.
+Keep stable machine-readable error codes separate from human-readable messages. Error messages may improve without changing the code clients/agents reason about.
 
-Log enough internal context to diagnose failures, but never log:
+Every externally meaningful failure must have intentional retry/recovery semantics. The canonical classifications must be able to express at least:
 
 ```text
-GitHub tokens
-private keys
-Better Auth secrets
-session cookies
-Authorization headers
-Hyperdrive credentials
-customer secrets
-raw OAuth tokens
+never
+safe
+backoff
+inspect_first
+after_user_action
 ```
 
-Prefer structured fields over embedding all context in free-form strings.
+Unknown outcome is a real state, not a synonym for failure. If `workspace.exec` times out after execution may have begun, preserve an unknown/inspect-first outcome and do not encourage blind retry of side-effectful commands.
 
-Classify failures when the distinction changes retry/recovery behavior, for example:
+Provider-specific failures should normally map to VibeEasy semantic error codes. Provider names, request IDs, status codes, and raw causes belong in safe internal diagnostic context, not in the stable public error namespace.
+
+External errors must be safe and structured. Never return raw exceptions, provider payloads, stack traces, secrets, SQL, internal configuration, or provider credentials to users/agents.
+
+## Correlation identities
+
+Use distinct identities for distinct scopes:
 
 ```text
-validation/auth → do not retry
-conflict → caller action or idempotent replay
-provider rate limit → retry according to provider metadata
-transient provider failure → safe retry/reconcile
-unknown deployment outcome → inspect/reconcile before retrying blindly
+request_id   = one inbound HTTP/MCP request
+trace_id     = one execution trace/attempt
+operation_id = one logical VibeEasy operation across retries/async boundaries
+error_id     = one concrete error occurrence
+```
+
+A retry may receive a new `request_id` and `trace_id` while retaining the same `operation_id` when it is continuing the same logical operation.
+
+Public HTTP requests should carry a request ID where appropriate. User/agent-facing failures should expose safe correlation references such as `error_id` and `operation_id` when they materially help support/recovery.
+
+## Capture once, enrich through boundaries
+
+Errors may be normalized/enriched as they cross provider and application-service boundaries, but they should be logged/captured as an error once at the top-level platform boundary.
+
+Do not use catch-log-rethrow patterns that produce duplicate logs/Sentry events for the same failure.
+
+Expected domain outcomes such as validation errors, authorization failures, not-found results, conflicts, setup-required states, and handled rate limits are not automatically platform defects.
+
+## Structured logging contract
+
+Platform business code must use the canonical VibeEasy logger/observability helper once it exists. Do not scatter raw `console.log`, `console.warn`, or `console.error` calls through business code.
+
+The Cloudflare Worker logger should remain thin and emit structured objects through the Worker runtime console path so Cloudflare Workers Logs can ingest/index them directly.
+
+Do **not** add Pino or another Node-oriented logging framework by default. Add a logging dependency only when a concrete runtime/service requirement demonstrates value that the thin Worker logger does not provide.
+
+Prefer structured fields over embedding operational context in free-form strings. Use one canonical field naming convention for emitted telemetry.
+
+Logs should describe meaningful events/state transitions. Use tracing spans for duration-bearing operations instead of noisy start/complete log pairs for every internal function.
+
+Examples:
+
+```text
+span: workspace.ensure
+span: sandbox.start
+span: deployment.build
+
+event: workspace.ready
+event: checkpoint.completed
+event: deployment.failed
+event: maintenance.orphan_detected
 ```
 
 Metrics/timings must describe what they actually measure. Do not label a partial phase as end-to-end readiness.
+
+## Safe-by-default telemetry
+
+Telemetry is allowlist-driven. Log enough safe context to diagnose failures, but do not emit by default:
+
+```text
+Authorization headers
+session cookies
+OAuth tokens
+GitHub installation tokens
+Sandbox/provider credentials
+private keys
+Better Auth secrets
+Hyperdrive credentials
+customer secrets or environment-variable values
+request bodies
+user prompts or LLM conversations
+customer source code
+raw workspace stdout/stderr
+email addresses or personal names
+full URLs containing sensitive query strings
+```
+
+`workspace.exec` platform telemetry should capture safe operational metadata such as executable name, duration, exit code/outcome, truncation, and correlation IDs when useful—not arbitrary command text/output that may contain secrets.
+
+Customer-application logs, browser console output, and generated-app exceptions are a separate trust/observability domain from VibeEasy platform telemetry. Do not send arbitrary customer-app failures into the platform error stream by default.
+
+## Durable state vs diagnostics
+
+Logging, tracing, Sentry, and future exporters are diagnostics, not durable business state.
+
+PostgreSQL/provider-native runtime state remains authoritative for deployments, operations, resources, idempotency, and recovery. A successful telemetry export must never be required for a business operation to be considered committed.
+
+Sentry/OpenTelemetry/export wiring is allowed to sit behind this contract. Vendor-specific integration must not redefine public error semantics or become a second source of truth.
 
 ---
 
@@ -1332,6 +1405,8 @@ If the existing architecture makes the feature awkward, first determine whether 
 ---
 
 # 26. Current Near-Term Priorities
+
+Before continuing the normal product queue, establish the canonical error contract and structured logging/correlation foundation defined by the current P1 observability tasks. Sentry/export wiring and end-to-end observability validation may follow later before beta, but new product work must reuse the canonical error/logging conventions rather than invent local ones.
 
 Unless a human changes the plan, finish the product foundation in this order:
 
