@@ -9,7 +9,6 @@ export type AcquireResult =
   | { status: "acquired"; token: string; expiresAt: number }
   | { status: "waiting"; position: number; retryAfterMs: number };
 
-
 /** Pure transition shared by the Durable Object and its deterministic tests. */
 export function acquireLease(
   previous: LeaseState,
@@ -17,14 +16,17 @@ export function acquireLease(
   now: number,
   newToken: () => string,
 ): { state: LeaseState; result: AcquireResult } {
-  const active = previous.active && previous.active.expiresAt > now
-    ? previous.active
-    : null;
+  const active =
+    previous.active && previous.active.expiresAt > now ? previous.active : null;
   const waiters = previous.waiters.filter((waiter) => waiter.expiresAt > now);
   if (active?.ticket === ticket)
     return {
       state: { active, waiters },
-      result: { status: "acquired", token: active.token, expiresAt: active.expiresAt },
+      result: {
+        status: "acquired",
+        token: active.token,
+        expiresAt: active.expiresAt,
+      },
     };
   if (!waiters.some((waiter) => waiter.ticket === ticket))
     waiters.push({ ticket, expiresAt: now + WAITER_MS });
@@ -33,7 +35,11 @@ export function acquireLease(
     const granted = { ticket, token: newToken(), expiresAt: now + LEASE_MS };
     return {
       state: { active: granted, waiters },
-      result: { status: "acquired", token: granted.token, expiresAt: granted.expiresAt },
+      result: {
+        status: "acquired",
+        token: granted.token,
+        expiresAt: granted.expiresAt,
+      },
     };
   }
   return {
@@ -51,9 +57,8 @@ export function releaseLease(
   token: string,
   now: number,
 ): { state: LeaseState; released: boolean } {
-  const active = previous.active && previous.active.expiresAt > now
-    ? previous.active
-    : null;
+  const active =
+    previous.active && previous.active.expiresAt > now ? previous.active : null;
   return {
     state: {
       active: active?.token === token ? null : active,
@@ -62,4 +67,3 @@ export function releaseLease(
     released: active?.token === token,
   };
 }
-
