@@ -10,12 +10,17 @@ The workspace sets pnpm's minimum package release age to 60 minutes because its 
 
 ```bash
 corepack pnpm install --frozen-lockfile
-docker compose -f docker/docker-compose.yml up -d postgres
-DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy_dev corepack pnpm db:migrate
-VIBEEASY_TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy_dev corepack pnpm check
+corepack pnpm check
 ```
 
-`pnpm check` runs TypeScript typechecks, Vitest tests, Biome, and documentation consistency checks. PostgreSQL integration tests run only when `VIBEEASY_TEST_DATABASE_URL` is set. Use an isolated database for tests that may create and clean rows. Build the starter separately with `corepack pnpm --filter vibeeasy-starter build`.
+`pnpm check` runs TypeScript typechecks, Vitest unit and PostgreSQL integration tests, Biome, and documentation consistency checks. Integration tests start one ephemeral official `postgres:18-alpine` Testcontainer, apply the committed Drizzle migrations, and stop it after the run. Docker or another Testcontainers-supported container runtime must be running. No manually created test database or test database URL is needed. Focused unit tests run without Docker using `corepack pnpm --filter @vibeeasy/platform test:unit`. Build the starter separately with `corepack pnpm --filter vibeeasy-starter build`.
+
+For local Worker development, start a PostgreSQL database and migrate it:
+
+```bash
+docker compose -f docker/docker-compose.yml up -d postgres
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy_dev corepack pnpm db:migrate
+```
 
 ## Platform Worker
 
@@ -25,7 +30,7 @@ Task 13 finishes the committed `.dev.vars.example` and Wrangler `secrets.require
 
 Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` in the shell to the local PostgreSQL URL. Then run `corepack pnpm dev:api`. The command generates ignored `apps/platform/wrangler.generated.jsonc` with a local placeholder Hyperdrive ID. Deployment config generation refuses a placeholder and requires `VIBEEASY_HYPERDRIVE_ID` from OpenTofu output.
 
-`DATABASE_URL` used by Drizzle migration tooling and `VIBEEASY_TEST_DATABASE_URL` used by integration tests are process/tooling configuration, not Worker secret bindings.
+`DATABASE_URL` used by Drizzle migration tooling is process/tooling configuration, not a Worker secret binding. Integration tests obtain their connection URI from Testcontainers.
 
 ## Dispatch Worker
 

@@ -65,12 +65,11 @@ Use the pinned toolchain:
 
 ```bash
 corepack pnpm install --frozen-lockfile
-corepack pnpm db:migrate
 corepack pnpm check
 corepack pnpm --filter vibeeasy-starter build
 ```
 
-Use a real isolated PostgreSQL database for integration tests through `VIBEEASY_TEST_DATABASE_URL` when database semantics matter.
+Tests that exercise PostgreSQL-backed code use an ephemeral PostgreSQL 18 Testcontainer and the committed migrations. Keep Docker running for `corepack pnpm check`; no test database URL is needed. Pure local platform tests can run with `corepack pnpm --filter @vibeeasy/platform test:unit`.
 
 When changing infrastructure, also run non-mutating OpenTofu formatting/validation. Ordinary CI and tests must never run `tofu apply`.
 

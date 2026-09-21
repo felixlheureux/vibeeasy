@@ -32,15 +32,15 @@ Historical migration/design material is not an implementation contract. The [doc
 
 ## Local development
 
-Use Node.js 24 LTS (24.21.0), Corepack, and pnpm 12.5.1. Docker provides local PostgreSQL and builds the Sandbox image.
+Use Node.js 24 LTS (24.21.0), Corepack, and pnpm 12.5.1. Docker is required for PostgreSQL integration tests and builds the Sandbox image.
 
 ```bash
 corepack pnpm install --frozen-lockfile
-docker compose -f docker/docker-compose.yml up -d postgres
-DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy_dev corepack pnpm db:migrate
-VIBEEASY_TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy_dev corepack pnpm check
+corepack pnpm check
 corepack pnpm --filter vibeeasy-starter build
 ```
+
+For local Worker development, start PostgreSQL and apply migrations with `docker compose -f docker/docker-compose.yml up -d postgres` and `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy_dev corepack pnpm db:migrate`. Tests create their own database container.
 
 The platform Worker needs `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `SANDBOX_ACCESS_SECRET`, and the GitHub App settings in ignored `apps/platform/.dev.vars`. Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to the local PostgreSQL URL, then run `corepack pnpm dev:api`. The local command generates an ignored Wrangler config. Deployment config requires `VIBEEASY_HYPERDRIVE_ID` from OpenTofu.
 

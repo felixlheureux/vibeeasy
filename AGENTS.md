@@ -504,7 +504,7 @@ Use these choices unless a human explicitly changes them.
 | GitHub API | Octokit + GitHub App auth |
 | Infrastructure as code | OpenTofu |
 | Worker deployment | Wrangler / CI |
-| Tests | Vitest + real PostgreSQL integration + focused real-provider/cloud acceptance |
+| Tests | Vitest + PostgreSQL 18 Testcontainers integration + focused real-provider/cloud acceptance |
 | Formatting/linting | Biome |
 
 Do not replace these because of personal preference during unrelated work.
@@ -1044,7 +1044,7 @@ state-transition rules
 
 ## PostgreSQL integration tests
 
-Database/application-service behavior should run against real PostgreSQL whenever the database semantics matter.
+Tests that exercise code needing PostgreSQL use real PostgreSQL 18 through Testcontainers, including focused application-service tests. Initialize it from committed migrations. Do not fake Drizzle, repositories, or database-facing services merely to keep a test free of Docker.
 
 Test things such as:
 
@@ -1058,7 +1058,7 @@ membership authorization
 migration ordering
 ```
 
-Mocks are acceptable for the remote provider boundary while testing local transaction/recovery behavior.
+Narrow mocks are acceptable for a remote provider boundary while testing local transaction/recovery behavior with real PostgreSQL.
 
 Do not mock PostgreSQL and then claim database integration coverage.
 
@@ -1154,7 +1154,7 @@ corepack pnpm check
 corepack pnpm --filter vibeeasy-starter build
 ```
 
-`VIBEEASY_TEST_DATABASE_URL` should point to an isolated PostgreSQL database when running integration tests.
+PostgreSQL integration tests use a PostgreSQL 18 Testcontainer and apply committed Drizzle migrations automatically. Docker or another Testcontainers-supported container runtime must be running; no external test database URL is needed. Database-backed tests are integration tests, while focused unit tests run without PostgreSQL.
 
 When changing infrastructure, also run formatting/validation for the affected OpenTofu environment(s). Validation must never provision resources.
 

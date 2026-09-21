@@ -1,0 +1,30 @@
+import { createDb } from "@vibeeasy/db";
+import { sql } from "drizzle-orm";
+import { expect, inject, it } from "vitest";
+
+it("applies the full committed migration chain to fresh PostgreSQL 18", async () => {
+  const db = createDb({
+    HYPERDRIVE: { connectionString: inject("databaseUrl") },
+  });
+  try {
+    const version = await db.execute(sql`show server_version_num`);
+    expect(Number(version.rows[0]?.server_version_num)).toBeGreaterThanOrEqual(
+      180000,
+    );
+    expect(Number(version.rows[0]?.server_version_num)).toBeLessThan(190000);
+
+    const migrations = await db.execute(
+      sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
+    );
+    expect(migrations.rows[0]?.count).toBe(4);
+    const tables = await db.execute(
+      sql`select to_regclass('public.workspaces') as workspaces, to_regclass('public.deployments') as deployments`,
+    );
+    expect(tables.rows[0]).toMatchObject({
+      workspaces: "workspaces",
+      deployments: "deployments",
+    });
+  } finally {
+    await db.$client.end();
+  }
+});

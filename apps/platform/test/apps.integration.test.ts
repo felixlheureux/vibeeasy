@@ -1,7 +1,7 @@
 import { createDb, schema } from "@vibeeasy/db";
 import { encodeId, newUuidV7, parseId } from "@vibeeasy/protocol";
 import { and, eq } from "drizzle-orm";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, inject, it, vi } from "vitest";
 
 vi.mock("@cloudflare/sandbox", () => ({
   Sandbox: class {},
@@ -16,11 +16,10 @@ import type { SandboxInstance } from "../src/sandbox/runtime.js";
 import { SandboxService } from "../src/sandbox/service.js";
 import type { WorkspaceManager } from "../src/sandbox/workspace.js";
 
-const databaseUrl = process.env.VIBEEASY_TEST_DATABASE_URL;
-const suite = databaseUrl ? describe : describe.skip;
-
-suite("apps service with PostgreSQL", () => {
-  const db = createDb({ HYPERDRIVE: { connectionString: databaseUrl ?? "" } });
+describe("apps service with PostgreSQL", () => {
+  const db = createDb({
+    HYPERDRIVE: { connectionString: inject("databaseUrl") },
+  });
   const workspaceId = newUuidV7();
   const actorId = `test-${newUuidV7()}`;
   const appName = `Test ${newUuidV7().slice(-8)}`;
@@ -115,6 +114,7 @@ suite("apps service with PostgreSQL", () => {
     expect(workspace.ensure).toHaveBeenCalledWith(expect.anything(), {
       repository_full_name: `vibeeasy/app-${parseId("app", first.id)}`,
       branch: "vibeeasy/dev",
+      repository_id: repository?.providerRepositoryNumber,
     });
     await expect(
       sandbox.ensure({ userId: "another-user" }, first.id),

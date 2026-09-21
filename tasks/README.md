@@ -43,15 +43,16 @@ Completed: [`04-deployment-schema-redesign.md`](04-deployment-schema-redesign.md
 
 Completed: [`05-canonical-public-ids.md`](05-canonical-public-ids.md).
 
-1. [`19-testcontainers-postgres-integration-tests.md`](19-testcontainers-postgres-integration-tests.md)
-2. [`06-app-coordinator-durable-object.md`](06-app-coordinator-durable-object.md)
-3. [`07-integrate-sandbox-serialization.md`](07-integrate-sandbox-serialization.md)
-4. [`08-rest-headless-ide-surface.md`](08-rest-headless-ide-surface.md)
-5. [`09-mcp-headless-ide-surface.md`](09-mcp-headless-ide-surface.md)
-6. [`10-docs-and-iac-ci.md`](10-docs-and-iac-ci.md)
-7. [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md)
-8. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md)
-9. [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md)
+Completed: [`19-testcontainers-postgres-integration-tests.md`](19-testcontainers-postgres-integration-tests.md).
+
+1. [`06-app-coordinator-durable-object.md`](06-app-coordinator-durable-object.md)
+2. [`07-integrate-sandbox-serialization.md`](07-integrate-sandbox-serialization.md)
+3. [`08-rest-headless-ide-surface.md`](08-rest-headless-ide-surface.md)
+4. [`09-mcp-headless-ide-surface.md`](09-mcp-headless-ide-surface.md)
+5. [`10-docs-and-iac-ci.md`](10-docs-and-iac-ci.md)
+6. [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md)
+7. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md)
+8. [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md)
 
 ## P1 — Pre-beta observability completion
 

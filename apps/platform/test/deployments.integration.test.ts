@@ -1,13 +1,12 @@
 import { createDb, schema } from "@vibeeasy/db";
 import { newUuidV7 } from "@vibeeasy/protocol";
 import { eq } from "drizzle-orm";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, inject, it } from "vitest";
 
-const databaseUrl = process.env.VIBEEASY_TEST_DATABASE_URL;
-const suite = databaseUrl ? describe : describe.skip;
-
-suite("deployment constraints with PostgreSQL", () => {
-  const db = createDb({ HYPERDRIVE: { connectionString: databaseUrl ?? "" } });
+describe("deployment constraints with PostgreSQL", () => {
+  const db = createDb({
+    HYPERDRIVE: { connectionString: inject("databaseUrl") },
+  });
   const workspaceId = newUuidV7();
   const appA = newUuidV7();
   const appB = newUuidV7();
