@@ -29,7 +29,6 @@ const RESERVED_COOKIE_NAMES = ["ve_sandbox_token"];
 
 function sanitizeRequestHeaders(
   original: Headers,
-  targetHost: string,
   targetPort: number,
   forwardedHost: string,
   forwardedProto: string,
@@ -97,7 +96,6 @@ export class SandboxProxyHandler {
 
     const headers = sanitizeRequestHeaders(
       request.headers,
-      `localhost:${targetPort}`,
       targetPort,
       url.host,
       url.protocol.replace(":", ""),
@@ -125,6 +123,13 @@ export class SandboxProxyHandler {
         }
         // Sanitize response headers before returning
         const responseHeaders = sanitizeResponseHeaders(res.headers);
+        if (res.status === 101 && res.webSocket) {
+          return new Response(null, {
+            status: 101,
+            headers: responseHeaders,
+            webSocket: res.webSocket,
+          });
+        }
         return new Response(res.body, {
           status: res.status,
           headers: responseHeaders,

@@ -1,6 +1,9 @@
+import { getSandbox } from "@cloudflare/sandbox";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { SandboxProxyHandler } from "../src/sandbox/proxy.js";
+import { createWorkspaceToken } from "../src/sandbox/tokens.js";
 import type { WorkspaceStatusResult } from "../src/sandbox/workspace.js";
+import { WorkspaceManager } from "../src/sandbox/workspace.js";
 
 vi.mock("@cloudflare/sandbox", () => ({
   Sandbox: class {},
@@ -136,6 +139,11 @@ describe("host-based routing", () => {
     app = mod.default;
   });
 
+  const env = {
+    SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
+    SANDBOX_ACCESS_SECRET: "preview-secret-at-least-thirty-two-bytes",
+  };
+
   it("sandbox hostname only serves /s/:token/* routes", async () => {
     const response = await app.request(
       "http://sandbox.vibeeasy.dev/v1/apps",
@@ -170,5 +178,109 @@ describe("host-based routing", () => {
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ status: "ok" });
+  });
+
+  it("routes signed preview entry and absolute asset, HMR, and SPA paths through its cookie", async () => {
+    const sandbox = createMockSandbox();
+    vi.mocked(getSandbox).mockReturnValue(sandbox as never);
+    const inspect = vi
+      .spyOn(WorkspaceManager.prototype, "inspect")
+      .mockResolvedValue(readyState);
+    try {
+      const token = await createWorkspaceToken(
+        "app-uuid",
+        env.SANDBOX_ACCESS_SECRET,
+      );
+      const entry = await app.request(
+        `https://sandbox.vibeeasy.dev/s/${token}/`,
+        {},
+        env as never,
+      );
+      expect(entry.status).toBe(200);
+      const cookie = entry.headers
+        .getSetCookie()
+        .find((value) => value.startsWith("ve_sandbox_token="));
+      expect(cookie).toContain(`ve_sandbox_token=${token}`);
+      expect(cookie).toContain("HttpOnly");
+      expect(cookie).toContain("Secure");
+      const entryRequest = sandbox.fetch.mock.calls[0]?.[0];
+      expect(entryRequest).toBeDefined();
+      expect(new URL((entryRequest as Request).url).pathname).toBe("/");
+
+      const paths = [
+        "/@vite/client",
+        "/@fs/workspace/app/src/main.tsx?import",
+        "/src/main.tsx?t=123",
+        "/node_modules/.vite/deps/react.js?v=abc",
+        "/__vite_ping",
+        "/dashboard/settings",
+      ];
+      for (const path of paths) {
+        const response = await app.request(
+          `https://sandbox.vibeeasy.dev${path}`,
+          {
+            headers: {
+              Cookie: `ve_sandbox_token=${token}; app_session=hidden`,
+              Authorization: "Bearer hidden",
+            },
+          },
+          env as never,
+        );
+        expect(response.status).toBe(200);
+        const proxied = sandbox.fetch.mock.lastCall?.[0] as Request;
+        expect(
+          `${new URL(proxied.url).pathname}${new URL(proxied.url).search}`,
+        ).toBe(path);
+        expect(proxied.headers.get("Cookie")).toBeNull();
+        expect(proxied.headers.get("Authorization")).toBeNull();
+        expect(response.headers.getSetCookie()).toEqual([]);
+      }
+      await app.request(
+        "https://sandbox.vibeeasy.dev/",
+        {
+          headers: {
+            Cookie: `ve_sandbox_token=${token}`,
+            Upgrade: "websocket",
+          },
+        },
+        env as never,
+      );
+      const upgradeRequest = sandbox.fetch.mock.lastCall?.[0];
+      expect(upgradeRequest).toBeDefined();
+      expect((upgradeRequest as Request).headers.get("Upgrade")).toBe(
+        "websocket",
+      );
+      expect(inspect).toHaveBeenCalledTimes(paths.length + 2);
+    } finally {
+      inspect.mockRestore();
+      vi.mocked(getSandbox).mockReset();
+    }
+  });
+
+  it("does not proxy missing or invalid preview credentials on either origin", async () => {
+    vi.mocked(getSandbox).mockClear();
+    const token = await createWorkspaceToken(
+      "app-uuid",
+      env.SANDBOX_ACCESS_SECRET,
+    );
+    const urls = [
+      ["https://sandbox.vibeeasy.dev/@vite/client", {}],
+      [
+        "https://sandbox.vibeeasy.dev/@vite/client",
+        { headers: { Cookie: "ve_sandbox_token=invalid" } },
+      ],
+      [`https://sandbox.vibeeasy.dev/s/${token}tampered/`, {}],
+      ["https://sandbox.vibeeasy.dev/s/invalid", {}],
+      [
+        "https://api.vibeeasy.dev/@vite/client",
+        { headers: { Cookie: `ve_sandbox_token=${token}` } },
+      ],
+      [`https://api.vibeeasy.dev/s/${token}/`, {}],
+    ] as const;
+    for (const [url, init] of urls) {
+      const response = await app.request(url, init, env as never);
+      expect(response.status).toBe(404);
+    }
+    expect(getSandbox).not.toHaveBeenCalled();
   });
 });

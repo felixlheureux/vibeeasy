@@ -17,7 +17,7 @@ VIBEEASY_TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy_
 
 ## Platform Worker
 
-Local Worker secrets use ignored `apps/platform/.dev.vars`; do not use root `.env` as a second Worker secret convention. The current Worker needs `BETTER_AUTH_SECRET`, `SANDBOX_ACCESS_SECRET`, `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, and `GITHUB_APP_PRIVATE_KEY_PKCS8`. Non-sensitive Worker configuration such as URLs, hostnames, organization/template names, and sleep policy belongs in Wrangler configuration rather than being promoted to secrets merely for convenience.
+Local Worker secrets use ignored `apps/platform/.dev.vars`; do not use root `.env` as a second Worker secret convention. The current Worker needs `BETTER_AUTH_SECRET`, `SANDBOX_ACCESS_SECRET`, `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, and `GITHUB_APP_PRIVATE_KEY_PKCS8`. Non-sensitive Worker configuration such as URLs, hostnames, organization/template names, and sleep policy belongs in Wrangler configuration rather than being promoted to secrets merely for convenience. `SANDBOX_HOSTNAME=sandbox.vibeeasy.dev` is a committed Wrangler variable. Both public hostnames must route to the platform Worker; preview requests are selected by hostname, so a local request to `localhost` follows the API route unless it uses the configured preview host.
 
 Task 13 finishes the committed `.dev.vars.example` and Wrangler `secrets.required` contract. Until that task lands, inspect `apps/platform/src/env.ts` and the task before assuming a configuration key's classification.
 

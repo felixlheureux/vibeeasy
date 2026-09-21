@@ -86,7 +86,7 @@ export class SandboxService {
   /**
    * Full ensure: hydrate + install dependencies + start dev server + preview token.
    */
-  async ensure(actor: Actor, appPublicId: string, origin: string) {
+  async ensure(actor: Actor, appPublicId: string) {
     const { appId, workspaceId, sandbox, spec } =
       await this.authorizedWorkspace(actor, appPublicId);
     const telemetry = this.telemetry?.child({
@@ -112,13 +112,15 @@ export class SandboxService {
     });
     if (!this.env.SANDBOX_ACCESS_SECRET)
       throw new Error("SANDBOX_ACCESS_SECRET is not configured");
+    if (!this.env.SANDBOX_HOSTNAME)
+      throw new Error("SANDBOX_HOSTNAME is not configured");
     const token = await createWorkspaceToken(
       appId,
       this.env.SANDBOX_ACCESS_SECRET,
     );
     return {
       workspace: { workspace_id: appId, ...state },
-      sandbox_url: `${origin}/s/${token}/`,
+      sandbox_url: `https://${this.env.SANDBOX_HOSTNAME}/s/${token}/`,
       timings_ms: state.timings_ms,
     };
   }

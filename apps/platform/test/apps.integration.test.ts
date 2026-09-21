@@ -101,18 +101,15 @@ suite("apps service with PostgreSQL", () => {
     const sandbox = new SandboxService(
       db,
       service,
-      { SANDBOX_ACCESS_SECRET: "test-preview-secret" } as Env,
+      {
+        SANDBOX_ACCESS_SECRET: "test-preview-secret",
+        SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
+      } as Env,
       sandboxForApp,
       workspace,
     );
     expect(
-      (
-        await sandbox.ensure(
-          { userId: actorId },
-          first.id,
-          "https://platform.example",
-        )
-      ).workspace.status,
+      (await sandbox.ensure({ userId: actorId }, first.id)).workspace.status,
     ).toBe("ready");
     expect(sandboxForApp).toHaveBeenCalledTimes(1);
     expect(workspace.ensure).toHaveBeenCalledWith(expect.anything(), {
@@ -120,11 +117,7 @@ suite("apps service with PostgreSQL", () => {
       branch: "vibeeasy/dev",
     });
     await expect(
-      sandbox.ensure(
-        { userId: "another-user" },
-        first.id,
-        "https://platform.example",
-      ),
+      sandbox.ensure({ userId: "another-user" }, first.id),
     ).rejects.toMatchObject({ code: "workspace.not_found" });
     expect(sandboxForApp).toHaveBeenCalledTimes(1);
     const keys = await db

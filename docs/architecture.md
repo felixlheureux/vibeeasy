@@ -35,7 +35,7 @@ A managed private GitHub repository is the only durable source of an app. Its na
 
 The platform Worker uses Cloudflare's Sandbox SDK directly. Workspace hydration, pnpm dependency installation, process control, file operations, preview proxying, and GitHub outbound policy live under `apps/platform/src/sandbox`. Customer code executes only inside the Sandbox container. The outbound handler restricts Git requests to the assigned repository and injects a repository-scoped GitHub App token outside the container.
 
-Preview traffic is a separate trust boundary from platform API/auth traffic. Signed, expiring tokens authorize preview access. Platform authorization headers, session cookies, provider credentials, and internal headers must never be forwarded into generated application code.
+Preview traffic uses the dedicated `sandbox.vibeeasy.dev` origin; API, auth, and MCP use `api.vibeeasy.dev`. A signed, expiring `/s/<token>/` URL establishes a secure routing cookie on the preview origin. That cookie routes absolute Vite assets, HMR requests, and application paths to the same Sandbox. Requests without valid preview credentials do not reach a Sandbox. The API origin never serves preview traffic. Platform authorization headers, session cookies, provider credentials, and internal headers must never be forwarded into generated application code, and generated code cannot overwrite the routing cookie.
 
 ## Production routing
 

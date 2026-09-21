@@ -1,6 +1,7 @@
 import { createDb, type Database } from "@vibeeasy/db";
 import { newId } from "@vibeeasy/protocol";
 import { type Context, Hono } from "hono";
+import { getCookie } from "hono/cookie";
 import { type Actor, AppsService } from "./apps/service.js";
 import { createAuth } from "./auth/auth.js";
 import type { Env } from "./env.js";
@@ -158,11 +159,7 @@ api.post("/v1/apps/:appId/sandbox/ensure", async (c) => {
   if (!c.req.header("Idempotency-Key"))
     throw new VibeEasyError("request.validation_failed");
   const result = await withActor(c, (db, apps, actor) =>
-    sandboxService(c, db, apps).ensure(
-      actor,
-      c.req.param("appId"),
-      new URL(c.req.url).origin,
-    ),
+    sandboxService(c, db, apps).ensure(actor, c.req.param("appId")),
   );
   return c.json(result);
 });
@@ -181,7 +178,12 @@ preview.onError((error, c) => {
 });
 preview.notFound(() => restError(new VibeEasyError("preview.not_found")));
 
-async function proxyPreview(c: AppContext, token: string, subpath: string) {
+async function proxyPreview(
+  c: AppContext,
+  token: string,
+  subpath: string,
+  establishCookie: boolean,
+) {
   const secret = c.env.SANDBOX_ACCESS_SECRET;
   if (!secret) throw new Error("SANDBOX_ACCESS_SECRET is not configured");
   const appId = await verifyAndExtractWorkspaceId(token, secret);
@@ -195,7 +197,8 @@ async function proxyPreview(c: AppContext, token: string, subpath: string) {
     subpath,
     state.dev_process_port ?? 5173,
   );
-  // Set preview routing cookie on the sandbox origin only
+  if (!establishCookie || response.status === 101) return response;
+  // Only a signed URL establishes the routing cookie on the sandbox origin.
   const headers = new Headers(response.headers);
   headers.append(
     "Set-Cookie",
@@ -204,7 +207,14 @@ async function proxyPreview(c: AppContext, token: string, subpath: string) {
   return new Response(response.body, { status: response.status, headers });
 }
 
-preview.all("/s/:token", (c) => c.redirect(`/s/${c.req.param("token")}/`, 302));
+preview.all("/s/:token", async (c) => {
+  if (!c.env.SANDBOX_ACCESS_SECRET)
+    throw new Error("SANDBOX_ACCESS_SECRET is not configured");
+  const token = c.req.param("token");
+  if (!(await verifyAndExtractWorkspaceId(token, c.env.SANDBOX_ACCESS_SECRET)))
+    return restError(new VibeEasyError("preview.not_found"));
+  return c.redirect(`/s/${token}/`, 302);
+});
 preview.all("/s/:token/*", (c) => {
   const token = c.req.param("token");
   const url = new URL(c.req.url);
@@ -212,7 +222,14 @@ preview.all("/s/:token/*", (c) => {
     c,
     token,
     `${url.pathname.slice(`/s/${token}`.length) || "/"}${url.search}`,
+    true,
   );
+});
+preview.all("*", (c) => {
+  const token = getCookie(c, "ve_sandbox_token");
+  if (!token) return restError(new VibeEasyError("preview.not_found"));
+  const url = new URL(c.req.url);
+  return proxyPreview(c, token, `${url.pathname}${url.search}`, false);
 });
 
 // ---------- Top-level Worker: host-based routing ----------

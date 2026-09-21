@@ -110,7 +110,10 @@ function createTestServices(options?: {
   const service = new SandboxService(
     mockDb,
     mockApps,
-    { SANDBOX_ACCESS_SECRET: "test-secret" } as Env,
+    {
+      SANDBOX_ACCESS_SECRET: "test-secret",
+      SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
+    } as Env,
     sandboxForApp,
     workspace,
     options?.telemetry,
@@ -195,7 +198,7 @@ describe("sandbox hydration semantics", () => {
       sink,
     );
     const { service, actor, appPublicId } = createTestServices({ telemetry });
-    await service.ensure(actor, appPublicId, "https://platform.example");
+    await service.ensure(actor, appPublicId);
     await service.checkpoint(actor, appPublicId, "private source description");
     expect(sink.log.mock.calls.map(([entry]) => entry.event)).toEqual([
       "workspace.ensure",
@@ -217,7 +220,10 @@ describe("sandbox hydration semantics", () => {
 
   it("ensure() does NOT call hydrate separately (ensure does its own hydration)", async () => {
     const { service, actor, workspace, appPublicId } = createTestServices();
-    await service.ensure(actor, appPublicId, "https://platform.example");
+    const result = await service.ensure(actor, appPublicId);
+    expect(result.sandbox_url).toMatch(
+      /^https:\/\/sandbox\.vibeeasy\.dev\/s\/[^/]+\/$/,
+    );
     // ensure calls workspace.ensure() which handles hydration internally
     expect(workspace.hydrate).not.toHaveBeenCalled();
     expect(workspace.ensure).toHaveBeenCalledTimes(1);

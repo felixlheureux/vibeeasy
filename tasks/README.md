@@ -29,22 +29,23 @@ Completed: [`14-canonical-error-contract.md`](14-canonical-error-contract.md).
 
 Completed: [`01-restore-green-ci.md`](01-restore-green-ci.md).
 
+Completed: [`02-finish-preview-origin.md`](02-finish-preview-origin.md).
+
 ## Normal execution queue
 
 After Tasks 14–15 are complete, continue product implementation in this order unless a human explicitly reprioritizes it:
 
-1. [`02-finish-preview-origin.md`](02-finish-preview-origin.md)
-2. [`03-github-repository-id-hardening.md`](03-github-repository-id-hardening.md)
-3. [`04-deployment-schema-redesign.md`](04-deployment-schema-redesign.md)
-4. [`05-canonical-public-ids.md`](05-canonical-public-ids.md)
-5. [`06-app-coordinator-durable-object.md`](06-app-coordinator-durable-object.md)
-6. [`07-integrate-sandbox-serialization.md`](07-integrate-sandbox-serialization.md)
-7. [`08-rest-headless-ide-surface.md`](08-rest-headless-ide-surface.md)
-8. [`09-mcp-headless-ide-surface.md`](09-mcp-headless-ide-surface.md)
-9. [`10-docs-and-iac-ci.md`](10-docs-and-iac-ci.md)
-10. [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md)
-11. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md)
-12. [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md)
+1. [`03-github-repository-id-hardening.md`](03-github-repository-id-hardening.md)
+2. [`04-deployment-schema-redesign.md`](04-deployment-schema-redesign.md)
+3. [`05-canonical-public-ids.md`](05-canonical-public-ids.md)
+4. [`06-app-coordinator-durable-object.md`](06-app-coordinator-durable-object.md)
+5. [`07-integrate-sandbox-serialization.md`](07-integrate-sandbox-serialization.md)
+6. [`08-rest-headless-ide-surface.md`](08-rest-headless-ide-surface.md)
+7. [`09-mcp-headless-ide-surface.md`](09-mcp-headless-ide-surface.md)
+8. [`10-docs-and-iac-ci.md`](10-docs-and-iac-ci.md)
+9. [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md)
+10. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md)
+11. [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md)
 
 ## P1 — Pre-beta observability completion
 
