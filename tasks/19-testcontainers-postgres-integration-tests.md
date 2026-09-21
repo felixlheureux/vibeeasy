@@ -1,12 +1,14 @@
-# Task 19 — PostgreSQL 18 Integration Tests with Testcontainers
+# Task 19 — PostgreSQL 18 Tests with Testcontainers
 
 **Priority: P1 — execute immediately after Task 05**
 
 ## Goal
 
-Make Testcontainers the single supported PostgreSQL integration-test mechanism for VibeEasy.
+Make Testcontainers the single supported PostgreSQL test mechanism for VibeEasy.
 
-Database-backed tests must run against an ephemeral real PostgreSQL 18 instance created by the test suite. Remove the existing external test-database URL contract entirely.
+Any test that exercises code which needs PostgreSQL must run against an ephemeral real PostgreSQL 18 instance created by the test suite. Do not mock PostgreSQL, Drizzle, repositories, or database-facing services merely to preserve strict unit-test purity.
+
+Remove the existing external test-database URL contract entirely.
 
 There is **no `VIBEEASY_TEST_DATABASE_URL` fallback** after this task.
 
@@ -14,7 +16,7 @@ There is **no `VIBEEASY_TEST_DATABASE_URL` fallback** after this task.
 
 VibeEasy production PostgreSQL is Neon. Neon supports PostgreSQL 18 and PostgreSQL 18 is the current production major we want to target.
 
-Use PostgreSQL **18** for integration tests so local/CI database semantics match the production major version.
+Use PostgreSQL **18** for tests so local/CI database semantics match the production major version.
 
 Use an official PostgreSQL 18 container image. Pin the image consistently according to repository dependency/version policy; do not silently test against a different PostgreSQL major.
 
@@ -32,32 +34,26 @@ Add only the Testcontainers dependencies actually required by the repository.
 
 Do not introduce a second custom Docker orchestration layer, shell-managed database lifecycle, or bespoke container wrapper when Testcontainers already owns that responsibility.
 
-## Testing boundary
+## Testing rule: real database whenever the test needs a database
 
-Adopt this classification consistently:
+The important rule is behavioral, not taxonomic:
 
-```text
-unit test
-→ no PostgreSQL/container dependency
-→ deterministic local logic
+> If the test needs PostgreSQL to exercise the real code path, use PostgreSQL 18 through Testcontainers.
 
-PostgreSQL integration test
-→ real PostgreSQL 18 through Testcontainers
-→ real Drizzle/database behavior
+A test may still be called a unit test by the existing suite/convention if that is convenient. Do not distort application design or add mocks simply to satisfy a textbook definition of "unit test."
 
-provider/cloud acceptance
-→ real GitHub / Cloudflare / Neon / other provider environment when provider behavior itself matters
-```
+Use pure local tests when the code under test is naturally pure/local and does not need the database.
 
-A test that needs PostgreSQL is an integration test, not a unit test.
+When the real code path uses PostgreSQL, prefer the real database even for small focused tests.
 
-Do not mock Drizzle/PostgreSQL merely to keep a database-dependent test labeled as a unit test.
+Do **not** introduce fake repositories, fake Drizzle clients, in-memory database substitutes, or hand-written database stubs as the default testing strategy.
 
-Unit tests may stub a narrow application/database-facing interface when the database semantics are not what the test is proving.
+Database/provider mocks are allowed only when there is a concrete reason the real dependency cannot reasonably be used in that test and the mock is testing a distinct boundary behavior. Such exceptions must be narrow and justified; they must not become the normal application-service testing pattern.
 
-Use real PostgreSQL integration tests whenever behavior depends on things such as:
+Use real PostgreSQL whenever behavior touches or depends on things such as:
 
 ```text
+application services that read/write platform state
 foreign keys
 unique constraints
 transactions
@@ -65,28 +61,53 @@ rollback behavior
 isolation/locking
 idempotency conflicts
 SQL semantics
-Drizzle query behavior
+Drizzle queries
 migration correctness
+provider-failure recovery that persists/reloads database state
+membership/authorization backed by database state
 ```
+
+The goal is to test the code VibeEasy actually runs, against the database engine it actually targets.
+
+## Provider/cloud boundary
+
+Testcontainers covers PostgreSQL only. It does not replace real provider/cloud acceptance tests.
+
+Keep this distinction:
+
+```text
+pure/local behavior
+→ ordinary focused test, no infrastructure when none is needed
+
+code path needs PostgreSQL
+→ real PostgreSQL 18 via Testcontainers
+
+GitHub / Cloudflare / Neon provider behavior itself
+→ focused real provider/cloud acceptance where appropriate
+```
+
+Do not mock PostgreSQL just because another remote provider in the same service is mocked. It is acceptable to combine a real Testcontainers PostgreSQL database with a narrow fake remote-provider boundary when the test is specifically exercising local durable state/recovery around that provider call.
 
 ## Test lifecycle
 
-The normal integration-test command must:
+The normal database-backed test path must:
 
 ```text
 start PostgreSQL 18 Testcontainer
 wait for readiness
 obtain the generated connection URI
 run the real committed Drizzle migrations
-run integration tests
+run tests
 cleanly stop the container
 ```
 
 Do not require developers or CI to pre-create a database, know a port, choose credentials, or export a database URL.
 
-Prefer a shared PostgreSQL container for a Vitest integration-test run rather than starting one container per individual test. Keep test isolation explicit and deterministic.
+Prefer sharing a PostgreSQL container across a Vitest test run rather than starting one container per individual test. Keep state isolation explicit and deterministic.
 
-Choose a simple isolation strategy that remains safe under the actual Vitest concurrency model, for example isolated databases/schemas per worker/suite or deliberate serialization where shared mutable database state would conflict.
+Choose a simple isolation strategy that remains safe under the actual Vitest concurrency model, for example isolated databases/schemas per worker/suite, truncation/reset helpers, or deliberate serialization where shared mutable state would conflict.
+
+Optimize fixture/reset strategy before introducing mocks merely for speed.
 
 Do not make tests order-dependent.
 
@@ -106,37 +127,39 @@ example env files
 comments
 ```
 
-After this task, absence of Docker/a supported container runtime should cause PostgreSQL integration tests to fail clearly rather than falling back to an external database URL.
+After this task, absence of Docker/a supported container runtime should cause PostgreSQL-backed tests to fail clearly rather than falling back to an external database URL.
 
 Do not add another environment variable with the same purpose under a different name.
 
 ## Test organization
 
-Keep database integration tests clearly identifiable from unit tests.
+Clear naming is useful, but naming must not drive unnecessary mocking.
 
-Prefer an explicit convention such as:
+If convenient, use conventions such as:
 
 ```text
-*.test.ts                 unit/local test
-*.integration.test.ts     PostgreSQL integration test
-*.cloud.test.ts           real provider/cloud acceptance test
+*.test.ts                 focused tests; may use Testcontainers when the real path needs PostgreSQL
+*.integration.test.ts     broader PostgreSQL/component integration tests
+*.cloud.test.ts           real provider/cloud acceptance tests
 ```
 
-If the repository already has a stronger convention, preserve it and document the distinction instead of creating duplicate patterns.
+Do not move a useful focused test into a fake/mock architecture merely because `*.test.ts` was previously thought of as "unit only."
 
-The normal workspace test/check flow should still execute the intended integration coverage in CI. Do not accidentally make all PostgreSQL integration tests opt-in and then call ordinary CI green.
+If the repository already has a stronger convention, preserve it unless it conflicts with the core rule that DB-backed code uses the real database.
+
+The normal workspace test/check flow should execute the intended PostgreSQL coverage in CI. Do not accidentally make database-backed tests opt-in and then call ordinary CI green.
 
 ## Migrations are part of the test
 
-Integration tests must initialize the container from the actual committed migrations.
+Database-backed tests must initialize PostgreSQL from the actual committed migrations.
 
 Do not create test-only schema SQL that can drift from `packages/db/migrations`.
 
-At least one focused test should prove that a completely empty PostgreSQL 18 database can apply the full migration chain successfully before application integration tests run.
+At least one focused test should prove that a completely empty PostgreSQL 18 database can apply the full migration chain successfully before application database tests run.
 
 ## CI requirements
 
-CI must provide a supported container runtime for Testcontainers and run the same integration-test path developers run locally.
+CI must provide a supported container runtime for Testcontainers and run the same PostgreSQL-backed test path developers run locally.
 
 Remove any CI-managed PostgreSQL service/database configuration made obsolete by Testcontainers.
 
@@ -162,21 +185,23 @@ Error messages when no container runtime is available should make that requireme
 
 Prove at least:
 
-- PostgreSQL integration tests start PostgreSQL 18 automatically
+- PostgreSQL-backed tests start PostgreSQL 18 automatically
 - the full committed migration chain applies to a fresh container
-- integration tests receive their connection information only from the running Testcontainer
+- database-backed tests receive connection information only from the running Testcontainer
 - no test path reads `VIBEEASY_TEST_DATABASE_URL`
 - repository search finds no remaining active references to `VIBEEASY_TEST_DATABASE_URL`
+- existing DB-dependent tests use real PostgreSQL instead of DB mocks/fakes
+- at least one focused application-service test that reads/writes platform state uses the real Testcontainer database
 - a real foreign-key/unique/transaction behavior is exercised against the containerized database
 - container cleanup occurs after the test run
-- ordinary CI runs the PostgreSQL integration suite
-- unit tests remain runnable without starting PostgreSQL when executed as a focused unit-test subset
+- ordinary CI runs the PostgreSQL-backed tests
+- focused tests that genuinely do not need PostgreSQL remain runnable without starting it
 
 ## Documentation impact
 
 Update:
 
-- `AGENTS.md` — PostgreSQL integration testing uses Testcontainers/PostgreSQL 18; DB-backed tests are integration tests
+- `AGENTS.md` — if a test needs PostgreSQL, use real PostgreSQL 18 via Testcontainers; do not mock DB behavior by default
 - `docs/local-development.md` — Docker/Testcontainers requirement; remove manual test DB URL setup
 - any CI/testing documentation that still describes an external test PostgreSQL database
 
@@ -184,21 +209,22 @@ Do not update architecture docs unless this task uncovers a durable production a
 
 ## Verification
 
-Run the focused unit and integration suites, then at minimum:
+Run the focused pure/local and PostgreSQL-backed suites, then at minimum:
 
 ```bash
 corepack pnpm check
 ```
 
-Also prove the integration suite succeeds from a clean environment with **no `VIBEEASY_TEST_DATABASE_URL` set**.
+Also prove the PostgreSQL-backed suite succeeds from a clean environment with **no `VIBEEASY_TEST_DATABASE_URL` set**.
 
 Record the PostgreSQL image/version actually used in the completion report.
 
 ## Non-goals
 
 - No fallback external database URL.
-- No SQLite substitute for PostgreSQL tests.
-- No Neon branch per ordinary integration test.
+- No SQLite/in-memory substitute for PostgreSQL tests.
+- No fake repository/Drizzle layer solely for unit-test purity.
+- No Neon branch per ordinary test run.
 - No replacement of real provider/cloud acceptance tests with containers.
 - No broad refactor of application services solely to accommodate Testcontainers.
 - No unrelated dependency upgrades.
