@@ -93,6 +93,9 @@ suite("apps service with PostgreSQL", () => {
         dev_process_pid: 1,
         dev_process_port: 5173,
       })),
+      inspect: vi.fn(),
+      checkpoint: vi.fn(),
+      hydrate: vi.fn(),
     } as unknown as WorkspaceManager;
     const sandbox = new SandboxService(
       db,

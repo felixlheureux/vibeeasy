@@ -43,10 +43,11 @@ export async function authenticatedGithubHandler(
       );
     }
 
-    const token =
-      await createGitHubClient(env).getScopedInstallationTokenForRepository(
-        allowedRepository,
-      );
+    const repositoryId: number | undefined = ctx.params?.repositoryId;
+    const github = createGitHubClient(env);
+    const token = repositoryId
+      ? await github.getScopedInstallationToken(repositoryId)
+      : await github.getScopedInstallationTokenForRepository(allowedRepository);
     const headers = new Headers(request.headers);
     const basicAuth = btoa(`x-access-token:${token}`);
     headers.set("Authorization", `Basic ${basicAuth}`);

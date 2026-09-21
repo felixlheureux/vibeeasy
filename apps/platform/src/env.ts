@@ -13,4 +13,6 @@ export interface Env {
   GITHUB_STARTER_TEMPLATE: string;
   SANDBOX_SLEEP_AFTER?: string;
   SANDBOX_ACCESS_SECRET: string;
+  /** e.g. "sandbox.vibeeasy.dev" — preview traffic is routed to this hostname */
+  SANDBOX_HOSTNAME?: string;
 }

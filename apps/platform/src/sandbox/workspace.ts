@@ -10,7 +10,6 @@ import {
   findDevServerProcess,
   runCommand,
   startDevServer,
-  stopDevServer,
 } from "./processes.js";
 
 export interface WorkspaceTimings {
@@ -36,12 +35,13 @@ export class WorkspaceManager {
   private async configureGitAccess(
     sandbox: ISandbox,
     repository: string,
+    repositoryId: number,
   ): Promise<void> {
     const outbound = sandbox as ISandbox & {
       setOutboundByHost?: (
         host: string,
         handler: string,
-        params: { allowedRepository: string },
+        params: { allowedRepository: string; repositoryId: number },
       ) => Promise<void>;
     };
     if (!outbound.setOutboundByHost) {
@@ -49,6 +49,7 @@ export class WorkspaceManager {
     }
     await outbound.setOutboundByHost("github.com", "authenticatedGithub", {
       allowedRepository: repository,
+      repositoryId,
     });
   }
 
@@ -57,7 +58,11 @@ export class WorkspaceManager {
    * Does NOT start dev server or install dependencies.
    */
   async hydrate(sandbox: ISandbox, spec: WorkspaceSpec): Promise<void> {
-    await this.configureGitAccess(sandbox, spec.repository_full_name);
+    await this.configureGitAccess(
+      sandbox,
+      spec.repository_full_name,
+      spec.repository_id,
+    );
     await this.git.hydrateWorkspace(sandbox, spec);
   }
 
@@ -74,7 +79,11 @@ export class WorkspaceManager {
     spec: WorkspaceSpec,
   ): Promise<WorkspaceStatusResult> {
     const t0 = Date.now();
-    await this.configureGitAccess(sandbox, spec.repository_full_name);
+    await this.configureGitAccess(
+      sandbox,
+      spec.repository_full_name,
+      spec.repository_id,
+    );
 
     // 1. Hydrate Git checkout (may include cold container allocation)
     const tHydrateStart = Date.now();

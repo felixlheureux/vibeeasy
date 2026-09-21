@@ -9,6 +9,8 @@ export interface CheckpointResult {
 export interface WorkspaceSpec {
   repository_full_name: string;
   branch: string;
+  /** Numeric GitHub repository ID. Used for scoped installation tokens without re-querying GitHub. */
+  repository_id: number;
 }
 
 export class GitManager {

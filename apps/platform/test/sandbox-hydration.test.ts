@@ -1,0 +1,227 @@
+import { encodeId } from "@vibeeasy/protocol";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@cloudflare/sandbox", () => ({
+  Sandbox: class {},
+  ContainerProxy: class {},
+  getSandbox: vi.fn(),
+}));
+
+import type { AppError, AppsService } from "../src/apps/service.js";
+import type { Env } from "../src/env.js";
+import type { SandboxInstance } from "../src/sandbox/runtime.js";
+import { SandboxService } from "../src/sandbox/service.js";
+import type { WorkspaceManager } from "../src/sandbox/workspace.js";
+
+// Shared test fixtures
+const testAppId = "01967b70-1234-7000-8000-000000000001";
+const testRepoNumber = 999;
+const testFullName = `vibeeasy/app-${testAppId}`;
+
+function createTestServices(options?: { repositoryRow?: object | null }) {
+  const actor = { userId: "test-user" };
+  const mockDb = {
+    select: vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue(
+            options?.repositoryRow === null
+              ? []
+              : [
+                  options?.repositoryRow ?? {
+                    fullName: testFullName,
+                    branch: "vibeeasy/dev",
+                    providerRepositoryNumber: testRepoNumber,
+                  },
+                ],
+          ),
+        }),
+      }),
+    }),
+  } as any;
+  const mockApps = {
+    get: vi.fn().mockResolvedValue({
+      id: `app_test`,
+      object: "app",
+      workspace_id: `wsp_test`,
+      name: "Test",
+      slug: "test",
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }),
+  } as unknown as AppsService;
+  const mockSandbox = {
+    setKeepAlive: vi.fn(async () => {}),
+    readFile: vi.fn(async () => ({ content: btoa("hello") })),
+    writeFile: vi.fn(async () => {}),
+    mkdir: vi.fn(async () => {}),
+    exec: vi.fn(async () => ({
+      output: vi.fn(async () => ({
+        exitCode: 0,
+        stdout: "",
+        stderr: "",
+        timedOut: false,
+        truncated: false,
+      })),
+      id: "proc-1",
+      kill: vi.fn(),
+    })),
+    listFiles: vi.fn(async () => ({ files: [] })),
+    listProcesses: vi.fn(async () => []),
+    getProcess: vi.fn(),
+  } as unknown as SandboxInstance;
+  const sandboxForApp = vi.fn(() => mockSandbox);
+  const workspace = {
+    inspect: vi.fn(async () => ({
+      status: "cold" as const,
+      branch: "vibeeasy/dev",
+      head_sha: null,
+      dev_process_id: null,
+      dev_process_pid: null,
+      dev_process_port: null,
+    })),
+    ensure: vi.fn(async () => ({
+      status: "ready" as const,
+      branch: "vibeeasy/dev",
+      head_sha: "a".repeat(40),
+      dev_process_id: "process-1",
+      dev_process_pid: 1,
+      dev_process_port: 5173,
+    })),
+    checkpoint: vi.fn(async () => ({
+      commit_sha: "a".repeat(40),
+      branch: "vibeeasy/dev",
+    })),
+    hydrate: vi.fn(async () => {}),
+  } satisfies Pick<
+    WorkspaceManager,
+    "inspect" | "ensure" | "checkpoint" | "hydrate"
+  >;
+
+  // We need a valid public app ID for parseId to work
+  const appPublicId = `app_${encodeId(testAppId)}`;
+
+  const service = new SandboxService(
+    mockDb,
+    mockApps,
+    { SANDBOX_ACCESS_SECRET: "test-secret" } as Env,
+    sandboxForApp,
+    workspace,
+  );
+
+  return {
+    service,
+    actor,
+    workspace,
+    mockApps,
+    mockDb,
+    mockSandbox,
+    sandboxForApp,
+    appPublicId,
+  };
+}
+
+describe("sandbox hydration semantics", () => {
+  it("state() does NOT call hydrate (observation-only)", async () => {
+    const { service, actor, workspace, appPublicId } = createTestServices();
+    await service.state(actor, appPublicId);
+    expect(workspace.hydrate).not.toHaveBeenCalled();
+    expect(workspace.inspect).toHaveBeenCalledTimes(1);
+  });
+
+  it("readFile() calls hydrate before reading", async () => {
+    const { service, actor, workspace, appPublicId } = createTestServices();
+    await service.readFile(actor, appPublicId, "src/index.ts");
+    expect(workspace.hydrate).toHaveBeenCalledTimes(1);
+    expect(workspace.hydrate).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        repository_full_name: testFullName,
+        branch: "vibeeasy/dev",
+        repository_id: testRepoNumber,
+      }),
+    );
+  });
+
+  it("writeFile() calls hydrate before writing", async () => {
+    const { service, actor, workspace, appPublicId } = createTestServices();
+    await service.writeFile(
+      actor,
+      appPublicId,
+      "src/index.ts",
+      new Uint8Array([104]),
+    );
+    expect(workspace.hydrate).toHaveBeenCalledTimes(1);
+  });
+
+  it("exec() calls hydrate before running command", async () => {
+    const { service, actor, workspace, appPublicId } = createTestServices();
+    await service.exec(actor, appPublicId, ["echo", "hello"]);
+    expect(workspace.hydrate).toHaveBeenCalledTimes(1);
+  });
+
+  it("checkpoint() calls hydrate before checkpointing", async () => {
+    const { service, actor, workspace, appPublicId } = createTestServices();
+    await service.checkpoint(actor, appPublicId, "test checkpoint");
+    expect(workspace.hydrate).toHaveBeenCalledTimes(1);
+    expect(workspace.checkpoint).toHaveBeenCalledTimes(1);
+  });
+
+  it("ensure() does NOT call hydrate separately (ensure does its own hydration)", async () => {
+    const { service, actor, workspace, appPublicId } = createTestServices();
+    await service.ensure(actor, appPublicId, "https://platform.example");
+    // ensure calls workspace.ensure() which handles hydration internally
+    expect(workspace.hydrate).not.toHaveBeenCalled();
+    expect(workspace.ensure).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws APP_PROVISIONING when repository metadata is missing", async () => {
+    const { service, actor, appPublicId } = createTestServices({
+      repositoryRow: null,
+    });
+    await expect(
+      service.readFile(actor, appPublicId, "src/index.ts"),
+    ).rejects.toMatchObject({
+      code: "APP_PROVISIONING",
+      status: 409,
+    } satisfies Partial<AppError>);
+  });
+
+  it("throws APP_PROVISIONING when providerRepositoryNumber is missing", async () => {
+    const { service, actor, appPublicId } = createTestServices({
+      repositoryRow: {
+        fullName: testFullName,
+        branch: "vibeeasy/dev",
+        providerRepositoryNumber: null,
+      },
+    });
+    await expect(
+      service.readFile(actor, appPublicId, "src/index.ts"),
+    ).rejects.toMatchObject({
+      code: "APP_PROVISIONING",
+      status: 409,
+    } satisfies Partial<AppError>);
+  });
+
+  it("logs() does NOT call hydrate (observation-only)", async () => {
+    const { service, actor, workspace, appPublicId } = createTestServices();
+    await service.logs(actor, appPublicId);
+    expect(workspace.hydrate).not.toHaveBeenCalled();
+  });
+
+  it("processes() does NOT call hydrate (observation-only)", async () => {
+    const { service, actor, workspace, appPublicId } = createTestServices();
+    await service.processes(actor, appPublicId);
+    expect(workspace.hydrate).not.toHaveBeenCalled();
+  });
+
+  it("authorizedWorkspace passes repository_id to hydrate spec", async () => {
+    const { service, actor, workspace, appPublicId } = createTestServices();
+    await service.checkpoint(actor, appPublicId);
+    const calls = workspace.hydrate.mock.calls as unknown[][];
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.[1]).toMatchObject({
+      repository_id: testRepoNumber,
+    });
+  });
+});
