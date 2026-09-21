@@ -1,6 +1,14 @@
 # Task 16 — Sentry and OpenTelemetry Export
 
-**Priority: P1 — pre-beta release blocker**
+**Priority: P1 — pre-beta release blocker, but defer until core product flows are implemented/stable enough to instrument**
+
+## Sequencing
+
+Do **not** implement this immediately after Tasks 14–15 if doing so would interrupt core product work.
+
+Tasks 14 and 15 establish the error/logging/correlation contract now so all subsequent features integrate correctly from the start. This task wires the external observability backend after the major Sandbox, REST/MCP, deployment, maintenance, and control-panel flows that need instrumentation actually exist.
+
+Complete this task before private beta, and before Task 17.
 
 ## Goal
 
@@ -98,6 +106,8 @@ Enable/configure the relevant Worker logging/tracing support for beta operation 
 Cloudflare-native request/binding tracing should be reused rather than manually wrapping every low-level call.
 
 Add custom spans around VibeEasy product operations where they add semantic value.
+
+Do not replace the Task 15 thin structured logger with Pino merely to integrate Sentry. Sentry/OTel consume the established telemetry contract; they do not redefine it.
 
 ## Alerts
 
