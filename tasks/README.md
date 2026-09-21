@@ -19,18 +19,16 @@ For every task:
 
 If a task contradicts current `AGENTS.md`, active docs, or code that has clearly moved forward, stop treating the task text as authoritative. Reconcile the intended outcome instead of reintroducing old architecture.
 
-## P1 — Pre-beta observability blockers
+## P1 — Implement now: error + telemetry foundation
 
-Complete these before continuing the normal execution queue. They establish the error/telemetry contract that later Sandbox, REST, MCP, deployment, maintenance, SDK, and control-panel work should reuse rather than retrofitting observability afterward.
+Complete these before returning to the normal product queue. They establish the contracts that all later Sandbox, REST, MCP, deployment, maintenance, SDK, and control-panel work should reuse rather than retrofit later.
 
 1. [`14-canonical-error-contract.md`](14-canonical-error-contract.md)
 2. [`15-structured-observability-context.md`](15-structured-observability-context.md)
-3. [`16-sentry-and-otel-export.md`](16-sentry-and-otel-export.md)
-4. [`17-pre-beta-observability-validation.md`](17-pre-beta-observability-validation.md)
 
 ## Normal execution queue
 
-After the P1 block above is complete, continue with the existing queue in this order unless a human explicitly reprioritizes it:
+After Tasks 14–15 are complete, continue product implementation in this order unless a human explicitly reprioritizes it:
 
 1. [`01-restore-green-ci.md`](01-restore-green-ci.md)
 2. [`02-finish-preview-origin.md`](02-finish-preview-origin.md)
@@ -45,6 +43,13 @@ After the P1 block above is complete, continue with the existing queue in this o
 11. [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md)
 12. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md)
 13. [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md)
+
+## P1 — Pre-beta observability completion
+
+These remain release blockers, but should happen **after the major product flows they need to observe exist**. Do not interrupt core product implementation to wire vendor/export details too early.
+
+1. [`16-sentry-and-otel-export.md`](16-sentry-and-otel-export.md) — wire Sentry/OTel, source maps, release metadata, and alerts once the critical flows are implemented/stable enough to instrument.
+2. [`17-pre-beta-observability-validation.md`](17-pre-beta-observability-validation.md) — final integrated observability gate immediately before private beta.
 
 ## Live status policy
 
