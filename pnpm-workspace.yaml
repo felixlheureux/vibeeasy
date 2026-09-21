@@ -3,7 +3,10 @@ packages:
   - "packages/*"
   - "templates/*"
 
-onlyBuiltDependencies:
-  - esbuild
-  - sharp
-  - workerd
+# Existing Cloudflare lockfile releases are newer than pnpm 12's 24-hour default.
+minimumReleaseAge: 60
+
+allowBuilds:
+  esbuild: true
+  sharp: true
+  workerd: true

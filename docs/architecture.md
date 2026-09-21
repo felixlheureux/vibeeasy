@@ -39,6 +39,8 @@ Preview traffic uses the dedicated `sandbox.vibeeasy.dev` origin; API, auth, and
 
 ## Production routing
 
+Deployment rows record execution history with `queued`, `building`, `deploying`, `succeeded`, `failed`, or `cancelled` status and an exact source SHA. `apps.active_deployment_id` identifies the version currently serving an app; the database requires that pointer to refer to a deployment of the same app. A failed later deployment does not replace that pointer.
+
 `apps/dispatch` has only a dispatch namespace binding and apps-domain setting. `packages/protocol` maps `app_<canonical Crockford ID>.<apps domain>` to the exact script name `app-<canonical Crockford ID>`. The deployment workflow must use that same helper. The dispatch Worker forwards the original request to the selected user Worker and has no database, GitHub, auth, or Sandbox binding.
 
 ## Infrastructure ownership

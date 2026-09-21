@@ -28,12 +28,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.17.1
-          run_install: false
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm db:migrate
-      - run: pnpm check
-      - run: pnpm --filter vibeeasy-starter build
+          node-version: '24.21.0'
+      - run: corepack enable
+      - run: node --version && corepack --version && corepack pnpm --version
+      - run: corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm db:migrate
+      - run: corepack pnpm check
+      - run: corepack pnpm --filter vibeeasy-starter build

@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim
+FROM node:24.21.0-bookworm-slim
 
 # Install essential system utilities
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -8,12 +8,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Enable corepack and activate pnpm
-RUN corepack enable && corepack prepare pnpm@10.17.1 --activate
+RUN corepack enable \
+    && corepack prepare pnpm@12.5.1 --activate
 
 # Pre-cache canonical starter dependencies into explicit /pnpm/store
 COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
+COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
 RUN cd /tmp/starter \
-    && pnpm fetch --frozen-lockfile --store-dir /pnpm/store \
+    && corepack pnpm fetch --store-dir /pnpm/store \
     && rm -rf /tmp/starter
 
 # Setup default workspace directory

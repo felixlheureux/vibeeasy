@@ -32,7 +32,7 @@ Historical migration/design material is not an implementation contract. The [doc
 
 ## Local development
 
-Use Node.js 22+, Corepack, and pnpm 10.17.1. Docker provides local PostgreSQL and builds the Sandbox image.
+Use Node.js 24 LTS (24.21.0), Corepack, and pnpm 12.5.1. Docker provides local PostgreSQL and builds the Sandbox image.
 
 ```bash
 corepack pnpm install --frozen-lockfile

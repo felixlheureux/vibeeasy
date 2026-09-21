@@ -4,7 +4,9 @@ The generated local Worker configuration labels structured platform telemetry wi
 
 ## Prerequisites
 
-Install Node.js 22+, Corepack, Docker, and OpenTofu for infrastructure validation. This workspace uses pnpm 10.17.1. Run commands from the repository root.
+Install Node.js 24 LTS (24.21.0), Corepack, Docker, and OpenTofu for infrastructure validation. This workspace pins pnpm 12.5.1. Run commands from the repository root.
+
+The workspace sets pnpm's minimum package release age to 60 minutes because its committed Cloudflare dependencies can be newer than pnpm 12's 24-hour default. Dependency build scripts are approved only for `esbuild`, `sharp`, and `workerd`.
 
 ```bash
 corepack pnpm install --frozen-lockfile

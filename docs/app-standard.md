@@ -33,7 +33,7 @@ There is no separate frontend/backend deployment unit in the v1 starter.
 | Server | Hono on Cloudflare Workers |
 | Database | Cloudflare D1 (SQLite) |
 | Database query/schema layer | Drizzle ORM / Drizzle Kit |
-| Package manager | pnpm |
+| Package manager | pnpm 12.5.1 via Corepack; Node.js 24.x for development and builds |
 
 The starter does **not currently standardize** TanStack Router, Tailwind CSS, shadcn/ui, Hono RPC, `@vibeeasy/sdk`, SSR, React Server Components, or a `vibeeasy.config.ts` platform DSL. Those may be added later only when the canonical starter and deployment path actually support them.
 
@@ -57,6 +57,7 @@ app/
 ├── wrangler.jsonc
 ├── tsconfig.json
 ├── package.json
+├── pnpm-workspace.yaml
 └── pnpm-lock.yaml
 ```
 
@@ -96,7 +97,7 @@ Drizzle initializes against `c.env.DB`. D1 migrations live under `migrations/`.
 
 The customer source repository remains the durable application source. Development uses the `vibeeasy/dev` checkout in the Sandbox. Production will build/deploy an exact commit from `main`; production must never depend on mutable state from the interactive Sandbox.
 
-The starter lockfile is a product artifact. Dependency installation should use the committed lockfile with frozen installs.
+The starter lockfile and pnpm workspace settings are product artifacts. Dependency installation should use the committed lockfile with frozen installs. The workspace settings approve only the build scripts needed by the starter and use a 60-minute release age so the current Cloudflare dependencies remain installable.
 
 ## Database growth path
 

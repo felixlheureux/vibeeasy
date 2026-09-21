@@ -2,18 +2,21 @@
   "name": "vibeeasy-platform",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@10.17.1",
+  "packageManager": "pnpm@12.5.1",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
-    "typecheck": "node \"$npm_execpath\" -r --if-present typecheck",
-    "test": "node \"$npm_execpath\" -r --if-present test",
-    "check": "node \"$npm_execpath\" typecheck && node \"$npm_execpath\" test && node \"$npm_execpath\" lint && node \"$npm_execpath\" docs:check",
+    "typecheck": "corepack pnpm -r --if-present typecheck",
+    "test": "corepack pnpm -r --if-present test",
+    "check": "corepack pnpm typecheck && corepack pnpm test && corepack pnpm lint && corepack pnpm docs:check",
     "lint": "biome check .",
     "format": "biome format --write .",
     "docs:check": "node scripts/check-docs.mjs",
-    "db:generate": "node \"$npm_execpath\" --filter @vibeeasy/db generate",
-    "db:migrate": "node \"$npm_execpath\" --filter @vibeeasy/db migrate",
-    "auth:generate": "node \"$npm_execpath\" --filter @vibeeasy/platform exec auth generate --config ./auth-schema.config.ts --adapter drizzle --dialect postgresql --output ../../packages/db/src/schema/auth.ts --yes && biome check --write packages/db/src/schema/auth.ts",
-    "dev:api": "node \"$npm_execpath\" --filter @vibeeasy/platform dev",
+    "db:generate": "corepack pnpm --filter @vibeeasy/db generate",
+    "db:migrate": "corepack pnpm --filter @vibeeasy/db migrate",
+    "auth:generate": "corepack pnpm --filter @vibeeasy/platform exec auth generate --config ./auth-schema.config.ts --adapter drizzle --dialect postgresql --output ../../packages/db/src/schema/auth.ts --yes && biome check --write packages/db/src/schema/auth.ts",
+    "dev:api": "corepack pnpm --filter @vibeeasy/platform dev",
     "starter:sync": "tsx scripts/sync-starter.ts"
   },
   "devDependencies": {

@@ -487,7 +487,7 @@ Use these choices unless a human explicitly changes them.
 | Concern | Choice |
 |---|---|
 | Runtime language | TypeScript |
-| Package manager | pnpm 10.17.1 via Corepack |
+| Package manager | pnpm 12.5.1 via Corepack; Node.js 24 LTS |
 | Platform HTTP | Hono |
 | Agent protocol | Official MCP TypeScript SDK |
 | Authentication/OAuth | Better Auth |

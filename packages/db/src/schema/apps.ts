@@ -1,10 +1,12 @@
 import {
+  foreignKey,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { deployments } from "./deployments.js";
 import { workspaces } from "./workspaces.js";
 
 export const apps = pgTable(
@@ -26,5 +28,10 @@ export const apps = pgTable(
   },
   (table) => [
     uniqueIndex("apps_workspace_slug_unique").on(table.workspaceId, table.slug),
+    foreignKey({
+      name: "apps_active_deployment_same_app_fk",
+      columns: [table.id, table.activeDeploymentId],
+      foreignColumns: [deployments.appId, deployments.id],
+    }),
   ],
 );
