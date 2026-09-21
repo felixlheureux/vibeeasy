@@ -633,3 +633,310 @@ It's a very small standardized environment where an agent can **edit, execute, o
 [2]: https://developers.cloudflare.com/sandbox/1-0-preview/processes/?utm_source=chatgpt.com "Process execution · Cloudflare Sandbox SDK docs"
 [3]: https://developers.cloudflare.com/changelog/post/2026-04-15-br-rename/?utm_source=chatgpt.com "Browser Rendering is now Browser Run · Changelog"
 [4]: https://developers.cloudflare.com/sandbox/1-0-preview/api/?utm_source=chatgpt.com "API reference · Cloudflare Sandbox SDK docs"
+
+Yes — and this actually completes the picture really well.
+
+That other discussion establishes that VibeEasy needs **two observability loops**: the Sandbox/runtime side and the browser side. The browser side should expose DOM state, console errors, page exceptions, failed requests, HTTP failures, screenshots, and navigation state rather than leaving the agent blind after it writes code. 
+
+Combined with what we were just discussing about code intelligence and context efficiency, I think the agent-facing architecture should settle into **four surfaces**:
+
+```text
+                         AGENT / LLM
+                              │
+          ┌───────────────────┼───────────────────┐
+          │                   │                   │
+          ▼                   ▼                   ▼
+       Projects            Coding             Runtime
+          │                   │                   │
+   apps.list/search      Linux shell          exec/logs
+   apps.inspect          + small LSP layer    processes
+   workspace.ensure      outline/definition   dev server
+                         refs/diagnostics
+                              │
+                              ▼
+                           Browser
+                              │
+                       inspect/interact
+                       console/network
+                       screenshot
+```
+
+And the key is that none of these surfaces should overwhelm the model.
+
+### The default loop becomes extremely small
+
+A generic LLM should effectively learn:
+
+```text
+find/open project
+    ↓
+ensure live Sandbox + preview
+    ↓
+inspect only the code needed
+    ↓
+write
+    ↓
+HMR updates browser automatically
+    ↓
+inspect runtime/browser
+    ↓
+fix if necessary
+    ↓
+checkpoint
+```
+
+The browser discussion already converged on a very good principle: keep a **persistent Browser Run session alive** while HMR updates the application, instead of launching and destroying a browser for every edit. 
+
+And browser events should be incremental/cursor-based rather than repeatedly dumping the entire console into context. 
+
+That matches exactly the context-efficiency philosophy we just reached for code intelligence.
+
+## I would tighten the browser API even more
+
+The previous discussion proposed:
+
+```text
+browser.open
+browser.inspect
+browser.screenshot
+browser.interact
+browser.close
+```
+
+which is already small and good. 
+
+I would keep that.
+
+`browser.inspect` should be the workhorse and return something compact like:
+
+```json
+{
+  "url": "/dashboard",
+  "title": "Dashboard",
+  "dom_summary": "Projects dashboard with 4 cards",
+  "console": {
+    "errors": 0,
+    "warnings": 1
+  },
+  "network": {
+    "failed": 0,
+    "http_errors": 0
+  },
+  "page_errors": [],
+  "cursor": "br_evt_182"
+}
+```
+
+Not:
+
+```text
+full DOM
++ entire console
++ 400 network requests
++ screenshot bytes
+```
+
+Then the agent asks for details only when required.
+
+The attached discussion specifically had this same idea: structured browser data is cheaper and more precise than always using screenshots. 
+
+### Screenshots are opt-in visual context
+
+Use them when:
+
+```text
+spacing looks wrong
+layout clips
+responsive design is broken
+modal layering is wrong
+page is blank
+visual styling matters
+```
+
+Not after every file edit.
+
+That's exactly analogous to:
+
+```text
+code.outline
+before
+read 1000-line file
+```
+
+and:
+
+```text
+browser.inspect
+before
+screenshot + vision
+```
+
+Same progressive-disclosure model.
+
+## `app.inspect` from that discussion is particularly interesting
+
+The other discussion suggested eventually aggregating browser + Sandbox state into:
+
+```text
+app.inspect
+```
+
+with:
+
+```json
+{
+  "sandbox": {
+    "status": "ready",
+    "dev_server": "running"
+  },
+  "server": {
+    "errors": []
+  },
+  "browser": {
+    "console_errors": [],
+    "page_errors": [],
+    "failed_requests": []
+  }
+}
+```
+
+
+
+I think that's a **very good agent-efficiency primitive**.
+
+Normally we don't want to wrap things unnecessarily, but this one is different because it prevents the model from having to reason:
+
+> Should I call processes? Logs? Browser console? Browser network? Sandbox status?
+
+For the common case:
+
+```text
+write
+→ app.inspect
+→ clean?
+```
+
+is ideal.
+
+Then the low-level tools remain available when `app.inspect` tells you something is wrong.
+
+For example:
+
+```text
+app.inspect
+→ API request /api/projects returned 500
+
+then
+
+workspace.logs({ since: ... })
+browser.inspect({ details: "network" })
+```
+
+This is a good abstraction because it **reduces decisions and token usage**, rather than merely wrapping another command.
+
+## One modification to the old discussion
+
+It described three agent surfaces as:
+
+```text
+Workspace
+Runtime
+Browser
+```
+
+
+
+After our conversation today, I'd evolve that to:
+
+```text
+Projects
+Code
+Runtime
+Browser
+```
+
+where ordinary filesystem/text operations live mostly under `workspace.exec`, rather than creating lots of custom workspace wrappers.
+
+Something like:
+
+```text
+PROJECTS
+apps.list
+apps.search
+apps.inspect
+workspace.ensure
+
+CODE
+workspace.exec   # rg, sed, fd, git, ast-grep, tests
+code.outline
+code.definition
+code.references
+code.hover
+code.diagnostics
+code.rename
+
+RUNTIME
+workspace.exec
+workspace.logs
+workspace.processes
+app.inspect
+
+BROWSER
+browser.open
+browser.inspect
+browser.interact
+browser.screenshot
+browser.close
+
+DURABILITY
+workspace.checkpoint
+production.deploy
+```
+
+That's a very small surface considering how capable the environment becomes.
+
+---
+
+## And this needs to influence how we design MCP descriptions
+
+Each tool should essentially teach the model **when not to use it**.
+
+For example:
+
+**`code.references`**
+
+> Find semantic references to a symbol. Prefer `rg` through `workspace.exec` for ordinary text search. Use this tool when symbol identity matters.
+
+**`browser.screenshot`**
+
+> Capture the rendered page when visual reasoning is necessary. Prefer `browser.inspect` for console, network, DOM summary, and errors because it uses less context.
+
+**`workspace.logs`**
+
+> Return incremental process output. Prefer `app.inspect` first when you only need to know whether the current app is healthy.
+
+**`workspace.ensure`**
+
+> Restore/start the development environment and return its stable live-preview URL. Do not call after every edit; normal edits propagate through HMR.
+
+That guidance matters a lot when the client is just a regular web LLM and not an agent we've specifically trained for VibeEasy.
+
+## This gives us a really strong core product statement
+
+I think what you are actually building is becoming clearer:
+
+> **VibeEasy gives any LLM a compact, standardized development environment optimized for model attention.**
+>
+> Linux handles general coding work.
+> LSP supplies semantic code intelligence.
+> Cloudflare Sandbox supplies execution.
+> Browser Run supplies rendered application intelligence.
+> VibeEasy supplies lifecycle, durability, preview, and deployment.
+
+And every layer follows:
+
+> **Return the least context necessary to decide the next action.**
+
+The attached browser discussion is completely compatible with that direction—it isn't a competing design. It fills in the **visual/runtime observability half** of the environment we were just designing. 
+
+I think the task queue is now missing three explicit pieces: **agent/live-preview UX contract**, **minimal LSP coding-intelligence layer**, and **Browser Run observability + `app.inspect`**. Those should be first-class MVP tasks rather than getting buried inside the generic MCP-surface task.
