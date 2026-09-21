@@ -1,55 +1,88 @@
 # Contributing to VibeEasy Platform
 
-Thank you for contributing to VibeEasy.
+VibeEasy is an agent-first application platform built as a TypeScript/Cloudflare monorepo. Contributors and coding agents must work from the current repository contract, not from historical migration material.
 
-This project enforces strict engineering invariants to maintain a clean, machine-operable, and human-maintainable architecture. Before making contributions, please review [`AGENTS.md`](AGENTS.md) and the guidelines below.
+## Start here
 
----
+Before editing:
 
-## 1. Architectural Philosophy
+1. Read [`AGENTS.md`](AGENTS.md).
+2. Read the [`documentation contract`](docs/README.md).
+3. If working from the execution queue, read exactly one scoped task from [`tasks/`](tasks/README.md).
+4. Read the relevant active domain document.
+5. Inspect the current implementation and tests before changing anything.
 
-### Single Source of Truth
-- **One concept, one authoritative implementation**: Avoid having multiple implementations that must stay synchronized.
-- **Shared services across adapters**: HTTP handlers (`internal/platform/http`) and MCP tools (`internal/mcp`) must call the exact same application domain services (`internal/bootstrap/bootstrap.go`).
-- **No speculative DRY**: Do not invent generic repository frameworks, generic workflow DSLs, or utility dumping grounds. Prefer small domain-owned helpers and explicit functions.
+Historical files under `docs/archive/` or `dicussions/` are context only. They are not implementation contracts.
 
-### Agent-First, Human-Maintainable
-The platform is built for AI coding agents as principal actors, but the codebase must remain understandable, concise, and reviewable by a human engineer.
+## Core engineering rules
 
----
+- **One authoritative implementation path.** REST and MCP adapters call shared application services rather than reimplementing business rules.
+- **Explicit architecture boundaries.** `apps/platform` owns the control plane; `apps/dispatch` only routes production traffic; PostgreSQL owns durable VibeEasy state; GitHub owns durable customer source; Sandbox compute is disposable.
+- **No speculative abstraction.** Do not add generic repositories, provider frameworks, DI containers, microservices, or infrastructure solely for future possibilities.
+- **Provider calls stay outside database transactions.** Persist intent, call the provider, then persist the result/recovery state.
+- **Retry behavior must be intentional.** Do not claim idempotency or exactly-once behavior where unknown outcomes are possible.
+- **Security boundaries fail closed.** Customer code is untrusted and must never receive platform secrets, auth cookies, provider credentials, or unrelated repository access.
 
-## 2. Code Organization & Standards
+The complete rules live in [`AGENTS.md`](AGENTS.md).
 
-1. **Vertical Slices**: Business logic belongs in domain slices (`internal/apps`, `internal/deployments`, `internal/artifacts`, etc.), not arbitrary layered folders like `services/` or `controllers/`.
-2. **Constructor Injection**: All dependencies must be explicitly passed into constructor functions (`NewService(...)`). Avoid package globals and runtime DI containers.
-3. **Application Errors**: Domain code returns typed `apperror.Error` values (`APP_NOT_FOUND`, `VALIDATION_FAILED`, etc.). Never return Echo HTTP errors or leak raw PostgreSQL/Cloudflare error structures from domain services.
-4. **Canonical Resource IDs**: Always use prefixed UUIDv7 identifiers from `internal/platform/id` (`app_...`, `op_...`, `req_...`). Never create ad-hoc ID generators.
+## Current repository ownership
 
----
+```text
+apps/platform       REST + MCP + Better Auth + GitHub + Sandbox + preview
+apps/dispatch       production hostname → Workers for Platforms routing
+packages/db         PostgreSQL / Drizzle schema and migrations
+packages/protocol   shared public-ID and production naming primitives
+templates/starter   canonical customer application template
+infra               OpenTofu long-lived platform infrastructure
+docs                active architecture and operational docs
+tasks               scoped unfinished work queue
+dicussions          historical/design context; non-authoritative
+```
 
-## 3. Testing Requirements
+## Documentation drift is a correctness issue
 
-- **Real PostgreSQL 18**: Persistence and API integration tests must use Testcontainers for Go. Never mock the database or substitute SQLite in control-plane tests.
-- **Fast Snapshot & Template Database Cloning**: Integration suites boot a single container, apply Goose migrations to `vibeeasy_template`, and fast-clone per test with `CREATE DATABASE ... TEMPLATE vibeeasy_template`.
-- **Drain Protocol**: Tests must invoke `app.Drain()` to stop HTTP listeners, cancel worker contexts, and join background goroutines before database teardown.
-- **Realistic Critical-Path Tests**: We favor realistic end-to-end integration tests over duplicated unit tests mocking every intermediate layer.
+Before editing, classify documentation impact using [`docs/README.md`](docs/README.md).
 
----
+If a code/config change invalidates an active document, update that document in the **same change**. Do not leave "update docs later" cleanup.
 
-## 4. Verification Checklist Before Opening a PR
+Completion reports should explicitly say either:
 
-Ensure all local checks pass:
+```text
+Docs impact: updated docs/architecture.md because preview routing changed.
+```
+
+or:
+
+```text
+Docs impact: none — internal refactor only; no architecture, setup, infrastructure ownership, public contract, or starter convention changed.
+```
+
+`corepack pnpm docs:check` verifies required active docs and local Markdown links. It cannot detect all semantic drift, so the ownership map and completion report remain required.
+
+## Testing and verification
+
+Use the pinned toolchain:
 
 ```bash
-# 1. Format code
-go fmt ./...
-
-# 2. Run full test suite (unit, integration, acceptance)
-make test
-
-# 3. Verify resiliency of tests
-go test -count=5 -timeout 120s ./tests/acceptance/...
-
-# 4. Approximates CI checks
-make check
+corepack pnpm install --frozen-lockfile
+corepack pnpm db:migrate
+corepack pnpm check
+corepack pnpm --filter vibeeasy-starter build
 ```
+
+Use a real isolated PostgreSQL database for integration tests through `VIBEEASY_TEST_DATABASE_URL` when database semantics matter.
+
+When changing infrastructure, also run non-mutating OpenTofu formatting/validation. Ordinary CI and tests must never run `tofu apply`.
+
+When changing Cloudflare provider/Sandbox behavior, distinguish local/unit evidence from real cloud acceptance. A successful bundle or dry-run is not a deployed-cloud success.
+
+## Pull request / task completion checklist
+
+- Read `AGENTS.md` and the relevant active docs.
+- Preserved unrelated work.
+- Reused the authoritative implementation path.
+- Added or updated tests for changed behavior.
+- Ran narrow checks first, then `corepack pnpm check`.
+- Updated active docs in the same change when required.
+- Reported exactly what passed, failed, or was skipped.
+- Did not weaken tests or replace real provider paths with mocks merely to claim success.
