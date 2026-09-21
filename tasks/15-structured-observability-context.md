@@ -1,6 +1,6 @@
 # Task 15 — Structured Observability Context
 
-**Priority: P1 — pre-beta release blocker**
+**Priority: P1 — implement now, before the normal product queue**
 
 ## Goal
 
@@ -23,7 +23,36 @@ Retries may create a new `request_id`/`trace_id` while preserving the same `oper
 
 ## Structured logging
 
-Add one platform logger/observability helper. Emitted telemetry should be structured objects, not interpolated human strings.
+Add one thin platform logger/observability helper. Emitted telemetry must be structured objects, not interpolated human strings.
+
+For the Cloudflare Worker platform, do **not** add Pino or another Node-oriented logging framework by default. The logger should write structured objects through the runtime console methods (`console.log`, `console.warn`, `console.error`) so Cloudflare Workers Logs can ingest/index them directly.
+
+The logger abstraction exists to centralize the VibeEasy contract, not to introduce a logging transport framework. It should own:
+
+```text
+field naming
+correlation context
+release/environment/service context
+safe error serialization
+redaction/allowlisting
+log-level mapping
+```
+
+Conceptually:
+
+```ts
+logger.info("workspace.ready", {
+  appId,
+  operationId,
+  durationMs,
+});
+```
+
+should emit one structured object with canonical telemetry field names.
+
+Do not scatter raw `console.*` calls through platform business code after the logger exists. Direct console output should be limited to the observability implementation/bootstrap or an explicitly justified exceptional path.
+
+Pino may be reconsidered later for a concrete Node service where its transports/serializers provide real value. Do not add it merely for API familiarity or hypothetical portability.
 
 Use one naming convention for emitted fields, preferably snake_case.
 
@@ -146,6 +175,8 @@ Instrument enough of the existing/queued critical paths to establish the pattern
 
 Do not block this task on future feature implementations; add the reusable instrumentation and cover current paths.
 
+Future product tasks must use this logger/context instead of inventing local logging/error conventions.
+
 ## Tests
 
 Add focused tests proving:
@@ -153,6 +184,7 @@ Add focused tests proving:
 - correlation context propagates through nested service calls
 - retry/continuation can preserve `operation_id` while using a new request/trace attempt
 - emitted fields use the canonical names
+- the logger emits structured objects through the Worker runtime console path without requiring Pino
 - sensitive fields are redacted/not emitted
 - raw source/stdout/stderr are not accidentally included by generic logging helpers
 - one propagated error is not captured repeatedly by nested layers
@@ -174,6 +206,7 @@ corepack pnpm check
 
 ## Non-goals
 
+- No Pino or alternative logging framework without a demonstrated runtime requirement.
 - No Sentry project configuration.
 - No OTLP exporter configuration.
 - No analytics/funnel tracking.
