@@ -1,127 +1,36 @@
-# VibeEasy Platform Architecture
+# VibeEasy architecture
 
-This document describes the architecture of VibeEasy, its control-plane and data-plane separation, event-driven async model, and core design principles.
-
----
-
-## 1. Product Thesis & Architectural Model
-
-VibeEasy is a **remote application development runtime for AI agents**.
-
-Any coding agent with Internet access can attach to a VibeEasy app, obtain an isolated development environment, edit code, install packages, run commands, execute tests, inspect errors, launch the application, and show the human a live Sandbox. When the application is ready, VibeEasy turns that workspace into an immutable commit on `main` and deploys it to Production.
-
-### Persistent Product Concept
+## Runtime boundaries
 
 ```text
-App
-│
-├── Managed Git Repository (GitHub)
-│    ├── main              (production-approved source)
-│    └── vibeeasy/dev      (development branch)
-│
-├── Sandbox (Cloudflare Sandbox)
-│    ├── mutable working tree (/workspace/app)
-│    ├── shell
-│    ├── filesystem
-│    ├── processes
-│    ├── package manager (pnpm)
-│    ├── tests & typechecker
-│    └── live Vite HMR dev server & preview
-│
-└── Production (Cloudflare Workers for Platforms)
-     └── immutable deployment from exact commit SHA
+agent / future console
+        │
+        ▼
+apps/platform (Hono REST + MCP + Better Auth)
+        ├── packages/db → Hyperdrive → PostgreSQL
+        ├── GitHub App → private managed source repositories
+        ├── getSandbox() → Sandbox Durable Object → isolated container
+        └── future deployment workflow → Workers for Platforms
+
+production request → apps/dispatch → dispatch namespace → app user Worker
 ```
 
-### Core Invariants
+The platform Worker owns the control plane. REST and MCP adapters call the same application services. Authorization is checked before provider or Sandbox access. Durable state lives in PostgreSQL. A request ID follows each public HTTP request. Public resource IDs use UUIDv7 with type prefixes from `packages/protocol`.
 
-1. **GitHub is the sole durable source of truth** for application source code.
-2. **Every App has exactly two runtime concepts**:
-   - **Sandbox** (`vibeeasy/dev`): A mutable Git checkout running inside Cloudflare Sandbox.
-   - **Production** (`main`): An immutable deployment materialized from an exact commit SHA on `main`.
-3. **The Sandbox is logically persistent but physically disposable**:
-   - If physical compute dies or sleeps, VibeEasy wakes it, runs `git clone/fetch` for `vibeeasy/dev`, runs `pnpm install`, and resumes the dev server.
-4. **Agent Workflow is Native Software Engineering**:
-   - The agent reads and writes files directly in `/workspace/app`, runs shell commands (`pnpm add`, `pnpm test`, `pnpm lint`), and verifies outcomes against live preview.
-   - `workspace.checkpoint(message)` commits and pushes changes to `vibeeasy/dev`.
-   - `production.deploy` merges `vibeeasy/dev` into `main` and triggers an immutable build and deployment from that exact commit SHA.
+## Source and execution
 
----
+A managed private GitHub repository is the only durable source of an app. Its name is `vibeeasy/app-<full app UUID>`. `vibeeasy/dev` backs the mutable Sandbox checkout at `/workspace/app`; `main` backs immutable production builds. `workspace.checkpoint` will commit and push development changes. `production.deploy` will merge to `main` and deploy an exact commit SHA. The physical Sandbox may be recreated from GitHub; uncheckpointed edits are ephemeral.
 
-## 2. High-Level Architecture
+The platform Worker uses Cloudflare's Sandbox SDK directly. Workspace hydration, pnpm dependency installation, process control, file operations, preview proxying, and GitHub outbound policy live under `apps/platform/src/sandbox`. Customer code executes only inside the Sandbox container. The outbound handler restricts Git requests to the assigned repository and injects a repository-scoped GitHub App token. Signed, expiring tokens protect live previews.
 
-```text
-                       ANY AI AGENT
-              Claude / Codex / OpenCode / ...
-                           │
-                      MCP / HTTP
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────┐
-│                 VIBEEASY CONTROL PLANE              │
-│                                                     │
-│   App                                               │
-│    │                                                │
-│    ├── Managed SourceRepository (GitHub)            │
-│    │       ├── main                                 │
-│    │       └── vibeeasy/dev                         │
-│    │                                                │
-│    ├── Development Sandbox                          │
-│    │       └── /workspace/app                       │
-│    │                                                │
-│    ├── resources / secrets                          │
-│    │                                                │
-│    └── Production environment                       │
-│                                                     │
-│ PostgreSQL 18 · Operations · Outbox · Auth · Audit  │
-└───────────────┬───────────────────┬─────────────────┘
-                │                   │
-       Development compute      Production
-                │                   │
-                ▼                   ▼
-      Cloudflare Sandbox     Workers for Platforms
-                │                   │
-         /workspace/app          D1 / R2 / etc.
-                │
-       ┌────────┴────────┐
-       │                 │
-    agent             human
- filesystem           preview
- shell/tests            URL
- processes/HMR
-```
+## Production routing
 
----
+`apps/dispatch` has only a dispatch namespace binding and apps-domain setting. `packages/protocol` maps `app_<canonical Crockford ID>.<apps domain>` to the exact script name `app-<canonical Crockford ID>`. The future deployment workflow must use that same helper. The dispatch Worker forwards the original request to the selected user Worker and has no database, GitHub, auth, or Sandbox binding.
 
-## 3. Core Subsystems
+## Infrastructure ownership
 
-Each business capability is self-contained in `internal/<domain>`:
-- `apps`: Manages workspaces, applications, environments (`sandbox`, `production`), and authorization.
-- `repositories`: Manages Git repository linkages, installation tokens, and branch merges (`vibeeasy/dev` -> `main`).
-- `sandbox`: Orchestrates the development container runtime (`Ensure`, `Exec`, `ReadFile`, `WriteFile`, `Search`, `Processes`, `Logs`, `PreviewURL`, `Checkpoint`).
-- `deployments`: Coordinates the production deployment workflow, verifying build output, executing automated HTTP GET health probes against the deployed worker, and tracking release history.
-- `artifacts`: Manages content-addressed production bundles (`art_`) uploaded to Cloudflare Workers for Platforms.
-- `operations`: Manages durable operation records, step checkpoints, heartbeat tracking, and lease fencing (`op_`).
-- `audit`: Records security-sensitive mutation logs.
+OpenTofu owns long-lived Neon, Hyperdrive, and dispatch namespace resources. Worker code deploys with Wrangler/CI. Application services and workflows use provider APIs for app-specific repositories, Sandboxes, production Workers, and future D1/R2 resources. See [platform infrastructure](platform-infrastructure.md).
 
-### Reliable Asynchronous Delivery: Transactional Outbox
-To prevent dual-write inconsistencies between the control-plane database and message queues:
-1. Mutations write business state and an `outbox_events` row within the same PostgreSQL transaction.
-2. The `Publisher` background loop reads pending outbox events and dispatches them to the configured queue (AWS SQS in production, PostgreSQL-backed `DevQueue` locally).
-3. The queue consumer claims events and dispatches them to registered workflow handlers.
+## Current implementation limits
 
-### Durable Operations & Lease Fencing
-Long-running background tasks (such as production deployments) are represented as durable operations in PostgreSQL:
-- Workers must acquire a leased lock with a monotonic `lease_generation` fencing token before executing a workflow.
-- Workers periodically heartbeat to extend their lease.
-- If a worker crashes or stalls, the lease expires and another worker claims it.
-- Stale workers that wake up after losing their lease are immediately fenced out (`ErrFencedOut`).
-
----
-
-## 4. Prohibitions & Architectural Discipline
-
-To prevent architectural drift:
-- Do NOT introduce custom source manifests, content blobs, or VibeEasy-owned filesystem revisions.
-- Do NOT introduce separate Preview resources or `prv_` identities; an application has a single unified Sandbox.
-- Do NOT introduce revision-to-preview tarball synchronization.
-- Do NOT bypass Git as the source of truth for production code.
+App create/get/list, Sandbox state/ensure, signed preview routing, initial MCP tools, and production dispatch routing exist. Better Auth OAuth discovery and unauthenticated MCP challenges pass local PostgreSQL tests. CIMD remains fail-closed pending a safe Workers metadata transport. Sandbox mutations beyond app creation still need durable idempotency and complete MCP exposure. The real cloud development loop, deployment workflow, production fixture, and human dashboard remain outstanding. See [progress](rebuild-progress.md) for checks and next actions.

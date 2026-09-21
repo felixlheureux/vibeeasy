@@ -1,0 +1,19 @@
+{
+  "name": "@vibeeasy/dispatch",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "config:local": "node scripts/wrangler-config.mjs local",
+    "config:deploy": "node scripts/wrangler-config.mjs deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@vibeeasy/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vitest": "^4.1.11",
+    "wrangler": "^4.134.0"
+  }
+}

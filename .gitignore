@@ -21,6 +21,7 @@ coverage.html
 !.env.example
 .env.local
 .env.*.local
+.dev.vars*
 *.pem
 
 # IDE and OS
@@ -38,3 +39,14 @@ coverage.html
 .data/
 .wrangler/
 .pnpm-store/
+apps/platform/wrangler.generated.jsonc
+apps/dispatch/wrangler.generated.jsonc
+
+# OpenTofu state, provider downloads, local variables and plans
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log

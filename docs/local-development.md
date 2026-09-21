@@ -1,88 +1,28 @@
-# Local Development & Toolchain Guide
+# Local development
 
-This document covers running, testing, and developing VibeEasy locally.
+## Prerequisites
 
----
-
-## 1. Local Architecture
-
-Local development is designed to be self-contained:
-- **No cloud credentials required**: Local development does not require active AWS or Cloudflare accounts.
-- **Real PostgreSQL 18**: Runs locally via Docker or Testcontainers.
-- **Durable Dev Queue**: Simulates message queue delivery using PostgreSQL `dev_queue_messages` with `FOR UPDATE SKIP LOCKED`.
-- **In-Memory Cloudflare Provider**: Simulates Workers for Platforms, D1 database provisioning, migration ledgers, and log indexing deterministically.
-
----
-
-## 2. Interactive Development (`./dev.sh`)
-
-The recommended way to develop locally is `./dev.sh`:
+Install Node.js 22+, Corepack, Docker, and OpenTofu for infrastructure validation. This workspace uses pnpm 10.17.1. Run commands from the repository root.
 
 ```bash
-./dev.sh
+corepack pnpm install --frozen-lockfile
+docker compose -f docker/docker-compose.yml up -d postgres
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy_dev corepack pnpm db:migrate
+VIBEEASY_TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy_dev corepack pnpm check
 ```
 
-### What `dev.sh` Does:
-1. Validates prerequisites (Go 1.27+, Docker, Node.js).
-2. Starts the PostgreSQL 18 Alpine Docker container (`docker/docker-compose.yml`).
-3. Executes official Goose migrations to bring the database schema up to date.
-4. Seeds baseline development data (Dev Workspace, Dev Admin, TestBoard app).
-5. Concurrently launches the HTTP API server (`cmd/api`) and background Worker engine (`cmd/worker`).
-6. Provides an interactive terminal with real-time log multiplexing.
+`pnpm check` runs TypeScript typechecks, Vitest tests, and Biome. PostgreSQL integration tests run only when `VIBEEASY_TEST_DATABASE_URL` is set. Use an isolated database for tests that may create and clean rows. Build the starter separately with `corepack pnpm --filter vibeeasy-starter build`.
 
-### Interactive Controls:
-| Key | Action |
-|---|---|
-| `1` | Toggle API server logs |
-| `2` | Toggle Worker engine logs |
-| `a` | Show all logs |
-| `c` | Clear log screen |
-| `r` | Restart all Go processes |
-| `q` | Gracefully terminate all processes |
+## Platform Worker
 
----
+Create ignored `apps/platform/.dev.vars` with `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `SANDBOX_ACCESS_SECRET`, `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY_PKCS8`, `GITHUB_ORGANIZATION`, and `GITHUB_STARTER_TEMPLATE`. Set `BETTER_AUTH_URL` to the local Worker origin such as `http://localhost:8787`. Use a private PKCS8 PEM for the GitHub App key.
 
-## 3. Database Management & Migrations
+Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` in the shell to the local PostgreSQL URL. Then run `corepack pnpm dev:api`. The command generates ignored `apps/platform/wrangler.generated.jsonc` with a local placeholder Hyperdrive ID. Deployment config generation refuses a placeholder and requires `VIBEEASY_HYPERDRIVE_ID` from OpenTofu output.
 
-PostgreSQL is managed using Goose v3:
+## Dispatch Worker
 
-```bash
-# Start/stop database container
-make db-start
-make db-stop
+`corepack pnpm --filter @vibeeasy/dispatch config:local` generates an ignored local Wrangler config. Production config requires `VIBEEASY_DISPATCH_NAMESPACE` and `VIBEEASY_APPS_DOMAIN`, then `corepack pnpm --filter @vibeeasy/dispatch config:deploy`. The namespace must already exist and come from OpenTofu state.
 
-# Apply pending schema migrations
-make migrate
+## Cloud acceptance
 
-# Create a new SQL migration
-make migration NAME=add_feature_table
-
-# Safe development reset (drops and re-seeds development database)
-make db-reset
-```
-
-`make db-reset` enforces a strict guard requiring `ENVIRONMENT=development` to prevent accidental execution against production databases.
-
----
-
-## 4. Integration Testing with Testcontainers
-
-Integration tests execute against real PostgreSQL 18 instances spawned via Testcontainers for Go:
-
-```bash
-# Run integration tests
-go test -v ./tests/integration/...
-
-# Run customer acceptance scenarios
-go test -v ./tests/acceptance/...
-```
-
-### Template Database Lifecycle
-To achieve sub-second test execution without restarting containers between tests:
-1. Testcontainers boots a single `postgres:18-alpine` container per package suite.
-2. Goose applies all schema migrations to a baseline database named `vibeeasy_template`.
-3. Each test creates an isolated, clean database via:
-   ```sql
-   CREATE DATABASE test_<uuid> TEMPLATE vibeeasy_template;
-   ```
-4. On test completion, `app.Drain()` stops HTTP listeners, terminates background worker loops, and drops the test database.
+Local tests and Wrangler dry-runs verify code and bindings but do not exercise provider behavior. Cloud acceptance requires a configured Neon/Hyperdrive environment, GitHub App, private starter template, Cloudflare account, Sandbox container deployment, and a fixture app/repository. Record commands and results in [rebuild progress](rebuild-progress.md). Do not delete or repurpose an existing provider resource merely to run a test.

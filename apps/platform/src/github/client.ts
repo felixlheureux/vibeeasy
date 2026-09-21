@@ -1,0 +1,283 @@
+import { createAppAuth } from "@octokit/auth-app";
+import { Octokit } from "@octokit/core";
+import { retry } from "@octokit/plugin-retry";
+import { throttling } from "@octokit/plugin-throttling";
+
+export interface GitHubConfig {
+  GITHUB_APP_ID: string;
+  GITHUB_APP_INSTALLATION_ID: string;
+  GITHUB_APP_PRIVATE_KEY_PKCS8: string;
+  GITHUB_ORGANIZATION: string;
+  GITHUB_STARTER_TEMPLATE: string;
+}
+
+export interface ManagedRepository {
+  id: number;
+  fullName: string;
+  mainSha: string;
+  developmentSha: string;
+}
+
+interface GitHubRepositoryResponse {
+  id: number;
+  full_name: string;
+  private: boolean;
+  is_template: boolean;
+}
+
+interface GitHubRefResponse {
+  object: { sha: string };
+}
+
+type Requester = {
+  request: (
+    route: string,
+    parameters: Record<string, unknown>,
+  ) => Promise<{ data: unknown }>;
+};
+
+const ManagedOctokit = Octokit.plugin(throttling, retry);
+const SHA = /^[0-9a-f]{40}$/;
+
+function positiveInteger(value: string, name: string): number {
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0)
+    throw new Error(`${name} must be a positive safe integer`);
+  return parsed;
+}
+
+function repositoryParts(fullName: string): { owner: string; repo: string } {
+  const match = /^([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)$/.exec(fullName);
+  if (!match?.[1] || !match[2])
+    throw new Error("Invalid GitHub repository name");
+  return { owner: match[1], repo: match[2] };
+}
+
+function isNotFound(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    error.status === 404
+  );
+}
+
+function validSha(value: string): string {
+  if (!SHA.test(value))
+    throw new Error("GitHub returned an invalid commit SHA");
+  return value;
+}
+
+export class GitHubClient {
+  constructor(
+    private readonly request: Requester,
+    private readonly config: GitHubConfig,
+    private readonly appAuth: ReturnType<typeof createAppAuth>,
+  ) {}
+
+  private async getRepository(
+    fullName: string,
+  ): Promise<GitHubRepositoryResponse | null> {
+    try {
+      const response = await this.request.request(
+        "GET /repos/{owner}/{repo}",
+        repositoryParts(fullName),
+      );
+      return response.data as GitHubRepositoryResponse;
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
+  }
+
+  private async getRef(
+    fullName: string,
+    branch: string,
+  ): Promise<string | null> {
+    try {
+      const response = await this.request.request(
+        "GET /repos/{owner}/{repo}/git/ref/{ref}",
+        {
+          ...repositoryParts(fullName),
+          ref: `heads/${branch}`,
+        },
+      );
+      return validSha((response.data as GitHubRefResponse).object.sha);
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
+  }
+
+  private async createRef(
+    fullName: string,
+    branch: string,
+    sha: string,
+  ): Promise<void> {
+    try {
+      await this.request.request("POST /repos/{owner}/{repo}/git/refs", {
+        ...repositoryParts(fullName),
+        ref: `refs/heads/${branch}`,
+        sha: validSha(sha),
+      });
+    } catch (error) {
+      // Another idempotent request may have created the ref. Never reset it.
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "status" in error &&
+        error.status === 422
+      ) {
+        if (await this.getRef(fullName, branch)) return;
+      }
+      throw error;
+    }
+  }
+
+  private async waitForMain(fullName: string): Promise<string> {
+    for (const delay of [0, 250, 500, 1000, 2000]) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      const sha = await this.getRef(fullName, "main");
+      if (sha) return sha;
+    }
+    throw new Error("Generated GitHub repository has no ready main branch");
+  }
+
+  async ensureRepository(
+    appId: string,
+    appName: string,
+  ): Promise<ManagedRepository> {
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+        appId,
+      )
+    ) {
+      throw new Error("App ID must be a full UUID");
+    }
+    const name = `app-${appId}`;
+    const fullName = `${this.config.GITHUB_ORGANIZATION}/${name}`;
+    let repository = await this.getRepository(fullName);
+    if (!repository) {
+      const template = await this.getRepository(
+        this.config.GITHUB_STARTER_TEMPLATE,
+      );
+      if (!template?.is_template || !template.private) {
+        throw new Error(
+          "GitHub starter must exist as a private template repository",
+        );
+      }
+      const response = await this.request.request(
+        "POST /repos/{template_owner}/{template_repo}/generate",
+        {
+          template_owner: repositoryParts(this.config.GITHUB_STARTER_TEMPLATE)
+            .owner,
+          template_repo: repositoryParts(this.config.GITHUB_STARTER_TEMPLATE)
+            .repo,
+          owner: this.config.GITHUB_ORGANIZATION,
+          name,
+          description: `VibeEasy source storage for ${appName}`,
+          private: true,
+          include_all_branches: false,
+        },
+      );
+      repository = response.data as GitHubRepositoryResponse;
+    }
+    if (
+      !repository.private ||
+      repository.full_name !== fullName ||
+      !Number.isSafeInteger(repository.id)
+    ) {
+      throw new Error(
+        "Managed GitHub repository is not private or has an invalid identity",
+      );
+    }
+    const mainSha = await this.waitForMain(fullName);
+    let developmentSha = await this.getRef(fullName, "vibeeasy/dev");
+    if (!developmentSha) {
+      await this.createRef(fullName, "vibeeasy/dev", mainSha);
+      developmentSha = await this.getRef(fullName, "vibeeasy/dev");
+    }
+    if (!developmentSha)
+      throw new Error("GitHub development branch was not created");
+    return { id: repository.id, fullName, mainSha, developmentSha };
+  }
+
+  async getScopedInstallationToken(repositoryId: number): Promise<string> {
+    if (!Number.isSafeInteger(repositoryId) || repositoryId <= 0)
+      throw new Error("Repository ID is invalid");
+    const result = await this.appAuth({
+      type: "installation",
+      installationId: positiveInteger(
+        this.config.GITHUB_APP_INSTALLATION_ID,
+        "GITHUB_APP_INSTALLATION_ID",
+      ),
+      repositoryIds: [repositoryId],
+      permissions: { contents: "write" },
+    });
+    if (!result.token)
+      throw new Error("GitHub returned an empty installation token");
+    return result.token;
+  }
+
+  async getScopedInstallationTokenForRepository(
+    fullName: string,
+  ): Promise<string> {
+    const { owner } = repositoryParts(fullName);
+    if (owner !== this.config.GITHUB_ORGANIZATION)
+      throw new Error("Repository is outside the managed organization");
+    const repository = await this.getRepository(fullName);
+    if (!repository?.private || repository.full_name !== fullName)
+      throw new Error("Managed repository is missing or invalid");
+    return this.getScopedInstallationToken(repository.id);
+  }
+
+  async mergeDevelopmentToMain(fullName: string): Promise<string> {
+    await this.request.request("POST /repos/{owner}/{repo}/merges", {
+      ...repositoryParts(fullName),
+      base: "main",
+      head: "vibeeasy/dev",
+    });
+    const sha = await this.getRef(fullName, "main");
+    if (!sha) throw new Error("GitHub main branch missing after merge");
+    return sha;
+  }
+}
+
+export function createGitHubClient(config: GitHubConfig): GitHubClient {
+  const appId = positiveInteger(config.GITHUB_APP_ID, "GITHUB_APP_ID");
+  positiveInteger(
+    config.GITHUB_APP_INSTALLATION_ID,
+    "GITHUB_APP_INSTALLATION_ID",
+  );
+  repositoryParts(config.GITHUB_STARTER_TEMPLATE);
+  if (!/^[A-Za-z0-9-]+$/.test(config.GITHUB_ORGANIZATION))
+    throw new Error("GITHUB_ORGANIZATION is invalid");
+  if (
+    !config.GITHUB_APP_PRIVATE_KEY_PKCS8.includes("-----BEGIN PRIVATE KEY-----")
+  ) {
+    throw new Error("GITHUB_APP_PRIVATE_KEY_PKCS8 is missing or invalid");
+  }
+  const privateKey = config.GITHUB_APP_PRIVATE_KEY_PKCS8.replaceAll(
+    "\\n",
+    "\n",
+  );
+  const appAuth = createAppAuth({ appId, privateKey });
+  const client = new ManagedOctokit({
+    authStrategy: createAppAuth,
+    auth: {
+      appId,
+      privateKey,
+      installationId: positiveInteger(
+        config.GITHUB_APP_INSTALLATION_ID,
+        "GITHUB_APP_INSTALLATION_ID",
+      ),
+    },
+    throttle: {
+      onRateLimit: (_retryAfter, _options, _octokit, retryCount) =>
+        retryCount < 1,
+      onSecondaryRateLimit: () => false,
+    },
+    retry: { doNotRetry: [400, 401, 403, 404, 409, 422] },
+  });
+  return new GitHubClient(client, config, appAuth);
+}

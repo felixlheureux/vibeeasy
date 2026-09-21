@@ -1,0 +1,16 @@
+import type { Sandbox } from "@cloudflare/sandbox";
+import type { HyperdriveBinding } from "@vibeeasy/db";
+
+export interface Env {
+  HYPERDRIVE: HyperdriveBinding;
+  Sandbox: DurableObjectNamespace<Sandbox<any>>;
+  BETTER_AUTH_SECRET: string;
+  BETTER_AUTH_URL: string;
+  GITHUB_APP_ID: string;
+  GITHUB_APP_INSTALLATION_ID: string;
+  GITHUB_APP_PRIVATE_KEY_PKCS8: string;
+  GITHUB_ORGANIZATION: string;
+  GITHUB_STARTER_TEMPLATE: string;
+  SANDBOX_SLEEP_AFTER?: string;
+  SANDBOX_ACCESS_SECRET: string;
+}

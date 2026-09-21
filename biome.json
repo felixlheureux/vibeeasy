@@ -1,0 +1,30 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.5.14/schema.json",
+  "files": {
+    "includes": [
+      "packages/db/src/**",
+      "packages/db/drizzle.config.ts",
+      "packages/db/package.json",
+      "packages/db/tsconfig.json",
+      "packages/protocol/**",
+      "apps/platform/src/**",
+      "apps/platform/test/**",
+      "apps/platform/scripts/**",
+      "apps/platform/auth-schema.config.ts",
+      "apps/platform/package.json",
+      "apps/platform/tsconfig.json",
+      "apps/platform/wrangler.jsonc",
+      "apps/dispatch/src/**",
+      "apps/dispatch/test/**",
+      "apps/dispatch/scripts/**",
+      "apps/dispatch/package.json",
+      "apps/dispatch/tsconfig.json",
+      "apps/dispatch/wrangler.jsonc",
+      "scripts/sync-starter.ts"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2
+  }
+}

@@ -1,0 +1,9 @@
+# Platform infrastructure ownership
+
+OpenTofu owns long-lived VibeEasy infrastructure: the control-plane Neon project, its Cloudflare Hyperdrive connection, and the Workers for Platforms dispatch namespace. VibeEasy runtime operations use provider APIs and SDKs for app repositories, Sandboxes, User Workers, and future customer D1/R2/KV resources. Runtime code must never invoke `tofu apply`.
+
+Worker code and Workflow implementations deploy through pnpm/Wrangler and CI. OpenTofu provisions only their long-lived dependencies. Add DNS, R2 buckets, or Workflow registration to IaC when the corresponding runtime feature actually needs them.
+
+The initial modules and environment roots are under [`infra/`](../infra/README.md). Provider versions are pinned. The Neon provider is community-maintained, so review its changes before upgrading. The Hyperdrive origin password and Neon project credentials enter OpenTofu state even when variables and outputs are marked sensitive. Configure an encrypted remote backend with separate state per environment before any `apply`; never commit state, plans, variable values, or backend credentials.
+
+The infrastructure stack has not been applied. Existing Neon or Cloudflare resources must be imported into the matching environment state before an apply to avoid duplicate long-lived resources.
