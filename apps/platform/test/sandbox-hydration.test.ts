@@ -10,6 +10,7 @@ vi.mock("@cloudflare/sandbox", () => ({
 import type { AppsService } from "../src/apps/service.js";
 import type { Env } from "../src/env.js";
 import type { VibeEasyError } from "../src/errors.js";
+import { requestTelemetry, type Telemetry } from "../src/observability.js";
 import type { SandboxInstance } from "../src/sandbox/runtime.js";
 import { SandboxService } from "../src/sandbox/service.js";
 import type { WorkspaceManager } from "../src/sandbox/workspace.js";
@@ -22,6 +23,7 @@ const testFullName = `vibeeasy/app-${testAppId}`;
 function createTestServices(options?: {
   repositoryRow?: object | null;
   commandTimedOut?: boolean;
+  telemetry?: Telemetry;
 }) {
   const actor = { userId: "test-user" };
   const mockDb = {
@@ -111,6 +113,7 @@ function createTestServices(options?: {
     { SANDBOX_ACCESS_SECRET: "test-secret" } as Env,
     sandboxForApp,
     workspace,
+    options?.telemetry,
   );
 
   return {
@@ -181,6 +184,35 @@ describe("sandbox hydration semantics", () => {
     await service.checkpoint(actor, appPublicId, "test checkpoint");
     expect(workspace.hydrate).toHaveBeenCalledTimes(1);
     expect(workspace.checkpoint).toHaveBeenCalledTimes(1);
+  });
+
+  it("emits correlated workspace spans and checkpoint events without customer output", async () => {
+    const sink = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const telemetry = requestTelemetry(
+      undefined,
+      "req_test",
+      "operation-test",
+      sink,
+    );
+    const { service, actor, appPublicId } = createTestServices({ telemetry });
+    await service.ensure(actor, appPublicId, "https://platform.example");
+    await service.checkpoint(actor, appPublicId, "private source description");
+    expect(sink.log.mock.calls.map(([entry]) => entry.event)).toEqual([
+      "workspace.ensure",
+      "workspace.ready",
+      "workspace.checkpoint",
+      "checkpoint.completed",
+    ]);
+    expect(sink.log.mock.calls[0]?.[0]).toMatchObject({
+      request_id: "req_test",
+      operation_id: "operation-test",
+      app_id: appPublicId,
+      workspace_id: "wsp_test",
+      outcome: "succeeded",
+    });
+    expect(JSON.stringify(sink.log.mock.calls)).not.toContain(
+      "private source description",
+    );
   });
 
   it("ensure() does NOT call hydrate separately (ensure does its own hydration)", async () => {
