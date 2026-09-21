@@ -19,7 +19,18 @@ For every task:
 
 If a task contradicts current `AGENTS.md`, active docs, or code that has clearly moved forward, stop treating the task text as authoritative. Reconcile the intended outcome instead of reintroducing old architecture.
 
-## Order
+## P1 — Pre-beta observability blockers
+
+Complete these before continuing the normal execution queue. They establish the error/telemetry contract that later Sandbox, REST, MCP, deployment, maintenance, SDK, and control-panel work should reuse rather than retrofitting observability afterward.
+
+1. [`14-canonical-error-contract.md`](14-canonical-error-contract.md)
+2. [`15-structured-observability-context.md`](15-structured-observability-context.md)
+3. [`16-sentry-and-otel-export.md`](16-sentry-and-otel-export.md)
+4. [`17-pre-beta-observability-validation.md`](17-pre-beta-observability-validation.md)
+
+## Normal execution queue
+
+After the P1 block above is complete, continue with the existing queue in this order unless a human explicitly reprioritizes it:
 
 1. [`01-restore-green-ci.md`](01-restore-green-ci.md)
 2. [`02-finish-preview-origin.md`](02-finish-preview-origin.md)
