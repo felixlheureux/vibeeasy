@@ -15,7 +15,7 @@ apps/platform (Hono REST + MCP + Better Auth)
 production request → apps/dispatch → dispatch namespace → app user Worker
 ```
 
-The platform Worker owns the control plane. REST and MCP adapters call the same application services. Authorization is checked before provider or Sandbox access. Durable VibeEasy state lives in PostgreSQL. A request ID follows each public HTTP request. Public resource IDs use UUIDv7 with type prefixes from `packages/protocol`.
+The platform Worker owns the control plane. REST and MCP adapters call the same application services. Authorization is checked before provider or Sandbox access. Durable VibeEasy state lives in PostgreSQL. A request ID follows each public HTTP request. Public resource IDs use UUIDv7 with type prefixes and canonical Crockford encoding from `packages/protocol`; alternate character encodings are rejected at the shared parser.
 
 ## Observability and correlation
 

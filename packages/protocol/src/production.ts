@@ -1,10 +1,8 @@
-import { encodeId, parseId } from "./ids.js";
+import { parseId } from "./ids.js";
 
 /** Canonical user Worker script name shared by deployment and dispatch. */
 export function productionScriptName(appPublicId: string): string {
-  const uuid = parseId("app", appPublicId);
-  if (`app_${encodeId(uuid)}` !== appPublicId)
-    throw new Error("App ID must use canonical encoding");
+  parseId("app", appPublicId);
   return `app-${appPublicId.slice(4)}`;
 }
 

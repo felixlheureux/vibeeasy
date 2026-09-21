@@ -65,5 +65,7 @@ export function parseId(type: ResourceType, value: string): string {
   const uuid = decodeId(value.slice(prefix[type].length));
   if (uuid.charAt(14) !== "7" || !/[89ab]/.test(uuid.charAt(19)))
     throw new Error("Resource ID is not UUIDv7");
+  if (`${prefix[type]}${encodeId(uuid)}` !== value)
+    throw new Error("Resource ID must use canonical encoding");
   return uuid;
 }
