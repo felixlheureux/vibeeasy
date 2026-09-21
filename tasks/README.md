@@ -45,7 +45,7 @@ Completed: [`05-canonical-public-ids.md`](05-canonical-public-ids.md).
 
 Completed: [`19-testcontainers-postgres-integration-tests.md`](19-testcontainers-postgres-integration-tests.md).
 
-1. [`06-app-coordinator-durable-object.md`](06-app-coordinator-durable-object.md)
+Completed: [`06-app-coordinator-durable-object.md`](06-app-coordinator-durable-object.md).
 2. [`07-integrate-sandbox-serialization.md`](07-integrate-sandbox-serialization.md)
 3. [`08-rest-headless-ide-surface.md`](08-rest-headless-ide-surface.md)
 4. [`09-mcp-headless-ide-surface.md`](09-mcp-headless-ide-surface.md)

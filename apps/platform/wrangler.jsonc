@@ -16,7 +16,13 @@
     "SANDBOX_HOSTNAME": "sandbox.vibeeasy.dev"
   },
   "durable_objects": {
-    "bindings": [{ "name": "Sandbox", "class_name": "Sandbox" }]
+    "bindings": [
+      { "name": "Sandbox", "class_name": "Sandbox" },
+      { "name": "APP_COORDINATOR", "class_name": "AppCoordinator" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sandbox"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Sandbox"] },
+    { "tag": "v2", "new_sqlite_classes": ["AppCoordinator"] }
+  ]
 }

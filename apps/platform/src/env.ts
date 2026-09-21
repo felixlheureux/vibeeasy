@@ -1,11 +1,13 @@
 import type { Sandbox } from "@cloudflare/sandbox";
 import type { HyperdriveBinding } from "@vibeeasy/db";
+import type { AppCoordinator } from "./sandbox/coordinator.js";
 
 export interface Env {
   VIBEEASY_ENVIRONMENT?: string;
   VIBEEASY_RELEASE?: string;
   HYPERDRIVE: HyperdriveBinding;
   Sandbox: DurableObjectNamespace<Sandbox<any>>;
+  APP_COORDINATOR: DurableObjectNamespace<AppCoordinator>;
   BETTER_AUTH_SECRET: string;
   BETTER_AUTH_URL: string;
   GITHUB_APP_ID: string;

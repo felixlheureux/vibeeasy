@@ -10,13 +10,14 @@ import { createGitHubClient } from "./github/client.js";
 import { handleMcp } from "./mcp/server.js";
 import { requestTelemetry, type Telemetry } from "./observability.js";
 import { Sandbox } from "./sandbox/container.js";
+import { AppCoordinator } from "./sandbox/coordinator.js";
 import { SandboxProxyHandler } from "./sandbox/proxy.js";
 import { getSandboxInstance } from "./sandbox/runtime.js";
 import { SandboxService } from "./sandbox/service.js";
 import { verifyAndExtractWorkspaceId } from "./sandbox/tokens.js";
 import { WorkspaceManager } from "./sandbox/workspace.js";
 
-export { Sandbox };
+export { AppCoordinator, Sandbox };
 
 type AppBindings = { Bindings: Env; Variables: { telemetry: Telemetry } };
 type AppContext = Context<AppBindings>;

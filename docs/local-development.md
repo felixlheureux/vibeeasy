@@ -30,6 +30,8 @@ Task 13 finishes the committed `.dev.vars.example` and Wrangler `secrets.require
 
 Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` in the shell to the local PostgreSQL URL. Then run `corepack pnpm dev:api`. The command generates ignored `apps/platform/wrangler.generated.jsonc` with a local placeholder Hyperdrive ID. Deployment config generation refuses a placeholder and requires `VIBEEASY_HYPERDRIVE_ID` from OpenTofu output.
 
+The platform Wrangler config includes the existing Sandbox Durable Object and the `APP_COORDINATOR` Durable Object, with a separate v2 migration for the coordinator. Local Wrangler uses local Durable Object storage; the coordinator requires no additional secret or OpenTofu resource.
+
 `DATABASE_URL` used by Drizzle migration tooling is process/tooling configuration, not a Worker secret binding. Integration tests obtain their connection URI from Testcontainers.
 
 ## Dispatch Worker
