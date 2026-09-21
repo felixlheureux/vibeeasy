@@ -1024,13 +1024,33 @@ A future Postgres upgrade path for successful customer apps is allowed, but SQLi
 
 # 19. Testing Philosophy
 
-Tests should prove product invariants, not maximize mock count.
+Tests should maximize confidence in real product behavior, not maximize isolation or mock count.
 
-Favor a small number of high-value realistic tests over many tests that duplicate implementation details.
+Prefer the highest-fidelity dependency that remains deterministic, reasonably fast, safe, and useful when a test fails. Exercise multiple real components together when doing so gives meaningful additional confidence.
 
-## Unit tests
+Do not introduce mocks merely to make a test fit a textbook definition of a unit test. Do not mock internal VibeEasy collaborators by default when the real implementation can be exercised cheaply and deterministically.
 
-Use unit tests for deterministic local rules such as:
+Use test doubles only when the real dependency is genuinely impractical for that test because of factors such as:
+
+```text
+nondeterminism
+destructive side effects
+external cost
+rate limits
+provider availability
+unsafe production effects
+excessive runtime
+```
+
+When a test double is necessary, keep the mocked boundary narrow. Maintain focused real-provider or real-system tests for important assumptions hidden behind that boundary.
+
+Assertions should focus on externally meaningful behavior and durable invariants rather than implementation details. A test may exercise a broad realistic slice of the system while asserting only the behavior it is responsible for proving.
+
+## Focused local tests
+
+Pure/local tests remain valuable when the behavior is naturally deterministic and does not benefit from infrastructure.
+
+Examples:
 
 ```text
 ID encoding/parsing
@@ -1042,25 +1062,41 @@ provider error normalization
 state-transition rules
 ```
 
-## PostgreSQL integration tests
+Do not start infrastructure when it adds no confidence.
 
-Tests that exercise code needing PostgreSQL use real PostgreSQL 18 through Testcontainers, including focused application-service tests. Initialize it from committed migrations. Do not fake Drizzle, repositories, or database-facing services merely to keep a test free of Docker.
+## PostgreSQL-backed tests
 
-Test things such as:
+Any test that exercises code needing PostgreSQL uses real PostgreSQL 18 through Testcontainers, including focused application-service tests. Initialize it from committed migrations.
+
+Do not fake or mock:
 
 ```text
+PostgreSQL
+Drizzle
+repositories
+database-facing services
+```
+
+merely to keep a test free of Docker or make it look like a pure unit test.
+
+Use the real database for behavior involving:
+
+```text
+application services that read/write platform state
 foreign keys
 unique constraints
 transactions
+rollback behavior
+isolation/locking
 idempotency conflicts
-provider-failure recovery
-membership authorization
-migration ordering
+SQL semantics
+Drizzle queries
+migration correctness
+provider-failure recovery that persists/reloads database state
+membership/authorization backed by database state
 ```
 
-Narrow mocks are acceptable for a remote provider boundary while testing local transaction/recovery behavior with real PostgreSQL.
-
-Do not mock PostgreSQL and then claim database integration coverage.
+A narrow fake remote-provider boundary may be combined with real PostgreSQL when the test specifically proves local persistence/recovery around the remote call.
 
 ## Provider contract tests
 
@@ -1076,7 +1112,9 @@ Workers for Platforms deployment/upload behavior
 Hyperdrive connectivity
 ```
 
-Keep these narrow so failures identify a provider-contract problem instead of re-running the entire product.
+Do not replace a real provider-contract test with a mock when the provider behavior itself is what matters.
+
+Keep these focused enough that failures identify a provider-contract problem instead of re-running the entire product.
 
 ## Real cloud golden E2E
 
@@ -1123,13 +1161,28 @@ production dispatch routing
 failed deployment preserves previous active version
 ```
 
-## Test speed
+## Test speed and scope
 
-Ordinary PR CI should stay fast and local where possible.
+Ordinary PR CI should stay fast enough for active development, but speed is not a reason to replace meaningful real-system coverage with mocks.
 
-Expensive/destructive real-cloud suites should be explicit, targeted, and run manually/nightly/pre-release as appropriate rather than making every edit wait on them.
+Prefer improving:
 
-Do not weaken a meaningful integration/E2E test merely to make it faster. Fix fixture reuse, test scope, provider call count, or test architecture instead.
+```text
+fixture reuse
+shared Testcontainers
+state reset strategy
+test parallelism
+provider call count
+test scope
+```
+
+before lowering fidelity.
+
+Expensive, destructive, rate-limited, or genuinely slow real-cloud suites should be explicit, targeted, and run manually/nightly/pre-release as appropriate rather than making every edit wait on them.
+
+Do not make every test an end-to-end test. Choose the smallest realistic scope that proves the invariant while keeping important integration boundaries real.
+
+Do not weaken a meaningful integration/E2E test merely to make it faster.
 
 ## No fabricated success
 
