@@ -149,11 +149,19 @@ api.post("/v1/apps/:appId/sandbox/ensure", async (c) => {
 const preview = new Hono<{ Bindings: Env }>();
 const proxy = new SandboxProxyHandler();
 
+preview.onError((error) => {
+  const normalized = normalizeError(error);
+  if (normalized.definition.reporting === "reportable")
+    console.error("Preview request failed", { code: normalized.code });
+  return restError(normalized);
+});
+preview.notFound(() => restError(new VibeEasyError("preview.not_found")));
+
 async function proxyPreview(c: AppContext, token: string, subpath: string) {
   const secret = c.env.SANDBOX_ACCESS_SECRET;
   if (!secret) throw new Error("SANDBOX_ACCESS_SECRET is not configured");
   const appId = await verifyAndExtractWorkspaceId(token, secret);
-  if (!appId) return c.text("Preview not found.", 404);
+  if (!appId) return restError(new VibeEasyError("preview.not_found"));
   const sandbox = getSandboxInstance(c.env, appId);
   const state = await new WorkspaceManager().inspect(sandbox);
   const response = await proxy.handleProxyRequest(

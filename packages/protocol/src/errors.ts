@@ -114,6 +114,13 @@ export const errors = {
     retry: "backoff",
     reporting: "expected",
   },
+  "preview.not_found": {
+    title: "Preview not found",
+    detail: "Preview not found.",
+    status: 404,
+    retry: "never",
+    reporting: "expected",
+  },
   "deployment.failed": {
     title: "Deployment failed",
     detail: "The deployment could not be completed.",

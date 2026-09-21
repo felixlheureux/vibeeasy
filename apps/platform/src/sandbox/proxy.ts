@@ -1,3 +1,4 @@
+import { restError, VibeEasyError } from "../errors.js";
 import type { WorkspaceStatusResult } from "./workspace.js";
 
 export interface FetchableSandbox {
@@ -81,13 +82,7 @@ export class SandboxProxyHandler {
     targetPort = 5173,
   ): Promise<Response> {
     if (state.status !== "ready") {
-      return new Response(
-        `Workspace is not ready (current status: ${state.status})`,
-        {
-          status: 503,
-          headers: { "Content-Type": "text/plain" },
-        },
-      );
+      return restError(new VibeEasyError("preview.unavailable"));
     }
 
     const url = new URL(request.url);
@@ -134,18 +129,14 @@ export class SandboxProxyHandler {
           status: res.status,
           headers: responseHeaders,
         });
-      } catch (err: unknown) {
+      } catch {
         if (canRetry && attempt < maxAttempts) {
           await new Promise((r) => setTimeout(r, 100 * attempt));
           continue;
         }
-        const msg = err instanceof Error ? err.message : String(err);
-        return new Response(`Error proxying to sandbox preview: ${msg}`, {
-          status: 502,
-          headers: { "Content-Type": "text/plain" },
-        });
+        return restError(new VibeEasyError("preview.unavailable"));
       }
     }
-    return new Response("Unexpected proxy termination", { status: 502 });
+    return restError(new VibeEasyError("preview.unavailable"));
   }
 }
