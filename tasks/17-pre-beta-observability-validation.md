@@ -1,6 +1,14 @@
 # Task 17 — Pre-Beta Observability Validation
 
-**Priority: P1 — pre-beta release blocker**
+**Priority: P1 — final pre-beta release gate; implement only after Task 16 and the critical beta product flows exist**
+
+## Sequencing
+
+This is intentionally a late validation task.
+
+Do not interrupt normal product implementation to run it before the Sandbox, MCP/REST, deployment, maintenance, and control-panel paths that it is supposed to validate exist.
+
+Tasks 14 and 15 are the early architectural foundation. Task 16 wires the external observability backend once the major product paths are present. This task is the final integrated observability gate immediately before inviting private-beta users.
 
 ## Goal
 
