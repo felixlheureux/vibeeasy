@@ -1,9 +1,10 @@
 import { createDb, type Database } from "@vibeeasy/db";
 import { newId } from "@vibeeasy/protocol";
 import { type Context, Hono } from "hono";
-import { type Actor, AppError, AppsService } from "./apps/service.js";
+import { type Actor, AppsService } from "./apps/service.js";
 import { createAuth } from "./auth/auth.js";
 import type { Env } from "./env.js";
+import { normalizeError, restError, VibeEasyError } from "./errors.js";
 import { createGitHubClient } from "./github/client.js";
 import { handleMcp } from "./mcp/server.js";
 import { Sandbox } from "./sandbox/container.js";
@@ -26,28 +27,18 @@ api.use("*", async (c, next) => {
 });
 
 api.onError((error, c) => {
-  const known = error instanceof AppError;
-  if (!known) console.error("Control-plane request failed", error);
-  const status = known ? error.status : 500;
-  return c.json(
-    {
-      error: {
-        type:
-          status === 401 || status === 403
-            ? "authentication_error"
-            : status === 409
-              ? "conflict_error"
-              : status === 404
-                ? "invalid_request_error"
-                : "api_error",
-        code: known ? error.code : "INTERNAL",
-        message: known ? error.message : "An internal error occurred.",
-        request_id: c.res.headers.get("Request-Id"),
-      },
-    },
-    status as 500,
-  );
+  const normalized = normalizeError(error);
+  if (normalized.definition.reporting === "reportable")
+    console.error("Control-plane request failed", { code: normalized.code });
+  return restError(normalized, c.res.headers.get("Request-Id") ?? undefined);
 });
+
+api.notFound((c) =>
+  restError(
+    new VibeEasyError("request.not_found"),
+    c.res.headers.get("Request-Id") ?? undefined,
+  ),
+);
 
 async function withActor<T>(
   c: AppContext,
@@ -58,12 +49,7 @@ async function withActor<T>(
     const session = await createAuth(c.env, db).api.getSession({
       headers: c.req.raw.headers,
     });
-    if (!session?.user?.id)
-      throw new AppError(
-        "AUTHENTICATION_REQUIRED",
-        401,
-        "Sign in is required.",
-      );
+    if (!session?.user?.id) throw new VibeEasyError("auth.required");
     const github = {
       ensureRepository: (appId: string, name: string) =>
         createGitHubClient(c.env).ensureRepository(appId, name),
@@ -103,11 +89,7 @@ api.post("/v1/apps", async (c) => {
     !("name" in body) ||
     typeof body.name !== "string"
   )
-    throw new AppError(
-      "VALIDATION_FAILED",
-      400,
-      "workspace_id and name are required.",
-    );
+    throw new VibeEasyError("request.validation_failed");
   const resource = await withActor(c, (_db, service, actor) =>
     service.create(actor, {
       workspace_id: body.workspace_id as string,
@@ -120,8 +102,7 @@ api.post("/v1/apps", async (c) => {
 
 api.get("/v1/apps", async (c) => {
   const workspaceId = c.req.query("workspace_id");
-  if (!workspaceId)
-    throw new AppError("VALIDATION_FAILED", 400, "workspace_id is required.");
+  if (!workspaceId) throw new VibeEasyError("request.validation_failed");
   const resources = await withActor(c, (_db, service, actor) =>
     service.list(actor, workspaceId),
   );
@@ -153,11 +134,7 @@ api.get("/v1/apps/:appId/sandbox", async (c) => {
 
 api.post("/v1/apps/:appId/sandbox/ensure", async (c) => {
   if (!c.req.header("Idempotency-Key"))
-    throw new AppError(
-      "VALIDATION_FAILED",
-      400,
-      "Idempotency-Key is required.",
-    );
+    throw new VibeEasyError("request.validation_failed");
   const result = await withActor(c, (db, apps, actor) =>
     sandboxService(c, db, apps).ensure(
       actor,
@@ -195,9 +172,7 @@ async function proxyPreview(c: AppContext, token: string, subpath: string) {
   return new Response(response.body, { status: response.status, headers });
 }
 
-preview.all("/s/:token", (c) =>
-  c.redirect(`/s/${c.req.param("token")}/`, 302),
-);
+preview.all("/s/:token", (c) => c.redirect(`/s/${c.req.param("token")}/`, 302));
 preview.all("/s/:token/*", (c) => {
   const token = c.req.param("token");
   const url = new URL(c.req.url);

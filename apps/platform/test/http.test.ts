@@ -9,6 +9,18 @@ vi.mock("@cloudflare/sandbox", () => ({
 import app from "../src/index.js";
 
 describe("control-plane HTTP boundary", () => {
+  it("uses the same problem adapter for an unknown API route", async () => {
+    const response = await app.request("/v1/unknown");
+    expect(response.status).toBe(404);
+    expect(response.headers.get("Content-Type")).toContain(
+      "application/problem+json",
+    );
+    expect(await response.json()).toMatchObject({
+      code: "request.not_found",
+      retry: "never",
+    });
+  });
+
   it("returns a matching request ID with a safe validation error", async () => {
     const response = await app.request("/v1/apps", {
       method: "POST",
@@ -18,8 +30,14 @@ describe("control-plane HTTP boundary", () => {
     const requestId = response.headers.get("Request-Id");
     expect(requestId).toMatch(/^req_[0-9a-z]{26}$/);
     expect(response.status).toBe(400);
+    expect(response.headers.get("Content-Type")).toContain(
+      "application/problem+json",
+    );
     expect(await response.json()).toMatchObject({
-      error: { code: "VALIDATION_FAILED", request_id: requestId },
+      code: "request.validation_failed",
+      error_id: requestId,
+      retry: "never",
+      status: 400,
     });
   });
 

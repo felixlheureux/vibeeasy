@@ -17,6 +17,12 @@ production request → apps/dispatch → dispatch namespace → app user Worker
 
 The platform Worker owns the control plane. REST and MCP adapters call the same application services. Authorization is checked before provider or Sandbox access. Durable VibeEasy state lives in PostgreSQL. A request ID follows each public HTTP request. Public resource IDs use UUIDv7 with type prefixes from `packages/protocol`.
 
+## Public errors and retries
+
+`packages/protocol` defines each stable error code once with a safe title and detail, HTTP status, retry class, and reporting class. REST exposes these as RFC 9457 `application/problem+json` responses with `code`, `retry`, and `error_id`; MCP tool failures expose the same code and retry class in tool result content. Domain/tool errors are not MCP protocol errors. Messages are for people and may change; agents should branch on codes and retry classes. Unknown failures use `internal.unexpected`, and provider response bodies and causes never enter public error payloads.
+
+Retry classes are `never`, `safe`, `backoff`, `inspect_first`, and `after_user_action`. In particular, `execution.outcome_unknown` means a command may have started before a timeout. Inspect the workspace before retrying side-effectful work. A known command failure or completion has a different outcome.
+
 ## Source and execution
 
 A managed private GitHub repository is the only durable source of an app. Its name is `vibeeasy/app-<full app UUID>`. `vibeeasy/dev` backs the mutable Sandbox checkout at `/workspace/app`; `main` backs immutable production builds. `workspace.checkpoint` commits and pushes development changes. `production.deploy` advances production-intended source to `main` and deploys an exact commit SHA. The physical Sandbox may be recreated from GitHub; uncheckpointed edits are ephemeral.

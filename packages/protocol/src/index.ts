@@ -1,3 +1,9 @@
+export {
+  type ErrorCode,
+  errors,
+  type Reporting,
+  type Retry,
+} from "./errors.js";
 export type { ResourceType } from "./ids.js";
 export {
   decodeId,

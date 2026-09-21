@@ -1,17 +1,8 @@
 import { type Database, schema } from "@vibeeasy/db";
 import { encodeId, newUuidV7, parseId } from "@vibeeasy/protocol";
 import { and, eq } from "drizzle-orm";
+import { VibeEasyError } from "../errors.js";
 import type { ManagedRepository } from "../github/client.js";
-
-export class AppError extends Error {
-  constructor(
-    readonly code: string,
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 export interface RepositoryProvisioner {
   ensureRepository(appId: string, appName: string): Promise<ManagedRepository>;
@@ -47,7 +38,7 @@ function parseWorkspaceId(value: string): string {
   try {
     return parseId("workspace", value);
   } catch {
-    throw new AppError("INVALID_ID", 400, "Invalid workspace ID.");
+    throw new VibeEasyError("request.invalid_id");
   }
 }
 
@@ -55,7 +46,7 @@ function parseAppId(value: string): string {
   try {
     return parseId("app", value);
   } catch {
-    throw new AppError("INVALID_ID", 400, "Invalid app ID.");
+    throw new VibeEasyError("request.invalid_id");
   }
 }
 
@@ -66,11 +57,7 @@ function normalizeName(value: string): { name: string; slug: string } {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
   if (name.length < 2 || name.length > 80 || slug.length < 2)
-    throw new AppError(
-      "VALIDATION_FAILED",
-      400,
-      "App name must be 2–80 characters.",
-    );
+    throw new VibeEasyError("request.validation_failed");
   return { name, slug };
 }
 
@@ -115,8 +102,7 @@ export class AppsService {
         ),
       )
       .limit(1);
-    if (!member)
-      throw new AppError("WORKSPACE_NOT_FOUND", 404, "Workspace not found.");
+    if (!member) throw new VibeEasyError("workspace.not_found");
   }
 
   async create(
@@ -127,11 +113,7 @@ export class AppsService {
     const { name, slug } = normalizeName(input.name);
     const key = input.idempotency_key;
     if (!key || key.length > 255)
-      throw new AppError(
-        "VALIDATION_FAILED",
-        400,
-        "Idempotency-Key is required.",
-      );
+      throw new VibeEasyError("request.validation_failed");
     await this.requireMember(workspaceId, actor);
     const requestHash = await fingerprint({ workspaceId, name });
     const scope = and(
@@ -167,11 +149,7 @@ export class AppsService {
             .limit(1);
           if (!prior) throw new Error("Idempotency claim disappeared");
           if (prior.requestHash !== requestHash)
-            throw new AppError(
-              "IDEMPOTENCY_CONFLICT",
-              409,
-              "Idempotency key was used for another request.",
-            );
+            throw new VibeEasyError("request.idempotency_conflict");
           return pendingAppId(prior.responseJson);
         }
         await tx
@@ -180,18 +158,14 @@ export class AppsService {
         return proposedId;
       });
     } catch (error) {
-      if (error instanceof AppError) throw error;
+      if (error instanceof VibeEasyError) throw error;
       if (
         typeof error === "object" &&
         error !== null &&
         "code" in error &&
         error.code === "23505"
       )
-        throw new AppError(
-          "APP_SLUG_CONFLICT",
-          409,
-          "An app with this name already exists.",
-        );
+        throw new VibeEasyError("app.slug_conflict");
       throw error;
     }
 
@@ -235,7 +209,7 @@ export class AppsService {
       .from(schema.apps)
       .where(eq(schema.apps.id, appId))
       .limit(1);
-    if (!app) throw new AppError("APP_NOT_FOUND", 404, "App not found.");
+    if (!app) throw new VibeEasyError("app.not_found");
     await this.requireMember(app.workspaceId, actor);
     return publicApp(app);
   }

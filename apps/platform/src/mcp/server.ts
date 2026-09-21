@@ -3,40 +3,15 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { createDb } from "@vibeeasy/db";
 import { createInsufficientScopeError } from "better-auth/oauth2";
 import * as z from "zod";
-import { type Actor, AppError, AppsService } from "../apps/service.js";
+import { type Actor, AppsService } from "../apps/service.js";
 import { createAuth } from "../auth/auth.js";
 import type { Env } from "../env.js";
+import { mcpToolError, normalizeError, VibeEasyError } from "../errors.js";
 import { createGitHubClient } from "../github/client.js";
 import { SandboxService } from "../sandbox/service.js";
 
 function toolResult(value: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(value) }] };
-}
-
-function safeToolError(error: unknown) {
-  if (error instanceof AppError)
-    return {
-      content: [
-        {
-          type: "text" as const,
-          text: JSON.stringify({ code: error.code, message: error.message }),
-        },
-      ],
-      isError: true,
-    };
-  console.error("MCP tool failed", error);
-  return {
-    content: [
-      {
-        type: "text" as const,
-        text: JSON.stringify({
-          code: "INTERNAL",
-          message: "An internal error occurred.",
-        }),
-      },
-    ],
-    isError: true,
-  };
 }
 
 function registerTools(
@@ -51,7 +26,10 @@ function registerTools(
     try {
       return toolResult(await action());
     } catch (error) {
-      return safeToolError(error);
+      const normalized = normalizeError(error);
+      if (normalized.definition.reporting === "reportable")
+        console.error("MCP tool failed", { code: normalized.code });
+      return mcpToolError(normalized);
     }
   };
 
@@ -122,12 +100,7 @@ export async function handleMcp(request: Request, env: Env): Promise<Response> {
     const protectedHandler = requireMcpAuth(
       auth,
       async (authorizedRequest, claims) => {
-        if (!claims.sub)
-          throw new AppError(
-            "AUTHENTICATION_REQUIRED",
-            401,
-            "Sign in is required.",
-          );
+        if (!claims.sub) throw new VibeEasyError("auth.required");
         const actor = { userId: claims.sub };
         const scopes = new Set(
           typeof claims.scope === "string" ? claims.scope.split(" ") : [],

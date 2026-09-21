@@ -9,8 +9,9 @@ vi.mock("@cloudflare/sandbox", () => ({
   getSandbox: vi.fn(),
 }));
 
-import { type AppError, AppsService } from "../src/apps/service.js";
+import { AppsService } from "../src/apps/service.js";
 import type { Env } from "../src/env.js";
+import type { VibeEasyError } from "../src/errors.js";
 import type { SandboxInstance } from "../src/sandbox/runtime.js";
 import { SandboxService } from "../src/sandbox/service.js";
 import type { WorkspaceManager } from "../src/sandbox/workspace.js";
@@ -124,7 +125,7 @@ suite("apps service with PostgreSQL", () => {
         first.id,
         "https://platform.example",
       ),
-    ).rejects.toMatchObject({ code: "WORKSPACE_NOT_FOUND" });
+    ).rejects.toMatchObject({ code: "workspace.not_found" });
     expect(sandboxForApp).toHaveBeenCalledTimes(1);
     const keys = await db
       .select()
@@ -143,13 +144,13 @@ suite("apps service with PostgreSQL", () => {
         { ...command, name: `${appName} changed` },
       ),
     ).rejects.toMatchObject({
-      code: "IDEMPOTENCY_CONFLICT",
-    } satisfies Partial<AppError>);
+      code: "request.idempotency_conflict",
+    } satisfies Partial<VibeEasyError>);
     await expect(
       service.get({ userId: "another-user" }, first.id),
     ).rejects.toMatchObject({
-      code: "WORKSPACE_NOT_FOUND",
-    } satisfies Partial<AppError>);
+      code: "workspace.not_found",
+    } satisfies Partial<VibeEasyError>);
 
     const recovery = {
       ...command,

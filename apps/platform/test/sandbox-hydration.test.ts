@@ -7,8 +7,9 @@ vi.mock("@cloudflare/sandbox", () => ({
   getSandbox: vi.fn(),
 }));
 
-import type { AppError, AppsService } from "../src/apps/service.js";
+import type { AppsService } from "../src/apps/service.js";
 import type { Env } from "../src/env.js";
+import type { VibeEasyError } from "../src/errors.js";
 import type { SandboxInstance } from "../src/sandbox/runtime.js";
 import { SandboxService } from "../src/sandbox/service.js";
 import type { WorkspaceManager } from "../src/sandbox/workspace.js";
@@ -18,7 +19,10 @@ const testAppId = "01967b70-1234-7000-8000-000000000001";
 const testRepoNumber = 999;
 const testFullName = `vibeeasy/app-${testAppId}`;
 
-function createTestServices(options?: { repositoryRow?: object | null }) {
+function createTestServices(options?: {
+  repositoryRow?: object | null;
+  commandTimedOut?: boolean;
+}) {
   const actor = { userId: "test-user" };
   const mockDb = {
     select: vi.fn().mockReturnValue({
@@ -60,7 +64,7 @@ function createTestServices(options?: { repositoryRow?: object | null }) {
         exitCode: 0,
         stdout: "",
         stderr: "",
-        timedOut: false,
+        timedOut: options?.commandTimedOut ?? false,
         truncated: false,
       })),
       id: "proc-1",
@@ -160,6 +164,18 @@ describe("sandbox hydration semantics", () => {
     expect(workspace.hydrate).toHaveBeenCalledTimes(1);
   });
 
+  it("exec() reports unknown outcome when a command times out", async () => {
+    const { service, actor, appPublicId } = createTestServices({
+      commandTimedOut: true,
+    });
+    await expect(
+      service.exec(actor, appPublicId, ["echo", "hello"]),
+    ).rejects.toMatchObject({
+      code: "execution.outcome_unknown",
+      definition: { retry: "inspect_first" },
+    });
+  });
+
   it("checkpoint() calls hydrate before checkpointing", async () => {
     const { service, actor, workspace, appPublicId } = createTestServices();
     await service.checkpoint(actor, appPublicId, "test checkpoint");
@@ -182,9 +198,9 @@ describe("sandbox hydration semantics", () => {
     await expect(
       service.readFile(actor, appPublicId, "src/index.ts"),
     ).rejects.toMatchObject({
-      code: "APP_PROVISIONING",
+      code: "app.provisioning",
       status: 409,
-    } satisfies Partial<AppError>);
+    } satisfies Partial<VibeEasyError>);
   });
 
   it("throws APP_PROVISIONING when providerRepositoryNumber is missing", async () => {
@@ -198,9 +214,9 @@ describe("sandbox hydration semantics", () => {
     await expect(
       service.readFile(actor, appPublicId, "src/index.ts"),
     ).rejects.toMatchObject({
-      code: "APP_PROVISIONING",
+      code: "app.provisioning",
       status: 409,
-    } satisfies Partial<AppError>);
+    } satisfies Partial<VibeEasyError>);
   });
 
   it("logs() does NOT call hydrate (observation-only)", async () => {

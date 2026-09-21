@@ -1,8 +1,9 @@
 import { type Database, schema } from "@vibeeasy/db";
 import { parseId } from "@vibeeasy/protocol";
 import { eq } from "drizzle-orm";
-import { type Actor, AppError, type AppsService } from "../apps/service.js";
+import type { Actor, AppsService } from "../apps/service.js";
 import type { Env } from "../env.js";
+import { VibeEasyError } from "../errors.js";
 import {
   listWorkspaceFiles,
   readWorkspaceFile,
@@ -52,22 +53,13 @@ export class SandboxService {
       .from(schema.repositories)
       .where(eq(schema.repositories.appId, appId))
       .limit(1);
-    if (!repository)
-      throw new AppError(
-        "APP_PROVISIONING",
-        409,
-        "App source is not ready yet.",
-      );
+    if (!repository) throw new VibeEasyError("app.provisioning");
     if (
       !repository.providerRepositoryNumber ||
       !Number.isSafeInteger(repository.providerRepositoryNumber) ||
       repository.providerRepositoryNumber <= 0
     ) {
-      throw new AppError(
-        "APP_PROVISIONING",
-        409,
-        "App repository identity is incomplete.",
-      );
+      throw new VibeEasyError("app.provisioning");
     }
     const spec: WorkspaceSpec = {
       repository_full_name: repository.fullName,
@@ -139,7 +131,10 @@ export class SandboxService {
     );
     return withKeepAlive(sandbox, async () => {
       await this.workspace.hydrate(sandbox, spec);
-      return runCommand(sandbox, argv);
+      const result = await runCommand(sandbox, argv);
+      if (result.timed_out)
+        throw new VibeEasyError("execution.outcome_unknown");
+      return result;
     });
   }
 
