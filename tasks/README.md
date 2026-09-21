@@ -27,23 +27,24 @@ Completed: [`15-structured-observability-context.md`](15-structured-observabilit
 
 Completed: [`14-canonical-error-contract.md`](14-canonical-error-contract.md).
 
+Completed: [`01-restore-green-ci.md`](01-restore-green-ci.md).
+
 ## Normal execution queue
 
 After Tasks 14–15 are complete, continue product implementation in this order unless a human explicitly reprioritizes it:
 
-1. [`01-restore-green-ci.md`](01-restore-green-ci.md)
-2. [`02-finish-preview-origin.md`](02-finish-preview-origin.md)
-3. [`03-github-repository-id-hardening.md`](03-github-repository-id-hardening.md)
-4. [`04-deployment-schema-redesign.md`](04-deployment-schema-redesign.md)
-5. [`05-canonical-public-ids.md`](05-canonical-public-ids.md)
-6. [`06-app-coordinator-durable-object.md`](06-app-coordinator-durable-object.md)
-7. [`07-integrate-sandbox-serialization.md`](07-integrate-sandbox-serialization.md)
-8. [`08-rest-headless-ide-surface.md`](08-rest-headless-ide-surface.md)
-9. [`09-mcp-headless-ide-surface.md`](09-mcp-headless-ide-surface.md)
-10. [`10-docs-and-iac-ci.md`](10-docs-and-iac-ci.md)
-11. [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md)
-12. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md)
-13. [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md)
+1. [`02-finish-preview-origin.md`](02-finish-preview-origin.md)
+2. [`03-github-repository-id-hardening.md`](03-github-repository-id-hardening.md)
+3. [`04-deployment-schema-redesign.md`](04-deployment-schema-redesign.md)
+4. [`05-canonical-public-ids.md`](05-canonical-public-ids.md)
+5. [`06-app-coordinator-durable-object.md`](06-app-coordinator-durable-object.md)
+6. [`07-integrate-sandbox-serialization.md`](07-integrate-sandbox-serialization.md)
+7. [`08-rest-headless-ide-surface.md`](08-rest-headless-ide-surface.md)
+8. [`09-mcp-headless-ide-surface.md`](09-mcp-headless-ide-surface.md)
+9. [`10-docs-and-iac-ci.md`](10-docs-and-iac-ci.md)
+10. [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md)
+11. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md)
+12. [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md)
 
 ## P1 — Pre-beta observability completion
 

@@ -19,7 +19,7 @@ const readyState: WorkspaceStatusResult = {
 
 function createMockSandbox(responseBody = "OK", responseHeaders?: Headers) {
   return {
-    fetch: vi.fn(async () => {
+    fetch: vi.fn(async (_request: Request): Promise<Response> => {
       const headers = responseHeaders ?? new Headers();
       headers.set("content-type", "text/html");
       return new Response(responseBody, { status: 200, headers });
