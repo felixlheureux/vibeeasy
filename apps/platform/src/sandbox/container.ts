@@ -36,7 +36,7 @@ export async function authenticatedGithubHandler(
     // Validate the exact Git smart-HTTP repository path.
     const path = url.pathname;
     const baseWithGit = `/${allowedRepository}.git`;
-    const allowed = path === baseWithGit || path.startsWith(baseWithGit + "/");
+    const allowed = path === baseWithGit || path.startsWith(`${baseWithGit}/`);
 
     if (!allowed) {
       telemetry.warn("github.policy_denied", {
@@ -48,11 +48,21 @@ export async function authenticatedGithubHandler(
       );
     }
 
-    const repositoryId: number | undefined = ctx.params?.repositoryId;
+    const repositoryId: unknown = ctx.params?.repositoryId;
+    if (
+      typeof repositoryId !== "number" ||
+      !Number.isSafeInteger(repositoryId) ||
+      repositoryId <= 0
+    ) {
+      telemetry.warn("github.policy_denied", {
+        error_code: "repository_id_invalid",
+      });
+      return new Response("Forbidden: invalid repository policy", {
+        status: 403,
+      });
+    }
     const github = createGitHubClient(env);
-    const token = repositoryId
-      ? await github.getScopedInstallationToken(repositoryId)
-      : await github.getScopedInstallationTokenForRepository(allowedRepository);
+    const token = await github.getScopedInstallationToken(repositoryId);
     const headers = new Headers(request.headers);
     const basicAuth = btoa(`x-access-token:${token}`);
     headers.set("Authorization", `Basic ${basicAuth}`);
