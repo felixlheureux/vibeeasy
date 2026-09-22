@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
-import { verifyAndExtractWorkspaceId } from "../ide/preview-token.js";
 import { normalizeError, restError, VibeEasyError } from "../errors.js";
 import type { AppBindings, AppContext } from "../http/context.js";
+import { verifyAndExtractWorkspaceId } from "../ide/preview-token.js";
 import { requestTelemetry } from "../observability.js";
 import { SandboxProxyHandler } from "./proxy.js";
 import { getSandboxInstance } from "./runtime.js";
@@ -61,7 +61,9 @@ export function createPreviewApp() {
       throw new Error("SANDBOX_ACCESS_SECRET is not configured");
 
     const token = c.req.param("token");
-    if (!(await verifyAndExtractWorkspaceId(token, c.env.SANDBOX_ACCESS_SECRET)))
+    if (
+      !(await verifyAndExtractWorkspaceId(token, c.env.SANDBOX_ACCESS_SECRET))
+    )
       return restError(new VibeEasyError("preview.not_found"));
 
     return c.redirect(`/s/${token}/`, 302);

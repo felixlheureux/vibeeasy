@@ -1,3 +1,4 @@
+import { createDb } from "@vibeeasy/db";
 import { newId } from "@vibeeasy/protocol";
 import { Hono } from "hono";
 import { createAppsHttp } from "../apps/http.js";
@@ -9,7 +10,6 @@ import { handleMcp } from "../mcp/server.js";
 import { requestTelemetry } from "../observability.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 import { type AppBindings, type AppContext, withActor } from "./context.js";
-import { createDb } from "@vibeeasy/db";
 
 export function createApiApp() {
   const api = new Hono<AppBindings>();

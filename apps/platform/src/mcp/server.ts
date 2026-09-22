@@ -48,7 +48,10 @@ export async function handleMcp(
 
         const handler = createMcpHandler(
           () => {
-            const server = new McpServer({ name: "vibeeasy", version: "0.1.0" });
+            const server = new McpServer({
+              name: "vibeeasy",
+              version: "0.1.0",
+            });
             registerAppsMcpTools(server, apps, actor, run);
             registerIdeMcpTools(server, ide, actor, run);
             return server;

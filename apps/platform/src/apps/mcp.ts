@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
-import type { Actor, AppsService } from "./service.js";
 import type { McpToolRunner } from "../mcp/runner.js";
+import type { Actor, AppsService } from "./service.js";
 
 export function registerAppsMcpTools(
   server: McpServer,
@@ -21,7 +21,8 @@ export function registerAppsMcpTools(
         openWorldHint: false,
       },
     },
-    ({ workspace_id }) => run("apps:read", () => apps.list(actor, workspace_id)),
+    ({ workspace_id }) =>
+      run("apps:read", () => apps.list(actor, workspace_id)),
   );
 
   server.registerTool(

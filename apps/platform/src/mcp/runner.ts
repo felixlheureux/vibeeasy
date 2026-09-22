@@ -8,7 +8,7 @@ type ToolSuccess = {
 };
 
 type ToolFailure = {
-  content: [{ type: "text"; text: string }];
+  content: { type: "text"; text: string }[];
   isError: true;
 };
 

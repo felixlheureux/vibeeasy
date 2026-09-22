@@ -42,14 +42,17 @@ export function registerIdeMcpTools(
   server.registerTool(
     "workspace.read",
     {
-      description: "Read a UTF-8 file from the development checkout. Safe to retry.",
+      description:
+        "Read a UTF-8 file from the development checkout. Safe to retry.",
       inputSchema: z.object({ app_id: z.string(), path: z.string() }),
       annotations: readOnlyAnnotations(),
     },
     ({ app_id, path }) =>
       run("workspace:read", async () => ({
         path,
-        content: new TextDecoder().decode(await ide.readFile(actor, app_id, path)),
+        content: new TextDecoder().decode(
+          await ide.readFile(actor, app_id, path),
+        ),
       })),
   );
 
@@ -72,7 +75,12 @@ export function registerIdeMcpTools(
     },
     ({ app_id, path, content }) =>
       run("workspace:write", async () => {
-        await ide.writeFile(actor, app_id, path, new TextEncoder().encode(content));
+        await ide.writeFile(
+          actor,
+          app_id,
+          path,
+          new TextEncoder().encode(content),
+        );
         return { path, written: true };
       }),
   );
@@ -126,7 +134,10 @@ export function registerIdeMcpTools(
     },
     ({ app_id }) =>
       run("workspace:read", async () => {
-        const { process_id: _processId, ...logs } = await ide.logs(actor, app_id);
+        const { process_id: _processId, ...logs } = await ide.logs(
+          actor,
+          app_id,
+        );
         return logs;
       }),
   );
