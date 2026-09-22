@@ -1,4 +1,5 @@
-// Node Vitest shim for the Durable Object base class; lease tests supply storage.
+// Node PostgreSQL HTTP tests import the Worker entrypoint without invoking Durable Objects.
+// Coordinator behavior is tested against the real binding in coordinator.runtime.test.ts.
 export class DurableObject {
   protected ctx: DurableObjectState;
 

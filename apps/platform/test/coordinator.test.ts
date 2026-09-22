@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { AppCoordinator } from "../src/sandbox/coordinator.js";
 import {
   acquireLease,
   LEASE_MS,
@@ -12,49 +11,6 @@ const empty = (): LeaseState => ({ active: null, waiters: [] });
 const token = (value: string) => () => value;
 
 describe("per-app lease queue", () => {
-  it("serializes concurrent RPC acquires through Durable Object storage", async () => {
-    const values = new Map<string, unknown>();
-    let pending = Promise.resolve();
-    const storage = {
-      transaction: async <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => {
-        const prior = pending;
-        let done!: () => void;
-        pending = new Promise<void>((resolve) => {
-          done = resolve;
-        });
-        await prior;
-        try {
-          return await fn({
-            get: async (key: string) => values.get(key),
-            put: async (key: string, value: unknown) => {
-              values.set(key, value);
-            },
-          });
-        } finally {
-          done();
-        }
-      },
-    };
-    const coordinator = new AppCoordinator(
-      { storage } as unknown as DurableObjectState,
-      {} as never,
-    );
-    const tickets = [crypto.randomUUID(), crypto.randomUUID()] as const;
-    const [first, second] = await Promise.all([
-      coordinator.acquire(tickets[0]),
-      coordinator.acquire(tickets[1]),
-    ]);
-    expect(first.status).toBe("acquired");
-    expect(second).toMatchObject({ status: "waiting", position: 1 });
-    if (first.status !== "acquired")
-      throw new Error("first caller was not granted");
-    expect(await coordinator.release(crypto.randomUUID())).toBe(false);
-    expect((await coordinator.acquire(tickets[1])).status).toBe("waiting");
-    expect(await coordinator.release(first.token)).toBe(true);
-    expect((await coordinator.acquire(tickets[1])).status).toBe("acquired");
-    expect(await coordinator.release(first.token)).toBe(false);
-  });
-
   it("serializes concurrent arrivals in FIFO order and grants the waiter after release", () => {
     const first = acquireLease(empty(), "first", 0, token("lease-1"));
     const second = acquireLease(first.state, "second", 0, token("lease-2"));

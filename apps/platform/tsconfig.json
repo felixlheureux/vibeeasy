@@ -3,7 +3,11 @@
   "compilerOptions": {
     "noEmit": true,
     "exactOptionalPropertyTypes": false,
-    "types": ["node", "@cloudflare/workers-types"]
+    "types": [
+      "node",
+      "@cloudflare/workers-types",
+      "@cloudflare/vitest-plugin/types"
+    ]
   },
   "include": ["src/**/*.ts", "test/**/*.ts", "auth-schema.config.ts"]
 }

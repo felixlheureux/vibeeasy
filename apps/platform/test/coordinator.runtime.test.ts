@@ -1,0 +1,75 @@
+import { evictDurableObject } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+
+const ticket = () => crypto.randomUUID();
+const coordinator = (id: string) =>
+  env.APP_COORDINATOR.get(env.APP_COORDINATOR.idFromName(id));
+
+describe("AppCoordinator binding", () => {
+  it("serializes concurrent arrivals, preserves FIFO, and rejects invalid releases", async () => {
+    const stub = coordinator(ticket());
+    const [firstTicket, secondTicket, thirdTicket] = [
+      ticket(),
+      ticket(),
+      ticket(),
+    ];
+    const [first, second, third] = await Promise.all([
+      stub.acquire(firstTicket),
+      stub.acquire(secondTicket),
+      stub.acquire(thirdTicket),
+    ]);
+    expect(first.status).toBe("acquired");
+    expect(second).toMatchObject({ status: "waiting", position: 1 });
+    expect(third).toMatchObject({ status: "waiting", position: 2 });
+    if (first.status !== "acquired") throw new Error("first lease missing");
+
+    expect(await stub.release(ticket())).toBe(false);
+    expect(await stub.release("invalid")).toBe(false);
+    expect(await stub.release(first.token)).toBe(true);
+    expect(await stub.release(first.token)).toBe(false);
+
+    expect(await stub.acquire(thirdTicket)).toMatchObject({
+      status: "waiting",
+      position: 2,
+    });
+    const next = await stub.acquire(secondTicket);
+    expect(next.status).toBe("acquired");
+    if (next.status !== "acquired") throw new Error("second lease missing");
+    expect(await stub.release(first.token)).toBe(false);
+    expect(await stub.acquire(thirdTicket)).toMatchObject({
+      status: "waiting",
+      position: 1,
+    });
+    expect(await stub.release(next.token)).toBe(true);
+    expect((await stub.acquire(thirdTicket)).status).toBe("acquired");
+  });
+
+  it("persists the queue across eviction and isolates different app IDs", async () => {
+    const firstId = ticket();
+    const first = coordinator(firstId);
+    const other = coordinator(ticket());
+    const ownerTicket = ticket();
+    const waiterTicket = ticket();
+    const lease = await first.acquire(ownerTicket);
+    expect(lease.status).toBe("acquired");
+    if (lease.status !== "acquired") throw new Error("lease missing");
+    expect(await first.acquire(waiterTicket)).toMatchObject({
+      status: "waiting",
+      position: 1,
+    });
+    expect((await other.acquire(ticket())).status).toBe("acquired");
+    await evictDurableObject(first);
+    const reloaded = coordinator(firstId);
+    expect(await reloaded.acquire(ownerTicket)).toMatchObject({
+      status: "acquired",
+      token: lease.token,
+    });
+    expect(await reloaded.acquire(waiterTicket)).toMatchObject({
+      status: "waiting",
+      position: 1,
+    });
+    expect(await reloaded.release(lease.token)).toBe(true);
+    expect((await reloaded.acquire(waiterTicket)).status).toBe("acquired");
+  });
+});

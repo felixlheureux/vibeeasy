@@ -13,7 +13,9 @@ corepack pnpm install --frozen-lockfile
 corepack pnpm check
 ```
 
-`pnpm check` runs TypeScript typechecks, Vitest unit and PostgreSQL integration tests, Biome, and documentation consistency checks. Integration tests start one ephemeral official `postgres:18-alpine` Testcontainer, apply the committed Drizzle migrations, and stop it after the run. Docker or another Testcontainers-supported container runtime must be running. No manually created test database or test database URL is needed. Focused unit tests run without Docker using `corepack pnpm --filter @vibeeasy/platform test:unit`. Build the starter separately with `corepack pnpm --filter vibeeasy-starter build`.
+`pnpm check` runs TypeScript typechecks, focused Node tests, local Cloudflare Worker runtime tests, PostgreSQL integration tests, the canonical starter Worker and D1 smoke test, Biome, and documentation checks. Runtime tests use Cloudflare's `@cloudflare/vitest-plugin` and workerd with the committed Wrangler bindings; they require a free local loopback port but no Cloudflare account. Integration tests start one ephemeral official `postgres:18-alpine` Testcontainer, apply the committed Drizzle migrations, and stop it after the run. Docker or another Testcontainers-supported container runtime must be running. No manually created test database or test database URL is needed.
+
+For a focused run, use `corepack pnpm --filter @vibeeasy/platform test:unit`, `corepack pnpm --filter @vibeeasy/platform test:runtime`, `corepack pnpm --filter @vibeeasy/platform test:integration`, or `corepack pnpm test:starter`. Build the starter separately with `corepack pnpm --filter vibeeasy-starter build`. These local tests do not call real GitHub, Sandbox cloud infrastructure, or the production dispatch namespace.
 
 For local Worker development, start a PostgreSQL database and migrate it:
 

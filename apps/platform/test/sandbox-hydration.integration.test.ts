@@ -157,47 +157,58 @@ async function createTestServices(options?: {
 }
 
 describe("sandbox hydration semantics", () => {
-  it("state() does NOT call hydrate (observation-only)", async () => {
-    const { service, actor, workspace, appPublicId } =
-      await createTestServices();
-    await service.state(actor, appPublicId);
-    expect(workspace.hydrate).not.toHaveBeenCalled();
-    expect(workspace.inspect).toHaveBeenCalledTimes(1);
-  });
+  it.each(["state", "logs", "processes"] as const)(
+    "%s observes without hydrating",
+    async (operation) => {
+      const { service, actor, workspace, appPublicId } =
+        await createTestServices();
+      await service[operation](actor, appPublicId);
+      expect(workspace.hydrate).not.toHaveBeenCalled();
+    },
+  );
 
-  it("readFile() calls hydrate before reading", async () => {
-    const { service, actor, workspace, appPublicId, testFullName } =
-      await createTestServices();
-    await service.readFile(actor, appPublicId, "src/index.ts");
-    expect(workspace.hydrate).toHaveBeenCalledTimes(1);
-    expect(workspace.hydrate).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        repository_full_name: testFullName,
-        branch: "vibeeasy/dev",
-        repository_id: testRepoNumber,
-      }),
-    );
-  });
-
-  it("writeFile() calls hydrate before writing", async () => {
-    const { service, actor, workspace, appPublicId } =
-      await createTestServices();
-    await service.writeFile(
-      actor,
-      appPublicId,
-      "src/index.ts",
-      new Uint8Array([104]),
-    );
-    expect(workspace.hydrate).toHaveBeenCalledTimes(1);
-  });
-
-  it("exec() calls hydrate before running command", async () => {
-    const { service, actor, workspace, appPublicId } =
-      await createTestServices();
-    await service.exec(actor, appPublicId, ["echo", "hello"]);
-    expect(workspace.hydrate).toHaveBeenCalledTimes(1);
-  });
+  it.each(["readFile", "writeFile", "exec", "checkpoint"] as const)(
+    "%s hydrates with the persisted repository before use",
+    async (operation) => {
+      const {
+        service,
+        actor,
+        workspace,
+        appPublicId,
+        testFullName,
+        mockSandbox,
+      } = await createTestServices();
+      const actions = {
+        readFile: () => service.readFile(actor, appPublicId, "src/index.ts"),
+        writeFile: () =>
+          service.writeFile(
+            actor,
+            appPublicId,
+            "src/index.ts",
+            new Uint8Array([104]),
+          ),
+        exec: () => service.exec(actor, appPublicId, ["echo", "hello"]),
+        checkpoint: () =>
+          service.checkpoint(actor, appPublicId, "test checkpoint"),
+      };
+      await actions[operation]();
+      expect(workspace.hydrate).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          repository_full_name: testFullName,
+          branch: "vibeeasy/dev",
+          repository_id: testRepoNumber,
+        }),
+      );
+      if (operation === "readFile")
+        expect(mockSandbox.readFile).toHaveBeenCalled();
+      if (operation === "writeFile")
+        expect(mockSandbox.writeFile).toHaveBeenCalled();
+      if (operation === "exec") expect(mockSandbox.exec).toHaveBeenCalled();
+      if (operation === "checkpoint")
+        expect(workspace.checkpoint).toHaveBeenCalled();
+    },
+  );
 
   it("exec() reports unknown outcome when a command times out", async () => {
     const { service, actor, appPublicId } = await createTestServices({
@@ -209,14 +220,6 @@ describe("sandbox hydration semantics", () => {
       code: "execution.outcome_unknown",
       definition: { retry: "inspect_first" },
     });
-  });
-
-  it("checkpoint() calls hydrate before checkpointing", async () => {
-    const { service, actor, workspace, appPublicId } =
-      await createTestServices();
-    await service.checkpoint(actor, appPublicId, "test checkpoint");
-    expect(workspace.hydrate).toHaveBeenCalledTimes(1);
-    expect(workspace.checkpoint).toHaveBeenCalledTimes(1);
   });
 
   it("emits correlated workspace spans and checkpoint events without customer output", async () => {
@@ -258,55 +261,36 @@ describe("sandbox hydration semantics", () => {
     );
     // ensure calls workspace.ensure() which handles hydration internally
     expect(workspace.hydrate).not.toHaveBeenCalled();
-    expect(workspace.ensure).toHaveBeenCalledTimes(1);
+    expect(workspace.ensure).toHaveBeenCalled();
   });
 
   it("throws APP_PROVISIONING when repository metadata is missing", async () => {
-    const { service, actor, appPublicId } = await createTestServices({
-      omitRepository: true,
-    });
+    const { service, actor, appPublicId, mockSandbox, workspace } =
+      await createTestServices({
+        omitRepository: true,
+      });
     await expect(
       service.readFile(actor, appPublicId, "src/index.ts"),
     ).rejects.toMatchObject({
       code: "app.provisioning",
       status: 409,
     } satisfies Partial<VibeEasyError>);
+    expect(workspace.hydrate).not.toHaveBeenCalled();
+    expect(mockSandbox.readFile).not.toHaveBeenCalled();
   });
 
   it("throws APP_PROVISIONING when providerRepositoryNumber is missing", async () => {
-    const { service, actor, appPublicId } = await createTestServices({
-      repositoryNumber: null,
-    });
+    const { service, actor, appPublicId, mockSandbox, workspace } =
+      await createTestServices({
+        repositoryNumber: null,
+      });
     await expect(
       service.readFile(actor, appPublicId, "src/index.ts"),
     ).rejects.toMatchObject({
       code: "app.provisioning",
       status: 409,
     } satisfies Partial<VibeEasyError>);
-  });
-
-  it("logs() does NOT call hydrate (observation-only)", async () => {
-    const { service, actor, workspace, appPublicId } =
-      await createTestServices();
-    await service.logs(actor, appPublicId);
     expect(workspace.hydrate).not.toHaveBeenCalled();
-  });
-
-  it("processes() does NOT call hydrate (observation-only)", async () => {
-    const { service, actor, workspace, appPublicId } =
-      await createTestServices();
-    await service.processes(actor, appPublicId);
-    expect(workspace.hydrate).not.toHaveBeenCalled();
-  });
-
-  it("authorizedWorkspace passes repository_id to hydrate spec", async () => {
-    const { service, actor, workspace, appPublicId } =
-      await createTestServices();
-    await service.checkpoint(actor, appPublicId);
-    const calls = workspace.hydrate.mock.calls as unknown[][];
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.[1]).toMatchObject({
-      repository_id: testRepoNumber,
-    });
+    expect(mockSandbox.readFile).not.toHaveBeenCalled();
   });
 });

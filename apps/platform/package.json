@@ -7,8 +7,9 @@
     "config:deploy": "node scripts/wrangler-config.mjs deploy",
     "types": "wrangler types",
     "typecheck": "tsc --noEmit",
-    "test": "corepack pnpm test:unit && corepack pnpm test:integration",
-    "test:unit": "vitest run --exclude '**/*.integration.test.ts'",
+    "test": "corepack pnpm test:unit && corepack pnpm test:runtime && corepack pnpm test:integration",
+    "test:unit": "vitest run --exclude '**/*.integration.test.ts' --exclude '**/*.runtime.test.ts'",
+    "test:runtime": "vitest run --config vitest.runtime.config.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
@@ -30,6 +31,7 @@
     "zod": "^4.5.4"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.2.2",
     "@cloudflare/workers-types": "^5.20260917.1",
     "@testcontainers/postgresql": "^12.1.0",
     "@types/node": "^24.5.2",
