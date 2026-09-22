@@ -1,0 +1,122 @@
+import { createDb } from "@vibeeasy/db";
+import { Hono } from "hono";
+import type { AppBindings } from "../http/context.js";
+import { createAuth } from "./auth.js";
+import { agentScopes } from "./options.js";
+
+const pageHeaders = {
+  "Cache-Control": "no-store",
+  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "Referrer-Policy": "no-referrer",
+  "X-Content-Type-Options": "nosniff",
+};
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character] ?? character);
+}
+
+function page(title: string, body: string): Response {
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} · VibeEasy</title><style>body{font:16px system-ui,sans-serif;max-width:32rem;margin:5rem auto;padding:0 1.25rem;color:#18202a}form{display:grid;gap:1rem}input{font:inherit;padding:.6rem}button{font:inherit;padding:.65rem 1rem;cursor:pointer}fieldset{border:0;padding:0;display:flex;gap:.75rem}ul{line-height:1.8}.error{color:#a51b25}</style></head><body><main>${body}</main></body></html>`, {
+    headers: { ...pageHeaders, "Content-Type": "text/html; charset=utf-8" },
+  });
+}
+
+function oauthQuery(request: Request): string {
+  return new URL(request.url).searchParams.toString();
+}
+
+function sameOrigin(request: Request): boolean {
+  const origin = request.headers.get("Origin");
+  return origin !== null && origin === new URL(request.url).origin;
+}
+
+function signInPage(query: string, error = false): Response {
+  return page("Sign in", `<h1>Sign in to VibeEasy</h1>${error ? '<p class="error" role="alert">Sign in failed. Check your email and password.</p>' : ""}<form method="post" action="/sign-in"><input type="hidden" name="oauth_query" value="${escapeHtml(query)}"><label>Email<br><input name="email" type="email" required autocomplete="username"></label><label>Password<br><input name="password" type="password" required autocomplete="current-password"></label><button type="submit">Sign in</button></form>`);
+}
+
+async function dispatchAuth(request: Request, path: string, body: object, env: AppBindings["Bindings"]): Promise<Response> {
+  const db = createDb(env);
+  try {
+    const url = new URL(path, env.BETTER_AUTH_URL);
+    return await createAuth(env, db).handler(new Request(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/html",
+        Cookie: request.headers.get("Cookie") ?? "",
+        Origin: request.headers.get("Origin") ?? url.origin,
+      },
+      body: JSON.stringify(body),
+    }));
+  } finally {
+    await db.$client.end();
+  }
+}
+
+async function authorizationResponse(response: Response): Promise<Response> {
+  if (response.status >= 300 && response.status < 400) return response;
+  if (!response.ok) return response;
+  const result = await response.json() as { redirect_uri?: string; url?: string };
+  const target = result.redirect_uri ?? result.url;
+  if (!target) return new Response("Authorization could not continue", { status: 502 });
+  const headers = new Headers(response.headers);
+  headers.set("Location", target);
+  headers.set("Cache-Control", "no-store");
+  headers.delete("Content-Type");
+  return new Response(null, { status: 303, headers });
+}
+
+export function createAuthPages() {
+  const routes = new Hono<AppBindings>();
+
+  routes.get("/sign-in", (c) => signInPage(oauthQuery(c.req.raw)));
+  routes.post("/sign-in", async (c) => {
+    if (!sameOrigin(c.req.raw)) return c.text("Forbidden", 403);
+    const form = await c.req.formData();
+    const query = String(form.get("oauth_query") ?? "");
+    const response = await dispatchAuth(c.req.raw, "/api/auth/sign-in/email", {
+      email: String(form.get("email") ?? ""),
+      password: String(form.get("password") ?? ""),
+      oauth_query: query,
+    }, c.env);
+    if (!response.ok && response.status !== 302) return signInPage(query, true);
+    return authorizationResponse(response);
+  });
+
+  routes.get("/consent", async (c) => {
+    const db = createDb(c.env);
+    try {
+      const auth = createAuth(c.env, db);
+      const session = await auth.api.getSession({ headers: c.req.raw.headers });
+      if (!session?.user) return c.redirect(`/sign-in?${oauthQuery(c.req.raw)}`, 303);
+      const query = new URL(c.req.url).searchParams;
+      const clientId = query.get("client_id");
+      if (!clientId || !query.has("sig")) return c.text("Invalid authorization request", 400);
+      const client = await auth.api.getOAuthClientPublic({
+        query: { client_id: clientId }, headers: c.req.raw.headers,
+      });
+      const requested = (query.get("scope") ?? "").split(" ").filter(Boolean);
+      const scopes = requested.filter((scope) => agentScopes.includes(scope as typeof agentScopes[number]));
+      if (scopes.length !== requested.length) return c.text("Invalid authorization request", 400);
+      return page("Authorize access", `<h1>Authorize access</h1><p><strong>${escapeHtml(client.client_name ?? clientId)}</strong> requests access to your VibeEasy account.</p><ul>${scopes.map((scope) => `<li>${escapeHtml(scope)}</li>`).join("")}</ul><form method="post" action="/consent"><input type="hidden" name="oauth_query" value="${escapeHtml(query.toString())}"><fieldset><button name="decision" value="approve" type="submit">Approve</button><button name="decision" value="deny" type="submit">Deny</button></fieldset></form>`);
+    } finally {
+      await db.$client.end();
+    }
+  });
+
+  routes.post("/consent", async (c) => {
+    if (!sameOrigin(c.req.raw)) return c.text("Forbidden", 403);
+    const form = await c.req.formData();
+    const decision = form.get("decision");
+    if (decision !== "approve" && decision !== "deny") return c.text("Invalid decision", 400);
+    const response = await dispatchAuth(c.req.raw, "/api/auth/oauth2/consent", {
+      accept: decision === "approve",
+      oauth_query: String(form.get("oauth_query") ?? ""),
+    }, c.env);
+    return authorizationResponse(response);
+  });
+
+  return routes;
+}

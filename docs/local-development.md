@@ -17,6 +17,8 @@ corepack pnpm check
 
 For a focused run, use `corepack pnpm --filter @vibeeasy/platform test:unit`, `corepack pnpm --filter @vibeeasy/platform test:runtime`, `corepack pnpm --filter @vibeeasy/platform test:integration`, or `corepack pnpm test:starter`. Build the starter separately with `corepack pnpm --filter vibeeasy-starter build`. These local tests do not call real GitHub, Sandbox cloud infrastructure, or the production dispatch namespace.
 
+The OAuth integration test creates its own Better Auth user and local native OAuth client in PostgreSQL, then serves the platform's JWKS endpoint on loopback port 8787 for real MCP token verification. Keep that port free when running the integration suite. External CIMD client metadata remains fail-closed; cloud acceptance for a pinned CIMD transport is still outstanding.
+
 To mirror the separate CI infrastructure job, run `tofu fmt -check -recursive infra`, then `tofu init -backend=false -input=false -lockfile=readonly` and `tofu validate` in each `infra/environments/{development,staging,production}` root. Initialization downloads pinned providers without connecting to a state backend or requiring Cloudflare or Neon credentials.
 
 For local Worker development, start a PostgreSQL database and migrate it:
@@ -33,6 +35,8 @@ Local Worker secrets use ignored `apps/platform/.dev.vars`; do not use root `.en
 Task 13 finishes the committed `.dev.vars.example` and Wrangler `secrets.required` contract. Until that task lands, inspect `apps/platform/src/env.ts` and the task before assuming a configuration key's classification.
 
 Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` in the shell to the local PostgreSQL URL. Then run `corepack pnpm dev:api`. The command generates ignored `apps/platform/wrangler.generated.jsonc` with a local placeholder Hyperdrive ID. Deployment config generation refuses a placeholder and requires `VIBEEASY_HYPERDRIVE_ID` from OpenTofu output.
+
+The configured `BETTER_AUTH_URL` is the API/auth origin. Better Auth sends browser authorization through `/sign-in` and `/consent` there; both pages use the existing Better Auth email/password session and OAuth transaction.
 
 The platform Wrangler config includes the existing Sandbox Durable Object and the `APP_COORDINATOR` Durable Object, with a separate v2 migration for the coordinator. Local Wrangler uses local Durable Object storage; the coordinator requires no additional secret or OpenTofu resource.
 

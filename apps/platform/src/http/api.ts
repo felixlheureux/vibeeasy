@@ -3,6 +3,7 @@ import { newId } from "@vibeeasy/protocol";
 import { Hono } from "hono";
 import { createAppsHttp } from "../apps/http.js";
 import { createAuth } from "../auth/auth.js";
+import { createAuthPages } from "../auth/pages.js";
 import { normalizeError, restError, VibeEasyError } from "../errors.js";
 import { createIdeHttp } from "../ide/http.js";
 import { HeadlessIdeService } from "../ide/service.js";
@@ -52,6 +53,7 @@ export function createApiApp() {
 
   api.all("/api/auth/*", authHandler);
   api.all("/.well-known/*", authHandler);
+  api.route("/", createAuthPages());
 
   api.route("/v1/apps", createAppsHttp());
   api.route(
