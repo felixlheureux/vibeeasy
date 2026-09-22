@@ -641,6 +641,8 @@ Use these choices unless a human explicitly changes them.
 | Tests | Vitest + PostgreSQL 18 Testcontainers integration + focused real-provider/cloud acceptance |
 | Formatting/linting | Biome |
 
+Worker binding and runtime API types for the platform Worker are derived from committed `wrangler types` output generated from the actual generated Wrangler configuration (`wrangler.generated.jsonc`). Do not re-add `@cloudflare/workers-types` to the platform Worker or introduce a second handwritten complete `Env` contract. The thin alias `export type Env = Cloudflare.Env` in `apps/platform/src/env.ts` preserves import compatibility; keep it as an alias only.
+
 Do not replace these because of personal preference during unrelated work.
 
 Examples requiring explicit architectural approval:

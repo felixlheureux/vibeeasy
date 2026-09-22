@@ -42,6 +42,8 @@ The platform Wrangler config includes the existing Sandbox Durable Object and th
 
 `DATABASE_URL` used by Drizzle migration tooling is process/tooling configuration, not a Worker secret binding. Integration tests obtain their connection URI from Testcontainers.
 
+Worker runtime and binding types are generated from the actual Wrangler configuration using `pnpm --filter @vibeeasy/platform types` and committed as `apps/platform/worker-configuration.d.ts`. This replaces `@cloudflare/workers-types` with types that match the Worker's exact compatibility date, flags, and bindings. After changing `wrangler.jsonc` or `scripts/wrangler-config.mjs`, regenerate and commit the declaration. The `typecheck` script includes `wrangler types --check` to catch drift; `corepack pnpm check` detects stale generated types automatically.
+
 ## Dispatch Worker
 
 `corepack pnpm --filter @vibeeasy/dispatch config:local` generates an ignored local Wrangler config. Production config requires `VIBEEASY_DISPATCH_NAMESPACE` and `VIBEEASY_APPS_DOMAIN`, then `corepack pnpm --filter @vibeeasy/dispatch config:deploy`. The namespace must already exist and come from OpenTofu state.

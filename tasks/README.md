@@ -59,8 +59,8 @@ Completed: [`10-docs-and-iac-ci.md`](10-docs-and-iac-ci.md).
 Completed: [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md).
 Completed: [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md).
 
-1. [`23-wrangler-generated-worker-types.md`](23-wrangler-generated-worker-types.md)
-2. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md)
+Completed: [`23-wrangler-generated-worker-types.md`](23-wrangler-generated-worker-types.md).
+1. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md)
 
 ## P1 — Pre-beta observability completion
 
