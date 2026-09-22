@@ -5,6 +5,7 @@ import type { Actor, AppsService } from "../apps/service.js";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
+import { withAppLease } from "./coordinator-client.js";
 import {
   listWorkspaceFiles,
   readWorkspaceFile,
@@ -94,7 +95,9 @@ export class SandboxService {
       workspace_id: workspaceId,
     });
     const action = () =>
-      withKeepAlive(sandbox, () => this.workspace.ensure(sandbox, spec));
+      withAppLease(this.env.APP_COORDINATOR, appId, () =>
+        withKeepAlive(sandbox, () => this.workspace.ensure(sandbox, spec)),
+      );
     let state: WorkspaceStatusResult;
     try {
       state = telemetry
@@ -130,15 +133,15 @@ export class SandboxService {
    * Hydrates first so a cold/recycled Sandbox transparently recovers.
    */
   async checkpoint(actor: Actor, appPublicId: string, message?: string) {
-    const { sandbox, spec, workspaceId } = await this.authorizedWorkspace(
-      actor,
-      appPublicId,
-    );
+    const { appId, sandbox, spec, workspaceId } =
+      await this.authorizedWorkspace(actor, appPublicId);
     const action = () =>
-      withKeepAlive(sandbox, async () => {
-        await this.workspace.hydrate(sandbox, spec);
-        return this.workspace.checkpoint(sandbox, message);
-      });
+      withAppLease(this.env.APP_COORDINATOR, appId, () =>
+        withKeepAlive(sandbox, async () => {
+          await this.workspace.hydrate(sandbox, spec);
+          return this.workspace.checkpoint(sandbox, message);
+        }),
+      );
     const telemetry = this.telemetry?.child({
       app_id: appPublicId,
       workspace_id: workspaceId,
@@ -163,32 +166,32 @@ export class SandboxService {
    * Hydrates first so a cold/recycled Sandbox transparently recovers.
    */
   async exec(actor: Actor, appPublicId: string, argv: [string, ...string[]]) {
-    const { sandbox, spec, workspaceId } = await this.authorizedWorkspace(
-      actor,
-      appPublicId,
+    const { appId, sandbox, spec, workspaceId } =
+      await this.authorizedWorkspace(actor, appPublicId);
+    return withAppLease(this.env.APP_COORDINATOR, appId, () =>
+      withKeepAlive(sandbox, async () => {
+        await this.workspace.hydrate(sandbox, spec);
+        const telemetry = this.telemetry?.child({
+          app_id: appPublicId,
+          workspace_id: workspaceId,
+        });
+        const started = Date.now();
+        const result = await runCommand(sandbox, argv);
+        telemetry?.info("workspace.exec", {
+          executable: argv[0],
+          duration_ms: Date.now() - started,
+          exit_code: result.exit_code,
+          outcome: result.timed_out
+            ? "unknown"
+            : result.exit_code === 0
+              ? "succeeded"
+              : "failed",
+        });
+        if (result.timed_out)
+          throw new VibeEasyError("execution.outcome_unknown");
+        return result;
+      }),
     );
-    return withKeepAlive(sandbox, async () => {
-      await this.workspace.hydrate(sandbox, spec);
-      const telemetry = this.telemetry?.child({
-        app_id: appPublicId,
-        workspace_id: workspaceId,
-      });
-      const started = Date.now();
-      const result = await runCommand(sandbox, argv);
-      telemetry?.info("workspace.exec", {
-        executable: argv[0],
-        duration_ms: Date.now() - started,
-        exit_code: result.exit_code,
-        outcome: result.timed_out
-          ? "unknown"
-          : result.exit_code === 0
-            ? "succeeded"
-            : "failed",
-      });
-      if (result.timed_out)
-        throw new VibeEasyError("execution.outcome_unknown");
-      return result;
-    });
   }
 
   /**
@@ -196,12 +199,16 @@ export class SandboxService {
    * Hydrates first so a cold/recycled Sandbox transparently recovers.
    */
   async readFile(actor: Actor, appPublicId: string, path: string) {
-    const { sandbox, spec } = await this.authorizedWorkspace(
+    const { appId, sandbox, spec } = await this.authorizedWorkspace(
       actor,
       appPublicId,
     );
-    await this.workspace.hydrate(sandbox, spec);
-    return readWorkspaceFile(sandbox, path);
+    return withAppLease(this.env.APP_COORDINATOR, appId, () =>
+      withKeepAlive(sandbox, async () => {
+        await this.workspace.hydrate(sandbox, spec);
+        return readWorkspaceFile(sandbox, path);
+      }),
+    );
   }
 
   /**
@@ -214,12 +221,16 @@ export class SandboxService {
     path: string,
     bytes: Uint8Array,
   ) {
-    const { sandbox, spec } = await this.authorizedWorkspace(
+    const { appId, sandbox, spec } = await this.authorizedWorkspace(
       actor,
       appPublicId,
     );
-    await this.workspace.hydrate(sandbox, spec);
-    await writeWorkspaceFile(sandbox, path, bytes);
+    await withAppLease(this.env.APP_COORDINATOR, appId, () =>
+      withKeepAlive(sandbox, async () => {
+        await this.workspace.hydrate(sandbox, spec);
+        await writeWorkspaceFile(sandbox, path, bytes);
+      }),
+    );
   }
 
   /**
@@ -227,12 +238,16 @@ export class SandboxService {
    * Hydrates first so a cold/recycled Sandbox transparently recovers.
    */
   async listFiles(actor: Actor, appPublicId: string, relativePath?: string) {
-    const { sandbox, spec } = await this.authorizedWorkspace(
+    const { appId, sandbox, spec } = await this.authorizedWorkspace(
       actor,
       appPublicId,
     );
-    await this.workspace.hydrate(sandbox, spec);
-    return listWorkspaceFiles(sandbox, relativePath);
+    return withAppLease(this.env.APP_COORDINATOR, appId, () =>
+      withKeepAlive(sandbox, async () => {
+        await this.workspace.hydrate(sandbox, spec);
+        return listWorkspaceFiles(sandbox, relativePath);
+      }),
+    );
   }
 
   /**

@@ -13,6 +13,11 @@ import { AppsService } from "../src/apps/service.js";
 import type { Env } from "../src/env.js";
 import type { VibeEasyError } from "../src/errors.js";
 import { requestTelemetry, type Telemetry } from "../src/observability.js";
+import {
+  acquireLease,
+  type LeaseState,
+  releaseLease,
+} from "../src/sandbox/coordinator-lease.js";
 import type { SandboxInstance } from "../src/sandbox/runtime.js";
 import { SandboxService } from "../src/sandbox/service.js";
 import type { WorkspaceManager } from "../src/sandbox/workspace.js";
@@ -22,6 +27,42 @@ const db = createDb({
 });
 const fixtureIds: Array<{ workspaceId: string; actorId: string }> = [];
 const testRepoNumber = 999;
+
+function coordinatorBinding() {
+  const states = new Map<string, LeaseState>();
+  const acquire = vi.fn(async (appId: string, ticket: string) => {
+    const current = states.get(appId) ?? { active: null, waiters: [] };
+    const next = acquireLease(current, ticket, Date.now(), () =>
+      crypto.randomUUID(),
+    );
+    states.set(appId, next.state);
+    return next.result.status === "waiting"
+      ? { ...next.result, retryAfterMs: 1 }
+      : next.result;
+  });
+  const release = vi.fn(async (appId: string, token: string) => {
+    const current = states.get(appId) ?? { active: null, waiters: [] };
+    const next = releaseLease(current, token, Date.now());
+    states.set(appId, next.state);
+    return next.released;
+  });
+  const binding = {
+    idFromName: (name: string) => name,
+    get: (appId: string) => ({
+      acquire: (ticket: string) => acquire(appId, ticket),
+      release: (token: string) => release(appId, token),
+    }),
+  } as unknown as Env["APP_COORDINATOR"];
+  return { binding, acquire, release };
+}
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 
 afterAll(async () => {
   for (const { workspaceId, actorId } of fixtureIds) {
@@ -38,6 +79,7 @@ async function createTestServices(options?: {
   repositoryNumber?: number | null;
   commandTimedOut?: boolean;
   telemetry?: Telemetry;
+  coordinator?: ReturnType<typeof coordinatorBinding>;
 }) {
   const testAppId = newUuidV7();
   const workspaceId = newUuidV7();
@@ -131,6 +173,7 @@ async function createTestServices(options?: {
   >;
 
   const appPublicId = `app_${encodeId(testAppId)}`;
+  const coordinator = options?.coordinator ?? coordinatorBinding();
 
   const service = new SandboxService(
     db,
@@ -138,6 +181,7 @@ async function createTestServices(options?: {
     {
       SANDBOX_ACCESS_SECRET: "test-secret",
       SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
+      APP_COORDINATOR: coordinator.binding,
     } as Env,
     sandboxForApp,
     workspace,
@@ -153,6 +197,7 @@ async function createTestServices(options?: {
     appPublicId,
     testFullName,
     workspaceId,
+    coordinator,
   };
 }
 
@@ -166,6 +211,136 @@ describe("sandbox hydration semantics", () => {
       expect(workspace.hydrate).not.toHaveBeenCalled();
     },
   );
+
+  it("observation operations do not acquire a lease", async () => {
+    const { service, actor, appPublicId, coordinator } =
+      await createTestServices();
+    await service.state(actor, appPublicId);
+    await service.logs(actor, appPublicId);
+    await service.processes(actor, appPublicId);
+    expect(coordinator.acquire).not.toHaveBeenCalled();
+  });
+
+  it("leases ensure and listFiles through their workspace work", async () => {
+    const { service, actor, appPublicId, coordinator, workspace } =
+      await createTestServices();
+    await service.ensure(actor, appPublicId);
+    await service.listFiles(actor, appPublicId);
+    expect(coordinator.acquire).toHaveBeenCalledTimes(2);
+    expect(coordinator.release).toHaveBeenCalledTimes(2);
+    expect(workspace.ensure).toHaveBeenCalledOnce();
+    expect(workspace.hydrate).toHaveBeenCalledOnce();
+  });
+
+  it("serializes concurrent writes through the entire file operation", async () => {
+    const { service, actor, appPublicId, mockSandbox, coordinator } =
+      await createTestServices();
+    const firstEntered = deferred();
+    const finishFirst = deferred();
+    let calls = 0;
+    vi.mocked(mockSandbox.writeFile).mockImplementation(async () => {
+      calls++;
+      if (calls === 1) {
+        firstEntered.resolve();
+        await finishFirst.promise;
+      }
+      return undefined as never;
+    });
+    const first = service.writeFile(
+      actor,
+      appPublicId,
+      "first",
+      new Uint8Array(),
+    );
+    await firstEntered.promise;
+    const second = service.writeFile(
+      actor,
+      appPublicId,
+      "second",
+      new Uint8Array(),
+    );
+    await vi.waitFor(() =>
+      expect(coordinator.acquire.mock.calls.length).toBeGreaterThan(1),
+    );
+    expect(calls).toBe(1);
+    finishFirst.resolve();
+    await Promise.all([first, second]);
+    expect(calls).toBe(2);
+    expect(coordinator.release).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps checkpoint and exec from overlapping", async () => {
+    const { service, actor, appPublicId, workspace, mockSandbox, coordinator } =
+      await createTestServices();
+    const entered = deferred();
+    const finish = deferred();
+    vi.mocked(workspace.checkpoint).mockImplementationOnce(async () => {
+      entered.resolve();
+      await finish.promise;
+      return { commit_sha: "a".repeat(40), branch: "vibeeasy/dev" };
+    });
+    const checkpoint = service.checkpoint(actor, appPublicId);
+    await entered.promise;
+    const exec = service.exec(actor, appPublicId, ["echo", "hello"]);
+    await vi.waitFor(() =>
+      expect(coordinator.acquire.mock.calls.length).toBeGreaterThan(1),
+    );
+    expect(mockSandbox.exec).not.toHaveBeenCalled();
+    finish.resolve();
+    await Promise.all([checkpoint, exec]);
+    expect(mockSandbox.exec).toHaveBeenCalled();
+  });
+
+  it("serializes cold read hydration and releases after failure", async () => {
+    const { service, actor, appPublicId, workspace, coordinator } =
+      await createTestServices();
+    const entered = deferred();
+    const finish = deferred();
+    vi.mocked(workspace.hydrate).mockImplementationOnce(async () => {
+      entered.resolve();
+      await finish.promise;
+      throw new Error("hydration failed");
+    });
+    const read = service.readFile(actor, appPublicId, "first");
+    await entered.promise;
+    const write = service.writeFile(
+      actor,
+      appPublicId,
+      "second",
+      new Uint8Array(),
+    );
+    await vi.waitFor(() =>
+      expect(coordinator.acquire.mock.calls.length).toBeGreaterThan(1),
+    );
+    expect(workspace.hydrate).toHaveBeenCalledTimes(1);
+    finish.resolve();
+    await expect(read).rejects.toThrow("hydration failed");
+    await write;
+    expect(workspace.hydrate).toHaveBeenCalledTimes(2);
+    expect(coordinator.release).toHaveBeenCalledTimes(2);
+  });
+
+  it("allows different apps to operate independently", async () => {
+    const coordinator = coordinatorBinding();
+    const first = await createTestServices({ coordinator });
+    const second = await createTestServices({ coordinator });
+    const entered = deferred();
+    const finish = deferred();
+    vi.mocked(first.workspace.hydrate).mockImplementationOnce(async () => {
+      entered.resolve();
+      await finish.promise;
+    });
+    const read = first.service.readFile(
+      first.actor,
+      first.appPublicId,
+      "first",
+    );
+    await entered.promise;
+    await second.service.readFile(second.actor, second.appPublicId, "second");
+    expect(second.mockSandbox.readFile).toHaveBeenCalled();
+    finish.resolve();
+    await read;
+  });
 
   it.each(["readFile", "writeFile", "exec", "checkpoint"] as const)(
     "%s hydrates with the persisted repository before use",
@@ -265,7 +440,7 @@ describe("sandbox hydration semantics", () => {
   });
 
   it("throws APP_PROVISIONING when repository metadata is missing", async () => {
-    const { service, actor, appPublicId, mockSandbox, workspace } =
+    const { service, actor, appPublicId, mockSandbox, workspace, coordinator } =
       await createTestServices({
         omitRepository: true,
       });
@@ -277,6 +452,7 @@ describe("sandbox hydration semantics", () => {
     } satisfies Partial<VibeEasyError>);
     expect(workspace.hydrate).not.toHaveBeenCalled();
     expect(mockSandbox.readFile).not.toHaveBeenCalled();
+    expect(coordinator.acquire).not.toHaveBeenCalled();
   });
 
   it("throws APP_PROVISIONING when providerRepositoryNumber is missing", async () => {

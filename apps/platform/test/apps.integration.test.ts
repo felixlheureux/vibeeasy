@@ -103,7 +103,18 @@ describe("apps service with PostgreSQL", () => {
       {
         SANDBOX_ACCESS_SECRET: "test-preview-secret",
         SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
-      } as Env,
+        APP_COORDINATOR: {
+          idFromName: (name: string) => name,
+          get: () => ({
+            acquire: async () => ({
+              status: "acquired",
+              token: crypto.randomUUID(),
+              expiresAt: Date.now() + 60_000,
+            }),
+            release: async () => true,
+          }),
+        },
+      } as unknown as Env,
       sandboxForApp,
       workspace,
     );
