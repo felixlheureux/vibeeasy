@@ -2,6 +2,8 @@
 
 This folder is the execution queue for unfinished work. Take **one task at a time**. Do not combine tasks unless a human explicitly asks for it.
 
+The closed-beta product/release contract is [`CLOSED_BETA.md`](CLOSED_BETA.md). It defines the target outcome and explicit non-goals; numbered task files define the implementation work.
+
 ## Agent start sequence
 
 For every task:
@@ -19,55 +21,112 @@ For every task:
 
 If a task contradicts current `AGENTS.md`, active docs, or code that has clearly moved forward, stop treating the task text as authoritative. Reconcile the intended outcome instead of reintroducing old architecture.
 
-## P1 — Implement now: error + telemetry foundation
+## Completed foundation
 
-Complete these before returning to the normal product queue. They establish the contracts that all later Sandbox, REST, MCP, deployment, maintenance, SDK, and control-panel work should reuse rather than retrofit later.
+Completed:
 
-Completed: [`15-structured-observability-context.md`](15-structured-observability-context.md).
+- [`01-restore-green-ci.md`](01-restore-green-ci.md)
+- [`02-finish-preview-origin.md`](02-finish-preview-origin.md)
+- [`03-github-repository-id-hardening.md`](03-github-repository-id-hardening.md)
+- [`04-deployment-schema-redesign.md`](04-deployment-schema-redesign.md)
+- [`05-canonical-public-ids.md`](05-canonical-public-ids.md)
+- [`06-app-coordinator-durable-object.md`](06-app-coordinator-durable-object.md)
+- [`07-integrate-sandbox-serialization.md`](07-integrate-sandbox-serialization.md)
+- [`08-rest-headless-ide-surface.md`](08-rest-headless-ide-surface.md)
+- [`09-mcp-headless-ide-surface.md`](09-mcp-headless-ide-surface.md)
+- [`10-docs-and-iac-ci.md`](10-docs-and-iac-ci.md)
+- [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md)
+- [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md)
+- [`14-canonical-error-contract.md`](14-canonical-error-contract.md)
+- [`15-structured-observability-context.md`](15-structured-observability-context.md)
+- [`18-upgrade-node-pnpm-toolchain.md`](18-upgrade-node-pnpm-toolchain.md)
+- [`19-testcontainers-postgres-integration-tests.md`](19-testcontainers-postgres-integration-tests.md)
+- [`20-high-fidelity-local-test-architecture.md`](20-high-fidelity-local-test-architecture.md)
+- [`21-separate-headless-ide-domain.md`](21-separate-headless-ide-domain.md)
+- [`22-separate-deployment-domain.md`](22-separate-deployment-domain.md)
+- [`23-wrangler-generated-worker-types.md`](23-wrangler-generated-worker-types.md)
 
-Completed: [`14-canonical-error-contract.md`](14-canonical-error-contract.md).
+## P0 — Finish the current cloud-development foundation
 
-Completed: [`01-restore-green-ci.md`](01-restore-green-ci.md).
+Complete this before starting the new closed-beta product queue:
 
-Completed: [`02-finish-preview-origin.md`](02-finish-preview-origin.md).
+1. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md) — prove the existing OAuth/MCP → real Sandbox → live HMR → checkpoint → destructive recovery development loop against deployed infrastructure.
 
-## Normal execution queue
+Task 12 intentionally remains a **development-loop** acceptance. Production deployment is validated later by the closed-beta product acceptance.
 
-Completed: [`03-github-repository-id-hardening.md`](03-github-repository-id-hardening.md).
+## P0 — Closed-beta product implementation
 
-Completed: [`18-upgrade-node-pnpm-toolchain.md`](18-upgrade-node-pnpm-toolchain.md).
+After Task 12 passes, implement the closed-beta contract in this order unless a human explicitly reprioritizes it:
 
-Continue product implementation in this order unless a human explicitly reprioritizes it:
-
-Completed: [`04-deployment-schema-redesign.md`](04-deployment-schema-redesign.md).
-
-Completed: [`05-canonical-public-ids.md`](05-canonical-public-ids.md).
-
-Completed: [`19-testcontainers-postgres-integration-tests.md`](19-testcontainers-postgres-integration-tests.md).
-
-Completed: [`06-app-coordinator-durable-object.md`](06-app-coordinator-durable-object.md).
-
-Completed: [`20-high-fidelity-local-test-architecture.md`](20-high-fidelity-local-test-architecture.md).
-
-Completed: [`07-integrate-sandbox-serialization.md`](07-integrate-sandbox-serialization.md).
-
-Completed: [`21-separate-headless-ide-domain.md`](21-separate-headless-ide-domain.md).
-Completed: [`22-separate-deployment-domain.md`](22-separate-deployment-domain.md).
-Completed: [`08-rest-headless-ide-surface.md`](08-rest-headless-ide-surface.md).
-Completed: [`09-mcp-headless-ide-surface.md`](09-mcp-headless-ide-surface.md).
-Completed: [`10-docs-and-iac-ci.md`](10-docs-and-iac-ci.md).
-Completed: [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md).
-Completed: [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md).
-
-Completed: [`23-wrangler-generated-worker-types.md`](23-wrangler-generated-worker-types.md).
-1. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md)
+1. [`24-closed-beta-access-and-personal-workspace.md`](24-closed-beta-access-and-personal-workspace.md) — close registration, admit testers safely, and bootstrap one personal workspace so ordinary project use never requires workspace administration.
+2. [`25-natural-project-discovery-and-lifecycle.md`](25-natural-project-discovery-and-lifecycle.md) — natural list/search/create/reopen/rename/archive project semantics with recent activity and no required workspace ID.
+3. [`26-model-independent-mcp-operating-contract.md`](26-model-independent-mcp-operating-contract.md) — encode VibeEasy's cross-tool workflow in standards-compliant MCP server instructions/tool contracts so any capable client can operate the headless IDE without a hidden VibeEasy prompt.
+4. [`27-per-app-preview-origins.md`](27-per-app-preview-origins.md) — isolate browser state per generated app and prove signed routing + Vite HMR WebSockets on the real preview path.
+5. [`28-browser-observation.md`](28-browser-observation.md) — persistent Browser Run/CDP observation with compact DOM/console/network/page-error inspection, interaction, screenshots, and cursors.
+6. [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.md) — small TypeScript semantic layer (`outline`, `definition`, `references`, `diagnostics`) that augments rather than replaces the shell.
+7. [`30-closed-beta-quotas-and-guardrails.md`](30-closed-beta-quotas-and-guardrails.md) — hard beta cost/safety limits for projects, browser sessions, deployments, command duration, and bounded agent output.
+8. [`31-production-d1-and-migrations.md`](31-production-d1-and-migrations.md) — provision the standard per-app production D1 database, apply exact-source migrations, and attach the canonical `DB` binding.
+9. [`32-production-deployment-workflow.md`](32-production-deployment-workflow.md) — finish the existing deployment domain with durable orchestration, clean exact-SHA build, Workers for Platforms publishing, staged health verification, activation, REST/MCP transports, and real production acceptance.
+10. [`33-control-panel-mvp.md`](33-control-panel-mvp.md) — minimal human ownership/oversight UI for projects, live preview, development/production state, deployments, rename/archive, and safe recovery; explicitly not a browser IDE or AI chat.
+11. [`34-maintenance-and-reconciliation.md`](34-maintenance-and-reconciliation.md) — scheduled conservative cleanup/reconciliation for ephemeral compute, provider resources, tombstones, orphans, and uncertain deployment activation.
 
 ## P1 — Pre-beta observability completion
 
-These remain release blockers, but should happen **after the major product flows they need to observe exist**. Do not interrupt core product implementation to wire vendor/export details too early.
+These remain release blockers, but intentionally happen after the major beta product flows they need to observe exist:
 
-1. [`16-sentry-and-otel-export.md`](16-sentry-and-otel-export.md) — wire Sentry/OTel, source maps, release metadata, and alerts once the critical flows are implemented/stable enough to instrument.
-2. [`17-pre-beta-observability-validation.md`](17-pre-beta-observability-validation.md) — final integrated observability gate immediately before private beta.
+1. [`16-sentry-and-otel-export.md`](16-sentry-and-otel-export.md) — wire Sentry/OTel, source maps, release metadata, and alerts across the now-stable workspace, browser, deployment, maintenance, and control-panel flows.
+
+Do not move Task 16 earlier merely because it has a lower task number. Tasks 14–15 already established the contracts later product work must use.
+
+## P0 — Final closed-beta product acceptance
+
+After Task 16 is wired:
+
+1. [`35-closed-beta-product-golden-e2e.md`](35-closed-beta-product-golden-e2e.md) — prove the complete real-cloud public product path: beta user → standards-compliant MCP → natural project discovery → live headless IDE → code/browser debugging → checkpoint → D1-backed production deploy → failed-deploy preservation → fresh-session recovery, plus a control-panel smoke and two-real-MCP-client interoperability gate.
+
+## P1 — Final observability/release gate
+
+Immediately before inviting testers:
+
+1. [`17-pre-beta-observability-validation.md`](17-pre-beta-observability-validation.md) — exercise realistic workspace, exec, deployment, customer-app, and expected-error failures through the final product and prove they are diagnosable/redacted/correlated in production observability.
+
+## Closed-beta release gate
+
+Do not invite the cohort until all of the following are true:
+
+```text
+Task 12 passes against real cloud
+Tasks 24–34 are complete
+Task 16 is complete
+Task 35 passes against the configured beta environment
+Task 35 manual interoperability succeeds with at least two unrelated MCP hosts/LLM clients
+Task 17 observability validation passes
+corepack pnpm check is green
+```
+
+A provider suite that was skipped because credentials/configuration were absent is not a passing release gate.
+
+## Explicitly post-beta unless reprioritized by evidence
+
+The first closed beta does not require:
+
+```text
+VibeEasy-owned LLM inference/chat
+@vibeeasy/sdk managed runtime capability product
+managed email/payments/auth
+R2/KV/Queues capability marketplace
+custom domains
+team/org administration
+billing/paid plans
+bring-your-own GitHub repo
+Git/branch UI
+browser VS Code / Monaco / terminal UI
+multi-language app standards
+provider portability
+full analytics warehouse
+```
+
+Do not implement a historical `dicussions/` idea merely because it exists. Promote it into a numbered task only when a current product requirement revives it.
 
 ## Live status policy
 
@@ -75,4 +134,4 @@ This queue, current CI results, and the code/tests are the live implementation-s
 
 When a task is completed, either remove/mark it complete in this queue in the same change or make the completion state unambiguous. Do not leave finished tasks looking pending indefinitely.
 
-Historical migration notes belong under `docs/archive/` or `dicussions/`, not here.
+Historical migration notes and unresolved design explorations belong under `docs/archive/` or `dicussions/`, not here.
