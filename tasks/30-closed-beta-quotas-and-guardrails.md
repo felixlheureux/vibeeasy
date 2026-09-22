@@ -23,6 +23,9 @@ workspace command output size
 browser event/result size
 semantic-code result size
 provider-backed ephemeral resource age
+development DB snapshot bytes
+development DB export/import/transfer duration
+retained development DB snapshot count/age
 ```
 
 Where Sandbox concurrency is already serialized per app by `AppCoordinator`, preserve that invariant rather than adding a competing concurrency system.
@@ -85,6 +88,7 @@ file read/write existing 1 MiB contract
 browser inspect event count/text size
 screenshot dimensions/size where controllable
 code outline/reference/diagnostic limits
+development DB snapshot export/import size
 ```
 
 Return:
@@ -97,7 +101,31 @@ known/unknown execution outcome
 
 Never truncate silently in a way that changes retry semantics.
 
-## 6. Provider-operation timeouts
+## 6. Development DB snapshot bounds
+
+Task 36 introduces checkpointed logical D1 snapshots stored in platform-owned object storage. Bound them explicitly.
+
+At minimum configure:
+
+```text
+max_snapshot_bytes
+max_export_duration
+max_import_duration
+max_transfer_duration
+max_retained_snapshots_per_app or equivalent age policy
+```
+
+Requirements:
+
+- size must be checked before/while upload where practical;
+- an oversized checkpoint fails with a canonical expected error instead of partially succeeding silently;
+- failed/aborted uploads do not accumulate without Task 34 reconciliation;
+- limits are measured on trusted platform-side metadata, not values supplied by customer code;
+- customer SQL/data never enters quota telemetry.
+
+This is a beta safety guardrail, not a pricing limit.
+
+## 7. Provider-operation timeouts
 
 Provider calls that can hang agent/product operations need bounded request time and semantic error mapping.
 
@@ -107,14 +135,15 @@ Review at least:
 GitHub provisioning/token operations
 Sandbox ensure/hydration
 Browser Run session creation
-D1 provisioning/migration calls
+development DB export/import/object transfer
+D1 production provisioning/migration calls
 Workers for Platforms stage/activation
 production health checks
 ```
 
 Respect provider retry/rate-limit metadata. Do not retry aggressively just because a timeout exists.
 
-## 7. Telemetry
+## 8. Telemetry
 
 Emit low-cardinality structured events for guardrail hits:
 
@@ -122,15 +151,16 @@ Emit low-cardinality structured events for guardrail hits:
 quota.project_limit
 quota.browser_limit
 quota.deployment_limit
+quota.dev_db_snapshot_limit
 execution.output_truncated
 execution.timeout
 ```
 
-Do not include source/command output/customer content in quota telemetry.
+Do not include source/command output/customer content/database rows in quota telemetry.
 
 These expected denials should not become noisy Sentry defects.
 
-## 8. Tests
+## 9. Tests
 
 Use real PostgreSQL where durable claims/counts are involved.
 
@@ -142,6 +172,7 @@ Prove:
 - deployment queue/execution limit is race-safe;
 - command timeout retains `unknown` execution semantics when appropriate;
 - all large outputs expose explicit truncation;
+- development DB snapshot size/time limits fail cleanly and do not report checkpoint success;
 - invalid quota configuration fails startup/config generation clearly;
 - expected quota errors map consistently through REST and MCP;
 - guardrail hits are not reportable platform defects.
@@ -170,6 +201,7 @@ corepack pnpm check
 
 - project/browser/deployment runaway paths are bounded;
 - command and result sizes are bounded everywhere relevant;
+- Task 36 development DB snapshot size/duration/retention are bounded;
 - quota checks are race-safe where provider resources/cost are involved;
 - configuration has one source of truth;
 - REST/MCP expose the same semantic errors;
