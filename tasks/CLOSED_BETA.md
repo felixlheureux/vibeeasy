@@ -10,6 +10,8 @@ The target beta is approximately **20–30 technical users**. The purpose is to 
 
 VibeEasy is a **model- and client-independent cloud headless IDE and application platform**.
 
+Its primary machine interface is a **public authenticated remote MCP endpoint** that can be consumed directly by capable cloud-hosted or native LLM clients without a VibeEasy-owned model, local VibeEasy companion process, or client-specific backend.
+
 The beta must prove that a capable external LLM/coding agent can connect through the public VibeEasy interface and develop an application without hidden knowledge available only to a VibeEasy-owned agent.
 
 ```text
@@ -17,9 +19,9 @@ Human
   │
   │ intent / approval / judgment
   ▼
-Any capable LLM / coding agent
+Any capable remote or native LLM / coding agent
   │
-  │ MCP (primary machine interface)
+  │ authenticated remote MCP
   ▼
 VibeEasy
   │
@@ -36,7 +38,9 @@ VibeEasy
 Cloudflare-hosted application
 ```
 
-VibeEasy does not provide or pay for model inference. A user may use ChatGPT, Claude, Cursor, VS Code, another MCP host, a custom company agent, or a future compatible client.
+VibeEasy does not provide or pay for model inference. The beta/MVP explicitly targets the web experiences of **Claude, Gemini, and ChatGPT/OpenAI**, while the underlying interface remains vendor-neutral and standards-based. Cursor, VS Code, custom company agents, future MCP hosts, and other compatible clients may use the same endpoint.
+
+Vendor-specific onboarding or marketplace/distribution surfaces may exist later, but they must converge on the same public MCP/OAuth contract and must not create separate VibeEasy business logic.
 
 ## Closed-beta release invariants
 
@@ -57,7 +61,41 @@ safe platform defaults
 
 A client that performs the standard MCP initialize + tools flow must be able to discover enough information to use VibeEasy correctly.
 
-### 2. Natural project lifecycle
+### 2. Remote web clients are first-class
+
+The canonical machine path must work when the MCP client is running in a vendor's cloud environment.
+
+Normal use must not require:
+
+```text
+localhost
+local filesystem access
+a VibeEasy daemon or desktop companion
+manual bearer-token copying
+client-side environment variables
+GitHub credentials
+Cloudflare credentials
+```
+
+The public remote MCP endpoint must use standards-based OAuth delegation through the existing Better Auth system.
+
+For the beta/MVP, the supported authorization profile must include the mechanisms required by current compatible clients, including:
+
+```text
+protected-resource discovery
+authorization-server discovery
+authorization code + PKCE
+resource/audience binding
+refresh behavior
+scope validation + consent
+CIMD
+DCR compatibility
+narrow pre-registered-client compatibility when genuinely required
+```
+
+CIMD and DCR are client-identity/registration mechanisms, not separate application backends. Business semantics, authorization checks, tools, and project state remain identical regardless of which registration path a client uses.
+
+### 3. Natural project lifecycle
 
 A beta user must be able to say things equivalent to:
 
@@ -71,9 +109,28 @@ A beta user must be able to say things equivalent to:
 
 without knowing or supplying a VibeEasy workspace ID.
 
-The platform may retain workspace identity internally for authorization and future collaboration. It must not be a prerequisite for normal personal-project use.
+The platform retains workspace identity internally for authorization and future collaboration. Each beta user has a default personal workspace, but it is an ownership boundary rather than a prerequisite concept the user/model must navigate.
 
-### 3. Live development is the default
+### 4. Human identity, delegated client authorization, and ownership are separate
+
+Treat these as distinct concerns:
+
+```text
+Human identity
+  Better Auth account
+
+Delegated client authorization
+  OAuth grant/scopes to a remote MCP client
+
+Ownership/authorization
+  workspace membership + app access enforced server-side
+```
+
+An OAuth client registration must never grant project access by itself. OAuth scopes must never replace server-side workspace/app authorization.
+
+Do not introduce a permanent account-wide VibeEasy API key as the beta's normal agent authentication path.
+
+### 5. Live development is the default
 
 The ordinary development loop is:
 
@@ -90,7 +147,7 @@ find/create app
 
 Normal source edits must not require deploys, manual refreshes, repeated preview creation, or agent-managed competing Vite processes.
 
-### 4. Headless IDE means edit + execute + observe
+### 6. Headless IDE means edit + execute + observe
 
 The agent needs the machine equivalent of the useful parts of an editor, terminal, language server, browser, and DevTools.
 
@@ -115,7 +172,7 @@ Production
 
 Unix remains the primary general-purpose coding environment. Do not create inferior MCP wrappers around `rg`, `sed`, Git, `pnpm`, `jq`, or other normal shell tools.
 
-### 5. Progressive context disclosure
+### 7. Progressive context disclosure
 
 Agent-facing APIs should return the minimum high-signal information required to decide what to inspect next.
 
@@ -132,7 +189,7 @@ structured errors
 
 over giant source files, full browser DOM dumps, unbounded logs, or provider payloads.
 
-### 6. Durable source and disposable compute
+### 8. Durable source and disposable compute
 
 The managed GitHub repository remains authoritative durable application source.
 
@@ -143,7 +200,7 @@ main         = production-intended source
 
 Physical Cloudflare Sandbox compute is disposable. A destroyed development container must be recoverable from the latest checkpoint. Uncheckpointed work is intentionally ephemeral and the product must make that behavior understandable.
 
-### 7. Production is real
+### 9. Production is real
 
 The closed beta is not complete if it can only preview applications.
 
@@ -151,7 +208,7 @@ A checkpointed application must be deployable through VibeEasy to Workers for Pl
 
 A failure before production publication must leave the previous production version serving traffic. If a provider update has an uncertain outcome, the system must represent that uncertainty and reconcile it rather than report fabricated failure/success.
 
-### 8. Human control plane stays small
+### 10. Human control plane stays small
 
 The human control panel is **not** a browser IDE and is not where VibeEasy supplies an AI chat.
 
@@ -167,9 +224,11 @@ perform safe project lifecycle actions
 recover when something needs human attention
 ```
 
+It may also provide vendor-specific connection instructions/deep links when useful, but those are onboarding convenience over the shared remote MCP endpoint.
+
 The conversation/coding experience remains in the user's chosen LLM/client.
 
-### 9. Closed-beta cost and safety boundaries
+### 11. Closed-beta cost and safety boundaries
 
 The beta needs explicit admission and small hard limits before external testers receive access.
 
@@ -181,11 +240,12 @@ active browser sessions
 concurrent/queued deployments
 workspace command duration/output
 provider-backed ephemeral resources
+OAuth/DCR abuse appropriate to the closed beta
 ```
 
-This is not billing or a complete usage-metering system. It is protection against accidental agent loops and runaway beta costs.
+This is not billing or a complete usage-metering system. It is protection against accidental agent loops, abusive registration attempts, and runaway beta costs.
 
-### 10. Cleanup is conservative
+### 12. Cleanup is conservative
 
 Ephemeral compute must not accumulate indefinitely. Persistent resources must never be deleted based on a guessed name.
 
@@ -229,7 +289,8 @@ The closed-beta product acceptance must prove approximately this path against re
 
 ```text
 fresh invited user
-→ authenticate / authorize a standards-compliant MCP client
+→ authenticate to VibeEasy
+→ authorize a standards-compliant remote MCP client through OAuth
 → inspect MCP instructions + tools
 → list projects without a workspace ID
 → create an app
@@ -247,7 +308,7 @@ fresh invited user
 → attempt a broken later deployment
 → verify previous production stays healthy
 → destroy development Sandbox/browser session
-→ establish a new client session
+→ establish a new remote client session
 → search for the existing project by name
 → rehydrate from the durable checkpoint
 → continue editing
@@ -265,26 +326,38 @@ checkpoint baseline
 → checkpoint baseline is restored
 ```
 
-## Interoperability gate
+## Named web-client interoperability gate
 
 Automated acceptance must use a provider-neutral MCP client rather than importing VibeEasy application services directly.
 
-Before inviting the first beta cohort, manually verify the same public MCP endpoint with at least **two unrelated real MCP hosts/LLM clients**. This is an interoperability check, not a reason to add client-specific production code.
+Before inviting the first beta cohort, manually verify the **same public production-like MCP endpoint** with all three named web-client targets using eligible accounts/regions:
 
-Record:
+```text
+Claude web
+Gemini web
+ChatGPT / OpenAI web
+```
+
+For each client, record:
 
 ```text
 client/host name + version when available
 date
+account/plan/region constraints relevant to the test
+client identity/registration path: CIMD | DCR | pre-registered
 OAuth success/failure
-tool discovery
-project create/reopen
+MCP initialize + tool discovery
+project list/search/create/reopen
 workspace development loop
 checkpoint/deploy result
 any client-specific limitation observed
 ```
 
-Do not weaken or fork the public protocol to make one host work unless the behavior is standards-compatible and beneficial to the general contract.
+A vendor-side availability restriction is not a VibeEasy protocol failure, but it is also not permission to mark an unexecuted interoperability test as passing. Use an eligible test account/region for the release gate.
+
+In addition to the three named web clients, retain an automated/reference MCP protocol client so the server is tested against the standard rather than only against vendor quirks.
+
+Do not weaken or fork the public protocol to make one host work unless the change is standards-compatible and beneficial to the general contract.
 
 ## Explicit non-goals for this beta
 
@@ -292,6 +365,8 @@ Do **not** block the first closed beta on:
 
 ```text
 VibeEasy-owned LLM inference or chat UI
+permanent VibeEasy personal/API-key agent authentication
+publication/listing in every vendor marketplace/directory
 @vibeeasy/sdk runtime capability product
 managed email
 payments
@@ -310,10 +385,10 @@ perfect resource lifecycle policy
 zero-downtime database rollback
 ```
 
-These may become post-beta tasks only when they solve observed product needs.
+Custom/developer connector paths are sufficient for the closed beta when they exercise the same production remote MCP/OAuth endpoint. Vendor marketplace/plugin publication can be an MVP-release/distribution task without changing the core VibeEasy interface.
 
 ## Release decision
 
-The beta is ready when Tasks 12, 24–35, 16, and 17 are complete with their real-provider gates, and the final product journey works without Félix having to explain VibeEasy's internal architecture to the model or manually repair the ordinary path.
+The beta is ready when Tasks 12, 24–35, 16, and 17 are complete with their real-provider gates, the named Claude/Gemini/ChatGPT web interoperability checks pass using eligible environments, and the final product journey works without Félix having to explain VibeEasy's internal architecture to the model or manually repair the ordinary path.
 
 The goal of the first cohort is then to discover where real humans and arbitrary agents still get confused or fail—not to continue expanding the architecture before they use it.
