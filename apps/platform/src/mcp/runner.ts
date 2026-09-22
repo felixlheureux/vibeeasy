@@ -2,9 +2,9 @@ import { createInsufficientScopeError } from "better-auth/oauth2";
 import { mcpToolError, normalizeError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
 
-type ToolSuccess<T> = {
+type ToolSuccess = {
   content: [{ type: "text"; text: string }];
-  structuredContent: T;
+  structuredContent: Record<string, unknown>;
 };
 
 type ToolFailure = {
@@ -15,12 +15,19 @@ type ToolFailure = {
 export type McpToolRunner = <T>(
   scope: string,
   action: () => Promise<T>,
-) => Promise<ToolSuccess<T> | ToolFailure>;
+) => Promise<ToolSuccess | ToolFailure>;
 
-function toolResult<T>(value: T): ToolSuccess<T> {
+function structuredContent(value: unknown): Record<string, unknown> {
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  return { value };
+}
+
+function toolResult(value: unknown): ToolSuccess {
   return {
     content: [{ type: "text", text: JSON.stringify(value) }],
-    structuredContent: value,
+    structuredContent: structuredContent(value),
   };
 }
 
