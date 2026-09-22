@@ -58,11 +58,17 @@ At minimum teach:
 
 ### Durability
 
+Before Task 36, source checkpointing remains the current implemented behavior. Once Task 36 is implemented, update the executable instructions/tool descriptions so the supported standard-app contract is:
+
 ```text
-- workspace.checkpoint makes development source durable.
-- Uncheckpointed work can disappear when physical compute is destroyed.
-- Checkpoint meaningful stable milestones, not every keystroke.
+- workspace.checkpoint makes the supported development state recoverable.
+- This includes durable source and the local development DB snapshot for the standard v1 app.
+- Uncheckpointed source or local DB changes can disappear if physical development compute is destroyed.
+- Checkpoint meaningful stable milestones, not every keystroke/database mutation.
+- Production deploy uses committed migrations; it does not copy preview database rows into production.
 ```
+
+Do not expose R2, Miniflare, `.wrangler/state`, or provider snapshot mechanics in agent instructions.
 
 ### Retry semantics
 
@@ -70,6 +76,7 @@ At minimum teach:
 - Respect canonical retry classes.
 - inspect_first means inspect before retrying side-effectful work.
 - workspace.exec can have unknown outcome after timeout.
+- a checkpoint that only partially became durable must not be treated as a complete success.
 ```
 
 ### Production
@@ -105,7 +112,8 @@ Examples of semantics to make explicit:
 
 - `workspace.ensure` returns the user-facing live preview and need not be repeated after every edit;
 - `workspace.write` changes the live checkout immediately but does not make it durable;
-- `workspace.checkpoint` makes source durable but does not control preview refresh;
+- after Task 36, local preview DB writes also remain uncheckpointed until `workspace.checkpoint` succeeds;
+- `workspace.checkpoint` makes the supported development checkpoint durable and must not claim complete success if source/DB durability is incomplete;
 - `workspace.logs` is bounded/observational and does not wake compute;
 - `workspace.exec` is not exactly once;
 - `apps.search` should be used before creating when the user references an existing project.
@@ -124,7 +132,9 @@ preview URL
 hot reload/live development expectation when appropriate
 ```
 
-Do not expose provider process IDs or Sandbox identities to make the result feel richer.
+After Task 36, checkpoint results should expose enough high-level durability state to distinguish a complete recoverable checkpoint from a failed/incomplete one without leaking storage-provider identities.
+
+Do not expose provider process IDs, Sandbox identities, R2 keys, or D1 IDs to make the result feel richer.
 
 Where existing results are already sufficient, leave them alone.
 
@@ -144,6 +154,7 @@ workspace serialization
 preview access control
 quota enforcement
 archive/delete safety
+checkpoint source/DB coherence
 ```
 
 The server remains correct when a model ignores the instructions.
@@ -186,7 +197,7 @@ The test must not import `AppsService`/`HeadlessIdeService` and present that as 
 
 Retain Task 12 as the real-cloud proof of OAuth + MCP execution.
 
-Before beta, the final Task 35 will require manual compatibility checks against at least two unrelated real MCP hosts/LLM clients.
+Task 35 provides the final named Claude/Gemini/ChatGPT web interoperability proof.
 
 ## 7. Context-size discipline
 
@@ -203,6 +214,7 @@ Prove at least:
 - initialize exposes the intended standard instructions;
 - tools/list is sufficient to discover project/workspace operations;
 - descriptions encode the important retry/durability/live-preview distinctions;
+- after Task 36, checkpoint guidance explicitly covers recoverable local DB state and the fact that preview rows are not copied into production;
 - instructions tell the agent to search before duplicating an existing project;
 - MCP scopes still fail closed;
 - no provider IDs/secrets appear in instructions/tool results;
@@ -231,6 +243,7 @@ And rerun Task 12's configured real-cloud MCP acceptance after material MCP prot
 - server-level instructions are exposed through the standard MCP mechanism supported by the pinned SDK;
 - an agent can discover the intended project → workspace → edit → inspect → checkpoint workflow without hidden VibeEasy client knowledge;
 - tool descriptions accurately state live-preview/durability/retry semantics;
+- after Task 36, checkpoint semantics cover both supported source and local development DB recovery without provider-detail leakage;
 - instructions remain compact;
 - security/business enforcement remains server-side;
 - MCP OAuth/scopes remain fail-closed;
@@ -239,7 +252,7 @@ And rerun Task 12's configured real-cloud MCP acceptance after material MCP prot
 ## Non-goals
 
 - No VibeEasy AI agent.
-- No client-specific prompts for ChatGPT/Claude/Cursor.
+- No client-specific prompts for ChatGPT/Claude/Gemini/Cursor.
 - No model routing/inference.
 - No Skills marketplace in this task.
 - No protocol fork or custom MCP extension solely for VibeEasy.
