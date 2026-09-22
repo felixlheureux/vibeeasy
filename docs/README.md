@@ -52,7 +52,7 @@ Use this table during every change. It does **not** mean every edit requires a d
 
 | Code/config area changed | Re-check/update when behavior changes |
 | --- | --- |
-| `apps/platform/src/sandbox/**`, preview routing in `apps/platform/src/index.ts` | `architecture.md`; `local-development.md` when host/config/setup changes |
+| `apps/platform/src/ide/**`, `apps/platform/src/sandbox/**`, preview routing in `apps/platform/src/index.ts` | `architecture.md` when workspace behavior or the runtime boundary changes; `local-development.md` when host/config/setup changes |
 | `apps/platform/src/auth/**`, `apps/platform/src/mcp/**` | `architecture.md` when auth/MCP contract or trust boundaries change; `local-development.md` for setup/config changes |
 | `apps/platform/wrangler*.jsonc`, `apps/platform/src/env.ts`, Worker scripts | `local-development.md`; `platform-infrastructure.md` when deployed bindings/ownership change |
 | `apps/dispatch/**` | `architecture.md`; `platform-infrastructure.md` when namespace/domain/binding requirements change |

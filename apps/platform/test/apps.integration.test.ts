@@ -12,8 +12,9 @@ vi.mock("@cloudflare/sandbox", () => ({
 import { AppsService } from "../src/apps/service.js";
 import type { Env } from "../src/env.js";
 import type { VibeEasyError } from "../src/errors.js";
+import { HeadlessIdeService } from "../src/ide/service.js";
+import { CloudflareWorkspaceRuntime } from "../src/sandbox/ide-runtime.js";
 import type { SandboxInstance } from "../src/sandbox/runtime.js";
-import { SandboxService } from "../src/sandbox/service.js";
 import type { WorkspaceManager } from "../src/sandbox/workspace.js";
 
 describe("apps service with PostgreSQL", () => {
@@ -97,29 +98,29 @@ describe("apps service with PostgreSQL", () => {
       checkpoint: vi.fn(),
       hydrate: vi.fn(),
     } as unknown as WorkspaceManager;
-    const sandbox = new SandboxService(
+    const env = {
+      SANDBOX_ACCESS_SECRET: "test-preview-secret",
+      SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
+      APP_COORDINATOR: {
+        idFromName: (name: string) => name,
+        get: () => ({
+          acquire: async () => ({
+            status: "acquired",
+            token: crypto.randomUUID(),
+            expiresAt: Date.now() + 60_000,
+          }),
+          release: async () => true,
+        }),
+      },
+    } as unknown as Env;
+    const ide = new HeadlessIdeService(
       db,
       service,
-      {
-        SANDBOX_ACCESS_SECRET: "test-preview-secret",
-        SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
-        APP_COORDINATOR: {
-          idFromName: (name: string) => name,
-          get: () => ({
-            acquire: async () => ({
-              status: "acquired",
-              token: crypto.randomUUID(),
-              expiresAt: Date.now() + 60_000,
-            }),
-            release: async () => true,
-          }),
-        },
-      } as unknown as Env,
-      sandboxForApp,
-      workspace,
+      env,
+      new CloudflareWorkspaceRuntime(env, sandboxForApp, workspace),
     );
     expect(
-      (await sandbox.ensure({ userId: actorId }, first.id)).workspace.status,
+      (await ide.ensure({ userId: actorId }, first.id)).workspace.status,
     ).toBe("ready");
     expect(sandboxForApp).toHaveBeenCalledTimes(1);
     expect(workspace.ensure).toHaveBeenCalledWith(expect.anything(), {
@@ -128,7 +129,7 @@ describe("apps service with PostgreSQL", () => {
       repository_id: repository?.providerRepositoryNumber,
     });
     await expect(
-      sandbox.ensure({ userId: "another-user" }, first.id),
+      ide.ensure({ userId: "another-user" }, first.id),
     ).rejects.toMatchObject({ code: "workspace.not_found" });
     expect(sandboxForApp).toHaveBeenCalledTimes(1);
     const keys = await db

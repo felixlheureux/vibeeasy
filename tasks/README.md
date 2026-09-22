@@ -51,7 +51,7 @@ Completed: [`20-high-fidelity-local-test-architecture.md`](20-high-fidelity-loca
 
 Completed: [`07-integrate-sandbox-serialization.md`](07-integrate-sandbox-serialization.md).
 
-1. [`21-separate-headless-ide-domain.md`](21-separate-headless-ide-domain.md)
+Completed: [`21-separate-headless-ide-domain.md`](21-separate-headless-ide-domain.md).
 2. [`22-separate-deployment-domain.md`](22-separate-deployment-domain.md)
 3. [`08-rest-headless-ide-surface.md`](08-rest-headless-ide-surface.md)
 4. [`09-mcp-headless-ide-surface.md`](09-mcp-headless-ide-surface.md)

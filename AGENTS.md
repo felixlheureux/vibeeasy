@@ -401,6 +401,8 @@ but they must not collapse into one application service or depend on each other'
 
 The headless IDE owns product-level `workspace.*`, editing, execution, preview, checkpoint, code-intelligence, and browser-observation semantics.
 
+The current application service lives in `apps/platform/src/ide`; its runtime port is owned there and implemented by the Cloudflare adapter in `apps/platform/src/sandbox`. REST and MCP call the IDE service. Public workspace routes use `/v1/apps/:appId/workspace` and live preview results use `preview_url`.
+
 Cloudflare Sandbox is an infrastructure/runtime adapter behind that domain. REST, MCP, future control-panel code, and future public clients must not orchestrate the Sandbox SDK directly or expose Cloudflare Sandbox types/IDs as public contracts.
 
 Prefer a narrow consuming-domain runtime interface owned by the IDE over a generic compute/cloud abstraction.

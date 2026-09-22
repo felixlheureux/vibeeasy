@@ -8,8 +8,9 @@ import { createAuth } from "../auth/auth.js";
 import type { Env } from "../env.js";
 import { mcpToolError, normalizeError, VibeEasyError } from "../errors.js";
 import { createGitHubClient } from "../github/client.js";
+import { HeadlessIdeService } from "../ide/service.js";
 import type { Telemetry } from "../observability.js";
-import { SandboxService } from "../sandbox/service.js";
+import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 
 function toolResult(value: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(value) }] };
@@ -18,7 +19,7 @@ function toolResult(value: unknown) {
 function registerTools(
   server: McpServer,
   apps: AppsService,
-  sandbox: SandboxService,
+  ide: HeadlessIdeService,
   actor: Actor,
   scopes: ReadonlySet<string>,
   telemetry: Telemetry,
@@ -68,10 +69,10 @@ function registerTools(
   server.registerTool(
     "workspace.status",
     {
-      description: "Inspect the development Sandbox for an app.",
+      description: "Inspect the development workspace for an app.",
       inputSchema: z.object({ app_id: z.string() }),
     },
-    ({ app_id }) => run("workspace:read", () => sandbox.state(actor, app_id)),
+    ({ app_id }) => run("workspace:read", () => ide.state(actor, app_id)),
   );
 
   server.registerTool(
@@ -84,7 +85,7 @@ function registerTools(
       run("workspace:read", async () => ({
         path,
         content: new TextDecoder().decode(
-          await sandbox.readFile(actor, app_id, path),
+          await ide.readFile(actor, app_id, path),
         ),
       })),
   );
@@ -115,12 +116,11 @@ export async function handleMcp(
         };
         const apps = new AppsService(db, github);
         const actorTelemetry = telemetry.child({ actor_id: actor.userId });
-        const sandbox = new SandboxService(
+        const ide = new HeadlessIdeService(
           db,
           apps,
           env,
-          undefined,
-          undefined,
+          new CloudflareWorkspaceRuntime(env),
           actorTelemetry,
         );
         const handler = createMcpHandler(
@@ -128,7 +128,7 @@ export async function handleMcp(
             registerTools(
               new McpServer({ name: "vibeeasy", version: "0.1.0" }),
               apps,
-              sandbox,
+              ide,
               actor,
               scopes,
               actorTelemetry,

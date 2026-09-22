@@ -1,7 +1,7 @@
 import { getSandbox } from "@cloudflare/sandbox";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { createWorkspaceToken } from "../src/ide/preview-token.js";
 import { SandboxProxyHandler } from "../src/sandbox/proxy.js";
-import { createWorkspaceToken } from "../src/sandbox/tokens.js";
 import type { WorkspaceStatusResult } from "../src/sandbox/workspace.js";
 import { WorkspaceManager } from "../src/sandbox/workspace.js";
 

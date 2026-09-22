@@ -15,6 +15,23 @@ const env = {
 } as never;
 
 describe("MCP HTTP boundary with PostgreSQL", () => {
+  it("uses workspace routes and rejects stale sandbox routes", async () => {
+    const workspace = await app.request(
+      "/v1/apps/app_invalid/workspace",
+      {},
+      env,
+    );
+    expect(workspace.status).toBe(401);
+    const ensure = await app.request(
+      "/v1/apps/app_invalid/workspace/ensure",
+      { method: "POST", headers: { "Idempotency-Key": "test" } },
+      env,
+    );
+    expect(ensure.status).toBe(401);
+    const stale = await app.request("/v1/apps/app_invalid/sandbox", {}, env);
+    expect(stale.status).toBe(404);
+  });
+
   it("challenges an unauthenticated MCP request", async () => {
     const response = await app.request(
       "/mcp",

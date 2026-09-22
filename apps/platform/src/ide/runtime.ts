@@ -1,0 +1,74 @@
+/** Capabilities the headless IDE needs from its development workspace runtime. */
+export interface WorkspaceSource {
+  repository_full_name: string;
+  branch: string;
+  repository_id: number;
+}
+
+export interface WorkspaceState {
+  status: "ready" | "cold" | "stopped";
+  branch: string;
+  head_sha: string | null;
+  dev_process_id: string | null;
+  dev_process_pid: number | null;
+  dev_process_port: number | null;
+  timings_ms?: {
+    git_hydrate_ms: number;
+    dependency_install_ms: number;
+    dev_server_ready_ms: number;
+    ensure_total_ms: number;
+  };
+}
+
+export interface WorkspaceRuntime {
+  inspect(appId: string): Promise<WorkspaceState>;
+  ensure(appId: string, source: WorkspaceSource): Promise<WorkspaceState>;
+  checkpoint(
+    appId: string,
+    source: WorkspaceSource,
+    message?: string,
+  ): Promise<{ commit_sha: string; branch: string }>;
+  exec(
+    appId: string,
+    source: WorkspaceSource,
+    argv: [string, ...string[]],
+  ): Promise<{
+    exit_code: number;
+    stdout: string;
+    stderr: string;
+    timed_out: boolean;
+    truncated: boolean;
+  }>;
+  readFile(
+    appId: string,
+    source: WorkspaceSource,
+    path: string,
+  ): Promise<Uint8Array>;
+  writeFile(
+    appId: string,
+    source: WorkspaceSource,
+    path: string,
+    bytes: Uint8Array,
+  ): Promise<void>;
+  listFiles(
+    appId: string,
+    source: WorkspaceSource,
+    path?: string,
+  ): Promise<Array<{ path: string; is_dir: boolean; size: number }>>;
+  logs(appId: string): Promise<{
+    process_id: string | null;
+    stdout: string;
+    stderr: string;
+    truncated: boolean;
+    status: string;
+  }>;
+  processes(appId: string): Promise<
+    Array<{
+      id: string;
+      pid: number;
+      state: string;
+      command: string[];
+      cwd: string;
+    }>
+  >;
+}

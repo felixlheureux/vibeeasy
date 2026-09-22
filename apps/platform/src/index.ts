@@ -7,14 +7,15 @@ import { createAuth } from "./auth/auth.js";
 import type { Env } from "./env.js";
 import { normalizeError, restError, VibeEasyError } from "./errors.js";
 import { createGitHubClient } from "./github/client.js";
+import { verifyAndExtractWorkspaceId } from "./ide/preview-token.js";
+import { HeadlessIdeService } from "./ide/service.js";
 import { handleMcp } from "./mcp/server.js";
 import { requestTelemetry, type Telemetry } from "./observability.js";
 import { Sandbox } from "./sandbox/container.js";
 import { AppCoordinator } from "./sandbox/coordinator.js";
+import { CloudflareWorkspaceRuntime } from "./sandbox/ide-runtime.js";
 import { SandboxProxyHandler } from "./sandbox/proxy.js";
 import { getSandboxInstance } from "./sandbox/runtime.js";
-import { SandboxService } from "./sandbox/service.js";
-import { verifyAndExtractWorkspaceId } from "./sandbox/tokens.js";
 import { WorkspaceManager } from "./sandbox/workspace.js";
 
 export { AppCoordinator, Sandbox };
@@ -138,29 +139,28 @@ api.get("/v1/apps/:appId", async (c) => {
   return c.json(resource);
 });
 
-function sandboxService(c: AppContext, db: Database, apps: AppsService) {
-  return new SandboxService(
+function ideService(c: AppContext, db: Database, apps: AppsService) {
+  return new HeadlessIdeService(
     db,
     apps,
     c.env,
-    undefined,
-    undefined,
+    new CloudflareWorkspaceRuntime(c.env),
     c.get("telemetry"),
   );
 }
 
-api.get("/v1/apps/:appId/sandbox", async (c) => {
+api.get("/v1/apps/:appId/workspace", async (c) => {
   const result = await withActor(c, (db, apps, actor) =>
-    sandboxService(c, db, apps).state(actor, c.req.param("appId")),
+    ideService(c, db, apps).state(actor, c.req.param("appId")),
   );
   return c.json(result);
 });
 
-api.post("/v1/apps/:appId/sandbox/ensure", async (c) => {
+api.post("/v1/apps/:appId/workspace/ensure", async (c) => {
   if (!c.req.header("Idempotency-Key"))
     throw new VibeEasyError("request.validation_failed");
   const result = await withActor(c, (db, apps, actor) =>
-    sandboxService(c, db, apps).ensure(actor, c.req.param("appId")),
+    ideService(c, db, apps).ensure(actor, c.req.param("appId")),
   );
   return c.json(result);
 });

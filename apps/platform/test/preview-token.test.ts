@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createWorkspaceToken,
   verifyAndExtractWorkspaceId,
-} from "../src/sandbox/tokens.js";
+} from "../src/ide/preview-token.js";
 
 describe("signed Sandbox preview tokens", () => {
   it("accepts the signed app ID and refuses tampering, another secret, and expiry", async () => {

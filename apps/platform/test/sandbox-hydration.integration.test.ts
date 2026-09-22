@@ -12,14 +12,15 @@ vi.mock("@cloudflare/sandbox", () => ({
 import { AppsService } from "../src/apps/service.js";
 import type { Env } from "../src/env.js";
 import type { VibeEasyError } from "../src/errors.js";
+import { HeadlessIdeService } from "../src/ide/service.js";
 import { requestTelemetry, type Telemetry } from "../src/observability.js";
 import {
   acquireLease,
   type LeaseState,
   releaseLease,
 } from "../src/sandbox/coordinator-lease.js";
+import { CloudflareWorkspaceRuntime } from "../src/sandbox/ide-runtime.js";
 import type { SandboxInstance } from "../src/sandbox/runtime.js";
-import { SandboxService } from "../src/sandbox/service.js";
 import type { WorkspaceManager } from "../src/sandbox/workspace.js";
 
 const db = createDb({
@@ -175,16 +176,16 @@ async function createTestServices(options?: {
   const appPublicId = `app_${encodeId(testAppId)}`;
   const coordinator = options?.coordinator ?? coordinatorBinding();
 
-  const service = new SandboxService(
+  const env = {
+    SANDBOX_ACCESS_SECRET: "test-secret",
+    SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
+    APP_COORDINATOR: coordinator.binding,
+  } as Env;
+  const service = new HeadlessIdeService(
     db,
     apps,
-    {
-      SANDBOX_ACCESS_SECRET: "test-secret",
-      SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
-      APP_COORDINATOR: coordinator.binding,
-    } as Env,
-    sandboxForApp,
-    workspace,
+    env,
+    new CloudflareWorkspaceRuntime(env, sandboxForApp, workspace),
     options?.telemetry,
   );
 
@@ -428,12 +429,18 @@ describe("sandbox hydration semantics", () => {
   });
 
   it("ensure() does NOT call hydrate separately (ensure does its own hydration)", async () => {
-    const { service, actor, workspace, appPublicId } =
+    const { service, actor, workspace, appPublicId, workspaceId } =
       await createTestServices();
     const result = await service.ensure(actor, appPublicId);
-    expect(result.sandbox_url).toMatch(
+    expect(result.preview_url).toMatch(
       /^https:\/\/sandbox\.vibeeasy\.dev\/s\/[^/]+\/$/,
     );
+    expect(result).not.toHaveProperty("sandbox_url");
+    expect(result.workspace.workspace_id).toBe(`wsp_${encodeId(workspaceId)}`);
+    expect(result.workspace).toEqual({
+      workspace_id: `wsp_${encodeId(workspaceId)}`,
+      status: "ready",
+    });
     // ensure calls workspace.ensure() which handles hydration internally
     expect(workspace.hydrate).not.toHaveBeenCalled();
     expect(workspace.ensure).toHaveBeenCalled();
