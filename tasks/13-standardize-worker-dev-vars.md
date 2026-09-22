@@ -9,10 +9,13 @@ apps/platform/.dev.vars
 = local Worker secret values only
 
 apps/platform/wrangler.jsonc vars
-= non-sensitive Worker configuration
+= base non-sensitive Worker configuration
 
 apps/platform/wrangler.jsonc secrets.required
-= required deployed/local Worker secret contract
+= required Worker secret-name contract
+
+apps/platform/wrangler.generated.jsonc
+= generated local/deploy config used by Wrangler, preserving the base secret contract
 
 Cloudflare Worker secrets / CI
 = deployed secret values
@@ -21,20 +24,39 @@ Cloudflare Worker secrets / CI
 = not a Worker configuration source
 ```
 
-Cloudflare supports both `.dev.vars` and `.env` for local Worker development, but this repository standardizes on **`.dev.vars` only**. Do not maintain both conventions.
+Cloudflare supports both `.dev.vars` and `.env` for local Worker development, but this repository standardizes on **`.dev.vars` only** for Worker-local secrets. Do not maintain both conventions.
 
-This task is configuration hardening only. Do not redesign auth, GitHub integration, Sandbox behavior, Hyperdrive, or deployment architecture.
+This task is configuration hardening only. Do not redesign auth, GitHub integration, the headless-IDE/Sandbox boundary, Hyperdrive, MCP, or deployment architecture.
 
-## Recommended ordering
+## Current repository configuration path
 
-This task can be completed after Task 02 and before the real cloud/deployment tasks. It is independent of the database and MCP feature work.
+The platform does **not** run directly from the base `wrangler.jsonc` in normal local/deploy flows.
+
+The current path is:
+
+```text
+apps/platform/wrangler.jsonc
+        ↓
+apps/platform/scripts/wrangler-config.mjs
+        ↓
+apps/platform/wrangler.generated.jsonc
+        ↓
+wrangler dev / deploy / related generated-config commands
+```
+
+The generator currently injects the environment-specific Hyperdrive ID plus `VIBEEASY_ENVIRONMENT` and `VIBEEASY_RELEASE` while preserving the rest of the base configuration.
+
+Any `secrets.required` contract added to the base config must therefore survive generation unchanged and be validated on the generated config too.
+
+Do not create a second secrets/config registry inside `wrangler-config.mjs`.
 
 ## Current state to preserve
 
 - `apps/platform/package.json` already starts Wrangler with `.dev.vars` for local development.
 - `.gitignore` currently contains `.dev.vars*`, which correctly ignores real local secret files but also prevents committing a `.dev.vars.example` unless an explicit negation is added.
 - `apps/platform/wrangler.jsonc` currently contains normal `vars`, but does not yet declare the required secret contract.
-- The root `.env.example` still contains legacy Go/Sandbox Bridge/AWS-era configuration and comments about the new Worker. It must not remain an alternative source of truth for Worker secrets.
+- `apps/platform/scripts/wrangler-config.mjs` reads the base config and writes `wrangler.generated.jsonc`; this remains the single generated-config path.
+- The root `.env.example` still contains legacy Go/Sandbox Bridge/AWS-era configuration and comments about the Worker. It must not remain an alternative source of truth for Worker secrets.
 - `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` is a Wrangler/process environment override for local Hyperdrive. It is **not** a Worker binding and must not be treated as an application secret in `.dev.vars`.
 
 ## Files in scope
@@ -42,23 +64,22 @@ This task can be completed after Task 02 and before the real cloud/deployment ta
 Primary:
 
 ```text
-apps/platform/.dev.vars.example        # NEW
-apps/platform/wrangler.jsonc           # MODIFY
-.gitignore                              # MODIFY
-apps/platform/package.json             # MODIFY only if needed to remove redundant/incorrect env loading
-.env.example                            # MODIFY only to remove stale Worker/legacy guidance after verifying current consumers
-README.md or apps/platform docs         # MODIFY only if a short local setup instruction is required
+apps/platform/.dev.vars.example
+apps/platform/wrangler.jsonc
+apps/platform/scripts/wrangler-config.mjs   # only if preservation/validation needs a fix
+.gitignore
+apps/platform/package.json                  # only if needed to remove redundant/incorrect env loading
+.env.example                                # remove stale Worker/legacy guidance after verifying consumers
+docs/local-development.md                   # current setup contract
 ```
 
 Do not edit runtime service code unless type generation reveals a real binding mismatch.
 
-## Required changes
+## 1. Add `apps/platform/.dev.vars.example`
 
-### 1. Add `apps/platform/.dev.vars.example`
+Create a committed placeholder file containing names only — never real credentials.
 
-Create a **committed placeholder file** containing names only — never real credentials.
-
-At minimum document the local Worker secrets required by the current platform:
+At minimum document the local Worker secrets required by the current `Env` contract:
 
 ```dotenv
 # Copy to .dev.vars and fill locally. Never commit .dev.vars.
@@ -72,11 +93,11 @@ SANDBOX_ACCESS_SECRET=
 
 Do not put real values, tokens, private-key material, or production secrets in the example.
 
-Do not add normal non-sensitive configuration to this file merely for convenience. Keep non-sensitive Worker configuration in Wrangler `vars` or the appropriate generated/environment-specific Wrangler configuration.
+Do not add normal non-sensitive configuration to this file merely for convenience.
 
-### 2. Declare required secret names in `wrangler.jsonc`
+## 2. Declare required secret names in the base Wrangler config
 
-Add the current Cloudflare Wrangler secret contract:
+Use the current Wrangler `secrets.required` contract in `apps/platform/wrangler.jsonc`:
 
 ```json
 {
@@ -92,23 +113,39 @@ Add the current Cloudflare Wrangler secret contract:
 }
 ```
 
-Merge this into the existing Wrangler configuration; do not replace containers, Durable Object bindings, migrations, Hyperdrive generation, or normal `vars`.
+Merge this into the existing base configuration; do not replace containers, Durable Object bindings, migrations, normal `vars`, or generated Hyperdrive configuration.
 
-The purpose is:
+The purpose is to keep the required secret names explicit and machine-readable without committing values.
 
-- `wrangler dev` validates/loads the declared local secrets from `.dev.vars`.
-- `wrangler types` can derive required secret bindings without inspecting an actual secret file.
-- `wrangler deploy` / version upload fails when required deployed Worker secrets are missing.
+If the installed Wrangler version rejects this property, verify current Cloudflare documentation and the pinned repo Wrangler version before changing the design. Do not silently fall back to putting secret values under ordinary `vars`.
 
-If the installed Wrangler version rejects this property, first verify the current Cloudflare documentation and the repository's Wrangler version before changing the design. Do not silently fall back to committing secret names/values under ordinary `vars`.
+## 3. Preserve the secret contract through generated Wrangler config
 
-### 3. Keep non-sensitive configuration in `vars`
+Generate both local and deploy-style configuration through the existing script/path as far as can be done without real deployment credentials.
+
+Verify that:
+
+```text
+wrangler.jsonc secrets.required
+        ↓ preserved
+wrangler.generated.jsonc secrets.required
+```
+
+The generator may add/override only the environment-specific values it already owns, such as Hyperdrive binding ID and release/environment vars.
+
+Do not make the generator independently enumerate the secret names; the base Wrangler config remains the source of truth.
+
+Do not commit `wrangler.generated.jsonc` if the repository currently treats it as generated/ignored output.
+
+## 4. Keep non-sensitive configuration in `vars`
 
 Audit the current `Env` interface and classify runtime configuration intentionally.
 
-Examples of non-sensitive configuration include values such as:
+Current non-sensitive examples include:
 
 ```text
+VIBEEASY_ENVIRONMENT
+VIBEEASY_RELEASE
 SANDBOX_SLEEP_AFTER
 SANDBOX_HOSTNAME
 GITHUB_ORGANIZATION
@@ -118,13 +155,13 @@ BETTER_AUTH_URL
 
 Where these values live may differ between local/development/staging/production, but they must not be stored as fake secrets solely because `.dev.vars` exists.
 
-Do not hardcode a localhost value into a configuration that will be deployed to production. If a value is environment-specific, preserve/use the existing generated Wrangler/environment mechanism rather than introducing a second config system.
+Preserve the existing generated Wrangler/environment mechanism for values that differ per deployment.
 
-### 4. Fix `.gitignore` so the example can be committed
+## 5. Fix `.gitignore` so the example can be committed
 
 Real local secret files must remain ignored, including environment-specific `.dev.vars.*` files.
 
-Add an explicit exception for the example file, for example:
+Use an explicit exception for the example, for example:
 
 ```gitignore
 .dev.vars
@@ -132,15 +169,15 @@ Add an explicit exception for the example file, for example:
 !.dev.vars.example
 ```
 
-Equivalent patterns are acceptable if they guarantee all of the following:
+Equivalent patterns are acceptable if they guarantee:
 
-- `apps/platform/.dev.vars` is ignored.
-- `.dev.vars.development`, `.dev.vars.staging`, etc. are ignored.
+- `apps/platform/.dev.vars` is ignored;
+- `.dev.vars.development`, `.dev.vars.staging`, etc. are ignored;
 - `apps/platform/.dev.vars.example` is tracked.
 
 Do not weaken secret-file ignore protection just to make the example visible.
 
-### 5. Remove `.env` as an active Worker configuration convention
+## 6. Remove `.env` as an active Worker configuration convention
 
 The Worker must have one local convention: `.dev.vars`.
 
@@ -148,36 +185,36 @@ Audit current scripts/docs for Worker use of `.env`.
 
 - Do not add `.env` loading to Wrangler.
 - Remove stale comments that tell developers to configure Worker secrets in root `.env`.
-- If the root `.env.example` is still required by non-Worker tooling, keep only the configuration that genuinely still has a consumer and clearly separate it from Worker setup.
-- If it has no remaining legitimate consumers, deletion can be proposed, but do not delete it blindly as part of this task.
+- If root `.env.example` still has legitimate non-Worker consumers, keep only those entries and clearly state that it is **not** a Worker binding source.
+- If legacy Go/Sandbox Bridge entries no longer have any consumer, remove them rather than preserving dead configuration indefinitely.
 
-Do **not** move `DATABASE_URL` used by Drizzle migrations/integration tooling into `.dev.vars` merely to make everything look uniform. This task is specifically about **Worker bindings/secrets**.
+Do **not** move `DATABASE_URL` used by Drizzle/other local CLI tooling into `.dev.vars` merely to make everything look uniform.
 
-### 6. Keep deployed secret values out of source control
+Cloud-test harness process variables used by Task 12 are also distinct from Worker bindings. Do not force those into `.dev.vars` unless the Worker itself consumes them.
 
-Do not add production/staging values to Wrangler `vars`, `.dev.vars.example`, CI YAML, or committed scripts.
+## 7. Keep deployed secret values out of source control
 
-Deployment should continue to receive real values through Cloudflare Worker secrets / approved CI secret management, for example conceptually:
+Do not add production/staging values to Wrangler `vars`, `.dev.vars.example`, CI YAML, generated config, or committed scripts.
 
-```bash
-wrangler secret put BETTER_AUTH_SECRET
-wrangler secret put GITHUB_APP_PRIVATE_KEY_PKCS8
-```
+Deployment continues to receive actual secret values through Cloudflare Worker secrets / approved CI secret management.
 
-The exact provisioning mechanism may later be automated, but this task must not add plaintext deployed secrets.
+This task standardizes names and local/deploy configuration contracts, not secret-value provisioning infrastructure.
 
 ## Acceptance criteria
 
-- `apps/platform/.dev.vars.example` exists and is tracked.
-- `apps/platform/.dev.vars` and `.dev.vars.<environment>` remain ignored.
-- No real secret value is committed.
-- `wrangler.jsonc` declares the required Worker secret names.
-- Normal non-sensitive configuration remains outside the secret-value file where appropriate.
-- The platform Worker does not depend on root `.env` for local Worker bindings.
-- `wrangler types` succeeds without requiring a real `.dev.vars` file and includes the required secret bindings.
-- Local `pnpm --filter @vibeeasy/platform dev` uses `.dev.vars` as the Worker secret source.
+- `apps/platform/.dev.vars.example` exists and is tracked;
+- real `.dev.vars` files remain ignored;
+- no real secret value is committed;
+- the base Wrangler config declares the required Worker secret names;
+- generated Wrangler config preserves the same `secrets.required` contract;
+- `wrangler-config.mjs` does not become a second secret-name registry;
+- normal non-sensitive configuration remains outside the secret-value file where appropriate;
+- the platform Worker does not depend on root `.env` for local Worker bindings;
+- `wrangler types`/config validation succeeds without requiring real secret values where supported by current Wrangler behavior;
+- local platform dev continues to use `.dev.vars`;
+- existing Sandbox container/DO/Hyperdrive configuration is preserved;
+- `docs/local-development.md` describes the actual local secret/config path;
 - `corepack pnpm check` passes.
-- Existing Sandbox container/DO/Hyperdrive configuration is preserved.
 
 ## Verification
 
@@ -189,14 +226,18 @@ corepack pnpm --filter @vibeeasy/platform typecheck
 corepack pnpm check
 ```
 
-Also verify Git ignore behavior explicitly, for example:
+Generate the local Wrangler config through the repository's real script and inspect/validate that required secret names survive generation.
+
+Where feasible without deployment credentials, also exercise deploy-config generation using non-secret fixture environment values sufficient for config generation only; do not contact Cloudflare merely to complete this task.
+
+Verify Git ignore behavior explicitly:
 
 ```bash
 git check-ignore apps/platform/.dev.vars
 git check-ignore apps/platform/.dev.vars.development
 ```
 
-and verify that:
+and verify:
 
 ```bash
 git check-ignore apps/platform/.dev.vars.example
@@ -204,28 +245,26 @@ git check-ignore apps/platform/.dev.vars.example
 
 returns **not ignored**.
 
-Do not start a real cloud deployment solely to complete this task.
-
 ## Non-goals
 
-Do not:
-
-- implement Task 02 preview behavior;
-- change Better Auth flows;
-- rotate or create real production secrets;
-- redesign GitHub App permissions;
-- change Hyperdrive/database architecture;
-- migrate database CLI/test `DATABASE_URL` handling into Worker bindings;
-- introduce Doppler/Vault/1Password/another secret manager;
-- deploy production resources;
-- add `.env` and `.dev.vars` as parallel supported Worker conventions.
+- No preview behavior changes.
+- No Better Auth/OAuth flow changes.
+- No MCP tool changes.
+- No rotation or creation of real production secrets.
+- No GitHub App permission redesign.
+- No Hyperdrive/database architecture changes.
+- No database CLI/test `DATABASE_URL` migration into Worker bindings.
+- No Doppler/Vault/1Password/another secret manager.
+- No real production deployment.
+- No `.env` and `.dev.vars` as parallel supported Worker-local conventions.
 
 ## Completion report
 
 When done, report:
 
 1. files changed;
-2. the final secret names declared in `secrets.required`;
+2. final required secret names;
 3. which values remain ordinary `vars` and why;
-4. exact validation commands run;
-5. anything skipped because it requires deployed Cloudflare resources.
+4. proof that generated config preserves the secret contract;
+5. exact validation commands run;
+6. anything skipped because it requires deployed Cloudflare resources.
