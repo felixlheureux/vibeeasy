@@ -52,7 +52,7 @@ Complete this before starting the new closed-beta product queue:
 
 1. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md) — prove the existing OAuth/MCP → real Sandbox → live HMR → checkpoint → destructive recovery development loop against deployed infrastructure.
 
-Task 12 intentionally remains a **development-loop** acceptance. Production deployment is validated later by the closed-beta product acceptance.
+Task 12 intentionally remains a **development-loop** acceptance for the current source-only checkpoint behavior. Task 36 later extends checkpoint durability to supported local DB state.
 
 ## P0 — Closed-beta product implementation
 
@@ -60,15 +60,16 @@ After Task 12 passes, implement the closed-beta contract in this order unless a 
 
 1. [`24-closed-beta-access-and-personal-workspace.md`](24-closed-beta-access-and-personal-workspace.md) — closed-beta admission + Better Auth human identity + standards-based **public remote MCP OAuth** for web-hosted clients, including PKCE/resource binding, safe CIMD, DCR compatibility, named Claude/Gemini/ChatGPT auth smokes, and exactly one internally resolved personal workspace; no permanent account-wide agent API key.
 2. [`25-natural-project-discovery-and-lifecycle.md`](25-natural-project-discovery-and-lifecycle.md) — natural list/search/create/reopen/rename/archive project semantics with recent activity and no required workspace ID.
-3. [`26-model-independent-mcp-operating-contract.md`](26-model-independent-mcp-operating-contract.md) — encode VibeEasy's cross-tool workflow in standards-compliant MCP server instructions/tool contracts so any capable client can operate the headless IDE without a hidden VibeEasy prompt.
+3. [`26-model-independent-mcp-operating-contract.md`](26-model-independent-mcp-operating-contract.md) — encode VibeEasy's cross-tool workflow in standards-compliant MCP server instructions/tool contracts so any capable client can operate the headless IDE without a hidden VibeEasy prompt; once Task 36 lands, checkpoint instructions include recoverable local DB state.
 4. [`27-per-app-preview-origins.md`](27-per-app-preview-origins.md) — isolate browser state per generated app and prove signed routing + Vite HMR WebSockets on the real preview path.
 5. [`28-browser-observation.md`](28-browser-observation.md) — persistent Browser Run/CDP observation with compact DOM/console/network/page-error inspection, interaction, screenshots, and cursors.
 6. [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.md) — small TypeScript semantic layer (`outline`, `definition`, `references`, `diagnostics`) that augments rather than replaces the shell.
-7. [`30-closed-beta-quotas-and-guardrails.md`](30-closed-beta-quotas-and-guardrails.md) — hard beta cost/safety limits for projects, browser sessions, deployments, command duration, bounded agent output, and the relevant public-auth abuse surface.
-8. [`31-production-d1-and-migrations.md`](31-production-d1-and-migrations.md) — provision the standard per-app production D1 database, apply exact-source migrations, and attach the canonical `DB` binding.
-9. [`32-production-deployment-workflow.md`](32-production-deployment-workflow.md) — finish the existing deployment domain with durable orchestration, clean exact-SHA build, Workers for Platforms publishing, staged health verification, activation, REST/MCP transports, and real production acceptance.
-10. [`33-control-panel-mvp.md`](33-control-panel-mvp.md) — minimal human ownership/oversight UI for projects, live preview, development/production state, deployments, rename/archive, safe recovery, and optional vendor connection guidance; explicitly not a browser IDE or AI chat.
-11. [`34-maintenance-and-reconciliation.md`](34-maintenance-and-reconciliation.md) — scheduled conservative cleanup/reconciliation for ephemeral compute, provider resources, tombstones, orphans, and uncertain deployment activation.
+7. [`30-closed-beta-quotas-and-guardrails.md`](30-closed-beta-quotas-and-guardrails.md) — hard beta cost/safety limits for projects, browser sessions, deployments, command duration, bounded agent output, auth abuse surface, and Task 36 development DB snapshot size/time/retention.
+8. [`36-development-d1-preview-state.md`](36-development-d1-preview-state.md) — make preview use local D1 simulation through the canonical `DB` binding with **zero real D1 provisioning**, and make `workspace.checkpoint` durably snapshot/restore local DB state together with source after physical Sandbox recreation.
+9. [`31-production-d1-and-migrations.md`](31-production-d1-and-migrations.md) — provision the first real per-app D1 only during production deployment, apply exact-source migrations, keep preview data separate, and attach the canonical `DB` binding.
+10. [`32-production-deployment-workflow.md`](32-production-deployment-workflow.md) — finish the existing deployment domain with durable orchestration, clean exact-SHA build, Workers for Platforms publishing, staged health verification, activation, REST/MCP transports, and real production acceptance; deployment uses migrations and never imports Task 36 preview rows automatically.
+11. [`33-control-panel-mvp.md`](33-control-panel-mvp.md) — minimal human ownership/oversight UI for projects, live preview, development/production state, deployments, rename/archive, safe recovery, and optional vendor connection guidance; explicitly not a browser IDE or AI chat.
+12. [`34-maintenance-and-reconciliation.md`](34-maintenance-and-reconciliation.md) — scheduled conservative cleanup/reconciliation for ephemeral compute, Task 36 development DB snapshots, provider resources, tombstones, orphans, and uncertain deployment activation.
 
 ## P1 — Pre-beta observability completion
 
@@ -82,7 +83,7 @@ Do not move Task 16 earlier merely because it has a lower task number. Tasks 14�
 
 After Task 16 is wired:
 
-1. [`35-closed-beta-product-golden-e2e.md`](35-closed-beta-product-golden-e2e.md) — prove the complete real-cloud public product path: beta user → remote MCP OAuth → natural project discovery → live headless IDE → code/browser debugging → checkpoint → D1-backed production deploy → failed-deploy preservation → fresh-session recovery, plus control-panel smoke and **Claude web + Gemini web + ChatGPT/OpenAI web** interoperability against the same public endpoint, including cross-host continuity.
+1. [`35-closed-beta-product-golden-e2e.md`](35-closed-beta-product-golden-e2e.md) — prove the complete real-cloud public product path: beta user → remote MCP OAuth → natural project discovery → live headless IDE → local-D1 preview without real D1 → source+DB checkpoint recovery after Sandbox destruction → code/browser debugging → first production D1 provisioning → failed-deploy preservation → fresh-session recovery, plus control-panel smoke and **Claude web + Gemini web + ChatGPT/OpenAI web** interoperability against the same public endpoint, including cross-host continuity.
 
 ## P1 — Final observability/release gate
 
@@ -96,9 +97,10 @@ Do not invite the cohort until all of the following are true:
 
 ```text
 Task 12 passes against real cloud
-Tasks 24–34 are complete
+Tasks 24–34 plus Task 36 are complete
 Task 16 is complete
 Task 35 passes against the configured beta environment
+Task 35 proves preview DB use/recovery with zero real D1 before deployment
 Task 35 interoperability succeeds with Claude web, Gemini web, and ChatGPT/OpenAI web using eligible accounts/regions
 Task 35 cross-host continuity succeeds on the same VibeEasy project
 Task 17 observability validation passes
@@ -117,7 +119,7 @@ permanent VibeEasy personal/API-key agent authentication
 publication in every LLM vendor marketplace/directory
 @vibeeasy/sdk managed runtime capability product
 managed email/payments/auth
-R2/KV/Queues capability marketplace
+R2/KV/Queues customer capability marketplace
 custom domains
 team/org administration
 billing/paid plans
@@ -127,6 +129,8 @@ browser VS Code / Monaco / terminal UI
 multi-language app standards
 provider portability
 full analytics warehouse
+automatic preview-data → production-data copy
+generalized checkpoint snapshots for every future binding
 ```
 
 Vendor-specific install/connect UX may be added for distribution/onboarding when useful, but it must remain an adapter over the shared public MCP/OAuth contract rather than a second platform implementation.
