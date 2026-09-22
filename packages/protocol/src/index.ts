@@ -1,3 +1,4 @@
+export { isSourceSha, type SourceRevision } from "./deployments.js";
 export {
   type ErrorCode,
   errors,

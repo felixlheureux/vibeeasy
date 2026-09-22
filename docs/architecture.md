@@ -31,7 +31,16 @@ Retry classes are `never`, `safe`, `backoff`, `inspect_first`, and `after_user_a
 
 ## Source and execution
 
-A managed private GitHub repository is the only durable source of an app. Its name is `vibeeasy/app-<full app UUID>`. `vibeeasy/dev` backs the mutable Sandbox checkout at `/workspace/app`; `main` backs immutable production builds. `workspace.checkpoint` commits and pushes development changes. `production.deploy` advances production-intended source to `main` and deploys an exact commit SHA. The physical Sandbox may be recreated from GitHub; uncheckpointed edits are ephemeral.
+A managed private GitHub repository is the only durable source of an app. Its name is `vibeeasy/app-<full app UUID>`. `vibeeasy/dev` backs the mutable Sandbox checkout at `/workspace/app`; `main` backs immutable production builds. `workspace.checkpoint` commits and pushes development changes. The physical Sandbox may be recreated from GitHub; uncheckpointed edits are ephemeral.
+
+```text
+Headless IDE ──checkpoint──> durable source revision
+                                  │
+                                  ▼
+                              Deployment
+```
+
+The headless IDE and deployment are separately usable domains inside the platform Worker. Deployment accepts an exact production source SHA and trusted repository identity from PostgreSQL. Its build port receives that immutable source, never a live IDE checkout. A future `production.deploy` source transition from `vibeeasy/dev` to `main` belongs to deployment orchestration and must resolve the resulting exact SHA before creating a build. Deployment builds use clean, deployment-scoped compute. The current deployment service records idempotent intent and coordinates build, staging, health verification, and activation through provider ports; concrete production adapters and public deployment transports remain future work.
 
 The headless IDE application service under `apps/platform/src/ide` owns authorization, repository lookup, workspace semantics, telemetry, and per-app serialization. REST and MCP call this service. Its narrow workspace runtime interface is implemented under `apps/platform/src/sandbox` using Cloudflare's Sandbox SDK. Hydration, frozen pnpm installation, process and file operations, preview proxying, and GitHub outbound policy remain in that runtime implementation. Customer code executes only inside the Sandbox container. The trusted platform configures the exact managed repository path and its persisted numeric GitHub repository ID before Sandbox Git access. The outbound handler checks the exact smart-HTTP path and uses that ID to mint a one-repository GitHub App token outside the container. Missing or invalid repository IDs deny the request.
 
@@ -43,7 +52,7 @@ Preview traffic uses the dedicated `sandbox.vibeeasy.dev` origin; API, auth, and
 
 ## Production routing
 
-Deployment rows record execution history with `queued`, `building`, `deploying`, `succeeded`, `failed`, or `cancelled` status and an exact source SHA. `apps.active_deployment_id` identifies the version currently serving an app; the database requires that pointer to refer to a deployment of the same app. A failed later deployment does not replace that pointer.
+Deployment rows record execution history with `queued`, `building`, `deploying`, `succeeded`, `failed`, or `cancelled` status and an exact source SHA. `apps.active_deployment_id` identifies the version currently serving an app; the database requires that pointer to refer to a deployment of the same app. Staged production code is health-checked before activation. A failed later deployment does not replace the previous active pointer. Provider activation and database activation are separate steps, so a future concrete publisher needs reconciliation for an uncertain activation outcome.
 
 `apps/dispatch` has only a dispatch namespace binding and apps-domain setting. `packages/protocol` maps `app_<canonical Crockford ID>.<apps domain>` to the exact script name `app-<canonical Crockford ID>`. The deployment workflow must use that same helper. The dispatch Worker forwards the original request to the selected user Worker and has no database, GitHub, auth, or Sandbox binding.
 
