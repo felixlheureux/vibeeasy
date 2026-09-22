@@ -17,6 +17,74 @@ production request → apps/dispatch → dispatch namespace → app user Worker
 
 The platform Worker owns the control plane. REST and MCP adapters call the same application services. Authorization is checked before provider or Sandbox access. Durable VibeEasy state lives in PostgreSQL. A request ID follows each public HTTP request. Public resource IDs use UUIDv7 with type prefixes and canonical Crockford encoding from `packages/protocol`; alternate character encodings are rejected at the shared parser.
 
+## Transport and composition boundaries
+
+REST and MCP are transport adapters over the same domain/application services. They do not own workspace, app, deployment, Git, or provider semantics.
+
+The current platform code is organized vertically by domain:
+
+```text
+apps/platform/src/
+├── index.ts                 # Worker entrypoint + host routing only
+├── http/
+│   ├── api.ts               # API composition, middleware, transport wiring
+│   └── context.ts           # authenticated request/DB lifetime helper
+├── apps/
+│   ├── service.ts           # Apps application semantics
+│   ├── http.ts              # Apps REST adapter
+│   └── mcp.ts               # Apps MCP adapter
+├── ide/
+│   ├── service.ts           # Headless IDE application semantics
+│   ├── runtime.ts           # IDE-owned workspace runtime port
+│   ├── http.ts              # Workspace REST adapter
+│   └── mcp.ts               # Workspace MCP adapter
+├── mcp/
+│   ├── server.ts            # OAuth/auth + MCP server composition
+│   └── runner.ts            # shared scope/error/result transport helper
+└── sandbox/
+    ├── ide-runtime.ts       # Cloudflare implementation of WorkspaceRuntime
+    ├── preview-app.ts       # preview-origin HTTP application
+    └── ...                  # Sandbox/provider implementation details
+```
+
+Keep `index.ts` intentionally small. It exports the required Durable Object classes, creates the API and preview applications, and routes by hostname. Do not append product REST routes, MCP tools, request validation, provider orchestration, or preview implementation logic directly to the Worker entrypoint.
+
+Transport adapters live beside the domain they expose. `apps/http.ts` and `apps/mcp.ts` adapt `AppsService`; `ide/http.ts` and `ide/mcp.ts` adapt `HeadlessIdeService`. Shared HTTP/MCP modules contain only cross-domain transport composition and mechanics. Do not replace this with a generic `controllers/`, `routes/`, or `services/` layer that mixes domains.
+
+Provider construction belongs at a composition boundary. Domain HTTP/MCP adapters must not instantiate Cloudflare Sandbox SDK objects or call provider APIs directly. Both REST and MCP reach Cloudflare development compute only through `HeadlessIdeService` and its IDE-owned `WorkspaceRuntime` port.
+
+The preview origin is a separate Hono application under `sandbox/preview-app.ts` because proxying is currently a Sandbox-specific infrastructure concern. The top-level Worker chooses API vs preview by hostname; ordinary API routes never fall through into preview routing.
+
+## MCP surface
+
+MCP uses the same Apps and Headless IDE services as REST. `mcp/server.ts` is limited to OAuth/authentication, database lifetime, application-service composition, and MCP handler construction; domain tool registration lives in `apps/mcp.ts` and `ide/mcp.ts`.
+
+The current headless-IDE tool surface is:
+
+```text
+apps.list
+apps.inspect
+apps.create
+
+workspace.status
+workspace.ensure
+workspace.read
+workspace.write
+workspace.list
+workspace.exec
+workspace.logs
+workspace.processes
+workspace.checkpoint
+```
+
+Workspace MCP tools do not duplicate authorization, hydration, coordinator locking, repository lookup, Git behavior, or retry/outcome rules. Those remain in `HeadlessIdeService` and its runtime implementation.
+
+Normal successful tool results expose structured JSON through MCP `structuredContent` while retaining text content for compatibility/human inspection. Tool definitions declare read-only/destructive/idempotency/open-world hints where those semantics are known. Those annotations are descriptive hints, not substitutes for authorization, durable idempotency, or the canonical VibeEasy retry contract.
+
+Tool descriptions must state retry-sensitive behavior explicitly. In particular, `workspace.exec` is not exactly once: `execution_outcome: "unknown"` means execution may have begun and the agent must inspect state before retrying side-effectful work. Whole-file `workspace.write` is desired-state replacement and is safe to retry only when the same content remains intended. `workspace.ensure` is convergent. Repeating `workspace.checkpoint` on an unchanged tree has no additional semantic effect.
+
+MCP scopes remain enforced at the adapter boundary before invoking the application service. Domain/service errors use the same canonical VibeEasy error definitions as REST and are returned as safe MCP tool failures; authentication/protocol failures remain transport-level MCP/OAuth concerns.
+
 ## Observability and correlation
 
 Platform telemetry uses structured, allowlisted console objects. Each request has a `request_id`; each attempt has a `trace_id`; one logical operation has an `operation_id` that can continue across retries; each concrete error occurrence has an `error_id`. A client may supply a UUID `Operation-Id` header to correlate retries, and the platform returns the selected ID in that header. The ID is correlation metadata, not authorization or durable idempotency. Services receive context explicitly, so nested work retains authorized actor and app identifiers without isolate-global request state. Spans record duration and outcome for work such as workspace ensure and checkpoint; events mark meaningful state changes. Errors are captured once at the HTTP or MCP boundary, while lower layers enrich context and rethrow.
