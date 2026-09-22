@@ -53,7 +53,7 @@ Completed: [`07-integrate-sandbox-serialization.md`](07-integrate-sandbox-serial
 
 Completed: [`21-separate-headless-ide-domain.md`](21-separate-headless-ide-domain.md).
 Completed: [`22-separate-deployment-domain.md`](22-separate-deployment-domain.md).
-3. [`08-rest-headless-ide-surface.md`](08-rest-headless-ide-surface.md)
+Completed: [`08-rest-headless-ide-surface.md`](08-rest-headless-ide-surface.md).
 4. [`09-mcp-headless-ide-surface.md`](09-mcp-headless-ide-surface.md)
 5. [`10-docs-and-iac-ci.md`](10-docs-and-iac-ci.md)
 6. [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md)

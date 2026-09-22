@@ -392,9 +392,9 @@ describe("sandbox hydration semantics", () => {
     });
     await expect(
       service.exec(actor, appPublicId, ["echo", "hello"]),
-    ).rejects.toMatchObject({
-      code: "execution.outcome_unknown",
-      definition: { retry: "inspect_first" },
+    ).resolves.toMatchObject({
+      timed_out: true,
+      execution_outcome: "unknown",
     });
   });
 

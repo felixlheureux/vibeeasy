@@ -157,9 +157,12 @@ export class HeadlessIdeService {
               ? "succeeded"
               : "failed",
         });
-      if (result.timed_out)
-        throw new VibeEasyError("execution.outcome_unknown");
-      return result;
+      return {
+        ...result,
+        execution_outcome: result.timed_out
+          ? ("unknown" as const)
+          : ("completed" as const),
+      };
     });
   }
 
