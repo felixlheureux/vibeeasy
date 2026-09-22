@@ -7,3 +7,5 @@ Worker code and Workflow implementations deploy through pnpm/Wrangler and CI. Op
 The initial modules and environment roots are under [`infra/`](../infra/README.md). Provider versions are pinned. The Neon provider is community-maintained, so review its changes before upgrading. The Hyperdrive origin password and Neon project credentials enter OpenTofu state even when variables and outputs are marked sensitive. Configure an encrypted remote backend with separate state per environment before any `apply`; never commit state, plans, variable values, or backend credentials.
 
 The infrastructure stack has not been applied. Existing Neon or Cloudflare resources must be imported into the matching environment state before an apply to avoid duplicate long-lived resources.
+
+CI checks OpenTofu formatting and validates each environment root after backend-free initialization with the committed provider lockfiles. It does not plan or apply infrastructure and needs no Cloudflare or Neon credentials.

@@ -16,8 +16,8 @@ const activeDocs = [
 ];
 
 const historicalDocs = new Set([
-  "docs/rebuild-progress.md",
-  "docs/unified-platform-worker.md",
+  "docs/archive/typescript-rebuild-2026-09.md",
+  "docs/archive/unified-platform-worker-decision-2026-09.md",
 ]);
 
 const errors = [];
@@ -25,6 +25,18 @@ const errors = [];
 for (const file of activeDocs) {
   if (!existsSync(resolve(root, file))) {
     errors.push(`Missing required active document: ${file}`);
+  }
+}
+
+for (const file of historicalDocs) {
+  if (!existsSync(resolve(root, file))) {
+    errors.push(`Missing archived document: ${file}`);
+  }
+}
+
+for (const file of ["docs/rebuild-progress.md", "docs/unified-platform-worker.md"]) {
+  if (existsSync(resolve(root, file))) {
+    errors.push(`Historical document remains in active docs root: ${file}`);
   }
 }
 

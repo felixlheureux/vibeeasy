@@ -1,8 +1,8 @@
-import type { McpServer } from '@modelcontextprotocol/server';
-import * as z from 'zod';
-import type { Actor } from '../apps/service.js';
-import type { McpToolRunner } from '../mcp/runner.js';
-import type { HeadlessIdeService } from './service.js';
+import type { McpServer } from "@modelcontextprotocol/server";
+import * as z from "zod";
+import type { Actor } from "../apps/service.js";
+import type { McpToolRunner } from "../mcp/runner.js";
+import type { HeadlessIdeService } from "./service.js";
 
 const appInput = z.object({ app_id: z.string() });
 
@@ -13,22 +13,21 @@ export function registerIdeMcpTools(
   run: McpToolRunner,
 ) {
   server.registerTool(
-    'workspace.status',
+    "workspace.status",
     {
       description:
-        'Inspect the development workspace without waking compute. Safe to retry.',
+        "Inspect the development workspace without waking compute. Safe to retry.",
       inputSchema: appInput,
       annotations: readOnlyAnnotations(),
     },
-    ({ app_id }) =>
-      run('workspace:read', () => ide.state(actor, app_id)),
+    ({ app_id }) => run("workspace:read", () => ide.state(actor, app_id)),
   );
 
   server.registerTool(
-    'workspace.ensure',
+    "workspace.ensure",
     {
       description:
-        'Convergently hydrate the development workspace, install locked dependencies as needed, start the dev server, and return its live preview. Safe to retry the same ensure intent.',
+        "Convergently hydrate the development workspace, install locked dependencies as needed, start the dev server, and return its live preview. Safe to retry the same ensure intent.",
       inputSchema: appInput,
       annotations: {
         readOnlyHint: false,
@@ -37,20 +36,19 @@ export function registerIdeMcpTools(
         openWorldHint: true,
       },
     },
-    ({ app_id }) =>
-      run('workspace:write', () => ide.ensure(actor, app_id)),
+    ({ app_id }) => run("workspace:write", () => ide.ensure(actor, app_id)),
   );
 
   server.registerTool(
-    'workspace.read',
+    "workspace.read",
     {
       description:
-        'Read a UTF-8 file from the development checkout. Safe to retry.',
+        "Read a UTF-8 file from the development checkout. Safe to retry.",
       inputSchema: z.object({ app_id: z.string(), path: z.string() }),
       annotations: readOnlyAnnotations(),
     },
     ({ app_id, path }) =>
-      run('workspace:read', async () => ({
+      run("workspace:read", async () => ({
         path,
         content: new TextDecoder().decode(
           await ide.readFile(actor, app_id, path),
@@ -59,10 +57,10 @@ export function registerIdeMcpTools(
   );
 
   server.registerTool(
-    'workspace.write',
+    "workspace.write",
     {
       description:
-        'Replace one UTF-8 file with the supplied desired content. Safe to retry when the same content is still intended.',
+        "Replace one UTF-8 file with the supplied desired content. Safe to retry when the same content is still intended.",
       inputSchema: z.object({
         app_id: z.string(),
         path: z.string(),
@@ -76,7 +74,7 @@ export function registerIdeMcpTools(
       },
     },
     ({ app_id, path, content }) =>
-      run('workspace:write', async () => {
+      run("workspace:write", async () => {
         await ide.writeFile(
           actor,
           app_id,
@@ -88,10 +86,10 @@ export function registerIdeMcpTools(
   );
 
   server.registerTool(
-    'workspace.list',
+    "workspace.list",
     {
       description:
-        'List files in the development checkout. The workspace may be hydrated internally if required. Safe to retry.',
+        "List files in the development checkout. The workspace may be hydrated internally if required. Safe to retry.",
       inputSchema: z.object({
         app_id: z.string(),
         path: z.string().optional(),
@@ -99,16 +97,16 @@ export function registerIdeMcpTools(
       annotations: readOnlyAnnotations(),
     },
     ({ app_id, path }) =>
-      run('workspace:read', async () => ({
+      run("workspace:read", async () => ({
         files: await ide.listFiles(actor, app_id, path),
       })),
   );
 
   server.registerTool(
-    'workspace.exec',
+    "workspace.exec",
     {
       description:
-        'Run argv in the development checkout. This is not exactly-once: if execution_outcome is unknown, inspect workspace/process state before retrying a side-effectful command.',
+        "Run argv in the development checkout. This is not exactly-once: if execution_outcome is unknown, inspect workspace/process state before retrying a side-effectful command.",
       inputSchema: z.object({
         app_id: z.string(),
         argv: z.array(z.string()).min(1),
@@ -121,21 +119,21 @@ export function registerIdeMcpTools(
       },
     },
     ({ app_id, argv }) =>
-      run('workspace:exec', () =>
+      run("workspace:exec", () =>
         ide.exec(actor, app_id, argv as [string, ...string[]]),
       ),
   );
 
   server.registerTool(
-    'workspace.logs',
+    "workspace.logs",
     {
       description:
-        'Observe bounded development-process stdout/stderr without waking compute. Safe to retry.',
+        "Observe bounded development-process stdout/stderr without waking compute. Safe to retry.",
       inputSchema: appInput,
       annotations: readOnlyAnnotations(),
     },
     ({ app_id }) =>
-      run('workspace:read', async () => {
+      run("workspace:read", async () => {
         const { process_id: _processId, ...logs } = await ide.logs(
           actor,
           app_id,
@@ -145,15 +143,15 @@ export function registerIdeMcpTools(
   );
 
   server.registerTool(
-    'workspace.processes',
+    "workspace.processes",
     {
       description:
-        'Observe development processes without waking compute. Provider/runtime process identifiers are intentionally omitted. Safe to retry.',
+        "Observe development processes without waking compute. Provider/runtime process identifiers are intentionally omitted. Safe to retry.",
       inputSchema: appInput,
       annotations: readOnlyAnnotations(),
     },
     ({ app_id }) =>
-      run('workspace:read', async () => ({
+      run("workspace:read", async () => ({
         processes: (await ide.processes(actor, app_id)).map(
           ({ state, command, cwd }) => ({ state, command, cwd }),
         ),
@@ -161,10 +159,10 @@ export function registerIdeMcpTools(
   );
 
   server.registerTool(
-    'workspace.checkpoint',
+    "workspace.checkpoint",
     {
       description:
-        'Persist the current development checkout to the durable development branch. Repeating on an unchanged tree has no additional semantic effect.',
+        "Persist the current development checkout to the durable development branch. Repeating on an unchanged tree has no additional semantic effect.",
       inputSchema: z.object({
         app_id: z.string(),
         message: z.string().max(500).optional(),
@@ -177,7 +175,7 @@ export function registerIdeMcpTools(
       },
     },
     ({ app_id, message }) =>
-      run('workspace:write', async () => {
+      run("workspace:write", async () => {
         await ide.checkpoint(actor, app_id, message);
         return { checkpointed: true };
       }),

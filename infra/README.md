@@ -18,4 +18,6 @@ OpenTofu provisions the long-lived platform foundation only. Customer and app re
 
 For local syntax/schema checks without a backend, run `tofu init -backend=false` and `tofu validate` in an environment root. This does not provision cloud resources.
 
+CI runs `tofu fmt -check -recursive infra`, then initializes each environment root with `-backend=false -input=false -lockfile=readonly` and runs `tofu validate`. These checks download pinned providers but need no Cloudflare or Neon credentials and never plan or apply resources.
+
 No remote backend configuration or cloud resources are created by this repository alone. The state backend is an explicit prerequisite because OpenTofu state contains sensitive connection details.

@@ -17,6 +17,8 @@ corepack pnpm check
 
 For a focused run, use `corepack pnpm --filter @vibeeasy/platform test:unit`, `corepack pnpm --filter @vibeeasy/platform test:runtime`, `corepack pnpm --filter @vibeeasy/platform test:integration`, or `corepack pnpm test:starter`. Build the starter separately with `corepack pnpm --filter vibeeasy-starter build`. These local tests do not call real GitHub, Sandbox cloud infrastructure, or the production dispatch namespace.
 
+To mirror the separate CI infrastructure job, run `tofu fmt -check -recursive infra`, then `tofu init -backend=false -input=false -lockfile=readonly` and `tofu validate` in each `infra/environments/{development,staging,production}` root. Initialization downloads pinned providers without connecting to a state backend or requiring Cloudflare or Neon credentials.
+
 For local Worker development, start a PostgreSQL database and migrate it:
 
 ```bash

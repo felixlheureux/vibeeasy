@@ -38,13 +38,12 @@ These are useful for history only:
 
 ```text
 dicussions/
-docs/rebuild-progress.md
-docs/unified-platform-worker.md
+docs/archive/
 ```
 
 They may contain superseded Go, Sandbox Bridge, migration, or intermediate architecture details. Do not implement behavior from them unless a current task or active document explicitly revives that decision.
 
-Task 10 archives the remaining historical files under `docs/archive/`.
+The archived rebuild log and unified Worker decision are preserved under `docs/archive/` for historical context.
 
 ## Documentation ownership map
 

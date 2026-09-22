@@ -17,3 +17,20 @@ jobs:
       - run: corepack pnpm install --frozen-lockfile
       - run: corepack pnpm check
       - run: corepack pnpm --filter vibeeasy-starter build
+
+  opentofu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v2.0.2
+        with:
+          tofu_version: 1.12.6
+          tofu_wrapper: false
+      - run: tofu fmt -check -recursive infra
+      - name: Validate environment roots
+        run: |
+          set -e
+          for root in infra/environments/{development,staging,production}; do
+            tofu -chdir="$root" init -backend=false -input=false -lockfile=readonly
+            tofu -chdir="$root" validate
+          done
