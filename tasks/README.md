@@ -49,12 +49,14 @@ Completed: [`06-app-coordinator-durable-object.md`](06-app-coordinator-durable-o
 
 1. [`20-high-fidelity-local-test-architecture.md`](20-high-fidelity-local-test-architecture.md)
 2. [`07-integrate-sandbox-serialization.md`](07-integrate-sandbox-serialization.md)
-3. [`08-rest-headless-ide-surface.md`](08-rest-headless-ide-surface.md)
-4. [`09-mcp-headless-ide-surface.md`](09-mcp-headless-ide-surface.md)
-5. [`10-docs-and-iac-ci.md`](10-docs-and-iac-ci.md)
-6. [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md)
-7. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md)
-8. [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md)
+3. [`21-separate-headless-ide-domain.md`](21-separate-headless-ide-domain.md)
+4. [`22-separate-deployment-domain.md`](22-separate-deployment-domain.md)
+5. [`08-rest-headless-ide-surface.md`](08-rest-headless-ide-surface.md)
+6. [`09-mcp-headless-ide-surface.md`](09-mcp-headless-ide-surface.md)
+7. [`10-docs-and-iac-ci.md`](10-docs-and-iac-ci.md)
+8. [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md)
+9. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md)
+10. [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md)
 
 ## P1 — Pre-beta observability completion
 
