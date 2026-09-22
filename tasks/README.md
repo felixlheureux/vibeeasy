@@ -58,7 +58,7 @@ Completed: [`09-mcp-headless-ide-surface.md`](09-mcp-headless-ide-surface.md).
 Completed: [`10-docs-and-iac-ci.md`](10-docs-and-iac-ci.md).
 Completed: [`11-mcp-oauth-pages.md`](11-mcp-oauth-pages.md).
 7. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md)
-8. [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md)
+Completed: [`13-standardize-worker-dev-vars.md`](13-standardize-worker-dev-vars.md)
 
 ## P1 — Pre-beta observability completion
 
