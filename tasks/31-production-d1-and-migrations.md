@@ -4,9 +4,26 @@
 
 ## Goal
 
-Make the canonical v1 customer application's `DB` binding real in production.
+Make the canonical v1 customer application's `DB` binding real in production **without provisioning or sharing that production resource during development preview**.
 
-The starter already depends on:
+The standard lifecycle is:
+
+```text
+DEVELOPMENT
+Task 36 local D1 simulation
+→ env.DB works inside Sandbox preview
+→ local data checkpointed separately
+→ zero real app D1 resources provisioned
+
+PRODUCTION
+first production deploy
+→ ensure exactly one real app D1 database
+→ apply committed migrations from the exact source revision
+→ attach database as DB to the production Worker
+→ deploy/health-check application
+```
+
+The starter depends on:
 
 ```text
 Cloudflare D1
@@ -14,18 +31,23 @@ binding name: DB
 Drizzle migrations under migrations/
 ```
 
-This task adds the per-app D1 resource lifecycle and migration semantics required by the deployment domain. It does **not** introduce a generic runtime-capabilities product or `@vibeeasy/sdk`.
+This task adds the **production** per-app D1 resource lifecycle and migration semantics required by the deployment domain. It does not implement development persistence; Task 36 owns that. It does not introduce a generic runtime-capabilities product or `@vibeeasy/sdk`.
 
 ## Product contract
 
 For a standard v1 app:
 
 ```text
+app creation / preview / checkpoint
+→ no real production D1 provisioned
+→ local DB comes from Task 36
+
 first production deploy
 → ensure exactly one app D1 database
 → apply committed migrations from the exact source revision
 → attach database as DB to the production Worker
 → deploy/health-check application
+→ production database starts independently from preview data
 
 later deploy
 → reuse same D1 database
@@ -35,11 +57,13 @@ later deploy
 
 Production source rollback does not imply database rollback.
 
+Development DB snapshots are **never implicitly imported into production**. Production deploy carries schema evolution through committed migrations, not preview rows.
+
 ## 1. Durable app resource representation
 
-PostgreSQL must store VibeEasy's durable representation of the customer D1 resource.
+PostgreSQL must store VibeEasy's durable representation of the customer **production** D1 resource.
 
-Use either a focused `app_databases` table or a small provider-resource model if and only if it remains clear and task 34 can reuse it without becoming a generic cloud framework.
+Use either a focused `app_databases` table or a small provider-resource model if and only if it remains clear and Task 34 can reuse it without becoming a generic cloud framework.
 
 Required information should include only what VibeEasy needs to safely reconcile/manage the resource, such as:
 
@@ -52,7 +76,9 @@ state: provisioning | ready | deleting | deleted | error
 created_at/updated_at
 ```
 
-Enforce one standard D1 database per app in PostgreSQL.
+Enforce one standard production D1 database per app in PostgreSQL.
+
+Do not create this durable production DB row/resource during ordinary development or Task 36 local snapshotting.
 
 Do not expose the D1 UUID/name to ordinary user/agent contracts.
 
@@ -61,7 +87,7 @@ Do not expose the D1 UUID/name to ordinary user/agent contracts.
 Add a narrow deployment-owned/provider-facing interface for exactly the capabilities deployment needs, conceptually:
 
 ```text
-ensure app database
+ensure production app database
 apply migrations
 produce Workers-for-Platforms D1 binding descriptor
 inspect/delete for reconciliation where necessary
@@ -70,6 +96,8 @@ inspect/delete for reconciliation where necessary
 Do not add `GenericCloudResourceProvider`.
 
 The concrete Cloudflare adapter uses the current Cloudflare API/runtime capabilities and normalizes provider failures into the canonical VibeEasy error/telemetry model.
+
+Task 36 local development D1 must not call this provider port.
 
 ## 3. Idempotent provisioning
 
@@ -95,9 +123,11 @@ Prefer deterministic VibeEasy-owned database names/tags/metadata where Cloudflar
 
 Never delete or adopt a provider database merely because a similar name exists; Task 34 will formalize orphan handling.
 
+Add a provider-side assertion in the beta test path proving that no app production D1 exists before `production.deploy` for a Task 36 fixture.
+
 ## 4. Exact-source migration bundle
 
-Migrations must come from the **same exact source SHA** being deployed, never from the live development Sandbox or from the platform repository checkout.
+Migrations must come from the **same exact source SHA** being deployed, never from the live development Sandbox, a Task 36 DB snapshot, or the platform repository checkout.
 
 The deployment build/source-preparation stage must produce or expose a trusted migration bundle from:
 
@@ -132,7 +162,9 @@ Production upload must receive a D1 binding named exactly:
 DB
 ```
 
-matching the active v1 app standard.
+matching the active v1 app standard and Task 36 local development contract.
+
+The app should not need a development-only database branch: `env.DB` is local D1-compatible storage in preview and real D1 in production.
 
 Do not require the customer/agent to know the D1 database ID.
 
@@ -140,11 +172,27 @@ Do not add `VIBEEASY_DB`, `DATABASE_URL`, or another competing standard binding 
 
 ## 7. Development vs production
 
-Do not accidentally bind the production D1 database directly into untrusted development Sandbox processes.
+The separation is explicit:
 
-Development/local D1 behavior remains the current starter/dev concern. Production D1 is a deployment/runtime resource.
+```text
+Development DB
+  local D1 simulation in Sandbox
+  checkpointed through Task 36
+  no real D1 resource
+  development rows may be test/fixture data
 
-If a future remote-development database is required, design it explicitly later rather than sharing production credentials/resources by accident.
+Production DB
+  real Cloudflare D1
+  provisioned only by deployment
+  migrations from exact production source
+  independent production data
+```
+
+Never bind the production D1 database directly into untrusted development Sandbox processes.
+
+Never import Task 36 development snapshots automatically during deploy.
+
+If a future user explicitly wants to copy development data into production, design that as a separate user-visible data operation with its own safety/authorization model.
 
 ## 8. Destructive migration policy
 
@@ -164,11 +212,12 @@ Production activation occurs only after migrations and staged application health
 
 PostgreSQL-backed tests:
 
-- one DB resource per app;
+- one production DB resource per app;
 - concurrent/retried ensure does not create competing durable identities;
 - provider success followed by local persistence failure can reconcile/resume;
 - provider timeout/unknown outcome is represented safely;
-- inaccessible app cannot provision/inspect another app's DB.
+- inaccessible app cannot provision/inspect another app's DB;
+- development/checkpoint operations do not create production D1 durable state.
 
 Provider contract tests against development Cloudflare account:
 
@@ -184,10 +233,13 @@ clean test fixture safely
 Deployment integration fixture:
 
 ```text
-exact SHA contains migration
-→ provision DB
+Task 36 fixture has used/restored local DB with zero real D1
+→ exact production SHA contains migration
+→ production.deploy
+→ provision real D1
 → migrate
 → publisher receives canonical DB binding descriptor
+→ production data starts independently from preview snapshot
 ```
 
 Do not claim D1 support from mocked tests alone.
@@ -196,9 +248,9 @@ Do not claim D1 support from mocked tests alone.
 
 Update:
 
-- `docs/architecture.md` for per-app D1 ownership/provision/migration semantics;
-- `docs/app-standard.md` if deployment expectations/migration conventions need clarification;
-- `docs/platform-infrastructure.md` to state D1 is dynamic per-app runtime infrastructure owned by platform APIs, not OpenTofu;
+- `docs/architecture.md` for production D1 ownership/provision/migration semantics and explicit separation from Task 36 local preview DB;
+- `docs/app-standard.md` to state `DB` is the same logical binding in dev/prod while storage lifecycle differs;
+- `docs/platform-infrastructure.md` to state production D1 is dynamic per-app runtime infrastructure owned by platform APIs, not OpenTofu;
 - `docs/local-development.md` for required Cloudflare API permissions/config used in provider tests/deploy.
 
 ## Verification
@@ -216,11 +268,14 @@ Run the real Cloudflare D1 contract fixture and record the exact account/environ
 
 ## Acceptance criteria
 
-- one durable D1 resource is ensured per app;
-- standard production binding is `DB`;
-- migrations come from the exact deployed SHA;
+- ordinary development/preview/checkpoint provisions zero real app D1 databases;
+- first real D1 provisioning happens through production deployment;
+- one durable production D1 resource is ensured per app;
+- standard binding is `DB` in both local preview and production;
+- migrations come from the exact deployed SHA, not development snapshot state;
 - migration replay/retry semantics are safe and explicit;
 - deployment fails before activation when migration fails;
+- development preview rows are not copied to production implicitly;
 - D1 provider identity never leaks into normal agent/user contracts;
 - real-provider D1 create/migrate/bind behavior is verified;
 - OpenTofu is not used for per-app D1 creation.
@@ -228,8 +283,9 @@ Run the real Cloudflare D1 contract fixture and record the exact account/environ
 ## Non-goals
 
 - No generic capabilities SDK.
-- No R2/KV/Queues provisioning.
+- No R2/KV/Queues customer capability provisioning.
 - No production DB browser/admin UI.
 - No PostgreSQL customer database option.
 - No automatic schema/data rollback engine.
 - No sharing production DB credentials with development Sandbox.
+- No automatic import of development snapshot data into production.
