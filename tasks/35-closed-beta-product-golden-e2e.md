@@ -15,9 +15,9 @@ Do not duplicate lower-level tests unnecessarily. This suite should exercise the
 Primary machine path:
 
 ```text
-standards-compliant MCP client
-→ deployed apps/platform MCP endpoint
-→ Better Auth OAuth
+standards-compliant remote MCP client
+→ public deployed apps/platform MCP endpoint
+→ Better Auth OAuth delegation
 → Apps / Headless IDE / Deployment services
 → real PostgreSQL/Hyperdrive
 → real GitHub
@@ -27,6 +27,8 @@ standards-compliant MCP client
 → real Workers for Platforms
 → apps/dispatch
 ```
+
+The machine path must work when the client is cloud-hosted. No test should accidentally depend on localhost, a VibeEasy desktop helper, or a manually supplied permanent API key.
 
 Human/UI smoke:
 
@@ -82,16 +84,25 @@ beta admission exists
 
 Where creating a fresh auth user for every run is expensive/awkward, use a stable dedicated fixture and separately retain Task 24 integration coverage for first-account creation.
 
-## 2. MCP interoperability path
+## 2. Remote MCP OAuth/protocol path
 
-Using the actual public OAuth/MCP flow:
+Using the actual public OAuth/MCP flow, verify the provider-neutral reference client can discover and authorize VibeEasy without a manually supplied bearer token.
+
+At minimum prove:
 
 ```text
+protected-resource discovery
+authorization-server discovery
+supported client registration/identity path
+authorization code + PKCE
+resource-bound authorization
 initialize
-→ verify server instructions present
-→ tools/list
-→ verify expected beta surface discoverable
+server instructions present
+tools/list
+expected beta surface discoverable
 ```
+
+Where deterministic automation of browser consent is inappropriate, use a dedicated test OAuth client/grant flow that exercises the same deployed handlers and protocol profile. Do not bypass Better Auth or directly mint product tokens in the golden client.
 
 At minimum verify the live server exposes coherent tools for:
 
@@ -331,28 +342,76 @@ Do not dump auth tokens, provider payloads, source files, browser cookies, or cu
 
 Task 16/17 will then prove external observability can trace these identifiers.
 
-## 16. Manual real-client interoperability gate
+## 16. Named web-client interoperability gate
 
-Automated protocol acceptance is not enough to prove the product goal of "any LLM/client."
+Automated/reference-client acceptance is necessary but not enough to prove the product goal of a model- and client-independent cloud IDE.
 
-Before beta invitations, manually exercise the deployed MCP endpoint with at least **two unrelated real MCP hosts/LLM clients**.
-
-For each, verify:
+Before beta invitations, manually exercise the **same deployed public MCP endpoint** with all three named web-hosted target clients:
 
 ```text
-OAuth connection
+Claude web
+Gemini web
+ChatGPT / OpenAI web
+```
+
+Use accounts/plans/regions where each vendor currently exposes the required custom remote-MCP functionality. Vendor rollout restrictions are external limitations; they must be recorded accurately, not worked around by introducing a second VibeEasy backend or permanent API-key path.
+
+For each named host, prove as much of the same core workflow as the host permits, with the beta release requiring an eligible environment that supports the complete write-capable path:
+
+```text
+add/connect https://api.vibeeasy.dev/mcp
+OAuth connection through the host's supported standards path
 server instructions/tool discovery
 list/search existing projects
 create/open project
 ensure live preview
 make a source change
+run/inspect development work
 checkpoint
 trigger/read deployment
+verify the deployed app
 ```
 
-Record client/version/date and any client-specific limitation in the task completion evidence or protected release checklist.
+Record:
 
-Do not add client-specific server behavior unless it is compatible with the general MCP contract.
+```text
+host/product name
+version when available
+date
+account plan / region constraint relevant to the test
+client identity/registration path: CIMD | DCR | pre-registered
+OAuth result
+initialize + tool discovery result
+project workflow result
+checkpoint/deploy result
+any client-specific limitation observed
+```
+
+The three hosts are interoperability certification targets, not implementation branches. Do not add host-specific business logic, alternate app services, hidden prompts, or vendor-specific tool semantics.
+
+A standards-compatible transport/auth correction is acceptable when it benefits the shared public MCP contract.
+
+## 17. Cross-host continuity smoke
+
+Use at least two of the named web hosts against the **same admitted VibeEasy user** and existing fixture app.
+
+Prove that project identity is VibeEasy-owned rather than client-session-owned:
+
+```text
+Host A
+→ create/edit/checkpoint project
+
+Host B
+→ OAuth as same VibeEasy human
+→ apps.search existing project
+→ workspace.ensure
+→ inspect the durable checkpoint
+→ continue editing
+```
+
+Do not require the user to transfer a workspace ID, GitHub repository, API key, or client-specific project identifier between hosts.
+
+This is the strongest practical proof that the product is a shared cloud development platform rather than an integration tied to one LLM vendor.
 
 ## Test cleanup
 
@@ -370,7 +429,7 @@ Do not create a manually maintained implementation-status page.
 
 Document the operator command/config for `test:beta` in `docs/local-development.md`.
 
-Temporal pass evidence belongs in CI/task completion artifacts.
+Temporal vendor compatibility evidence belongs in protected release/task completion evidence rather than hard-coded architecture claims that will become stale.
 
 ## Verification
 
@@ -386,12 +445,13 @@ Configured beta environment:
 corepack pnpm test:beta
 ```
 
-Plus the two-real-client manual interoperability checks.
+Plus the real Claude-web, Gemini-web, and ChatGPT/OpenAI-web interoperability checks using eligible accounts/regions.
 
 ## Acceptance criteria
 
 - full project → live development → observe/debug → checkpoint → production → recovery path passes against real providers;
-- public machine path is MCP-first and standards-compliant;
+- public machine path is remote-MCP-first, standards-compliant, and does not require a local VibeEasy companion;
+- OAuth is the canonical delegated client authorization path; no permanent account-wide agent API key is required;
 - normal project workflow never requires workspace/GitHub/Cloudflare IDs;
 - per-app preview HMR works in one persistent browser session;
 - code intelligence works against the real workspace;
@@ -400,8 +460,12 @@ Plus the two-real-client manual interoperability checks.
 - broken later deployment preserves previous live production and data;
 - project can be reopened in a fresh client/compute session from durable source;
 - control panel sees the same logical project/preview/production state;
-- at least two unrelated real MCP hosts/LLM clients complete the core path manually;
-- suite never reports skipped provider work as success.
+- Claude web completes the core path against the same public MCP endpoint;
+- Gemini web completes the core path against the same public MCP endpoint using an eligible account/region;
+- ChatGPT/OpenAI web completes the core path against the same public MCP endpoint using an eligible account/plan;
+- at least two named web hosts prove cross-host continuity on the same VibeEasy project;
+- vendor tests do not introduce vendor-specific production business logic;
+- suite never reports skipped provider/vendor work as success.
 
 ## Non-goals
 
@@ -411,3 +475,5 @@ Plus the two-real-client manual interoperability checks.
 - No managed email/payments/auth capability test.
 - No attempt to test every tool permutation end-to-end.
 - No VibeEasy-owned agent.
+- No requirement that every vendor expose the feature to every subscription tier or geography; use eligible test environments and record external rollout constraints.
+- No requirement to publish VibeEasy in every vendor marketplace/directory before closed beta when a custom/developer remote-MCP connection path exists.
