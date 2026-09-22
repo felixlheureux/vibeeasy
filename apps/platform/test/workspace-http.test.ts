@@ -215,4 +215,13 @@ describe("workspace REST surface", () => {
       (await request("/files", { method: "PUT", body: "hello" })).status,
     ).toBe(400);
   });
+
+  it("bounds file downloads", async () => {
+    mocks.readFile.mockResolvedValueOnce(new Uint8Array(1024 * 1024 + 1));
+    const response = await request("/files?path=large.bin");
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "request.validation_failed",
+    });
+  });
 });

@@ -1,9 +1,10 @@
 import type { ISandbox } from "@cloudflare/sandbox";
+import { VibeEasyError } from "../errors.js";
 import { APP_DIR } from "./processes.js";
 
 export function resolveWorkspacePath(relativePath: string): string {
   if (relativePath.includes("\0")) {
-    throw new Error("Invalid path: contains null bytes");
+    throw new VibeEasyError("request.validation_failed");
   }
 
   const clean = relativePath.trim().replace(/^\/+/, "");
@@ -12,7 +13,7 @@ export function resolveWorkspacePath(relativePath: string): string {
   for (const seg of segments) {
     if (seg === "..") {
       if (resolved.length === 0) {
-        throw new Error("Path traversal denied: path escapes /workspace/app");
+        throw new VibeEasyError("request.validation_failed");
       }
       resolved.pop();
     } else {
