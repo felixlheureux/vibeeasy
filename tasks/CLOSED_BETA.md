@@ -31,7 +31,7 @@ VibeEasy
   ├── shell/runtime observation
   ├── code intelligence
   ├── browser observation
-  ├── durable checkpoints
+  ├── durable development checkpoints
   └── production deployment
         │
         ▼
@@ -139,7 +139,7 @@ find/create app
 → workspace.ensure
 → surface preview immediately
 → keep preview open
-→ edit files / run commands
+→ edit files / run commands / use local DB
 → Vite HMR updates the existing preview
 → inspect/fix
 → checkpoint when stable
@@ -147,7 +147,67 @@ find/create app
 
 Normal source edits must not require deploys, manual refreshes, repeated preview creation, or agent-managed competing Vite processes.
 
-### 6. Headless IDE means edit + execute + observe
+### 6. Preview uses local D1-compatible state, not production D1
+
+The standard v1 app uses the same logical database binding in development and production:
+
+```text
+binding: DB
+API: D1-compatible Cloudflare binding
+migrations: migrations/
+```
+
+But the storage lifecycle is intentionally different:
+
+```text
+DEVELOPMENT PREVIEW
+Cloudflare Sandbox
+→ local Cloudflare D1 simulation / local persisted state
+→ env.DB
+→ no real app D1 provisioned
+
+PRODUCTION
+production.deploy
+→ real per-app Cloudflare D1
+→ env.DB
+```
+
+App creation, preview, local migration, checkpoint, Sandbox sleep/wake, and development recovery must not provision or require the real production D1 resource.
+
+Do not substitute browser IndexedDB for the backend `DB` contract. IndexedDB may be used by an application when its own product explicitly needs browser-local/offline storage, but it is not VibeEasy's preview database abstraction.
+
+### 7. Development checkpoint includes supported local DB state
+
+For the standard v1 app, a completed `workspace.checkpoint` represents one coherent recoverable development point:
+
+```text
+durable source revision
++
+logical snapshot of local development DB state
+```
+
+While the same physical Sandbox/filesystem remains available, local DB state may naturally survive LLM disconnects, HMR, dev-server restarts, and sleep/wake.
+
+If the physical Sandbox is destroyed and recreated:
+
+```text
+checkpointed source + checkpointed DB rows recover
+uncheckpointed source + uncheckpointed DB changes may be lost
+```
+
+VibeEasy must durably store the development DB snapshot outside the disposable Sandbox. The beta implementation uses a logical export/import format stored in platform-owned durable object storage rather than depending on private `.wrangler/state` internals.
+
+Checkpoint persistence must not be falsely reported as complete when source became durable but the DB snapshot did not (or vice versa). Partial outcomes must be retryable/reconcilable.
+
+Development DB snapshot contents are customer data and must never enter ordinary telemetry, public errors, or source repositories.
+
+### 8. Development data does not implicitly become production data
+
+Production deploy consumes exact durable source + committed migrations. It does **not** import the preview DB snapshot.
+
+A developer may have realistic fixture/test rows in preview. On the first production deployment, the real D1 receives the committed schema/migrations but starts with independent production data unless a future explicit data-copy feature is designed and invoked.
+
+### 9. Headless IDE means edit + execute + observe
 
 The agent needs the machine equivalent of the useful parts of an editor, terminal, language server, browser, and DevTools.
 
@@ -172,7 +232,7 @@ Production
 
 Unix remains the primary general-purpose coding environment. Do not create inferior MCP wrappers around `rg`, `sed`, Git, `pnpm`, `jq`, or other normal shell tools.
 
-### 7. Progressive context disclosure
+### 10. Progressive context disclosure
 
 Agent-facing APIs should return the minimum high-signal information required to decide what to inspect next.
 
@@ -187,28 +247,32 @@ cursors
 structured errors
 ```
 
-over giant source files, full browser DOM dumps, unbounded logs, or provider payloads.
+over giant source files, full browser DOM dumps, unbounded logs, provider payloads, or database snapshot contents.
 
-### 8. Durable source and disposable compute
+### 11. Durable source and disposable compute
 
-The managed GitHub repository remains authoritative durable application source.
+The managed GitHub repository remains authoritative durable application **source**.
 
 ```text
-vibeeasy/dev = durable development checkpoints
+vibeeasy/dev = durable development source checkpoints
 main         = production-intended source
 ```
 
-Physical Cloudflare Sandbox compute is disposable. A destroyed development container must be recoverable from the latest checkpoint. Uncheckpointed work is intentionally ephemeral and the product must make that behavior understandable.
+Platform-owned object storage holds supported development DB checkpoint snapshots. It is not application source and is not a customer-facing R2 capability.
 
-### 9. Production is real
+Physical Cloudflare Sandbox compute is disposable. A destroyed development container must be recoverable from the latest completed checkpoint. Uncheckpointed work is intentionally ephemeral and the product must make that behavior understandable.
+
+### 12. Production is real
 
 The closed beta is not complete if it can only preview applications.
 
-A checkpointed application must be deployable through VibeEasy to Workers for Platforms using an exact source SHA and a clean build. The deployment path must include the standard v1 D1 database, migrations, static assets, health verification, dispatch routing, and durable deployment history.
+A checkpointed application must be deployable through VibeEasy to Workers for Platforms using an exact source SHA and a clean build. The deployment path must include the standard v1 production D1 database, migrations, static assets, health verification, dispatch routing, and durable deployment history.
+
+The first production D1 resource is provisioned only as part of the production deployment lifecycle, not merely because preview used `env.DB`.
 
 A failure before production publication must leave the previous production version serving traffic. If a provider update has an uncertain outcome, the system must represent that uncertainty and reconcile it rather than report fabricated failure/success.
 
-### 10. Human control plane stays small
+### 13. Human control plane stays small
 
 The human control panel is **not** a browser IDE and is not where VibeEasy supplies an AI chat.
 
@@ -228,7 +292,7 @@ It may also provide vendor-specific connection instructions/deep links when usef
 
 The conversation/coding experience remains in the user's chosen LLM/client.
 
-### 11. Closed-beta cost and safety boundaries
+### 14. Closed-beta cost and safety boundaries
 
 The beta needs explicit admission and small hard limits before external testers receive access.
 
@@ -241,11 +305,12 @@ concurrent/queued deployments
 workspace command duration/output
 provider-backed ephemeral resources
 OAuth/DCR abuse appropriate to the closed beta
+development DB snapshot size/export/import/transfer/retention
 ```
 
-This is not billing or a complete usage-metering system. It is protection against accidental agent loops, abusive registration attempts, and runaway beta costs.
+This is not billing or a complete usage-metering system. It is protection against accidental agent loops, abusive registration attempts, large development snapshots, and runaway beta costs.
 
-### 12. Cleanup is conservative
+### 15. Cleanup is conservative
 
 Ephemeral compute must not accumulate indefinitely. Persistent resources must never be deleted based on a guessed name.
 
@@ -256,7 +321,11 @@ known resource intentionally expiring
 known resource unexpectedly missing
 provider resource with uncertain local ownership
 provider operation with uncertain outcome
+referenced development DB snapshot missing/corrupt
+orphaned/superseded development snapshot
 ```
+
+Never silently replace a missing/corrupt checkpointed development DB snapshot with an empty DB while claiming recovery succeeded.
 
 ## Required implementation sequence
 
@@ -273,13 +342,16 @@ Then execute the closed-beta product queue:
 5. `28-browser-observation.md`
 6. `29-typescript-code-intelligence.md`
 7. `30-closed-beta-quotas-and-guardrails.md`
-8. `31-production-d1-and-migrations.md`
-9. `32-production-deployment-workflow.md`
-10. `33-control-panel-mvp.md`
-11. `34-maintenance-and-reconciliation.md`
-12. `16-sentry-and-otel-export.md`
-13. `35-closed-beta-product-golden-e2e.md`
-14. `17-pre-beta-observability-validation.md`
+8. `36-development-d1-preview-state.md`
+9. `31-production-d1-and-migrations.md`
+10. `32-production-deployment-workflow.md`
+11. `33-control-panel-mvp.md`
+12. `34-maintenance-and-reconciliation.md`
+13. `16-sentry-and-otel-export.md`
+14. `35-closed-beta-product-golden-e2e.md`
+15. `17-pre-beta-observability-validation.md`
+
+Task 36 intentionally precedes Task 31 so the development-vs-production DB boundary is proven before production resource provisioning is implemented.
 
 Tasks 16 and 17 remain the existing observability release gates. They are intentionally late so the final product flows exist before vendor instrumentation and integrated failure validation are completed.
 
@@ -296,34 +368,27 @@ fresh invited user
 → create an app
 → ensure development workspace
 → open live preview
-→ modify frontend and observe HMR in the same browser session
-→ add/use an API + D1-backed data path
+→ use DB through local preview binding without provisioning real D1
+→ create development row A
+→ modify frontend/API and observe HMR
 → use code diagnostics
 → introduce a browser/runtime failure
-→ detect it through VibeEasy browser/runtime observation
-→ fix it
-→ checkpoint
+→ detect/fix it through VibeEasy observation
+→ checkpoint source + development DB state
+→ create uncheckpointed source/DB changes
+→ destroy physical Sandbox
+→ rehydrate latest checkpoint
+→ checkpointed source + row A return; uncheckpointed changes do not
 → deploy production
-→ verify production URL + persisted D1 data
+→ first real app D1 is provisioned
+→ exact-source migrations applied
+→ verify production starts independently from preview data
+→ create production data
 → attempt a broken later deployment
-→ verify previous production stays healthy
-→ destroy development Sandbox/browser session
+→ verify previous production stays healthy and production data persists
 → establish a new remote client session
 → search for the existing project by name
-→ rehydrate from the durable checkpoint
-→ continue editing
-```
-
-Also retain Task 12's destructive development invariant:
-
-```text
-checkpoint baseline
-→ uncheckpointed edit
-→ verify edit is visible
-→ destroy physical development compute
-→ rehydrate
-→ uncheckpointed edit is gone
-→ checkpoint baseline is restored
+→ rehydrate/continue from durable checkpoint
 ```
 
 ## Named web-client interoperability gate
@@ -353,6 +418,8 @@ checkpoint/deploy result
 any client-specific limitation observed
 ```
 
+At least two named hosts must also prove cross-host continuity against the same checkpointed app, including restored development data where the fixture uses Task 36.
+
 A vendor-side availability restriction is not a VibeEasy protocol failure, but it is also not permission to mark an unexecuted interoperability test as passing. Use an eligible test account/region for the release gate.
 
 In addition to the three named web clients, retain an automated/reference MCP protocol client so the server is tested against the standard rather than only against vendor quirks.
@@ -381,7 +448,8 @@ browser VS Code / Monaco / terminal UI
 multi-language app standards
 provider portability away from the current Cloudflare runtime
 full product analytics warehouse
-perfect resource lifecycle policy
+copying preview data into production automatically
+generalized snapshots for every future local Cloudflare binding
 zero-downtime database rollback
 ```
 
@@ -389,6 +457,6 @@ Custom/developer connector paths are sufficient for the closed beta when they ex
 
 ## Release decision
 
-The beta is ready when Tasks 12, 24–35, 16, and 17 are complete with their real-provider gates, the named Claude/Gemini/ChatGPT web interoperability checks pass using eligible environments, and the final product journey works without Félix having to explain VibeEasy's internal architecture to the model or manually repair the ordinary path.
+The beta is ready when Tasks 12, 24–36, 16, and 17 that are listed in the required sequence are complete with their real-provider gates, the named Claude/Gemini/ChatGPT web interoperability checks pass using eligible environments, and the final product journey works without Félix having to explain VibeEasy's internal architecture to the model or manually repair the ordinary path.
 
 The goal of the first cohort is then to discover where real humans and arbitrary agents still get confused or fail—not to continue expanding the architecture before they use it.
