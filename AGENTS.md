@@ -38,9 +38,9 @@ Agent or LLM
   VibeEasy Platform
        │
        ├── managed source
-       ├── disposable development Sandbox
-       ├── platform capabilities
-       └── production deployment
+       ├── headless IDE / development workspace
+       ├── production deployment
+       └── runtime capabilities / SDK
 ```
 
 Humans own workspaces, apps, approvals, billing, domains, integrations, and oversight. Agents perform development and operational work on their behalf.
@@ -111,13 +111,15 @@ Hono REST + MCP + Better Auth
         │      ↓
         │   private VibeEasy-managed repositories
         │
-        ├── getSandbox()
+        ├── headless IDE domain
         │      ↓
-        │   Sandbox Durable Object
+        │   Cloudflare Sandbox runtime
         │      ↓
         │   isolated container
         │
-        └── future deployment Workflow
+        └── deployment domain
+               ↓
+          future Workflow
                ↓
           Workers for Platforms
 
@@ -132,10 +134,10 @@ customer Worker
 
 There are two deployable Worker applications for the MVP:
 
-- `apps/platform`: REST, MCP, Better Auth, PostgreSQL through Hyperdrive, GitHub, direct Sandbox SDK access, preview routing, and future deployment workflows.
+- `apps/platform`: REST, MCP, Better Auth, PostgreSQL through Hyperdrive, GitHub, headless-IDE application services backed by direct Sandbox SDK access, preview routing, deployment application services, and future deployment workflows.
 - `apps/dispatch`: production hostname routing to Workers for Platforms user Workers only.
 
-Do not reintroduce a separate Sandbox Bridge HTTP service. The platform Worker calls the Cloudflare Sandbox SDK directly.
+Do not reintroduce a separate Sandbox Bridge HTTP service. The platform Worker calls the Cloudflare Sandbox SDK directly behind the headless-IDE runtime boundary.
 
 Do not split the platform into microservices unless a concrete operational or security requirement justifies the boundary. If a future split is required, prefer Cloudflare-native bindings such as Service Bindings over public internal HTTP APIs.
 
@@ -225,22 +227,24 @@ If `vibeeasy/dev` is missing, repair it from the current `main` SHA.
 
 The canonical starter repository/template is infrastructure. Runtime application creation may generate from it, but must not mutate or auto-repair the template itself.
 
-## 4.4 Sandbox is logically persistent and physically disposable
+## 4.4 Development workspace is logically persistent and physical Sandbox compute is disposable
 
-A VibeEasy app has two user-facing runtime concepts:
+The ordinary product-level runtime concepts are:
 
 ```text
-Sandbox
+Workspace
 Production
 ```
 
-Sandbox is a mutable checkout of `vibeeasy/dev` at:
+The headless IDE owns the logical development workspace contract. Cloudflare Sandbox is the current infrastructure implementation of its compute/runtime needs; do not make `Sandbox` the public product abstraction.
+
+The current runtime uses a mutable checkout of `vibeeasy/dev` at:
 
 ```text
 /workspace/app
 ```
 
-It runs inside Cloudflare Sandbox and provides the agent with filesystem, shell, processes, package management, tests, and live development preview.
+inside Cloudflare Sandbox and provides filesystem, shell, processes, package management, tests, and live development preview.
 
 Physical Sandbox compute is disposable.
 
@@ -251,7 +255,7 @@ app metadata
   ↓
 managed repository
   ↓
-create/wake Sandbox
+create/wake physical runtime
   ↓
 clone/fetch vibeeasy/dev
   ↓
@@ -267,6 +271,8 @@ Uncheckpointed changes are intentionally ephemeral.
 Every workspace operation that requires the checkout must behave correctly when the physical Sandbox is cold or newly recreated. Do not require callers to manually call `ensure` before `read`, `write`, `exec`, or `checkpoint` unless the public contract explicitly says so.
 
 Observation-only operations should not wake compute when they can truthfully inspect runtime state without doing so.
+
+Product-level REST/MCP/client contracts should use workspace/preview terminology, not Cloudflare Sandbox SDK concepts or provider identifiers.
 
 ## 4.5 Production is immutable and exact
 
@@ -343,6 +349,132 @@ workspace business logic
 
 Keep dispatch independently understandable and stable.
 
+## 4.8 Headless IDE, deployment, and runtime capabilities are separate product domains
+
+Treat these as three coherent product/domain boundaries even while they live in one repository and one control-plane deployable:
+
+```text
+Headless IDE
+────────────
+workspace lifecycle
+files / edits
+command execution
+processes / logs
+live preview
+checkpointing
+future code intelligence
+future browser observation
+
+Deployment
+──────────
+source revision selection
+clean deterministic build
+deployment state machine
+resource provisioning
+Workers for Platforms upload
+health verification
+activation / rollback
+
+Runtime capabilities / @vibeeasy/sdk
+────────────────────────────────────
+application-facing capabilities
+email / payments / storage / future runtime services
+app-scoped runtime identity
+provider-independent application API
+```
+
+The domains may share platform primitives such as:
+
+```text
+apps
+auth / authorization
+PostgreSQL
+public IDs
+canonical errors
+observability
+protocol/schema infrastructure
+```
+
+but they must not collapse into one application service or depend on each other's implementation internals.
+
+### Headless IDE boundary
+
+The headless IDE owns product-level `workspace.*`, editing, execution, preview, checkpoint, code-intelligence, and browser-observation semantics.
+
+Cloudflare Sandbox is an infrastructure/runtime adapter behind that domain. REST, MCP, future control-panel code, and future public clients must not orchestrate the Sandbox SDK directly or expose Cloudflare Sandbox types/IDs as public contracts.
+
+Prefer a narrow consuming-domain runtime interface owned by the IDE over a generic compute/cloud abstraction.
+
+### Deployment boundary
+
+Deployment is an independent durable business domain. It consumes a durable immutable source revision and exact SHA, not a live IDE workspace.
+
+The intended handoff is:
+
+```text
+Headless IDE
+    ↓ workspace.checkpoint
+Durable source revision
+    ↓ exact SHA / production source transition
+Deployment
+```
+
+Deployment code must not depend on:
+
+```text
+HeadlessIdeService / WorkspaceService
+live workspace files
+preview state
+HMR state
+dev-server process state
+dirty/uncheckpointed edits
+IDE coordinator leases
+```
+
+If deployment uses Cloudflare Sandbox as build compute, that is a deployment-scoped clean ephemeral build runtime, not the interactive development workspace.
+
+A source revision may eventually come from the VibeEasy IDE, GitHub/CI, another agent, or another supported source integration without forking deployment semantics.
+
+### Runtime SDK/capability boundary
+
+`@vibeeasy/sdk` is the future application-facing runtime capability layer, not a control-plane client and not part of the headless IDE.
+
+It must not depend on:
+
+```text
+Sandbox
+workspace hydration
+GitHub source management
+checkpointing
+preview
+production deployment orchestration
+Hyperdrive control-plane internals
+dispatch namespace plumbing
+```
+
+Its public API should express VibeEasy runtime capabilities, not provider APIs. Provider selection/provisioning belongs behind the capability boundary.
+
+A future control-plane package/client for creating apps, controlling workspaces, or deploying applications is a different concept from `@vibeeasy/sdk`.
+
+### Extractability without premature services
+
+These domains should be independently coherent and potentially extractable as standalone products, but **domain separation does not imply service separation**.
+
+Keep them in the modular monolith until an actual requirement justifies a new deployable boundary, such as:
+
+```text
+independent scaling
+security isolation
+independent availability/SLO
+independent release cadence
+clear organizational ownership
+runtime constraints that cannot coexist
+```
+
+Do not create separate Workers, databases, HTTP services, queues, or RPC layers merely because the code has separate `ide/`, `deployments/`, or `capabilities/` domains.
+
+Extraction into separate services is an operational decision that may happen later; clean in-process boundaries come first.
+
 ---
 
 # 5. Human Maintainability and Single Source of Truth
@@ -379,7 +511,7 @@ state transitions
 provider capability mappings
 retry classifications
 GitHub source rules
-Sandbox lifecycle rules
+workspace/runtime lifecycle rules
 deployment activation
 serialization contracts
 ```
@@ -498,7 +630,7 @@ Use these choices unless a human explicitly changes them.
 | PostgreSQL driver | `pg` |
 | ORM/query layer | Drizzle ORM |
 | Schema migrations | Drizzle Kit migrations |
-| Customer development compute | Cloudflare Sandbox |
+| Customer development compute | Cloudflare Sandbox behind headless-IDE runtime boundary |
 | Customer production runtime | Cloudflare Workers for Platforms |
 | Source persistence | VibeEasy-managed private GitHub repositories |
 | GitHub API | Octokit + GitHub App auth |
@@ -558,12 +690,12 @@ Current high-level structure:
 
 ```text
 apps/
-├── platform/          # REST, MCP, auth, GitHub, Sandbox, preview, future workflows
+├── platform/          # modular control plane: apps/auth/IDE/deployments/providers
 └── dispatch/          # production hostname → user Worker routing only
 
 packages/
 ├── db/                # PostgreSQL schema, migrations, database client
-└── protocol/          # truly shared protocol primitives such as IDs/script naming
+└── protocol/          # truly shared cross-runtime protocol primitives/contracts
 
 templates/
 └── starter/           # canonical customer application starter
@@ -574,6 +706,18 @@ docs/                  # active architecture and operational documentation
 
 dicussions/            # preserved design discussions; do not casually rewrite
 ```
+
+Within `apps/platform`, business behavior should be organized by product/domain ownership. The intended direction includes explicit domains such as:
+
+```text
+apps/
+auth/
+ide/
+deployments/
+capabilities/          # when runtime capabilities are implemented
+```
+
+while provider/runtime implementation details such as Cloudflare Sandbox and GitHub adapters stay behind those domains.
 
 Do not create top-level generic folders such as:
 
@@ -603,8 +747,10 @@ Examples:
 
 ```text
 apps/platform/src/apps/
+apps/platform/src/ide/
 apps/platform/src/deployments/
-apps/platform/src/sandbox/
+apps/platform/src/capabilities/    # when implemented
+apps/platform/src/sandbox/         # current IDE runtime/provider implementation
 apps/platform/src/github/
 ```
 
@@ -619,6 +765,18 @@ interface RepositoryProvisioner {
   ensureRepository(appId: string, appName: string): Promise<ManagedRepository>
 }
 ```
+
+Good IDE-side direction:
+
+```ts
+interface WorkspaceRuntime {
+  inspect(...): Promise<WorkspaceState>
+  ensure(...): Promise<WorkspaceState>
+  exec(...): Promise<ExecutionResult>
+}
+```
+
+when those operations are concrete capabilities the IDE domain currently consumes.
 
 Bad:
 
@@ -804,6 +962,8 @@ Rate-limit handling must respect provider retry metadata. Do not retry earlier t
 
 # 14. Sandbox and Remote-IDE Rules
 
+Cloudflare Sandbox is the current infrastructure/runtime implementation for the headless IDE. It is not the public product abstraction.
+
 The Sandbox is untrusted customer/agent execution space.
 
 Never place platform secrets into the container unless a specific product capability intentionally grants a scoped credential.
@@ -955,7 +1115,9 @@ Secrets belong in Worker/CI secret stores or approved encrypted infrastructure s
 
 # 17. Deployment Rules
 
-Deployment is a durable business operation, not a thin wrapper around a Cloudflare upload call.
+Deployment is a separate durable business domain, not a thin wrapper around a Cloudflare upload call and not a subroutine of the headless IDE.
+
+The deployment domain consumes an immutable durable source revision/exact SHA. It must not build production from live IDE workspace state or uncheckpointed changes.
 
 A deployment should record:
 
@@ -991,6 +1153,10 @@ Workers for Platforms runtime/API types belong in a provider/deployment boundary
 
 Customer resource provisioning such as D1/R2/KV should use runtime provider APIs, not OpenTofu.
 
+If clean build execution uses Cloudflare Sandbox, create/use a deployment-scoped build runtime that checks out the exact source SHA into a clean environment. Do not reuse the mutable interactive development workspace as the production build context.
+
+The deployment service must remain usable without depending on headless-IDE application-service internals. The IDE-to-deployment handoff is durable source, not an in-memory workspace object.
+
 ---
 
 # 18. Customer Application Standard
@@ -1019,6 +1185,18 @@ Additional UI/router/SDK/capability dependencies are added only when the starter
 Do not create multiple customer app architectures in the MVP.
 
 A future Postgres upgrade path for successful customer apps is allowed, but SQLite/D1 → Postgres is a real engine migration with schema/query/data semantics. Never pretend it is only a provider configuration switch.
+
+## Runtime SDK boundary
+
+A future `@vibeeasy/sdk` is an application-facing runtime capability API. It is independent from the headless IDE and deployment control plane.
+
+Its purpose is to let customer applications consume stable VibeEasy capabilities such as email, payments, storage, jobs/events, or other managed runtime services without coupling application source to provider-specific APIs.
+
+Do not make `@vibeeasy/sdk` the client used to control workspaces/deployments. A future control-plane client package is a separate concept.
+
+For VibeEasy-hosted applications, runtime capabilities may use native bindings or app-scoped credentials. External applications may eventually use HTTPS/service credentials. Both paths should preserve the same capability semantics where practical.
+
+Production runtime capability calls should not require the VibeEasy development workspace or IDE to be alive.
 
 ---
 
@@ -1467,13 +1645,15 @@ Unless a human changes the plan, finish the product foundation in this order:
 2. Harden the preview trust boundary so platform auth/credentials never reach customer code.
 3. Restore and pass the real TypeScript cloud golden development-loop E2E.
 4. Complete authenticated MCP OAuth/CIMD and scope acceptance.
-5. Enforce per-app Sandbox mutation serialization.
-6. Expose the complete headless-IDE MCP surface needed to build an app.
-7. Reduce unnecessary GitHub API calls while preserving repo-scoped credentials.
-8. Tighten public-ID canonicalization and deployment database invariants before production data exists.
-9. Provision and verify the development Neon/Hyperdrive/dispatch infrastructure with OpenTofu.
-10. Implement exact-SHA production deployment and real dispatch acceptance.
-11. Add browser/console observability and the human console after the core agent loop is proven.
+5. Enforce per-app workspace/Sandbox mutation serialization.
+6. Establish the headless-IDE application boundary so public workspace semantics do not expose Sandbox implementation details.
+7. Establish deployment as an independent exact-source-revision domain before production deployment implementation expands.
+8. Expose the complete headless-IDE REST/MCP surface needed to build an app.
+9. Reduce unnecessary GitHub API calls while preserving repo-scoped credentials.
+10. Tighten public-ID canonicalization and deployment database invariants before production data exists.
+11. Provision and verify the development Neon/Hyperdrive/dispatch infrastructure with OpenTofu.
+12. Implement exact-SHA production deployment and real dispatch acceptance.
+13. Add browser/console observability and the human console after the core agent loop is proven.
 
 Do not restart macro-architecture design unless a concrete blocker invalidates one of the hard invariants above.
 
