@@ -58,16 +58,16 @@ Task 12 intentionally remains a **development-loop** acceptance. Production depl
 
 After Task 12 passes, implement the closed-beta contract in this order unless a human explicitly reprioritizes it:
 
-1. [`24-closed-beta-access-and-personal-workspace.md`](24-closed-beta-access-and-personal-workspace.md) — close registration, admit testers safely, and bootstrap one personal workspace so ordinary project use never requires workspace administration.
+1. [`24-closed-beta-access-and-personal-workspace.md`](24-closed-beta-access-and-personal-workspace.md) — closed-beta admission + Better Auth human identity + standards-based **public remote MCP OAuth** for web-hosted clients, including PKCE/resource binding, safe CIMD, DCR compatibility, named Claude/Gemini/ChatGPT auth smokes, and exactly one internally resolved personal workspace; no permanent account-wide agent API key.
 2. [`25-natural-project-discovery-and-lifecycle.md`](25-natural-project-discovery-and-lifecycle.md) — natural list/search/create/reopen/rename/archive project semantics with recent activity and no required workspace ID.
 3. [`26-model-independent-mcp-operating-contract.md`](26-model-independent-mcp-operating-contract.md) — encode VibeEasy's cross-tool workflow in standards-compliant MCP server instructions/tool contracts so any capable client can operate the headless IDE without a hidden VibeEasy prompt.
 4. [`27-per-app-preview-origins.md`](27-per-app-preview-origins.md) — isolate browser state per generated app and prove signed routing + Vite HMR WebSockets on the real preview path.
 5. [`28-browser-observation.md`](28-browser-observation.md) — persistent Browser Run/CDP observation with compact DOM/console/network/page-error inspection, interaction, screenshots, and cursors.
 6. [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.md) — small TypeScript semantic layer (`outline`, `definition`, `references`, `diagnostics`) that augments rather than replaces the shell.
-7. [`30-closed-beta-quotas-and-guardrails.md`](30-closed-beta-quotas-and-guardrails.md) — hard beta cost/safety limits for projects, browser sessions, deployments, command duration, and bounded agent output.
+7. [`30-closed-beta-quotas-and-guardrails.md`](30-closed-beta-quotas-and-guardrails.md) — hard beta cost/safety limits for projects, browser sessions, deployments, command duration, bounded agent output, and the relevant public-auth abuse surface.
 8. [`31-production-d1-and-migrations.md`](31-production-d1-and-migrations.md) — provision the standard per-app production D1 database, apply exact-source migrations, and attach the canonical `DB` binding.
 9. [`32-production-deployment-workflow.md`](32-production-deployment-workflow.md) — finish the existing deployment domain with durable orchestration, clean exact-SHA build, Workers for Platforms publishing, staged health verification, activation, REST/MCP transports, and real production acceptance.
-10. [`33-control-panel-mvp.md`](33-control-panel-mvp.md) — minimal human ownership/oversight UI for projects, live preview, development/production state, deployments, rename/archive, and safe recovery; explicitly not a browser IDE or AI chat.
+10. [`33-control-panel-mvp.md`](33-control-panel-mvp.md) — minimal human ownership/oversight UI for projects, live preview, development/production state, deployments, rename/archive, safe recovery, and optional vendor connection guidance; explicitly not a browser IDE or AI chat.
 11. [`34-maintenance-and-reconciliation.md`](34-maintenance-and-reconciliation.md) — scheduled conservative cleanup/reconciliation for ephemeral compute, provider resources, tombstones, orphans, and uncertain deployment activation.
 
 ## P1 — Pre-beta observability completion
@@ -82,7 +82,7 @@ Do not move Task 16 earlier merely because it has a lower task number. Tasks 14�
 
 After Task 16 is wired:
 
-1. [`35-closed-beta-product-golden-e2e.md`](35-closed-beta-product-golden-e2e.md) — prove the complete real-cloud public product path: beta user → standards-compliant MCP → natural project discovery → live headless IDE → code/browser debugging → checkpoint → D1-backed production deploy → failed-deploy preservation → fresh-session recovery, plus a control-panel smoke and two-real-MCP-client interoperability gate.
+1. [`35-closed-beta-product-golden-e2e.md`](35-closed-beta-product-golden-e2e.md) — prove the complete real-cloud public product path: beta user → remote MCP OAuth → natural project discovery → live headless IDE → code/browser debugging → checkpoint → D1-backed production deploy → failed-deploy preservation → fresh-session recovery, plus control-panel smoke and **Claude web + Gemini web + ChatGPT/OpenAI web** interoperability against the same public endpoint, including cross-host continuity.
 
 ## P1 — Final observability/release gate
 
@@ -99,12 +99,13 @@ Task 12 passes against real cloud
 Tasks 24–34 are complete
 Task 16 is complete
 Task 35 passes against the configured beta environment
-Task 35 manual interoperability succeeds with at least two unrelated MCP hosts/LLM clients
+Task 35 interoperability succeeds with Claude web, Gemini web, and ChatGPT/OpenAI web using eligible accounts/regions
+Task 35 cross-host continuity succeeds on the same VibeEasy project
 Task 17 observability validation passes
 corepack pnpm check is green
 ```
 
-A provider suite that was skipped because credentials/configuration were absent is not a passing release gate.
+A provider or vendor interoperability check that was skipped because credentials, plan eligibility, geography, or configuration were absent is not a passing release gate. Record external vendor limitations accurately and use an eligible test environment rather than changing VibeEasy's architecture around a rollout restriction.
 
 ## Explicitly post-beta unless reprioritized by evidence
 
@@ -112,6 +113,8 @@ The first closed beta does not require:
 
 ```text
 VibeEasy-owned LLM inference/chat
+permanent VibeEasy personal/API-key agent authentication
+publication in every LLM vendor marketplace/directory
 @vibeeasy/sdk managed runtime capability product
 managed email/payments/auth
 R2/KV/Queues capability marketplace
@@ -125,6 +128,8 @@ multi-language app standards
 provider portability
 full analytics warehouse
 ```
+
+Vendor-specific install/connect UX may be added for distribution/onboarding when useful, but it must remain an adapter over the shared public MCP/OAuth contract rather than a second platform implementation.
 
 Do not implement a historical `dicussions/` idea merely because it exists. Promote it into a numbered task only when a current product requirement revives it.
 
