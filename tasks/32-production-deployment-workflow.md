@@ -21,6 +21,8 @@ checkpointed development source
 
 Do not redesign the deployment service from scratch. The current service already owns durable intent, exact-SHA verification, clean builder/publisher ports, staged verification, activation, and uncertain activation handling.
 
+Follow `docs/agent-interface.md` and `docs/code-architecture.md` for consequence classification, durable-operation ownership, bounded public results, provider-leak prevention, and cancellation semantics.
+
 ## Existing service semantics to preserve
 
 The current deployment model already establishes:
@@ -35,6 +37,8 @@ and provider steps happen outside DB transactions.
 A failed new deployment must not move `apps.active_deployment_id` away from the previous successful version.
 
 If provider activation may have succeeded but confirmation/persistence fails, do not mark the operation as definitely failed. Leave a reconcilable state.
+
+The existing enum may be extended only if implementation evidence shows an additional durable state is required to model cancellation/reconciliation truthfully; do not add states merely for symmetry.
 
 ## 1. Production source transition
 
@@ -74,6 +78,8 @@ The public request must return durable deployment identity once intent is safely
 Persist the Workflow instance identity on the deployment row where useful for recovery/diagnostics, using the existing schema field.
 
 Workflow steps should be idempotent/resumable and should persist meaningful phase state in PostgreSQL rather than relying only on Workflow internal history.
+
+Protocol-level task/progress state is an adapter over this durable VibeEasy deployment state, never the source of truth.
 
 ## 3. Clean exact-SHA builder
 
@@ -200,9 +206,13 @@ REST should support the same semantics for control panel/future clients.
 
 Add `deployments:read` scope only if read operations cannot cleanly fit an existing safe scope; keep permission model understandable.
 
+Every deployment tool must use Task 40's typed consequence/retry metadata. `production.deploy` is a `PRODUCTION_WRITE`, not an ordinary development mutation.
+
+Do not add `confirm: true`, `approved: true`, or similar caller-controlled fields to represent human approval. Host/user approval, when desired, belongs outside the deployment intent payload.
+
 ## 9. Deployment resource/results
 
-Public deployment state should be human/agent useful:
+Public deployment state should be human/agent useful and bounded:
 
 ```text
 id
@@ -213,6 +223,8 @@ production_url when available
 current/active boolean or separate production summary derived authoritatively
 safe error { code, detail, error_id? }
 ```
+
+History/list endpoints must use the canonical bounded pagination/result conventions from Tasks 38/40.
 
 Do not expose:
 
@@ -227,13 +239,36 @@ provider payloads
 
 Raw SHA may remain in advanced REST/internal evidence where architecture already treats it as a deployment invariant, but it should not be required for normal agent interaction.
 
-## 10. Cancellation
+## 10. Cancellation is intent to stop, never rollback
 
-Support cancellation only if it can be made honest with the chosen Workflow/provider APIs.
+Support cancellation only where the chosen orchestration/provider APIs can model the outcome truthfully.
 
-At minimum queued/not-started deployments may be cancellable. Do not claim a running provider upload/activation is cancelled if the provider operation may already have taken effect.
+The invariant is:
 
-If safe cancellation is not straightforward, leave it out of the beta public API despite the existing DB enum.
+```text
+cancel requested
+≠ operation never happened
+≠ prior side effects rolled back
+≠ provider activation definitely did not occur
+```
+
+At minimum queued/not-started deployments may be cancellable if the durable orchestrator can prevent execution reliably.
+
+For running work, a cancellation request is cooperative: stop future phases where safe, but preserve any already-completed provider/resource effects and the truthful durable deployment state.
+
+If cancellation races with provider upload/activation/completion:
+
+```text
+→ do not mark a deployment cancelled merely because cancel was requested
+→ determine/reconcile actual provider outcome
+→ preserve previous active deployment unless successful activation truly occurred
+```
+
+If the implementation needs an intermediate durable state such as `cancel_requested` or `reconciling`, add it only when it reflects a real persisted state transition and update migrations/contract tests accordingly.
+
+If honest cancellation cannot be supported for a running phase, leave that phase non-cancellable in the beta rather than fabricating semantics.
+
+Protocol/MCP Tasks cancellation, if supported, adapts onto this VibeEasy deployment model. It never becomes the authoritative cancellation state.
 
 ## 11. Failure semantics
 
@@ -260,11 +295,11 @@ A build/migration/upload/health failure before activation:
 → previous active production remains live
 ```
 
-An uncertain activation:
+An uncertain activation or cancellation/provider race:
 
 ```text
 → do not lie
-→ preserve deploying/reconciliation state
+→ preserve durable reconciliation-needed state
 → Task 34 resolves it
 ```
 
@@ -279,8 +314,11 @@ PostgreSQL integration tests:
 - failed pre-activation execution does not move active pointer;
 - activation + DB success updates deployment/pointer atomically;
 - activation unknown outcome does not become false failed state;
-- deployment history is app-authorized and ordered/paginated;
-- concurrent deployments respect Task 30 guardrails.
+- deployment history is app-authorized, ordered, and bounded/paginated;
+- concurrent deployments respect Task 30 guardrails;
+- queued cancellation prevents execution when the contract says it can;
+- cancellation requested during running work never fabricates rollback/cancelled completion;
+- cancellation racing with activation remains reconcilable until actual outcome is established.
 
 Provider/build contract tests:
 
@@ -289,7 +327,8 @@ Provider/build contract tests:
 - Workers for Platforms upload including static assets and D1 binding;
 - candidate health verification;
 - dispatch route serves activated worker;
-- broken candidate preserves previous live deployment.
+- broken candidate preserves previous live deployment;
+- provider cancellation/termination behavior is tested where the beta exposes running cancellation.
 
 Do not rely solely on mocked `DeploymentBuilder`/`ProductionPublisher` for completion.
 
@@ -312,6 +351,8 @@ create/checkpoint fixture
 → previous production URL/version still works/data remains
 ```
 
+If running cancellation is exposed, add a real cancellation race fixture proving the final public state matches actual provider outcome rather than the request to cancel.
+
 Clean up disposable beta-test resources safely without weakening product paths.
 
 ## Documentation impact
@@ -319,6 +360,8 @@ Clean up disposable beta-test resources safely without weakening product paths.
 Update:
 
 - `docs/architecture.md` with implemented production orchestration/adapters/public semantics;
+- `docs/agent-interface.md` only if implementation changes durable consequence/cancellation semantics;
+- `docs/code-architecture.md` only if implementation changes durable-operation/provider enforcement;
 - `docs/app-standard.md` with the actually supported production build/resource expectations;
 - `docs/platform-infrastructure.md` for Workflow/bindings and runtime-vs-OpenTofu ownership;
 - `docs/local-development.md` for cloud-test/deploy configuration and provider permissions;
@@ -349,6 +392,9 @@ Then run configured real production acceptance. Report exact environment and pro
 - dispatch serves the verified production app;
 - failed pre-activation deployment preserves previous production;
 - uncertain activation remains reconcilable rather than falsely failed/succeeded;
+- cancellation is modeled as cooperative stop intent, never rollback or proof of non-execution;
+- queued/running cancellation semantics are explicit and tested for every exposed phase;
+- deployment public tools declare truthful `PRODUCTION_WRITE`/read consequence metadata and no fake approval field;
 - REST/MCP share one DeploymentService path;
 - real provider production acceptance passes.
 
@@ -362,3 +408,4 @@ Then run configured real production acceptance. Report exact environment and pro
 - No deployment from dirty/uncheckpointed workspace.
 - No R2/KV/email/payments capabilities.
 - No automatic database rollback.
+- No promise that a cancellation request reverses completed external effects.
