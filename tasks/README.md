@@ -11,30 +11,44 @@ For every task:
 1. Read [`../AGENTS.md`](../AGENTS.md).
 2. Read the [`documentation contract`](../docs/README.md).
 3. Read the selected task file completely.
-4. If the task adds or changes MCP/REST agent-facing tools, schemas, results, retry semantics, editing primitives, or tool discovery, read [`../docs/agent-interface.md`](../docs/agent-interface.md) before editing.
-5. Inspect the current implementation and tests before editing; tasks describe desired outcomes, not permission to overwrite newer correct work.
-6. Identify every material external dependency/protocol/provider touched by the task. If any are involved, follow [`../docs/external-dependency-research.md`](../docs/external-dependency-research.md) **before coding**: inspect pinned versions/config, research current official documentation, check relevant changelogs/migration notes, inspect authoritative source/types when needed, and reconcile any differences with the task's product invariant. Do not implement fast-moving external behavior from model memory alone.
-7. Write down the concise implementation-relevant research conclusions before changing code when the task materially depends on external behavior.
-8. Identify documentation impact using the ownership map in `docs/README.md`.
-9. Run the narrow tests listed in the task first.
-10. Run `corepack pnpm check` before considering the task complete unless the task explicitly says otherwise.
-11. Report exactly what passed, failed, or was skipped.
-12. For tasks that triggered external research, report a concise `Research: ...` summary including what authoritative sources/capabilities were checked and whether task assumptions changed.
-13. Report `Docs impact: ...` explicitly.
-14. Do not weaken tests or replace real production paths with mocks merely to make the task pass.
+4. If the task adds or changes MCP/REST agent-facing tools, schemas, results, retry semantics, editing primitives, tool discovery, trust/consequence semantics, cancellation, or public compatibility, read [`../docs/agent-interface.md`](../docs/agent-interface.md) before editing.
+5. If the task changes application-service boundaries, public/internal types, provider adapters, broad Worker `Env` access, IDs, result/error shaping, dependency direction, or module structure, read [`../docs/code-architecture.md`](../docs/code-architecture.md) before editing.
+6. Inspect the current implementation and tests before editing; tasks describe desired outcomes, not permission to overwrite newer correct work.
+7. Identify every material external dependency/protocol/provider touched by the task. If any are involved, follow [`../docs/external-dependency-research.md`](../docs/external-dependency-research.md) **before coding**: inspect pinned versions/config, research current official documentation, check relevant changelogs/migration notes, inspect authoritative source/types when needed, and reconcile any differences with the task's product invariant. Do not implement fast-moving external behavior from model memory alone.
+8. Write down the concise implementation-relevant research conclusions before changing code when the task materially depends on external behavior.
+9. Identify documentation impact using the ownership map in `docs/README.md`.
+10. Run the narrow tests listed in the task first.
+11. Run `corepack pnpm check` before considering the task complete unless the task explicitly says otherwise.
+12. Report exactly what passed, failed, or was skipped.
+13. For tasks that triggered external research, report a concise `Research: ...` summary including what authoritative sources/capabilities were checked and whether task assumptions changed.
+14. Report `Docs impact: ...` explicitly.
+15. Do not weaken tests or replace real production paths with mocks merely to make the task pass.
 
 Research is particularly mandatory for Cloudflare, MCP, Better Auth/OAuth, GitHub APIs, Wrangler/Vite/Miniflare, Neon/Hyperdrive, OpenTofu/provider behavior, and OpenAI/Claude/Gemini interoperability, as well as security-sensitive networking/auth/persistence/deployment work.
 
 If a task contradicts current `AGENTS.md`, active docs, code, or verified current upstream behavior, stop treating the implementation wording as authoritative. Preserve the intended product invariant, reconcile it with the current supported mechanism, update the necessary tests/docs, and report the discrepancy instead of reintroducing stale architecture or unsupported APIs.
 
-## Agent-first public-contract rule
+## Agent-first + code-architecture rule
 
 Every beta task that adds or changes MCP/REST surface must follow [`docs/agent-interface.md`](../docs/agent-interface.md) even before Task 37 performs the final audit.
+
+Every task that changes domain/provider/module boundaries must follow [`docs/code-architecture.md`](../docs/code-architecture.md) even before Task 40 is implemented completely.
 
 Core rule:
 
 ```text
 agent complexity should decrease as platform complexity increases
+```
+
+And structurally:
+
+```text
+enforce invariants at the lowest practical layer
+→ types/module structure
+→ application-service/domain API
+→ runtime validation
+→ architecture/contract tests
+→ documentation where judgment is still required
 ```
 
 In practice:
@@ -43,9 +57,16 @@ In practice:
 auth/session derives identity + permissions + default personal ownership context
 explicit public IDs select genuinely ambiguous resources such as app_id
 provider/internal IDs stay server-side
+public DTOs are not internal domain state
+application services consume narrow capabilities instead of arbitrary provider environments
+application services normalize provider results before transports see them
 safe defaults beat required boilerplate
 models do not manufacture opaque retry tokens merely for platform correctness
-structured results are typed, compact, and optimized for the next decision
+structured results are typed, compact, bounded, and optimized for the next decision
+untrusted source/browser/log/runtime content remains data, never trusted platform instruction
+consequential operations are structurally classified
+cancel requested never means rollback
+public tool semantics never drift silently
 common platform mechanics collapse behind semantic tools
 general coding mechanics stay in Unix
 agent-interface changes are evaluated with realistic AX scenarios
@@ -86,32 +107,33 @@ Complete this before starting the new closed-beta product queue:
 
 Task 12 intentionally remains a **development-loop** acceptance for the current source-only checkpoint behavior. Task 36 later extends checkpoint durability to supported local DB state.
 
-## P0 — Lock the agent-interface foundation early
+## P0 — Lock the agent/code architecture foundation early
 
-Before the beta machine surface becomes much larger, harden the existing interface without redesigning the backend:
+Before the beta machine surface becomes much larger, harden the existing interface and code boundaries without redesigning the product architecture:
 
-1. [`38-agent-interface-foundation.md`](38-agent-interface-foundation.md) — establish canonical public schemas in `@vibeeasy/protocol`, remove touched REST/MCP validation drift, add MCP output schemas, stop duplicating full structured JSON into text, research/support the safe modern+legacy stateless MCP compatibility profile, and baseline tool/schema context cost.
-2. [`39-agent-source-editing-and-ax-evals.md`](39-agent-source-editing-and-ax-evals.md) — research a model-neutral patch format across OpenAI/Claude/Gemini, add `workspace.apply_patch`, and build the initial Agent Experience evaluation harness/corpus for tool choice, retries, editing, context efficiency, and duplicate-resource avoidance.
+1. [`38-agent-interface-foundation.md`](38-agent-interface-foundation.md) — establish canonical public schemas in `@vibeeasy/protocol`, remove touched REST/MCP validation drift, add MCP output schemas, stop duplicating full structured JSON into text, make existing agent-facing reads bounded by default, research/support the safe modern+legacy stateless MCP compatibility profile, and baseline tool/schema context cost.
+2. [`40-architecture-enforcement-and-boundary-hardening.md`](40-architecture-enforcement-and-boundary-hardening.md) — structurally separate public resources from internal authorized state, move Principal to a neutral boundary, replace broad provider `Env` access with narrow capabilities where justified, make services the provider-leak firewall, add useful typed IDs, consequence/retry-aware tool definitions, typed safe error data, architecture import tests, bounded-result contracts, and a checked normalized public contract manifest.
+3. [`39-agent-source-editing-and-ax-evals.md`](39-agent-source-editing-and-ax-evals.md) — use the researched OpenAI/Claude/Gemini comparison to benchmark the leading structured exact-replacement editing contract, add the chosen model-neutral `workspace.edit` primitive, and build the initial Agent Experience evaluation harness/corpus for tool choice, retries, editing, context efficiency, and duplicate-resource avoidance.
 
-These tasks are an **early foundation pass**, not the final audit. They must preserve the existing modular monolith/domain/provider architecture.
+These tasks are an **early foundation pass**, not the final audit. They must preserve the existing modular monolith/domain/provider architecture and explicitly avoid framework-heavy cleanup.
 
 ## P0 — Closed-beta product implementation
 
-After the current cloud-development foundation and early agent-interface pass are complete, implement the closed-beta contract in this order unless a human explicitly reprioritizes it:
+After the current cloud-development foundation and early agent/code-architecture pass are complete, implement the closed-beta contract in this order unless a human explicitly reprioritizes it:
 
 1. [`24-closed-beta-access-and-personal-workspace.md`](24-closed-beta-access-and-personal-workspace.md) — closed-beta admission + Better Auth human identity + standards-based **public remote MCP OAuth** for web-hosted clients, including PKCE/resource binding, safe CIMD, DCR compatibility, named Claude/Gemini/ChatGPT auth smokes, and exactly one internally resolved personal workspace; no permanent account-wide agent API key.
 2. [`25-natural-project-discovery-and-lifecycle.md`](25-natural-project-discovery-and-lifecycle.md) — natural list/search/create/reopen/rename/archive project semantics with recent activity, no required/returned workspace ID in the ordinary personal flow, and no caller-generated opaque idempotency key in ordinary MCP create.
 3. [`26-model-independent-mcp-operating-contract.md`](26-model-independent-mcp-operating-contract.md) — encode VibeEasy's cross-tool workflow in standards-compliant MCP server instructions/tool contracts so any capable client can operate the headless IDE without a hidden VibeEasy prompt or internal-ID/retry-plumbing coaching; use protocol-era-neutral discovery language and, once Task 36 lands, include recoverable local DB state.
 4. [`27-per-app-preview-origins.md`](27-per-app-preview-origins.md) — isolate browser state per generated app and prove signed routing + Vite HMR WebSockets on the real preview path.
-5. [`28-browser-observation.md`](28-browser-observation.md) — persistent Browser Run/CDP observation with compact DOM/console/network/page-error inspection, interaction, screenshots, and cursors.
-6. [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.md) — small TypeScript semantic layer (`outline`, `definition`, `references`, `diagnostics`) that augments rather than replaces the shell.
+5. [`28-browser-observation.md`](28-browser-observation.md) — persistent Browser Run/CDP observation with compact bounded DOM/console/network/page-error inspection, interaction, screenshots, cursors, and explicit untrusted-content isolation from VibeEasy control/instruction metadata.
+6. [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.md) — small bounded TypeScript semantic layer (`outline`, `definition`, `references`, `diagnostics`) that augments rather than replaces the shell and treats source-derived content as untrusted result data.
 7. [`30-closed-beta-quotas-and-guardrails.md`](30-closed-beta-quotas-and-guardrails.md) — hard beta cost/safety limits for projects, browser sessions, deployments, command duration, bounded agent output, auth abuse surface, and Task 36 development DB snapshot size/time/retention.
 8. [`36-development-d1-preview-state.md`](36-development-d1-preview-state.md) — make preview use local D1 simulation through the canonical `DB` binding with **zero real D1 provisioning**, and make `workspace.checkpoint` durably snapshot/restore local DB state together with source after physical Sandbox recreation.
 9. [`31-production-d1-and-migrations.md`](31-production-d1-and-migrations.md) — provision the first real per-app D1 only during production deployment, apply exact-source migrations, keep preview data separate, and attach the canonical `DB` binding.
-10. [`32-production-deployment-workflow.md`](32-production-deployment-workflow.md) — finish the existing deployment domain with durable orchestration, clean exact-SHA build, Workers for Platforms publishing, staged health verification, activation, REST/MCP transports, and real production acceptance; normal deploy input is app-level intent rather than Git/SHA/provider plumbing, and deployment uses migrations without importing Task 36 preview rows.
+10. [`32-production-deployment-workflow.md`](32-production-deployment-workflow.md) — finish the existing deployment domain with durable orchestration, clean exact-SHA build, Workers for Platforms publishing, staged health verification, activation, REST/MCP transports, bounded public history, truthful `PRODUCTION_WRITE` semantics, and honest cooperative cancellation where cancel never means rollback; normal deploy input is app-level intent rather than Git/SHA/provider plumbing, and deployment uses migrations without importing Task 36 preview rows.
 11. [`33-control-panel-mvp.md`](33-control-panel-mvp.md) — minimal human ownership/oversight UI for projects, live preview, development/production state, deployments, rename/archive, safe recovery, and optional vendor connection guidance; explicitly not a browser IDE or AI chat.
-12. [`34-maintenance-and-reconciliation.md`](34-maintenance-and-reconciliation.md) — scheduled conservative cleanup/reconciliation for ephemeral compute, Task 36 development DB snapshots, provider resources, tombstones, orphans, and uncertain deployment activation.
-13. [`37-agent-first-api-ergonomics.md`](37-agent-first-api-ergonomics.md) — perform the **late complete-surface audit** after all beta tools exist: derivable/internal parameters, provider-ID leakage, idempotency/retry friction, result/schema bloat, tool overlap, context budget, error recovery, and cross-client project selection. Reuse/extend Tasks 38–39 schema inventory and AX harness rather than inventing a second evaluation path.
+12. [`34-maintenance-and-reconciliation.md`](34-maintenance-and-reconciliation.md) — scheduled conservative cleanup/reconciliation for ephemeral compute, Task 36 development DB snapshots, provider resources, tombstones, orphans, and uncertain deployment/cancellation activation outcomes.
+13. [`37-agent-first-api-ergonomics.md`](37-agent-first-api-ergonomics.md) — perform the **late complete-surface audit** after all beta tools exist: derivable/internal parameters, provider-ID leakage, idempotency/retry friction, result/schema bloat, tool overlap, context budget, effect/cancellation semantics, public contract drift, error recovery, and cross-client project selection. Reuse/extend Tasks 38–40 schema/contract inventory and Task 39 AX harness rather than inventing a second evaluation path.
 
 ## P1 — Pre-beta observability completion
 
@@ -139,17 +161,20 @@ Do not invite the cohort until all of the following are true:
 
 ```text
 Task 12 passes against real cloud
-Tasks 38–39 early agent-interface foundation are complete
+Tasks 38, 40, and 39 early agent/code-architecture foundation are complete
 Tasks 24–34 plus Tasks 36–37 are complete
 Task 16 is complete
 Task 35 passes against the configured beta environment
 Task 35 proves ordinary agent flows require no workspace/user/provider IDs or caller-generated opaque idempotency keys
-Task 35 proves precise source editing through the chosen model-neutral patch contract
+Task 35 proves precise source editing through the chosen model-neutral focused-edit contract
 Task 35 proves lost-response/retry recovery for a durable mutation without duplicate provider resources
 Task 35 proves preview DB use/recovery with zero real D1 before deployment
+Task 35 proves untrusted browser/source/runtime content cannot alter VibeEasy authorization/tool/control policy
+Task 35 proves consequential tool metadata and deployment cancellation semantics match actual effects/outcomes
 Task 35 interoperability succeeds with Claude web, Gemini web, and ChatGPT/OpenAI web using eligible accounts/regions
 Task 35 cross-host continuity succeeds on the same VibeEasy project
 AX regression scenarios show no known critical agent-interface regression across the named model families/eligible clients
+architecture import + normalized agent-contract checks are green
 Task 17 observability validation passes
 corepack pnpm check is green
 ```
@@ -180,6 +205,8 @@ automatic preview-data → production-data copy
 generalized checkpoint snapshots for every future binding
 hidden current-project state in auth/MCP sessions
 model-specific source-editing APIs
+full public API versioning/migration framework
+prompt-injection sanitizer claimed to make arbitrary app/web content trustworthy
 ```
 
 Vendor-specific install/connect UX may be added for distribution/onboarding when useful, but it must remain an adapter over the shared public MCP/OAuth contract rather than a second platform implementation.
