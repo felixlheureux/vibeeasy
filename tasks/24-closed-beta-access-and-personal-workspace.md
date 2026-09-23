@@ -4,417 +4,666 @@
 
 ## Goal
 
-Make a newly admitted beta user immediately usable by VibeEasy from a **web-hosted LLM or other standards-compatible remote MCP client** without requiring a local companion process, a manually copied API key, workspace administration, or VibeEasy-specific agent code.
+Make a newly admitted beta user immediately usable from a standards-compatible remote MCP client without a local companion, permanent API key, manual workspace setup, or VibeEasy-specific agent code.
 
-This task establishes three separate boundaries that must not be conflated:
-
-```text
-Human identity
-  → who owns the VibeEasy account
-
-Delegated client authorization
-  → which remote MCP client may act for that human and with which scopes
-
-Workspace ownership
-  → which durable VibeEasy workspace/apps the authenticated actor may access
-```
-
-The canonical machine path for the beta is a public remote MCP endpoint protected by OAuth. Personal workspace identity remains an internal ownership/authorization boundary rather than something the user or model must discover manually.
-
-## Product contract
-
-The intended first-use path is:
+When complete, the supported beta path is:
 
 ```text
-closed-beta invite/admission
-→ human signs in through Better Auth
+beta admission
+→ Better Auth human sign-in
 → exactly one personal workspace exists
-→ web LLM adds/connects https://api.vibeeasy.dev/mcp
-→ OAuth discovery + browser authorization
-→ user approves requested VibeEasy scopes
-→ remote client receives resource-bound authorization
-→ MCP initialize + tools/list
-→ user can immediately list/create/reopen projects without a workspace ID
+→ remote client connects to public /mcp
+→ protected-resource/auth-server discovery
+→ OAuth authorization code + PKCE + consent
+→ client identity through CIMD, DCR fallback, or explicitly pre-registered compatibility
+→ resource-bound token
+→ modern MCP connection/tool discovery
+→ ordinary project APIs can resolve personal ownership internally
 ```
 
-The normal beta path must **not** require the user to:
+This task establishes **identity + delegated authorization + personal ownership**. It does not implement Task 25's full natural project lifecycle yet.
+
+---
+
+# Required context
+
+Read before editing:
+
+- `docs/architecture.md`
+- `docs/agent-interface.md`
+- `docs/code-architecture.md`
+- `docs/testing.md`
+- `docs/task-authoring.md`
+- `docs/external-dependency-research.md`
+- `AGENTS.md`
+- Task 38 implementation if it has landed
+
+Inspect current code before applying any path literally.
+
+---
+
+# Current implementation / starting map
+
+## Inspect first
 
 ```text
-install a local VibeEasy process
-create or paste a permanent VibeEasy API key
-paste an auth secret into a model conversation
-create a workspace manually
-know a workspace ID
-select an organization
-connect GitHub
-understand OAuth client registration
-understand membership tables
+apps/platform/src/auth/options.ts
+apps/platform/src/auth/auth.ts
+apps/platform/src/auth/pages.ts
+apps/platform/src/mcp/server.ts
+apps/platform/src/http/context.ts
+packages/db/src/schema/auth.ts
+packages/db/src/schema/workspaces.ts
+packages/db/src/schema/index.ts
+packages/db/migrations/**
+apps/platform/tests/oauth-pages.integration.test.ts
+apps/platform/tests/http.integration.test.ts
+apps/platform/tests/mcp-tools.test.ts
+apps/platform/package.json
+pnpm-lock.yaml
 ```
 
-Vendor-specific "Connect Claude", "Connect Gemini", or "Connect ChatGPT" UX may be added later as onboarding/distribution convenience, but it must converge on the same public MCP/OAuth contract. Do not create vendor-specific application services or auth systems.
+After Task 41 use its final test paths rather than stale paths above.
 
-## 1. Closed-beta admission
+## Current concrete state
 
-Add one deliberately small, durable admission mechanism.
+### Better Auth already owns OAuth/MCP authorization
 
-Preferred beta shape:
+`auth/options.ts` already configures:
 
-- existing admitted users can sign in normally;
-- a new account can be claimed only through durable beta admission;
-- a single-use/revocable invite record or equivalent explicit beta-access record is preferred over a hard-coded allowlist;
-- an invite may optionally be bound to a canonicalized email if that improves safety/operations;
-- no public self-service signup bypass exists;
-- denial is a normal expected user-facing state, not an internal exception;
-- revoking beta access does not delete the user's projects/source.
+```ts
+jwt()
+mcp({ loginPage, consentPage, resource, scopes })
+cimd({
+  fetchClientMetadataResource: rejectUnconfiguredCimdFetch,
+  metadataProfile: "mcp-2026-07-28"
+})
+```
 
-Implement the smallest durable model that fits Better Auth cleanly. A PostgreSQL table such as `beta_invites` / `beta_access` is acceptable. Do not build a general team invitation system.
+Do not replace this with a second OAuth server.
 
-Possible durable information:
+### CIMD is intentionally fail-closed
+
+`rejectUnconfiguredCimdFetch()` currently rejects unknown metadata fetches because ordinary `fetch()` is unsafe for SSRF/DNS-rebinding-sensitive client metadata retrieval.
+
+That fail-closed behavior is correct until a safe transport exists.
+
+### Personal workspace is not representable yet
+
+Current workspace schema has:
 
 ```text
-id / opaque invite token hash
-email nullable, canonicalized when present
-status: invited | claimed | revoked | expired
-expires_at nullable
-created_at
-claimed_at nullable
-claimed_by_user_id nullable
+workspaces(id, name, slug, ...)
+workspace_members(workspace_id, user_id, role)
 ```
 
-Raw invite secrets must not be stored when a hash is sufficient.
-
-If Better Auth hooks provide a clean insertion point, use them; do not fork or replace Better Auth.
-
-### Human sign-in
-
-Keep **Better Auth** as the human identity system. The beta UX may use the lowest-friction supported sign-in method (social login, email/password, magic link, etc.), but this task must not couple the durable architecture to one identity provider.
-
-Human sign-in and MCP client authorization are different operations:
+but no durable uniqueness constraint proving:
 
 ```text
-human signs into VibeEasy
-          ≠
-remote LLM receives delegated OAuth authorization
+one personal workspace per user
 ```
 
-### Admission security
+Do not infer personal ownership from name/slug/member order.
 
-- canonicalize email consistently before any email-bound admission lookup;
-- never authorize a user merely because a client claims an email;
-- admission belongs in the trusted account creation/claim path;
-- invite tokens are high entropy, single-use where applicable, revocable, and bounded by expiry when practical;
-- existing authenticated accounts remain usable unless explicitly revoked by beta policy;
-- do not expose whether another person's email/invite exists through distinguishable public failures.
+### Current MCP auth posture is modern-only
 
-Add canonical expected errors/pages such as `beta.access_required`, `beta.invite_invalid`, or equivalent only when the public product actually needs them. Do not overload `auth.required` for an authenticated-but-not-admitted actor.
+Task 38 research establishes that the current Better Auth MCP 2026-07-28 + CIMD profile should preserve `legacy: "reject"` unless later current evidence requires another wire era.
 
-## 2. Public remote MCP is the canonical machine interface
+DCR is a **client registration mechanism**, not legacy MCP transport support.
 
-The beta must expose one stable public HTTPS remote MCP endpoint, currently intended as:
+---
+
+# Current external research — 2026-09-23
+
+Pinned declarations:
 
 ```text
-https://api.vibeeasy.dev/mcp
+better-auth       ^1.7.5
+@better-auth/mcp  ^1.7.5
+@better-auth/cimd ^1.7.5
+MCP server        ^2.0.0
 ```
 
-The complete machine workflow must work when calls originate from a vendor's cloud infrastructure. A local filesystem, localhost callback service, shell helper, browser extension, desktop companion, or client-side VibeEasy daemon must not be required.
+Verify lockfile versions before coding.
 
-This is a product invariant, not merely a Claude/OpenAI/Google integration detail.
+## Better Auth MCP 1.7
 
-The platform must continue using the official MCP TypeScript SDK and the existing Better Auth-based auth stack unless implementation evidence requires a compatible correction.
-
-## 3. Standards-based MCP OAuth contract
-
-Finish the existing OAuth implementation so a standards-compatible remote web client can discover and authorize VibeEasy without manually supplied bearer credentials.
-
-The deployed contract must include the MCP/OAuth mechanisms required by the pinned MCP/Better Auth versions at implementation time, including at least:
+Current official guidance establishes:
 
 ```text
-protected-resource discovery (RFC 9728 style metadata)
-authorization-server metadata
-authorization code flow
-PKCE S256
-resource/audience binding for the MCP resource
-refresh-token support where the provider/profile requires it
-scope validation
-consent
-revocation/expiry behavior provided by the auth system
+mcp() provides the OAuth authorization-server / protected-resource integration
+jwt() is required by the MCP integration
+CIMD is the preferred modern MCP client identity mechanism
+metadataProfile: "mcp-2026-07-28" matches the current modern MCP profile
+DCR is not automatically enabled; enable it explicitly only when compatibility requires it
 ```
 
-Do not hand-roll a second OAuth server beside Better Auth. Extend/configure the existing stack and keep one authoritative authorization path.
+Official references:
 
-### Scope model
+- https://better-auth.com/docs/plugins/mcp
+- https://better-auth.com/docs/guides/1-7-upgrade-guide
+- https://better-auth.com/docs/plugins/cimd
 
-Retain one small coherent VibeEasy agent scope model rather than creating vendor-specific scopes. The current scope set is:
+## DCR compatibility
+
+Current Better Auth MCP supports Dynamic Client Registration when explicitly enabled/configured. Verify the exact installed option names/types in package source before editing rather than copying names from memory.
+
+Gemini's current custom MCP app flow remains an important interoperability reason to retain a DCR path where the client uses it.
+
+Official Google reference:
+
+- https://support.google.com/gemini/answer/17209137
+
+## Named-host reality is temporal
+
+Claude/Gemini/ChatGPT account/plan/region support changes quickly. Task 24 must record exact host/account/region/date during deployed auth smokes.
+
+Do not turn a vendor rollout limitation into a VibeEasy-specific backend or weaker auth mechanism.
+
+## CIMD transport security
+
+The current task invariant requires stronger behavior than DNS-precheck + ordinary fetch:
 
 ```text
-apps:read
-apps:write
-workspace:read
-workspace:write
-workspace:exec
-deployments:write
+parse original HTTPS URL
+resolve once
+reject special-use/private targets
+pin selected address for the actual connection
+preserve TLS hostname verification for the original host
+bound redirects/time/size
+validate metadata content
 ```
 
-Review it during implementation for the final beta tools, but do not introduce broad wildcard/admin scopes merely to make a client integration easier.
+Implementation-time research must inspect the current Cloudflare Workers networking/runtime primitives and Better Auth CIMD callback contract.
 
-OAuth scopes are necessary but not sufficient authorization. Every app/workspace/deployment operation must continue enforcing the authenticated actor's server-side membership/ownership rules.
+If Workers cannot safely provide the required pinned connection today, keep CIMD unknown-client retrieval fail-closed and rely on DCR/pre-registration for beta interoperability rather than weakening SSRF protection.
 
-## 4. Client identity: CIMD + DCR + narrow compatibility
+---
 
-The beta/MVP targets multiple independent web LLMs. Client registration therefore must support the interoperable mechanisms actually used by the current ecosystem without forking business behavior.
+# Locked decisions / invariants
 
-### 4.1 CIMD
+1. Better Auth remains the human identity + OAuth authorization path.
+2. Public remote MCP is the canonical machine interface.
+3. Modern MCP 2026-07-28 is the beta protocol profile unless later explicit research changes it.
+4. CIMD is preferred where safely supportable.
+5. DCR is a real compatibility path, not a development bypass.
+6. No permanent account-wide agent API key.
+7. One admitted user has exactly one durable personal/default workspace.
+8. Workspace identity remains internal for ordinary personal project calls.
+9. OAuth scopes are necessary but every domain still enforces server-side ownership/membership.
+10. No vendor-specific application-service/auth fork.
+11. No GitHub/Cloudflare side effect during personal-workspace bootstrap.
 
-Support Client ID Metadata Documents for clients using the current MCP CIMD profile supported by the pinned Better Auth/MCP packages.
+## Implementation decisions still open
 
-The current implementation intentionally rejects unknown CIMD clients because a normal `fetch()` is not safe against DNS rebinding/SSRF. Replace that fail-closed placeholder only with a transport that preserves the security invariant.
+- exact durable admission table name/shape;
+- whether personal workspace uses a `kind + owner_user_id` representation or another equally strong one-to-one schema;
+- exact maintainer invite command name;
+- exact DCR option names from installed Better Auth packages;
+- whether safe CIMD pinned transport is implementable in the current Worker runtime without an auxiliary trusted egress component.
 
-The metadata fetch path must, at minimum:
+Do not leave the **personal-workspace uniqueness mechanism** open: choose a DB-enforced representation in Milestone 1.
+
+---
+
+# Expected touch points
+
+## Expected to change
 
 ```text
-accept only the allowed HTTPS client metadata form
-parse/validate the URL before network access
-resolve the hostname once
-reject private, loopback, link-local, metadata-service, multicast, documentation, and other special-use addresses
-pin the chosen resolved address for the connection
-preserve TLS certificate/hostname verification against the original hostname
-reject redirects unless the current standard explicitly provides an equally safe validated redirect procedure
-bound connect/read time
-bound response size
-require the expected JSON content/metadata shape
-avoid leaking response bodies into telemetry/errors
+packages/db/src/schema/workspaces.ts
+packages/db/src/schema/index.ts
+packages/db/migrations/**
+apps/platform/src/auth/options.ts
+apps/platform/src/auth/**
+new small admission/personal-workspace application module(s)
+apps/platform/src/http/context.ts or composition only if needed
+focused auth/workspace integration tests
 ```
 
-Use the runtime primitives available in the pinned Cloudflare Worker environment. Do not weaken the current fail-closed behavior with a DNS-precheck followed by ordinary global `fetch`, because that reintroduces rebinding risk.
-
-Add focused tests for malicious/private destinations, redirect attempts, oversized metadata, invalid TLS/host assumptions where testable, and a successful pinned public fixture.
-
-### 4.2 Dynamic Client Registration (DCR)
-
-Support DCR as a **real compatibility path for the beta/MVP**, not an accidental development bypass. Gemini's current custom remote-MCP flow is one reason this remains important even while CIMD is the preferred modern client-identity mechanism.
-
-Use the pinned Better Auth/MCP capability rather than implementing a parallel registration store/protocol if possible.
-
-DCR must be bounded and safe:
-
-- validate redirect URI rules according to the applicable OAuth/MCP profile;
-- do not permit wildcard callbacks or arbitrary origin relaxation merely for convenience;
-- constrain registration payload/body sizes;
-- apply sensible rate/abuse limits for the closed beta;
-- do not grant VibeEasy user/app authorization merely because a client registered successfully;
-- preserve normal consent and requested-scope validation after registration.
-
-### 4.3 Pre-registered clients
-
-Permit narrowly pre-registered OAuth clients only when a target host genuinely requires static client credentials/registration. This is a compatibility option, not a reason to create a separate auth flow.
-
-Never commit client secrets to the repository.
-
-## 5. Named web-LLM interoperability targets
-
-The closed beta and MVP explicitly target the web experiences of:
+## May change if justified
 
 ```text
-Claude
-Gemini
-ChatGPT / OpenAI
+packages/protocol/src/errors.ts
+apps/platform/src/errors.ts
+apps/platform/src/mcp/server.ts only if current auth profile requires it
+package scripts for maintainer invite command
 ```
 
-They are **certified interoperability targets**, not special VibeEasy backends.
-
-Task 24 must prove the authentication/discovery portion with real eligible accounts where the vendor exposes the feature:
+## Do not change in this task
 
 ```text
-add/connect the public VibeEasy MCP endpoint
-→ client discovers the protected resource / OAuth server
-→ client registration/identity succeeds through its supported standards path
-→ VibeEasy sign-in + consent succeeds
-→ MCP initialize succeeds
-→ tools/list succeeds
+Apps search/rename/archive lifecycle
+GitHub provisioning semantics
+Sandbox behavior
+browser/code/deployment features
+public API-key product
+team/org workspace UX
 ```
 
-Record for each host:
+---
+
+# Implementation playbook
+
+## Milestone 0 — freeze actual auth-package behavior
+
+### Deliverable
+
+Record from lockfile/current official docs/source:
 
 ```text
-host/product
-account/plan or region constraint relevant to the test
-date
-registration path used: CIMD | DCR | pre-registered
-OAuth result
-initialize result
-tools/list result
-any external vendor limitation
+installed Better Auth MCP/CIMD versions
+exact DCR configuration options
+protected-resource metadata route behavior
+OAuth resource/audience binding behavior
+PKCE/refresh support
+current modern MCP handler requirement
+CIMD fetch callback contract
 ```
 
-A vendor-side account/region rollout limitation must be recorded as such; do not disguise it as a VibeEasy pass. For final beta acceptance, Task 35 requires the full product workflow through all three named hosts using eligible test accounts/regions.
+### Validation
 
-Do not add client-specific MCP tool semantics, hidden prompts, or service branches to satisfy one host. A compatibility correction is acceptable only when it remains valid for the shared remote MCP contract.
+Add or update one focused test proving current unauthenticated `/mcp` challenge/discovery behavior before modifying auth configuration.
 
-## 6. Personal workspace bootstrap
+### STOP-AND-FIX gate
 
-Ensure every admitted user has exactly one default personal workspace.
+Do not change OAuth/CIMD/DCR configuration until the installed APIs are verified. Do not enable legacy MCP transport merely to make DCR work.
 
-The operation must be idempotent under:
+---
+
+## Milestone 1 — add durable beta admission + personal-workspace schema
+
+### Deliverable
+
+One migration establishes:
+
+```text
+durable admission state
+DB-enforced exactly-one personal workspace per user
+owner membership integrity
+```
+
+### Preferred personal-workspace direction
+
+Use an explicit durable relation, conceptually:
+
+```text
+workspaces.kind = personal | ...future
+workspaces.owner_user_id nullable/non-null according to kind
+unique personal owner constraint
+```
+
+or another schema that gives PostgreSQL a direct unique key for one personal workspace per owner.
+
+Do **not** rely on:
+
+```text
+workspace name = "Personal"
+slug naming convention
+first owner membership row
+application SELECT-then-INSERT without a unique constraint
+```
+
+Keep `workspace_members` as the authorization/membership representation so future team workspaces remain possible.
+
+### Admission storage
+
+Store high-entropy invite/access tokens as hashes when raw recovery is unnecessary. Canonicalize email consistently if invitations are email-bound.
+
+### Tests
+
+Use PostgreSQL Testcontainers to prove:
+
+```text
+unique personal owner enforced by DB
+one owner membership
+invite single-use/revocation/expiry semantics
+concurrent claims cannot create duplicate personal workspaces
+```
+
+### STOP-AND-FIX gate
+
+Do not wire sign-in hooks while duplicate personal ownership is still possible at the database layer.
+
+---
+
+## Milestone 2 — implement one PersonalWorkspaceService / ownership resolver
+
+### Deliverable
+
+Create one application-level service/operation that:
+
+```text
+ensurePersonalWorkspace(principal)
+resolvePersonalWorkspace(principal)
+```
+
+or equivalent minimal methods.
+
+It owns the database transaction/convergence behavior. REST/MCP/Apps code must not each duplicate the query.
+
+### Behavior
+
+Ensure must be idempotent under:
 
 ```text
 repeated sign-in
 concurrent first requests
-retry after DB timeout
-account already partly bootstrapped
+workspace exists but membership missing/incomplete
+response/database retry
 ```
 
-Use PostgreSQL constraints to make duplicate personal workspaces/memberships impossible rather than relying on a request-local check.
+Resolve must fail loudly on impossible invariant corruption rather than selecting arbitrarily.
 
-Choose a durable representation that preserves future multi-workspace support. Use an explicit workspace kind/owner relation or another deterministic one-to-one representation. Never infer personal ownership from a mutable display name such as `Personal`.
+### STOP-AND-FIX gate
 
-The bootstrap must create/converge:
+Focused DB integration tests must pass before connecting account creation/sign-in.
+
+---
+
+## Milestone 3 — wire beta admission into trusted account claim/creation
+
+### Deliverable
+
+A new non-admitted human cannot create/claim a beta account; admitted users can.
+
+### Implementation direction
+
+Inspect Better Auth's current database/auth hooks and use the smallest supported trusted hook/location.
+
+Requirements:
 
 ```text
-workspace
-workspace_members(role = owner)
+admission check happens server-side
+claimed/revoked state is durable
+no user-supplied email claim is trusted outside Better Auth identity verification
+existing admitted users remain usable according to policy
+public failures do not reveal whether another email/invite exists
 ```
 
-atomically inside PostgreSQL where possible.
+Do not fork Better Auth or duplicate its user/session storage.
 
-Do not contact GitHub or Cloudflare while creating the personal workspace.
+### Personal workspace bootstrap
 
-## 7. Resolve ordinary personal-project ownership internally
+After successful trusted user creation/claim (or first authenticated request if hooks make that more robust), converge the personal workspace through `PersonalWorkspaceService`.
 
-Add one authoritative application-level operation for resolving the authenticated actor's personal/default workspace.
+Do not perform GitHub/Cloudflare calls in this path.
 
-Do not duplicate personal-workspace resolution queries in:
+### STOP-AND-FIX gate
+
+Account/admission/workspace integration tests must pass under repeated and concurrent setup before OAuth compatibility work continues.
+
+---
+
+## Milestone 4 — preserve and verify Better Auth MCP OAuth core
+
+### Deliverable
+
+Prove the existing Better Auth MCP path satisfies the beta authorization contract before adding compatibility mechanisms.
+
+Verify through real handler integration:
 
 ```text
-REST
-MCP
-control panel
-AppsService
+RFC 9728 protected-resource metadata
+authorization-server metadata
+authorization code
+PKCE S256
+resource-bound access token
+scope rejection
+consent cannot expand requested scopes
+refresh behavior supported by current profile
+/mcp accepts valid resource token
+wrong resource/audience rejected
 ```
 
-Task 25 will use this operation so ordinary personal-project calls become:
+Reuse existing sign-in/consent pages; improve only where necessary.
+
+### STOP-AND-FIX gate
+
+Do not add CIMD networking/DCR complexity while the base OAuth/resource flow is red.
+
+---
+
+## Milestone 5 — implement safe CIMD if current Worker primitives permit it
+
+### Deliverable
+
+Replace `rejectUnconfiguredCimdFetch` only if a transport satisfying the security invariant can be implemented and tested in the current runtime.
+
+### Required algorithm
+
+At minimum:
 
 ```text
-apps.list()
-apps.search(...)
-apps.create({ name })
+validate HTTPS metadata URL
+→ canonical host/port/path
+→ resolve once
+→ reject private/loopback/link-local/metadata/multicast/special-use results
+→ choose/pin allowed address
+→ connect using pinned address while validating TLS against original hostname
+→ no unsafe redirect chain
+→ bounded timeout/response bytes
+→ expected JSON/media shape
+→ no response-body logging
 ```
 
-rather than requiring:
+### Research requirement
+
+Inspect current Cloudflare Worker TCP/fetch APIs and Better Auth's callback types. Do not infer that normal `fetch()` can pin DNS because a prior DNS lookup was safe.
+
+### Safe fallback
+
+If the runtime cannot preserve both address pinning and TLS-host verification, **leave CIMD remote retrieval fail-closed** and record the limitation. Proceed to DCR/pre-registration for beta host compatibility.
+
+### Tests
+
+Deterministic malicious fixtures for:
 
 ```text
-apps.list({ workspace_id })
-apps.create({ workspace_id, ... })
+localhost/private IP
+link-local/metadata target
+DNS rebinding-style resolution change where testable
+redirect to private target
+oversized response
+invalid metadata
+valid public fixture
 ```
 
-Workspace identity remains a durable authorization boundary and preserves the future team/org path. It is simply not part of normal personal-project ergonomics.
+### STOP-AND-FIX gate
 
-If an impossible invariant occurs (for example two personal workspaces exist despite the database constraint), treat it as reportable platform corruption rather than arbitrarily choosing one.
+No global-fetch fallback is acceptable merely to make a host connect.
 
-## 8. Human beta administration
+---
 
-Do not build a full admin UI.
+## Milestone 6 — enable bounded DCR compatibility through Better Auth
 
-Provide a documented, auditable way for the maintainer to issue/revoke beta admission before launch, for example a small protected repository command using existing DB tooling.
+### Deliverable
 
-The maintainer must not need to edit source and redeploy just to invite one tester.
+Enable the current Better Auth-supported DCR path using verified installed options.
 
-Do not build team invitations, organization administration, entitlement management, or billing here.
+Requirements:
 
-## 9. Do not add permanent agent API keys for the beta
+```text
+no parallel custom registration store
+redirect URI validation stays standards-compliant
+registration grants no user authorization by itself
+normal consent/scopes still apply
+body/rate limits appropriate to closed beta
+wildcard/arbitrary redirect relaxation prohibited
+```
 
-The canonical client authorization mechanism is OAuth delegation.
+DCR remains client registration only; MCP transport stays modern 2026-07-28.
 
-Do **not** add an account-wide permanent VibeEasy API key or require testers to paste a bearer secret into their LLM.
+### Tests
 
-If future evidence identifies an important standards-compatible client that genuinely cannot complete the OAuth profile, treat an app-scoped short-lived token as a separately reviewed compatibility feature. It is not part of this task and must not become the default path.
+```text
+valid DCR registration
+malformed registration
+unsafe redirect URI rejection
+DCR client then OAuth + consent + MCP succeeds
+unsupported scope rejected
+```
 
-## 10. Automated tests
+### STOP-AND-FIX gate
 
-Use PostgreSQL 18 Testcontainers for durable admission/workspace behavior and protocol-level/integration tests for OAuth/MCP behavior.
+Do not add pre-registered client secrets unless a named host actually requires them.
 
-Prove at least:
+---
 
-### Admission/workspace
+## Milestone 7 — add maintainer beta-admission command
 
-- admitted new user can complete account bootstrap;
-- non-admitted new user cannot claim/create a beta account;
-- invite/access claim is concurrency-safe and idempotent;
-- existing admitted user can sign in repeatedly;
-- personal workspace creation is idempotent;
-- concurrent bootstrap attempts still produce one workspace and one owner membership;
-- membership/ownership constraints are enforced by PostgreSQL;
-- bootstrap recovery works if a workspace already exists and the request is retried;
-- revoked/invalid admission does not leak project/source information;
-- no GitHub/Sandbox call is involved in workspace bootstrap.
+### Deliverable
 
-### OAuth/MCP
+A small auditable repository command can:
 
-- unauthenticated MCP request returns the expected protected-resource/auth challenge behavior;
-- protected-resource metadata names the correct MCP resource/authorization server;
-- authorization-server metadata exposes the required supported mechanisms;
-- authorization code + PKCE S256 succeeds;
-- invalid/mismatched resource/audience is rejected;
-- unsupported scopes are rejected;
-- refresh behavior works according to the configured auth profile;
-- consent cannot silently expand scopes;
-- CIMD succeeds through the safe pinned transport and rejects unsafe destinations;
-- DCR registration + subsequent authorization succeeds through the real Better Auth integration;
-- malicious redirect registrations are rejected;
-- resource-bound token authorizes `/mcp` and cannot be treated as a generic platform/admin credential;
-- MCP `initialize` and `tools/list` succeed through the deployed/public handler contract.
+```text
+issue admission/invite
+revoke admission
+optionally inspect status
+```
 
-Use the real Better Auth integration for protocol behavior. Mock only narrow network/provider boundaries needed to make security cases deterministic; retain real integration coverage proving the complete auth handler path.
+Use existing DB tooling/application logic. Do not create an admin dashboard.
 
-## 11. Documentation impact when implemented
+Output must never print a stored token hash/private credential. If issuing a raw one-time invite token, print it only at creation because it cannot be reconstructed later.
 
-When this task becomes true, update active documentation in the same implementation change:
+### Validation
 
-- `docs/architecture.md` — public remote MCP + OAuth delegation boundary, client identity compatibility, admission, personal workspace invariant;
-- `docs/local-development.md` — local/test admission plus OAuth/CIMD/DCR test setup;
-- `AGENTS.md` — lock the durable invariant that public remote MCP and web-hosted clients are first-class and vendor integrations must converge on the shared contract;
-- any auth/security document owned by the repository documentation map.
+Run against local Testcontainers/dev DB fixture, not production by default.
 
-Do not document beta invite secrets, tester emails, OAuth client secrets, or temporary release evidence.
+---
 
-## Verification
+## Milestone 8 — prove named-host authentication on deployed beta-like environment
 
-Run focused auth/bootstrap tests, then:
+### Deliverable
+
+Using current eligible accounts/regions, test the same public endpoint with:
+
+```text
+Claude
+Gemini
+ChatGPT/OpenAI
+```
+
+Record:
+
+```text
+host/product
+account/plan/region relevant to availability
+date
+client identity path: CIMD | DCR | pre-registered
+OAuth result
+modern MCP connection/discovery result
+tools visible
+vendor-side limitation if blocked
+```
+
+Do not weaken VibeEasy to bypass vendor rollout limitations.
+
+This milestone proves **auth/discovery only**; Task 35 later proves the full workflow.
+
+### STOP-AND-FIX gate
+
+A skipped/unsupported host is recorded as an external limitation, not a VibeEasy pass.
+
+---
+
+## Milestone 9 — expose personal ownership resolver for Task 25
+
+### Deliverable
+
+Apps code can consume the personal-workspace resolver internally without accepting a public `workspace_id` once Task 25 changes the API.
+
+Do not prematurely rewrite Task 25 APIs here unless a tiny compatibility seam is required.
+
+Add tests proving two clients for the same principal resolve the same personal workspace while still selecting apps explicitly later.
+
+---
+
+## Milestone 10 — docs + full validation
+
+Update implemented truth:
+
+```text
+docs/architecture.md
+docs/local-development.md
+AGENTS.md only for concise durable auth/remote-MCP invariants if needed
+```
+
+Do not document invite secrets or temporal vendor credentials.
+
+---
+
+# Verification ladder
+
+Use Task 41's final test commands/paths.
+
+Run in order:
 
 ```bash
+# DB/admission/personal-workspace focused tests
+# OAuth/MCP focused integration tests
 corepack pnpm --filter @vibeeasy/platform typecheck
 corepack pnpm --filter @vibeeasy/platform test:integration
 corepack pnpm check
 ```
 
-Also perform focused deployed authentication smoke tests against the named web clients before considering the interoperability portion complete.
+Then run deployed named-host auth smokes where accounts/regions are available.
 
-## Acceptance criteria
+---
 
-- public beta registration is closed and admission is durable/revocable;
-- admitted users authenticate through the existing Better Auth identity system;
-- the public remote `/mcp` endpoint works without a local companion process;
-- OAuth discovery, authorization code + PKCE, resource binding, scopes, consent, and refresh behavior satisfy the current supported MCP profile;
-- safe CIMD metadata retrieval replaces the current fail-closed placeholder without introducing DNS-rebinding/SSRF exposure;
-- DCR works as a supported compatibility path;
-- Claude web, Gemini web, and ChatGPT web can each complete the real authentication/discovery flow using an eligible test account/region;
-- no vendor-specific application-service/auth fork is introduced;
-- no permanent account-wide agent API key is introduced;
-- every admitted user converges to exactly one personal workspace + owner membership;
-- personal workspace bootstrap is safe under concurrency/retry;
-- ordinary project APIs can resolve personal ownership without user-visible workspace navigation;
-- tests use real PostgreSQL and the real Better Auth/MCP integration for durable/protocol invariants;
-- active docs are updated when the implementation becomes true.
+# Acceptance criteria
 
-## Non-goals
+- beta admission is durable/revocable and blocks new unadmitted account claim;
+- Better Auth remains the single human identity/OAuth path;
+- public `/mcp` works from cloud-hosted clients without local helper or permanent API key;
+- modern MCP 2026-07-28 + RFC 9728/OAuth/resource binding/PKCE/scopes/consent/refresh behavior is verified;
+- CIMD remains fail-closed unless a truly pinned/hostname-verified transport is implemented;
+- DCR works through Better Auth as a bounded compatibility path;
+- DCR does not imply legacy MCP transport support;
+- named Claude/Gemini/ChatGPT auth/discovery smokes are recorded accurately with eligibility limitations;
+- PostgreSQL structurally enforces exactly one personal workspace per user;
+- personal workspace bootstrap/resolution is idempotent and centralized;
+- bootstrap performs no GitHub/Sandbox calls;
+- Task 25 has one application-level personal ownership resolver to consume;
+- no vendor-specific backend or permanent account-wide agent key is added;
+- `corepack pnpm check` is green.
 
-- No VibeEasy-owned LLM or chat UI.
-- No vendor-specific agent runtime.
-- No permanent personal access token/API-key product.
-- No requirement to publish/list VibeEasy in Claude/Gemini/OpenAI directories during the closed beta; custom/developer connection paths are sufficient if they exercise the same production MCP endpoint.
-- No team invitations.
-- No organizations product.
+# Stop condition
+
+Stop when all deterministic acceptance criteria are proven, deployed host tests are run where eligible and accurately reported, docs match implemented behavior, and no Task-25 lifecycle work or unrelated provider feature remains in the diff.
+
+Do not continue into Task 25 automatically.
+
+# Non-goals
+
+- No VibeEasy-owned LLM/chat UI.
+- No vendor-specific business/auth service.
+- No permanent personal API key product.
+- No team invitations/org UI.
 - No workspace switcher.
-- No roles beyond the existing workspace model.
-- No billing/plan enforcement.
-- No public waitlist product.
-- No admin dashboard.
+- No billing.
+- No public waitlist/admin dashboard.
+- No weakening CIMD SSRF protections to satisfy connectivity.
+
+# Completion report
+
+Report:
+
+```text
+Implemented:
+Research:
+- installed Better Auth/MCP/CIMD behavior
+- DCR mechanism
+- CIMD transport feasibility/result
+Tests:
+- admission/workspace
+- OAuth/MCP
+- pnpm check
+Named hosts:
+- Claude: ...
+- Gemini: ...
+- ChatGPT/OpenAI: ...
+Docs impact:
+Deviations from task:
+Follow-ups intentionally not done:
+```
