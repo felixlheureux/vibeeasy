@@ -7,3 +7,11 @@ export class DurableObject {
     this.ctx = ctx;
   }
 }
+
+export class WorkerEntrypoint<Env = unknown> {
+  protected env: Env;
+
+  constructor(_ctx: ExecutionContext, env: Env) {
+    this.env = env;
+  }
+}
