@@ -336,6 +336,13 @@ describe("sandbox hydration semantics", () => {
     vi.mocked(first.workspace.prepare).mockImplementationOnce(async () => {
       entered.resolve();
       await finish.promise;
+      return {
+        warm: false,
+        container_ready_ms: 0,
+        git_policy_ms: 0,
+        git_hydrate_ms: 0,
+        dependency_install_ms: 0,
+      };
     });
     const read = first.service.readFile(
       first.actor,

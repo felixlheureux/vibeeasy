@@ -81,5 +81,12 @@ describe("Platform HTTP and resource server boundary", () => {
 
     const signInPage = await app.request("/sign-in", { method: "GET" }, env);
     expect(signInPage.status).toBe(404);
+
+    const destroy = await app.request(
+      "/test/workspace/destroy",
+      { method: "POST" },
+      env,
+    );
+    expect(destroy.status).toBe(404);
   });
 });
