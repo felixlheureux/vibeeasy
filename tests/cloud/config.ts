@@ -17,7 +17,7 @@ export interface CloudTestConfig {
   }>;
 }
 
-const requiredKeys = [
+const baseRequiredKeys = [
   "VIBEEASY_CLOUD_TEST_PLATFORM_URL",
   "VIBEEASY_CLOUD_TEST_CONTAINER_APPLICATION_ID",
   "VIBEEASY_CLOUD_TEST_DATABASE_URL",
@@ -26,7 +26,6 @@ const requiredKeys = [
   "VIBEEASY_CLOUD_TEST_GITHUB_APP_ID",
   "VIBEEASY_CLOUD_TEST_GITHUB_INSTALLATION_ID",
   "VIBEEASY_CLOUD_TEST_GITHUB_ORGANIZATION",
-  "VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_FILE",
 ] as const;
 
 let cached: CloudTestConfig | undefined;
@@ -75,10 +74,17 @@ export function cloudTestConfig(): CloudTestConfig {
   if (cached) return cached;
   if (existsSync(".env.cloud")) process.loadEnvFile(".env.cloud");
 
-  const missing = requiredKeys.filter((key) => !process.env[key]?.trim());
+  const missing = baseRequiredKeys.filter((key) => !process.env[key]?.trim());
   const problems: string[] = [];
-  const value = (key: (typeof requiredKeys)[number]) =>
-    process.env[key]?.trim() ?? "";
+  const value = (key: string) => process.env[key]?.trim() ?? "";
+
+  const rawPkcs8 = value("VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8");
+  const privateKeyPath = value("VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_FILE");
+  if (!rawPkcs8 && !privateKeyPath) {
+    missing.push(
+      "VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8 (or _FILE)",
+    );
+  }
 
   const platformUrl = platformOrigin(
     value("VIBEEASY_CLOUD_TEST_PLATFORM_URL"),
@@ -121,12 +127,19 @@ export function cloudTestConfig(): CloudTestConfig {
   if (githubInstallationId && !/^\d+$/.test(githubInstallationId)) {
     problems.push("VIBEEASY_CLOUD_TEST_GITHUB_INSTALLATION_ID must be numeric");
   }
-  const privateKeyPath = value(
-    "VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_FILE",
-  );
-  const privateKey = privateKeyPath
-    ? privateKeyFromFile(privateKeyPath, problems)
-    : "";
+
+  let privateKey = "";
+  if (rawPkcs8) {
+    if (!rawPkcs8.includes("BEGIN PRIVATE KEY") || !rawPkcs8.includes("END PRIVATE KEY")) {
+      problems.push(
+        "VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8 must contain a PKCS#8 PEM key",
+      );
+    } else {
+      privateKey = rawPkcs8;
+    }
+  } else if (privateKeyPath) {
+    privateKey = privateKeyFromFile(privateKeyPath, problems);
+  }
 
   if (missing.length || problems.length) {
     const details = [

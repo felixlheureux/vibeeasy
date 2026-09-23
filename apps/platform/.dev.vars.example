@@ -1,7 +1,0 @@
-# Copy to .dev.vars and fill locally. Never commit .dev.vars.
-
-BETTER_AUTH_SECRET=
-GITHUB_APP_ID=
-GITHUB_APP_INSTALLATION_ID=
-GITHUB_APP_PRIVATE_KEY_PKCS8=
-SANDBOX_ACCESS_SECRET=

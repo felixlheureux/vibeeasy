@@ -38,6 +38,7 @@ export class CloudflareFixture {
         {
           cwd: process.cwd(),
           env: {
+            PATH: process.env.PATH,
             CLOUDFLARE_ACCOUNT_ID: this.config.accountId,
             CLOUDFLARE_API_TOKEN: this.config.apiToken,
             XDG_CONFIG_HOME: this.configHome,

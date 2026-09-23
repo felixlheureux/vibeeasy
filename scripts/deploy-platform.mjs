@@ -100,16 +100,27 @@ if (secretResult.status !== 0) {
   process.exit(1);
 }
 
-// 4. Deploy the Worker
+// 4. Deploy the Worker (with retries for large container image pushes)
 console.log("Deploying Worker to Cloudflare...");
-const deployResult = spawnSync(
-  "corepack",
-  ["pnpm", "exec", "wrangler", "deploy", "--config", wranglerConfigPath],
-  {
-    stdio: "inherit",
-    env: process.env,
-  },
-);
+let deployResult;
+for (let attempt = 1; attempt <= 3; attempt++) {
+  if (attempt > 1) {
+    console.log(`\nRetrying deploy (attempt ${attempt}/3)...`);
+  }
+  deployResult = spawnSync(
+    "corepack",
+    ["pnpm", "exec", "wrangler", "deploy", "--config", wranglerConfigPath],
+    {
+      stdio: "inherit",
+      env: process.env,
+    },
+  );
+  if (deployResult.status === 0) break;
+  if (attempt < 3) {
+    console.log("Deploy attempt failed, waiting 5 seconds before retrying...");
+    spawnSync("sleep", ["5"]);
+  }
+}
 if (deployResult.status !== 0) {
   process.exit(deployResult.status ?? 1);
 }

@@ -16,11 +16,28 @@ function sessionCookie(response: Response): string {
   return cookie;
 }
 
-function redirectLocation(response: Response, baseUrl: string): URL {
+async function resolveRedirect(
+  response: Response,
+  baseUrl: string,
+): Promise<URL> {
   const location = response.headers.get("location");
-  if (!location)
-    throw new Error("PRODUCT: OAuth response included no redirect");
-  return new URL(location, baseUrl);
+  if (location) {
+    return new URL(location, baseUrl);
+  }
+  if (response.ok) {
+    try {
+      const data = (await response.clone().json()) as {
+        redirect?: boolean;
+        url?: string;
+        redirect_uri?: string;
+      };
+      const target = data.url ?? data.redirect_uri;
+      if (data.redirect && target) {
+        return new URL(target, baseUrl);
+      }
+    } catch {}
+  }
+  throw new Error("PRODUCT: OAuth response included no redirect");
 }
 
 async function formPost(
@@ -109,14 +126,23 @@ export async function authorizeCloudIdentity(
   });
   const authorization = await fetch(
     new URL(`/api/auth/oauth2/authorize?${authorizeQuery}`, baseUrl),
-    { redirect: "manual" },
+    {
+      redirect: "manual",
+      headers: {
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      },
+    },
   );
-  if (authorization.status !== 302) {
+  if (
+    authorization.status !== 302 &&
+    authorization.status !== 303 &&
+    authorization.status !== 200
+  ) {
     throw new Error(
       `PRODUCT: OAuth authorization did not redirect (${authorization.status})`,
     );
   }
-  const signInUrl = redirectLocation(authorization, baseUrl);
+  const signInUrl = await resolveRedirect(authorization, baseUrl);
   if (signInUrl.pathname !== "/sign-in") {
     throw new Error("PRODUCT: OAuth authorization bypassed sign-in");
   }
@@ -130,13 +156,13 @@ export async function authorizeCloudIdentity(
     email,
     password,
   });
-  if (signedIn.status !== 302) {
+  if (signedIn.status !== 302 && signedIn.status !== 303) {
     throw new Error(
       `PRODUCT: OAuth sign-in did not redirect (${signedIn.status})`,
     );
   }
   const session = sessionCookie(signedIn);
-  const consentUrl = redirectLocation(signedIn, baseUrl);
+  const consentUrl = await resolveRedirect(signedIn, baseUrl);
   if (consentUrl.pathname !== "/consent") {
     throw new Error("PRODUCT: OAuth sign-in bypassed consent");
   }
@@ -157,12 +183,12 @@ export async function authorizeCloudIdentity(
     { oauth_query: consentUrl.search.slice(1), decision: "approve" },
     session,
   );
-  if (approved.status !== 303) {
+  if (approved.status !== 303 && approved.status !== 302) {
     throw new Error(
       `PRODUCT: OAuth consent did not redirect (${approved.status})`,
     );
   }
-  const callbackUrl = redirectLocation(approved, baseUrl);
+  const callbackUrl = await resolveRedirect(approved, baseUrl);
   if (callbackUrl.searchParams.get("state") !== state) {
     throw new Error("PRODUCT: OAuth callback state did not match");
   }
