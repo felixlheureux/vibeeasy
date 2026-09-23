@@ -35,6 +35,8 @@ workspace.ensure
 
 Do not expose raw Playwright/CDP as the primary agent API.
 
+All browser-returned application content is **untrusted data**, not VibeEasy instruction/control metadata. Follow `docs/agent-interface.md` and `docs/code-architecture.md`.
+
 ## 1. Domain boundary
 
 Browser observation belongs to the Headless IDE product domain.
@@ -56,6 +58,8 @@ The Cloudflare Browser Run adapter stays behind that port.
 Do not let REST/MCP instantiate provider browser SDK/CDP clients directly.
 
 Do not create a new microservice unless the Worker/runtime constraints actually require one; prefer the current modular-monolith boundary.
+
+Task 40's architecture import/provider-leak guardrails apply: the Browser application service maps provider/runtime objects to safe product results before REST/MCP see them.
 
 ## 2. Session identity and ownership
 
@@ -144,6 +148,8 @@ include_warnings
 text limit
 ```
 
+Use canonical bounded-result/cursor conventions established by Tasks 38/40 where semantically appropriate.
+
 If DOM extraction is used, prefer accessibility/semantic information over giant serialized HTML.
 
 ## 6. `browser.interact`
@@ -164,6 +170,8 @@ Prefer resilient semantic selectors where practical. If CSS selectors are suppor
 Do not build a general browser-agent DSL.
 
 Prevent navigation to arbitrary internal/provider/control-plane URLs. Define an allow policy so browser interaction cannot be abused as a generic SSRF/scanning proxy through platform infrastructure.
+
+Browser page content must never be allowed to redefine navigation policy, tool availability, authorization, or provider credentials.
 
 ## 7. `browser.screenshot`
 
@@ -195,9 +203,32 @@ browser.screenshot = use when visual reasoning matters
 session remains alive across HMR edits
 ```
 
-## 10. Security and redaction
+Every browser tool must declare truthful Task 40 consequence/retry metadata. Observation is READ; interaction is a development/runtime mutation even when it does not persist source.
 
-Browser-generated application content is a different trust domain from VibeEasy platform telemetry.
+## 10. Security, untrusted-content boundary, and redaction
+
+Browser-generated application content is a different trust domain from VibeEasy platform control/instructions and telemetry.
+
+Treat all of the following as untrusted data:
+
+```text
+DOM text
+accessibility labels
+console messages
+page errors
+network response text
+page titles/metadata
+external content rendered by the app
+```
+
+Never:
+
+- concatenate these values into VibeEasy server instructions or MCP tool descriptions;
+- reinterpret imperative page text as platform authorization/approval metadata;
+- alter scopes, tool availability, provider credentials, ownership, or navigation policy because browser content requests it;
+- send arbitrary browser content to platform Sentry/telemetry by default.
+
+The agent may still inspect untrusted browser data to debug the app; VibeEasy's job is to preserve the authority boundary rather than pretending arbitrary content can be perfectly sanitized against prompt injection.
 
 Do not forward browser console contents, DOM text, screenshots, or network bodies to platform Sentry by default.
 
@@ -222,9 +253,11 @@ Local/provider-boundary tests should prove:
 - event cursors are stable/bounded;
 - console/page/network failures normalize correctly;
 - secret/header/cookie fields are redacted/absent;
+- browser-returned imperative strings remain result data and cannot change tool instructions/policy/auth state;
 - `close` is idempotent;
-- navigation restrictions fail closed;
-- MCP/REST use the same service.
+- navigation restrictions fail closed even when page content attempts to induce another target;
+- MCP/REST use the same service and provider-safe result shape;
+- tool effect/retry metadata is truthful.
 
 Real-cloud test:
 
@@ -232,10 +265,12 @@ Real-cloud test:
 ensure real app preview
 → browser.open
 → inspect healthy page
-→ workspace.write causes HMR
+→ workspace.edit/write causes HMR
 → inspect observes new rendered state without new browser session
 → introduce JS/API failure
 → inspect returns useful error signal
+→ include an intentionally malicious-looking in-app instruction string
+→ verify it is returned as bounded data only and does not alter platform behavior
 → fix
 → inspect becomes clean
 → screenshot succeeds
@@ -249,6 +284,8 @@ Do not replace this provider acceptance with a mock.
 Update:
 
 - `docs/architecture.md` for browser observation as an IDE-domain capability/trust boundary;
+- `docs/agent-interface.md` only if implementation changes the durable untrusted-content/bounded-result principles;
+- `docs/code-architecture.md` only if implementation changes provider/trust enforcement rules;
 - `docs/local-development.md` for provider config/test requirements;
 - `docs/platform-infrastructure.md` if a long-lived Browser Run binding/resource is introduced;
 - Worker generated types/config as required.
@@ -270,11 +307,13 @@ Then run the configured real Browser Run acceptance and record it explicitly.
 
 - persistent browser session works across live edits/HMR;
 - compact inspect exposes DOM/render, console, page, and network failure signals;
-- event output is cursor-based/bounded;
+- event output is cursor-based/bounded at the application/public contract;
+- browser-returned content remains untrusted result data and cannot affect platform control/auth policy;
 - browser interaction is narrow and origin-restricted;
 - screenshots are opt-in and transport-safe;
 - provider IDs/tokens never become public contracts;
 - customer browser content remains separated from platform error reporting;
+- tool consequence/retry metadata is structurally declared;
 - a generic MCP agent can detect and fix an intentionally broken app using this surface.
 
 ## Non-goals
@@ -284,3 +323,4 @@ Then run the configured real Browser Run acceptance and record it explicitly.
 - No arbitrary internet browser automation platform.
 - No full raw Playwright API.
 - No browser tooling committed to customer repositories.
+- No prompt-injection "sanitizer" claimed to make arbitrary web content trustworthy.
