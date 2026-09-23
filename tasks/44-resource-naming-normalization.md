@@ -4,20 +4,21 @@
 
 ## Goal
 
-Normalize VibeEasy-managed provider resources to the authoritative naming contract in [`../docs/resource-naming.md`](../docs/resource-naming.md), without accidentally replacing or orphaning live infrastructure.
+Normalize VibeEasy-managed provider resources to the authoritative naming contract in [`../docs/resource-naming.md`](../docs/resource-naming.md), without replacing correctly scoped resources, orphaning live infrastructure, or reintroducing redundant `vibeeasy-` prefixes inside already-VibeEasy-owned provider scopes.
 
-This task is a **migration and enforcement task**, not permission to rename every provider object immediately.
+This task is a **migration, convergence, and enforcement task**.
 
 When complete:
 
 ```text
-new provider resources use one deterministic naming grammar
-long-lived platform resources use canonical environment codes
-generated app resources use stable app identity, not mutable slugs/raw UUIDs
-E2E resources have recognizable ownership/run names
-provider-specific limits are centralized
-existing live resources are migrated or explicitly grandfathered with evidence
-future naming drift is covered by deterministic tests/checks
+provider account/org/project carries ownership
+resource name carries semantic role + scope only
+existing correctly named services such as api-dev / sandbox-dev are preserved/adopted
+canonical environment codes are used consistently
+runtime-created app resources use stable app identity
+E2E resources use explicit e2e lifecycle naming
+stale naming examples are removed from active code/config/docs/tasks/tests
+future naming drift is covered by deterministic checks
 ```
 
 ---
@@ -32,74 +33,43 @@ Read before editing:
 - `docs/testing.md`
 - `docs/external-dependency-research.md`
 - `tasks/43-centralized-secrets-and-configuration.md`
+- `tasks/45-production-workers-for-platforms-activation.md`
 - `AGENTS.md`
 
-If Task 43 has not completed, do not independently invent environment/config names. Use the Task-43 `dev / test / prd` topology.
+Task 43 owns environment/config topology (`dev / test / prd`). Task 45 owns paid WfP activation timing. This task owns provider-visible naming and convergence only.
 
 ---
 
-# Current implementation / starting map
+# Locked naming principles
 
-Inspect first:
+## Provider scope carries ownership
 
-```text
-packages/protocol/src/ids.ts
-apps/platform/src/github/client.ts
-apps/platform/wrangler.jsonc
-apps/dispatch/wrangler.jsonc
-apps/platform/scripts/wrangler-config.mjs
-infra/environments/development/**
-infra/environments/production/**
-infra/modules/cloudflare-platform/**
-infra/modules/neon-postgres/**
-tests/cloud/fixtures.ts
-tests/cloud/providers/**
-tasks/27-per-app-preview-origins.md
-tasks/31-production-d1-and-migrations.md
-tasks/32-production-deployment-workflow.md
-tasks/34-maintenance-and-reconciliation.md
-```
+Do not prefix child resources with `vibeeasy-` when they already live inside a dedicated VibeEasy Cloudflare account, Neon scope, GitHub organization, Doppler project, or other provider namespace.
 
-Known current drift includes:
+For example:
 
 ```text
-vibeeasy-platform
-vibeeasy-dispatch
-vibeeasy-development
-vibeeasy-development-control-plane-db
-vibeeasy-production
-app-<raw UUID>
-cloud-<8 hex>
+api-dev.vibeeasy.workers.dev
+sandbox-dev.vibeeasy.workers.dev
 ```
 
-Target examples are defined in `docs/resource-naming.md`.
-
----
-
-# Current upstream research requirements
-
-Before changing any already-provisioned resource name, verify the exact current provider behavior for:
+means:
 
 ```text
-Cloudflare Worker rename / deployment naming
-Workers for Platforms dispatch namespace rename support
-Hyperdrive rename/update semantics
-Neon project rename/update semantics
-GitHub repository rename semantics + URL redirects + App permissions
-D1 database naming/rename support when Task 31 exists
-R2 bucket rename impossibility/replacement behavior when Task 36 exists
-DNS/route update behavior for preview hosts
+api / sandbox = service role
+dev           = environment
+vibeeasy      = owning Cloudflare account/subdomain
+workers.dev   = provider
 ```
 
-Do not assume a provider `name` change is in-place. Provider rename/replacement semantics are task-critical.
+Do not turn those into:
 
-Use current official docs and pinned provider APIs per `docs/external-dependency-research.md`.
+```text
+vibeeasy-api-dev.vibeeasy.workers.dev
+vibeeasy-sandbox-dev.vibeeasy.workers.dev
+```
 
----
-
-# Locked naming decisions
-
-The following are already decided by `docs/resource-naming.md`:
+A product prefix is allowed only for a genuinely shared/global provider namespace where ownership would otherwise be ambiguous.
 
 ## Environment codes
 
@@ -112,206 +82,273 @@ stg  # reserved
 
 ## Scope before suffix
 
-Do not append environment mechanically.
-
-Classify resources as:
+Classify each resource before naming it:
 
 ```text
 environment-scoped
 app-scoped across environments
-nested under environment-scoped parent
+nested under an environment-scoped parent
 E2E-run-scoped
 ```
 
-Only resources whose own identity is environment-scoped receive the environment suffix.
+Environment suffixes are scope discriminators, not decoration.
 
-The managed GitHub source repository is **app-scoped across environments** because development/production are branches in the same repository.
-
-## Long-lived grammar
+## Locked current service/resource targets
 
 ```text
-vibeeasy-<role>-<env>
+Cloudflare API Worker
+  api-dev
+  api-prd
+
+Cloudflare sandbox/preview Worker/service
+  sandbox-dev
+  sandbox-prd
+
+Workers for Platforms dispatch Worker
+  dispatch-prd when enabled
+  dispatch-dev only if later explicitly required
+
+Workers for Platforms dispatch namespace
+  apps-prd
+  no dev/stg namespace merely for symmetry
+
+Neon control-plane project
+  control-db-dev
+  control-db-prd
+
+Cloudflare Hyperdrive
+  control-db-dev
+  control-db-prd
+
+R2 snapshot bucket when required
+  snapshots-dev
+  snapshots-prd
 ```
 
-Current roles:
+Existing deployed resources named `api-dev` and `sandbox-dev` are **desired canonical names**, not drift to rename away from.
+
+## Stable app resources
 
 ```text
-platform
-dispatch
-apps
-control-db
-snapshots
-```
-
-## Stable app token
-
-Use the 26-character payload from canonical public `app_<payload>` when provider limits permit it.
-
-Do not use raw internal UUIDs for new names when the canonical app token is available.
-
-## Constrained provider token
-
-Use the single documented `provider_app_token` algorithm for tight provider names; do not hand-truncate strings.
-
-## App resource grammar
-
-```text
-GitHub source repo (one per app across dev + production):
+GitHub source repo:
   app-<full_app_token>
 
-User Worker inside environment-scoped dispatch namespace:
+User Worker nested under environment-scoped dispatch namespace:
   app-<full_app_token>
 
 Production D1:
-  appdb-<provider_app_token>-<env>
+  appdb-<provider_app_token>-prd
 
-Preview hostname label under environment-scoped domain:
+Preview hostname label:
   app-<full_app_token>
 ```
 
-## E2E run ID
+The GitHub source repository is app-scoped across dev/prd because `vibeeasy/dev` and `main` coexist in one repo.
+
+## E2E naming
 
 ```text
-e2e-<12 random lowercase hex chars>
+run id:
+  e2e-<12 random lowercase hex chars>
+
+provider resource created by trusted E2E harness:
+  e2e-<run-token>-<role>
 ```
 
-Do not substitute timestamps, usernames, mutable slugs, or 8-character run IDs.
+Do not prefix these with `vibeeasy-` inside dedicated VibeEasy provider accounts.
 
 ---
 
-# Scope
+# Required inventory before changes
 
-## Expected to change
-
-```text
-internal naming helper/module
-apps/platform/src/github/client.ts
-OpenTofu external resource names where migration-safe
-Worker/dispatch generated deployment names
-cloud E2E fixture run IDs
-provider provisioning code added by the time this task executes
-focused tests
-resource-naming-aware architecture/contract checks
-relevant active docs/tasks
-```
-
-## May change after provider research
-
-```text
-OpenTofu state/moved/import blocks
-CI/deploy scripts
-DNS/route configuration
-provider metadata/tags
-existing provider reconciliation logic
-```
-
-## Do not change merely for aesthetics
-
-```text
-public app IDs
-internal database UUIDs
-human app names/slugs
-Git branch name vibeeasy/dev
-provider IDs already stored durably
-```
-
----
-
-# Implementation playbook
-
-## Milestone 0 — inventory every provider-visible name
-
-Create temporary implementation evidence containing:
+Inspect every provider-visible name and record:
 
 ```text
 resource class
 provider
-current naming code/path
-current external name grammar
+current code/config path
+current external name
+provider ownership scope
 resource scope
-stable provider ID persisted?
-live in provider? yes/no/unknown
-target grammar
-rename supported?
-replacement risk?
-migration strategy
+live provider ID/state known?
+target name
+already canonical? yes/no
+rename/update/replacement semantics
+migration/import/adoption strategy
 ```
 
 At minimum include:
 
 ```text
-platform Worker
+API Worker
+sandbox/preview Worker/service
 dispatch Worker
 dispatch namespace
-Neon project
+Neon control-plane project
 Hyperdrive
-GitHub app repository
+GitHub managed app repo
 Sandbox/provider compute identity if externally named
-preview hostname
-Task-12 E2E provider resources
+preview host/base host
+Task-12 E2E resources
 future/implemented D1
-future/implemented R2 snapshot bucket
+future/implemented snapshot R2
 User Workers
+workers.dev URLs/custom-domain references
+```
+
+Also inspect active naming assumptions in:
+
+```text
+apps/platform/**
+apps/dispatch/**
+infra/**
+tests/cloud/**
+docs/**
+tasks/**
+.github/**
+package.json
+wrangler/config-generation scripts
+```
+
+Do not trust repository history over actual provider truth.
+
+---
+
+# Mandatory provider research
+
+Before changing any already-live provider name, verify current official behavior for:
+
+```text
+Cloudflare Worker rename/deploy semantics
+workers.dev naming and service-binding references
+Cloudflare Container/Sandbox application naming where relevant
+Workers for Platforms namespace rename/replacement semantics
+Hyperdrive name update semantics
+Neon project rename semantics
+GitHub repository rename semantics + redirects/App permissions
+D1 rename semantics when implemented
+R2 bucket rename/replacement semantics when implemented
+DNS/Worker Route/custom-domain changes when implemented
+```
+
+Names are not identity. Never assume changing a `name` field is safe/in-place.
+
+---
+
+# Implementation playbook
+
+## Milestone 0 — reconcile existing provider truth
+
+Determine which current provider resources already exist.
+
+Important current operational expectation:
+
+```text
+api-dev
+sandbox-dev
+```
+
+may already exist in the VibeEasy Cloudflare account and should be treated as canonical if provider truth confirms them.
+
+If the repository still calls the implementation `platform` internally, do not rename the deployed Worker to `platform-dev`; make deploy/config tooling target the externally meaningful service name `api-dev`.
+
+For every existing resource choose explicitly:
+
+```text
+already canonical → preserve/import/adopt by stable provider ID
+safe rename       → migrate explicitly
+unsafe rename     → grandfather stored provider identity
+not live          → create later using canonical target
 ```
 
 ### Gate
 
-Do not edit long-lived names until live-state/provider migration behavior is known.
+No destructive rename/replacement merely to make names prettier.
 
 ---
 
-## Milestone 1 — implement deterministic internal naming primitives
+## Milestone 1 — centralize semantic naming primitives
 
-Create a small internal naming module with semantic functions, not a generic string joiner.
+Create a small internal naming implementation with semantic functions, not a generic concatenator.
 
 Conceptually:
 
 ```ts
-platformResourceName(role, env)
+workerServiceName("api" | "sandbox" | "dispatch", env)
+controlDbName(env)
+dispatchNamespaceName(env)
+snapshotBucketName(env)
 managedGitHubRepoName(appId)
 userWorkerName(appId)
 productionD1Name(appId, env)
 previewHostLabel(appId)
 providerAppToken(appId)
 newE2ERunId()
+e2eResourceName(runId, role)
 ```
 
-Implementation requirements:
+Requirements:
 
-- canonical public app ID parsing must reuse `@vibeeasy/protocol` ID logic;
-- provider token algorithm must exactly match `docs/resource-naming.md`;
-- output must satisfy documented character/length constraints;
-- no mutable app name/slug dependency;
-- environment is typed/allowlisted to canonical codes where practical;
-- environment must not be accepted by semantic helpers for app-scoped resources that intentionally span environments.
-
-Do not make provider names public API contracts.
+- canonical environments typed/allowlisted;
+- `workerServiceName("api", "dev") === "api-dev"`;
+- `workerServiceName("sandbox", "dev") === "sandbox-dev"`;
+- no helper automatically adds `vibeeasy-`;
+- provider ownership prefix, if ever needed, must be an explicit provider-specific exception;
+- app ID parsing reuses canonical protocol ID logic;
+- constrained token exactly matches `docs/resource-naming.md`;
+- no mutable app slug/name dependency;
+- helpers for app-scoped resources must not accept irrelevant environment parameters.
 
 ### Focused tests
 
 Prove:
 
 ```text
+api-dev / api-prd exact outputs
+sandbox-dev / sandbox-prd exact outputs
+dispatch-prd / apps-prd exact outputs
+control-db-dev / control-db-prd exact outputs
+no redundant vibeeasy- prefix
 determinism
-character restrictions
-length bounds
-environment separation where environment is part of identity
-app-scoped names remain identical across dev/prd where architecture owns one resource
+character/length constraints
+scope-correct environment inclusion
 app rename independence
-raw UUID not leaked into new provider names
-same app ID yields same provider token
-nearby/random app IDs do not trivially collide in fixture sample
+raw UUID not leaked
+provider_app_token stability
+E2E run/resource grammar
 ```
-
-### Gate
-
-Do not migrate callers until naming helpers and tests are stable.
 
 ---
 
-## Milestone 2 — normalize E2E/test naming first
+## Milestone 2 — normalize Worker deployment naming first
 
-Change Task-12 cloud fixture run IDs from:
+Make deployment/config generation resolve the existing external service contract:
+
+```text
+API:
+  development → api-dev
+  production  → api-prd
+
+sandbox/preview service:
+  development → sandbox-dev
+  production  → sandbox-prd
+```
+
+If current code packages API + preview behavior together, distinguish **internal package/module names** from **deployed external service names**. Do not rename TypeScript modules merely to mirror provider labels unless it improves architecture independently.
+
+Do not make local `wrangler dev` accidentally create or target a deployed Worker.
+
+Update any service bindings, container application IDs, cloud-test coordinates, deploy scripts, Worker references, or `workers.dev` URLs that depend on old names.
+
+### Gate
+
+Task-12 target resolution must point to the actual intended development resources and must not invent a duplicate `platform-dev` Worker.
+
+---
+
+## Milestone 3 — normalize E2E/test naming
+
+Change cloud fixture run IDs from:
 
 ```text
 cloud-<8 hex>
@@ -323,143 +360,153 @@ to:
 e2e-<12 hex>
 ```
 
-Make all real provider fixtures derive their human-visible names from the same run ID.
+Directly created provider fixture names use:
 
-Register and clean resources by provider identity/ownership; name prefix alone is never sufficient cleanup authorization.
+```text
+e2e-<run-token>-<role>
+```
 
-### Gate
+No `vibeeasy-e2e-` or `ve-e2e-` inside dedicated VibeEasy accounts.
 
-Cloud-test cleanup/reconciliation tests pass before touching long-lived resources.
+Register cleanup by provider identity/ownership, never prefix alone.
 
 ---
 
-## Milestone 3 — normalize runtime-created per-app naming for new resources
-
-Migrate provider adapters to semantic naming helpers.
+## Milestone 4 — normalize runtime-created per-app naming
 
 ### GitHub
 
-Replace raw UUID repo naming for **newly provisioned repositories** with:
+For newly provisioned repositories:
 
 ```text
 app-<full_app_token>
 ```
 
-Do not add `-dev` / `-prd`: VibeEasy owns one source repository per app, with `vibeeasy/dev` and `main` branches representing development and production intent.
+Do not silently rename existing repositories in `ensureRepository()`.
 
-Do not silently rename an existing managed repo during ordinary `ensureRepository()`.
-
-For existing repositories:
-
-```text
-stored provider ID/fullName wins
-→ continue managing it
-→ migration only through explicit migration path
-```
+Persisted provider repository ID/full name wins for already-managed apps.
 
 ### User Worker / D1 / preview
 
-If the relevant Tasks 27/31/32 are implemented, normalize those callers to the contract. If not yet implemented, update their task runbooks so they must consume the naming helper later.
-
-### Gate
-
-Lost-response/retry paths continue converging to exactly one provider resource.
+If Tasks 27/31/32 are implemented, migrate callers to canonical helpers. If they are not yet implemented, update their active runbooks so they consume these helpers and do not introduce stale `vibeeasy-` prefixes later.
 
 ---
 
-## Milestone 4 — normalize long-lived OpenTofu names safely
+## Milestone 5 — normalize long-lived OpenTofu names safely
 
-Target:
-
-```text
-vibeeasy-platform-dev / -prd
-vibeeasy-dispatch-dev / -prd
-vibeeasy-apps-dev / -prd
-vibeeasy-control-db-dev / -prd
-```
-
-Before changing any `name` field:
-
-1. determine whether the resource has ever been applied;
-2. inspect current provider object/state;
-3. research whether name updates are in-place or force replacement;
-4. choose one of:
+Canonical provider-visible targets:
 
 ```text
-safe in-place rename
-state/import/moved migration
-explicit replacement with dependent migration
-keep current live name as grandfathered provider identity
+control-db-dev
+control-db-prd
+apps-prd            # only when Task 45 enables paid WfP
+snapshots-dev/prd   # when required
 ```
 
-The current infra docs say the stack has not yet been applied; verify that is still true rather than assuming it.
+Do **not** provision `apps-dev` solely for naming symmetry; Task 45 explicitly defers WfP activation/cost until production readiness.
 
-Do not destroy/recreate durable data infrastructure merely to satisfy naming aesthetics.
+Before changing any live `name`:
 
-### Gate
+1. inspect provider truth/state;
+2. research update/replacement behavior;
+3. choose safe rename/import/adoption/grandfathering;
+4. inspect `tofu plan` for destructive changes.
 
-`tofu plan` for development must show the expected safe migration/no unexpected destructive replacement before apply is considered.
+The infra docs historically said the stack was unapplied; verify current reality instead of assuming it.
 
 ---
 
-## Milestone 5 — normalize Worker deployment configuration
+## Milestone 6 — provider metadata/tags
 
-Make platform/dispatch deployment wrappers from Task 43 resolve environment-specific Worker names:
+Where useful and supported, retain ownership in metadata rather than name prefixes:
+
+```text
+managed-by = vibeeasy
+environment = dev | test | prd
+resource-role = <role>
+app-id = <public app id>
+e2e-run = <run id>
+```
+
+Do not block the task on providers without useful metadata support.
+
+---
+
+## Milestone 7 — repository-wide stale-name sweep
+
+Search all active code/config/docs/tasks/tests for stale target assumptions, including:
 
 ```text
 vibeeasy-platform-dev
 vibeeasy-platform-prd
-
 vibeeasy-dispatch-dev
 vibeeasy-dispatch-prd
+vibeeasy-apps-dev
+vibeeasy-apps-prd
+vibeeasy-control-db-dev
+vibeeasy-control-db-prd
+vibeeasy-snapshots-*
+vibeeasy-e2e-*
+ve-e2e-*
 ```
 
-Do not make local `wrangler dev` accidentally target/create a deployed environment resource because of naming config.
-
-### Gate
-
-Development deploy target resolution is deterministic and production cannot fallback to development or vice versa.
-
----
-
-## Milestone 6 — add metadata/tags where provider support adds value
-
-For providers that support tags/metadata without large complexity, add operational ownership metadata consistent with `docs/resource-naming.md`.
-
-Do not block this task on providers that do not support useful metadata.
-
-Never put secrets/user email/mutable app names into provider tags.
-
----
-
-## Milestone 7 — regression enforcement
-
-Add a small deterministic naming-contract check/test suite proving:
+For every match classify it as:
 
 ```text
-known long-lived target names
-no raw-UUID GitHub naming for new provision path
-GitHub repo naming has no environment suffix
-no cloud-<8> E2E run IDs
+legacy/current drift example → may remain clearly labeled as legacy
+active target/command/config → update
+legitimate ownership semantic → keep
+```
+
+Legitimate uses that must **not** be blindly removed include:
+
+```text
+vibeeasy.dev
+vibeeasy.workers.dev
+GitHub org `vibeeasy`
+branch `vibeeasy/dev`
+repository `vibeeasy/starter`
+metadata `managed-by=vibeeasy`
+```
+
+Update Task 45 and any future provider task so their targets use the canonical contract.
+
+---
+
+## Milestone 8 — regression enforcement
+
+Add deterministic checks proving at minimum:
+
+```text
+api-dev/api-prd naming
+sandbox-dev/sandbox-prd naming
+no active generated long-lived name begins with vibeeasy- inside dedicated provider scopes
+apps-prd is the WfP production namespace target
+no mandatory apps-dev namespace
+no raw-UUID new GitHub repo naming
+GitHub repo has no environment suffix
+E2E uses e2e-<12 hex>
+no vibeeasy-e2e-/ve-e2e- fixture naming
 provider_app_token algorithm stability
 per-app names are slug-independent
-D1/R2/DNS-relevant generated names remain within provider limits
+D1/R2/DNS generated names stay within provider limits
 canonical environment codes only
 ```
 
-Do not hard-code every provider object name into a giant snapshot if semantic focused tests are clearer.
+Prefer semantic focused tests over a giant fragile snapshot.
 
 ---
 
 # Migration safety rules
 
-1. **Names are not identity.** Persisted provider IDs/provider records remain authoritative.
-2. Never adopt/delete a resource solely because its name matches the convention.
-3. Existing provider resources may be grandfathered when rename would create destructive or disproportionate risk.
-4. Grandfathered names must be recorded in durable provider state/reconciliation, not in a growing ad-hoc exception list.
-5. New resources after Task 44 must follow the canonical naming helpers.
-6. App rename never causes provider resource rename.
-7. Environment migration/cloning creates environment-specific resources only for resource classes whose identity is environment-scoped; app-scoped source repositories remain one-per-app.
+1. **Names are not identity.** Persisted provider IDs/provider records are authoritative.
+2. Existing correctly named resources (`api-dev`, `sandbox-dev`, etc.) must not be replaced merely because old repo configuration used another name.
+3. Never adopt/delete solely because a name matches.
+4. Existing resources may be grandfathered when rename risk is disproportionate.
+5. New resources after Task 44 must use canonical helpers.
+6. App rename never renames provider resources.
+7. Environment cloning creates separate resources only when the resource itself is environment-scoped.
+8. No paid WfP resource is provisioned as part of this naming task merely to prove the naming contract.
 
 ---
 
@@ -468,56 +515,63 @@ Do not hard-code every provider object name into a giant snapshot if semantic fo
 Run in order:
 
 ```text
-focused naming unit tests
-provider adapter unit/integration tests
+focused naming tests
+Worker deploy/config-generation tests
+provider adapter tests
 cloud fixture tests
 OpenTofu fmt/validate
-OpenTofu development plan with provider credentials when migration is involved
-Task-12 cloud acceptance if its fixture/provider naming changed and credentials are available
+OpenTofu development plan when provider migration is involved
+Task-12 cloud acceptance if relevant credentials/resources are available
 corepack pnpm check
 ```
 
-Do not run a production apply/deploy merely to validate naming.
+No production deploy/apply solely to validate naming.
 
 ---
 
 # Acceptance criteria
 
 - `docs/resource-naming.md` remains authoritative;
-- one internal semantic naming implementation owns runtime-generated provider names;
-- canonical environment codes are `dev`, `test`, `prd`, reserved `stg`;
-- new environment-scoped long-lived platform resources use `vibeeasy-<role>-<env>`;
-- scope is determined before deciding whether an environment suffix exists;
-- new per-app resources never derive identity from mutable app slug/name;
-- new per-app provider names use canonical encoded app identity rather than raw UUIDs where specified;
-- managed GitHub source repo is one app-scoped name `app-<full_app_token>` across dev/prd;
-- constrained provider token has one tested deterministic implementation;
-- cloud E2E uses `e2e-<12 hex>` run IDs;
-- GitHub new-repo provisioning uses the canonical naming helper without silently renaming existing repos;
-- D1/User Worker/preview naming uses the canonical helpers when those resource types exist;
-- long-lived existing resources are migrated only after provider/state safety is proven;
-- naming alone is never used as cleanup/ownership proof;
-- naming regression checks are deterministic and part of normal validation;
+- provider account/org/project scope carries ownership by default;
+- active generated child resources do not redundantly prefix `vibeeasy-` inside dedicated VibeEasy scopes;
+- canonical environments are `dev`, `test`, `prd`, reserved `stg`;
+- Cloudflare API Worker target is `api-dev` / `api-prd`;
+- Cloudflare sandbox/preview service target is `sandbox-dev` / `sandbox-prd`;
+- existing canonical `api-dev` / `sandbox-dev` resources are preserved/imported/adopted rather than duplicated under `platform-*` names;
+- WfP dispatch Worker target is `dispatch-prd` when enabled;
+- WfP namespace target is `apps-prd` and no dev namespace is created merely for symmetry;
+- control-plane Neon + Hyperdrive names are `control-db-dev` / `control-db-prd`;
+- snapshot bucket names are `snapshots-dev` / `snapshots-prd` when those resources exist;
+- GitHub managed repo is `app-<full_app_token>` across dev/prd;
+- User Worker is `app-<full_app_token>` under its environment-scoped namespace;
+- production D1 follows `appdb-<provider_app_token>-prd`;
+- E2E run ID is `e2e-<12 hex>` and direct fixture resources use `e2e-<run-token>-<role>`;
+- one tested implementation owns constrained provider tokens;
+- active stale naming assumptions across code/config/docs/tasks/tests are corrected;
+- legitimate `vibeeasy` ownership/domain/org/branch uses remain intact;
+- naming alone is never cleanup/adoption proof;
+- long-lived migrations are safe/explicit;
 - `corepack pnpm check` is green.
 
 ---
 
 # Stop condition
 
-Stop when new-resource naming is fully centralized/enforced, existing-resource migration decisions are safe and explicit, required development migration plans/tests are green, and no unrelated provider architecture change remains in the diff.
+Stop when canonical naming is centralized/enforced, existing provider identities have explicit convergence decisions, active repository references are consistent, required plans/tests are green, and no unrelated provider architecture changes remain.
 
-Production resource mutation is not required to complete this task unless explicitly authorized.
+Production mutation and paid WfP activation are not required to complete this task.
 
 ---
 
 # Non-goals
 
-- No provider-resource abstraction framework.
+- No generic provider naming framework.
 - No public API exposing provider names.
-- No renaming resources merely for aesthetics when migration is unsafe.
-- No production apply solely to prove naming.
-- No mutable slug/name in provider identity.
-- No replacement of canonical public VibeEasy IDs.
+- No destructive rename for aesthetics.
+- No production apply/deploy solely to prove naming.
+- No WfP purchase/activation.
+- No mutable app slug/name in provider identity.
+- No blind replacement of every occurrence of the word `vibeeasy`.
 
 ---
 
@@ -528,18 +582,27 @@ Report:
 ```text
 Implemented:
 - naming helpers
-- callers migrated
+- Worker/service targets
+- provider callers migrated
+- stale-reference sweep
 - convention checks
 
 Research:
 - provider rename/replacement constraints checked
-- existing resource live/state status
+- existing provider live/state status
 
 Migration decisions:
-- each long-lived resource: migrated / not yet live / grandfathered + reason
+- API Worker
+- sandbox/preview service
+- dispatch Worker/namespace
+- Neon
+- Hyperdrive
+- GitHub repo
+- D1/R2 if present
 
 Tests:
 - focused naming tests
+- Worker config/deploy tests
 - provider tests
 - infra validate/plan
 - cloud acceptance if available
