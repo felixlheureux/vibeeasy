@@ -110,6 +110,23 @@ prd
 stg  # reserved
 ```
 
+## Scope before suffix
+
+Do not append environment mechanically.
+
+Classify resources as:
+
+```text
+environment-scoped
+app-scoped across environments
+nested under environment-scoped parent
+E2E-run-scoped
+```
+
+Only resources whose own identity is environment-scoped receive the environment suffix.
+
+The managed GitHub source repository is **app-scoped across environments** because development/production are branches in the same repository.
+
 ## Long-lived grammar
 
 ```text
@@ -139,8 +156,8 @@ Use the single documented `provider_app_token` algorithm for tight provider name
 ## App resource grammar
 
 ```text
-GitHub repo:
-  app-<full_app_token>-<env>
+GitHub source repo (one per app across dev + production):
+  app-<full_app_token>
 
 User Worker inside environment-scoped dispatch namespace:
   app-<full_app_token>
@@ -148,7 +165,7 @@ User Worker inside environment-scoped dispatch namespace:
 Production D1:
   appdb-<provider_app_token>-<env>
 
-Preview hostname label:
+Preview hostname label under environment-scoped domain:
   app-<full_app_token>
 ```
 
@@ -211,7 +228,7 @@ resource class
 provider
 current naming code/path
 current external name grammar
-environment scope
+resource scope
 stable provider ID persisted?
 live in provider? yes/no/unknown
 target grammar
@@ -251,7 +268,7 @@ Conceptually:
 
 ```ts
 platformResourceName(role, env)
-managedGitHubRepoName(appId, env)
+managedGitHubRepoName(appId)
 userWorkerName(appId)
 productionD1Name(appId, env)
 previewHostLabel(appId)
@@ -265,7 +282,8 @@ Implementation requirements:
 - provider token algorithm must exactly match `docs/resource-naming.md`;
 - output must satisfy documented character/length constraints;
 - no mutable app name/slug dependency;
-- environment is typed/allowlisted to canonical codes where practical.
+- environment is typed/allowlisted to canonical codes where practical;
+- environment must not be accepted by semantic helpers for app-scoped resources that intentionally span environments.
 
 Do not make provider names public API contracts.
 
@@ -277,7 +295,8 @@ Prove:
 determinism
 character restrictions
 length bounds
-environment separation
+environment separation where environment is part of identity
+app-scoped names remain identical across dev/prd where architecture owns one resource
 app rename independence
 raw UUID not leaked into new provider names
 same app ID yields same provider token
@@ -323,8 +342,10 @@ Migrate provider adapters to semantic naming helpers.
 Replace raw UUID repo naming for **newly provisioned repositories** with:
 
 ```text
-app-<full_app_token>-<env>
+app-<full_app_token>
 ```
+
+Do not add `-dev` / `-prd`: VibeEasy owns one source repository per app, with `vibeeasy/dev` and `main` branches representing development and production intent.
 
 Do not silently rename an existing managed repo during ordinary `ensureRepository()`.
 
@@ -418,6 +439,7 @@ Add a small deterministic naming-contract check/test suite proving:
 ```text
 known long-lived target names
 no raw-UUID GitHub naming for new provision path
+GitHub repo naming has no environment suffix
 no cloud-<8> E2E run IDs
 provider_app_token algorithm stability
 per-app names are slug-independent
@@ -437,7 +459,7 @@ Do not hard-code every provider object name into a giant snapshot if semantic fo
 4. Grandfathered names must be recorded in durable provider state/reconciliation, not in a growing ad-hoc exception list.
 5. New resources after Task 44 must follow the canonical naming helpers.
 6. App rename never causes provider resource rename.
-7. Environment migration/cloning creates environment-specific provider resources; do not retag a dev resource into prod by renaming it.
+7. Environment migration/cloning creates environment-specific resources only for resource classes whose identity is environment-scoped; app-scoped source repositories remain one-per-app.
 
 ---
 
@@ -464,9 +486,11 @@ Do not run a production apply/deploy merely to validate naming.
 - `docs/resource-naming.md` remains authoritative;
 - one internal semantic naming implementation owns runtime-generated provider names;
 - canonical environment codes are `dev`, `test`, `prd`, reserved `stg`;
-- new long-lived platform resources use `vibeeasy-<role>-<env>`;
+- new environment-scoped long-lived platform resources use `vibeeasy-<role>-<env>`;
+- scope is determined before deciding whether an environment suffix exists;
 - new per-app resources never derive identity from mutable app slug/name;
 - new per-app provider names use canonical encoded app identity rather than raw UUIDs where specified;
+- managed GitHub source repo is one app-scoped name `app-<full_app_token>` across dev/prd;
 - constrained provider token has one tested deterministic implementation;
 - cloud E2E uses `e2e-<12 hex>` run IDs;
 - GitHub new-repo provisioning uses the canonical naming helper without silently renaming existing repos;
