@@ -10,10 +10,10 @@ if (mode !== "local" && mode !== "deploy")
   throw new Error("Expected local or deploy mode");
 
 const configuredId = process.env.VIBEEASY_HYPERDRIVE_ID;
-const placeholder = "00000000-0000-0000-0000-000000000000";
-const id = configuredId ?? (mode === "local" ? placeholder : "");
-if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
-  throw new Error("VIBEEASY_HYPERDRIVE_ID must be a UUID from OpenTofu output");
+const placeholder = "00000000000000000000000000000000";
+let id = (configuredId ?? (mode === "local" ? placeholder : "")).replace(/-/g, "");
+if (!/^[0-9a-f]{32}$/i.test(id))
+  throw new Error("VIBEEASY_HYPERDRIVE_ID must be a 32-hex ID from OpenTofu output");
 if (mode === "deploy" && id === placeholder)
   throw new Error("A real Hyperdrive ID is required for deployment");
 
@@ -29,8 +29,25 @@ const release =
       }).trim());
 if (mode === "deploy" && !/^[0-9a-f]{40}$/.test(release))
   throw new Error("VIBEEASY_RELEASE must be a full Git commit SHA");
+if (mode === "deploy") {
+  base.minify = true;
+  base.workers_dev = true;
+  if (process.env.VIBEEASY_ENVIRONMENT === "development") {
+    base.name = "api-dev";
+  }
+}
 base.vars = {
   ...base.vars,
+  BETTER_AUTH_URL:
+    process.env.BETTER_AUTH_URL ??
+    (base.name === "api-dev"
+      ? "https://api-dev.vibeeasy.workers.dev"
+      : "http://localhost:8787"),
+  SANDBOX_HOSTNAME:
+    process.env.SANDBOX_HOSTNAME ??
+    (base.name === "api-dev"
+      ? "sandbox-dev.vibeeasy.workers.dev"
+      : "sandbox.vibeeasy.dev"),
   VIBEEASY_ENVIRONMENT:
     mode === "local"
       ? "local"

@@ -24,7 +24,9 @@
     "infra:init": "node scripts/infra.mjs init",
     "infra:plan": "node scripts/infra.mjs plan",
     "infra:apply": "node scripts/infra.mjs apply",
-    "infra:output": "node scripts/infra.mjs output"
+    "infra:output": "node scripts/infra.mjs output",
+    "platform:deploy:development": "node scripts/deploy-platform.mjs development",
+    "platform:deploy:production": "node scripts/deploy-platform.mjs production"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.2.4",

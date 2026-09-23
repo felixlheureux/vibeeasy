@@ -9,3 +9,8 @@ output "hyperdrive_id" {
 output "dispatch_namespace" {
   value = module.cloudflare_platform.dispatch_namespace
 }
+
+output "database_url" {
+  value     = module.neon.connection_uri
+  sensitive = true
+}

@@ -18,3 +18,8 @@ output "database_password" {
   value     = neon_project.control_plane.database_password
   sensitive = true
 }
+
+output "connection_uri" {
+  value     = neon_project.control_plane.connection_uri
+  sensitive = true
+}
