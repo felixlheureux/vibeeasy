@@ -2,11 +2,49 @@
 
 **Priority:** <P0/P1/...>
 
+## Task-size gate — must pass before implementation
+
+This file is an **executable coding-agent task**, not an epic.
+
+Before assigning it, verify:
+
+```text
+[ ] one dominant mergeable engineering outcome
+[ ] approximately 30–90 minutes of focused human-equivalent work in the common case
+[ ] roughly a few hundred lines of net implementation when practical
+[ ] 1–3 tightly coupled implementation boundaries/modules
+[ ] no more than 3 implementation milestones
+[ ] one primary failure/recovery model
+[ ] one reviewable PR-sized diff
+[ ] acceptance criteria all prove this same outcome
+```
+
+**Mandatory split:** create separate numbered tasks instead if any of these is true:
+
+```text
+- 4+ independently meaningful implementation milestones;
+- a milestone could ship independently as a valid green PR;
+- 3+ architectural domains have different invariants;
+- multiple unrelated provider/protocol research tracks drive separate code paths;
+- independent portions require different external environments/credentials;
+- acceptance criteria describe several distinct outcomes;
+- the work would reasonably be reviewed as multiple PRs;
+- the task is clearly larger than one focused agent session / roughly 90 minutes of normal human implementation effort.
+```
+
+Do not make an oversized task acceptable by adding more milestones or prose. Use a parent plan/queue entry for the broader objective and small numbered tasks for execution.
+
+See `docs/task-authoring.md` for the authoritative sizing rules and the narrow unsplittable-migration exception.
+
+Do not resize an already in-flight task; apply this gate before the next task begins.
+
 ## Goal
 
 Describe the concrete state that must be true when this task is complete.
 
-Keep this short and outcome-oriented.
+Keep this short, outcome-oriented, and singular.
+
+A good test: the goal should fit in one sentence without using `and` to join unrelated engineering outcomes.
 
 Example:
 
@@ -26,11 +64,12 @@ Read only the task-relevant authoritative material before editing:
 
 ```text
 - docs/<relevant>.md
-- docs/<relevant>.md
 - current implementation paths below
 ```
 
 If fast-moving external behavior is involved, also follow `docs/external-dependency-research.md`.
+
+If this section needs many unrelated docs merely to understand the task, reconsider whether the task is too broad.
 
 ## Current implementation / starting map
 
@@ -54,6 +93,8 @@ Describe what is wrong today using concrete current behavior.
 ```
 
 Paths are starting points, not permission to overwrite newer correct code. Inspect current contents before editing.
+
+**Sizing alarm:** if the core `Expected to change` set grows beyond roughly 8–10 implementation files across multiple subsystems, re-run the task-size gate. Tests/docs supporting the same outcome are not equivalent to an independent architectural boundary.
 
 ## Locked decisions / invariants
 
@@ -106,21 +147,22 @@ This task includes:
 - stable public contract not owned by this task
 ```
 
+If scope naturally divides into several independently shippable groups, stop and split the task before implementation.
+
 ## External research questions
 
 _Omit if no material external dependency/protocol/provider behavior is involved._
 
-Before coding, verify the current pinned implementation and official upstream answer to:
+Before coding, verify the current pinned implementation and official upstream answer to the few questions that directly affect this outcome:
 
 ```text
 1. ...?
 2. ...?
-3. ...?
 ```
 
 Record concise implementation consequences before editing.
 
-Do not research broadly without tying findings to a task decision.
+Do not research broadly without tying findings to a task decision. Several unrelated research tracks are a task-split signal.
 
 # Implementation playbook
 
@@ -137,7 +179,7 @@ Describe what exists after this milestone.
 ```text
 1. Add/change the authoritative type/schema/seam first.
 2. Reuse <existing pattern> rather than inventing <bad abstraction>.
-3. Migrate the first caller.
+3. Migrate the caller(s) owned by this outcome.
 4. Remove/disable the obsolete parallel path when safe.
 ```
 
@@ -160,9 +202,9 @@ Also assert:
 - observable invariant
 ```
 
-**Gate:** if this milestone is red, fix it before starting Milestone 2 unless the task explicitly documents a temporarily non-compiling migration sequence.
+**Gate:** if this milestone is red, fix it before starting the next milestone unless the task explicitly documents a temporarily non-compiling migration sequence.
 
-## Milestone 2 — <next coherent deliverable>
+## Milestone 2 — <next tightly coupled deliverable, if needed>
 
 ### Deliverable
 
@@ -184,7 +226,11 @@ Also assert:
 
 **Gate:** fix failures before continuing.
 
-<!-- Add more milestones only when they materially reduce implementation ambiguity. -->
+## Milestone 3 — <final tightly coupled deliverable, only if needed>
+
+...
+
+<!-- Normal maximum: 3 implementation milestones. If you need Milestone 4+, split into separate numbered tasks. -->
 
 # Cross-cutting implementation rules
 
@@ -201,7 +247,7 @@ Do not paste repository-wide instructions already owned by `AGENTS.md` or active
 
 # Failure / recovery cases to implement
 
-List important non-happy paths that must be designed and tested:
+List the important non-happy paths for this one outcome:
 
 ```text
 - ...
@@ -209,6 +255,8 @@ List important non-happy paths that must be designed and tested:
 ```
 
 Omit trivial exhaustive error catalogs.
+
+If several unrelated failure models are needed, split the task.
 
 # Tests
 
@@ -249,6 +297,8 @@ If the task requires a real cloud/provider/AX suite, list it separately:
 
 A skipped/unconfigured external suite is **not** a pass; report it accurately.
 
+Several unrelated external suites are a sizing warning.
+
 # Documentation impact
 
 Update only docs whose durable implemented contract changes:
@@ -261,7 +311,7 @@ If no active doc changes, completion report must state why.
 
 # Acceptance criteria
 
-The task is complete only when all applicable statements are observably true:
+The task is complete only when the small set of statements proving this single outcome are observably true:
 
 - [ ] ...
 - [ ] ...
@@ -272,13 +322,15 @@ The task is complete only when all applicable statements are observably true:
 - [ ] obsolete path/duplicate implementation owned by this task is removed;
 - [ ] no unrelated cleanup is included.
 
+**Sizing alarm:** if you need more than roughly 8 independent behavioral acceptance criteria, reconsider whether this is several tasks disguised as one checklist.
+
 # Stop condition
 
-Stop when the acceptance criteria are proven.
+Stop when the acceptance criteria for this one outcome are proven.
 
-Do **not** continue with opportunistic refactors, unrelated dependency upgrades, new abstractions, or adjacent feature work.
+Do **not** continue with opportunistic refactors, adjacent fixes, dependency upgrades, new abstractions, or newly discovered follow-up work.
 
-If additional work is valuable but not required, report it as a follow-up instead of implementing it silently.
+If additional work is valuable but independently mergeable, create/report a follow-up task instead of expanding this one.
 
 # Non-goals
 
