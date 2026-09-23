@@ -92,7 +92,34 @@ The external `name` attribute follows this document; the OpenTofu address does n
 
 ---
 
-# 3. Long-lived platform resource grammar
+# 3. Resource-scope rule
+
+Do **not** mechanically append the environment to every resource.
+
+First classify the resource scope:
+
+```text
+environment-scoped
+app-scoped across environments
+nested under an already environment-scoped parent
+E2E-run-scoped
+```
+
+Then name it accordingly.
+
+Examples:
+
+- Platform Worker is environment-scoped → include `dev` / `prd`.
+- Control-plane Neon project is environment-scoped → include `dev` / `prd`.
+- Managed GitHub source repository is **app-scoped across environments** because `vibeeasy/dev` and `main` represent development/production source in the same repository → do **not** add environment.
+- User Worker lives inside an environment-scoped dispatch namespace → do not repeat environment in the child name.
+- Preview hostname lives under an environment-specific preview domain → do not repeat environment in the left-hand label.
+
+The environment suffix is a scope discriminator, not decoration.
+
+---
+
+# 4. Long-lived platform resource grammar
 
 Account/project-level resources owned by one VibeEasy environment use:
 
@@ -123,14 +150,14 @@ Rules:
 
 1. `vibeeasy` is the ownership/product prefix for long-lived provider resources.
 2. `role` describes the logical responsibility, not the provider product unless provider distinction is necessary.
-3. environment is the final component.
+3. environment is the final component when the resource itself is environment-scoped.
 4. do not include region unless VibeEasy intentionally owns multiple same-role resources in one environment.
 5. do not include timestamps, Git SHAs, usernames, ticket numbers, or mutable labels in durable resource names.
 6. keep long-lived names below 63 characters even when a provider permits more.
 
 ---
 
-# 4. Locked long-lived role registry
+# 5. Locked long-lived role registry
 
 Use these role names for the current architecture:
 
@@ -177,7 +204,7 @@ Do not invent synonyms (`backend-db`, `postgres`, `database`, `hyperdrive-db`, e
 
 ---
 
-# 5. Stable per-app identity token
+# 6. Stable per-app identity token
 
 Generated app infrastructure must never depend on the mutable app name/slug.
 
@@ -208,7 +235,7 @@ Do not derive provider identity from the user-visible slug. App rename must not 
 
 ---
 
-# 6. Constrained per-app token
+# 7. Constrained per-app token
 
 Some provider names have tight practical limits, especially D1 where Cloudflare recommends names shorter than 32 characters while still including environment/use-case context.
 
@@ -240,24 +267,19 @@ Implement this algorithm once; do not hand-truncate IDs independently in adapter
 
 ---
 
-# 7. Per-app resource grammar
+# 8. Per-app resource grammar
 
 ## GitHub managed source repository
+
+The repository is **one durable source repository per app across development and production**. Branches distinguish source intent (`vibeeasy/dev` vs `main`), so the repository name must not include an environment suffix.
 
 Use:
 
 ```text
-app-<full_app_token>-<env>
+app-<full_app_token>
 ```
 
-Examples:
-
-```text
-app-01k...xyz-dev
-app-01k...xyz-prd
-```
-
-This is stable, shorter than the current raw-UUID form, environment-identifiable, and well under GitHub's name limit.
+This is stable, shorter than the current raw-UUID form, and well under GitHub's name limit.
 
 Existing current code uses `app-<raw-uuid>`; Task 44 owns normalization/migration policy before this changes in live environments.
 
@@ -280,6 +302,8 @@ Do not create one dispatch namespace per app/customer.
 
 ## Per-app production D1
 
+A real production D1 belongs to one deployment environment and is not shared with local preview state.
+
 Use the constrained token because D1 naming should stay compact:
 
 ```text
@@ -293,7 +317,7 @@ appdb-<20 chars>-dev
 appdb-<20 chars>-prd
 ```
 
-Preview/local D1 simulation from Task 36 does not create a real Cloudflare D1 resource and therefore has no provider resource name.
+For the current closed-beta architecture, Task 31 provisions the real per-app D1 for production, so `-prd` is the normal deployed form. `-dev` remains reserved for any future real development D1 architecture; Task 36 itself uses local D1 simulation and creates no real D1.
 
 ## Preview hostname
 
@@ -309,7 +333,7 @@ This matches the Task-27 origin model and stays below the 63-character DNS-label
 
 ---
 
-# 8. Ephemeral E2E/test resources
+# 9. Ephemeral E2E/test resources
 
 A real-cloud suite uses one run ID:
 
@@ -354,7 +378,7 @@ Test cleanup must **not** trust the resource name alone. Register provider IDs/o
 
 ---
 
-# 9. Provider tags / metadata
+# 10. Provider tags / metadata
 
 Where a provider supports tags or metadata, use them in addition to names.
 
@@ -374,7 +398,7 @@ Provider tagging capabilities differ; follow current provider docs when implemen
 
 ---
 
-# 10. Names are not identity
+# 11. Names are not identity
 
 Never use a provider resource name as the only durable ownership proof.
 
@@ -394,7 +418,7 @@ This rule is especially important for retry/idempotency and maintenance cleanup.
 
 ---
 
-# 11. Rename semantics
+# 12. Rename semantics
 
 User-facing app rename changes:
 
@@ -420,7 +444,7 @@ Long-lived platform resource renames are infrastructure migrations and must be h
 
 ---
 
-# 12. Resource naming and OpenTofu
+# 13. Resource naming and OpenTofu
 
 OpenTofu environment roots must use canonical environment codes when constructing external names:
 
@@ -460,14 +484,14 @@ Do not create a generic mega naming module solely to concatenate strings.
 
 ---
 
-# 13. Resource naming and code
+# 14. Resource naming and code
 
 Runtime-generated names (GitHub repos, user Workers, per-app D1, preview labels, E2E IDs) must go through a small centralized naming module rather than string interpolation scattered through provider adapters.
 
 The naming module should expose semantic functions, conceptually:
 
 ```ts
-managedGitHubRepoName(appId, env)
+managedGitHubRepoName(appId)
 userWorkerName(appId)
 productionD1Name(appId, env)
 previewHostLabel(appId)
@@ -480,7 +504,7 @@ The naming module is internal infrastructure/provider logic; public API clients 
 
 ---
 
-# 14. Current drift to normalize
+# 15. Current drift to normalize
 
 Current repository examples that do not yet match this contract include:
 
@@ -507,7 +531,7 @@ Neon project
 
 GitHub managed repo
   app-<raw UUID>
-  → target app-<full_app_token>-<env>
+  → target app-<full_app_token>
 
 cloud E2E run ID
   cloud-<8 hex>
@@ -518,14 +542,15 @@ Do not rename already-live long-lived provider resources merely because this doc
 
 ---
 
-# 15. Naming checklist for new resources
+# 16. Naming checklist for new resources
 
 Before adding a provider resource:
 
 ```text
-Is it long-lived platform, per-app stable, or ephemeral E2E?
-Which environment owns it?
+Is it long-lived platform, app-scoped, environment-scoped, nested under an environment-scoped parent, or ephemeral E2E?
+Which environment owns it, if any?
 Does the parent namespace/domain already encode the environment?
+Would adding an environment suffix incorrectly imply multiple resources when architecture owns exactly one?
 Is a mutable user value accidentally being used as identity?
 What is the provider's current length/character constraint?
 Can the common lowercase-kebab form fit without truncation?
