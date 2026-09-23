@@ -4,9 +4,9 @@
 
 ## Goal
 
-Make projects discoverable and manageable in the language users naturally use, without requiring workspace IDs, provider/source details, or caller-generated retry tokens in the ordinary MCP flow.
+Make projects discoverable and manageable in natural product terms, without workspace IDs, provider/source details, hidden current-project state, or caller-generated opaque retry tokens in the ordinary MCP path.
 
-After this task, an arbitrary agent should be able to satisfy:
+After this task an agent can satisfy:
 
 ```text
 show my projects
@@ -17,289 +17,579 @@ rename this project
 archive this project
 ```
 
-through stable VibeEasy semantics.
+through one `AppsService` business path shared by REST and MCP.
 
-## Existing behavior to evolve
+---
+
+# Required context
+
+Read before editing:
+
+- `docs/agent-interface.md`
+- `docs/code-architecture.md`
+- `docs/testing.md`
+- `docs/task-authoring.md`
+- `docs/external-dependency-research.md`
+- Task 24 implemented personal-workspace resolver
+- Task 38 canonical schemas/result behavior
+- Task 40 internal/public separation if already implemented
+
+Inspect current code first.
+
+---
+
+# Current implementation / starting map
+
+## Inspect first
+
+```text
+apps/platform/src/apps/service.ts
+apps/platform/src/apps/http.ts
+apps/platform/src/apps/mcp.ts
+apps/platform/src/github/client.ts
+packages/db/src/schema/apps.ts
+packages/db/src/schema/idempotency.ts
+packages/db/src/schema/repositories.ts
+packages/db/src/schema/workspaces.ts
+packages/protocol/src/**
+apps/platform/tests/apps.integration.test.ts
+apps/platform/tests/mcp-tools.test.ts
+```
+
+Use post-Task-41 paths if tests moved.
+
+## Current concrete state
 
 Today:
 
-- `apps.list` requires `workspace_id`;
-- `apps.create` requires `workspace_id`;
-- `apps.create` requires the MCP caller to provide `idempotency_key`;
-- public `AppResource` mirrors `workspace_id` even though the ordinary personal-project flow does not need it;
-- list ordering is creation order;
-- no `apps.search` exists;
-- no intentional activity timestamp exists;
-- no rename/archive lifecycle exists.
-
-Do not implement a second project service. Extend `AppsService` as the authoritative business path and adapt REST/MCP over it.
-
-Task 37 performs the final cross-surface agent-ergonomics/idempotency audit after the remaining beta tools exist. This task must establish the correct project contract now rather than knowingly introducing friction Task 37 would immediately remove.
-
-## 1. App activity/lifecycle schema
-
-Add only the durable fields required for beta UX.
-
-At minimum support:
-
 ```text
-last_activity_at
-archived_at nullable
+AppsService.list(actor, workspace_id)
+AppsService.create(actor, { workspace_id, name, idempotency_key })
+AppResource exposes workspace_id
+apps table has unique(workspace_id, slug)
+GitHub repository identity is deterministic from internal app UUID
+GitHubClient.ensureRepository(appId, name) is convergent/idempotent by repository name
 ```
 
-`last_activity_at` must represent meaningful project activity, not merely any SQL update. Define one authoritative policy for what advances it, such as successful:
+The existing durable ingredients are important:
+
+```text
+canonical app UUID is persisted before provider provisioning
+(workspace_id, slug) is already unique
+provider repository name = app-<internal-app-uuid>
+ensureRepository() retrieves/reuses the repository if it already exists
+```
+
+This means ordinary MCP create does **not** need to manufacture a random idempotency token to prevent duplicate provider resources.
+
+---
+
+# Current retry/idempotency research — 2026-09-23
+
+Current MCP protocol/request IDs are transport correlation identifiers. Do not assume a host will replay the same durable request identity after response loss unless current authoritative protocol/client evidence explicitly proves that behavior.
+
+Therefore VibeEasy create correctness must not depend on JSON-RPC/MCP request IDs or model compliance.
+
+## Preferred service-owned create semantics
+
+Use VibeEasy's own durable project identity and existing uniqueness/provider convergence:
+
+```text
+authenticated principal
+→ resolve personal workspace internally
+→ normalize name → canonical slug
+→ attempt/find durable app row under unique(workspace_id, slug)
+→ one stable internal app UUID owns the intent
+→ converge GitHub ensureRepository(appId)
+→ converge repository row
+→ return public app
+```
+
+A retry after response loss with the same canonical name/slug therefore finds/resumes the same durable app instead of allocating a second app/provider resource.
+
+This works because the current product already forbids two apps with the same slug in one workspace.
+
+If a later product permits same-slug duplicates, this strategy must be revisited; do not generalize beyond the current invariant.
+
+## REST idempotency
+
+REST may retain/support an optional conventional `Idempotency-Key` for advanced programmatic callers if useful, but the **business service must remain correct without it**.
+
+Do not keep `idempotency_key` as a required MCP input merely because the existing `idempotency_keys` table exists.
+
+The existing idempotency table can continue serving operations that genuinely need caller/operation tokens elsewhere; do not delete it globally in this task.
+
+---
+
+# Locked decisions / invariants
+
+1. Personal/default workspace comes from Task 24 server-side resolution.
+2. `app_id` remains the stable explicit selector after project selection.
+3. No hidden mutable `current_app_id` in auth/MCP/session state.
+4. Ordinary project resources omit `workspace_id`, provider IDs, repository/branch/SHA/runtime identities.
+5. Search is PostgreSQL lexical/name search only.
+6. Create correctness does not depend on model-generated random idempotency keys.
+7. Existing same-workspace canonical slug uniqueness remains the beta project-identity conflict rule.
+8. GitHub repository name does not change on project rename.
+9. Archive is logical/convergent; Task 34 owns delayed destructive cleanup.
+10. REST and MCP use the same AppsService semantics.
+
+## Implementation decisions still open
+
+- exact cursor encoding;
+- exact case-insensitive search operator/index after inspecting PostgreSQL query needs;
+- whether archived projects can be unarchived in this task if implementation is trivial;
+- exact activity events beyond the locked minimum below.
+
+---
+
+# Expected touch points
+
+## Expected to change
+
+```text
+packages/db/src/schema/apps.ts
+packages/db/migrations/**
+packages/protocol/src/apps.ts (or final Task-38 equivalent)
+apps/platform/src/apps/service.ts
+apps/platform/src/apps/http.ts
+apps/platform/src/apps/mcp.ts
+apps integration/MCP tests
+```
+
+## May change if required
+
+```text
+apps/platform/src/github/client.ts only to expose/clarify convergence behavior, not redesign it
+canonical error definitions for structured conflicts
+Task-24 personal workspace service/resolver import/composition
+```
+
+## Do not change in this task
+
+```text
+GitHub repository naming/renaming policy
+workspace auth model
+Sandbox lifecycle
+preview routing
+deployment semantics
+provider purge
+semantic/vector search
+```
+
+---
+
+# Implementation playbook
+
+## Milestone 0 — verify prerequisites and current provider convergence
+
+### Deliverable
+
+Confirm:
+
+```text
+Task 24 exposes one personal-workspace resolver
+Task 38 protocol schemas exist
+Task 40 public/internal app context exists if implemented
+apps_workspace_slug_unique still exists
+GitHub ensureRepository is deterministic/idempotent by app UUID
+```
+
+Add/retain a focused GitHub-client test proving repeated `ensureRepository` for one app UUID converges rather than creating another repository.
+
+### Gate
+
+Do not redesign create retry semantics until those invariants are verified in current code.
+
+---
+
+## Milestone 1 — add lifecycle/activity database fields
+
+### Deliverable
+
+Add:
+
+```text
+last_activity_at NOT NULL
+archived_at NULL
+```
+
+with appropriate defaults/backfill for existing rows.
+
+Define the activity policy in code/tests:
+
+Advance on at least:
 
 ```text
 app creation
-workspace mutation/ensure when meaningfully opened
-checkpoint
-deployment creation/completion
-explicit project rename
+rename
+checkpoint success
+production deployment intent/success when those calls exist
+meaningful workspace open/ensure only if the product deliberately counts it
 ```
 
-Do not advance it for passive status polling.
+Do not advance for passive list/search/status polling.
 
-Use DB indexes needed for recent-project listing/search without speculative indexing.
+Add only indexes required for recent listing/search.
 
-Archive should be reversible only if the implementation remains simple; permanent provider deletion belongs to Task 34, not this task.
+### Gate
 
-## 2. Natural list contract
+Migration + DB integration tests pass before service contract changes.
 
-Change the ordinary `AppsService.list`/REST/MCP contract so the authenticated actor's accessible personal projects can be listed without a required workspace ID.
+---
 
-Support bounded pagination from the start:
+## Milestone 2 — implement internal personal-project query boundary
+
+### Deliverable
+
+`AppsService` can derive the principal's personal workspace through Task 24 and query accessible apps without public `workspace_id`.
+
+Preferred internal shape:
 
 ```text
-limit optional with safe default
-cursor optional
-include_archived = false by default
+resolvePersonalWorkspace(principal)
+→ internal workspace ID
+→ AppsService list/search/create
 ```
+
+Do not duplicate personal-workspace SQL in REST/MCP.
+
+### Gate
+
+Service tests prove inaccessible users cannot list/search another user's apps before public adapters change.
+
+---
+
+## Milestone 3 — natural bounded list + cursor
+
+### Deliverable
+
+Implement:
+
+```text
+apps.list({ limit?, cursor?, include_archived? })
+```
+
+with no workspace argument.
 
 Default ordering:
 
 ```text
 last_activity_at DESC
-id/created_at stable tie-breaker
+id DESC (or another stable unique tie-breaker)
 ```
 
-Do not return an unbounded array or hard-code a hidden cap without pagination metadata.
+Cursor must encode the ordering boundary, not an array offset that becomes unstable as activity changes.
 
-For the personal beta path, do not preserve a `workspace_id` argument merely for future flexibility. Multi-workspace/team selection belongs to the future product that actually needs it.
+Return canonical bounded page metadata from Tasks 38/40.
 
-## 3. App search
-
-Add `apps.search` using PostgreSQL lexical/name matching only.
-
-Beta requirements:
+### Tests
 
 ```text
-query
-limit optional with safe default
-cursor when needed
-case-insensitive name matching
-accessible apps only
+no workspace input
+only accessible apps
+stable pagination with equal activity timestamps
 archived excluded by default
-recent/relevance-stable ordering
+bounded default/max
 ```
 
-Do not add embeddings, vector search, Elasticsearch, fuzzy-search infrastructure, or a separate search service.
+### Gate
 
-Search must never reveal inaccessible app names through result counts/errors.
+List works through service + REST + MCP before search is added.
 
-## 4. Natural create contract
+---
 
-The ordinary personal-user `apps.create` path resolves the authenticated actor's personal workspace from Task 24.
+## Milestone 4 — natural PostgreSQL project search
 
-The target MCP call is deliberately minimal:
+### Deliverable
+
+Implement:
+
+```text
+apps.search({ query, limit?, cursor?, include_archived? })
+```
+
+Requirements:
+
+```text
+case-insensitive name/slug lexical matching
+personal accessible apps only
+bounded results
+stable deterministic ordering
+no count/name leakage from inaccessible workspaces
+```
+
+Prefer simple PostgreSQL operators/indexing appropriate to the actual query. Do not add pgvector/trigram infrastructure unless ordinary case-insensitive matching demonstrably requires it; exact/prefix/substring behavior should be explicit in tests.
+
+### Gate
+
+Authorization and pagination tests pass before create is redesigned.
+
+---
+
+## Milestone 5 — redesign create around durable app identity, not caller token
+
+### Deliverable
+
+Target MCP input:
 
 ```json
-{
-  "name": "Customer Tracker"
-}
+{ "name": "Customer Tracker" }
 ```
 
-Do not require:
+No:
 
 ```text
 workspace_id
 user_id
-GitHub/source identity
-caller-generated UUID/random idempotency_key
-provider/resource identity
+idempotency_key
+repository identity
 ```
 
-Durable create retry safety is still mandatory. A timeout/lost response must not create duplicate apps/repositories. Implement the smallest correct retry/recovery mechanism supported by the current MCP transport/runtime and application model, following the research requirement in Task 37. Do not simply move correctness into model instructions.
+### Preferred algorithm
 
-If the final Task 37 protocol research determines that the current MCP host/runtime cannot safely provide the needed retry identity at this stage, preserve service-layer durable correctness with a temporary internal mechanism and a normal search/recovery path; do not make an opaque caller-generated key the desired long-term MCP contract.
+1. Resolve personal workspace.
+2. Normalize/validate name and canonical slug with one shared helper.
+3. In PostgreSQL, create or resolve the durable app row under the existing unique `(workspace_id, slug)` constraint.
+4. Distinguish:
+   - new app row;
+   - existing accessible same-slug app representing the same canonical project slot;
+   - impossible/inaccessible conflict.
+5. Call `ensureRepository(internalAppId, currentAppName)` **outside the DB transaction**.
+6. Upsert/verify the repository row for that app.
+7. Return the same public app for repeated same-slug create attempts.
 
-REST may retain an optional conventional `Idempotency-Key` for advanced programmatic callers if it provides a real guarantee. REST transport mechanics and MCP transport mechanics may differ while sharing one `AppsService` business/idempotency model.
+### Important semantics
 
-## 5. Duplicate-resistant create/recovery
+Because same-workspace slug uniqueness already prohibits two distinct apps with the same canonical slug, retry recovery may safely converge on that existing project slot.
 
-Agents commonly retry after uncertainty. Make project creation recoverable through normal product concepts.
+Do not silently dedupe a materially different canonical slug/name to another app.
 
-Combine:
+If an existing same-slug project is archived, choose and test one explicit policy:
 
 ```text
-search/list before create
-canonical name/slug rules
-durable create intent
-post-timeout rediscovery
-structured conflict/recovery information
+return structured archived conflict requiring user decision
 ```
 
-If a create collides with an accessible existing name/slug, expose enough safe structured context for the agent to inspect the existing project instead of blindly creating another one.
+is preferred over silently unarchiving/reusing it.
 
-Do not automatically assume every same-name project represents the same user intent.
+### Lost-response proof
 
-## 6. Rename
-
-Add a single app rename operation.
-
-Requirements:
-
-- validates with the same canonical naming/slug rules as creation;
-- enforces uniqueness in the owning workspace;
-- does not rename the managed GitHub repository in beta;
-- does not change the stable public app ID/production hostname;
-- advances meaningful activity;
-- is naturally idempotent or has explicit safe retry semantics;
-- requires no workspace/provider identity from the caller.
-
-A provider resource name must never become the user-facing project identity.
-
-## 7. Archive/delete semantics
-
-For beta, implement **logical archive** as the normal safe removal operation.
+Simulate:
 
 ```text
-apps.archive({ app_id })
-→ project disappears from normal list/search
-→ live development access is denied or explicitly treated as archived
-→ production handling follows the defined beta policy
-→ provider resources are not synchronously destroyed in the request
+app row created
+repository provisioned or provisioning begun
+response lost
+same create intent retried without opaque token
 ```
 
-Make archive convergent/idempotent so repeated calls do not require an opaque retry token merely as ceremony.
-
-Preferred safe beta behavior: archive hides/disables new control-plane work but does not immediately destroy source/data. Task 34 owns delayed cleanup/purge.
-
-If a permanent `delete` API is exposed later, make it a tombstone request that Task 34 executes after a grace period; do not synchronously delete GitHub/D1/production resources here.
-
-## 8. MCP and REST surfaces
-
-MCP should include at least:
+Verify:
 
 ```text
-apps.list
-apps.search
-apps.inspect
-apps.create
-apps.rename
-apps.archive
+one app row
+one GitHub repository
+one repository record
+retry/recovery returns the existing app
 ```
 
-Tool descriptions must teach agents:
+Also test:
 
-- search/list before creating when the user refers to an existing app;
-- do not create a duplicate because the exact project is cold;
-- workspace recovery is handled by `workspace.ensure`;
-- retry/recovery semantics are described in product terms, not provider/idempotency plumbing.
+```text
+DB app row exists, repository missing
+→ retry resumes provisioning
 
-REST must expose equivalent business semantics through `AppsService`; exact route shapes should remain consistent with the current `/v1/apps` resource style.
+provider repo exists, repository DB row missing
+→ retry reconciles same repo identity
+```
 
-## 9. Structured project resource
+### REST
 
-Return human/agent-useful state, not relational/provider internals.
+Optional `Idempotency-Key` may add transport semantics, but it must wrap the same convergent business path and is not required for correctness.
 
-At minimum project list/search items need:
+### Gate
+
+Do not add rename/archive until response-loss create recovery is proven in integration tests.
+
+---
+
+## Milestone 6 — canonical public project resource
+
+### Deliverable
+
+Project summaries/results expose only useful product fields, e.g.:
 
 ```text
 id
 name
 created_at
 last_activity_at
-archived_at/status if relevant
+archived_at/status where relevant
 ```
 
-Ordinary project resources must not expose:
+No:
 
 ```text
 workspace_id
 user_id
 GitHub repository
-branch names
-raw source SHA
-Sandbox ID
-D1 ID
-internal UUID
-provider IDs
+branch/SHA
+Sandbox/D1/provider/internal UUID
 ```
 
-`app_id` remains the stable explicit selector after the agent chooses a project. Do not replace it with hidden `current_app` session state.
+If Task 40 already split internal authorized app state from public resources, reuse that mapper. Do not rebuild a parallel DTO path.
 
-Production/development summary fields may be added only when they can be computed cheaply and authoritatively; the control panel task may introduce a richer project overview later.
+### Gate
 
-## 10. Tests
+Normalized contract tests prove prohibited internal/provider fields are absent.
 
-Use PostgreSQL Testcontainers.
+---
 
-Prove:
+## Milestone 7 — rename
 
-- list works with no workspace ID for a personal user;
-- list includes only accessible projects;
-- stable cursor pagination under equal timestamps;
-- archived apps are excluded by default;
-- search is case-insensitive and authorization-safe;
-- create resolves personal workspace from authenticated actor;
-- ordinary MCP create accepts only user intent such as `name`, not a caller-generated idempotency key;
-- a retried/lost-response create path cannot create competing app/repository resources;
-- create conflict/recovery remains authorization-safe;
-- ordinary project resources omit `workspace_id` and provider/source IDs;
-- rename enforces canonical uniqueness;
-- archive is convergent/idempotent;
-- meaningful activity ordering changes only for defined events;
-- an agent saying "continue CRM" can search → inspect → ensure without creating a second app;
-- multiple clients for the same user can select different apps explicitly by `app_id` without shared mutable current-project state.
+### Deliverable
 
-## Documentation impact
+```text
+apps.rename({ app_id, name })
+```
 
-Update `docs/architecture.md` for the natural app discovery/lifecycle contract and the invariant that personal-workspace ownership is derived from authentication rather than passed by ordinary clients.
+Uses the same normalization/slug helper as create.
 
-Task 37 later locks the broader agent-first public-contract/idempotency invariant into active docs/`AGENTS.md` after auditing the complete beta surface.
+Requirements:
 
-Update MCP/tool documentation only through the canonical executable source; do not create a second manually synchronized API reference unless needed.
+```text
+authorize app
+workspace slug uniqueness
+stable app_id
+GitHub repo unchanged
+activity advances only on real change
+repeating the same final name converges successfully
+```
 
-## Verification
+Do not rename provider resources.
 
-Run focused app REST/MCP/service integration tests, then:
+### Gate
+
+Conflict/idempotency tests pass before archive.
+
+---
+
+## Milestone 8 — logical archive
+
+### Deliverable
+
+```text
+apps.archive({ app_id })
+```
+
+is convergent/idempotent.
+
+Archived app:
+
+```text
+excluded from normal list/search
+cannot begin new normal development work unless explicitly restored/policy says otherwise
+retains source/provider resources
+```
+
+Do not synchronously delete GitHub/Sandbox/D1/production resources.
+
+If unarchive is not trivial, leave it out and let archived conflict/error guide the user.
+
+### Gate
+
+Repeated archive calls succeed semantically and no provider deletion occurs.
+
+---
+
+## Milestone 9 — update MCP descriptions and REST parity
+
+Descriptions should teach:
+
+```text
+search/list before creating when user references an existing project
+cold project ≠ missing project
+workspace.ensure recovers selected app
+app_id is explicit after selection
+```
+
+Do not mention workspace IDs/provider IDs/idempotency internals.
+
+REST routes follow the existing `/v1/apps` resource style and the same AppsService behavior.
+
+---
+
+## Milestone 10 — docs + full verification
+
+Update `docs/architecture.md` for implemented natural project ownership/lifecycle semantics. Update `docs/agent-interface.md` only if implementation changes a durable principle.
+
+---
+
+# Verification ladder
+
+Run focused DB/service tests after each milestone, then:
 
 ```bash
-corepack pnpm --filter @vibeeasy/platform test:integration
 corepack pnpm --filter @vibeeasy/platform test:unit
+corepack pnpm --filter @vibeeasy/platform test:integration
 corepack pnpm check
 ```
 
-## Acceptance criteria
+Run configured provider/cloud recovery coverage when the create lost-response fixture requires real GitHub evidence; mocked-only provider duplication evidence is insufficient for final acceptance.
 
-- normal project listing/creation requires no workspace ID;
-- ordinary project resources do not expose workspace/provider/source identity;
-- MCP `apps.create` expresses user intent without requiring an opaque caller-generated idempotency key;
-- durable create retries/lost responses cannot duplicate provider resources;
-- `apps.search` exists and is bounded;
-- recent ordering uses an intentional activity field;
-- rename/archive lifecycle works through one service path;
-- archived projects do not accidentally lose provider resources synchronously;
-- `app_id` remains the explicit selector for project-specific work; no hidden current-project session state is introduced;
-- MCP descriptions discourage duplicate creation and explain recovery without internal plumbing;
-- REST/MCP enforce identical authorization/business semantics even when retry transport mechanics differ;
-- no semantic/vector search infrastructure is introduced.
+---
 
-## Non-goals
+# Acceptance criteria
 
-- No full-text content search inside repositories.
+- normal list/search/create requires no workspace ID;
+- public project resources omit workspace/provider/source identity;
+- MCP `apps.create` requires only creation intent such as `name`;
+- service correctness does not depend on model-generated idempotency keys or MCP request IDs;
+- response-loss/retry create converges to exactly one app and one managed repository;
+- partial app/provider provisioning resumes safely;
+- bounded recent list + search exist with stable cursor behavior;
+- activity ordering changes only on defined meaningful events;
+- rename preserves stable app/provider identity;
+- archive is logical/convergent and performs no synchronous provider purge;
+- `app_id` stays explicit after resource selection;
+- no hidden current-project session state exists;
+- REST/MCP share one service/business path;
+- no vector/search infrastructure or generic idempotency framework is introduced;
+- `corepack pnpm check` is green.
+
+# Stop condition
+
+Stop when all acceptance criteria are proven, create lost-response recovery is demonstrated, docs match implementation, and no Task-26 guidance or Task-34 destructive cleanup work is included.
+
+Do not continue into Task 26 automatically.
+
+# Non-goals
+
+- No repository-content search.
 - No semantic/vector project search.
-- No GitHub repo rename.
+- No GitHub repository rename.
 - No team workspace UX.
-- No global/current app stored in auth/session state.
-- No hard provider purge; Task 34 owns reconciliation/purge.
+- No hidden current app.
+- No synchronous provider purge.
+- No generalized durable-intent framework.
+
+# Completion report
+
+Report:
+
+```text
+Implemented:
+Research:
+- current MCP retry/request-identity conclusion
+- existing DB/provider convergence used
+Tests:
+- DB/service
+- MCP/REST
+- lost-response create
+- pnpm check
+Provider evidence:
+- duplicate-provider recovery result
+Docs impact:
+Deviations from task:
+Follow-ups intentionally not done:
+```
