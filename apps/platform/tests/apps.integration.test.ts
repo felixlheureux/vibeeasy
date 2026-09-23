@@ -11,7 +11,7 @@ vi.mock("@cloudflare/sandbox", () => ({
 
 import { AppsService } from "../src/apps/service.js";
 import type { Env } from "../src/env.js";
-import type { VibeEasyError } from "../src/errors.js";
+import { normalizeError, VibeEasyError } from "../src/errors.js";
 import { HeadlessIdeService } from "../src/ide/service.js";
 import { CloudflareWorkspaceRuntime } from "../src/sandbox/ide-runtime.js";
 import type { SandboxInstance } from "../src/sandbox/runtime.js";
@@ -184,5 +184,240 @@ describe("apps service with PostgreSQL", () => {
         ),
       );
     expect(recoveredApps).toHaveLength(1);
+  });
+
+  it("reclaims expired idempotency keys and creates a new app", async () => {
+    const expiredKey = newUuidV7();
+    const oldAppId = newUuidV7();
+    const oldKeyRecordId = newUuidV7();
+
+    // 1. Insert an expired idempotency record (expiresAt in the past)
+    await db.insert(schema.idempotencyKeys).values({
+      id: oldKeyRecordId,
+      workspaceId,
+      actorId,
+      operation: "apps.create",
+      key: expiredKey,
+      requestHash: "stale-request-hash",
+      responseJson: { appId: oldAppId },
+      expiresAt: new Date(Date.now() - 10_000),
+    });
+
+    const command = {
+      workspace_id: `wsp_${encodeId(workspaceId)}`,
+      name: `Expired App ${newUuidV7().slice(-8)}`,
+      idempotency_key: expiredKey,
+    };
+
+    // 2. Call service.create with the expired idempotency key
+    const created = await service.create({ userId: actorId }, command);
+    expect(created.id).toMatch(/^app_[0-9a-z]{26}$/);
+    expect(parseId("app", created.id)).not.toBe(oldAppId);
+
+    // 3. Verify the previous record was replaced with an active unexpired record for the new app
+    const [currentKey] = await db
+      .select()
+      .from(schema.idempotencyKeys)
+      .where(
+        and(
+          eq(schema.idempotencyKeys.workspaceId, workspaceId),
+          eq(schema.idempotencyKeys.actorId, actorId),
+          eq(schema.idempotencyKeys.key, expiredKey),
+        ),
+      );
+    expect(currentKey).toBeDefined();
+    expect(currentKey?.id).not.toBe(oldKeyRecordId);
+    expect(currentKey?.expiresAt.getTime()).toBeGreaterThan(Date.now());
+    expect((currentKey?.responseJson as { appId: string })?.appId).toBe(
+      parseId("app", created.id),
+    );
+  });
+
+  describe("apps provisioning fault matrix", () => {
+    function createTestIde() {
+      const sandboxForApp = vi.fn(
+        () =>
+          ({
+            setKeepAlive: vi.fn(async () => {}),
+          }) as unknown as SandboxInstance,
+      );
+      const workspace = {
+        ensure: vi.fn(async () => ({
+          status: "ready" as const,
+          branch: "vibeeasy/dev",
+          head_sha: "a".repeat(40),
+          dev_process_id: "process-1",
+          dev_process_pid: 1,
+          dev_process_port: 5173,
+        })),
+        inspect: vi.fn(),
+        checkpoint: vi.fn(),
+        hydrate: vi.fn(),
+      } as unknown as WorkspaceManager;
+      const env = {
+        SANDBOX_ACCESS_SECRET: "test-preview-secret",
+        SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
+        APP_COORDINATOR: {
+          idFromName: (name: string) => name,
+          get: () => ({
+            acquire: async () => ({
+              status: "acquired",
+              token: crypto.randomUUID(),
+              expiresAt: Date.now() + 60_000,
+            }),
+            release: async () => true,
+          }),
+        },
+      } as unknown as Env;
+      return {
+        ide: new HeadlessIdeService(
+          db,
+          service,
+          env,
+          new CloudflareWorkspaceRuntime(env, sandboxForApp, workspace),
+        ),
+        workspace,
+        sandboxForApp,
+      };
+    }
+
+    it("rejects workspace usage when app source is in partial provisioning state and cleanly recovers on retry", async () => {
+      const { ide } = createTestIde();
+      const faultKey = newUuidV7();
+      const faultCommand = {
+        workspace_id: `wsp_${encodeId(workspaceId)}`,
+        name: `Fault GitHub ${newUuidV7().slice(-8)}`,
+        idempotency_key: faultKey,
+      };
+
+      // 1. Simulate GitHub provisioning failure (e.g. 500 downstream or network loss)
+      github.ensureRepository.mockRejectedValueOnce(
+        new Error("GitHub API 500 internal server error"),
+      );
+
+      await expect(
+        service.create({ userId: actorId }, faultCommand),
+      ).rejects.toThrow("GitHub API 500 internal server error");
+
+      // 2. The app row and idempotency key were registered, but repository was NOT linked
+      const [pendingKey] = await db
+        .select()
+        .from(schema.idempotencyKeys)
+        .where(
+          and(
+            eq(schema.idempotencyKeys.workspaceId, workspaceId),
+            eq(schema.idempotencyKeys.actorId, actorId),
+            eq(schema.idempotencyKeys.key, faultKey),
+          ),
+        );
+      expect(pendingKey).toBeDefined();
+      expect(pendingKey?.statusCode).toBeNull();
+      const pendingAppId = (pendingKey?.responseJson as { appId: string })
+        ?.appId;
+      const pendingPublicId = `app_${encodeId(pendingAppId)}`;
+
+      const [orphanRepo] = await db
+        .select()
+        .from(schema.repositories)
+        .where(eq(schema.repositories.appId, pendingAppId));
+      expect(orphanRepo).toBeUndefined();
+
+      // 3. Any attempt to use workspace before source is ready fails with app.provisioning
+      await expect(
+        ide.ensure({ userId: actorId }, pendingPublicId),
+      ).rejects.toMatchObject({
+        code: "app.provisioning",
+      });
+
+      // 4. Retry with the SAME idempotency key cleanly recovers and completes provisioning
+      const recovered = await service.create({ userId: actorId }, faultCommand);
+      expect(recovered.id).toBe(pendingPublicId);
+
+      const [linkedRepo] = await db
+        .select()
+        .from(schema.repositories)
+        .where(eq(schema.repositories.appId, pendingAppId));
+      expect(linkedRepo).toBeDefined();
+      expect(linkedRepo?.fullName).toBe(`vibeeasy/app-${pendingAppId}`);
+
+      // 5. Subsequent workspace operations now succeed
+      expect(
+        (await ide.ensure({ userId: actorId }, pendingPublicId)).workspace
+          .status,
+      ).toBe("ready");
+    });
+
+    it("normalizes provider rate limits (429) and converges upon retry", async () => {
+      const rateLimitKey = newUuidV7();
+      const command = {
+        workspace_id: `wsp_${encodeId(workspaceId)}`,
+        name: `Rate Limited App ${newUuidV7().slice(-8)}`,
+        idempotency_key: rateLimitKey,
+      };
+
+      // 1. Simulate provider rate limit (HTTP 429)
+      const rateLimitError = Object.assign(new Error("rate limit exceeded"), {
+        status: 429,
+      });
+      github.ensureRepository.mockRejectedValueOnce(rateLimitError);
+
+      let caughtError: unknown;
+      try {
+        await service.create({ userId: actorId }, command);
+      } catch (err) {
+        caughtError = err;
+      }
+      expect(caughtError).toBeDefined();
+
+      // 2. Verify error classification maps to provider.rate_limited
+      const normalized = normalizeError(caughtError);
+      expect(normalized).toBeInstanceOf(VibeEasyError);
+      expect(normalized.code).toBe("provider.rate_limited");
+      expect(normalized.status).toBe(503);
+      expect(normalized.definition.retry).toBe("backoff");
+
+      // 3. Retry with same key succeeds once rate limit clears
+      const app = await service.create({ userId: actorId }, command);
+      expect(app.name).toBe(command.name);
+    });
+
+    it("converges concurrent creation requests using the same idempotency key", async () => {
+      const concurrentKey = newUuidV7();
+      const command = {
+        workspace_id: `wsp_${encodeId(workspaceId)}`,
+        name: `Concurrent App ${newUuidV7().slice(-8)}`,
+        idempotency_key: concurrentKey,
+      };
+
+      // Run two simultaneous create calls with identical key and payload
+      const [firstResult, secondResult] = await Promise.all([
+        service.create({ userId: actorId }, command),
+        service.create({ userId: actorId }, command),
+      ]);
+
+      expect(firstResult.id).toBe(secondResult.id);
+      expect(firstResult.name).toBe(command.name);
+
+      // Verify exactly one repository record and one idempotency key exist
+      const appId = parseId("app", firstResult.id);
+      const repos = await db
+        .select()
+        .from(schema.repositories)
+        .where(eq(schema.repositories.appId, appId));
+      expect(repos).toHaveLength(1);
+
+      const keys = await db
+        .select()
+        .from(schema.idempotencyKeys)
+        .where(
+          and(
+            eq(schema.idempotencyKeys.workspaceId, workspaceId),
+            eq(schema.idempotencyKeys.actorId, actorId),
+            eq(schema.idempotencyKeys.key, concurrentKey),
+          ),
+        );
+      expect(keys).toHaveLength(1);
+      expect(keys[0].statusCode).toBe(201);
+    });
   });
 });
