@@ -6,7 +6,9 @@
 
 Improve the coding-agent interaction loop itself by adding a precise, model-neutral source-editing primitive and a repeatable Agent Experience (AX) evaluation harness that measures whether real models can use VibeEasy correctly and efficiently.
 
-This task implements the durable design rules in `docs/agent-interface.md` for source editing and interface evaluation.
+This task implements the durable design rules in `docs/agent-interface.md` for source editing and interface evaluation **on top of Task 40's structural enforcement foundation in `docs/code-architecture.md`**.
+
+The edit tool must use the same typed tool-definition/result/error/boundary path as the rest of the public agent surface; it must not become a one-off MCP exception.
 
 It does **not** introduce a VibeEasy-owned agent. The evaluation harness exercises external models/clients or provider-neutral test clients against the public VibeEasy machine interface.
 
@@ -508,11 +510,26 @@ Record the benchmark result as task completion evidence, including exact tested 
 
 ---
 
-# 1. Implement the selected focused-edit primitive
+# 1. Implement the selected focused-edit primitive through Task 40's typed tool path
 
 If the empirical benchmark confirms the current leading candidate, implement `workspace.edit` with the structured exact-replacement contract above.
 
 If another representation wins by the selection rule, document why and update `docs/agent-interface.md` in the same change before locking the alternate public contract.
+
+Regardless of representation, register the tool through Task 40's typed agent-tool definition/manifest and canonical protocol schemas.
+
+The tool must structurally declare:
+
+```text
+scope: workspace:write
+input schema
+output schema
+effect: DEVELOPMENT_WRITE
+truthful retry/outcome semantics
+concise summary mapping
+```
+
+Do not hand-register it through a parallel MCP path.
 
 Requirements regardless of representation:
 
@@ -520,17 +537,18 @@ Requirements regardless of representation:
 - runtime adapter applies the edit inside the hydrated checkout;
 - path/security rules remain identical to other workspace mutation;
 - AppCoordinator serialization applies;
+- application service returns a safe product result before REST/MCP;
 - provider/runtime internals are not exposed;
 - stale/conflicting expected source produces a canonical structured error;
 - malformed/ambiguous edits never silently guess;
 - no partial silent multi-file application;
-- result is concise and identifies affected path/change summary without dumping entire source;
+- result is bounded and identifies affected path/change summary without dumping entire source;
 - source bytes/code points are preserved exactly outside the requested edit;
 - `workspace.write` remains available for whole-file replacement/new generated content/fallback.
 
 ## Canonical edit errors
 
-Use or add stable agent-actionable error codes for conditions such as:
+Use/add stable agent-actionable error codes for conditions such as:
 
 ```text
 edit.context_not_found
@@ -538,23 +556,24 @@ edit.context_ambiguous
 edit.no_change
 ```
 
-Exact names may follow the existing canonical error naming conventions, but the agent must not parse provider/runtime error strings.
+Use Task 40's typed safe error-data mechanism where recovery metadata helps.
 
-Useful safe error details may include:
+Safe data may include:
 
 ```text
 path
 match_count
-retry class / recommended action
 ```
 
-Do not echo large `old_text`, `new_text`, or file contents in telemetry/public errors.
+Retry/recovery class remains part of the canonical error definition rather than an arbitrary free-form detail.
+
+Do not echo large `old_text`, `new_text`, file contents, provider errors, or command output in telemetry/public errors.
 
 # 2. Define focused-edit retry/outcome semantics
 
 The edit operation must have truthful retry semantics.
 
-For exact replacement, do not set `idempotentHint: true` merely because the desired conceptual change is repeatable. The same arguments normally stop matching after success.
+For exact replacement, do not set `idempotentHint: true` merely because the conceptual desired change is repeatable. The same arguments normally stop matching after success.
 
 Expected behavior:
 
@@ -569,6 +588,8 @@ transport/runtime failure before outcome is known
 → inspect/re-read before blind retry unless server can prove the postcondition
 ```
 
+The Task 40 tool-definition layer/manifest must encode metadata consistent with this behavior; annotations must not claim safe retry when the exact arguments are no longer applicable after success.
+
 Do not require an opaque agent-generated idempotency key.
 
 # 3. MCP tool guidance
@@ -576,7 +597,7 @@ Do not require an opaque agent-generated idempotency key.
 Update the MCP operating contract so agents understand the intended editing hierarchy:
 
 ```text
-use shell/read/code intelligence to understand source
+use bounded workspace.read / shell / code intelligence to understand source
 use workspace.edit for focused existing-file modifications
 use workspace.write for complete/new-file content or fallback
 keep edits small and targeted
@@ -598,6 +619,7 @@ Support:
 
 ```text
 provider-neutral deterministic protocol/schema checks
+Task 40 normalized public-contract manifest/context evidence
 optional configured real-model/client runs
 recorded scenario results suitable for comparison
 ```
@@ -684,7 +706,7 @@ AX evaluations are required when a change materially alters:
 tool names
 input/output schemas
 descriptions/instructions
-retry semantics
+retry/effect semantics
 project discovery behavior
 source-editing behavior
 ```
@@ -734,8 +756,10 @@ Prove at least:
 - literal quotes/backslashes/Unicode survive unchanged outside the intended replacement;
 - path validation prevents escape;
 - edit operations serialize with other workspace mutations;
-- result is bounded and omits provider details/source dumps;
-- MCP schema/annotations match actual retry behavior;
+- public result is bounded and omits provider details/source dumps;
+- tool is registered through the Task 40 typed definition path with `DEVELOPMENT_WRITE` and truthful retry metadata;
+- MCP input/output schemas come from canonical public contracts;
+- typed safe edit-error data rejects arbitrary/provider details;
 - whole-file `workspace.write` remains usable as fallback;
 - evaluation harness runs deterministic reference scenarios through MCP;
 - lost-create-response scenario does not create duplicate app/provider resources;
@@ -746,6 +770,7 @@ Prove at least:
 Update:
 
 - `docs/agent-interface.md` only if the empirical benchmark changes the durable focused-edit principle or selects a materially different representation;
+- `docs/code-architecture.md` only if implementing editing reveals a real structural enforcement gap;
 - `docs/architecture.md` for the implemented workspace edit operation;
 - `docs/local-development.md` for AX/evaluation commands and credential configuration;
 - Task 26 executable MCP descriptions/instructions to teach the final editing hierarchy.
@@ -763,6 +788,7 @@ corepack pnpm check
 Plus:
 
 ```text
+- Task 40 architecture/contract checks remain green;
 - configured four-format comparison across current OpenAI, Claude, and Gemini model families;
 - exact model/version/date recorded;
 - initial AX suite;
@@ -774,10 +800,11 @@ Plus:
 - current cross-model source-edit research is reflected in implementation decisions;
 - structured exact replacement is used unless empirical evidence materially justifies a more complex format;
 - a model-neutral precise focused-edit operation exists alongside whole-file write;
+- the edit tool uses Task 40's canonical typed tool/result/error/boundary path rather than a one-off MCP implementation;
 - no line-number-based mutation contract is introduced;
 - stale/ambiguous edits fail clearly rather than corrupting source;
 - quotes/backslashes/Unicode are treated literally rather than guessed/corrected;
-- focused-edit retry semantics are truthful;
+- focused-edit retry/effect semantics and MCP annotations are truthful;
 - a reusable AX harness exists;
 - the initial realistic agent scenario corpus exists;
 - AX evidence captures correctness and efficiency dimensions, not only final task success;
@@ -796,3 +823,4 @@ Plus:
 - No hidden escape/Unicode "correction" layer.
 - No replacement of Unix shell/file tools.
 - No giant benchmark suite before beta evidence justifies it.
+- No parallel MCP registration/result/error path outside Task 40's shared agent-tool infrastructure.
