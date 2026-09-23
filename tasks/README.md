@@ -113,11 +113,12 @@ Completed:
 
 ## P0 — Finish the current cloud-development foundation
 
-Complete this before starting the new closed-beta product queue:
+Complete these before starting the new closed-beta product queue, in this order:
 
-1. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md) — prove the existing OAuth/MCP → real Sandbox → live HMR → checkpoint → destructive recovery development loop against deployed infrastructure.
+1. [`46-separate-auth-worker.md`](46-separate-auth-worker.md) — split Better Auth/OAuth authorization-server ownership into a dedicated Cloudflare Worker, keep platform as the MCP/REST control/resource server, preserve REST identity semantics, and prove auth-origin OAuth → platform-origin MCP against the real Cloudflare boundary.
+2. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md) — prove the OAuth/MCP → real Sandbox → live HMR → checkpoint → destructive recovery development loop against deployed infrastructure using the Task 46 auth/platform topology.
 
-Task 12 intentionally remains a **development-loop** acceptance for the current source-only checkpoint behavior. Task 36 later extends checkpoint durability to supported local DB state.
+Task 46 must land first so Task 12 validates the intended production service boundary instead of the superseded unified auth Worker topology. Task 12 intentionally remains a **development-loop** acceptance for the current source-only checkpoint behavior. Task 36 later extends checkpoint durability to supported local DB state.
 
 ## P0 — Normalize the testing foundation
 
@@ -180,7 +181,8 @@ Immediately before inviting testers:
 Do not invite the cohort until all of the following are true:
 
 ```text
-Task 12 passes against real cloud
+Task 46 auth/platform Worker separation is complete and its real-cloud auth-origin OAuth → platform-origin MCP smoke passes
+Task 12 passes against real cloud using the Task 46 topology
 Task 41 testing architecture cleanup is complete and deterministic local test boundaries are enforced
 Tasks 38, 40, and 39 early agent/code-architecture foundation are complete
 Tasks 24–34 plus Tasks 36–37 are complete
