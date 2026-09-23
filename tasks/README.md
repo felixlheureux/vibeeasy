@@ -116,9 +116,10 @@ Completed:
 Complete these before starting the new closed-beta product queue, in this order:
 
 1. [`46-separate-auth-worker.md`](46-separate-auth-worker.md) — split Better Auth/OAuth authorization-server ownership into a dedicated Cloudflare Worker, keep platform as the MCP/REST control/resource server, preserve REST identity semantics, and prove auth-origin OAuth → platform-origin MCP against the real Cloudflare boundary.
-2. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md) — prove the OAuth/MCP → real Sandbox → live HMR → checkpoint → destructive recovery development loop against deployed infrastructure using the Task 46 auth/platform topology.
+2. [`43-centralized-secrets-and-configuration.md`](43-centralized-secrets-and-configuration.md) — simplify configuration after the service split: one checked config contract, safe committed environment config, Doppler only for actual secrets/sensitive operator credentials, derived values kept derived, strict auth/platform/infra/test projection allowlists, no broad `process.env` forwarding, and a small operator command surface.
+3. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md) — prove the OAuth/MCP → real Sandbox → live HMR → checkpoint → destructive recovery development loop against deployed infrastructure using the Task 46 service topology and Task 43 configuration boundary.
 
-Task 46 must land first so Task 12 validates the intended production service boundary instead of the superseded unified auth Worker topology. Task 12 intentionally remains a **development-loop** acceptance for the current source-only checkpoint behavior. Task 36 later extends checkpoint durability to supported local DB state.
+Task 46 lands first because it defines the permanent service ownership. Task 43 follows immediately so the new topology gets one coherent configuration model instead of accumulating another generation of ad-hoc env/secrets plumbing. Task 12 then validates both together against real cloud. Task 12 intentionally remains a **development-loop** acceptance for the current source-only checkpoint behavior; Task 36 later extends checkpoint durability to supported local DB state.
 
 ## P0 — Normalize the testing foundation
 
@@ -182,7 +183,8 @@ Do not invite the cohort until all of the following are true:
 
 ```text
 Task 46 auth/platform Worker separation is complete and its real-cloud auth-origin OAuth → platform-origin MCP smoke passes
-Task 12 passes against real cloud using the Task 46 topology
+Task 43 configuration/secrets simplification is complete; auth/platform/infra/test projections are least-privilege and normal workflows have one coherent config boundary
+Task 12 passes against real cloud using the Task 46 topology and Task 43 configuration boundary
 Task 41 testing architecture cleanup is complete and deterministic local test boundaries are enforced
 Tasks 38, 40, and 39 early agent/code-architecture foundation are complete
 Tasks 24–34 plus Tasks 36–37 are complete
