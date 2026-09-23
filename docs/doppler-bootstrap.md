@@ -81,7 +81,7 @@ The Test environment is **only for real-cloud acceptance**. Public URLs and IDs 
 | Key | Secret? | Description |
 | --- | --- | --- |
 | `VIBEEASY_CLOUD_TEST_DATABASE_URL` | yes | Direct PostgreSQL URL for temporary cloud fixture setup/cleanup. |
-| `VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN` | yes | API token for container inspection/cleanup in cloud tests. |
+| `VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN` | yes | Isolated-account API token for Container inspection and temporary cleanup-Worker deploy/delete. |
 | `VIBEEASY_CLOUD_TEST_CONTAINER_APPLICATION_ID` | yes | Cloudflare Container application UUID. |
 | `VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8` | yes | PKCS#8 private key for repository assertions/cleanup. |
 

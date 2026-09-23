@@ -94,7 +94,9 @@ External cloud acceptance harness
 
 Do not copy deployed Worker runtime secrets such as `BETTER_AUTH_SECRET`, `SANDBOX_ACCESS_SECRET`, preview signing material, or Sandbox Git credentials into `.env.cloud`. The harness only receives coordinates/credentials it itself needs for black-box calls, narrow provider assertions, physical-compute destruction, temporary fixture bootstrap, and cleanup.
 
-Current Task-12 harness categories are documented in `.env.cloud.example`. They include the deployed HTTPS platform origin, Cloudflare provider-verification coordinates/least-privilege credentials, GitHub provider assertion coordinates, and a temporary direct fixture database URL because Task 12 precedes automatic personal-workspace bootstrap in Task 24.
+Current Task-12 harness configuration includes the deployed HTTPS platform origin, Cloudflare provider-verification coordinates/least-privilege credentials, GitHub provider assertion coordinates, and a temporary direct fixture database URL because Task 12 precedes automatic personal-workspace bootstrap in Task 24.
+
+The cloud-test Cloudflare token must be scoped to the isolated target account and permit Container inspection plus Worker script deployment/deletion. The suite deploys one deterministically named, bearer-protected helper Worker to call the Sandbox binding's `destroy()` method, then deletes that Worker during teardown. This is a temporary provider-side bridge until the maintenance cleanup Worker owns the operation; it is not a product endpoint.
 
 Prefer `VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_FILE` pointing to an ignored PKCS#8 PEM file rather than embedding escaped/base64 multiline key material in dotenv. CI may materialize its stored secret into a temporary PEM file before invoking the suite.
 
@@ -147,7 +149,7 @@ The command must fail, not skip/pass, when required cloud configuration is missi
 
 ### Cleanup
 
-Real-cloud fixtures must register cleanup as resources are created. Cleanup is privileged test/operator behavior, not a public VibeEasy endpoint. Cleanup failures must be surfaced explicitly; do not silently leak real provider resources and still report full cloud acceptance as passing.
+Real-cloud fixtures must register cleanup as resources are created. Cleanup is privileged test/operator behavior, not a public VibeEasy endpoint. The golden suite destroys every created Sandbox generation, deletes the managed GitHub repository, and removes its temporary destroy Worker even when a product assertion fails. Database row cleanup remains best-effort and is not required for external-resource cleanup. Cleanup failures must be surfaced explicitly; do not silently leak real provider resources and still report full cloud acceptance as passing.
 
 Use least-privilege development/staging provider credentials. Do not broaden production GitHub/Cloudflare credentials merely so a test can delete a fixture.
 

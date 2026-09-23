@@ -79,7 +79,7 @@ export const CONFIG_CONTRACT = [
     owner: "cloud_test",
     destinations: ["cloud_test_config"],
     forbiddenDestinations: ["auth", "platform", "infra", "dispatch"],
-    description: "Cloudflare API token for cloud acceptance tests to inspect/cleanup containers",
+    description: "Cloudflare API token for cloud acceptance Container inspection and temporary cleanup-Worker deploy/delete",
   },
   {
     key: "VIBEEASY_CLOUD_TEST_CONTAINER_APPLICATION_ID",
