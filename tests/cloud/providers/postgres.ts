@@ -1,0 +1,61 @@
+import { eq } from "drizzle-orm";
+import { createDb, schema } from "../../../packages/db/src/index.js";
+import { encodeId, newUuidV7 } from "../../../packages/protocol/src/index.js";
+import type { CloudTestConfig } from "../config.js";
+
+export class PostgresFixture {
+  private readonly db;
+
+  constructor(config: Pick<CloudTestConfig, "databaseUrl">) {
+    this.db = createDb({
+      HYPERDRIVE: { connectionString: config.databaseUrl },
+    });
+  }
+
+  async createPersonalWorkspace(email: string, runId: string) {
+    const user = await this.db.query.user.findFirst({
+      where: eq(schema.user.email, email),
+    });
+    if (!user) throw new Error("FIXTURE: OAuth user was not persisted");
+
+    const workspaceId = newUuidV7();
+    await this.db.insert(schema.workspaces).values({
+      id: workspaceId,
+      name: `Cloud acceptance ${runId}`,
+      slug: `${runId}-${workspaceId}`,
+    });
+    await this.db.insert(schema.workspaceMembers).values({
+      workspaceId,
+      userId: user.id,
+      role: "owner",
+    });
+    return {
+      internalId: workspaceId,
+      publicId: `wsp_${encodeId(workspaceId)}`,
+    };
+  }
+
+  async cleanup(input: {
+    appId?: string | undefined;
+    workspaceId?: string | undefined;
+    userEmail?: string | undefined;
+  }): Promise<void> {
+    if (input.appId) {
+      await this.db.delete(schema.apps).where(eq(schema.apps.id, input.appId));
+    }
+    if (input.workspaceId) {
+      await this.db
+        .delete(schema.workspaces)
+        .where(eq(schema.workspaces.id, input.workspaceId));
+    }
+    if (input.userEmail) {
+      await this.db
+        .delete(schema.user)
+        .where(eq(schema.user.email, input.userEmail));
+    }
+  }
+
+  async close(): Promise<void> {
+    await this.db.$client.end();
+  }
+}

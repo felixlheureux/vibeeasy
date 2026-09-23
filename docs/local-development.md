@@ -52,7 +52,7 @@ Worker runtime and binding types are generated from the actual Wrangler configur
 
 Local tests and Wrangler dry-runs verify code and bindings but do not exercise provider behavior. Task 12 cloud acceptance is an explicit black-box product test against an already deployed isolated VibeEasy environment, normally the development environment. Do not create a separate Cloudflare `test` Worker environment merely because this is a test; Cloudflare environments are real deployment environments with their own non-inherited vars/bindings/secrets.
 
-The cloud suite lives at root under `test/cloud/` because it spans the deployed platform, auth/MCP, GitHub, Cloudflare Sandbox/Containers, preview, and browser behavior. Files that execute real cloud acceptance use `*.cloud.test.ts`, and `vitest.cloud.config.ts` selects only that pattern. `corepack pnpm check` must not run or load real-cloud acceptance configuration.
+The cloud suite lives at root under `tests/cloud/` because it spans the deployed platform, auth/MCP, GitHub, Cloudflare Sandbox/Containers, preview, and browser behavior. Files that execute real cloud acceptance use `*.cloud.test.ts`, and `vitest.cloud.config.ts` selects only that pattern. `corepack pnpm check` typechecks and lints the harness but must not run it, load `.env.cloud`, or contact providers.
 
 ### Cloud harness configuration
 
@@ -100,7 +100,7 @@ Do not add environment variables for every poll interval/timeout. Keep stable te
 Task 12 owns the exact conventions in `tasks/12-real-cloud-golden-e2e.md`. The target organization is:
 
 ```text
-test/cloud/
+tests/cloud/
 ├── config.ts
 ├── preflight.ts
 ├── oauth.ts

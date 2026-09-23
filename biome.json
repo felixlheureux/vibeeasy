@@ -8,19 +8,23 @@
       "packages/db/tsconfig.json",
       "packages/protocol/**",
       "apps/platform/src/**",
-      "apps/platform/test/**",
+      "apps/platform/tests/**",
       "apps/platform/scripts/**",
       "apps/platform/auth-schema.config.ts",
+      "apps/platform/vitest*.config.ts",
       "apps/platform/package.json",
       "apps/platform/tsconfig.json",
       "apps/platform/wrangler.jsonc",
       "apps/dispatch/src/**",
-      "apps/dispatch/test/**",
+      "apps/dispatch/tests/**",
       "apps/dispatch/scripts/**",
       "apps/dispatch/package.json",
       "apps/dispatch/tsconfig.json",
       "apps/dispatch/wrangler.jsonc",
-      "scripts/sync-starter.ts"
+      "scripts/sync-starter.ts",
+      "tests/cloud/**",
+      "vitest.cloud.config.ts",
+      "tsconfig.cloud.json"
     ]
   },
   "formatter": {
