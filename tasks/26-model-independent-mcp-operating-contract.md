@@ -4,201 +4,421 @@
 
 ## Goal
 
-Make VibeEasy understandable and safely operable by an arbitrary capable MCP-connected coding agent without relying on a hidden VibeEasy-specific system prompt.
+Make VibeEasy understandable and safely operable by an arbitrary capable MCP-connected coding agent **from the public MCP contract itself**, without a hidden VibeEasy-owned system prompt or client-specific workflow logic.
 
-This task does not add a VibeEasy-owned agent. It makes the public MCP server itself teach the product workflow.
-
-Task 37 later performs the comprehensive final audit of the complete beta tool surface for derivable parameters, idempotency/retry friction, result size, and context cost. This task must not knowingly encode internal plumbing or opaque retry ceremony into the operating guidance that Task 37 would then have to teach models to work around.
-
-## Product invariant
-
-> No core development workflow may depend on knowledge available only to a VibeEasy-owned client or model.
-
-The ordinary agent should be able to infer the expected lifecycle from MCP initialization metadata, tool descriptions, schemas, annotations, structured results, and canonical errors.
-
-A second invariant applies to the interface itself:
-
-> Do not teach the agent to manage context that VibeEasy can safely derive server-side.
-
-Examples include user identity, personal/default workspace identity, provider identities, and internal retry plumbing.
-
-## 1. Add MCP server instructions
-
-Configure the MCP server's standard instructions/capability mechanism using the installed official SDK version.
-
-The instructions should be concise enough to be useful in model context and should cover cross-tool behavior that individual tool descriptions cannot express clearly.
-
-At minimum teach:
-
-### Existing project recovery
+This task does not add an agent. It makes the server teach the workflow through:
 
 ```text
-- If the user refers to an existing/previous project, search/list first.
-- Do not create a new app unless the user asks for a new app or no intended project exists.
-- Use workspace.ensure to open/recover a selected project.
-- Project discovery does not require a workspace ID; VibeEasy derives personal ownership from authentication.
+MCP server instructions
++ concise tool descriptions
++ canonical schemas
++ typed effect/retry metadata
++ compact structured results
++ canonical recovery errors
 ```
 
-Do not instruct the model to discover/cache workspace IDs, GitHub repositories, branches, provider IDs, or internal source identities.
+Task 37 remains the late complete-surface audit. This task establishes the operating contract for the surface that exists after Tasks 24–25 and the early foundation Tasks 38–40/39.
 
-### Live preview
+---
+
+# Required context
+
+Read before editing:
+
+- `docs/agent-interface.md`
+- `docs/code-architecture.md`
+- `docs/testing.md`
+- `docs/task-authoring.md`
+- `docs/external-dependency-research.md`
+- Task 24 implemented auth/personal-workspace contract
+- Task 25 implemented project lifecycle
+- Task 38 canonical schemas/context baseline
+- Task 40 typed agent-tool registry/manifest
+- Task 39 AX harness and `workspace.edit`
+
+Inspect current code after those tasks land. Do not implement against the pre-foundation file shapes copied into this task.
+
+---
+
+# Current implementation / starting map
+
+## Inspect first after prerequisites
 
 ```text
-- Call workspace.ensure near the beginning of an editing session.
-- Surface preview_url to the user as soon as it is ready.
-- Ordinary compatible frontend edits appear through Vite HMR.
-- Do not restart the canonical dev server or ask the user to refresh after routine edits.
+apps/platform/src/mcp/server.ts
+apps/platform/src/mcp/**
+apps/platform/src/apps/mcp.ts
+apps/platform/src/ide/mcp.ts
+packages/protocol/src/**
+Task 40 typed tool-definition/manifest implementation
+Task 39 AX harness/scenario corpus
+apps/platform/src/auth/options.ts
+apps/platform/src/auth/pages.ts
+focused MCP protocol tests
 ```
 
-### Coding efficiency
+## Current pre-task server shape
 
-```text
-- Use the shell for ordinary text/file/Git/build/test operations.
-- Prefer bounded/narrow reads.
-- Use code intelligence for semantic questions when available.
-- Avoid node_modules, generated output, lockfiles, or giant logs unless needed.
+Today `mcp/server.ts` constructs roughly:
+
+```ts
+new McpServer({
+  name: "vibeeasy",
+  version: "0.1.0",
+});
 ```
 
-### Verification
+with no server-level `instructions` option.
+
+The current MCP v2 SDK supports server instructions directly through:
+
+```ts
+new McpServer(
+  { name, version },
+  { instructions: "..." }
+)
+```
+
+That is the implementation mechanism to use unless the installed package changes.
+
+---
+
+# Current MCP research — 2026-09-23
+
+Pinned/current architecture uses MCP v2 and the modern 2026-07-28 profile from Tasks 24/38.
+
+## Server instructions are a standard MCP field
+
+Current MCP TypeScript SDK guidance explicitly defines server instructions for **cross-tool relationships, workflow ordering, and constraints**, and says they should not duplicate information already in tool descriptions.
+
+The SDK exposes them through `McpServer` `ServerOptions.instructions`.
+
+For modern 2026-07-28 clients, instructions are advertised in `server/discover`; official clients expose them through `client.getInstructions()` after connection. The same server option also maps to legacy initialization when such an era is intentionally served.
+
+Official references:
+
+- https://github.com/modelcontextprotocol/typescript-sdk/blob/main/docs/server.md
+- https://ts.sdk.modelcontextprotocol.io/v2/api/%40modelcontextprotocol/server/server/mcp.html
+- https://ts.sdk.modelcontextprotocol.io/v2/protocol-versions
+- https://github.com/modelcontextprotocol/typescript-sdk/blob/main/packages/server/src/server/server.ts
+
+### Implementation consequence
+
+Use the standard `instructions` server option. Do not create:
 
 ```text
+VibeEasy prompt endpoint
+custom MCP resource solely for instructions
+client-specific hidden prompt
+prompt concatenation service
+```
+
+## Modern protocol language
+
+The current VibeEasy beta profile is modern MCP 2026-07-28. Durable docs/task language should prefer:
+
+```text
+connect/discover tools and server guidance
+```
+
+over assuming an `initialize` handshake.
+
+Protocol tests should use the official MCP client configured for the supported modern profile and inspect `getInstructions()` / `listTools()` rather than hand-authoring `server/discover` JSON.
+
+## Instructions are guidance, not enforcement
+
+Clients **may** inject server instructions into model context; VibeEasy cannot rely on them for security/correctness.
+
+All authorization, scope enforcement, path validation, retries/idempotency, serialization, quotas, trust boundaries, and consequence handling remain deterministic server behavior.
+
+---
+
+# Locked decisions / invariants
+
+1. No core workflow depends on a VibeEasy-owned private prompt.
+2. Standard MCP server instructions contain only **cross-tool workflow knowledge**.
+3. Tool descriptions contain operation-local guidance only.
+4. Schemas/results/errors carry facts; prose does not compensate for bad schemas.
+5. Do not teach agents to manage `workspace_id`, user identity, provider IDs, Git branches/SHA, runtime IDs, or opaque retry keys that VibeEasy derives.
+6. `app_id` remains explicit after a project is selected.
+7. Shell remains the general-purpose coding tool; semantic MCP tools exist where they add platform/semantic value.
+8. Security and correctness remain server-side.
+9. Instructions remain concise and measured against Task 38's context baseline.
+10. Task 36 has not landed yet at this point in the queue: **do not claim local DB snapshot durability as currently implemented**. Task 36 must later update the executable operating guidance when that behavior becomes true.
+11. No vendor-specific Claude/Gemini/ChatGPT instruction forks.
+
+## Implementation decisions still open
+
+- exact instruction wording after examining the post-Task-25/39 tool surface;
+- exact character/token budget threshold, derived from Task 38 baseline/AX evidence;
+- whether deployment read scope is already present later; do not add future scopes pre-emptively here.
+
+---
+
+# Expected touch points
+
+## Expected to change
+
+```text
+apps/platform/src/mcp/server.ts or Task-40 composition equivalent
+Task-40 typed agent tool definitions for apps/workspace tools
+focused MCP protocol/contract tests
+Task-39 AX fixtures/results
+possibly auth consent copy if scope wording needs correction
+```
+
+## May change if justified
+
+```text
+packages/protocol result/error schemas only if a missing structured recovery fact is discovered
+agent-contract manifest expected data
+```
+
+## Do not change in this task
+
+```text
+database schema
+project lifecycle semantics
+workspace runtime semantics
+source editing mechanics
+preview routing
+browser/code/deployment implementations
+provider adapters
+idempotency architecture
+```
+
+If a schema/business problem is discovered, fix it only if it is a small direct prerequisite; otherwise update the owning task rather than hiding a redesign in instructions.
+
+---
+
+# Implementation playbook
+
+## Milestone 0 — inspect the final post-25 MCP surface and freeze a baseline
+
+### Deliverable
+
+From Task 40's normalized tool manifest + Task 38's context measurement, record:
+
+```text
+current tool names
+required fields
+current descriptions
+current effect/retry classes
+current server instruction size (zero if absent)
+current total tool/discovery payload size
+```
+
+Run representative Task 39 AX scenarios **before** changing guidance:
+
+```text
+show my projects
+continue my CRM
+create a customer tracker
+make a focused edit
+checkpoint stable work
+handle unknown exec outcome
+```
+
+Record where models make workflow mistakes attributable to missing/unclear guidance.
+
+### STOP-AND-FIX gate
+
+Do not write instructions from imagination before inspecting the actual public surface and baseline agent failures.
+
+---
+
+## Milestone 1 — add one concise standard MCP server-instructions string
+
+### Deliverable
+
+Pass a single platform-authored instruction string through the supported MCP server option.
+
+### Content ownership
+
+Instructions should cover only cross-tool rules such as:
+
+```text
+PROJECT RECOVERY
+- If the user refers to an existing project, list/search first.
+- Create only when a new project is intended or no intended project exists.
+- Once selected, use explicit app_id for project-specific work.
+
+WORKSPACE
+- workspace.ensure opens/recovers the selected development environment and gives the live preview.
+- Do not restart the canonical dev server after routine edits.
+
+CODING
+- Use shell for ordinary search/Git/build/test operations.
+- Prefer bounded reads and semantic tools when they reduce context.
+- Use workspace.edit for focused existing-file changes; workspace.write for complete/new files.
+
+VERIFICATION
 - Run focused checks after meaningful changes.
-- Use browser/runtime inspection to verify the app actually works.
-- Fix observable failures before calling work complete when reasonably possible.
+- Fix observable failures before reporting completion when practical.
+
+DURABILITY — CURRENT AT TASK 26
+- workspace edits are live but uncheckpointed work can disappear after physical compute loss.
+- workspace.checkpoint makes the currently implemented durable source checkpoint recoverable.
+
+RETRY
+- Respect canonical retry/recovery classes.
+- If workspace.exec outcome is unknown, inspect before retrying a side-effectful command.
+- Recover creates through project discovery/product semantics; do not invent opaque retry tokens.
 ```
 
-### Durability
-
-Before Task 36, source checkpointing remains the current implemented behavior. Once Task 36 is implemented, update the executable instructions/tool descriptions so the supported standard-app contract is:
+Do **not** mention:
 
 ```text
-- workspace.checkpoint makes the supported development state recoverable.
-- This includes durable source and the local development DB snapshot for the standard v1 app.
-- Uncheckpointed source or local DB changes can disappear if physical development compute is destroyed.
-- Checkpoint meaningful stable milestones, not every keystroke/database mutation.
-- Production deploy uses committed migrations; it does not copy preview database rows into production.
+R2
+Miniflare
+.wrangler/state
+GitHub branch names
+Sandbox IDs
+workspace IDs
+provider operation IDs
+internal app UUIDs
 ```
 
-Do not expose R2, Miniflare, `.wrangler/state`, or provider snapshot mechanics in agent instructions.
+### Size discipline
 
-### Retry semantics
+Keep instructions materially smaller than the complete tool schema payload. Do not duplicate per-tool input/output details.
+
+### Validation
+
+Official MCP client connected using the current modern profile returns exactly the configured server instructions via the SDK accessor/discovery result.
+
+### STOP-AND-FIX gate
+
+Do not begin description rewrites if instructions exceed the agreed context budget or repeat large amounts of tool-local prose.
+
+---
+
+## Milestone 2 — rewrite Apps tool descriptions through the typed tool registry
+
+### Deliverable
+
+Review:
 
 ```text
-- Respect canonical retry classes.
-- inspect_first means inspect before retrying side-effectful work.
-- workspace.exec can have unknown outcome after timeout.
-- a checkpoint that only partially became durable must not be treated as a complete success.
-- create/deploy recovery should use normal VibeEasy resource/operation discovery; do not teach the model to manufacture opaque retry tokens as ordinary workflow.
+apps.list
+apps.search
+apps.inspect
+apps.create
+apps.rename
+apps.archive
 ```
 
-Task 37 researches and finalizes the public idempotency/retry mechanics after the full beta surface exists. Do not imply a specific transport identity is safe for deduplication unless current protocol research proves it.
-
-### Production
-
-Once Task 32 exists, instructions must explain the deploy handoff without embedding provider implementation details or asking the model for Git/SHA/D1 identities that deployment can derive.
-
-## 2. Rewrite tool descriptions as an operating interface
-
-Review every MCP tool description, especially:
+Each description should be short and answer only relevant local questions:
 
 ```text
-apps.*
+when to call
+what it does
+essential retry/consequence semantic if non-obvious
+```
+
+Examples of required semantics:
+
+```text
+apps.list/search → accessible authenticated projects, no workspace identity
+apps.search → use when user names/refers to existing project
+apps.create → creates/converges a new named project; provider/idempotency mechanics are internal
+apps.archive → logical lifecycle action, not synchronous provider purge
+```
+
+Do not repeat “search before create” in every description if server instructions already cover it; reference it only where local ambiguity warrants it.
+
+### Validation
+
+Contract manifest + focused AX project-discovery/create scenarios.
+
+### STOP-AND-FIX gate
+
+If AX failures come from an input/result shape rather than wording, fix/reopen the schema problem instead of adding verbose prose.
+
+---
+
+## Milestone 3 — rewrite Workspace/edit descriptions through the typed registry
+
+### Deliverable
+
+Review every existing:
+
+```text
 workspace.*
-future browser.*
-future code.*
-future production.*
 ```
 
-Each description should answer the useful agent questions:
+including Task 39 `workspace.edit`.
+
+Required distinctions:
 
 ```text
-when should I call this?
-what does it guarantee?
-what should I not infer?
-can I retry it?
-does it wake compute?
-does it make state durable?
+workspace.ensure
+→ converges workspace/live preview; don't call after every edit
+
+workspace.read
+→ bounded observational source read
+
+workspace.edit
+→ focused exact-context edit; conflict means re-read, never fuzzy guess
+
+workspace.write
+→ complete desired-file replacement; live, not durable by itself
+
+workspace.exec
+→ arbitrary command; timeout can mean unknown outcome, inspect first
+
+workspace.logs/processes
+→ bounded observation; do not wake compute if implemented that way
+
+workspace.checkpoint
+→ current implemented durable source boundary at this stage
 ```
 
-Avoid verbose provider-centric prose.
+Do not teach Task 36 DB snapshot semantics until Task 36 actually lands.
 
-Examples of semantics to make explicit:
+### Validation
 
-- `apps.list`/`apps.search` operate within authenticated accessible projects and do not require workspace identity;
-- `apps.create` expresses project-creation intent without making the model understand provider provisioning or internal durable idempotency state;
-- `workspace.ensure` returns the user-facing live preview and need not be repeated after every edit;
-- `workspace.write` changes the live checkout immediately but does not make it durable;
-- after Task 36, local preview DB writes also remain uncheckpointed until `workspace.checkpoint` succeeds;
-- `workspace.checkpoint` makes the supported development checkpoint durable and must not claim complete success if source/DB durability is incomplete;
-- `workspace.logs` is bounded/observational and does not wake compute;
-- `workspace.exec` is not exactly once;
-- `apps.search` should be used before creating when the user references an existing project.
+Run Task 39 edit/retry AX scenarios and normalized tool contract tests.
 
-Do not compensate for a bad schema with a long tool description explaining how to find/pass internal IDs. Fix the schema/service contract instead.
+### STOP-AND-FIX gate
 
-## 3. Structured results should reinforce the model
+Descriptions/annotations/effect/retry metadata must agree. A contradiction is a contract bug, not a wording issue.
 
-Do not rely only on prose instructions.
+---
 
-Review successful MCP `structuredContent` so important state is explicit and compact.
+## Milestone 4 — review structured results for operating cues
 
-For example `workspace.ensure` should make it trivial to understand:
+### Deliverable
+
+Inspect actual successful outputs and ensure the next agent decision is obvious without prose-heavy interpretation.
+
+Examples:
 
 ```text
-workspace is ready
-preview URL
-hot reload/live development expectation when appropriate
+apps list/search → compact project summaries
+workspace.ensure → ready state + preview_url + high-signal runtime state
+workspace.edit → path/replacement count/change state
+workspace.exec → exit/truncated/execution_outcome
+checkpoint → high-level durability result implemented today
 ```
 
-List/search results should be compact enough for project selection. Richer detail belongs in inspect/status tools.
+Do not add provider/internal fields simply to explain behavior.
 
-After Task 36, checkpoint results should expose enough high-level durability state to distinguish a complete recoverable checkpoint from a failed/incomplete one without leaking storage-provider identities.
+If an important state can only be communicated by a vague text summary, add the smallest canonical structured field in the owning protocol result.
 
-Do not expose:
+### Gate
 
-```text
-workspace_id merely as relational ownership
-provider process IDs
-Sandbox identities
-R2 keys
-D1 IDs
-GitHub repository/branch/raw SHA
-Workflow/provider operation IDs
-```
+Task 40 output schema/provider-leak checks remain green.
 
-unless an explicit public product need exists.
+---
 
-Where existing results are already sufficient, leave them alone.
+## Milestone 5 — review scopes + human consent wording
 
-## 4. Keep security/correctness server-side
+### Deliverable
 
-MCP instructions are guidance, not enforcement.
+Compare `agentScopes` to the tools that actually exist now.
 
-Do not move any of these into prompt-only policy:
-
-```text
-authorization
-OAuth scope enforcement
-path validation
-provider credential isolation
-idempotency/retry safety
-workspace serialization
-preview access control
-quota enforcement
-archive/delete safety
-checkpoint source/DB coherence
-ownership/default-workspace resolution
-```
-
-The server remains correct when a model ignores the instructions.
-
-## 5. Scopes
-
-Review `agentScopes` against the actual beta tool surface.
-
-Add only scopes that represent meaningful capability boundaries. Do not create one scope per tool.
-
-Likely beta groupings remain around:
+Keep coarse meaningful capability groups, currently around:
 
 ```text
 apps:read
@@ -206,109 +426,164 @@ apps:write
 workspace:read
 workspace:write
 workspace:exec
-deployments:read if needed
-deployments:write
 ```
 
-Browser/code-inspection permissions should reuse coherent existing workspace read/write boundaries unless a real security distinction justifies another scope.
+Do not create one scope per tool.
 
-Update consent copy so a human sees understandable permission categories rather than tool names/provider internals.
+If future deployment tools do not exist yet, do not expand instructions around them here merely because a scope is reserved.
 
-The agent never supplies these scopes as tool inputs; they are derived from the OAuth grant.
+Review `/consent` human copy so scope labels are understandable capability categories, not provider/tool internals.
 
-## 6. Compatibility/interoperability tests
+### Gate
 
-Add an MCP protocol-level test using a real client implementation or protocol test harness that performs:
+Scope tests remain fail-closed and instructions never ask the agent to provide scopes as tool inputs.
+
+---
+
+## Milestone 6 — modern MCP protocol-level operating-contract test
+
+### Deliverable
+
+Using the official MCP client with the supported modern profile:
 
 ```text
-initialize
-→ observe server instructions/capabilities
-→ tools/list
-→ inspect expected descriptions/schemas
-→ call representative tools through MCP transport
+connect / discover
+→ client.getInstructions()
+→ client.listTools()
+→ inspect canonical schemas/descriptions
+→ call representative Apps + Workspace tools
 ```
 
-The test must not import `AppsService`/`HeadlessIdeService` and present that as MCP acceptance.
+Do not import application services and present that as MCP acceptance.
 
-At this stage, assert basic agent-first shape where the relevant tools already exist:
+Do not write a test around a legacy `initialize` handshake unless Task 38 later changes the supported protocol profile.
+
+Assertions should be semantic, not exact giant prose snapshots:
 
 ```text
-no user_id inputs
-no required workspace_id for ordinary personal-project calls
-no provider/source IDs in ordinary schemas/results
-app_id remains explicit for app-specific operations
+instructions present and below budget
+critical cross-tool rules present
+no provider/workspace/internal identity coaching
+app-specific tools keep app_id
+create/list/search have natural shapes
+output schemas/effect/retry metadata still valid
 ```
 
-Task 37 performs the final comprehensive schema/context regression after Tasks 27–34/36 add the rest of the beta surface.
+### STOP-AND-FIX gate
 
-Retain Task 12 as the real-cloud proof of OAuth + MCP execution. Task 35 provides the final named Claude/Gemini/ChatGPT web interoperability proof.
+The protocol test must prove the same guidance the deployed server exposes, not a separately constructed test server.
 
-## 7. Context-size discipline
+---
 
-Set a practical instruction-size target and test against accidental bloat.
+## Milestone 7 — AX comparison and context-budget check
 
-Do not paste the entire architecture into MCP initialization context.
+### Deliverable
 
-The instructions should describe product workflow. Detailed schemas remain attached to tools; provider internals remain server-side.
+Run the same Task 39 baseline scenarios from Milestone 0 and compare:
 
-Avoid spending context explaining parameters that should not exist. Task 37 later measures the combined initialize/instructions/tools surface and adds the final regression guard.
+```text
+task success
+wrong project/create choices
+invalid calls
+unnecessary calls
+retry mistakes
+context/tool metadata size
+```
 
-## Tests
+Use evidence to shorten/clarify instructions. Do not optimize to one provider with client-specific text.
 
-Prove at least:
+### Selection rule
 
-- initialize exposes the intended standard instructions;
-- tools/list is sufficient to discover project/workspace operations;
-- descriptions encode the important retry/durability/live-preview distinctions;
-- instructions do not tell agents to discover/cache workspace/provider/source identity;
-- ordinary project discovery is described in authenticated-user terms;
-- schemas available at this stage do not require auth-derived identity fields;
-- after Task 36, checkpoint guidance explicitly covers recoverable local DB state and the fact that preview rows are not copied into production;
-- instructions tell the agent to search before duplicating an existing project;
-- MCP scopes still fail closed and remain server-derived;
-- no provider IDs/secrets appear in instructions/tool results;
-- protocol-level tests use the public MCP handler.
+Keep guidance that materially improves cross-model/client workflow correctness. Remove prose that adds context without changing behavior.
 
-## Documentation impact
+### STOP-AND-FIX gate
 
-Update `docs/architecture.md` to establish the durable invariant that cross-tool agent guidance is part of the public MCP contract and that VibeEasy does not depend on a private owned-agent prompt.
+If instructions make one common tool choice worse across target models, revise before completion.
 
-Task 37 later adds the broader durable public-API invariant: derivable auth/platform context stays server-side, resource selection remains explicit, and agent context/error rate are first-class interface concerns.
+---
 
-Do not duplicate the full instruction text into docs; the executable server configuration is authoritative.
+## Milestone 8 — docs + future Task 36 handoff
 
-## Verification
+Update `docs/architecture.md` to state that standard MCP server instructions are part of the public operating contract and no private owned-agent prompt is required.
 
-Run focused MCP tests, then:
+Do not copy the full instruction string into docs; executable server configuration is authoritative.
+
+Add an explicit Task 36 implementation handoff: when Task 36 makes source + local DB checkpoint durability true, it must update the same instruction/tool-definition source and associated AX/protocol tests.
+
+---
+
+# Verification ladder
+
+Run in order:
 
 ```bash
+# normalized agent-contract/tool tests
+# focused MCP protocol tests
+# Task 39 deterministic AX scenarios
 corepack pnpm --filter @vibeeasy/platform test:unit
 corepack pnpm --filter @vibeeasy/platform test:integration
 corepack pnpm check
 ```
 
-And rerun Task 12's configured real-cloud MCP acceptance after material MCP protocol changes.
+Rerun configured Task 12 real-cloud MCP acceptance after material MCP server metadata/description changes if the environment is available; unavailable is not a pass.
 
-## Acceptance criteria
+---
 
-- server-level instructions are exposed through the standard MCP mechanism supported by the pinned SDK;
-- an agent can discover the intended project → workspace → edit → inspect → checkpoint workflow without hidden VibeEasy client knowledge;
-- instructions/tool descriptions never require the agent to reason about workspace/provider/source identity that the platform can derive;
-- app-specific operations retain explicit stable `app_id` selection rather than hidden current-project state;
-- tool descriptions accurately state live-preview/durability/retry semantics;
-- tool schemas/results available at this stage follow the agent-first shape and do not rely on explanatory prose to justify internal plumbing;
-- after Task 36, checkpoint semantics cover both supported source and local development DB recovery without provider-detail leakage;
-- instructions remain compact;
-- security/business/idempotency enforcement remains server-side;
-- MCP OAuth/scopes remain fail-closed;
-- real-cloud acceptance still works.
+# Acceptance criteria
 
-## Non-goals
+- VibeEasy uses standard `McpServer` instructions rather than a private prompt mechanism;
+- instructions are discoverable through the supported modern MCP client path;
+- instructions contain cross-tool workflow knowledge and do not duplicate schemas/tool-local detail;
+- natural project discovery/recovery is understandable without workspace/provider IDs;
+- project-specific operations retain explicit `app_id` selection;
+- editing/exec/checkpoint/live-preview semantics are accurately described;
+- current Task-26 checkpoint wording claims only implemented source durability, not future Task-36 DB durability;
+- tool descriptions are concise and agree with Task-40 effect/retry metadata;
+- structured results reinforce the workflow without provider/internal leakage;
+- scope/consent model stays coherent/fail-closed;
+- protocol tests use the real MCP handler + official client, not direct services;
+- AX scenarios improve or maintain cross-model workflow success without material context bloat;
+- security/idempotency/business correctness remains deterministic server-side;
+- no client/vendor-specific prompt fork is introduced;
+- `corepack pnpm check` is green.
 
-- No VibeEasy AI agent.
-- No client-specific prompts for ChatGPT/Claude/Gemini/Cursor.
-- No hidden mutable current-project session state.
-- No model routing/inference.
-- No Skills marketplace in this task.
-- No protocol fork or custom MCP extension solely for VibeEasy.
-- No final cross-surface idempotency redesign here; Task 37 owns the comprehensive beta audit after the full surface exists.
+# Stop condition
+
+Stop when the standard instructions/descriptions/results are validated through the actual MCP handler, AX comparison is recorded, context remains within the agreed baseline budget, docs match implementation, and no future Browser/Code/Deployment/Task-36 behavior is falsely documented as present.
+
+Do not continue into Task 27 automatically.
+
+# Non-goals
+
+- No VibeEasy-owned agent/model/chat.
+- No client-specific prompt forks.
+- No hidden current project.
+- No Skills marketplace.
+- No custom MCP extension solely for guidance.
+- No final cross-surface idempotency audit (Task 37).
+- No Task-36 DB durability claim before Task 36 exists.
+
+# Completion report
+
+Report:
+
+```text
+Implemented:
+- server instructions
+- tool-description/result changes
+Research:
+- installed MCP instructions mechanism
+- modern discovery/client behavior
+Baseline vs after:
+- instruction/discovery size
+- AX scenario results
+Tests:
+- protocol
+- unit/integration
+- pnpm check
+Cloud evidence:
+- Task 12 rerun pass/fail/unavailable
+Docs impact:
+Deviations from task:
+Follow-ups intentionally not done:
+```
