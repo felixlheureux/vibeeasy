@@ -1,20 +1,30 @@
 import { spawnSync } from "node:child_process";
+import { DOPPLER_PROJECT } from "../config/load-node.js";
 
 const args = process.argv.slice(2);
 
-// If not in Doppler test config and env not loaded, inject via Doppler
-if (process.env.DOPPLER_CONFIG !== "test" && !process.env.VIBEEASY_CLOUD_TEST_PLATFORM_URL) {
+// If not running inside Doppler test config, wrap with doppler run
+if (process.env.DOPPLER_CONFIG !== "test") {
   const result = spawnSync(
     "doppler",
-    ["run", "-p", "platform", "-c", "test", "--", "corepack", "pnpm", "test:cloud:run", ...args],
+    [
+      "run",
+      "-p",
+      DOPPLER_PROJECT,
+      "-c",
+      "test",
+      "--",
+      "corepack",
+      "pnpm",
+      "test:cloud:run",
+      ...args,
+    ],
     { stdio: "inherit" },
   );
   process.exit(result.status ?? 1);
 }
 
-const result = spawnSync(
-  "corepack",
-  ["pnpm", "test:cloud:run", ...args],
-  { stdio: "inherit" },
-);
+const result = spawnSync("corepack", ["pnpm", "test:cloud:run", ...args], {
+  stdio: "inherit",
+});
 process.exit(result.status ?? 1);

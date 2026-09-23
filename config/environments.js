@@ -1,0 +1,85 @@
+// @ts-check
+
+const COMMON_GITHUB = {
+  githubOrganization: "vibeeasy",
+  githubStarterTemplate: "vibeeasy/starter",
+  githubAppId: "1158586",
+  githubInstallationId: "62372421",
+};
+
+const COMMON_INFRA = {
+  cloudflareAccountId: "62d47eb3ba7509bb22cb21b0fc26685f",
+  neonRegionId: "aws-us-east-1",
+};
+
+/** @type {Record<import("./environments.d.ts").EnvironmentName, import("./environments.d.ts").EnvironmentConfig>} */
+export const ENVIRONMENTS = {
+  local: {
+    environment: "local",
+    authUrl: "http://localhost:8788",
+    platformUrl: "http://localhost:8787",
+    sandboxHostname: "sandbox.vibeeasy.dev",
+    sandboxSleepAfter: "2m",
+    ...COMMON_GITHUB,
+    ...COMMON_INFRA,
+    appsDomain: "apps.localhost",
+  },
+  development: {
+    environment: "development",
+    authUrl: "https://auth-dev.vibeeasy.workers.dev",
+    platformUrl: "https://api-dev.vibeeasy.workers.dev",
+    sandboxHostname: "sandbox-dev.vibeeasy.workers.dev",
+    sandboxSleepAfter: "2m",
+    ...COMMON_GITHUB,
+    ...COMMON_INFRA,
+    appsDomain: "apps.vibeeasy.dev",
+  },
+  production: {
+    environment: "production",
+    authUrl: "https://auth.vibeeasy.com",
+    platformUrl: "https://api.vibeeasy.com",
+    sandboxHostname: "sandbox.vibeeasy.com",
+    sandboxSleepAfter: "2m",
+    ...COMMON_GITHUB,
+    ...COMMON_INFRA,
+    appsDomain: "apps.vibeeasy.com",
+  },
+  test: {
+    environment: "test",
+    authUrl: "https://auth-dev.vibeeasy.workers.dev",
+    platformUrl: "https://api-dev.vibeeasy.workers.dev",
+    sandboxHostname: "sandbox-dev.vibeeasy.workers.dev",
+    sandboxSleepAfter: "2m",
+    ...COMMON_GITHUB,
+    ...COMMON_INFRA,
+    appsDomain: "apps.vibeeasy.dev",
+  },
+};
+
+/**
+ * @param {string} name
+ * @returns {import("./environments.d.ts").EnvironmentConfig}
+ */
+export function getEnvironmentConfig(name) {
+  const normalized = /** @type {import("./environments.d.ts").EnvironmentName} */ (
+    name?.trim().toLowerCase() || "development"
+  );
+  const config = ENVIRONMENTS[normalized];
+  if (!config) {
+    const valid = Object.keys(ENVIRONMENTS).join(", ");
+    throw new Error(`Unknown environment "${name}". Expected one of: ${valid}`);
+  }
+  return config;
+}
+
+/**
+ * @param {import("./environments.d.ts").EnvironmentConfig} config
+ * @returns {import("./environments.d.ts").DerivedEnvironmentCoordinates}
+ */
+export function getDerivedCoordinates(config) {
+  return {
+    mcpResourceUrl: new URL("/mcp", config.platformUrl).toString(),
+    authIssuerUrl: new URL("/api/auth", config.authUrl).toString(),
+    authJwksUrl: new URL("/api/auth/jwks", config.authUrl).toString(),
+  };
+}

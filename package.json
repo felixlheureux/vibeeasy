@@ -12,10 +12,12 @@
     "test:cloud": "node scripts/cloud-test.mjs",
     "test:cloud:run": "tsx tests/cloud/preflight.ts && vitest run --config vitest.cloud.config.ts",
     "test:starter": "vitest run --config vitest.starter.config.ts",
-    "check": "corepack pnpm typecheck && corepack pnpm test && corepack pnpm lint && corepack pnpm docs:check",
+    "check": "corepack pnpm typecheck && corepack pnpm test && corepack pnpm lint && corepack pnpm docs:check && corepack pnpm config:scan",
     "lint": "biome check .",
     "format": "biome format --write .",
     "docs:check": "node scripts/check-docs.mjs",
+    "config:doctor": "tsx config/doctor.ts",
+    "config:scan": "tsx config/scan.ts",
     "db:generate": "corepack pnpm --filter @vibeeasy/db generate",
     "db:migrate": "corepack pnpm --filter @vibeeasy/db migrate",
     "auth:generate": "corepack pnpm --filter @vibeeasy/auth exec auth generate --config ./auth-schema.config.ts --adapter drizzle --dialect postgresql --output ../../packages/db/src/schema/auth.ts --yes && biome check --write packages/db/src/schema/auth.ts",
@@ -27,8 +29,8 @@
     "infra:plan": "node scripts/infra.mjs plan",
     "infra:apply": "node scripts/infra.mjs apply",
     "infra:output": "node scripts/infra.mjs output",
-    "platform:deploy:dev": "node scripts/deploy-platform.mjs development",
-    "platform:deploy:prd": "node scripts/deploy-platform.mjs production"
+    "deploy:development": "node scripts/deploy-platform.mjs development",
+    "deploy:production": "node scripts/deploy-platform.mjs production"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.2.4",

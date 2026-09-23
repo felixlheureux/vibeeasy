@@ -111,14 +111,13 @@ Completed:
 - [`22-separate-deployment-domain.md`](22-separate-deployment-domain.md)
 - [`23-wrangler-generated-worker-types.md`](23-wrangler-generated-worker-types.md)
 - [`46-separate-auth-worker.md`](46-separate-auth-worker.md)
+- [`43-centralized-secrets-and-configuration.md`](43-centralized-secrets-and-configuration.md)
 
 ## P0 — Finish the current cloud-development foundation
 
 Complete these before starting the new closed-beta product queue, in this order:
 
-1. [`46-separate-auth-worker.md`](46-separate-auth-worker.md) — split Better Auth/OAuth authorization-server ownership into a dedicated Cloudflare Worker, keep platform as the MCP/REST control/resource server, preserve REST identity semantics, and prove auth-origin OAuth → platform-origin MCP against the real Cloudflare boundary.
-2. [`43-centralized-secrets-and-configuration.md`](43-centralized-secrets-and-configuration.md) — simplify configuration after the service split: one checked config contract, safe committed environment config, Doppler only for actual secrets/sensitive operator credentials, derived values kept derived, strict auth/platform/infra/test projection allowlists, no broad `process.env` forwarding, and a small operator command surface.
-3. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md) — prove the OAuth/MCP → real Sandbox → live HMR → checkpoint → destructive recovery development loop against deployed infrastructure using the Task 46 service topology and Task 43 configuration boundary.
+1. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md) — prove the OAuth/MCP → real Sandbox → live HMR → checkpoint → destructive recovery development loop against deployed infrastructure using the Task 46 service topology and Task 43 configuration boundary.
 
 Task 46 lands first because it defines the permanent service ownership. Task 43 follows immediately so the new topology gets one coherent configuration model instead of accumulating another generation of ad-hoc env/secrets plumbing. Task 12 then validates both together against real cloud. Task 12 intentionally remains a **development-loop** acceptance for the current source-only checkpoint behavior; Task 36 later extends checkpoint durability to supported local DB state.
 

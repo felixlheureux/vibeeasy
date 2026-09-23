@@ -797,28 +797,28 @@ how deployed?    → one repository wrapper
 
 # Acceptance criteria
 
-- [ ] one checked contract is the canonical inventory of external configuration;
-- [ ] every current config/env/secret value has one source, owner, projection path, and destination;
-- [ ] actual secret values live in Doppler or the CI bootstrap store only where appropriate;
-- [ ] safe environment-specific coordinates/config are committed once instead of copied through secret stores/test envs;
-- [ ] derived values are derived and are not stored as aliases;
-- [ ] auth and platform runtime projections are separate and least-privilege;
-- [ ] `BETTER_AUTH_SECRET` reaches auth only;
-- [ ] GitHub private key and Sandbox secret reach platform only;
-- [ ] Cloudflare/Neon operator credentials never reach Worker runtimes;
-- [ ] deployed Workers use Hyperdrive/provider bindings without copied deployed DB URLs where not required;
-- [ ] local direct DB credentials reach only tooling/local binding paths that need them;
-- [ ] cloud tests reuse canonical public environment coordinates and receive only test-owned sensitive credentials;
-- [ ] protected wrappers no longer blindly forward `...process.env`;
-- [ ] raw `process.env` / Worker `Env` access is constrained to documented composition boundaries;
-- [ ] Doppler project/config naming is defined once;
-- [ ] docs/template/Wrangler/scripts cannot silently drift into separate config inventories;
-- [ ] normal local development, deploy, infra, and cloud-test workflows require no secret copy/paste, plaintext secret dotenv, PEM file, secret tfvars, or manual export chain;
-- [ ] normal deployment does not require a separate manual secret-sync command;
-- [ ] unnecessary `dev_ops` / `prd_ops` configs are removed unless they enforce a real access boundary;
-- [ ] deterministic tests do not require live Doppler;
-- [ ] focused validation and `corepack pnpm check` are green;
-- [ ] Task 12 can consume the final configuration boundary without adding another source of truth.
+- [x] one checked contract is the canonical inventory of external configuration;
+- [x] every current config/env/secret value has one source, owner, projection path, and destination;
+- [x] actual secret values live in Doppler or the CI bootstrap store only where appropriate;
+- [x] safe environment-specific coordinates/config are committed once instead of copied through secret stores/test envs;
+- [x] derived values are derived and are not stored as aliases;
+- [x] auth and platform runtime projections are separate and least-privilege;
+- [x] `BETTER_AUTH_SECRET` reaches auth only;
+- [x] GitHub private key and Sandbox secret reach platform only;
+- [x] Cloudflare/Neon operator credentials never reach Worker runtimes;
+- [x] deployed Workers use Hyperdrive/provider bindings without copied deployed DB URLs where not required;
+- [x] local direct DB credentials reach only tooling/local binding paths that need them;
+- [x] cloud tests reuse canonical public environment coordinates and receive only test-owned sensitive credentials;
+- [x] protected wrappers no longer blindly forward `...process.env`;
+- [x] raw `process.env` / Worker `Env` access is constrained to documented composition boundaries;
+- [x] Doppler project/config naming is defined once;
+- [x] docs/template/Wrangler/scripts cannot silently drift into separate config inventories;
+- [x] normal local development, deploy, infra, and cloud-test workflows require no secret copy/paste, plaintext secret dotenv, PEM file, secret tfvars, or manual export chain;
+- [x] normal deployment does not require a separate manual secret-sync command;
+- [x] unnecessary `dev_ops` / `prd_ops` configs are removed unless they enforce a real access boundary;
+- [x] deterministic tests do not require live Doppler;
+- [x] focused validation and `corepack pnpm check` are green;
+- [x] Task 12 can consume the final configuration boundary without adding another source of truth.
 
 ---
 

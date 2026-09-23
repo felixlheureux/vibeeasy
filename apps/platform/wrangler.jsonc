@@ -12,12 +12,7 @@
     }
   ],
   "secrets": {
-    "required": [
-      "GITHUB_APP_ID",
-      "GITHUB_APP_INSTALLATION_ID",
-      "GITHUB_APP_PRIVATE_KEY_PKCS8",
-      "SANDBOX_ACCESS_SECRET"
-    ]
+    "required": ["GITHUB_APP_PRIVATE_KEY_PKCS8", "SANDBOX_ACCESS_SECRET"]
   },
   "vars": {
     "BETTER_AUTH_URL": "http://localhost:8788",
@@ -26,6 +21,8 @@
     "AUTH_JWKS_URL": "http://localhost:8788/api/auth/jwks",
     "GITHUB_ORGANIZATION": "vibeeasy",
     "GITHUB_STARTER_TEMPLATE": "vibeeasy/starter",
+    "GITHUB_APP_ID": "1158586",
+    "GITHUB_APP_INSTALLATION_ID": "62372421",
     "SANDBOX_SLEEP_AFTER": "2m",
     "SANDBOX_HOSTNAME": "sandbox.vibeeasy.dev"
   },
