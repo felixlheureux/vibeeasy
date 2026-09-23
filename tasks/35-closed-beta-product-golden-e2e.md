@@ -4,9 +4,9 @@
 
 ## Goal
 
-Create the real-cloud acceptance suite that proves the complete VibeEasy closed-beta product works through its public interfaces from project discovery through production deployment and later recovery.
+Create the real-cloud acceptance suite that proves the complete VibeEasy closed-beta product works through its public interfaces from project discovery through development-state recovery, production deployment, and later cross-client continuation.
 
-Task 12 proves the **core cloud development loop**. This task proves the **closed-beta product loop** after Tasks 24–34 exist.
+Task 12 proves the **current core cloud development loop**. This task proves the **final closed-beta product loop** after Tasks 24–34 and Task 36 exist.
 
 Do not duplicate lower-level tests unnecessarily. This suite should exercise the important cross-domain journey and failure invariants through the same interfaces an external agent/user actually uses.
 
@@ -22,8 +22,10 @@ standards-compliant remote MCP client
 → real PostgreSQL/Hyperdrive
 → real GitHub
 → real Cloudflare Sandbox
+→ local D1-compatible preview state
+→ internal durable dev-state object storage
 → real Browser Run
-→ real D1
+→ production deploy provisions real D1
 → real Workers for Platforms
 → apps/dispatch
 ```
@@ -67,7 +69,7 @@ provider fixture identities only in protected CI artifacts/logs as appropriate
 pass/fail per major stage
 ```
 
-Do not put secrets in artifacts.
+Do not put secrets or DB snapshot contents in artifacts.
 
 ## 1. Fresh admitted-user setup
 
@@ -114,7 +116,7 @@ browser observation
 production deployment/status
 ```
 
-Do not assert every word of descriptions. Assert critical semantic hints/instructions that prevent major misuse, such as search-before-create, checkpoint durability, and unknown exec outcome.
+Do not assert every word of descriptions. Assert critical semantic hints/instructions that prevent major misuse, including search-before-create, checkpoint durability for source + supported local DB state, preview data not becoming production data, and unknown exec outcome.
 
 ## 3. Natural project discovery
 
@@ -184,33 +186,55 @@ agent-facing result remains bounded/redacted
 
 Fix through normal workspace operations and verify the persistent browser session returns to a clean state.
 
-## 7. D1-backed app behavior
+## 7. Local D1-backed preview with zero real D1
 
-Modify/build the fixture so it exercises the standard D1 path with a simple application feature, for example a small customer/item record.
+Modify/build the fixture so it exercises the standard `DB` binding through Task 36 local D1 behavior with a simple application feature, for example a customer/item record.
 
 Generate/commit a migration using the canonical app convention.
 
-Checkpoint the stable state.
-
-Do not directly provision D1 from the test client; production deployment must own it.
-
-## 8. Checkpoint/destructive development recovery
-
-Preserve Task 12's source invariant:
+Before production deployment, prove through provider-side evidence:
 
 ```text
-checkpoint stable baseline
-→ make a visible uncheckpointed edit
-→ confirm browser sees edit
+preview uses env.DB successfully
+migration applies locally
+create/read local row A succeeds
+NO real Cloudflare app D1 resource exists
+```
+
+The test client must not provision D1 directly. Ordinary development and checkpointing must not call Task 31's production D1 provider path.
+
+## 8. Checkpointed source + development DB destructive recovery
+
+Prove the final Task 36 durability invariant, not just source recovery.
+
+Fixture sequence:
+
+```text
+stable source + migration
+→ create local DB row A
+→ workspace.checkpoint succeeds
+→ verify checkpoint reports complete supported durability
+→ make visible uncheckpointed source edit
+→ create local DB row B without checkpoint
+→ confirm preview sees source edit + row B
 → physically destroy development compute through trusted test/provider mechanism
 → workspace.ensure through MCP
-→ uncheckpointed edit is gone
-→ checkpoint baseline restored
+→ checkpointed source baseline is restored
+→ row A exists
+→ row B does not
+→ uncheckpointed visible source edit is gone
 ```
+
+Also verify:
+
+- restoration used the DB snapshot associated with the exact durable source revision;
+- no provider object key/snapshot SQL appears in public results/logs;
+- an intentionally corrupt/missing expected snapshot fixture fails safely rather than silently restoring an empty DB;
+- after successful recovery, ordinary editing can continue.
 
 The trusted destruction helper remains outside public product API.
 
-## 9. Production deployment
+## 9. Production deployment provisions first real D1
 
 Through public MCP:
 
@@ -223,21 +247,33 @@ production.deploy(app)
 
 Provider-side/test assertions verify:
 
+- before deploy, no real app D1 existed;
 - `vibeeasy/dev` was advanced/merged into production-intended source correctly;
 - exact source SHA recorded in PostgreSQL/provider evidence;
 - build used clean deployment compute;
-- D1 exists and migration applied;
+- Task 31 created/ensured the first real production D1;
+- exact-source migration applied to production D1;
+- development DB snapshot was NOT imported;
 - Worker uploaded to configured dispatch namespace with DB binding/static assets;
 - staged health verification happened before activation;
 - public dispatch hostname serves the new app.
 
 Product assertions verify only public concepts; provider checks stay in trusted test helpers.
 
-## 10. Production data persistence
+## 10. Development vs production data separation
 
-Use the public production URL to create/read a record through the app's API/UI.
+Immediately after first deploy, verify the production schema exists but development fixture rows are absent unless the app's committed migrations themselves intentionally insert them.
 
-Verify that data survives normal requests and remains present through a later failed code deployment.
+For the standard fixture:
+
+```text
+development row A exists in recovered preview
+production does not contain row A
+```
+
+Then use the public production URL to create/read production row P.
+
+Verify production row P survives normal requests and remains present through a later failed code deployment.
 
 Do not inspect D1 by bypassing application behavior unless an additional provider assertion is needed to diagnose the fixture.
 
@@ -253,14 +289,15 @@ Verify:
 new deployment reaches failed state with safe error
 apps.active_deployment_id remains previous success
 production dispatch URL still serves previous healthy app
-previously created D1 data is still present
+production row P is still present
+preview development data remains independent
 ```
 
 Do not use a destructive database migration as the failure fixture.
 
 ## 12. New-session project recovery
 
-Close browser session and destroy physical development compute.
+Close browser session and destroy physical development compute again.
 
 Establish a fresh MCP client/session context where practical.
 
@@ -279,9 +316,9 @@ apps.search
 → browser.open/inspect
 ```
 
-Verify the recovered development workspace matches the latest durable checkpoint and can continue editing.
+Verify the recovered development workspace matches the latest completed durable checkpoint, including supported local DB state, and can continue editing.
 
-This is the key proof that project identity/source/workspace are logical durable concepts rather than tied to one container/client session.
+This is the key proof that project identity/source/development-state/workspace are logical durable concepts rather than tied to one container/client session.
 
 ## 13. Control-panel smoke
 
@@ -293,13 +330,13 @@ Using a real browser against the deployed control panel:
 - open the same live preview;
 - inspect deployment history showing one successful and one failed later deployment;
 - verify production link works;
-- verify no provider IDs/internal source details are shown.
+- verify no provider IDs/internal source/snapshot details are shown.
 
 Do not reproduce the entire agent editing loop through the human UI.
 
 ## 14. Quota/cleanup smoke
 
-Exercise at least one safe quota boundary and one cleanup path without destabilizing the main fixture.
+Exercise at least one safe quota boundary and cleanup path without destabilizing the main fixture.
 
 Examples:
 
@@ -307,9 +344,12 @@ Examples:
 attempt extra browser session over configured fixture limit
 → canonical expected quota error
 
-create disposable browser/build fixture
-→ maintenance cleanup
-→ provider resource gone/local state converged
+attempt an intentionally bounded/oversize dev snapshot fixture
+→ canonical snapshot limit error
+
+create disposable superseded/orphan snapshot fixture
+→ maintenance cleanup/reconciliation
+→ provider object/local metadata converge safely
 ```
 
 Task 34 provider-specific destructive tests remain the detailed cleanup proof.
@@ -321,8 +361,9 @@ The beta suite must emit enough safe information to distinguish:
 ```text
 MCP/OAuth contract failure
 platform application failure
+preview/local DB failure
+checkpoint snapshot/export/import failure
 provider/configuration failure
-fixture assumption failure
 production app failure
 ```
 
@@ -338,7 +379,7 @@ app public ID
 
 when available.
 
-Do not dump auth tokens, provider payloads, source files, browser cookies, or customer DB content.
+Do not dump auth tokens, provider payloads, source files, browser cookies, local/production DB contents, or snapshot SQL.
 
 Task 16/17 will then prove external observability can trace these identifiers.
 
@@ -356,7 +397,7 @@ ChatGPT / OpenAI web
 
 Use accounts/plans/regions where each vendor currently exposes the required custom remote-MCP functionality. Vendor rollout restrictions are external limitations; they must be recorded accurately, not worked around by introducing a second VibeEasy backend or permanent API-key path.
 
-For each named host, prove as much of the same core workflow as the host permits, with the beta release requiring an eligible environment that supports the complete write-capable path:
+For each named host, prove the core workflow:
 
 ```text
 add/connect https://api.vibeeasy.dev/mcp
@@ -365,7 +406,7 @@ server instructions/tool discovery
 list/search existing projects
 create/open project
 ensure live preview
-make a source change
+make a source/API/DB change
 run/inspect development work
 checkpoint
 trigger/read deployment
@@ -395,21 +436,26 @@ A standards-compatible transport/auth correction is acceptable when it benefits 
 
 Use at least two of the named web hosts against the **same admitted VibeEasy user** and existing fixture app.
 
-Prove that project identity is VibeEasy-owned rather than client-session-owned:
+Prove that project and checkpoint identity are VibeEasy-owned rather than client-session-owned:
 
 ```text
 Host A
-→ create/edit/checkpoint project
+→ create/edit app
+→ create local preview DB row C
+→ checkpoint
+
+physically recreate workspace if practical
 
 Host B
 → OAuth as same VibeEasy human
 → apps.search existing project
 → workspace.ensure
-→ inspect the durable checkpoint
+→ inspect durable checkpoint
+→ verify row C is available in preview
 → continue editing
 ```
 
-Do not require the user to transfer a workspace ID, GitHub repository, API key, or client-specific project identifier between hosts.
+Do not require the user to transfer a workspace ID, GitHub repository, API key, snapshot identifier, or client-specific project identifier between hosts.
 
 This is the strongest practical proof that the product is a shared cloud development platform rather than an integration tied to one LLM vendor.
 
@@ -449,21 +495,23 @@ Plus the real Claude-web, Gemini-web, and ChatGPT/OpenAI-web interoperability ch
 
 ## Acceptance criteria
 
-- full project → live development → observe/debug → checkpoint → production → recovery path passes against real providers;
+- full project → live development → source+local-DB checkpoint → destructive recovery → observe/debug → production → recovery path passes against real providers;
 - public machine path is remote-MCP-first, standards-compliant, and does not require a local VibeEasy companion;
 - OAuth is the canonical delegated client authorization path; no permanent account-wide agent API key is required;
-- normal project workflow never requires workspace/GitHub/Cloudflare IDs;
+- normal project workflow never requires workspace/GitHub/Cloudflare/snapshot IDs;
 - per-app preview HMR works in one persistent browser session;
-- code intelligence works against the real workspace;
-- browser observation detects/fixes an intentional defect;
-- production deploy includes real D1 migration/binding and real dispatch routing;
-- broken later deployment preserves previous live production and data;
-- project can be reopened in a fresh client/compute session from durable source;
-- control panel sees the same logical project/preview/production state;
+- preview uses canonical `DB` through local D1 behavior and provisions zero real app D1 resources;
+- checkpointed local DB rows recover after physical Sandbox destruction while uncheckpointed rows disappear;
+- corrupt/missing expected DB snapshot fails safely instead of silently resetting;
+- production deploy provisions the first real D1 and applies exact-source migrations;
+- development preview rows are not copied into production implicitly;
+- broken later deployment preserves previous live production and production data;
+- project can be reopened in a fresh client/compute session from durable source + supported development DB state;
+- control panel sees the same logical project/preview/production state without provider details;
 - Claude web completes the core path against the same public MCP endpoint;
 - Gemini web completes the core path against the same public MCP endpoint using an eligible account/region;
 - ChatGPT/OpenAI web completes the core path against the same public MCP endpoint using an eligible account/plan;
-- at least two named web hosts prove cross-host continuity on the same VibeEasy project;
+- at least two named web hosts prove cross-host continuity on the same VibeEasy project and checkpointed preview DB state;
 - vendor tests do not introduce vendor-specific production business logic;
 - suite never reports skipped provider/vendor work as success.
 
@@ -475,5 +523,6 @@ Plus the real Claude-web, Gemini-web, and ChatGPT/OpenAI-web interoperability ch
 - No managed email/payments/auth capability test.
 - No attempt to test every tool permutation end-to-end.
 - No VibeEasy-owned agent.
+- No automatic preview-data-to-production-data copy.
 - No requirement that every vendor expose the feature to every subscription tier or geography; use eligible test environments and record external rollout constraints.
 - No requirement to publish VibeEasy in every vendor marketplace/directory before closed beta when a custom/developer remote-MCP connection path exists.
