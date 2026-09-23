@@ -12,14 +12,19 @@ For every task:
 2. Read the [`documentation contract`](../docs/README.md).
 3. Read the selected task file completely.
 4. Inspect the current implementation and tests before editing; tasks describe desired outcomes, not permission to overwrite newer correct work.
-5. Identify documentation impact using the ownership map in `docs/README.md`.
-6. Run the narrow tests listed in the task first.
-7. Run `corepack pnpm check` before considering the task complete unless the task explicitly says otherwise.
-8. Report exactly what passed, failed, or was skipped.
-9. Report `Docs impact: ...` explicitly.
-10. Do not weaken tests or replace real production paths with mocks merely to make the task pass.
+5. Identify every material external dependency/protocol/provider touched by the task. If any are involved, follow [`../docs/external-dependency-research.md`](../docs/external-dependency-research.md) **before coding**: inspect pinned versions/config, research current official documentation, check relevant changelogs/migration notes, inspect authoritative source/types when needed, and reconcile any differences with the task's product invariant. Do not implement fast-moving external behavior from model memory alone.
+6. Write down the concise implementation-relevant research conclusions before changing code when the task materially depends on external behavior.
+7. Identify documentation impact using the ownership map in `docs/README.md`.
+8. Run the narrow tests listed in the task first.
+9. Run `corepack pnpm check` before considering the task complete unless the task explicitly says otherwise.
+10. Report exactly what passed, failed, or was skipped.
+11. For tasks that triggered external research, report a concise `Research: ...` summary including what authoritative sources/capabilities were checked and whether task assumptions changed.
+12. Report `Docs impact: ...` explicitly.
+13. Do not weaken tests or replace real production paths with mocks merely to make the task pass.
 
-If a task contradicts current `AGENTS.md`, active docs, or code that has clearly moved forward, stop treating the task text as authoritative. Reconcile the intended outcome instead of reintroducing old architecture.
+Research is particularly mandatory for Cloudflare, MCP, Better Auth/OAuth, GitHub APIs, Wrangler/Vite/Miniflare, Neon/Hyperdrive, OpenTofu/provider behavior, and OpenAI/Claude/Gemini interoperability, as well as security-sensitive networking/auth/persistence/deployment work.
+
+If a task contradicts current `AGENTS.md`, active docs, code, or verified current upstream behavior, stop treating the implementation wording as authoritative. Preserve the intended product invariant, reconcile it with the current supported mechanism, update the necessary tests/docs, and report the discrepancy instead of reintroducing stale architecture or unsupported APIs.
 
 ## Completed foundation
 
