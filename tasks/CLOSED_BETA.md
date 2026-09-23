@@ -130,6 +130,57 @@ An OAuth client registration must never grant project access by itself. OAuth sc
 
 Do not introduce a permanent account-wide VibeEasy API key as the beta's normal agent authentication path.
 
+### 4A. Agent-first public contracts minimize caller context and error surface
+
+VibeEasy is **agent-first**, so public contracts must be optimized for low reasoning cost, low context cost, and low avoidable error rate rather than mirroring internal relational/provider structure.
+
+The authenticated session/OAuth grant supplies identity and authorization context. Ordinary tools must not require the model to provide or remember values that VibeEasy can safely derive, including:
+
+```text
+user_id
+personal/default workspace_id
+workspace membership
+OAuth scopes
+GitHub repository/install identity
+Cloudflare account/namespace identity
+Sandbox/container identity
+D1/R2/Worker/provider identity
+internal source branch/SHA when deployment/source ownership can derive it
+```
+
+Conversely, explicit resource selection remains explicit when genuine ambiguity exists. After an agent selects a project, `app_id` is the stable public handle for project-specific operations.
+
+Do **not** store a mutable `current_app_id` in Better Auth/OAuth/MCP session state. The same user may work on different projects concurrently from Claude, Gemini, ChatGPT, the control panel, or other clients.
+
+The intended rule is:
+
+```text
+WHO may act?      ← authenticated session/OAuth grant
+WHAT resource?    ← explicit public resource ID when selection is genuinely required
+WHAT user wants?  ← explicit tool arguments
+provider/plumbing ← VibeEasy resolves internally
+```
+
+Normal MCP mutations must also avoid forcing the model to invent and preserve opaque idempotency UUIDs/random strings merely to keep VibeEasy correct. Durable retry safety remains mandatory, especially for provider-backed create/deploy operations, but VibeEasy should own the machinery or expose recovery through product-level operation/resource identities. Naturally convergent operations must not require meaningless idempotency ceremony.
+
+`workspace.exec` remains an intentional exception: arbitrary commands can have unknown outcome after timeout, so the truthful recovery rule is inspect-before-retry rather than fake exactly-once behavior.
+
+Agent context is a product budget. Prefer:
+
+```text
+small schemas
+safe defaults
+compact list/search summaries
+inspect-on-demand detail
+bounded results/cursors
+structured recovery hints
+one stable public ID per selected resource
+```
+
+over redundant IDs, provider metadata, repetitive prose, required optional knobs, or giant nested results.
+
+Task 37 performs a final schema/result/idempotency/context audit after the rest of the beta tool surface exists and adds regression tests so these properties remain durable.
+
 ### 5. Live development is the default
 
 The ordinary development loop is:
@@ -247,7 +298,7 @@ cursors
 structured errors
 ```
 
-over giant source files, full browser DOM dumps, unbounded logs, provider payloads, or database snapshot contents.
+over giant source files, full browser DOM dumps, unbounded logs, provider payloads, relational ownership IDs, or database snapshot contents.
 
 ### 11. Durable source and disposable compute
 
@@ -347,11 +398,14 @@ Then execute the closed-beta product queue:
 10. `32-production-deployment-workflow.md`
 11. `33-control-panel-mvp.md`
 12. `34-maintenance-and-reconciliation.md`
-13. `16-sentry-and-otel-export.md`
-14. `35-closed-beta-product-golden-e2e.md`
-15. `17-pre-beta-observability-validation.md`
+13. `37-agent-first-api-ergonomics.md`
+14. `16-sentry-and-otel-export.md`
+15. `35-closed-beta-product-golden-e2e.md`
+16. `17-pre-beta-observability-validation.md`
 
 Task 36 intentionally precedes Task 31 so the development-vs-production DB boundary is proven before production resource provisioning is implemented.
+
+Task 37 intentionally runs after the feature tasks so it audits the **actual complete beta machine surface**, while Tasks 25/26 and every intervening task must already follow the agent-first invariant rather than waiting for cleanup.
 
 Tasks 16 and 17 remain the existing observability release gates. They are intentionally late so the final product flows exist before vendor instrumentation and integrated failure validation are completed.
 
@@ -363,10 +417,10 @@ The closed-beta product acceptance must prove approximately this path against re
 fresh invited user
 → authenticate to VibeEasy
 → authorize a standards-compliant remote MCP client through OAuth
-→ inspect MCP instructions + tools
-→ list projects without a workspace ID
-→ create an app
-→ ensure development workspace
+→ inspect compact MCP instructions + tools
+→ list projects with no workspace/user/provider context supplied
+→ create an app by expressing user intent, without caller-generated opaque idempotency ceremony
+→ ensure development workspace using the selected app_id
 → open live preview
 → use DB through local preview binding without provisioning real D1
 → create development row A
@@ -379,7 +433,7 @@ fresh invited user
 → destroy physical Sandbox
 → rehydrate latest checkpoint
 → checkpointed source + row A return; uncheckpointed changes do not
-→ deploy production
+→ deploy production using app_id, not Git/SHA/provider identities
 → first real app D1 is provisioned
 → exact-source migrations applied
 → verify production starts independently from preview data
@@ -390,6 +444,8 @@ fresh invited user
 → search for the existing project by name
 → rehydrate/continue from durable checkpoint
 ```
+
+The final acceptance must also exercise at least one lost-response/retry case for a durable provider-backed mutation and prove VibeEasy recovers without creating duplicate resources or requiring the model to reconstruct an opaque internal idempotency token.
 
 ## Named web-client interoperability gate
 
@@ -457,6 +513,6 @@ Custom/developer connector paths are sufficient for the closed beta when they ex
 
 ## Release decision
 
-The beta is ready when Tasks 12, 24–36, 16, and 17 that are listed in the required sequence are complete with their real-provider gates, the named Claude/Gemini/ChatGPT web interoperability checks pass using eligible environments, and the final product journey works without Félix having to explain VibeEasy's internal architecture to the model or manually repair the ordinary path.
+The beta is ready when every task in the required sequence above—including Task 37's final agent-first schema/idempotency/context audit—is complete with its real-provider/client gates, the named Claude/Gemini/ChatGPT web interoperability checks pass using eligible environments, and the final product journey works without Félix having to explain VibeEasy's internal architecture, workspace/provider identities, or retry plumbing to the model or manually repair the ordinary path.
 
 The goal of the first cohort is then to discover where real humans and arbitrary agents still get confused or fail—not to continue expanding the architecture before they use it.
