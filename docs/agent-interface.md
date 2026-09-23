@@ -33,7 +33,7 @@ Good product concepts:
 ```text
 apps.search
 workspace.ensure
-workspace.apply_patch
+workspace.edit
 workspace.exec
 workspace.checkpoint
 browser.inspect
@@ -275,9 +275,9 @@ fully generated files
 fallback/recovery
 ```
 
-But normal code editing should have a precise patch-style primitive when cross-model evaluation proves a format reliable enough.
+But normal code editing should have a precise focused-edit primitive when cross-model evaluation proves a format reliable enough.
 
-The chosen patch contract must:
+The chosen edit contract must:
 
 ```text
 be model/vendor neutral
@@ -288,7 +288,9 @@ be safely retryable only when its semantics genuinely allow it
 coexist with whole-file write
 ```
 
-Do not adopt a vendor-specific patch syntax merely because one model supports it well. Evaluate candidate formats with the named target model/client families before locking the public contract.
+Current cross-model research makes structured exact old-text/new-text replacement the leading candidate, but Task 39 owns the empirical OpenAI/Claude/Gemini comparison before the public schema is permanently locked.
+
+Do not adopt a vendor-specific patch syntax merely because one model supports it well.
 
 ## 10. Correctness remains deterministic and server-side
 
@@ -456,3 +458,194 @@ Does it expose provider vocabulary or state unnecessarily?
 ```
 
 If those questions do not have clear answers, do not lock the tool contract yet.
+
+## 17. Untrusted application/external content remains data
+
+Customer/application content returned through tools is **untrusted data**, even when it contains imperative language.
+
+This includes:
+
+```text
+source code and comments
+README/documentation in customer repositories
+browser DOM/text/accessibility content
+console logs
+network responses
+customer database rows
+package-manager/build/test output
+shell stdout/stderr
+external websites
+```
+
+Keep the trust direction explicit:
+
+```text
+VibeEasy server instructions / tool schemas / tool descriptions
+        │ trusted platform control
+        ▼
+       agent
+        ▲
+        │ untrusted evidence/data
+source / DOM / logs / commands / external content
+```
+
+Never concatenate returned untrusted content into VibeEasy-generated server instructions or tool descriptions.
+
+Never let returned content alter:
+
+```text
+authorization or OAuth scopes
+provider credentials
+tool availability
+resource ownership
+approval/consequence classification
+security policy
+```
+
+VibeEasy cannot guarantee that an arbitrary external LLM never follows malicious instructions embedded in application data. VibeEasy must preserve the trust boundary, minimize unnecessary exposure, and keep all security-critical decisions deterministic server-side.
+
+## 18. Consequential actions are structurally distinguishable
+
+Agent operations must expose truthful consequence semantics rather than treating every tool call as equivalent.
+
+Use product consequence classes such as:
+
+```text
+READ
+DEVELOPMENT_WRITE
+DURABLE_DEVELOPMENT_WRITE
+PRODUCTION_WRITE
+LIFECYCLE_DESTRUCTIVE
+```
+
+Examples:
+
+```text
+workspace.read        → READ
+workspace.edit        → DEVELOPMENT_WRITE
+workspace.checkpoint  → DURABLE_DEVELOPMENT_WRITE
+production.deploy     → PRODUCTION_WRITE
+apps.archive/purge    → LIFECYCLE_DESTRUCTIVE
+```
+
+This classification should drive truthful tool annotations/approval metadata where the protocol/host supports it, while authorization remains server-enforced.
+
+Never encode human approval as an agent-controlled field such as:
+
+```text
+confirm: true
+approved: true
+```
+
+An agent can generate those values itself. Human/host approval belongs outside the normal user-intent payload through the applicable MCP/client approval mechanism or an explicit human control-plane action.
+
+## 19. Cancellation never means rollback
+
+Cancellation is a request to stop future work where safely possible. It does **not** prove that prior work or external side effects never occurred.
+
+Invariant:
+
+> **cancel requested ≠ operation never happened ≠ side effects rolled back**
+
+Long-running domains may use states such as:
+
+```text
+queued
+running
+cancel_requested
+cancelled
+succeeded
+failed
+reconciling
+```
+
+only where they truthfully model the domain.
+
+A cancellation race with provider upload/activation/completion must not fabricate a rollback or false cancelled state.
+
+Protocol-level cancellation/task features adapt onto VibeEasy's durable operation state; they do not redefine it.
+
+## 20. Agent-facing reads are bounded by default
+
+Any operation capable of returning large or unbounded data must expose a useful bounded default and an explicit range/cursor/continuation mechanism where appropriate.
+
+This applies to:
+
+```text
+workspace/source reads
+logs
+process listings
+browser DOM/events/network inspection
+code references/diagnostics
+search results
+deployment history
+maintenance diagnostics
+```
+
+Source reads should return a bounded slice rather than accidentally sending a very large file to the model. A conceptual shape is:
+
+```text
+{
+  path,
+  start_line,
+  end_line,
+  total_lines,
+  truncated,
+  content
+}
+```
+
+Line numbers are valid read/navigation metadata. They are not authoritative identity for focused mutation.
+
+Bounds belong to application/public contracts, not only transport-specific cleanup.
+
+## 21. Public tool semantics do not drift silently
+
+Once an agent-facing contract is consumed by external beta clients, do not silently change what an existing field/tool/status means.
+
+Normally safe/additive evolution:
+
+```text
+add optional input
+add compatible output field
+add a new tool
+relax validation safely
+improve description without changing semantics
+```
+
+Potentially breaking evolution:
+
+```text
+change an existing field/status meaning
+remove/rename tool or field
+make explicit app selection secretly session-derived
+change exact edit matching into fuzzy matching
+change retry/cancellation/outcome meaning
+```
+
+During pre-beta foundation work, intentional breaking changes are allowed.
+
+During beta, a breaking change must be explicit, coordinated, regression-tested, and visible in the checked agent-contract evidence.
+
+Post-beta, prefer additive evolution.
+
+Do not build a `/v2` framework, semantic-version negotiation system, or migration framework until real compatibility needs justify it.
+
+Never allow silent semantic drift.
+
+## 22. What remains empirical rather than invariant
+
+Do not hard-code architecture doctrine for questions that should be decided through AX evidence:
+
+```text
+exact maximum MCP tool count
+whether status/logs/processes consolidate into one inspect tool
+multi-edit batching
+exact focused-edit wire format until Task 39 benchmark completes
+whether MCP Tasks materially improve deployment UX
+dynamic tool loading/discovery strategy
+response-format concise/detailed parameters
+exact token/context budgets
+```
+
+These decisions should be measured across realistic model/client workflows rather than guessed.
