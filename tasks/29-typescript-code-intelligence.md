@@ -31,6 +31,8 @@ code.diagnostics         → compiler/LSP diagnostics
 code.outline             → file structure without reading the whole file
 ```
 
+Follow the bounded-result, provider-leak, consequence/retry, and untrusted-content rules in `docs/agent-interface.md` and `docs/code-architecture.md`.
+
 ## 1. IDE-domain ownership
 
 Code intelligence belongs to the Headless IDE domain.
@@ -38,6 +40,8 @@ Code intelligence belongs to the Headless IDE domain.
 Add a narrow semantic runtime interface owned by the IDE domain. The initial provider/runtime implementation may run a language-server process inside the same development Sandbox, but MCP/REST must not know LSP protocol/provider details.
 
 Do not create a separate network service just because LSP is conceptually distinct.
+
+Task 40's provider-leak and import-boundary rules apply: language-server/process/provider details normalize inside the IDE application domain before public adapters see results.
 
 ## 2. TypeScript-only beta support
 
@@ -90,6 +94,8 @@ Do not return source bodies by default.
 
 The purpose is to let an agent locate relevant regions before reading them.
 
+Use an explicit bounded result shape with `truncated`/continuation metadata when symbol count exceeds the default.
+
 ## 5. `code.definition`
 
 Input should identify a file position/symbol using a precise, stable form.
@@ -101,9 +107,11 @@ path
 start/end line/column
 ```
 
-Do not inject the target source content unless explicitly requested through the normal file-read surface.
+Do not inject the target source content unless explicitly requested through the normal bounded file-read surface.
 
 Handle zero/multiple definitions explicitly without fabricating one answer.
+
+If multiple definitions are returned, bound the set and expose continuation/total metadata where appropriate.
 
 ## 6. `code.references`
 
@@ -121,6 +129,8 @@ truncated
 Do not include giant source excerpts.
 
 Do not silently fall back to text grep and call it semantic references.
+
+Reuse Task 40's canonical bounded/pagination conventions where semantically appropriate.
 
 ## 7. `code.diagnostics`
 
@@ -154,7 +164,7 @@ code
 message
 ```
 
-Bound message lengths and result counts.
+Bound message lengths and result counts at the application/public contract, not merely inside the MCP adapter.
 
 Do not claim the LSP result replaces the application's authoritative full checks; agents may still run `pnpm typecheck`, tests, or builds.
 
@@ -183,7 +193,9 @@ code.diagnostics: use changed scope after edits; full workspace at milestones
 
 Use existing workspace read authorization. Do not invent separate auth state in the language server.
 
-## 10. Output/security bounds
+Declare Task 40 tool effect/retry metadata structurally. All four operations are observation/read operations and should advertise annotations consistently with that fact.
+
+## 10. Output/security/trust bounds
 
 Semantic tools operate on untrusted customer code.
 
@@ -201,26 +213,35 @@ Never expose absolute provider/container filesystem paths; normalize to workspac
 
 Do not send customer source/diagnostics to platform Sentry as arbitrary context.
 
+Treat symbol names, comments, diagnostic messages, source-derived strings, and language-server text as untrusted result data. They must never be concatenated into VibeEasy tool descriptions/server instructions or alter authorization/tool availability/security policy.
+
 ## 11. Tests
 
 Focused deterministic fixtures should prove:
 
 - outline returns correct symbol ranges without source bodies;
+- outline is bounded and reports truncation/continuation intentionally;
 - definition distinguishes imported/aliased symbols correctly;
 - references excludes unrelated textual matches;
 - references paginate/bound output;
 - diagnostics normalize TypeScript errors correctly;
+- diagnostics result counts/messages are bounded at the application/public contract;
 - changed-file diagnostics exclude unrelated existing errors according to the defined contract;
 - path traversal/outside-workspace locations are rejected/normalized;
 - semantic runtime recovers after simulated process loss/restart;
 - writes followed by diagnostics do not return an acknowledged older file version;
-- MCP tools enforce app authorization.
+- source-derived imperative strings remain result data only and cannot affect tool/control metadata;
+- MCP tools enforce app authorization and truthful READ effect annotations.
 
 Runtime/provider acceptance in a real Sandbox should prove the actual language server can start against the canonical starter and survive normal edits.
 
 ## Documentation impact
 
 Update `docs/architecture.md` for code-intelligence ownership/lifecycle and the "augment Linux, do not replace Linux" agent contract.
+
+Update `docs/agent-interface.md` only if implementation changes a durable bounded/trust/tool-design principle.
+
+Update `docs/code-architecture.md` only if implementation changes provider/result-boundary enforcement.
 
 Update `docs/local-development.md` and Docker/image documentation if the Sandbox image gains language-server tooling.
 
@@ -241,7 +262,8 @@ Run a configured real-Sandbox semantic smoke against the starter before completi
 ## Acceptance criteria
 
 - TypeScript outline/definition/references/diagnostics work through MCP;
-- results are semantic, bounded, workspace-relative, and context-efficient;
+- results are semantic, bounded at the application/public contract, workspace-relative, and context-efficient;
+- source-derived semantic/diagnostic content remains untrusted data rather than control metadata;
 - a warm server/process is reused within a physical workspace lifecycle;
 - language-server state is disposable and reconstructable;
 - shell remains the recommended general-purpose coding surface;
