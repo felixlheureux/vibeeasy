@@ -14,7 +14,8 @@ Before changing code:
 4. Read the relevant active domain document below.
 5. **If the change adds or alters MCP/REST agent-facing tools, schemas, results, retry semantics, editing primitives, or tool discovery, read [`agent-interface.md`](agent-interface.md) before editing.**
 6. **If the change alters application-service boundaries, public/internal types, provider adapters, dependency direction, IDs, result/error shaping, or module structure, read [`code-architecture.md`](code-architecture.md) before editing.**
-7. Inspect the current implementation and tests before editing.
+7. **If the change adds, moves, renames, configures, or materially changes tests, fixtures, mocks, test secrets/configuration, browser/provider acceptance, or test commands, read [`testing.md`](testing.md) before editing.**
+8. Inspect the current implementation and tests before editing.
 
 Do **not** start by reading migration logs or design discussions. They are context, not current truth.
 
@@ -26,6 +27,7 @@ Do **not** start by reading migration logs or design discussions. They are conte
 | [`architecture.md`](architecture.md) | Runtime boundaries, transport/domain adapters, source model, Sandbox/production model, public architecture contracts |
 | [`agent-interface.md`](agent-interface.md) | Agent-first public interface architecture: tool intent, derivable context, canonical schemas, progressive disclosure, retry semantics, context/tool budgets, editing principles, trust/consequence/cancellation/compatibility rules, and Agent Experience evaluation |
 | [`code-architecture.md`](code-architecture.md) | Code-structure enforcement: public/internal separation, principal ownership, narrow capabilities, provider-leak firewall, typed IDs, tool metadata, bounded results, trust boundaries, architecture tests, and contract evolution guardrails |
+| [`testing.md`](testing.md) | Test tiers, placement/naming, runners/libraries, fixture isolation, mocks/network policy, secrets/configuration, cloud/provider/browser conventions, CI and flake policy |
 | [`external-dependency-research.md`](external-dependency-research.md) | Required current-upstream research workflow for changing provider/protocol/framework-dependent behavior |
 | [`local-development.md`](local-development.md) | Developer setup, local commands, local Worker/database configuration |
 | [`platform-infrastructure.md`](platform-infrastructure.md) | OpenTofu vs runtime API ownership, long-lived platform infrastructure |
@@ -67,8 +69,9 @@ Use this table during every change. It does **not** mean every edit requires a d
 | `apps/dispatch/**` | `architecture.md`; `platform-infrastructure.md` when namespace/domain/binding requirements change; `code-architecture.md` for dependency-direction enforcement |
 | `packages/db/src/schema/**`, `packages/db/migrations/**` | `architecture.md` only when durable ownership or a platform invariant changes; migrations themselves remain schema truth |
 | `templates/starter/**` | **Always re-check `app-standard.md`** when dependencies, directory shape, runtime bindings, scripts, or supported app conventions change |
+| `apps/**/tests/**`, root `tests/**`, `*.test.ts`, `vitest*.config.ts`, Playwright/Testcontainers/MSW test infrastructure | **Always re-check `testing.md`** when tier, placement, naming, fixtures, network/secrets, runner/config, browser/provider behavior, or test commands change; `local-development.md` when developer commands/setup change |
 | `infra/**` | `platform-infrastructure.md`; `local-development.md` if developer setup/validation changes |
-| root/package scripts, Docker/local tooling, CI commands | `local-development.md` when the documented developer workflow changes; `code-architecture.md` when architecture/contract checks are added or changed |
+| root/package scripts, Docker/local tooling, CI commands | `local-development.md` when the documented developer workflow changes; `testing.md` when test commands/tier selection/CI test behavior changes; `code-architecture.md` when architecture/contract checks are added or changed |
 | any security/trust-boundary change | `architecture.md` + `code-architecture.md` + the relevant operational doc |
 | any material agent-facing contract change | `agent-interface.md` + relevant architecture/task docs; run/extend AX evaluations when the implemented behavior changes tool choice, arguments, results, retry behavior, trust/consequence classification, or editing semantics |
 | any public/internal/provider boundary change | `code-architecture.md` + `architecture.md` when implemented runtime/domain behavior changes |
@@ -84,7 +87,7 @@ Docs impact: none
 or:
 
 ```text
-Docs impact: architecture.md + agent-interface.md + code-architecture.md + local-development.md
+Docs impact: architecture.md + agent-interface.md + code-architecture.md + testing.md + local-development.md
 ```
 
 A docs update belongs in the **same commit/change** as the behavior that invalidates it. Do not leave "update docs later" as cleanup.
@@ -92,13 +95,13 @@ A docs update belongs in the **same commit/change** as the behavior that invalid
 At completion, report one of:
 
 ```text
-Docs impact: updated docs/architecture.md because preview routing changed.
+Docs impact: updated docs/testing.md because the integration test tier/config changed.
 ```
 
 or:
 
 ```text
-Docs impact: none — internal refactor only; no public contract, architecture, setup, infrastructure ownership, agent-interface invariant, code-architecture invariant, or starter convention changed.
+Docs impact: none — internal refactor only; no public contract, architecture, setup, infrastructure ownership, agent-interface invariant, code-architecture invariant, testing invariant, or starter convention changed.
 ```
 
 If you cannot explain why docs are unaffected, re-check the ownership table.
@@ -117,6 +120,7 @@ required configuration
 failure/recovery semantics
 agent-interface design rules that prevent drift
 code-structure rules that make important invariants mechanically enforceable
+testing tiers and boundaries that prevent false confidence or accidental real-provider access
 ```
 
 Avoid copying volatile implementation details that code already expresses better, such as every function name, every table column, or phase-by-phase progress.
@@ -127,4 +131,4 @@ Temporal information belongs in the task queue or CI results, not in architectur
 
 `corepack pnpm docs:check` validates the active documentation set and local Markdown links. `corepack pnpm check` includes this check.
 
-Automation can catch broken references and stale active links to historical docs. It cannot determine whether a semantic code change should have updated architecture documentation; that remains part of the engineering contract and completion report above.
+Automation can catch broken references and stale active links to historical docs. It cannot determine whether a semantic code change should have updated architecture or testing documentation; that remains part of the engineering contract and completion report above.
