@@ -10,6 +10,56 @@ export function createRunId(): string {
   return `cloud-${randomUUID().slice(0, 8)}`;
 }
 
+export interface CloudResourceOwnership {
+  browser: { close(): Promise<void> };
+  client?: { close(): Promise<void> };
+  cloudflare: { cleanup(appId?: string): Promise<void> };
+  github?: { delete(): Promise<void> };
+  postgres: {
+    cleanup(input: {
+      appId?: string;
+      workspaceId?: string;
+      userEmail?: string;
+    }): Promise<void>;
+    close(): Promise<void>;
+  };
+  appId?: string;
+  workspaceId?: string;
+  userEmail?: string;
+}
+
+export async function cleanupCloudResources(
+  resources: CloudResourceOwnership,
+  primary?: unknown,
+): Promise<void> {
+  const errors: unknown[] = [];
+  const attempt = async (action: () => Promise<void>) => {
+    try {
+      await action();
+    } catch (error) {
+      errors.push(error);
+    }
+  };
+  await attempt(() => resources.browser.close());
+  await attempt(() => resources.client?.close() ?? Promise.resolve());
+  await attempt(() => resources.cloudflare.cleanup(resources.appId));
+  await attempt(() => resources.github?.delete() ?? Promise.resolve());
+  await attempt(() =>
+    resources.postgres.cleanup({
+      appId: resources.appId,
+      workspaceId: resources.workspaceId,
+      userEmail: resources.userEmail,
+    }),
+  );
+  await attempt(() => resources.postgres.close());
+  if (errors.length > 0) {
+    throw new AggregateError(
+      primary === undefined ? errors : [primary, ...errors],
+      `CLEANUP: ${errors.length} cleanup action(s) failed`,
+    );
+  }
+}
+
 /** Owns the concrete resources in dependency-safe cleanup order. */
 export class CloudAcceptanceWorld {
   readonly browser = new PreviewBrowser();
@@ -46,33 +96,6 @@ export class CloudAcceptanceWorld {
   async dispose(primary?: unknown): Promise<void> {
     if (this.disposed) return;
     this.disposed = true;
-    const errors: unknown[] = [];
-    const attempt = async (action: () => Promise<void>) => {
-      try {
-        await action();
-      } catch (error) {
-        errors.push(error);
-      }
-    };
-
-    await attempt(() => this.browser.close());
-    await attempt(() => this.client?.close() ?? Promise.resolve());
-    await attempt(() => this.cloudflare.cleanup(this.appId));
-    await attempt(() => this.github?.delete() ?? Promise.resolve());
-    await attempt(() =>
-      this.postgres.cleanup({
-        appId: this.appId,
-        workspaceId: this.workspaceId,
-        userEmail: this.userEmail,
-      }),
-    );
-    await attempt(() => this.postgres.close());
-
-    if (errors.length > 0) {
-      throw new AggregateError(
-        primary === undefined ? errors : [primary, ...errors],
-        `CLEANUP: ${errors.length} cleanup action(s) failed`,
-      );
-    }
+    await cleanupCloudResources(this, primary);
   }
 }
