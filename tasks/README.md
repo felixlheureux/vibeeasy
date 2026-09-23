@@ -113,17 +113,21 @@ Completed:
 - [`46-separate-auth-worker.md`](46-separate-auth-worker.md)
 - [`43-centralized-secrets-and-configuration.md`](43-centralized-secrets-and-configuration.md)
 
-## P0 — Finish the current cloud-development foundation
+## P0 — Finish and harden the current cloud-development foundation
 
-Complete these before starting the new closed-beta product queue, in this order:
+The first real-cloud Task-12 implementation now exists and has exposed several lifecycle/auth/runtime patterns that must be hardened before they are copied into the rest of the beta architecture.
 
-1. [`12-real-cloud-golden-e2e.md`](12-real-cloud-golden-e2e.md) — prove the OAuth/MCP → real Sandbox → live HMR → checkpoint → destructive recovery development loop against deployed infrastructure using the Task 46 service topology and Task 43 configuration boundary.
+Complete next:
 
-Task 46 lands first because it defines the permanent service ownership. Task 43 follows immediately so the new topology gets one coherent configuration model instead of accumulating another generation of ad-hoc env/secrets plumbing. Task 12 then validates both together against real cloud. Task 12 intentionally remains a **development-loop** acceptance for the current source-only checkpoint behavior; Task 36 later extends checkpoint durability to supported local DB state.
+1. [`47-cloud-e2e-runtime-hardening.md`](47-cloud-e2e-runtime-hardening.md) — preserve the Task-12 real-cloud product evidence while replacing E2E-driven lifecycle/auth/runtime scaffolding: make Sandbox destruction a real internal platform capability instead of a dynamically deployed public destructor Worker, simplify golden-path OAuth through the official MCP client flow, introduce a real REST session-verifier boundary, normalize typed Cloudflare errors/recovery, measure actual workspace startup phases, add a cheap warm path, and make fixture cleanup/resource ownership deterministic.
+
+Task 47 must re-run the complete configured Task-12 cloud acceptance on the hardened architecture. That passing run is the evidence that the current Task-12 implementation has been successfully preserved while its accidental complexity is removed.
+
+Task 12 intentionally remains the definition of the **development-loop** acceptance for source-only checkpoint behavior; Task 36 later extends checkpoint durability to supported local DB state.
 
 ## P0 — Normalize the testing foundation
 
-Immediately after the first real-cloud development acceptance is proven, clean up the repository testing architecture before additional browser/code/deployment/D1 suites multiply:
+Immediately after Task 47 hardens the runtime/auth/lifecycle seams revealed by the first real-cloud acceptance, clean up the repository testing architecture before additional browser/code/deployment/D1 suites multiply:
 
 1. [`41-testing-architecture-and-conventions.md`](41-testing-architecture-and-conventions.md) — classify every existing test, normalize unit/integration/runtime/cloud placement and filename conventions, preserve real PostgreSQL Testcontainers fidelity, clarify Cloudflare Vitest vs whole-Worker `createTestHarness()` ownership, normalize secrets/network/fixture boundaries, finish the `tests/` plural cloud layout, and add lightweight convention regression checks.
 
@@ -184,7 +188,7 @@ Do not invite the cohort until all of the following are true:
 ```text
 Task 46 auth/platform Worker separation is complete and its real-cloud auth-origin OAuth → platform-origin MCP smoke passes
 Task 43 configuration/secrets simplification is complete; auth/platform/infra/test projections are least-privilege and normal workflows have one coherent config boundary
-Task 12 passes against real cloud using the Task 46 topology and Task 43 configuration boundary
+Task 47 cloud E2E/runtime hardening is complete and the full Task-12 real-cloud acceptance passes on the hardened lifecycle/auth/runtime path
 Task 41 testing architecture cleanup is complete and deterministic local test boundaries are enforced
 Tasks 38, 40, and 39 early agent/code-architecture foundation are complete
 Tasks 24–34 plus Tasks 36–37 are complete
