@@ -1,489 +1,281 @@
 # Task 38 — Agent Interface Foundation Hardening
 
-**Priority: P0 — early architecture hardening before beta surface expansion**
+**Priority:** P0
 
 ## Goal
 
 Harden the existing VibeEasy MCP/REST agent-facing boundary before browser, code intelligence, deployment, and additional beta tools make the surface materially larger.
-
-This task is a **small public-contract foundation pass**, not a broad internal architecture refactor. Task 40 owns the deeper structural changes immediately afterward.
 
 When complete:
 
 ```text
 shared public schemas have one semantic source of truth
 structured MCP tools advertise/validate output schemas
-MCP results no longer duplicate entire JSON payloads into text by default
+MCP results do not duplicate full JSON into text by default
 existing large agent-facing reads are bounded
-the deployed MCP transport matches the current Better Auth/MCP authorization profile intentionally
+the deployed MCP transport matches the current Better Auth/MCP profile intentionally
+platform protected-resource metadata/token validation remains consistent with the separate auth Worker from Task 46
 tool/schema/context shape is inspectable in deterministic tests
 ```
 
-## Why now
+This is a public-contract foundation pass, not a broad internal refactor. Task 40 owns deeper structural enforcement afterward.
 
-The current MCP surface already contains the exact forms of drift we want to stop before adding more tools:
+## Why now / dependency
 
-- Apps and IDE MCP adapters define their own Zod schemas inline.
-- REST has separate validation/result construction.
-- `McpToolRunner` JSON-stringifies every successful value into `content` and also returns it as `structuredContent`.
-- `workspace.read` returns an entire UTF-8 file by default.
-- Current tools have input schemas but no canonical output schemas.
-- The repo deliberately uses Better Auth's MCP 2026-07-28 + CIMD profile and `legacy: "reject"`; this transport/auth posture must be verified rather than changed merely because the underlying MCP SDK can also serve legacy traffic.
+Task 46 must already be complete. Task 38 must harden the **platform resource-server surface** without pulling Better Auth authorization-server ownership back into `apps/platform`.
 
----
+Current risks include schema drift, duplicated MCP result content, unbounded reads, and stale assumptions that auth configuration lives beside platform MCP code.
 
-# Required context
+## Required context
 
-Read before editing:
-
-- `docs/agent-interface.md`
-- `docs/code-architecture.md`
-- `docs/testing.md`
-- `docs/task-authoring.md`
-- `docs/external-dependency-research.md`
-- `AGENTS.md`
-
-Inspect current code before applying any path/example literally.
-
----
-
-# Current implementation / starting map
-
-## Inspect first
+Read:
 
 ```text
-apps/platform/src/mcp/runner.ts
-apps/platform/src/mcp/server.ts
-apps/platform/src/auth/options.ts
-apps/platform/src/apps/mcp.ts
-apps/platform/src/apps/http.ts
-apps/platform/src/apps/service.ts
-apps/platform/src/ide/mcp.ts
-apps/platform/src/ide/http.ts
-apps/platform/src/ide/service.ts
-apps/platform/src/ide/runtime.ts
-packages/protocol/src/**
-apps/platform/tests/mcp-tools.test.ts
-apps/platform/package.json
-pnpm-lock.yaml
+- AGENTS.md
+- docs/agent-interface.md
+- docs/code-architecture.md
+- docs/testing.md
+- docs/external-dependency-research.md
+- tasks/46-separate-auth-worker.md + completion report
+- current post-Task-46 auth/platform MCP implementation
 ```
 
-## Current concrete problems
+## Current implementation / starting map
 
-### MCP result duplication
-
-`apps/platform/src/mcp/runner.ts` currently turns every success into:
+Inspect the post-Task-46 tree, expected around:
 
 ```text
-content: JSON.stringify(value)
-structuredContent: value
+- apps/platform/src/mcp/runner.ts
+- apps/platform/src/mcp/server.ts
+- apps/platform/src/apps/mcp.ts
+- apps/platform/src/apps/http.ts
+- apps/platform/src/apps/service.ts
+- apps/platform/src/ide/mcp.ts
+- apps/platform/src/ide/http.ts
+- apps/platform/src/ide/service.ts
+- packages/protocol/src/**
+- platform MCP/tool tests
+- apps/auth/** only when verifying the external OAuth/profile contract, not for moving code back
 ```
 
-That is the first result path to change.
+Do not assume `apps/platform/src/auth/**` still exists or should exist.
 
-### MCP transport/auth compatibility must remain intentional
-
-`apps/platform/src/mcp/server.ts` currently uses:
-
-```ts
-createMcpHandler(factory, { legacy: "reject" })
-```
-
-and `apps/platform/src/auth/options.ts` currently configures:
-
-```ts
-mcp({ resource, scopes, ... })
-cimd({ metadataProfile: "mcp-2026-07-28", ... })
-```
-
-The MCP SDK is capable of serving legacy stateless traffic by default, but the current Better Auth 1.7 MCP upgrade/profile guidance explicitly recommends the v2 handler with `legacy: "reject"` for the 2026-07-28 MCP OAuth/CIMD profile.
-
-SDK capability is therefore **not** itself a reason to enable a legacy wire era.
-
-### Inline schemas
-
-Current schemas are declared directly in Apps/IDE MCP adapters while public resources such as `AppResource` still live in application code.
-
-### Unbounded source read
-
-`workspace.read({ app_id, path })` decodes and returns the entire file.
-
-### Existing safe patterns to reuse
-
-- `packages/protocol` already owns canonical public IDs/errors/source-revision helpers.
-- REST and MCP already call the same application services; preserve that shape.
-- Existing error normalization is one shared path; do not introduce tool-local error taxonomies.
-
----
-
-# Current external research — 2026-09-23
-
-Pinned repository declarations include:
+## Locked decisions / invariants
 
 ```text
-@modelcontextprotocol/server ^2.0.0
-@better-auth/mcp            ^1.7.5
-@better-auth/cimd           ^1.7.5
-better-auth                 ^1.7.5
-zod                         ^4.5.4
+- auth Worker owns Better Auth/OAuth authorization-server behavior.
+- platform Worker owns /mcp protected-resource/resource-server behavior and product tools.
+- OAuth resource/audience remains canonical platform /mcp.
+- platform protected-resource metadata points to the canonical auth authorization server.
+- platform token verification uses Task 46's issuer/JWKS/resource contract.
+- Task 38 may change public MCP/REST schemas/results but must not re-unify auth/platform deployment roles.
+- REST and MCP share application services; preserve that architecture.
+- packages/protocol owns canonical public schemas/types where reuse is real.
+- provider/internal IDs remain server-side.
+- safe bounded defaults beat caller boilerplate.
+- legacy MCP transport is not enabled merely because the SDK supports it.
 ```
-
-Before implementation, confirm the actual lockfile versions and current official docs.
-
-## MCP protocol-era behavior
-
-Current official MCP TypeScript SDK v2 guidance establishes:
-
-```text
-legacy era
-  2024-10-07 through 2025-11-25
-  initialize-style handshake
-
-modern era
-  2026-07-28+
-  server/discover + per-request metadata
-```
-
-`createMcpHandler(factory)` can serve modern requests and, by default, stateless legacy requests through one factory.
-
-Official references:
-
-- https://ts.sdk.modelcontextprotocol.io/v2/protocol-versions
-- https://ts.sdk.modelcontextprotocol.io/v2/migration/support-2026-07-28
-
-## Better Auth MCP profile governs VibeEasy's current compatibility posture
-
-Current Better Auth 1.7 MCP guidance says:
-
-```text
-mcp() owns OAuth provider + RFC 9728 protected-resource metadata
-CIMD with metadataProfile: "mcp-2026-07-28" is the recommended modern client-identity path
-for the 1.7 MCP 2026 profile, use MCP SDK v2 createMcpHandler with legacy: "reject"
-DCR is not enabled implicitly
-```
-
-DCR compatibility, when Task 24 enables it, is a **client registration/identity fallback** inside the OAuth architecture. It is not a reason to expose the older MCP protocol era.
-
-Official references:
-
-- https://better-auth.com/docs/plugins/mcp
-- https://better-auth.com/docs/guides/1-7-upgrade-guide
-
-### Implementation consequence
-
-**Preserve `legacy: "reject"` as the expected current posture** unless implementation-time research proves a named target client actually requires a legacy MCP protocol era and that serving it remains correct with VibeEasy's authorization/resource-binding requirements.
-
-Do not enable legacy merely because the SDK supports it.
-
-If future evidence requires legacy support:
-
-```text
-named client requirement
-→ current Better Auth/MCP security research
-→ focused auth/protocol tests
-→ explicit task/docs change
-```
-
-No separate tool registrations or separate business path are allowed.
-
-## MCP schema behavior
-
-Current SDK v2 accepts Standard Schema objects such as Zod for `inputSchema`/`outputSchema`; declared output schemas validate returned `structuredContent`.
-
-Official references:
-
-- https://ts.sdk.modelcontextprotocol.io/v2/migration/upgrade-to-v2
-- https://ts.sdk.modelcontextprotocol.io/v2/advanced/schema-libraries
-
-The repo's Zod declaration should support the current SDK, but verify the installed lockfile before adding casts or JSON Schema conversion code.
-
----
-
-# Locked decisions / invariants
-
-1. REST and MCP remain thin adapters over the same application services.
-2. Canonical semantic public schemas live in `@vibeeasy/protocol` where they are shared product contracts.
-3. Internal authorization/provider state does not move into `@vibeeasy/protocol`.
-4. `structuredContent` is authoritative structured data; model-visible text is concise compatibility/human summary.
-5. Ordinary agent reads are bounded by default.
-6. VibeEasy has one public `/mcp` endpoint and one tool/business path.
-7. The current beta auth profile is modern MCP 2026-07-28 + Better Auth OAuth/resource binding + CIMD, with `legacy: "reject"` unless later evidence explicitly changes that decision.
-8. No MCP-session-owned current app/workspace state.
-9. Do not implement Task 40's deeper internal/public/provider refactor here.
-10. Do not implement Task 25 personal-workspace semantics prematurely.
 
 ## Implementation decisions still open
 
-- exact file subdivision under `packages/protocol`;
-- exact bounded source-read default/max after inspecting usage/tests;
-- exact concise result summary strings;
-- whether a current list/log result needs pagination now or only an explicit hard bound.
-
----
-
-# Expected touch points
-
-## Expected to change
-
 ```text
-packages/protocol/src/**
-apps/platform/src/mcp/runner.ts
-apps/platform/src/apps/mcp.ts
-apps/platform/src/apps/http.ts
-apps/platform/src/ide/mcp.ts
-apps/platform/src/ide/http.ts
-apps/platform/src/ide/service.ts
-apps/platform/tests/mcp-tools.test.ts
-related protocol/apps/ide tests
+- exact shared schema module split inside @vibeeasy/protocol
+- exact compact text fallback for MCP clients that do not render structuredContent well
+- exact default source-read bounds/cursor representation
+- exact deterministic contract-manifest format
 ```
 
-## Inspect but do not change without research evidence
+## Scope
+
+This task includes:
 
 ```text
-apps/platform/src/mcp/server.ts
-apps/platform/src/auth/options.ts
+- canonical public schemas for existing Apps/IDE surfaces
+- MCP output schemas
+- compact structured results without full JSON duplication
+- bounded existing large reads
+- deliberate modern MCP transport compatibility verification
+- protected-resource metadata/resource-server contract regression tests under Task 46 topology
+- deterministic public contract/context-cost inventory
 ```
 
-The default expected result is to **preserve** the modern-only auth/profile posture.
-
-## Do not change in this task
+### Expected to change
 
 ```text
-database schema
-Principal ownership
-HeadlessIdeService Env injection
-provider ports
-Apps personal-workspace behavior
-source editing
-browser/code/deployment features
-idempotency architecture
+- packages/protocol/src/**
+- apps/platform/src/mcp/**
+- apps/platform/src/apps/{mcp,http}.ts
+- apps/platform/src/ide/{mcp,http}.ts
+- platform focused tests
 ```
 
----
+### May change if required
+
+```text
+- apps/auth/** tests/config only to verify the declared OAuth profile; not to relocate platform concerns
+```
+
+### Do not change in this task
+
+```text
+- auth Worker ownership
+- beta admission/personal-workspace behavior
+- project lifecycle semantics
+- browser/code/deployment features
+- broad architecture restructuring owned by Task 40
+```
+
+## External research questions
+
+Verify current pinned MCP/Better Auth behavior:
+
+```text
+1. What modern MCP protocol profile does the pinned server SDK support and what legacy behavior is optional/default?
+2. Under the separated Task 46 topology, which protected-resource metadata fields are owned by platform and which authorization-server/JWKS endpoints are owned by auth?
+3. Does the pinned Better Auth MCP integration still require/recommend legacy:"reject" for VibeEasy's modern OAuth/CIMD profile?
+4. What outputSchema/structuredContent behavior is current in the pinned MCP SDK?
+```
 
 # Implementation playbook
 
-## Milestone 0 — verify installed MCP/Better Auth/Zod behavior
+## Milestone 1 — Canonicalize existing public schemas
 
-Record:
+Move reusable public inputs/results/resources into `@vibeeasy/protocol` where they are truly shared.
 
-```text
-installed MCP server version
-installed Better Auth MCP/CIMD versions
-installed Zod version
-outputSchema validation behavior
-current Better Auth MCP 2026 transport recommendation
-named-client protocol-era evidence, if any
-```
+REST and MCP adapters must consume the same semantic schemas instead of parallel inline definitions.
 
-### Gate
+Do not move internal authorized/domain/provider state into protocol merely because it has fields in common.
 
-Do not touch `legacy: "reject"` without current authoritative evidence that VibeEasy should support another wire era.
+## Milestone 2 — Add MCP output schemas + compact results
 
----
+Every structured tool touched by this task advertises and returns the expected structured result.
 
-## Milestone 1 — establish canonical existing public schemas
+Stop default duplication of entire JSON objects into both text and `structuredContent`. Keep only a compact useful text fallback where current client interoperability justifies it.
 
-Add explicit Apps/Workspace public schemas under `packages/protocol` for the **existing** surface only.
+## Milestone 3 — Bound existing large reads
 
-Start with stable existing inputs/results such as:
+Make large source/file reads bounded by safe defaults and explicit continuation semantics.
 
-```text
-AppResource/current app inputs
-app selector
-workspace source-read request/result
-workspace write result
-workspace exec input/result
-workspace logs/process summaries
-workspace checkpoint result
-```
+Do not force callers to provide pagination parameters for ordinary small reads.
 
-Define schema + inferred type together and export from the protocol package.
+## Milestone 4 — Preserve deliberate MCP compatibility
 
-Do not design Task 25/39/Browser schemas here.
+Verify the platform MCP handler's modern protocol posture against current SDK/Better Auth guidance.
 
-### Gate
+DCR/CIMD client registration identity belongs to auth Worker behavior (Task 24); it is not a reason to enable a legacy MCP wire era.
 
-Schemas must validate independently and must not contain provider/internal fields solely for application-service convenience.
+If implementation-time research requires a compatibility change, preserve resource binding and the Task 46 service boundary.
 
----
+## Milestone 5 — Protect the Task 46 resource-server contract
 
-## Milestone 2 — migrate Apps REST/MCP first
-
-Use canonical protocol schemas for touched Apps values, add `outputSchema` for structured tools, and prove REST/MCP semantic validation agrees.
-
-Do not remove current `workspace_id`/idempotency inputs yet if they remain part of the pre-Task-25 behavior.
-
-### Gate
-
-Apps REST/MCP focused tests pass before IDE migration starts.
-
----
-
-## Milestone 3 — replace MCP result duplication centrally
-
-Refactor `mcp/runner.ts` so success explicitly separates:
+Add deterministic tests proving:
 
 ```text
-structured data
-concise bounded summary text
+platform /.well-known protected-resource behavior is correct
+platform metadata references canonical auth authorization server
+OAuth resource is platform /mcp
+platform does not expose auth-server/JWKS/sign-in/consent endpoints
+wrong issuer/resource/audience token remains rejected through the current resource-server verifier
 ```
 
-No automatic full `JSON.stringify(value)` duplication.
+Do not instantiate Better Auth server inside platform tests merely for convenience; use the narrow test fixture/verifier seam established by Task 46.
 
-Preserve the canonical error path. Do not build Task 40's typed effect/retry registry here.
+## Milestone 6 — Contract/context inventory
 
-### Gate
+Produce a deterministic normalized representation of the existing public agent contract sufficient for later Tasks 37/40/39 to measure drift, tool overlap, consequence metadata, and context cost.
 
-A focused MCP test proves a representative structured result is not fully duplicated in text.
-
----
-
-## Milestone 4 — migrate existing IDE tool schemas/results
-
-Migrate existing `workspace.*` tools in small categories:
+# Cross-cutting implementation rules
 
 ```text
-read-only status/list/log/process
-→ write/exec/checkpoint
+- application services own semantics; transports remain adapters
+- auth Worker owns authorization-server semantics
+- platform owns resource-server/tool semantics
+- no provider IDs in public schemas
+- no duplicated full structured JSON in text
+- bounded defaults
+- no generic framework/package
 ```
 
-Declare stable output schemas, validate structured results, and preserve current safe stripping where necessary until Task 40 moves provider normalization deeper.
-
-### Gate
-
-Run focused MCP tests after each category.
-
----
-
-## Milestone 5 — make existing large reads bounded
-
-Change `workspace.read` to a bounded application/public result, conceptually:
-
-```ts
-workspace.read({ app_id, path, start_line?, max_lines? })
-→ { path, start_line, end_line, total_lines, truncated, content }
-```
-
-A simple service-level decode/slice is acceptable if it is the smallest safe implementation; do not redesign the Sandbox file API without need.
-
-Review logs/process/list/exec output for explicit existing bounds and truncation semantics.
-
-### Gate
-
-No ordinary default MCP file read can return an arbitrarily large file.
-
----
-
-## Milestone 6 — verify and preserve the MCP auth/profile posture
-
-Run focused auth/protocol tests proving the deployed modern profile works with:
+# Failure / recovery cases to implement
 
 ```text
-RFC 9728 protected-resource discovery
-Better Auth OAuth/resource-bound token
-MCP 2026-07-28 handler/discovery
-current CIMD profile
-representative official MCP client pinned/negotiated to the modern era
+- malformed public input
+- oversized/bounded source read
+- continuation/cursor misuse
+- MCP client consuming structuredContent with compact text fallback
+- invalid resource-server token metadata/issuer/resource configuration
 ```
 
-Expected implementation result:
+# Tests
 
-```ts
-createMcpHandler(factory, { legacy: "reject" })
-```
-
-remains in place.
-
-If a named beta client cannot connect because it genuinely speaks only the legacy MCP protocol era, stop and document the evidence before broadening support. DCR alone is not such evidence.
-
----
-
-## Milestone 7 — add normalized tool/context baseline
-
-Add deterministic inspection of the actual tool surface:
+Required focused coverage:
 
 ```text
-tool names
-required inputs
-output-schema presence
-annotations
-description size
-schema/discovery payload size
-obvious prohibited provider/internal fields
+- canonical REST/MCP schema parity
+- output schemas
+- structured result shape + compact text
+- bounded reads
+- protected-resource metadata under Task 46 topology
+- no platform auth-server route regression
+- normalized contract manifest/context budget baseline
 ```
 
-Keep this baseline small enough for Task 40 to extend into the normalized typed manifest.
-
----
-
-## Milestone 8 — docs + full validation
-
-Update implemented truth only after final behavior is known. Use protocol-era-neutral language where possible, while documenting the current supported MCP profile accurately.
-
----
+Follow `docs/testing.md`.
 
 # Verification ladder
 
-Use post-Task-41 test paths/commands if Task 41 changed them.
-
 ```bash
-corepack pnpm --filter @vibeeasy/platform test:unit
-corepack pnpm --filter @vibeeasy/platform test:integration
+# focused protocol/tool tests
+corepack pnpm --filter @vibeeasy/protocol test
+corepack pnpm --filter @vibeeasy/platform typecheck
+corepack pnpm --filter @vibeeasy/platform test
 corepack pnpm check
 ```
 
-Also run focused modern MCP/OAuth handler tests.
+Run additional auth/profile tests only when the implementation touches the cross-service OAuth contract.
 
----
+# Documentation impact
+
+Update `docs/agent-interface.md` for durable public schema/result/bounding/compatibility rules. Update `docs/architecture.md` only if implemented resource-server behavior changes beyond Task 46's documented boundary.
 
 # Acceptance criteria
 
-- existing shared Apps/Workspace semantic contracts have canonical schemas under `@vibeeasy/protocol`;
-- touched REST/MCP adapters consume those semantic contracts;
-- structured tools advertise stable `outputSchema` values and returned `structuredContent` validates;
-- MCP success handling does not duplicate full structured JSON into text;
-- `workspace.read` is bounded by default with explicit range/truncation metadata;
-- existing large Workspace outputs have intentional bounds;
-- the current Better Auth/MCP 2026-07-28 authorization profile is verified and `legacy: "reject"` remains unless explicit current evidence justifies another protocol era;
-- DCR/client-registration compatibility is not confused with legacy MCP wire compatibility;
-- deterministic tool/schema/context baseline exists;
-- no Task-40-scale structural refactor is hidden here;
-- `corepack pnpm check` is green.
+- [ ] public schemas have one semantic source of truth where shared;
+- [ ] MCP structured tools expose output schemas;
+- [ ] full JSON is not duplicated into text by default;
+- [ ] large existing reads are bounded safely;
+- [ ] modern MCP compatibility posture is intentional and researched;
+- [ ] platform protected-resource metadata matches Task 46 topology;
+- [ ] platform does not regain Better Auth auth-server routes/config ownership;
+- [ ] normalized public contract/context-cost inventory exists;
+- [ ] focused validation is green;
+- [ ] `corepack pnpm check` is green;
+- [ ] docs impact is handled;
+- [ ] no unrelated cleanup is included.
 
 # Stop condition
 
-Stop when every acceptance criterion is proven, focused/full validation is green, active docs match implementation, and no unrelated internal/provider refactor remains in the diff.
-
-Do not continue into Task 40 automatically.
+Stop after hardening the current surface. Do not implement Task 24/25/39/40 product work opportunistically.
 
 # Non-goals
 
-- No personal/default workspace redesign.
-- No caller-idempotency redesign.
-- No `workspace.edit`.
-- No Browser/Code/Deployment tools.
-- No Principal move.
-- No broad `Env` refactor.
-- No generic API/MCP framework.
-- No model-evaluation infrastructure.
-- No legacy MCP support merely because the SDK offers it.
+```text
+- No unified auth+platform Worker.
+- No beta admission/personal-workspace work.
+- No new browser/code/deployment tool families.
+- No broad internal architecture refactor.
+- No legacy MCP mode merely because the SDK supports it.
+```
 
 # Completion report
 
-Report:
+Report exactly:
 
 ```text
 Implemented:
 Research:
-- installed MCP / Better Auth / Zod versions
-- outputSchema behavior
-- supported MCP protocol/profile conclusion
 Tests:
-- focused MCP/auth
-- unit
-- integration
-- pnpm check
+Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
