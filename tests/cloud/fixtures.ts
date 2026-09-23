@@ -12,20 +12,20 @@ export function createRunId(): string {
 
 export interface CloudResourceOwnership {
   browser: { close(): Promise<void> };
-  client?: { close(): Promise<void> };
+  client?: { close(): Promise<void> } | undefined;
   cloudflare: { cleanup(appId?: string): Promise<void> };
-  github?: { delete(): Promise<void> };
+  github?: { delete(): Promise<void> } | undefined;
   postgres: {
     cleanup(input: {
-      appId?: string;
-      workspaceId?: string;
-      userEmail?: string;
+      appId?: string | undefined;
+      workspaceId?: string | undefined;
+      userEmail?: string | undefined;
     }): Promise<void>;
     close(): Promise<void>;
   };
-  appId?: string;
-  workspaceId?: string;
-  userEmail?: string;
+  appId?: string | undefined;
+  workspaceId?: string | undefined;
+  userEmail?: string | undefined;
 }
 
 export async function cleanupCloudResources(

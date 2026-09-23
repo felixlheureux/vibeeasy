@@ -9,6 +9,7 @@ export class GitHubRepositoryFixture {
     organization: string,
     repositoryName: string,
     private readonly octokit: Octokit,
+    private readonly destructiveTestsAllowed: boolean,
   ) {
     this.fullName = `${organization}/${repositoryName}`;
   }
@@ -31,6 +32,7 @@ export class GitHubRepositoryFixture {
       config.organization,
       repositoryName,
       new Octokit({ auth: installation.token }),
+      config.destructiveTestsAllowed,
     );
   }
 
@@ -65,6 +67,11 @@ export class GitHubRepositoryFixture {
   }
 
   async delete(): Promise<void> {
+    if (this.destructiveTestsAllowed !== true) {
+      throw new Error(
+        "SAFETY: Destructive GitHub action attempted when destructiveTestsAllowed is not true",
+      );
+    }
     const [owner, repo] = this.fullName.split("/") as [string, string];
     try {
       await this.octokit.request("DELETE /repos/{owner}/{repo}", {

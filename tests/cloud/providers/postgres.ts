@@ -6,7 +6,11 @@ import type { CloudTestConfig } from "../config.js";
 export class PostgresFixture {
   private readonly db;
 
-  constructor(config: Pick<CloudTestConfig, "databaseUrl">) {
+  constructor(
+    private readonly config: Pick<CloudTestConfig, "databaseUrl"> & {
+      destructiveTestsAllowed?: boolean;
+    },
+  ) {
     this.db = createDb({
       HYPERDRIVE: { connectionString: config.databaseUrl },
     });
@@ -40,6 +44,11 @@ export class PostgresFixture {
     workspaceId?: string | undefined;
     userEmail?: string | undefined;
   }): Promise<void> {
+    if (this.config.destructiveTestsAllowed !== true) {
+      throw new Error(
+        "SAFETY: Destructive Postgres action attempted when destructiveTestsAllowed is not true",
+      );
+    }
     if (input.appId) {
       await this.db.delete(schema.apps).where(eq(schema.apps.id, input.appId));
     }

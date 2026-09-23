@@ -123,11 +123,15 @@ describe("apps service with PostgreSQL", () => {
       (await ide.ensure({ userId: actorId }, first.id)).workspace.status,
     ).toBe("ready");
     expect(sandboxForApp).toHaveBeenCalledTimes(1);
-    expect(workspace.ensure).toHaveBeenCalledWith(expect.anything(), {
-      repository_full_name: `vibeeasy/app-${parseId("app", first.id)}`,
-      branch: "vibeeasy/dev",
-      repository_id: repository?.providerRepositoryNumber,
-    });
+    expect(workspace.ensure).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        repository_full_name: `vibeeasy/app-${parseId("app", first.id)}`,
+        branch: "vibeeasy/dev",
+        repository_id: repository?.providerRepositoryNumber,
+      },
+      expect.anything(),
+    );
     await expect(
       ide.ensure({ userId: "another-user" }, first.id),
     ).rejects.toMatchObject({ code: "workspace.not_found" });

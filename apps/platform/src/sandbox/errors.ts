@@ -4,7 +4,7 @@ import {
   RPCTransportError,
   RuntimeIdentityInactiveError,
   StaleProcessHandleError,
-} from "@cloudflare/sandbox";
+} from "@cloudflare/sandbox/errors";
 
 export type SandboxFailure =
   | { kind: "not_started"; retryAfterMs?: number }

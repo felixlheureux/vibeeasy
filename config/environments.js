@@ -25,6 +25,7 @@ export const ENVIRONMENTS = {
     ...COMMON_GITHUB,
     ...COMMON_INFRA,
     appsDomain: "apps.localhost",
+    destructiveTestsAllowed: true,
   },
   development: {
     environment: "development",
@@ -37,6 +38,7 @@ export const ENVIRONMENTS = {
     ...COMMON_GITHUB,
     ...COMMON_INFRA,
     appsDomain: "apps.vibeeasy.dev",
+    destructiveTestsAllowed: true,
   },
   production: {
     environment: "production",
@@ -49,6 +51,7 @@ export const ENVIRONMENTS = {
     ...COMMON_GITHUB,
     ...COMMON_INFRA,
     appsDomain: "apps.vibeeasy.com",
+    destructiveTestsAllowed: false,
   },
   test: {
     environment: "test",
@@ -61,6 +64,7 @@ export const ENVIRONMENTS = {
     ...COMMON_GITHUB,
     ...COMMON_INFRA,
     appsDomain: "apps.vibeeasy.dev",
+    destructiveTestsAllowed: true,
   },
 };
 

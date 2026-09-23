@@ -94,7 +94,7 @@ export async function verifyAndExtractWorkspaceId(
 
   // Check expiration
   const exp = parseInt(expiresAt, 10);
-  if (isNaN(exp) || exp <= Date.now()) {
+  if (Number.isNaN(exp) || exp <= Date.now()) {
     return null; // Expired or malformed timestamp
   }
 

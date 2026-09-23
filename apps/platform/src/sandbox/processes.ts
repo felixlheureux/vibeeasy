@@ -115,15 +115,20 @@ export async function findDevServerProcess(
  */
 export async function startDevServer(
   sandbox: ISandbox,
+  options?: { timeoutMs?: number | undefined },
 ): Promise<{ processId: string; port: number }> {
   const proc = await sandbox.exec([...DEV_SERVER_ARGV], {
     cwd: APP_DIR,
     env: { NODE_ENV: "development", PORT: String(DEV_SERVER_PORT) },
   });
 
+  const readyTimeout = options?.timeoutMs ?? DEV_SERVER_READY_TIMEOUT_MS;
+
   try {
     await proc.waitForPort(DEV_SERVER_PORT, {
-      timeout: DEV_SERVER_READY_TIMEOUT_MS,
+      timeout: readyTimeout,
+      mode: "http",
+      status: { min: 200, max: 499 },
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);

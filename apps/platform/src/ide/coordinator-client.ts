@@ -9,14 +9,20 @@ export async function withAppLease<T>(
   const stub = coordinator.get(coordinator.idFromName(appId));
   const ticket = crypto.randomUUID();
   let lease = await stub.acquire(ticket);
-  while (lease.status === "waiting") {
+  while (lease.status === "waiting" || lease.status === "recycle_pending") {
     const delay = lease.retryAfterMs;
     await new Promise((resolve) => setTimeout(resolve, delay));
     lease = await stub.acquire(ticket);
   }
+
+  const heartbeatInterval = setInterval(() => {
+    stub.heartbeat(lease.token).catch(() => {});
+  }, 30_000);
+
   try {
     return await action();
   } finally {
-    await stub.release(lease.token);
+    clearInterval(heartbeatInterval);
+    await stub.release(lease.token).catch(() => {});
   }
 }

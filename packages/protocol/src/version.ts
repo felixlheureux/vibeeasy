@@ -1,0 +1,1 @@
+export const CONTROL_PLANE_CONTRACT_VERSION = 1;

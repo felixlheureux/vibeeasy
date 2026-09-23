@@ -388,6 +388,7 @@ describe("sandbox hydration semantics", () => {
           branch: "vibeeasy/dev",
           repository_id: testRepoNumber,
         }),
+        expect.anything(),
       );
       if (operation === "readFile")
         expect(mockSandbox.readFile).toHaveBeenCalled();

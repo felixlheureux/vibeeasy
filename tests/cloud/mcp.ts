@@ -74,7 +74,7 @@ export class CloudMcpClient {
   async callTool(name: string, args: JsonObject): Promise<JsonObject> {
     const result = await this.client.callTool(
       { name, arguments: args },
-      { timeout: 120_000 },
+      { timeout: 150_000 },
     );
     if (result.isError) {
       throw new Error(

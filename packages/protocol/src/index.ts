@@ -16,3 +16,4 @@ export {
   prefix,
 } from "./ids.js";
 export { appIdFromProductionHost, productionScriptName } from "./production.js";
+export { CONTROL_PLANE_CONTRACT_VERSION } from "./version.js";

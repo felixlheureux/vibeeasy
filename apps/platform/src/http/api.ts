@@ -1,4 +1,10 @@
-import { agentScopes, newId } from "@vibeeasy/protocol";
+import { createDb } from "@vibeeasy/db";
+import {
+  agentScopes,
+  CONTROL_PLANE_CONTRACT_VERSION,
+  newId,
+} from "@vibeeasy/protocol";
+import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createAppsHttp } from "../apps/http.js";
 import { normalizeError, restError, VibeEasyError } from "../errors.js";
@@ -8,6 +14,7 @@ import { handleMcp } from "../mcp/server.js";
 import { requestTelemetry } from "../observability.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 import { type AppBindings, withActor } from "./context.js";
+import { createSessionFacade } from "./session-facade.js";
 
 export function createApiApp() {
   const api = new Hono<AppBindings>();
@@ -45,6 +52,32 @@ export function createApiApp() {
 
   api.get("/health", (c) => c.json({ status: "ok" }));
 
+  api.get("/ready", async (c) => {
+    const db = createDb(c.env);
+    try {
+      await db.execute(sql`SELECT 1`);
+      return c.json({
+        status: "ready",
+        service: "platform",
+        environment: c.env.VIBEEASY_ENVIRONMENT || "local",
+        release: c.env.VIBEEASY_RELEASE || "local",
+        contract_version: CONTROL_PLANE_CONTRACT_VERSION,
+      });
+    } catch (error) {
+      return c.json(
+        {
+          status: "unhealthy",
+          service: "platform",
+          error:
+            error instanceof Error ? error.message : "database unavailable",
+        },
+        503,
+      );
+    } finally {
+      await db.$client.end();
+    }
+  });
+
   api.post("/mcp", (c) => handleMcp(c.req.raw, c.env, c.get("telemetry")));
   api.on(["GET", "DELETE"], "/mcp", (c) => c.text("Method Not Allowed", 405));
 
@@ -67,6 +100,7 @@ export function createApiApp() {
     });
   });
 
+  api.route("/session", createSessionFacade());
   api.route("/v1/apps", createAppsHttp());
   api.route(
     "/v1/apps",

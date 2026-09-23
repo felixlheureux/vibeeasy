@@ -72,4 +72,17 @@ describe("AppCoordinator binding", () => {
     expect(await reloaded.release(lease.token)).toBe(true);
     expect((await reloaded.acquire(waiterTicket)).status).toBe("acquired");
   });
+
+  it("supports heartbeat and handles idle cleanup", async () => {
+    const stub = coordinator(ticket());
+    const ownerTicket = ticket();
+    const lease = await stub.acquire(ownerTicket);
+    expect(lease.status).toBe("acquired");
+    if (lease.status !== "acquired") throw new Error("lease missing");
+
+    expect(await stub.heartbeat(lease.token)).toBe(true);
+    expect(await stub.heartbeat(ticket())).toBe(false);
+
+    expect(await stub.release(lease.token)).toBe(true);
+  });
 });

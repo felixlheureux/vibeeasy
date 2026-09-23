@@ -9,14 +9,47 @@ const runId = createRunId();
 describe("real-cloud auth and platform worker boundary", () => {
   it("proves cross-origin OAuth token issuance and platform MCP/REST actor resolution", async () => {
     await CloudAcceptanceWorld.run(config, async (world) => {
-      // 1. Verify health on both workers
+      // 1. Verify health and ready on both workers
       const authHealth = await fetch(new URL("/health", config.authUrl));
       expect(authHealth.status).toBe(200);
+
+      const authReady = await fetch(new URL("/ready", config.authUrl));
+      expect(authReady.status).toBe(200);
+      const authReadyData = (await authReady.json()) as {
+        status: string;
+        service: string;
+        contract_version: number;
+      };
+      expect(authReadyData.status).toBe("ready");
+      expect(authReadyData.service).toBe("auth");
+      expect(authReadyData.contract_version).toBe(config.contractVersion);
 
       const platformHealth = await fetch(
         new URL("/health", config.platformUrl),
       );
       expect(platformHealth.status).toBe(200);
+
+      const platformReady = await fetch(new URL("/ready", config.platformUrl));
+      expect(platformReady.status).toBe(200);
+      const platformReadyData = (await platformReady.json()) as {
+        status: string;
+        service: string;
+        contract_version: number;
+      };
+      expect(platformReadyData.status).toBe("ready");
+      expect(platformReadyData.service).toBe("platform");
+      expect(platformReadyData.contract_version).toBe(config.contractVersion);
+
+      // Platform Worker must reject OAuth and Auth endpoints with 404
+      const platformOAuth = await fetch(
+        new URL("/api/auth/get-session", config.platformUrl),
+      );
+      expect(platformOAuth.status).toBe(404);
+
+      const platformJwks = await fetch(
+        new URL("/.well-known/jwks.json", config.platformUrl),
+      );
+      expect(platformJwks.status).toBe(404);
 
       // 2. Platform exposes RFC 9470/9728 OAuth protected resource metadata pointing to Auth Worker
       const metadataResponse = await fetch(
@@ -79,6 +112,19 @@ describe("real-cloud auth and platform worker boundary", () => {
       expect(listAppsResponse.status).toBe(200);
       const appsData = (await listAppsResponse.json()) as { data: unknown[] };
       expect(Array.isArray(appsData.data)).toBe(true);
+
+      // 7. Verify session façade endpoints on Platform Worker
+      const sessionCurrent = await fetch(
+        new URL("/session/current", config.platformUrl),
+        {
+          headers: { Cookie: identity.sessionCookie },
+        },
+      );
+      expect(sessionCurrent.status).toBe(200);
+      const currentData = (await sessionCurrent.json()) as {
+        user?: { email?: string };
+      };
+      expect(currentData.user?.email).toBe(identity.email);
     });
   });
 });

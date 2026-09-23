@@ -148,6 +148,28 @@ export class AppsService {
             .where(scope)
             .limit(1);
           if (!prior) throw new Error("Idempotency claim disappeared");
+
+          if (prior.expiresAt <= new Date()) {
+            // Reclaim expired idempotency key
+            await tx
+              .delete(schema.idempotencyKeys)
+              .where(eq(schema.idempotencyKeys.id, prior.id));
+            await tx.insert(schema.idempotencyKeys).values({
+              id: newUuidV7(),
+              workspaceId,
+              actorId: actor.userId,
+              operation: "apps.create",
+              key,
+              requestHash,
+              responseJson: { appId: proposedId },
+              expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+            });
+            await tx
+              .insert(schema.apps)
+              .values({ id: proposedId, workspaceId, name, slug });
+            return proposedId;
+          }
+
           if (prior.requestHash !== requestHash)
             throw new VibeEasyError("request.idempotency_conflict");
           return pendingAppId(prior.responseJson);

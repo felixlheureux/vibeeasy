@@ -176,28 +176,90 @@ export class GitManager {
           `Git commit failed with code ${commitRes.exit_code}: ${commitRes.stderr}`,
         );
       }
+    }
 
-      // Push without credentials in argv
+    // 3. Resolve local HEAD SHA
+    const localHeadSha = await this.getHeadSha(sandbox);
+    if (!localHeadSha) {
+      throw new Error("Failed to resolve HEAD commit SHA after checkpoint");
+    }
+
+    // 4. Fetch remote branch to verify ancestry and remote state
+    const fetchRes = await runCommand(
+      sandbox,
+      ["git", "fetch", "origin", branch],
+      { cwd: APP_DIR, timeoutMs: 30_000 },
+    );
+    if (fetchRes.exit_code !== 0) {
+      throw new Error(
+        `Git fetch failed with code ${fetchRes.exit_code}: ${fetchRes.stderr || fetchRes.stdout}`,
+      );
+    }
+
+    const remoteRefRes = await runCommand(
+      sandbox,
+      ["git", "rev-parse", "FETCH_HEAD"],
+      { cwd: APP_DIR },
+    );
+    const remoteSha =
+      remoteRefRes.exit_code === 0 ? remoteRefRes.stdout.trim() : null;
+
+    if (remoteSha && remoteSha !== localHeadSha) {
+      // Check if remote is ancestor of local HEAD
+      const ancestorCheck = await runCommand(
+        sandbox,
+        ["git", "merge-base", "--is-ancestor", remoteSha, localHeadSha],
+        { cwd: APP_DIR },
+      );
+      if (ancestorCheck.exit_code !== 0) {
+        throw new Error(
+          "Checkpoint conflict: remote vibeeasy/dev branch has diverged from local branch. Fast-forward push not possible.",
+        );
+      }
+
+      // Fast-forward push without credentials in argv
       const pushArgs: [string, ...string[]] = [
         "git",
         "push",
         "origin",
         `HEAD:${branch}`,
       ];
-      const pushRes = await runCommand(sandbox, pushArgs, { cwd: APP_DIR });
+      const pushRes = await runCommand(sandbox, pushArgs, {
+        cwd: APP_DIR,
+        timeoutMs: 30_000,
+      });
       if (pushRes.exit_code !== 0) {
         throw new Error(
           `Git push failed with code ${pushRes.exit_code}: ${pushRes.stderr || pushRes.stdout}`,
         );
       }
+
+      // Verify remote durability
+      const verifyFetch = await runCommand(
+        sandbox,
+        ["git", "fetch", "origin", branch],
+        { cwd: APP_DIR, timeoutMs: 30_000 },
+      );
+      if (verifyFetch.exit_code !== 0) {
+        throw new Error(
+          `Git remote verification fetch failed: ${verifyFetch.stderr || verifyFetch.stdout}`,
+        );
+      }
+
+      const verifyShaRes = await runCommand(
+        sandbox,
+        ["git", "rev-parse", "FETCH_HEAD"],
+        { cwd: APP_DIR },
+      );
+      const verifiedRemoteSha =
+        verifyShaRes.exit_code === 0 ? verifyShaRes.stdout.trim() : null;
+      if (verifiedRemoteSha !== localHeadSha) {
+        throw new Error(
+          `Remote durability verification failed: expected ${localHeadSha}, got ${verifiedRemoteSha}`,
+        );
+      }
     }
 
-    // 3. Return verified real HEAD SHA
-    const headSha = await this.getHeadSha(sandbox);
-    if (!headSha) {
-      throw new Error("Failed to resolve HEAD commit SHA after checkpoint");
-    }
-
-    return { commit_sha: headSha, branch };
+    return { commit_sha: localHeadSha, branch };
   }
 }

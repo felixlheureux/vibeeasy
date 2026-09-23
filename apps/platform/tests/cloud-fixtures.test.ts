@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  cleanupCloudResources,
   type CloudResourceOwnership,
+  cleanupCloudResources,
 } from "../../../tests/cloud/fixtures.js";
 
 function resources(order: string[]): CloudResourceOwnership {
-  const step = (name: string) => vi.fn(async () => { order.push(name); });
+  const step = (name: string) =>
+    vi.fn(async () => {
+      order.push(name);
+    });
   return {
     browser: { close: step("browser") },
     client: { close: step("client") },
@@ -37,7 +40,10 @@ describe("cloud fixture ownership", () => {
     const rejected = cleanupCloudResources(owned, primary);
     await expect(rejected).rejects.toBeInstanceOf(AggregateError);
     await expect(rejected).rejects.toMatchObject({
-      errors: [primary, expect.objectContaining({ message: "compute cleanup failed" })],
+      errors: [
+        primary,
+        expect.objectContaining({ message: "compute cleanup failed" }),
+      ],
     });
   });
 });

@@ -1,4 +1,6 @@
 import { createDb } from "@vibeeasy/db";
+import { CONTROL_PLANE_CONTRACT_VERSION } from "@vibeeasy/protocol";
+import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createAuth } from "./auth.js";
 import type { Env } from "./env.js";
@@ -8,6 +10,31 @@ export function createAuthApp() {
   const app = new Hono<AuthBindings>();
 
   app.get("/health", (c) => c.json({ status: "ok" }));
+
+  app.get("/ready", async (c) => {
+    const db = createDb(c.env);
+    try {
+      await db.execute(sql`SELECT 1`);
+      return c.json({
+        status: "ready",
+        service: "auth",
+        environment: c.env.VIBEEASY_ENVIRONMENT || "local",
+        release: c.env.VIBEEASY_RELEASE || "local",
+        contract_version: CONTROL_PLANE_CONTRACT_VERSION,
+      });
+    } catch (error) {
+      return c.json(
+        {
+          status: "unhealthy",
+          service: "auth",
+          error: error instanceof Error ? error.message : "database unavailable",
+        },
+        503,
+      );
+    } finally {
+      await db.$client.end();
+    }
+  });
 
   app.all("/api/auth/*", authHandler);
   app.all("/.well-known/*", authHandler);

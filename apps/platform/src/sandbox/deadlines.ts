@@ -1,0 +1,70 @@
+import { VibeEasyError } from "../errors.js";
+
+export const DEFAULT_OPERATION_TIMEOUT_MS = 120_000;
+export const DEFAULT_HEADROOM_MS = 1_000;
+export const PNPM_INSTALL_CAP_MS = 90_000;
+export const GIT_HYDRATE_CAP_MS = 60_000;
+export const DEV_SERVER_READY_CAP_MS = 30_000;
+export const EXEC_DEFAULT_CAP_MS = 60_000;
+
+export interface IOperationDeadline {
+  readonly deadlineMs: number;
+  remainingMs(capMs?: number): number;
+  ensureHeadroom(requiredMs?: number): void;
+  hasTimeFor(requiredMs: number): boolean;
+  isExpired(): boolean;
+}
+
+export class OperationDeadline implements IOperationDeadline {
+  readonly deadlineMs: number;
+
+  constructor(
+    timeoutMs: number = DEFAULT_OPERATION_TIMEOUT_MS,
+    startTimeMs: number = Date.now(),
+  ) {
+    this.deadlineMs = startTimeMs + timeoutMs;
+  }
+
+  static fromDeadline(deadlineMs: number): OperationDeadline {
+    const instance = Object.create(
+      OperationDeadline.prototype,
+    ) as OperationDeadline;
+    Object.defineProperty(instance, "deadlineMs", {
+      value: deadlineMs,
+      writable: false,
+    });
+    return instance;
+  }
+
+  isExpired(): boolean {
+    return Date.now() >= this.deadlineMs;
+  }
+
+  remainingMs(capMs?: number): number {
+    const remaining = this.deadlineMs - Date.now();
+    if (remaining <= 0) {
+      throw new VibeEasyError("execution.outcome_unknown", {
+        cause: new Error("Operation deadline exceeded"),
+      });
+    }
+    if (capMs !== undefined && capMs > 0) {
+      return Math.min(remaining, capMs);
+    }
+    return remaining;
+  }
+
+  ensureHeadroom(requiredMs: number = DEFAULT_HEADROOM_MS): void {
+    const remaining = this.deadlineMs - Date.now();
+    if (remaining < requiredMs) {
+      throw new VibeEasyError("execution.outcome_unknown", {
+        cause: new Error(
+          `Insufficient time remaining (${remaining}ms < ${requiredMs}ms required headroom)`,
+        ),
+      });
+    }
+  }
+
+  hasTimeFor(requiredMs: number): boolean {
+    return this.deadlineMs - Date.now() >= requiredMs;
+  }
+}

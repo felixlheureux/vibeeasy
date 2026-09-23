@@ -2,7 +2,21 @@ import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 import { getEnvironmentConfig } from "../../config/environments.js";
 
+import { CONTROL_PLANE_CONTRACT_VERSION } from "../../packages/protocol/src/index.js";
+
+export interface SafeCloudAcceptanceTarget {
+  readonly environment: string;
+  readonly destructiveTestsAllowed: true;
+  readonly contractVersion: number;
+  readonly authUrl: string;
+  readonly platformUrl: string;
+}
+
 export interface CloudTestConfig {
+  readonly environment: string;
+  readonly destructiveTestsAllowed: true;
+  readonly contractVersion: number;
+  readonly target: SafeCloudAcceptanceTarget;
   readonly authUrl: string;
   readonly platformUrl: string;
   readonly databaseUrl: string;
@@ -11,12 +25,14 @@ export interface CloudTestConfig {
     apiToken: string;
     containerApplicationId: string;
     platformServiceName: string;
+    destructiveTestsAllowed: true;
   }>;
   readonly github: Readonly<{
     appId: string;
     installationId: string;
     organization: string;
     privateKey: string;
+    destructiveTestsAllowed: true;
   }>;
 }
 
@@ -78,6 +94,12 @@ export function cloudTestConfig(): CloudTestConfig {
     process.env.VIBEEASY_ENVIRONMENT || "test",
   );
 
+  if (!envConfig.destructiveTestsAllowed) {
+    throw new Error(
+      `CONFIGURATION: destructive cloud tests are NOT allowed in environment "${envConfig.environment}".`,
+    );
+  }
+
   const missing: string[] = requiredTestSecretKeys.filter(
     (key) => !process.env[key]?.trim(),
   );
@@ -103,6 +125,16 @@ export function cloudTestConfig(): CloudTestConfig {
     "platformUrl",
     problems,
   );
+
+  const prodConfig = getEnvironmentConfig("production");
+  if (
+    authUrl === prodConfig.authUrl ||
+    platformUrl === prodConfig.platformUrl
+  ) {
+    problems.push(
+      "cannot target production authUrl or platformUrl in cloud acceptance tests",
+    );
+  }
 
   const containerApplicationId = value(
     "VIBEEASY_CLOUD_TEST_CONTAINER_APPLICATION_ID",
@@ -176,7 +208,19 @@ export function cloudTestConfig(): CloudTestConfig {
     );
   }
 
+  const target: SafeCloudAcceptanceTarget = Object.freeze({
+    environment: envConfig.environment,
+    destructiveTestsAllowed: true,
+    contractVersion: CONTROL_PLANE_CONTRACT_VERSION,
+    authUrl,
+    platformUrl,
+  });
+
   cached = Object.freeze({
+    environment: envConfig.environment,
+    destructiveTestsAllowed: true,
+    contractVersion: CONTROL_PLANE_CONTRACT_VERSION,
+    target,
     authUrl,
     platformUrl,
     databaseUrl,
@@ -185,12 +229,14 @@ export function cloudTestConfig(): CloudTestConfig {
       apiToken: value("VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN"),
       containerApplicationId,
       platformServiceName: envConfig.platformServiceName,
+      destructiveTestsAllowed: true,
     }),
     github: Object.freeze({
       appId: githubAppId,
       installationId: githubInstallationId,
       organization: githubOrganization,
       privateKey,
+      destructiveTestsAllowed: true,
     }),
   });
   return cached;

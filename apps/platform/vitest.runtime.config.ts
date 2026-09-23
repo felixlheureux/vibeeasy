@@ -9,6 +9,14 @@ export default defineConfig({
         bindings: {
           SANDBOX_ACCESS_SECRET: "preview-secret-at-least-thirty-two-bytes",
         },
+        workers: [
+          {
+            name: "vibeeasy-auth",
+            modules: true,
+            script:
+              'export default { fetch() { return new Response(JSON.stringify({ user: { id: "test-user" } }), { headers: { "Content-Type": "application/json" } }); } };',
+          },
+        ],
       },
     }),
   ],

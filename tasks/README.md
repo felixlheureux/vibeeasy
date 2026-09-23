@@ -112,6 +112,7 @@ Completed:
 - [`23-wrangler-generated-worker-types.md`](23-wrangler-generated-worker-types.md)
 - [`46-separate-auth-worker.md`](46-separate-auth-worker.md)
 - [`43-centralized-secrets-and-configuration.md`](43-centralized-secrets-and-configuration.md)
+- [`47-cloud-e2e-runtime-hardening.md`](47-cloud-e2e-runtime-hardening.md)
 
 ## P0 — Finish and harden the current cloud-development foundation
 
@@ -119,11 +120,7 @@ The first real-cloud Task-12 implementation now exists and has exposed several l
 
 Complete next:
 
-1. [`47-cloud-e2e-runtime-hardening.md`](47-cloud-e2e-runtime-hardening.md) — preserve the Task-12 real-cloud product evidence while replacing E2E-driven lifecycle/auth/runtime scaffolding: make Sandbox destruction a real internal platform capability instead of a dynamically deployed public destructor Worker, simplify golden-path OAuth through the official MCP client flow, introduce a real REST session-verifier boundary, normalize typed Cloudflare errors/recovery, measure actual workspace startup phases, add a cheap warm path, and make fixture cleanup/resource ownership deterministic.
-
-Task 47 must re-run the complete configured Task-12 cloud acceptance on the hardened architecture. That passing run is the evidence that the current Task-12 implementation has been successfully preserved while its accidental complexity is removed.
-
-Task 12 intentionally remains the definition of the **development-loop** acceptance for source-only checkpoint behavior; Task 36 later extends checkpoint durability to supported local DB state.
+1. [`48-distributed-runtime-correctness-and-cloud-safety.md`](48-distributed-runtime-correctness-and-cloud-safety.md) — close the distributed correctness, safety, and reproducibility gaps exposed by the first real-cloud acceptance: host-only session cookies and narrow session façade, coordinator fail-closed quarantine and physical Sandbox recycling on lease overrun, absolute operation deadline hierarchy, inspect-and-converge write recovery, remote-verified Git checkpoint durability with ancestry checking, dependency input fingerprinting, truthful dev-server readiness, request-scoped DB clients, destructive-target safety gate, and safe-by-default failure diagnostics.
 
 ## P0 — Normalize the testing foundation
 

@@ -7,8 +7,13 @@ const request = (headers?: HeadersInit) =>
 describe("BetterAuthSessionVerifier", () => {
   it("returns anonymous when credentials are absent or invalid", async () => {
     const fetcher = { fetch: vi.fn() };
-    const verifier = new BetterAuthSessionVerifier("https://auth.example", fetcher);
-    await expect(verifier.verify(request())).resolves.toEqual({ kind: "anonymous" });
+    const verifier = new BetterAuthSessionVerifier(
+      "https://auth.example",
+      fetcher,
+    );
+    await expect(verifier.verify(request())).resolves.toEqual({
+      kind: "anonymous",
+    });
     fetcher.fetch.mockResolvedValueOnce(new Response(null, { status: 401 }));
     await expect(
       verifier.verify(request({ Cookie: "session=invalid" })),
@@ -29,9 +34,16 @@ describe("BetterAuthSessionVerifier", () => {
 
   it.each([
     { fetch: vi.fn(async () => new Response(null, { status: 503 })) },
-    { fetch: vi.fn(async () => { throw new Error("binding unavailable"); }) },
+    {
+      fetch: vi.fn(async () => {
+        throw new Error("binding unavailable");
+      }),
+    },
   ])("maps auth infrastructure failure to a retryable 503", async (fetcher) => {
-    const verifier = new BetterAuthSessionVerifier("https://auth.example", fetcher);
+    const verifier = new BetterAuthSessionVerifier(
+      "https://auth.example",
+      fetcher,
+    );
     await expect(
       verifier.verify(request({ Cookie: "session=unknown" })),
     ).rejects.toMatchObject({ code: "auth.unavailable", status: 503 });

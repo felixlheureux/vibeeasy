@@ -37,7 +37,7 @@ export async function readWorkspaceFile(
 ): Promise<Uint8Array> {
   const fullPath = resolveWorkspacePath(relativePath);
   const result = await sandbox.readFile(fullPath, { encoding: "base64" });
-  if (!result || !result.content) {
+  if (!result?.content) {
     return new Uint8Array(0);
   }
   const binary = atob(result.content);
@@ -48,11 +48,35 @@ export async function readWorkspaceFile(
   return bytes;
 }
 
+function areByteArraysEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+const DEPENDENCY_FILES = new Set([
+  "package.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+]);
+
 export async function writeWorkspaceFile(
   sandbox: ISandbox,
   relativePath: string,
   content: Uint8Array,
 ): Promise<void> {
+  // Inspect-and-converge: if file exists and matches desired content, avoid redundant I/O
+  try {
+    const existing = await readWorkspaceFile(sandbox, relativePath);
+    if (areByteArraysEqual(existing, content)) {
+      return;
+    }
+  } catch {
+    // File does not exist yet; proceed to write
+  }
+
   const fullPath = resolveWorkspacePath(relativePath);
   const lastSlash = fullPath.lastIndexOf("/");
   if (lastSlash > 0) {
@@ -69,6 +93,15 @@ export async function writeWorkspaceFile(
   }
   const b64 = btoa(binary);
   await sandbox.writeFile(fullPath, b64, { encoding: "base64" });
+
+  const fileName = relativePath.split("/").pop() ?? "";
+  if (DEPENDENCY_FILES.has(fileName)) {
+    try {
+      await sandbox.deleteFile("/workspace/.vibeeasy-prepared.json");
+    } catch {
+      // Ignore if marker does not exist
+    }
+  }
 }
 
 export async function listWorkspaceFiles(

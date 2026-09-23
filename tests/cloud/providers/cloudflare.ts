@@ -182,7 +182,16 @@ export class CloudflareFixture {
     );
   }
 
+  private assertDestructiveAllowed(): void {
+    if (this.config.destructiveTestsAllowed !== true) {
+      throw new Error(
+        "SAFETY: Destructive Cloudflare action attempted when destructiveTestsAllowed is not true",
+      );
+    }
+  }
+
   private async destroy(sandboxName: string): Promise<void> {
+    this.assertDestructiveAllowed();
     const operator = await this.ensureOperator();
     const response = await fetch(`${operator.url}/destroy`, {
       method: "POST",

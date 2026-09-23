@@ -1,23 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
   acquireLease,
+  emptyState,
+  heartbeatLease,
   LEASE_MS,
-  type LeaseState,
   releaseLease,
   WAITER_MS,
 } from "../src/sandbox/coordinator-lease.js";
 
-const empty = (): LeaseState => ({ active: null, waiters: [] });
+const empty = emptyState;
 const token = (value: string) => () => value;
 
 describe("per-app lease queue", () => {
-  it("serializes concurrent arrivals in FIFO order and grants the waiter after release", () => {
+  it("serializes concurrent arrivals in FIFO order and grants the waiter after release with monotonic epoch", () => {
     const first = acquireLease(empty(), "first", 0, token("lease-1"));
     const second = acquireLease(first.state, "second", 0, token("lease-2"));
     const third = acquireLease(second.state, "third", 0, token("lease-3"));
     expect(first.result).toEqual({
       status: "acquired",
       token: "lease-1",
+      epoch: 1,
       expiresAt: LEASE_MS,
     });
     expect(second.result).toMatchObject({ status: "waiting", position: 1 });
@@ -28,9 +30,17 @@ describe("per-app lease queue", () => {
     expect(
       acquireLease(released.state, "third", 2, token("wrong")).result,
     ).toMatchObject({ status: "waiting", position: 2 });
-    expect(
-      acquireLease(released.state, "second", 2, token("lease-2")).result,
-    ).toMatchObject({ status: "acquired", token: "lease-2" });
+    const secondAcquired = acquireLease(
+      released.state,
+      "second",
+      2,
+      token("lease-2"),
+    );
+    expect(secondAcquired.result).toMatchObject({
+      status: "acquired",
+      token: "lease-2",
+      epoch: 2,
+    });
   });
 
   it("rejects invalid and double release without unlocking the next lease", () => {
@@ -49,7 +59,7 @@ describe("per-app lease queue", () => {
     expect(granted.state.active?.token).toBe("lease-2");
   });
 
-  it("recovers an expired lease and removes abandoned waiters", () => {
+  it("marks needsRecycle and returns recycle_pending when active lease expires before clean release", () => {
     const first = acquireLease(empty(), "first", 0, token("lease-1"));
     const abandoned = acquireLease(
       first.state,
@@ -63,30 +73,55 @@ describe("per-app lease queue", () => {
       WAITER_MS - 1,
       token("unused"),
     );
-    const recovered = acquireLease(
+
+    // At LEASE_MS + 1, the first lease has expired without being released
+    const expiredAttempt = acquireLease(
       live.state,
       "live",
       WAITER_MS + 1,
       token("lease-2"),
     );
+    expect(expiredAttempt.result.status).toBe("recycle_pending");
+    expect(expiredAttempt.state.needsRecycle).toBe(true);
+
+    // Simulate coordinator recycling the physical sandbox
+    const recycledState = { ...expiredAttempt.state, needsRecycle: false };
+    const recovered = acquireLease(
+      recycledState,
+      "live",
+      WAITER_MS + 2,
+      token("lease-2"),
+    );
     expect(recovered.result).toMatchObject({
       status: "acquired",
       token: "lease-2",
+      epoch: 2,
     });
     expect(recovered.state.waiters).toEqual([]);
     expect(
-      releaseLease(recovered.state, "lease-1", WAITER_MS + 2).released,
+      releaseLease(recovered.state, "lease-1", WAITER_MS + 3).released,
     ).toBe(false);
   });
 
-  it("returns the same token when the owner retries acquire before expiry", () => {
+  it("returns the same token and epoch when the owner retries acquire before expiry", () => {
     const first = acquireLease(empty(), "first", 0, token("lease-1"));
     expect(
       acquireLease(first.state, "first", 100, token("different")).result,
     ).toMatchObject({
       status: "acquired",
       token: "lease-1",
+      epoch: 1,
       expiresAt: LEASE_MS,
     });
+  });
+
+  it("heartbeat extends active lease expiry and rejects stale tokens", () => {
+    const first = acquireLease(empty(), "first", 0, token("lease-1"));
+    const hb1 = heartbeatLease(first.state, "lease-1", 10_000);
+    expect(hb1.heartbeated).toBe(true);
+    expect(hb1.state.active?.expiresAt).toBeGreaterThan(LEASE_MS);
+
+    const hbStale = heartbeatLease(first.state, "stale-token", 10_000);
+    expect(hbStale.heartbeated).toBe(false);
   });
 });

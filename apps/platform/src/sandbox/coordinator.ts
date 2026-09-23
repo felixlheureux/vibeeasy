@@ -3,15 +3,32 @@ import type { Env } from "../env.js";
 import {
   type AcquireResult,
   acquireLease,
+  emptyState,
+  heartbeatLease,
   type LeaseState,
   releaseLease,
 } from "./coordinator-lease.js";
+import { getSandboxInstance } from "./runtime.js";
 
 const STATE_KEY = "lease-queue";
-const emptyState = (): LeaseState => ({ active: null, waiters: [] });
 
 /** One instance per internal app UUID. Call only after app authorization. */
 export class AppCoordinator extends DurableObject<Env> {
+  private getAppId(): string {
+    return this.ctx.id.name ?? this.ctx.id.toString();
+  }
+
+  private async recycleSandboxIfPending(): Promise<boolean> {
+    try {
+      const appId = this.getAppId();
+      const sandbox = getSandboxInstance(this.env, appId);
+      await sandbox.destroy();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async acquire(ticket: string): Promise<AcquireResult> {
     if (
       !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
@@ -19,14 +36,46 @@ export class AppCoordinator extends DurableObject<Env> {
       )
     )
       throw new Error("Invalid lease ticket");
+
     return this.ctx.storage.transaction(async (transaction) => {
       const current =
         (await transaction.get<LeaseState>(STATE_KEY)) ?? emptyState();
-      const { state, result } = acquireLease(current, ticket, Date.now(), () =>
+      let { state, result } = acquireLease(current, ticket, Date.now(), () =>
         crypto.randomUUID(),
       );
-      await transaction.put(STATE_KEY, state);
+
+      if (result.status === "recycle_pending") {
+        const recycled = await this.recycleSandboxIfPending();
+        if (recycled) {
+          state.needsRecycle = false;
+          const retry = acquireLease(state, ticket, Date.now(), () =>
+            crypto.randomUUID(),
+          );
+          state = retry.state;
+          result = retry.result;
+        }
+      }
+
+      if (!state.active && state.waiters.length === 0 && !state.needsRecycle) {
+        await transaction.delete(STATE_KEY);
+      } else {
+        await transaction.put(STATE_KEY, state);
+      }
       return result;
+    });
+  }
+
+  async heartbeat(token: string): Promise<boolean> {
+    if (typeof token !== "string" || !/^[0-9a-f-]{36}$/.test(token))
+      return false;
+    return this.ctx.storage.transaction(async (transaction) => {
+      const current =
+        (await transaction.get<LeaseState>(STATE_KEY)) ?? emptyState();
+      const { state, heartbeated } = heartbeatLease(current, token, Date.now());
+      if (heartbeated) {
+        await transaction.put(STATE_KEY, state);
+      }
+      return heartbeated;
     });
   }
 
@@ -37,7 +86,11 @@ export class AppCoordinator extends DurableObject<Env> {
       const current =
         (await transaction.get<LeaseState>(STATE_KEY)) ?? emptyState();
       const { state, released } = releaseLease(current, token, Date.now());
-      if (released) await transaction.put(STATE_KEY, state);
+      if (!state.active && state.waiters.length === 0 && !state.needsRecycle) {
+        await transaction.delete(STATE_KEY);
+      } else {
+        await transaction.put(STATE_KEY, state);
+      }
       return released;
     });
   }

@@ -1,6 +1,7 @@
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import type { WorkspaceRuntime, WorkspaceSource } from "../ide/runtime.js";
+import { EXEC_DEFAULT_CAP_MS, OperationDeadline } from "./deadlines.js";
 import { classifySandboxFailure, retryPreparation } from "./errors.js";
 import {
   listWorkspaceFiles,
@@ -8,11 +9,7 @@ import {
   writeWorkspaceFile,
 } from "./files.js";
 import { getDevServerLogs, runCommand } from "./processes.js";
-import {
-  getSandboxInstance,
-  type SandboxInstance,
-  withKeepAlive,
-} from "./runtime.js";
+import { getSandboxInstance, type SandboxInstance } from "./runtime.js";
 import { WorkspaceManager } from "./workspace.js";
 
 /** Cloudflare implementation of the IDE-owned workspace capabilities. */
@@ -39,72 +36,83 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
 
   ensure(appId: string, source: WorkspaceSource) {
     const sandbox = this.sandbox(appId);
-    return withKeepAlive(sandbox, () =>
-      retryPreparation(() => this.workspace.ensure(sandbox, source)),
+    const deadline = new OperationDeadline();
+    return retryPreparation(() =>
+      this.workspace.ensure(sandbox, source, { deadline }),
     );
   }
 
-  checkpoint(appId: string, source: WorkspaceSource, message?: string) {
+  async checkpoint(appId: string, source: WorkspaceSource, message?: string) {
     const sandbox = this.sandbox(appId);
-    return withKeepAlive(sandbox, async () => {
-      await retryPreparation(() => this.workspace.prepare(sandbox, source));
-      try {
-        return await this.workspace.checkpoint(sandbox, message);
-      } catch (error) {
-        if (classifySandboxFailure(error).kind === "outcome_unknown") {
-          throw new VibeEasyError("execution.outcome_unknown", {
-            cause: error,
-          });
-        }
-        throw error;
+    const deadline = new OperationDeadline();
+    await retryPreparation(() =>
+      this.workspace.prepare(sandbox, source, { deadline }),
+    );
+    try {
+      return await this.workspace.checkpoint(sandbox, message);
+    } catch (error) {
+      if (classifySandboxFailure(error).kind === "outcome_unknown") {
+        throw new VibeEasyError("execution.outcome_unknown", {
+          cause: error,
+        });
       }
-    });
+      throw error;
+    }
   }
 
-  exec(appId: string, source: WorkspaceSource, argv: [string, ...string[]]) {
+  async exec(
+    appId: string,
+    source: WorkspaceSource,
+    argv: [string, ...string[]],
+  ) {
     const sandbox = this.sandbox(appId);
-    return withKeepAlive(sandbox, async () => {
-      await retryPreparation(() => this.workspace.prepare(sandbox, source));
-      try {
-        return await runCommand(sandbox, argv);
-      } catch (error) {
-        if (classifySandboxFailure(error).kind === "outcome_unknown") {
-          throw new VibeEasyError("execution.outcome_unknown", {
-            cause: error,
-          });
-        }
-        throw error;
+    const deadline = new OperationDeadline();
+    await retryPreparation(() =>
+      this.workspace.prepare(sandbox, source, { deadline }),
+    );
+    try {
+      const timeoutMs = deadline.remainingMs(EXEC_DEFAULT_CAP_MS);
+      return await runCommand(sandbox, argv, { timeoutMs });
+    } catch (error) {
+      if (classifySandboxFailure(error).kind === "outcome_unknown") {
+        throw new VibeEasyError("execution.outcome_unknown", {
+          cause: error,
+        });
       }
-    });
+      throw error;
+    }
   }
 
-  readFile(appId: string, source: WorkspaceSource, path: string) {
+  async readFile(appId: string, source: WorkspaceSource, path: string) {
     const sandbox = this.sandbox(appId);
-    return withKeepAlive(sandbox, async () => {
-      await retryPreparation(() => this.workspace.prepare(sandbox, source));
-      return readWorkspaceFile(sandbox, path);
-    });
+    const deadline = new OperationDeadline();
+    await retryPreparation(() =>
+      this.workspace.prepare(sandbox, source, { deadline }),
+    );
+    return readWorkspaceFile(sandbox, path);
   }
 
-  writeFile(
+  async writeFile(
     appId: string,
     source: WorkspaceSource,
     path: string,
     bytes: Uint8Array,
   ) {
     const sandbox = this.sandbox(appId);
-    return withKeepAlive(sandbox, async () => {
-      await retryPreparation(() => this.workspace.prepare(sandbox, source));
-      await writeWorkspaceFile(sandbox, path, bytes);
-    });
+    const deadline = new OperationDeadline();
+    await retryPreparation(() =>
+      this.workspace.prepare(sandbox, source, { deadline }),
+    );
+    await writeWorkspaceFile(sandbox, path, bytes);
   }
 
-  listFiles(appId: string, source: WorkspaceSource, path?: string) {
+  async listFiles(appId: string, source: WorkspaceSource, path?: string) {
     const sandbox = this.sandbox(appId);
-    return withKeepAlive(sandbox, async () => {
-      await retryPreparation(() => this.workspace.prepare(sandbox, source));
-      return listWorkspaceFiles(sandbox, path);
-    });
+    const deadline = new OperationDeadline();
+    await retryPreparation(() =>
+      this.workspace.prepare(sandbox, source, { deadline }),
+    );
+    return listWorkspaceFiles(sandbox, path);
   }
 
   logs(appId: string) {

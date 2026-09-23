@@ -1,6 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GitManager, type WorkspaceSpec } from "./git.js";
-import { WorkspaceManager } from "./workspace.js";
+import {
+  PREPARED_STATE_SCHEMA_VERSION,
+  RUNTIME_COMPATIBILITY_VERSION,
+  WorkspaceManager,
+} from "./workspace.js";
 
 const spec: WorkspaceSpec = {
   repository_full_name: "vibeeasy/app-test",
@@ -8,27 +12,47 @@ const spec: WorkspaceSpec = {
   branch: "vibeeasy/dev",
 };
 
+const EMPTY_FINGERPRINT =
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+
 function sandbox(marker?: object) {
   return {
     mkdir: vi.fn(async () => {}),
-    readFile: vi.fn(async () => ({
-      content: marker ? JSON.stringify(marker) : "not-json",
-    })),
+    readFile: vi.fn(async (path: string) => {
+      if (path.includes(".vibeeasy-prepared.json")) {
+        return { content: marker ? JSON.stringify(marker) : "not-json" };
+      }
+      throw new Error("File not found");
+    }),
     writeFile: vi.fn(async () => {}),
     setOutboundByHost: vi.fn(async () => {}),
+    exec: vi.fn(async () => ({
+      exitCode: 1,
+      output: async () => ({ stdout: "", stderr: "" }),
+    })),
   };
 }
 
 describe("prepared workspace invariant", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
   it("uses a cheap warm path for a matching physical generation", async () => {
     const runtime = sandbox({
+      schema_version: PREPARED_STATE_SCHEMA_VERSION,
+      runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
       repository: spec.repository_full_name,
       repository_id: spec.repository_id,
       branch: spec.branch,
       dependencies: true,
+      dependency_fingerprint: EMPTY_FINGERPRINT,
     });
     const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
-    const result = await new WorkspaceManager().prepare(runtime as never, spec);
+    const result = await new WorkspaceManager().prepare(
+      runtime as never,
+      spec,
+      { dependencies: true },
+    );
     expect(result.warm).toBe(true);
     expect(runtime.setOutboundByHost).not.toHaveBeenCalled();
     expect(hydrate).not.toHaveBeenCalled();
@@ -45,5 +69,59 @@ describe("prepared workspace invariant", () => {
     expect(runtime.setOutboundByHost).toHaveBeenCalledOnce();
     expect(hydrate).toHaveBeenCalledWith(runtime, spec);
     expect(runtime.writeFile).toHaveBeenCalledOnce();
+  });
+
+  it("re-runs dependency install if fingerprint mismatches even when warm", async () => {
+    const runtime = sandbox({
+      schema_version: PREPARED_STATE_SCHEMA_VERSION,
+      runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+      repository: spec.repository_full_name,
+      repository_id: spec.repository_id,
+      branch: spec.branch,
+      dependencies: true,
+      dependency_fingerprint: "stale-fingerprint-1234",
+    });
+    const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
+    // Mock package.json existence check
+    runtime.exec = vi.fn(async (argv: string[]) => {
+      if (argv[0] === "test" && argv[1] === "-f") {
+        return {
+          output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
+        };
+      }
+      if (argv[0] === "test" && argv[1] === "-d") {
+        return {
+          output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
+        };
+      }
+      if (argv[0] === "pnpm" && argv[1] === "install") {
+        return {
+          output: async () => ({
+            exitCode: 0,
+            stdout: "installed",
+            stderr: "",
+          }),
+        };
+      }
+      return { output: async () => ({ exitCode: 0, stdout: "", stderr: "" }) };
+    }) as never;
+
+    const result = await new WorkspaceManager().prepare(
+      runtime as never,
+      spec,
+      { dependencies: true },
+    );
+    expect(result.warm).toBe(true);
+    expect(result.git_hydrate_ms).toBe(0);
+    expect(hydrate).not.toHaveBeenCalled(); // source repo did not need rehydration
+    expect(runtime.exec).toHaveBeenCalledWith(
+      expect.arrayContaining(["pnpm", "install"]),
+      expect.anything(),
+    );
+    expect(runtime.writeFile).toHaveBeenCalledWith(
+      expect.stringContaining(".vibeeasy-prepared.json"),
+      expect.stringContaining(EMPTY_FINGERPRINT),
+      expect.anything(),
+    );
   });
 });

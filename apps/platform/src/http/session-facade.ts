@@ -1,0 +1,117 @@
+import { Hono } from "hono";
+import type { AppBindings } from "./context.js";
+
+function copySetCookieHeaders(source: Response, target: Headers): void {
+  if (
+    "getSetCookie" in source.headers &&
+    typeof source.headers.getSetCookie === "function"
+  ) {
+    const cookies = source.headers.getSetCookie();
+    for (const cookie of cookies) {
+      target.append("set-cookie", cookie);
+    }
+  } else {
+    const cookie = source.headers.get("set-cookie");
+    if (cookie) {
+      target.set("set-cookie", cookie);
+    }
+  }
+}
+
+export function createSessionFacade() {
+  const session = new Hono<AppBindings>();
+
+  session.post("/sign-in", async (c) => {
+    const authUrl = c.env.BETTER_AUTH_URL ?? "http://localhost:8788";
+    const body = await c.req.text();
+    const headers = new Headers();
+    headers.set("content-type", "application/json");
+    const userAgent = c.req.header("user-agent");
+    if (userAgent) headers.set("user-agent", userAgent);
+
+    const authReq = new Request(new URL("/api/auth/sign-in/email", authUrl), {
+      method: "POST",
+      headers,
+      body,
+    });
+
+    const authRes = c.env.AUTH
+      ? await c.env.AUTH.fetch(authReq)
+      : await fetch(authReq);
+
+    const responseHeaders = new Headers();
+    copySetCookieHeaders(authRes, responseHeaders);
+    responseHeaders.set(
+      "content-type",
+      authRes.headers.get("content-type") ?? "application/json",
+    );
+
+    const responseBody = await authRes.text();
+    return new Response(responseBody, {
+      status: authRes.status,
+      headers: responseHeaders,
+    });
+  });
+
+  session.post("/sign-out", async (c) => {
+    const authUrl = c.env.BETTER_AUTH_URL ?? "http://localhost:8788";
+    const headers = new Headers();
+    headers.set("content-type", "application/json");
+    const cookie = c.req.header("cookie");
+    if (cookie) headers.set("cookie", cookie);
+    const authorization = c.req.header("authorization");
+    if (authorization) headers.set("authorization", authorization);
+
+    const authReq = new Request(new URL("/api/auth/sign-out", authUrl), {
+      method: "POST",
+      headers,
+      body: JSON.stringify({}),
+    });
+
+    const authRes = c.env.AUTH
+      ? await c.env.AUTH.fetch(authReq)
+      : await fetch(authReq);
+
+    const responseHeaders = new Headers();
+    copySetCookieHeaders(authRes, responseHeaders);
+    responseHeaders.set(
+      "content-type",
+      authRes.headers.get("content-type") ?? "application/json",
+    );
+
+    const responseBody = await authRes.text();
+    return new Response(responseBody, {
+      status: authRes.status,
+      headers: responseHeaders,
+    });
+  });
+
+  session.get("/current", async (c) => {
+    const authUrl = c.env.BETTER_AUTH_URL ?? "http://localhost:8788";
+    const headers = new Headers();
+    const cookie = c.req.header("cookie");
+    if (cookie) headers.set("cookie", cookie);
+    const authorization = c.req.header("authorization");
+    if (authorization) headers.set("authorization", authorization);
+
+    const authReq = new Request(new URL("/api/auth/get-session", authUrl), {
+      method: "GET",
+      headers,
+    });
+
+    const authRes = c.env.AUTH
+      ? await c.env.AUTH.fetch(authReq)
+      : await fetch(authReq);
+
+    const responseBody = await authRes.text();
+    return new Response(responseBody, {
+      status: authRes.status,
+      headers: {
+        "content-type":
+          authRes.headers.get("content-type") ?? "application/json",
+      },
+    });
+  });
+
+  return session;
+}

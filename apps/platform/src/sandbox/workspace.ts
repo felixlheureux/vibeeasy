@@ -1,6 +1,11 @@
 import type { ISandbox } from "@cloudflare/sandbox";
 import { FileNotFoundError } from "@cloudflare/sandbox/errors";
 import {
+  DEV_SERVER_READY_CAP_MS,
+  OperationDeadline,
+  PNPM_INSTALL_CAP_MS,
+} from "./deadlines.js";
+import {
   type CheckpointResult,
   GitManager,
   type WorkspaceSpec,
@@ -34,6 +39,32 @@ export interface WorkspaceStatusResult {
   timings_ms?: WorkspaceTimings;
 }
 
+export const PREPARED_STATE_SCHEMA_VERSION = 1;
+export const RUNTIME_COMPATIBILITY_VERSION = 1;
+
+export async function computeDependencyFingerprint(
+  sandbox: ISandbox,
+): Promise<string> {
+  const parts: string[] = [];
+  const files = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"];
+  for (const file of files) {
+    try {
+      const res = await sandbox.readFile(`${APP_DIR}/${file}`, {
+        encoding: "utf8",
+      });
+      if (res?.content) {
+        parts.push(`${file}:${res.content}`);
+      }
+    } catch {
+      // file does not exist, ignore
+    }
+  }
+  const data = new TextEncoder().encode(parts.join("\n"));
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export class WorkspaceManager {
   private git = new GitManager();
 
@@ -63,25 +94,37 @@ export class WorkspaceManager {
   private async preparedState(
     sandbox: ISandbox,
     spec: WorkspaceSpec,
-  ): Promise<{ dependencies: boolean } | null> {
+  ): Promise<{ dependencies: boolean; fingerprint?: string } | null> {
     try {
       const result = await sandbox.readFile(WorkspaceManager.preparedMarker, {
         encoding: "utf8",
       });
       const parsed = JSON.parse(result.content) as {
+        schema_version?: unknown;
+        runtime_compatibility_version?: unknown;
         repository?: unknown;
         repository_id?: unknown;
         branch?: unknown;
         dependencies?: unknown;
+        dependency_fingerprint?: unknown;
       };
       if (
+        parsed.schema_version !== PREPARED_STATE_SCHEMA_VERSION ||
+        parsed.runtime_compatibility_version !==
+          RUNTIME_COMPATIBILITY_VERSION ||
         parsed.repository !== spec.repository_full_name ||
         parsed.repository_id !== spec.repository_id ||
         parsed.branch !== spec.branch
       ) {
         return null;
       }
-      return { dependencies: parsed.dependencies === true };
+      return {
+        dependencies: parsed.dependencies === true,
+        fingerprint:
+          typeof parsed.dependency_fingerprint === "string"
+            ? parsed.dependency_fingerprint
+            : undefined,
+      };
     } catch (error) {
       if (error instanceof FileNotFoundError || error instanceof SyntaxError) {
         return null;
@@ -94,14 +137,18 @@ export class WorkspaceManager {
     sandbox: ISandbox,
     spec: WorkspaceSpec,
     dependencies: boolean,
+    dependencyFingerprint?: string,
   ): Promise<void> {
     await sandbox.writeFile(
       WorkspaceManager.preparedMarker,
       JSON.stringify({
+        schema_version: PREPARED_STATE_SCHEMA_VERSION,
+        runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
         repository: spec.repository_full_name,
         repository_id: spec.repository_id,
         branch: spec.branch,
         dependencies,
+        dependency_fingerprint: dependencyFingerprint ?? "",
       }),
       { encoding: "utf8" },
     );
@@ -111,7 +158,7 @@ export class WorkspaceManager {
   async prepare(
     sandbox: ISandbox,
     spec: WorkspaceSpec,
-    options: { dependencies?: boolean } = {},
+    options: { dependencies?: boolean; deadline?: OperationDeadline } = {},
   ): Promise<{
     warm: boolean;
     container_ready_ms: number;
@@ -124,7 +171,20 @@ export class WorkspaceManager {
     const containerReadyMs = Date.now() - admissionStarted;
     const prepared = await this.preparedState(sandbox, spec);
     const needsDependencies = options.dependencies === true;
-    if (prepared && (!needsDependencies || prepared.dependencies)) {
+
+    let currentFingerprint: string | undefined;
+    let fingerprintMatch = false;
+    if (needsDependencies) {
+      currentFingerprint = await computeDependencyFingerprint(sandbox);
+      fingerprintMatch =
+        Boolean(prepared?.fingerprint) &&
+        prepared?.fingerprint === currentFingerprint;
+    }
+
+    if (
+      prepared &&
+      (!needsDependencies || (prepared.dependencies && fingerprintMatch))
+    ) {
       return {
         warm: true,
         container_ready_ms: containerReadyMs,
@@ -137,6 +197,7 @@ export class WorkspaceManager {
     let gitPolicyMs = 0;
     let gitHydrateMs = 0;
     if (!prepared) {
+      options.deadline?.ensureHeadroom(2_000);
       const policyStarted = Date.now();
       await this.configureGitAccess(
         sandbox,
@@ -145,13 +206,14 @@ export class WorkspaceManager {
       );
       gitPolicyMs = Date.now() - policyStarted;
 
+      options.deadline?.ensureHeadroom(2_000);
       const hydrateStarted = Date.now();
       await this.git.hydrateWorkspace(sandbox, spec);
       gitHydrateMs = Date.now() - hydrateStarted;
     }
 
     let dependencyInstallMs = 0;
-    if (needsDependencies && !prepared?.dependencies) {
+    if (needsDependencies && (!prepared?.dependencies || !fingerprintMatch)) {
       const pkgCheck = await runCommand(sandbox, [
         "test",
         "-f",
@@ -163,7 +225,11 @@ export class WorkspaceManager {
           "-d",
           `${APP_DIR}/node_modules`,
         ]);
-        if (nmCheck.exit_code !== 0) {
+        if (nmCheck.exit_code !== 0 || !fingerprintMatch) {
+          options.deadline?.ensureHeadroom(5_000);
+          const installTimeoutMs = options.deadline
+            ? options.deadline.remainingMs(PNPM_INSTALL_CAP_MS)
+            : PNPM_INSTALL_CAP_MS;
           const installStarted = Date.now();
           const installRes = await runCommand(
             sandbox,
@@ -175,7 +241,7 @@ export class WorkspaceManager {
               "--store-dir",
               "/pnpm/store",
             ],
-            { cwd: APP_DIR, timeoutMs: 180_000 },
+            { cwd: APP_DIR, timeoutMs: installTimeoutMs },
           );
           if (installRes.exit_code !== 0) {
             throw new Error(
@@ -183,14 +249,22 @@ export class WorkspaceManager {
             );
           }
           dependencyInstallMs = Date.now() - installStarted;
+          currentFingerprint = await computeDependencyFingerprint(sandbox);
         }
       }
     }
+
+    const finalFingerprint =
+      currentFingerprint ??
+      (needsDependencies
+        ? await computeDependencyFingerprint(sandbox)
+        : prepared?.fingerprint);
 
     await this.writePreparedState(
       sandbox,
       spec,
       needsDependencies || prepared?.dependencies === true,
+      finalFingerprint,
     );
     return {
       warm: Boolean(prepared),
@@ -212,10 +286,13 @@ export class WorkspaceManager {
   async ensure(
     sandbox: ISandbox,
     spec: WorkspaceSpec,
+    options: { deadline?: OperationDeadline } = {},
   ): Promise<WorkspaceStatusResult> {
+    const deadline = options.deadline ?? new OperationDeadline();
     const t0 = Date.now();
     const preparation = await this.prepare(sandbox, spec, {
       dependencies: true,
+      deadline,
     });
 
     // 3. Inspect actual processes for running dev server
@@ -227,7 +304,11 @@ export class WorkspaceManager {
     let devProcessPort: number = DEV_SERVER_PORT;
 
     if (!devProc) {
-      const launch = await startDevServer(sandbox);
+      deadline.ensureHeadroom(3_000);
+      const readyTimeoutMs = deadline.remainingMs(DEV_SERVER_READY_CAP_MS);
+      const launch = await startDevServer(sandbox, {
+        timeoutMs: readyTimeoutMs,
+      });
       const running = await findDevServerProcess(sandbox);
       devServerReadyMs = Date.now() - tDevStart;
       devProcessId = launch.processId;

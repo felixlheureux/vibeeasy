@@ -15,6 +15,7 @@ export interface EnvironmentConfig {
   readonly cloudflareAccountId: string;
   readonly neonRegionId: string;
   readonly appsDomain: string;
+  readonly destructiveTestsAllowed: boolean;
 }
 
 export interface DerivedEnvironmentCoordinates {
