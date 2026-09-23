@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 
 export function loadCloudTestEnv() {
-  if (existsSync(".env")) process.loadEnvFile(".env");
+  if (existsSync(".env.test")) process.loadEnvFile(".env.test");
 }
 
 export function githubPrivateKey() {

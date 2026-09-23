@@ -14,5 +14,5 @@ export default defineConfig({
       },
     })),
   ],
-  test: { include: ["test/starter.runtime.test.ts"] },
+  test: { include: ["tests/starter.runtime.test.ts"] },
 });
