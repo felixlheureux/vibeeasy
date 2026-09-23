@@ -4,50 +4,29 @@
 
 ## Goal
 
-Replace VibeEasy's scattered local/cloud/infrastructure secret workflow with one explicit operational model:
+Replace VibeEasy's scattered `.dev.vars` / `.env.cloud` / Cloudflare / OpenTofu / CI secret handling with one operational model:
 
 ```text
 Doppler
-= authoritative environment-specific operational values
+= authoritative operator-managed values
 
 Git
-= names/contracts/classification + safe static configuration
+= names/contracts + safe static config + derived-value rules
 
-local dev / cloud tests / CI / OpenTofu
-= ephemeral process injection from Doppler
+local dev / cloud E2E / OpenTofu / deploy / CI
+= ephemeral Doppler process injection
 
 Cloudflare Worker secrets
-= allowlisted derived runtime projection
+= allowlisted runtime projection only
 ```
 
-Normal development must no longer require manually synchronized values in:
+No normal workflow should require a plaintext secret dotenv, PEM file, secret tfvars file, manual shell exports, or copied application credentials across GitHub Actions and Cloudflare.
 
-```text
-apps/platform/.dev.vars
-.env.cloud
-*.tfvars containing secrets
-local PEM files
-random shell exports
-GitHub Actions copies of application secrets
-Cloudflare dashboard + local files maintained independently
-```
+## Required context
 
-A secret or environment-specific operational value is authored/rotated in one place and consumed through a stable `pnpm` command.
+Read first:
 
-## Why now
-
-Task 12 is about to exercise the real deployed platform while the repository currently has separate local Worker, cloud-test, Cloudflare, CI, and OpenTofu configuration paths.
-
-Complete this task before finishing/rerunning Task 12 so the first real-cloud acceptance validates the final operational model instead of hardening conventions we immediately delete.
-
-This task manages **VibeEasy platform/operator configuration**. It does not implement customer-facing secret storage.
-
----
-
-# Required context
-
-Read before editing:
-
+- `docs/doppler-bootstrap.md` — **authoritative exact Doppler environment/config/key matrix**
 - `docs/local-development.md`
 - `docs/testing.md`
 - `docs/platform-infrastructure.md`
@@ -57,9 +36,237 @@ Read before editing:
 - `tasks/12-real-cloud-golden-e2e.md`
 - `AGENTS.md`
 
+Do not invent alternate Doppler configs or key names while implementing this task. If current provider/tool behavior requires a change, update `docs/doppler-bootstrap.md` and this task together.
+
 ---
 
-# Current implementation / starting map
+# Locked Doppler topology
+
+Project:
+
+```text
+vibeeasy-platform
+```
+
+Use three Doppler environments today:
+
+```text
+Development  slug: dev
+Test         slug: test
+Production   slug: prd
+```
+
+This consumes 3 of the Doppler Developer plan's 4 environments. Keep the fourth unused. If staging is introduced later, add:
+
+```text
+Staging      slug: stg
+```
+
+Current config structure:
+
+```text
+Development / dev
+├── dev              root config
+├── dev_personal     Doppler personal config for local overrides
+└── dev_ops          branch config for development deploy/OpenTofu credentials
+
+Test / test
+└── test             root config for real-cloud acceptance only
+
+Production / prd
+├── prd              root config
+└── prd_ops          branch config for production deploy/OpenTofu credentials
+```
+
+Branch configs use normal Doppler root-branch inheritance. Do not depend on Doppler's separate paid cross-config Config Inheritance feature.
+
+Ordinary unit/integration/runtime tests do not use Doppler.
+
+---
+
+# Locked naming convention
+
+Doppler keys use canonical `UPPER_SNAKE_CASE` names.
+
+Do not prefix normal keys with environment names (`DEV_`, `TEST_`, `PRD_`). Config scope already supplies the environment.
+
+Provider-native names remain provider-native:
+
+```text
+CLOUDFLARE_API_TOKEN
+CLOUDFLARE_ACCOUNT_ID
+NEON_API_KEY
+NEON_REGION_ID
+DATABASE_URL
+```
+
+Cloud-test harness names retain `VIBEEASY_CLOUD_TEST_*` because that prefix identifies a separate privileged consumer/trust boundary.
+
+Do not store literal `TF_VAR_*` keys in Doppler. The infra wrapper maps canonical Doppler names into OpenTofu child-process names in memory:
+
+```text
+CLOUDFLARE_ACCOUNT_ID
+→ TF_VAR_cloudflare_account_id
+
+NEON_REGION_ID
+→ TF_VAR_neon_region_id
+```
+
+Do not create duplicate aliases for the same value without a real consumer requirement.
+
+---
+
+# Exact key matrix
+
+`docs/doppler-bootstrap.md` owns the full descriptions/generation/migration guidance. The implementation must enforce the following target matrix.
+
+## `dev`
+
+```text
+BETTER_AUTH_SECRET
+BETTER_AUTH_URL
+GITHUB_APP_ID
+GITHUB_APP_INSTALLATION_ID
+GITHUB_APP_PRIVATE_KEY_PKCS8
+SANDBOX_ACCESS_SECRET
+SANDBOX_HOSTNAME
+```
+
+`GITHUB_APP_ID` and `GITHUB_APP_INSTALLATION_ID` are configuration identifiers, not Worker secrets.
+
+## `dev_personal`
+
+Inherits `dev`. Override/add only:
+
+```text
+BETTER_AUTH_URL=http://localhost:8787
+BETTER_AUTH_SECRET=<local-only secret>
+SANDBOX_ACCESS_SECRET=<local-only secret>
+DATABASE_URL=<direct local/dev PostgreSQL URL>
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=<direct PostgreSQL URL>
+```
+
+Do not duplicate inherited GitHub App values unless intentionally using a separate local GitHub App.
+
+## `dev_ops`
+
+Inherits `dev`. Add:
+
+```text
+CLOUDFLARE_API_TOKEN
+CLOUDFLARE_ACCOUNT_ID
+NEON_API_KEY
+NEON_REGION_ID
+```
+
+Add remote-state backend authentication here only after the backend is selected and its exact provider-native auth variables have been researched.
+
+## `test`
+
+Real-cloud Task-12 harness only:
+
+```text
+VIBEEASY_CLOUD_TEST_PLATFORM_URL
+VIBEEASY_CLOUD_TEST_CONTAINER_APPLICATION_ID
+VIBEEASY_CLOUD_TEST_DATABASE_URL
+VIBEEASY_CLOUD_TEST_CLOUDFLARE_ACCOUNT_ID
+VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN
+VIBEEASY_CLOUD_TEST_GITHUB_APP_ID
+VIBEEASY_CLOUD_TEST_GITHUB_INSTALLATION_ID
+VIBEEASY_CLOUD_TEST_GITHUB_ORGANIZATION
+VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8
+```
+
+Replace the repository's current file-path convention:
+
+```text
+VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_FILE
+```
+
+with the direct multiline Doppler value:
+
+```text
+VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8
+```
+
+No local PEM materialization in the normal workflow.
+
+## `prd`
+
+Production equivalents, with independent production secrets:
+
+```text
+BETTER_AUTH_SECRET
+BETTER_AUTH_URL
+GITHUB_APP_ID
+GITHUB_APP_INSTALLATION_ID
+GITHUB_APP_PRIVATE_KEY_PKCS8
+SANDBOX_ACCESS_SECRET
+SANDBOX_HOSTNAME
+```
+
+Do not reuse development auth/signing/private-key material in production.
+
+## `prd_ops`
+
+Inherits `prd`. Add:
+
+```text
+CLOUDFLARE_API_TOKEN
+CLOUDFLARE_ACCOUNT_ID
+NEON_API_KEY
+NEON_REGION_ID
+```
+
+Backend credentials are added only after the protected remote backend is selected.
+
+---
+
+# Values that must not live in Doppler
+
+Derived deployment values:
+
+```text
+VIBEEASY_RELEASE
+  ← Git commit SHA
+
+VIBEEASY_ENVIRONMENT
+  ← selected target
+
+VIBEEASY_HYPERDRIVE_ID
+  ← named OpenTofu output hyperdrive_id
+
+dispatch_namespace
+neon_project_id
+  ← OpenTofu outputs
+```
+
+Safe static committed values unless a real environment difference appears:
+
+```text
+GITHUB_ORGANIZATION=vibeeasy
+GITHUB_STARTER_TEMPLATE=vibeeasy/starter
+SANDBOX_SLEEP_AFTER=2m
+```
+
+OpenTofu adapter keys not stored in Doppler:
+
+```text
+TF_VAR_cloudflare_account_id
+TF_VAR_neon_region_id
+```
+
+CI bootstrap identity:
+
+```text
+DOPPLER_TOKEN
+```
+
+must not be stored inside Doppler itself. Prefer the narrowest current CI→Doppler authentication mechanism supported by the active plan; otherwise use one environment-scoped bootstrap token in CI.
+
+---
+
+# Current repo migration starting points
 
 Inspect first:
 
@@ -70,270 +277,33 @@ apps/platform/wrangler.jsonc
 apps/platform/scripts/wrangler-config.mjs
 apps/platform/.dev.vars.example
 .env.cloud.example
-.gitignore
-tests/cloud/**
-.github/workflows/**
+tests/cloud/config.ts
+tests/cloud/preflight.ts
+tests/cloud/providers/**
+packages/db/drizzle.config.ts
 infra/environments/development/**
-infra/environments/staging/**
 infra/environments/production/**
 infra/modules/**
-docs/local-development.md
-docs/platform-infrastructure.md
+.github/workflows/**
+.gitignore
 ```
 
-Search the repository for:
+Current known drift:
 
 ```text
-process.env
-.env
-.dev.vars
-*.tfvars
-TF_VAR_
-CLOUDFLARE_API_TOKEN
-NEON_API_KEY
-DATABASE_URL
-BETTER_AUTH_SECRET
-SANDBOX_ACCESS_SECRET
-GITHUB_APP_PRIVATE_KEY_PKCS8
-DOPPLER_TOKEN
-wrangler secret
-tofu output
+platform dev still passes --env-file .dev.vars
+cloud E2E still loads .env.cloud
+cloud E2E private key is file-path based
+GITHUB_APP_ID / GITHUB_APP_INSTALLATION_ID are currently declared Worker secrets
+wrangler-config accepts manually supplied VIBEEASY_HYPERDRIVE_ID
+OpenTofu roots still include staging even though current product environments are dev + prd
 ```
 
-Classify every result before changing/removing a convention.
-
-## Current concrete state
-
-### Local Worker
-
-`apps/platform/package.json` currently runs Wrangler with:
-
-```text
---env-file .dev.vars
-```
-
-### Cloud acceptance
-
-`.env.cloud.example` documents a second local plaintext secret/config path.
-
-### Deployed Worker
-
-`apps/platform/wrangler.jsonc` has `secrets.required`, with real values managed separately in Cloudflare.
-
-### OpenTofu
-
-The environment roots currently declare non-secret infrastructure inputs such as:
-
-```text
-cloudflare_account_id
-neon_region_id
-```
-
-and provider blocks rely on provider environment authentication.
-
-The Cloudflare platform module receives the generated Neon database password in order to configure Hyperdrive. That value can therefore enter OpenTofu state even if its variable/output is marked sensitive.
-
-Current useful non-sensitive outputs include:
-
-```text
-neon_project_id
-hyperdrive_id
-dispatch_namespace
-```
-
-The deploy configuration currently expects values such as `VIBEEASY_HYPERDRIVE_ID` to be supplied externally rather than being wired through one controlled deployment wrapper.
+Do not delete the infrastructure staging root merely as part of this secrets task unless the infrastructure architecture intentionally removes staging. It may remain dormant/validated. No user-facing staging deploy/sync command should be exposed until staging is an actual environment.
 
 ---
 
-# Current external research — 2026-09-23
-
-Re-check exact installed/provider behavior immediately before implementation.
-
-## Doppler
-
-Current supported model:
-
-```text
-doppler setup
-doppler run -p PROJECT -c CONFIG -- <command>
-doppler secrets --only-names --json
-```
-
-Use process injection rather than exporting persistent dotenv files.
-
-Initial project/config contract:
-
-```text
-project: vibeeasy-platform
-
-configs:
-  dev_local
-  dev
-  stg
-  prd
-  cloud_test
-```
-
-Keep `cloud_test` separate from `dev`: the test harness has operator/provider credentials that the deployed development Worker does not need.
-
-## Wrangler local secrets
-
-With `secrets.required`, Wrangler can source those declared names from `process.env` during local development. `.dev.vars` is unnecessary when Doppler already injects the values.
-
-## Wrangler deployed secrets
-
-`wrangler secret bulk` accepts a JSON secret map through stdin.
-
-The complete Doppler config must **never** be piped into the Worker. `apps/platform/wrangler.jsonc -> secrets.required` is the checked-in allowlist.
-
-## OpenTofu input variables
-
-OpenTofu supports input variables through:
-
-```text
-TF_VAR_<variable_name>
-```
-
-For the current environment roots, environment-specific values can therefore be injected by Doppler as names such as:
-
-```text
-TF_VAR_cloudflare_account_id
-TF_VAR_neon_region_id
-```
-
-Do not create plaintext `development.tfvars`, `staging.tfvars`, etc. merely to move these values out of the shell.
-
-Safe truly static infrastructure configuration should stay committed directly in `.tf`/module defaults rather than being moved into Doppler unnecessarily.
-
-Official reference:
-
-- https://opentofu.org/docs/cli/config/environment-variables/
-
-## Provider authentication
-
-Keep provider authentication in provider-supported environment variables rather than duplicating tokens as OpenTofu input variables.
-
-Current provider mechanisms include:
-
-```text
-Cloudflare provider:
-  CLOUDFLARE_API_TOKEN
-
-Neon provider 0.18.x:
-  NEON_API_KEY
-```
-
-Do **not** add variables like:
-
-```text
-TF_VAR_cloudflare_api_token
-TF_VAR_neon_api_key
-```
-
-unless an exact provider constraint later makes that unavoidable.
-
-Official references:
-
-- https://developers.cloudflare.com/api/terraform/
-- https://registry.terraform.io/providers/kislerdm/neon/latest/docs
-
-## OpenTofu state is a separate secret boundary
-
-Marking an input `sensitive = true` suppresses normal CLI display but **does not prevent a used value from being stored in state**.
-
-OpenTofu state must therefore be treated as sensitive whenever resources contain passwords/private data.
-
-Current VibeEasy infrastructure already has this concern because the generated Neon password is passed into the Hyperdrive resource.
-
-Required architecture:
-
-```text
-Doppler protects input/auth values before execution
-+
-remote encrypted/locked OpenTofu backend protects resulting state
-```
-
-Do not claim Doppler eliminates secrets from state.
-
-Local state is not acceptable for real environment apply once sensitive infrastructure is managed.
-
-Official references:
-
-- https://opentofu.org/docs/language/state/sensitive-data/
-- https://opentofu.org/docs/language/state/backends/
-
-## Backend credentials
-
-Backend configuration has two categories:
-
-```text
-safe backend coordinates/settings
-→ committed config / safe generated args where appropriate
-
-backend authentication credentials
-→ Doppler-injected backend/provider environment mechanism
-```
-
-Do not commit backend access keys in `.tf`, `.tfvars`, or `backend.hcl`.
-
-The exact S3-compatible backend mechanism must be researched against the actual selected backend before implementation. Do not invent AWS-style variable names until the backend is configured.
-
-## OpenTofu outputs
-
-Do not encourage generic:
-
-```text
-tofu output -json
-```
-
-as an environment bootstrap mechanism. Raw/JSON output can expose sensitive state/output values.
-
-Deployment tooling should read only explicitly allowlisted **non-sensitive output names** it needs, e.g.:
-
-```text
-hyperdrive_id
-dispatch_namespace
-```
-
-and pass them internally to Wrangler config generation/deployment.
-
-## CI bootstrap
-
-Prefer Doppler GitHub OIDC/service-account identities when available. Otherwise GitHub Actions may contain one environment-scoped Doppler bootstrap token.
-
-GitHub Actions must not become a second copy of all Worker/provider/OpenTofu credentials.
-
-## Secret scanning
-
-Add Secretlint to deterministic repository checks. GitHub push protection, when available, is defense in depth rather than the only control.
-
----
-
-# Locked decisions / invariants
-
-1. **Doppler is the authoritative source for VibeEasy operational secret/environment-specific values.**
-2. Git owns names, classification, static safe defaults, and command wiring; Git never owns secret values.
-3. Local development uses ephemeral process injection, not `.dev.vars`/`.env` secret files.
-4. Cloud acceptance uses ephemeral process injection, not `.env.cloud`/PEM files.
-5. Cloudflare Worker secrets are an allowlisted derived projection.
-6. OpenTofu provider credentials are provider environment variables, not duplicated as `TF_VAR_*` values.
-7. Environment-specific OpenTofu input variables use `TF_VAR_*` through Doppler when they should not be committed.
-8. Static non-sensitive infrastructure values remain committed when practical.
-9. Sensitive values that enter managed resources may still enter OpenTofu state; state security is mandatory and separate from Doppler.
-10. No real-environment `tofu apply` may depend on unprotected local state once sensitive state exists.
-11. Deployment wrappers consume explicit non-sensitive Tofu outputs internally rather than asking developers to copy/paste them into shell variables.
-12. `GITHUB_APP_ID` and `GITHUB_APP_INSTALLATION_ID` are configuration identifiers, not Worker secrets.
-13. `corepack pnpm check` remains independent of Doppler and live providers.
-14. No secret value is printed by doctor/sync/deploy/infra scripts.
-15. No temporary plaintext `.env`, secret JSON, PEM, or secret tfvars file is created by the normal workflow.
-16. Do not introduce Cloudflare Secrets Store in this task.
-17. Do not build a generic secret-manager abstraction.
-
----
-
-# Required user-facing pnpm command surface
-
-Humans/agents should use root commands and not need raw Doppler/Wrangler/OpenTofu syntax for routine operations.
+# Required root pnpm command surface
 
 ## Secret management
 
@@ -344,53 +314,53 @@ corepack pnpm secrets:contract
 corepack pnpm secrets:scan
 
 corepack pnpm secrets:sync:development
-corepack pnpm secrets:sync:staging
 corepack pnpm secrets:sync:production
 ```
 
+No `secrets:sync:staging` command until staging exists operationally.
+
 ### `secrets:setup`
 
-Verify Doppler CLI/auth and configure the repository default:
-
-```text
-vibeeasy-platform / dev_local
-```
-
-Never print secret values or automate interactive account creation.
+- verify Doppler CLI exists/authenticated;
+- configure repository default to `vibeeasy-platform / dev_personal`;
+- never print values;
+- do not automate account creation/login.
 
 ### `secrets:doctor`
 
-Inspect names/metadata only and verify required config names/keys across:
+Inspect names/metadata only and validate:
 
 ```text
-dev_local
 dev
-stg
+dev_personal
+dev_ops
+test
 prd
-cloud_test
+prd_ops
 ```
 
-Also validate that infra-required names such as provider auth and `TF_VAR_*` inputs exist in applicable deployed configs.
+Production may be reported as `not bootstrapped` rather than invalid until production setup is intentionally performed.
 
-This command is operational and must not run under `pnpm check`.
+This command is remote/operational and not part of `pnpm check`.
 
 ### `secrets:contract`
 
-Deterministic repository check with no Doppler/network dependency. Detect at least:
+Offline deterministic repository check. At minimum reject:
 
 ```text
 --env-file .dev.vars
-active .env.cloud/.dev.vars conventions
-unsafe all-Doppler-values -> Worker sync
-known non-secret Worker IDs in secrets.required
-secret-bearing *.tfvars conventions
-provider auth tokens wired as committed/OpenTofu variables
-cloud-test dotenv loading
+active .env.cloud loading
+normal plaintext secret dotenv/PEM workflow
+unsafe all-Doppler-values → Worker sync
+GITHUB_APP_ID / GITHUB_APP_INSTALLATION_ID in secrets.required
+secret-bearing tfvars conventions
+literal Doppler TF_VAR_* contract
+cloud-test private-key file convention
 ```
 
 ### `secrets:scan`
 
-Run Secretlint with masked diagnostics. Runs under `pnpm check`.
+Run Secretlint with masked diagnostics and no live provider/Doppler dependency. Include in `pnpm check`.
 
 ## Local development
 
@@ -399,257 +369,84 @@ corepack pnpm dev:api
 corepack pnpm db:migrate:dev
 ```
 
-Both use `dev_local` Doppler injection where credentials/config are needed.
+Both use:
 
-Ordinary unit/integration/runtime tests remain Doppler-independent.
+```text
+vibeeasy-platform / dev_personal
+```
 
-## Real-cloud acceptance
+Ordinary deterministic tests stay Doppler-independent.
+
+## Cloud acceptance
 
 ```bash
 corepack pnpm test:cloud
 ```
 
-Public command:
+Public command selects:
 
 ```text
-doppler cloud_test
-→ internal test:cloud:run
-→ preflight + cloud Vitest
+vibeeasy-platform / test
 ```
 
-The test harness reads injected process environment only.
+then calls an internal raw runner such as:
+
+```text
+test:cloud:run
+```
+
+The harness reads injected process environment only.
 
 ## OpenTofu
 
-Expose:
+Public operational environments today:
 
 ```bash
 corepack pnpm infra:validate
 corepack pnpm infra:init development
-corepack pnpm infra:init staging
-corepack pnpm infra:init production
 corepack pnpm infra:plan development
-corepack pnpm infra:plan staging
-corepack pnpm infra:plan production
 corepack pnpm infra:apply development
-corepack pnpm infra:apply staging
+corepack pnpm infra:init production
+corepack pnpm infra:plan production
 corepack pnpm infra:apply production
 ```
 
-Implementation may use argument-forwarding scripts rather than literally defining nine independent package entries, but the user-facing commands above must work.
-
-Environment mapping is fixed:
+Mapping:
 
 ```text
-development → Doppler dev → infra/environments/development
-staging     → Doppler stg → infra/environments/staging
-production  → Doppler prd → infra/environments/production
+development → Doppler dev_ops → infra/environments/development
+production  → Doppler prd_ops → infra/environments/production
 ```
 
-The wrapper must reject every other environment string.
+`infra:validate` may continue validating a dormant staging root offline if it exists in the repo; no staging Doppler config is required.
 
-### `infra:validate`
+The infra wrapper maps canonical keys to Tofu vars in the child process and does not materialize tfvars.
 
-Deterministic CI-safe validation only:
-
-```text
-tofu fmt -check
-backend-free/credential-free init where supported
-validate each environment
-```
-
-No Doppler/provider login required.
-
-### `infra:init <env>`
-
-Select the exact Doppler config and environment directory, then initialize the configured remote backend.
-
-Do not persist backend credentials in generated files.
-
-### `infra:plan <env>`
-
-```text
-environment allowlist
-→ matching Doppler config
-→ provider auth env + TF_VAR_* injection
-→ correct infra directory/backend
-→ tofu plan
-```
-
-Do not materialize `.tfvars` from Doppler.
-
-### `infra:apply <env>`
-
-Same environment resolution as plan.
-
-Local human command must **not** silently add `-auto-approve`.
-
-CI/release automation may use non-interactive approval only behind the repository's explicit protected deployment workflow/environment controls.
-
-Production apply must never default/fallback to development or staging values.
-
-## Worker deployment
+## Platform deploy
 
 ```bash
 corepack pnpm platform:deploy:development
-corepack pnpm platform:deploy:staging
 corepack pnpm platform:deploy:production
 ```
 
-Each wrapper:
+Each wrapper must:
 
 ```text
-select matching Doppler config
-→ verify infrastructure target/output availability
-→ read only required safe Tofu outputs
-→ generate exact Worker deploy config
-→ sync allowlisted Worker secrets
-→ deploy that same Worker target
+select matching ops config
+→ resolve exact environment/state
+→ read only explicitly allowlisted non-sensitive Tofu outputs
+→ generate Worker deploy config
+→ sync only Worker secrets.required
+→ deploy the exact same target
 ```
 
-For example, `hyperdrive_id` should be read from the selected environment state by the wrapper and passed internally as `VIBEEASY_HYPERDRIVE_ID`; the operator should not manually copy it into a shell export.
-
-Do not expose a generic "dump all Tofu outputs into environment" helper.
+No production/development fallback.
 
 ---
 
-# Expected root script shape
+# Worker secret projection
 
-Conceptually:
-
-```jsonc
-{
-  "scripts": {
-    "secrets:setup": "...",
-    "secrets:doctor": "...",
-    "secrets:contract": "...",
-    "secrets:scan": "...",
-
-    "secrets:sync:development": "...",
-    "secrets:sync:staging": "...",
-    "secrets:sync:production": "...",
-
-    "dev:api": "doppler run -p vibeeasy-platform -c dev_local -- ...",
-    "db:migrate:dev": "doppler run -p vibeeasy-platform -c dev_local -- ...",
-
-    "test:cloud": "doppler run -p vibeeasy-platform -c cloud_test -- corepack pnpm test:cloud:run",
-    "test:cloud:run": "tsx tests/cloud/preflight.ts && vitest run --config vitest.cloud.config.ts",
-
-    "infra:validate": "...",
-    "infra:init": "tsx scripts/infra.ts init",
-    "infra:plan": "tsx scripts/infra.ts plan",
-    "infra:apply": "tsx scripts/infra.ts apply",
-
-    "platform:deploy:development": "...",
-    "platform:deploy:staging": "...",
-    "platform:deploy:production": "...",
-
-    "check": "... && corepack pnpm secrets:contract && corepack pnpm secrets:scan && ..."
-  }
-}
-```
-
-Do not require developers/agents to remember raw `doppler -p/-c`, `TF_VAR_*`, backend paths, Wrangler secret-bulk syntax, or Tofu environment directories for routine operations.
-
----
-
-# Expected touch points
-
-## Expected to change
-
-```text
-package.json
-apps/platform/package.json
-apps/platform/wrangler.jsonc
-apps/platform/scripts/wrangler-config.mjs
-scripts/secrets/**
-scripts/infra.*
-scripts/platform-deploy.*
-doppler.yaml
-secretlint config
-tests/cloud/**
-infra environment/backend wiring where required
-.gitignore
-docs/secrets.md
-docs/local-development.md
-docs/platform-infrastructure.md
-docs/testing.md
-docs/README.md
-Task 12
-CI workflows
-```
-
-## Expected to remove after verified migration
-
-```text
-apps/platform/.dev.vars.example
-.env.cloud.example
-normal dependence on .dev.vars
-normal dependence on .env.cloud
-secret-bearing tfvars/backend credential files
-local PEM requirement for cloud acceptance where provider APIs accept multiline key input
-```
-
-Keep defensive ignore rules for `.env*`, `.dev.vars*`, `*.tfvars*`, `*.pem`, state/plan files even after the normal workflow stops creating them.
-
-## Do not change
-
-```text
-application authentication semantics
-GitHub App permission model
-customer app secret model
-Task 32 customer deployment architecture
-Cloudflare Secrets Store
-provider portability abstraction
-```
-
----
-
-# Implementation playbook
-
-## Milestone 0 — inventory/classify all values
-
-Create temporary implementation notes with:
-
-```text
-name
-current source(s)
-consumer
-secret?
-environment-specific?
-Doppler config(s)
-Worker binding?
-OpenTofu input?
-provider auth?
-backend auth?
-CI/operator only?
-state exposure risk?
-migration: import / rotate / keep committed / remove
-```
-
-Do not change sources until every current consumer is identified.
-
-## Milestone 1 — establish Doppler config contract
-
-Add root `doppler.yaml` for `vibeeasy-platform/dev_local`, create/document:
-
-```text
-dev_local
-dev
-stg
-prd
-cloud_test
-```
-
-Add setup/doctor skeletons.
-
-For write-only existing Cloudflare secrets, recover from the original secure source or rotate; do not attempt to scrape them from Cloudflare.
-
-**Gate:** do not cut over a workflow until the target Doppler config contains every required value.
-
-## Milestone 2 — fix secret/config/infra classification
-
-Expected Worker secret set after audit is approximately:
+After reclassification, the current Worker runtime secret allowlist should approximately be:
 
 ```text
 BETTER_AUTH_SECRET
@@ -657,291 +454,177 @@ GITHUB_APP_PRIVATE_KEY_PKCS8
 SANDBOX_ACCESS_SECRET
 ```
 
-Move identifiers such as:
+and environment-specific normal vars should include:
 
 ```text
+BETTER_AUTH_URL
 GITHUB_APP_ID
 GITHUB_APP_INSTALLATION_ID
+SANDBOX_HOSTNAME
 ```
 
-to environment-specific non-secret vars/config.
+Static vars remain committed where safe.
 
-Map current OpenTofu inputs through Doppler names such as:
+The sync script must build the payload in memory from `secrets.required` only and stream it to workspace-pinned `wrangler secret bulk` stdin.
 
-```text
-TF_VAR_cloudflare_account_id
-TF_VAR_neon_region_id
-```
+Never pipe an entire Doppler config into Wrangler.
 
-Keep:
+---
+
+# OpenTofu rules
+
+Provider auth stays provider-native:
 
 ```text
 CLOUDFLARE_API_TOKEN
 NEON_API_KEY
 ```
 
-as provider auth environment variables.
+Environment-specific OpenTofu inputs originate from canonical Doppler names and are transformed in the child process.
 
-Do not store provider auth tokens in `.tfvars` or root input variables.
+Sensitive generated infrastructure values may still be stored in OpenTofu state. Doppler does not solve state security.
 
-Regenerate Worker types.
+Before real environment apply, use a protected encrypted/locked remote backend. Research the actual selected backend before adding backend auth keys to Doppler.
 
-## Milestone 3 — cut local dev over
-
-Remove `--env-file .dev.vars` and migrate:
+Deployment tooling may read named safe outputs such as:
 
 ```text
-dev:api
-db:migrate:dev
+hyperdrive_id
+dispatch_namespace
 ```
 
-to Doppler `dev_local` process injection.
-
-Prove local startup with no `.env`/`.dev.vars` file.
-
-## Milestone 4 — cut cloud acceptance over
-
-Migrate public `test:cloud` to Doppler `cloud_test`; keep raw execution as `test:cloud:run`.
-
-Remove dotenv loading and `.env.cloud.example` once verified.
-
-## Milestone 5 — implement OpenTofu wrappers
-
-Add one small `scripts/infra.ts` (or equivalent) owning:
-
-```text
-environment allowlist
-environment -> Doppler config mapping
-environment -> infra directory mapping
-Doppler process injection
-Tofu invocation
-backend initialization behavior
-```
-
-It must not know or print actual secret values.
-
-Research the configured S3-compatible remote backend before enabling real apply. Backend credentials stay ephemeral.
-
-Prove `infra:validate` stays provider/Doppler independent.
-
-**Gate:** no real-environment apply while state would still be unprotected local state.
-
-## Milestone 6 — allowlisted Worker secret sync
-
-Build the `secrets.required` allowlist payload entirely in memory and stream it to workspace-pinned `wrangler secret bulk`.
-
-Prove operator-only/provider/OpenTofu credentials visible to the process are not uploaded to the Worker.
-
-Add development/staging/production sync commands.
-
-## Milestone 7 — deploy wrappers consume infrastructure outputs safely
-
-Add platform deployment wrappers that:
-
-```text
-select environment
-→ Doppler config
-→ selected Tofu state
-→ read only allowlisted non-sensitive outputs
-→ generate deploy config
-→ sync Worker secrets
-→ deploy exact target
-```
-
-Do not use `tofu output -json` as a generic config export.
-
-Development deploy is the only environment that must be mutated to prove this task unless explicitly authorized otherwise.
-
-## Milestone 8 — CI bootstrap consolidation
-
-Prefer GitHub OIDC -> Doppler. Fallback: one narrowly scoped environment-specific Doppler bootstrap token.
-
-Remove duplicated provider/application secrets from Actions only after the replacement workflow passes.
-
-The same root `pnpm` commands are used locally and in CI.
-
-## Milestone 9 — scanning + contract checks
-
-Add Secretlint and `secrets:contract` to deterministic `pnpm check`.
-
-The contract checker must detect regression to dotenv/tfvars secret workflows, unsafe Worker projection, and misclassified provider credentials.
-
-## Milestone 10 — docs and legacy retirement
-
-Create `docs/secrets.md` owning:
-
-```text
-Doppler configs
-classification rules
-Worker projection
-OpenTofu/provider/backend rules
-state sensitivity
-all public pnpm commands
-rotation/cutover procedure
-CI bootstrap
-```
-
-Update local-development, platform-infrastructure, testing, docs ownership, Task 12, and minimal AGENTS pointer as appropriate.
+Do not use generic `tofu output -json` → environment export.
 
 ---
 
-# Cross-cutting rules
+# Implementation milestones
 
-- Never pass secret values as shell-interpolated CLI arguments when process env/stdin works.
-- Never print all `process.env` or Doppler JSON.
-- Errors report missing names only.
-- Worker projection is allowlisted.
-- Provider auth is not Worker runtime configuration.
-- Tofu state is not a secret manager.
-- Do not auto-delete Cloudflare Worker secrets because a Doppler key disappeared; removal is an explicit contract change.
-- Do not expose Doppler to generated customer Sandboxes/apps.
-- Do not add a generic secret-management framework.
+## 0 — inventory every existing value
 
----
-
-# Tests
-
-Deterministic tests must prove:
+Classify every environment/config input by:
 
 ```text
-Worker allowlist extraction
-secret vs var classification
-operator value cannot enter Worker sync payload
-missing required secret fails before Wrangler invocation
-no plaintext temp file
-correct Doppler config chosen for local/cloud/deploy/infra environment
-infra environment allowlist rejects unknown names
-TF_VAR/provider-auth classifications are correct
-safe Tofu output allowlist rejects unknown/sensitive output dumping
-contract checker catches dotenv/tfvars regressions
-redacted diagnostics
+consumer
+secret/config/derived
+Doppler config
+Worker runtime?
+OpenTofu provider/input/backend?
+cloud-test operator?
+state exposure?
+migration action
 ```
 
-Do not call Doppler/Cloudflare/Neon from ordinary unit/integration tests.
+Gate: do not remove any source until every consumer is known.
 
----
+## 1 — verify manual Doppler bootstrap
 
-# Verification ladder
+Use `docs/doppler-bootstrap.md` as the exact setup contract. Add `doppler.yaml` targeting `dev_personal`.
 
-Deterministic:
+Gate: required development/test configs contain the required names before cutover.
 
-```bash
-corepack pnpm secrets:contract
-corepack pnpm secrets:scan
-corepack pnpm infra:validate
-corepack pnpm --filter @vibeeasy/platform test:unit
-corepack pnpm check
-```
+## 2 — reclassify Worker secrets vs vars
 
-Operational development:
+Move GitHub App identifiers out of Worker secrets. Make environment-specific normal vars injected/generated from selected config. Regenerate Worker types.
 
-```bash
-corepack pnpm secrets:setup
-corepack pnpm secrets:doctor
-corepack pnpm dev:api
-corepack pnpm db:migrate:dev
-corepack pnpm infra:init development
-corepack pnpm infra:plan development
-```
+## 3 — local cutover
 
-Configured mutation/acceptance:
+Remove `.dev.vars`/`--env-file`; make `dev:api` + `db:migrate:dev` use `dev_personal`.
 
-```bash
-corepack pnpm secrets:sync:development
-corepack pnpm platform:deploy:development
-corepack pnpm test:cloud
-```
+Gate: local Worker/migrations work with no plaintext secret file.
 
-Do not run staging/production apply/deploy merely to satisfy this task.
+## 4 — cloud E2E cutover
+
+Remove `.env.cloud` loading/private-key file path; make `test:cloud` use Doppler `test` and multiline key input.
+
+Gate: Task 12 preflight succeeds/fails from injected names only.
+
+## 5 — OpenTofu wrapper
+
+Implement strict dev/prd mapping, canonical-name → TF_VAR transformation, provider env, protected backend init/plan/apply behavior.
+
+Gate: no real apply while sensitive state remains unprotected local state.
+
+## 6 — allowlisted Worker sync
+
+Implement development/production sync wrappers using `secrets.required` only.
+
+Gate: extra operator/provider values visible to the process cannot enter Worker sync payload.
+
+## 7 — platform deploy wrappers
+
+Resolve named Tofu outputs internally, sync runtime secrets, deploy same target.
+
+Prove development first; do not mutate production solely to satisfy this task.
+
+## 8 — CI bootstrap
+
+Use the same root pnpm commands. Prefer supported short-lived CI→Doppler auth; otherwise one narrow bootstrap credential per environment, never copied app/provider secrets.
+
+## 9 — scanning/contract defense
+
+Add Secretlint + deterministic `secrets:contract` to `pnpm check`.
+
+## 10 — docs and legacy retirement
+
+Create/update `docs/secrets.md` for implemented operational behavior, update local/testing/infra docs + Task 12, and remove stale active `.dev.vars` / `.env.cloud` guidance after proven cutover.
 
 ---
 
 # Acceptance criteria
 
-- [ ] Doppler is the documented authoritative source for operational environment-specific values;
-- [ ] `dev_local`, `dev`, `stg`, `prd`, `cloud_test` scopes are validated;
-- [ ] local Worker dev needs no `.dev.vars`/`.env` secret file;
-- [ ] cloud acceptance needs no `.env.cloud` or local secret PEM;
-- [ ] Worker sync uses only `secrets.required`;
-- [ ] `GITHUB_APP_ID` / `GITHUB_APP_INSTALLATION_ID` are not Worker secrets;
-- [ ] provider auth uses `CLOUDFLARE_API_TOKEN` / `NEON_API_KEY` rather than secret tfvars;
-- [ ] current OpenTofu root inputs can be injected through explicit `TF_VAR_*` names;
-- [ ] real-environment state uses a protected remote backend before apply;
-- [ ] deployment wrappers consume only named non-sensitive Tofu outputs;
-- [ ] `secrets:setup`, `secrets:doctor`, `secrets:contract`, `secrets:scan` exist;
-- [ ] `secrets:sync:development|staging|production` exist;
-- [ ] `dev:api`, `db:migrate:dev`, `test:cloud` use Doppler injection;
-- [ ] `infra:validate`, `infra:init|plan|apply <environment>` work with strict environment mapping;
-- [ ] `platform:deploy:development|staging|production` include infrastructure-output resolution + Worker secret sync;
-- [ ] CI uses Doppler OIDC when available or one scoped bootstrap token rather than copied secrets;
-- [ ] deterministic `pnpm check` needs no Doppler/provider connectivity;
-- [ ] Secretlint + contract checks run under `pnpm check`;
-- [ ] stale `.dev.vars`, `.env.cloud`, and secret-bearing tfvars instructions/examples are retired;
-- [ ] `docs/secrets.md` owns the operational contract;
-- [ ] no secret appears in committed/generated files or logs.
+- exact Doppler project/config topology matches `docs/doppler-bootstrap.md`;
+- only 3 Doppler environments are required now: `dev`, `test`, `prd`;
+- fourth Developer-plan environment remains free for future `stg`;
+- `dev_personal`, `dev_ops`, and `prd_ops` use normal branch/personal-config inheritance;
+- local dev works without `.dev.vars`/`.env`;
+- cloud E2E works without `.env.cloud`/local secret PEM;
+- cloud E2E uses `VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8` directly;
+- Worker sync exposes only checked-in `secrets.required` names;
+- GitHub App IDs are no longer Worker secrets;
+- provider auth remains `CLOUDFLARE_API_TOKEN` / `NEON_API_KEY`;
+- Doppler stores `CLOUDFLARE_ACCOUNT_ID` / `NEON_REGION_ID`, not literal `TF_VAR_*` keys;
+- `VIBEEASY_RELEASE`, `VIBEEASY_ENVIRONMENT`, and `VIBEEASY_HYPERDRIVE_ID` are derived, not Doppler values;
+- protected remote state exists before real environment apply;
+- deploy wrappers consume only named non-sensitive Tofu outputs;
+- required pnpm secret/local/test/infra/deploy commands exist;
+- deterministic `pnpm check` needs no Doppler/provider access and includes secret contract + scan checks;
+- active docs no longer teach plaintext secret files;
+- no secret is committed/logged/materialized by normal workflows.
 
----
+## Stop condition
 
-# Stop condition
+Stop when development has safely cut over, Task 12 can use Doppler `test`, deterministic checks are green, development secret sync/deploy can be proven when credentials are available, and no normal workflow depends on plaintext secret files.
 
-Stop when deterministic checks are green, development has been safely cut over, protected OpenTofu state/config flow is established, development secret sync/deploy works, and Task 12 can execute through the new `test:cloud` path without plaintext secret files.
+Do not bootstrap or deploy production solely to finish this task.
 
-Do not continue into Task 12 product implementation beyond configuration/harness migration.
+## Non-goals
 
----
+- no customer-facing secret vault;
+- no Cloudflare Secrets Store yet;
+- no generic secret-provider abstraction;
+- no production rotation system;
+- no staging operational environment until staging actually exists;
+- no generic Tofu output-to-env dump;
+- no unrelated auth/provider permission redesign.
 
-# Non-goals
-
-- No customer-facing secret vault.
-- No generic secret-provider abstraction.
-- No Cloudflare Secrets Store yet.
-- No auth redesign.
-- No GitHub App permission expansion.
-- No automatic production secret rotation.
-- No generic Tofu output export-to-env mechanism.
-- No production apply/deploy solely for task verification.
-
----
-
-# Completion report
+## Completion report
 
 Report:
 
 ```text
 Implemented:
-- Doppler/config contract
-- pnpm command surface
-- local/cloud migration
-- Worker sync/deploy wrappers
-- OpenTofu wrappers/provider/state handling
-- scanning/contract enforcement
-
 Research:
-- Doppler CLI/version
-- Wrangler secret loading + bulk behavior
-- OpenTofu version / TF_VAR behavior
-- Cloudflare + Neon provider auth variables
-- remote backend mechanism
-- CI OIDC availability/fallback
-
+Doppler configs checked:
 Tests:
-- secrets:contract
-- secrets:scan
-- infra:validate
-- focused unit tests
-- pnpm check
-
 Operational evidence:
-- secrets:doctor
 - dev:api
 - db:migrate:dev
+- test:cloud
 - infra:init/plan development
 - secrets:sync:development
 - platform:deploy:development
-- test:cloud
-- staging/production mutations intentionally not run unless authorized
-
+Production mutations intentionally not run:
 Docs impact:
-Deviations from task:
+Deviations:
 Follow-ups intentionally not done:
 ```
