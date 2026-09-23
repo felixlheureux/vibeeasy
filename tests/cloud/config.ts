@@ -111,7 +111,6 @@ export function cloudTestConfig(): CloudTestConfig {
     containerApplicationId &&
     !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
       containerApplicationId,
-      platformServiceName: envConfig.platformServiceName,
     )
   ) {
     problems.push(
@@ -185,6 +184,7 @@ export function cloudTestConfig(): CloudTestConfig {
       accountId: cloudflareAccountId,
       apiToken: value("VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN"),
       containerApplicationId,
+      platformServiceName: envConfig.platformServiceName,
     }),
     github: Object.freeze({
       appId: githubAppId,

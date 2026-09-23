@@ -5,7 +5,10 @@ import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import { createGitHubClient } from "../github/client.js";
 import type { Telemetry } from "../observability.js";
-import { createSessionVerifier, type SessionVerifier } from "./session-verifier.js";
+import {
+  createSessionVerifier,
+  type SessionVerifier,
+} from "./session-verifier.js";
 
 export type AppBindings = {
   Bindings: Env;

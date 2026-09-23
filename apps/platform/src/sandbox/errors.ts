@@ -49,7 +49,9 @@ export async function retryPreparation<T>(
     } catch (error) {
       const failure = classifySandboxFailure(error);
       if (failure.kind !== "not_started" || attempt >= attempts) throw error;
-      await wait(failure.retryAfterMs ?? Math.min(250 * 2 ** (attempt - 1), 2_000));
+      await wait(
+        failure.retryAfterMs ?? Math.min(250 * 2 ** (attempt - 1), 2_000),
+      );
     }
   }
 }

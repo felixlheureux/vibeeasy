@@ -1,7 +1,4 @@
-import {
-  ContainerProxy,
-  Sandbox as BaseSandbox,
-} from "@cloudflare/sandbox";
+import { Sandbox as BaseSandbox, ContainerProxy } from "@cloudflare/sandbox";
 import type { Env } from "../env.js";
 import { createGitHubClient } from "../github/client.js";
 import { requestTelemetry } from "../observability.js";
@@ -14,7 +11,11 @@ import { requestTelemetry } from "../observability.js";
 export async function authenticatedGithubHandler(
   request: Request,
   env: Env,
-  ctx: { containerId: string; className?: string; params?: any },
+  ctx: {
+    containerId: string;
+    className?: string;
+    params?: unknown;
+  },
 ): Promise<Response> {
   const telemetry = requestTelemetry(env).child({
     provider: "github",
@@ -22,8 +23,12 @@ export async function authenticatedGithubHandler(
   });
   try {
     const url = new URL(request.url);
-    const allowedRepository = ctx.params?.allowedRepository;
-    if (!allowedRepository) {
+    const params =
+      typeof ctx.params === "object" && ctx.params !== null
+        ? (ctx.params as Record<string, unknown>)
+        : {};
+    const allowedRepository = params.allowedRepository;
+    if (typeof allowedRepository !== "string" || !allowedRepository) {
       telemetry.warn("github.policy_denied", {
         error_code: "repository_policy_missing",
       });
@@ -48,7 +53,7 @@ export async function authenticatedGithubHandler(
       );
     }
 
-    const repositoryId: unknown = ctx.params?.repositoryId;
+    const repositoryId = params.repositoryId;
     if (
       typeof repositoryId !== "number" ||
       !Number.isSafeInteger(repositoryId) ||

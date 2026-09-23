@@ -44,7 +44,9 @@ export class CloudMcpClient {
     });
     try {
       await initialClient.connect(initialTransport);
-      throw new Error("PRODUCT: unauthenticated MCP connection did not challenge");
+      throw new Error(
+        "PRODUCT: unauthenticated MCP connection did not challenge",
+      );
     } catch (error) {
       if (!(error instanceof UnauthorizedError)) throw error;
     }

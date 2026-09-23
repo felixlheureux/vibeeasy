@@ -52,9 +52,7 @@ if (mode === "deploy") {
   if (targetEnvironment === "development") {
     base.name = "api-dev";
   }
-  base.services = [
-    { binding: "AUTH", service: envConfig.authServiceName },
-  ];
+  base.services = [{ binding: "AUTH", service: envConfig.authServiceName }];
 }
 
 base.vars = {

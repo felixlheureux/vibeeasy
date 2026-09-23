@@ -1,13 +1,13 @@
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import type { WorkspaceRuntime, WorkspaceSource } from "../ide/runtime.js";
+import { classifySandboxFailure, retryPreparation } from "./errors.js";
 import {
   listWorkspaceFiles,
   readWorkspaceFile,
   writeWorkspaceFile,
 } from "./files.js";
 import { getDevServerLogs, runCommand } from "./processes.js";
-import { classifySandboxFailure, retryPreparation } from "./errors.js";
 import {
   getSandboxInstance,
   type SandboxInstance,
@@ -52,7 +52,9 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
         return await this.workspace.checkpoint(sandbox, message);
       } catch (error) {
         if (classifySandboxFailure(error).kind === "outcome_unknown") {
-          throw new VibeEasyError("execution.outcome_unknown", { cause: error });
+          throw new VibeEasyError("execution.outcome_unknown", {
+            cause: error,
+          });
         }
         throw error;
       }
@@ -67,7 +69,9 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
         return await runCommand(sandbox, argv);
       } catch (error) {
         if (classifySandboxFailure(error).kind === "outcome_unknown") {
-          throw new VibeEasyError("execution.outcome_unknown", { cause: error });
+          throw new VibeEasyError("execution.outcome_unknown", {
+            cause: error,
+          });
         }
         throw error;
       }

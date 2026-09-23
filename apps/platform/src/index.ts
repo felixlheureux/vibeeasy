@@ -3,8 +3,8 @@ import type { Env } from "./env.js";
 import { createApiApp } from "./http/api.js";
 import { ContainerProxy, Sandbox } from "./sandbox/container.js";
 import { AppCoordinator } from "./sandbox/coordinator.js";
-import { createPreviewApp } from "./sandbox/preview-app.js";
 import { WorkspaceOperations } from "./sandbox/operations.js";
+import { createPreviewApp } from "./sandbox/preview-app.js";
 
 export { AppCoordinator, ContainerProxy, Sandbox, WorkspaceOperations };
 

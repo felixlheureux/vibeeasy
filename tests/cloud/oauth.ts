@@ -23,7 +23,10 @@ function sessionCookie(response: Response): string {
   return cookie;
 }
 
-async function resolveRedirect(response: Response, baseUrl: string): Promise<URL> {
+async function resolveRedirect(
+  response: Response,
+  baseUrl: string,
+): Promise<URL> {
   const location = response.headers.get("location");
   if (location) return new URL(location, baseUrl);
   if (response.ok) {
@@ -103,7 +106,10 @@ class CloudOAuthProvider implements OAuthClientProvider {
   tokens(_context?: OAuthClientInformationContext) {
     return this.storedTokens;
   }
-  saveTokens(tokens: StoredOAuthTokens, _context?: OAuthClientInformationContext) {
+  saveTokens(
+    tokens: StoredOAuthTokens,
+    _context?: OAuthClientInformationContext,
+  ) {
     this.storedTokens = tokens;
   }
   redirectToAuthorization(url: URL) {
@@ -117,7 +123,9 @@ class CloudOAuthProvider implements OAuthClientProvider {
   }
   authorizationUrl(): URL {
     if (!this.authorization) {
-      throw new Error("PRODUCT: MCP OAuth client did not request authorization");
+      throw new Error(
+        "PRODUCT: MCP OAuth client did not request authorization",
+      );
     }
     return this.authorization;
   }
@@ -176,7 +184,9 @@ export class CloudOAuthFlow {
       await responseBody(response),
     ) as StoredOAuthClientInformation;
     if (!information.client_id) {
-      throw new Error("PRODUCT: OAuth client registration returned no client_id");
+      throw new Error(
+        "PRODUCT: OAuth client registration returned no client_id",
+      );
     }
     return new CloudOAuthFlow(
       authUrl,
@@ -190,7 +200,8 @@ export class CloudOAuthFlow {
     const authorization = await fetch(this.provider.authorizationUrl(), {
       redirect: "manual",
       headers: {
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        Accept:
+          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       },
     });
     const signInUrl = await resolveRedirect(authorization, this.authUrl);

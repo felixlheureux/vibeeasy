@@ -1,4 +1,5 @@
-import { FileNotFoundError, type ISandbox } from "@cloudflare/sandbox";
+import type { ISandbox } from "@cloudflare/sandbox";
+import { FileNotFoundError } from "@cloudflare/sandbox/errors";
 import {
   type CheckpointResult,
   GitManager,
@@ -307,5 +308,4 @@ export class WorkspaceManager {
   ): Promise<CheckpointResult> {
     return this.git.checkpoint(sandbox, message);
   }
-
 }

@@ -1,7 +1,7 @@
 import {
   type ISandbox,
-  ProcessWaitTimeoutError,
   type ProcessStatus,
+  ProcessWaitTimeoutError,
 } from "@cloudflare/sandbox";
 
 export const APP_DIR = "/workspace/app";

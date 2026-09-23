@@ -5,6 +5,7 @@ import type { WorkspaceComputeControl } from "../ide/runtime.js";
 export type SandboxInstance = ISandbox & {
   fetch(request: Request): Promise<Response>;
   setKeepAlive(keepAlive: boolean): Promise<void>;
+  destroy(): Promise<void>;
 };
 
 export function getSandboxInstance(env: Env, appId: string): SandboxInstance {

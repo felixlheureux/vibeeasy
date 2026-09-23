@@ -1,6 +1,6 @@
-import { execFile, spawn, type ChildProcess } from "node:child_process";
-import { createServer } from "node:net";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -50,7 +50,9 @@ export class CloudflareFixture {
   }
 
   private async wrangler(args: string[]): Promise<string> {
-    this.configHome ??= await mkdtemp(join(tmpdir(), "vibeeasy-cloud-wrangler-"));
+    this.configHome ??= await mkdtemp(
+      join(tmpdir(), "vibeeasy-cloud-wrangler-"),
+    );
     await mkdir(this.configHome, { recursive: true });
     const { stdout } = await execFileAsync(
       process.execPath,
@@ -90,7 +92,9 @@ export class CloudflareFixture {
 
   private async ensureOperator(): Promise<Operator> {
     if (this.operator) return this.operator;
-    this.configHome ??= await mkdtemp(join(tmpdir(), "vibeeasy-cloud-wrangler-"));
+    this.configHome ??= await mkdtemp(
+      join(tmpdir(), "vibeeasy-cloud-wrangler-"),
+    );
     this.temporaryDirectory ??= await mkdtemp(
       join(tmpdir(), "vibeeasy-cloud-operator-"),
     );
