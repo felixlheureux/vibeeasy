@@ -12,14 +12,24 @@ The primary machine path is MCP. REST remains the authoritative public HTTP API 
 
 This task is a **black-box product acceptance with narrow trusted fixture/provider helpers**. It is not another integration-test architecture and it must not turn test setup conveniences into public product APIs.
 
+Task 46 is a hard dependency. The acceptance target is the separated deployment topology:
+
+```text
+auth Worker     → Better Auth, human sessions, OAuth authorization/token endpoints, authorization-server discovery/JWKS, sign-in/consent
+platform Worker → MCP protected resource + REST control plane + product domains
+```
+
+Do not collapse these roles back onto one Worker merely to simplify the harness.
+
 ## Scope
 
 - real-cloud E2E harness
-- OAuth/MCP client flow using the supported platform authorization path from Task 11
+- OAuth/MCP client flow using the Better Auth authorization server on the dedicated auth Worker established by Task 46
+- MCP protected-resource flow against the platform Worker
 - official MCP TypeScript client SDK for protocol transport/tool calls
 - Playwright browser acceptance
 - root `test:cloud` script
-- one typed cloud-test configuration boundary
+- one typed cloud-test configuration boundary with distinct auth/platform origins
 - narrow provider-side verification/fixture helpers where required
 - minimal REST parity smoke
 
@@ -33,6 +43,8 @@ Do not add public/debug APIs solely to make the test inspect provider internals.
 
 Follow `docs/external-dependency-research.md` before changing provider/protocol-dependent implementation. Re-check exact pinned versions before coding.
 
+Also re-check the Task 46 completion report and implemented auth/platform routing. Task 12 consumes that boundary; it must not invent a second topology.
+
 ## Cloudflare environments/configuration
 
 Current Cloudflare guidance treats named Worker environments as **real deployment environments**. Environment-specific vars/bindings/secrets are separate and non-inherited; a test suite should not create a fake `test` Worker environment merely because it is a test.
@@ -43,18 +55,20 @@ Official references:
 - <https://developers.cloudflare.com/workers/best-practices/workers-best-practices/>
 - <https://developers.cloudflare.com/workers/configuration/secrets/>
 
-Task 12 therefore targets an already deployed isolated VibeEasy environment (normally development; later staging may be used for release acceptance). The cloud harness is separate from the Worker's runtime configuration.
+Task 12 therefore targets an already deployed isolated VibeEasy environment (normally development; later staging may be used for release acceptance). The cloud harness is separate from the Workers' runtime configuration.
 
 Conceptually:
 
 ```text
 DEPLOYED VIBEEASY ENVIRONMENT
+public auth Worker origin
+public platform Worker origin
 Cloudflare Worker secrets/bindings/vars
 Neon/Hyperdrive
 GitHub App
 Sandbox
         │
-        │ public HTTPS product path
+        │ public HTTPS product paths
         ▼
 CLOUD ACCEPTANCE HARNESS
 local/CI process configuration
@@ -75,6 +89,8 @@ SANDBOX_ACCESS_SECRET
 Worker Git credential secrets
 preview signing secrets
 ```
+
+Task 46 defines which runtime secret belongs to which Worker. The cloud harness receives only public service coordinates plus its own fixture/provider credentials; it must not duplicate either Worker's private runtime secrets.
 
 The harness may possess only credentials it itself needs to:
 
@@ -111,7 +127,7 @@ protocol-era negotiation
 
 The acceptance harness should test VibeEasy through the same official client abstraction a normal compatible implementation can use.
 
-A focused VibeEasy OAuth helper may still drive Better Auth's browser authorization/consent flow and obtain an access token. After authorization, give that token to the official MCP HTTP transport rather than implementing MCP wire semantics manually.
+A focused VibeEasy OAuth helper may still drive Better Auth's browser authorization/consent flow on the auth origin and obtain an access token. The OAuth `resource` remains the canonical platform `/mcp` URL. After authorization, give that token to the official MCP HTTP transport pointed at the platform origin rather than implementing MCP wire semantics manually.
 
 Do not hard-code `2026-07-28` into the golden client unless a specific protocol-version test intentionally requires it. Default acceptance should use the current supported negotiation profile.
 
@@ -150,8 +166,8 @@ Use this structure as the target shape:
 test/cloud/
 ├── config.ts                 # ONLY cloud harness env/config loader + validator
 ├── preflight.ts              # executable preflight; imports config.ts
-├── oauth.ts                  # Better Auth/OAuth browser authorization helper
-├── mcp.ts                    # thin wrapper around official MCP client SDK
+├── oauth.ts                  # Better Auth/OAuth browser authorization helper against auth origin
+├── mcp.ts                    # thin wrapper around official MCP client SDK against platform origin
 ├── browser.ts                # Playwright helpers only when useful
 ├── fixtures.ts               # run identity + fixture bootstrap/cleanup orchestration
 ├── providers/
@@ -260,12 +276,19 @@ Keep names explicitly test-runner scoped. Do not manufacture test aliases for pr
 Use only values the external harness genuinely needs, conceptually:
 
 ```text
+VIBEEASY_CLOUD_TEST_AUTH_URL
 VIBEEASY_CLOUD_TEST_PLATFORM_URL
 VIBEEASY_CLOUD_TEST_CONTAINER_APPLICATION_ID
 VIBEEASY_CLOUD_TEST_GITHUB_ORGANIZATION
 ```
 
-`PLATFORM_URL` must be a credential-free HTTPS origin.
+`AUTH_URL` and `PLATFORM_URL` must each be credential-free HTTPS origins and must represent the Task 46 service roles. Do not silently default one to the other in deployed cloud acceptance.
+
+The canonical MCP resource is derived from the platform coordinate:
+
+```text
+resource = ${VIBEEASY_CLOUD_TEST_PLATFORM_URL}/mcp
+```
 
 `CONTAINER_APPLICATION_ID` is a trusted provider-verification coordinate; it must never become public product input/output.
 
@@ -316,7 +339,9 @@ Configuration is for environment differences/credentials, not every test constan
 
 ```text
 configuration parses
+HTTPS auth origin is valid
 HTTPS platform origin is valid
+auth and platform coordinates represent the intended Task 46 deployment topology
 secret files exist/read correctly
 Playwright Chromium exists
 ```
@@ -337,22 +362,33 @@ The cloud suite must not run under `corepack pnpm check`.
 
 # Test architecture
 
-The product path must be external to the deployed platform Worker:
+The product path must be external to both deployed Workers:
 
 ```text
-Official MCP client / Playwright
-→ public deployed platform Worker
-→ Better Auth / OAuth
+Playwright / OAuth helper
+→ public auth Worker
+→ Better Auth / OAuth / sign-in / consent
+→ resource-bound access token for platform /mcp
+
+Official MCP client
+→ public platform Worker /mcp
+→ local resource-server token validation using auth issuer/JWKS contract
 → MCP domain adapters
 → AppsService / HeadlessIdeService
 → real Neon/Hyperdrive
 → real GitHub
 → real Cloudflare Sandbox
+
+REST parity client
+→ public platform Worker /v1
+→ Task 46 REST identity/session boundary
+→ same application services
 ```
 
 Do not import:
 
 ```text
+apps/auth/src/index.ts
 apps/platform/src/index.ts
 HeadlessIdeService
 Sandbox runtime implementation
@@ -369,10 +405,10 @@ and call them directly from the golden product path.
 May use only:
 
 ```text
-public HTTPS/auth routes
-public MCP endpoint
+public auth HTTPS routes on the auth origin
+public MCP endpoint on the platform origin
 public preview URL
-public REST parity route
+public REST parity route on the platform origin
 ```
 
 This is the actual acceptance path.
@@ -426,12 +462,15 @@ Keep the VibeEasy-specific authorization flow isolated in `oauth.ts`.
 It may:
 
 ```text
-create the ephemeral Better Auth test identity
-exercise sign-in
-exercise consent
+create the ephemeral Better Auth test identity against config.authUrl
+exercise sign-in on config.authUrl
+exercise consent on config.authUrl
 perform PKCE
-obtain the delegated access token/session cookie needed by the test
+request resource = new URL("/mcp", config.platformUrl)
+obtain the delegated access token and any Task-46-defined REST session credential needed by the test
 ```
+
+Do not assume a session cookie scoped to the auth origin is automatically valid on the platform origin. For REST parity, use the exact authenticated browser/session boundary implemented and documented by Task 46.
 
 Do not persist a permanent beta-user password/token in the repository or env file when the suite can create an ephemeral identity.
 
@@ -460,6 +499,8 @@ Use SDK `listTools()` / `callTool()` and close the client/transport during teard
 Do not implement a second MCP protocol stack in test code.
 
 The SDK's negotiated server capabilities/instructions may be asserted when useful, but do not make the golden test brittle to non-semantic formatting.
+
+Before or during connection, prove the platform protected-resource metadata/challenge points to the auth Worker's canonical authorization server rather than accidentally advertising the platform origin as its own issuer.
 
 ---
 
@@ -543,25 +584,26 @@ Keep `golden.cloud.test.ts` readable as a product story. Configuration parsing, 
 
 Prove the following against real deployed infrastructure:
 
-1. preflight the isolated deployed target;
-2. complete the supported OAuth authorization flow and obtain MCP authorization;
-3. connect with the official MCP client and verify expected tool discovery;
-4. bootstrap only the currently missing ownership fixture through the trusted fixture helper;
-5. `apps.create` creates an app through the real AppsService path;
-6. verify the real managed GitHub repository exists using trusted provider credentials;
-7. `workspace.ensure` creates/wakes real development compute and returns signed `preview_url`;
-8. `workspace.read` reads canonical starter source;
-9. load the real preview in Playwright;
-10. establish a browser/page marker that detects full page reconstruction;
-11. `workspace.write` makes a visible source change;
-12. verify Vite HMR updates rendered content without full page reconstruction;
-13. run at least one real `workspace.exec` command and verify execution semantics;
-14. `workspace.checkpoint` persists the development revision;
-15. verify `vibeeasy/dev` advanced to the resulting checkpoint in real GitHub;
-16. explicitly destroy/replace the physical development state through the trusted provider path;
-17. call `workspace.ensure` again through MCP;
-18. verify the fresh workspace recovers the checkpoint from GitHub;
-19. verify the preview renders the recovered version.
+1. preflight the isolated deployed auth + platform target;
+2. verify platform protected-resource discovery/challenge advertises the canonical auth authorization server and the platform `/mcp` resource;
+3. complete the supported OAuth authorization flow on the auth origin with `resource` bound to the platform `/mcp`, then obtain MCP authorization;
+4. connect to platform `/mcp` with the official MCP client and verify expected tool discovery;
+5. bootstrap only the currently missing ownership fixture through the trusted fixture helper;
+6. `apps.create` creates an app through the real AppsService path;
+7. verify the real managed GitHub repository exists using trusted provider credentials;
+8. `workspace.ensure` creates/wakes real development compute and returns signed `preview_url`;
+9. `workspace.read` reads canonical starter source;
+10. load the real preview in Playwright;
+11. establish a browser/page marker that detects full page reconstruction;
+12. `workspace.write` makes a visible source change;
+13. verify Vite HMR updates rendered content without full page reconstruction;
+14. run at least one real `workspace.exec` command and verify execution semantics;
+15. `workspace.checkpoint` persists the development revision;
+16. verify `vibeeasy/dev` advanced to the resulting checkpoint in real GitHub;
+17. explicitly destroy/replace the physical development state through the trusted provider path;
+18. call `workspace.ensure` again through MCP;
+19. verify the fresh workspace recovers the checkpoint from GitHub;
+20. verify the preview renders the recovered version.
 
 ## HMR/process continuity
 
@@ -599,13 +641,15 @@ The mechanism used to terminate physical compute must not become an unauthentica
 
 The golden mutation loop is MCP-first, but the deployed REST adapter must still receive a small real-cloud parity check because REST and MCP are both supported transports over the same services.
 
-At minimum, after creating/ensuring the fixture through MCP, call one authenticated REST workspace read/status route such as:
+At minimum, after creating/ensuring the fixture through MCP, call one authenticated REST workspace read/status route on the **platform** origin such as:
 
 ```text
 GET /v1/apps/:appId/workspace
 ```
 
-and verify it observes the same logical workspace state without exposing Sandbox/provider identities.
+Use the REST identity/session mechanism implemented by Task 46. Do not assume auth-origin cookies automatically authenticate platform-origin requests.
+
+Verify the route observes the same logical workspace state without exposing Sandbox/provider identities.
 
 Do not duplicate the entire editing/checkpoint sequence through REST.
 
@@ -617,6 +661,8 @@ Classify failures clearly:
 
 ```text
 CONFIGURATION
+AUTHORIZATION_SERVER
+RESOURCE_SERVER
 PRODUCT
 PROVIDER_ASSERTION
 FIXTURE
@@ -668,13 +714,17 @@ Ordinary `corepack pnpm check` must not load `.env.cloud`, contact providers, or
 - Worker runtime secrets are not duplicated into the cloud-test env file;
 - no redundant `VIBEEASY_CLOUD_TESTS=true` flag exists;
 - ordinary PR/local `pnpm check` never runs real cloud acceptance;
+- cloud configuration requires distinct canonical auth and platform origins for the Task 46 topology;
 - official MCP TypeScript client SDK is used for remote protocol/tool calls;
 - the golden product test does not hand-roll MCP headers/SSE/JSON-RPC/protocol versioning;
-- OAuth + MCP tool discovery work against the deployed Worker;
-- the golden agent development loop runs primarily through MCP;
+- OAuth authorization/sign-in/consent occur through the deployed auth Worker;
+- OAuth `resource` is the deployed platform `/mcp` URL;
+- platform protected-resource metadata/challenge points to the auth authorization server correctly;
+- a token issued by the auth Worker is accepted by platform `/mcp` and wrong issuer/resource/audience tokens are rejected according to Task 46's contract;
+- the golden agent development loop runs primarily through MCP on the platform Worker;
 - direct PostgreSQL use is isolated to temporary fixture bootstrap/cleanup and never substitutes for product assertions;
 - provider-specific privileged logic is isolated under `test/cloud/providers/`;
-- a narrow authenticated REST parity smoke succeeds;
+- a narrow authenticated REST parity smoke succeeds through the Task 46 REST identity boundary;
 - real GitHub durability is verified;
 - real Cloudflare Sandbox development compute is exercised;
 - HMR is proven without requiring public process IDs;
@@ -686,13 +736,13 @@ Ordinary `corepack pnpm check` must not load `.env.cloud`, contact providers, or
 
 # Documentation impact
 
-Update `docs/local-development.md` with the final `.env.cloud` setup, exact cloud command, credential categories, and explicit statement that cloud-test configuration is not Worker configuration.
+Update `docs/local-development.md` with the final auth/platform cloud coordinates, cloud command, credential categories, and explicit statement that cloud-test configuration is not Worker configuration.
 
-Update `docs/architecture.md` only if running the real path reveals/changes an implemented product architecture contract.
+Update `docs/architecture.md` only if running the real path reveals/changes an implemented product architecture contract beyond the Task 46 boundary already documented there.
 
 Do **not** create `docs/status.md` or another manually maintained implementation-status file.
 
-After the first real passing acceptance, record the exact tested deployment/environment, date, and pass/fail evidence in the task completion report and/or CI run/artifact. Durable invariants belong in active docs; temporal acceptance evidence belongs in CI/task history.
+After the first real passing acceptance, record the exact tested deployment/environment, date, auth origin, platform origin, and pass/fail evidence in the task completion report and/or CI run/artifact. Durable invariants belong in active docs; temporal acceptance evidence belongs in CI/task history.
 
 # Verification
 
@@ -705,8 +755,7 @@ corepack pnpm check
 Configured isolated real environment:
 
 ```bash
-cp .env.cloud.example .env.cloud
-# fill local harness credentials/coordinates
+# provision/inject the cloud-test coordinates/credentials through the repository's current Task-46/Task-43 configuration workflow
 corepack pnpm exec playwright install chromium
 corepack pnpm test:cloud
 ```
@@ -714,9 +763,9 @@ corepack pnpm test:cloud
 Report exactly:
 
 ```text
-Research: current MCP client SDK + Cloudflare environment/secret/Sandbox lifecycle guidance checked
-Target: development/staging environment and public platform URL
-Product path: OAuth/MCP/preview/REST
+Research: current MCP client SDK + Cloudflare environment/secret/Sandbox lifecycle guidance checked; Task 46 auth/resource-server contract re-verified
+Target: development/staging environment, public auth URL, public platform URL
+Product path: auth-origin OAuth → platform-origin MCP/REST → preview
 Provider assertions: GitHub + Cloudflare (+ temporary fixture DB bootstrap if still required)
 Cleanup: pass/fail
 Tests: exact pass/fail/skipped state
@@ -731,6 +780,7 @@ Docs impact: ...
 - No separate `test` Worker environment created solely for this suite.
 - No root generic `.env` or `.env.test` cloud-secret convention.
 - No production Worker secrets copied into test-runner configuration merely for convenience.
+- No collapse of auth and platform Worker roles for test convenience.
 - No resurrection of `/v1/apps/:id/sandbox/*` routes.
 - No public Sandbox IDs/process IDs added for test convenience.
 - No second MCP protocol implementation inside the test harness.
