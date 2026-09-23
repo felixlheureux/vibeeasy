@@ -9,6 +9,7 @@
   "scripts": {
     "typecheck": "corepack pnpm -r --if-present typecheck",
     "test": "corepack pnpm -r --if-present test && corepack pnpm test:starter",
+    "test:cloud": "node scripts/check-cloud-test-env.mjs && vitest run --config vitest.cloud.config.ts",
     "test:starter": "vitest run --config vitest.starter.config.ts",
     "check": "corepack pnpm typecheck && corepack pnpm test && corepack pnpm lint && corepack pnpm docs:check",
     "lint": "biome check .",
@@ -23,6 +24,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.2.4",
     "@cloudflare/vitest-plugin": "^1.2.2",
+    "@playwright/test": "^1.63.0",
     "tsx": "^4.20.5",
     "typescript": "^5.7.2",
     "vitest": "^4.1.11",
