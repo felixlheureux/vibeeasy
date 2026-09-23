@@ -54,12 +54,41 @@ function repositoryParts(fullName: string): { owner: string; repo: string } {
 }
 
 function isNotFound(error: unknown): boolean {
-  return (
+  if (
     typeof error === "object" &&
     error !== null &&
     "status" in error &&
     error.status === 404
-  );
+  ) {
+    if (
+      "message" in error &&
+      typeof error.message === "string" &&
+      error.message.includes("Integration not found")
+    ) {
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+function isRepositoryEmptyOrNotFound(error: unknown): boolean {
+  if (isNotFound(error)) return true;
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    error.status === 409
+  ) {
+    if (
+      "message" in error &&
+      typeof error.message === "string" &&
+      error.message.toLowerCase().includes("git repository is empty")
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function validSha(value: string): string {
@@ -104,7 +133,7 @@ export class GitHubClient {
       );
       return validSha((response.data as GitHubRefResponse).object.sha);
     } catch (error) {
-      if (isNotFound(error)) return null;
+      if (isRepositoryEmptyOrNotFound(error)) return null;
       throw error;
     }
   }
@@ -135,7 +164,7 @@ export class GitHubClient {
   }
 
   private async waitForMain(fullName: string): Promise<string> {
-    for (const delay of [0, 250, 500, 1000, 2000]) {
+    for (const delay of [0, 500, 1000, 2000, 3000, 5000]) {
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
       const sha = await this.getRef(fullName, "main");
       if (sha) return sha;

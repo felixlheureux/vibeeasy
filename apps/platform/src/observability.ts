@@ -150,11 +150,15 @@ export class Telemetry {
     const errorId = crypto.randomUUID();
     if (key) this.captured.set(key, errorId);
     const normalized = normalizeError(error);
-    if (normalized.definition.reporting === "reportable")
+    if (normalized.definition.reporting === "reportable") {
+      if (typeof error === "object" && error !== null) {
+        this.sink.error(error);
+      }
       this.emit("error", "platform.error", {
         error_id: errorId,
         error_code: normalized.code,
       });
+    }
     return errorId;
   }
 }

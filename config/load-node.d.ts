@@ -6,12 +6,14 @@ export declare const DOPPLER_CONFIG_MAP: Record<EnvironmentName, string>;
 export declare function resolveDopplerConfig(
   env: EnvironmentName,
   currentDopplerConfig?: string,
+  preferOps?: boolean,
 ): string;
 
 export declare function ensureDopplerEnvironment(options: {
   environment: EnvironmentName;
   scriptPath: string;
   args?: string[];
+  preferOps?: boolean;
   currentEnv?: Record<string, string | undefined>;
 }): void;
 

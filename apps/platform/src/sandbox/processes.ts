@@ -10,6 +10,7 @@ export const DEV_SERVER_ARGV = [
   "5173",
 ] as const;
 export const DEV_SERVER_PORT = 5173;
+export const DEV_SERVER_READY_TIMEOUT_MS = 30_000;
 export const MAX_OUTPUT_BYTES = 1024 * 1024; // 1 MB bounded output
 
 export interface ExecResult {
@@ -121,7 +122,9 @@ export async function startDevServer(
   });
 
   try {
-    await proc.waitForPort(DEV_SERVER_PORT, { timeout: 15_000 });
+    await proc.waitForPort(DEV_SERVER_PORT, {
+      timeout: DEV_SERVER_READY_TIMEOUT_MS,
+    });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     // Terminate the process if port wait failed

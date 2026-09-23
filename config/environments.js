@@ -3,8 +3,8 @@
 const COMMON_GITHUB = {
   githubOrganization: "vibeeasy",
   githubStarterTemplate: "vibeeasy/starter",
-  githubAppId: "1158586",
-  githubInstallationId: "62372421",
+  githubAppId: "5010312",
+  githubInstallationId: "163234228",
 };
 
 const COMMON_INFRA = {

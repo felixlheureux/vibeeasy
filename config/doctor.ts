@@ -68,7 +68,10 @@ if (!isOffline) {
     console.warn(`  ⚠️ Doppler check could not be completed (CLI not logged in or network unavailable).`);
   } else {
     try {
-      const secrets = JSON.parse(result.stdout) as Record<string, { raw: string }>;
+      const secrets = JSON.parse(result.stdout) as Record<
+        string,
+        { raw?: string; computed?: string }
+      >;
       const secretKeys = new Set(Object.keys(secrets));
 
       // Find required secrets for this environment
@@ -77,7 +80,8 @@ if (!isOffline) {
       );
 
       for (const req of requiredSecrets) {
-        if (!secretKeys.has(req.key) || !secrets[req.key]?.raw) {
+        const val = secrets[req.key]?.computed ?? secrets[req.key]?.raw;
+        if (!secretKeys.has(req.key) || !val) {
           console.error(`  ❌ Missing secret in Doppler [${dopplerConfig}]: ${req.key}`);
           hasError = true;
         }

@@ -17,7 +17,7 @@ export const DOPPLER_CONFIG_MAP = {
  * @param {string} [currentDopplerConfig]
  * @returns {string}
  */
-export function resolveDopplerConfig(env, currentDopplerConfig) {
+export function resolveDopplerConfig(env, currentDopplerConfig, preferOps = false) {
   if (currentDopplerConfig) {
     if (env === "development" && (currentDopplerConfig === "dev" || currentDopplerConfig === "dev_ops")) {
       return currentDopplerConfig;
@@ -29,6 +29,10 @@ export function resolveDopplerConfig(env, currentDopplerConfig) {
       return currentDopplerConfig;
     }
   }
+  if (preferOps) {
+    if (env === "development") return "dev_ops";
+    if (env === "production") return "prd_ops";
+  }
   return DOPPLER_CONFIG_MAP[env] ?? "dev";
 }
 
@@ -37,12 +41,17 @@ export function resolveDopplerConfig(env, currentDopplerConfig) {
  *   environment: import("./environments.d.ts").EnvironmentName;
  *   scriptPath: string;
  *   args?: string[];
+ *   preferOps?: boolean;
  *   currentEnv?: Record<string, string | undefined>;
  * }} options
  */
 export function ensureDopplerEnvironment(options) {
   const currentEnv = options.currentEnv ?? process.env;
-  const targetConfig = resolveDopplerConfig(options.environment, currentEnv.DOPPLER_CONFIG);
+  const targetConfig = resolveDopplerConfig(
+    options.environment,
+    currentEnv.DOPPLER_CONFIG,
+    options.preferOps,
+  );
 
   if (currentEnv.DOPPLER_CONFIG === targetConfig) {
     return;
@@ -68,8 +77,7 @@ export function ensureDopplerEnvironment(options) {
       "--",
       process.execPath,
       options.scriptPath,
-      options.environment,
-      ...(options.args ?? []),
+      ...(options.args ?? [options.environment]),
     ],
     { stdio: "inherit" },
   );
@@ -172,13 +180,21 @@ export function buildTofuChildEnv(sourceEnv = process.env, envConfig = getEnviro
     );
   }
 
-  return {
+  /** @type {Record<string, string>} */
+  const out = {
     ...base,
     CLOUDFLARE_API_TOKEN: /** @type {string} */ (cfToken),
     NEON_API_KEY: /** @type {string} */ (neonKey),
     TF_VAR_cloudflare_account_id: envConfig.cloudflareAccountId,
     TF_VAR_neon_region_id: envConfig.neonRegionId,
   };
+  if (sourceEnv.AWS_ACCESS_KEY_ID) {
+    out.AWS_ACCESS_KEY_ID = sourceEnv.AWS_ACCESS_KEY_ID;
+  }
+  if (sourceEnv.AWS_SECRET_ACCESS_KEY) {
+    out.AWS_SECRET_ACCESS_KEY = sourceEnv.AWS_SECRET_ACCESS_KEY;
+  }
+  return out;
 }
 
 /**

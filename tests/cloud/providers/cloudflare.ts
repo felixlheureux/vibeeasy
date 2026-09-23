@@ -7,7 +7,8 @@ import type { CloudTestConfig } from "../config.js";
 
 const execFileAsync = promisify(execFile);
 const stateLossTimeoutMs = 6 * 60_000;
-const pollIntervalMs = 10_000;
+const instanceDiscoveryTimeoutMs = 60_000;
+const pollIntervalMs = 2_000;
 
 interface ContainerInstance {
   id: string | null;
@@ -57,16 +58,18 @@ export class CloudflareFixture {
   }
 
   async runningGeneration(sandboxName: string): Promise<string> {
-    const instance = (await this.instances()).find(
-      (candidate) =>
-        candidate.name === sandboxName && candidate.state === "running",
-    );
-    if (!instance?.id) {
-      throw new Error(
-        "PROVIDER_ASSERTION: Cloudflare did not report the app Sandbox as running",
+    const deadline = Date.now() + instanceDiscoveryTimeoutMs;
+    while (Date.now() < deadline) {
+      const instance = (await this.instances()).find(
+        (candidate) =>
+          candidate.name === sandboxName && candidate.state === "running",
       );
+      if (instance?.id) return instance.id;
+      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
     }
-    return instance.id;
+    throw new Error(
+      "PROVIDER_ASSERTION: Cloudflare did not report the app Sandbox as running within the bounded discovery window",
+    );
   }
 
   async waitForPhysicalStateLoss(

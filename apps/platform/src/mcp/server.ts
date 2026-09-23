@@ -29,11 +29,29 @@ export async function handleMcp(
     (env as { AUTH_JWKS_URL?: string }).AUTH_JWKS_URL ??
     new URL("/api/auth/jwks", authBase).toString();
 
+  const authService = (
+    env as { AUTH?: { fetch: (req: Request) => Promise<Response> } }
+  ).AUTH;
+
+  const jwksFetch = authService
+    ? async () => {
+        const res = await authService.fetch(
+          new Request(jwksUrl, { headers: { Accept: "application/json" } }),
+        );
+        if (!res.ok) {
+          throw new Error(
+            `Jwks service binding failed: ${res.status} ${res.statusText}`,
+          );
+        }
+        return await res.json();
+      }
+    : jwksUrl;
+
   const protectedHandler = createMcpProtectedRequestHandler(
     {
       issuer,
       audience,
-      jwksUrl,
+      jwksUrl: jwksFetch as unknown as string,
       challengeScopes: [...agentScopes],
     },
     async (authorizedRequest, claims) => {

@@ -22,6 +22,8 @@ if (!validEnvs.includes(env)) {
 ensureDopplerEnvironment({
   environment: env,
   scriptPath: "scripts/deploy-platform.mjs",
+  args: [env],
+  preferOps: true,
 });
 
 // 2. Get Hyperdrive ID from OpenTofu output

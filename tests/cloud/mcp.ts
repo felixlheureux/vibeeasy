@@ -35,9 +35,14 @@ export class CloudMcpClient {
   }
 
   async callTool(name: string, args: JsonObject): Promise<JsonObject> {
-    const result = await this.client.callTool({ name, arguments: args });
+    const result = await this.client.callTool(
+      { name, arguments: args },
+      { timeout: 120_000 },
+    );
     if (result.isError) {
-      throw new Error(`PRODUCT: MCP tool ${name} reported an error`);
+      throw new Error(
+        `PRODUCT: MCP tool ${name} reported an error: ${JSON.stringify(result.content)}`,
+      );
     }
     const value = result.structuredContent;
     if (!value || typeof value !== "object" || Array.isArray(value)) {

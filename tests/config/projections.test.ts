@@ -84,5 +84,8 @@ describe("configuration projections and allowlisting", () => {
     expect(resolveDopplerConfig("local")).toBe("dev_personal");
     // Respects dev_ops alias if provided
     expect(resolveDopplerConfig("development", "dev_ops")).toBe("dev_ops");
+    // Respects preferOps flag
+    expect(resolveDopplerConfig("development", undefined, true)).toBe("dev_ops");
+    expect(resolveDopplerConfig("production", undefined, true)).toBe("prd_ops");
   });
 });

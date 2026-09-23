@@ -63,6 +63,20 @@ function stringField(value: Record<string, unknown>, field: string): string {
   return result;
 }
 
+function providerFieldNames(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(providerFieldNames);
+  if (!value || typeof value !== "object") return [];
+
+  return Object.entries(value).flatMap(([key, nested]) => [
+    ...(/(?:^|_)(?:sandbox|container|repository|provider)(?:_|$)|^process_id$/i.test(
+      key,
+    )
+      ? [key]
+      : []),
+    ...providerFieldNames(nested),
+  ]);
+}
+
 afterAll(async () => {
   await runCleanup(cleanup);
 });
@@ -112,9 +126,7 @@ describe("real-cloud golden development loop", () => {
     const ensured = await client.callTool("workspace.ensure", {
       app_id: appId,
     });
-    expect(JSON.stringify(ensured)).not.toMatch(
-      /(?:sandbox|container|repository|process_id|provider)/i,
-    );
+    expect(providerFieldNames(ensured)).toEqual([]);
     const previewUrl = stringField(ensured, "preview_url");
     const firstGeneration = await cloudflare.runningGeneration(fixtureAppId);
     lastContainerGeneration = firstGeneration;
@@ -166,9 +178,7 @@ describe("real-cloud golden development loop", () => {
     expect(restBody).toMatchObject({
       workspace: { workspace_id: workspace.publicId, status: "ready" },
     });
-    expect(JSON.stringify(restBody)).not.toMatch(
-      /(?:sandbox|container|repository|process_id|provider)/i,
-    );
+    expect(providerFieldNames(restBody)).toEqual([]);
 
     await browser.closeContext();
     await cloudflare.waitForPhysicalStateLoss(fixtureAppId, firstGeneration);

@@ -49,7 +49,9 @@ describe("real-cloud auth and platform worker boundary", () => {
     expect(metadata.resource).toBe(
       new URL("/mcp", config.platformUrl).toString(),
     );
-    expect(metadata.authorization_servers).toContain(config.authUrl);
+    expect(metadata.authorization_servers).toContain(
+      new URL("/api/auth", config.authUrl).toString(),
+    );
     expect(metadata.scopes_supported).toContain("workspace:read");
 
     // 3. Unauthenticated request to /mcp challenges with WWW-Authenticate header
@@ -88,7 +90,7 @@ describe("real-cloud auth and platform worker boundary", () => {
     fixtureWorkspaceId = workspace.internalId;
 
     const listAppsResponse = await fetch(
-      new URL("/v1/apps", config.platformUrl),
+      new URL(`/v1/apps?workspace_id=${workspace.publicId}`, config.platformUrl),
       {
         headers: {
           Cookie: identity.sessionCookie,
@@ -96,7 +98,7 @@ describe("real-cloud auth and platform worker boundary", () => {
       },
     );
     expect(listAppsResponse.status).toBe(200);
-    const appsData = (await listAppsResponse.json()) as { apps: unknown[] };
-    expect(Array.isArray(appsData.apps)).toBe(true);
+    const appsData = (await listAppsResponse.json()) as { data: unknown[] };
+    expect(Array.isArray(appsData.data)).toBe(true);
   });
 });

@@ -20,7 +20,8 @@ if (!action || !validActions.includes(action)) {
 ensureDopplerEnvironment({
   environment: env,
   scriptPath: "scripts/infra.mjs",
-  args: [action, ...extraArgs],
+  args: [action, env, ...extraArgs],
+  preferOps: true,
 });
 
 // 2. Build strictly allowlisted OpenTofu child environment
