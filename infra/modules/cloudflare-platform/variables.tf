@@ -6,6 +6,11 @@ variable "environment" {
   type = string
 }
 
+variable "enable_dispatch_namespace" {
+  type    = bool
+  default = false
+}
+
 variable "database_host" {
   type = string
 }

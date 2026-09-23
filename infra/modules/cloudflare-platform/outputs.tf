@@ -1,5 +1,5 @@
 output "dispatch_namespace" {
-  value = cloudflare_workers_for_platforms_dispatch_namespace.production.name
+  value = try(cloudflare_workers_for_platforms_dispatch_namespace.production[0].name, null)
 }
 
 output "hyperdrive_id" {

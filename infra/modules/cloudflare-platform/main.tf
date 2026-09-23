@@ -1,4 +1,5 @@
 resource "cloudflare_workers_for_platforms_dispatch_namespace" "production" {
+  count      = var.enable_dispatch_namespace ? 1 : 0
   account_id = var.account_id
   name       = "vibeeasy-${var.environment}"
 

@@ -23,10 +23,11 @@ module "neon" {
 }
 
 module "cloudflare_platform" {
-  source            = "../../modules/cloudflare-platform"
-  account_id        = var.cloudflare_account_id
-  environment       = "production"
-  database_host     = module.neon.database_host
+  source                    = "../../modules/cloudflare-platform"
+  account_id               = var.cloudflare_account_id
+  environment              = "production"
+  enable_dispatch_namespace = true
+  database_host            = module.neon.database_host
   database_name     = module.neon.database_name
   database_user     = module.neon.database_user
   database_password = module.neon.database_password
