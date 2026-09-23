@@ -33,17 +33,10 @@ let github: GitHubRepositoryFixture | undefined;
 let fixtureUserEmail: string | undefined;
 let fixtureWorkspaceId: string | undefined;
 let fixtureAppId: string | undefined;
-let lastContainerGeneration: string | undefined;
 
 const cleanup: Array<() => Promise<void>> = [
   () => postgres.close(),
-  () =>
-    fixtureAppId && lastContainerGeneration
-      ? cloudflare.waitForPhysicalStateLoss(
-          fixtureAppId,
-          lastContainerGeneration,
-        )
-      : Promise.resolve(),
+  () => cloudflare.cleanup(fixtureAppId),
   () => github?.delete() ?? Promise.resolve(),
   () =>
     postgres.cleanup({
@@ -129,7 +122,6 @@ describe("real-cloud golden development loop", () => {
     expect(providerFieldNames(ensured)).toEqual([]);
     const previewUrl = stringField(ensured, "preview_url");
     const firstGeneration = await cloudflare.runningGeneration(fixtureAppId);
-    lastContainerGeneration = firstGeneration;
 
     const initial = await client.callTool("workspace.read", {
       app_id: appId,
@@ -181,14 +173,11 @@ describe("real-cloud golden development loop", () => {
     expect(providerFieldNames(restBody)).toEqual([]);
 
     await browser.closeContext();
-    await cloudflare.waitForPhysicalStateLoss(fixtureAppId, firstGeneration);
+    await cloudflare.destroyPhysicalState(fixtureAppId, firstGeneration);
     const recovered = await client.callTool("workspace.ensure", {
       app_id: appId,
     });
-    lastContainerGeneration = await cloudflare.assertReplacementRunning(
-      fixtureAppId,
-      firstGeneration,
-    );
+    await cloudflare.assertReplacementRunning(fixtureAppId, firstGeneration);
     const recoveredSource = await client.callTool("workspace.read", {
       app_id: appId,
       path: "src/App.tsx",
@@ -200,7 +189,6 @@ describe("real-cloud golden development loop", () => {
     );
 
     const secondGeneration = await cloudflare.runningGeneration(fixtureAppId);
-    lastContainerGeneration = secondGeneration;
     const dirtyMarker = `VIBEEASY_E2E_EPHEMERAL_${crypto.randomUUID()}`;
     const dirtySource = baselineSource.replace(baselineMarker, dirtyMarker);
     await browser.assertHmr(
@@ -212,14 +200,11 @@ describe("real-cloud golden development loop", () => {
     );
 
     await browser.closeContext();
-    await cloudflare.waitForPhysicalStateLoss(fixtureAppId, secondGeneration);
+    await cloudflare.destroyPhysicalState(fixtureAppId, secondGeneration);
     const restored = await client.callTool("workspace.ensure", {
       app_id: appId,
     });
-    lastContainerGeneration = await cloudflare.assertReplacementRunning(
-      fixtureAppId,
-      secondGeneration,
-    );
+    await cloudflare.assertReplacementRunning(fixtureAppId, secondGeneration);
     const restoredSource = await client.callTool("workspace.read", {
       app_id: appId,
       path: "src/App.tsx",
