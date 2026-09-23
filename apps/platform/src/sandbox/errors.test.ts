@@ -2,7 +2,7 @@ import {
   ContainerUnavailableError,
   OperationInterruptedError,
   RPCTransportError,
-} from "@cloudflare/sandbox";
+} from "@cloudflare/sandbox/errors";
 import { describe, expect, it, vi } from "vitest";
 import { classifySandboxFailure, retryPreparation } from "./errors.js";
 

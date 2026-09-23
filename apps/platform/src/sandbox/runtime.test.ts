@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@cloudflare/sandbox", () => ({ getSandbox: vi.fn() }));
+
 import { CloudflareWorkspaceComputeControl } from "./runtime.js";
 
 describe("Cloudflare workspace compute control", () => {
