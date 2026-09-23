@@ -15,7 +15,8 @@ Before changing code:
 5. **If the change adds or alters MCP/REST agent-facing tools, schemas, results, retry semantics, editing primitives, or tool discovery, read [`agent-interface.md`](agent-interface.md) before editing.**
 6. **If the change alters application-service boundaries, public/internal types, provider adapters, dependency direction, IDs, result/error shaping, or module structure, read [`code-architecture.md`](code-architecture.md) before editing.**
 7. **If the change adds, moves, renames, configures, or materially changes tests, fixtures, mocks, test secrets/configuration, browser/provider acceptance, or test commands, read [`testing.md`](testing.md) before editing.**
-8. Inspect the current implementation and tests before editing.
+8. **If the change creates, renames, provisions, reconciles, or deletes provider resources, DNS names, test resources, or environment-scoped infrastructure, read [`resource-naming.md`](resource-naming.md) before editing.**
+9. Inspect the current implementation and tests before editing.
 
 Do **not** start by reading migration logs or design discussions. They are context, not current truth.
 
@@ -28,6 +29,8 @@ Do **not** start by reading migration logs or design discussions. They are conte
 | [`agent-interface.md`](agent-interface.md) | Agent-first public interface architecture: tool intent, derivable context, canonical schemas, progressive disclosure, retry semantics, context/tool budgets, editing principles, trust/consequence/cancellation/compatibility rules, and Agent Experience evaluation |
 | [`code-architecture.md`](code-architecture.md) | Code-structure enforcement: public/internal separation, principal ownership, narrow capabilities, provider-leak firewall, typed IDs, tool metadata, bounded results, trust boundaries, architecture tests, and contract evolution guardrails |
 | [`testing.md`](testing.md) | Test tiers, placement/naming, runners/libraries, fixture isolation, mocks/network policy, secrets/configuration, cloud/provider/browser conventions, CI and flake policy |
+| [`resource-naming.md`](resource-naming.md) | Provider-aware resource naming grammar, environment codes, per-app tokens, E2E names, rename semantics, and naming/reconciliation rules |
+| [`doppler-bootstrap.md`](doppler-bootstrap.md) | Exact manual Doppler project/environment/config/key matrix required before Task 43 cutover |
 | [`external-dependency-research.md`](external-dependency-research.md) | Required current-upstream research workflow for changing provider/protocol/framework-dependent behavior |
 | [`local-development.md`](local-development.md) | Developer setup, local commands, local Worker/database configuration |
 | [`platform-infrastructure.md`](platform-infrastructure.md) | OpenTofu vs runtime API ownership, long-lived platform infrastructure |
@@ -60,18 +63,19 @@ Use this table during every change. It does **not** mean every edit requires a d
 | --- | --- |
 | `apps/platform/src/index.ts`, `apps/platform/src/http/**` | `architecture.md` when top-level host routing, API composition, request middleware, or transport/domain boundaries change; `code-architecture.md` when composition/dependency direction changes; keep `index.ts` limited to Worker exports/composition/host routing |
 | `apps/platform/src/apps/http.ts`, `apps/platform/src/apps/mcp.ts`, `apps/platform/src/ide/http.ts`, `apps/platform/src/ide/mcp.ts`, `apps/platform/src/mcp/**` | `architecture.md` when REST/MCP surface, scopes, result mapping, retry semantics, or adapter ownership changes; **always re-check `agent-interface.md` when agent-facing names, schemas, required inputs, outputs, descriptions, annotations, retry behavior, or tool count change**; `code-architecture.md` when tool/result-definition structure or transport/provider boundaries change |
-| `packages/protocol/**` | `architecture.md` when public IDs, host routing, shared errors, or transport-neutral external contracts change; `agent-interface.md` when canonical agent-facing schema ownership or public machine semantics change; `code-architecture.md` when public/internal typing, branded IDs, bounded value shapes, or typed safe errors change |
-| `apps/platform/src/ide/**`, `apps/platform/src/sandbox/**` | `architecture.md` when workspace behavior or the IDE/runtime boundary changes; `agent-interface.md` when editing/runtime operations exposed to agents change; `code-architecture.md` when provider-capability boundaries or safe result shaping change; `local-development.md` when host/config/setup changes |
-| `apps/platform/src/sandbox/preview-app.ts`, `apps/platform/src/sandbox/proxy.ts` | `architecture.md` for preview routing/trust-boundary changes; `code-architecture.md` when trust/provider boundaries change; `local-development.md` for preview host/config/setup changes |
+| `packages/protocol/**` | `architecture.md` when public IDs, host routing, shared errors, or transport-neutral external contracts change; `agent-interface.md` when canonical agent-facing schema ownership or public machine semantics change; `code-architecture.md` when public/internal typing, branded IDs, bounded value shapes, or typed safe errors change; `resource-naming.md` when canonical encoded IDs are used to derive provider-visible names |
+| `apps/platform/src/ide/**`, `apps/platform/src/sandbox/**` | `architecture.md` when workspace behavior or the IDE/runtime boundary changes; `agent-interface.md` when editing/runtime operations exposed to agents change; `code-architecture.md` when provider-capability boundaries or safe result shaping change; `local-development.md` when host/config/setup changes; `resource-naming.md` when Sandbox/preview/provider names change |
+| `apps/platform/src/sandbox/preview-app.ts`, `apps/platform/src/sandbox/proxy.ts` | `architecture.md` for preview routing/trust-boundary changes; `code-architecture.md` when trust/provider boundaries change; `local-development.md` for preview host/config/setup changes; `resource-naming.md` for preview host labels |
 | `apps/platform/src/auth/**` | `architecture.md` when auth/OAuth trust boundaries change; `agent-interface.md` when authenticated context or client/session assumptions exposed to agents change; `code-architecture.md` when Principal/request-context ownership changes; `local-development.md` for setup/config changes |
-| `apps/platform/src/deployments/**` | `architecture.md` when exact-source deployment semantics, activation, provider/build boundaries, or recovery behavior changes; `agent-interface.md` when public deployment intent/result/retry/cancellation contracts change; `code-architecture.md` when durable-operation/provider boundaries change |
-| `apps/platform/wrangler*.jsonc`, `apps/platform/src/env.ts`, Worker scripts | `local-development.md`; `platform-infrastructure.md` when deployed bindings/ownership change; `code-architecture.md` when application services begin/stop depending directly on broad Worker environment capabilities |
-| `apps/dispatch/**` | `architecture.md`; `platform-infrastructure.md` when namespace/domain/binding requirements change; `code-architecture.md` for dependency-direction enforcement |
+| `apps/platform/src/deployments/**` | `architecture.md` when exact-source deployment semantics, activation, provider/build boundaries, or recovery behavior changes; `agent-interface.md` when public deployment intent/result/retry/cancellation contracts change; `code-architecture.md` when durable-operation/provider boundaries change; `resource-naming.md` when User Worker/D1/provider naming changes |
+| `apps/platform/src/github/**` | `resource-naming.md` when managed repository naming changes; `code-architecture.md` for provider-boundary changes |
+| `apps/platform/wrangler*.jsonc`, `apps/platform/src/env.ts`, Worker scripts | `local-development.md`; `platform-infrastructure.md` when deployed bindings/ownership change; `code-architecture.md` when application services begin/stop depending directly on broad Worker environment capabilities; `resource-naming.md` when Worker/environment resource names change |
+| `apps/dispatch/**` | `architecture.md`; `platform-infrastructure.md` when namespace/domain/binding requirements change; `code-architecture.md` for dependency-direction enforcement; `resource-naming.md` when dispatch Worker/namespace names change |
 | `packages/db/src/schema/**`, `packages/db/migrations/**` | `architecture.md` only when durable ownership or a platform invariant changes; migrations themselves remain schema truth |
 | `templates/starter/**` | **Always re-check `app-standard.md`** when dependencies, directory shape, runtime bindings, scripts, or supported app conventions change |
-| `apps/**/tests/**`, root `tests/**`, `*.test.ts`, `vitest*.config.ts`, Playwright/Testcontainers/MSW test infrastructure | **Always re-check `testing.md`** when tier, placement, naming, fixtures, network/secrets, runner/config, browser/provider behavior, or test commands change; `local-development.md` when developer commands/setup change |
-| `infra/**` | `platform-infrastructure.md`; `local-development.md` if developer setup/validation changes |
-| root/package scripts, Docker/local tooling, CI commands | `local-development.md` when the documented developer workflow changes; `testing.md` when test commands/tier selection/CI test behavior changes; `code-architecture.md` when architecture/contract checks are added or changed |
+| `apps/**/tests/**`, root `tests/**`, `*.test.ts`, `vitest*.config.ts`, Playwright/Testcontainers/MSW test infrastructure | **Always re-check `testing.md`** when tier, placement, naming, fixtures, network/secrets, runner/config, browser/provider behavior, or test commands change; `local-development.md` when developer commands/setup change; `resource-naming.md` when tests create real provider resources |
+| `infra/**` | `platform-infrastructure.md`; `resource-naming.md` when external provider names change; `local-development.md` if developer setup/validation changes |
+| root/package scripts, Docker/local tooling, CI commands | `local-development.md` when the documented developer workflow changes; `testing.md` when test commands/tier selection/CI test behavior changes; `code-architecture.md` when architecture/contract checks are added or changed; `resource-naming.md` when scripts provision/rename provider resources |
 | any security/trust-boundary change | `architecture.md` + `code-architecture.md` + the relevant operational doc |
 | any material agent-facing contract change | `agent-interface.md` + relevant architecture/task docs; run/extend AX evaluations when the implemented behavior changes tool choice, arguments, results, retry behavior, trust/consequence classification, or editing semantics |
 | any public/internal/provider boundary change | `code-architecture.md` + `architecture.md` when implemented runtime/domain behavior changes |
@@ -101,7 +105,7 @@ Docs impact: updated docs/testing.md because the integration test tier/config ch
 or:
 
 ```text
-Docs impact: none — internal refactor only; no public contract, architecture, setup, infrastructure ownership, agent-interface invariant, code-architecture invariant, testing invariant, or starter convention changed.
+Docs impact: none — internal refactor only; no public contract, architecture, setup, infrastructure ownership, agent-interface invariant, code-architecture invariant, testing invariant, resource-naming invariant, or starter convention changed.
 ```
 
 If you cannot explain why docs are unaffected, re-check the ownership table.
@@ -121,6 +125,7 @@ failure/recovery semantics
 agent-interface design rules that prevent drift
 code-structure rules that make important invariants mechanically enforceable
 testing tiers and boundaries that prevent false confidence or accidental real-provider access
+resource naming rules that preserve stable identity and provider-safe operations
 ```
 
 Avoid copying volatile implementation details that code already expresses better, such as every function name, every table column, or phase-by-phase progress.
