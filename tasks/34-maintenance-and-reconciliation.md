@@ -8,6 +8,8 @@ Add a conservative maintenance subsystem that keeps provider state converged wit
 
 This is **not** a generic cloud-resource controller. It is a focused PostgreSQL-backed reconciler for resources VibeEasy already owns.
 
+Follow `docs/code-architecture.md`: provider reconciliation stays behind narrow owner-specific adapters, and cancellation/unknown outcomes converge from observed provider truth rather than request intent.
+
 ## Product invariant
 
 > Never delete a provider resource unless VibeEasy ownership is proven.
@@ -202,13 +204,27 @@ retry deletion if ownership proven
 
 ### Provider operation had unknown outcome
 
-Resolve at least deployment activation ambiguity from Task 32 and snapshot upload/delete ambiguity from Task 36:
+Resolve deployment activation ambiguity from Task 32, including cancellation races, and snapshot upload/delete ambiguity from Task 36:
 
 ```text
 inspect actual provider state
 → reconcile to observed truth
-→ never guess
+→ never guess from the local request/status alone
 ```
+
+For deployment cancellation specifically:
+
+```text
+cancel_requested + provider never started/was safely stopped
+→ may converge to cancelled
+
+cancel_requested + provider activation/upload may have completed
+→ inspect provider state
+→ succeed/fail/reconcile according to observed truth
+→ never fabricate rollback/non-execution
+```
+
+If a cancellation request races with successful activation, the final deployment/app pointer must reflect actual verified activation semantics rather than the cancellation request timestamp.
 
 ### Provider resource discovered without DB record
 
@@ -231,6 +247,8 @@ Reuse authoritative provider helpers where doing so does not invert domain owner
 
 Do not build a universal cloud API.
 
+Task 40 architecture import/boundary tests must continue to pass; maintenance does not get a special provider-escape hatch.
+
 ## 8. Idempotency/retries
 
 Every maintenance step must be safe under Workflow retry.
@@ -247,6 +265,7 @@ provider timeout
 Workflow retry
 partial multi-resource app purge
 snapshot upload/delete partial outcome
+deployment cancellation/provider race
 ```
 
 ## 9. Observability
@@ -262,6 +281,7 @@ orphan_candidates_detected
 reconciliation_repairs
 reconciliation_unresolved
 dev_snapshot_cleanup/reconciliation counts
+deployment_cancellation_reconciliation counts
 ```
 
 Include safe app/resource kind IDs where useful, but never credentials/customer source/log bodies/database snapshot contents.
@@ -279,7 +299,7 @@ what did maintenance delete?
 why?
 what resources are stuck?
 which orphans are quarantined?
-which deployment activation is awaiting reconciliation?
+which deployment activation/cancellation is awaiting reconciliation?
 which development DB snapshots are missing/stuck/orphaned?
 ```
 
@@ -298,7 +318,9 @@ PostgreSQL integration tests:
 - referenced Task 36 snapshot missing/corrupt never silently resets development data;
 - old snapshot retention never deletes the only known-good ready snapshot;
 - orphaned snapshot upload/object is quarantined then cleaned safely;
-- uncertain deployment activation reconciliation updates deployment/app pointer only from observed provider truth.
+- uncertain deployment activation reconciliation updates deployment/app pointer only from observed provider truth;
+- cancellation-requested deployment is not marked cancelled when provider evidence shows work/activation completed;
+- cancellation/activation race converges to actual provider truth and preserves correct active deployment pointer.
 
 Provider contract tests:
 
@@ -307,6 +329,7 @@ Provider contract tests:
 - inspect/delete disposable Workers for Platforms fixture;
 - inspect/delete disposable production D1 fixture;
 - inspect/delete disposable Task 36 object-storage snapshot fixture;
+- inspect a Task 32 cancellation/activation race fixture where provider APIs allow deterministic testing;
 - GitHub deletion only if beta permissions/policy intentionally support it.
 
 Do not run destructive provider tests against non-fixture resources.
@@ -315,7 +338,8 @@ Do not run destructive provider tests against non-fixture resources.
 
 Update:
 
-- `docs/architecture.md` for desired-state reconciliation, ownership proof, Task 36 snapshot lifecycle, and resource boundaries;
+- `docs/architecture.md` for desired-state reconciliation, ownership proof, Task 36 snapshot lifecycle, cancellation reconciliation, and resource boundaries;
+- `docs/code-architecture.md` only if implementation changes durable-operation/provider-boundary rules;
 - `docs/platform-infrastructure.md` for scheduled Workflow/object-storage ownership;
 - `docs/local-development.md` for maintenance/provider test config;
 - a small operator runbook location if needed, without creating implementation-status duplication.
@@ -341,7 +365,8 @@ Run provider cleanup/reconciliation fixtures in the designated development accou
 - archive/delete does not synchronously destroy persistent resources;
 - persistent purge uses grace periods and ownership proof;
 - orphan candidates are quarantined before any destructive action;
-- uncertain deployment activation and snapshot operations can be reconciled from provider truth;
+- uncertain deployment activation, cancellation races, and snapshot operations can be reconciled from provider truth;
+- cancel requested never becomes fabricated rollback/non-execution;
 - provider-success/local-failure retries converge safely;
 - no generic cloud-controller framework is introduced;
 - real provider cleanup fixtures pass.
@@ -354,3 +379,4 @@ Run provider cleanup/reconciliation fixtures in the designated development accou
 - No silent auto-checkpoint.
 - No aggressive GitHub repo deletion unless permissions/policy are intentionally approved.
 - No general infrastructure dashboard.
+- No generic long-running-operation state machine across unrelated domains.
