@@ -19,7 +19,12 @@
     "db:migrate": "corepack pnpm --filter @vibeeasy/db migrate",
     "auth:generate": "corepack pnpm --filter @vibeeasy/platform exec auth generate --config ./auth-schema.config.ts --adapter drizzle --dialect postgresql --output ../../packages/db/src/schema/auth.ts --yes && biome check --write packages/db/src/schema/auth.ts",
     "dev:api": "corepack pnpm --filter @vibeeasy/platform dev",
-    "starter:sync": "tsx scripts/sync-starter.ts"
+    "starter:sync": "tsx scripts/sync-starter.ts",
+    "infra": "node scripts/infra.mjs",
+    "infra:init": "node scripts/infra.mjs init",
+    "infra:plan": "node scripts/infra.mjs plan",
+    "infra:apply": "node scripts/infra.mjs apply",
+    "infra:output": "node scripts/infra.mjs output"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.2.4",
