@@ -167,10 +167,16 @@ async function createTestServices(options?: {
       commit_sha: "a".repeat(40),
       branch: "vibeeasy/dev",
     })),
-    hydrate: vi.fn(async () => {}),
+    prepare: vi.fn(async () => ({
+      warm: false,
+      container_ready_ms: 0,
+      git_policy_ms: 0,
+      git_hydrate_ms: 0,
+      dependency_install_ms: 0,
+    })),
   } satisfies Pick<
     WorkspaceManager,
-    "inspect" | "ensure" | "checkpoint" | "hydrate"
+    "inspect" | "ensure" | "checkpoint" | "prepare"
   >;
 
   const appPublicId = `app_${encodeId(testAppId)}`;
@@ -209,7 +215,7 @@ describe("sandbox hydration semantics", () => {
       const { service, actor, workspace, appPublicId } =
         await createTestServices();
       await service[operation](actor, appPublicId);
-      expect(workspace.hydrate).not.toHaveBeenCalled();
+      expect(workspace.prepare).not.toHaveBeenCalled();
     },
   );
 
@@ -230,7 +236,7 @@ describe("sandbox hydration semantics", () => {
     expect(coordinator.acquire).toHaveBeenCalledTimes(2);
     expect(coordinator.release).toHaveBeenCalledTimes(2);
     expect(workspace.ensure).toHaveBeenCalledOnce();
-    expect(workspace.hydrate).toHaveBeenCalledOnce();
+    expect(workspace.prepare).toHaveBeenCalledOnce();
   });
 
   it("serializes concurrent writes through the entire file operation", async () => {
@@ -297,7 +303,7 @@ describe("sandbox hydration semantics", () => {
       await createTestServices();
     const entered = deferred();
     const finish = deferred();
-    vi.mocked(workspace.hydrate).mockImplementationOnce(async () => {
+    vi.mocked(workspace.prepare).mockImplementationOnce(async () => {
       entered.resolve();
       await finish.promise;
       throw new Error("hydration failed");
@@ -313,11 +319,11 @@ describe("sandbox hydration semantics", () => {
     await vi.waitFor(() =>
       expect(coordinator.acquire.mock.calls.length).toBeGreaterThan(1),
     );
-    expect(workspace.hydrate).toHaveBeenCalledTimes(1);
+    expect(workspace.prepare).toHaveBeenCalledTimes(1);
     finish.resolve();
     await expect(read).rejects.toThrow("hydration failed");
     await write;
-    expect(workspace.hydrate).toHaveBeenCalledTimes(2);
+    expect(workspace.prepare).toHaveBeenCalledTimes(2);
     expect(coordinator.release).toHaveBeenCalledTimes(2);
   });
 
@@ -327,7 +333,7 @@ describe("sandbox hydration semantics", () => {
     const second = await createTestServices({ coordinator });
     const entered = deferred();
     const finish = deferred();
-    vi.mocked(first.workspace.hydrate).mockImplementationOnce(async () => {
+    vi.mocked(first.workspace.prepare).mockImplementationOnce(async () => {
       entered.resolve();
       await finish.promise;
     });
@@ -344,7 +350,7 @@ describe("sandbox hydration semantics", () => {
   });
 
   it.each(["readFile", "writeFile", "exec", "checkpoint"] as const)(
-    "%s hydrates with the persisted repository before use",
+    "%s prepares the persisted repository before use",
     async (operation) => {
       const {
         service,
@@ -368,7 +374,7 @@ describe("sandbox hydration semantics", () => {
           service.checkpoint(actor, appPublicId, "test checkpoint"),
       };
       await actions[operation]();
-      expect(workspace.hydrate).toHaveBeenCalledWith(
+      expect(workspace.prepare).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({
           repository_full_name: testFullName,
@@ -428,7 +434,7 @@ describe("sandbox hydration semantics", () => {
     );
   });
 
-  it("ensure() does NOT call hydrate separately (ensure does its own hydration)", async () => {
+  it("ensure() does not call prepare separately (ensure owns preparation)", async () => {
     const { service, actor, workspace, appPublicId, workspaceId } =
       await createTestServices();
     const result = await service.ensure(actor, appPublicId);
@@ -442,7 +448,7 @@ describe("sandbox hydration semantics", () => {
       status: "ready",
     });
     // ensure calls workspace.ensure() which handles hydration internally
-    expect(workspace.hydrate).not.toHaveBeenCalled();
+    expect(workspace.prepare).not.toHaveBeenCalled();
     expect(workspace.ensure).toHaveBeenCalled();
   });
 
@@ -457,7 +463,7 @@ describe("sandbox hydration semantics", () => {
       code: "app.provisioning",
       status: 409,
     } satisfies Partial<VibeEasyError>);
-    expect(workspace.hydrate).not.toHaveBeenCalled();
+    expect(workspace.prepare).not.toHaveBeenCalled();
     expect(mockSandbox.readFile).not.toHaveBeenCalled();
     expect(coordinator.acquire).not.toHaveBeenCalled();
   });
@@ -473,7 +479,7 @@ describe("sandbox hydration semantics", () => {
       code: "app.provisioning",
       status: 409,
     } satisfies Partial<VibeEasyError>);
-    expect(workspace.hydrate).not.toHaveBeenCalled();
+    expect(workspace.prepare).not.toHaveBeenCalled();
     expect(mockSandbox.readFile).not.toHaveBeenCalled();
   });
 });
