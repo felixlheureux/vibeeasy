@@ -1607,6 +1607,15 @@ Before editing:
 2. Read the relevant current architecture doc.
 3. Inspect the existing implementation and tests.
 4. Identify the authoritative path for the behavior being changed.
+5. Identify every material external dependency, protocol, SDK, provider, runtime, or security mechanism involved. If any are involved, follow [`docs/external-dependency-research.md`](docs/external-dependency-research.md) before coding.
+6. Inspect the exact pinned versions/configuration in this repository and verify the current official upstream implementation guidance. Check changelogs/migration notes and authoritative source/types when behavior may have changed or documentation is ambiguous.
+7. Establish the implementation-relevant research conclusion before changing code. **Do not implement fast-moving external behavior from model memory alone.**
+
+External research is mandatory for material work involving Cloudflare, MCP, Better Auth/OAuth, GitHub APIs/Octokit, Wrangler/Vite/Miniflare, Neon/Hyperdrive, OpenTofu/provider APIs, OpenAI/ChatGPT, Claude/Anthropic, Gemini/Google, or security-sensitive networking/auth/persistence/deployment behavior.
+
+The detailed source-priority, security, reconciliation, testing, and reporting rules are defined in [`docs/external-dependency-research.md`](docs/external-dependency-research.md) and are part of this engineering contract.
+
+If current verified upstream behavior contradicts a task's implementation wording, preserve the task's product invariant and adapt to the current supported mechanism. Report the discrepancy and update the relevant tests/docs; do not blindly implement stale APIs or unsupported assumptions.
 
 While editing:
 
@@ -1625,6 +1634,7 @@ After editing:
 run the narrow relevant tests first
 run broader checks when the change warrants it
 state exactly what passed, failed, or was skipped
+for externally researched tasks, report a concise Research summary
 update active docs when behavior/architecture changed
 remove dead code/dependencies made obsolete by the change
 ```
