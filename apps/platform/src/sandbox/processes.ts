@@ -1,8 +1,5 @@
-import {
-  type ISandbox,
-  type ProcessStatus,
-  ProcessWaitTimeoutError,
-} from "@cloudflare/sandbox";
+import type { ISandbox, ProcessStatus } from "@cloudflare/sandbox";
+import { ProcessWaitTimeoutError } from "@cloudflare/sandbox/errors";
 
 export const APP_DIR = "/workspace/app";
 export const DEV_SERVER_ARGV = [
