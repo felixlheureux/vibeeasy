@@ -2,7 +2,9 @@ import {
   Client,
   StreamableHTTPClientTransport,
   type Tool,
+  UnauthorizedError,
 } from "@modelcontextprotocol/client";
+import type { CloudOAuthFlow } from "./oauth.js";
 
 type JsonObject = Record<string, unknown>;
 
@@ -26,6 +28,39 @@ export class CloudMcpClient {
         onInsufficientScope: "throw",
       },
     );
+    await client.connect(transport);
+    return new CloudMcpClient(client, transport);
+  }
+
+  static async authorize(baseUrl: string, flow: CloudOAuthFlow) {
+    const url = new URL("/mcp", baseUrl);
+    const initialClient = new Client(
+      { name: "vibeeasy-cloud-acceptance", version: "1.0.0" },
+      { versionNegotiation: { mode: "auto" } },
+    );
+    const initialTransport = new StreamableHTTPClientTransport(url, {
+      authProvider: flow.provider,
+      onInsufficientScope: "throw",
+    });
+    try {
+      await initialClient.connect(initialTransport);
+      throw new Error("PRODUCT: unauthenticated MCP connection did not challenge");
+    } catch (error) {
+      if (!(error instanceof UnauthorizedError)) throw error;
+    }
+
+    const callbackUrl = await flow.completeAuthorization();
+    await initialTransport.finishAuth(callbackUrl.searchParams);
+    await initialClient.close().catch(() => {});
+
+    const client = new Client(
+      { name: "vibeeasy-cloud-acceptance", version: "1.0.0" },
+      { versionNegotiation: { mode: "auto" } },
+    );
+    const transport = new StreamableHTTPClientTransport(url, {
+      authProvider: flow.provider,
+      onInsufficientScope: "throw",
+    });
     await client.connect(transport);
     return new CloudMcpClient(client, transport);
   }

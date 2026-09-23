@@ -1,4 +1,8 @@
-import type { ISandbox, ProcessStatus } from "@cloudflare/sandbox";
+import {
+  type ISandbox,
+  ProcessWaitTimeoutError,
+  type ProcessStatus,
+} from "@cloudflare/sandbox";
 
 export const APP_DIR = "/workspace/app";
 export const DEV_SERVER_ARGV = [
@@ -72,8 +76,7 @@ export async function runCommand(
       truncated: Boolean(out.truncated),
     };
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes("did not complete within")) {
+    if (err instanceof ProcessWaitTimeoutError) {
       try {
         await proc.kill();
       } catch {
@@ -82,7 +85,7 @@ export async function runCommand(
       return {
         exit_code: -1,
         stdout: "",
-        stderr: `Command timed out: ${msg}`,
+        stderr: "Command timed out while waiting for process output.",
         timed_out: true,
         truncated: false,
       };

@@ -1,4 +1,11 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import type {
+  OAuthClientInformationContext,
+  OAuthClientMetadata,
+  OAuthClientProvider,
+  StoredOAuthClientInformation,
+  StoredOAuthTokens,
+} from "@modelcontextprotocol/client";
 
 async function responseBody(response: Response): Promise<string> {
   const body = await response.text();
@@ -16,14 +23,9 @@ function sessionCookie(response: Response): string {
   return cookie;
 }
 
-async function resolveRedirect(
-  response: Response,
-  baseUrl: string,
-): Promise<URL> {
+async function resolveRedirect(response: Response, baseUrl: string): Promise<URL> {
   const location = response.headers.get("location");
-  if (location) {
-    return new URL(location, baseUrl);
-  }
+  if (location) return new URL(location, baseUrl);
   if (response.ok) {
     try {
       const data = (await response.clone().json()) as {
@@ -32,9 +34,7 @@ async function resolveRedirect(
         redirect_uri?: string;
       };
       const target = data.url ?? data.redirect_uri;
-      if (data.redirect && target) {
-        return new URL(target, baseUrl);
-      }
+      if (data.redirect && target) return new URL(target, baseUrl);
     } catch {}
   }
   throw new Error("PRODUCT: OAuth response included no redirect");
@@ -58,165 +58,184 @@ async function formPost(
   });
 }
 
+const callback = "http://127.0.0.1:39487/callback";
+const scope = [
+  "apps:read",
+  "apps:write",
+  "workspace:read",
+  "workspace:write",
+  "workspace:exec",
+].join(" ");
+
+class CloudOAuthProvider implements OAuthClientProvider {
+  readonly redirectUrl = callback;
+  readonly clientMetadata: OAuthClientMetadata = {
+    client_name: "VibeEasy cloud acceptance",
+    redirect_uris: [callback],
+    application_type: "native",
+    token_endpoint_auth_method: "none",
+    grant_types: ["authorization_code", "refresh_token"],
+    response_types: ["code"],
+    scope,
+  };
+  private information: StoredOAuthClientInformation;
+  private storedTokens: StoredOAuthTokens | undefined;
+  private verifier = "";
+  private authorization: URL | undefined;
+  private readonly oauthState = randomUUID();
+
+  constructor(information: StoredOAuthClientInformation) {
+    this.information = information;
+  }
+
+  state() {
+    return this.oauthState;
+  }
+  clientInformation(_context?: OAuthClientInformationContext) {
+    return this.information;
+  }
+  saveClientInformation(
+    information: StoredOAuthClientInformation,
+    _context?: OAuthClientInformationContext,
+  ) {
+    this.information = information;
+  }
+  tokens(_context?: OAuthClientInformationContext) {
+    return this.storedTokens;
+  }
+  saveTokens(tokens: StoredOAuthTokens, _context?: OAuthClientInformationContext) {
+    this.storedTokens = tokens;
+  }
+  redirectToAuthorization(url: URL) {
+    this.authorization = url;
+  }
+  saveCodeVerifier(verifier: string) {
+    this.verifier = verifier;
+  }
+  codeVerifier() {
+    return this.verifier;
+  }
+  authorizationUrl(): URL {
+    if (!this.authorization) {
+      throw new Error("PRODUCT: MCP OAuth client did not request authorization");
+    }
+    return this.authorization;
+  }
+}
+
 export interface CloudIdentity {
   readonly email: string;
   readonly sessionCookie: string;
   readonly accessToken: string;
 }
 
-export async function authorizeCloudIdentity(
-  authUrl: string,
-  platformUrl: string,
-  runId: string,
-): Promise<CloudIdentity> {
-  const email = `${runId}-${randomUUID()}@example.invalid`;
-  const password = `cloud-${randomUUID()}-${randomUUID()}`;
-  const signup = await fetch(new URL("/api/auth/sign-up/email", authUrl), {
-    method: "POST",
-    headers: { Origin: authUrl, "Content-Type": "application/json" },
-    body: JSON.stringify({ name: `VibeEasy ${runId}`, email, password }),
-  });
-  await responseBody(signup.clone());
-  const ownerCookie = sessionCookie(signup);
+/** Browser/page behavior VibeEasy still owns around the SDK-managed OAuth flow. */
+export class CloudOAuthFlow {
+  private cookie = "";
 
-  const callback = "http://127.0.0.1:39487/callback";
-  const scopes = [
-    "apps:read",
-    "apps:write",
-    "workspace:read",
-    "workspace:write",
-    "workspace:exec",
-  ].join(" ");
-  const clientResponse = await fetch(
-    new URL("/api/auth/oauth2/create-client", authUrl),
-    {
+  private constructor(
+    private readonly authUrl: string,
+    readonly email: string,
+    private readonly password: string,
+    readonly provider: CloudOAuthProvider,
+  ) {}
+
+  static async create(authUrl: string, runId: string): Promise<CloudOAuthFlow> {
+    const email = `${runId}-${randomUUID()}@example.invalid`;
+    const password = `cloud-${randomUUID()}-${randomUUID()}`;
+    const signup = await fetch(new URL("/api/auth/sign-up/email", authUrl), {
       method: "POST",
-      headers: {
-        Origin: authUrl,
-        Cookie: ownerCookie,
-        "Content-Type": "application/json",
+      headers: { Origin: authUrl, "Content-Type": "application/json" },
+      body: JSON.stringify({ name: `VibeEasy ${runId}`, email, password }),
+    });
+    await responseBody(signup.clone());
+    const ownerCookie = sessionCookie(signup);
+
+    // Better Auth has DCR disabled and CIMD is fail-closed today, so the fixture
+    // pre-registers its native client. The SDK owns discovery, PKCE, state,
+    // authorization construction, token exchange, and token persistence.
+    const response = await fetch(
+      new URL("/api/auth/oauth2/create-client", authUrl),
+      {
+        method: "POST",
+        headers: {
+          Origin: authUrl,
+          Cookie: ownerCookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          client_name: "VibeEasy cloud acceptance",
+          redirect_uris: [callback],
+          application_type: "native",
+          token_endpoint_auth_method: "none",
+          scope,
+        }),
       },
-      body: JSON.stringify({
-        client_name: "VibeEasy cloud acceptance",
-        redirect_uris: [callback],
-        application_type: "native",
-        token_endpoint_auth_method: "none",
-        scope: scopes,
-      }),
-    },
-  );
-  const client = JSON.parse(await responseBody(clientResponse)) as {
-    client_id?: string;
-  };
-  if (!client.client_id) {
-    throw new Error("PRODUCT: OAuth client registration returned no client_id");
+    );
+    const information = JSON.parse(
+      await responseBody(response),
+    ) as StoredOAuthClientInformation;
+    if (!information.client_id) {
+      throw new Error("PRODUCT: OAuth client registration returned no client_id");
+    }
+    return new CloudOAuthFlow(
+      authUrl,
+      email,
+      password,
+      new CloudOAuthProvider(information),
+    );
   }
 
-  const verifier = `${randomUUID()}${randomUUID()}`.replaceAll("-", "");
-  const challenge = createHash("sha256").update(verifier).digest("base64url");
-  const state = randomUUID();
-  const authorizeQuery = new URLSearchParams({
-    response_type: "code",
-    client_id: client.client_id,
-    redirect_uri: callback,
-    scope: scopes,
-    state,
-    code_challenge: challenge,
-    code_challenge_method: "S256",
-    resource: new URL("/mcp", platformUrl).toString(),
-  });
-  const authorization = await fetch(
-    new URL(`/api/auth/oauth2/authorize?${authorizeQuery}`, authUrl),
-    {
+  async completeAuthorization(): Promise<URL> {
+    const authorization = await fetch(this.provider.authorizationUrl(), {
       redirect: "manual",
       headers: {
-        Accept:
-          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       },
-    },
-  );
-  if (
-    authorization.status !== 302 &&
-    authorization.status !== 303 &&
-    authorization.status !== 200
-  ) {
-    throw new Error(
-      `PRODUCT: OAuth authorization did not redirect (${authorization.status})`,
+    });
+    const signInUrl = await resolveRedirect(authorization, this.authUrl);
+    if (signInUrl.pathname !== "/sign-in") {
+      throw new Error("PRODUCT: OAuth authorization bypassed sign-in");
+    }
+    const signInPage = await fetch(signInUrl);
+    if (!(await responseBody(signInPage)).includes("Sign in to VibeEasy")) {
+      throw new Error("PRODUCT: OAuth sign-in page did not render");
+    }
+
+    const signedIn = await formPost(this.authUrl, "/sign-in", {
+      oauth_query: signInUrl.search.slice(1),
+      email: this.email,
+      password: this.password,
+    });
+    this.cookie = sessionCookie(signedIn);
+    const consentUrl = await resolveRedirect(signedIn, this.authUrl);
+    if (consentUrl.pathname !== "/consent") {
+      throw new Error("PRODUCT: OAuth sign-in bypassed consent");
+    }
+    const consentPage = await fetch(consentUrl, {
+      headers: { Cookie: this.cookie },
+    });
+    const consentHtml = await responseBody(consentPage);
+    if (
+      !consentHtml.includes("VibeEasy cloud acceptance") ||
+      !consentHtml.includes("workspace:exec")
+    ) {
+      throw new Error("PRODUCT: OAuth consent omitted client or scopes");
+    }
+    const approved = await formPost(
+      this.authUrl,
+      "/consent",
+      { oauth_query: consentUrl.search.slice(1), decision: "approve" },
+      this.cookie,
     );
-  }
-  const signInUrl = await resolveRedirect(authorization, authUrl);
-  if (signInUrl.pathname !== "/sign-in") {
-    throw new Error("PRODUCT: OAuth authorization bypassed sign-in");
-  }
-  const signInPage = await fetch(signInUrl);
-  if (!(await responseBody(signInPage)).includes("Sign in to VibeEasy")) {
-    throw new Error("PRODUCT: OAuth sign-in page did not render");
+    return resolveRedirect(approved, this.authUrl);
   }
 
-  const signedIn = await formPost(authUrl, "/sign-in", {
-    oauth_query: signInUrl.search.slice(1),
-    email,
-    password,
-  });
-  if (signedIn.status !== 302 && signedIn.status !== 303) {
-    throw new Error(
-      `PRODUCT: OAuth sign-in did not redirect (${signedIn.status})`,
-    );
+  identity(): CloudIdentity {
+    const accessToken = this.provider.tokens()?.access_token;
+    if (!accessToken || !this.cookie) {
+      throw new Error("PRODUCT: OAuth flow has not completed");
+    }
+    return { email: this.email, sessionCookie: this.cookie, accessToken };
   }
-  const session = sessionCookie(signedIn);
-  const consentUrl = await resolveRedirect(signedIn, authUrl);
-  if (consentUrl.pathname !== "/consent") {
-    throw new Error("PRODUCT: OAuth sign-in bypassed consent");
-  }
-  const consentPage = await fetch(consentUrl, { headers: { Cookie: session } });
-  const consentHtml = await responseBody(consentPage);
-  if (
-    !consentHtml.includes("VibeEasy cloud acceptance") ||
-    !consentHtml.includes("workspace:exec")
-  ) {
-    throw new Error(
-      "PRODUCT: OAuth consent omitted the client or requested scopes",
-    );
-  }
-
-  const approved = await formPost(
-    authUrl,
-    "/consent",
-    { oauth_query: consentUrl.search.slice(1), decision: "approve" },
-    session,
-  );
-  if (approved.status !== 303 && approved.status !== 302) {
-    throw new Error(
-      `PRODUCT: OAuth consent did not redirect (${approved.status})`,
-    );
-  }
-  const callbackUrl = await resolveRedirect(approved, authUrl);
-  if (callbackUrl.searchParams.get("state") !== state) {
-    throw new Error("PRODUCT: OAuth callback state did not match");
-  }
-  const code = callbackUrl.searchParams.get("code");
-  if (!code) throw new Error("PRODUCT: OAuth callback returned no code");
-
-  const tokenResponse = await fetch(
-    new URL("/api/auth/oauth2/token", authUrl),
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "authorization_code",
-        client_id: client.client_id,
-        code,
-        code_verifier: verifier,
-        redirect_uri: callback,
-        resource: new URL("/mcp", platformUrl).toString(),
-      }),
-    },
-  );
-  const token = JSON.parse(await responseBody(tokenResponse)) as {
-    access_token?: string;
-  };
-  if (!token.access_token) {
-    throw new Error("PRODUCT: OAuth token exchange returned no access token");
-  }
-  return { email, sessionCookie: session, accessToken: token.access_token };
 }

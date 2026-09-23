@@ -4,6 +4,8 @@ export interface EnvironmentConfig {
   readonly environment: EnvironmentName;
   readonly authUrl: string;
   readonly platformUrl: string;
+  readonly authServiceName: string;
+  readonly platformServiceName: string;
   readonly sandboxHostname: string;
   readonly sandboxSleepAfter: string;
   readonly githubOrganization: string;

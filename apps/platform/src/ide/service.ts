@@ -90,6 +90,23 @@ export class HeadlessIdeService {
       });
       throw error;
     }
+    if (telemetry && state.timings_ms) {
+      const phases = {
+        container_ready: state.timings_ms.container_ready_ms,
+        git_policy: state.timings_ms.git_policy_ms,
+        git_hydrate: state.timings_ms.git_hydrate_ms,
+        dependency_install: state.timings_ms.dependency_install_ms,
+        dev_server_ready: state.timings_ms.dev_server_ready_ms,
+        orchestration: state.timings_ms.orchestration_ms,
+      };
+      for (const [phase, duration_ms] of Object.entries(phases)) {
+        telemetry.info("workspace.startup_phase", {
+          provider_operation: phase,
+          duration_ms,
+          resource_type: state.timings_ms.warm_path ? "warm" : "cold",
+        });
+      }
+    }
     telemetry?.info("workspace.ready", {
       duration_ms: state.timings_ms?.ensure_total_ms,
     });
@@ -104,7 +121,6 @@ export class HeadlessIdeService {
     return {
       workspace: { workspace_id: workspaceId, status: state.status },
       preview_url: `https://${this.env.SANDBOX_HOSTNAME}/s/${token}/`,
-      timings_ms: state.timings_ms,
     };
   }
 

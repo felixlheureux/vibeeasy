@@ -1,4 +1,4 @@
-import type { ISandbox } from "@cloudflare/sandbox";
+import { FileNotFoundError, type ISandbox } from "@cloudflare/sandbox";
 import {
   type CheckpointResult,
   GitManager,
@@ -13,10 +13,14 @@ import {
 } from "./processes.js";
 
 export interface WorkspaceTimings {
+  container_ready_ms: number;
+  git_policy_ms: number;
   git_hydrate_ms: number;
   dependency_install_ms: number;
   dev_server_ready_ms: number;
+  orchestration_ms: number;
   ensure_total_ms: number;
+  warm_path: boolean;
 }
 
 export interface WorkspaceStatusResult {
@@ -31,6 +35,8 @@ export interface WorkspaceStatusResult {
 
 export class WorkspaceManager {
   private git = new GitManager();
+
+  private static readonly preparedMarker = "/workspace/.vibeeasy-prepared.json";
 
   private async configureGitAccess(
     sandbox: ISandbox,
@@ -53,17 +59,145 @@ export class WorkspaceManager {
     });
   }
 
-  /**
-   * Dedicated hydration primitive: guarantees working tree is cloned and on the expected branch.
-   * Does NOT start dev server or install dependencies.
-   */
-  async hydrate(sandbox: ISandbox, spec: WorkspaceSpec): Promise<void> {
-    await this.configureGitAccess(
-      sandbox,
-      spec.repository_full_name,
-      spec.repository_id,
+  private async preparedState(
+    sandbox: ISandbox,
+    spec: WorkspaceSpec,
+  ): Promise<{ dependencies: boolean } | null> {
+    try {
+      const result = await sandbox.readFile(WorkspaceManager.preparedMarker, {
+        encoding: "utf8",
+      });
+      const parsed = JSON.parse(result.content) as {
+        repository?: unknown;
+        repository_id?: unknown;
+        branch?: unknown;
+        dependencies?: unknown;
+      };
+      if (
+        parsed.repository !== spec.repository_full_name ||
+        parsed.repository_id !== spec.repository_id ||
+        parsed.branch !== spec.branch
+      ) {
+        return null;
+      }
+      return { dependencies: parsed.dependencies === true };
+    } catch (error) {
+      if (error instanceof FileNotFoundError || error instanceof SyntaxError) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  private async writePreparedState(
+    sandbox: ISandbox,
+    spec: WorkspaceSpec,
+    dependencies: boolean,
+  ): Promise<void> {
+    await sandbox.writeFile(
+      WorkspaceManager.preparedMarker,
+      JSON.stringify({
+        repository: spec.repository_full_name,
+        repository_id: spec.repository_id,
+        branch: spec.branch,
+        dependencies,
+      }),
+      { encoding: "utf8" },
     );
-    await this.git.hydrateWorkspace(sandbox, spec);
+  }
+
+  /** Prepare durable source once per physical generation, with a cheap warm path. */
+  async prepare(
+    sandbox: ISandbox,
+    spec: WorkspaceSpec,
+    options: { dependencies?: boolean } = {},
+  ): Promise<{
+    warm: boolean;
+    container_ready_ms: number;
+    git_policy_ms: number;
+    git_hydrate_ms: number;
+    dependency_install_ms: number;
+  }> {
+    const admissionStarted = Date.now();
+    await sandbox.mkdir("/workspace", { recursive: true });
+    const containerReadyMs = Date.now() - admissionStarted;
+    const prepared = await this.preparedState(sandbox, spec);
+    const needsDependencies = options.dependencies === true;
+    if (prepared && (!needsDependencies || prepared.dependencies)) {
+      return {
+        warm: true,
+        container_ready_ms: containerReadyMs,
+        git_policy_ms: 0,
+        git_hydrate_ms: 0,
+        dependency_install_ms: 0,
+      };
+    }
+
+    let gitPolicyMs = 0;
+    let gitHydrateMs = 0;
+    if (!prepared) {
+      const policyStarted = Date.now();
+      await this.configureGitAccess(
+        sandbox,
+        spec.repository_full_name,
+        spec.repository_id,
+      );
+      gitPolicyMs = Date.now() - policyStarted;
+
+      const hydrateStarted = Date.now();
+      await this.git.hydrateWorkspace(sandbox, spec);
+      gitHydrateMs = Date.now() - hydrateStarted;
+    }
+
+    let dependencyInstallMs = 0;
+    if (needsDependencies && !prepared?.dependencies) {
+      const pkgCheck = await runCommand(sandbox, [
+        "test",
+        "-f",
+        `${APP_DIR}/package.json`,
+      ]);
+      if (pkgCheck.exit_code === 0) {
+        const nmCheck = await runCommand(sandbox, [
+          "test",
+          "-d",
+          `${APP_DIR}/node_modules`,
+        ]);
+        if (nmCheck.exit_code !== 0) {
+          const installStarted = Date.now();
+          const installRes = await runCommand(
+            sandbox,
+            [
+              "pnpm",
+              "install",
+              "--prefer-offline",
+              "--frozen-lockfile",
+              "--store-dir",
+              "/pnpm/store",
+            ],
+            { cwd: APP_DIR, timeoutMs: 180_000 },
+          );
+          if (installRes.exit_code !== 0) {
+            throw new Error(
+              `pnpm install failed with exit code ${installRes.exit_code}: ${installRes.stderr || installRes.stdout}`,
+            );
+          }
+          dependencyInstallMs = Date.now() - installStarted;
+        }
+      }
+    }
+
+    await this.writePreparedState(
+      sandbox,
+      spec,
+      needsDependencies || prepared?.dependencies === true,
+    );
+    return {
+      warm: Boolean(prepared),
+      container_ready_ms: containerReadyMs,
+      git_policy_ms: gitPolicyMs,
+      git_hydrate_ms: gitHydrateMs,
+      dependency_install_ms: dependencyInstallMs,
+    };
   }
 
   /**
@@ -79,55 +213,9 @@ export class WorkspaceManager {
     spec: WorkspaceSpec,
   ): Promise<WorkspaceStatusResult> {
     const t0 = Date.now();
-    await this.configureGitAccess(
-      sandbox,
-      spec.repository_full_name,
-      spec.repository_id,
-    );
-
-    // 1. Hydrate Git checkout (may include cold container allocation)
-    const tHydrateStart = Date.now();
-    await this.git.hydrateWorkspace(sandbox, spec);
-    const gitHydrateMs = Date.now() - tHydrateStart;
-
-    // 2. Install dependencies if package.json exists and node_modules does not
-    let depInstallMs = 0;
-    const pkgCheck = await runCommand(sandbox, [
-      "test",
-      "-f",
-      `${APP_DIR}/package.json`,
-    ]);
-    if (pkgCheck.exit_code === 0) {
-      const nmCheck = await runCommand(sandbox, [
-        "test",
-        "-d",
-        `${APP_DIR}/node_modules`,
-      ]);
-      if (nmCheck.exit_code !== 0) {
-        const tInstallStart = Date.now();
-        const installRes = await runCommand(
-          sandbox,
-          [
-            "pnpm",
-            "install",
-            "--prefer-offline",
-            "--frozen-lockfile",
-            "--store-dir",
-            "/pnpm/store",
-          ],
-          {
-            cwd: APP_DIR,
-            timeoutMs: 180_000,
-          },
-        );
-        if (installRes.exit_code !== 0) {
-          throw new Error(
-            `pnpm install failed with exit code ${installRes.exit_code}: ${installRes.stderr || installRes.stdout}`,
-          );
-        }
-        depInstallMs = Date.now() - tInstallStart;
-      }
-    }
+    const preparation = await this.prepare(sandbox, spec, {
+      dependencies: true,
+    });
 
     // 3. Inspect actual processes for running dev server
     const tDevStart = Date.now();
@@ -153,6 +241,12 @@ export class WorkspaceManager {
 
     const headSha = await this.git.getHeadSha(sandbox);
     const ensureTotalMs = Date.now() - t0;
+    const measuredMs =
+      preparation.container_ready_ms +
+      preparation.git_policy_ms +
+      preparation.git_hydrate_ms +
+      preparation.dependency_install_ms +
+      devServerReadyMs;
 
     return {
       status: "ready",
@@ -162,10 +256,14 @@ export class WorkspaceManager {
       dev_process_pid: devProcessPid,
       dev_process_port: devProcessPort,
       timings_ms: {
-        git_hydrate_ms: gitHydrateMs,
-        dependency_install_ms: depInstallMs,
+        container_ready_ms: preparation.container_ready_ms,
+        git_policy_ms: preparation.git_policy_ms,
+        git_hydrate_ms: preparation.git_hydrate_ms,
+        dependency_install_ms: preparation.dependency_install_ms,
         dev_server_ready_ms: devServerReadyMs,
+        orchestration_ms: Math.max(0, ensureTotalMs - measuredMs),
         ensure_total_ms: ensureTotalMs,
+        warm_path: preparation.warm,
       },
     };
   }
@@ -210,10 +308,4 @@ export class WorkspaceManager {
     return this.git.checkpoint(sandbox, message);
   }
 
-  /**
-   * Directly destroys physical sandbox compute, container, processes, and state.
-   */
-  async destroy(sandbox: ISandbox): Promise<void> {
-    await (sandbox as any).destroy();
-  }
 }

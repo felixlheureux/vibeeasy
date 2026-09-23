@@ -5,6 +5,7 @@ import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import { createGitHubClient } from "../github/client.js";
 import type { Telemetry } from "../observability.js";
+import { createSessionVerifier, type SessionVerifier } from "./session-verifier.js";
 
 export type AppBindings = {
   Bindings: Env;
@@ -13,34 +14,12 @@ export type AppBindings = {
 
 export type AppContext = Context<AppBindings>;
 
-export async function resolveActor(c: AppContext): Promise<Actor | null> {
-  const cookie = c.req.header("cookie");
-  const authHeader = c.req.header("authorization");
-  if (!cookie && !authHeader) return null;
-
-  const authUrl = c.env.BETTER_AUTH_URL ?? "http://localhost:8788";
-  const sessionUrl = new URL("/api/auth/get-session", authUrl);
-  const requestHeaders = new Headers();
-  if (cookie) requestHeaders.set("cookie", cookie);
-  if (authHeader) requestHeaders.set("authorization", authHeader);
-
-  try {
-    const authService = (
-      c.env as { AUTH?: { fetch: (req: Request) => Promise<Response> } }
-    ).AUTH;
-    const response = authService
-      ? await authService.fetch(
-          new Request(sessionUrl, { headers: requestHeaders }),
-        )
-      : await fetch(sessionUrl, { headers: requestHeaders });
-
-    if (!response.ok) return null;
-    const data = (await response.json()) as { user?: { id?: string } } | null;
-    if (!data?.user?.id) return null;
-    return { userId: data.user.id };
-  } catch {
-    return null;
-  }
+export async function resolveActor(
+  c: AppContext,
+  verifier: SessionVerifier = createSessionVerifier(c.env),
+): Promise<Actor | null> {
+  const result = await verifier.verify(c.req.raw);
+  return result.kind === "authenticated" ? result.principal : null;
 }
 
 export async function withActor<T>(

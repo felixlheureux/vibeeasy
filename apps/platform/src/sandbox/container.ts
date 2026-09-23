@@ -1,5 +1,5 @@
 import {
-  ContainerProxy as BaseContainerProxy,
+  ContainerProxy,
   Sandbox as BaseSandbox,
 } from "@cloudflare/sandbox";
 import type { Env } from "../env.js";
@@ -106,37 +106,11 @@ export async function authenticatedGithubHandler(
   }
 }
 
-export class ContainerProxy extends BaseContainerProxy {
-  override async fetch(request: Request): Promise<Response> {
-    const hostname = new URL(request.url).hostname;
-    const props = (this as any).ctx?.props;
-    const override = props?.outboundByHostOverrides?.[hostname];
-    if (override && override.method === "authenticatedGithub") {
-      const handlerCtx = {
-        containerId: props.containerId ?? "",
-        className: props.className ?? "",
-        params: override.params,
-      };
-      return await authenticatedGithubHandler(
-        request,
-        (this as any).env,
-        handlerCtx,
-      );
-    }
-    return await super.fetch(request);
-  }
-}
-
 export class Sandbox extends BaseSandbox {
   override defaultPort = 5173;
+  static outboundHandlers = {
+    authenticatedGithub: authenticatedGithubHandler,
+  };
 }
-(Sandbox as any).prototype.defaultPort = 5173;
-(BaseSandbox as any).prototype.defaultPort = 5173;
 
-// Register outbound handler via setter so it populates outboundHandlersRegistry
-(Sandbox as any).outboundHandlers = {
-  authenticatedGithub: authenticatedGithubHandler,
-};
-(BaseSandbox as any).outboundHandlers = {
-  authenticatedGithub: authenticatedGithubHandler,
-};
+export { ContainerProxy };

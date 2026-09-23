@@ -4,8 +4,9 @@ import { createApiApp } from "./http/api.js";
 import { ContainerProxy, Sandbox } from "./sandbox/container.js";
 import { AppCoordinator } from "./sandbox/coordinator.js";
 import { createPreviewApp } from "./sandbox/preview-app.js";
+import { WorkspaceOperations } from "./sandbox/operations.js";
 
-export { AppCoordinator, ContainerProxy, Sandbox };
+export { AppCoordinator, ContainerProxy, Sandbox, WorkspaceOperations };
 
 const api = createApiApp();
 const preview = createPreviewApp();

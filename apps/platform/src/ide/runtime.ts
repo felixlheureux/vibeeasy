@@ -13,11 +13,20 @@ export interface WorkspaceState {
   dev_process_pid: number | null;
   dev_process_port: number | null;
   timings_ms?: {
+    container_ready_ms: number;
+    git_policy_ms: number;
     git_hydrate_ms: number;
     dependency_install_ms: number;
     dev_server_ready_ms: number;
+    orchestration_ms: number;
     ensure_total_ms: number;
+    warm_path: boolean;
   };
+}
+
+/** Privileged control of disposable physical compute behind a logical workspace. */
+export interface WorkspaceComputeControl {
+  destroy(appId: string): Promise<void>;
 }
 
 export interface WorkspaceRuntime {

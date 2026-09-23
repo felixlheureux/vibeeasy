@@ -51,11 +51,10 @@ if (mode === "deploy") {
   base.workers_dev = true;
   if (targetEnvironment === "development") {
     base.name = "api-dev";
-    base.services = [
-      ...(base.services ?? []),
-      { binding: "AUTH", service: "auth-dev" },
-    ];
   }
+  base.services = [
+    { binding: "AUTH", service: envConfig.authServiceName },
+  ];
 }
 
 base.vars = {

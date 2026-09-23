@@ -85,6 +85,13 @@ export const errors = {
     retry: "backoff",
     reporting: "reportable",
   },
+  "auth.unavailable": {
+    title: "Authentication unavailable",
+    detail: "The authentication service is temporarily unavailable.",
+    status: 503,
+    retry: "backoff",
+    reporting: "reportable",
+  },
   "execution.failed": {
     title: "Command failed",
     detail: "The command did not complete successfully.",

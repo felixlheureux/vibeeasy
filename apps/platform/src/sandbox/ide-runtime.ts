@@ -1,4 +1,5 @@
 import type { Env } from "../env.js";
+import { VibeEasyError } from "../errors.js";
 import type { WorkspaceRuntime, WorkspaceSource } from "../ide/runtime.js";
 import {
   listWorkspaceFiles,
@@ -6,6 +7,7 @@ import {
   writeWorkspaceFile,
 } from "./files.js";
 import { getDevServerLogs, runCommand } from "./processes.js";
+import { classifySandboxFailure, retryPreparation } from "./errors.js";
 import {
   getSandboxInstance,
   type SandboxInstance,
@@ -23,7 +25,7 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     ) => SandboxInstance = getSandboxInstance,
     private readonly workspace: Pick<
       WorkspaceManager,
-      "inspect" | "ensure" | "checkpoint" | "hydrate"
+      "inspect" | "ensure" | "checkpoint" | "prepare"
     > = new WorkspaceManager(),
   ) {}
 
@@ -37,29 +39,45 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
 
   ensure(appId: string, source: WorkspaceSource) {
     const sandbox = this.sandbox(appId);
-    return withKeepAlive(sandbox, () => this.workspace.ensure(sandbox, source));
+    return withKeepAlive(sandbox, () =>
+      retryPreparation(() => this.workspace.ensure(sandbox, source)),
+    );
   }
 
   checkpoint(appId: string, source: WorkspaceSource, message?: string) {
     const sandbox = this.sandbox(appId);
     return withKeepAlive(sandbox, async () => {
-      await this.workspace.hydrate(sandbox, source);
-      return this.workspace.checkpoint(sandbox, message);
+      await retryPreparation(() => this.workspace.prepare(sandbox, source));
+      try {
+        return await this.workspace.checkpoint(sandbox, message);
+      } catch (error) {
+        if (classifySandboxFailure(error).kind === "outcome_unknown") {
+          throw new VibeEasyError("execution.outcome_unknown", { cause: error });
+        }
+        throw error;
+      }
     });
   }
 
   exec(appId: string, source: WorkspaceSource, argv: [string, ...string[]]) {
     const sandbox = this.sandbox(appId);
     return withKeepAlive(sandbox, async () => {
-      await this.workspace.hydrate(sandbox, source);
-      return runCommand(sandbox, argv);
+      await retryPreparation(() => this.workspace.prepare(sandbox, source));
+      try {
+        return await runCommand(sandbox, argv);
+      } catch (error) {
+        if (classifySandboxFailure(error).kind === "outcome_unknown") {
+          throw new VibeEasyError("execution.outcome_unknown", { cause: error });
+        }
+        throw error;
+      }
     });
   }
 
   readFile(appId: string, source: WorkspaceSource, path: string) {
     const sandbox = this.sandbox(appId);
     return withKeepAlive(sandbox, async () => {
-      await this.workspace.hydrate(sandbox, source);
+      await retryPreparation(() => this.workspace.prepare(sandbox, source));
       return readWorkspaceFile(sandbox, path);
     });
   }
@@ -72,7 +90,7 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
   ) {
     const sandbox = this.sandbox(appId);
     return withKeepAlive(sandbox, async () => {
-      await this.workspace.hydrate(sandbox, source);
+      await retryPreparation(() => this.workspace.prepare(sandbox, source));
       await writeWorkspaceFile(sandbox, path, bytes);
     });
   }
@@ -80,7 +98,7 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
   listFiles(appId: string, source: WorkspaceSource, path?: string) {
     const sandbox = this.sandbox(appId);
     return withKeepAlive(sandbox, async () => {
-      await this.workspace.hydrate(sandbox, source);
+      await retryPreparation(() => this.workspace.prepare(sandbox, source));
       return listWorkspaceFiles(sandbox, path);
     });
   }
