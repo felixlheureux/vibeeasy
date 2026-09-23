@@ -4,9 +4,9 @@
 
 ## Goal
 
-Create the real-cloud acceptance suite that proves the complete VibeEasy closed-beta product works through its public interfaces from project discovery through development-state recovery, production deployment, and later cross-client continuation.
+Create the real-cloud acceptance suite that proves the complete VibeEasy closed-beta product works through its public interfaces from low-friction project discovery through development-state recovery, production deployment, retry recovery, and later cross-client continuation.
 
-Task 12 proves the **current core cloud development loop**. This task proves the **final closed-beta product loop** after Tasks 24–34 and Task 36 exist.
+Task 12 proves the **current core cloud development loop**. This task proves the **final closed-beta product loop** after Tasks 24–34 and Tasks 36–37 exist.
 
 Do not duplicate lower-level tests unnecessarily. This suite should exercise the important cross-domain journey and failure invariants through the same interfaces an external agent/user actually uses.
 
@@ -18,7 +18,7 @@ Primary machine path:
 standards-compliant remote MCP client
 → public deployed apps/platform MCP endpoint
 → Better Auth OAuth delegation
-→ Apps / Headless IDE / Deployment services
+→ agent-first Apps / Headless IDE / Deployment services
 → real PostgreSQL/Hyperdrive
 → real GitHub
 → real Cloudflare Sandbox
@@ -30,7 +30,7 @@ standards-compliant remote MCP client
 → apps/dispatch
 ```
 
-The machine path must work when the client is cloud-hosted. No test should accidentally depend on localhost, a VibeEasy desktop helper, or a manually supplied permanent API key.
+The machine path must work when the client is cloud-hosted. No test should accidentally depend on localhost, a VibeEasy desktop helper, a manually supplied permanent API key, a workspace ID, provider IDs, or a caller-generated opaque idempotency token.
 
 Human/UI smoke:
 
@@ -81,12 +81,13 @@ Prove:
 beta admission exists
 → user authenticates
 → personal workspace bootstrap converges
-→ no workspace ID is required by the MCP client for ordinary project operations
+→ actor/default personal ownership is derived from auth
+→ no workspace ID is required or returned for ordinary personal project operations
 ```
 
 Where creating a fresh auth user for every run is expensive/awkward, use a stable dedicated fixture and separately retain Task 24 integration coverage for first-account creation.
 
-## 2. Remote MCP OAuth/protocol path
+## 2. Remote MCP OAuth/protocol + agent-first schema path
 
 Using the actual public OAuth/MCP flow, verify the provider-neutral reference client can discover and authorize VibeEasy without a manually supplied bearer token.
 
@@ -116,27 +117,72 @@ browser observation
 production deployment/status
 ```
 
+Also assert Task 37's public-contract regressions against the **deployed** server:
+
+```text
+ordinary tools contain no user_id input
+ordinary personal project list/create contain no required workspace_id
+ordinary project resources omit workspace_id/provider/source IDs
+app-specific tools keep explicit app_id
+ordinary MCP mutations do not require caller-generated opaque idempotency_key values
+workspace.ensure has no meaningless retry-token ceremony
+production.deploy requires app-level intent, not Git/SHA/D1/provider identity
+```
+
 Do not assert every word of descriptions. Assert critical semantic hints/instructions that prevent major misuse, including search-before-create, checkpoint durability for source + supported local DB state, preview data not becoming production data, and unknown exec outcome.
 
-## 3. Natural project discovery
+## 3. Natural project discovery and minimal create
 
-Start by listing the user's projects without supplying `workspace_id`.
+Start by listing the user's projects with the minimum valid call; do not supply a workspace/user identifier.
 
-Create a uniquely named fixture app through MCP.
+Create a uniquely named fixture app through MCP using only actual creation intent, conceptually:
+
+```text
+apps.create({ name })
+```
+
+not:
+
+```text
+apps.create({ workspace_id, idempotency_key, repository, ... })
+```
 
 Verify:
 
 - managed GitHub repository created;
 - project appears in recent list;
 - `apps.search` finds it by a partial/case-varied name;
-- no provider identity leaks through normal results.
+- project summary exposes its stable `app_id` but no workspace/provider/source identity;
+- no hidden current-project state is needed; subsequent project-specific calls explicitly use the returned/selected `app_id`.
 
-## 4. Development + live preview
+## 4. Lost-response create recovery without duplicate resources
+
+Prove the final Task 37 durable-intent semantics against the real public MCP/application/provider path.
+
+Create a dedicated uniquely named fixture where the test transport intentionally loses/ignores the successful response **after the server may have begun or completed the durable create/provider operation**.
+
+Then emulate a realistic agent recovery using only supported public product semantics, according to the final researched Task 37 contract. This may involve safe retry, operation/resource inspection, or `apps.search`, but must not require the client to reconstruct an opaque internal idempotency key.
+
+Verify:
+
+```text
+exactly one logical app exists
+exactly one managed repository/provider resource exists
+recovery reaches the existing app
+materially different create intent is not silently collapsed
+public errors/results give the agent the correct recovery action
+```
+
+Do not fake this by failing before the first request reaches mutation code.
+
+If the final protocol research establishes a host/transport-specific retry identity, the test must verify the real supported behavior rather than assuming JSON-RPC request IDs are stable.
+
+## 5. Development + live preview
 
 Use the Task 12 real-cloud path but through the final beta contracts:
 
 ```text
-workspace.ensure
+workspace.ensure({ app_id })
 → per-app preview URL
 → browser.open
 → canonical starter renders
@@ -153,7 +199,9 @@ HMR updates visible content
 no manual refresh/reopen
 ```
 
-## 5. TypeScript semantic loop
+Ensure no caller-provided Sandbox/browser-provider/session ID is required where `app_id` and platform state can resolve it.
+
+## 6. TypeScript semantic loop
 
 Against the real generated app:
 
@@ -166,7 +214,9 @@ Against the real generated app:
 
 Do not make the fixture dependent on brittle internal line numbers; locate symbols using stable starter/application fixture constructs.
 
-## 6. Browser/runtime debugging loop
+Code tools should select the VibeEasy app/file concept without exposing language-server/provider process identities.
+
+## 7. Browser/runtime debugging loop
 
 Introduce a controlled application defect that produces one or more of:
 
@@ -186,7 +236,7 @@ agent-facing result remains bounded/redacted
 
 Fix through normal workspace operations and verify the persistent browser session returns to a clean state.
 
-## 7. Local D1-backed preview with zero real D1
+## 8. Local D1-backed preview with zero real D1
 
 Modify/build the fixture so it exercises the standard `DB` binding through Task 36 local D1 behavior with a simple application feature, for example a customer/item record.
 
@@ -201,9 +251,9 @@ create/read local row A succeeds
 NO real Cloudflare app D1 resource exists
 ```
 
-The test client must not provision D1 directly. Ordinary development and checkpointing must not call Task 31's production D1 provider path.
+The test client must not provision D1 directly. Ordinary development and checkpointing must not call Task 31's production D1 provider path or know local snapshot/provider identities.
 
-## 8. Checkpointed source + development DB destructive recovery
+## 9. Checkpointed source + development DB destructive recovery
 
 Prove the final Task 36 durability invariant, not just source recovery.
 
@@ -212,13 +262,13 @@ Fixture sequence:
 ```text
 stable source + migration
 → create local DB row A
-→ workspace.checkpoint succeeds
+→ workspace.checkpoint({ app_id }) succeeds
 → verify checkpoint reports complete supported durability
 → make visible uncheckpointed source edit
 → create local DB row B without checkpoint
 → confirm preview sees source edit + row B
 → physically destroy development compute through trusted test/provider mechanism
-→ workspace.ensure through MCP
+→ workspace.ensure({ app_id }) through MCP
 → checkpointed source baseline is restored
 → row A exists
 → row B does not
@@ -227,29 +277,31 @@ stable source + migration
 
 Also verify:
 
-- restoration used the DB snapshot associated with the exact durable source revision;
+- restoration used the DB snapshot associated with the exact durable source revision internally;
 - no provider object key/snapshot SQL appears in public results/logs;
 - an intentionally corrupt/missing expected snapshot fixture fails safely rather than silently restoring an empty DB;
 - after successful recovery, ordinary editing can continue.
 
 The trusted destruction helper remains outside public product API.
 
-## 9. Production deployment provisions first real D1
+## 10. Production deployment provisions first real D1
 
 Through public MCP:
 
 ```text
-production.deploy(app)
+production.deploy({ app_id })
 → receive durable deployment identity
 → poll/read public deployment status
 → succeed
 ```
 
+The ordinary caller must not provide Git repository, branch, SHA, Workflow, Worker, Cloudflare account, or D1 identity.
+
 Provider-side/test assertions verify:
 
 - before deploy, no real app D1 existed;
 - `vibeeasy/dev` was advanced/merged into production-intended source correctly;
-- exact source SHA recorded in PostgreSQL/provider evidence;
+- exact source SHA recorded internally in PostgreSQL/provider evidence;
 - build used clean deployment compute;
 - Task 31 created/ensured the first real production D1;
 - exact-source migration applied to production D1;
@@ -260,7 +312,7 @@ Provider-side/test assertions verify:
 
 Product assertions verify only public concepts; provider checks stay in trusted test helpers.
 
-## 10. Development vs production data separation
+## 11. Development vs production data separation
 
 Immediately after first deploy, verify the production schema exists but development fixture rows are absent unless the app's committed migrations themselves intentionally insert them.
 
@@ -277,17 +329,17 @@ Verify production row P survives normal requests and remains present through a l
 
 Do not inspect D1 by bypassing application behavior unless an additional provider assertion is needed to diagnose the fixture.
 
-## 11. Failed deployment preserves production
+## 12. Failed deployment preserves production
 
 Checkpoint an intentionally broken next revision that will fail deterministically before activation (prefer build or health check rather than corrupting persistent data).
 
-Call `production.deploy` again.
+Call `production.deploy({ app_id })` again.
 
 Verify:
 
 ```text
 new deployment reaches failed state with safe error
-apps.active_deployment_id remains previous success
+apps.active_deployment_id remains previous success internally
 production dispatch URL still serves previous healthy app
 production row P is still present
 preview development data remains independent
@@ -295,7 +347,9 @@ preview development data remains independent
 
 Do not use a destructive database migration as the failure fixture.
 
-## 12. New-session project recovery
+The agent-facing failure should describe the next action using canonical VibeEasy semantics rather than exposing provider/build identifiers.
+
+## 13. New-session project recovery
 
 Close browser session and destroy physical development compute again.
 
@@ -310,17 +364,19 @@ Then emulate:
 through public calls:
 
 ```text
-apps.search
-→ apps.inspect if needed
-→ workspace.ensure
-→ browser.open/inspect
+apps.search({ query })
+→ apps.inspect({ app_id }) if needed
+→ workspace.ensure({ app_id })
+→ browser.open/inspect using app-level public semantics
 ```
 
 Verify the recovered development workspace matches the latest completed durable checkpoint, including supported local DB state, and can continue editing.
 
 This is the key proof that project identity/source/development-state/workspace are logical durable concepts rather than tied to one container/client session.
 
-## 13. Control-panel smoke
+Do not restore a hidden `current_app_id`; the new session selects the app through public discovery and then carries the stable `app_id` explicitly.
+
+## 14. Control-panel smoke
 
 Using a real browser against the deployed control panel:
 
@@ -334,7 +390,7 @@ Using a real browser against the deployed control panel:
 
 Do not reproduce the entire agent editing loop through the human UI.
 
-## 14. Quota/cleanup smoke
+## 15. Quota/cleanup smoke
 
 Exercise at least one safe quota boundary and cleanup path without destabilizing the main fixture.
 
@@ -354,12 +410,13 @@ create disposable superseded/orphan snapshot fixture
 
 Task 34 provider-specific destructive tests remain the detailed cleanup proof.
 
-## 15. Diagnostics on failure
+## 16. Diagnostics on failure
 
 The beta suite must emit enough safe information to distinguish:
 
 ```text
 MCP/OAuth contract failure
+agent-schema/contract failure
 platform application failure
 preview/local DB failure
 checkpoint snapshot/export/import failure
@@ -367,7 +424,7 @@ provider/configuration failure
 production app failure
 ```
 
-On failure, include safe IDs such as:
+On failure, include safe public/correlation IDs such as:
 
 ```text
 request_id
@@ -379,11 +436,11 @@ app public ID
 
 when available.
 
-Do not dump auth tokens, provider payloads, source files, browser cookies, local/production DB contents, or snapshot SQL.
+Do not dump auth tokens, provider payloads, source files, browser cookies, local/production DB contents, snapshot SQL, workspace IDs, or opaque internal retry identities.
 
 Task 16/17 will then prove external observability can trace these identifiers.
 
-## 16. Named web-client interoperability gate
+## 17. Named web-client interoperability gate
 
 Automated/reference-client acceptance is necessary but not enough to prove the product goal of a model- and client-independent cloud IDE.
 
@@ -397,14 +454,14 @@ ChatGPT / OpenAI web
 
 Use accounts/plans/regions where each vendor currently exposes the required custom remote-MCP functionality. Vendor rollout restrictions are external limitations; they must be recorded accurately, not worked around by introducing a second VibeEasy backend or permanent API-key path.
 
-For each named host, prove the core workflow:
+For each named host, prove the core workflow without manually coaching it through internal IDs or retry tokens:
 
 ```text
 add/connect https://api.vibeeasy.dev/mcp
 OAuth connection through the host's supported standards path
 server instructions/tool discovery
 list/search existing projects
-create/open project
+create/open project with minimal intent
 ensure live preview
 make a source/API/DB change
 run/inspect development work
@@ -425,6 +482,7 @@ OAuth result
 initialize + tool discovery result
 project workflow result
 checkpoint/deploy result
+whether unnecessary/internal IDs or retry tokens were invented/requested
 any client-specific limitation observed
 ```
 
@@ -432,7 +490,7 @@ The three hosts are interoperability certification targets, not implementation b
 
 A standards-compatible transport/auth correction is acceptable when it benefits the shared public MCP contract.
 
-## 17. Cross-host continuity smoke
+## 18. Cross-host continuity smoke
 
 Use at least two of the named web hosts against the **same admitted VibeEasy user** and existing fixture app.
 
@@ -449,13 +507,16 @@ physically recreate workspace if practical
 Host B
 → OAuth as same VibeEasy human
 → apps.search existing project
-→ workspace.ensure
+→ receive/select app_id
+→ workspace.ensure({ app_id })
 → inspect durable checkpoint
 → verify row C is available in preview
 → continue editing
 ```
 
-Do not require the user to transfer a workspace ID, GitHub repository, API key, snapshot identifier, or client-specific project identifier between hosts.
+Do not require the user to transfer a workspace ID, GitHub repository, API key, snapshot identifier, opaque idempotency key, provider identity, or client-specific project identifier between hosts.
+
+Do not depend on hidden current-project session state; Host B must be able to independently discover the project and then explicitly select it with the stable public app ID.
 
 This is the strongest practical proof that the product is a shared cloud development platform rather than an integration tied to one LLM vendor.
 
@@ -498,17 +559,22 @@ Plus the real Claude-web, Gemini-web, and ChatGPT/OpenAI-web interoperability ch
 - full project → live development → source+local-DB checkpoint → destructive recovery → observe/debug → production → recovery path passes against real providers;
 - public machine path is remote-MCP-first, standards-compliant, and does not require a local VibeEasy companion;
 - OAuth is the canonical delegated client authorization path; no permanent account-wide agent API key is required;
-- normal project workflow never requires workspace/GitHub/Cloudflare/snapshot IDs;
+- normal project workflow requires no user/workspace/GitHub/Cloudflare/snapshot/provider IDs from the model;
+- ordinary project resources omit workspace/provider/source identities;
+- normal MCP create accepts user intent without a caller-generated opaque idempotency key;
+- a deliberately lost create response can be recovered without a duplicate logical app or managed repository;
+- `app_id` remains the explicit stable selector for project-specific operations and no hidden mutable current-project session state exists;
+- deployed MCP schemas/results pass Task 37's internal-context/provider-ID regression assertions;
 - per-app preview HMR works in one persistent browser session;
 - preview uses canonical `DB` through local D1 behavior and provisions zero real app D1 resources;
 - checkpointed local DB rows recover after physical Sandbox destruction while uncheckpointed rows disappear;
 - corrupt/missing expected DB snapshot fails safely instead of silently resetting;
-- production deploy provisions the first real D1 and applies exact-source migrations;
+- production deploy takes app-level intent, provisions the first real D1, and applies exact-source migrations without caller Git/SHA/D1 plumbing;
 - development preview rows are not copied into production implicitly;
 - broken later deployment preserves previous live production and production data;
 - project can be reopened in a fresh client/compute session from durable source + supported development DB state;
 - control panel sees the same logical project/preview/production state without provider details;
-- Claude web completes the core path against the same public MCP endpoint;
+- Claude web completes the core path against the same public MCP endpoint without manual internal-ID/retry-token coaching;
 - Gemini web completes the core path against the same public MCP endpoint using an eligible account/region;
 - ChatGPT/OpenAI web completes the core path against the same public MCP endpoint using an eligible account/plan;
 - at least two named web hosts prove cross-host continuity on the same VibeEasy project and checkpointed preview DB state;
@@ -523,6 +589,7 @@ Plus the real Claude-web, Gemini-web, and ChatGPT/OpenAI-web interoperability ch
 - No managed email/payments/auth capability test.
 - No attempt to test every tool permutation end-to-end.
 - No VibeEasy-owned agent.
+- No hidden global/current project state.
 - No automatic preview-data-to-production-data copy.
 - No requirement that every vendor expose the feature to every subscription tier or geography; use eligible test environments and record external rollout constraints.
 - No requirement to publish VibeEasy in every vendor marketplace/directory before closed beta when a custom/developer remote-MCP connection path exists.
