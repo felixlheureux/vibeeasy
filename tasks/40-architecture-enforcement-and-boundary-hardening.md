@@ -8,102 +8,325 @@ Make VibeEasy's important architecture, security, and agent-interface invariants
 
 This is a **targeted structural hardening pass**, not a rewrite and not a Clean Architecture migration.
 
-Preserve:
+The task starts only after Task 38 is complete, so canonical public schemas, bounded current reads, and the first MCP contract inventory already exist.
+
+## Why now
+
+The current repository is conceptually well separated, but important boundaries are still conventions:
 
 ```text
-modular TypeScript monolith
-vertical product domains
-REST/MCP thin adapters
-Drizzle directly in application services where appropriate
-narrow external/provider ports
-Cloudflare deployment model
-PostgreSQL durable state model
-GitHub source model
+public AppResource is reused internally for authorization context
+Actor belongs to Apps even though it is cross-domain
+HeadlessIdeService receives the entire Worker Env
+IDE transports strip provider/runtime fields themselves
+resource IDs become interchangeable strings after parsing
+MCP registrations can omit important effect/retry/output metadata
+canonical errors cannot yet expose typed safe recovery details
+module-dependency direction is documented but not enforced
 ```
 
-Implement the enforcement rules in `docs/code-architecture.md` where the current repository can benefit immediately.
+Once Browser, Code Intelligence, D1 recovery, Deployment orchestration, and maintenance are implemented, fixing these same boundaries would touch far more code.
 
-The design principle is:
+---
 
-> Enforce an invariant at the lowest practical layer: types/module boundaries first, then application-service APIs, runtime validation, architecture tests, and finally documentation for judgment-based rules.
+# Required context
 
-## Existing structural problems this task addresses
+Read before editing:
 
-The current repository is conceptually well separated but several important boundaries remain conventions rather than enforced structure.
+- `docs/code-architecture.md`
+- `docs/agent-interface.md`
+- `docs/testing.md`
+- `docs/task-authoring.md`
+- `AGENTS.md`
+- the completed Task 38 implementation/tests
 
-Examples:
+---
 
-1. `AppResource` is a public representation but contains `workspace_id`; IDE and Deployment consume it internally to recover ownership context.
-2. `Actor` is defined in the Apps domain even though Apps, IDE, Deployment, Browser, Code Intelligence, and future domains all need authenticated principal context.
-3. `HeadlessIdeService` receives the full Cloudflare `Env`, allowing application code to reach coordinator bindings, preview secrets/hostnames, and future unrelated provider configuration directly.
-4. Runtime results may contain provider/internal fields such as process IDs and transports currently remember to remove them independently.
-5. Public/internal resource identifiers are ordinary strings after parsing, so different internal IDs can be mixed accidentally at compile time.
-6. MCP tool definitions can currently omit or inconsistently declare output/effect/retry metadata.
-7. MCP result construction currently accepts arbitrary values and historically duplicated full structured JSON into text.
-8. Output bounds are often adapter-local rather than guaranteed by application-level result contracts.
-9. Important dependency-direction rules are described in docs but not mechanically checked.
-10. Canonical errors have typed codes/retry classes but no constrained code-specific safe recovery-data model.
+# Current implementation / starting map
 
-## 1. Separate internal authorized app context from public app resources
+## Inspect first
 
-Refactor Apps authorization/lookup so other application domains do **not** need a public `AppResource` merely to obtain internal ownership/provider context.
+```text
+apps/platform/src/apps/service.ts
+apps/platform/src/apps/http.ts
+apps/platform/src/apps/mcp.ts
+apps/platform/src/auth/**
+apps/platform/src/ide/service.ts
+apps/platform/src/ide/runtime.ts
+apps/platform/src/ide/coordinator-client.ts
+apps/platform/src/ide/preview-token.ts
+apps/platform/src/ide/http.ts
+apps/platform/src/ide/mcp.ts
+apps/platform/src/deployments/service.ts
+apps/platform/src/mcp/runner.ts
+apps/platform/src/mcp/server.ts
+apps/platform/src/errors.ts
+packages/protocol/src/ids.ts
+packages/protocol/src/errors.ts
+Task-38 tool/schema inventory tests
+```
 
-Introduce a small internal representation, naming as appropriate, conceptually:
+## Concrete current couplings to remove
+
+### Public resource reused as internal state
+
+`AppsService.get()` currently returns `AppResource`, including `workspace_id`.
+
+`HeadlessIdeService.authorizedApp()` calls that public method and extracts:
+
+```text
+appId
+workspaceId from app.workspace_id
+```
+
+`DeploymentService.create()` also calls `apps.get()` and parses `app.workspace_id` back into an internal ID.
+
+This is the primary internal/public split to fix first.
+
+### Actor belongs to Apps
+
+`Actor` is currently declared in `apps/platform/src/apps/service.ts`, then imported by IDE and Deployment.
+
+Move the type to a neutral auth/platform boundary before future domains copy the dependency.
+
+### Broad Env injection
+
+`HeadlessIdeService` currently receives `Env` and directly uses:
+
+```text
+APP_COORDINATOR
+SANDBOX_ACCESS_SECRET
+SANDBOX_HOSTNAME
+```
+
+The service should instead receive the specific capabilities it needs.
+
+### Existing narrow-port pattern to imitate
+
+`DeploymentService` already uses focused external capabilities:
+
+```text
+ProductionSource
+DeploymentBuilder
+ProductionPublisher
+```
+
+Use this style as the structural model. Do **not** create a generic provider framework.
+
+### Existing provider-leak example
+
+`WorkspaceRuntime.logs()` exposes `process_id`; `ide/mcp.ts` currently strips it in the transport.
+
+Move this sanitization into the application-service/product-result boundary so every transport receives safe results.
+
+---
+
+# Locked decisions / invariants
+
+1. Keep the modular TypeScript monolith.
+2. Keep vertical domain ownership.
+3. REST/MCP remain thin adapters over application services.
+4. Direct Drizzle queries inside application services remain allowed.
+5. External/provider behavior is abstracted through consuming-domain ports only where it represents a real volatile/security boundary.
+6. Public DTOs are not internal authorized/provider state.
+7. Application services normalize provider/runtime results before transports see them.
+8. Auth principal contains identity, not mutable current project state.
+9. Do not build a generic DI container/provider framework/repository layer/CQRS/event bus.
+10. Task 38's canonical public schemas remain the public source of truth.
+11. Task 39's edit tool must later use the typed tool/error/result infrastructure built here.
+
+## Implementation decisions still open
+
+- exact names: `Principal`, `AccessibleApp`, `AuthorizedApp`, etc.;
+- whether `PreviewUrlIssuer` is one function or a tiny interface;
+- exact branded-ID syntax/type utility;
+- exact typed MCP registration helper API;
+- whether architecture checks use a small TS script or another already-present lightweight mechanism.
+
+Choose the smallest implementation that makes the invariant hard to violate.
+
+---
+
+# Expected touch points
+
+## Expected to change
+
+```text
+apps/platform/src/apps/service.ts
+apps/platform/src/auth/**
+apps/platform/src/ide/service.ts
+apps/platform/src/ide/coordinator-client.ts
+apps/platform/src/ide/mcp.ts
+apps/platform/src/ide/http.ts
+apps/platform/src/deployments/service.ts
+apps/platform/src/mcp/runner.ts
+apps/platform/src/mcp/server.ts
+apps/platform/src/errors.ts
+packages/protocol/src/ids.ts
+packages/protocol/src/errors.ts
+Task-38 MCP/tool contract inventory code/tests
+relevant unit/integration tests
+```
+
+Likely additions:
+
+```text
+apps/platform/src/auth/principal.ts
+small IDE-owned coordinator/preview capability definitions or adapters
+small MCP tool-definition registry/helper
+architecture-check script/test
+```
+
+## Do not change in this task
+
+```text
+database schema unless a compile-time/internal ID split truly requires no-schema code only
+OAuth product behavior
+personal workspace semantics
+apps lifecycle semantics
+source editing behavior
+browser/code/deployment workflow features
+Cloudflare provider implementation beyond composition required by narrow ports
+```
+
+---
+
+# Implementation playbook
+
+## Milestone 1 — separate internal authorized app context from public AppResource
+
+### Deliverable
+
+IDE and Deployment no longer depend on public `AppResource.workspace_id` or other public DTO fields for internal authorization/provider work.
+
+### Implementation direction
+
+In `AppsService`, introduce one focused internal authorization/lookup path, conceptually:
 
 ```ts
-type AccessibleApp = {
-  appId: AppInternalId;
-  publicId: AppId;
-  workspaceId: WorkspaceInternalId;
-  name: string;
-};
+requireAccessibleApp(principal, appPublicId)
+  -> {
+       appId: AppInternalId,
+       publicId: AppId,
+       workspaceId: WorkspaceInternalId,
+       name: string
+     }
 ```
 
-The exact fields should be the minimum actually required by consumers.
+Exact name/fields may differ. Keep it minimal.
 
-Requirements:
+Then:
 
-- IDE/Deployment consume an internal authorized app context or focused AppsService authorization method;
-- public `AppResource` is mapped deliberately from internal/database state;
-- ordinary public app resources no longer need `workspace_id` merely for internal callers;
-- repository/provider identity remains separately trusted internal state unless a focused internal context genuinely needs it;
-- authorization remains centralized and fail-closed;
-- do not duplicate membership queries independently across every domain.
+1. migrate `HeadlessIdeService.authorizedApp()` to this internal path;
+2. run focused IDE tests;
+3. migrate `DeploymentService.create()`;
+4. run deployment tests;
+5. only then simplify public `AppResource` so it contains no field retained solely for internal callers.
 
-Avoid a giant universal `AppContext` carrying all future provider state.
+Do not duplicate workspace-membership queries separately in IDE and Deployment.
 
-## 2. Move authenticated principal to a neutral boundary
+### Validation
 
-Move `Actor`/principal typing out of `apps/service.ts` into a neutral platform/auth-owned module, e.g.:
+Run Apps + IDE + Deployment unit/integration tests.
+
+### STOP-AND-FIX gate
+
+Do not begin Principal/ID/Env work while any internal domain still depends on a public DTO to recover ownership context.
+
+---
+
+## Milestone 2 — move Actor to a neutral Principal boundary
+
+### Deliverable
+
+Apps, IDE, and Deployment import one small neutral principal type rather than `Actor` from Apps.
+
+### Preferred location
 
 ```text
 apps/platform/src/auth/principal.ts
 ```
 
-Keep it intentionally small.
-
 Conceptually:
 
 ```ts
-type Principal = {
-  userId: UserId;
-};
+export interface Principal {
+  userId: string;
+}
 ```
 
-Requirements:
+Do not add scopes, current app, workspace, request IDs, telemetry, or provider state unless there is a demonstrated need.
 
-- Apps, IDE, Deployment and future Browser/Code domains import the neutral principal type;
-- principal contains authenticated identity, not mutable project/session state;
-- OAuth scopes remain adapter/delegation authorization context where appropriate;
-- app/workspace membership remains server-side domain authorization.
+### Migration order
 
-Do not turn this into an elaborate request-context object.
+1. add neutral type;
+2. update AppsService;
+3. update MCP/REST composition;
+4. update IDE;
+5. update Deployment;
+6. remove Apps-owned `Actor`.
 
-## 3. Replace broad `Env` injection in application services with narrow capabilities
+### Validation
 
-Refactor application services that currently receive the complete Worker `Env` when they only need a few capabilities.
+Typecheck + focused auth/apps/IDE/deployment tests.
 
-For Headless IDE, introduce narrow consuming-domain capabilities as justified, conceptually:
+### STOP-AND-FIX gate
+
+There should be no remaining import of authenticated actor/principal typing from the Apps domain.
+
+---
+
+## Milestone 3 — introduce high-value typed IDs at internal boundaries
+
+### Deliverable
+
+Compile-time types prevent meaningful accidental resource-ID mixing where values cross public/domain/provider boundaries.
+
+### Implementation direction
+
+Start narrowly with IDs already involved in the previous milestone:
+
+```text
+AppId            public encoded ID
+AppInternalId    parsed UUID
+WorkspaceInternalId
+DeploymentInternalId if naturally touched
+```
+
+Keep runtime `parseId`/`encodeId` canonical.
+
+Prefer parser helpers that return branded/opaque types rather than broad casts scattered through services.
+
+Do not brand ordinary strings such as names, paths, branches, or URLs.
+
+### Validation
+
+Add type-level/runtime tests where meaningful and ensure existing service signatures compile without pervasive `as` casts.
+
+### STOP-AND-FIX gate
+
+If the branded types require widespread unsafe casts, simplify the design before continuing.
+
+---
+
+## Milestone 4 — remove full Env from HeadlessIdeService
+
+### Deliverable
+
+`HeadlessIdeService` receives only the capabilities it needs, not the entire Worker `Env`.
+
+### Existing behavior to preserve
+
+The service currently uses Env for:
+
+```text
+APP_COORDINATOR → serialized app lease
+SANDBOX_ACCESS_SECRET + SANDBOX_HOSTNAME → signed preview URL
+```
+
+### Preferred seams
+
+Conceptually:
 
 ```ts
 interface WorkspaceCoordinator {
@@ -115,77 +338,142 @@ interface PreviewUrlIssuer {
 }
 ```
 
-Exact names/shapes may differ.
+The exact shape can be smaller, e.g. injected functions, if that is clearer.
 
-Requirements:
+Use existing `withAppLease()` and `createWorkspaceToken()` inside composition/adapters rather than rewriting their behavior.
 
-- Cloudflare bindings/secrets/hostnames stay in composition/provider adapters;
-- `HeadlessIdeService` cannot arbitrarily access unrelated Worker bindings/configuration;
-- preserve existing AppCoordinator behavior and preview-token semantics;
-- do not create tiny interfaces around ordinary pure helpers solely for symmetry;
-- apply the pattern to other services only where a real provider/runtime capability boundary exists.
+### Migration order
 
-## 4. Make application services the provider-leak firewall
+1. define consuming-domain capability shape;
+2. adapt current coordinator implementation;
+3. adapt current preview-token/hostname implementation;
+4. update `HeadlessIdeService` constructor;
+5. update HTTP/MCP composition/tests;
+6. remove `Env` import from `ide/service.ts`.
 
-Normalize provider/runtime results inside application services before REST/MCP see them.
+### Validation
 
-Example target:
+IDE unit/integration/runtime tests plus typecheck.
+
+### STOP-AND-FIX gate
+
+`HeadlessIdeService` must not retain broad access to Worker bindings after this milestone.
+
+---
+
+## Milestone 5 — make application services the provider-leak firewall
+
+### Deliverable
+
+REST/MCP consume safe product-level IDE results. They no longer independently strip provider/runtime identifiers.
+
+### First concrete migration
+
+Current runtime result:
 
 ```text
 WorkspaceRuntime.logs()
-→ internal RuntimeLogs with process/provider metadata
-→ HeadlessIdeService.logs()
-→ safe WorkspaceLogs
-→ REST / MCP
+→ process_id + stdout/stderr/status
 ```
 
-Requirements:
+Current MCP transport strips `process_id` itself.
 
-- transport adapters no longer independently strip the same provider/internal fields;
-- safe application result types deliberately omit provider IDs/tokens/runtime implementation IDs;
-- provider raw response/error payloads remain internal;
-- future adapters can consume safe product results without memorizing redaction rules.
-
-Do not hide diagnostically useful **product-level** state merely because it originates from a provider; normalize it into VibeEasy semantics.
-
-## 5. Introduce branded/opaque IDs where they prevent meaningful mistakes
-
-Extend `packages/protocol` ID helpers/types so high-value identities are not all interchangeable strings after parsing.
-
-Candidate types:
+Change the application-service boundary so, conceptually:
 
 ```text
-AppId / AppInternalId
-WorkspaceId / WorkspaceInternalId
-DeploymentId / DeploymentInternalId
+runtime.logs()        -> RuntimeLogs (internal)
+HeadlessIdeService.logs() -> WorkspaceLogs (safe)
+REST/MCP              -> serialize WorkspaceLogs directly
 ```
+
+Do the same for process-list internal IDs/PIDs where transports currently strip them.
+
+Do not delete useful product-level state such as status/command/cwd solely because it originated from Cloudflare.
+
+### Validation
+
+Tests should prove REST/MCP cannot see provider/internal IDs even if the runtime fake returns them.
+
+### STOP-AND-FIX gate
+
+Transport files should not contain duplicate field-stripping logic for the same application result.
+
+---
+
+## Milestone 6 — introduce typed safe public error data
+
+### Deliverable
+
+Canonical errors can expose narrowly typed recovery data without an arbitrary `details` bag.
+
+### Current starting point
+
+`apps/platform/src/errors.ts` currently exposes:
+
+```text
+code
+title
+detail
+retry
+error_id?
+operation_id?
+```
+
+### Implementation direction
+
+Extend protocol error definitions with a code-specific data map only for errors that actually need recovery metadata.
+
+Conceptually:
+
+```ts
+type ErrorData = {
+  "app.slug_conflict": { existing_app_id?: AppId };
+};
+```
+
+Task 39 may later add edit-specific entries.
 
 Requirements:
 
-- wrong resource kinds remain rejected at runtime;
-- TypeScript prevents accidental cross-resource internal-ID use in high-value provider/domain boundaries;
-- public parsing/encoding remains canonical and centralized;
-- avoid pervasive casting;
-- do not brand ordinary paths/names/strings with no meaningful confusion risk.
+- compiler constrains allowed data per code;
+- provider causes/bodies never become public data;
+- REST and MCP use the same underlying public error result;
+- codes with no useful recovery data stay small.
 
-## 6. Introduce one small typed agent-tool definition layer
+Do not add `Record<string, unknown>`.
 
-Build on Task 38's canonical schemas/tool inventory.
+### Validation
 
-Create a focused VibeEasy MCP tool-definition helper/registry that requires each tool to declare, where applicable:
+Focused error tests for allowed and disallowed data shapes.
+
+---
+
+## Milestone 7 — introduce one small typed agent-tool definition path
+
+### Deliverable
+
+Existing MCP tools register through one VibeEasy helper/registry that requires important metadata.
+
+### Build on Task 38
+
+Reuse Task 38's canonical schemas and tool inventory. Do not create another manifest source.
+
+### Required definition metadata
+
+Conceptually:
 
 ```text
 name
 scope
 input schema
-output schema
-effect/consequence class
+output schema where structured
+effect class
 retry/outcome class
 description
-handler / result summary mapping
+handler/result summary mapping
 ```
 
-Suggested consequence vocabulary from `docs/code-architecture.md`:
+Consequence vocabulary:
 
 ```text
 READ
@@ -195,19 +483,23 @@ PRODUCTION_WRITE
 LIFECYCLE_DESTRUCTIVE
 ```
 
-Suggested retry/outcome metadata should map to the existing canonical concepts rather than invent a second taxonomy.
+Use the existing canonical retry concepts where possible rather than inventing a second taxonomy.
 
-Requirements:
+### Implementation order
 
-- derive MCP annotations only when the mapping is truthful;
-- forgetting required metadata should be a compile/test failure;
-- registry/tool inventory is inspectable by Task 37 and AX tooling;
-- no business logic in the registry;
-- no generic framework for REST/routes/workflows/providers.
+1. define metadata types + helper;
+2. migrate one simple read tool and test generated MCP annotations;
+3. migrate Apps tools;
+4. migrate IDE tools;
+5. delete old parallel registration boilerplate only after parity is proven.
 
-## 7. Structurally prohibit fake human confirmation parameters
+### Important rule
 
-Add a schema/contract regression rule that ordinary agent tools may not introduce generic caller-controlled confirmation fields such as:
+Annotations are descriptive hints. Authorization/scopes remain server-enforced.
+
+### Fake approval guard
+
+Add a normalized schema check that rejects generic agent-controlled approval fields such as:
 
 ```text
 confirm
@@ -216,234 +508,181 @@ approved
 user_approved
 ```
 
-for the purpose of representing human approval.
+unless a specific documented business field is allowlisted.
 
-If a domain genuinely has a business field with similar wording, explicitly allow/document it rather than weakening the rule globally.
+### Validation
 
-Host/human approval belongs outside the agent-generated intent payload through the applicable client/protocol approval mechanism or a human-owned control-panel action.
+Compile-time tests/registration tests + tool manifest checks.
 
-Tool consequence annotations/classification remain descriptive; authorization remains deterministic server-side.
+### STOP-AND-FIX gate
 
-## 8. Move bounded output into application contracts
+Do not continue if the helper starts absorbing business logic, REST concerns, provider composition, or workflow execution.
 
-Task 38 establishes bounded existing MCP reads. This task establishes the reusable structural shape future domains must use.
+---
 
-Add explicit public/application value contracts where justified, e.g.:
+## Milestone 8 — normalize the checked agent-contract manifest
 
-```ts
-type TextSlice = {
-  content: string;
-  start_line: number;
-  end_line: number;
-  total_lines: number;
-  truncated: boolean;
-};
+### Deliverable
 
-type Page<T> = {
-  data: T[];
-  next_cursor?: string;
-};
-```
-
-Exact schema may differ.
-
-Requirements:
-
-- bounds/default limits are owned by application semantics, not only adapters;
-- source reads expose useful ranges/continuation;
-- logs/process lists return bounded safe product results;
-- future Browser/Code/Deployment domains reuse canonical bounded concepts where semantically appropriate rather than each inventing incompatible pagination/truncation metadata;
-- no one universal pagination type if cursor semantics genuinely differ.
-
-## 9. Typed safe error details
-
-Extend the canonical error system with code-specific structured safe recovery data where it materially helps agents.
-
-Do **not** add:
-
-```ts
-details: Record<string, unknown>
-```
-
-or another provider-dump escape hatch.
-
-Prefer a compile-time mapping, conceptually:
-
-```ts
-type ErrorData = {
-  "edit.context_ambiguous": {
-    path: string;
-    match_count: number;
-  };
-  "app.slug_conflict": {
-    existing_app_id?: AppId;
-  };
-};
-```
-
-Requirements:
-
-- only allowlisted safe data becomes public;
-- provider causes/response bodies never enter public error data;
-- REST and MCP serialize the same underlying structured recovery data;
-- codes without useful safe data remain simple;
-- do not create verbose error payloads merely because typed details are possible.
-
-Task 39 may add edit-specific codes/data after the edit contract is benchmarked.
-
-## 10. Architecture import-boundary tests
-
-Add a lightweight script/test that inspects source imports and fails on forbidden dependency direction.
-
-At minimum enforce currently relevant rules:
-
-```text
-apps/*/http.ts and apps/*/mcp.ts
-  → cannot import Sandbox/GitHub/Cloudflare provider implementation clients directly
-
-apps/platform/src/ide/**
-  → cannot import @cloudflare/sandbox directly except designated adapter/provider modules
-
-apps/platform/src/deployments/**
-  → cannot import HeadlessIdeService/live IDE implementation
-
-packages/protocol/**
-  → cannot import @vibeeasy/db, apps/platform application code, or provider SDKs
-
-apps/dispatch/**
-  → cannot import platform DB/Auth/IDE/GitHub/control-plane provider code
-```
-
-Keep the check understandable and repository-local.
-
-Do not add Nx, dependency-cruiser, an IoC container, or a large architecture framework unless the simple check proves insufficient.
-
-## 11. Checked normalized agent-contract manifest
-
-Extend Task 38's inventory into a normalized checked manifest or equivalent deterministic assertions containing:
+Extend Task 38's inventory into one stable normalized manifest containing:
 
 ```text
 tool name
 required inputs
-input schema fingerprint/normalized shape
-output schema presence/normalized shape
+normalized input/output schema shape
 scope
 effect class
 retry/outcome class
-annotations
+MCP annotations
 description size
 ```
 
-Use it to assert at least:
+Assert:
 
-- auth-derived/provider-internal fields are absent from ordinary agent inputs;
-- public effect/retry metadata and MCP annotations are consistent;
-- no generic fake-approval field is introduced;
-- structured tools have output schemas where required;
-- intentional breaking contract changes are visible in review;
-- context/schema growth is measured.
+- no auth-derived/provider-internal inputs;
+- no fake approval fields;
+- structured tools have output schemas;
+- effect/retry metadata agrees with MCP annotations;
+- intentional public changes produce reviewable diffs.
 
-Avoid a giant opaque snapshot that changes due to irrelevant SDK serialization details.
+Do not snapshot unstable raw SDK serialization.
 
-## 12. Public contract evolution guardrail
+### Validation
 
-Encode the policy from `docs/code-architecture.md` into review/tests where practical.
+Prove deliberate fixture changes fail the check.
 
-Before external beta:
+---
 
-```text
-intentional breaking changes are allowed while foundation work is active
-```
+## Milestone 9 — architecture dependency checks
 
-Once external clients consume the beta surface:
+### Deliverable
 
-```text
-breaking changes require explicit task/change note + AX/protocol regression evidence
-additive changes are preferred
-silent semantic changes are prohibited
-```
-
-Do not build `/v2`, semantic-version negotiation, or a migration framework now.
-
-A checked normalized contract diff is sufficient for the beta foundation.
-
-## 13. Keep untrusted content outside trusted control channels
-
-Add tests/helpers where practical so returned customer/source/runtime content cannot accidentally be reused as server/tool instructions.
+Add one lightweight repository check for the current dependency rules.
 
 At minimum:
 
-- tool descriptions/server instructions are static/platform-authored, not assembled from source/DOM/log/command output;
-- MCP result helper treats returned content as result data, never instruction metadata;
-- platform telemetry continues to avoid arbitrary source/DOM/log/command contents;
-- provider credentials/tool availability/authorization cannot be affected by returned untrusted strings.
+```text
+transport adapters cannot import provider implementations directly
+ide domain cannot import @cloudflare/sandbox except designated adapter modules
+deployments cannot import HeadlessIdeService/live IDE implementation
+packages/protocol cannot import platform DB/application/provider code
+apps/dispatch cannot import platform DB/Auth/IDE/GitHub control-plane code
+```
 
-Do not attempt to solve prompt injection inside arbitrary external models with a magical sanitizer. Preserve VibeEasy's trust boundary and deterministic controls.
+Prefer a readable local script over Nx/dependency-cruiser/IoC tooling.
 
-## 14. Tests
+Integrate into `pnpm check` after it is independently tested.
 
-Add focused tests proving the structural properties above, including:
+### STOP-AND-FIX gate
 
-- internal authorized app lookup no longer depends on public `AppResource` fields;
-- ordinary public `AppResource` omits internal workspace/provider context;
-- neutral Principal is used across Apps/IDE/Deployment boundaries;
-- application-service constructors no longer receive broad provider `Env` where narrow capabilities are established;
-- REST/MCP receive provider-safe service results;
-- typed IDs reject/flag cross-resource misuse where introduced;
-- tool definitions require effect/retry/output metadata;
-- consequence → MCP annotation mapping is truthful;
-- fake confirmation fields fail contract regression checks;
-- bounded read/result contracts cannot accidentally return unbounded full content by default;
-- typed error details reject undeclared arbitrary data;
-- architecture import rules fail on fixture/known forbidden imports;
-- normalized public agent-contract manifest is deterministic.
+The check must be understandable from its error messages and must not require broad exception lists.
 
-## Documentation impact
+---
 
-When implemented, update in the same change:
+## Milestone 10 — trust-boundary regression and docs
 
-- `docs/architecture.md` — implemented internal/public/provider boundary shape;
-- `docs/code-architecture.md` only if implementation evidence changes a durable enforcement rule;
-- `docs/agent-interface.md` if public tool/result behavior changes;
-- `docs/local-development.md` for new architecture/contract test commands;
-- `AGENTS.md` with concise implemented boundary rules if needed after the structure exists.
+### Deliverable
 
-## Verification
+Add focused tests proving source/runtime/provider strings cannot become server/tool instructions or control metadata through the new result/registry path.
 
-Run focused tests plus:
+Then update implementation truth:
+
+```text
+docs/architecture.md
+docs/local-development.md if validation commands changed
+docs/code-architecture.md only if evidence changed a durable rule
+docs/agent-interface.md if public semantics changed
+```
+
+Do not claim prompt-injection immunity. Prove only VibeEasy's deterministic boundary.
+
+---
+
+# Verification ladder
+
+Fix failures at each stage:
 
 ```bash
 corepack pnpm --filter @vibeeasy/protocol test
 corepack pnpm --filter @vibeeasy/platform test:unit
 corepack pnpm --filter @vibeeasy/platform test:integration
+# architecture check
+# normalized contract check
 corepack pnpm check
 ```
 
-Run the architecture import check and normalized agent-contract check explicitly.
+Use actual post-Task-41 scripts if names differ.
 
-## Acceptance criteria
+---
+
+# Acceptance criteria
 
 - public App resources and internal authorized app context are separate concepts;
-- neutral authenticated Principal no longer belongs to Apps;
-- Headless IDE application service no longer depends on the full Worker `Env` for capabilities that have narrow ports;
+- IDE/Deployment do not parse internal ownership state back out of public DTOs;
+- neutral Principal no longer belongs to Apps;
+- high-value IDs gain useful type separation without cast-heavy ceremony;
+- `HeadlessIdeService` no longer receives full Worker `Env` for coordinator/preview capabilities;
 - application services are the provider-leak firewall before REST/MCP;
-- high-value IDs gain useful compile-time resource typing without pervasive ceremony;
-- one small typed agent-tool definition layer requires effect/retry/schema metadata;
-- generic caller-controlled fake approval fields are structurally prohibited;
-- bounded outputs are application contracts, not transport-only cleanup;
-- canonical errors support constrained code-specific recovery data without arbitrary details bags;
-- architecture dependency-direction tests run in CI;
-- normalized agent-contract regression evidence exists;
-- no microservices, generic repository layer, command bus, CQRS framework, IoC container, or universal provider abstraction is introduced.
+- canonical errors can expose only typed allowlisted recovery data;
+- one small typed MCP tool path requires schema/effect/retry metadata;
+- fake agent-controlled approval fields are structurally rejected;
+- Task-38 inventory becomes a stable normalized contract manifest;
+- architecture dependency-direction checks run in CI;
+- no generic provider/DI/repository/CQRS framework is introduced;
+- `corepack pnpm check` is green.
 
-## Non-goals
+---
 
-- No broad domain rewrite.
-- No generic REST/MCP framework.
-- No repository interfaces around ordinary Drizzle queries.
-- No CQRS/event-bus architecture.
-- No generic operation framework/state machine.
-- No new deployable/service boundary.
-- No final Task 37 ergonomics audit.
-- No source edit implementation; Task 39 owns that.
-- No browser/code/deployment feature implementation; their existing tasks consume this foundation.
+# Stop condition
+
+Stop when all acceptance criteria are proven, focused/full tests are green, docs match the implemented structure, and no Task-39 editing or later beta feature work remains in the diff.
+
+Do not continue automatically into Task 39.
+
+---
+
+# Non-goals
+
+- No public Apps lifecycle redesign.
+- No workspace edit implementation.
+- No browser/code/deployment feature implementation.
+- No DB schema redesign.
+- No microservices.
+- No repository layer around Drizzle.
+- No CQRS/event bus.
+- No IoC/service locator.
+- No universal provider abstraction.
+
+---
+
+# Completion report
+
+Report:
+
+```text
+Implemented:
+- internal/public split
+- Principal/IDs/capability boundaries
+- safe result/error/tool architecture
+- architecture/contract checks
+
+Research:
+- any upstream/tooling assumptions that changed
+
+Tests:
+- protocol: pass/fail
+- unit: pass/fail
+- integration: pass/fail
+- architecture check: pass/fail
+- contract check: pass/fail
+- pnpm check: pass/fail
+
+Docs impact:
+- exact docs changed
+
+Deviations from task:
+- none or concise explanation
+
+Follow-ups intentionally not done:
+- Task 39 editing/AX and later product work
+```
