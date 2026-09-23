@@ -12,7 +12,8 @@ Before changing code:
 2. Read this file — documentation map and drift rules.
 3. If the work came from the queue, read exactly one file from [`../tasks/`](../tasks/README.md).
 4. Read the relevant active domain document below.
-5. Inspect the current implementation and tests before editing.
+5. **If the change adds or alters MCP/REST agent-facing tools, schemas, results, retry semantics, editing primitives, or tool discovery, read [`agent-interface.md`](agent-interface.md) before editing.**
+6. Inspect the current implementation and tests before editing.
 
 Do **not** start by reading migration logs or design discussions. They are context, not current truth.
 
@@ -22,6 +23,8 @@ Do **not** start by reading migration logs or design discussions. They are conte
 | --- | --- |
 | [`../AGENTS.md`](../AGENTS.md) | Engineering rules, architecture invariants, security/testing/change discipline |
 | [`architecture.md`](architecture.md) | Runtime boundaries, transport/domain adapters, source model, Sandbox/production model, public architecture contracts |
+| [`agent-interface.md`](agent-interface.md) | Agent-first public interface architecture: tool intent, derivable context, canonical schemas, progressive disclosure, retry semantics, context/tool budgets, patch editing principles, and Agent Experience evaluation |
+| [`external-dependency-research.md`](external-dependency-research.md) | Required current-upstream research workflow for changing provider/protocol/framework-dependent behavior |
 | [`local-development.md`](local-development.md) | Developer setup, local commands, local Worker/database configuration |
 | [`platform-infrastructure.md`](platform-infrastructure.md) | OpenTofu vs runtime API ownership, long-lived platform infrastructure |
 | [`app-standard.md`](app-standard.md) | Customer application shape actually supported by `templates/starter` |
@@ -52,19 +55,20 @@ Use this table during every change. It does **not** mean every edit requires a d
 | Code/config area changed | Re-check/update when behavior changes |
 | --- | --- |
 | `apps/platform/src/index.ts`, `apps/platform/src/http/**` | `architecture.md` when top-level host routing, API composition, request middleware, or transport/domain boundaries change; keep `index.ts` limited to Worker exports/composition/host routing |
-| `apps/platform/src/apps/http.ts`, `apps/platform/src/apps/mcp.ts`, `apps/platform/src/ide/http.ts`, `apps/platform/src/ide/mcp.ts`, `apps/platform/src/mcp/**` | `architecture.md` when REST/MCP surface, scopes, result mapping, retry semantics, or adapter ownership changes |
-| `apps/platform/src/ide/**`, `apps/platform/src/sandbox/**` | `architecture.md` when workspace behavior or the IDE/runtime boundary changes; `local-development.md` when host/config/setup changes |
+| `apps/platform/src/apps/http.ts`, `apps/platform/src/apps/mcp.ts`, `apps/platform/src/ide/http.ts`, `apps/platform/src/ide/mcp.ts`, `apps/platform/src/mcp/**` | `architecture.md` when REST/MCP surface, scopes, result mapping, retry semantics, or adapter ownership changes; **always re-check `agent-interface.md` when agent-facing names, schemas, required inputs, outputs, descriptions, annotations, retry behavior, or tool count change** |
+| `packages/protocol/**` | `architecture.md` when public IDs, host routing, shared errors, or transport-neutral external contracts change; `agent-interface.md` when canonical agent-facing schema ownership or public machine semantics change |
+| `apps/platform/src/ide/**`, `apps/platform/src/sandbox/**` | `architecture.md` when workspace behavior or the IDE/runtime boundary changes; `agent-interface.md` when editing/runtime operations exposed to agents change; `local-development.md` when host/config/setup changes |
 | `apps/platform/src/sandbox/preview-app.ts`, `apps/platform/src/sandbox/proxy.ts` | `architecture.md` for preview routing/trust-boundary changes; `local-development.md` for preview host/config/setup changes |
-| `apps/platform/src/auth/**` | `architecture.md` when auth/OAuth trust boundaries change; `local-development.md` for setup/config changes |
-| `apps/platform/src/deployments/**` | `architecture.md` when exact-source deployment semantics, activation, provider/build boundaries, or recovery behavior changes |
+| `apps/platform/src/auth/**` | `architecture.md` when auth/OAuth trust boundaries change; `agent-interface.md` when authenticated context or client/session assumptions exposed to agents change; `local-development.md` for setup/config changes |
+| `apps/platform/src/deployments/**` | `architecture.md` when exact-source deployment semantics, activation, provider/build boundaries, or recovery behavior changes; `agent-interface.md` when public deployment intent/result/retry contracts change |
 | `apps/platform/wrangler*.jsonc`, `apps/platform/src/env.ts`, Worker scripts | `local-development.md`; `platform-infrastructure.md` when deployed bindings/ownership change |
 | `apps/dispatch/**` | `architecture.md`; `platform-infrastructure.md` when namespace/domain/binding requirements change |
-| `packages/protocol/**` | `architecture.md` when public IDs, host routing, shared errors, or transport-neutral external contracts change |
 | `packages/db/src/schema/**`, `packages/db/migrations/**` | `architecture.md` only when durable ownership or a platform invariant changes; migrations themselves remain schema truth |
 | `templates/starter/**` | **Always re-check `app-standard.md`** when dependencies, directory shape, runtime bindings, scripts, or supported app conventions change |
 | `infra/**` | `platform-infrastructure.md`; `local-development.md` if developer setup/validation changes |
 | root/package scripts, Docker/local tooling, CI commands | `local-development.md` when the documented developer workflow changes |
 | any security/trust-boundary change | `architecture.md` and the relevant operational doc |
+| any material agent-facing contract change | `agent-interface.md` + relevant architecture/task docs; run/extend AX evaluations when the implemented behavior changes tool choice, arguments, results, retry behavior, or editing semantics |
 
 ## Documentation impact protocol
 
@@ -77,7 +81,7 @@ Docs impact: none
 or:
 
 ```text
-Docs impact: architecture.md + local-development.md
+Docs impact: architecture.md + agent-interface.md + local-development.md
 ```
 
 A docs update belongs in the **same commit/change** as the behavior that invalidates it. Do not leave "update docs later" as cleanup.
@@ -91,7 +95,7 @@ Docs impact: updated docs/architecture.md because preview routing changed.
 or:
 
 ```text
-Docs impact: none — internal refactor only; no public contract, architecture, setup, infrastructure ownership, or starter convention changed.
+Docs impact: none — internal refactor only; no public contract, architecture, setup, infrastructure ownership, agent-interface invariant, or starter convention changed.
 ```
 
 If you cannot explain why docs are unaffected, re-check the ownership table.
@@ -108,6 +112,7 @@ security boundaries
 supported workflows
 required configuration
 failure/recovery semantics
+agent-interface design rules that prevent drift
 ```
 
 Avoid copying volatile implementation details that code already expresses better, such as every function name, every table column, or phase-by-phase progress.
