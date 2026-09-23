@@ -1,34 +1,14 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { cloudTestConfig } from "./config.js";
-import { createRunId, runCleanup } from "./fixtures.js";
+import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
-import { authorizeCloudIdentity } from "./oauth.js";
-import { PostgresFixture } from "./providers/postgres.js";
+import { CloudOAuthFlow } from "./oauth.js";
 
 const config = cloudTestConfig();
 const runId = createRunId();
-const postgres = new PostgresFixture(config);
-
-let client: CloudMcpClient | undefined;
-let fixtureUserEmail: string | undefined;
-let fixtureWorkspaceId: string | undefined;
-
-const cleanup: Array<() => Promise<void>> = [
-  () => postgres.close(),
-  () =>
-    postgres.cleanup({
-      workspaceId: fixtureWorkspaceId,
-      userEmail: fixtureUserEmail,
-    }),
-  () => client?.close() ?? Promise.resolve(),
-];
-
-afterAll(async () => {
-  await runCleanup(cleanup);
-});
-
 describe("real-cloud auth and platform worker boundary", () => {
   it("proves cross-origin OAuth token issuance and platform MCP/REST actor resolution", async () => {
+    await CloudAcceptanceWorld.run(config, async (world) => {
     // 1. Verify health on both workers
     const authHealth = await fetch(new URL("/health", config.authUrl));
     expect(authHealth.status).toBe(200);
@@ -66,28 +46,22 @@ describe("real-cloud auth and platform worker boundary", () => {
     expect(authHeader).toContain("Bearer");
 
     // 4. Sign up and mint token via Auth Worker
-    const identity = await authorizeCloudIdentity(
-      config.authUrl,
-      config.platformUrl,
-      runId,
-    );
-    fixtureUserEmail = identity.email;
+    const oauth = await CloudOAuthFlow.create(config.authUrl, runId);
+    world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
+    const identity = oauth.identity();
+    world.userEmail = identity.email;
 
     // 5. Connect MCP client to Platform Worker using Auth Worker-minted access token
-    client = await CloudMcpClient.connect(
-      config.platformUrl,
-      identity.accessToken,
-    );
-    const tools = await client.listTools();
+    const tools = await world.client.listTools();
     expect(tools.length).toBeGreaterThan(0);
     expect(tools.some((t) => t.name === "apps.create")).toBe(true);
 
     // 6. Direct REST call to Platform Worker with session cookie validates through Auth Worker
-    const workspace = await postgres.createPersonalWorkspace(
+    const workspace = await world.postgres.createPersonalWorkspace(
       identity.email,
       runId,
     );
-    fixtureWorkspaceId = workspace.internalId;
+    world.workspaceId = workspace.internalId;
 
     const listAppsResponse = await fetch(
       new URL(`/v1/apps?workspace_id=${workspace.publicId}`, config.platformUrl),
@@ -100,5 +74,6 @@ describe("real-cloud auth and platform worker boundary", () => {
     expect(listAppsResponse.status).toBe(200);
     const appsData = (await listAppsResponse.json()) as { data: unknown[] };
     expect(Array.isArray(appsData.data)).toBe(true);
+    });
   });
 });

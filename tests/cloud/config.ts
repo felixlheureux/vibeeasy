@@ -10,6 +10,7 @@ export interface CloudTestConfig {
     accountId: string;
     apiToken: string;
     containerApplicationId: string;
+    platformServiceName: string;
   }>;
   readonly github: Readonly<{
     appId: string;
@@ -110,6 +111,7 @@ export function cloudTestConfig(): CloudTestConfig {
     containerApplicationId &&
     !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
       containerApplicationId,
+      platformServiceName: envConfig.platformServiceName,
     )
   ) {
     problems.push(

@@ -1,0 +1,34 @@
+interface PlatformOperations {
+  destroyWorkspaceCompute(appId: string): Promise<{ destroyed: true }>;
+}
+
+interface Env {
+  PLATFORM_OPERATIONS: PlatformOperations;
+}
+
+const canonicalInternalAppId =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/health") {
+      return Response.json({ status: "ok" });
+    }
+    if (request.method !== "POST" || url.pathname !== "/destroy") {
+      return new Response("Not found", { status: 404 });
+    }
+    const body = (await request.json().catch(() => null)) as {
+      app_id?: unknown;
+    } | null;
+    if (
+      typeof body?.app_id !== "string" ||
+      !canonicalInternalAppId.test(body.app_id)
+    ) {
+      return new Response("Invalid request", { status: 400 });
+    }
+    return Response.json(
+      await env.PLATFORM_OPERATIONS.destroyWorkspaceCompute(body.app_id),
+    );
+  },
+};

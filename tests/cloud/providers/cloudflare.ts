@@ -1,5 +1,5 @@
-import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
+import { createServer } from "node:net";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -9,6 +9,7 @@ import type { CloudTestConfig } from "../config.js";
 const execFileAsync = promisify(execFile);
 const instanceDiscoveryTimeoutMs = 60_000;
 const stateLossTimeoutMs = 60_000;
+const operatorStartupTimeoutMs = 30_000;
 const pollIntervalMs = 2_000;
 
 interface ContainerInstance {
@@ -17,37 +18,47 @@ interface ContainerInstance {
   state: string;
 }
 
-interface CloudflareResponse<T> {
-  success?: unknown;
-  result?: T;
+interface Operator {
+  child: ChildProcess;
+  url: string;
 }
 
-interface Destructor {
-  configPath: string;
-  name: string;
-  token: string;
-  url: string;
+async function availableLoopbackPort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : 0;
+  await new Promise<void>((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
+  if (!port) throw new Error("FIXTURE: failed to reserve operator port");
+  return port;
 }
 
 export class CloudflareFixture {
   private configHome: string | undefined;
-  private destructor: Destructor | undefined;
-  private destructorDeployed = false;
   private temporaryDirectory: string | undefined;
+  private operator: Operator | undefined;
 
   constructor(private readonly config: CloudTestConfig["cloudflare"]) {}
 
+  private wranglerBin() {
+    return join(process.cwd(), "node_modules/wrangler/bin/wrangler.js");
+  }
+
   private async wrangler(args: string[]): Promise<string> {
-    this.configHome ??= await mkdtemp(
-      join(tmpdir(), "vibeeasy-cloud-wrangler-"),
-    );
+    this.configHome ??= await mkdtemp(join(tmpdir(), "vibeeasy-cloud-wrangler-"));
     await mkdir(this.configHome, { recursive: true });
     const { stdout } = await execFileAsync(
       process.execPath,
-      [join(process.cwd(), "node_modules/wrangler/bin/wrangler.js"), ...args],
+      [this.wranglerBin(), ...args],
       {
         cwd: process.cwd(),
         env: {
+          ...process.env,
           CLOUDFLARE_ACCOUNT_ID: this.config.accountId,
           CLOUDFLARE_API_TOKEN: this.config.apiToken,
           XDG_CONFIG_HOME: this.configHome,
@@ -77,83 +88,76 @@ export class CloudflareFixture {
     }
   }
 
-  private async workersSubdomain(): Promise<string> {
-    const response = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${this.config.accountId}/workers/subdomain`,
-      { headers: { Authorization: `Bearer ${this.config.apiToken}` } },
-    );
-    const body = (await response.json()) as CloudflareResponse<{
-      subdomain?: unknown;
-    }>;
-    if (
-      !response.ok ||
-      body.success !== true ||
-      typeof body.result?.subdomain !== "string"
-    ) {
-      throw new Error(
-        "PROVIDER_ASSERTION: Cloudflare Workers subdomain lookup failed",
-      );
-    }
-    return body.result.subdomain;
-  }
-
-  private async ensureDestructor(): Promise<Destructor> {
-    if (this.destructor) return this.destructor;
-
-    const application = JSON.parse(
-      await this.wrangler([
-        "containers",
-        "info",
-        this.config.containerApplicationId,
-        "--json",
-      ]),
-    ) as { name?: unknown };
-    if (
-      typeof application.name !== "string" ||
-      !application.name.endsWith("-sandbox")
-    ) {
-      throw new Error(
-        "PROVIDER_ASSERTION: Cloudflare container application did not identify its Sandbox Worker",
-      );
-    }
-
-    const ownerScript = application.name.slice(0, -"-sandbox".length);
-    const name = `vibeeasy-cloud-destroy-${this.config.containerApplicationId.slice(0, 8)}`;
-    const token = randomUUID();
-    const subdomain = await this.workersSubdomain();
+  private async ensureOperator(): Promise<Operator> {
+    if (this.operator) return this.operator;
+    this.configHome ??= await mkdtemp(join(tmpdir(), "vibeeasy-cloud-wrangler-"));
     this.temporaryDirectory ??= await mkdtemp(
-      join(tmpdir(), "vibeeasy-cloud-destroyer-"),
+      join(tmpdir(), "vibeeasy-cloud-operator-"),
     );
+    const port = await availableLoopbackPort();
     const configPath = join(this.temporaryDirectory, "wrangler.jsonc");
     await writeFile(
       configPath,
       JSON.stringify({
-        name,
-        main: resolve("tests/cloud/providers/destructor-worker.ts"),
+        name: "vibeeasy-cloud-operator-local",
+        main: resolve("tests/cloud/providers/operator-worker.ts"),
         compatibility_date: "2026-09-21",
-        workers_dev: true,
-        vars: { DESTRUCTOR_TOKEN: token },
-        durable_objects: {
-          bindings: [
-            {
-              name: "Sandbox",
-              class_name: "Sandbox",
-              script_name: ownerScript,
-            },
-          ],
-        },
+        services: [
+          {
+            binding: "PLATFORM_OPERATIONS",
+            service: this.config.platformServiceName,
+            entrypoint: "WorkspaceOperations",
+            remote: true,
+          },
+        ],
       }),
       { mode: 0o600 },
     );
-    this.destructor = {
-      configPath,
-      name,
-      token,
-      url: `https://${name}.${subdomain}.workers.dev`,
-    };
-    await this.wrangler(["deploy", "--config", configPath]);
-    this.destructorDeployed = true;
-    return this.destructor;
+    const child = spawn(
+      process.execPath,
+      [
+        this.wranglerBin(),
+        "dev",
+        "--config",
+        configPath,
+        "--ip",
+        "127.0.0.1",
+        "--port",
+        String(port),
+        "--show-interactive-dev-session=false",
+        "--log-level",
+        "error",
+      ],
+      {
+        cwd: process.cwd(),
+        env: {
+          ...process.env,
+          CLOUDFLARE_ACCOUNT_ID: this.config.accountId,
+          CLOUDFLARE_API_TOKEN: this.config.apiToken,
+          XDG_CONFIG_HOME: this.configHome,
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    const operator = { child, url: `http://127.0.0.1:${port}` };
+    this.operator = operator;
+
+    const deadline = Date.now() + operatorStartupTimeoutMs;
+    while (Date.now() < deadline) {
+      if (child.exitCode !== null) {
+        throw new Error(
+          `FIXTURE: local Cloudflare operator exited with code ${child.exitCode}`,
+        );
+      }
+      try {
+        const response = await fetch(`${operator.url}/health`, {
+          signal: AbortSignal.timeout(1_000),
+        });
+        if (response.ok) return operator;
+      } catch {}
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    throw new Error("FIXTURE: local Cloudflare operator did not start");
   }
 
   private async waitForPhysicalStateLoss(
@@ -175,20 +179,16 @@ export class CloudflareFixture {
   }
 
   private async destroy(sandboxName: string): Promise<void> {
-    const destructor = await this.ensureDestructor();
-    const response = await fetch(destructor.url, {
+    const operator = await this.ensureOperator();
+    const response = await fetch(`${operator.url}/destroy`, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${destructor.token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ sandbox_name: sandboxName }),
-      redirect: "error",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ app_id: sandboxName }),
       signal: AbortSignal.timeout(30_000),
     });
     if (!response.ok) {
       throw new Error(
-        `PROVIDER_ASSERTION: Sandbox destroy request failed with status ${response.status}`,
+        `PROVIDER_ASSERTION: internal Sandbox destroy RPC failed with status ${response.status}`,
       );
     }
   }
@@ -246,24 +246,23 @@ export class CloudflareFixture {
       errors.push(error);
     }
 
-    try {
-      if (this.destructorDeployed && this.destructor) {
-        await this.wrangler(["delete", this.destructor.name, "--force"]);
-      }
-    } catch (error) {
-      errors.push(error);
-    } finally {
-      if (this.temporaryDirectory) {
-        await rm(this.temporaryDirectory, { recursive: true, force: true });
-      }
-      if (this.configHome) {
-        await rm(this.configHome, { recursive: true, force: true });
-      }
-      this.destructor = undefined;
-      this.destructorDeployed = false;
-      this.temporaryDirectory = undefined;
-      this.configHome = undefined;
+    if (this.operator) {
+      this.operator.child.kill("SIGTERM");
+      await new Promise<void>((resolve) => {
+        if (this.operator?.child.exitCode !== null) return resolve();
+        this.operator?.child.once("exit", () => resolve());
+        setTimeout(resolve, 5_000);
+      });
     }
+    if (this.temporaryDirectory) {
+      await rm(this.temporaryDirectory, { recursive: true, force: true });
+    }
+    if (this.configHome) {
+      await rm(this.configHome, { recursive: true, force: true });
+    }
+    this.operator = undefined;
+    this.temporaryDirectory = undefined;
+    this.configHome = undefined;
 
     if (errors.length) {
       throw new AggregateError(

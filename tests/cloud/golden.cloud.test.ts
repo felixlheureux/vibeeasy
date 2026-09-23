@@ -1,13 +1,10 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { parseId } from "../../packages/protocol/src/index.js";
-import { PreviewBrowser } from "./browser.js";
 import { cloudTestConfig } from "./config.js";
-import { createRunId, runCleanup } from "./fixtures.js";
+import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
-import { authorizeCloudIdentity } from "./oauth.js";
-import { CloudflareFixture } from "./providers/cloudflare.js";
+import { CloudOAuthFlow } from "./oauth.js";
 import { GitHubRepositoryFixture } from "./providers/github.js";
-import { PostgresFixture } from "./providers/postgres.js";
 
 const expectedTools = [
   "apps.create",
@@ -24,29 +21,6 @@ const expectedTools = [
 
 const config = cloudTestConfig();
 const runId = createRunId();
-const browser = new PreviewBrowser();
-const postgres = new PostgresFixture(config);
-const cloudflare = new CloudflareFixture(config.cloudflare);
-
-let client: CloudMcpClient | undefined;
-let github: GitHubRepositoryFixture | undefined;
-let fixtureUserEmail: string | undefined;
-let fixtureWorkspaceId: string | undefined;
-let fixtureAppId: string | undefined;
-
-const cleanup: Array<() => Promise<void>> = [
-  () => postgres.close(),
-  () => cloudflare.cleanup(fixtureAppId),
-  () => github?.delete() ?? Promise.resolve(),
-  () =>
-    postgres.cleanup({
-      appId: fixtureAppId,
-      workspaceId: fixtureWorkspaceId,
-      userEmail: fixtureUserEmail,
-    }),
-  () => client?.close() ?? Promise.resolve(),
-  () => browser.close(),
-];
 
 function stringField(value: Record<string, unknown>, field: string): string {
   const result = value[field];
@@ -70,34 +44,26 @@ function providerFieldNames(value: unknown): string[] {
   ]);
 }
 
-afterAll(async () => {
-  await runCleanup(cleanup);
-});
-
 describe("real-cloud golden development loop", () => {
   it("proves OAuth, MCP, HMR, checkpoint durability, and physical-state recovery", async () => {
+    await CloudAcceptanceWorld.run(config, async (world) => {
     const authHealth = await fetch(new URL("/health", config.authUrl));
     expect(authHealth.status).toBe(200);
 
     const health = await fetch(new URL("/health", config.platformUrl));
     expect(health.status).toBe(200);
 
-    const identity = await authorizeCloudIdentity(
-      config.authUrl,
-      config.platformUrl,
-      runId,
-    );
-    fixtureUserEmail = identity.email;
-    const workspace = await postgres.createPersonalWorkspace(
+    const oauth = await CloudOAuthFlow.create(config.authUrl, runId);
+    world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
+    const identity = oauth.identity();
+    world.userEmail = identity.email;
+    const workspace = await world.postgres.createPersonalWorkspace(
       identity.email,
       runId,
     );
-    fixtureWorkspaceId = workspace.internalId;
+    world.workspaceId = workspace.internalId;
 
-    client = await CloudMcpClient.connect(
-      config.platformUrl,
-      identity.accessToken,
-    );
+    const client = world.client;
     expect((await client.listTools()).map((tool) => tool.name)).toEqual(
       expect.arrayContaining(expectedTools),
     );
@@ -108,20 +74,20 @@ describe("real-cloud golden development loop", () => {
       idempotency_key: crypto.randomUUID(),
     });
     const appId = stringField(created, "id");
-    fixtureAppId = parseId("app", appId);
+    world.appId = parseId("app", appId);
 
-    github = await GitHubRepositoryFixture.connect(
+    world.github = await GitHubRepositoryFixture.connect(
       config.github,
-      `app-${fixtureAppId}`,
+      `app-${world.appId}`,
     );
-    const originalSha = await github.branchSha();
+    const originalSha = await world.github.branchSha();
 
     const ensured = await client.callTool("workspace.ensure", {
       app_id: appId,
     });
     expect(providerFieldNames(ensured)).toEqual([]);
     const previewUrl = stringField(ensured, "preview_url");
-    const firstGeneration = await cloudflare.runningGeneration(fixtureAppId);
+    const firstGeneration = await world.cloudflare.runningGeneration(world.appId);
 
     const initial = await client.callTool("workspace.read", {
       app_id: appId,
@@ -129,14 +95,14 @@ describe("real-cloud golden development loop", () => {
     });
     const initialSource = stringField(initial, "content");
     expect(initialSource).toContain("VIBEEASY_E2E_INITIAL");
-    const page = await browser.open(previewUrl, "VIBEEASY_E2E_INITIAL");
+    const page = await world.browser.open(previewUrl, "VIBEEASY_E2E_INITIAL");
 
     const baselineMarker = `VIBEEASY_E2E_CHECKPOINT_${crypto.randomUUID()}`;
     const baselineSource = initialSource.replace(
       "VIBEEASY_E2E_INITIAL",
       baselineMarker,
     );
-    await browser.assertHmr(
+    await world.browser.assertHmr(
       page,
       client,
       appId,
@@ -159,7 +125,7 @@ describe("real-cloud golden development loop", () => {
       app_id: appId,
       message: `Cloud acceptance checkpoint ${runId}`,
     });
-    expect(await github.branchSha()).not.toBe(originalSha);
+    expect(await world.github.branchSha()).not.toBe(originalSha);
 
     const restState = await fetch(
       new URL(`/v1/apps/${appId}/workspace`, config.platformUrl),
@@ -172,26 +138,26 @@ describe("real-cloud golden development loop", () => {
     });
     expect(providerFieldNames(restBody)).toEqual([]);
 
-    await browser.closeContext();
-    await cloudflare.destroyPhysicalState(fixtureAppId, firstGeneration);
+    await world.browser.closeContext();
+    await world.cloudflare.destroyPhysicalState(world.appId, firstGeneration);
     const recovered = await client.callTool("workspace.ensure", {
       app_id: appId,
     });
-    await cloudflare.assertReplacementRunning(fixtureAppId, firstGeneration);
+    await world.cloudflare.assertReplacementRunning(world.appId, firstGeneration);
     const recoveredSource = await client.callTool("workspace.read", {
       app_id: appId,
       path: "src/App.tsx",
     });
     expect(stringField(recoveredSource, "content")).toContain(baselineMarker);
-    const recoveredPage = await browser.open(
+    const recoveredPage = await world.browser.open(
       stringField(recovered, "preview_url"),
       baselineMarker,
     );
 
-    const secondGeneration = await cloudflare.runningGeneration(fixtureAppId);
+    const secondGeneration = await world.cloudflare.runningGeneration(world.appId);
     const dirtyMarker = `VIBEEASY_E2E_EPHEMERAL_${crypto.randomUUID()}`;
     const dirtySource = baselineSource.replace(baselineMarker, dirtyMarker);
-    await browser.assertHmr(
+    await world.browser.assertHmr(
       recoveredPage,
       client,
       appId,
@@ -199,18 +165,19 @@ describe("real-cloud golden development loop", () => {
       dirtyMarker,
     );
 
-    await browser.closeContext();
-    await cloudflare.destroyPhysicalState(fixtureAppId, secondGeneration);
+    await world.browser.closeContext();
+    await world.cloudflare.destroyPhysicalState(world.appId, secondGeneration);
     const restored = await client.callTool("workspace.ensure", {
       app_id: appId,
     });
-    await cloudflare.assertReplacementRunning(fixtureAppId, secondGeneration);
+    await world.cloudflare.assertReplacementRunning(world.appId, secondGeneration);
     const restoredSource = await client.callTool("workspace.read", {
       app_id: appId,
       path: "src/App.tsx",
     });
     expect(stringField(restoredSource, "content")).toContain(baselineMarker);
     expect(stringField(restoredSource, "content")).not.toContain(dirtyMarker);
-    await browser.open(stringField(restored, "preview_url"), baselineMarker);
+    await world.browser.open(stringField(restored, "preview_url"), baselineMarker);
+    });
   });
 });
