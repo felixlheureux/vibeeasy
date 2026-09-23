@@ -19,8 +19,8 @@ coverage.html
 # Local environment and secret files
 .env
 !.env.example
-.env.test
-!.env.test.example
+.env.cloud
+!.env.cloud.example
 .env.local
 .env.*.local
 .dev.vars
