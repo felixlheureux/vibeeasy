@@ -42,6 +42,8 @@ VibeEasy does not provide or pay for model inference. The beta/MVP explicitly ta
 
 Vendor-specific onboarding or marketplace/distribution surfaces may exist later, but they must converge on the same public MCP/OAuth contract and must not create separate VibeEasy business logic.
 
+The durable design rules for the machine interface are owned by [`../docs/agent-interface.md`](../docs/agent-interface.md). Every beta task that adds or changes agent-facing contracts must follow that document.
+
 ## Closed-beta release invariants
 
 ### 1. No hidden-agent dependency
@@ -59,7 +61,7 @@ application conventions
 safe platform defaults
 ```
 
-A client that performs the standard MCP initialize + tools flow must be able to discover enough information to use VibeEasy correctly.
+A client that connects/authenticates and performs capability/tool discovery according to the negotiated supported MCP profile must be able to discover enough information to use VibeEasy correctly.
 
 ### 2. Remote web clients are first-class
 
@@ -94,6 +96,8 @@ narrow pre-registered-client compatibility when genuinely required
 ```
 
 CIMD and DCR are client-identity/registration mechanisms, not separate application backends. Business semantics, authorization checks, tools, and project state remain identical regardless of which registration path a client uses.
+
+The public `/mcp` endpoint should support the current safe protocol compatibility profile proven against the pinned SDK and named beta clients. Supporting more than one MCP protocol generation must adapt into the same application services and must never create separate business logic or session-owned project state.
 
 ### 3. Natural project lifecycle
 
@@ -134,6 +138,10 @@ Do not introduce a permanent account-wide VibeEasy API key as the beta's normal 
 
 VibeEasy is **agent-first**, so public contracts must be optimized for low reasoning cost, low context cost, and low avoidable error rate rather than mirroring internal relational/provider structure.
 
+The core rule is:
+
+> **Agent complexity should decrease as platform complexity increases. If VibeEasy can safely derive, own, or orchestrate something, the agent usually should not have to carry it.**
+
 The authenticated session/OAuth grant supplies identity and authorization context. Ordinary tools must not require the model to provide or remember values that VibeEasy can safely derive, including:
 
 ```text
@@ -168,8 +176,12 @@ Normal MCP mutations must also avoid forcing the model to invent and preserve op
 Agent context is a product budget. Prefer:
 
 ```text
-small schemas
+small strongly typed schemas
+canonical semantic contracts shared across transports
 safe defaults
+compact structured results
+concise compatibility text
+output schemas where stable/supported
 compact list/search summaries
 inspect-on-demand detail
 bounded results/cursors
@@ -177,9 +189,9 @@ structured recovery hints
 one stable public ID per selected resource
 ```
 
-over redundant IDs, provider metadata, repetitive prose, required optional knobs, or giant nested results.
+over redundant IDs, provider metadata, repetitive prose, duplicated JSON, required optional knobs, or giant nested results.
 
-Task 37 performs a final schema/result/idempotency/context audit after the rest of the beta tool surface exists and adds regression tests so these properties remain durable.
+Tasks 38–39 establish the agent-interface foundation early. Task 37 performs the final schema/result/idempotency/tool-overlap/context audit after the rest of the beta tool surface exists.
 
 ### 5. Live development is the default
 
@@ -190,13 +202,17 @@ find/create app
 → workspace.ensure
 → surface preview immediately
 → keep preview open
-→ edit files / run commands / use local DB
+→ inspect/read source
+→ apply focused patch or whole-file write as appropriate
+→ run commands / use local DB
 → Vite HMR updates the existing preview
 → inspect/fix
 → checkpoint when stable
 ```
 
 Normal source edits must not require deploys, manual refreshes, repeated preview creation, or agent-managed competing Vite processes.
+
+Focused source edits should use the model-neutral patch contract established through Task 39's cross-model evaluation when that is more precise than whole-file replacement. `workspace.write` remains available for new files, generated/small files, and full replacement when appropriate.
 
 ### 6. Preview uses local D1-compatible state, not production D1
 
@@ -269,7 +285,7 @@ Projects
   apps.list / apps.search / apps.inspect / apps.create / lifecycle
 
 Workspace/runtime
-  ensure / files / exec / logs / processes / checkpoint
+  ensure / files / apply_patch / exec / logs / processes / checkpoint
 
 Code intelligence
   TypeScript outline / definition / references / diagnostics
@@ -282,6 +298,8 @@ Production
 ```
 
 Unix remains the primary general-purpose coding environment. Do not create inferior MCP wrappers around `rg`, `sed`, Git, `pnpm`, `jq`, or other normal shell tools.
+
+A new MCP tool must represent a distinct agent decision or meaningful semantic platform capability; tool count is an engineering/context budget, not a vanity metric.
 
 ### 10. Progressive context disclosure
 
@@ -296,9 +314,10 @@ summaries
 bounded output
 cursors
 structured errors
+typed structured results
 ```
 
-over giant source files, full browser DOM dumps, unbounded logs, provider payloads, relational ownership IDs, or database snapshot contents.
+over giant source files, full browser DOM dumps, unbounded logs, provider payloads, relational ownership IDs, duplicated structured JSON in text, or database snapshot contents.
 
 ### 11. Durable source and disposable compute
 
@@ -322,6 +341,8 @@ A checkpointed application must be deployable through VibeEasy to Workers for Pl
 The first production D1 resource is provisioned only as part of the production deployment lifecycle, not merely because preview used `env.DB`.
 
 A failure before production publication must leave the previous production version serving traffic. If a provider update has an uncertain outcome, the system must represent that uncertainty and reconcile it rather than report fabricated failure/success.
+
+Long-running operation state belongs to VibeEasy. MCP task/progress facilities, where supported, are adapters onto VibeEasy's durable deployment/operation state rather than the source of truth.
 
 ### 13. Human control plane stays small
 
@@ -357,6 +378,7 @@ workspace command duration/output
 provider-backed ephemeral resources
 OAuth/DCR abuse appropriate to the closed beta
 development DB snapshot size/export/import/transfer/retention
+agent-facing schema/result sizes where practical
 ```
 
 This is not billing or a complete usage-metering system. It is protection against accidental agent loops, abusive registration attempts, large development snapshots, and runaway beta costs.
@@ -378,11 +400,38 @@ orphaned/superseded development snapshot
 
 Never silently replace a missing/corrupt checkpointed development DB snapshot with an empty DB while claiming recovery succeeded.
 
+### 16. Agent Experience evaluation is a release engineering concern
+
+Normal tests prove tools work when called correctly. They do not prove arbitrary agents choose the right tools, arguments, resources, or retry behavior.
+
+Maintain a small realistic AX evaluation corpus across the named model/client families where possible.
+
+Track dimensions such as:
+
+```text
+task success
+correct project/resource selection
+invalid tool calls
+duplicate resources
+unsafe retries
+focused edit success
+tool calls per task
+machine-interface context/tokens per task
+time to useful completion
+```
+
+Do not optimize VibeEasy only for one vendor. Fix shared interface problems rather than adding client-specific business logic or prompt forks.
+
 ## Required implementation sequence
 
 Finish the current development-foundation acceptance first:
 
 1. `12-real-cloud-golden-e2e.md`
+
+Then lock the agent-interface foundation before the machine surface grows:
+
+1. `38-agent-interface-foundation.md`
+2. `39-agent-source-editing-and-ax-evals.md`
 
 Then execute the closed-beta product queue:
 
@@ -403,9 +452,11 @@ Then execute the closed-beta product queue:
 15. `35-closed-beta-product-golden-e2e.md`
 16. `17-pre-beta-observability-validation.md`
 
+Tasks 38–39 are an early foundation pass, not a broad backend refactor. They establish canonical public contracts, context/tool regression infrastructure, precise source editing, and AX evaluation before later tools multiply.
+
 Task 36 intentionally precedes Task 31 so the development-vs-production DB boundary is proven before production resource provisioning is implemented.
 
-Task 37 intentionally runs after the feature tasks so it audits the **actual complete beta machine surface**, while Tasks 25/26 and every intervening task must already follow the agent-first invariant rather than waiting for cleanup.
+Task 37 intentionally runs after the feature tasks so it audits the **actual complete beta machine surface**, reusing/extending Tasks 38–39 rather than creating a second schema/evaluation system.
 
 Tasks 16 and 17 remain the existing observability release gates. They are intentionally late so the final product flows exist before vendor instrumentation and integrated failure validation are completed.
 
@@ -417,14 +468,16 @@ The closed-beta product acceptance must prove approximately this path against re
 fresh invited user
 → authenticate to VibeEasy
 → authorize a standards-compliant remote MCP client through OAuth
-→ inspect compact MCP instructions + tools
+→ discover compact typed MCP tools according to the negotiated profile
 → list projects with no workspace/user/provider context supplied
 → create an app by expressing user intent, without caller-generated opaque idempotency ceremony
 → ensure development workspace using the selected app_id
 → open live preview
+→ inspect source
+→ make a focused source change through workspace.apply_patch
 → use DB through local preview binding without provisioning real D1
 → create development row A
-→ modify frontend/API and observe HMR
+→ observe HMR
 → use code diagnostics
 → introduce a browser/runtime failure
 → detect/fix it through VibeEasy observation
@@ -467,9 +520,9 @@ date
 account/plan/region constraints relevant to the test
 client identity/registration path: CIMD | DCR | pre-registered
 OAuth success/failure
-MCP initialize + tool discovery
+MCP connection + tool discovery result
 project list/search/create/reopen
-workspace development loop
+workspace development + focused edit loop
 checkpoint/deploy result
 any client-specific limitation observed
 ```
@@ -507,12 +560,14 @@ full product analytics warehouse
 copying preview data into production automatically
 generalized snapshots for every future local Cloudflare binding
 zero-downtime database rollback
+VibeEasy-owned model routing/planning
+vendor-specific source-editing contracts
 ```
 
 Custom/developer connector paths are sufficient for the closed beta when they exercise the same production remote MCP/OAuth endpoint. Vendor marketplace/plugin publication can be an MVP-release/distribution task without changing the core VibeEasy interface.
 
 ## Release decision
 
-The beta is ready when every task in the required sequence above—including Task 37's final agent-first schema/idempotency/context audit—is complete with its real-provider/client gates, the named Claude/Gemini/ChatGPT web interoperability checks pass using eligible environments, and the final product journey works without Félix having to explain VibeEasy's internal architecture, workspace/provider identities, or retry plumbing to the model or manually repair the ordinary path.
+The beta is ready when every task in the required sequence above—including Tasks 38–39's early foundation and Task 37's final audit—is complete with its real-provider/client/evaluation gates, the named Claude/Gemini/ChatGPT web interoperability checks pass using eligible environments, and the final product journey works without Félix having to explain VibeEasy's internal architecture, workspace/provider identities, retry plumbing, or editing protocol to the model or manually repair the ordinary path.
 
 The goal of the first cohort is then to discover where real humans and arbitrary agents still get confused or fail—not to continue expanding the architecture before they use it.
