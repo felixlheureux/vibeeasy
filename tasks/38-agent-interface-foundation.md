@@ -112,6 +112,49 @@ Tests must prove:
 - sensitive/provider-internal data is not added;
 - large structured payloads are not duplicated into text by default.
 
+## 4A. Make existing agent-facing reads bounded by default
+
+Fix the current high-risk unbounded-read shape before more domains copy it.
+
+The current MCP `workspace.read({ app_id, path })` can return an entire file. Replace the ordinary agent contract with a bounded source-read shape that has useful defaults and explicit continuation/range semantics.
+
+Preferred direction, conceptually:
+
+```text
+workspace.read({
+  app_id,
+  path,
+  start_line? = 1,
+  max_lines? = bounded default
+})
+```
+
+returning a canonical structured slice such as:
+
+```text
+{
+  path,
+  start_line,
+  end_line,
+  total_lines,
+  truncated,
+  content
+}
+```
+
+The exact default/max should be conservative and tested; do not lock an arbitrary token budget into architecture docs.
+
+Requirements:
+
+- ordinary MCP source reads never accidentally return a very large file by default;
+- REST may preserve an explicit raw/binary developer endpoint if useful, but the agent-facing semantic contract is bounded;
+- source read ranges are stable navigation metadata, not mutation identity;
+- existing `workspace.logs`, process/list outputs, and other current potentially large results must be reviewed and bounded at their application/public contract, not only by adapter-local truncation;
+- truncation/range metadata is explicit;
+- Task 40 establishes the reusable bounded-result structural pattern future Browser/Code/Deployment domains consume.
+
+Do not add arbitrary response-format knobs or token-count parameters here.
+
 ## 5. Support current + legacy stateless MCP profiles during beta when the pinned SDK supports it safely
 
 The current server explicitly uses:
@@ -171,7 +214,7 @@ annotations
 prohibited provider/internal field names
 ```
 
-This should become the foundation for Task 37's later complete-surface audit.
+This should become the foundation for Task 40's normalized checked manifest and Task 37's later complete-surface audit.
 
 Do not snapshot giant opaque SDK payloads if targeted assertions are more maintainable.
 
@@ -193,7 +236,7 @@ Add a conservative regression guard against accidental dramatic growth while all
 
 ## 9. Preserve existing architecture boundaries
 
-Do not refactor:
+Do not refactor broadly in this task:
 
 ```text
 AppsService / HeadlessIdeService domain ownership
@@ -205,9 +248,9 @@ PostgreSQL state model
 canonical error/retry architecture
 ```
 
-except for small changes needed to consume canonical public protocol schemas.
+except for small changes needed to consume canonical public protocol schemas and bounded existing reads.
 
-This task is successful when the public boundary becomes cleaner without expanding infrastructure or domain indirection.
+Task 40 immediately follows this task and owns the deliberate structural boundary hardening rather than hiding a broad refactor inside Task 38.
 
 ## Tests
 
@@ -216,6 +259,8 @@ Prove at least:
 - REST and MCP app-create validation converge through canonical semantic schemas;
 - MCP tool structured results validate against advertised output schemas;
 - no ordinary successful structured result is automatically duplicated as full JSON text unless explicitly required;
+- default MCP source read is bounded and returns explicit range/truncation metadata;
+- current large-result workspace operations are bounded intentionally;
 - public tool inventory contains no accidental provider IDs;
 - supported MCP protocol generations use the same application-service path;
 - unsupported protocol generations fail intentionally;
@@ -226,8 +271,9 @@ Prove at least:
 
 Update in the same implementation change:
 
-- `docs/architecture.md` — canonical agent-interface protocol layer and supported MCP compatibility boundary;
+- `docs/architecture.md` — canonical agent-interface protocol layer, bounded read contract, and supported MCP compatibility boundary;
 - `docs/agent-interface.md` only if implementation research changes a durable principle;
+- `docs/code-architecture.md` only if implementation evidence changes the bounded-contract/enforcement principles;
 - `docs/local-development.md` for any new protocol test commands;
 - `AGENTS.md` if the hard coding-agent rules need a concise pointer/invariant addition.
 
@@ -247,17 +293,19 @@ Plus protocol-generation interoperability tests against the public MCP handler.
 - REST/MCP touched contracts no longer maintain competing validation definitions;
 - structured MCP tools advertise output schemas where supported/stable;
 - full structured results are not mechanically duplicated into text by default;
+- ordinary workspace reads are bounded by default with explicit continuation/range metadata;
 - beta MCP endpoint supports the researched safe compatibility profile without business-logic forks;
 - active docs use protocol-era-neutral architecture language;
 - an MCP tool-schema inventory/regression test exists;
 - context/tool-surface baseline metrics exist;
-- no broad backend/domain refactor was introduced.
+- broad internal boundary refactoring is deferred explicitly to Task 40 rather than growing this task unpredictably.
 
 ## Non-goals
 
 - No browser/code/deployment surface redesign yet.
 - No complete Task 37 audit.
-- No patch editing in this task.
+- No source editing in this task.
 - No model-eval infrastructure in this task.
+- No broad provider/application-service boundary refactor; Task 40 owns it.
 - No generic API framework/code generator.
 - No owned agent or model-specific prompt.
