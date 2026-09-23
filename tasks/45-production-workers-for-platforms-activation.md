@@ -4,7 +4,7 @@
 
 ## Goal
 
-Activate Cloudflare Workers for Platforms and provision the production dispatch namespace only when VibeEasy is actually ready to deploy customer applications to production.
+Activate Cloudflare Workers for Platforms and provision the production dispatch infrastructure only when VibeEasy is actually ready to deploy customer applications to production.
 
 This task exists to prevent the platform from incurring the Workers for Platforms fixed monthly cost during normal development.
 
@@ -20,15 +20,18 @@ Until a human explicitly says VibeEasy is ready for production deployment:
 DO NOT purchase/activate the Workers for Platforms paid plan
 DO NOT create the production dispatch namespace merely to satisfy infrastructure completeness
 DO NOT run an OpenTofu apply that would implicitly require/activate paid Workers for Platforms resources
-DO NOT create a development/staging dispatch namespace just for symmetry
+DO NOT create development/staging dispatch infrastructure just for symmetry
 DO NOT treat the absence of the namespace as infrastructure drift that must be repaired immediately
 ```
 
-The desired production namespace name remains defined by `docs/resource-naming.md`:
+The desired production names are defined by `docs/resource-naming.md`:
 
 ```text
-vibeeasy-apps-prd
+dispatch Worker: dispatch-prd
+dispatch namespace: apps-prd
 ```
+
+The Cloudflare account already supplies VibeEasy ownership context. Do not prefix these resources with `vibeeasy-`.
 
 Names are not permission to provision resources early.
 
@@ -99,17 +102,36 @@ Record the exact current Workers for Platforms subscription requirement and obta
 
 Do not put payment details or billing credentials in the repository or Doppler.
 
-## 2. Provision the production dispatch namespace
+## 2. Provision production dispatch infrastructure
 
-Provision exactly the production namespace required by the architecture:
+Provision exactly the production resources required by the architecture:
 
 ```text
+dispatch Worker: dispatch-prd
+dispatch namespace: apps-prd
+```
+
+Prefer the existing OpenTofu/Worker deployment ownership model after verifying current provider capabilities.
+
+Do not create:
+
+```text
+dispatch-dev
+apps-dev
+dispatch-stg
+apps-stg
+```
+
+unless a later explicit architecture decision requires real paid dispatch infrastructure in those environments.
+
+Do not introduce stale names such as:
+
+```text
+vibeeasy-dispatch-prd
 vibeeasy-apps-prd
 ```
 
-Prefer the existing OpenTofu ownership model if the pinned Cloudflare provider safely supports the resource.
-
-Do not create `vibeeasy-apps-dev` or `vibeeasy-apps-stg` unless a later explicit architecture decision requires a real paid namespace in those environments.
+inside the dedicated VibeEasy Cloudflare account.
 
 ## 3. Wire production deployment configuration
 
@@ -117,7 +139,7 @@ Ensure the production dispatch Worker/deployment path resolves the namespace fro
 
 Provider IDs stay internal.
 
-No new public API/MCP parameter may require an agent to know the Cloudflare namespace.
+No public API/MCP parameter may require an agent to know Cloudflare namespace or Worker identifiers.
 
 ## 4. Add cost guardrails before customer workloads
 
@@ -130,7 +152,7 @@ This must align with Task 30 closed-beta quotas and guardrails.
 After activation and provisioning, perform the smallest production smoke that proves:
 
 ```text
-dispatch Worker can target the namespace
+dispatch-prd can target apps-prd
 one controlled User Worker can be uploaded
 routing reaches that User Worker
 provider identifiers are persisted/reconciled correctly
@@ -143,37 +165,35 @@ Do not use arbitrary customer code for the first smoke.
 
 # Infrastructure behavior before this task executes
 
-Infrastructure code must tolerate the production WfP namespace being intentionally absent.
+Infrastructure code must tolerate production WfP infrastructure being intentionally absent.
 
-If OpenTofu currently declares the namespace unconditionally, refactor the production configuration so planning/validating the rest of the platform does not require purchasing Workers for Platforms early.
+If OpenTofu currently enables the namespace unconditionally, refactor production configuration so planning/validating unrelated infrastructure does not require purchasing Workers for Platforms early.
 
-Acceptable approaches include a clearly named explicit feature gate/input whose default is disabled before production readiness.
-
-The gate must be difficult to enable accidentally and must not silently default on.
-
-Example semantic intent:
+Acceptable semantic intent:
 
 ```text
 workers_for_platforms_enabled = false
 ```
 
-The exact implementation should follow the existing IaC conventions rather than introducing a generic feature-flag framework.
+The exact implementation should follow existing IaC conventions rather than introduce a generic feature-flag framework.
+
+The default must remain disabled and difficult to enable accidentally.
 
 ---
 
 # Interaction with tests
 
-Tests that fundamentally require a real Workers for Platforms namespace are allowed to remain explicit provider-gated tests until this task executes.
+Tests that fundamentally require a real Workers for Platforms namespace remain explicit provider-gated tests until this task executes.
 
 Do not:
 
 ```text
 purchase WfP just to make ordinary CI green
-make normal `pnpm check` depend on the paid namespace
+make normal `pnpm check` depend on apps-prd
 fake a passing real-provider test when the namespace is absent
 ```
 
-Provider-gated tests must report that the prerequisite is unavailable/skipped rather than pretending the production path was validated.
+Provider-gated tests must report the prerequisite as unavailable/skipped rather than pretending production WfP behavior was validated.
 
 ---
 
@@ -182,10 +202,12 @@ Provider-gated tests must report that the prerequisite is unavailable/skipped ra
 - Workers for Platforms is not activated before explicit production-readiness approval;
 - current pricing and provider behavior are re-researched at execution time;
 - recurring cost is explicitly accepted before activation;
-- production dispatch namespace is named `vibeeasy-apps-prd` unless the authoritative naming contract has changed;
-- no unnecessary dev/staging namespace is created;
+- production dispatch Worker is `dispatch-prd`;
+- production dispatch namespace is `apps-prd`;
+- no redundant `vibeeasy-` prefix is introduced inside the dedicated Cloudflare account;
+- no unnecessary dev/staging dispatch infrastructure is created;
 - OpenTofu can validate/plan unrelated infrastructure while WfP remains intentionally disabled;
-- production deployment consumes the namespace internally without leaking Cloudflare identifiers to agents;
+- production deployment consumes provider identifiers internally without leaking them to agents;
 - cost/CPU guardrails are configured before customer code is deployed;
 - a minimal real production smoke proves namespace + dispatch + User Worker routing;
 - normal deterministic CI remains independent of this paid provider prerequisite;
@@ -217,7 +239,8 @@ Billing approval:
 - explicitly approved by human: yes/no
 
 Provisioned:
-- production dispatch namespace
+- dispatch-prd
+- apps-prd
 - dispatch wiring
 - cost guardrails
 
