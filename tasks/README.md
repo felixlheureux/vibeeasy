@@ -110,6 +110,7 @@ Completed:
 - [`21-separate-headless-ide-domain.md`](21-separate-headless-ide-domain.md)
 - [`22-separate-deployment-domain.md`](22-separate-deployment-domain.md)
 - [`23-wrangler-generated-worker-types.md`](23-wrangler-generated-worker-types.md)
+- [`46-separate-auth-worker.md`](46-separate-auth-worker.md)
 
 ## P0 — Finish the current cloud-development foundation
 

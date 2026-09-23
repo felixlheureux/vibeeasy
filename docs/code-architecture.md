@@ -105,6 +105,10 @@ This separation is a **provider/internal-data leak firewall**.
 
 Authenticated actor/principal types belong in a neutral auth/platform boundary.
 
+The authentication boundary is separated across two deployable Workers:
+- `apps/auth` (Auth Worker): acts as the OAuth authorization server and Better Auth instance, managing identities, sessions, and OAuth tokens. It owns `BETTER_AUTH_SECRET`.
+- `apps/platform` (Platform Worker): acts as an OAuth resource server. Its `/mcp` endpoint validates tokens locally using JWKS caching without database roundtrips. Authenticated REST routes (`/v1/*`) delegate session cookie verification to the Auth Worker via Service Binding or internal HTTP fetch.
+
 Do not make IDE, Deployment, Browser, Code Intelligence, or other domains import `Actor` from the Apps domain.
 
 The principal should remain small. Conceptually:

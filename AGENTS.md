@@ -97,9 +97,16 @@ The MVP is a modular TypeScript monolith deployed primarily on Cloudflare.
 ```text
 agent / future console
         │
+        ├── OAuth 2.0 / Session Auth
         ▼
+apps/auth
+Better Auth issuer + OAuth authorization server
+        │
+        ├── packages/db → Hyperdrive → Neon PostgreSQL
+        │
+        ▼ (tokens / RFC 9470 / session verification)
 apps/platform
-Hono REST + MCP + Better Auth
+Hono REST + MCP Resource Server
         │
         ├── packages/db
         │      ↓
@@ -132,9 +139,10 @@ dispatch namespace
 customer Worker
 ```
 
-There are two deployable Worker applications for the MVP:
+There are three deployable Worker applications for the MVP:
 
-- `apps/platform`: REST, MCP, Better Auth, PostgreSQL through Hyperdrive, GitHub, headless-IDE application services backed by direct Sandbox SDK access, preview routing, deployment application services, and future deployment workflows.
+- `apps/auth`: Better Auth issuer, OAuth 2.0 authorization server, human sign-in and consent pages, JWKS endpoint, PostgreSQL through Hyperdrive.
+- `apps/platform`: REST, MCP Resource Server, PostgreSQL through Hyperdrive, GitHub, headless-IDE application services backed by direct Sandbox SDK access, preview routing, deployment application services, and future deployment workflows.
 - `apps/dispatch`: production hostname routing to Workers for Platforms user Workers only.
 
 Do not reintroduce a separate Sandbox Bridge HTTP service. The platform Worker calls the Cloudflare Sandbox SDK directly behind the headless-IDE runtime boundary.

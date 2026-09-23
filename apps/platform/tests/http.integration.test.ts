@@ -10,12 +10,14 @@ import app from "../src/index.js";
 
 const env = {
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
-  BETTER_AUTH_URL: "http://localhost:8787",
-  BETTER_AUTH_SECRET: "test-secret-at-least-thirty-two-characters",
+  BETTER_AUTH_URL: "http://localhost:8788",
+  AUTH_ISSUER_URL: "http://localhost:8788/api/auth",
+  AUTH_JWKS_URL: "http://localhost:8788/api/auth/jwks",
+  MCP_RESOURCE_URL: "http://localhost:8787/mcp",
 } as never;
 
-describe("MCP HTTP boundary with PostgreSQL", () => {
-  it("uses workspace routes and rejects stale sandbox routes", async () => {
+describe("Platform HTTP and resource server boundary", () => {
+  it("uses workspace routes and rejects unauthenticated requests", async () => {
     const workspace = await app.request(
       "/v1/apps/app_invalid/workspace",
       {},
@@ -32,7 +34,7 @@ describe("MCP HTTP boundary with PostgreSQL", () => {
     expect(stale.status).toBe(404);
   });
 
-  it("challenges an unauthenticated MCP request", async () => {
+  it("challenges an unauthenticated MCP request with resource metadata", async () => {
     const response = await app.request(
       "/mcp",
       {
@@ -46,9 +48,12 @@ describe("MCP HTTP boundary with PostgreSQL", () => {
     expect(response.headers.get("WWW-Authenticate")).toContain(
       "resource_metadata",
     );
+    expect(response.headers.get("WWW-Authenticate")).toContain(
+      "http://localhost:8787/.well-known/oauth-protected-resource/mcp",
+    );
   });
 
-  it("serves MCP protected resource metadata", async () => {
+  it("serves MCP protected resource metadata and does not serve auth endpoints", async () => {
     const response = await app.request(
       "/.well-known/oauth-protected-resource",
       { method: "GET" },
@@ -57,6 +62,7 @@ describe("MCP HTTP boundary with PostgreSQL", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       resource: "http://localhost:8787/mcp",
+      authorization_servers: ["http://localhost:8788/api/auth"],
     });
 
     const discovery = await app.request(
@@ -64,9 +70,16 @@ describe("MCP HTTP boundary with PostgreSQL", () => {
       { method: "GET" },
       env,
     );
-    expect(discovery.status).toBe(200);
-    expect(await discovery.json()).toMatchObject({
-      issuer: "http://localhost:8787/api/auth",
-    });
+    expect(discovery.status).toBe(404);
+
+    const authEndpoint = await app.request(
+      "/api/auth/sign-in/email",
+      { method: "POST" },
+      env,
+    );
+    expect(authEndpoint.status).toBe(404);
+
+    const signInPage = await app.request("/sign-in", { method: "GET" }, env);
+    expect(signInPage.status).toBe(404);
   });
 });

@@ -46,6 +46,7 @@ coverage.html
 .wrangler/
 .pnpm-store/
 apps/platform/wrangler.generated.jsonc
+apps/auth/wrangler.generated.jsonc
 apps/dispatch/wrangler.generated.jsonc
 
 # OpenTofu state, provider downloads, local variables and plans

@@ -1,3 +1,4 @@
+export { type AgentScope, agentScopes } from "./auth.js";
 export { isSourceSha, type SourceRevision } from "./deployments.js";
 export {
   type ErrorCode,

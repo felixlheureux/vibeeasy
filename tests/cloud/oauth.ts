@@ -65,14 +65,15 @@ export interface CloudIdentity {
 }
 
 export async function authorizeCloudIdentity(
-  baseUrl: string,
+  authUrl: string,
+  platformUrl: string,
   runId: string,
 ): Promise<CloudIdentity> {
   const email = `${runId}-${randomUUID()}@example.invalid`;
   const password = `cloud-${randomUUID()}-${randomUUID()}`;
-  const signup = await fetch(new URL("/api/auth/sign-up/email", baseUrl), {
+  const signup = await fetch(new URL("/api/auth/sign-up/email", authUrl), {
     method: "POST",
-    headers: { Origin: baseUrl, "Content-Type": "application/json" },
+    headers: { Origin: authUrl, "Content-Type": "application/json" },
     body: JSON.stringify({ name: `VibeEasy ${runId}`, email, password }),
   });
   await responseBody(signup.clone());
@@ -87,11 +88,11 @@ export async function authorizeCloudIdentity(
     "workspace:exec",
   ].join(" ");
   const clientResponse = await fetch(
-    new URL("/api/auth/oauth2/create-client", baseUrl),
+    new URL("/api/auth/oauth2/create-client", authUrl),
     {
       method: "POST",
       headers: {
-        Origin: baseUrl,
+        Origin: authUrl,
         Cookie: ownerCookie,
         "Content-Type": "application/json",
       },
@@ -122,14 +123,15 @@ export async function authorizeCloudIdentity(
     state,
     code_challenge: challenge,
     code_challenge_method: "S256",
-    resource: new URL("/mcp", baseUrl).toString(),
+    resource: new URL("/mcp", platformUrl).toString(),
   });
   const authorization = await fetch(
-    new URL(`/api/auth/oauth2/authorize?${authorizeQuery}`, baseUrl),
+    new URL(`/api/auth/oauth2/authorize?${authorizeQuery}`, authUrl),
     {
       redirect: "manual",
       headers: {
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        Accept:
+          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       },
     },
   );
@@ -142,7 +144,7 @@ export async function authorizeCloudIdentity(
       `PRODUCT: OAuth authorization did not redirect (${authorization.status})`,
     );
   }
-  const signInUrl = await resolveRedirect(authorization, baseUrl);
+  const signInUrl = await resolveRedirect(authorization, authUrl);
   if (signInUrl.pathname !== "/sign-in") {
     throw new Error("PRODUCT: OAuth authorization bypassed sign-in");
   }
@@ -151,7 +153,7 @@ export async function authorizeCloudIdentity(
     throw new Error("PRODUCT: OAuth sign-in page did not render");
   }
 
-  const signedIn = await formPost(baseUrl, "/sign-in", {
+  const signedIn = await formPost(authUrl, "/sign-in", {
     oauth_query: signInUrl.search.slice(1),
     email,
     password,
@@ -162,7 +164,7 @@ export async function authorizeCloudIdentity(
     );
   }
   const session = sessionCookie(signedIn);
-  const consentUrl = await resolveRedirect(signedIn, baseUrl);
+  const consentUrl = await resolveRedirect(signedIn, authUrl);
   if (consentUrl.pathname !== "/consent") {
     throw new Error("PRODUCT: OAuth sign-in bypassed consent");
   }
@@ -178,7 +180,7 @@ export async function authorizeCloudIdentity(
   }
 
   const approved = await formPost(
-    baseUrl,
+    authUrl,
     "/consent",
     { oauth_query: consentUrl.search.slice(1), decision: "approve" },
     session,
@@ -188,7 +190,7 @@ export async function authorizeCloudIdentity(
       `PRODUCT: OAuth consent did not redirect (${approved.status})`,
     );
   }
-  const callbackUrl = await resolveRedirect(approved, baseUrl);
+  const callbackUrl = await resolveRedirect(approved, authUrl);
   if (callbackUrl.searchParams.get("state") !== state) {
     throw new Error("PRODUCT: OAuth callback state did not match");
   }
@@ -196,7 +198,7 @@ export async function authorizeCloudIdentity(
   if (!code) throw new Error("PRODUCT: OAuth callback returned no code");
 
   const tokenResponse = await fetch(
-    new URL("/api/auth/oauth2/token", baseUrl),
+    new URL("/api/auth/oauth2/token", authUrl),
     {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -206,7 +208,7 @@ export async function authorizeCloudIdentity(
         code,
         code_verifier: verifier,
         redirect_uri: callback,
-        resource: new URL("/mcp", baseUrl).toString(),
+        resource: new URL("/mcp", platformUrl).toString(),
       }),
     },
   );

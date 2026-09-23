@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 
 export interface CloudTestConfig {
+  readonly authUrl: string;
   readonly platformUrl: string;
   readonly databaseUrl: string;
   readonly cloudflare: Readonly<{
@@ -18,6 +19,7 @@ export interface CloudTestConfig {
 }
 
 const baseRequiredKeys = [
+  "VIBEEASY_CLOUD_TEST_AUTH_URL",
   "VIBEEASY_CLOUD_TEST_PLATFORM_URL",
   "VIBEEASY_CLOUD_TEST_CONTAINER_APPLICATION_ID",
   "VIBEEASY_CLOUD_TEST_DATABASE_URL",
@@ -30,7 +32,11 @@ const baseRequiredKeys = [
 
 let cached: CloudTestConfig | undefined;
 
-function platformOrigin(value: string, problems: string[]): string {
+function credentialFreeHttpsOrigin(
+  value: string,
+  varName: string,
+  problems: string[],
+): string {
   try {
     const url = new URL(value);
     if (
@@ -45,9 +51,7 @@ function platformOrigin(value: string, problems: string[]): string {
     }
     return url.origin;
   } catch {
-    problems.push(
-      "VIBEEASY_CLOUD_TEST_PLATFORM_URL must be a credential-free HTTPS origin",
-    );
+    problems.push(`${varName} must be a credential-free HTTPS origin`);
     return "https://invalid.example";
   }
 }
@@ -74,20 +78,28 @@ export function cloudTestConfig(): CloudTestConfig {
   if (cached) return cached;
   if (existsSync(".env.cloud")) process.loadEnvFile(".env.cloud");
 
-  const missing = baseRequiredKeys.filter((key) => !process.env[key]?.trim());
+  const missing: string[] = baseRequiredKeys.filter(
+    (key) => !process.env[key]?.trim(),
+  );
   const problems: string[] = [];
   const value = (key: string) => process.env[key]?.trim() ?? "";
 
   const rawPkcs8 = value("VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8");
-  const privateKeyPath = value("VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_FILE");
+  const privateKeyPath = value(
+    "VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_FILE",
+  );
   if (!rawPkcs8 && !privateKeyPath) {
-    missing.push(
-      "VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8 (or _FILE)",
-    );
+    missing.push("VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8 (or _FILE)");
   }
 
-  const platformUrl = platformOrigin(
+  const authUrl = credentialFreeHttpsOrigin(
+    value("VIBEEASY_CLOUD_TEST_AUTH_URL"),
+    "VIBEEASY_CLOUD_TEST_AUTH_URL",
+    problems,
+  );
+  const platformUrl = credentialFreeHttpsOrigin(
     value("VIBEEASY_CLOUD_TEST_PLATFORM_URL"),
+    "VIBEEASY_CLOUD_TEST_PLATFORM_URL",
     problems,
   );
   const containerApplicationId = value(
@@ -130,7 +142,10 @@ export function cloudTestConfig(): CloudTestConfig {
 
   let privateKey = "";
   if (rawPkcs8) {
-    if (!rawPkcs8.includes("BEGIN PRIVATE KEY") || !rawPkcs8.includes("END PRIVATE KEY")) {
+    if (
+      !rawPkcs8.includes("BEGIN PRIVATE KEY") ||
+      !rawPkcs8.includes("END PRIVATE KEY")
+    ) {
       problems.push(
         "VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8 must contain a PKCS#8 PEM key",
       );
@@ -152,6 +167,7 @@ export function cloudTestConfig(): CloudTestConfig {
   }
 
   cached = Object.freeze({
+    authUrl,
     platformUrl,
     databaseUrl,
     cloudflare: Object.freeze({

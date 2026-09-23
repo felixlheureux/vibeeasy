@@ -69,10 +69,17 @@ afterAll(async () => {
 
 describe("real-cloud golden development loop", () => {
   it("proves OAuth, MCP, HMR, checkpoint durability, and physical-state recovery", async () => {
+    const authHealth = await fetch(new URL("/health", config.authUrl));
+    expect(authHealth.status).toBe(200);
+
     const health = await fetch(new URL("/health", config.platformUrl));
     expect(health.status).toBe(200);
 
-    const identity = await authorizeCloudIdentity(config.platformUrl, runId);
+    const identity = await authorizeCloudIdentity(
+      config.authUrl,
+      config.platformUrl,
+      runId,
+    );
     fixtureUserEmail = identity.email;
     const workspace = await postgres.createPersonalWorkspace(
       identity.email,

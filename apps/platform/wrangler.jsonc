@@ -13,7 +13,6 @@
   ],
   "secrets": {
     "required": [
-      "BETTER_AUTH_SECRET",
       "GITHUB_APP_ID",
       "GITHUB_APP_INSTALLATION_ID",
       "GITHUB_APP_PRIVATE_KEY_PKCS8",
@@ -21,7 +20,10 @@
     ]
   },
   "vars": {
-    "BETTER_AUTH_URL": "http://localhost:8787",
+    "BETTER_AUTH_URL": "http://localhost:8788",
+    "MCP_RESOURCE_URL": "http://localhost:8787/mcp",
+    "AUTH_ISSUER_URL": "http://localhost:8788/api/auth",
+    "AUTH_JWKS_URL": "http://localhost:8788/api/auth/jwks",
     "GITHUB_ORGANIZATION": "vibeeasy",
     "GITHUB_STARTER_TEMPLATE": "vibeeasy/starter",
     "SANDBOX_SLEEP_AFTER": "2m",

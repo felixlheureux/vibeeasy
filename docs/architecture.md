@@ -5,8 +5,14 @@
 ```text
 agent / future console
         │
+        ├── OAuth 2.0 / Session Auth
         ▼
-apps/platform (Hono REST + MCP + Better Auth)
+apps/auth (Better Auth issuer, sign-in, consent, JWKS)
+        │
+        ├── packages/db → Hyperdrive → PostgreSQL
+        │
+        ▼ (tokens / RFC 9470 / session verification)
+apps/platform (Hono REST + MCP Resource Server)
         ├── packages/db → Hyperdrive → PostgreSQL
         ├── GitHub App → private managed source repositories
         ├── headless IDE → Cloudflare Sandbox runtime → isolated container
@@ -15,7 +21,7 @@ apps/platform (Hono REST + MCP + Better Auth)
 production request → apps/dispatch → dispatch namespace → app user Worker
 ```
 
-The platform Worker owns the control plane. REST and MCP adapters call the same application services. Authorization is checked before provider or Sandbox access. Durable VibeEasy state lives in PostgreSQL. A request ID follows each public HTTP request. Public resource IDs use UUIDv7 with type prefixes and canonical Crockford encoding from `packages/protocol`; alternate character encodings are rejected at the shared parser.
+The control plane is composed of two cooperating Workers: `apps/auth` (the authentication and OAuth authorization server) and `apps/platform` (the core resource server and headless IDE). REST and MCP adapters on `apps/platform` call the same application services. Token verification on MCP requests is performed locally against the Auth Worker's cached JWKS; authenticated REST calls validate sessions against the Auth Worker via Service Binding or internal HTTP fetch. Authorization is checked before provider or Sandbox access. Durable VibeEasy state lives in PostgreSQL. A request ID follows each public HTTP request. Public resource IDs use UUIDv7 with type prefixes and canonical Crockford encoding from `packages/protocol`; alternate character encodings are rejected at the shared parser.
 
 ## Transport and composition boundaries
 
@@ -85,7 +91,7 @@ Tool descriptions must state retry-sensitive behavior explicitly. In particular,
 
 MCP scopes remain enforced at the adapter boundary before invoking the application service. Domain/service errors use the same canonical VibeEasy error definitions as REST and are returned as safe MCP tool failures; authentication/protocol failures remain transport-level MCP/OAuth concerns.
 
-The auth domain serves `/sign-in` and `/consent` as server-rendered human authorization pages. Email/password sign-in uses the existing Better Auth session and passes its signed OAuth query through Better Auth's sign-in hook. Consent displays the registered client's public name and the requested canonical agent scopes, then sends approve or deny to Better Auth's OAuth consent endpoint. The resulting resource-bound token authorizes the existing `/mcp` handler; no separate MCP identity or session exists. Unknown CIMD clients remain rejected until a safe pinned metadata transport is available.
+The auth domain is implemented by the dedicated Auth Worker (`apps/auth`) and serves `/sign-in` and `/consent` as server-rendered human authorization pages. Email/password sign-in uses the existing Better Auth session and passes its signed OAuth query through Better Auth's sign-in hook. Consent displays the registered client's public name and the requested canonical agent scopes, then sends approve or deny to Better Auth's OAuth consent endpoint. The resulting resource-bound token authorizes the Platform Worker's `/mcp` handler; no separate MCP identity or session exists. The Platform Worker (`apps/platform`) acts as an RFC 9470/9728 protected resource server with remote JWKS verification against the Auth Worker, eliminating Cloudflare same-zone self-fetch loops and keeping `BETTER_AUTH_SECRET` isolated to `apps/auth`. Unknown CIMD clients remain rejected until a safe pinned metadata transport is available.
 
 ## Observability and correlation
 
@@ -118,7 +124,7 @@ Each app also has an `AppCoordinator` Durable Object addressed by its internal a
 
 The pre-beta REST workspace resource is `/v1/apps/:appId/workspace`. It provides status, `POST /ensure` for a live preview, `POST /exec`, `POST /checkpoint`, file read/write/list routes, and observational logs/process routes. File reads and writes are bounded to 1 MiB. Exec accepts an argv array and runs in the workspace checkout; the REST contract does not accept an alternate working directory. Ensure returns a signed `preview_url` and a public workspace ID. Workspace, checkpoint, logs, and process responses omit repository revisions and runtime process identifiers.
 
-Preview traffic uses the dedicated `sandbox.vibeeasy.dev` origin; API, auth, and MCP use `api.vibeeasy.dev`. A signed, expiring `/s/<token>/` URL establishes a secure routing cookie on the preview origin. That cookie routes absolute Vite assets, HMR requests, and application paths to the same Sandbox. Requests without valid preview credentials do not reach a Sandbox. The API origin never serves preview traffic. Platform authorization headers, session cookies, provider credentials, and internal headers must never be forwarded into generated application code, and generated code cannot overwrite the routing cookie.
+Preview traffic uses the dedicated `sandbox.vibeeasy.dev` origin; auth uses `auth.vibeeasy.dev`; and API and MCP use `api.vibeeasy.dev`. A signed, expiring `/s/<token>/` URL establishes a secure routing cookie on the preview origin. That cookie routes absolute Vite assets, HMR requests, and application paths to the same Sandbox. Requests without valid preview credentials do not reach a Sandbox. The API origin never serves preview traffic. Platform authorization headers, session cookies, provider credentials, and internal headers must never be forwarded into generated application code, and generated code cannot overwrite the routing cookie.
 
 ## Production routing
 

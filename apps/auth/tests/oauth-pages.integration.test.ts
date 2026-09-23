@@ -1,23 +1,17 @@
 import { createHash } from "node:crypto";
-import { createServer } from "node:http";
 import { createDb, schema } from "@vibeeasy/db";
-import { encodeId, newUuidV7 } from "@vibeeasy/protocol";
+import { newUuidV7 } from "@vibeeasy/protocol";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
-
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(),
-}));
-
+import { afterAll, describe, expect, inject, it } from "vitest";
 import app from "../src/index.js";
 
-const base = "http://localhost:8787";
+const base = "http://localhost:8788";
+const resource = "http://localhost:8787/mcp";
 const env = {
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
   BETTER_AUTH_URL: base,
   BETTER_AUTH_SECRET: "test-secret-at-least-thirty-two-characters",
+  MCP_RESOURCE_URL: resource,
 } as never;
 const db = createDb({
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
@@ -48,7 +42,7 @@ async function authorize(clientId: string, scope: string) {
     state: crypto.randomUUID(),
     code_challenge: challenge,
     code_challenge_method: "S256",
-    resource: `${base}/mcp`,
+    resource,
   });
   const response = await request(`/api/auth/oauth2/authorize?${query}`);
   return { response, verifier };
@@ -70,28 +64,25 @@ async function submit(
   });
 }
 
-describe("MCP OAuth pages with PostgreSQL", () => {
-  const jwksServer = createServer(async (incoming, outgoing) => {
-    const response = await app.request(`${base}${incoming.url}`, {}, env);
-    outgoing.writeHead(response.status, Object.fromEntries(response.headers));
-    outgoing.end(await response.text());
-  });
-
-  beforeAll(async () => {
-    await new Promise<void>((resolve) =>
-      jwksServer.listen(8787, "127.0.0.1", resolve),
-    );
-  });
-
+describe("Auth Worker OAuth flow with PostgreSQL", () => {
   afterAll(async () => {
-    await new Promise<void>((resolve, reject) =>
-      jwksServer.close((error) => (error ? reject(error) : resolve())),
-    );
     await db.delete(schema.user).where(eq(schema.user.email, email));
     await db.$client.end();
   });
 
-  it("continues sign-in, denies or approves consent, and enforces MCP scopes", async () => {
+  it("serves OAuth authorization-server discovery and JWKS", async () => {
+    const discovery = await request("/.well-known/oauth-authorization-server/api/auth");
+    expect(discovery.status).toBe(200);
+    expect(await discovery.json()).toMatchObject({
+      issuer: "http://localhost:8788/api/auth",
+    });
+
+    const jwks = await request("/api/auth/jwks");
+    expect(jwks.status).toBe(200);
+    expect(await jwks.json()).toHaveProperty("keys");
+  });
+
+  it("continues sign-in, denies or approves consent, and issues an access token", async () => {
     const signup = await request("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: base },
@@ -194,97 +185,17 @@ describe("MCP OAuth pages with PostgreSQL", () => {
         code: code ?? "",
         code_verifier: second.verifier,
         redirect_uri: callback,
-        resource: `${base}/mcp`,
+        resource,
       }),
     });
     expect(tokenResponse.status).toBe(200);
     const token = (await tokenResponse.json()) as { access_token: string };
-    expect(typeof token.access_token, JSON.stringify(Object.keys(token))).toBe(
-      "string",
-    );
+    expect(typeof token.access_token).toBe("string");
     expect(token.access_token.split(".").length).toBe(3);
     const payload = JSON.parse(
       atob(token.access_token.split(".")[1] ?? ""),
     ) as Record<string, unknown>;
     expect(payload).toHaveProperty("sub");
-    const mcpHeaders = {
-      Authorization: `Bearer ${token.access_token}`,
-      "Content-Type": "application/json",
-      Accept: "application/json, text/event-stream",
-      "MCP-Protocol-Version": "2026-07-28",
-    };
-    const callMcp = (
-      id: number,
-      method: string,
-      params: Record<string, unknown> = {},
-    ) =>
-      request("/mcp", {
-        method: "POST",
-        headers: {
-          ...mcpHeaders,
-          "MCP-Method": method,
-          ...(typeof params.name === "string"
-            ? { "MCP-Name": params.name }
-            : {}),
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id,
-          method,
-          params: {
-            ...params,
-            _meta: {
-              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-              "io.modelcontextprotocol/clientCapabilities": {},
-            },
-          },
-        }),
-      });
-    const list = await callMcp(1, "tools/list");
-    expect(list.status, await list.clone().text()).toBe(200);
-    expect(await list.text()).toContain("apps.list");
-
-    const user = await db.query.user.findFirst({
-      where: eq(schema.user.email, email),
-    });
-    const workspaceId = newUuidV7();
-    await db.insert(schema.workspaces).values({
-      id: workspaceId,
-      name: "OAuth workspace",
-      slug: `oauth-${workspaceId}`,
-    });
-    await db
-      .insert(schema.workspaceMembers)
-      .values({ workspaceId, userId: user?.id ?? "", role: "owner" });
-    try {
-      const tool = await callMcp(2, "tools/call", {
-        name: "apps.list",
-        arguments: { workspace_id: `wsp_${encodeId(workspaceId)}` },
-      });
-      expect(tool.status).toBe(200);
-      expect(await tool.json()).toMatchObject({
-        result: { structuredContent: { value: [] } },
-      });
-      const insufficient = await callMcp(3, "tools/call", {
-        name: "apps.create",
-        arguments: {
-          workspace_id: `wsp_${encodeId(workspaceId)}`,
-          name: "Denied",
-          idempotency_key: crypto.randomUUID(),
-        },
-      });
-      expect(await insufficient.json()).toMatchObject({
-        result: {
-          isError: true,
-          content: [
-            { text: "access token is missing required scope: apps:write" },
-          ],
-        },
-      });
-    } finally {
-      await db
-        .delete(schema.workspaces)
-        .where(eq(schema.workspaces.id, workspaceId));
-    }
+    expect(payload.aud).toBe(resource);
   });
 });

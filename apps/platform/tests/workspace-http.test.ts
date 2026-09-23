@@ -19,9 +19,6 @@ vi.mock("@cloudflare/sandbox", () => ({
 vi.mock("@vibeeasy/db", () => ({
   createDb: () => ({ $client: { end: async () => {} } }),
 }));
-vi.mock("../src/auth/auth.js", () => ({
-  createAuth: () => ({ api: { getSession: async () => mocks.session } }),
-}));
 vi.mock("../src/ide/service.js", () => ({
   HeadlessIdeService: class {
     exec = mocks.exec;
@@ -37,8 +34,25 @@ vi.mock("../src/ide/service.js", () => ({
 import app from "../src/index.js";
 
 const path = "/v1/apps/app_test/workspace";
-const request = (suffix: string, init?: RequestInit) =>
-  app.request(`https://api.vibeeasy.dev${path}${suffix}`, init, {} as never);
+const request = (suffix: string, init?: RequestInit) => {
+  const headers = new Headers(init?.headers);
+  if (!headers.has("Cookie")) {
+    headers.set("Cookie", "better-auth.session_token=mock-token");
+  }
+  return app.request(
+    `https://api.vibeeasy.dev${path}${suffix}`,
+    { ...init, headers },
+    {
+      AUTH: {
+        fetch: async () =>
+          new Response(
+            JSON.stringify(mocks.session ? { user: mocks.session.user } : null),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+      },
+    } as never,
+  );
+};
 
 describe("workspace REST surface", () => {
   beforeEach(() => {

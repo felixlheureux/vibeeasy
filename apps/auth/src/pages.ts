@@ -1,8 +1,14 @@
 import { createDb } from "@vibeeasy/db";
-import { Hono } from "hono";
-import type { AppBindings } from "../http/context.js";
+import { agentScopes } from "@vibeeasy/protocol";
+import { type Context, Hono } from "hono";
 import { createAuth } from "./auth.js";
-import { agentScopes } from "./options.js";
+import type { Env } from "./env.js";
+
+export type AuthBindings = {
+  Bindings: Env;
+};
+
+export type AuthContext = Context<AuthBindings>;
 
 const pageHeaders = {
   "Cache-Control": "no-store",
@@ -55,7 +61,7 @@ async function dispatchAuth(
   request: Request,
   path: string,
   body: object,
-  env: AppBindings["Bindings"],
+  env: AuthBindings["Bindings"],
 ): Promise<Response> {
   const db = createDb(env);
   try {
@@ -95,7 +101,7 @@ async function authorizationResponse(response: Response): Promise<Response> {
 }
 
 export function createAuthPages() {
-  const routes = new Hono<AppBindings>();
+  const routes = new Hono<AuthBindings>();
 
   routes.get("/sign-in", (c) => signInPage(oauthQuery(c.req.raw)));
   routes.post("/sign-in", async (c) => {

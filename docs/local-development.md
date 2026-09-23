@@ -28,15 +28,22 @@ docker compose -f docker/docker-compose.yml up -d postgres
 DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy_dev corepack pnpm db:migrate
 ```
 
+## Auth Worker
+
+Local Auth Worker secrets use ignored `apps/auth/.dev.vars`. The Auth Worker needs `BETTER_AUTH_SECRET`. Run `corepack pnpm dev:auth`.
+The Auth Worker serves `/sign-in`, `/consent`, `/api/auth/*`, and the JWKS endpoint for token verification.
+
+Worker runtime and binding types are generated using `pnpm --filter @vibeeasy/auth types` and committed as `apps/auth/worker-configuration.d.ts`.
+
 ## Platform Worker
 
-Local Worker secrets use ignored `apps/platform/.dev.vars`; do not use root `.env` as a second Worker secret convention. The current Worker needs `BETTER_AUTH_SECRET`, `SANDBOX_ACCESS_SECRET`, `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, and `GITHUB_APP_PRIVATE_KEY_PKCS8`. Non-sensitive Worker configuration such as URLs, hostnames, organization/template names, and sleep policy belongs in Wrangler configuration rather than being promoted to secrets merely for convenience. `SANDBOX_HOSTNAME=sandbox.vibeeasy.dev` is a committed Wrangler variable. Both public hostnames must route to the platform Worker; preview requests are selected by hostname, so a local request to `localhost` follows the API route unless it uses the configured preview host.
+Local Platform Worker secrets use ignored `apps/platform/.dev.vars`; do not use root `.env` as a second Worker secret convention. The Platform Worker needs `SANDBOX_ACCESS_SECRET`, `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, and `GITHUB_APP_PRIVATE_KEY_PKCS8`. It does not require or hold `BETTER_AUTH_SECRET`. Non-sensitive Worker configuration such as URLs, hostnames, organization/template names, and sleep policy belongs in Wrangler configuration rather than being promoted to secrets merely for convenience. `SANDBOX_HOSTNAME=sandbox.vibeeasy.dev` is a committed Wrangler variable.
 
-The committed `apps/platform/.dev.vars.example` lists required secret names. The base `apps/platform/wrangler.jsonc` declares the same names in `secrets.required`; the generated config preserves this contract unchanged. Non-sensitive Worker configuration such as `BETTER_AUTH_URL`, `GITHUB_ORGANIZATION`, `GITHUB_STARTER_TEMPLATE`, `SANDBOX_HOSTNAME`, and `SANDBOX_SLEEP_AFTER` lives in Wrangler `vars`, not in `.dev.vars`.
+The base `apps/platform/wrangler.jsonc` declares required secrets in `secrets.required`; the generated config preserves this contract unchanged. Non-sensitive Worker configuration such as `AUTH_ISSUER_URL`, `AUTH_JWKS_URL`, `MCP_RESOURCE_URL`, `GITHUB_ORGANIZATION`, `GITHUB_STARTER_TEMPLATE`, `SANDBOX_HOSTNAME`, and `SANDBOX_SLEEP_AFTER` lives in Wrangler `vars`, not in `.dev.vars`.
 
 Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` in the shell to the local PostgreSQL URL. Then run `corepack pnpm dev:api`. The command generates ignored `apps/platform/wrangler.generated.jsonc` with a local placeholder Hyperdrive ID. Deployment config generation refuses a placeholder and requires `VIBEEASY_HYPERDRIVE_ID` from OpenTofu output.
 
-The configured `BETTER_AUTH_URL` is the API/auth origin. Better Auth sends browser authorization through `/sign-in` and `/consent` there; both pages use the existing Better Auth email/password session and OAuth transaction.
+The Platform Worker acts as an OAuth protected resource server with `/mcp` validating tokens against the Auth Worker's JWKS endpoint. Authenticated REST routes (`/v1/*`) delegate session verification to the Auth Worker via the `AUTH` Service Binding (or internal HTTP fetch).
 
 The platform Wrangler config includes the existing Sandbox Durable Object and the `APP_COORDINATOR` Durable Object, with a separate v2 migration for the coordinator. Local Wrangler uses local Durable Object storage; the coordinator requires no additional secret or OpenTofu resource.
 

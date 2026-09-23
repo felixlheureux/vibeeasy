@@ -1,16 +1,13 @@
-import { createDb } from "@vibeeasy/db";
-import { newId } from "@vibeeasy/protocol";
+import { agentScopes, newId } from "@vibeeasy/protocol";
 import { Hono } from "hono";
 import { createAppsHttp } from "../apps/http.js";
-import { createAuth } from "../auth/auth.js";
-import { createAuthPages } from "../auth/pages.js";
 import { normalizeError, restError, VibeEasyError } from "../errors.js";
 import { createIdeHttp } from "../ide/http.js";
 import { HeadlessIdeService } from "../ide/service.js";
 import { handleMcp } from "../mcp/server.js";
 import { requestTelemetry } from "../observability.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
-import { type AppBindings, type AppContext, withActor } from "./context.js";
+import { type AppBindings, withActor } from "./context.js";
 
 export function createApiApp() {
   const api = new Hono<AppBindings>();
@@ -51,9 +48,24 @@ export function createApiApp() {
   api.post("/mcp", (c) => handleMcp(c.req.raw, c.env, c.get("telemetry")));
   api.on(["GET", "DELETE"], "/mcp", (c) => c.text("Method Not Allowed", 405));
 
-  api.all("/api/auth/*", authHandler);
-  api.all("/.well-known/*", authHandler);
-  api.route("/", createAuthPages());
+  api.get("/.well-known/oauth-protected-resource*", (c) => {
+    const resource =
+      (c.env as { MCP_RESOURCE_URL?: string }).MCP_RESOURCE_URL ??
+      new URL("/mcp", c.req.url).toString();
+    const authUrl =
+      (c.env as { AUTH_ISSUER_URL?: string }).AUTH_ISSUER_URL ??
+      new URL(
+        "/api/auth",
+        (c.env as { BETTER_AUTH_URL?: string }).BETTER_AUTH_URL ??
+          "http://localhost:8788",
+      ).toString();
+    return c.json({
+      resource,
+      authorization_servers: [authUrl],
+      bearer_methods_supported: ["header"],
+      scopes_supported: [...agentScopes],
+    });
+  });
 
   api.route("/v1/apps", createAppsHttp());
   api.route(
@@ -75,13 +87,4 @@ export function createApiApp() {
   );
 
   return api;
-}
-
-async function authHandler(c: AppContext) {
-  const db = createDb(c.env);
-  try {
-    return await createAuth(c.env, db).handler(c.req.raw);
-  } finally {
-    await db.$client.end();
-  }
 }

@@ -1,9 +1,9 @@
-import { requireMcpAuth } from "@better-auth/mcp";
+import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { createDb } from "@vibeeasy/db";
+import { agentScopes } from "@vibeeasy/protocol";
 import { registerAppsMcpTools } from "../apps/mcp.js";
 import { AppsService } from "../apps/service.js";
-import { createAuth } from "../auth/auth.js";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import { createGitHubClient } from "../github/client.js";
@@ -18,20 +18,34 @@ export async function handleMcp(
   env: Env,
   telemetry: Telemetry,
 ): Promise<Response> {
-  const db = createDb(env);
-  try {
-    const auth = createAuth(env, db);
-    const resource = new URL("/mcp", env.BETTER_AUTH_URL).toString();
-    const protectedHandler = requireMcpAuth(
-      auth,
-      async (authorizedRequest, claims) => {
-        if (!claims.sub) throw new VibeEasyError("auth.required");
+  const authBase = env.BETTER_AUTH_URL ?? "http://localhost:8788";
+  const issuer =
+    (env as { AUTH_ISSUER_URL?: string }).AUTH_ISSUER_URL ??
+    new URL("/api/auth", authBase).toString();
+  const audience =
+    (env as { MCP_RESOURCE_URL?: string }).MCP_RESOURCE_URL ??
+    new URL("/mcp", request.url).toString();
+  const jwksUrl =
+    (env as { AUTH_JWKS_URL?: string }).AUTH_JWKS_URL ??
+    new URL("/api/auth/jwks", authBase).toString();
 
-        const actor = { userId: claims.sub };
-        const scopes = new Set(
-          typeof claims.scope === "string" ? claims.scope.split(" ") : [],
-        );
-        const actorTelemetry = telemetry.child({ actor_id: actor.userId });
+  const protectedHandler = createMcpProtectedRequestHandler(
+    {
+      issuer,
+      audience,
+      jwksUrl,
+      challengeScopes: [...agentScopes],
+    },
+    async (authorizedRequest, claims) => {
+      if (!claims.sub) throw new VibeEasyError("auth.required");
+
+      const actor = { userId: claims.sub };
+      const scopes = new Set(
+        typeof claims.scope === "string" ? claims.scope.split(" ") : [],
+      );
+      const actorTelemetry = telemetry.child({ actor_id: actor.userId });
+      const db = createDb(env);
+      try {
         const github = {
           ensureRepository: (appId: string, name: string) =>
             createGitHubClient(env).ensureRepository(appId, name),
@@ -59,13 +73,12 @@ export async function handleMcp(
           { legacy: "reject" },
         );
 
-        return handler.fetch(authorizedRequest);
-      },
-      { resource },
-    );
+        return await handler.fetch(authorizedRequest);
+      } finally {
+        await db.$client.end();
+      }
+    },
+  );
 
-    return await protectedHandler(request);
-  } finally {
-    await db.$client.end();
-  }
+  return await protectedHandler(request);
 }
