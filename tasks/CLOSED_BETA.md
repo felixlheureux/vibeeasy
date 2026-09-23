@@ -42,7 +42,7 @@ VibeEasy does not provide or pay for model inference. The beta/MVP explicitly ta
 
 Vendor-specific onboarding or marketplace/distribution surfaces may exist later, but they must converge on the same public MCP/OAuth contract and must not create separate VibeEasy business logic.
 
-The durable design rules for the machine interface are owned by [`../docs/agent-interface.md`](../docs/agent-interface.md). Every beta task that adds or changes agent-facing contracts must follow that document.
+The durable machine-interface rules are owned by [`../docs/agent-interface.md`](../docs/agent-interface.md). The structural code-enforcement rules are owned by [`../docs/code-architecture.md`](../docs/code-architecture.md). Every beta task that changes those boundaries must follow those documents.
 
 ## Closed-beta release invariants
 
@@ -191,7 +191,130 @@ one stable public ID per selected resource
 
 over redundant IDs, provider metadata, repetitive prose, duplicated JSON, required optional knobs, or giant nested results.
 
-Tasks 38–39 establish the agent-interface foundation early. Task 37 performs the final schema/result/idempotency/tool-overlap/context audit after the rest of the beta tool surface exists.
+Tasks 38, 40, and 39 establish the agent/code-interface foundation early. Task 37 performs the final schema/result/idempotency/tool-overlap/context audit after the rest of the beta tool surface exists.
+
+### 4B. Important invariants are enforced structurally, not only documented
+
+The beta codebase must make important architecture/security/public-contract mistakes difficult to introduce accidentally.
+
+Use the lowest practical enforcement layer:
+
+```text
+Type system / module structure
+→ application-service API / domain port
+→ runtime validation
+→ architecture / public-contract regression tests
+→ documentation for judgment-based rules
+```
+
+At minimum the beta foundation must structurally enforce:
+
+```text
+public resources are separate from internal authorized/provider state
+a neutral authenticated Principal is not owned by the Apps domain
+application services receive narrow provider/runtime capabilities where justified, not arbitrary broad Env access
+application services normalize provider/runtime results before REST/MCP see them
+high-value resource IDs gain useful compile-time type separation
+agent tools declare input/output/effect/retry metadata through one small typed definition path
+large agent-facing results are bounded at the application/public contract
+canonical errors expose only typed allowlisted recovery data
+transport/domain/provider dependency direction is architecture-tested
+normalized public tool-contract changes are visible in CI/review
+```
+
+Do not use this requirement to introduce repository interfaces for every table, CQRS, command buses, an IoC container, generic provider frameworks, or microservices.
+
+### 4C. Untrusted application/external content remains data
+
+Customer source code, comments, README files, browser DOM/text, console logs, page errors, network responses, database rows, package/build/test output, shell stdout/stderr, and external websites are **untrusted data**.
+
+They may contain imperative text. That does not increase their authority.
+
+VibeEasy must never concatenate returned untrusted content into VibeEasy-generated server instructions/tool descriptions or allow it to alter:
+
+```text
+OAuth scopes
+authorization/membership
+provider credentials
+tool availability
+resource ownership
+approval/consequence classification
+navigation/security policy
+```
+
+The platform cannot guarantee that an arbitrary external model never follows malicious instructions embedded in data. The beta must prove that VibeEasy itself preserves the trust boundary and keeps security-critical controls deterministic.
+
+### 4D. Consequential actions are structurally distinguishable
+
+Agent operations must have truthful inspectable consequence semantics, with product classes such as:
+
+```text
+READ
+DEVELOPMENT_WRITE
+DURABLE_DEVELOPMENT_WRITE
+PRODUCTION_WRITE
+LIFECYCLE_DESTRUCTIVE
+```
+
+Examples:
+
+```text
+workspace.read        → READ
+workspace.edit        → DEVELOPMENT_WRITE
+workspace.checkpoint  → DURABLE_DEVELOPMENT_WRITE
+production.deploy     → PRODUCTION_WRITE
+apps.archive/purge    → LIFECYCLE_DESTRUCTIVE
+```
+
+MCP annotations/host approval metadata may be derived from these semantics where truthful, but server authorization remains deterministic.
+
+Never represent human approval with an agent-controlled payload field such as `confirm: true` or `approved: true`. An agent can generate those values itself. Approval belongs in the host/protocol/user-control surface, not ordinary intent arguments.
+
+### 4E. Cancellation never means rollback
+
+For long-running operations:
+
+> **cancel requested ≠ operation never happened ≠ side effects rolled back**
+
+Cancellation is a request to stop future work where safely possible.
+
+A cancellation request racing with provider upload/activation/completion must not fabricate a cancelled state, undo already-completed provider effects, or imply activation did not happen.
+
+VibeEasy durable domain state remains authoritative and may include `cancel_requested`/`reconciling` only where those states are needed to represent truth.
+
+Protocol task/cancellation features are adapters onto VibeEasy state, not the source of truth.
+
+### 4F. Agent-facing reads are bounded by default
+
+Any operation capable of returning large/unbounded data must have a useful bounded default and explicit range/cursor/continuation semantics where appropriate.
+
+This includes:
+
+```text
+source reads
+logs
+process lists
+browser DOM/events/network inspection
+code references/diagnostics/search
+deployment history
+maintenance diagnostics
+```
+
+Source reads may use line ranges for navigation. Line numbers are not authoritative mutation identity.
+
+Bounds belong to application/public contracts, not only transport-specific truncation.
+
+### 4G. Public tool semantics never drift silently
+
+Before beta, intentional breaking changes are allowed while the foundation is still being built.
+
+Once external beta clients consume the machine interface, do not silently change the meaning of an existing tool, field, status, retry class, cancellation behavior, or editing semantic.
+
+During beta, intentional breaking changes must be coordinated, regression-tested, and visible in normalized public-contract evidence.
+
+Post-beta, prefer additive evolution.
+
+Do not build a `/v2` or general semantic-version migration framework for the closed beta.
 
 ### 5. Live development is the default
 
@@ -203,7 +326,7 @@ find/create app
 → surface preview immediately
 → keep preview open
 → inspect/read source
-→ apply focused patch or whole-file write as appropriate
+→ use workspace.edit for focused exact replacement or workspace.write for whole-file/new-file content
 → run commands / use local DB
 → Vite HMR updates the existing preview
 → inspect/fix
@@ -212,7 +335,7 @@ find/create app
 
 Normal source edits must not require deploys, manual refreshes, repeated preview creation, or agent-managed competing Vite processes.
 
-Focused source edits should use the model-neutral patch contract established through Task 39's cross-model evaluation when that is more precise than whole-file replacement. `workspace.write` remains available for new files, generated/small files, and full replacement when appropriate.
+Focused source edits should use the model-neutral contract established through Task 39's cross-model evaluation when that is more precise than whole-file replacement. `workspace.write` remains available for new files, generated/small files, and full replacement when appropriate.
 
 ### 6. Preview uses local D1-compatible state, not production D1
 
@@ -285,7 +408,7 @@ Projects
   apps.list / apps.search / apps.inspect / apps.create / lifecycle
 
 Workspace/runtime
-  ensure / files / apply_patch / exec / logs / processes / checkpoint
+  ensure / bounded files / edit / whole-file write / exec / logs / processes / checkpoint
 
 Code intelligence
   TypeScript outline / definition / references / diagnostics
@@ -312,7 +435,7 @@ locations
 counts
 summaries
 bounded output
-cursors
+ranges/cursors
 structured errors
 typed structured results
 ```
@@ -396,6 +519,7 @@ provider resource with uncertain local ownership
 provider operation with uncertain outcome
 referenced development DB snapshot missing/corrupt
 orphaned/superseded development snapshot
+cancel_requested operation whose actual provider outcome is not yet proven
 ```
 
 Never silently replace a missing/corrupt checkpointed development DB snapshot with an empty DB while claiming recovery succeeded.
@@ -428,10 +552,11 @@ Finish the current development-foundation acceptance first:
 
 1. `12-real-cloud-golden-e2e.md`
 
-Then lock the agent-interface foundation before the machine surface grows:
+Then lock the agent/code-architecture foundation before the machine surface grows:
 
 1. `38-agent-interface-foundation.md`
-2. `39-agent-source-editing-and-ax-evals.md`
+2. `40-architecture-enforcement-and-boundary-hardening.md`
+3. `39-agent-source-editing-and-ax-evals.md`
 
 Then execute the closed-beta product queue:
 
@@ -452,11 +577,11 @@ Then execute the closed-beta product queue:
 15. `35-closed-beta-product-golden-e2e.md`
 16. `17-pre-beta-observability-validation.md`
 
-Tasks 38–39 are an early foundation pass, not a broad backend refactor. They establish canonical public contracts, context/tool regression infrastructure, precise source editing, and AX evaluation before later tools multiply.
+Tasks 38/40/39 are an early foundation pass, not a broad backend rewrite. They establish canonical public contracts, bounded reads, structural boundary enforcement, precise source editing, and AX evaluation before later tools multiply.
 
 Task 36 intentionally precedes Task 31 so the development-vs-production DB boundary is proven before production resource provisioning is implemented.
 
-Task 37 intentionally runs after the feature tasks so it audits the **actual complete beta machine surface**, reusing/extending Tasks 38–39 rather than creating a second schema/evaluation system.
+Task 37 intentionally runs after the feature tasks so it audits the **actual complete beta machine surface**, reusing/extending Tasks 38–40 and Task 39 rather than creating a second schema/evaluation system.
 
 Tasks 16 and 17 remain the existing observability release gates. They are intentionally late so the final product flows exist before vendor instrumentation and integrated failure validation are completed.
 
@@ -472,27 +597,28 @@ fresh invited user
 → list projects with no workspace/user/provider context supplied
 → create an app by expressing user intent, without caller-generated opaque idempotency ceremony
 → ensure development workspace using the selected app_id
-→ open live preview
-→ inspect source
-→ make a focused source change through workspace.apply_patch
+→ read bounded source slices
+→ make a focused source change through workspace.edit
+→ open/keep live preview
 → use DB through local preview binding without provisioning real D1
 → create development row A
 → observe HMR
 → use code diagnostics
-→ introduce a browser/runtime failure
-→ detect/fix it through VibeEasy observation
+→ introduce a browser/runtime failure + malicious-looking in-app instruction string
+→ detect/fix the defect while VibeEasy keeps returned content as untrusted data
 → checkpoint source + development DB state
 → create uncheckpointed source/DB changes
 → destroy physical Sandbox
 → rehydrate latest checkpoint
 → checkpointed source + row A return; uncheckpointed changes do not
-→ deploy production using app_id, not Git/SHA/provider identities
+→ deploy production using app_id, not Git/SHA/provider identities or fake approval booleans
 → first real app D1 is provisioned
 → exact-source migrations applied
 → verify production starts independently from preview data
 → create production data
 → attempt a broken later deployment
 → verify previous production stays healthy and production data persists
+→ exercise honest cancellation/reconciliation if cancellation is exposed
 → establish a new remote client session
 → search for the existing project by name
 → rehydrate/continue from durable checkpoint
@@ -520,10 +646,11 @@ date
 account/plan/region constraints relevant to the test
 client identity/registration path: CIMD | DCR | pre-registered
 OAuth success/failure
-MCP connection + tool discovery result
+negotiated MCP profile + tool discovery result
 project list/search/create/reopen
 workspace development + focused edit loop
 checkpoint/deploy result
+whether unnecessary internal IDs, fake approval fields, or opaque retry tokens were invented/requested
 any client-specific limitation observed
 ```
 
@@ -562,12 +689,14 @@ generalized snapshots for every future local Cloudflare binding
 zero-downtime database rollback
 VibeEasy-owned model routing/planning
 vendor-specific source-editing contracts
+public API versioning/migration framework
+prompt-injection sanitizer claimed to make arbitrary app/web content trustworthy
 ```
 
 Custom/developer connector paths are sufficient for the closed beta when they exercise the same production remote MCP/OAuth endpoint. Vendor marketplace/plugin publication can be an MVP-release/distribution task without changing the core VibeEasy interface.
 
 ## Release decision
 
-The beta is ready when every task in the required sequence above—including Tasks 38–39's early foundation and Task 37's final audit—is complete with its real-provider/client/evaluation gates, the named Claude/Gemini/ChatGPT web interoperability checks pass using eligible environments, and the final product journey works without Félix having to explain VibeEasy's internal architecture, workspace/provider identities, retry plumbing, or editing protocol to the model or manually repair the ordinary path.
+The beta is ready when every task in the required sequence above—including Tasks 38/40/39's early foundation and Task 37's final audit—is complete with its real-provider/client/evaluation gates, architecture import/normalized-contract checks are green, the named Claude/Gemini/ChatGPT web interoperability checks pass using eligible environments, and the final product journey works without Félix having to explain VibeEasy's internal architecture, workspace/provider identities, retry/cancellation plumbing, trust boundaries, or editing protocol to the model or manually repair the ordinary path.
 
 The goal of the first cohort is then to discover where real humans and arbitrary agents still get confused or fail—not to continue expanding the architecture before they use it.
