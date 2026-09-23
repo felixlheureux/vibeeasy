@@ -10,7 +10,6 @@ terraform {
       version = "= 0.18.0"
     }
   }
-  backend "s3" {}
 }
 
 provider "cloudflare" {}

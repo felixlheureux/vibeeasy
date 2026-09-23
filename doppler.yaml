@@ -1,0 +1,3 @@
+setup:
+  - project: platform
+    config: dev_personal

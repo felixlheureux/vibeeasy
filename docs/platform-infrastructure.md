@@ -4,7 +4,7 @@ OpenTofu owns long-lived VibeEasy infrastructure: the control-plane Neon project
 
 Worker code and Workflow implementations deploy through pnpm/Wrangler and CI. OpenTofu provisions only their long-lived dependencies. Add DNS, R2 buckets, or Workflow registration to IaC when the corresponding runtime feature actually needs them.
 
-The initial modules and environment roots are under [`infra/`](../infra/README.md). Provider versions are pinned. The Neon provider is community-maintained, so review its changes before upgrading. The Hyperdrive origin password and Neon project credentials enter OpenTofu state even when variables and outputs are marked sensitive. Configure an encrypted remote backend with separate state per environment before any `apply`; never commit state, plans, variable values, or backend credentials.
+The initial modules and environment roots are under [`infra/`](../infra/README.md). Provider versions are pinned. The Neon provider is community-maintained, so review its changes before upgrading. The Hyperdrive origin password and Neon project credentials enter OpenTofu state even when variables and outputs are marked sensitive. Every environment uses the private `vibeeasy-opentofu-state` R2 bucket through OpenTofu's S3 backend, with a distinct state key and native lock file. The bucket is a one-time bootstrap dependency; its R2 S3 credentials are bucket-scoped secrets supplied through the shell or CI secret store. Never commit state, plans, variable values, or backend credentials.
 
 The infrastructure stack has not been applied. Existing Neon or Cloudflare resources must be imported into the matching environment state before an apply to avoid duplicate long-lived resources.
 
