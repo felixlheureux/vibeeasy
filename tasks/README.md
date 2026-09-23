@@ -13,26 +13,29 @@ For every task:
 3. Read the selected task file completely.
 4. If the task adds or changes MCP/REST agent-facing tools, schemas, results, retry semantics, editing primitives, tool discovery, trust/consequence semantics, cancellation, or public compatibility, read [`../docs/agent-interface.md`](../docs/agent-interface.md) before editing.
 5. If the task changes application-service boundaries, public/internal types, provider adapters, broad Worker `Env` access, IDs, result/error shaping, dependency direction, or module structure, read [`../docs/code-architecture.md`](../docs/code-architecture.md) before editing.
-6. Inspect the current implementation and tests before editing; tasks describe desired outcomes, not permission to overwrite newer correct work.
-7. Identify every material external dependency/protocol/provider touched by the task. If any are involved, follow [`../docs/external-dependency-research.md`](../docs/external-dependency-research.md) **before coding**: inspect pinned versions/config, research current official documentation, check relevant changelogs/migration notes, inspect authoritative source/types when needed, and reconcile any differences with the task's product invariant. Do not implement fast-moving external behavior from model memory alone.
-8. Write down the concise implementation-relevant research conclusions before changing code when the task materially depends on external behavior.
-9. Identify documentation impact using the ownership map in `docs/README.md`.
-10. Run the narrow tests listed in the task first.
-11. Run `corepack pnpm check` before considering the task complete unless the task explicitly says otherwise.
-12. Report exactly what passed, failed, or was skipped.
-13. For tasks that triggered external research, report a concise `Research: ...` summary including what authoritative sources/capabilities were checked and whether task assumptions changed.
-14. Report `Docs impact: ...` explicitly.
-15. Do not weaken tests or replace real production paths with mocks merely to make the task pass.
+6. If the task adds, moves, renames, configures, or materially changes tests, fixtures, mocks, test secrets/configuration, browser/provider acceptance, or test commands, read [`../docs/testing.md`](../docs/testing.md) before editing.
+7. Inspect the current implementation and tests before editing; tasks describe desired outcomes, not permission to overwrite newer correct work.
+8. Identify every material external dependency/protocol/provider touched by the task. If any are involved, follow [`../docs/external-dependency-research.md`](../docs/external-dependency-research.md) **before coding**: inspect pinned versions/config, research current official documentation, check relevant changelogs/migration notes, inspect authoritative source/types when needed, and reconcile any differences with the task's product invariant. Do not implement fast-moving external behavior from model memory alone.
+9. Write down the concise implementation-relevant research conclusions before changing code when the task materially depends on external behavior.
+10. Identify documentation impact using the ownership map in `docs/README.md`.
+11. Run the narrow tests listed in the task first.
+12. Run `corepack pnpm check` before considering the task complete unless the task explicitly says otherwise.
+13. Report exactly what passed, failed, or was skipped.
+14. For tasks that triggered external research, report a concise `Research: ...` summary including what authoritative sources/capabilities were checked and whether task assumptions changed.
+15. Report `Docs impact: ...` explicitly.
+16. Do not weaken tests or replace real production paths with mocks merely to make the task pass.
 
-Research is particularly mandatory for Cloudflare, MCP, Better Auth/OAuth, GitHub APIs, Wrangler/Vite/Miniflare, Neon/Hyperdrive, OpenTofu/provider behavior, and OpenAI/Claude/Gemini interoperability, as well as security-sensitive networking/auth/persistence/deployment work.
+Research is particularly mandatory for Cloudflare, MCP, Better Auth/OAuth, GitHub APIs, Wrangler/Vite/Miniflare, Neon/Hyperdrive, OpenTofu/provider behavior, OpenAI/Claude/Gemini interoperability, and material changes to Vitest/Cloudflare testing/Testcontainers/Playwright/provider-test behavior, as well as security-sensitive networking/auth/persistence/deployment work.
 
 If a task contradicts current `AGENTS.md`, active docs, code, or verified current upstream behavior, stop treating the implementation wording as authoritative. Preserve the intended product invariant, reconcile it with the current supported mechanism, update the necessary tests/docs, and report the discrepancy instead of reintroducing stale architecture or unsupported APIs.
 
-## Agent-first + code-architecture rule
+## Agent-first + code/testing-architecture rule
 
 Every beta task that adds or changes MCP/REST surface must follow [`docs/agent-interface.md`](../docs/agent-interface.md) even before Task 37 performs the final audit.
 
 Every task that changes domain/provider/module boundaries must follow [`docs/code-architecture.md`](../docs/code-architecture.md) even before Task 40 is implemented completely.
+
+Every task that adds or changes material test behavior/structure must follow [`docs/testing.md`](../docs/testing.md), including the distinction between deterministic local tiers and explicit real-provider/cloud/evaluation tiers.
 
 Core rule:
 
@@ -49,6 +52,14 @@ enforce invariants at the lowest practical layer
 → runtime validation
 → architecture/contract tests
 → documentation where judgment is still required
+```
+
+For testing:
+
+```text
+test at the lowest-cost, highest-fidelity boundary that proves the behavior
+remote/provider/model tests stay explicit
+ordinary pnpm check stays deterministic with respect to external SaaS
 ```
 
 In practice:
@@ -70,6 +81,7 @@ public tool semantics never drift silently
 common platform mechanics collapse behind semantic tools
 general coding mechanics stay in Unix
 agent-interface changes are evaluated with realistic AX scenarios
+tests are classified by the boundary they prove, not the library that happens to run them
 ```
 
 Do not introduce a field into a public agent schema just because the database/provider has that field. If the platform can safely derive it, derive it. If the agent must genuinely choose a resource, keep the stable VibeEasy public selector explicit.
@@ -107,6 +119,14 @@ Complete this before starting the new closed-beta product queue:
 
 Task 12 intentionally remains a **development-loop** acceptance for the current source-only checkpoint behavior. Task 36 later extends checkpoint durability to supported local DB state.
 
+## P0 — Normalize the testing foundation
+
+Immediately after the first real-cloud development acceptance is proven, clean up the repository testing architecture before additional browser/code/deployment/D1 suites multiply:
+
+1. [`41-testing-architecture-and-conventions.md`](41-testing-architecture-and-conventions.md) — classify every existing test, normalize unit/integration/runtime/cloud placement and filename conventions, preserve real PostgreSQL Testcontainers fidelity, clarify Cloudflare Vitest vs whole-Worker `createTestHarness()` ownership, normalize secrets/network/fixture boundaries, finish the `tests/` plural cloud layout, and add lightweight convention regression checks.
+
+Task 41 is a structure/boundary cleanup, not permission to rewrite working tests or lower their fidelity.
+
 ## P0 — Lock the agent/code architecture foundation early
 
 Before the beta machine surface becomes much larger, harden the existing interface and code boundaries without redesigning the product architecture:
@@ -119,7 +139,7 @@ These tasks are an **early foundation pass**, not the final audit. They must pre
 
 ## P0 — Closed-beta product implementation
 
-After the current cloud-development foundation and early agent/code-architecture pass are complete, implement the closed-beta contract in this order unless a human explicitly reprioritizes it:
+After the current cloud-development, testing, and early agent/code-architecture foundations are complete, implement the closed-beta contract in this order unless a human explicitly reprioritizes it:
 
 1. [`24-closed-beta-access-and-personal-workspace.md`](24-closed-beta-access-and-personal-workspace.md) — closed-beta admission + Better Auth human identity + standards-based **public remote MCP OAuth** for web-hosted clients, including PKCE/resource binding, safe CIMD, DCR compatibility, named Claude/Gemini/ChatGPT auth smokes, and exactly one internally resolved personal workspace; no permanent account-wide agent API key.
 2. [`25-natural-project-discovery-and-lifecycle.md`](25-natural-project-discovery-and-lifecycle.md) — natural list/search/create/reopen/rename/archive project semantics with recent activity, no required/returned workspace ID in the ordinary personal flow, and no caller-generated opaque idempotency key in ordinary MCP create.
@@ -161,6 +181,7 @@ Do not invite the cohort until all of the following are true:
 
 ```text
 Task 12 passes against real cloud
+Task 41 testing architecture cleanup is complete and deterministic local test boundaries are enforced
 Tasks 38, 40, and 39 early agent/code-architecture foundation are complete
 Tasks 24–34 plus Tasks 36–37 are complete
 Task 16 is complete
@@ -174,7 +195,7 @@ Task 35 proves consequential tool metadata and deployment cancellation semantics
 Task 35 interoperability succeeds with Claude web, Gemini web, and ChatGPT/OpenAI web using eligible accounts/regions
 Task 35 cross-host continuity succeeds on the same VibeEasy project
 AX regression scenarios show no known critical agent-interface regression across the named model families/eligible clients
-architecture import + normalized agent-contract checks are green
+architecture import + normalized agent-contract + testing-convention checks are green
 Task 17 observability validation passes
 corepack pnpm check is green
 ```
@@ -207,6 +228,7 @@ hidden current-project state in auth/MCP sessions
 model-specific source-editing APIs
 full public API versioning/migration framework
 prompt-injection sanitizer claimed to make arbitrary app/web content trustworthy
+generic repository-wide testing framework or shared test-utils package
 ```
 
 Vendor-specific install/connect UX may be added for distribution/onboarding when useful, but it must remain an adapter over the shared public MCP/OAuth contract rather than a second platform implementation.
