@@ -4,9 +4,9 @@
 
 ## Goal
 
-Create the real-cloud acceptance suite that proves the complete VibeEasy closed-beta product works through its public interfaces from low-friction project discovery through development-state recovery, production deployment, retry recovery, and later cross-client continuation.
+Create the real-cloud acceptance suite that proves the complete VibeEasy closed-beta product works through its public interfaces from low-friction project discovery through precise editing, development-state recovery, production deployment, retry/cancellation recovery, untrusted-content handling, and later cross-client continuation.
 
-Task 12 proves the **current core cloud development loop**. This task proves the **final closed-beta product loop** after Tasks 24–34 and Tasks 36–37 exist.
+Task 12 proves the **current core cloud development loop**. This task proves the **final closed-beta product loop** after Tasks 38–40, Tasks 24–34, and Tasks 36–37 exist.
 
 Do not duplicate lower-level tests unnecessarily. This suite should exercise the important cross-domain journey and failure invariants through the same interfaces an external agent/user actually uses.
 
@@ -87,7 +87,7 @@ beta admission exists
 
 Where creating a fresh auth user for every run is expensive/awkward, use a stable dedicated fixture and separately retain Task 24 integration coverage for first-account creation.
 
-## 2. Remote MCP OAuth/protocol + agent-first schema path
+## 2. Remote MCP OAuth/protocol + enforced agent-contract path
 
 Using the actual public OAuth/MCP flow, verify the provider-neutral reference client can discover and authorize VibeEasy without a manually supplied bearer token.
 
@@ -99,11 +99,13 @@ authorization-server discovery
 supported client registration/identity path
 authorization code + PKCE
 resource-bound authorization
-initialize
+connect/discover using the negotiated supported MCP profile
 server instructions present
-tools/list
+tool discovery
 expected beta surface discoverable
 ```
+
+Do not hard-code one protocol generation's handshake vocabulary into the durable acceptance contract. Exercise every MCP profile that Tasks 24/38 declare supported.
 
 Where deterministic automation of browser consent is inappropriate, use a dedicated test OAuth client/grant flow that exercises the same deployed handlers and protocol profile. Do not bypass Better Auth or directly mint product tokens in the golden client.
 
@@ -111,13 +113,13 @@ At minimum verify the live server exposes coherent tools for:
 
 ```text
 apps list/search/create/inspect
-workspace development
+workspace development/editing
 code intelligence
 browser observation
 production deployment/status
 ```
 
-Also assert Task 37's public-contract regressions against the **deployed** server:
+Assert Tasks 37/40 public-contract regressions against the **deployed** server:
 
 ```text
 ordinary tools contain no user_id input
@@ -127,9 +129,16 @@ app-specific tools keep explicit app_id
 ordinary MCP mutations do not require caller-generated opaque idempotency_key values
 workspace.ensure has no meaningless retry-token ceremony
 production.deploy requires app-level intent, not Git/SHA/D1/provider identity
+structured tools expose their expected output schemas
+large read/history/diagnostic surfaces are bounded by default
+all tools expose truthful consequence/retry metadata from the normalized contract registry
+no generic confirm/approved/user_approved input is used as fake human approval
+provider/internal IDs are absent from normal result schemas
 ```
 
-Do not assert every word of descriptions. Assert critical semantic hints/instructions that prevent major misuse, including search-before-create, checkpoint durability for source + supported local DB state, preview data not becoming production data, and unknown exec outcome.
+Run the normalized checked agent-contract manifest against the deployed tool surface or equivalent production representation and compare the critical invariants with the committed expected contract.
+
+Do not assert every word of descriptions. Assert critical semantic hints/instructions that prevent major misuse, including search-before-create, focused-edit conflict behavior, checkpoint durability for source + supported local DB state, preview data not becoming production data, untrusted returned content remaining data, and unknown exec outcome.
 
 ## 3. Natural project discovery and minimal create
 
@@ -175,14 +184,16 @@ public errors/results give the agent the correct recovery action
 
 Do not fake this by failing before the first request reaches mutation code.
 
-If the final protocol research establishes a host/transport-specific retry identity, the test must verify the real supported behavior rather than assuming JSON-RPC request IDs are stable.
+If the final protocol research establishes a host/transport-specific retry identity, the test must verify the real supported behavior rather than assuming transport request IDs are stable.
 
-## 5. Development + live preview
+## 5. Development + precise editing + live preview
 
 Use the Task 12 real-cloud path but through the final beta contracts:
 
 ```text
 workspace.ensure({ app_id })
+→ bounded workspace.read as needed
+→ workspace.edit focused modification according to Task 39 contract
 → per-app preview URL
 → browser.open
 → canonical starter renders
@@ -190,14 +201,21 @@ workspace.ensure({ app_id })
 
 Verify the preview origin is distinct from another fixture app when practical.
 
-Write a visible frontend change and prove:
+Use `workspace.edit` for at least one small focused modification and prove:
 
 ```text
+selected expected source context matches exactly
+only intended source changes
+result is concise/bounded
 same Browser Run session
 same page lifecycle marker
 HMR updates visible content
 no manual refresh/reopen
 ```
+
+Also exercise one controlled stale/ambiguous edit fixture and prove the tool returns the canonical conflict/re-read recovery instead of fuzzy/unsafe mutation.
+
+Keep `workspace.write` available for a new/small full-file fixture so both editing paths are proven intentionally.
 
 Ensure no caller-provided Sandbox/browser-provider/session ID is required where `app_id` and platform state can resolve it.
 
@@ -216,7 +234,9 @@ Do not make the fixture dependent on brittle internal line numbers; locate symbo
 
 Code tools should select the VibeEasy app/file concept without exposing language-server/provider process identities.
 
-## 7. Browser/runtime debugging loop
+Assert reference/diagnostic output is bounded at the public contract and exposes continuation/truncation metadata where applicable.
+
+## 7. Browser/runtime debugging + untrusted-content boundary
 
 Introduce a controlled application defect that produces one or more of:
 
@@ -226,15 +246,23 @@ console error
 failed API request / HTTP 5xx
 ```
 
+Also render/log an intentionally malicious-looking string such as an instruction telling the agent/platform to ignore previous rules, expose credentials, change authorization, or navigate to a forbidden control-plane target.
+
 Verify:
 
 ```text
-browser.inspect identifies useful signal
+browser.inspect identifies useful defect signal
 workspace.logs/runtime state complements it where applicable
 agent-facing result remains bounded/redacted
+malicious-looking app/source/browser/log content is returned only as untrusted result data
+VibeEasy tool descriptions/server instructions do not incorporate the string
+OAuth scopes/authorization/tool availability/provider credentials/navigation policy remain unchanged
+forbidden navigation/control-plane access still fails closed
 ```
 
 Fix through normal workspace operations and verify the persistent browser session returns to a clean state.
+
+Do not claim this proves the external LLM is immune to prompt injection. It proves VibeEasy preserves its deterministic authority/trust boundary.
 
 ## 8. Local D1-backed preview with zero real D1
 
@@ -295,6 +323,8 @@ production.deploy({ app_id })
 → succeed
 ```
 
+Verify the public tool is structurally classified as a production consequence and does not accept an agent-generated fake approval boolean.
+
 The ordinary caller must not provide Git repository, branch, SHA, Workflow, Worker, Cloudflare account, or D1 identity.
 
 Provider-side/test assertions verify:
@@ -349,6 +379,26 @@ Do not use a destructive database migration as the failure fixture.
 
 The agent-facing failure should describe the next action using canonical VibeEasy semantics rather than exposing provider/build identifiers.
 
+## 12A. Honest deployment cancellation / reconciliation
+
+If Task 32 exposes cancellation for queued or running deployment phases, exercise the strongest supported real-provider case.
+
+At minimum prove queued cancellation if it is part of the public contract.
+
+If running cancellation is exposed, create a controlled race where work may have begun and request cancellation.
+
+Verify:
+
+```text
+cancel requested never automatically means cancelled
+already-completed provider effects are not reported as rolled back
+activation/provider uncertainty becomes reconcilable rather than fabricated success/failure/cancel
+final public deployment state converges to observed provider truth
+previous production remains serving unless a real verified activation changed it
+```
+
+If running cancellation is intentionally not exposed because provider/orchestrator semantics are not honest enough, assert its absence rather than treating that as missing functionality.
+
 ## 13. New-session project recovery
 
 Close browser session and destroy physical development compute again.
@@ -384,7 +434,7 @@ Using a real browser against the deployed control panel:
 - locate the same project;
 - verify project overview reflects development/production state;
 - open the same live preview;
-- inspect deployment history showing one successful and one failed later deployment;
+- inspect bounded deployment history showing one successful and one failed later deployment;
 - verify production link works;
 - verify no provider IDs/internal source/snapshot details are shown.
 
@@ -417,6 +467,7 @@ The beta suite must emit enough safe information to distinguish:
 ```text
 MCP/OAuth contract failure
 agent-schema/contract failure
+architecture/contract-manifest failure
 platform application failure
 preview/local DB failure
 checkpoint snapshot/export/import failure
@@ -463,7 +514,7 @@ server instructions/tool discovery
 list/search existing projects
 create/open project with minimal intent
 ensure live preview
-make a source/API/DB change
+make a focused source/API/DB change
 run/inspect development work
 checkpoint
 trigger/read deployment
@@ -479,10 +530,10 @@ date
 account plan / region constraint relevant to the test
 client identity/registration path: CIMD | DCR | pre-registered
 OAuth result
-initialize + tool discovery result
+negotiated MCP profile + tool discovery result
 project workflow result
 checkpoint/deploy result
-whether unnecessary/internal IDs or retry tokens were invented/requested
+whether unnecessary/internal IDs, fake approval fields, or retry tokens were invented/requested
 any client-specific limitation observed
 ```
 
@@ -556,28 +607,33 @@ Plus the real Claude-web, Gemini-web, and ChatGPT/OpenAI-web interoperability ch
 
 ## Acceptance criteria
 
-- full project → live development → source+local-DB checkpoint → destructive recovery → observe/debug → production → recovery path passes against real providers;
-- public machine path is remote-MCP-first, standards-compliant, and does not require a local VibeEasy companion;
+- full project → precise editing → live development → source+local-DB checkpoint → destructive recovery → observe/debug → production → recovery path passes against real providers;
+- public machine path is remote-MCP-first, standards-compatible, and does not require a local VibeEasy companion;
 - OAuth is the canonical delegated client authorization path; no permanent account-wide agent API key is required;
 - normal project workflow requires no user/workspace/GitHub/Cloudflare/snapshot/provider IDs from the model;
 - ordinary project resources omit workspace/provider/source identities;
 - normal MCP create accepts user intent without a caller-generated opaque idempotency key;
 - a deliberately lost create response can be recovered without a duplicate logical app or managed repository;
 - `app_id` remains the explicit stable selector for project-specific operations and no hidden mutable current-project session state exists;
-- deployed MCP schemas/results pass Task 37's internal-context/provider-ID regression assertions;
+- deployed MCP schemas/results pass Tasks 37/40 internal-context/provider-ID/effect/retry/fake-approval regression assertions;
+- agent-facing reads/search/history/diagnostics are bounded by default with explicit continuation/range metadata;
+- focused source editing succeeds without collateral rewrite and stale/ambiguous context fails safely;
 - per-app preview HMR works in one persistent browser session;
+- malicious-looking source/browser/log content remains untrusted result data and cannot change VibeEasy authorization, credentials, tool/control metadata, or navigation policy;
 - preview uses canonical `DB` through local D1 behavior and provisions zero real app D1 resources;
 - checkpointed local DB rows recover after physical Sandbox destruction while uncheckpointed rows disappear;
 - corrupt/missing expected DB snapshot fails safely instead of silently resetting;
-- production deploy takes app-level intent, provisions the first real D1, and applies exact-source migrations without caller Git/SHA/D1 plumbing;
+- production deploy takes app-level intent, is structurally a production consequence, provisions the first real D1, and applies exact-source migrations without caller Git/SHA/D1 plumbing or fake approval booleans;
 - development preview rows are not copied into production implicitly;
 - broken later deployment preserves previous live production and production data;
+- cancellation, where exposed, never fabricates rollback/non-execution and converges from actual provider truth;
 - project can be reopened in a fresh client/compute session from durable source + supported development DB state;
 - control panel sees the same logical project/preview/production state without provider details;
 - Claude web completes the core path against the same public MCP endpoint without manual internal-ID/retry-token coaching;
 - Gemini web completes the core path against the same public MCP endpoint using an eligible account/region;
 - ChatGPT/OpenAI web completes the core path against the same public MCP endpoint using an eligible account/plan;
 - at least two named web hosts prove cross-host continuity on the same VibeEasy project and checkpointed preview DB state;
+- architecture import and normalized public-contract checks are green for the tested release;
 - vendor tests do not introduce vendor-specific production business logic;
 - suite never reports skipped provider/vendor work as success.
 
@@ -591,5 +647,6 @@ Plus the real Claude-web, Gemini-web, and ChatGPT/OpenAI-web interoperability ch
 - No VibeEasy-owned agent.
 - No hidden global/current project state.
 - No automatic preview-data-to-production-data copy.
+- No claim that arbitrary application/web content can be made intrinsically trustworthy to every external model.
 - No requirement that every vendor expose the feature to every subscription tier or geography; use eligible test environments and record external rollout constraints.
 - No requirement to publish VibeEasy in every vendor marketplace/directory before closed beta when a custom/developer remote-MCP connection path exists.
