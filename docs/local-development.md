@@ -50,11 +50,99 @@ Worker runtime and binding types are generated from the actual Wrangler configur
 
 ## Cloud acceptance
 
-Local tests and Wrangler dry-runs verify code and bindings but do not exercise provider behavior. Cloud acceptance requires a configured Neon/Hyperdrive environment, GitHub App, private starter template, Cloudflare account, Sandbox container deployment, and a fixture app/repository. Do not claim cloud behavior from a local bundle or skipped test. Current cloud acceptance work is tracked in the [`tasks/` queue](../tasks/README.md).
+Local tests and Wrangler dry-runs verify code and bindings but do not exercise provider behavior. Task 12 cloud acceptance is an explicit black-box product test against an already deployed isolated VibeEasy environment, normally the development environment. Do not create a separate Cloudflare `test` Worker environment merely because this is a test; Cloudflare environments are real deployment environments with their own non-inherited vars/bindings/secrets.
 
-Install the pinned Playwright browser once with `corepack pnpm exec playwright install chromium`. Copy `.env.test.example` to the ignored root `.env.test` and fill only the `VIBEEASY_CLOUD_TEST_*` process inputs, then run `corepack pnpm test:cloud`. The command fails during preflight when the explicit cloud flag, deployed HTTPS platform origin, Container application ID, direct fixture database URL, provider credentials, or browser are unavailable. The suite creates its own short-lived Better Auth user and workspace; no permanent test-user password is stored.
+The cloud suite lives at root under `test/cloud/` because it spans the deployed platform, auth/MCP, GitHub, Cloudflare Sandbox/Containers, preview, and browser behavior. Files that execute real cloud acceptance use `*.cloud.test.ts`, and `vitest.cloud.config.ts` selects only that pattern. `corepack pnpm check` must not run or load real-cloud acceptance configuration.
 
-Root `.env.test` is loaded explicitly by this external test runner only and is not loaded by Wrangler or the platform Worker. Local Worker secrets continue to use `apps/platform/.dev.vars`; deployed Worker secrets continue to use Cloudflare/CI secret management. The cloud suite maps its prefixed Cloudflare credentials into the Wrangler subprocess only when it performs authenticated provider-side Container lifecycle observation.
+### Cloud harness configuration
+
+Use exactly one local cloud-test configuration convention:
+
+```text
+.env.cloud.example   committed names/comments only
+.env.cloud           ignored local values
+```
+
+Copy the example once:
+
+```bash
+cp .env.cloud.example .env.cloud
+```
+
+Only the cloud acceptance config loader may read `.env.cloud`. It is **test-runner configuration**, not a Worker binding source and not a replacement for Cloudflare secret management.
+
+Keep the three secret/config domains separate:
+
+```text
+Local Worker development
+  apps/platform/.dev.vars
+
+Deployed Worker runtime
+  Cloudflare Worker secrets/bindings/vars
+
+External cloud acceptance harness
+  .env.cloud locally
+  CI secret store/environment in automation
+```
+
+Do not copy deployed Worker runtime secrets such as `BETTER_AUTH_SECRET`, `SANDBOX_ACCESS_SECRET`, preview signing material, or Sandbox Git credentials into `.env.cloud`. The harness only receives coordinates/credentials it itself needs for black-box calls, narrow provider assertions, physical-compute destruction, temporary fixture bootstrap, and cleanup.
+
+Current Task-12 harness categories are documented in `.env.cloud.example`. They include the deployed HTTPS platform origin, Cloudflare provider-verification coordinates/least-privilege credentials, GitHub provider assertion coordinates, and a temporary direct fixture database URL because Task 12 precedes automatic personal-workspace bootstrap in Task 24.
+
+Prefer `VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_FILE` pointing to an ignored PKCS#8 PEM file rather than embedding escaped/base64 multiline key material in dotenv. CI may materialize its stored secret into a temporary PEM file before invoking the suite.
+
+Do not add a redundant `VIBEEASY_CLOUD_TESTS=true` switch. Running `corepack pnpm test:cloud` is the explicit opt-in; structural test selection keeps the suite out of ordinary checks.
+
+Do not add environment variables for every poll interval/timeout. Keep stable test tuning as named code constants until there is a real need for environment-specific tuning.
+
+### Cloud test structure
+
+Task 12 owns the exact conventions in `tasks/12-real-cloud-golden-e2e.md`. The target organization is:
+
+```text
+test/cloud/
+├── config.ts
+├── preflight.ts
+├── oauth.ts
+├── mcp.ts
+├── browser.ts
+├── fixtures.ts
+├── providers/
+│   ├── cloudflare.ts
+│   ├── github.ts
+│   └── postgres.ts
+└── golden.cloud.test.ts
+```
+
+Keep `golden.cloud.test.ts` readable as the product journey. Raw `process.env`, provider credentials, direct PostgreSQL fixture setup, OAuth form mechanics, and provider destruction/cleanup do not belong inline in that test.
+
+The golden product path uses public HTTPS routes, the public MCP endpoint, preview URLs, and one narrow REST parity request. Privileged provider/database helpers are separate trusted fixture/operator code and may only bootstrap missing pre-beta fixture state, assert otherwise invisible provider truth, destroy physical compute, or clean up fixtures. They must never make the normal product call succeed.
+
+Task 12 temporarily permits direct PostgreSQL fixture access because the current product does not yet auto-bootstrap the personal workspace. Keep that code isolated under the fixture/provider boundary and remove it when Task 24 makes the product path self-sufficient.
+
+### MCP and browser tooling
+
+Use the pinned official MCP TypeScript client SDK for the cloud test after OAuth obtains an access token. Do not maintain a hand-written JSON-RPC/SSE/MCP protocol client in the golden suite or hard-code one protocol version for ordinary acceptance; the official client should negotiate the supported profile.
+
+Install the pinned Playwright browser once:
+
+```bash
+corepack pnpm exec playwright install chromium
+```
+
+The explicit cloud command should preflight configuration/browser availability and then run only the cloud suite:
+
+```bash
+corepack pnpm test:cloud
+```
+
+The command must fail, not skip/pass, when required cloud configuration is missing.
+
+### Cleanup
+
+Real-cloud fixtures must register cleanup as resources are created. Cleanup is privileged test/operator behavior, not a public VibeEasy endpoint. Cleanup failures must be surfaced explicitly; do not silently leak real provider resources and still report full cloud acceptance as passing.
+
+Use least-privilege development/staging provider credentials. Do not broaden production GitHub/Cloudflare credentials merely so a test can delete a fixture.
 
 ## Documentation checks
 
