@@ -4,13 +4,13 @@
 
 ## Goal
 
-Make VibeEasy's public MCP/REST contracts optimized for coding agents rather than shaped around internal database/provider structure.
+Make VibeEasy's final MCP/REST machine surface optimized for coding agents rather than shaped around internal database/provider structure.
 
-The product is agent-first. Every public input field, output field, retry token, identifier, default, and workflow step imposes reasoning/context cost on the model and creates another opportunity for an avoidable mistake.
+This is the **late complete-surface audit**. Tasks 38, 40, and 39 establish the foundation earlier: canonical schemas/output contracts/bounded reads/context baselines, structural architecture enforcement, model-neutral focused editing, and the AX evaluation harness.
 
-This task is the **late complete-surface audit**. Tasks 38–39 establish the agent-interface foundation earlier: canonical schemas/output contracts/context baselines, model-neutral patch editing, and the AX evaluation harness. Do not recreate those systems here; audit and extend them against the complete beta tool set after browser, code intelligence, production, and maintenance exist.
+Do not recreate those systems here. Audit and extend them against the complete beta tool set after browser, code intelligence, production, and maintenance exist.
 
-The durable design rules live in `docs/agent-interface.md`. This task verifies the final implementation actually obeys them.
+The durable design rules live in `docs/agent-interface.md`. Structural enforcement rules live in `docs/code-architecture.md`. This task verifies the final implementation actually obeys both.
 
 The target experience is closer to:
 
@@ -19,7 +19,7 @@ apps.list()
 apps.search({ query: "crm" })
 apps.create({ name: "CRM" })
 workspace.ensure({ app_id })
-workspace.apply_patch({ app_id, patch })
+workspace.edit({ app_id, path, old_text, new_text })
 workspace.checkpoint({ app_id })
 production.deploy({ app_id })
 ```
@@ -30,75 +30,64 @@ not:
 apps.list({ workspace_id })
 apps.create({ workspace_id, idempotency_key, ... })
 workspace.ensure({ user_id, workspace_id, app_id, idempotency_key, ... })
-production.deploy({ repository, branch, sha, d1_id, ... })
+production.deploy({ repository, branch, sha, d1_id, confirm: true, ... })
 ```
 
 ## Product invariants
 
 ### Auth-derived context is implicit
 
-The authenticated session/OAuth grant already establishes the actor.
+The authenticated session/OAuth grant establishes the actor.
 
-The ordinary agent must not be asked to provide or remember values VibeEasy can safely derive from that authenticated actor, including:
+The ordinary agent must not be asked to provide or remember values VibeEasy can safely derive, including:
 
 ```text
 user_id
 personal/default workspace_id
 workspace membership
 OAuth scopes
-account identity
 provider account/installation identity
+repository identity
+Sandbox/runtime identity
 ```
-
-The service resolves these internally and still enforces authorization server-side.
 
 ### Resource selection remains explicit
 
-Do **not** turn the auth session into mutable conversation/project state.
+Do not turn auth/session state into mutable project state.
 
-A logged-in user may have several projects and may use several LLM clients concurrently. Therefore selected resources remain explicit where ambiguity is real:
+The same user may operate different projects concurrently from multiple clients. Keep explicit selectors where ambiguity is real:
 
 ```text
 app_id
-deployment_id when inspecting one deployment
+deployment_id when inspecting a specific deployment
 path
 argv
 browser interaction target
-other operation-specific user intent
+other operation-specific intent
 ```
 
-Do not introduce `current_app_id` into the login/OAuth session.
-
-The intended distinction is:
-
-```text
-WHO may act?      ← auth/session
-WHAT resource?    ← explicit public resource ID when needed
-HOW/WHAT change?  ← explicit user intent
-```
+No `current_app_id` in Better Auth, OAuth, MCP transport/session, cookies, or provider state.
 
 ### Public contracts do not mirror provider plumbing
 
-Ordinary tools/results must not require or expose:
+Ordinary tools/results must not require or expose provider/source internals unless a deliberate advanced/operator contract needs them.
+
+Examples to keep server-side:
 
 ```text
-GitHub repository identity
-branch name
-raw source SHA
-Sandbox/container ID
+GitHub repository/install identity
+branch name/raw source SHA
+Sandbox/container/process IDs
 Cloudflare account/namespace IDs
-D1 resource ID
-R2 object/snapshot key
-Worker/version ID
-Workflow instance ID
-provider request payloads
+D1/R2 resource identities
+Worker/version IDs
+Workflow instance IDs
+provider request/response payloads
 ```
-
-unless an explicit advanced/export/operator contract has a real need for one of them.
 
 ### Agent context is a budget
 
-Every field and tool description must justify its context cost.
+Every field, result, description, and tool must justify its context/reasoning cost.
 
 Prefer:
 
@@ -106,56 +95,78 @@ Prefer:
 small canonical schemas
 stable defaults
 short typed structured results
+bounded reads/lists/history
 search/list summaries
 inspect-on-demand detail
 canonical recovery hints
-one stable public ID per resource
+one stable public ID per selected resource
 ```
 
-over redundant IDs, provider metadata, verbose prose, duplicated structured JSON in text, giant nested objects, or parameters the server can infer.
+over redundant IDs, provider metadata, verbose prose, duplicated structured JSON, giant nested objects, or parameters the server can infer.
+
+### Untrusted content remains data
+
+Source, comments, DOM text, console/log output, network responses, database rows, package/build/test output, and external content remain untrusted result data.
+
+They must never become VibeEasy server/tool instructions, approval metadata, authorization facts, provider credentials, or policy inputs merely because they contain imperative text.
+
+### Consequences and cancellation are truthful
+
+Every agent tool must expose truthful consequence/retry semantics through the Task 40 typed definition/manifest.
+
+Human approval must never be represented by a generic agent-controlled `confirm`/`approved` boolean.
+
+For long-running operations:
+
+```text
+cancel requested
+≠ operation never happened
+≠ side effects rolled back
+```
 
 ## Existing friction to audit first
 
-Some examples may already be fixed by Tasks 25, 38, or 39 by the time this task starts. Verify rather than reintroduce them.
+Some examples may already be fixed by Tasks 25, 38, 40, or 39. Verify rather than reintroduce them.
 
 Historically/currently observed friction includes:
 
 1. MCP `apps.list` requiring `workspace_id`.
 2. MCP `apps.create` requiring `workspace_id` and caller-generated `idempotency_key`.
 3. REST app list/create requiring `workspace_id`.
-4. `AppResource` exposing `workspace_id` even though ordinary personal-project use does not need it.
-5. REST `workspace.ensure` requiring an `Idempotency-Key` header even though the route did not use it to provide a real guarantee.
-6. Structured results being mechanically duplicated as JSON text.
-7. Tool contracts potentially growing independently across browser/code/deployment features.
+4. public `AppResource` exposing internal ownership context.
+5. REST `workspace.ensure` requiring meaningless idempotency ceremony.
+6. structured results duplicated as JSON text.
+7. full-file source reads returned by default.
+8. transport adapters separately stripping provider/runtime fields.
+9. tool effect/retry metadata declared ad hoc.
+10. browser/code/deployment tools potentially introducing unbounded or overlapping result surfaces.
 
-Do not limit the work to these examples. Perform a full public-surface audit at implementation time.
+Do not limit the work to these examples.
 
-## 1. Required external/protocol research before implementation
+## 1. Required current research before implementation
 
-This task materially touches MCP transport semantics and retry behavior. Follow `docs/external-dependency-research.md` before coding.
+Follow `docs/external-dependency-research.md`.
 
-Research the current pinned MCP SDK/specification and the real target clients to answer at least:
+Research the pinned MCP SDK/specification and real target clients for:
 
 ```text
-Does MCP expose a request/tool-call identity suitable for retry deduplication?
-Do hosts preserve that identity across transport retries?
-What retry behavior is defined vs host-specific?
-What operation/result metadata is standard and portable?
-How do Claude/Gemini/ChatGPT currently behave after a tool timeout or lost response?
-Have any protocol/client changes invalidated Tasks 38–39 assumptions?
+request/retry identity behavior
+transport retry semantics
+current tool annotations/output-schema behavior
+approval/consequence metadata behavior
+cancellation/task semantics
+client handling of structured errors/results
+Claude/Gemini/ChatGPT behavior after timeout/lost response
+any protocol/client change that invalidates Tasks 38–40/39 assumptions
 ```
 
-Do **not** assume JSON-RPC request IDs are stable idempotency keys unless current authoritative documentation/source and real-client testing prove that contract.
+Do not assume transport request IDs are durable idempotency keys unless current authoritative docs/source and real-client tests prove it.
 
-Also inspect current REST idempotency conventions where relevant.
+## 2. Audit the complete public beta contract
 
-Record the conclusion before changing mutation semantics.
+Use/extend the Task 40 normalized agent-contract manifest and Task 38 schema inventory rather than creating a second system.
 
-## 2. Inventory every public beta input and result
-
-Use/extend the Task 38 public tool-schema inventory rather than creating a second inventory system.
-
-Audit the complete beta machine surfaces, including at minimum:
+Audit at least:
 
 ```text
 apps.*
@@ -165,7 +176,7 @@ browser.*
 production.* / deployments.*
 ```
 
-For every input field classify it as one of:
+For every input field classify it as:
 
 ```text
 USER_INTENT
@@ -177,22 +188,30 @@ PROVIDER_INTERNAL
 RETRY_MECHANISM
 ```
 
-Rules:
-
-- `AUTH_DERIVED`, `PLATFORM_DERIVED`, and `PROVIDER_INTERNAL` fields should not normally be caller inputs.
-- `USER_INTENT` and necessary `RESOURCE_SELECTOR` fields remain explicit.
-- pagination/bounds should have safe useful defaults when omission is unambiguous.
-- every `RETRY_MECHANISM` must justify why the agent must see/manage it.
+`AUTH_DERIVED`, `PLATFORM_DERIVED`, and `PROVIDER_INTERNAL` should not normally be caller inputs.
 
 Do the same for outputs. Remove fields that do not help the next agent decision.
 
-Verify canonical semantic schemas remain under the Task 38 protocol contract rather than drifting back into adapter-local definitions.
+Verify canonical schemas remain in `@vibeeasy/protocol` and have not drifted back into adapter-local definitions.
 
-## 3. Finish removing workspace context from ordinary project APIs
+## 3. Verify internal/public/provider separation
 
-Task 25 removes the required workspace parameter from personal project list/create. This task verifies the cleanup is complete across all public contracts.
+Confirm Task 40's structural rules still hold across the now-complete beta surface:
 
-Normal beta behavior should be:
+```text
+public resources are not internal authorized domain state
+Principal is neutral/cross-cutting rather than Apps-owned
+application services receive narrow provider/runtime capabilities where established
+provider-shaped results are normalized before REST/MCP
+provider IDs/tokens/process identities cannot leak through future adapters by default
+architecture import tests cover all new domains
+```
+
+If Browser/Code/Deployment work bypassed these boundaries, fix the structural issue here rather than adding another transport-level field strip.
+
+## 4. Finish removing workspace/internal context from ordinary project APIs
+
+Normal beta behavior:
 
 ```text
 apps.list()
@@ -200,193 +219,190 @@ apps.search({ query })
 apps.create({ name })
 ```
 
-The actor's personal/default workspace is resolved internally.
+The personal/default workspace resolves internally.
 
-Ordinary app/list/search resources should not return `workspace_id` merely because the database row contains it.
+Ordinary app/list/search resources must not return `workspace_id` merely because the database row contains it.
 
-Workspace IDs may remain internal and may later appear in an explicit multi-workspace/team product. Do not preserve them in today's agent surface “for future flexibility.”
+Keep `app_id` explicit for project-specific operations.
 
-## 4. Redesign idempotency for agents
+## 5. Finalize idempotency/retry ergonomics
 
-Durable idempotency remains a correctness requirement. **Requiring an LLM to invent, remember, and replay opaque idempotency keys is not the desired product UX.**
+Durable idempotency remains a correctness requirement. Requiring an LLM to invent, remember, and replay opaque idempotency keys is not the desired UX.
 
-Classify mutations into three categories.
+Classify mutations into:
 
-### 4.1 Naturally convergent/idempotent operations
+### Naturally convergent/idempotent
 
 Examples may include:
 
 ```text
 workspace.ensure
-workspace.write with complete desired file content
-workspace.checkpoint on unchanged state
+workspace.write with complete desired content
+checkpoint when unchanged
 archive when already archived
 ```
 
-For these, prefer semantic idempotency and remove meaningless required caller tokens/headers.
+Remove meaningless retry tokens.
 
-A route must never require an `Idempotency-Key` merely as ceremony when the value is not used to provide a real guarantee.
+### Durable-intent mutations
 
-### 4.2 Durable intent operations
-
-Examples include:
+Examples:
 
 ```text
 apps.create
 production.deploy
-future destructive/purge requests
+future purge/destructive requests
 ```
 
-Preserve durable retry safety, but design the ordinary MCP path so the model does not need to manufacture an opaque key.
+Preserve duplicate-resource safety and post-timeout recovery without requiring the ordinary MCP client to manufacture an opaque UUID.
 
-Research and choose the smallest correct mechanism supported by the current protocol/runtime. Acceptable design directions include, depending on verified protocol behavior:
+### Inherently uncertain execution
 
-```text
-transport/request identity safely adapted into an internal durable intent key
-server-owned durable operation identity
-convergent desired-state semantics plus authoritative lookup/recovery
-a combination of server operation IDs and inspect-before-retry semantics
-```
+`workspace.exec` remains inspect-before-retry when outcome is unknown.
 
-Do not choose one of these merely because it sounds convenient. Verify the protocol/client behavior first.
+`workspace.edit` follows Task 39's focused-edit semantics: exact/stale context conflict is a known result, while infrastructure outcome uncertainty requires re-read/inspection unless the platform can prove postcondition.
 
-Requirements:
+## 6. Duplicate-resistant create/recovery
 
-- duplicate provider resources must not be created after timeout/response loss;
-- the public agent does not have to generate UUIDs/random strings solely for idempotency;
-- a lost response has an intentional recovery path;
-- an existing durable operation/resource can be rediscovered through normal public tools;
-- retries with materially different intent do not silently collapse together;
-- service-layer correctness remains independent from model compliance.
-
-For REST, retaining an **optional** conventional `Idempotency-Key` for advanced programmatic callers may be reasonable where it adds value. REST and MCP do not need identical transport mechanics; they must share the same business semantics and durable safety.
-
-### 4.3 Inherently non-idempotent arbitrary execution
-
-`workspace.exec` cannot generally be made exactly once.
-
-Keep its truthful model:
-
-```text
-timeout/connection loss
-→ outcome may be unknown
-→ inspect state before retrying side-effectful command
-```
-
-Do not hide uncertainty behind a fake idempotency abstraction.
-
-## 5. Make create/recovery resistant to duplicate-agent mistakes
-
-`apps.create` deserves special attention because models commonly retry or recreate after uncertainty.
-
-The final semantics should work well with:
+`apps.create` must work well under:
 
 ```text
 search/list before create
-unique/canonical project naming rules
-durable create intent
+unique/canonical naming
+durable intent
 post-timeout rediscovery
-useful conflict/result structure
+safe structured conflicts
 ```
 
-If a create attempt collides with an existing accessible project name/slug, return enough safe structured information for the agent to decide whether that is the intended existing project instead of encouraging another blind create.
+A same-name collision may return an accessible existing `app_id` as safe recovery data when semantically valid, but do not automatically merge distinct user intentions.
 
-Do not automatically treat every same-name project as the same user intent if doing so would merge distinct intentions incorrectly.
-
-## 6. Keep `app_id` explicit; do not create hidden current-project session state
-
-After discovery, `app_id` is the correct stable handle for project-specific operations.
-
-Keep patterns such as:
-
-```text
-apps.search({ query: "crm" })
-→ app_...
-workspace.ensure({ app_id: "app_..." })
-workspace.apply_patch({ app_id: "app_...", ... })
-production.deploy({ app_id: "app_..." })
-```
-
-Do not optimize away `app_id` by storing mutable “current project” state in:
-
-```text
-OAuth grant
-Better Auth session
-MCP server session
-browser cookie
-provider process state
-```
-
-That would create cross-client races and make concurrent Claude/ChatGPT/Gemini use unpredictable.
-
-## 7. Minimize schemas and use defaults deliberately
+## 7. Schema/default/fake-approval audit
 
 Review every beta MCP input schema for avoidable fields.
 
 Examples:
 
-- omit workspace/user/provider IDs derived by the server;
-- use default pagination limits instead of requiring `limit` for ordinary calls;
-- default `include_archived` to false;
-- omit optional booleans whose default is already the overwhelmingly normal behavior;
-- do not make an agent specify runtime cwd when VibeEasy owns the workspace cwd;
-- do not make deployment callers provide Git branch/SHA when deployment owns source selection;
-- do not make browser/code tools repeat provider/session IDs when `app_id` resolves them.
+- derive workspace/user/provider IDs;
+- use useful default pagination bounds;
+- avoid optional booleans whose default is obvious;
+- do not expose runtime cwd when workspace cwd is owned by VibeEasy;
+- do not require branch/SHA/provider resource IDs for deployment;
+- do not require browser/language-server provider session IDs when `app_id` resolves them.
 
-Avoid “flexibility” fields that expose implementation choices before a real product need exists.
-
-## 8. Optimize result shape for next-action reasoning
-
-List/search results should be compact. Inspect/status tools may be richer.
-
-Examples:
+Assert no generic fields such as:
 
 ```text
-apps.list/search
-→ id, name, activity/status, maybe one useful summary
-
-apps.inspect
-→ richer app state
-
-workspace.ensure
-→ ready state + preview_url + high-signal durability/runtime state
-
-production.deploy
-→ deployment public ID + status, not provider/build internals
+confirm
+confirmed
+approved
+user_approved
 ```
 
-Remove redundant nesting and repeated values where they consume context without helping decisions.
+are used to pretend an agent supplied human authorization.
 
-Do not expose `workspace_id` in an app merely to mirror relational ownership.
+Use an explicit allowlist only when a domain has a legitimate business field with similar wording.
 
-Verify Task 38's result rule remains true: structured machine data is authoritative and concise text does not mechanically duplicate entire structured payloads.
+## 8. Consequence/retry metadata audit
 
-Do not repeat long explanatory prose in every successful result; Task 26 owns compact cross-tool operating guidance.
+Every tool must have Task 40 effect/retry metadata and truthful MCP annotations.
 
-## 9. Errors should tell the agent what to do next
+Verify representative classes:
 
-Build on the canonical error contract rather than adding prompt-only recovery rules.
+```text
+READ
+DEVELOPMENT_WRITE
+DURABLE_DEVELOPMENT_WRITE
+PRODUCTION_WRITE
+LIFECYCLE_DESTRUCTIVE
+```
 
-For expected failures, structured errors should let the agent distinguish actions such as:
+Do not infer human approval solely from annotations; they describe consequence to hosts/agents while server authorization remains deterministic.
+
+A manifest mismatch between declared consequence/retry class and actual handler behavior is a release-blocking contract bug.
+
+## 9. Bounded progressive results audit
+
+All potentially large result surfaces must be bounded at the application/public contract:
+
+```text
+workspace.read
+workspace.logs/processes
+apps/search lists
+code.outline/references/diagnostics
+browser.inspect/events/network summaries
+deployment history
+maintenance diagnostics if public/operator-facing
+```
+
+Prefer:
+
+```text
+range metadata
+counts
+truncated
+next_cursor
+bounded snippets
+```
+
+rather than full source/DOM/log/history dumps.
+
+Structured data is authoritative; compatibility text must not duplicate large result objects mechanically.
+
+## 10. Untrusted-content/control-channel audit
+
+Verify tool descriptions/server instructions are platform-authored/static or derived only from trusted platform configuration.
+
+They must not concatenate:
+
+```text
+customer source/comments
+DOM/accessibility text
+console/log output
+network bodies
+command/package output
+database rows
+external page content
+```
+
+Add regression fixtures containing malicious-looking instruction strings and prove they remain result data only.
+
+Verify these strings cannot change scopes, authorization, provider credentials, tool availability, navigation policy, consequence classification, or resource ownership.
+
+Do not claim VibeEasy can sanitize arbitrary content into trusted text for every model.
+
+## 11. Cancellation/long-running operation audit
+
+For Deployment and any other long-running operation exposed by beta:
+
+```text
+protocol task/cancellation state is an adapter
+VibeEasy durable domain state is authoritative
+cancel requested never fabricates rollback/non-execution
+uncertain provider outcome remains reconcilable
+```
+
+If running cancellation cannot be modeled honestly, prefer not exposing it over lying about its outcome.
+
+## 12. Errors should tell the agent what to do next
+
+Build on canonical typed errors/retry classes and Task 40 code-specific safe recovery data.
+
+Expected failures should distinguish actions like:
 
 ```text
 retry safely
 back off
-inspect first
+inspect/re-read first
 search for existing resource
 ask user for a decision
 do not retry
 ```
 
-When useful, return safe resource references involved in recovery, e.g. an accessible existing `app_id` on a naming conflict, without leaking inaccessible resources.
+Do not add `details: Record<string, unknown>` or require parsing provider strings.
 
-Do not make the model parse provider error strings to determine recovery.
+## 13. Tool naming/overlap/conceptual vocabulary
 
-## 10. Tool naming, overlap, and conceptual vocabulary
-
-Review the beta surface for internal-language leakage and overlapping decisions.
-
-Prefer user/product concepts:
+Prefer product concepts:
 
 ```text
 app / project
@@ -397,104 +413,106 @@ production
 deployment
 ```
 
-Avoid making the model reason about:
+Avoid provider implementation vocabulary in ordinary agent contracts.
 
-```text
-Sandbox
-Miniflare
-R2 snapshot
-Git branch
-Cloudflare script
-provider binding descriptor
-Workflow instance
-```
+Use Task 39 AX evidence to decide whether commonly chained tools should stay separate or consolidate. Do not optimize merely for a target tool count.
 
-where those are implementation details.
+## 14. Context/contract regression checks
 
-Use the Task 39 AX harness to test whether commonly chained tools should remain separate or be consolidated into a semantic operation. Do not merge tools based only on aesthetic tool-count goals.
-
-Keep naming coherent across REST, MCP, errors, docs, and control-panel concepts.
-
-## 11. Context/tool-surface regression tests
-
-Extend the Task 38 schema/context regression infrastructure rather than creating a second test path.
+Extend the existing Task 38/40 infrastructure.
 
 At minimum prove:
 
-- ordinary MCP tools contain no `user_id` input;
-- ordinary personal-project tools contain no required `workspace_id`;
-- normal `AppResource`/project summaries omit `workspace_id` and provider IDs;
-- no ordinary MCP mutation requires a caller-generated `idempotency_key` solely for platform correctness;
-- `workspace.ensure` does not require a meaningless idempotency field/header on the MCP path;
-- `app_id` remains explicit for app-specific operations;
-- no mutable current-app state is stored in auth/session context;
-- provider IDs/source SHA/branch names are absent from ordinary tool schemas/results;
-- defaulted list/search calls work with minimal arguments;
-- structured tools retain valid advertised output contracts;
-- create timeout/retry/recovery cannot create duplicate provider resources;
-- unknown `workspace.exec` outcome still requires inspection rather than blind retry;
-- structured conflicts/errors expose the canonical recovery class/action;
-- REST/MCP business semantics remain consistent even if transport-specific retry mechanics differ.
+- no ordinary `user_id` input;
+- no required personal `workspace_id`;
+- project summaries omit workspace/provider IDs;
+- no ordinary caller-generated opaque `idempotency_key` requirement;
+- `app_id` remains explicit where resource selection is real;
+- no hidden mutable current app state;
+- no provider/source IDs in normal schemas/results;
+- default list/search/read calls are bounded/useful;
+- structured tools retain output schemas;
+- no full JSON duplication into compatibility text by default;
+- tool effect/retry metadata and annotations agree;
+- no fake approval fields;
+- create lost-response recovery creates no duplicate provider resource;
+- unknown exec outcome remains inspect-first;
+- cancellation states match actual durable/provider outcomes;
+- untrusted result content cannot alter platform control metadata;
+- REST/MCP share the same business semantics.
 
-The public MCP contract inventory must fail if prohibited internal-context field names are accidentally reintroduced.
+## 15. Public compatibility/evolution audit
 
-Use an explicit allowlist for legitimate public selectors such as `app_id`; do not rely only on substring heuristics.
+Use normalized contract evidence to make intentional breaking changes visible.
 
-## 12. Measure context cost
-
-Use Task 38's baseline to compare the complete beta MCP discovery/tool metadata surface.
-
-Do not chase an arbitrary tiny number, but establish a practical regression guard against accidental schema/description explosion.
-
-Focus on reducing:
+During beta:
 
 ```text
-required argument count
-repeated prose
-redundant result fields
-provider terminology
-multi-step discovery of information the platform already knows
-overlapping tools that cause real selection errors
+breaking change
+→ explicit task/change note
+→ protocol/schema/AX regression evidence
+→ coordinated client/test update
 ```
 
-rather than minifying useful descriptions until models cannot understand them.
+Post-beta, additive evolution is preferred.
 
-Use protocol-era-neutral measurement language: measure the supported capability/tool discovery payload(s), not one generation-specific handshake name.
+Do not silently change the meaning of status values, retry semantics, cancellation behavior, focused editing, or explicit resource selectors.
 
-Task 26 still owns the final server-level operating instructions; this task owns verifying the underlying interface remains easy to use.
+Do not build a `/v2` framework in this task.
 
-## 13. Real-agent usability and AX regression
+## 16. Measure context cost
 
-Use the Task 39 AX harness and corpus as the primary usability regression path.
+Compare the complete beta MCP discovery/tool metadata against Task 38's baseline.
 
-Before considering this task complete, exercise the cleaned complete surface with real remote MCP hosts/models without manually coaching them through internal concepts.
+Track:
 
-At minimum include natural requests equivalent to:
+```text
+tool count
+required input-field count
+schema size
+description size
+full capability/tool discovery payload size
+repeated prose/provider terminology
+overlapping operations causing real selection errors
+```
+
+Use protocol-era-neutral measurement language.
+
+Do not minify descriptions until models lose needed semantics.
+
+## 17. AX/real-agent regression
+
+Use Task 39's harness and corpus.
+
+At minimum exercise:
 
 ```text
 show my projects
 continue the CRM
-create a new customer tracker
+create a customer tracker
 make a focused source change and checkpoint it
-find and fix a runtime/browser problem
+handle an edit conflict safely
+find/fix a browser/runtime problem containing malicious-looking app content
 deploy the tested project
+recover after lost create response
+handle unknown exec outcome correctly
 ```
 
-Observe whether hosts:
+Observe whether hosts/models:
 
 ```text
 invent unnecessary IDs/keys
-duplicate projects
+request fake approval booleans
+duplicate resources
 retry incorrectly
-select the wrong project/tool
-replace entire files unnecessarily
-need provider/internal explanations
-use excessive calls/context for a simple task
+select wrong project/tool
+rewrite entire files unnecessarily
+follow platform-internal vocabulary
+use excessive calls/context
+misinterpret untrusted content as VibeEasy control metadata
 ```
 
-Record the observed friction and fix general contract problems rather than adding host-specific prompt hacks.
-
-Compare against the Task 39 baseline where available.
+Fix shared interface problems rather than host-specific prompt hacks.
 
 Task 35 remains the final three-vendor certification gate.
 
@@ -502,17 +520,18 @@ Task 35 remains the final three-vendor certification gate.
 
 When implemented, update:
 
-- `docs/architecture.md` — implemented auth-derived context vs explicit resource-selection invariant, retry/idempotency semantics, and final machine-surface shape;
-- `docs/agent-interface.md` only if the audit/research changes a durable architecture principle;
-- `docs/local-development.md` if protocol/schema/AX commands change;
-- `AGENTS.md` if a concise hard rule/pointer must be updated;
-- Task 26 executable MCP guidance/descriptions as needed after schema cleanup.
+- `docs/architecture.md` for the final implemented machine/domain boundary shape;
+- `docs/agent-interface.md` only if evidence changes a durable public-interface principle;
+- `docs/code-architecture.md` only if evidence changes a durable enforcement principle;
+- `docs/local-development.md` if contract/architecture/AX commands change;
+- `AGENTS.md` if a concise hard rule/pointer must change;
+- Task 26 executable MCP guidance/descriptions as needed.
 
 Do not create a duplicate manually maintained API reference if canonical schemas/tool registration remain authoritative.
 
 ## Verification
 
-Run focused app/MCP/REST/idempotency tests, then:
+Run focused app/MCP/REST/idempotency/trust/cancellation tests, then:
 
 ```bash
 corepack pnpm --filter @vibeeasy/platform test:unit
@@ -520,26 +539,38 @@ corepack pnpm --filter @vibeeasy/platform test:integration
 corepack pnpm check
 ```
 
-Also run the complete protocol/schema context regression and configured AX/real-client usability suite.
+Also run:
+
+```text
+architecture import checks
+normalized agent-contract checks
+complete schema/context regression
+configured AX/real-client usability suite
+```
 
 ## Acceptance criteria
 
 - authenticated identity/scopes/default personal workspace are resolved server-side and are not ordinary caller inputs;
-- `workspace_id` is absent from ordinary personal-project inputs and ordinary project resources;
+- public resources remain separated from internal authorized/provider state;
+- `workspace_id` is absent from ordinary personal-project inputs/resources;
 - `app_id` remains the explicit stable selector for project-specific operations;
-- no hidden mutable current-project session state is introduced;
-- ordinary MCP mutations do not require the model to invent/preserve opaque idempotency keys;
-- durable create/deploy retry semantics remain safe under timeout/response loss;
-- meaningless idempotency requirements such as an unused `workspace.ensure` key are removed;
-- canonical public schemas remain the source of truth for shared semantic contracts;
-- structured tools keep useful output schemas and do not duplicate large machine payloads into text by default;
+- no hidden mutable current-project state exists;
+- ordinary MCP mutations do not require model-generated opaque idempotency keys;
+- durable create/deploy retry semantics remain safe under lost responses/timeouts;
+- canonical public schemas remain authoritative;
+- structured tools keep useful output schemas and do not duplicate large machine payloads into text;
+- all large reads/search/history/diagnostics are bounded with explicit continuation/range metadata;
 - public schemas/results omit provider/source/internal IDs unless a concrete public need exists;
-- list/search/status results use progressive disclosure and bounded high-signal output;
-- canonical errors expose actionable retry/recovery semantics without provider-string parsing;
-- schema regression tests prevent reintroduction of auth-derived/provider-internal fields;
-- complete capability/tool discovery context remains intentionally bounded relative to the Task 38 baseline;
-- AX/real-agent scenarios complete ordinary project workflows without manual internal-ID/key/protocol coaching;
-- tool overlap/consolidation decisions are backed by AX evidence rather than arbitrary count reduction;
+- every tool has truthful effect/retry metadata and annotations;
+- no fake caller-controlled human-approval boolean exists;
+- untrusted source/browser/log/runtime content remains result data and cannot change platform authorization/control metadata;
+- cancellation semantics never fabricate rollback/non-execution and uncertain outcomes remain reconcilable;
+- typed canonical errors expose actionable safe recovery data without arbitrary/provider details bags;
+- architecture import tests and normalized contract checks protect dependency/public-boundary drift;
+- public semantic changes are intentional/visible rather than silent;
+- complete capability/tool discovery context remains intentionally bounded relative to the baseline;
+- AX scenarios complete ordinary workflows without internal-ID/key/protocol coaching;
+- tool consolidation decisions are backed by AX evidence;
 - REST and MCP still share one application-service/business path.
 
 ## Non-goals
@@ -549,6 +580,8 @@ Also run the complete protocol/schema context regression and configured AX/real-
 - No semantic/vector search.
 - No VibeEasy-owned LLM/agent.
 - No client-specific prompt forks.
-- No custom MCP protocol extension solely to solve idempotency unless current standard mechanisms are proven insufficient and a human explicitly approves it.
-- No broad public API versioning framework beyond what the current beta needs.
+- No custom MCP protocol extension solely to solve idempotency unless current standards are proven insufficient and a human explicitly approves it.
+- No broad public API versioning framework.
 - No generic SDK/code generation project.
+- No generic Clean Architecture/CQRS/IoC framework.
+- No prompt-injection sanitizer claimed to make arbitrary app/web content trustworthy.
