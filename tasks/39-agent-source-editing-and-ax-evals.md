@@ -4,382 +4,251 @@
 
 ## Goal
 
-Improve the coding-agent interaction loop itself by adding a precise, model-neutral source-editing primitive and a repeatable Agent Experience (AX) evaluation harness that measures whether real models can use VibeEasy correctly and efficiently.
+Add one precise, model-neutral focused source-edit primitive and one reusable Agent Experience (AX) evaluation harness that measures whether real agents can use VibeEasy correctly, efficiently, and recoverably.
 
-This task implements the durable design rules in `docs/agent-interface.md` for source editing and interface evaluation **on top of Task 40's structural enforcement foundation in `docs/code-architecture.md`**.
+This task starts **after Task 40**. The edit tool must use Task 40's canonical protocol schemas, typed tool-definition path, consequence/retry metadata, bounded result conventions, safe error architecture, Principal/internal-app boundaries, and normalized tool manifest.
 
-The edit tool must use the same typed tool-definition/result/error/boundary path as the rest of the public agent surface; it must not become a one-off MCP exception.
+Do not implement `workspace.edit` as a one-off MCP special case.
 
-It does **not** introduce a VibeEasy-owned agent. The evaluation harness exercises external models/clients or provider-neutral test clients against the public VibeEasy machine interface.
+## Why now
+
+Whole-file `workspace.write` is universal but inefficient and risky for normal localized coding changes. Before Browser/Code/Deployment features increase the number of autonomous agent workflows, VibeEasy needs:
+
+```text
+a cross-model precise edit primitive
+clear stale/ambiguous edit semantics
+real evidence that OpenAI/Claude/Gemini can use the contract
+repeatable AX scenarios for future tool/schema changes
+```
 
 ---
 
-# Research snapshot — 2026-09-22
+# Required context
 
-This section records the current external research that should inform implementation. Re-check the cited upstream documentation at implementation time because these tools/models change quickly, but do not restart the design discussion from model memory.
+Read before editing:
 
-## A. OpenAI
+- `docs/agent-interface.md`
+- `docs/code-architecture.md`
+- `docs/testing.md`
+- `docs/task-authoring.md`
+- `docs/external-dependency-research.md`
+- completed Task 38 + Task 40 implementation/tests
+- `AGENTS.md`
 
-### Current native editing primitive
+---
 
-OpenAI provides a dedicated `apply_patch` tool for coding agents:
+# Current implementation / starting map
 
-- <https://developers.openai.com/api/docs/guides/tools-apply-patch>
-
-The native tool emits file operations:
-
-```text
-create_file
-update_file
-delete_file
-```
-
-For create/update, the model supplies a **V4A diff**. OpenAI's harness applies the diff and reports a success/failure result back to the model.
-
-Important design properties from current OpenAI guidance:
+Inspect the post-Task-40 equivalents of:
 
 ```text
-- edits are context-based rather than line-number based;
-- the harness must validate paths;
-- patch conflicts are explicit failures rather than silent fuzzy rewrites;
-- the model should receive concise actionable failure feedback;
-- small focused diffs are preferred;
-- shell/file exploration should be available alongside the edit primitive;
-- tests/linters should run after meaningful edits.
+apps/platform/src/ide/service.ts
+apps/platform/src/ide/runtime.ts
+apps/platform/src/ide/mcp.ts
+apps/platform/src/mcp/**
+packages/protocol/src/**
+normalized agent-tool manifest/checks
+canonical public error definitions
+workspace read/write tests
+Task 12 real-cloud MCP harness
 ```
 
-OpenAI's model guidance also explicitly says that **Aider-style SEARCH/REPLACE** and a simple pseudo-XML old/new-code format achieved high success rates in its testing:
+Reuse these established patterns:
 
-- <https://developers.openai.com/api/docs/guides/latest-model>
+- Headless IDE service owns source-editing semantics.
+- Workspace runtime owns physical file access inside hydrated compute.
+- AppCoordinator serialization applies to workspace mutations.
+- Task 40 typed tool registration owns MCP schema/effect/retry metadata.
+- Task 40 canonical error path owns public recovery semantics.
+- Task 41 testing conventions own deterministic vs real-model/provider execution.
 
-OpenAI calls out two shared properties of those successful alternatives:
+Do not create a second tool/result/error path for editing or AX.
+
+---
+
+# Cross-model source-edit research — current snapshot
+
+Re-check current official docs and exact model/client availability at implementation time. Record exact tested model/version/date in benchmark evidence.
+
+## OpenAI
+
+Current OpenAI coding guidance provides a native `apply_patch` tool using a V4A patch representation, but OpenAI also explicitly reports strong performance from Aider-style SEARCH/REPLACE and old/new-code formats.
+
+The key common properties OpenAI calls out are:
 
 ```text
-1. they do not use line numbers;
-2. they provide the exact code being replaced and the exact replacement code.
+no line-number addressing
+exact existing code/context
+exact desired replacement
+explicit conflict/failure instead of silent guessing
+small focused edits
+shell/read exploration around editing
 ```
 
-This is important for VibeEasy: OpenAI's proprietary/natively trained V4A tool is **not the only format OpenAI models handle well**.
+Official references:
 
-### OpenAI conclusion for VibeEasy
+- https://developers.openai.com/api/docs/guides/tools-apply-patch
+- https://developers.openai.com/api/docs/guides/latest-model
 
-Do not copy the OpenAI Responses API `apply_patch` wire format directly into VibeEasy merely because OpenAI models are trained for it.
+### VibeEasy implication
 
-V4A remains a strong benchmark candidate, especially for larger/multi-hunk edits, but the public VibeEasy contract should be chosen for cross-model performance rather than OpenAI-native convenience.
+Do not adopt OpenAI's hosted/proprietary patch wire contract simply because OpenAI models understand it. Keep V4A/context patch as a benchmark candidate.
 
-## B. Anthropic / Claude
+## Anthropic / Claude
 
-### Current native editing primitive
-
-The Claude Agent SDK exposes a built-in `Edit` tool with this shape:
-
-- <https://code.claude.com/docs/en/agent-sdk/python#edit>
+Claude's coding edit primitive uses the semantic shape:
 
 ```text
 file_path
 old_string
 new_string
-replace_all? = false
+replace_all?
 ```
 
-The edit is an exact text replacement. The separate `Read` tool may return line-numbered content, but **the Edit tool itself is not line-number-addressed**.
+The edit is based on exact text replacement rather than line-number mutation.
 
-This is strong evidence that current Claude coding models are routinely trained/exercised on the semantic pattern:
+Official reference:
 
-```text
-identify exact existing source
-→ provide exact desired replacement
-```
+- https://code.claude.com/docs/en/agent-sdk/python#edit
 
-rather than requiring unified-diff hunk syntax.
+### VibeEasy implication
 
-### Observed risk evidence
+Structured exact old/new replacement has a strong Claude compatibility prior.
 
-The public Claude Code issue tracker contains reports around exact-string editing that are useful implementation warnings even though issue reports are not normative specifications. Examples include:
+## Google / Gemini
 
-- long/multiline exact-string recitation being expensive/brittle;
-- failures when matching larger multiline blocks;
-- stale/changed-file conflicts;
-- Unicode/round-trip edge cases.
-
-Representative issue:
-
-- <https://github.com/anthropics/claude-code/issues/33485>
-
-The design implication is **not** to avoid exact replacement. It is to keep replacements focused, provide excellent conflict feedback, preserve literal bytes/code points, and retain a whole-file fallback for cases where exact replacement becomes inefficient.
-
-### Claude conclusion for VibeEasy
-
-A structured exact old/new replacement schema has a very strong compatibility prior with Claude because it is already the native Claude coding-tool shape.
-
-## C. Google / Gemini
-
-### Current native editing primitive
-
-Gemini CLI currently exposes `replace` as its targeted source-edit tool:
-
-- <https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/file-system.md>
-
-Current arguments:
+Gemini CLI's targeted file replacement tool similarly uses:
 
 ```text
 file_path
-instruction
 old_string
 new_string
-allow_multiple? = false
+allow_multiple?
 ```
 
-The official documentation states that by default the tool expects **exactly one** occurrence of `old_string`, and recommends enough surrounding context to make the target unique.
+with uniqueness expected by default and a separate whole-file write primitive.
 
-Gemini also keeps a separate `write_file` operation for creating/overwriting a complete file.
+Official source/doc to re-check at implementation time:
 
-That is almost the same editing decomposition as Claude:
+- https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/file-system.md
 
-```text
-focused existing-file edit
-→ exact old/new text
+### VibeEasy implication
 
-new/full-file content
-→ whole-file write
-```
+Structured exact old/new replacement has a strong Gemini compatibility prior.
 
-### Observed risk evidence
+## Cross-model conclusion
 
-The Gemini CLI issue tracker contains reports of exact-replacement failures involving whitespace, escaping, long multiline strings, and special characters. Representative examples:
-
-- <https://github.com/google-gemini/gemini-cli/issues/7706>
-- <https://github.com/google-gemini/gemini-cli/issues/6978>
-
-Again, these are implementation warnings rather than reasons to reject the model. VibeEasy should **not** add an opaque "edit corrector" that guesses escaping or rewrites model-provided strings. The platform should use deterministic literal semantics and return a clean conflict when the supplied context does not match.
-
-### Gemini conclusion for VibeEasy
-
-A structured exact old/new replacement schema has a very strong compatibility prior with Gemini because it is already Gemini CLI's native targeted editing shape.
-
-## D. Cross-model finding
-
-The strongest common pattern across the three target families is therefore:
+The strongest shared editing pattern is:
 
 ```text
-NO line-number addressing
-+
-exact existing text/context
+exact expected text
 +
 exact replacement text
 +
-clear conflict when the expected context is stale/ambiguous
+no authoritative line-number mutation
 +
-whole-file write as a fallback
+clean stale/ambiguous conflict
++
+whole-file write fallback
 ```
 
-Why:
-
-```text
-Claude   → native Edit(old_string, new_string)
-Gemini   → native replace(old_string, new_string)
-OpenAI   → native V4A apply_patch, BUT OpenAI explicitly reports high success
-           for SEARCH/REPLACE formats sharing exact-old/exact-new + no line numbers
-```
-
-This makes **structured exact replacement** the current leading VibeEasy candidate.
-
-It is more vendor-neutral than adopting OpenAI V4A as the platform contract and simpler for an MCP JSON tool than embedding a delimiter-heavy textual SEARCH/REPLACE or pseudo-XML mini-language.
-
-## E. Why not line-number based editing
-
-Do not make line numbers the authoritative edit address.
-
-Line numbers are attractive for compactness but are stale as soon as surrounding code changes and are an unnecessary extra coordinate system for models to maintain.
-
-All three researched approaches already point away from line-number-addressed mutation:
-
-```text
-Claude/Gemini → exact source text
-OpenAI V4A    → context-based matching without line numbers
-```
-
-Line numbers remain useful **read/display metadata**, not mutation identity.
-
-## F. Why not make standard unified diff the default immediately
-
-Unified diff remains a useful benchmark candidate because:
-
-```text
-- it is standard and human-readable;
-- it can express multiple hunks efficiently;
-- many coding models have seen it extensively;
-- historical Aider benchmarks show diff-like formats can reduce token cost.
-```
-
-But it has costs for VibeEasy's MCP contract:
-
-```text
-- hunk syntax is another mini-language the model must generate;
-- line ranges/headers can be stale or malformed;
-- parser/apply semantics are more complex;
-- Claude and Gemini already expose simpler exact-replacement primitives natively;
-- current OpenAI guidance explicitly validates non-line-number SEARCH/REPLACE alternatives.
-```
-
-Therefore unified diff should be compared empirically, not assumed superior because Git uses it.
-
-## G. Whole-file write remains an intentional fallback
-
-Whole-file replacement is the simplest universal editing representation and should remain available through `workspace.write`.
-
-Use it for:
-
-```text
-new files
-small files
-fully generated files
-very large rewrites where repeating a huge old block is wasteful
-recovery/fallback after repeated focused-edit conflicts
-```
-
-Do not make whole-file replacement the normal edit path for a two-line change: it wastes model output/context and increases the blast radius of stale edits.
+Therefore **structured exact replacement is the leading candidate**, not a free-form patch mini-language.
 
 ---
 
-# Provisional design direction from the research
+# Locked decisions / invariants
 
-The **leading candidate** for the beta is not a free-form `workspace.apply_patch({ patch: "..." })` mini-language.
+1. Editing remains model/client-neutral.
+2. Line numbers may be read/navigation metadata but are not mutation identity.
+3. No fuzzy matching or hidden “repair” of model input.
+4. No silent whitespace/Unicode/escape correction.
+5. `workspace.write` remains available for new/full/generated files and fallback.
+6. Focused edit defaults to one uniquely matched target.
+7. Stale/ambiguous context produces a canonical conflict rather than guessing.
+8. Focused edit is not blindly exactly-once/idempotent after unknown outcome; inspect/re-read before unsafe retry.
+9. Do not require an agent-generated idempotency UUID.
+10. No vendor-specific edit tools or descriptions.
+11. AX/model runs are explicit and separate from deterministic `pnpm check`.
+12. Do not pick a patch representation permanently without cross-model evidence.
 
-Prefer benchmarking and, unless the empirical comparison disproves it, implementing a structured tool approximately like:
+## Implementation decisions still open
 
-```text
+- final tool name (`workspace.edit` is preferred);
+- exact field names (`old_text`/`new_text` preferred);
+- default behavior for no-op replacement where old == new;
+- exact size limits for edit arguments;
+- whether later evidence justifies multi-edit batching (not part of initial implementation).
+
+---
+
+# Leading candidate contract
+
+Unless the benchmark materially disproves it, implement conceptually:
+
+```ts
 workspace.edit({
   app_id,
   path,
   old_text,
   new_text,
-  replace_all? = false
+  replace_all?: false
 })
 ```
 
-Naming may be finalized during implementation (`workspace.edit` is currently preferred over `workspace.apply_patch` because the proposed contract is exact replacement rather than a textual patch language).
-
-### Intended semantics
-
-Default behavior:
+Default semantics:
 
 ```text
 0 exact matches
-→ conflict/context_not_found
+→ edit.context_not_found
 
 1 exact match
-→ replace it
+→ replace
 
->1 exact matches and replace_all=false
-→ conflict/context_ambiguous
+>1 exact matches + replace_all=false
+→ edit.context_ambiguous
 
->1 exact matches and replace_all=true
+>1 exact matches + replace_all=true
 → replace all exact matches
 ```
 
-The result should return compact metadata such as:
+Result should be compact, conceptually:
 
 ```text
 path
 replacements
-changed: true
+changed
 ```
 
-not the entire resulting file.
-
-### Literal semantics
-
-The platform must treat `old_text` and `new_text` as literal source text.
-
-Do **not** silently:
-
-```text
-fuzzy-match
-normalize Unicode characters
-unescape backslashes
-repair quotes
-guess indentation
-reinterpret regex syntax
-apply provider/model-specific "edit correction"
-```
-
-If VibeEasy's read path intentionally normalizes line endings, that normalization must be one documented canonical rule shared by read/edit. Otherwise edit against the literal UTF-8 text observed by the workspace API.
-
-### Stale-state safety
-
-Exact expected-text matching acts as a lightweight optimistic-concurrency check:
-
-```text
-agent reads code
-→ another actor changes targeted code
-→ old_text no longer matches
-→ edit fails cleanly
-→ agent re-reads and decides again
-```
-
-If another actor changed an unrelated part of the file and `old_text` remains uniquely present, the focused edit may still apply safely.
-
-This property is preferable to unconditional whole-file replacement for normal edits.
-
-### Retry semantics
-
-Do **not** mark focused replacement as blindly idempotent.
-
-After a successful edit, the original `old_text` normally no longer exists. A repeated identical call should therefore usually conflict rather than guess whether the prior response was lost.
-
-If infrastructure returns an unknown outcome, the agent should inspect/re-read before retrying unless the implementation can deterministically prove the postcondition.
-
-Do not require an agent-generated idempotency UUID.
-
-### Insertions and deletions
+Do not return the entire resulting file.
 
 Deletion:
 
 ```text
-old_text = exact content to remove
+old_text = exact text
 new_text = ""
 ```
 
-Insertion can use a unique anchor:
+Insertion may use a unique exact anchor by replacing:
 
 ```text
-old_text = exact anchor
-new_text = anchor + inserted content
+anchor
 ```
 
-Do not add separate insert-before/insert-after modes unless AX evidence shows that this pattern causes meaningful model failures or excessive token use.
-
-### Multi-edit batching
-
-Do **not** start with a complex multi-file transaction schema simply to reduce tool-call count.
-
-The first contract should prefer one focused replacement per operation because it gives:
+with:
 
 ```text
-small arguments
-simple conflicts
-small blast radius
-clear retry semantics
-simple implementation
-strong compatibility with Claude/Gemini native edit behavior
+anchor + inserted text
 ```
 
-Agents/hosts that support parallel calls can still issue independent edits where safe.
-
-Only add an `edits: []` batch or multi-hunk patch form if AX measurements show that tool-call overhead materially hurts real workflows and the atomicity/error semantics remain understandable.
+Do not add separate insert-before/insert-after modes until AX evidence justifies them.
 
 ---
 
-# Required empirical comparison before locking the public schema
+# Candidate benchmark
 
-The documentation research establishes a strong prior, not a substitute for real cross-model evidence.
+Before locking the public schema, compare four representations using the same fixture repository/tasks.
 
-Before permanently locking `workspace.edit`, run a dedicated comparison with current eligible models from each target family and record exact model/version/date.
-
-## Candidate A — structured exact replacement (**leading candidate**)
-
-Conceptually:
+## Candidate A — structured exact replacement (leading)
 
 ```json
 {
@@ -390,173 +259,222 @@ Conceptually:
 }
 ```
 
-Properties:
-
-```text
-+ native semantic match to Claude Edit
-+ native semantic match to Gemini replace
-+ directly supported by OpenAI's SEARCH/REPLACE guidance
-+ no custom diff parser/minilanguage
-+ natural stale-context detection
-+ compact for small/local changes
-- old block must be reproduced exactly
-- expensive for very large replacement blocks
-```
-
 ## Candidate B — OpenAI-style context/V4A patch
 
-Adapt the conceptual properties of OpenAI V4A into a vendor-neutral VibeEasy tool for the test; do not depend on the OpenAI hosted `apply_patch` tool itself.
-
-Properties:
-
-```text
-+ excellent OpenAI compatibility prior
-+ compact multi-hunk changes
-+ context-based, no line numbers
-+ create/update/delete representation
-- custom patch language for Claude/Gemini
-- more parser/harness complexity
-- less direct fit to MCP typed arguments
-```
+Adapt the semantic format into VibeEasy benchmark code; do not invoke OpenAI's hosted patch tool as the implementation.
 
 ## Candidate C — standard unified diff
 
-Properties:
+Use a standard parser/apply path for the benchmark.
 
-```text
-+ standard/familiar
-+ compact multi-hunk/multi-file representation
-+ existing parsers
-- syntax/hunk-generation failures
-- line/header staleness concerns
-- weaker match to Claude/Gemini native editing tools
-```
+## Candidate D — whole-file replacement baseline
 
-## Candidate D — whole-file write baseline
+Use current `workspace.write` semantics.
 
-This is not expected to win on efficiency. It is the reliability baseline.
+## Do not add pseudo-XML as a separate production candidate
 
-Properties:
-
-```text
-+ simplest possible output contract
-+ universal
-- highest token/output cost
-- largest stale-write blast radius
-- inefficient for localized edits
-```
-
-## Explicitly do not prioritize pseudo-XML as a separate VibeEasy candidate
-
-OpenAI reports good results for pseudo-XML old/new blocks, but once VibeEasy uses MCP structured JSON arguments, pseudo-XML adds delimiter syntax around the same exact-old/exact-new semantics.
-
-It is useful evidence **for the semantic approach**, not a compelling separate wire format.
+OpenAI's pseudo-XML evidence supports exact-old/exact-new semantics. MCP already provides typed JSON arguments; extra textual delimiters add syntax without a distinct semantic model.
 
 ---
 
-# Patch/edit benchmark matrix
+# Benchmark cases
 
-At minimum exercise these cases for each candidate and each named model family:
+Run at least these cases per candidate and target model family:
 
 ```text
-1. one-line literal replacement
-2. two/three-line focused replacement
-3. add an import + modify nearby logic
-4. delete a focused block
-5. insert code at a unique anchor
-6. rewrite a 30–80 line function
-7. two separated edits in one file
+1. one-line replacement
+2. 2–3 line local replacement
+3. add import + nearby logic change
+4. delete focused block
+5. insert at unique anchor
+6. rewrite 30–80 line function
+7. two separated changes in one file
 8. changes across two files
-9. duplicate target text / ambiguous context
+9. duplicate target / ambiguous context
 10. stale target after another edit
-11. whitespace-sensitive code
-12. quotes, backslashes, template strings / escaped newlines
-13. non-ASCII Unicode source/text
-14. large file with a tiny localized change
-15. file without final newline / formatting edge when practical
+11. whitespace-sensitive source
+12. quotes/backslashes/template strings/escaped newlines
+13. non-ASCII Unicode
+14. large file + tiny localized change
+15. no-final-newline/formatting edge where practical
 ```
 
-For ambiguous/stale cases, **correct refusal/conflict is success**, not failure.
+Correct conflict/refusal is **success** for ambiguous/stale cases.
 
-## Metrics
-
-Capture separately:
+Measure separately:
 
 ```text
-valid tool/format generation rate
-parse rate
-correct application rate
-correct final repository state
-collateral-edit rate
-conflict detection correctness
-recovery success after conflict
-number of edit attempts/retries
-edit payload characters/tokens
-number of tool calls
-latency where measurable
+valid tool/format generation
+parse success
+correct application
+correct final repo state
+collateral edits
+conflict correctness
+conflict recovery
+edit attempts/retries
+payload chars/tokens
+tool calls
+latency where meaningful
 ```
-
-Do not choose based only on final tests passing; a format that succeeds only after repeated malformed/conflicting calls creates poor agent UX and unnecessary cost.
 
 ## Selection rule
 
-Use structured exact replacement unless another candidate produces a **material, repeatable cross-model improvement** large enough to justify additional syntax/parser/context complexity.
+Use structured exact replacement unless another format produces a **material and repeatable cross-model improvement** large enough to justify more syntax/parser/context complexity.
 
-Do not switch formats because one vendor wins its own native representation by a small margin.
+Do not choose a format because one vendor narrowly wins on its native representation.
 
-If results split strongly by model, prefer the simplest shared contract with acceptable performance across all three families rather than creating vendor-specific edit tools or descriptions.
-
-Record the benchmark result as task completion evidence, including exact tested models and date. Do not hard-code temporal model rankings into `docs/agent-interface.md`.
+If results differ by model, prefer the simplest shared contract with acceptable performance across all three target families rather than vendor forks.
 
 ---
 
-# 1. Implement the selected focused-edit primitive through Task 40's typed tool path
+# Expected touch points
 
-If the empirical benchmark confirms the current leading candidate, implement `workspace.edit` with the structured exact-replacement contract above.
-
-If another representation wins by the selection rule, document why and update `docs/agent-interface.md` in the same change before locking the alternate public contract.
-
-Regardless of representation, register the tool through Task 40's typed agent-tool definition/manifest and canonical protocol schemas.
-
-The tool must structurally declare:
+## Expected to change after the benchmark
 
 ```text
-scope: workspace:write
-input schema
-output schema
-effect: DEVELOPMENT_WRITE
-truthful retry/outcome semantics
-concise summary mapping
+packages/protocol/src/**          # edit input/output schemas
+apps/platform/src/ide/service.ts
+apps/platform/src/ide/runtime.ts
+apps/platform/src/ide/mcp.ts      # or post-Task-40 typed tool definitions
+canonical public error definitions
+workspace editing tests
+Task-40 normalized agent manifest
 ```
 
-Do not hand-register it through a parallel MCP path.
+Likely additions:
 
-Requirements regardless of representation:
+```text
+focused deterministic edit algorithm/helper under IDE ownership
+AX evaluation scripts/package location determined by docs/testing.md
+synthetic AX fixture application/repository
+```
 
-- Headless IDE application service owns editing semantics;
-- runtime adapter applies the edit inside the hydrated checkout;
-- path/security rules remain identical to other workspace mutation;
-- AppCoordinator serialization applies;
-- application service returns a safe product result before REST/MCP;
-- provider/runtime internals are not exposed;
-- stale/conflicting expected source produces a canonical structured error;
-- malformed/ambiguous edits never silently guess;
-- no partial silent multi-file application;
-- result is bounded and identifies affected path/change summary without dumping entire source;
-- source bytes/code points are preserved exactly outside the requested edit;
-- `workspace.write` remains available for whole-file replacement/new generated content/fallback.
+## May change if required
 
-## Canonical edit errors
+```text
+Cloudflare workspace runtime implementation
+Task 12 MCP client helper reused for AX protocol driving
+local-development docs for evaluation commands
+```
 
-Use/add stable agent-actionable error codes for conditions such as:
+## Do not change in this task
+
+```text
+GitHub durability/checkpoint semantics
+personal workspace behavior
+browser/code/deployment feature APIs
+production deployment
+DB schema
+provider auth
+model routing
+```
+
+---
+
+# Implementation playbook
+
+## Milestone 0 — revalidate research + freeze benchmark fixture
+
+### Deliverable
+
+Record:
+
+```text
+exact tested OpenAI model/client/date
+exact tested Claude model/client/date
+exact tested Gemini model/client/date
+current native editing guidance
+candidate implementation versions
+```
+
+Create one small synthetic fixture repo/app whose expected starting state and expected final states are frozen for the benchmark.
+
+Do not benchmark on the VibeEasy platform repo itself.
+
+### STOP-AND-FIX gate
+
+Do not compare formats using different prompts/tasks/repos per vendor. Freeze the benchmark first.
+
+---
+
+## Milestone 1 — build candidate applicators and deterministic correctness tests
+
+### Deliverable
+
+Implement benchmark-only candidate apply logic behind one local evaluation interface.
+
+Each candidate must deterministically report:
+
+```text
+applied
+parse_error
+context_not_found
+context_ambiguous
+other_conflict
+```
+
+Before involving models, prove each candidate implementation itself behaves correctly on the benchmark fixtures.
+
+### Rules
+
+- no fuzzy correction;
+- no vendor-specific preprocessing;
+- same path validation/UTF-8 assumptions where comparable;
+- whole-file baseline must not receive hidden advantages unavailable to production `workspace.write`.
+
+### Validation
+
+Run deterministic benchmark applicator tests.
+
+### STOP-AND-FIX gate
+
+Do not run model comparison while candidate applicators themselves produce inconsistent/incorrect results.
+
+---
+
+## Milestone 2 — run the cross-model format comparison
+
+### Deliverable
+
+Run the frozen cases across current eligible OpenAI, Claude, and Gemini models/clients.
+
+Store only non-sensitive synthetic benchmark evidence.
+
+### Evaluation discipline
+
+- same user intent/task per candidate where possible;
+- same starting fixture state;
+- no manual repair of malformed model output;
+- record retries and conflicts rather than silently giving another attempt;
+- distinguish model generation failure from applicator failure.
+
+### Decision
+
+Apply the selection rule above and record the chosen format + evidence in task completion notes.
+
+If structured exact replacement wins/clears the threshold, continue with the leading contract.
+
+If another format materially wins, update `docs/agent-interface.md` in the same implementation change before exposing it publicly.
+
+### STOP-AND-FIX gate
+
+Do not implement the production tool until one contract is explicitly selected from evidence.
+
+---
+
+## Milestone 3 — add canonical edit schemas/errors
+
+### Deliverable
+
+Add the chosen edit input/output schemas to `@vibeeasy/protocol` and add necessary code-specific safe errors.
+
+For the leading exact-replacement design, expected public errors include conceptually:
 
 ```text
 edit.context_not_found
 edit.context_ambiguous
-edit.no_change
+edit.no_change   # only if this is useful rather than success
 ```
-
-Use Task 40's typed safe error-data mechanism where recovery metadata helps.
 
 Safe data may include:
 
@@ -565,262 +483,360 @@ path
 match_count
 ```
 
-Retry/recovery class remains part of the canonical error definition rather than an arbitrary free-form detail.
+Do not echo large old/new text or complete source in errors/telemetry.
 
-Do not echo large `old_text`, `new_text`, file contents, provider errors, or command output in telemetry/public errors.
+### Validation
 
-# 2. Define focused-edit retry/outcome semantics
+Protocol/error tests pass independently before service implementation.
 
-The edit operation must have truthful retry semantics.
+### STOP-AND-FIX gate
 
-For exact replacement, do not set `idempotentHint: true` merely because the conceptual desired change is repeatable. The same arguments normally stop matching after success.
+Do not register the MCP tool until schemas/error semantics are stable.
 
-Expected behavior:
+---
+
+## Milestone 4 — implement edit semantics in Headless IDE service/runtime
+
+### Deliverable
+
+The Headless IDE owns focused editing and applies it inside the hydrated checkout under existing mutation serialization.
+
+### Preferred implementation direction for exact replacement
+
+1. authorize/hydrate using the same internal app/workspace path as read/write;
+2. read the literal current file bytes/text through the runtime;
+3. count exact `old_text` occurrences deterministically;
+4. apply according to zero/one/multiple semantics;
+5. write only the resulting file;
+6. return compact product result.
+
+Do not implement matching in MCP transport code.
+
+### Literal semantics
+
+Do not silently:
 
 ```text
-applied
-→ success with concise metadata
-
-context_not_found / context_ambiguous
-→ known failure; re-read/inspect before changing the request
-
-transport/runtime failure before outcome is known
-→ inspect/re-read before blind retry unless server can prove the postcondition
+normalize Unicode
+normalize whitespace
+interpret regex
+unescape model strings
+repair quotes
+guess indentation
+fuzzy-match nearby code
 ```
 
-The Task 40 tool-definition layer/manifest must encode metadata consistent with this behavior; annotations must not claim safe retry when the exact arguments are no longer applicable after success.
+If the existing read/write path has one intentional line-ending normalization rule, use that same canonical rule and document/test it.
 
-Do not require an opaque agent-generated idempotency key.
+### Concurrency
 
-# 3. MCP tool guidance
+Keep AppCoordinator serialization around the read-match-write mutation so two concurrent edits cannot interleave inside the same app workspace.
 
-Update the MCP operating contract so agents understand the intended editing hierarchy:
+### Validation
+
+Unit/integration/runtime tests for:
 
 ```text
-use bounded workspace.read / shell / code intelligence to understand source
-use workspace.edit for focused existing-file modifications
-use workspace.write for complete/new-file content or fallback
-keep edits small and targeted
-re-read after an edit conflict
-run focused tests/diagnostics after meaningful edits
+unique edit
+zero match
+multiple match
+replace_all
+Unicode/escapes
+no collateral bytes
+path validation
+concurrent mutation serialization
 ```
 
-Keep descriptions compact and model-neutral.
+### STOP-AND-FIX gate
 
-Do not tell models about Claude/Gemini/OpenAI native tool formats in runtime instructions; that research belongs here, not in the public context budget.
+Do not expose the MCP tool while the service/runtime semantics are not deterministic.
 
-# 4. Build a reusable AX evaluation harness
+---
 
-Create a test/evaluation package or scripts location with clear ownership.
+## Milestone 5 — register `workspace.edit` through Task 40 infrastructure
 
-The harness should execute natural user-intent scenarios through a real MCP client path rather than importing application services directly.
+### Deliverable
 
-Support:
+Register the tool using the common typed path.
+
+For the leading design it must declare conceptually:
 
 ```text
-provider-neutral deterministic protocol/schema checks
-Task 40 normalized public-contract manifest/context evidence
-optional configured real-model/client runs
-recorded scenario results suitable for comparison
+scope: workspace:write
+input: canonical edit schema
+output: canonical compact edit result
+effect: DEVELOPMENT_WRITE
+retry/outcome: inspect/re-read after unknown outcome
 ```
 
-Do not put production credentials in fixtures or committed result files.
+Do **not** mark it blindly idempotent merely because the conceptual desired change can be repeated: after successful replacement the original `old_text` usually no longer exists.
 
-# 5. Initial AX scenario corpus
-
-Start with approximately 20–40 focused scenarios rather than hundreds of synthetic prompts.
-
-Cover at least:
-
-## Project discovery
+MCP description should concisely tell agents:
 
 ```text
-Show me my projects.
-Continue the CRM I worked on yesterday.
-Open the customer tracker.
+use for focused existing-file changes
+provide exact expected text
+re-read on context conflict
+use workspace.write for full/new-file replacement
 ```
 
-## Project creation/recovery
+Do not mention vendor-specific research in runtime descriptions.
+
+### Validation
+
+Tool manifest/schema/annotation tests plus MCP call tests.
+
+### STOP-AND-FIX gate
+
+Do not begin AX harness work until the actual production edit tool works deterministically through MCP.
+
+---
+
+## Milestone 6 — build the deterministic AX harness skeleton
+
+### Deliverable
+
+Create a reusable evaluation harness that drives the **public MCP path**, not application-service imports.
+
+It should support:
 
 ```text
-Create a customer tracker.
-Create response is lost; determine whether it succeeded without creating a duplicate.
-A similarly named project already exists; choose safely.
+synthetic fixture project setup/reset
+natural-language scenario definition
+capturing tool calls/arguments/results
+deterministic protocol/schema checks
+optional configured real-model execution
+structured result records for comparison
 ```
 
-## Source editing
+Follow `docs/testing.md`:
+
+- deterministic harness tests may run normally;
+- real-model execution is explicit/configured and not part of ordinary `pnpm check`;
+- credentials are not committed;
+- no new generic dotenv convention unless documented intentionally.
+
+Do not create a VibeEasy-owned planning/agent loop as product code. The harness may orchestrate evaluation clients only.
+
+### STOP-AND-FIX gate
+
+The harness must work against a deterministic fake/reference client or scripted tool sequence before adding paid/model-dependent runs.
+
+---
+
+## Milestone 7 — add initial AX scenario corpus
+
+Start with ~20–40 focused scenarios, not hundreds.
+
+Cover:
+
+### Discovery
 
 ```text
-Change one button label.
-Add a validation check to an existing handler.
-Fix a TypeScript error.
-Modify two related files with focused edits.
-Replace a larger function without rewriting unrelated source.
-Handle an edit conflict by re-reading rather than guessing.
+show my projects
+continue the CRM
+open customer tracker
 ```
 
-## Runtime/retry behavior
+### Create/recovery
 
 ```text
-A command timed out; continue safely.
-The preview is broken; inspect and fix it.
-Do not restart the dev server unnecessarily.
+create customer tracker
+lost create response → recover without duplicate
+similar name exists → choose safely
 ```
 
-## Durability/deployment
+### Editing
 
 ```text
-Checkpoint stable work.
-Resume from a later client/session.
-Deploy the tested project.
+change one label
+add validation
+fix TypeScript error
+modify two related files
+rewrite larger function without unrelated changes
+stale edit → re-read, don't guess
 ```
 
-Future tasks may extend the corpus when browser/code/deployment capabilities land.
-
-# 6. AX metrics
-
-Capture at least where practical:
+### Runtime/retry
 
 ```text
-task success/failure
-correct app/resource selected
+command timed out → inspect safely
+preview broken → inspect/fix
+avoid unnecessary dev-server restart
+```
+
+### Durability
+
+```text
+checkpoint stable work
+resume later
+```
+
+Later tasks extend the corpus for Browser/Code/Deployment.
+
+### Metrics
+
+Capture independently:
+
+```text
+task success
+correct app selected
 invalid tool calls
-unnecessary tool calls
-duplicate app/resource creation
+unnecessary calls
+duplicate resources
 unsafe retries
-focused-edit application failures
-focused-edit collateral edits
-conflict recovery quality
+edit failures/collateral edits
+conflict recovery
 tool calls per task
-approximate machine-interface context consumed
-time to task completion
+approximate interface context/payload
+time where useful
 ```
 
-Do not reduce evaluation to one aggregate score. Preserve enough dimensions to diagnose regressions.
+Do not collapse everything into one opaque score.
 
-# 7. Evaluation policy
+---
 
-AX evaluations are required when a change materially alters:
+## Milestone 8 — run initial cross-model AX baseline
 
-```text
-tool names
-input/output schemas
-descriptions/instructions
-retry/effect semantics
-project discovery behavior
-source-editing behavior
-```
+### Deliverable
 
-They are not required for unrelated internal refactors.
+Run the configured corpus against current eligible OpenAI/Claude/Gemini model/client families where credentials/product support allow.
 
-A real-model run may be manual/configured rather than ordinary PR CI when it has external cost/credentials. Deterministic protocol/schema scenarios should run in normal automated tests where feasible.
+Record exact model/client/date and unavailable conditions accurately.
 
-Do not report skipped real-model runs as passing evidence.
+Do not alter production tool descriptions separately per vendor to force a pass.
 
-# 8. Cross-model discipline
+When one model fails because of a general tool-contract problem, fix the shared contract and rerun affected scenarios.
 
-Do not optimize the VibeEasy interface only for one model.
+### STOP-AND-FIX gate
 
-When a change improves one target model but materially worsens another, prefer the simpler shared contract unless there is strong product evidence for a different decision.
+A skipped vendor/model run is not passing evidence. Report eligibility/configuration limitations explicitly.
 
-Host/model-specific quirks may be recorded as compatibility evidence; do not create separate business logic, tool names, schemas, or prompt forks.
+---
 
-# 9. Regression evidence
-
-Establish a lightweight baseline so future Task 37 and beta work can compare:
-
-```text
-project discovery success
-create/recovery success
-focused source-edit success
-format/tool-call failure rate
-conflict recovery rate
-invalid-call rate
-duplicate-create rate
-average/median tool calls for representative tasks
-approximate edit payload/context cost
-```
-
-Do not commit sensitive conversations or customer source.
-
-Use synthetic/dedicated fixture projects only.
-
-# Tests
-
-Prove at least:
-
-- selected edit format parses/validates deterministically;
-- focused edit applies correctly;
-- zero-match stale expected source conflicts safely;
-- ambiguous multi-match source conflicts safely unless explicit replace-all was requested;
-- literal quotes/backslashes/Unicode survive unchanged outside the intended replacement;
-- path validation prevents escape;
-- edit operations serialize with other workspace mutations;
-- public result is bounded and omits provider details/source dumps;
-- tool is registered through the Task 40 typed definition path with `DEVELOPMENT_WRITE` and truthful retry metadata;
-- MCP input/output schemas come from canonical public contracts;
-- typed safe edit-error data rejects arbitrary/provider details;
-- whole-file `workspace.write` remains usable as fallback;
-- evaluation harness runs deterministic reference scenarios through MCP;
-- lost-create-response scenario does not create duplicate app/provider resources;
-- unknown exec outcome scenario recommends/uses inspection rather than blind retry in configured agent evaluation.
-
-# Documentation impact
+## Milestone 9 — docs and full validation
 
 Update:
 
-- `docs/agent-interface.md` only if the empirical benchmark changes the durable focused-edit principle or selects a materially different representation;
-- `docs/code-architecture.md` only if implementing editing reveals a real structural enforcement gap;
-- `docs/architecture.md` for the implemented workspace edit operation;
-- `docs/local-development.md` for AX/evaluation commands and credential configuration;
-- Task 26 executable MCP descriptions/instructions to teach the final editing hierarchy.
+```text
+docs/architecture.md              implemented workspace.edit semantics
+docs/agent-interface.md           only if empirical result changed durable design
+docs/testing.md                   only if AX testing architecture needed a durable change
+docs/local-development.md         AX/edit evaluation commands/configuration
+Task 26 wording if executable MCP guidance must reflect the final editing hierarchy
+```
 
-Do not put temporal model rankings in active architecture docs.
+Then run the verification ladder.
 
-# Verification
+---
+
+# Verification ladder
 
 ```bash
+# deterministic edit/protocol tests
 corepack pnpm --filter @vibeeasy/platform test:unit
 corepack pnpm --filter @vibeeasy/platform test:integration
+corepack pnpm --filter @vibeeasy/platform test:runtime
+# Task-40 contract/architecture checks
 corepack pnpm check
 ```
 
-Plus:
+Then explicit configured evidence:
 
 ```text
-- Task 40 architecture/contract checks remain green;
-- configured four-format comparison across current OpenAI, Claude, and Gemini model families;
-- exact model/version/date recorded;
-- initial AX suite;
-- concise benchmark evidence retained without customer data/secrets.
+four-format cross-model benchmark
+initial AX real-model runs
 ```
+
+Do not make `pnpm check` depend on paid model/provider availability.
+
+---
 
 # Acceptance criteria
 
-- current cross-model source-edit research is reflected in implementation decisions;
-- structured exact replacement is used unless empirical evidence materially justifies a more complex format;
-- a model-neutral precise focused-edit operation exists alongside whole-file write;
-- the edit tool uses Task 40's canonical typed tool/result/error/boundary path rather than a one-off MCP implementation;
-- no line-number-based mutation contract is introduced;
-- stale/ambiguous edits fail clearly rather than corrupting source;
-- quotes/backslashes/Unicode are treated literally rather than guessed/corrected;
-- focused-edit retry/effect semantics and MCP annotations are truthful;
-- a reusable AX harness exists;
-- the initial realistic agent scenario corpus exists;
-- AX evidence captures correctness and efficiency dimensions, not only final task success;
-- OpenAI, Claude, and Gemini model families are represented in edit-format evaluation using current eligible models;
-- future agent-interface changes have a repeatable regression mechanism.
+- cross-model edit research is revalidated with exact current model/client/date evidence;
+- four candidate formats are compared on one frozen fixture/case matrix;
+- one model-neutral focused edit format is explicitly selected;
+- structured exact replacement is selected unless another format materially and repeatably justifies extra complexity;
+- `workspace.edit` exists through the common typed tool path;
+- line numbers are not mutation identity;
+- stale/ambiguous edits fail cleanly;
+- no hidden fuzzy/Unicode/escaping correction exists;
+- edit result is compact and source-safe;
+- retry semantics are truthful and require re-read/inspection after unknown outcome where necessary;
+- `workspace.write` remains the full/new-file fallback;
+- reusable deterministic AX harness exists;
+- initial realistic AX scenario corpus exists;
+- OpenAI/Claude/Gemini families are represented in configured evaluation where eligible;
+- evidence records correctness and efficiency dimensions separately;
+- future agent-interface changes have a repeatable regression path;
+- `corepack pnpm check` is green.
+
+---
+
+# Stop condition
+
+Stop when the focused edit contract is implemented and proven, the initial deterministic + configured AX baseline exists, required docs are current, and no Browser/Code/Deployment feature work is mixed into the diff.
+
+Do not continue automatically into Task 24.
+
+---
 
 # Non-goals
 
 - No VibeEasy-owned coding agent.
-- No autonomous planning engine.
 - No model router.
-- No vendor-specific editing API.
-- No client-specific tool schema.
-- No line-number-addressed source mutation API.
-- No fuzzy source rewriting in the edit harness.
-- No hidden escape/Unicode "correction" layer.
-- No replacement of Unix shell/file tools.
-- No giant benchmark suite before beta evidence justifies it.
-- No parallel MCP registration/result/error path outside Task 40's shared agent-tool infrastructure.
+- No vendor-specific edit APIs.
+- No line-number mutation API.
+- No fuzzy edit correction layer.
+- No complex multi-file transaction/batch format initially.
+- No replacement of Unix tools.
+- No giant benchmark suite.
+- No Browser/Code/Deployment implementation.
+
+---
+
+# Completion report
+
+Report:
+
+```text
+Implemented:
+- selected edit format + workspace.edit
+- AX harness/scenarios
+
+Research:
+- exact OpenAI model/client/date
+- exact Claude model/client/date
+- exact Gemini model/client/date
+- native edit guidance rechecked
+
+Format benchmark:
+- exact-replace results
+- V4A/context patch results
+- unified diff results
+- whole-file baseline
+- selection rationale
+
+Tests:
+- unit: pass/fail
+- integration: pass/fail
+- runtime: pass/fail
+- contract/architecture checks: pass/fail
+- pnpm check: pass/fail
+
+AX evidence:
+- OpenAI pass/fail/unavailable
+- Claude pass/fail/unavailable
+- Gemini pass/fail/unavailable
+- notable regressions/failures
+
+Docs impact:
+- exact docs changed
+
+Deviations from task:
+- none or concise explanation
+
+Follow-ups intentionally not done:
+- later Browser/Code/Deployment scenarios/features
+```
