@@ -1,6 +1,6 @@
 # Task 33 — Closed-Beta Human Control Panel MVP
 
-**Priority: P0 — required human ownership/oversight surface**
+**Priority:** P0
 
 ## Goal
 
@@ -20,67 +20,140 @@ perform safe lifecycle actions
 recover when something needs attention
 ```
 
-The user's chosen LLM/client remains where coding conversation happens.
+## Why now / dependency
 
-## Architecture constraint
-
-Preserve the existing two-deployable MVP architecture:
+This task runs after Task 46. Preserve the separated service boundary:
 
 ```text
-apps/platform
-apps/dispatch
+auth Worker     → Better Auth, sign-in, human session, OAuth authorization server
+platform Worker → REST/MCP control plane + project/workspace/deployment services
 ```
 
-Do not add a third control-panel Worker/application unless the existing platform Worker cannot reasonably serve the UI because of a concrete runtime/security constraint.
+The control panel must consume that boundary; it must not move Better Auth routes/session ownership back into `apps/platform` merely because the UI is served from or calls the platform service.
 
-Prefer a small UI served by `apps/platform` and backed by the same REST/application services used by MCP.
+## Required context
 
-Do not implement business rules directly in UI route handlers.
-
-## 1. Authentication/session
-
-Reuse Better Auth and the existing platform session.
-
-A signed-in human should land on the control panel without a second identity/session system.
-
-Unauthenticated users are redirected/served through the existing sign-in path.
-
-The control panel must not receive or display GitHub/Cloudflare provider credentials or IDs.
-
-## 2. Navigation
-
-Keep beta navigation minimal:
+Read:
 
 ```text
-Projects
-Settings / Account only if actually needed
+- tasks/46-separate-auth-worker.md + completion report
+- tasks/24-closed-beta-access-and-personal-workspace.md
+- tasks/25-natural-project-discovery-and-lifecycle.md
+- tasks/32-production-deployment-workflow.md
+- docs/architecture.md
+- docs/code-architecture.md
+- docs/testing.md
+- current auth/platform REST/session implementation
 ```
 
-Inside a project:
+## Current implementation / starting map
+
+Inspect the post-Task-46 tree. Likely relevant areas:
 
 ```text
-Overview
-Deployments
-Settings
+- apps/auth/**                 # human sign-in/session owner
+- apps/platform/**             # product REST APIs
+- control-panel/frontend package if already introduced
+- Task 46 REST identity/session boundary
 ```
 
-Do not add a generic Activity top-level page unless there is a real implemented data model to support it.
+Do not assume the old same-Worker `createAuth(...).api.getSession()` pattern still exists.
 
-## 3. Projects page
+## Locked decisions / invariants
 
-Required behavior:
+```text
+- Better Auth human identity/session ownership remains in the auth Worker.
+- product authorization and project/workspace/deployment semantics remain in platform services.
+- the control panel uses the Task 46 supported cross-origin/session identity mechanism for platform REST calls.
+- do not assume an auth-origin cookie is automatically valid on the platform origin.
+- no second identity/session system.
+- no provider credentials or provider/internal IDs exposed to the browser.
+- no business logic duplicated into UI handlers.
+- control panel is human oversight, not an IDE/chat surface.
+```
+
+## Scope
+
+This task includes:
+
+```text
+- authenticated human entry flow
+- Projects list/search/create/open
+- project Overview
+- live preview action
+- deployment history/status
+- safe project lifecycle/settings actions
+- human-readable errors/recovery states
+```
+
+### Expected to change
+
+```text
+- control-panel frontend/app package or UI served by the chosen deployment unit
+- platform REST adapters needed by the UI when public human endpoints are missing
+- auth redirect/session integration using Task 46's supported mechanism
+- focused UI + REST/session tests
+```
+
+### Do not change in this task
+
+```text
+- Better Auth server ownership
+- MCP auth contract
+- provider/runtime public IDs
+- browser IDE/terminal/Monaco
+- AI chat
+- team/org administration
+```
+
+# Implementation playbook
+
+## Milestone 1 — Authenticate the human through the dedicated auth Worker
+
+### Deliverable
+
+A signed-in beta user can enter the control panel without a second identity system and platform REST receives a trustworthy principal through Task 46's supported identity/session boundary.
+
+### Implementation direction
+
+```text
+1. Reuse auth Worker sign-in/session behavior.
+2. Follow Task 46's documented cross-origin redirect/session/token mechanism.
+3. Keep product authorization in platform application services.
+4. Do not expose access/session tokens to application UI state beyond the minimum secure browser mechanism required.
+5. Unauthenticated users are routed to the canonical auth sign-in path.
+```
+
+### Validate before continuing
+
+Prove:
+
+```text
+- unauthenticated UI cannot read project data
+- authenticated human reaches platform REST successfully
+- wrong/expired session is rejected safely
+- browser never receives GitHub/Cloudflare credentials
+```
+
+**Gate:** do not build project UI on an ad hoc same-origin auth shortcut.
+
+## Milestone 2 — Projects page
+
+### Deliverable
+
+Users can:
 
 ```text
 list recent projects
 search by name
 create project
 open project
-show archived state/filter if useful
+see archived state/filter where useful
 ```
 
-Use Task 25 REST/application semantics. Do not duplicate SQL/project logic in frontend loaders.
+Use Task 25 REST/application semantics. Do not duplicate SQL/project rules in frontend loaders.
 
-Each card/row should show only useful product concepts, e.g.:
+Each project row/card shows product concepts only, such as:
 
 ```text
 name
@@ -89,26 +162,22 @@ Development: Ready / Sleeping / Needs attention / Not started
 Production: Live / Not deployed / Deployment failed
 ```
 
-Do not display provider/runtime implementation details.
+## Milestone 3 — Project overview
 
-## 4. Project Overview
+### Deliverable
 
-The project overview is the main human surface.
+Show development + production state coherently.
 
-Show at minimum:
-
-### Development
+Development may include:
 
 ```text
 logical workspace state
-open/start live preview action
-last checkpoint / durability status if available
-useful needs-attention state
+Open Live Preview
+checkpoint/durability status when authoritative
+needs-attention state
 ```
 
-If exact dirty-file count cannot be derived authoritatively without waking compute or adding fragile behavior, do not fabricate it. A simpler `Checkpointed / Uncheckpointed changes detected / Unknown while sleeping` contract is acceptable if supported by real runtime state.
-
-### Production
+Production may include:
 
 ```text
 current production state
@@ -117,13 +186,51 @@ latest deployment status
 Deploy action where appropriate
 ```
 
-A failed deployment must explicitly reassure the user that the previous production version remains active when that invariant is true.
+A failed deployment must state that the previous active production remains live when that invariant is true.
 
-### Errors/status
+Translate canonical states into human language; never expose Sandbox/container/provider IDs.
 
-Translate canonical platform states into human-readable concepts.
+## Milestone 4 — Live preview
 
-Good:
+### Deliverable
+
+`Open Live Preview` opens the same signed preview path used by the agent.
+
+Do not create a dashboard-only preview environment. New-tab is sufficient for beta. Embedded preview is optional only when Task 27 origin/security behavior supports it cleanly.
+
+## Milestone 5 — Deployments
+
+### Deliverable
+
+Show bounded deployment history with:
+
+```text
+status
+timestamps/duration
+current/live indication
+safe failure summary
+production URL where relevant
+```
+
+Semantic phases may be shown only if Task 32 records them authoritatively.
+
+No raw Workflow/provider IDs or provider-log streaming unless already exposed by a safe product diagnostic surface.
+
+## Milestone 6 — Settings and lifecycle
+
+### Deliverable
+
+Provide only useful beta lifecycle actions supported by product services, for example rename/archive/reopen and safe recovery actions.
+
+Do not add provider management controls or team/org administration.
+
+## Milestone 7 — Human-safe error/recovery UX
+
+### Deliverable
+
+Canonical errors/states map to clear human messages and the smallest useful action.
+
+Example:
 
 ```text
 Development needs attention
@@ -131,155 +238,118 @@ The development server could not start.
 [Retry development]
 ```
 
-Bad:
+Never display raw internal state enums, provider payloads, secrets, or stack traces to normal users.
+
+## Milestone 8 — Final auth/session + product smoke
+
+### Deliverable
+
+Against a deployed beta-like environment, prove:
 
 ```text
-sandbox_state=FAILED
-container_id=...
+browser → auth Worker sign-in
+→ control panel
+→ authenticated platform REST
+→ list/open project
+→ open preview
+→ inspect deployment state
+→ perform one safe lifecycle action
 ```
 
-## 5. Live preview
-
-Beta requirement is a clear `Open Live Preview` action to the same preview used by the agent.
-
-Do not create a separate dashboard preview environment.
-
-Embedded preview is optional only if origin/security behavior is clean after Task 27. Opening in a new tab is sufficient for beta.
-
-Do not embed Browser Run Live View in this task.
-
-## 6. Deployments page
-
-Show bounded deployment history with meaningful information:
+# Cross-cutting implementation rules
 
 ```text
-status
-created/started/finished time
-duration
-current/live indication
-safe failure summary
-production URL where relevant
+- auth owns identity/session; platform owns product authorization
+- no same-origin cookie assumption unless Task 46 explicitly implemented one through a documented gateway/proxy
+- no provider IDs/credentials in browser state
+- UI uses application services, not duplicate business logic
+- bounded data loading
+- no generic frontend framework rewrite
 ```
 
-A detail view may show semantic phases when the deployment task records them reliably:
+# Failure / recovery cases to implement
 
 ```text
-Source
-Build
-Database migration
-Upload
-Health verification
-Activation
+- unauthenticated access
+- expired/invalid human session
+- platform REST authorization failure
+- workspace needs attention
+- failed deployment while previous production remains live
+- archived project
+- unavailable preview
 ```
 
-Do not expose raw Workflow/provider IDs.
+# Tests
 
-Do not implement raw provider log streaming unless it already exists through a safe deployment diagnostic surface.
-
-## 7. Project settings
-
-Keep settings small:
+Required focused coverage:
 
 ```text
-rename project
-archive project
+- auth redirect/session flow through Task 46 boundary
+- unauthorized project data blocked
+- project list/search/create/open
+- safe overview state rendering
+- deployment failure messaging
+- no provider/internal IDs rendered
 ```
 
-If permanent deletion/tombstoning is implemented and safe after Task 34, expose it behind a clear destructive confirmation. Otherwise do not fake a complete delete capability.
+Follow `docs/testing.md`.
 
-Do not add custom domains, secrets UI, team members, integrations, billing, or capability management in this beta task.
+# Verification ladder
 
-## 8. Account/beta settings
-
-Only implement what beta operation actually needs, such as:
-
-```text
-signed-in email/name
-sign out
-```
-
-Do not build profile management or organization administration without a requirement.
-
-## 9. Frontend implementation
-
-Choose the smallest maintainable frontend approach compatible with the current repository and platform Worker.
-
-If using React/Vite for the control panel, keep dependencies deliberate and avoid importing the entire customer starter architecture blindly. If a smaller Hono/HTML approach satisfies the UX cleanly, that is acceptable.
-
-Requirements regardless of framework:
-
-- CSP/security headers appropriate for platform pages;
-- no unsafe interpolation of customer/app names;
-- accessible basic interactions;
-- loading/error states are explicit;
-- API errors use canonical error semantics/correlation IDs;
-- frontend release/source maps can integrate with Task 16.
-
-## 10. REST/service reuse
-
-The control panel must call the same REST/application paths used by external clients.
-
-Do not let the browser invoke Cloudflare/GitHub/Sandbox provider APIs directly.
-
-If a required project overview query would otherwise cause many chatty API calls, add a focused read-model/application-service endpoint such as `GET /v1/apps/:id/overview` that composes authorized platform state. Do not create dashboard-only shadow business logic.
-
-## 11. Tests
-
-Use appropriate frontend/browser tests plus real PostgreSQL-backed API tests.
-
-Prove at least:
-
-- unauthenticated access requires sign-in;
-- Projects list/search/create uses authorized REST path;
-- inaccessible apps are not visible by URL guessing;
-- project overview displays development/production state correctly;
-- Open Preview uses Task 27's same preview URL/origin;
-- rename/archive actions reuse AppsService semantics;
-- Deploy invokes Task 32 public deployment path and shows async status;
-- failed later deployment shows previous production remains live when true;
-- canonical errors render safely with correlation reference;
-- no provider IDs/secrets appear in rendered pages/client payloads.
-
-Run at least one deployed browser smoke of the actual control panel before beta.
-
-## Documentation impact
-
-Update:
-
-- `docs/architecture.md` for the human control-plane/UI boundary and API reuse;
-- `docs/local-development.md` for control-panel dev/build workflow;
-- root/README quick start if the normal human entry point changes;
-- Task 16 later adds frontend Sentry/source-map specifics.
-
-## Verification
-
-Run frontend-specific tests/build plus:
+Run focused frontend/auth/REST tests, then:
 
 ```bash
-corepack pnpm --filter @vibeeasy/platform typecheck
-corepack pnpm --filter @vibeeasy/platform test
 corepack pnpm check
 ```
 
-Verify the deployed control panel against beta/staging with real auth, one preview, and one deployment.
+Run the deployed control-panel smoke required by Task 35 when configured.
 
-## Acceptance criteria
+# Documentation impact
 
-- beta user can sign in and find/create/open projects without understanding workspace IDs;
-- project overview exposes understandable Development and Production state;
-- human opens the same live preview the agent operates;
-- deployment history/current production are visible;
-- rename/archive/deploy actions call canonical services/APIs;
-- failed deployment UX preserves/reports previous production invariant correctly;
-- no IDE/editor/terminal/AI-chat product is introduced;
-- no provider IDs/credentials leak into the browser.
+Update active architecture/local-development docs only if the UI deployment/routing or durable human-session contract changes.
 
-## Non-goals
+# Acceptance criteria
 
-- No Monaco/VS Code/file tree.
-- No browser terminal.
+- [ ] Better Auth remains owned by the auth Worker;
+- [ ] authenticated control-panel requests reach platform REST through Task 46's supported identity/session boundary;
+- [ ] no second auth/session system exists;
+- [ ] unauthenticated users cannot access project data;
+- [ ] Projects list/search/create/open works;
+- [ ] project overview shows useful development/production state;
+- [ ] live preview uses the canonical preview path;
+- [ ] deployment history/status is bounded and provider-neutral;
+- [ ] safe lifecycle/recovery actions work;
+- [ ] provider credentials/internal IDs are not exposed;
+- [ ] focused validation is green;
+- [ ] `corepack pnpm check` is green;
+- [ ] docs impact is handled;
+- [ ] no unrelated IDE/chat/admin work is included.
+
+# Stop condition
+
+Stop when the minimum closed-beta human oversight surface works. Do not expand into a browser IDE, chat product, or admin suite.
+
+# Non-goals
+
+```text
+- No moving Better Auth back into platform.
+- No browser IDE/Monaco/terminal.
 - No VibeEasy AI chat.
-- No Browser Run Live View/session recording UI.
-- No custom domains.
-- No team/admin/billing UI.
-- No generic infrastructure/resource dashboard.
+- No generic Activity product without a real model.
+- No raw provider logs/IDs.
+- No team/org administration.
+```
+
+# Completion report
+
+Report exactly:
+
+```text
+Implemented:
+Research:
+Tests:
+Provider/cloud/AX evidence:
+Docs impact:
+Deviations from task:
+Follow-ups intentionally not done:
+```
