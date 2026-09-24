@@ -12,7 +12,7 @@ const stateLossTimeoutMs = 60_000;
 const operatorStartupTimeoutMs = 30_000;
 const pollIntervalMs = 2_000;
 
-interface ContainerInstance {
+export interface ContainerInstance {
   id: string | null;
   name: string | null;
   state: string;
@@ -240,6 +240,24 @@ export class CloudflareFixture {
       );
     }
     return replacement;
+  }
+
+  async inspectDiagnostics(sandboxName?: string): Promise<{
+    instances?: ContainerInstance[] | undefined;
+    matchedInstance?: ContainerInstance | undefined;
+    error?: string | undefined;
+  }> {
+    try {
+      const instances = await this.instances();
+      const matched = sandboxName
+        ? instances.find((candidate) => candidate.name === sandboxName)
+        : undefined;
+      return { instances, matchedInstance: matched };
+    } catch (error) {
+      return {
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
   }
 
   async cleanup(sandboxName: string | undefined): Promise<void> {

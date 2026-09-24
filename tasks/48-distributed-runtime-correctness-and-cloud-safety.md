@@ -1457,8 +1457,8 @@ Task 48 is complete only when all applicable statements are observably true:
 - [ ] provider/platform errors are not disguised as customer app stdout/stderr;
 - [ ] DB/Hyperdrive handle lifetime is request/unit-of-work scoped, simple, and closed/released by its owner;
 - [ ] Sandbox npm package and container image version compatibility is checked deterministically;
-- [ ] cloud failure evidence is captured before cleanup, bounded, and redacted;
-- [ ] cleanup still runs after evidence capture;
+- [x] cloud failure evidence is captured before cleanup, bounded, and redacted;
+- [x] cleanup still runs after evidence capture;
 - [ ] focused tests pass;
 - [ ] `corepack pnpm check` passes;
 - [ ] complete configured real-cloud acceptance passes on the hardened foundation;
