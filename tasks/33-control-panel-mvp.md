@@ -16,26 +16,41 @@ Provide the minimum human oversight surface needed to authenticate, find/open pr
 - Auth Worker remains the Better Auth human identity/session owner;
 - platform Worker/application services remain product authorization/business-logic owner;
 - no second auth/session system;
-- control panel consumes the supported Task-46 cross-origin/session identity boundary;
+- control panel consumes the final researched Task-46/99 human identity boundary; browser convenience may not weaken auth topology;
+- do not solve cross-origin auth by broadening the human session cookie to `.vibeeasy.dev` or another parent scope that includes untrusted generated preview hosts;
+- long-lived session/bearer credentials are not stored in localStorage/sessionStorage/IndexedDB merely to make API calls easier;
+- platform independently verifies product requests server-side; frontend session state is not authorization;
+- trusted Origins/CORS/cookie scope are explicit and minimal;
+- if the control panel needs a narrow same-origin BFF/handoff to preserve HttpOnly host-scoped credentials, it remains an adapter rather than a second product service and the browser cannot forge its internal assertion;
 - no provider credentials/provider IDs/internal runtime IDs are exposed to browser UI;
-- UI does not duplicate Apps/Workspace/Deployment business rules;
-- live preview uses the same canonical preview path as agents;
-- provider-neutral deployment state drives UI;
-- normal users see safe product errors/recovery actions, never stack/provider payloads;
+- UI does not duplicate Apps/Workspace/Deployment business rules or product state machines;
+- server responses/errors are consumed through canonical runtime-validated public contracts;
+- list/history/search pagination uses server cursor/keyset semantics; UI does not recreate OFFSET pagination;
+- unknown mutation responses trigger authoritative refetch/recovery, never automatic duplicate POST loops;
+- live preview uses the same canonical per-app origin/bootstrap path as agents;
+- tokenized preview bootstrap capability is fetched on demand, never persisted in browser storage/query persistence/analytics, and generated app opens isolated from the control-panel window;
+- provider-neutral deployment state + `current`/active product fields drive UI; latest timestamp is not production truth;
+- UI polling/refetch loops are bounded/cancellable and stop on navigation/logout/terminal state;
+- normal users see safe product errors/recovery actions through a closed mapping of canonical error/next_action values, never raw stack/provider payloads or arbitrary executable recovery instructions;
+- auth/user switch clears user-scoped cache/error/recovery state;
 - control panel is human oversight, not browser IDE/terminal/Monaco or AI chat;
 - no team/org administration for beta.
 ```
 
+## Frontend implementation direction
+
+If no frontend package exists when Task 99 starts, the default researched beta choice is a small React + TypeScript + Vite app on the current Cloudflare Vite/Static Assets path. Do not introduce a large SSR/full-stack framework merely for routing/auth convenience without a concrete requirement the simple SPA cannot meet.
+
 ## Executable child tasks
 
-1. [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md) — minimal shell + Auth Worker sign-in/session → platform REST identity path.
-2. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md) — recent list/search/create/open projects.
-3. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md) — development/production summary + canonical live preview action.
-4. [`102-control-panel-deployments.md`](102-control-panel-deployments.md) — bounded deployment history/status + deploy action.
-5. [`103-control-panel-lifecycle-and-recovery.md`](103-control-panel-lifecycle-and-recovery.md) — rename/archive/recovery UX + deployed beta-like smoke.
+1. [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md) — minimal production-shaped shell + secure Auth Worker human session → platform REST identity path without broad-domain cookies/JS token storage.
+2. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md) — typed/race-safe recent list/search/create/open projects with server-state authority and lost-response recovery.
+3. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md) — authoritative development/production summary + ephemeral canonical preview-open capability.
+4. [`102-control-panel-deployments.md`](102-control-panel-deployments.md) — bounded keyset history/status + non-auto-retried deploy action + cancellable polling.
+5. [`103-control-panel-lifecycle-and-recovery.md`](103-control-panel-lifecycle-and-recovery.md) — server-confirmed lifecycle + closed canonical recovery mapping + deployed beta-like smoke.
 
 ## Parent completion condition
 
-Task 33 is complete when Tasks 99–103 are complete and the deployed control-panel smoke proves the minimum human oversight loop without introducing a second business/auth implementation.
+Task 33 is complete when Tasks 99–103 are complete and the deployed control-panel smoke proves the minimum human oversight loop without introducing a second business/auth implementation, broad preview-visible auth credential, or client-side product state machine.
 
 Do not implement this parent directly.
