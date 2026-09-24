@@ -408,6 +408,8 @@ Public error envelopes across REST and MCP are validated against `PublicErrorSch
 
 Provider response bodies/causes stay internal.
 
+Internal telemetry contracts are similarly typed and schema-validated. Event names map to a canonical event catalog with strict event-specific schemas, safe string/number sanitization, and non-throwing production degradation. Telemetry rejects arbitrary object dumping and never serializes customer source, raw command output, prompts, or provider secrets.
+
 ## 14. Long-running operation state is domain-owned
 
 Deployment and any future long-running product operation own durable state independently from HTTP requests, MCP sessions, or protocol task objects.

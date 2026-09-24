@@ -1,66 +1,227 @@
 import { newId } from "@vibeeasy/protocol";
+import { z } from "zod";
 import { normalizeError } from "./errors.js";
 
-type Level = "info" | "warn" | "error";
-type Outcome = "succeeded" | "failed" | "unknown";
+export type Level = "info" | "warn" | "error";
 
-/** Only these primitive, operational values may enter platform telemetry. */
-export interface TelemetryFields {
-  operation_id?: string;
-  attempt?: number;
-  actor_id?: string;
-  workspace_id?: string;
-  app_id?: string;
-  deployment_id?: string;
-  duration_ms?: number;
-  outcome?: Outcome;
-  error_id?: string;
-  error_code?: string;
-  provider?: string;
-  provider_operation?: string;
-  provider_request_id?: string;
-  resource_type?: string;
-  resource_id?: string;
-  executable?: string;
-  exit_code?: number;
-}
+export const OutcomeSchema = z.enum(["succeeded", "failed", "unknown"]);
+export type Outcome = z.infer<typeof OutcomeSchema>;
 
-const allowed = new Set<keyof TelemetryFields>([
-  "operation_id",
-  "attempt",
-  "actor_id",
-  "workspace_id",
-  "app_id",
-  "deployment_id",
-  "duration_ms",
-  "outcome",
-  "error_id",
-  "error_code",
-  "provider",
-  "provider_operation",
-  "provider_request_id",
-  "resource_type",
-  "resource_id",
-  "executable",
-  "exit_code",
-]);
+export const TelemetryContextSchema = z
+  .object({
+    operation_id: z
+      .string()
+      .max(128)
+      .regex(/^[a-zA-Z0-9_.:-]+$/)
+      .optional(),
+    attempt: z.number().int().positive().optional(),
+    actor_id: z
+      .string()
+      .max(128)
+      .regex(/^[a-zA-Z0-9_.:-]+$/)
+      .optional(),
+    workspace_id: z
+      .string()
+      .max(128)
+      .regex(/^[a-zA-Z0-9_.:-]+$/)
+      .optional(),
+    app_id: z
+      .string()
+      .max(128)
+      .regex(/^[a-zA-Z0-9_.:-]+$/)
+      .optional(),
+    deployment_id: z
+      .string()
+      .max(128)
+      .regex(/^[a-zA-Z0-9_.:-]+$/)
+      .optional(),
+    provider: z
+      .string()
+      .max(128)
+      .regex(/^[a-zA-Z0-9_.:-]+$/)
+      .optional(),
+    provider_operation: z
+      .string()
+      .max(128)
+      .regex(/^[a-zA-Z0-9_.:-]+$/)
+      .optional(),
+    provider_request_id: z
+      .string()
+      .max(128)
+      .regex(/^[a-zA-Z0-9_.:-]+$/)
+      .optional(),
+    resource_type: z
+      .string()
+      .max(128)
+      .regex(/^[a-zA-Z0-9_.:-]+$/)
+      .optional(),
+    resource_id: z
+      .string()
+      .max(128)
+      .regex(/^[a-zA-Z0-9_.:-]+$/)
+      .optional(),
+  })
+  .strict();
 
-function safeFields(
-  fields: Record<string, unknown>,
-): Record<string, string | number> {
-  const result: Record<string, string | number> = {};
-  for (const [key, value] of Object.entries(fields)) {
-    if (!allowed.has(key as keyof TelemetryFields)) continue;
-    if (typeof value === "number" && Number.isFinite(value))
-      result[key] = value;
-    if (
-      typeof value === "string" &&
-      value.length <= 128 &&
-      /^[a-zA-Z0-9_.:-]+$/.test(value)
-    )
-      result[key] = value;
+export type TelemetryContext = z.infer<typeof TelemetryContextSchema>;
+
+/** Only these primitive, operational values may enter platform telemetry context. */
+export type TelemetryFields = TelemetryContext;
+
+export const telemetryEvents = {
+  "request.completed": z
+    .object({
+      duration_ms: z.number().nonnegative(),
+      outcome: OutcomeSchema,
+    })
+    .strict(),
+  "workspace.ensure": z
+    .object({
+      duration_ms: z.number().nonnegative(),
+      outcome: OutcomeSchema,
+      error_code: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.-]+$/)
+        .optional(),
+    })
+    .strict(),
+  "workspace.failed": z
+    .object({
+      error_code: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.-]+$/),
+    })
+    .strict(),
+  "workspace.startup_phase": z
+    .object({
+      provider_operation: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.:-]+$/),
+      duration_ms: z.number().nonnegative(),
+      resource_type: z
+        .enum(["warm", "cold"])
+        .or(
+          z
+            .string()
+            .max(128)
+            .regex(/^[a-zA-Z0-9_.-]+$/),
+        )
+        .optional(),
+    })
+    .strict(),
+  "workspace.ready": z
+    .object({
+      app_id: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.:-]+$/)
+        .optional(),
+      duration_ms: z.number().nonnegative().optional(),
+    })
+    .strict(),
+  "workspace.checkpoint": z
+    .object({
+      duration_ms: z.number().nonnegative(),
+      outcome: OutcomeSchema,
+      error_code: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.-]+$/)
+        .optional(),
+    })
+    .strict(),
+  "checkpoint.completed": z.object({}).strict(),
+  "checkpoint.failed": z
+    .object({
+      error_code: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.-]+$/),
+    })
+    .strict(),
+  "workspace.exec": z
+    .object({
+      executable: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.:/-]+$/),
+      duration_ms: z.number().nonnegative().optional(),
+      exit_code: z.number().int().optional(),
+      outcome: OutcomeSchema.optional(),
+    })
+    .strict(),
+  "github.policy_denied": z
+    .object({
+      error_code: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.-]+$/),
+    })
+    .strict(),
+  "platform.error": z
+    .object({
+      error_id: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.:-]+$/),
+      error_code: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.-]+$/),
+    })
+    .strict(),
+  "telemetry.invalid": z
+    .object({
+      invalid_event: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.-]+$/)
+        .optional(),
+      reason: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.-]+$/)
+        .optional(),
+    })
+    .strict(),
+} as const;
+
+export type TelemetryEventCatalog = typeof telemetryEvents;
+export type TelemetryEventName = keyof TelemetryEventCatalog;
+
+export type EventPayload<E extends TelemetryEventName> = z.infer<
+  TelemetryEventCatalog[E]
+>;
+
+type HasRequiredKeys<T> = {
+  [K in keyof T]-?: Record<string, never> extends Pick<T, K> ? never : K;
+}[keyof T] extends never
+  ? false
+  : true;
+
+export type EventFieldsArg<E extends TelemetryEventName> =
+  HasRequiredKeys<EventPayload<E>> extends true
+    ? [fields: EventPayload<E>]
+    : [fields?: EventPayload<E>];
+
+export type SpanEventName = {
+  [K in TelemetryEventName]: EventPayload<K> extends {
+    duration_ms: number;
+    outcome: Outcome;
   }
-  return result;
+    ? K
+    : never;
+}[TelemetryEventName];
+
+export interface TelemetryBase {
+  service: string;
+  environment: string;
+  release: string;
+  request_id?: string;
+  trace_id: string;
 }
 
 export interface TelemetrySink {
@@ -69,28 +230,88 @@ export interface TelemetrySink {
   error(value: object): void;
 }
 
+function sanitizeSafeValues(
+  obj: Record<string, unknown>,
+): Record<string, string | number> {
+  const result: Record<string, string | number> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value === undefined || value === null) continue;
+    if (typeof value === "number" && Number.isFinite(value)) {
+      result[key] = value;
+    } else if (
+      typeof value === "string" &&
+      value.length <= 128 &&
+      /^[a-zA-Z0-9_.:/-]+$/.test(value)
+    ) {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
 export class Telemetry {
   private readonly captured: WeakMap<object, string>;
+  private emittingViolation = false;
 
   constructor(
-    private readonly base: {
-      service: string;
-      environment: string;
-      release: string;
-      request_id?: string;
-      trace_id: string;
-    },
-    private readonly fields: TelemetryFields = {},
+    private readonly base: TelemetryBase,
+    private readonly context: TelemetryContext = {},
     private readonly sink: TelemetrySink = console,
     captured?: WeakMap<object, string>,
   ) {
     this.captured = captured ?? new WeakMap();
   }
 
-  child(fields: TelemetryFields): Telemetry {
+  private get isProduction(): boolean {
+    return this.base.environment === "production";
+  }
+
+  private emitViolation(reason: string, invalidEvent?: string): void {
+    if (this.emittingViolation) {
+      return;
+    }
+    this.emittingViolation = true;
+    try {
+      const sanitizedEvent =
+        typeof invalidEvent === "string" &&
+        invalidEvent.length <= 128 &&
+        /^[a-zA-Z0-9_.-]+$/.test(invalidEvent)
+          ? invalidEvent
+          : undefined;
+      const sanitizedReason =
+        typeof reason === "string" &&
+        reason.length <= 128 &&
+        /^[a-zA-Z0-9_.-]+$/.test(reason)
+          ? reason
+          : "invalid";
+      this.sink.warn({
+        level: "warn",
+        event: "telemetry.invalid",
+        ...this.base,
+        ...(sanitizedEvent ? { invalid_event: sanitizedEvent } : {}),
+        reason: sanitizedReason,
+      });
+    } catch {
+      // In production, fallback logging errors must never propagate
+    } finally {
+      this.emittingViolation = false;
+    }
+  }
+
+  child(fields: TelemetryContext): Telemetry {
+    const parseResult = TelemetryContextSchema.safeParse(fields);
+    if (!parseResult.success) {
+      if (!this.isProduction) {
+        throw new Error(
+          `Invalid telemetry context: ${parseResult.error.message}`,
+        );
+      }
+      this.emitViolation("invalid_context");
+      return this;
+    }
     return new Telemetry(
       this.base,
-      { ...this.fields, ...fields },
+      { ...this.context, ...parseResult.data },
       this.sink,
       this.captured,
     );
@@ -100,44 +321,85 @@ export class Telemetry {
   retry(requestId = newId("request")): Telemetry {
     return new Telemetry(
       { ...this.base, request_id: requestId, trace_id: crypto.randomUUID() },
-      { ...this.fields, attempt: (this.fields.attempt ?? 1) + 1 },
+      { ...this.context, attempt: (this.context.attempt ?? 1) + 1 },
       this.sink,
+      this.captured,
     );
   }
 
-  emit(level: Level, event: string, fields: TelemetryFields = {}): void {
-    if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(event))
-      throw new Error("Telemetry event must be a static dotted identifier");
-    this.sink[level === "info" ? "log" : level]({
+  emit<E extends TelemetryEventName>(
+    level: Level,
+    event: E,
+    ...args: EventFieldsArg<E>
+  ): void {
+    const rawFields = args[0] as Record<string, unknown> | undefined;
+    const schema = (telemetryEvents as Record<string, z.ZodTypeAny>)[event];
+    if (!schema) {
+      if (!this.isProduction) {
+        throw new Error(`Unknown telemetry event: ${String(event)}`);
+      }
+      this.emitViolation("unknown_event", String(event));
+      return;
+    }
+
+    const parseResult = schema.safeParse(rawFields ?? {});
+    if (!parseResult.success) {
+      if (!this.isProduction) {
+        throw new Error(
+          `Invalid telemetry payload for event '${String(event)}': ${parseResult.error.message}`,
+        );
+      }
+      this.emitViolation("invalid_payload", String(event));
+      return;
+    }
+
+    const payload = {
       level,
       event,
       ...this.base,
-      ...safeFields({ ...this.fields, ...fields }),
-    });
+      ...sanitizeSafeValues(this.context),
+      ...sanitizeSafeValues(parseResult.data as Record<string, unknown>),
+    };
+
+    try {
+      this.sink[level === "info" ? "log" : level](payload);
+    } catch (err) {
+      if (this.isProduction) {
+        return;
+      }
+      throw err;
+    }
   }
 
-  info(event: string, fields?: TelemetryFields): void {
-    this.emit("info", event, fields);
-  }
-  warn(event: string, fields?: TelemetryFields): void {
-    this.emit("warn", event, fields);
+  info<E extends TelemetryEventName>(
+    event: E,
+    ...args: EventFieldsArg<E>
+  ): void {
+    this.emit("info", event, ...args);
   }
 
-  async span<T>(event: string, action: () => Promise<T>): Promise<T> {
+  warn<E extends TelemetryEventName>(
+    event: E,
+    ...args: EventFieldsArg<E>
+  ): void {
+    this.emit("warn", event, ...args);
+  }
+
+  async span<T>(event: SpanEventName, action: () => Promise<T>): Promise<T> {
     const start = Date.now();
     try {
       const result = await action();
       this.info(event, {
         duration_ms: Date.now() - start,
         outcome: "succeeded",
-      });
+      } as EventPayload<typeof event>);
       return result;
     } catch (error) {
       this.warn(event, {
         duration_ms: Date.now() - start,
         outcome: "failed",
         error_code: normalizeError(error).code,
-      });
+      } as EventPayload<typeof event>);
       throw error;
     }
   }

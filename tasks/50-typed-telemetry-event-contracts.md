@@ -279,14 +279,14 @@ Update only if durable logging/event conventions or developer workflows change.
 
 # Acceptance criteria
 
-- [ ] telemetry event names come from one typed catalog;
-- [ ] event-specific fields are compile-time checked;
-- [ ] runtime event payloads are schema-validated/sanitized;
-- [ ] invalid production telemetry cannot break product execution;
-- [ ] invalid telemetry fallback cannot leak rejected values;
-- [ ] current critical telemetry callsites use the typed contract;
-- [ ] existing correlation/redaction tests remain green;
-- [ ] focused validation and `corepack pnpm check` are green.
+- [x] telemetry event names come from one typed catalog;
+- [x] event-specific fields are compile-time checked;
+- [x] runtime event payloads are schema-validated/sanitized;
+- [x] invalid production telemetry cannot break product execution;
+- [x] invalid telemetry fallback cannot leak rejected values;
+- [x] current critical telemetry callsites use the typed contract;
+- [x] existing correlation/redaction tests remain green;
+- [x] focused validation and `corepack pnpm check` are green.
 
 # Stop condition
 
