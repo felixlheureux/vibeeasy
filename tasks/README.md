@@ -119,14 +119,18 @@ Completed:
 
 ## P0 — Lock the agent/code architecture foundation early
 
-Before the beta machine surface becomes much larger, harden the existing interface and code boundaries without redesigning the product architecture:
+Before the beta machine surface becomes much larger, harden the existing interface, code boundaries, and debugging contracts without redesigning the product architecture:
 
 Complete next:
 
 1. [`40-architecture-enforcement-and-boundary-hardening.md`](40-architecture-enforcement-and-boundary-hardening.md) — structurally separate public resources from internal authorized state, move Principal to a neutral boundary, replace broad provider `Env` access with narrow capabilities where justified, make services the provider-leak firewall, add useful typed IDs, consequence/retry-aware tool definitions, typed safe error data, architecture import tests, bounded-result contracts, and a checked normalized public contract manifest.
-2. [`39-agent-source-editing-and-ax-evals.md`](39-agent-source-editing-and-ax-evals.md) — use the researched OpenAI/Claude/Gemini comparison to benchmark the leading structured exact-replacement editing contract, add the chosen model-neutral `workspace.edit` primitive, and build the initial Agent Experience evaluation harness/corpus for tool choice, retries, editing, context efficiency, and duplicate-resource avoidance.
+2. [`49-protocol-error-schema-hardening.md`](49-protocol-error-schema-hardening.md) — build on Task 40's landed safe-error shape with canonical Zod public-error schemas, stable machine-readable recovery actions, REST/MCP contract enforcement, and removal of raw Auth readiness dependency errors.
+3. [`50-typed-telemetry-event-contracts.md`](50-typed-telemetry-event-contracts.md) — replace free-form telemetry event/field combinations with a small typed event catalog, event-specific schemas, safe runtime sanitization, and non-throwing production emission.
+4. [`51-safe-diagnostic-error-serialization.md`](51-safe-diagnostic-error-serialization.md) — add bounded/redacted diagnostic context and exception serialization so reportable failures carry useful type/message/stack/cause metadata internally while remaining capture-once and safe by default.
+5. [`52-agent-human-diagnostic-cli.md`](52-agent-human-diagnostic-cli.md) — add a bounded `pnpm diagnose <error_id|operation_id>` workflow with deterministic local query tests and explicit Cloudflare Workers Logs integration for fast correlated debugging by agents and humans.
+6. [`39-agent-source-editing-and-ax-evals.md`](39-agent-source-editing-and-ax-evals.md) — use the researched OpenAI/Claude/Gemini comparison to benchmark the leading structured exact-replacement editing contract, add the chosen model-neutral `workspace.edit` primitive, and build the initial Agent Experience evaluation harness/corpus for tool choice, retries, editing, context efficiency, and duplicate-resource avoidance.
 
-These tasks are an **early foundation pass**, not the final audit. They must preserve the existing modular monolith/domain/provider architecture and explicitly avoid framework-heavy cleanup.
+These tasks are an **early foundation pass**, not the final audit. They must preserve the existing modular monolith/domain/provider architecture and explicitly avoid framework-heavy cleanup. Tasks 49–52 are follow-on hardening work: they must consume Task 40's final landed error/boundary contracts rather than rewriting the in-flight architecture task.
 
 ## P0 — Closed-beta product implementation
 
@@ -152,7 +156,7 @@ These remain release blockers, but intentionally happen after the major beta pro
 
 1. [`16-sentry-and-otel-export.md`](16-sentry-and-otel-export.md) — wire Sentry/OTel, source maps, release metadata, and alerts across the now-stable workspace, browser, deployment, maintenance, control-panel, and final agent-facing API flows.
 
-Do not move Task 16 earlier merely because it has a lower task number. Tasks 14–15 already established the contracts later product work must use.
+Do not move Task 16 earlier merely because it has a lower task number. Tasks 14–15 established the initial contracts; Tasks 49–52 harden those contracts and local/provider debugging before later exporter wiring.
 
 ## P0 — Final closed-beta product acceptance
 
@@ -176,7 +180,7 @@ Task 43 configuration/secrets simplification is complete; auth/platform/infra/te
 Task 47 cloud E2E/runtime hardening is complete and the full Task-12 real-cloud acceptance passes on the hardened lifecycle/auth/runtime path
 Task 48 distributed runtime correctness and cloud safety is complete and passes fail-closed preflight, coordinator lease recycling, and remote checkpoint durability verification
 Task 41 testing architecture cleanup is complete and deterministic local test boundaries are enforced
-Tasks 38, 40, and 39 early agent/code-architecture foundation are complete
+Tasks 38, 40, 49, 50, 51, 52, and 39 early agent/code/debugging foundation are complete
 Tasks 24–34 plus Tasks 36–37 are complete
 Task 16 is complete
 Task 35 passes against the configured beta environment
@@ -224,15 +228,3 @@ full public API versioning/migration framework
 prompt-injection sanitizer claimed to make arbitrary app/web content trustworthy
 generic repository-wide testing framework or shared test-utils package
 ```
-
-Vendor-specific install/connect UX may be added for distribution/onboarding when useful, but it must remain an adapter over the shared public MCP/OAuth contract rather than a second platform implementation.
-
-Do not implement a historical `dicussions/` idea merely because it exists. Promote it into a numbered task only when a current product requirement revives it.
-
-## Live status policy
-
-This queue, current CI results, and the code/tests are the live implementation-status sources. Do not duplicate phase percentages or "currently implemented" checklists into architecture docs; those become stale quickly.
-
-When a task is completed, either remove/mark it complete in this queue in the same change or make the completion state unambiguous. Do not leave finished tasks looking pending indefinitely.
-
-Historical migration notes and unresolved design explorations belong under `docs/archive/` or `dicussions/`, not here.
