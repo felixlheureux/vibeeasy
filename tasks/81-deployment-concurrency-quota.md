@@ -9,17 +9,17 @@ One outcome: bound queued/executing production deployments per configured app/us
 ```text
 - deployment durable state + Task-78 policy
 - <=2 milestones
-- one concurrency/queue failure model
-- no deployment workflow implementation beyond existing seams
+- one durable claim/concurrency failure model
+- no builder/publisher/cancellation redesign
 ```
 
 ## Goal
 
-Prevent agent loops from queueing unlimited production deployments while distinguishing idempotent retry of one intent from a new deployment request.
+Prevent agent loops and concurrent requests from queueing unlimited production deployments while distinguishing retry of one durable intent from a genuinely new deployment request.
 
 ## Why now / dependency
 
-Depends on Task 78 and lands after the durable deployment service/orchestration children exist enough to expose queued/executing state. If prerequisites are not yet present, keep this task queued until then rather than adding speculative state.
+Depends on Task 78 and lands after Tasks 91–92 establish durable deployment intent + queued/executing state. If those prerequisites are not present, keep this task queued rather than inventing speculative deployment state.
 
 ## Required context
 
@@ -28,45 +28,132 @@ Read:
 ```text
 tasks/30-closed-beta-quotas-and-guardrails.md
 tasks/78-beta-quota-policy-foundation.md
-tasks/32-production-deployment-workflow.md
-current deployment schema/service after Task-32 children
+tasks/91-production-source-transition-and-deployment-intent.md
+tasks/92-durable-deployment-workflow-orchestration.md
+tasks/TEMPLATE.md engineering-quality gate
+docs/code-architecture.md
+docs/testing.md
+current deployment schema/service/workflow after Tasks 91–92
 ```
 
 ## Locked decisions / invariants
 
 ```text
 - one executing deployment per app for beta;
-- queued count is bounded;
-- a retry of the same durable intent is not counted as a new deployment;
-- a genuinely new deployment intent at the cap is rejected with canonical semantics;
-- no complex supersession scheduler is introduced;
-- cancellation semantics remain truthful and owned by deployment workflow tasks.
+- queued deployment count is bounded by Task-78 policy;
+- the same durable deployment intent/replay is not counted twice;
+- quota is enforced from authoritative durable deployment state, not Worker memory;
+- queue/execution transitions and quota decisions use a real PostgreSQL concurrency invariant;
+- no DB transaction remains open while a Workflow/provider/build/publisher call is in flight;
+- a new intent rejected at the cap starts no Workflow/build/provider work;
+- queued rows stuck by prior crash still count until the owning orchestration/reconciliation state machine proves they are terminal/recoverable; do not silently ignore them;
+- cancellation semantics remain truthful and owned by Task 97;
+- no supersession/fair scheduler is introduced.
+```
+
+## Implementation decisions still open
+
+```text
+- exact serialization point: app row lock, advisory lock, guarded counter, or serializable transaction after inspecting Tasks 91–92 state model;
+- exact user/workspace-wide queued cap in addition to per-app execution cap, if Task-78 policy defines one;
+- exact terminal statuses excluded from active count.
 ```
 
 ## Scope
 
-Expected: deployment service/durable claim tests/error mapping. Do not change builder/publisher/cancellation behavior.
+### Expected to change
+
+```text
+deployment intent/state application-service path
+small DB constraint/index only if needed for atomicity
+canonical quota error/details
+PostgreSQL concurrency integration tests
+```
+
+### Do not change in this task
+
+```text
+Workflow step implementation
+builder/publisher
+activation
+cancellation state semantics
+scheduler/priority/fairness
+```
+
+## Engineering proof obligations
+
+Prove:
+
+```text
+- two concurrent new deployment intents for the same app cannot both enter executing state;
+- concurrent new intents at queued cap cannot all persist/launch;
+- a retry/replay of the same Task-91 durable intent returns that intent without another quota slot;
+- quota denial happens before Task-92 Workflow start/provider/build invocation;
+- transaction rollback releases the claim cleanly;
+- transition from queued→running/terminal updates active accounting without race windows;
+- current terminal/reconciling/cancel_requested states are counted according to explicit semantics rather than status-name guesswork;
+- no database lock is held across Workflow/provider network operations.
+```
 
 # Implementation playbook
 
-## Milestone 1 — durable concurrency/queue claim
+## Milestone 1 — atomic durable queue/execution guard
 
-Enforce the configured executing/queued limits around durable deployment intent creation using PostgreSQL-safe concurrency.
+### Deliverable
 
-**Gate:** concurrent intent tests cannot exceed cap.
+Deployment intent creation/start transitions cannot exceed configured per-app/user active limits under concurrent requests/workers.
 
-## Milestone 2 — retry/new-intent distinction
+### Implementation direction
 
-Prove duplicate retry returns/resumes the existing deployment while a distinct new intent at cap is rejected without starting provider/build work.
+Reuse the durable deployment row/state machine from Tasks 91–92. Choose a small PostgreSQL-native serialization point. If enforcing exactly one executing deployment per app can be represented by a partial unique index over active execution statuses, prefer a DB constraint plus service mapping over an application-only pre-check. Use an owner/app lock for count-based queued caps when needed.
+
+### Validate before continuing
+
+Barrier-synchronized Testcontainers tests prove concurrent requests cannot exceed cap; tests should fail under naive count-then-insert/state-transition logic.
+
+## Milestone 2 — retry/new-intent + no-side-effect proof
+
+### Deliverable
+
+Same-intent retries converge to existing deployment while distinct intents at cap fail canonically before orchestration begins.
+
+### Validate before continuing
+
+Fake Workflow/orchestrator asserts zero start/build/provider calls on quota denial; lost-response replay of existing intent remains successful.
+
+# Prohibited shortcuts specific to this task
+
+```text
+- process-global queue count/mutex;
+- SELECT COUNT then INSERT/UPDATE without lock/constraint/serializable protection;
+- start Workflow then reject/delete deployment because quota was exceeded;
+- hold DB transaction while starting Workflow/build/provider work;
+- count same idempotent/durable intent twice;
+- treat cancel_requested as free capacity before Task 97 proves work has stopped;
+- add FIFO/priority/supersession scheduler just to enforce a hard cap.
+```
+
+# Failure / recovery cases to implement
+
+```text
+concurrent same-app start
+concurrent distinct intents at queued cap
+same-intent lost-response retry
+transaction deadlock/serialization retry if mechanism can produce it
+queued/running transition races
+cancel_requested/reconciling counting policy
+quota denial before orchestration side effect
+```
 
 # Tests
 
 ```text
-one executing per app
-bounded queue
-same-intent retry does not consume duplicate slot
+one executing per app under true concurrency
+bounded queued intents
+same-intent replay does not consume duplicate slot
 new intent at cap rejected
-rejected intent starts no provider/build work
+rejected intent starts no Workflow/provider/build work
+terminal transition frees capacity only when state is truly terminal
 ```
 
 # Verification ladder
@@ -78,15 +165,16 @@ corepack pnpm check
 
 # Acceptance criteria
 
-- [ ] executing/queued deployments are bounded race-safely;
-- [ ] idempotent retry is distinguished from new intent;
-- [ ] rejected intent triggers no provider/build side effect;
+- [ ] executing/queued deployments are bounded by durable PostgreSQL concurrency invariants;
+- [ ] retry/replay is distinguished from new intent;
+- [ ] quota denial triggers no orchestration/provider/build side effect;
+- [ ] state transitions free capacity only when semantically terminal;
 - [ ] no scheduler/supersession framework is introduced;
 - [ ] `corepack pnpm check` is green.
 
 # Stop condition
 
-Stop when deployment queue growth is bounded; do not redesign deployment orchestration.
+Stop when deployment queue growth/concurrency is bounded; do not redesign deployment orchestration.
 
 # Non-goals
 
@@ -102,8 +190,13 @@ Report exactly:
 
 ```text
 Implemented:
+Engineering evidence:
+- durable atomic guard/constraint:
+- concurrency fixture:
+- no-side-effect denial proof:
 Research:
 Tests:
+Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
