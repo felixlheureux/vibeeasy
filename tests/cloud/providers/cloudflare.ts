@@ -325,11 +325,11 @@ export class CloudflareFixture {
         );
       }
       last = await this.observe(sandboxName, "active-placement");
-      const hasPlacement =
+      if (
         last &&
         (last.state === "running" ||
-          (last.state === "stopped" && last.location !== null));
-      if (hasPlacement) {
+          (last.state === "stopped" && last.location !== null))
+      ) {
         const witness = { ...this.placementWitness(last, sandboxName), bootId };
         console.info("CLOUD_ACTIVE_PLACEMENT", JSON.stringify(witness));
         return witness;
