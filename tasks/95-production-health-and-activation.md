@@ -1,61 +1,103 @@
-# Task 95 — Production Health Verification and Activation
+# Task 95 — Production Candidate Health and Routing Activation
 
 **Priority:** P0
 
 ## Task-size gate — must pass before implementation
 
-One outcome: verify one staged production candidate and activate it only after health succeeds, preserving the previous active deployment on pre-activation failure.
+One outcome: health-check one Task-94 deployment-specific WfP candidate and atomically make it the app's active production target only after health succeeds.
 
 ```text
-- staged candidate health + provider activation + DB active pointer
+- direct candidate dispatch health + product routing resolver + DB active pointer
 - <=3 milestones
-- one activation/unknown-outcome failure model
-- no public API/history redesign
+- one health/cutover race model
+- no public deployment history/cancellation work
 ```
 
 ## Goal
 
-Make the deployment workflow health-check the exact Task-94 staged candidate and switch production only after verified success, with uncertain activation left reconcilable rather than falsely failed/succeeded.
+Make VibeEasy route production traffic through the app's durable `active_deployment_id`, health-check the exact candidate before cutover, and preserve previous production on every pre-cutover failure without relying on a nonexistent WfP per-script activation API.
 
 ## Why now / dependency
 
-Depends on Tasks 92 and 94. Task 96 exposes final status/history; Task 97 adds cancellation semantics.
+Depends on Tasks 92 and 94. Task 96 exposes final durable status/history; Task 97 adds cancellation semantics.
 
 ## Required context
 
 Read:
 
 ```text
+tasks/TEMPLATE.md engineering-quality gate
 tasks/32-production-deployment-workflow.md
 tasks/92-durable-deployment-workflow-orchestration.md
 tasks/94-workers-for-platforms-staging-publisher.md
 docs/app-standard.md
+docs/architecture.md
+docs/testing.md
 docs/external-dependency-research.md
-current deployment active-pointer transaction logic
+apps/platform/src/deployments/service.ts
+apps/platform/src/index.ts
+packages/db/src/schema/apps.ts
+packages/db/src/schema/deployments.ts
+current dispatch namespace binding/config
 ```
 
 ## Current implementation / starting map
 
-Inspect existing DeploymentService stage/verify/activate ports and `apps.active_deployment_id` semantics. Reuse Task-45 activation behavior where current.
+Current database already has:
+
+```text
+apps.active_deployment_id
+```
+
+with a same-app foreign-key invariant. Current `DeploymentService.execute()` conceptually updates the deployment success + app active pointer transactionally after an external `publisher.activate()` call.
+
+Task 94 changes the provider model: the WfP candidate is already an immutable deployment-specific script. There is no need for a second provider activation mutation if VibeEasy's dynamic dispatch Worker chooses the active candidate from durable product state.
+
+## Current upstream research — revalidate before implementation
+
+Workers for Platforms currently supports dynamic routing with:
+
+```ts
+env.DISPATCHER.get(scriptName).fetch(request)
+```
+
+The dispatch Worker may choose the script name programmatically from hostname/path/platform state. Cloudflare documents this as the core dynamic-dispatch model.
+
+Authoritative references:
+
+```text
+https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/configuration/dynamic-dispatch/
+https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/how-workers-for-platforms-works/
+current generated dispatch binding types
+```
+
+Current WfP dispatch-script upload APIs do not document an ordinary Workers Versions/Deployments activation primitive. Therefore production cutover is a VibeEasy routing-state operation unless current provider research proves a newer supported primitive that materially improves the invariant.
 
 ## Locked decisions / invariants
 
 ```text
-- health targets exact staged candidate, not current old production;
-- canonical starter health contract is `/health` unless current app standard changed;
-- retries/backoff are bounded;
-- platform credentials are not sent into user code;
-- failed build/migration/upload/health before activation preserves previous active production;
-- after verified provider activation, deployment success + active pointer update transactionally;
-- uncertain activation outcome remains reconcilable and is not lied about.
+- exact Task-94 deployment candidate is health-checked directly by its internal candidate script identity;
+- health does not accidentally exercise the previous active deployment;
+- canonical app-standard health contract is `/health` unless current app standard differs;
+- health retries use one absolute deadline with bounded backoff;
+- platform auth/provider credentials are not passed into generated code;
+- normal production dispatch resolves app identity → durable active deployment → internal candidate script name;
+- `apps.active_deployment_id` is the activation/cutover source of truth;
+- deployment `succeeded` + active pointer update occur in one DB transaction;
+- pre-cutover build/migration/publish/health failure leaves the old active pointer unchanged;
+- if the DB activation transaction fails, old production remains authoritative;
+- response loss after DB transaction commit is reconciled by reading durable DB state, not by repeating provider publication;
+- candidate/provider script names remain internal;
+- a missing active deployment or inconsistent candidate mapping fails closed; never pick newest candidate heuristically.
 ```
 
 ## Implementation decisions still open
 
 ```text
-- exact provider-specific staged candidate addressing;
-- exact durable reconciling state if existing schema cannot represent uncertainty;
-- exact bounded health retry policy.
+- exact public production hostname/path mapping owned by current architecture;
+- exact narrow internal candidate descriptor lookup from deployment row;
+- exact bounded health attempt/backoff values from Task-78 policy/current provider behavior;
+- caching strategy for active routing only if it preserves immediate/defined cutover semantics and invalidation correctness.
 ```
 
 ## Scope
@@ -63,93 +105,208 @@ Inspect existing DeploymentService stage/verify/activate ports and `apps.active_
 ### Expected to change
 
 ```text
-health verifier/activation provider adapter
-DeploymentService/Workflow phase integration
-DB deployment/app pointer transition tests
-focused provider activation tests
+production dispatch routing path in platform Worker/domain
+candidate health verifier using dispatch namespace binding
+DeploymentService/Workflow health + activation phase
+DB transaction tests for deployment success + active pointer
+focused routing/health tests
+```
+
+### May change if required
+
+```text
+internal deployment candidate fields populated by Task 94
+small production-host routing helper/protocol type
 ```
 
 ### Do not change in this task
 
 ```text
 public deployment API/history
-cancellation request semantics
-maintenance reconciliation implementation
-source/build/publisher architecture
+cancellation semantics
+candidate upload implementation
+maintenance reconciliation scheduler
+custom domains
 ```
 
 ## External research questions
 
-Verify current WfP staged-candidate addressing, activation/version semantics, and ambiguous response behavior relevant to proving actual activation.
+Verify before coding:
+
+```text
+1. Current dispatch binding invocation behavior/errors for a named WfP user Worker.
+2. Whether candidate health can be invoked internally without exposing a public unactivated URL.
+3. Current production-route hostname/path constraints and whether dispatch Worker state lookup can use the existing control DB safely within request limits.
+4. Any Cloudflare caching semantics that could make an active-pointer cutover stale if a cache is introduced.
+```
+
+Do not add KV/cache merely to avoid a DB lookup unless consistency/invalidation is explicitly designed and proven.
+
+# Engineering proof obligations
+
+Prove:
+
+```text
+- health request targets candidate B while production still routes to active candidate A;
+- broken candidate B cannot change the active pointer;
+- active pointer and deployment succeeded status commit atomically;
+- production dispatcher selects script only from authorized durable app/deployment relationship, never caller-provided workerName;
+- response loss after activation transaction is reconciled by reading DB state and returns the same final deployment;
+- concurrent deployments cannot activate out of policy order; Task-81/Workflow state plus transaction predicate prevents an older/stale candidate from overwriting a newer authoritative activation unexpectedly;
+- missing/deleted active provider candidate returns a typed production-unavailable/reconcilable path rather than dispatching another candidate heuristically;
+- provider script identity never appears publicly.
+```
+
+## Prohibited shortcuts for this task
+
+```text
+- overwriting one mutable WfP script as "activation";
+- health-checking the normal production URL before cutover and accidentally testing old production;
+- accepting candidate script name from request/tool input;
+- selecting latest deployment by timestamp when active pointer is missing;
+- updating deployment status and app active pointer in separate commits;
+- setting active pointer before health succeeds;
+- using a random sleep to wait for candidate availability instead of bounded direct health polling;
+- caching active routing without a proven consistency/invalidation model.
+```
 
 # Implementation playbook
 
-## Milestone 1 — exact staged-candidate health
+## Milestone 1 — exact candidate health through internal dispatch
 
-Probe the staged candidate using the app-standard health contract with bounded retry/backoff and safe result mapping.
+### Deliverable
 
-**Gate:** broken candidate fails without changing active production.
+Task-94 candidate can be invoked directly by internal identity and verified through the app-standard health endpoint before cutover.
 
-## Milestone 2 — provider activation + transactional active pointer
+### Implementation direction
 
-Activate only a healthy candidate. On confirmed success, persist deployment success and `active_deployment_id` transactionally.
+Health flow:
 
-**Gate:** DB/provider success path and pre-activation failure preservation tests pass.
+```text
+load durable deployment + owned candidate identity
+→ env.DISPATCHER.get(candidateScriptName)
+→ fetch internal health request
+→ require documented app-standard status/body contract
+→ retry bounded transient startup failures under one absolute deadline
+```
 
-## Milestone 3 — uncertain activation representation
+Strip platform credentials and send only the minimum request context generated app needs.
 
-Inject provider-success/response-loss or equivalent ambiguity and leave durable state reconcilable for maintenance rather than marking false failed/cancelled/succeeded.
+### Validate before continuing
+
+Healthy candidate passes; broken candidate fails; active production pointer remains unchanged in both tests.
+
+## Milestone 2 — production dispatcher + atomic cutover
+
+### Deliverable
+
+Normal production request resolves the app's current active deployment and invokes its candidate script. Health success allows one atomic DB activation transaction.
+
+### Implementation direction
+
+Use a guarded transaction conceptually:
+
+```text
+verify deployment candidate is still eligible/healthy/current workflow intent
+→ update deployment status=succeeded + finished_at
+→ update apps.active_deployment_id=deployment.id
+→ commit atomically
+```
+
+Production routing reads that durable pointer and validates deployment belongs to the same app before dispatch.
+
+### Validate before continuing
+
+Before transaction: production=A. After successful transaction: production=B. Failed transaction: production=A.
+
+## Milestone 3 — activation race/lost-response proof
+
+### Deliverable
+
+Concurrency and response-loss tests prove cutover truth comes from durable state.
+
+### Implementation direction
+
+Inject:
+
+```text
+DB activation commits, caller/Workflow loses response
+older deployment tries to activate after newer authoritative one
+active deployment provider candidate missing
+```
+
+Retry/reconcile through database state; do not republish candidate as part of activation recovery.
 
 # Failure / recovery cases to implement
 
 ```text
-health timeout/failure
-provider activation rejection
-provider activation succeeds but response/persistence fails
-DB active-pointer update failure after confirmed provider success
+candidate health timeout/failure
+candidate missing from dispatch namespace
+health succeeds but activation transaction fails
+activation transaction commits but response is lost
+concurrent/stale deployment activation attempt
+active candidate later missing at request time
 ```
 
 # Tests
 
+Required coverage:
+
 ```text
+health exact candidate, not old production
 broken candidate preserves previous production
-healthy candidate activates
-active pointer updates only after confirmed activation
-unknown activation remains reconcilable
+atomic succeeded + active pointer
+response-loss read-after-commit reconciliation
+stale/concurrent activation guarded
+provider candidate identity private
+production dispatcher fail-closed behavior
 ```
 
 # Verification ladder
 
 ```bash
 corepack pnpm --filter @vibeeasy/platform test:integration
+corepack pnpm --filter @vibeeasy/platform test:runtime
+corepack pnpm check:architecture
 corepack pnpm check
-# configured real staged-health/activation fixture
+# configured real WfP candidate health + production-pointer cutover fixture
 ```
 
 # Documentation impact
 
-Update deployment architecture for final health/activation truthfulness semantics.
+Update deployment architecture to document the real blue/green model:
+
+```text
+immutable WfP candidate per deployment
+→ internal candidate health
+→ atomic active_deployment_id cutover
+→ dynamic dispatch resolves active candidate
+```
+
+Remove any stale docs implying a provider-side WfP version activation API.
 
 # Acceptance criteria
 
-- [ ] exact staged candidate is health-verified before activation;
-- [ ] pre-activation failure preserves previous active deployment;
-- [ ] confirmed activation updates durable success/active pointer correctly;
-- [ ] uncertain activation remains reconcilable;
-- [ ] platform credentials do not enter app health request;
-- [ ] real provider fixture passes or is reported accurately;
+- [ ] exact unactivated candidate is health-verified directly;
+- [ ] pre-cutover failure preserves previous production;
+- [ ] production dispatcher selects only the durable active deployment's candidate;
+- [ ] success + active pointer update are atomic;
+- [ ] lost-response/concurrent activation recovers from durable state without republishing;
+- [ ] provider script identity remains internal;
+- [ ] real cutover fixture passes or is reported accurately;
 - [ ] `corepack pnpm check` is green.
 
 # Stop condition
 
-Stop when verified production activation is correct; do not add public history/cancellation work.
+Stop when health-verified DB-controlled blue/green cutover is correct. Do not add public history or cancellation.
 
 # Non-goals
 
 ```text
-- No public API redesign.
+- No custom domains.
+- No provider-side version rollout abstraction.
 - No cancellation implementation.
-- No automatic database rollback.
+- No automatic DB rollback.
 ```
 
 # Completion report
@@ -158,8 +315,13 @@ Report exactly:
 
 ```text
 Implemented:
+Engineering evidence:
+- candidate health identity:
+- routing/cutover atomicity:
+- lost-response/race recovery:
 Research:
 Tests:
+Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
