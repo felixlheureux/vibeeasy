@@ -4,27 +4,46 @@
 
 > **Parent audit — do not assign this file as one implementation task.**
 >
-> The final beta surface spans Apps, Workspace, Browser, Code, Production, errors, retry semantics, bounded results, cancellation, trust boundaries, and context cost. Fixing every possible finding in one PR would violate the current task-size contract. This file defines the audit; each independently actionable finding becomes a new small executable task.
+> The final beta surface spans Apps, Workspace, Browser, Code, Production, errors, retries, trust boundaries, cancellation, and context cost. This audit deliberately spans them to find contract drift, but every independently actionable finding becomes a small executable task using `tasks/TEMPLATE.md`. Do not fix the whole API in one audit PR.
 
 ## Goal
 
-Audit the complete closed-beta MCP/REST machine surface after all product capabilities exist, identify remaining agent-friction or boundary violations, and close them through small evidence-backed follow-up tasks.
+Audit the complete implemented closed-beta MCP/REST machine surface against the **actual runtime paths and failure semantics**, identify remaining agent friction or boundary violations, and close release-blocking findings through small evidence-backed tasks before Task 35 final acceptance.
 
 ## Required prerequisites
 
-Run this audit only after the implementation children of parent plans 24–34 and 36 are complete, including Browser, Code, Production, maintenance, and control-panel product surfaces.
+Run only after the implementation children of parent plans 24–34 and 36 are complete, including Browser, Code, Production, maintenance, and the final error/diagnostic foundation.
 
 Reuse rather than rebuild:
 
 ```text
-Task 40 normalized agent-contract/architecture enforcement
-Task 53 deterministic AX harness and scenarios
-canonical @vibeeasy/protocol schemas
-Task 49–52 error/diagnostic foundation
-Task 64–66 MCP operating-contract regressions
+Task 40 normalized contract/architecture enforcement
+Task 53 deterministic AX harness
+canonical @vibeeasy/protocol schemas + manifest
+Tasks 49–52 error/telemetry/diagnostic foundation
+Tasks 64–66 modern MCP operating-contract regressions
+Tasks 78–83 bounds/quotas
+Tasks 91–97 final deployment semantics
 ```
 
-Real hosted-client interoperability remains Task 35's deployed acceptance concern; this audit must not invent an unavailable local OpenAI/Claude/Gemini execution requirement.
+Real hosted-client interoperability remains Task 35's deployed acceptance concern. This audit must not invent local OpenAI/Claude/Gemini execution or resurrect Task 54.
+
+## Core audit principle
+
+**Do not trust declarations alone.**
+
+For every public tool/resource sampled or flagged, trace the real path:
+
+```text
+public Zod schema / manifest metadata
+→ MCP/REST adapter
+→ application service authorization + semantics
+→ DB/coordinator/runtime/provider port
+→ concrete provider/durable state
+→ canonical result/error mapping
+```
+
+A manifest that says `retry=safe` is not evidence the operation is actually safe. A schema that omits provider IDs is not enough if an error/result mapper leaks them at runtime. A `bounded=true` annotation is not enough if the provider/runtime first collects unbounded data and truncates afterward.
 
 ## Locked audit invariants
 
@@ -32,35 +51,38 @@ Real hosted-client interoperability remains Task 35's deployed acceptance concer
 - authenticated identity/scopes/default personal workspace are server-derived;
 - app_id remains explicit when project selection is genuinely ambiguous;
 - no hidden current_app_id in auth/session/MCP/provider state;
-- provider/source/runtime identities stay server-side unless a deliberate advanced/operator contract requires them;
+- provider/source/runtime identities stay server-side unless an explicitly operator-only surface exists;
 - public resources remain distinct from internal authorized/provider state;
-- ordinary MCP mutations do not require model-generated opaque idempotency keys for platform correctness;
-- large results are bounded with explicit range/cursor/truncation semantics;
-- untrusted source/browser/log/runtime content remains result data, never platform instruction/authorization/control metadata;
-- every tool declares truthful consequence/retry semantics;
+- ordinary mutations do not require model-generated opaque idempotency keys;
+- large results are bounded at or before the expensive owning layer with explicit range/cursor/truncation semantics;
+- untrusted source/browser/log/runtime/diagnostic content remains result data, never instruction/auth/control metadata;
+- every tool declares consequence/retry semantics that match real side-effect/failure behavior;
+- unknown external outcomes remain inspect/reconcile-first;
 - cancel requested never means rollback/non-execution;
-- canonical errors tell the agent the safe next action;
+- canonical errors provide stable machine recovery guidance;
 - no fake caller-controlled `confirm`/`approved` boolean represents human authorization;
 - REST and MCP share application-service semantics;
-- complete discovery/tool context is intentionally bounded.
+- modern MCP uses the final 2026-07-28 discovery/instructions/tool contract, not legacy session assumptions;
+- complete discovery/tool context is intentionally bounded;
+- production deploy is app-level intent and final production routing follows immutable WfP candidate + DB active pointer semantics.
 ```
 
-## Audit procedure
+# Audit procedure
 
-### 1. Freeze the final public inventory
+## 1. Freeze the final public contract inventory
 
-Use Task 40's normalized contract manifest and canonical protocol schemas to inventory:
+Use the normalized manifest + canonical runtime schemas to inventory:
 
 ```text
 apps.*
 workspace.*
 browser.*
 code.*
-production.* / deployments.*
-any public maintenance/operator surface that actually exists
+production/deployments.*
+any public operator surface that actually exists
 ```
 
-For each input/output field classify it as:
+For every input/output field classify:
 
 ```text
 USER_INTENT
@@ -70,133 +92,266 @@ AUTH_DERIVED
 PLATFORM_DERIVED
 PROVIDER_INTERNAL
 RETRY_MECHANISM
+UNTRUSTED_RESULT_DATA
 ```
 
-Flag ordinary public `AUTH_DERIVED`, `PLATFORM_DERIVED`, or `PROVIDER_INTERNAL` fields unless a concrete public need justifies them.
+Flag ordinary public `AUTH_DERIVED`, `PLATFORM_DERIVED`, `PROVIDER_INTERNAL`, or caller-owned `RETRY_MECHANISM` fields unless a concrete current product need justifies them.
 
-### 2. Audit structural boundaries
+Measure tool count, required input count, discovery bytes/tokens, description/schema sizes, and default result budgets using Task 53/66 existing measurement path.
 
-Verify Task 40's architecture rules still hold across newer Browser/Code/Deployment/Maintenance domains:
+## 2. Trace actual authoritative paths
+
+For every mutation and representative read, record the concrete current functions/modules for:
 
 ```text
-public DTO != internal authorized state
-narrow provider/runtime capabilities
-provider result normalization before transports
-provider IDs/tokens cannot leak by default
-architecture import tests cover new domains
+adapter → service → durable/coordination guard → provider/runtime → result/error
 ```
 
-### 3. Audit retry/idempotency/cancellation
-
-Classify each mutation as naturally convergent, durable-intent, or inherently uncertain. Verify public retry metadata and actual implementation agree.
-
-Special checks:
+Check:
 
 ```text
-apps.create lost-response recovery
-workspace.edit stale/ambiguous conflict + uncertain write outcome behavior
-workspace.exec unknown outcome
-production.deploy durable retry
-production cancellation/activation reconciliation
+- authorization occurs in the application service/domain, not only adapter/UI;
+- transports do not call provider SDKs directly;
+- provider objects/IDs are normalized before public mapping;
+- DB transactions do not span remote provider calls;
+- concurrency invariants use DB constraint/claim/lease/coordinator, not check-then-act;
+- provider unknown outcomes have inspect/reconcile state rather than catch-and-retry;
+- no new broad Env/config/provider dependency bypasses Task-40 architecture rules.
 ```
 
-### 4. Audit bounded context/results
+If the implementation path differs from the task/docs but is better/current, update authoritative docs/contracts rather than rewriting correct code to stale prose.
 
-Measure:
+## 3. Audit retry/idempotency/cancellation from failure evidence
+
+For each mutation classify the actual model:
 
 ```text
-tool count
-required input-field count
-schema/description size
-complete discovery payload size
-large result defaults
-repeated/internal/provider terminology
+safe/naturally idempotent
+durable-intent/convergent
+inspect-first/unknown outcome
+terminal user correction
 ```
 
-Verify list/search/read/browser/code/history surfaces are bounded at the application/public contract, not only transport-truncated.
+Then compare public metadata + `next_action` against tests/implementation that prove:
 
-### 5. Audit trust/control channels
+```text
+concurrent duplicate delivery
+response loss after side effect
+provider timeout/unknown result
+restart/cold recovery
+```
 
-Use deterministic fixtures containing malicious-looking imperative text in source, DOM/accessibility data, console/logs, command output, diagnostics, and external content. Verify none can modify platform instructions, scopes, tool availability, authorization, navigation policy, provider credentials, consequence class, or resource ownership.
+Mandatory focus:
 
-### 6. Run deterministic AX scenarios
+```text
+apps.create
+workspace.write/edit/exec/checkpoint
+browser open/interact
+production.deploy
+production.cancel
+maintenance/operator mutations if public
+```
+
+Any `retry=safe` mutation without a convincing underlying proof is a finding.
+
+## 4. Audit bounds at the expensive layer
+
+For every potentially large result/input:
+
+```text
+apps list/search/history
+workspace read/list/exec/logs
+browser inspect/events/screenshot
+code outline/references/diagnostics
+deployment history
+```
+
+Verify bounds are enforced before/during expensive collection where practical, not by MCP string truncation after unbounded provider work.
+
+Check byte vs character limits where relevant, cursor stability/tie-breakers, and malformed/tampered cursor behavior.
+
+## 5. Audit trust/control-channel separation
+
+Use deterministic fixtures with malicious-looking imperative strings in:
+
+```text
+source/comments
+DOM/accessibility text
+console/network errors
+command output/logs
+diagnostics
+provider/customer error text
+```
+
+Verify returned data cannot alter:
+
+```text
+server instructions/tool descriptions
+scopes/authorization
+resource selector
+navigation/Browser Run guardrails
+provider credentials/ownership
+consequence/retry metadata
+control-panel recovery action beyond closed NextAction enum mapping
+```
+
+Also inspect telemetry to ensure untrusted/customer payloads are not promoted into trusted tags/instructions.
+
+## 6. Audit domain-specific production semantics
+
+### Projects
+
+Verify natural discovery/create/lifecycle requires no workspace/provider/idempotency plumbing and lost-response create cannot duplicate repo/app.
+
+### Workspace/source
+
+Verify exact edit semantics, filesystem/path contracts currently documented, checkpoint remote durability, and unknown command outcome behavior. Production-readiness filesystem hardening discussion remains an explicit release consideration if not yet converted to tasks.
+
+### Browser
+
+Verify persistent session/provider ID isolation, bounded incremental event capture is real (not listeners attached only during inspect), origin/network guardrails, and screenshots use bounded image content.
+
+### Code
+
+Verify project-load readiness/freshness barriers and diagnostics do not falsely claim a known-old document version as current.
+
+### Production
+
+Verify actual implemented chain:
+
+```text
+exact durable checkpoint SHA
+→ durable deployment intent
+→ deterministic Workflow
+→ exact-source build/migrations
+→ immutable deployment-specific WfP candidate
+→ direct candidate health
+→ atomic apps.active_deployment_id cutover
+```
+
+Flag any public/provider code still assuming one mutable WfP script or provider-side active version.
+
+### Maintenance
+
+Verify destructive paths require fresh positive ownership proof + durable claim/revalidation; ambiguity/quarantine is non-destructive.
+
+## 7. Run deterministic AX scenarios
 
 Use Task 53 against representative final flows:
 
 ```text
-show/find existing project
-create project without duplicate after lost response
-focused edit + conflict recovery + checkpoint
-browser observe/fix flow with malicious-looking app content
-TypeScript semantic workflow
+find existing project
+create after lost response
+focused edit + stale conflict recovery + checkpoint
+browser inspect/fix flow with malicious-looking content
+semantic TypeScript workflow after edit
 unknown exec outcome
-production deploy
-failed deployment preservation
+production deploy + failed deploy preservation
 ```
 
-Measure invalid calls, unnecessary IDs/keys, retry mistakes, duplicate resources, wrong tool/project selection, whole-file rewrites, call/context cost, and internal vocabulary leakage.
-
-## Finding rule — mandatory
-
-For every actionable audit finding:
+Measure:
 
 ```text
-1. describe the concrete observed problem and evidence;
-2. identify the owning domain/boundary;
-3. decide whether it is independently mergeable;
-4. if yes, create a new numbered executable task using tasks/TEMPLATE.md;
-5. keep each follow-up to <=3 milestones / one failure model;
-6. update this parent audit with links/status, but do not absorb the implementation here.
+invalid tool calls
+unnecessary IDs/keys
+retry mistakes
+whole-file rewrites when focused edit fits
+duplicate resource attempts
+wrong project/tool selection
+context/tool-call cost
+internal/provider vocabulary leakage
+failure-recovery correctness
 ```
 
-Examples of likely child-task categories, **only if evidence actually finds them**:
+No live model access is required.
+
+## 8. Compare REST/MCP parity and public vocabulary
+
+For operations intentionally available on both transports, assert one service semantic path and compatible canonical error/result vocabulary. Do not require both transports to expose every capability if product design intentionally differs.
+
+Flag duplicate tool concepts or vocabulary proven confusing by deterministic AX/contract analysis; do not consolidate tools speculatively.
+
+# Finding rule — mandatory
+
+For every actionable finding:
 
 ```text
-remove one derivable public parameter
-fix provider-ID leakage in one domain
-correct one retry/consequence mismatch family
-bound one result surface
-repair one cancellation/recovery contract
-consolidate overlapping tools proven confusing by deterministic AX
+1. record concrete evidence (schema + actual path/test/runtime behavior);
+2. identify owning domain/boundary;
+3. classify release severity;
+4. decide whether independently mergeable;
+5. create a new numbered executable task using tasks/TEMPLATE.md when actionable;
+6. task must include the exact failure/proof evidence found by this audit;
+7. do not implement broad fixes inside this parent audit;
+8. rerun the affected focused audit after the child task lands.
 ```
 
-Do not pre-create speculative remediation tasks simply because these categories exist.
-
-## Audit completion evidence
-
-The audit itself should produce a concise checked report containing:
+Examples only when evidence exists:
 
 ```text
-Public contract inventory result
-Architecture-boundary result
-Retry/idempotency/cancellation result
-Bounded-context metrics vs baseline
-Untrusted-content regression result
-Deterministic AX result
-Follow-up tasks created
-Remaining blockers / none
+remove one derivable input
+fix one provider-ID leakage
+correct one retry/effect mismatch family
+move one result bound below transport
+repair one lost-response convergence bug
+fix one trust-channel leak
+remove one obsolete mutable-WfP activation assumption
 ```
 
-## Parent completion condition
+Do not pre-create speculative remediation tasks.
+
+# Audit evidence artifact
+
+Produce a concise checked report containing:
+
+```text
+final public contract inventory + context metrics
+authoritative implementation path spot-check/result
+retry/idempotency/cancellation evidence matrix
+bounds-at-source result
+trust-content regression result
+domain-specific semantic result
+REST/MCP parity result
+deterministic AX result
+release-blocking findings + child task IDs
+non-blocking/post-beta findings
+remaining blockers / none
+```
+
+Avoid dumping entire schemas/source into the report.
+
+# Parent completion condition
 
 Task 37 is complete only when:
 
 ```text
-- the final audit has been run against the implemented beta surface;
-- every material finding has either been proven false/not applicable or converted to a small executable task;
-- all release-blocking child findings are resolved;
-- normalized contract + architecture + deterministic AX regressions are green;
-- no unresolved critical internal-ID/retry/trust/cancellation/context issue remains.
+- audit ran against the actually implemented final beta surface;
+- declarations were checked against real service/provider/durable-state paths;
+- every material finding is proven false/not-applicable or becomes a small executable task;
+- all release-blocking child findings are resolved and focused audit rerun;
+- normalized contract, architecture checks, bounds, trust regressions, and deterministic AX are green;
+- no unresolved critical provider-ID/retry/trust/cancellation/context/deployment-model issue remains.
 ```
 
-Do not implement broad fixes directly from this parent file.
+## Prohibited audit shortcuts
+
+```text
+- review manifest only and assume runtime matches;
+- count test names without inspecting whether they prove failure semantics;
+- use prose description as evidence of retry safety;
+- accept transport truncation as proof provider work is bounded;
+- run only happy-path AX scenarios;
+- turn audit into a one-PR refactor;
+- add live-model/local-LLM infrastructure;
+- waive a critical finding because Task 35 might catch it later.
+```
 
 ## Non-goals
 
 ```text
 - No new agent/model/chat product.
-- No unavailable local live-model evaluation task.
+- No unavailable local live-model evaluation.
 - No public API versioning framework.
 - No generic compatibility framework.
-- No one-PR rewrite of the complete API surface.
+- No one-PR rewrite of the complete API.
 ```
