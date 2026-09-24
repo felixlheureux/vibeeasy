@@ -28,7 +28,7 @@ Each file is self-contained with:
 | [M08](file:///Users/felix/Workspace/vibeeasy/platform/tasks/48-milestones/M08-dependency-fingerprint-cache.md) | Prepared Workspace Schema & Dependency Fingerprinting | **Completed** | `apps/platform/src/sandbox/workspace.ts` |
 | [M09](file:///Users/felix/Workspace/vibeeasy/platform/tasks/48-milestones/M09-devserver-readiness-and-keepalive.md) | Dev-Server HTTP Readiness & KeepAlive Removal | **Completed** | `apps/platform/src/sandbox/processes.ts`, `ide-runtime.ts` |
 | [M10](file:///Users/felix/Workspace/vibeeasy/platform/tasks/48-milestones/M10-fault-matrix-testing.md) | App Provisioning Fault Matrix Testing | **Completed** | `apps/platform/tests/apps.integration.test.ts` |
-| [M11](file:///Users/felix/Workspace/vibeeasy/platform/tasks/48-milestones/M11-request-scoped-db-client.md) | Request-Scoped PostgreSQL Client Lifecycle | **Pending** | `packages/db/src/client.ts` |
+| [M11](file:///Users/felix/Workspace/vibeeasy/platform/tasks/48-milestones/M11-request-scoped-db-client.md) | Request-Scoped PostgreSQL Client Lifecycle | **Completed** | `packages/db/src/client.ts` |
 | [M12](file:///Users/felix/Workspace/vibeeasy/platform/tasks/48-milestones/M12-sandbox-version-parity.md) | Sandbox Runtime Compatibility & Version Parity Check | **Pending** | `scripts/check-sandbox-version.mjs` |
 | [M13](file:///Users/felix/Workspace/vibeeasy/platform/tasks/48-milestones/M13-fixture-failure-diagnostics.md) | Fixture Failure Diagnostics & Secret Filtering | **Pending** | `tests/cloud/fixtures.ts` |
 | [M14](file:///Users/felix/Workspace/vibeeasy/platform/tasks/48-milestones/M14-cloud-acceptance-suite.md) | Real-Cloud Acceptance Suite Execution | **Pending** | `tests/cloud/` |

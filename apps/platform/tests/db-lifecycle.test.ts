@@ -53,7 +53,9 @@ describe("Database client request lifecycle and ownership invariants (platform)"
   });
 
   const dummyEnv = {
-    HYPERDRIVE: { connectionString: "postgres://fake:fake@127.0.0.1:5432/fake" },
+    HYPERDRIVE: {
+      connectionString: "postgres://fake:fake@127.0.0.1:5432/fake",
+    },
     BETTER_AUTH_URL: "http://localhost:8788",
     BETTER_AUTH_SECRET: "test-secret-thirty-two-characters-long",
     MCP_RESOURCE_URL: "http://localhost:8787/mcp",

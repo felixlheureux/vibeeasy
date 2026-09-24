@@ -69,7 +69,9 @@ export class RequestScopedClient extends Client {
   override query(...args: any[]): any {
     const last = args[args.length - 1];
     const callback =
-      typeof last === "function" ? (last as (err?: unknown) => void) : undefined;
+      typeof last === "function"
+        ? (last as (err?: unknown) => void)
+        : undefined;
     const run = async () => {
       try {
         await this.#ensureConnected();

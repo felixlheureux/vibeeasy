@@ -5,9 +5,9 @@ export type {
   HyperdriveBinding,
 } from "./client.js";
 export {
-  RequestScopedClient,
   createDatabaseClient,
   createDb,
+  RequestScopedClient,
   resolveConnectionString,
 } from "./client.js";
 export * as schema from "./schema/index.js";
