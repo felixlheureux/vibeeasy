@@ -4,40 +4,77 @@
 
 > **Parent plan — do not assign directly.**
 >
-> The original Task 34 combined resource inventory/ownership, scheduled ephemeral cleanup, development-snapshot retention, persistent purge, provider orphan handling, deployment activation/cancellation reconciliation, observability, and real destructive provider fixtures. These have different failure models and are separate executable tasks.
+> Maintenance spans ownership proof, scheduled ephemeral cleanup, snapshot retention, conditional persistent purge, provider inventory quarantine, and deployment outcome reconciliation. These have distinct destructive/failure models and remain separate executable tasks.
 
 ## Goal
 
-Keep VibeEasy-owned provider state converged with durable product state and prevent abandoned closed-beta resources from accumulating, while never deleting a provider resource without proven ownership.
+Keep VibeEasy-owned provider state conservatively converged with durable product state and prevent abandoned closed-beta resources from accumulating, while making **ambiguity non-destructive** and never deleting/adopting a resource from name/age/one provider observation alone.
+
+## Final maintenance safety model
+
+```text
+local durable candidate query
+→ durable maintenance claim/lease
+→ fresh lifecycle eligibility check
+→ Task-104 positive ownership proof by exact identity + controlled boundary
+→ provider call outside DB transaction
+→ exact response-loss reconciliation
+→ guarded local terminal/update state
+```
+
+For provider inventory discrepancies:
+
+```text
+bounded provider enumeration
+→ quarantine first_seen/last_seen evidence
+→ Task-104 ownership classification
+→ no automatic adoption/deletion
+```
+
+For deployment unknown outcomes:
+
+```text
+DB active pointer = production cutover truth
+exact WfP candidate = provider candidate-resource truth
+Workflow = orchestration evidence
+insufficient evidence = remain reconciling
+```
 
 ## Locked product invariants
 
 ```text
-- never delete a provider resource unless VibeEasy ownership is proven;
-- name prefix alone is never sufficient proof;
-- cleanup of known-owned resources is distinct from reconciliation of discrepancies;
-- scheduled maintenance runs in small bounded idempotent batches;
+- only positive known-owned proof authorizes destructive provider action;
+- name prefix, tag, age, repeated observation, or latest-provider-resource heuristics are never sufficient alone;
+- cleanup of known-owned resources is distinct from quarantine/reconciliation of discrepancies;
+- scheduled maintenance runs in small bounded overlap-safe batches with durable claims;
+- every destructive candidate is revalidated immediately before provider call because lifecycle state may change after selection;
 - provider calls happen outside DB transactions;
-- ephemeral compute may disappear without deleting logical app/source/checkpoint state;
-- development DB snapshots protect the only known-good ready state and surface missing/corrupt referenced data;
-- archive alone does not synchronously purge persistent resources;
-- persistent purge requires explicit tombstone/grace/ownership policy;
-- unknown provider resources are quarantined before any destructive action;
-- cancel requested/unknown activation is reconciled from observed provider truth, never request intent;
-- no generic Kubernetes/cloud-controller framework is introduced.
+- provider success + local persistence failure retries the same exact identity and converges;
+- provider timeout/response loss is inspected/reconciled; never switch to a similarly named resource;
+- Browser cleanup uses exact session ID; Sandbox cleanup uses exact logical Sandbox ownership, not physical instance telemetry;
+- ephemeral development compute may be destroyed without deleting durable app/source/checkpoint/DB-snapshot state and without silent auto-checkpoint;
+- R2 snapshot cleanup protects the current/only-known-good pointer and uses strong consistency rather than arbitrary sleeps;
+- ready snapshot missing/corrupt is an integrity incident, not permission to silently reset user data;
+- archive is logical and never triggers persistent purge;
+- Task 107 executes only if explicit permanent-delete/tombstone semantics exist; purge preserves ownership records until all external resources reconcile;
+- provider-only unknown resources are quarantined; repeated observation does not create ownership;
+- local-known persistent resource missing at provider is surfaced, never silently recreated empty;
+- deployment reconciliation follows the final immutable-candidate + DB-pointer truth model; it does not ask WfP for a nonexistent active version;
+- cancel_requested never means rollback/non-execution;
+- no generic Kubernetes/cloud-controller/reconciler framework is introduced.
 ```
 
 ## Executable child tasks
 
-1. [`104-maintenance-resource-ownership-foundation.md`](104-maintenance-resource-ownership-foundation.md) — explicit resource inventory/ownership proof and bounded maintenance candidate seams.
-2. [`105-ephemeral-resource-cleanup-workflow.md`](105-ephemeral-resource-cleanup-workflow.md) — scheduled Browser/build/dev-compute cleanup.
-3. [`106-development-snapshot-retention-cleanup.md`](106-development-snapshot-retention-cleanup.md) — dev snapshot retention, temp/orphan cleanup, integrity handling.
-4. [`107-persistent-resource-purge.md`](107-persistent-resource-purge.md) — tombstone/grace based known-owned persistent purge.
-5. [`108-provider-orphan-quarantine-and-reconciliation.md`](108-provider-orphan-quarantine-and-reconciliation.md) — bounded provider inventory + orphan quarantine + known-missing signals.
-6. [`109-deployment-outcome-reconciliation.md`](109-deployment-outcome-reconciliation.md) — activation/cancellation unknown-outcome convergence from provider truth.
+1. [`104-maintenance-resource-ownership-foundation.md`](104-maintenance-resource-ownership-foundation.md) — typed known-owned/missing/ambiguous/foreign proof for each resource kind and bounded local candidate seams.
+2. [`105-ephemeral-resource-cleanup-workflow.md`](105-ephemeral-resource-cleanup-workflow.md) — overlap-safe claimed/revalidated Browser/build/development-compute cleanup by exact identity.
+3. [`106-development-snapshot-retention-cleanup.md`](106-development-snapshot-retention-cleanup.md) — current-snapshot protection, superseded retention, exact R2 deletion/retry, quarantine, and integrity incidents.
+4. [`107-persistent-resource-purge.md`](107-persistent-resource-purge.md) — **conditional** explicit permanent-delete/tombstone + grace + known-owned persistent purge; do not implement if archive/reopen is the only product lifecycle.
+5. [`108-provider-orphan-quarantine-and-reconciliation.md`](108-provider-orphan-quarantine-and-reconciliation.md) — bounded resumable provider inventory, quarantine evidence, and exact-confirmed known-missing signals; no adoption/deletion.
+6. [`109-deployment-outcome-reconciliation.md`](109-deployment-outcome-reconciliation.md) — monotonic unresolved deployment repair using DB active pointer + exact candidate + Workflow evidence, with no heuristic fallback.
 
 ## Parent completion condition
 
-Task 34 is complete when Tasks 104–109 are complete and the designated real provider cleanup/reconciliation fixtures prove destructive work remains ownership-safe, bounded, and truthful.
+Task 34 is complete when Tasks 104–106, 108–109 are complete; Task 107 is complete only if permanent-delete semantics exist, otherwise it remains intentionally not applicable for closed beta. Required real provider cleanup/reconciliation fixtures must prove destructive work is ownership-safe, bounded, revalidated, and truthfully reconcilable.
 
 Do not implement this parent directly.
