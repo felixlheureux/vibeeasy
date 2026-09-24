@@ -9,17 +9,17 @@ One outcome: expose bounded semantic definition/reference lookup on top of the T
 ```text
 - protocol/service/MCP for definition + references only
 - <=2 milestones
-- one semantic-location failure model
+- one semantic completeness/location failure model
 - no diagnostics synchronization work
 ```
 
 ## Goal
 
-Add `code.definition` and `code.references` that return bounded workspace-relative semantic locations without source bodies or provider/LSP internals.
+Add `code.definition` and `code.references` that return truthful bounded workspace-owned semantic locations without source bodies, absolute dependency paths, or provider/LSP internals.
 
 ## Why now / dependency
 
-Depends on Task 75. Task 77 adds diagnostics/edit synchronization separately.
+Depends on Task 75. Task 77 adds explicit edit/diagnostic synchronization separately.
 
 ## Required context
 
@@ -28,33 +28,66 @@ Read:
 ```text
 tasks/29-typescript-code-intelligence.md
 tasks/75-typescript-semantic-runtime-and-outline.md
+tasks/TEMPLATE.md engineering-quality gate
 docs/agent-interface.md
-current semantic runtime/service
+docs/code-architecture.md
+docs/testing.md
+docs/external-dependency-research.md
+current Task-75 semantic runtime/service
 packages/protocol code schemas
 ```
 
 ## Current implementation / starting map
 
-Reuse Task-75 runtime/session/path normalization and bounded-result conventions.
+Reuse Task-75 runtime/session, exact TypeScript-version selection, project-loading barrier, path containment, process recovery, and bounded-result conventions.
+
+Do not add a second language-server client or direct tsserver subprocess just for references.
+
+## Current upstream research — revalidate before implementation
+
+Current TypeScript/language-server behavior relevant to completeness:
+
+```text
+- definition/references are semantic tsserver operations, not text search;
+- TypeScript project loading is asynchronous;
+- current `typescript-language-server` exposes project-loading progress derived from tsserver `projectLoadingStart` / `projectLoadingFinish`;
+- maintainers have documented that early reference/workspace queries can return incomplete results while a project is still loading;
+- definition/reference locations may legitimately point outside the app workspace (TypeScript libs, `node_modules`, generated declaration sources);
+- tsserver/LSP reference operations normally compute a complete result set rather than provider-level cursor pagination.
+```
+
+Authoritative references to re-check:
+
+```text
+TypeScript `src/server/protocol.ts` for Definition/References responses
+current typescript-language-server project-loading/progress behavior
+Task-75 chosen adapter's pinned types/source
+```
 
 ## Locked decisions / invariants
 
 ```text
-- results are semantic, never grep fallbacks mislabeled as semantic;
-- locations are workspace-relative;
-- source bodies are not returned by default;
-- zero/multiple definitions are represented truthfully;
-- references are bounded/paginated;
-- source-derived names/text remain untrusted result data;
-- both tools are READ operations.
+- results are semantic; grep/ripgrep/textual fallback must never be labeled `code.definition` or `code.references`;
+- every query uses the exact Task-75 runtime/project generation and readiness barrier;
+- input position uses one canonical workspace-relative path + line/column convention from @vibeeasy/protocol;
+- returned editable locations are workspace-relative only;
+- dependency/lib/outside-workspace locations are filtered/represented as omitted metadata, never exposed as absolute paths or silently rewritten under the workspace;
+- zero, one, or multiple definitions are represented truthfully;
+- references output is bounded and continuation semantics are truthful;
+- public pagination does not falsely imply the underlying tsserver computation is provider-paginated;
+- provider computation has a bounded deadline and the workspace/project guardrails from Task 83 may later add stronger project-size limits;
+- source bodies/excerpts are not returned by default;
+- source-derived symbol names/text remain untrusted result data;
+- both tools are READ operations with safe retry only when semantic runtime outcome is definitive.
 ```
 
 ## Implementation decisions still open
 
 ```text
-- exact position input shape compatible with current semantic runtime;
-- exact cursor/continuation representation for references;
-- exact default/max result bounds.
+- exact 1-based/0-based wire convention, consistent with existing VibeEasy source ranges (provider conversions stay adapter-internal);
+- exact response metadata for omitted external locations (`external_omitted` count/boolean or equivalent);
+- exact cursor implementation for references: bounded cached snapshot/generation cursor versus a one-call bounded result with truncation/continuation token;
+- exact provider request deadline/default/max public result count.
 ```
 
 ## Scope
@@ -64,48 +97,116 @@ Reuse Task-75 runtime/session/path normalization and bounded-result conventions.
 ```text
 protocol semantic schemas
 IDE semantic service/runtime adapter methods
-MCP tool registration
+MCP tool registration/manifest
 focused definition/reference tests
 ```
 
 ### Do not change in this task
 
 ```text
-semantic runtime lifecycle
+semantic runtime process ownership/version selection
 code.diagnostics
-source editing
+workspace.edit/write public semantics
 multi-language support
+source-search fallback
+```
+
+## External research questions
+
+Before coding verify in the Task-75 chosen adapter:
+
+```text
+1. What exact request proves project loading has finished before references/definition are treated as complete?
+2. Does the specific query require the target document to be opened/synchronized, and how can it be opened/closed without leaving a stale synthetic buffer before Task 77?
+3. What definition/reference response forms can point outside root (URI, file path, source map) and how are they normalized safely?
+4. Does the provider expose cancellation/deadline support for large reference computations?
+5. If references are returned only as one complete list, what bounded continuation/cache design avoids returning an unbounded public payload without pretending provider computation itself is paginated?
+```
+
+## Engineering proof obligations
+
+Prove:
+
+```text
+- first query on a cold semantic runtime waits for actual project readiness and does not return the known incomplete early reference subset;
+- a target file is synchronized/opened as required by the provider and does not remain as an untracked stale in-memory version after the request;
+- import alias/re-export/barrel paths resolve semantically;
+- textual false positives in comments/strings/unrelated identifiers are excluded;
+- all returned locations are verified descendants of the canonical workspace root before relativization;
+- dependency/lib locations never leak `/workspace/.../node_modules`, TypeScript installation paths, file:// URIs, or host/container paths;
+- large reference results are bounded in public output and any continuation token is bound to app + semantic/workspace generation + query identity;
+- stale/mismatched continuation cannot return a different query/session's data;
+- provider timeout/process restart returns a canonical unavailable/retry classification instead of partial references mislabeled as complete.
 ```
 
 # Implementation playbook
 
 ## Milestone 1 — definition normalization
 
-Add precise position input, normalize zero/one/multiple provider results to bounded workspace-relative locations, and expose `code.definition`.
+### Deliverable
 
-**Gate:** imported/aliased symbol fixtures resolve semantically and outside-workspace paths fail closed.
+`code.definition` accepts one canonical source position and returns bounded workspace-owned definition locations plus truthful external-omission metadata when applicable.
+
+### Implementation direction
+
+Convert VibeEasy position → provider position only inside adapter. Wait for project readiness. If provider requires `didOpen`/open, supply current file content and close/reconcile according to Task-75 lifecycle so no stale synthetic buffer remains. Normalize zero/one/multiple locations without arbitrary first-match selection.
+
+### Validate before continuing
+
+Fixtures cover local symbol, import alias, re-export/barrel, merged declarations, built-in/dependency-only definition, zero definition, and outside-root malicious path.
+
+**Gate:** no absolute/external path leakage before references work.
 
 ## Milestone 2 — bounded references
 
-Add `code.references` with explicit limit/cursor/truncation semantics and no source excerpts. Verify unrelated textual matches are excluded.
+### Deliverable
+
+`code.references` returns semantic workspace-owned references with explicit bound/truncation/continuation semantics.
+
+### Implementation direction
+
+Use the provider's semantic References operation only. Set a bounded request deadline/cancellation. Normalize/filter as locations are processed. If provider returns the whole set atomically, make the public result bounded and describe provider-computation cost honestly; do not claim DB-style pagination at the semantic engine. If caching a full normalized snapshot for continuation, cap memory/TTL and bind cursor to generation/query.
+
+### Validate before continuing
+
+Fixtures include many references, comments/string false positives, external declaration references, cold-start readiness, timeout/process-loss, cursor mismatch, and repeated page traversal where applicable.
+
+# Prohibited shortcuts specific to this task
+
+```text
+- ripgrep/regex fallback under semantic tool names;
+- arbitrary `sleep` before first reference request;
+- returning the first definition when multiple exist;
+- `path.replace("/workspace/app/", "")` without real root-containment validation;
+- exposing node_modules/lib/file:// paths because "they are useful";
+- collecting a huge provider response and returning all of it;
+- cursor = plain array offset with no app/query/generation binding when cached state can change;
+- treating provider timeout/partial response as a complete empty result.
+```
 
 # Failure / recovery cases to implement
 
 ```text
-zero definitions
-multiple definitions
+project still loading
+zero/multiple definitions
 outside-workspace provider location
+provider dependency-only location
 large reference set
-stale/lost semantic process handled by Task-75 recovery path
+reference request timeout/cancel
+stale semantic process/generation
+stale/mismatched continuation
 ```
 
 # Tests
 
 ```text
-import/alias definition
+cold project readiness before result
+import/alias/re-export definition
 multiple-definition truthfulness
 semantic references exclude textual false positives
-pagination/bounds
+external locations omitted without absolute-path leak
+bounded result/continuation behavior
+cursor/query/generation binding
 workspace-relative paths
 READ annotations/retry semantics
 ```
@@ -113,20 +214,23 @@ READ annotations/retry semantics
 # Verification ladder
 
 ```bash
+corepack pnpm --filter @vibeeasy/platform test:unit
 corepack pnpm --filter @vibeeasy/platform test:runtime
 corepack pnpm check
 ```
 
 # Documentation impact
 
-Update agent-interface/architecture docs only for implemented semantic-tool guidance.
+Update agent-interface/architecture docs for semantic-location/external-omission/continuation semantics if durable public behavior changes.
 
 # Acceptance criteria
 
-- [ ] definition returns truthful bounded semantic locations;
-- [ ] references are semantic, bounded, and paginated;
-- [ ] no source bodies/provider IDs/absolute paths leak;
-- [ ] tools use Task-75 runtime and READ metadata;
+- [ ] definition returns truthful bounded semantic workspace locations;
+- [ ] first/cold semantic queries wait for real project readiness;
+- [ ] references are semantic, publicly bounded, and have truthful continuation/truncation semantics;
+- [ ] external/dependency locations never leak absolute/provider paths;
+- [ ] no source bodies/provider IDs/URIs leak;
+- [ ] tools reuse Task-75 runtime and READ metadata;
 - [ ] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
@@ -139,6 +243,7 @@ Stop when definition/references are stable; do not add diagnostics or rename/com
 - No diagnostics.
 - No semantic rename.
 - No grep fallback presented as semantic data.
+- No dependency-source editing/navigation product yet.
 ```
 
 # Completion report
@@ -147,8 +252,13 @@ Report exactly:
 
 ```text
 Implemented:
+Engineering evidence:
+- cold-project completeness barrier:
+- path/external-location containment:
+- reference bound/continuation model:
 Research:
 Tests:
+Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
