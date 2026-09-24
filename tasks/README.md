@@ -1,12 +1,12 @@
 # VibeEasy Remaining Work
 
-This folder is the execution queue for unfinished work. Take **one task at a time**. Do not combine tasks unless a human explicitly asks for it.
+This folder is the execution queue for unfinished work. Take **one executable task at a time**. Do not combine tasks unless a human explicitly asks for it.
 
-The closed-beta product/release contract is [`CLOSED_BETA.md`](CLOSED_BETA.md). It defines the target outcome and explicit non-goals; numbered task files define the implementation work.
+The closed-beta product/release contract is [`CLOSED_BETA.md`](CLOSED_BETA.md). Broad numbered files marked **Parent Plan** or **Parent Audit** preserve product/design intent but are **not** coding-agent execution units. Their linked child tasks are the executable work.
 
 ## Agent start sequence
 
-For every task:
+For every executable task:
 
 1. Read [`../AGENTS.md`](../AGENTS.md).
 2. Read the [`documentation contract`](../docs/README.md).
@@ -15,27 +15,44 @@ For every task:
 5. If the task changes application-service boundaries, public/internal types, provider adapters, broad Worker `Env` access, IDs, result/error shaping, dependency direction, or module structure, read [`../docs/code-architecture.md`](../docs/code-architecture.md) before editing.
 6. If the task adds, moves, renames, configures, or materially changes tests, fixtures, mocks, test secrets/configuration, browser/provider acceptance, or test commands, read [`../docs/testing.md`](../docs/testing.md) before editing.
 7. Inspect the current implementation and tests before editing; tasks describe desired outcomes, not permission to overwrite newer correct work.
-8. Identify every material external dependency/protocol/provider touched by the task. If any are involved, follow [`../docs/external-dependency-research.md`](../docs/external-dependency-research.md) **before coding**: inspect pinned versions/config, research current official documentation, check relevant changelogs/migration notes, inspect authoritative source/types when needed, and reconcile any differences with the task's product invariant. Do not implement fast-moving external behavior from model memory alone.
-9. Write down the concise implementation-relevant research conclusions before changing code when the task materially depends on external behavior.
+8. Identify every material external dependency/protocol/provider touched by the task. If any are involved, follow [`../docs/external-dependency-research.md`](../docs/external-dependency-research.md) **before coding**: inspect pinned versions/config, research current official documentation, check relevant changelogs/migration notes, inspect authoritative source/types when needed, and reconcile differences with the product invariant. Do not implement fast-moving external behavior from model memory alone.
+9. Write down concise implementation-relevant research conclusions before changing code when external behavior materially drives the task.
 10. Identify documentation impact using the ownership map in `docs/README.md`.
 11. Run the narrow tests listed in the task first.
 12. Run `corepack pnpm check` before considering the task complete unless the task explicitly says otherwise.
 13. Report exactly what passed, failed, or was skipped.
-14. For tasks that triggered external research, report a concise `Research: ...` summary including what authoritative sources/capabilities were checked and whether task assumptions changed.
+14. For tasks that triggered external research, report a concise `Research: ...` summary including authoritative sources/capabilities checked and whether assumptions changed.
 15. Report `Docs impact: ...` explicitly.
 16. Do not weaken tests or replace real production paths with mocks merely to make the task pass.
 
 Research is particularly mandatory for Cloudflare, MCP, Better Auth/OAuth, GitHub APIs, Wrangler/Vite/Miniflare, Neon/Hyperdrive, OpenTofu/provider behavior, OpenAI/Claude/Gemini interoperability, and material changes to Vitest/Cloudflare testing/Testcontainers/Playwright/provider-test behavior, as well as security-sensitive networking/auth/persistence/deployment work.
 
-If a task contradicts current `AGENTS.md`, active docs, code, or verified current upstream behavior, stop treating the implementation wording as authoritative. Preserve the intended product invariant, reconcile it with the current supported mechanism, update the necessary tests/docs, and report the discrepancy instead of reintroducing stale architecture or unsupported APIs.
+If a task contradicts current `AGENTS.md`, active docs, code, or verified current upstream behavior, stop treating the implementation wording as authoritative. Preserve the intended product invariant, reconcile it with the current supported mechanism, update necessary tests/docs, and report the discrepancy instead of reintroducing stale architecture or unsupported APIs.
+
+## Task sizing rule
+
+[`TEMPLATE.md`](TEMPLATE.md) and [`../docs/task-authoring.md`](../docs/task-authoring.md) are authoritative.
+
+Normal executable task:
+
+```text
+one dominant mergeable outcome
+~30–90 minutes focused human-equivalent work in the common case
+1–3 tightly coupled implementation boundaries
+<=3 implementation milestones
+one primary failure/recovery model
+one reviewable PR-sized green diff
+```
+
+If a parent plan contains several independently mergeable outcomes, execute its children. **Do not implement the parent plan directly.**
 
 ## Agent-first + code/testing-architecture rule
 
-Every beta task that adds or changes MCP/REST surface must follow [`docs/agent-interface.md`](../docs/agent-interface.md) even before Task 37 performs the final audit.
+Every beta task that adds or changes MCP/REST surface follows [`docs/agent-interface.md`](../docs/agent-interface.md).
 
-Every task that changes domain/provider/module boundaries must follow [`docs/code-architecture.md`](../docs/code-architecture.md) even before Task 40 is implemented completely.
+Every task that changes domain/provider/module boundaries follows [`docs/code-architecture.md`](../docs/code-architecture.md).
 
-Every task that adds or changes material test behavior/structure must follow [`docs/testing.md`](../docs/testing.md), including the distinction between deterministic local tiers and explicit real-provider/cloud/evaluation tiers.
+Every task that adds or changes material test behavior/structure follows [`docs/testing.md`](../docs/testing.md), including the distinction between deterministic local tiers and explicit real-provider/cloud/evaluation tiers.
 
 Core rule:
 
@@ -43,7 +60,7 @@ Core rule:
 agent complexity should decrease as platform complexity increases
 ```
 
-And structurally:
+Structurally:
 
 ```text
 enforce invariants at the lowest practical layer
@@ -80,11 +97,9 @@ cancel requested never means rollback
 public tool semantics never drift silently
 common platform mechanics collapse behind semantic tools
 general coding mechanics stay in Unix
-agent-interface changes are evaluated with realistic AX scenarios
+agent-interface changes are evaluated with realistic deterministic AX scenarios
 tests are classified by the boundary they prove, not the library that happens to run them
 ```
-
-Do not introduce a field into a public agent schema just because the database/provider has that field. If the platform can safely derive it, derive it. If the agent must genuinely choose a resource, keep the stable VibeEasy public selector explicit.
 
 ## Completed foundation
 
@@ -110,59 +125,175 @@ Completed:
 - [`21-separate-headless-ide-domain.md`](21-separate-headless-ide-domain.md)
 - [`22-separate-deployment-domain.md`](22-separate-deployment-domain.md)
 - [`23-wrangler-generated-worker-types.md`](23-wrangler-generated-worker-types.md)
-- [`46-separate-auth-worker.md`](46-separate-auth-worker.md)
 - [`43-centralized-secrets-and-configuration.md`](43-centralized-secrets-and-configuration.md)
+- [`46-separate-auth-worker.md`](46-separate-auth-worker.md)
 - [`47-cloud-e2e-runtime-hardening.md`](47-cloud-e2e-runtime-hardening.md)
 - [`48-distributed-runtime-correctness-and-cloud-safety.md`](48-distributed-runtime-correctness-and-cloud-safety.md)
-- [x] [`41-testing-architecture-and-conventions.md`](41-testing-architecture-and-conventions.md)
+- [`41-testing-architecture-and-conventions.md`](41-testing-architecture-and-conventions.md)
 - [`38-agent-interface-foundation.md`](38-agent-interface-foundation.md)
 - [`40-architecture-enforcement-and-boundary-hardening.md`](40-architecture-enforcement-and-boundary-hardening.md)
-- [x] [`49-protocol-error-schema-hardening.md`](49-protocol-error-schema-hardening.md)
-- [x] [`50-typed-telemetry-event-contracts.md`](50-typed-telemetry-event-contracts.md)
-- [x] [`51-safe-diagnostic-error-serialization.md`](51-safe-diagnostic-error-serialization.md)
-- [x] [`52-agent-human-diagnostic-cli.md`](52-agent-human-diagnostic-cli.md)
-- [x] [`39-agent-source-editing-and-ax-evals.md`](39-agent-source-editing-and-ax-evals.md)
-- [x] [`53-deterministic-ax-harness-foundation.md`](53-deterministic-ax-harness-foundation.md)
+- [`49-protocol-error-schema-hardening.md`](49-protocol-error-schema-hardening.md)
+- [`50-typed-telemetry-event-contracts.md`](50-typed-telemetry-event-contracts.md)
+- [`51-safe-diagnostic-error-serialization.md`](51-safe-diagnostic-error-serialization.md)
+- [`52-agent-human-diagnostic-cli.md`](52-agent-human-diagnostic-cli.md)
+- [`39-agent-source-editing-and-ax-evals.md`](39-agent-source-editing-and-ax-evals.md)
+- [`53-deterministic-ax-harness-foundation.md`](53-deterministic-ax-harness-foundation.md)
 
-## P0 — Lock the agent/code architecture foundation early
+There is intentionally **no Task 54**. The project does not currently have a repeatable local/provider-backed LLM execution environment; deterministic AX is Task 53 and real hosted-client interoperability remains Task 35.
 
-Before the beta machine surface becomes much larger, harden the existing interface, code boundaries, and debugging contracts without redesigning the product architecture:
+# P0 — Closed-beta executable queue
 
-Completed foundation tasks 49–52 and 53 provide follow-on hardening and evaluation work: they consume Task 40's final landed error/boundary contracts and Task 39's edit primitive rather than rewriting in-flight architecture. Real hosted-client interoperability is governed by later explicit acceptance in Task 35 rather than artificial local test gates.
+The queue below is dependency-aware rather than numerically sorted. Parent plans 24–34 and 36 describe the broader product outcome but are not assigned directly.
 
-## P0 — Closed-beta product implementation
+## Phase A — Closed-beta identity and access
 
-After the current cloud-development, testing, and early agent/code-architecture foundations are complete, implement the closed-beta contract in this order unless a human explicitly reprioritizes it:
+Parent: [`24-closed-beta-access-and-personal-workspace.md`](24-closed-beta-access-and-personal-workspace.md)
 
-1. [`24-closed-beta-access-and-personal-workspace.md`](24-closed-beta-access-and-personal-workspace.md) — closed-beta admission + Better Auth human identity + standards-based **public remote MCP OAuth** for web-hosted clients, including PKCE/resource binding, safe CIMD, DCR compatibility, named Claude/Gemini/ChatGPT auth smokes, and exactly one internally resolved personal workspace; no permanent account-wide agent API key.
-2. [`25-natural-project-discovery-and-lifecycle.md`](25-natural-project-discovery-and-lifecycle.md) — natural list/search/create/reopen/rename/archive project semantics with recent activity, no required/returned workspace ID in the ordinary personal flow, and no caller-generated opaque idempotency key in ordinary MCP create.
-3. [`26-model-independent-mcp-operating-contract.md`](26-model-independent-mcp-operating-contract.md) — encode VibeEasy's cross-tool workflow in standards-compliant MCP server instructions/tool contracts so any capable client can operate the headless IDE without a hidden VibeEasy prompt or internal-ID/retry-plumbing coaching; use protocol-era-neutral discovery language and, once Task 36 lands, include recoverable local DB state.
-4. [`27-per-app-preview-origins.md`](27-per-app-preview-origins.md) — isolate browser state per generated app and prove signed routing + Vite HMR WebSockets on the real preview path.
-5. [`28-browser-observation.md`](28-browser-observation.md) — persistent Browser Run/CDP observation with compact bounded DOM/console/network/page-error inspection, interaction, screenshots, cursors, and explicit untrusted-content isolation from VibeEasy control/instruction metadata.
-6. [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.md) — small bounded TypeScript semantic layer (`outline`, `definition`, `references`, `diagnostics`) that augments rather than replaces the shell and treats source-derived content as untrusted result data.
-7. [`30-closed-beta-quotas-and-guardrails.md`](30-closed-beta-quotas-and-guardrails.md) — hard beta cost/safety limits for projects, browser sessions, deployments, command duration, bounded agent output, auth abuse surface, and Task 36 development DB snapshot size/time/retention.
-8. [`36-development-d1-preview-state.md`](36-development-d1-preview-state.md) — make preview use local D1 simulation through the canonical `DB` binding with **zero real D1 provisioning**, and make `workspace.checkpoint` durably snapshot/restore local DB state together with source after physical Sandbox recreation.
-9. [`31-production-d1-and-migrations.md`](31-production-d1-and-migrations.md) — provision the first real per-app D1 only during production deployment, apply exact-source migrations, keep preview data separate, and attach the canonical `DB` binding.
-10. [`32-production-deployment-workflow.md`](32-production-deployment-workflow.md) — finish the existing deployment domain with durable orchestration, clean exact-SHA build, Workers for Platforms publishing, staged health verification, activation, REST/MCP transports, bounded public history, truthful `PRODUCTION_WRITE` semantics, and honest cooperative cancellation where cancel never means rollback; normal deploy input is app-level intent rather than Git/SHA/provider plumbing, and deployment uses migrations without importing Task 36 preview rows.
-11. [`33-control-panel-mvp.md`](33-control-panel-mvp.md) — minimal human ownership/oversight UI for projects, live preview, development/production state, deployments, rename/archive, safe recovery, and optional vendor connection guidance; explicitly not a browser IDE or AI chat.
-12. [`34-maintenance-and-reconciliation.md`](34-maintenance-and-reconciliation.md) — scheduled conservative cleanup/reconciliation for ephemeral compute, Task 36 development DB snapshots, provider resources, tombstones, orphans, and uncertain deployment/cancellation activation outcomes.
-13. [`37-agent-first-api-ergonomics.md`](37-agent-first-api-ergonomics.md) — perform the **late complete-surface audit** after all beta tools exist: derivable/internal parameters, provider-ID leakage, idempotency/retry friction, result/schema bloat, tool overlap, context budget, effect/cancellation semantics, public contract drift, error recovery, and cross-client project selection. Reuse/extend Tasks 38–40 schema/contract inventory and Task 39 AX harness rather than inventing a second evaluation path.
+1. [`55-beta-admission-and-personal-workspace-persistence.md`](55-beta-admission-and-personal-workspace-persistence.md)
+2. [`56-auth-worker-beta-admission-lifecycle.md`](56-auth-worker-beta-admission-lifecycle.md)
+3. [`57-two-origin-oauth-protected-resource-contract.md`](57-two-origin-oauth-protected-resource-contract.md)
+4. [`58-better-auth-dcr-compatibility.md`](58-better-auth-dcr-compatibility.md)
+5. [`59-safe-cimd-client-metadata-transport.md`](59-safe-cimd-client-metadata-transport.md)
+6. [`60-beta-admission-maintainer-tooling.md`](60-beta-admission-maintainer-tooling.md)
 
-## P1 — Pre-beta observability completion
+Hosted Claude/Gemini/ChatGPT interoperability is **not** duplicated here; Task 35 owns the real deployed-client release acceptance.
 
-These remain release blockers, but intentionally happen after the major beta product flows they need to observe exist:
+## Phase B — Natural project lifecycle
 
-1. [`16-sentry-and-otel-export.md`](16-sentry-and-otel-export.md) — wire Sentry/OTel, source maps, release metadata, and alerts across the now-stable workspace, browser, deployment, maintenance, control-panel, and final agent-facing API flows.
+Parent: [`25-natural-project-discovery-and-lifecycle.md`](25-natural-project-discovery-and-lifecycle.md)
 
-Do not move Task 16 earlier merely because it has a lower task number. Tasks 14–15 established the initial contracts; Tasks 49–52 harden those contracts and local/provider debugging before later exporter wiring.
+1. [`61-project-list-search-and-activity.md`](61-project-list-search-and-activity.md)
+2. [`62-convergent-project-create-recovery.md`](62-convergent-project-create-recovery.md)
+3. [`63-project-rename-and-archive-lifecycle.md`](63-project-rename-and-archive-lifecycle.md)
+4. [`79-project-creation-quota.md`](79-project-creation-quota.md) — executes after Task 78 policy foundation below; if Task 78 has not landed yet, defer 79 until it has.
 
-## P0 — Final closed-beta product acceptance
+## Phase C — MCP operating contract
+
+Parent: [`26-model-independent-mcp-operating-contract.md`](26-model-independent-mcp-operating-contract.md)
+
+1. [`64-mcp-server-operating-instructions.md`](64-mcp-server-operating-instructions.md)
+2. [`65-agent-tool-description-and-result-cleanup.md`](65-agent-tool-description-and-result-cleanup.md)
+3. [`66-mcp-operating-contract-regression.md`](66-mcp-operating-contract-regression.md)
+
+## Phase D — Per-app preview origins
+
+Parent: [`27-per-app-preview-origins.md`](27-per-app-preview-origins.md)
+
+1. [`67-preview-host-mapping-and-fail-closed-routing.md`](67-preview-host-mapping-and-fail-closed-routing.md)
+2. [`68-preview-bootstrap-cookie-isolation.md`](68-preview-bootstrap-cookie-isolation.md)
+3. [`69-preview-wildcard-routing-infrastructure.md`](69-preview-wildcard-routing-infrastructure.md)
+4. [`70-preview-http-hmr-cloud-acceptance.md`](70-preview-http-hmr-cloud-acceptance.md)
+
+## Phase E — Beta guardrail foundation and existing workspace bounds
+
+Parent: [`30-closed-beta-quotas-and-guardrails.md`](30-closed-beta-quotas-and-guardrails.md)
+
+1. [`78-beta-quota-policy-foundation.md`](78-beta-quota-policy-foundation.md)
+2. [`79-project-creation-quota.md`](79-project-creation-quota.md) — if not already completed after Phase B.
+3. [`82-workspace-execution-and-output-bounds.md`](82-workspace-execution-and-output-bounds.md)
+
+Browser/code/deployment quota children execute after their owning product surfaces exist.
+
+## Phase F — Browser observation
+
+Parent: [`28-browser-observation.md`](28-browser-observation.md)
+
+1. [`71-browser-session-and-open-close.md`](71-browser-session-and-open-close.md)
+2. [`80-browser-session-quota.md`](80-browser-session-quota.md) — cap provider session creation immediately after the session primitive exists.
+3. [`72-browser-inspect-and-bounded-events.md`](72-browser-inspect-and-bounded-events.md)
+4. [`73-browser-interaction-policy.md`](73-browser-interaction-policy.md)
+5. [`74-browser-screenshot-and-real-loop-acceptance.md`](74-browser-screenshot-and-real-loop-acceptance.md)
+
+## Phase G — TypeScript code intelligence
+
+Parent: [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.md)
+
+1. [`75-typescript-semantic-runtime-and-outline.md`](75-typescript-semantic-runtime-and-outline.md)
+2. [`76-typescript-definition-and-references.md`](76-typescript-definition-and-references.md)
+3. [`77-typescript-diagnostics-and-edit-synchronization.md`](77-typescript-diagnostics-and-edit-synchronization.md)
+4. [`83-browser-code-result-bounds.md`](83-browser-code-result-bounds.md) — apply central Task-78 limits after Browser/Code result shapes both exist.
+
+At this point Parent Task 30 is complete except deployment-concurrency limits and Task-36 snapshot bounds.
+
+## Phase H — Recoverable local D1 development state
+
+Parent: [`36-development-d1-preview-state.md`](36-development-d1-preview-state.md)
+
+1. [`84-local-d1-preview-runtime.md`](84-local-d1-preview-runtime.md)
+2. [`85-development-db-snapshot-storage.md`](85-development-db-snapshot-storage.md)
+3. [`86-checkpoint-source-db-coherence.md`](86-checkpoint-source-db-coherence.md)
+4. [`87-development-db-restore-and-cloud-acceptance.md`](87-development-db-restore-and-cloud-acceptance.md)
+
+Tasks 85–87 consume/enforce the Task-78 development snapshot size/time/retention bounds.
+
+## Phase I — Production D1
+
+Parent: [`31-production-d1-and-migrations.md`](31-production-d1-and-migrations.md)
+
+1. [`88-production-d1-resource-provisioning.md`](88-production-d1-resource-provisioning.md)
+2. [`89-exact-source-d1-migrations.md`](89-exact-source-d1-migrations.md)
+3. [`90-production-d1-binding-integration.md`](90-production-d1-binding-integration.md)
+
+## Phase J — Production deployment
+
+Parent: [`32-production-deployment-workflow.md`](32-production-deployment-workflow.md)
+
+1. [`91-production-source-transition-and-deployment-intent.md`](91-production-source-transition-and-deployment-intent.md)
+2. [`92-durable-deployment-workflow-orchestration.md`](92-durable-deployment-workflow-orchestration.md)
+3. [`81-deployment-concurrency-quota.md`](81-deployment-concurrency-quota.md) — now the durable queued/executing model exists.
+4. [`93-clean-exact-sha-deployment-builder.md`](93-clean-exact-sha-deployment-builder.md)
+5. [`94-workers-for-platforms-staging-publisher.md`](94-workers-for-platforms-staging-publisher.md)
+6. [`95-production-health-and-activation.md`](95-production-health-and-activation.md)
+7. [`96-production-deployment-public-surface.md`](96-production-deployment-public-surface.md)
+8. [`97-deployment-cancellation-semantics.md`](97-deployment-cancellation-semantics.md)
+9. [`98-production-deployment-cloud-acceptance.md`](98-production-deployment-cloud-acceptance.md)
+
+Completion of Task 81 plus Tasks 85–87 closes the remaining Parent Task 30 guardrails.
+
+## Phase K — Human control panel
+
+Parent: [`33-control-panel-mvp.md`](33-control-panel-mvp.md)
+
+1. [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md)
+2. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md)
+3. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md)
+4. [`102-control-panel-deployments.md`](102-control-panel-deployments.md)
+5. [`103-control-panel-lifecycle-and-recovery.md`](103-control-panel-lifecycle-and-recovery.md)
+
+## Phase L — Maintenance and reconciliation
+
+Parent: [`34-maintenance-and-reconciliation.md`](34-maintenance-and-reconciliation.md)
+
+1. [`104-maintenance-resource-ownership-foundation.md`](104-maintenance-resource-ownership-foundation.md)
+2. [`105-ephemeral-resource-cleanup-workflow.md`](105-ephemeral-resource-cleanup-workflow.md)
+3. [`106-development-snapshot-retention-cleanup.md`](106-development-snapshot-retention-cleanup.md)
+4. [`107-persistent-resource-purge.md`](107-persistent-resource-purge.md) — only if explicit permanent tombstone/delete semantics exist; do not invent them merely to execute this task.
+5. [`108-provider-orphan-quarantine-and-reconciliation.md`](108-provider-orphan-quarantine-and-reconciliation.md)
+6. [`109-deployment-outcome-reconciliation.md`](109-deployment-outcome-reconciliation.md)
+
+## Phase M — Late complete-surface audit
+
+Parent audit: [`37-agent-first-api-ergonomics.md`](37-agent-first-api-ergonomics.md)
+
+Task 37 is **not** an implementation PR. Run the audit against the final beta surface using Task 40's normalized contract and Task 53's deterministic AX harness. Every independently actionable finding becomes a new small numbered task following `TEMPLATE.md`; resolve all release-blocking findings before closing the audit.
+
+Do not pre-create speculative Task-37 remediation tasks before evidence exists.
+
+# P1 — Pre-beta observability completion
+
+After the major beta product flows and Task-37 audit are stable:
+
+1. [`16-sentry-and-otel-export.md`](16-sentry-and-otel-export.md) — wire Sentry/OTel, source maps, release metadata, and alerts across the stable workspace, browser, deployment, maintenance, control-panel, and final agent-facing API flows.
+
+# P0 — Final closed-beta product acceptance
 
 After Task 16 is wired:
 
-1. [`35-closed-beta-product-golden-e2e.md`](35-closed-beta-product-golden-e2e.md) — prove the complete real-cloud public product path: beta user → remote MCP OAuth → minimal-context natural project discovery/create → precise source editing → live headless IDE → local-D1 preview without real D1 → source+DB checkpoint recovery after Sandbox destruction → code/browser debugging → first production D1 provisioning → lost-response/retry recovery without duplicate provider resources → failed-deploy preservation → fresh-session recovery, plus control-panel smoke and **Claude web + Gemini web + ChatGPT/OpenAI web** interoperability against the same public endpoint, including cross-host continuity.
+1. [`35-closed-beta-product-golden-e2e.md`](35-closed-beta-product-golden-e2e.md) — prove the complete real-cloud public product path: beta user → remote MCP OAuth → natural project discovery/create → precise source editing → live headless IDE → local-D1 preview without real D1 → source+DB checkpoint recovery after Sandbox destruction → code/browser debugging → first production D1 provisioning → lost-response/retry recovery without duplicate provider resources → failed-deploy preservation → fresh-session recovery, plus control-panel smoke and **Claude web + Gemini web + ChatGPT/OpenAI web** interoperability against the same public endpoint, including cross-host continuity.
 
-## P1 — Final observability/release gate
+Task 35 is a final acceptance specification and intentionally spans the product. It is not permission to fold missing feature implementation into the acceptance test; failures should route back to the owning executable task/domain.
+
+# P1 — Final observability/release gate
 
 Immediately before inviting testers:
 
@@ -174,29 +305,41 @@ Do not invite the cohort until all of the following are true:
 
 ```text
 Task 46 auth/platform Worker separation is complete and its real-cloud auth-origin OAuth → platform-origin MCP smoke passes
-Task 43 configuration/secrets simplification is complete; auth/platform/infra/test projections are least-privilege and normal workflows have one coherent config boundary
-Task 47 cloud E2E/runtime hardening is complete and the full Task-12 real-cloud acceptance passes on the hardened lifecycle/auth/runtime path
-Task 48 distributed runtime correctness and cloud safety is complete and passes fail-closed preflight, coordinator lease recycling, and remote checkpoint durability verification
-Task 41 testing architecture cleanup is complete and deterministic local test boundaries are enforced
-Tasks 38, 40, 49, 50, 51, 52, 39, and 53 early agent/code/debugging foundation are complete
-Tasks 24–34 plus Tasks 36–37 are complete
+Task 43 configuration/secrets simplification is complete and least-privilege
+Task 47 cloud E2E/runtime hardening is complete
+Task 48 distributed runtime correctness/cloud safety is complete
+Task 41 testing architecture cleanup is complete
+Tasks 38, 39, 40, 49, 50, 51, 52, and 53 foundation work is complete
+Parent Task 24 is complete via Tasks 55–60
+Parent Task 25 is complete via Tasks 61–63
+Parent Task 26 is complete via Tasks 64–66
+Parent Task 27 is complete via Tasks 67–70
+Parent Task 28 is complete via Tasks 71–74 plus Task 80 quota enforcement
+Parent Task 29 is complete via Tasks 75–77 plus Task 83 result-bound enforcement
+Parent Task 30 is complete via Tasks 78–83 and Task-36 snapshot bound enforcement
+Parent Task 36 is complete via Tasks 84–87
+Parent Task 31 is complete via Tasks 88–90
+Parent Task 32 is complete via Tasks 91–98 plus Task 81 deployment concurrency enforcement
+Parent Task 33 is complete via Tasks 99–103
+Parent Task 34 is complete via Tasks 104–109 as applicable to implemented resource/lifecycle features
+Task 37 final audit is complete and all release-blocking child findings are resolved
 Task 16 is complete
 Task 35 passes against the configured beta environment
 Task 35 proves ordinary agent flows require no workspace/user/provider IDs or caller-generated opaque idempotency keys
-Task 35 proves precise source editing through the chosen model-neutral focused-edit contract
+Task 35 proves precise source editing through the model-neutral exact focused-edit contract
 Task 35 proves lost-response/retry recovery for a durable mutation without duplicate provider resources
 Task 35 proves preview DB use/recovery with zero real D1 before deployment
 Task 35 proves untrusted browser/source/runtime content cannot alter VibeEasy authorization/tool/control policy
 Task 35 proves consequential tool metadata and deployment cancellation semantics match actual effects/outcomes
 Task 35 interoperability succeeds with Claude web, Gemini web, and ChatGPT/OpenAI web using eligible accounts/regions
 Task 35 cross-host continuity succeeds on the same VibeEasy project
-Task 39 workspace.edit correctness passes and Task 53 deterministic AX regression suite passes
+Task 53 deterministic AX regression suite passes
 architecture import + normalized agent-contract + testing-convention checks are green
 Task 17 observability validation passes
 corepack pnpm check is green
 ```
 
-A provider or vendor interoperability check that was skipped because credentials, plan eligibility, geography, or configuration were absent is not a passing release gate. Record external vendor limitations accurately and use an eligible test environment rather than changing VibeEasy's architecture around a rollout restriction.
+A provider or vendor interoperability check that was skipped because credentials, plan eligibility, geography, or configuration were absent is **not** a passing release gate. Record external vendor limitations accurately and use an eligible test environment rather than changing VibeEasy's architecture around rollout restrictions.
 
 ## Explicitly post-beta unless reprioritized by evidence
 
