@@ -1,215 +1,239 @@
-# Task 17 — Pre-Beta Observability Validation
+# Task 17 — Pre-Beta Observability Validation — Release Gate
 
 **Priority:** P1
 
+> **Acceptance/validation task — not a feature implementation task.**
+>
+> This task intentionally spans final product flows because its single outcome is to prove the deployed observability system is useful under realistic failures. Do not turn this file into a broad implementation PR. If validation exposes a product/telemetry defect beyond a tiny test-fixture correction, create/route to the smallest owning executable task and rerun this gate afterward.
+
 ## Goal
 
-Prove that VibeEasy is diagnosable under realistic beta failures across the final Task 46 topology before inviting external testers.
-
-This is a validation task. It exercises the canonical error model, correlation context, structured logs, Sentry/reporting path, and critical product flows together across:
-
-```text
-auth Worker     → Better Auth/OAuth/session/auth pages
-platform Worker → MCP protected resource, REST control plane, workspace/deployment/product domains
-```
+Prove that final VibeEasy beta failures are diagnosable, correctly classified, redacted, correlated, source-mapped, and alertable across auth Worker, platform Worker, control panel, providers, and untrusted customer-app failures before inviting testers.
 
 ## Why now / dependency
 
-This is intentionally late. Tasks 14–15 define the contracts, Task 46 establishes the auth/platform boundary, Task 16 instruments both Workers, and the major beta product paths must exist before this validation is meaningful.
+Run only after:
 
-Do not interrupt product implementation to run this early.
+```text
+Tasks 110–113 are complete
+major product flows 55–109 are implemented
+Task 37 release-blocking API audit findings are resolved
+final staging/beta environment is deployed with immutable release identity
+```
+
+This is the final observability gate before the product-wide Task 35 acceptance.
 
 ## Required context
 
 Read:
 
 ```text
-- tasks/46-separate-auth-worker.md + completion report
-- tasks/16-sentry-and-otel-export.md + completion report
-- docs/architecture.md
-- docs/local-development.md
-- docs/testing.md
-- current deployed observability configuration
+tasks/16-sentry-and-otel-export.md
+tasks/110-worker-otel-export-and-correlation.md
+tasks/111-sentry-defect-capture-and-source-maps.md
+tasks/112-control-panel-observability-and-privacy.md
+tasks/113-beta-observability-alerts-and-runbook.md
+tasks/52-agent-human-diagnostic-cli.md
+docs/testing.md
+docs/local-development.md
+current deployed observability/runbook configuration
 ```
 
-## Locked decisions / invariants
+## Locked validation rules
 
 ```text
-- auth and platform remain separately identifiable services in telemetry.
-- ordinary invalid/expired/denied OAuth/auth attempts are expected outcomes, not platform defects.
-- unexpected auth-server/JWKS/session failures caused by VibeEasy may be reportable defects.
-- platform MCP/resource-server failures remain distinct from authorization-server failures.
-- access tokens, cookies, codes, refresh tokens, PKCE verifiers, client secrets, Better Auth secrets, provider secrets, and arbitrary customer content are never exported.
-- correlation must not rely on re-unifying auth and platform or on heuristic identity matching.
+- auth/platform/control-panel are separately identifiable services;
+- Cloudflare OTel logs/traces + Sentry defect workflow are tested as actually deployed, not mocked equivalents;
+- expected canonical auth/domain errors must not become defect noise;
+- tokens/cookies/codes/verifiers/provider secrets/database URLs/customer source/DOM/SQL/command output are prohibited from generic telemetry;
+- correlation is based on explicit request/trace/operation/error IDs actually propagated by the product, never heuristic user identity matching;
+- customer generated-app failures remain untrusted app data and are not grouped as VibeEasy platform defects;
+- provider/dashboard telemetry is diagnostic, not product-state truth;
+- source-map proof requires a real event resolving to repository source, not merely successful upload command;
+- alert proof requires a real controlled alert and diagnosis path;
+- skipped/unconfigured external validation is not a pass;
+- this task does not weaken security/failure behavior merely to make observability easier.
 ```
 
-# Validation playbook
+## Engineering proof matrix
 
-## Scenario 1 — Auth Worker unexpected failure
-
-Safely trigger a controlled unexpected auth-service failure in staging without exposing secrets or weakening auth.
-
-Verify:
+For each scenario record:
 
 ```text
-- event is tagged service=auth
-- readable stack/source map + release SHA are present
-- safe request/error/operation correlation is present where applicable
-- no OAuth/session secret material is captured
-- platform is not incorrectly reported as the failing service
+scenario/release/environment
+affected service
+public error/result observed
+error_id / operation_id / trace_id where applicable
+Sentry Issue/event result
+Cloudflare/Sentry log+trace query result
+redaction assertion
+source-map assertion when reportable
+diagnose CLI/runbook result
+alert result when applicable
+pass/fail + evidence reference
 ```
 
-## Scenario 2 — Expected auth rejection noise
+Do not paste secret-bearing event payloads into task reports.
 
-Exercise ordinary invalid/expired token, denied consent, invalid grant, or unauthenticated requests where practical.
+# Validation scenarios
 
-Verify these return correct safe protocol/application errors but do not create Sentry defect noise.
+## 1. Auth unexpected defect vs expected rejection
 
-## Scenario 3 — Platform resource-server failure
+Trigger a controlled reportable auth-server failure through a staging-only safe fixture/injection seam, then exercise expected invalid/expired/denied auth cases.
 
-Exercise a controlled unexpected platform-side authentication/resource-server defect or equivalent safe failure.
-
-Verify:
+Prove:
 
 ```text
-- event is tagged service=platform
-- auth issuer/resource context is safe and useful where recorded
-- token/cookie/claims payloads are not dumped
-- auth Worker is not falsely blamed
+unexpected → service=auth, one defect, source-mapped, correlated
+expected auth rejection → correct public protocol result, no Sentry defect/page
+no cookie/token/code/verifier/claims dump
 ```
 
-## Scenario 4 — Workspace startup failure
+## 2. Platform protected-resource/product defect
 
-Force or safely simulate a real `workspace.ensure` failure at a provider/runtime boundary.
+Trigger one controlled unexpected platform failure through the public resource/control path.
 
-Verify:
+Prove service=platform, safe canonical public error, one reportable defect, useful automatic trace/binding spans, and no false attribution to auth.
+
+## 3. Workspace ensure/provider failure
+
+Cause a real provider/runtime boundary failure safe for staging.
+
+Prove:
 
 ```text
-- caller receives safe canonical error code
-- response includes error_id and operation_id
-- one reportable platform issue/event exists when appropriate
-- trace/logs identify failing stage/provider operation
-- no secrets/provider payloads leak
+error_id + operation_id reach caller
+trace/log shows semantic workspace/provider phase
+provider raw body/token/source absent
+pnpm diagnose or equivalent correlation query finds the timeline
 ```
 
-## Scenario 5 — Exec timeout / unknown outcome
+## 4. Exec timeout / unknown outcome
 
-Exercise a command whose execution may outlive the request timeout.
+Run a side-effectful command whose request/output wait becomes uncertain.
 
-Verify:
+Prove public `inspect_first`/unknown semantics and telemetry do not rewrite uncertainty into known failure or copy raw command output into generic defect context.
+
+## 5. Production deployment failure + preservation
+
+Use the final immutable-candidate/DB-pointer deployment model and cause a deterministic pre-cutover failure.
+
+Prove:
 
 ```text
-- execution outcome remains unknown (or canonical equivalent)
-- retry semantics are inspect_first
-- telemetry does not falsely classify command execution as known failed
-- raw output is not copied into error telemetry by default
+new deployment failure is diagnosable by deployment_id/operation_id/error_id
+previous active production pointer remains live
+trace identifies build/migration/publish/health phase correctly
+WfP candidate/provider IDs remain internal
 ```
 
-## Scenario 6 — Deployment failure
+## 6. Maintenance/reconciliation failure
 
-Cause a controlled deployment failure at build/provision/upload/healthcheck or another meaningful stage.
+Inject one failed/ambiguous maintenance candidate/reconciliation operation.
 
-Verify:
+Prove exact resource ownership/correlation is operator-visible without customer content, and repeated failure reaches the Task-113 alert/runbook path when threshold applies.
+
+## 7. Control-panel browser defect/privacy
+
+Trigger one unexpected UI error and expected canonical API error.
+
+Prove browser defect is source-mapped; expected API error is not noisy; auth/preview/form sensitive data is absent; no telemetry propagation goes to generated preview origin.
+
+## 8. Customer-app failure separation
+
+Cause a generated app console/page/runtime failure containing malicious-looking imperative text and sensitive-looking fixture data.
+
+Prove it is observable only through the product's browser/runtime result surfaces where intended, remains untrusted bounded data, and does not become a VibeEasy auth/platform/control-panel Sentry issue automatically.
+
+## 9. Two-origin auth → platform troubleshooting
+
+Run a real Auth-origin OAuth → Platform-origin MCP request.
+
+Do not require a single trace ID across protocol/browser steps if the actual standards/client path cannot propagate one. Prove the runbook can nevertheless identify the relevant auth/platform events using explicit safe IDs/timestamps/release/request context without credentials.
+
+## 10. Real alert → diagnosis loop
+
+Trigger one Task-113 alert-worthy controlled defect and follow the operator path:
 
 ```text
-- durable deployment state records failure
-- previous active production remains live
-- operation_id/deployment_id/error_id correlate
-- public/human-facing error is safe/useful
-- trace identifies failing stage
+alert
+→ service/release/error category
+→ error_id/operation_id/query
+→ Sentry issue + Cloudflare/Sentry trace/logs
+→ source-mapped failing code/semantic operation
+→ durable product/provider state confirmation where relevant
 ```
 
-## Scenario 7 — Customer-app failure separation
+Also prove an expected error does not trigger the same alert.
 
-Cause a generated/customer-app browser/runtime error.
-
-Verify it is available through app/agent observability where applicable but is not grouped as a VibeEasy auth/platform defect in the platform Sentry project.
-
-## Scenario 8 — Two-origin product correlation
-
-Run one real auth-origin OAuth → platform-origin MCP request path and verify the observability story is understandable across the service transition without leaking credentials.
-
-Do not require one synthetic trace ID to span protocol steps if the real standards/client boundary does not propagate one. The operator must still be able to distinguish and correlate the relevant auth/platform events using safe explicit identifiers/timestamps/request context.
-
-# Operator runbook
-
-Document a short beta-debugging workflow:
+# Prohibited shortcuts
 
 ```text
-1. Get app/project name, error_id, operation_id, or auth failure time/client context from tester.
-2. Identify whether the failure is auth, platform, provider, or customer-app side.
-3. Inspect the correct service's Sentry issue/trace + Cloudflare structured logs.
-4. Follow safe request/operation correlation into adjacent service/provider events when needed.
-5. Confirm durable state in PostgreSQL/provider state when relevant.
+- synthetic unit mock as substitute for deployed provider telemetry;
+- disabling redaction to make correlation easier;
+- adding customer body/source fields temporarily for the test;
+- direct Sentry event injection that bypasses application capture path;
+- saying source maps work because upload succeeded without symbolicated event;
+- saying alerts work because rule exists without firing one;
+- collapsing auth/platform service identity for a prettier trace;
+- fixing broad product/telemetry bugs opportunistically inside this validation task.
 ```
 
-Do not create a giant operations manual.
+# Failure routing rule
 
-# Tests / verification
-
-The beta is observability-ready only when all applicable statements are demonstrated:
+When a scenario fails:
 
 ```text
-- reportable auth exception reaches Sentry with service=auth, readable source, release SHA
-- reportable platform exception reaches Sentry with service=platform, readable source, release SHA
-- error_id can locate failures
-- operation_id correlates logical operations where the product owns that identifier
-- expected auth/domain errors do not flood Sentry
-- auth secrets/tokens/cookies/codes/verifiers are absent from captured events
-- customer-app failures remain separated
-- critical workspace/deployment traces are understandable
-- alerts for critical auth/platform failures are active/tested or explicitly verified
+fixture/assertion/config typo owned only by this validation → fix here
+Task 110 OTel/export defect → reopen/new narrow observability task
+Task 111 capture/sourcemap defect → owning narrow task
+Task 112 browser privacy/capture defect → owning narrow task
+Task 113 alert/query/runbook defect → owning narrow task
+product domain/provider correctness defect → owning product task/follow-up
 ```
 
-Then run:
+Record the blocker and stop treating Task 17 as complete until the owning fix lands and the scenario is rerun.
+
+# Verification
+
+Run the deployed validation matrix plus:
 
 ```bash
 corepack pnpm check
 ```
 
-Record exact pass/fail/skipped real-cloud results. A skipped external validation is not a pass.
-
-# Documentation impact
-
-Update the active observability/runbook docs with the implemented two-service debugging workflow. Do not create a second implementation-status source.
+A final validation artifact/report must contain release SHA/service artifacts/environment/date/scenario pass-fail, without secrets/customer data.
 
 # Acceptance criteria
 
-- [ ] auth and platform failures are distinguishable by service;
-- [ ] expected auth rejection does not create defect noise;
-- [ ] unexpected auth/platform failures are reportable and diagnosable;
-- [ ] redaction covers all OAuth/session/provider secrets;
-- [ ] two-origin OAuth → MCP troubleshooting is practical without a unified Worker assumption;
-- [ ] customer-app failures remain separated;
-- [ ] critical alerts are verified;
+- [ ] reportable auth/platform/control-panel defects are distinguishable, source-mapped, and captured once;
+- [ ] expected auth/domain failures remain quiet;
+- [ ] workspace/exec/deployment/maintenance failures have useful safe semantic traces/correlation;
+- [ ] unknown outcomes remain unknown in telemetry;
+- [ ] customer-app data/errors remain separated/untrusted;
+- [ ] auth/preview/provider/customer secrets/content pass redaction checks;
+- [ ] two-origin troubleshooting is practical without heuristic identity matching;
+- [ ] real beta alert→diagnosis loop is proven and expected noise stays quiet;
 - [ ] `corepack pnpm check` is green;
-- [ ] real/staging evidence is recorded accurately;
-- [ ] docs impact is handled.
+- [ ] every real/staging scenario passes; skipped is not pass.
 
 # Stop condition
 
-Stop when the final observability gate is proven. Do not add unrelated monitoring features.
-
-# Non-goals
-
-```text
-- No product analytics/funnel system.
-- No comprehensive SLO program.
-- No custom metrics warehouse.
-- No new observability vendor evaluation unless the selected integration is unusable.
-- No collapsing auth/platform boundaries for easier tracing.
-```
+Stop when the full observability proof matrix passes for the final release. Do not add unrelated monitoring/product features.
 
 # Completion report
 
 Report exactly:
 
 ```text
-Implemented:
+Validated release/environment:
+Scenarios/evidence:
 Research:
 Tests:
-Provider/cloud/AX evidence:
+Failure/recovery evidence:
+Provider/cloud evidence:
+Redaction/source-map evidence:
+Alert/diagnosis evidence:
+Blocked owning tasks / none:
 Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
 ```
