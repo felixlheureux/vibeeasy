@@ -4,17 +4,17 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: enforce the Task-78 active browser-session limit without killing arbitrary healthy sessions.
+One outcome: enforce the Task-78 active browser-session limit without leaking provider sessions or killing arbitrary healthy sessions.
 
 ```text
-- browser session service + durable/control-plane session state
+- browser session application service + app/user quota ownership
 - <=2 milestones
-- one concurrency/limit failure model
+- one concurrent-acquire/provider-expiry failure model
 ```
 
 ## Goal
 
-Bound active Browser Run sessions per configured user/app policy while reusing an existing healthy session where public semantics allow it.
+Bound Browser Run session creation under concurrent `browser.open` calls while reusing the Task-71 healthy logical session and reconciling provider-expired sessions before consuming capacity.
 
 ## Why now / dependency
 
@@ -22,67 +22,193 @@ Depends on Tasks 71 and 78.
 
 ## Required context
 
-Read `tasks/30-closed-beta-quotas-and-guardrails.md`, `tasks/71-browser-session-and-open-close.md`, `tasks/78-beta-quota-policy-foundation.md`, and current browser session service/tests.
+Read:
+
+```text
+tasks/30-closed-beta-quotas-and-guardrails.md
+tasks/71-browser-session-and-open-close.md
+tasks/78-beta-quota-policy-foundation.md
+tasks/TEMPLATE.md engineering-quality gate
+docs/testing.md
+docs/external-dependency-research.md
+current browser session service/coordinator/provider adapter
+```
+
+## Current upstream research — revalidate before implementation
+
+Current Browser Run account behavior:
+
+```text
+- Workers Paid default: 200 concurrent Browser Sessions/account and 3 new instances/sec;
+- Workers Free: 3 concurrent/account and 1 new instance/20s;
+- browser sessions default to 60s inactivity timeout and can use keep_alive up to 10 minutes;
+- explicit close releases usage immediately;
+- provider can return 429 for concurrency/rate/browser-time limits;
+- provider session history/close reasons can help reconciliation but should not become the sole product quota store.
+```
+
+References:
+
+```text
+https://developers.cloudflare.com/browser-run/limits/
+https://developers.cloudflare.com/browser-run/features/reuse-sessions/
+current Browser Run binding session methods/history types
+```
 
 ## Locked decisions / invariants
 
 ```text
-- limit is enforced before new provider session creation;
-- healthy reusable session is preferred over creating duplicates when contract permits;
-- limit denial is canonical/expected;
-- do not kill a random active session to make room;
-- Task 34 cleanup remains the stale-session backstop.
+- VibeEasy product limit is intentionally below/equal to provider ceilings and comes from Task 78;
+- one healthy reusable Task-71 session is checked before any new quota claim/provider acquire;
+- provider-expired/dead sessions do not permanently consume VibeEasy capacity;
+- quota is enforced at the browser application-service/session-ownership boundary, not MCP adapter;
+- concurrency guard is distributed/app-scoped or durable enough for multiple Worker invocations; no process-global counter;
+- a successful local quota claim followed by provider-acquire failure is released/reconciled;
+- provider acquire success followed by local publication failure must close/reconcile the extra provider session rather than leak capacity;
+- limit denial is canonical/expected and causes zero new provider acquisition;
+- do not kill a random healthy session to make room;
+- provider 429 is normalized separately from VibeEasy quota denial because account-level rate/concurrency can still be hit below policy due to other workloads;
+- Task 105 later owns stale-session cleanup backstop; this task still cleans its own failed acquisitions.
+```
+
+## Implementation decisions still open
+
+```text
+- exact quota scope: per user, per personal workspace, and/or one session per app plus a user-wide cap;
+- exact atomic claim owner using Task-71 app/session coordination plus a small user/workspace-scoped durable/DB guard if cross-app quota is needed;
+- whether provider history is consulted only on suspected stale state or on every acquire (avoid unnecessary remote listing);
+- exact retry-after/error mapping for provider 429.
 ```
 
 ## Scope
 
-Expected: browser session service/control state, tests, canonical error if needed. Do not change interaction/inspect/screenshot semantics.
+### Expected to change
+
+```text
+browser session service/control state
+small PostgreSQL/DO quota guard only if required by the chosen user-wide scope
+canonical quota/provider-rate error mapping
+focused concurrency/provider-failure tests
+```
+
+### Do not change in this task
+
+```text
+browser inspect/interact/screenshot semantics
+maintenance scheduler
+provider account-limit configuration
+billing
+```
+
+## Engineering proof obligations
+
+Prove:
+
+```text
+- healthy same-app reuse performs no quota reservation and no provider acquire;
+- concurrent opens across apps cannot exceed the configured user/workspace cap;
+- concurrent same-app opens still converge through Task-71 to one provider session;
+- dead/expired session ownership is reconciled before denying capacity when safe to detect;
+- VibeEasy cap denial makes zero provider acquire calls;
+- provider acquire failure after reservation releases the slot;
+- provider acquire success + local publication failure closes/reconciles the orphan;
+- provider 429 does not mutate VibeEasy count incorrectly and preserves Retry-After/backoff classification where available;
+- close/replacement releases exactly the matching session generation's quota ownership.
+```
 
 # Implementation playbook
 
-## Milestone 1 — race-safe active-session accounting
+## Milestone 1 — atomic product quota claim integrated with Task-71 lifecycle
 
-Implement the configured per-user/app limit at the browser service boundary and reuse existing session where valid.
+### Deliverable
 
-**Gate:** concurrent open tests cannot exceed cap.
+Browser session creation path can reserve/release one slot atomically at the chosen ownership scope and reuse healthy sessions without a new claim.
 
-## Milestone 2 — provider-side-effect and error proof
+### Implementation direction
 
-Prove limit rejection creates no Browser Run session and returns the same semantic error through public adapters.
+If quota is only one-session-per-app, Task-71 app-scoped coordinator may already provide most serialization. If there is a user/workspace-wide cap across many app coordinators, use a real cross-app atomic guard (PostgreSQL row/advisory lock/counter or a dedicated narrow DO) rather than summing local in-memory state. Keep it small and product-specific.
+
+### Validate before continuing
+
+Barrier-synchronized concurrency tests across multiple apps/worker invocations cannot exceed the cap; a naive count/check would fail the fixture.
+
+## Milestone 2 — provider acquisition/reconciliation/error proof
+
+### Deliverable
+
+Quota claim and provider acquisition form a compensatable sequence with no leaked slots/sessions on partial failure.
+
+### Validate before continuing
+
+Failure-injection tests cover provider 429, provider creation failure, acquire-success/publication-failure, expired-session reuse, and repeated close.
+
+# Prohibited shortcuts specific to this task
+
+```text
+- process-global `activeBrowserCount`;
+- query provider `history()` and use it as VibeEasy ownership truth for every request;
+- create provider session first, then check product quota;
+- count stale local session records without liveness reconciliation;
+- random/LRU eviction of a healthy session to satisfy new open;
+- treat Cloudflare 429 as the same error as VibeEasy product quota;
+- hold a DB transaction open during Browser Run acquire/close network calls.
+```
+
+# Failure / recovery cases to implement
+
+```text
+concurrent same-app open
+concurrent cross-app opens at cap
+provider session expired while locally owned
+quota reservation succeeds, provider acquire fails
+provider acquire succeeds, local publication fails
+provider 429 with Retry-After
+close races replacement generation
+```
 
 # Tests
 
 ```text
 under cap succeeds
-healthy reuse does not consume duplicate slot
-concurrent opens respect cap
-rejected open performs no provider create
+healthy reuse consumes no duplicate slot
+barrier-synchronized concurrent opens respect cap
+rejected open performs no provider acquire
+expired session frees/reconciles capacity
+failed acquisition releases reservation
+orphan provider acquisition is closed/reconciled
+provider-rate and product-quota errors differ canonically
 ```
 
 # Verification ladder
 
 ```bash
+corepack pnpm --filter @vibeeasy/platform test:unit
 corepack pnpm --filter @vibeeasy/platform test:integration
 corepack pnpm check
+
+# explicit real Browser Run boundary smoke when configured
 ```
 
 # Acceptance criteria
 
-- [ ] active browser sessions are bounded race-safely;
-- [ ] healthy reuse works according to Task-71 semantics;
-- [ ] rejection creates no provider session;
-- [ ] no random-session eviction is introduced;
+- [ ] active browser sessions are bounded by a real cross-request concurrency invariant;
+- [ ] healthy same-app reuse does not consume duplicate capacity;
+- [ ] expired/failed/orphan provider sessions reconcile capacity correctly;
+- [ ] product-quota denial performs no provider acquire;
+- [ ] provider 429 remains separately actionable/backoff-aware;
+- [ ] no arbitrary healthy-session eviction is introduced;
 - [ ] `corepack pnpm check` is green.
 
 # Stop condition
 
-Stop when browser-session cost is bounded; do not add cleanup policy or other quotas.
+Stop when Browser Run session cost is bounded; do not add cleanup scheduling or other quotas.
 
 # Non-goals
 
 ```text
 - No browser cleanup scheduler.
 - No deployment/project quotas.
+- No provider-plan management.
 ```
 
 # Completion report
@@ -91,8 +217,13 @@ Report exactly:
 
 ```text
 Implemented:
+Engineering evidence:
+- quota scope/atomic guard:
+- provider acquire compensation:
+- expired-session reconciliation:
 Research:
 Tests:
+Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
