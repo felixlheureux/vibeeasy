@@ -4,18 +4,18 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: provision the long-lived wildcard DNS + Worker Route needed for per-app preview origins.
+One outcome: provision the long-lived wildcard DNS + Worker Route needed for stable per-app preview origins.
 
 ```text
 - OpenTofu/Cloudflare routing only
 - <=2 milestones
 - one provider/infrastructure failure model
-- no preview application code changes beyond config projection if unavoidable
+- no preview application-code redesign
 ```
 
 ## Goal
 
-Route `*.sandbox.<environment-domain>` over HTTPS to the platform Worker using one authoritative Cloudflare infrastructure owner.
+Route `*.sandbox.<environment-domain>` over HTTPS to the platform Worker using one authoritative declarative Cloudflare infrastructure owner, with certificate coverage and route precedence proven for the chosen hostname depth.
 
 ## Why now / dependency
 
@@ -29,6 +29,7 @@ Read:
 tasks/27-per-app-preview-origins.md
 tasks/67-preview-host-mapping-and-fail-closed-routing.md
 tasks/68-preview-bootstrap-cookie-isolation.md
+tasks/TEMPLATE.md engineering-quality gate
 docs/platform-infrastructure.md
 docs/external-dependency-research.md
 infra/modules/cloudflare-platform/**
@@ -38,24 +39,52 @@ apps/platform/wrangler.jsonc and config generator
 
 ## Current implementation / starting map
 
-Inventory existing DNS records, Worker routes/custom domains, zone ownership, and generated Wrangler route config before applying changes.
+Inventory existing DNS records, Worker routes/custom domains, zone ownership, environment hostnames, and generated Wrangler route config before editing. Do not assume dashboard state matches IaC.
+
+## Current upstream research — revalidate before implementation
+
+Current Cloudflare routing docs establish:
+
+```text
+- Worker Custom Domains are exact-host only and do not support wildcard DNS host matching;
+- Workers Routes require an existing proxied DNS record for the hostname pattern;
+- route matching uses Cloudflare-specific wildcard semantics, not regular expressions;
+- more-specific routes win;
+- same-zone Workers Routes have different fetch behavior from Custom Domains;
+- wildcard preview hosts at deeper subdomain levels may not be covered by Universal SSL automatically;
+- Cloudflare Sandbox custom-domain preview guidance explicitly calls out wildcard DNS + Worker Route + certificate-depth requirements.
+```
+
+Authoritative references to re-check:
+
+```text
+https://developers.cloudflare.com/workers/configuration/routing/routes/
+https://developers.cloudflare.com/workers/configuration/routing/custom-domains/
+https://developers.cloudflare.com/dns/manage-dns-records/reference/wildcard-dns-records/
+https://developers.cloudflare.com/sandbox/guides/preview-urls-custom-domain/
+pinned OpenTofu Cloudflare provider resource schemas
+```
 
 ## Locked decisions / invariants
 
 ```text
-- wildcard Worker Custom Domain is not used;
-- use proxied wildcard DNS + Worker Route;
-- exactly one system owns the route declaration;
-- long-lived DNS/routing infrastructure is declarative/imported before apply when pre-existing;
-- preview base host remains trusted config, not runtime-generated DNS;
-- no runtime API creates/deletes DNS routes.
+- do not use Worker Custom Domain for `*.sandbox...`; current Custom Domains do not support wildcard matching;
+- use proxied wildcard DNS + Worker Route for this stable per-app host model;
+- exactly one system owns the Worker Route declaration (OpenTofu preferred if it already owns the zone/routing resources);
+- long-lived DNS/routing resources are declarative and imported/reconciled before apply when pre-existing;
+- preview base host is trusted environment config consumed by Task 67, not generated from request state;
+- runtime product code never creates/deletes DNS routes;
+- infrastructure must not accidentally catch API/auth/production hostnames through an overbroad wildcard;
+- route/certificate coverage is proven at the exact deployed hostname depth.
 ```
 
 ## Implementation decisions still open
 
 ```text
-- whether Worker Route ownership lives in OpenTofu with DNS or generated Wrangler config, with exactly one owner;
-- exact environment/base-host variables.
+- exact OpenTofu resource types supported by pinned provider;
+- whether route ownership already exists in generated Wrangler config and must be migrated to OpenTofu, or vice versa, with exactly one final owner;
+- exact placeholder record target when no real origin exists, following current Cloudflare guidance;
+- exact certificate mechanism for `*.sandbox.<domain>` if Universal SSL does not cover that depth.
 ```
 
 ## Scope
@@ -64,9 +93,9 @@ Inventory existing DNS records, Worker routes/custom domains, zone ownership, an
 
 ```text
 infra/modules/cloudflare-platform/**
-infra/environments/** if inputs required
-platform config projection/types only if base-host variable changes
-focused IaC validation/smoke helpers
+infra/environments/** if inputs are required
+platform config projection/types only if trusted preview-base-host variable changes
+focused IaC validation/provider-smoke support
 ```
 
 ### Do not change in this task
@@ -76,70 +105,129 @@ preview token/cookie code
 proxy/HMR logic
 browser tooling
 production app domains
+dispatch Worker production routing
 ```
 
 ## External research questions
 
-Verify current pinned Cloudflare provider resources and official Cloudflare guidance for wildcard proxied DNS, Worker Routes, TLS/certificate coverage, and import behavior.
+Before coding verify against the pinned Cloudflare provider and current official docs:
+
+```text
+1. Which exact DNS + Workers Route resources should own the wildcard in the pinned provider?
+2. What proxied placeholder/origin record is appropriate if the platform Worker is effectively the route target with no upstream origin?
+3. Does the chosen `*.sandbox.<environment-domain>` depth require Advanced Certificate Manager/Total TLS/custom certificate in this account?
+4. What route patterns already overlap, and which one wins by Cloudflare's specificity rules?
+5. What import identifiers/state are required for any existing dashboard-created record/route so first apply is non-destructive?
+```
+
+Record the plan consequence before applying anything.
+
+## Engineering proof obligations
+
+Prove:
+
+```text
+- IaC plan creates/updates only the intended wildcard DNS/route/certificate resources;
+- no duplicate Wrangler/OpenTofu ownership remains;
+- a canonical arbitrary preview hostname resolves through Cloudflare and reaches platform Worker;
+- a non-preview sibling hostname is not accidentally captured;
+- TLS handshake succeeds for the exact wildcard depth;
+- Task-67 host classifier still rejects malformed/noncanonical app hostnames even though infrastructure wildcard routes them to the Worker;
+- destroy/plan cannot delete unrelated zone records/routes due to broad resource selection.
+```
 
 # Implementation playbook
 
 ## Milestone 1 — authoritative declarative wildcard route
 
-Inventory/import existing resources where required, then declare wildcard DNS and Worker Route with one owner. Validate plan contains no accidental takeover/deletion of unrelated records.
+### Deliverable
 
-**Gate:** formatting/validation/plan review is clean before apply.
+Wildcard proxied DNS, Worker Route, and required certificate coverage have one declarative owner.
 
-## Milestone 2 — deployed DNS/HTTPS smoke
+### Implementation direction
 
-In the designated environment, prove an arbitrary canonical `app-<valid-payload>` hostname resolves over HTTPS to the platform Worker and malformed/unknown routing remains governed by Task 67.
+Inventory/import first. Use the narrowest route pattern that still covers every canonical app preview hostname. Avoid `*/*` at the whole zone unless current topology genuinely requires it; this is a preview subdomain, not a general SaaS dispatch router.
+
+### Validate before continuing
+
+Run repo-standard OpenTofu fmt/validate/plan. Human-readable plan must show no unrelated replacement/deletion.
+
+**Gate:** do not apply an unexplained destructive or broad plan.
+
+## Milestone 2 — deployed DNS/HTTPS routing smoke
+
+### Deliverable
+
+A real canonical preview hostname resolves, negotiates TLS, and reaches the platform Worker through the intended route.
+
+### Implementation direction
+
+Use an app-like canonical label plus negative sibling/malformed host probes. Provider smoke should identify DNS resolution, TLS, Worker route reachability, and returned platform host-classifier behavior separately.
+
+### Validate before continuing
+
+Explicit provider smoke passes in the designated non-production environment.
+
+# Prohibited shortcuts specific to this task
+
+```text
+- dashboard-only manual configuration with no IaC representation;
+- declaring the same route in both Wrangler and OpenTofu;
+- using an unsupported wildcard Custom Domain because it is simpler;
+- applying before importing/reconciling pre-existing resources;
+- ignoring certificate hostname depth because DNS resolves;
+- using an unnecessarily broad whole-zone wildcard route;
+- treating a successful DNS lookup as proof the Worker Route/TLS works.
+```
 
 # Failure / recovery cases to implement
 
 ```text
 resource already exists but is not imported
 route ownership duplicated
-TLS certificate not covering chosen hostname depth
-wildcard DNS resolves but Worker Route missing
+route precedence overlaps another Worker
+TLS certificate does not cover chosen hostname depth
+wildcard DNS resolves but Worker Route is missing/wrong
+partial provider apply requires safe re-plan/reconciliation
 ```
 
 # Tests
 
-IaC validation is deterministic; deployed provider smoke is explicit and must be reported accurately if unavailable.
+IaC validation/plan is deterministic; deployed DNS/TLS/route smoke is explicit and must be reported accurately if unavailable.
 
 # Verification ladder
 
 ```bash
-# current OpenTofu fmt/validate/plan commands from repo docs
+# repo-standard OpenTofu fmt/validate/plan commands
 corepack pnpm check
-```
 
-Then run configured DNS/HTTPS smoke.
+# explicit non-production DNS/TLS/route smoke
+```
 
 # Documentation impact
 
-Update platform-infrastructure/local-development docs for final ownership and preview base-host configuration.
+Update platform-infrastructure/local-development docs for final ownership, certificate requirement, and preview base-host configuration.
 
 # Acceptance criteria
 
 - [ ] wildcard DNS and Worker Route have one declarative owner;
-- [ ] no wildcard Custom Domain is used;
-- [ ] existing resources are imported/reconciled safely;
-- [ ] real canonical preview hostname resolves over HTTPS to platform Worker;
-- [ ] config projection is consistent;
-- [ ] `corepack pnpm check` is green;
-- [ ] provider smoke is reported accurately.
+- [ ] current wildcard routing mechanism matches Cloudflare's supported model;
+- [ ] pre-existing resources are imported/reconciled safely;
+- [ ] route scope does not capture unrelated hosts;
+- [ ] real canonical preview hostname resolves, negotiates TLS, and reaches platform Worker;
+- [ ] config projection matches the deployed base host;
+- [ ] `corepack pnpm check` is green and provider smoke is reported accurately.
 
 # Stop condition
 
-Stop when infrastructure routes arbitrary canonical app preview hosts; do not debug HMR/application behavior here.
+Stop when infrastructure routes canonical preview hosts safely; do not debug HMR/application behavior here.
 
 # Non-goals
 
 ```text
 - No preview auth changes.
 - No HMR proxy changes.
-- No custom-domain product.
+- No custom-domain product for customer production apps.
 ```
 
 # Completion report
@@ -148,8 +236,13 @@ Report exactly:
 
 ```text
 Implemented:
+Engineering evidence:
+- IaC ownership/import state:
+- route scope/precedence:
+- TLS wildcard coverage:
 Research:
 Tests:
+Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
