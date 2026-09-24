@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { chromium } from "@playwright/test";
+import { checkSandboxVersionParity } from "../../scripts/check-sandbox-version.mjs";
 import { type CloudTestConfig, cloudTestConfig } from "./config.js";
 
 export interface ReadyResponse {
@@ -80,6 +81,13 @@ export async function checkPreflight(
   if (!existsSync(chromium.executablePath())) {
     throw new Error(
       "CONFIGURATION: Playwright Chromium is not installed. Run `corepack pnpm exec playwright install chromium`.",
+    );
+  }
+
+  const sandboxParity = checkSandboxVersionParity();
+  if (!sandboxParity.ok) {
+    throw new Error(
+      `PREFLIGHT: Sandbox version parity check failed:\n${sandboxParity.errors.map((e: string) => `  - ${e}`).join("\n")}`,
     );
   }
 
