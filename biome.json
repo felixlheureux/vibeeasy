@@ -22,6 +22,9 @@
       "apps/dispatch/tsconfig.json",
       "apps/dispatch/wrangler.jsonc",
       "scripts/sync-starter.ts",
+      "scripts/diagnose.ts",
+      "scripts/diagnose/**",
+      "tests/diagnose.test.ts",
       "tests/cloud/**",
       "vitest.cloud.config.ts",
       "tsconfig.cloud.json"

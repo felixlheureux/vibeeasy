@@ -36,7 +36,8 @@
     "infra:apply": "node scripts/infra.mjs apply",
     "infra:output": "node scripts/infra.mjs output",
     "deploy:development": "node scripts/deploy-platform.mjs development",
-    "deploy:production": "node scripts/deploy-platform.mjs production"
+    "deploy:production": "node scripts/deploy-platform.mjs production",
+    "diagnose": "tsx scripts/diagnose.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.2.4",

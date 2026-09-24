@@ -120,6 +120,7 @@ Completed:
 - [x] [`49-protocol-error-schema-hardening.md`](49-protocol-error-schema-hardening.md)
 - [x] [`50-typed-telemetry-event-contracts.md`](50-typed-telemetry-event-contracts.md)
 - [x] [`51-safe-diagnostic-error-serialization.md`](51-safe-diagnostic-error-serialization.md)
+- [x] [`52-agent-human-diagnostic-cli.md`](52-agent-human-diagnostic-cli.md)
 
 ## P0 — Lock the agent/code architecture foundation early
 
@@ -127,8 +128,7 @@ Before the beta machine surface becomes much larger, harden the existing interfa
 
 Complete next:
 
-1. [`52-agent-human-diagnostic-cli.md`](52-agent-human-diagnostic-cli.md) — add a bounded `pnpm diagnose <error_id|operation_id>` workflow with deterministic local query tests and explicit Cloudflare Workers Logs integration for fast correlated debugging by agents and humans.
-2. [`39-agent-source-editing-and-ax-evals.md`](39-agent-source-editing-and-ax-evals.md) — use the researched OpenAI/Claude/Gemini comparison to benchmark the leading structured exact-replacement editing contract, add the chosen model-neutral `workspace.edit` primitive, and build the initial Agent Experience evaluation harness/corpus for tool choice, retries, editing, context efficiency, and duplicate-resource avoidance.
+1. [`39-agent-source-editing-and-ax-evals.md`](39-agent-source-editing-and-ax-evals.md) — use the researched OpenAI/Claude/Gemini comparison to benchmark the leading structured exact-replacement editing contract, add the chosen model-neutral `workspace.edit` primitive, and build the initial Agent Experience evaluation harness/corpus for tool choice, retries, editing, context efficiency, and duplicate-resource avoidance.
 
 These tasks are an **early foundation pass**, not the final audit. They must preserve the existing modular monolith/domain/provider architecture and explicitly avoid framework-heavy cleanup. Tasks 49–52 are follow-on hardening work: they must consume Task 40's final landed error/boundary contracts rather than rewriting the in-flight architecture task.
 

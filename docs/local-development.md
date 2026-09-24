@@ -153,6 +153,39 @@ Real-cloud fixtures must register cleanup as resources are created. Cleanup is p
 
 Use least-privilege development/staging provider credentials. Do not broaden production GitHub/Cloudflare credentials merely so a test can delete a fixture.
 
+## Diagnostic CLI
+
+To correlate an `error_id` or `operation_id` to a structured telemetry timeline, use `corepack pnpm diagnose`:
+
+```bash
+# Query by error_id or operation_id
+corepack pnpm diagnose err_0192458a123
+corepack pnpm diagnose 60dd186c-54a0-4ff6-8c44-3d9a6914619b
+corepack pnpm diagnose op_0192458a456 --env production --since 2h
+
+# Query local log captures (JSON or JSON Lines)
+corepack pnpm diagnose err_123 --file ./logs/dev.jsonl
+
+# Output machine-readable JSON for agents
+corepack pnpm diagnose err_123 --json
+```
+
+### Supported Identifiers
+- `error_id`: Prefixed (`err_...`) or standard UUID format returned in public error responses (`ProblemDetails.error_id`). Resolves error details and correlates the full operation timeline sharing that failure's `operation_id`.
+- `operation_id`: Prefixed (`op_...`) or UUID format. Correlates all events belonging to that logical operation, including retries and attempts.
+
+### Remote Configuration
+Remote queries use the Cloudflare Workers Observability REST API (`POST /accounts/{account_id}/workers/observability/telemetry/query`).
+- Requires `CLOUDFLARE_API_TOKEN` with Workers Observability read permissions in the environment.
+- Account ID coordinate is resolved from `config/environments.js` (or overridden via `CLOUDFLARE_ACCOUNT_ID`).
+- `--env` selects target environment (`development`, `production`, `local`; default: `development`).
+
+### Data Boundaries and Redaction
+The diagnostic command retrieves bounded, sanitized telemetry only:
+- Safely redacts credentials, Bearer tokens, JWTs, GitHub PATs, authorization headers, cookies, and database connection secrets from messages and stacktraces.
+- Enforces an event limit (default 100, maximum 200) with explicit truncation warnings.
+- Intentionally never exposes customer source code, user prompts, raw command stdout/stderr, request/response bodies, or arbitrary provider dumps.
+
 ## Documentation checks
 
 Run:

@@ -358,15 +358,15 @@ Re-check `docs/testing.md` if a new explicit remote test command/tier is introdu
 
 # Acceptance criteria
 
-- [ ] `pnpm diagnose` accepts current `error_id` and `operation_id` forms;
-- [ ] lookup is based on exact structured telemetry fields;
-- [ ] report produces a bounded ordered timeline with release/environment/correlation context;
-- [ ] safe Task-51 diagnostic exception/context is rendered when present;
-- [ ] unsafe/unrecognized fields are never dumped;
-- [ ] local deterministic tests require no external SaaS;
-- [ ] Cloudflare remote query uses a researched supported interface and reports unavailable/no-results distinctly;
-- [ ] `corepack pnpm check` is green;
-- [ ] local-development documentation describes the workflow.
+- [x] `pnpm diagnose` accepts current `error_id` and `operation_id` forms;
+- [x] lookup is based on exact structured telemetry fields;
+- [x] report produces a bounded ordered timeline with release/environment/correlation context;
+- [x] safe Task-51 diagnostic exception/context is rendered when present;
+- [x] unsafe/unrecognized fields are never dumped;
+- [x] local deterministic tests require no external SaaS;
+- [x] Cloudflare remote query uses a researched supported interface and reports unavailable/no-results distinctly;
+- [x] `corepack pnpm check` is green;
+- [x] local-development documentation describes the workflow.
 
 # Stop condition
 
