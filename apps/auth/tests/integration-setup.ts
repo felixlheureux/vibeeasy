@@ -31,7 +31,7 @@ export default async function setup(context: {
     try {
       await migrate(db, {
         migrationsFolder: fileURLToPath(
-          new URL("../../../packages/db/migrations", import.meta.url),
+          new URL("../../../packages/db/migrations", import.meta.url).href,
         ),
       });
     } finally {

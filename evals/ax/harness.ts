@@ -1,0 +1,174 @@
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { McpServer } from "@modelcontextprotocol/server";
+import { registerAppsMcpTools } from "../../apps/platform/src/apps/mcp.js";
+import { registerIdeMcpTools } from "../../apps/platform/src/ide/mcp.js";
+import { HeadlessIdeService } from "../../apps/platform/src/ide/service.js";
+import { createMcpToolRunner } from "../../apps/platform/src/mcp/runner.js";
+import type { Principal } from "../../apps/platform/src/principal.js";
+import { ScriptedAxAgent } from "./client.js";
+import { DEFAULT_FIXTURE_FILES, FixtureWorkspaceRuntime } from "./fixtures.js";
+import { MetricCollector } from "./metrics.js";
+
+export const FIXTURE_APP_ID = "app_01m39z16jyecrtbqaa3803s7gj";
+export const FIXTURE_WORKSPACE_ID = "wsp_01m39z16jyecrtbqaa3803s7gj";
+
+export class AxHarness {
+  public readonly runtime: FixtureWorkspaceRuntime;
+  public readonly metrics: MetricCollector;
+  public readonly agent: ScriptedAxAgent;
+  public readonly appId = FIXTURE_APP_ID;
+  public readonly actor: Principal = {
+    userId: "usr_01933f7b687e7c59a29d54188078f111",
+  };
+
+  private readonly server: McpServer;
+  private readonly client: Client;
+
+  private constructor(
+    runtime: FixtureWorkspaceRuntime,
+    metrics: MetricCollector,
+    agent: ScriptedAxAgent,
+    server: McpServer,
+    client: Client,
+  ) {
+    this.runtime = runtime;
+    this.metrics = metrics;
+    this.agent = agent;
+    this.server = server;
+    this.client = client;
+  }
+
+  static async create(
+    initialFiles: Record<string, string> = DEFAULT_FIXTURE_FILES,
+  ): Promise<AxHarness> {
+    const runtime = new FixtureWorkspaceRuntime(initialFiles);
+    const metrics = new MetricCollector();
+
+    const mockApps = {
+      getAuthorizedApp: async (_principal: Principal, appPublicId: string) => ({
+        id: "01933f7b-687e-7c59-a29d-54188078f111",
+        publicId: appPublicId,
+        workspaceId: "01933f7b-687e-7c59-a29d-54188078f222",
+        name: "Fixture App",
+        slug: "fixture-app",
+      }),
+      get: async (_principal: Principal, appPublicId: string) => ({
+        id: appPublicId,
+        object: "app" as const,
+        workspace_id: FIXTURE_WORKSPACE_ID,
+        name: "Fixture App",
+        slug: "fixture-app",
+        created_at: "2026-01-01T00:00:00.000Z",
+        updated_at: "2026-01-01T00:00:00.000Z",
+      }),
+      list: async (_principal: Principal, _workspaceId?: string) => [
+        {
+          id: FIXTURE_APP_ID,
+          object: "app" as const,
+          workspace_id: FIXTURE_WORKSPACE_ID,
+          name: "Fixture App",
+          slug: "fixture-app",
+          created_at: "2026-01-01T00:00:00.000Z",
+          updated_at: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+      create: async (
+        _principal: Principal,
+        input: { name: string; workspace_id?: string },
+      ) => ({
+        id: "app_new1234567890abcdef",
+        object: "app" as const,
+        workspace_id: input.workspace_id ?? FIXTURE_WORKSPACE_ID,
+        name: input.name,
+        slug: input.name.toLowerCase().replace(/\s+/g, "-"),
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }),
+    };
+
+    const mockDb = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: () => [
+              {
+                fullName: "vibeeasy/app-fixture",
+                branch: "vibeeasy/dev",
+                providerRepositoryNumber: 12345,
+              },
+            ],
+          }),
+        }),
+      }),
+    };
+
+    const coordinator = {
+      withAppLease: async (_appId: string, action: () => Promise<unknown>) =>
+        action(),
+    };
+
+    const previewIssuer = {
+      issuePreviewUrl: async (_appId: string) => "https://preview.vibeeasy.dev",
+    };
+
+    const actor: Principal = {
+      userId: "usr_01933f7b687e7c59a29d54188078f111",
+    };
+
+    const ide = new HeadlessIdeService(
+      mockDb as never,
+      mockApps as never,
+      runtime,
+      coordinator,
+      previewIssuer,
+    );
+
+    const runner = createMcpToolRunner(
+      new Set([
+        "apps:read",
+        "apps:write",
+        "workspace:read",
+        "workspace:write",
+        "workspace:exec",
+      ]),
+      {
+        child: () => ({ capture: () => "err_test" }),
+        capture: () => "err_test",
+      } as never,
+    );
+
+    const server = new McpServer({
+      name: "vibeeasy-ax",
+      version: "1.0.0",
+    });
+
+    registerAppsMcpTools(server, mockApps as never, actor, runner);
+    registerIdeMcpTools(server, ide, actor, runner);
+
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+
+    await server.connect(serverTransport);
+
+    const client = new Client(
+      { name: "vibeeasy-ax-client", version: "1.0.0" },
+      { capabilities: {} },
+    );
+
+    await client.connect(clientTransport);
+
+    const agent = new ScriptedAxAgent(client, metrics);
+
+    return new AxHarness(runtime, metrics, agent, server, client);
+  }
+
+  reset(initialFiles: Record<string, string> = DEFAULT_FIXTURE_FILES): void {
+    this.runtime.reset(initialFiles);
+    this.metrics.reset();
+  }
+
+  async close(): Promise<void> {
+    await this.client.close().catch(() => {});
+    await this.server.close().catch(() => {});
+  }
+}

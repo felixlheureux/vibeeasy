@@ -252,7 +252,10 @@ export class HeadlessIdeService {
 
     let decoded: string;
     try {
-      decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      decoded = new TextDecoder("utf-8", {
+        fatal: true,
+        ignoreBOM: false,
+      }).decode(bytes);
     } catch (cause) {
       throw new VibeEasyError("request.validation_failed", { cause });
     }
@@ -356,9 +359,10 @@ export class HeadlessIdeService {
 
       let decoded: string;
       try {
-        decoded = new TextDecoder("utf-8", { fatal: true }).decode(
-          contentBytes,
-        );
+        decoded = new TextDecoder("utf-8", {
+          fatal: true,
+          ignoreBOM: false,
+        }).decode(contentBytes);
       } catch (cause) {
         throw new VibeEasyError("request.validation_failed", { cause });
       }

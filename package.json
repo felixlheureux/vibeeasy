@@ -37,20 +37,24 @@
     "infra:output": "node scripts/infra.mjs output",
     "deploy:development": "node scripts/deploy-platform.mjs development",
     "deploy:production": "node scripts/deploy-platform.mjs production",
-    "diagnose": "tsx scripts/diagnose.ts"
+    "diagnose": "tsx scripts/diagnose.ts",
+    "eval:ax": "tsx evals/ax/runner.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.2.4",
     "@cloudflare/vitest-plugin": "^1.2.2",
     "@modelcontextprotocol/client": "^2.0.0",
+    "@modelcontextprotocol/server": "^2.0.0",
     "@octokit/auth-app": "^8.3.1",
     "@octokit/core": "^7.0.8",
     "@playwright/test": "^1.63.0",
     "@types/node": "^24.13.6",
+    "@vibeeasy/protocol": "workspace:*",
     "drizzle-orm": "^0.45.3",
     "tsx": "^4.20.5",
     "typescript": "^5.7.2",
     "vitest": "^4.1.11",
-    "wrangler": "^4.134.0"
+    "wrangler": "^4.134.0",
+    "zod": "^4.5.4"
   }
 }

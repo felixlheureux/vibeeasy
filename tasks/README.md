@@ -122,16 +122,13 @@ Completed:
 - [x] [`51-safe-diagnostic-error-serialization.md`](51-safe-diagnostic-error-serialization.md)
 - [x] [`52-agent-human-diagnostic-cli.md`](52-agent-human-diagnostic-cli.md)
 - [x] [`39-agent-source-editing-and-ax-evals.md`](39-agent-source-editing-and-ax-evals.md)
+- [x] [`53-deterministic-ax-harness-foundation.md`](53-deterministic-ax-harness-foundation.md)
 
 ## P0 — Lock the agent/code architecture foundation early
 
 Before the beta machine surface becomes much larger, harden the existing interface, code boundaries, and debugging contracts without redesigning the product architecture:
 
-Complete next:
-
-1. [`53-deterministic-ax-harness-foundation.md`](53-deterministic-ax-harness-foundation.md) — build the reusable, deterministic AX evaluation harness with scripted/reference client and 8–12 baseline scenarios for tool selection, conflict recovery, and payload cost, operating entirely without external LLM dependencies.
-
-These tasks are an **early foundation pass**, not the final audit. They must preserve the existing modular monolith/domain/provider architecture and explicitly avoid framework-heavy cleanup. Tasks 49–52 and 53 are follow-on hardening and evaluation work: they consume Task 40's final landed error/boundary contracts and Task 39's edit primitive rather than rewriting in-flight architecture. Real hosted-client interoperability is governed by later explicit acceptance in Task 35 rather than artificial local test gates.
+Completed foundation tasks 49–52 and 53 provide follow-on hardening and evaluation work: they consume Task 40's final landed error/boundary contracts and Task 39's edit primitive rather than rewriting in-flight architecture. Real hosted-client interoperability is governed by later explicit acceptance in Task 35 rather than artificial local test gates.
 
 ## P0 — Closed-beta product implementation
 

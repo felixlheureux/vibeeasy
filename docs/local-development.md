@@ -186,6 +186,42 @@ The diagnostic command retrieves bounded, sanitized telemetry only:
 - Enforces an event limit (default 100, maximum 200) with explicit truncation warnings.
 - Intentionally never exposes customer source code, user prompts, raw command stdout/stderr, request/response bodies, or arbitrary provider dumps.
 
+## Agent Experience (AX) evaluations
+
+VibeEasy includes a deterministic Agent Experience (AX) evaluation harness to verify that coding agents can discover, call, recover from, and complete workflows through the public MCP interface without external LLM dependencies or paid API keys.
+
+```bash
+# Run all baseline AX scenarios
+corepack pnpm eval:ax
+
+# Run a specific scenario or subset by name filter
+corepack pnpm eval:ax stale-edit
+
+# Output structured metrics in JSON format
+corepack pnpm eval:ax --json
+```
+
+The harness runs entirely in-memory using the official `@modelcontextprotocol/client` and VibeEasy's registered MCP tools. It executes 12 baseline scenarios covering:
+- `read-edit`: Focused source inspection and precise optimistic editing (`workspace.edit`).
+- `stale-edit-recovery`: Detecting `edit.context_not_found` conflicts, following `inspect_first` guidance via `workspace.read`, and retrying successfully.
+- `ambiguous-edit-recovery`: Detecting `edit.context_ambiguous` conflicts, reading surrounding context, disambiguating target text, and retrying.
+- `edit-exec-test`: Modifying source code and verifying test execution via `workspace.exec`.
+- `edit-checkpoint`: Modifying source code and persisting checkpoints to the development branch (`workspace.checkpoint`).
+- `whole-file-fallback`: Replacing or creating complete files via `workspace.write`.
+- `avoid-unnecessary-write`: Confirming `old_text === new_text` validations return `changed: false, replacements: 0` without writing.
+- `two-related-edits`: Coordinated edits across related files (e.g. definition + callsite) in a single workflow.
+- `project-discovery`: Enumerating projects (`apps.list`), inspecting metadata (`apps.inspect`), listing files (`workspace.list`), and checking status (`workspace.status`).
+- `invalid-arg-recovery`: Catching schema validation rejections and repairing arguments.
+- `bounded-read-pagination`: Reading bounded line slices with `limit` and paginating through files.
+- `multiline-literal-edit`: Applying multiline edits containing literal `$`, backticks, template expressions, and regex syntax without substitution corruption.
+
+Structured metrics captured:
+- `tool_calls`: Total count and exact sequence of tools invoked.
+- `payload_bytes`: Request argument bytes and response content bytes exchanged.
+- `conflicts` and `recovery`: Conflicts encountered and whether the agent successfully recovered.
+- `argument_validity`: Validation pass rate and count of invalid calls.
+- `retry_safety`: Enforces that non-idempotent tools with `retry: "inspect_first"` (e.g. `workspace.edit`, `workspace.exec`) are never repeated without inspecting workspace state first.
+
 ## Documentation checks
 
 Run:

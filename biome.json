@@ -25,6 +25,8 @@
       "scripts/diagnose.ts",
       "scripts/diagnose/**",
       "tests/diagnose.test.ts",
+      "tests/ax.test.ts",
+      "evals/**",
       "tests/cloud/**",
       "vitest.cloud.config.ts",
       "tsconfig.cloud.json"

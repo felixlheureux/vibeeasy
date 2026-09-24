@@ -1,0 +1,275 @@
+import { VibeEasyError } from "../../apps/platform/src/errors.js";
+import type {
+  WorkspaceRuntime,
+  WorkspaceSource,
+  WorkspaceState,
+} from "../../apps/platform/src/ide/runtime.js";
+
+export const DEFAULT_FIXTURE_FILES: Record<string, string> = {
+  "package.json": JSON.stringify(
+    {
+      name: "fixture-app",
+      version: "1.0.0",
+      type: "module",
+      scripts: {
+        test: "vitest run",
+        build: "tsc",
+      },
+      dependencies: {},
+    },
+    null,
+    2,
+  ),
+  "src/index.ts": `import { add, multiply } from "./math.js";
+
+export function greet(name: string): string {
+  return \`Hello, \${name}!\`;
+}
+
+export function calculateTotal(a: number, b: number): number {
+  const sum = add(a, b);
+  return multiply(sum, 2);
+}
+`,
+  "src/math.ts": `export function add(a: number, b: number): number {
+  return a + b;
+}
+
+export function subtract(a: number, b: number): number {
+  return a - b;
+}
+
+export function multiply(a: number, b: number): number {
+  return a * b;
+}
+`,
+  "src/config.ts": `export const config = {
+  env: "development",
+  port: 3000,
+  debug: true,
+};
+`,
+  "src/service.ts": `export function validateUser(user: { id: string; active: boolean }): boolean {
+  if (!user.id) {
+    return false;
+  }
+  if (!user.active) {
+    return false;
+  }
+  return true;
+}
+`,
+  "README.md": `# Fixture Application
+
+Deterministic test workspace for Agent Experience (AX) evaluation.
+`,
+};
+
+function normalizePath(p: string): string {
+  return p.replace(/^\.?\/?/, "").replace(/\/+/g, "/");
+}
+
+export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
+  private files = new Map<string, Uint8Array>();
+  public checkpoints: { message?: string; sha: string; timestamp: number }[] =
+    [];
+  public commandsRun: string[][] = [];
+
+  constructor(initialFiles: Record<string, string> = DEFAULT_FIXTURE_FILES) {
+    this.reset(initialFiles);
+  }
+
+  reset(initialFiles: Record<string, string> = DEFAULT_FIXTURE_FILES): void {
+    this.files.clear();
+    this.checkpoints = [];
+    this.commandsRun = [];
+    const encoder = new TextEncoder();
+    for (const [path, content] of Object.entries(initialFiles)) {
+      this.files.set(normalizePath(path), encoder.encode(content));
+    }
+  }
+
+  getFile(path: string): string {
+    const bytes = this.files.get(normalizePath(path));
+    if (!bytes) {
+      throw new Error(`Fixture file not found: ${path}`);
+    }
+    return new TextDecoder().decode(bytes);
+  }
+
+  setFile(path: string, content: string): void {
+    this.files.set(normalizePath(path), new TextEncoder().encode(content));
+  }
+
+  hasFile(path: string): boolean {
+    return this.files.has(normalizePath(path));
+  }
+
+  async inspect(_appId: string): Promise<WorkspaceState> {
+    return {
+      status: "ready",
+      branch: "vibeeasy/dev",
+      head_sha: "head_0192458a001",
+      dev_process_id: "proc_dev_01",
+      dev_process_pid: 1234,
+      dev_process_port: 3000,
+    };
+  }
+
+  async ensure(
+    _appId: string,
+    _source: WorkspaceSource,
+  ): Promise<WorkspaceState> {
+    return this.inspect(_appId);
+  }
+
+  async checkpoint(
+    _appId: string,
+    source: WorkspaceSource,
+    message?: string,
+  ): Promise<{ commit_sha: string; branch: string }> {
+    const sha = `sha_${Date.now().toString(16).slice(-8)}`;
+    this.checkpoints.push({ message, sha, timestamp: Date.now() });
+    return {
+      commit_sha: sha,
+      branch: source.branch,
+    };
+  }
+
+  async exec(
+    _appId: string,
+    _source: WorkspaceSource,
+    argv: [string, ...string[]],
+  ): Promise<{
+    exit_code: number;
+    stdout: string;
+    stderr: string;
+    timed_out: boolean;
+    truncated: boolean;
+  }> {
+    this.commandsRun.push([...argv]);
+    const cmd = argv.join(" ");
+
+    if (cmd === "npm test" || cmd === "vitest run") {
+      // Check if tests pass based on math.ts / index.ts state
+      const math = this.getFile("src/math.ts");
+      if (math.includes("SYNTAX_ERROR") || math.includes("FAIL_TEST")) {
+        return {
+          exit_code: 1,
+          stdout: "",
+          stderr: "AssertionError: expected add(1, 2) to equal 3",
+          timed_out: false,
+          truncated: false,
+        };
+      }
+      return {
+        exit_code: 0,
+        stdout: "✓ src/index.test.ts (2 tests passed)\nTest Files 1 passed (1)",
+        stderr: "",
+        timed_out: false,
+        truncated: false,
+      };
+    }
+
+    if (cmd === "npm run build" || cmd === "tsc") {
+      return {
+        exit_code: 0,
+        stdout: "Build succeeded.",
+        stderr: "",
+        timed_out: false,
+        truncated: false,
+      };
+    }
+
+    return {
+      exit_code: 0,
+      stdout: `Executed: ${cmd}`,
+      stderr: "",
+      timed_out: false,
+      truncated: false,
+    };
+  }
+
+  async readFile(
+    _appId: string,
+    _source: WorkspaceSource,
+    path: string,
+  ): Promise<Uint8Array> {
+    const key = normalizePath(path);
+    const bytes = this.files.get(key);
+    if (!bytes) {
+      throw new VibeEasyError("file.not_found", {
+        cause: new Error(`File not found: ${path}`),
+      });
+    }
+    return bytes;
+  }
+
+  async writeFile(
+    _appId: string,
+    _source: WorkspaceSource,
+    path: string,
+    bytes: Uint8Array,
+  ): Promise<void> {
+    const key = normalizePath(path);
+    this.files.set(key, bytes);
+  }
+
+  async listFiles(
+    _appId: string,
+    _source: WorkspaceSource,
+    path?: string,
+  ): Promise<Array<{ path: string; is_dir: boolean; size: number }>> {
+    const prefix = path ? normalizePath(path) : "";
+    const results: Array<{ path: string; is_dir: boolean; size: number }> = [];
+
+    for (const [filePath, bytes] of this.files.entries()) {
+      if (!prefix || filePath.startsWith(prefix)) {
+        results.push({
+          path: filePath,
+          is_dir: false,
+          size: bytes.byteLength,
+        });
+      }
+    }
+
+    results.sort((a, b) => a.path.localeCompare(b.path));
+    return results;
+  }
+
+  async logs(_appId: string): Promise<{
+    process_id: string | null;
+    stdout: string;
+    stderr: string;
+    truncated: boolean;
+    status: string;
+  }> {
+    return {
+      process_id: "proc_dev_01",
+      stdout: "Vite dev server running at http://localhost:3000\n",
+      stderr: "",
+      truncated: false,
+      status: "running",
+    };
+  }
+
+  async processes(_appId: string): Promise<
+    Array<{
+      id: string;
+      pid: number;
+      state: string;
+      command: string[];
+      cwd: string;
+    }>
+  > {
+    return [
+      {
+        id: "proc_dev_01",
+        pid: 1234,
+        state: "running",
+        command: ["npm", "run", "dev"],
+        cwd: "/workspace/app",
+      },
+    ];
+  }
+}

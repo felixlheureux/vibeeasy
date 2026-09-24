@@ -69,7 +69,7 @@ Task 39 delivers the `workspace.edit` primitive. Before adding Browser/Code/Depl
 
 # Acceptance Criteria
 
-- [ ] Deterministic AX harness runs without external model credentials;
-- [ ] 8–12 baseline scenarios pass deterministically;
-- [ ] Metrics (tool calls, context bytes, conflict recovery) are accurately captured;
-- [ ] `corepack pnpm check` is green.
+- [x] Deterministic AX harness runs without external model credentials;
+- [x] 8–12 baseline scenarios pass deterministically;
+- [x] Metrics (tool calls, context bytes, conflict recovery) are accurately captured;
+- [x] `corepack pnpm check` is green.
