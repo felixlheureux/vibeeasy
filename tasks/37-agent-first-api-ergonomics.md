@@ -14,11 +14,14 @@ Audit the complete implemented closed-beta MCP/REST machine surface against the 
 
 Run only after the implementation children of parent plans 24–34 and 36 are complete, including Browser, Code, Production, maintenance, and the final error/diagnostic foundation.
 
+Task 114 filesystem/editing production-readiness audit must also be complete, including all release-blocking child findings discovered by that audit. Task 37 consumes the resulting filesystem/path/write semantics; it must not waive an unresolved source-corruption/workspace-confinement risk merely because the public edit contract looks correct.
+
 Reuse rather than rebuild:
 
 ```text
 Task 40 normalized contract/architecture enforcement
 Task 53 deterministic AX harness
+Task 114 filesystem/editing production-readiness decisions/evidence
 canonical @vibeeasy/protocol schemas + manifest
 Tasks 49–52 error/telemetry/diagnostic foundation
 Tasks 64–66 modern MCP operating-contract regressions
@@ -64,7 +67,8 @@ A manifest that says `retry=safe` is not evidence the operation is actually safe
 - REST and MCP share application-service semantics;
 - modern MCP uses the final 2026-07-28 discovery/instructions/tool contract, not legacy session assumptions;
 - complete discovery/tool context is intentionally bounded;
-- production deploy is app-level intent and final production routing follows immutable WfP candidate + DB active pointer semantics.
+- production deploy is app-level intent and final production routing follows immutable WfP candidate + DB active pointer semantics;
+- workspace source mutation inherits the explicit Task-114 confinement/symlink/write/unknown-outcome contract.
 ```
 
 # Audit procedure
@@ -205,7 +209,21 @@ Verify natural discovery/create/lifecycle requires no workspace/provider/idempot
 
 ### Workspace/source
 
-Verify exact edit semantics, filesystem/path contracts currently documented, checkpoint remote durability, and unknown command outcome behavior. Production-readiness filesystem hardening discussion remains an explicit release consideration if not yet converted to tasks.
+Consume Task 114's evidence-backed filesystem decisions and verify the implementation actually enforces them beneath the public tools:
+
+```text
+exact edit semantics
+explicit workspace confinement/symlink policy
+write atomicity/interruption behavior
+provider not-found vs real read failure
+unknown write outcome behavior
+byte/transfer bounds
+metadata/text policy
+checkpoint remote durability
+unknown command outcome behavior
+```
+
+Do not treat the exact-edit pure algorithm as proof that the underlying filesystem mutation is release-safe.
 
 ### Browser
 
@@ -311,6 +329,7 @@ retry/idempotency/cancellation evidence matrix
 bounds-at-source result
 trust-content regression result
 domain-specific semantic result
+Task-114 filesystem/source-mutation result
 REST/MCP parity result
 deterministic AX result
 release-blocking findings + child task IDs
@@ -325,12 +344,13 @@ Avoid dumping entire schemas/source into the report.
 Task 37 is complete only when:
 
 ```text
+- Task 114 is complete and all of its release-blocking findings are resolved;
 - audit ran against the actually implemented final beta surface;
 - declarations were checked against real service/provider/durable-state paths;
 - every material finding is proven false/not-applicable or becomes a small executable task;
 - all release-blocking child findings are resolved and focused audit rerun;
 - normalized contract, architecture checks, bounds, trust regressions, and deterministic AX are green;
-- no unresolved critical provider-ID/retry/trust/cancellation/context/deployment-model issue remains.
+- no unresolved critical provider-ID/retry/trust/cancellation/context/deployment/filesystem issue remains.
 ```
 
 ## Prohibited audit shortcuts
@@ -341,6 +361,7 @@ Task 37 is complete only when:
 - use prose description as evidence of retry safety;
 - accept transport truncation as proof provider work is bounded;
 - run only happy-path AX scenarios;
+- treat Task 39's pure edit tests as proof of provider filesystem safety;
 - turn audit into a one-PR refactor;
 - add live-model/local-LLM infrastructure;
 - waive a critical finding because Task 35 might catch it later.
