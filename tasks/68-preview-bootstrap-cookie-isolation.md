@@ -9,17 +9,17 @@ One outcome: bind preview authorization to canonical per-app host identity and c
 ```text
 - preview token/bootstrap/proxy boundary
 - <=3 milestones
-- one security failure model
+- one browser/security failure model
 - no DNS/Worker Route infrastructure
 ```
 
 ## Goal
 
-Make a signed preview token establish authorization only for the matching per-app preview host, then remove the token from normal browser URLs while preserving reserved-cookie and credential isolation.
+Make a signed preview token establish authorization only for the matching canonical per-app preview host, then remove the token from normal browser URLs while preserving reserved-cookie, cache, referrer, and credential isolation.
 
 ## Why now / dependency
 
-Depends on Task 67. Task 69 will route wildcard DNS to this already-safe host/bootstrap model.
+Depends on Task 67. Task 69 routes wildcard DNS to this already-safe host/bootstrap model.
 
 ## Required context
 
@@ -28,6 +28,7 @@ Read:
 ```text
 tasks/27-per-app-preview-origins.md
 tasks/67-preview-host-mapping-and-fail-closed-routing.md
+tasks/TEMPLATE.md engineering-quality gate
 docs/agent-interface.md
 docs/testing.md
 apps/platform/src/ide/preview-token.ts
@@ -37,27 +38,32 @@ apps/platform/src/sandbox/proxy.ts
 
 ## Current implementation / starting map
 
-Reuse existing signed token cryptography and inbound/outbound proxy sanitation. Rename historical workspace/token terminology only if local and clarifying.
+Reuse existing signed-token cryptography, Task-67 trusted host identity, and current inbound/outbound proxy sanitation. Current proxy code already strips platform credentials and blocks a reserved control-cookie name; preserve that security boundary rather than reimplementing it in transport handlers.
 
 ## Locked decisions / invariants
 
 ```text
-- host-selected app identity and token app identity must match;
-- bootstrap token is signed, expiring, and app-scoped;
-- after bootstrap, normal browsing URL contains no signed token;
-- preview control cookie is Secure, HttpOnly, Path=/, and host-only;
-- do not set Domain=.sandbox...;
-- generated apps cannot overwrite/delete the reserved control cookie;
-- platform auth/provider credentials are never forwarded to generated apps;
-- app cookies remain normal per-app browser state.
+- host-selected app identity and token app identity must match exactly;
+- bootstrap token is signed, expiring, app-scoped, and purpose-scoped;
+- token expiry/verification uses one canonical helper and constant-time cryptographic verification supplied by the runtime/library;
+- after bootstrap, ordinary browsing URL contains no signed preview token;
+- bootstrap responses are non-cacheable and must not leak the token through normal referrer behavior;
+- preview control cookie is Secure, HttpOnly, Path=/, host-only, and preferably uses a `__Host-` prefix when compatible with current local/dev strategy;
+- no Domain attribute is set for the control cookie;
+- SameSite is chosen from the actual top-level navigation/embed behavior, not copied from memory;
+- generated apps cannot overwrite/delete the reserved control cookie through upstream Set-Cookie;
+- generated app requests never receive platform Authorization, Better Auth session cookies, preview bootstrap tokens, Cloudflare control headers, or other control-plane credentials;
+- application-owned cookies remain normal browser state for that one app origin;
+- bootstrap credentials are never logged or returned in structured errors/telemetry.
 ```
 
 ## Implementation decisions still open
 
 ```text
-- exact reserved cookie name;
-- exact SameSite value based on actual navigation tests;
-- exact redirect target after bootstrap.
+- exact `__Host-*` reserved cookie name;
+- exact SameSite value proven by browser/runtime tests;
+- exact token transport parameter/path and redirect target;
+- whether local HTTP development needs a deliberately separate non-production cookie name/config rather than weakening deployed Secure semantics.
 ```
 
 ## Scope
@@ -79,45 +85,119 @@ wildcard DNS/Worker Route
 HMR provider acceptance
 Sandbox lifecycle
 OAuth/session architecture
+Cloudflare Access product integration
+```
+
+## External research questions
+
+Before coding, verify current browser/cookie standards and Worker behavior relevant to this exact flow:
+
+```text
+1. `__Host-` cookie requirements (Secure, Path=/, no Domain) in current browsers/test runtime;
+2. SameSite behavior required for top-level preview navigation and any control-panel embedding that actually exists;
+3. Worker Headers/Set-Cookie iteration behavior so multiple application cookies are preserved while the reserved control cookie is filtered;
+4. whether redirects preserve any sensitive query URL in Referer under the chosen response headers/navigation path.
+```
+
+Do not weaken host-only/Secure semantics simply because localhost tests are inconvenient; use an explicit local-only strategy if required.
+
+## Engineering proof obligations
+
+Prove:
+
+```text
+- token for app A cannot bootstrap app B host;
+- tampered/expired/wrong-purpose token fails before Sandbox lookup/proxy;
+- successful bootstrap issues only the host-scoped control cookie and redirects to a token-free URL;
+- bootstrap response uses Cache-Control no-store (or equivalent strict non-cache policy) and a referrer policy that prevents token propagation;
+- browser history/current URL after bootstrap contains no usable token;
+- generated app Set-Cookie can set ordinary app cookies but cannot overwrite/expire the reserved control cookie;
+- platform Authorization/session/control cookies and internal forwarding headers are absent from the upstream generated-app request;
+- sibling app origins cannot receive each other's control/application cookies by host scope;
+- cookie/token values never appear in telemetry/error output.
 ```
 
 # Implementation playbook
 
 ## Milestone 1 — host + token binding
 
-Preview handler receives trusted app identity from Task 67 host parsing and validates signed token/cookie identity against it before Sandbox lookup.
+### Deliverable
 
-**Gate:** App-A token on App-B host fails.
+Preview handler consumes the trusted Task-67 app identity and validates token identity/purpose/expiry against it before any runtime access.
 
-## Milestone 2 — bootstrap cookie flow
+### Implementation direction
 
-Validate host+token, set host-only Secure HttpOnly control cookie, redirect to normal `/` (or intended normal app route), and ensure signed token disappears from address bar/navigation.
+Keep token verification in the existing preview-token seam. Do not make proxy code parse identity from arbitrary request headers or query strings independently.
 
-**Gate:** browser/runtime test proves token-free normal URL.
+### Validate before continuing
 
-## Milestone 3 — reserved-cookie and credential isolation
+Focused tests prove A-token/A-host success and A-token/B-host, tampered, expired, wrong-purpose failure.
 
-Preserve inbound credential stripping and outbound reserved-cookie protection while allowing ordinary application cookies.
+**Gate:** runtime/Sandbox must not be touched on failed authorization.
+
+## Milestone 2 — token-to-cookie bootstrap
+
+### Deliverable
+
+One bootstrap request converts the signed token to a protected host-only cookie and redirects to the clean application URL.
+
+### Implementation direction
+
+Prefer a `__Host-*` cookie in deployed HTTPS environments. Set `Secure`, `HttpOnly`, `Path=/`, no `Domain`, explicit SameSite, bounded Max-Age/Expires. Add `Cache-Control: no-store` and a strict referrer policy on token-bearing bootstrap responses. Do not persist the token in localStorage/sessionStorage or expose it to generated JavaScript.
+
+### Validate before continuing
+
+Browser/runtime test proves clean URL/history, correct cookie attributes, and no cross-host cookie availability.
+
+## Milestone 3 — proxy credential/cookie isolation
+
+### Deliverable
+
+Existing proxy sanitation remains the single request/response trust firewall for generated apps.
+
+### Implementation direction
+
+Preserve all non-reserved Set-Cookie headers correctly, including multiple Set-Cookie values, while stripping the exact reserved control-cookie name case-insensitively. Strip inbound control-plane credentials before setting only the proxy headers VibeEasy intentionally synthesizes.
+
+### Validate before continuing
+
+Tests cover multiple ordinary Set-Cookie headers plus reserved overwrite/delete attempts and platform credential stripping.
+
+# Prohibited shortcuts specific to this task
+
+```text
+- Domain=.sandbox... or another parent-domain control cookie;
+- storing preview token in localStorage/sessionStorage/generated app JavaScript;
+- leaving token-bearing URLs cacheable or relying only on the redirect to prevent leakage;
+- using SameSite as cross-subdomain isolation (host-only scoping is the isolation mechanism);
+- forwarding the original Cookie header and then trying to redact selected values inside generated code;
+- collapsing multiple Set-Cookie headers into one comma-joined value;
+- accepting any valid token without checking the Task-67 host app identity.
+```
 
 # Failure / recovery cases to implement
 
 ```text
 wrong-host token
-tampered/expired token
+tampered/expired/wrong-purpose token
 reserved cookie overwrite/delete attempt
-platform auth cookie/bearer leakage
+multiple app Set-Cookie headers
+platform auth cookie/bearer/header leakage
 unknown host from Task 67
+local HTTP development versus deployed Secure-cookie behavior
 ```
 
 # Tests
 
 ```text
 A token + A host succeeds
-A token + B host fails
-bootstrap redirects token away
-control cookie is host-only/Secure/HttpOnly
-app cannot overwrite control cookie
+A token + B host fails before runtime access
+bootstrap redirects token away and is no-store/referrer-safe
+control cookie is host-only/Secure/HttpOnly/Path=/ and no Domain
+app cannot overwrite/delete control cookie
+ordinary application cookies still work
 platform credentials absent from proxied request
+sibling app browser context does not receive A's cookies
 ```
 
 # Verification ladder
@@ -125,6 +205,7 @@ platform credentials absent from proxied request
 ```bash
 # focused preview security/runtime tests
 corepack pnpm --filter @vibeeasy/platform test:runtime
+corepack pnpm check:architecture
 corepack pnpm check
 ```
 
@@ -134,11 +215,12 @@ Update preview security/bootstrap docs only for implemented behavior.
 
 # Acceptance criteria
 
-- [ ] preview authorization is bound to both canonical host and signed token/cookie;
-- [ ] normal URL no longer contains the signed token after bootstrap;
-- [ ] control cookie is host-scoped and protected;
-- [ ] generated apps cannot replace the reserved control cookie;
-- [ ] platform credentials are not forwarded;
+- [ ] preview authorization is bound to both canonical host and signed app-scoped token/cookie;
+- [ ] token-bearing bootstrap response is non-cacheable/referrer-safe and normal URL is token-free;
+- [ ] control cookie is host-only and browser-protected with no parent Domain;
+- [ ] generated apps cannot replace/delete the reserved cookie but can use ordinary app cookies;
+- [ ] platform credentials/control headers are never forwarded to generated code;
+- [ ] sibling app origins remain browser-state isolated;
 - [ ] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
@@ -150,7 +232,8 @@ Stop when per-app preview authorization/cookie isolation is correct; do not impl
 ```text
 - No wildcard DNS.
 - No browser observation API.
-- No custom socket relay.
+- No custom WebSocket relay.
+- No Cloudflare Access integration.
 ```
 
 # Completion report
@@ -159,8 +242,13 @@ Report exactly:
 
 ```text
 Implemented:
+Engineering evidence:
+- host/token binding:
+- cookie isolation attributes:
+- proxy credential/cookie filtering:
 Research:
 Tests:
+Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
