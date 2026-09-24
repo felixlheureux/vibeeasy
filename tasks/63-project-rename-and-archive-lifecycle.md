@@ -1,25 +1,25 @@
-# Task 63 — Project Rename and Archive Lifecycle
+# Task 63 — Project Rename, Archive, and Reopen Lifecycle
 
 **Priority:** P0
 
 ## Task-size gate — must pass before implementation
 
-One outcome: add convergent product-level rename/archive lifecycle semantics for already-selected projects.
+One outcome: add convergent product-level rename/archive/reopen lifecycle semantics for already-selected projects.
 
 ```text
 - AppsService + canonical protocol/REST/MCP adapters
 - <=2 milestones
-- one lifecycle conflict/retry model
+- one local lifecycle conflict/retry model
 - no provider deletion/renaming
 ```
 
 ## Goal
 
-Make selected projects renameable and logically archivable without changing stable app/provider identity or synchronously deleting provider resources.
+Make selected projects renameable, logically archivable, and reopenable without changing stable app/provider identity or synchronously mutating/deleting provider resources.
 
 ## Why now / dependency
 
-Depends on Tasks 61–62. Task 34 children will later own delayed destructive cleanup.
+Depends on Tasks 61–62. Task 34 children will later own delayed destructive cleanup/reconciliation.
 
 ## Required context
 
@@ -29,33 +29,53 @@ Read:
 tasks/25-natural-project-discovery-and-lifecycle.md
 tasks/61-project-list-search-and-activity.md
 tasks/62-convergent-project-create-recovery.md
+tasks/TEMPLATE.md engineering-quality gate
 docs/agent-interface.md
+docs/code-architecture.md
 docs/testing.md
-apps/platform/src/apps/**
+apps/platform/src/apps/service.ts
+apps/platform/src/apps/http.ts
+apps/platform/src/apps/mcp.ts
 packages/protocol/src/apps.ts or current equivalent
+packages/db/src/schema/apps.ts
 ```
 
 ## Current implementation / starting map
 
-Reuse the canonical name/slug helper and public app mapper established by Tasks 61–62.
+Reuse the canonical name/slug helper, personal-workspace authorization path, activity/archive state, and public app mapper established by Tasks 61–62.
+
+Known-good structural direction:
+
+```text
+- AppsService owns lifecycle state transitions;
+- DB conditional updates/unique constraints enforce local state races;
+- REST/MCP are thin adapters;
+- provider identity remains untouched;
+- operations requiring an active project should consume an explicit active-app authorization seam rather than each transport remembering to check archived_at.
+```
 
 ## Locked decisions / invariants
 
 ```text
-- app_id remains stable;
-- GitHub repository identity/name does not change on project rename;
-- rename uses the same canonical slug normalization as create;
+- app_id remains stable for the lifetime of the project;
+- GitHub repository identity/name does not change on project rename/archive/reopen;
+- rename uses the exact same canonical name/slug normalization as create;
 - archive is logical and convergent/idempotent;
+- reopen is the explicit way to make an archived project active again;
 - archived projects are excluded from normal list/search by Task 61;
-- archive performs no synchronous GitHub/Sandbox/D1/production purge;
-- activity advances only on real lifecycle change.
+- archive performs no synchronous GitHub/Sandbox/D1/deployment purge;
+- archived projects cannot be silently used by ordinary development/production mutation paths;
+- activity advances only on an actual state/name change;
+- repeated same-final-state operations do not advance activity;
+- lifecycle state is enforced in the application/domain boundary, not only hidden in MCP descriptions/UI.
 ```
 
 ## Implementation decisions still open
 
 ```text
-- whether unarchive/reopen is included only if it falls out as a tiny symmetric operation;
-- exact archived-conflict recovery detail.
+- exact public active/archived status representation already established by Task 61/protocol;
+- exact service method names (`getAuthorizedActiveApp`, `rename`, `archive`, `reopen`, etc.);
+- whether inspect/get intentionally allows archived projects while mutation/runtime paths require active state.
 ```
 
 ## Scope
@@ -68,6 +88,7 @@ apps/platform/src/apps/http.ts
 apps/platform/src/apps/mcp.ts
 packages/protocol/src/apps.ts or current equivalent
 focused apps integration/contract tests
+small callers that must switch from generic authorized-app lookup to the active-app seam when that is necessary to enforce archive semantics structurally
 ```
 
 ### Do not change in this task
@@ -77,66 +98,133 @@ provider repository naming/deletion
 maintenance cleanup
 project search/create semantics
 team workspace UX
+production provider cleanup
 ```
+
+## Engineering proof obligations
+
+Define the project state machine before coding:
+
+```text
+ACTIVE --archive--> ARCHIVED
+ARCHIVED --reopen--> ACTIVE
+ACTIVE --rename--> ACTIVE
+```
+
+Then prove:
+
+```text
+- archive and reopen are idempotent/convergent;
+- rename-to-current-name is a no-op and does not bump activity;
+- archive/reopen no-op repeats do not bump activity;
+- rename slug uniqueness is enforced by PostgreSQL, not a preflight count;
+- rename/archive races cannot leave impossible state or bypass archived checks;
+- ordinary IDE/deployment mutation authorization has one structural active-project check rather than many transport-local checks;
+- archived project can still be deliberately inspected/lifecycle-managed if the product contract allows it;
+- no lifecycle transition calls GitHub/Sandbox/Cloudflare/D1 synchronously.
+```
+
+For concurrent lifecycle operations, prefer one conditional SQL statement/transaction whose affected-row result determines the observed state. Do not use `read archived_at → decide → update` as an unguarded check-then-act sequence.
 
 # Implementation playbook
 
-## Milestone 1 — convergent rename
+## Milestone 1 — canonical active-state seam + convergent rename
 
-Authorize app, normalize name/slug, enforce workspace uniqueness, preserve stable app/provider identity, update activity only on real change, and make repeating the same final name converge successfully.
+### Deliverable
 
-**Gate:** rename conflict/idempotency tests pass.
+AppsService has one explicit way for active-only product operations to reject archived apps, and rename is a conditional provider-neutral local transition.
 
-## Milestone 2 — logical archive
+### Implementation direction
 
-Add idempotent archive semantics, exclude normal development actions according to current product policy, and perform no provider deletion. Add reopen only if it remains a tiny same-boundary extension; otherwise report as follow-up.
+```text
+1. Reuse one canonical normalizeName/slug implementation from create.
+2. Establish an active-app authorization/service seam used by the mutation/runtime paths owned by this task.
+3. Rename with a DB conditional update and workspace slug unique constraint.
+4. Treat same final name/slug as success/no-op without activity churn.
+5. Map unique violations to the canonical slug-conflict error; do not expose SQL details.
+```
+
+### Validate before continuing
+
+Integration tests cover same-name no-op, slug conflict, archived rename policy, concurrent conflicting rename, stable app/provider identity, and active-only seam behavior.
+
+**Gate:** fix local state enforcement before exposing archive/reopen.
+
+## Milestone 2 — logical archive + reopen
+
+### Deliverable
+
+Archive/reopen are explicit idempotent state transitions with intentional activity semantics and no provider cleanup.
+
+### Implementation direction
+
+Use conditional updates such as `... WHERE archived_at IS NULL` / `... WHERE archived_at IS NOT NULL` or equivalent transaction-safe state changes. Derive result from actual affected/current row, not optimistic in-memory state.
+
+Ensure the public resource/result communicates enough state for an agent/UI to know whether the project is active or archived without returning provider/internal fields.
+
+### Validate before continuing
+
+Tests cover repeated/concurrent archive/reopen, archive-vs-rename races, normal list/search exclusion, active-operation rejection, and zero provider calls.
 
 # Failure / recovery cases to implement
 
 ```text
 rename slug conflict
 repeated same-name rename
-repeated archive
+concurrent rename attempts
+repeated/concurrent archive
+repeated/concurrent reopen
+archive racing rename
 operation on inaccessible app
-attempt normal development on archived app according to policy
+ordinary development/production mutation attempted on archived app
 ```
+
+These are local/durable DB transitions; do not invent provider reconciliation or caller idempotency tokens for them.
 
 # Tests
 
+Required focused coverage:
+
 ```text
 stable app_id
-provider repository unchanged
-activity only advances on real change
+provider repository fields unchanged
+activity advances only on real lifecycle/name change
+rename uniqueness enforced under concurrency
 archive idempotent
-no provider delete calls
-REST/MCP parity
+reopen idempotent
+archived active-only operations fail through application service
+inspect/lifecycle behavior for archived app matches contract
+no provider delete/rename calls
+REST/MCP parity through one AppsService path
 ```
 
 # Verification ladder
 
 ```bash
+corepack pnpm --filter @vibeeasy/protocol test
 corepack pnpm --filter @vibeeasy/platform test:unit
 corepack pnpm --filter @vibeeasy/platform test:integration
+corepack pnpm check:architecture
 corepack pnpm check
 ```
 
 # Documentation impact
 
-Update project lifecycle docs only if durable semantics change.
+Update project lifecycle and archived-project behavior in agent-interface/architecture docs if those durable semantics are not already captured.
 
 # Acceptance criteria
 
-- [ ] rename preserves stable app/provider identity;
-- [ ] slug conflicts are explicit;
-- [ ] repeated rename/archive converge safely;
-- [ ] archive is logical and triggers no synchronous provider purge;
-- [ ] activity semantics remain intentional;
-- [ ] REST/MCP share one AppsService path;
+- [ ] rename/archive/reopen preserve stable app/provider identity;
+- [ ] slug conflicts and archived-state restrictions are enforced at the AppsService/DB boundary;
+- [ ] repeated/concurrent lifecycle operations converge safely without caller retry tokens;
+- [ ] activity timestamps change only for real state/name changes;
+- [ ] archive triggers no synchronous provider purge/rename;
+- [ ] REST/MCP use the same canonical lifecycle service/schemas;
 - [ ] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
 
-Stop when project lifecycle mutations are safe and provider-neutral; do not continue into maintenance cleanup.
+Stop when project lifecycle mutations are durable, race-safe, and provider-neutral. Do not continue into maintenance cleanup/provider deletion.
 
 # Non-goals
 
@@ -144,6 +232,7 @@ Stop when project lifecycle mutations are safe and provider-neutral; do not cont
 - No provider deletion.
 - No GitHub repository rename.
 - No team/org lifecycle.
+- No purge/tombstone implementation.
 ```
 
 # Completion report
@@ -152,8 +241,13 @@ Report exactly:
 
 ```text
 Implemented:
+Engineering evidence:
+- lifecycle state/atomic update model:
+- active-project enforcement seam:
+- provider side effects avoided:
 Research:
 Tests:
+Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
