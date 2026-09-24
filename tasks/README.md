@@ -165,7 +165,6 @@ Parent: [`25-natural-project-discovery-and-lifecycle.md`](25-natural-project-dis
 1. [`61-project-list-search-and-activity.md`](61-project-list-search-and-activity.md)
 2. [`62-convergent-project-create-recovery.md`](62-convergent-project-create-recovery.md)
 3. [`63-project-rename-and-archive-lifecycle.md`](63-project-rename-and-archive-lifecycle.md)
-4. [`79-project-creation-quota.md`](79-project-creation-quota.md) — executes after Task 78 policy foundation below; if Task 78 has not landed yet, defer 79 until it has.
 
 ## Phase C — MCP operating contract
 
@@ -189,7 +188,7 @@ Parent: [`27-per-app-preview-origins.md`](27-per-app-preview-origins.md)
 Parent: [`30-closed-beta-quotas-and-guardrails.md`](30-closed-beta-quotas-and-guardrails.md)
 
 1. [`78-beta-quota-policy-foundation.md`](78-beta-quota-policy-foundation.md)
-2. [`79-project-creation-quota.md`](79-project-creation-quota.md) — if not already completed after Phase B.
+2. [`79-project-creation-quota.md`](79-project-creation-quota.md)
 3. [`82-workspace-execution-and-output-bounds.md`](82-workspace-execution-and-output-bounds.md)
 
 Browser/code/deployment quota children execute after their owning product surfaces exist.
@@ -213,7 +212,7 @@ Parent: [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.m
 3. [`77-typescript-diagnostics-and-edit-synchronization.md`](77-typescript-diagnostics-and-edit-synchronization.md)
 4. [`83-browser-code-result-bounds.md`](83-browser-code-result-bounds.md) — apply central Task-78 limits after Browser/Code result shapes both exist.
 
-At this point Parent Task 30 is complete except deployment-concurrency limits and Task-36 snapshot bounds.
+At this point Parent Task 30 is complete except deployment-concurrency limits and development-snapshot retention enforcement.
 
 ## Phase H — Recoverable local D1 development state
 
@@ -224,7 +223,7 @@ Parent: [`36-development-d1-preview-state.md`](36-development-d1-preview-state.m
 3. [`86-checkpoint-source-db-coherence.md`](86-checkpoint-source-db-coherence.md)
 4. [`87-development-db-restore-and-cloud-acceptance.md`](87-development-db-restore-and-cloud-acceptance.md)
 
-Tasks 85–87 consume/enforce the Task-78 development snapshot size/time/retention bounds.
+Tasks 85–87 consume/enforce Task-78 snapshot size/export/import/transfer bounds. Retained-count/age cleanup is enforced later by Task 106.
 
 ## Phase I — Production D1
 
@@ -248,7 +247,7 @@ Parent: [`32-production-deployment-workflow.md`](32-production-deployment-workfl
 8. [`97-deployment-cancellation-semantics.md`](97-deployment-cancellation-semantics.md)
 9. [`98-production-deployment-cloud-acceptance.md`](98-production-deployment-cloud-acceptance.md)
 
-Completion of Task 81 plus Tasks 85–87 closes the remaining Parent Task 30 guardrails.
+Task 81 closes the deployment-concurrency portion of Parent Task 30. Snapshot retained-count/age remains open until Task 106.
 
 ## Phase K — Human control panel
 
@@ -266,7 +265,7 @@ Parent: [`34-maintenance-and-reconciliation.md`](34-maintenance-and-reconciliati
 
 1. [`104-maintenance-resource-ownership-foundation.md`](104-maintenance-resource-ownership-foundation.md)
 2. [`105-ephemeral-resource-cleanup-workflow.md`](105-ephemeral-resource-cleanup-workflow.md)
-3. [`106-development-snapshot-retention-cleanup.md`](106-development-snapshot-retention-cleanup.md)
+3. [`106-development-snapshot-retention-cleanup.md`](106-development-snapshot-retention-cleanup.md) — also closes Parent Task 30's snapshot retained-count/age guardrail.
 4. [`107-persistent-resource-purge.md`](107-persistent-resource-purge.md) — only if explicit permanent tombstone/delete semantics exist; do not invent them merely to execute this task.
 5. [`108-provider-orphan-quarantine-and-reconciliation.md`](108-provider-orphan-quarantine-and-reconciliation.md)
 6. [`109-deployment-outcome-reconciliation.md`](109-deployment-outcome-reconciliation.md)
@@ -316,7 +315,7 @@ Parent Task 26 is complete via Tasks 64–66
 Parent Task 27 is complete via Tasks 67–70
 Parent Task 28 is complete via Tasks 71–74 plus Task 80 quota enforcement
 Parent Task 29 is complete via Tasks 75–77 plus Task 83 result-bound enforcement
-Parent Task 30 is complete via Tasks 78–83 and Task-36 snapshot bound enforcement
+Parent Task 30 is complete via Tasks 78–83, Tasks 85–87 snapshot size/time/transfer enforcement, and Task 106 snapshot retention enforcement
 Parent Task 36 is complete via Tasks 84–87
 Parent Task 31 is complete via Tasks 88–90
 Parent Task 32 is complete via Tasks 91–98 plus Task 81 deployment concurrency enforcement
