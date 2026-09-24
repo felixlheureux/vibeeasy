@@ -1,11 +1,27 @@
+import * as z from "zod";
+
 /** Public error semantics shared by every VibeEasy transport. Messages are not contracts. */
-export type Retry =
-  | "never"
-  | "safe"
-  | "backoff"
-  | "inspect_first"
-  | "after_user_action";
-export type Reporting = "expected" | "reportable";
+export const RetrySchema = z.enum([
+  "never",
+  "safe",
+  "backoff",
+  "inspect_first",
+  "after_user_action",
+]);
+export type Retry = z.infer<typeof RetrySchema>;
+
+export const ReportingSchema = z.enum(["expected", "reportable"]);
+export type Reporting = z.infer<typeof ReportingSchema>;
+
+export const NextActionSchema = z.enum([
+  "authenticate",
+  "reauthorize",
+  "correct_request",
+  "choose_different_name",
+  "retry_with_backoff",
+  "inspect_workspace_before_retry",
+]);
+export type NextAction = z.infer<typeof NextActionSchema>;
 
 export const errors = {
   "auth.required": {
@@ -14,6 +30,7 @@ export const errors = {
     status: 401,
     retry: "after_user_action",
     reporting: "expected",
+    next_action: "authenticate",
   },
   "auth.insufficient_scope": {
     title: "Insufficient permission",
@@ -21,6 +38,7 @@ export const errors = {
     status: 403,
     retry: "after_user_action",
     reporting: "expected",
+    next_action: "reauthorize",
   },
   "request.invalid_id": {
     title: "Invalid ID",
@@ -28,6 +46,7 @@ export const errors = {
     status: 400,
     retry: "never",
     reporting: "expected",
+    next_action: "correct_request",
   },
   "request.validation_failed": {
     title: "Invalid request",
@@ -35,6 +54,7 @@ export const errors = {
     status: 400,
     retry: "never",
     reporting: "expected",
+    next_action: "correct_request",
   },
   "request.not_found": {
     title: "Route not found",
@@ -63,6 +83,7 @@ export const errors = {
     status: 409,
     retry: "after_user_action",
     reporting: "expected",
+    next_action: "choose_different_name",
   },
   "app.provisioning": {
     title: "App source not ready",
@@ -70,6 +91,7 @@ export const errors = {
     status: 409,
     retry: "backoff",
     reporting: "expected",
+    next_action: "retry_with_backoff",
   },
   "workspace.not_found": {
     title: "Workspace not found",
@@ -84,6 +106,7 @@ export const errors = {
     status: 503,
     retry: "backoff",
     reporting: "reportable",
+    next_action: "retry_with_backoff",
   },
   "auth.unavailable": {
     title: "Authentication unavailable",
@@ -91,6 +114,7 @@ export const errors = {
     status: 503,
     retry: "backoff",
     reporting: "reportable",
+    next_action: "retry_with_backoff",
   },
   "execution.failed": {
     title: "Command failed",
@@ -106,6 +130,7 @@ export const errors = {
     status: 504,
     retry: "inspect_first",
     reporting: "expected",
+    next_action: "inspect_workspace_before_retry",
   },
   "source.unavailable": {
     title: "Source unavailable",
@@ -113,6 +138,7 @@ export const errors = {
     status: 503,
     retry: "backoff",
     reporting: "reportable",
+    next_action: "retry_with_backoff",
   },
   "preview.unavailable": {
     title: "Preview unavailable",
@@ -120,6 +146,7 @@ export const errors = {
     status: 503,
     retry: "backoff",
     reporting: "expected",
+    next_action: "retry_with_backoff",
   },
   "preview.not_found": {
     title: "Preview not found",
@@ -141,6 +168,7 @@ export const errors = {
     status: 503,
     retry: "backoff",
     reporting: "expected",
+    next_action: "retry_with_backoff",
   },
   "internal.unexpected": {
     title: "Unexpected error",
@@ -157,30 +185,115 @@ export const errors = {
     status: number;
     retry: Retry;
     reporting: Reporting;
+    next_action?: NextAction;
   }
 >;
 
 export type ErrorCode = keyof typeof errors;
 
+export const ErrorCodeSchema = z.enum(
+  Object.keys(errors) as [ErrorCode, ...ErrorCode[]],
+);
+
+export const ErrorDefinitionSchema = z.object({
+  title: z.string().min(1),
+  detail: z.string().min(1),
+  status: z.number().int().min(400).max(599),
+  retry: RetrySchema,
+  reporting: ReportingSchema,
+  next_action: NextActionSchema.optional(),
+});
+export type ErrorDefinition = z.infer<typeof ErrorDefinitionSchema>;
+
 /**
  * Error-code-specific safe structured details allowed to cross the public wire.
  * Unconstrained Record<string, unknown> or provider error dumps are forbidden.
  */
+export const AppSlugConflictDetailsSchema = z
+  .object({
+    existing_app_id: z.string().optional(),
+    slug: z.string().optional(),
+  })
+  .strict();
+
+export const RequestInvalidIdDetailsSchema = z
+  .object({
+    expected_prefix: z.string().optional(),
+  })
+  .strict();
+
+export const RequestValidationFailedDetailsSchema = z
+  .object({
+    fields: z.array(z.string()).readonly().optional(),
+  })
+  .strict();
+
+export const ExecutionFailedDetailsSchema = z
+  .object({
+    exit_code: z.number().int().optional(),
+  })
+  .strict();
+
+export const SafeErrorDetailsSchema = z.union([
+  AppSlugConflictDetailsSchema,
+  RequestInvalidIdDetailsSchema,
+  RequestValidationFailedDetailsSchema,
+  ExecutionFailedDetailsSchema,
+]);
+
+export type SafeErrorDetailsPayload = z.infer<typeof SafeErrorDetailsSchema>;
+
 export interface ErrorSafeDetailsMap {
-  "app.slug_conflict": {
-    readonly existing_app_id?: string;
-    readonly slug?: string;
-  };
-  "request.invalid_id": {
-    readonly expected_prefix?: string;
-  };
-  "request.validation_failed": {
-    readonly fields?: readonly string[];
-  };
-  "execution.failed": {
-    readonly exit_code?: number;
-  };
+  "app.slug_conflict": z.infer<typeof AppSlugConflictDetailsSchema>;
+  "request.invalid_id": z.infer<typeof RequestInvalidIdDetailsSchema>;
+  "request.validation_failed": z.infer<
+    typeof RequestValidationFailedDetailsSchema
+  >;
+  "execution.failed": z.infer<typeof ExecutionFailedDetailsSchema>;
 }
 
 export type SafeErrorDetails<C extends ErrorCode> =
   C extends keyof ErrorSafeDetailsMap ? ErrorSafeDetailsMap[C] : never;
+
+/**
+ * Public error envelope schema. Shared by REST and MCP transports.
+ */
+export const PublicErrorSchema = z
+  .object({
+    code: ErrorCodeSchema,
+    title: z.string().min(1),
+    detail: z.string().min(1),
+    retry: RetrySchema,
+    next_action: NextActionSchema.optional(),
+    details: SafeErrorDetailsSchema.optional(),
+    error_id: z.string().min(1).optional(),
+    operation_id: z.string().min(1).optional(),
+  })
+  .strict();
+export type PublicError = z.infer<typeof PublicErrorSchema>;
+
+/**
+ * RFC 7807 problem details schema for REST transport.
+ */
+export const ProblemDetailsSchema = z
+  .object({
+    type: z.string().min(1),
+    status: z.number().int().min(400).max(599),
+    code: ErrorCodeSchema,
+    title: z.string().min(1),
+    detail: z.string().min(1),
+    retry: RetrySchema,
+    next_action: NextActionSchema.optional(),
+    details: SafeErrorDetailsSchema.optional(),
+    error_id: z.string().min(1).optional(),
+    operation_id: z.string().min(1).optional(),
+  })
+  .strict();
+export type ProblemDetails = z.infer<typeof ProblemDetailsSchema>;
+
+export function validateErrorRegistry(): void {
+  for (const [code, definition] of Object.entries(errors)) {
+    ErrorCodeSchema.parse(code);
+    ErrorDefinitionSchema.parse(definition);
+  }
+}

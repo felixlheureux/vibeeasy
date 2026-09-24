@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { errors } from "../src/errors.js";
+import {
+  ErrorCodeSchema,
+  ErrorDefinitionSchema,
+  errors,
+  NextActionSchema,
+  ProblemDetailsSchema,
+  PublicErrorSchema,
+  RetrySchema,
+  SafeErrorDetailsSchema,
+  validateErrorRegistry,
+} from "../src/index.js";
 
-describe("public error registry", () => {
+describe("public error registry and schemas", () => {
   it("has one complete definition per code", () => {
     const codes = Object.keys(errors);
     expect(new Set(codes).size).toBe(codes.length);
@@ -9,16 +19,149 @@ describe("public error registry", () => {
       expect(code).toMatch(/^[a-z]+\.[a-z_]+$/);
       expect(definition.title).toBeTruthy();
       expect(definition.detail).toBeTruthy();
-      expect([
-        "never",
-        "safe",
-        "backoff",
-        "inspect_first",
-        "after_user_action",
-      ]).toContain(definition.retry);
-      expect(["expected", "reportable"]).toContain(definition.reporting);
       expect(definition.status).toBeGreaterThanOrEqual(400);
       expect(definition.status).toBeLessThan(600);
     }
+  });
+
+  it("passes runtime validation for all registry entries", () => {
+    expect(() => validateErrorRegistry()).not.toThrow();
+
+    for (const [code, definition] of Object.entries(errors)) {
+      expect(ErrorCodeSchema.safeParse(code).success).toBe(true);
+      expect(ErrorDefinitionSchema.safeParse(definition).success).toBe(true);
+    }
+  });
+
+  it("accepts all registered ErrorCodes and rejects invalid error codes", () => {
+    for (const code of Object.keys(errors)) {
+      expect(ErrorCodeSchema.safeParse(code).success).toBe(true);
+    }
+    expect(ErrorCodeSchema.safeParse("not.a.real.code").success).toBe(false);
+    expect(ErrorCodeSchema.safeParse("unknown").success).toBe(false);
+    expect(ErrorCodeSchema.safeParse("").success).toBe(false);
+  });
+
+  it("rejects invalid retry values", () => {
+    expect(RetrySchema.safeParse("never").success).toBe(true);
+    expect(RetrySchema.safeParse("safe").success).toBe(true);
+    expect(RetrySchema.safeParse("backoff").success).toBe(true);
+    expect(RetrySchema.safeParse("inspect_first").success).toBe(true);
+    expect(RetrySchema.safeParse("after_user_action").success).toBe(true);
+
+    expect(RetrySchema.safeParse("always").success).toBe(false);
+    expect(RetrySchema.safeParse("exponential").success).toBe(false);
+    expect(RetrySchema.safeParse("").success).toBe(false);
+  });
+
+  it("rejects invalid next_action values", () => {
+    expect(NextActionSchema.safeParse("authenticate").success).toBe(true);
+    expect(NextActionSchema.safeParse("reauthorize").success).toBe(true);
+    expect(NextActionSchema.safeParse("correct_request").success).toBe(true);
+    expect(NextActionSchema.safeParse("choose_different_name").success).toBe(
+      true,
+    );
+    expect(NextActionSchema.safeParse("retry_with_backoff").success).toBe(true);
+    expect(
+      NextActionSchema.safeParse("inspect_workspace_before_retry").success,
+    ).toBe(true);
+
+    expect(NextActionSchema.safeParse("contact_support").success).toBe(false);
+    expect(NextActionSchema.safeParse("retry_now").success).toBe(false);
+    expect(NextActionSchema.safeParse("").success).toBe(false);
+  });
+
+  it("preserves inspect_first and inspect_workspace_before_retry for execution.outcome_unknown", () => {
+    const outcomeUnknown = errors["execution.outcome_unknown"];
+    expect(outcomeUnknown.retry).toBe("inspect_first");
+    expect(outcomeUnknown.next_action).toBe("inspect_workspace_before_retry");
+    expect(outcomeUnknown.status).toBe(504);
+  });
+
+  it("validates PublicErrorSchema for valid envelopes and rejects unknown fields", () => {
+    const validPublicError = {
+      code: "app.slug_conflict",
+      title: "App name in use",
+      detail: "An app with this name already exists.",
+      retry: "after_user_action",
+      next_action: "choose_different_name",
+      details: { slug: "test-app" },
+      error_id: "err_123",
+      operation_id: "op_456",
+    };
+    expect(PublicErrorSchema.safeParse(validPublicError).success).toBe(true);
+
+    // Rejects forbidden root fields (e.g. cause, stack, internal_id)
+    const withForbiddenCause = {
+      ...validPublicError,
+      cause: "internal database connection error",
+    };
+    expect(PublicErrorSchema.safeParse(withForbiddenCause).success).toBe(false);
+
+    // Rejects unknown error codes
+    const withInvalidCode = {
+      ...validPublicError,
+      code: "invalid.code",
+    };
+    expect(PublicErrorSchema.safeParse(withInvalidCode).success).toBe(false);
+  });
+
+  it("validates ProblemDetailsSchema for RFC 7807 responses and rejects invalid status/fields", () => {
+    const validProblemDetails = {
+      type: "https://vibeeasy.dev/problems/app.slug_conflict",
+      status: 409,
+      code: "app.slug_conflict",
+      title: "App name in use",
+      detail: "An app with this name already exists.",
+      retry: "after_user_action",
+      next_action: "choose_different_name",
+    };
+    expect(ProblemDetailsSchema.safeParse(validProblemDetails).success).toBe(
+      true,
+    );
+
+    // Rejects status out of 400-599 range
+    expect(
+      ProblemDetailsSchema.safeParse({ ...validProblemDetails, status: 200 })
+        .success,
+    ).toBe(false);
+    expect(
+      ProblemDetailsSchema.safeParse({ ...validProblemDetails, status: 600 })
+        .success,
+    ).toBe(false);
+
+    // Rejects unknown fields
+    expect(
+      ProblemDetailsSchema.safeParse({
+        ...validProblemDetails,
+        internal_secret: "leak",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("strictly validates safe error details and forbids unconstrained properties", () => {
+    expect(
+      SafeErrorDetailsSchema.safeParse({
+        slug: "app-1",
+        existing_app_id: "app_1",
+      }).success,
+    ).toBe(true);
+    expect(
+      SafeErrorDetailsSchema.safeParse({ expected_prefix: "app_" }).success,
+    ).toBe(true);
+    expect(
+      SafeErrorDetailsSchema.safeParse({ fields: ["name", "slug"] }).success,
+    ).toBe(true);
+    expect(SafeErrorDetailsSchema.safeParse({ exit_code: 1 }).success).toBe(
+      true,
+    );
+
+    // Forbids unconstrained fields like raw sql, stack, or unknown keys
+    expect(
+      SafeErrorDetailsSchema.safeParse({
+        slug: "app-1",
+        sql: "SELECT * FROM users",
+      }).success,
+    ).toBe(false);
   });
 });

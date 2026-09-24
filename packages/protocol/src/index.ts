@@ -19,12 +19,30 @@ export {
 export { type AgentScope, agentScopes } from "./auth.js";
 export { isSourceSha, type SourceRevision } from "./deployments.js";
 export {
+  AppSlugConflictDetailsSchema,
   type ErrorCode,
+  ErrorCodeSchema,
+  type ErrorDefinition,
+  ErrorDefinitionSchema,
   type ErrorSafeDetailsMap,
+  ExecutionFailedDetailsSchema,
   errors,
+  type NextAction,
+  NextActionSchema,
+  type ProblemDetails,
+  ProblemDetailsSchema,
+  type PublicError,
+  PublicErrorSchema,
   type Reporting,
+  ReportingSchema,
+  RequestInvalidIdDetailsSchema,
+  RequestValidationFailedDetailsSchema,
   type Retry,
+  RetrySchema,
   type SafeErrorDetails,
+  type SafeErrorDetailsPayload,
+  SafeErrorDetailsSchema,
+  validateErrorRegistry,
 } from "./errors.js";
 export type {
   AppId,

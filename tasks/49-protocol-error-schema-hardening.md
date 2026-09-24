@@ -283,14 +283,14 @@ Update only if the implemented public error/recovery contract changes durable se
 
 # Acceptance criteria
 
-- [ ] canonical Zod schemas exist for serialized public VibeEasy errors;
-- [ ] the static registry remains the single semantic source of truth;
-- [ ] stable machine-readable `next_action` exists where recovery guidance is needed;
-- [ ] REST and MCP serialize through the canonical contract;
-- [ ] Auth `/ready` exposes no raw dependency error message;
-- [ ] unsafe cause/provider/internal data cannot enter public envelopes through the generic path;
-- [ ] focused validation and `corepack pnpm check` are green;
-- [ ] no telemetry/provider-normalization work from Tasks 50–52 is pulled into this diff.
+- [x] canonical Zod schemas exist for serialized public VibeEasy errors;
+- [x] the static registry remains the single semantic source of truth;
+- [x] stable machine-readable `next_action` exists where recovery guidance is needed;
+- [x] REST and MCP serialize through the canonical contract;
+- [x] Auth `/ready` exposes no raw dependency error message;
+- [x] unsafe cause/provider/internal data cannot enter public envelopes through the generic path;
+- [x] focused validation and `corepack pnpm check` are green;
+- [x] no telemetry/provider-normalization work from Tasks 50–52 is pulled into this diff.
 
 # Stop condition
 

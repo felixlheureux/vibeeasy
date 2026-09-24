@@ -404,6 +404,8 @@ quota.exceeded
 
 The compiler/tests should constrain what each public error can expose.
 
+Public error envelopes across REST and MCP are validated against `PublicErrorSchema` and `ProblemDetailsSchema` in `@vibeeasy/protocol`. Where actionable, error definitions carry machine-readable `next_action` guidance (e.g. `authenticate`, `choose_different_name`, `retry_with_backoff`, `inspect_workspace_before_retry`).
+
 Provider response bodies/causes stay internal.
 
 ## 14. Long-running operation state is domain-owned

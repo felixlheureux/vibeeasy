@@ -22,12 +22,13 @@ export function createAuthApp() {
         release: c.env.VIBEEASY_RELEASE || "local",
         contract_version: CONTROL_PLANE_CONTRACT_VERSION,
       });
-    } catch (error) {
+    } catch {
       return c.json(
         {
           status: "unhealthy",
           service: "auth",
-          error: error instanceof Error ? error.message : "database unavailable",
+          environment: c.env.VIBEEASY_ENVIRONMENT || "local",
+          release: c.env.VIBEEASY_RELEASE || "local",
         },
         503,
       );

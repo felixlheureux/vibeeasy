@@ -1,14 +1,19 @@
 import {
   type ErrorCode,
+  type ErrorDefinition,
   type ErrorSafeDetailsMap,
   errors,
+  type ProblemDetails,
+  ProblemDetailsSchema,
+  type PublicError,
+  PublicErrorSchema,
 } from "@vibeeasy/protocol";
 
 export type SafeDetailsFor<C extends ErrorCode> =
   C extends keyof ErrorSafeDetailsMap ? ErrorSafeDetailsMap[C] : undefined;
 
 export class VibeEasyError<C extends ErrorCode = ErrorCode> extends Error {
-  readonly definition;
+  readonly definition: ErrorDefinition;
   readonly safeDetails?: SafeDetailsFor<C>;
 
   get status(): number {
@@ -46,18 +51,20 @@ export function publicError(
   error: unknown,
   errorId?: string,
   operationId?: string,
-) {
+): PublicError {
   const normalized = normalizeError(error);
-  const { title, detail, retry } = normalized.definition;
-  return {
+  const { title, detail, retry, next_action } = normalized.definition;
+  const candidate = {
     code: normalized.code,
     title,
     detail,
     retry,
+    ...(next_action ? { next_action } : {}),
     ...(normalized.safeDetails ? { details: normalized.safeDetails } : {}),
     ...(errorId ? { error_id: errorId } : {}),
     ...(operationId ? { operation_id: operationId } : {}),
   };
+  return PublicErrorSchema.parse(candidate);
 }
 
 export function restError(
@@ -66,18 +73,16 @@ export function restError(
   operationId?: string,
 ): Response {
   const normalized = normalizeError(error);
-  const body = publicError(normalized, errorId, operationId);
-  return new Response(
-    JSON.stringify({
-      type: `https://vibeeasy.dev/problems/${normalized.code}`,
-      status: normalized.definition.status,
-      ...body,
-    }),
-    {
-      status: normalized.definition.status,
-      headers: { "Content-Type": "application/problem+json" },
-    },
-  );
+  const candidate = {
+    type: `https://vibeeasy.dev/problems/${normalized.code}`,
+    status: normalized.definition.status,
+    ...publicError(normalized, errorId, operationId),
+  };
+  const body: ProblemDetails = ProblemDetailsSchema.parse(candidate);
+  return new Response(JSON.stringify(body), {
+    status: normalized.definition.status,
+    headers: { "Content-Type": "application/problem+json" },
+  });
 }
 
 export function mcpToolError(
@@ -85,11 +90,12 @@ export function mcpToolError(
   errorId?: string,
   operationId?: string,
 ) {
+  const body = publicError(error, errorId, operationId);
   return {
     content: [
       {
         type: "text" as const,
-        text: JSON.stringify(publicError(error, errorId, operationId)),
+        text: JSON.stringify(body),
       },
     ],
     isError: true as const,

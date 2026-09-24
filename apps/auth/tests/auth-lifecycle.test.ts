@@ -66,4 +66,41 @@ describe("Database client request lifecycle (auth)", () => {
     expect(endSpy).toHaveBeenCalledTimes(1);
     expect(closed).toBe(true);
   });
+
+  it("auth ready endpoint redacts database errors without leaking internal message", async () => {
+    let closed = false;
+    const endSpy = vi.fn(async () => {
+      closed = true;
+    });
+    const sensitiveError = "FATAL: password authentication failed for user postgres_secret";
+
+    vi.spyOn(dbModule, "createDb").mockImplementation(() => {
+      return {
+        $client: { end: endSpy },
+        execute: vi.fn(async () => {
+          throw new Error(sensitiveError);
+        }),
+      } as never;
+    });
+
+    const app = createAuthApp();
+    const res = await app.request("/ready", {}, dummyEnv);
+
+    expect(res.status).toBe(503);
+    expect(endSpy).toHaveBeenCalledTimes(1);
+    expect(closed).toBe(true);
+
+    const bodyText = await res.text();
+    expect(bodyText).not.toContain(sensitiveError);
+    expect(bodyText).not.toContain("postgres_secret");
+
+    const bodyJson = JSON.parse(bodyText);
+    expect(bodyJson).toEqual({
+      status: "unhealthy",
+      service: "auth",
+      environment: "test",
+      release: "test",
+    });
+    expect(bodyJson).not.toHaveProperty("error");
+  });
 });
