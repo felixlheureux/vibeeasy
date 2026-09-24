@@ -11,6 +11,9 @@ import {
   PUBLIC_CONTRACT_MANIFEST,
   WorkspaceCheckpointInputSchema,
   WorkspaceCheckpointResultSchema,
+  type WorkspaceEditInput,
+  WorkspaceEditInputSchema,
+  WorkspaceEditResultSchema,
   WorkspaceEnsureResultSchema,
   WorkspaceExecInputSchema,
   WorkspaceExecResultSchema,
@@ -25,9 +28,9 @@ import {
 } from "../src/index.js";
 
 describe("Public contract manifest and schemas", () => {
-  it("defines the complete set of 12 baseline tools with consequence and annotation metadata", () => {
+  it("defines the complete set of 13 baseline tools with consequence and annotation metadata", () => {
     const manifest = getPublicContractManifest();
-    expect(manifest.length).toBe(12);
+    expect(manifest.length).toBe(13);
 
     const toolNames = manifest.map((t) => t.name).sort();
     expect(toolNames).toEqual([
@@ -35,6 +38,7 @@ describe("Public contract manifest and schemas", () => {
       "apps.inspect",
       "apps.list",
       "workspace.checkpoint",
+      "workspace.edit",
       "workspace.ensure",
       "workspace.exec",
       "workspace.list",
@@ -70,7 +74,7 @@ describe("Public contract manifest and schemas", () => {
 
   it("calculates deterministic context cost baseline", () => {
     const cost = calculateManifestContextCost();
-    expect(cost.toolCount).toBe(12);
+    expect(cost.toolCount).toBe(13);
     expect(cost.totalCharacters).toBeGreaterThan(500);
     expect(cost.totalCharacters).toBeLessThan(4000);
     expect(cost.totalEstimatedTokens).toBeGreaterThan(100);
@@ -181,6 +185,62 @@ describe("Public contract manifest and schemas", () => {
         total_lines: 100,
         truncated: true,
         content: "const a = 1;",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("validates workspace edit input and result schemas", () => {
+    const validEdit: WorkspaceEditInput = {
+      app_id: "app_012345",
+      path: "src/index.ts",
+      old_text: "const a = 1;",
+      new_text: "const a = 2;",
+      replace_all: false,
+    };
+    expect(WorkspaceEditInputSchema.safeParse(validEdit).success).toBe(true);
+
+    // Default replace_all to false
+    const parsedDefault = WorkspaceEditInputSchema.parse({
+      app_id: "app_012345",
+      path: "src/index.ts",
+      old_text: "const a = 1;",
+      new_text: "const a = 2;",
+    });
+    expect(parsedDefault.replace_all).toBe(false);
+
+    // Empty old_text rejected
+    expect(
+      WorkspaceEditInputSchema.safeParse({
+        app_id: "app_012345",
+        path: "src/index.ts",
+        old_text: "",
+        new_text: "const a = 2;",
+      }).success,
+    ).toBe(false);
+
+    // Empty new_text allowed (deletion)
+    expect(
+      WorkspaceEditInputSchema.safeParse({
+        app_id: "app_012345",
+        path: "src/index.ts",
+        old_text: "const a = 1;",
+        new_text: "",
+      }).success,
+    ).toBe(true);
+
+    // Result schema validation
+    expect(
+      WorkspaceEditResultSchema.safeParse({
+        path: "src/index.ts",
+        replacements: 1,
+        changed: true,
+      }).success,
+    ).toBe(true);
+    expect(
+      WorkspaceEditResultSchema.safeParse({
+        path: "src/index.ts",
+        replacements: 0,
+        changed: false,
       }).success,
     ).toBe(true);
   });

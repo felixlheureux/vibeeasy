@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   checkpoint: vi.fn(),
   readFile: vi.fn(),
   writeFile: vi.fn(),
+  editFile: vi.fn(),
   listFiles: vi.fn(),
   logs: vi.fn(),
   processes: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock("./service.js", () => ({
     checkpoint = mocks.checkpoint;
     readFile = mocks.readFile;
     writeFile = mocks.writeFile;
+    editFile = mocks.editFile;
     listFiles = mocks.listFiles;
     logs = mocks.logs;
     processes = mocks.processes;
@@ -234,5 +236,40 @@ describe("workspace REST surface", () => {
     expect(await response.json()).toMatchObject({
       code: "request.validation_failed",
     });
+  });
+
+  it("edits a file via PATCH /files", async () => {
+    mocks.editFile.mockResolvedValueOnce({
+      path: "src/index.ts",
+      replacements: 1,
+      changed: true,
+    });
+
+    const response = await request("/files", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        path: "src/index.ts",
+        old_text: "const a = 1;",
+        new_text: "const a = 2;",
+      }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      path: "src/index.ts",
+      replacements: 1,
+      changed: true,
+    });
+    expect(mocks.editFile).toHaveBeenCalledWith(
+      { userId: "user-1" },
+      "app_test",
+      {
+        path: "src/index.ts",
+        old_text: "const a = 1;",
+        new_text: "const a = 2;",
+        replace_all: false,
+      },
+    );
   });
 });

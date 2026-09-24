@@ -172,6 +172,23 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     outputSchemaKeys: ["path", "written"],
   },
   {
+    name: "workspace.edit",
+    description:
+      "Replace exact expected UTF-8 text in one existing file. Fails if the expected text is missing or ambiguous; re-read before retrying a conflict. Use workspace.write for new files or whole-file replacement.",
+    scope: "workspace:write",
+    consequence: "DEVELOPMENT_WRITE",
+    retry: "inspect_first",
+    bounded: true,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["app_id", "path", "old_text", "new_text", "replace_all"],
+    outputSchemaKeys: ["path", "replacements", "changed"],
+  },
+  {
     name: "workspace.list",
     description:
       "List files in the development checkout. The workspace may be hydrated internally if required. Safe to retry.",

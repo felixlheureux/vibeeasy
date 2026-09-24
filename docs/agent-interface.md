@@ -290,9 +290,17 @@ be safely retryable only when its semantics genuinely allow it
 coexist with whole-file write
 ```
 
-Current cross-model research makes structured exact old-text/new-text replacement the leading candidate, but Task 39 owns the empirical OpenAI/Claude/Gemini comparison before the public schema is permanently locked.
+Current cross-model research (OpenAI, Anthropic Claude, Google Gemini CLI) converges on structured exact old-text/new-text replacement. `workspace.edit` is implemented as an exact optimistic text replacement primitive (`old_text` -> `new_text`, `replace_all?: boolean`):
 
-Do not adopt a vendor-specific patch syntax merely because one model supports it well.
+```text
+0 exact matches                 → edit.context_not_found (HTTP 409, inspect_source_before_retry)
+1 exact match                   → replace once (changed: true)
+>1 exact matches + !replace_all → edit.context_ambiguous (HTTP 409, inspect_source_before_retry)
+>1 exact matches + replace_all  → replace all exact non-overlapping occurrences
+old_text === new_text           → validate context, return replacements: 0, changed: false (no write)
+```
+
+The operation executes inside a single `AppCoordinator` lease across read-match-write, preserves UTF-8 BOM, CRLF line endings, and no-final-newline formatting, treats replacement text strictly literal without regex or `$` substitution interpretation, and enforces the 1 MiB byte limit on resulting content without echoing source text in results or error details.
 
 ## 10. Correctness remains deterministic and server-side
 

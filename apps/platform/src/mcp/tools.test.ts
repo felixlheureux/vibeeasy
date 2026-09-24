@@ -156,6 +156,7 @@ describe("MCP domain adapters", () => {
       "apps.inspect",
       "apps.list",
       "workspace.checkpoint",
+      "workspace.edit",
       "workspace.ensure",
       "workspace.exec",
       "workspace.list",
@@ -176,6 +177,17 @@ describe("MCP domain adapters", () => {
         (tool: { name: string }) => tool.name === "workspace.exec",
       )?.annotations.idempotentHint,
     ).toBe(false);
+
+    expect(
+      listed.tools.find(
+        (tool: { name: string }) => tool.name === "workspace.edit",
+      )?.annotations,
+    ).toEqual({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    });
 
     // Call apps.list and verify structuredContent and compact text (NO full JSON stringification)
     const called = await request("tools/call", {
@@ -240,6 +252,11 @@ describe("MCP domain adapters", () => {
       }),
       readFile: vi.fn().mockResolvedValue(new TextEncoder().encode("hello")),
       writeFile: vi.fn().mockResolvedValue(undefined),
+      editFile: vi.fn().mockResolvedValue({
+        path: "src/a.ts",
+        replacements: 1,
+        changed: true,
+      }),
       listFiles: vi
         .fn()
         .mockResolvedValue([{ path: "src", is_dir: true, size: 0 }]),
@@ -282,6 +299,7 @@ describe("MCP domain adapters", () => {
         "apps.inspect",
         "apps.list",
         "workspace.checkpoint",
+        "workspace.edit",
         "workspace.ensure",
         "workspace.exec",
         "workspace.list",
@@ -318,6 +336,12 @@ describe("MCP domain adapters", () => {
       path: "src/a.ts",
       content: "next",
     } as never);
+    await tools.get("workspace.edit")?.handler({
+      app_id: "app_1",
+      path: "src/a.ts",
+      old_text: "hello",
+      new_text: "world",
+    } as never);
     await tools
       .get("workspace.list")
       ?.handler({ app_id: "app_1", path: "src" } as never);
@@ -340,6 +364,7 @@ describe("MCP domain adapters", () => {
       "workspace:write",
       "workspace:read",
       "workspace:write",
+      "workspace:write",
       "workspace:read",
       "workspace:exec",
       "workspace:read",
@@ -352,6 +377,12 @@ describe("MCP domain adapters", () => {
       "src/a.ts",
       new TextEncoder().encode("next"),
     );
+    expect(ide.editFile).toHaveBeenCalledWith(actor, "app_1", {
+      path: "src/a.ts",
+      old_text: "hello",
+      new_text: "world",
+      replace_all: undefined,
+    });
     expect(ide.readText).toHaveBeenCalledWith(actor, "app_1", "src/a.ts", {
       start_line: undefined,
       end_line: undefined,

@@ -121,6 +121,7 @@ Completed:
 - [x] [`50-typed-telemetry-event-contracts.md`](50-typed-telemetry-event-contracts.md)
 - [x] [`51-safe-diagnostic-error-serialization.md`](51-safe-diagnostic-error-serialization.md)
 - [x] [`52-agent-human-diagnostic-cli.md`](52-agent-human-diagnostic-cli.md)
+- [x] [`39-agent-source-editing-and-ax-evals.md`](39-agent-source-editing-and-ax-evals.md)
 
 ## P0 — Lock the agent/code architecture foundation early
 
@@ -128,9 +129,9 @@ Before the beta machine surface becomes much larger, harden the existing interfa
 
 Complete next:
 
-1. [`39-agent-source-editing-and-ax-evals.md`](39-agent-source-editing-and-ax-evals.md) — use the researched OpenAI/Claude/Gemini comparison to benchmark the leading structured exact-replacement editing contract, add the chosen model-neutral `workspace.edit` primitive, and build the initial Agent Experience evaluation harness/corpus for tool choice, retries, editing, context efficiency, and duplicate-resource avoidance.
+1. [`53-deterministic-ax-harness-foundation.md`](53-deterministic-ax-harness-foundation.md) — build the reusable, deterministic AX evaluation harness with scripted/reference client and 8–12 baseline scenarios for tool selection, conflict recovery, and payload cost, operating entirely without external LLM dependencies.
 
-These tasks are an **early foundation pass**, not the final audit. They must preserve the existing modular monolith/domain/provider architecture and explicitly avoid framework-heavy cleanup. Tasks 49–52 are follow-on hardening work: they must consume Task 40's final landed error/boundary contracts rather than rewriting the in-flight architecture task.
+These tasks are an **early foundation pass**, not the final audit. They must preserve the existing modular monolith/domain/provider architecture and explicitly avoid framework-heavy cleanup. Tasks 49–52 and 53 are follow-on hardening and evaluation work: they consume Task 40's final landed error/boundary contracts and Task 39's edit primitive rather than rewriting in-flight architecture. Real hosted-client interoperability is governed by later explicit acceptance in Task 35 rather than artificial local test gates.
 
 ## P0 — Closed-beta product implementation
 
@@ -180,7 +181,7 @@ Task 43 configuration/secrets simplification is complete; auth/platform/infra/te
 Task 47 cloud E2E/runtime hardening is complete and the full Task-12 real-cloud acceptance passes on the hardened lifecycle/auth/runtime path
 Task 48 distributed runtime correctness and cloud safety is complete and passes fail-closed preflight, coordinator lease recycling, and remote checkpoint durability verification
 Task 41 testing architecture cleanup is complete and deterministic local test boundaries are enforced
-Tasks 38, 40, 49, 50, 51, 52, and 39 early agent/code/debugging foundation are complete
+Tasks 38, 40, 49, 50, 51, 52, 39, and 53 early agent/code/debugging foundation are complete
 Tasks 24–34 plus Tasks 36–37 are complete
 Task 16 is complete
 Task 35 passes against the configured beta environment
@@ -192,7 +193,7 @@ Task 35 proves untrusted browser/source/runtime content cannot alter VibeEasy au
 Task 35 proves consequential tool metadata and deployment cancellation semantics match actual effects/outcomes
 Task 35 interoperability succeeds with Claude web, Gemini web, and ChatGPT/OpenAI web using eligible accounts/regions
 Task 35 cross-host continuity succeeds on the same VibeEasy project
-AX regression scenarios show no known critical agent-interface regression across the named model families/eligible clients
+Task 39 workspace.edit correctness passes and Task 53 deterministic AX regression suite passes
 architecture import + normalized agent-contract + testing-convention checks are green
 Task 17 observability validation passes
 corepack pnpm check is green

@@ -76,6 +76,26 @@ export const WorkspaceWriteResultSchema = z.object({
 });
 export type WorkspaceWriteResult = z.infer<typeof WorkspaceWriteResultSchema>;
 
+export const WorkspaceEditInputSchema = z
+  .object({
+    app_id: AppIdSchema,
+    path: z.string().min(1, "Path is required"),
+    old_text: z.string().min(1, "old_text cannot be empty"),
+    new_text: z.string(),
+    replace_all: z.boolean().default(false),
+  })
+  .strict();
+export type WorkspaceEditInput = z.infer<typeof WorkspaceEditInputSchema>;
+
+export const WorkspaceEditResultSchema = z
+  .object({
+    path: z.string(),
+    replacements: z.number().int().min(0),
+    changed: z.boolean(),
+  })
+  .strict();
+export type WorkspaceEditResult = z.infer<typeof WorkspaceEditResultSchema>;
+
 export const WorkspaceFileInfoSchema = z.object({
   path: z.string(),
   is_dir: z.boolean(),

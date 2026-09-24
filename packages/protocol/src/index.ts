@@ -20,6 +20,8 @@ export { type AgentScope, agentScopes } from "./auth.js";
 export { isSourceSha, type SourceRevision } from "./deployments.js";
 export {
   AppSlugConflictDetailsSchema,
+  EditContextAmbiguousDetailsSchema,
+  EditContextNotFoundDetailsSchema,
   type ErrorCode,
   ErrorCodeSchema,
   type ErrorDefinition,
@@ -95,6 +97,10 @@ export {
   WorkspaceCheckpointInputSchema,
   type WorkspaceCheckpointResult,
   WorkspaceCheckpointResultSchema,
+  type WorkspaceEditInput,
+  WorkspaceEditInputSchema,
+  type WorkspaceEditResult,
+  WorkspaceEditResultSchema,
   type WorkspaceEnsureInput,
   WorkspaceEnsureInputSchema,
   type WorkspaceEnsureResult,

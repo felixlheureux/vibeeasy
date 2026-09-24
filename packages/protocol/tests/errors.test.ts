@@ -155,6 +155,15 @@ describe("public error registry and schemas", () => {
     expect(SafeErrorDetailsSchema.safeParse({ exit_code: 1 }).success).toBe(
       true,
     );
+    expect(
+      SafeErrorDetailsSchema.safeParse({ path: "src/index.ts" }).success,
+    ).toBe(true);
+    expect(
+      SafeErrorDetailsSchema.safeParse({
+        path: "src/index.ts",
+        match_count: 3,
+      }).success,
+    ).toBe(true);
 
     // Forbids unconstrained fields like raw sql, stack, or unknown keys
     expect(
@@ -163,5 +172,23 @@ describe("public error registry and schemas", () => {
         sql: "SELECT * FROM users",
       }).success,
     ).toBe(false);
+    expect(
+      SafeErrorDetailsSchema.safeParse({
+        path: "src/index.ts",
+        raw_code: "foo",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("configures edit conflict errors with inspect_source_before_retry", () => {
+    const notFound = errors["edit.context_not_found"];
+    expect(notFound.status).toBe(409);
+    expect(notFound.retry).toBe("inspect_first");
+    expect(notFound.next_action).toBe("inspect_source_before_retry");
+
+    const ambiguous = errors["edit.context_ambiguous"];
+    expect(ambiguous.status).toBe(409);
+    expect(ambiguous.retry).toBe("inspect_first");
+    expect(ambiguous.next_action).toBe("inspect_source_before_retry");
   });
 });

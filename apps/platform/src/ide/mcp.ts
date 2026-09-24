@@ -2,6 +2,8 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import {
   WorkspaceCheckpointInputSchema,
   WorkspaceCheckpointResultSchema,
+  WorkspaceEditInputSchema,
+  WorkspaceEditResultSchema,
   WorkspaceEnsureInputSchema,
   WorkspaceEnsureResultSchema,
   WorkspaceExecInputSchema,
@@ -126,6 +128,39 @@ export function registerIdeMcpTools(
     },
     {
       summary: (result) => `Wrote ${result.path}`,
+    },
+  );
+
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      name: "workspace.edit",
+      description:
+        "Replace exact expected UTF-8 text in one existing file. Fails if the expected text is missing or ambiguous; re-read before retrying a conflict. Use workspace.write for new files or whole-file replacement.",
+      scope: "workspace:write",
+      inputSchema: WorkspaceEditInputSchema,
+      outputSchema: WorkspaceEditResultSchema,
+      consequence: "DEVELOPMENT_WRITE",
+      retry: "inspect_first",
+      bounded: true,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    ({ app_id, path, old_text, new_text, replace_all }) =>
+      ide.editFile(actor, app_id, {
+        path,
+        old_text,
+        new_text,
+        replace_all,
+      }),
+    {
+      summary: (result) =>
+        `Edited ${result.path} (${result.replacements} replacement(s), changed: ${result.changed})`,
     },
   );
 

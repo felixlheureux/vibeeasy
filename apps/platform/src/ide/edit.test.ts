@@ -1,0 +1,492 @@
+import { MAX_FILE_BYTES } from "@vibeeasy/protocol";
+import { describe, expect, it, vi } from "vitest";
+import { VibeEasyError } from "../errors.js";
+import { HeadlessIdeService } from "./service.js";
+
+describe("HeadlessIdeService editFile", () => {
+  const actor = { userId: "usr_01933f7b687e7c59a29d54188078f111" };
+  const appId = "app_01m39z16jyecrtbqaa3803s7gj";
+
+  function createMockService(initialContent: string | Uint8Array) {
+    let currentBytes =
+      typeof initialContent === "string"
+        ? new TextEncoder().encode(initialContent)
+        : initialContent;
+
+    const mockApps = {
+      getAuthorizedApp: vi.fn().mockResolvedValue({
+        id: "01933f7b-687e-7c59-a29d-54188078f111",
+        publicId: appId,
+        workspaceId: "01933f7b-687e-7c59-a29d-54188078f222",
+        name: "Test",
+        slug: "test",
+      }),
+      get: vi.fn().mockResolvedValue({
+        id: appId,
+        object: "app",
+        workspace_id: "wsp_01m39z16jyecrtbqaa3803s7gj",
+        name: "Test",
+        slug: "test",
+      }),
+    };
+
+    const mockDb = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: () => [
+              {
+                fullName: "vibeeasy/app-test",
+                branch: "vibeeasy/dev",
+                providerRepositoryNumber: 12345,
+              },
+            ],
+          }),
+        }),
+      }),
+    };
+
+    const writtenFiles: { path: string; bytes: Uint8Array }[] = [];
+
+    const mockRuntime = {
+      readFile: vi.fn().mockImplementation(async () => currentBytes),
+      writeFile: vi
+        .fn()
+        .mockImplementation(async (_appId, _source, path, bytes) => {
+          writtenFiles.push({ path, bytes });
+          currentBytes = bytes;
+        }),
+      inspect: vi.fn(),
+      ensure: vi.fn(),
+      checkpoint: vi.fn(),
+      exec: vi.fn(),
+      listFiles: vi.fn(),
+      logs: vi.fn(),
+      processes: vi.fn(),
+    };
+
+    const leaseAcquisitions: string[] = [];
+    const coordinator = {
+      withAppLease: vi
+        .fn()
+        .mockImplementation(
+          async (leaseAppId: string, action: () => Promise<unknown>) => {
+            leaseAcquisitions.push(leaseAppId);
+            return action();
+          },
+        ),
+    };
+
+    const previewIssuer = {
+      issuePreviewUrl: vi
+        .fn()
+        .mockResolvedValue("https://preview.vibeeasy.dev"),
+    };
+
+    const service = new HeadlessIdeService(
+      mockDb as never,
+      mockApps as never,
+      mockRuntime as never,
+      coordinator,
+      previewIssuer,
+    );
+
+    return {
+      service,
+      mockRuntime,
+      writtenFiles,
+      leaseAcquisitions,
+      getWrittenText: () => {
+        const last = writtenFiles[writtenFiles.length - 1];
+        return last ? new TextDecoder().decode(last.bytes) : null;
+      },
+      getWrittenBytes: () => {
+        const last = writtenFiles[writtenFiles.length - 1];
+        return last ? last.bytes : null;
+      },
+    };
+  }
+
+  // 1. unique one-line replacement
+  it("performs unique one-line replacement", async () => {
+    const { service, writtenFiles, getWrittenText } = createMockService(
+      "const a = 1;\nconst b = 2;\n",
+    );
+
+    const result = await service.editFile(actor, appId, {
+      path: "src/index.ts",
+      old_text: "const a = 1;",
+      new_text: "const a = 100;",
+    });
+
+    expect(result).toEqual({
+      path: "src/index.ts",
+      replacements: 1,
+      changed: true,
+    });
+    expect(writtenFiles.length).toBe(1);
+    expect(getWrittenText()).toBe("const a = 100;\nconst b = 2;\n");
+  });
+
+  // 2. multiline replacement
+  it("performs multiline replacement", async () => {
+    const { service, getWrittenText } = createMockService(
+      "function test() {\n  const x = 1;\n  return x;\n}\n",
+    );
+
+    const result = await service.editFile(actor, appId, {
+      path: "src/index.ts",
+      old_text: "  const x = 1;\n  return x;",
+      new_text: "  const x = 2;\n  const y = 3;\n  return x + y;",
+    });
+
+    expect(result).toEqual({
+      path: "src/index.ts",
+      replacements: 1,
+      changed: true,
+    });
+    expect(getWrittenText()).toBe(
+      "function test() {\n  const x = 2;\n  const y = 3;\n  return x + y;\n}\n",
+    );
+  });
+
+  // 3. deletion via new_text=""
+  it("deletes text when new_text is empty string", async () => {
+    const { service, getWrittenText } = createMockService(
+      "line1\nREMOVE_ME\nline2\n",
+    );
+
+    const result = await service.editFile(actor, appId, {
+      path: "src/index.ts",
+      old_text: "REMOVE_ME\n",
+      new_text: "",
+    });
+
+    expect(result).toEqual({
+      path: "src/index.ts",
+      replacements: 1,
+      changed: true,
+    });
+    expect(getWrittenText()).toBe("line1\nline2\n");
+  });
+
+  // 4. replace_all
+  it("replaces all occurrences when replace_all is true", async () => {
+    const { service, getWrittenText } = createMockService(
+      "foo and foo and foo",
+    );
+
+    const result = await service.editFile(actor, appId, {
+      path: "src/index.ts",
+      old_text: "foo",
+      new_text: "bar",
+      replace_all: true,
+    });
+
+    expect(result).toEqual({
+      path: "src/index.ts",
+      replacements: 3,
+      changed: true,
+    });
+    expect(getWrittenText()).toBe("bar and bar and bar");
+  });
+
+  // 5. zero-match conflict (edit.context_not_found)
+  it("throws edit.context_not_found when old_text does not match", async () => {
+    const { service, writtenFiles } = createMockService("const x = 1;\n");
+
+    await expect(
+      service.editFile(actor, appId, {
+        path: "src/index.ts",
+        old_text: "const missing = 2;",
+        new_text: "const present = 2;",
+      }),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "edit.context_not_found",
+        safeDetails: { path: "src/index.ts" },
+      }),
+    );
+
+    expect(writtenFiles.length).toBe(0);
+  });
+
+  // 6. multiple-match conflict (edit.context_ambiguous)
+  it("throws edit.context_ambiguous when multiple matches exist and replace_all is false", async () => {
+    const { service, writtenFiles } = createMockService("item\nitem\nitem\n");
+
+    await expect(
+      service.editFile(actor, appId, {
+        path: "src/index.ts",
+        old_text: "item",
+        new_text: "thing",
+        replace_all: false,
+      }),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "edit.context_ambiguous",
+        safeDetails: { path: "src/index.ts", match_count: 3 },
+      }),
+    );
+
+    expect(writtenFiles.length).toBe(0);
+  });
+
+  // 7. old==new no-op
+  it("returns replacements: 0, changed: false without writing file when old_text === new_text", async () => {
+    const { service, writtenFiles } = createMockService("const a = 1;\n");
+
+    const result = await service.editFile(actor, appId, {
+      path: "src/index.ts",
+      old_text: "const a = 1;",
+      new_text: "const a = 1;",
+    });
+
+    expect(result).toEqual({
+      path: "src/index.ts",
+      replacements: 0,
+      changed: false,
+    });
+    expect(writtenFiles.length).toBe(0);
+
+    // But fails if context not found
+    await expect(
+      service.editFile(actor, appId, {
+        path: "src/index.ts",
+        old_text: "missing",
+        new_text: "missing",
+      }),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "edit.context_not_found",
+      }),
+    );
+  });
+
+  // 8. literal $* patterns ($&, $', $`, backticks, backslashes, template strings ${foo})
+  it("treats replacement text strictly literal without interpreting $ patterns", async () => {
+    const { service, getWrittenText } = createMockService(
+      "const template = 'PLACEHOLDER';\n",
+    );
+
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: intentionally testing literal template placeholder in source
+    const replacement = "`hello ${name}` and $& and $' and $` and \\n and \\\\";
+    const result = await service.editFile(actor, appId, {
+      path: "src/index.ts",
+      old_text: "'PLACEHOLDER'",
+      new_text: replacement,
+    });
+
+    expect(result.changed).toBe(true);
+    expect(getWrittenText()).toBe(`const template = ${replacement};\n`);
+  });
+
+  // 9. Unicode exact-match behavior with no normalization
+  it("treats Unicode strictly literal without NFC/NFD normalization", async () => {
+    // NFC 'é' is \u00e9 (1 codepoint, 2 UTF-8 bytes)
+    // NFD 'é' is 'e' + \u0301 (2 codepoints, 3 UTF-8 bytes)
+    const nfcContent = "const caf\u00e9 = true;\n";
+    const nfdSearch = "caf" + "e\u0301";
+
+    const { service } = createMockService(nfcContent);
+
+    // Searching NFD in NFC content must NOT match (zero normalization)
+    await expect(
+      service.editFile(actor, appId, {
+        path: "src/index.ts",
+        old_text: nfdSearch,
+        new_text: "cafe",
+      }),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "edit.context_not_found",
+      }),
+    );
+
+    // Exact NFC search matches
+    const result = await service.editFile(actor, appId, {
+      path: "src/index.ts",
+      old_text: "caf\u00e9",
+      new_text: "coffee",
+    });
+    expect(result.changed).toBe(true);
+  });
+
+  // 10. CRLF preservation
+  it("preserves CRLF line endings without converting to LF", async () => {
+    const crlfContent = "line1\r\nline2\r\nline3\r\n";
+    const { service, getWrittenText } = createMockService(crlfContent);
+
+    const result = await service.editFile(actor, appId, {
+      path: "src/index.ts",
+      old_text: "line2",
+      new_text: "line2_updated",
+    });
+
+    expect(result.changed).toBe(true);
+    expect(getWrittenText()).toBe("line1\r\nline2_updated\r\nline3\r\n");
+  });
+
+  // 11. BOM preservation
+  it("preserves UTF-8 BOM prefix when present", async () => {
+    const rawText = "const a = 1;\n";
+    const textBytes = new TextEncoder().encode(rawText);
+    const withBom = new Uint8Array(3 + textBytes.length);
+    withBom[0] = 0xef;
+    withBom[1] = 0xbb;
+    withBom[2] = 0xbf;
+    withBom.set(textBytes, 3);
+
+    const { service, getWrittenBytes } = createMockService(withBom);
+
+    const result = await service.editFile(actor, appId, {
+      path: "src/index.ts",
+      old_text: "const a = 1;",
+      new_text: "const a = 2;",
+    });
+
+    expect(result.changed).toBe(true);
+    const written = getWrittenBytes();
+    expect(written).toBeDefined();
+    if (!written) throw new Error("Expected written bytes");
+    expect(written[0]).toBe(0xef);
+    expect(written[1]).toBe(0xbb);
+    expect(written[2]).toBe(0xbf);
+    const decoded = new TextDecoder().decode(written.subarray(3));
+    expect(decoded).toBe("const a = 2;\n");
+  });
+
+  // 12. no-final-newline preservation
+  it("preserves missing final newline without appending one", async () => {
+    const noNewline = "line1\nline2";
+    const { service, getWrittenText } = createMockService(noNewline);
+
+    const result = await service.editFile(actor, appId, {
+      path: "src/index.ts",
+      old_text: "line2",
+      new_text: "line2_updated",
+    });
+
+    expect(result.changed).toBe(true);
+    expect(getWrittenText()).toBe("line1\nline2_updated");
+    expect(getWrittenText()?.endsWith("\n")).toBe(false);
+  });
+
+  // 13. resulting-file size limit (MAX_FILE_BYTES)
+  it("throws request.validation_failed with fields: ['new_text'] if resulting file exceeds MAX_FILE_BYTES", async () => {
+    const { service } = createMockService("REPLACE_ME");
+
+    const hugeText = "a".repeat(MAX_FILE_BYTES + 10);
+    await expect(
+      service.editFile(actor, appId, {
+        path: "src/index.ts",
+        old_text: "REPLACE_ME",
+        new_text: hugeText,
+      }),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "request.validation_failed",
+        safeDetails: { fields: ["new_text"] },
+      }),
+    );
+  });
+
+  // 14. invalid UTF-8 rejection
+  it("throws request.validation_failed when file contains invalid UTF-8 bytes", async () => {
+    // Invalid UTF-8 sequence: lone continuation byte 0x80
+    const invalidUtf8 = new Uint8Array([0x61, 0x80, 0x62]);
+    const { service } = createMockService(invalidUtf8);
+
+    await expect(
+      service.editFile(actor, appId, {
+        path: "src/index.ts",
+        old_text: "a",
+        new_text: "b",
+      }),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "request.validation_failed",
+      }),
+    );
+  });
+
+  // 15. path validation through existing runtime boundary
+  it("propagates path validation errors thrown by runtime boundary", async () => {
+    const { service, mockRuntime } = createMockService("test");
+    mockRuntime.readFile.mockRejectedValueOnce(
+      new VibeEasyError("request.validation_failed"),
+    );
+
+    await expect(
+      service.editFile(actor, appId, {
+        path: "../secret",
+        old_text: "test",
+        new_text: "test2",
+      }),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "request.validation_failed",
+      }),
+    );
+  });
+
+  // 16. concurrency test proving single lease execution
+  it("executes the entire read-match-write operation inside a single coordinator lease", async () => {
+    const { service, leaseAcquisitions, mockRuntime } =
+      createMockService("const a = 1;\n");
+
+    let leaseActiveDuringRead = false;
+    let leaseActiveDuringWrite = false;
+
+    mockRuntime.readFile.mockImplementation(async () => {
+      leaseActiveDuringRead = leaseAcquisitions.length === 1;
+      return new TextEncoder().encode("const a = 1;\n");
+    });
+
+    mockRuntime.writeFile.mockImplementation(async () => {
+      leaseActiveDuringWrite = leaseAcquisitions.length === 1;
+    });
+
+    await service.editFile(actor, appId, {
+      path: "src/index.ts",
+      old_text: "const a = 1;",
+      new_text: "const a = 2;",
+    });
+
+    expect(leaseAcquisitions.length).toBe(1);
+    expect(leaseActiveDuringRead).toBe(true);
+    expect(leaseActiveDuringWrite).toBe(true);
+  });
+
+  // 17. rejects non-well-formed Unicode in old_text or new_text
+  it("rejects non-well-formed Unicode with request.validation_failed", async () => {
+    const { service } = createMockService("const a = 1;\n");
+    const loneSurrogate = "\uD800";
+
+    await expect(
+      service.editFile(actor, appId, {
+        path: "src/index.ts",
+        old_text: loneSurrogate,
+        new_text: "valid",
+      }),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "request.validation_failed",
+        safeDetails: { fields: ["old_text"] },
+      }),
+    );
+
+    await expect(
+      service.editFile(actor, appId, {
+        path: "src/index.ts",
+        old_text: "valid",
+        new_text: loneSurrogate,
+      }),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "request.validation_failed",
+        safeDetails: { fields: ["new_text"] },
+      }),
+    );
+  });
+});

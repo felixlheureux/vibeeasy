@@ -1,6 +1,7 @@
 import {
   MAX_FILE_BYTES,
   WorkspaceCheckpointInputSchema,
+  WorkspaceEditInputSchema,
   WorkspaceExecInputSchema,
   WorkspaceReadInputSchema,
 } from "@vibeeasy/protocol";
@@ -157,6 +158,26 @@ export function createIdeHttp(
       service.writeFile(actor, c.req.param("appId"), path, bytes),
     );
     return c.body(null, 204);
+  });
+
+  app.patch("/:appId/workspace/files", async (c) => {
+    const body: unknown = await c.req.json().catch(() => null);
+    const parsed = WorkspaceEditInputSchema.safeParse(
+      typeof body === "object" && body !== null && !Array.isArray(body)
+        ? { ...body, app_id: c.req.param("appId") }
+        : null,
+    );
+    if (!parsed.success) validationFailed();
+
+    const result = await withIde(c, (service, actor) =>
+      service.editFile(actor, parsed.data.app_id, {
+        path: parsed.data.path,
+        old_text: parsed.data.old_text,
+        new_text: parsed.data.new_text,
+        replace_all: parsed.data.replace_all,
+      }),
+    );
+    return c.json(result);
   });
 
   app.get("/:appId/workspace/files/list", async (c) => {

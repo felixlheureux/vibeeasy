@@ -3,6 +3,7 @@ import {
   DEFAULT_READ_LINES,
   formatWorkspaceId,
   MAX_FILE_BYTES,
+  type WorkspaceEditResult,
   type WorkspaceLogsResult,
   type WorkspaceProcessInfo,
   type WorkspaceTextSlice,
@@ -12,6 +13,7 @@ import type { AppsService, AuthorizedApp } from "../apps/service.js";
 import { VibeEasyError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
 import type { Principal } from "../principal.js";
+import { planExactEdit } from "./exact-edit.js";
 import type {
   WorkspaceRuntime,
   WorkspaceSource,
@@ -315,6 +317,104 @@ export class HeadlessIdeService {
     await this.serialized(appId, () =>
       this.runtime.writeFile(appId, source, path, bytes),
     );
+  }
+
+  async editFile(
+    principal: Principal,
+    appPublicId: string,
+    input: {
+      path: string;
+      old_text: string;
+      new_text: string;
+      replace_all?: boolean;
+    },
+  ): Promise<WorkspaceEditResult> {
+    if (!input.old_text.isWellFormed() || !input.new_text.isWellFormed()) {
+      throw new VibeEasyError("request.validation_failed", {
+        details: {
+          fields: [!input.old_text.isWellFormed() ? "old_text" : "new_text"],
+        },
+      });
+    }
+
+    const { appId, source } = await this.authorizedWorkspace(
+      principal,
+      appPublicId,
+    );
+    return this.serialized(appId, async () => {
+      const bytes = await this.runtime.readFile(appId, source, input.path);
+      if (bytes.byteLength > MAX_FILE_BYTES) {
+        throw new VibeEasyError("request.validation_failed");
+      }
+
+      const hasBom =
+        bytes.byteLength >= 3 &&
+        bytes[0] === 0xef &&
+        bytes[1] === 0xbb &&
+        bytes[2] === 0xbf;
+      const contentBytes = hasBom ? bytes.subarray(3) : bytes;
+
+      let decoded: string;
+      try {
+        decoded = new TextDecoder("utf-8", { fatal: true }).decode(
+          contentBytes,
+        );
+      } catch (cause) {
+        throw new VibeEasyError("request.validation_failed", { cause });
+      }
+
+      const plan = planExactEdit(
+        decoded,
+        input.old_text,
+        input.new_text,
+        input.replace_all ?? false,
+      );
+
+      switch (plan.kind) {
+        case "not_found":
+          throw new VibeEasyError("edit.context_not_found", {
+            details: { path: input.path },
+          });
+        case "ambiguous":
+          throw new VibeEasyError("edit.context_ambiguous", {
+            details: { path: input.path, match_count: plan.matchCount },
+          });
+        case "unchanged":
+          return {
+            path: input.path,
+            replacements: 0,
+            changed: false,
+          };
+        case "replace": {
+          const encoded = new TextEncoder().encode(plan.content);
+          const totalBytes = (hasBom ? 3 : 0) + encoded.byteLength;
+          if (totalBytes > MAX_FILE_BYTES) {
+            throw new VibeEasyError("request.validation_failed", {
+              details: { fields: ["new_text"] },
+            });
+          }
+
+          let finalBytes: Uint8Array;
+          if (hasBom) {
+            finalBytes = new Uint8Array(3 + encoded.byteLength);
+            finalBytes[0] = 0xef;
+            finalBytes[1] = 0xbb;
+            finalBytes[2] = 0xbf;
+            finalBytes.set(encoded, 3);
+          } else {
+            finalBytes = encoded;
+          }
+
+          await this.runtime.writeFile(appId, source, input.path, finalBytes);
+
+          return {
+            path: input.path,
+            replacements: plan.replacements,
+            changed: true,
+          };
+        }
+      }
+    });
   }
 
   async listFiles(principal: Principal, appPublicId: string, path?: string) {

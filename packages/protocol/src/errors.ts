@@ -20,6 +20,7 @@ export const NextActionSchema = z.enum([
   "choose_different_name",
   "retry_with_backoff",
   "inspect_workspace_before_retry",
+  "inspect_source_before_retry",
 ]);
 export type NextAction = z.infer<typeof NextActionSchema>;
 
@@ -132,6 +133,22 @@ export const errors = {
     reporting: "expected",
     next_action: "inspect_workspace_before_retry",
   },
+  "edit.context_not_found": {
+    title: "Edit context not found",
+    detail: "The expected text was not found in the file.",
+    status: 409,
+    retry: "inspect_first",
+    reporting: "expected",
+    next_action: "inspect_source_before_retry",
+  },
+  "edit.context_ambiguous": {
+    title: "Edit context ambiguous",
+    detail: "The expected text matched multiple locations.",
+    status: 409,
+    retry: "inspect_first",
+    reporting: "expected",
+    next_action: "inspect_source_before_retry",
+  },
   "source.unavailable": {
     title: "Source unavailable",
     detail: "App source is temporarily unavailable.",
@@ -234,11 +251,26 @@ export const ExecutionFailedDetailsSchema = z
   })
   .strict();
 
+export const EditContextNotFoundDetailsSchema = z
+  .object({
+    path: z.string().optional(),
+  })
+  .strict();
+
+export const EditContextAmbiguousDetailsSchema = z
+  .object({
+    path: z.string().optional(),
+    match_count: z.number().int().min(2).optional(),
+  })
+  .strict();
+
 export const SafeErrorDetailsSchema = z.union([
   AppSlugConflictDetailsSchema,
   RequestInvalidIdDetailsSchema,
   RequestValidationFailedDetailsSchema,
   ExecutionFailedDetailsSchema,
+  EditContextNotFoundDetailsSchema,
+  EditContextAmbiguousDetailsSchema,
 ]);
 
 export type SafeErrorDetailsPayload = z.infer<typeof SafeErrorDetailsSchema>;
@@ -250,6 +282,8 @@ export interface ErrorSafeDetailsMap {
     typeof RequestValidationFailedDetailsSchema
   >;
   "execution.failed": z.infer<typeof ExecutionFailedDetailsSchema>;
+  "edit.context_not_found": z.infer<typeof EditContextNotFoundDetailsSchema>;
+  "edit.context_ambiguous": z.infer<typeof EditContextAmbiguousDetailsSchema>;
 }
 
 export type SafeErrorDetails<C extends ErrorCode> =
