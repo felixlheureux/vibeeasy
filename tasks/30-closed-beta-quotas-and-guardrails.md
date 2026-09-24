@@ -20,7 +20,8 @@ Bound closed-beta cost and runaway-agent risk with conservative typed limits enf
 - output/time truncation is explicit, never silent;
 - workspace exec timeout preserves unknown-outcome semantics;
 - browser/code outputs remain bounded at the application/public contract;
-- Task-36 snapshot size/time/retention limits are enforced inside the snapshot/checkpoint lifecycle;
+- Task-36 snapshot size/export/import/transfer limits use the same central policy;
+- Task-106 snapshot retention cleanup enforces configured retained-count/age policy without deleting the only known-good checkpoint state;
 - expected guardrail denials are not noisy platform defects;
 - no generic rate-plan/feature-flag framework.
 ```
@@ -34,10 +35,10 @@ Bound closed-beta cost and runaway-agent risk with conservative typed limits enf
 5. [`82-workspace-execution-and-output-bounds.md`](82-workspace-execution-and-output-bounds.md) — command/log duration/output limits with truthful unknown outcomes.
 6. [`83-browser-code-result-bounds.md`](83-browser-code-result-bounds.md) — central bounds across implemented browser/code observation surfaces.
 
-Development DB snapshot limits from this parent are implemented by Tasks 85–87 using Task 78's policy rather than duplicated into another quota task.
+Snapshot **size/time/transfer** bounds from this parent are enforced by Tasks 85–87 using Task 78's policy. Snapshot **retained-count/age** policy is executed by Task 106 during maintenance rather than duplicated into a generic quota task.
 
 ## Parent completion condition
 
-Task 30 is complete when Tasks 78–83 are complete and Task-36 snapshot children consume/enforce the relevant central bounds.
+Task 30 is complete when Tasks 78–83 are complete, Tasks 85–87 enforce snapshot size/time/transfer bounds, and Task 106 enforces configured snapshot retention without violating recoverability.
 
 Do not implement this parent directly.
