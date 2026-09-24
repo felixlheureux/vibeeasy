@@ -8,7 +8,7 @@
 
 ## Goal
 
-Prove the complete VibeEasy closed-beta product through the same public boundaries used by real humans and remote MCP clients, against real configured Cloudflare/GitHub/PostgreSQL/provider infrastructure, with exact evidence for duplicate prevention, destructive recovery, trust boundaries, deployment cutover, interoperability, and observability.
+Prove the complete VibeEasy closed-beta product through the same public boundaries used by real humans and remote MCP clients, against real configured Cloudflare/GitHub/PostgreSQL/provider infrastructure, with exact evidence for duplicate prevention, destructive recovery, filesystem/source safety, trust boundaries, deployment cutover, interoperability, and observability.
 
 ## Final architecture under test
 
@@ -63,6 +63,7 @@ deployment               91–98
 control panel            99–103
 maintenance              104–109
 observability export     110–113
+Task 114 filesystem/editing production-readiness audit + all release-blocking child findings
 Task 37 late API audit release-blocking findings
 Task 17 observability validation
 ```
@@ -75,6 +76,7 @@ Read:
 
 ```text
 tasks/TEMPLATE.md engineering-quality principles (for failure routing, not task sizing)
+tasks/114-filesystem-and-editing-production-readiness-audit.md + completion evidence
 docs/architecture.md
 docs/agent-interface.md
 docs/code-architecture.md
@@ -103,6 +105,7 @@ Follow `docs/external-dependency-research.md` immediately before execution for c
 - one failing stage captures diagnostics BEFORE destructive cleanup;
 - cleanup acts only on fixture-owned resources; ambiguous leftovers are reported, not deleted heuristically;
 - external vendor/client check skipped for plan/region/access is not a pass;
+- Task-114 filesystem decisions are treated as implemented release invariants, not advisory notes;
 - `corepack pnpm check` remains deterministic and does not implicitly run destructive beta acceptance.
 ```
 
@@ -114,6 +117,7 @@ Follow `docs/external-dependency-research.md` immediately before execution for c
 - inject workspace/provider IDs or idempotency UUIDs into ordinary flows;
 - make local D1 use a real D1 to simplify testing;
 - preserve dirty Sandbox state instead of physically replacing compute;
+- bypass Task-114 confinement/write/error semantics in test fixtures;
 - build production from interactive workspace/current branch rather than exact durable source;
 - overwrite one mutable WfP app script and call it blue/green;
 - infer active production from latest provider script/Workflow status instead of DB active pointer;
@@ -174,12 +178,18 @@ Provider assertion verifies exact repository identity, not name-count heuristic.
 
 ## Stage 4 — focused edit/runtime/preview/local D1
 
+Exercise the production filesystem path, not merely the pure edit helper.
+
 Prove:
 
 ```text
 workspace.ensure
 workspace.read → exact workspace.edit
 stale/ambiguous edit conflict → inspect/re-read → recover
+Task-114 path/symlink policy is enforced for one representative rejection/safe case
+file-size/UTF-8/error classification follows final Task-114 contract
+ordinary write/edit does not convert an injected real provider/read failure into "not found"
+unknown write outcome follows the final inspect/reconcile policy where a stable fixture can exercise it
 HMR updates canonical per-app preview without full reload
 workspace.exec/log/process bounds and unknown-outcome semantics
 canonical env.DB uses local D1 simulation
@@ -187,7 +197,7 @@ local DB row survives normal dev server/HMR lifecycle
 provider assertion: zero real per-app production D1 exists
 ```
 
-Include literal/Unicode/source fixture enough to exercise the production edit path without turning the golden test into Task-39 unit tests.
+Include literal/Unicode/source fixture enough to exercise the production edit path without turning the golden test into Task-39 unit tests. More adversarial write-interruption/symlink tests may remain in Task-114 child/provider suites; reference their passing evidence rather than duplicating unstable low-level fault injection here.
 
 ## Stage 5 — source + DB checkpoint destructive recovery
 
@@ -347,6 +357,7 @@ release Git SHA / deployed service artifact identities
 date/environment
 auth + platform origins
 stage pass/fail
+Task-114 filesystem readiness evidence reference
 provider fixture ownership/cleanup result
 hosted-client interoperability environment/results
 Task-17 observability gate reference
@@ -356,10 +367,11 @@ Never record secrets/tokens/cookies/private keys/customer DB contents.
 
 # Acceptance criteria
 
+- [ ] Task 114 and every release-blocking filesystem child finding are complete before this gate passes;
 - [ ] two-origin auth/platform topology and modern OAuth/MCP profile work end to end;
 - [ ] public agent contract contains no ordinary workspace/provider/idempotency plumbing and remains bounded/truthful;
 - [ ] natural create + lost-response recovery produces no duplicate logical/GitHub resources;
-- [ ] exact editing/HMR/runtime/local-D1 development loop works with zero real app D1;
+- [ ] exact editing/HMR/runtime/local-D1 development loop works through the final confined/production-safe filesystem path with zero real app D1;
 - [ ] checkpointed source + DB state recover after physical compute destruction while dirty state does not;
 - [ ] code/browser surfaces are bounded/fresh and untrusted content cannot change platform control policy;
 - [ ] first production deployment creates/migrates/binds real D1 from exact source and activates an immutable WfP candidate via DB pointer;
@@ -398,6 +410,7 @@ Golden stages/evidence:
 Research:
 Tests:
 Failure/recovery evidence:
+Filesystem readiness evidence:
 Provider/cloud evidence:
 Hosted-client interoperability evidence:
 Observability gate reference:
