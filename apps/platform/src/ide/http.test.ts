@@ -1,0 +1,241 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  session: { user: { id: "user-1" } } as { user: { id: string } } | null,
+  exec: vi.fn(),
+  checkpoint: vi.fn(),
+  readFile: vi.fn(),
+  writeFile: vi.fn(),
+  listFiles: vi.fn(),
+  logs: vi.fn(),
+  processes: vi.fn(),
+}));
+
+vi.mock("@cloudflare/sandbox", () => ({
+  Sandbox: class {},
+  ContainerProxy: class {},
+  getSandbox: vi.fn(),
+}));
+vi.mock("@vibeeasy/db", () => ({
+  createDb: () => ({ $client: { end: async () => {} } }),
+}));
+vi.mock("./service.js", () => ({
+  HeadlessIdeService: class {
+    exec = mocks.exec;
+    checkpoint = mocks.checkpoint;
+    readFile = mocks.readFile;
+    writeFile = mocks.writeFile;
+    listFiles = mocks.listFiles;
+    logs = mocks.logs;
+    processes = mocks.processes;
+  },
+}));
+
+import app from "../index.js";
+
+const path = "/v1/apps/app_test/workspace";
+const request = (suffix: string, init?: RequestInit) => {
+  const headers = new Headers(init?.headers);
+  if (!headers.has("Cookie")) {
+    headers.set("Cookie", "better-auth.session_token=mock-token");
+  }
+  return app.request(
+    `https://api.vibeeasy.dev${path}${suffix}`,
+    { ...init, headers },
+    {
+      AUTH: {
+        fetch: async () =>
+          new Response(
+            JSON.stringify(mocks.session ? { user: mocks.session.user } : null),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+      },
+    } as never,
+  );
+};
+
+describe("workspace REST surface", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.session = { user: { id: "user-1" } };
+    mocks.exec.mockResolvedValue({
+      exit_code: 0,
+      stdout: "ok",
+      stderr: "",
+      timed_out: false,
+      truncated: false,
+      execution_outcome: "completed",
+    });
+    mocks.checkpoint.mockResolvedValue({
+      commit_sha: "a".repeat(40),
+      branch: "vibeeasy/dev",
+    });
+    mocks.readFile.mockResolvedValue(new TextEncoder().encode("hello"));
+    mocks.listFiles.mockResolvedValue([
+      { path: "a.txt", is_dir: false, size: 5 },
+    ]);
+    mocks.logs.mockResolvedValue({
+      process_id: "internal",
+      stdout: "log",
+      stderr: "",
+      truncated: false,
+      status: "running",
+    });
+    mocks.processes.mockResolvedValue([
+      {
+        id: "internal",
+        pid: 123,
+        state: "running",
+        command: ["pnpm"],
+        cwd: "/workspace/app",
+      },
+    ]);
+  });
+
+  it("requires authentication before calling the IDE service", async () => {
+    mocks.session = null;
+    const response = await request("/exec", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ argv: ["echo"] }),
+    });
+    expect(response.status).toBe(401);
+    expect(mocks.exec).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { suffix: "/exec", method: "POST", body: { argv: [] } },
+    { suffix: "/exec", method: "POST", body: { argv: ["echo", 3] } },
+    { suffix: "/exec", method: "POST", body: { argv: ["echo"], cwd: "/tmp" } },
+    {
+      suffix: "/checkpoint",
+      method: "POST",
+      body: { message: "x".repeat(501) },
+    },
+  ])("rejects invalid $suffix input", async ({ suffix, method, body }) => {
+    const response = await request(suffix, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "request.validation_failed",
+    });
+    expect(response.headers.get("Request-Id")).toMatch(/^req_/);
+  });
+
+  it("invokes the IDE service and maps results without provider identities", async () => {
+    const exec = await request("/exec", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ argv: ["echo", "ok"] }),
+    });
+    expect(exec.status).toBe(200);
+    expect(mocks.exec).toHaveBeenCalledWith({ userId: "user-1" }, "app_test", [
+      "echo",
+      "ok",
+    ]);
+    expect(await exec.json()).toMatchObject({ execution_outcome: "completed" });
+
+    const checkpoint = await request("/checkpoint", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "save" }),
+    });
+    expect(checkpoint.status).toBe(200);
+    expect(mocks.checkpoint).toHaveBeenCalledWith(
+      { userId: "user-1" },
+      "app_test",
+      "save",
+    );
+    expect(await checkpoint.json()).toEqual({ checkpointed: true });
+
+    const file = await request("/files?path=a.txt");
+    expect(await file.text()).toBe("hello");
+    expect(mocks.readFile).toHaveBeenCalledWith(
+      { userId: "user-1" },
+      "app_test",
+      "a.txt",
+    );
+
+    const listing = await request("/files/list?path=src");
+    expect(await listing.json()).toEqual({
+      files: [{ path: "a.txt", is_dir: false, size: 5 }],
+    });
+    expect(mocks.listFiles).toHaveBeenCalledWith(
+      { userId: "user-1" },
+      "app_test",
+      "src",
+    );
+
+    expect(await (await request("/logs")).json()).toEqual({
+      stdout: "log",
+      stderr: "",
+      truncated: false,
+      status: "running",
+    });
+    expect(await (await request("/processes")).json()).toEqual({
+      processes: [
+        { state: "running", command: ["pnpm"], cwd: "/workspace/app" },
+      ],
+    });
+  });
+
+  it("returns an explicit unknown execution outcome after timeout", async () => {
+    mocks.exec.mockResolvedValueOnce({
+      exit_code: -1,
+      stdout: "",
+      stderr: "Command timed out",
+      timed_out: true,
+      truncated: false,
+      execution_outcome: "unknown",
+    });
+    const response = await request("/exec", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ argv: ["sleep", "60"] }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      timed_out: true,
+      execution_outcome: "unknown",
+    });
+  });
+
+  it("bounds file uploads even without a Content-Length header", async () => {
+    const response = await request("/files?path=a.txt", {
+      method: "PUT",
+      body: new Uint8Array(1024 * 1024 + 1),
+    });
+    expect(response.status).toBe(400);
+    expect(mocks.writeFile).not.toHaveBeenCalled();
+    const valid = await request("/files?path=a.txt", {
+      method: "PUT",
+      body: "hello",
+    });
+    expect(valid.status).toBe(204);
+    expect(mocks.writeFile).toHaveBeenCalledWith(
+      { userId: "user-1" },
+      "app_test",
+      "a.txt",
+      new TextEncoder().encode("hello"),
+    );
+  });
+
+  it("requires a path for file reads and writes", async () => {
+    expect((await request("/files")).status).toBe(400);
+    expect(
+      (await request("/files", { method: "PUT", body: "hello" })).status,
+    ).toBe(400);
+  });
+
+  it("bounds file downloads", async () => {
+    mocks.readFile.mockResolvedValueOnce(new Uint8Array(1024 * 1024 + 1));
+    const response = await request("/files?path=large.bin");
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "request.validation_failed",
+    });
+  });
+});

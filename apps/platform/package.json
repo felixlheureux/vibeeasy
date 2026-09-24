@@ -9,7 +9,7 @@
     "types:check": "node scripts/wrangler-config.mjs local && wrangler types --config wrangler.generated.jsonc --strict-vars=false --check",
     "typecheck": "node scripts/wrangler-config.mjs local && wrangler types --config wrangler.generated.jsonc --strict-vars=false --check && tsc --noEmit",
     "test": "corepack pnpm test:unit && corepack pnpm test:runtime && corepack pnpm test:integration",
-    "test:unit": "vitest run --exclude '**/*.integration.test.ts' --exclude '**/*.runtime.test.ts'",
+    "test:unit": "vitest run src",
     "test:runtime": "vitest run --config vitest.runtime.config.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts"
   },

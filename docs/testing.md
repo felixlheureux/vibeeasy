@@ -159,6 +159,14 @@ Task 12/35 own the detailed cloud acceptance flows. Cloud acceptance is explicit
 
 The product path is black-box. Privileged provider/database helpers are isolated fixture/operator code and may not substitute for product behavior.
 
+#### Safe cloud acceptance target gate (`destructiveTestsAllowed`)
+
+Real-cloud acceptance can create GitHub repositories, mutate PostgreSQL, start/destroy Sandbox containers, and issue OAuth tokens. To structurally prevent accidental destruction of production infrastructure:
+
+1. **Explicit environment capability**: In `config/environments.js`, every environment defines `destructiveTestsAllowed: boolean`. Production is strictly `destructiveTestsAllowed: false`. Only isolated non-production environments (`test`, `development`, `local`) may have `true`.
+2. **Preflight structural refusal**: The cloud test configuration loader (`tests/cloud/config.ts`) and preflight check (`tests/cloud/preflight.ts`) fail closed before tests run. If `destructiveTestsAllowed` is not explicitly `true`, or if target URLs match production hostnames (`*.vibeeasy.com`), the runner aborts immediately.
+3. **Truthful `/ready` handshake**: Preflight requires both Auth and Platform workers to report `status: "ready"` and identical `contract_version` (`CONTROL_PLANE_CONTRACT_VERSION`).
+
 ### Browser tests
 
 Playwright is a capability, not a separate architectural tier.
@@ -437,6 +445,26 @@ A leaked real cloud resource is not silently acceptable. Report cleanup failures
 
 Do not broaden production/provider permissions solely to make fixture cleanup convenient.
 
+### Safe cloud fixture rules
+
+Real-cloud acceptance fixtures manage live resources across Neon PostgreSQL, GitHub, and Cloudflare. To guarantee safe isolation and clean disposal:
+
+- **Run isolation**: Each cloud test run generates a unique run identifier (`cloud-<short-uuid>`) via `createRunId()`.
+- **Identifiable test resources**: Test resources are tagged with unambiguous run-specific identifiers (such as GitHub repos `vibeeasy/app-cloud-...`, test user emails `cloud-...@example.com`, and isolated app IDs).
+- **Structured ownership**: Fixture ownership is tracked centrally through `CloudResourceOwnership`, recording active browser contexts, MCP clients, GitHub repositories, Cloudflare Sandboxes, and PostgreSQL rows.
+- **Ordered stage cleanup**: `cleanCloudResources` executes teardown across distinct stages (`browser`, `client`, `github`, `cloudflare`, `postgres`) and records per-stage outcome (`succeeded`, `failed`, `skipped`). Teardown steps are idempotent.
+
+### Pre-teardown diagnostics on fixture failures
+
+When a cloud acceptance test fails, immediate resource teardown would destroy the ephemeral container logs, runtime state, and git refs needed to diagnose the failure.
+
+To maintain debuggability without leaving orphaned cloud resources:
+
+1. **Diagnostics captured before cleanup**: When an assertion fails or an error is thrown, `captureFailureDiagnostics()` executes *before* destructive teardown begins.
+2. **Structured, bounded failure bundle**: The diagnostic output includes primary error metadata (name, message, stack, HTTP status, `requestId`, `operationId`, `errorId`), provider resource coordinates, remote dev branch SHA, and a bounded dev-server log tail (capped to 50 lines / 10 KiB).
+3. **Strict secrets redaction**: `redactSecrets()` scrubs all sensitive data prior to emission—including PEM private keys, database URLs with passwords, GitHub tokens (`ghp_`, `github_pat_`), Cloudflare tokens (`cf_`), OAuth tokens/codes, session cookies, and custom runtime secrets.
+4. **Guaranteed teardown**: Destructive teardown proceeds in the `finally` block after diagnostics are captured and formatted, ensuring that test failures never leak billed compute or dirty database records.
+
 ## 12. Assertions
 
 Assert the contract at the test's boundary.
@@ -490,9 +518,11 @@ test:runtime
 
 `test` runs the package's normal deterministic tiers.
 
-Root `corepack pnpm test` runs normal package tests plus the starter smoke.
+Root `corepack pnpm test` runs normal package tests plus the starter smoke and root unit tests (`corepack pnpm test:root`).
 
-`corepack pnpm check` remains the comprehensive **local/deterministic** gate and must not run real provider/cloud/model tests.
+Testing architecture convention verification runs via `corepack pnpm test:conventions` (`node scripts/check-test-conventions.mjs`).
+
+`corepack pnpm check` remains the comprehensive **local/deterministic** gate (including typecheck, tests, convention checks, lint, docs, configuration scan, and sandbox parity) and must not run real provider/cloud/model tests.
 
 Explicit expensive/remote commands include:
 

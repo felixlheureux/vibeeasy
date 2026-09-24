@@ -113,26 +113,14 @@ Completed:
 - [`46-separate-auth-worker.md`](46-separate-auth-worker.md)
 - [`43-centralized-secrets-and-configuration.md`](43-centralized-secrets-and-configuration.md)
 - [`47-cloud-e2e-runtime-hardening.md`](47-cloud-e2e-runtime-hardening.md)
-
-## P0 — Finish and harden the current cloud-development foundation
-
-The first real-cloud Task-12 implementation now exists and has exposed several lifecycle/auth/runtime patterns that must be hardened before they are copied into the rest of the beta architecture.
-
-Complete next:
-
-1. [`48-distributed-runtime-correctness-and-cloud-safety.md`](48-distributed-runtime-correctness-and-cloud-safety.md) — close the distributed correctness, safety, and reproducibility gaps exposed by the first real-cloud acceptance: host-only session cookies and narrow session façade, coordinator fail-closed quarantine and physical Sandbox recycling on lease overrun, absolute operation deadline hierarchy, inspect-and-converge write recovery, remote-verified Git checkpoint durability with ancestry checking, dependency input fingerprinting, truthful dev-server readiness, request-scoped DB clients, destructive-target safety gate, and safe-by-default failure diagnostics.
-
-## P0 — Normalize the testing foundation
-
-Immediately after Task 47 hardens the runtime/auth/lifecycle seams revealed by the first real-cloud acceptance, clean up the repository testing architecture before additional browser/code/deployment/D1 suites multiply:
-
-1. [`41-testing-architecture-and-conventions.md`](41-testing-architecture-and-conventions.md) — classify every existing test, normalize unit/integration/runtime/cloud placement and filename conventions, preserve real PostgreSQL Testcontainers fidelity, clarify Cloudflare Vitest vs whole-Worker `createTestHarness()` ownership, normalize secrets/network/fixture boundaries, finish the `tests/` plural cloud layout, and add lightweight convention regression checks.
-
-Task 41 is a structure/boundary cleanup, not permission to rewrite working tests or lower their fidelity.
+- [`48-distributed-runtime-correctness-and-cloud-safety.md`](48-distributed-runtime-correctness-and-cloud-safety.md)
+- [`41-testing-architecture-and-conventions.md`](41-testing-architecture-and-conventions.md)
 
 ## P0 — Lock the agent/code architecture foundation early
 
 Before the beta machine surface becomes much larger, harden the existing interface and code boundaries without redesigning the product architecture:
+
+Complete next:
 
 1. [`38-agent-interface-foundation.md`](38-agent-interface-foundation.md) — establish canonical public schemas in `@vibeeasy/protocol`, remove touched REST/MCP validation drift, add MCP output schemas, stop duplicating full structured JSON into text, make existing agent-facing reads bounded by default, research/support the safe modern+legacy stateless MCP compatibility profile, and baseline tool/schema context cost.
 2. [`40-architecture-enforcement-and-boundary-hardening.md`](40-architecture-enforcement-and-boundary-hardening.md) — structurally separate public resources from internal authorized state, move Principal to a neutral boundary, replace broad provider `Env` access with narrow capabilities where justified, make services the provider-leak firewall, add useful typed IDs, consequence/retry-aware tool definitions, typed safe error data, architecture import tests, bounded-result contracts, and a checked normalized public contract manifest.
@@ -186,6 +174,7 @@ Do not invite the cohort until all of the following are true:
 Task 46 auth/platform Worker separation is complete and its real-cloud auth-origin OAuth → platform-origin MCP smoke passes
 Task 43 configuration/secrets simplification is complete; auth/platform/infra/test projections are least-privilege and normal workflows have one coherent config boundary
 Task 47 cloud E2E/runtime hardening is complete and the full Task-12 real-cloud acceptance passes on the hardened lifecycle/auth/runtime path
+Task 48 distributed runtime correctness and cloud safety is complete and passes fail-closed preflight, coordinator lease recycling, and remote checkpoint durability verification
 Task 41 testing architecture cleanup is complete and deterministic local test boundaries are enforced
 Tasks 38, 40, and 39 early agent/code-architecture foundation are complete
 Tasks 24–34 plus Tasks 36–37 are complete

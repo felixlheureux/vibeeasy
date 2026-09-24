@@ -211,9 +211,6 @@ function extractCustomSecrets(resources: CloudResourceOwnership): string[] {
     add(resources.config.github?.privateKey);
   }
 
-  add(process.env.VIBEEASY_CLOUD_TEST_DATABASE_URL);
-  add(process.env.VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN);
-  add(process.env.VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8);
   add(process.env.BETTER_AUTH_SECRET);
   add(process.env.SANDBOX_ACCESS_SECRET);
 
