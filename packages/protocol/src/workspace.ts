@@ -1,0 +1,167 @@
+import * as z from "zod";
+import { AppIdSchema } from "./apps.js";
+
+export const DEFAULT_READ_LINES = 500;
+export const MAX_READ_LINES = 2000;
+export const MAX_FILE_BYTES = 1024 * 1024; // 1 MB
+
+export const WorkspaceStatusSchema = z.enum(["ready", "cold", "stopped"]);
+export type WorkspaceStatus = z.infer<typeof WorkspaceStatusSchema>;
+
+export const WorkspaceStatusInputSchema = z.object({
+  app_id: AppIdSchema,
+});
+export type WorkspaceStatusInput = z.infer<typeof WorkspaceStatusInputSchema>;
+
+export const WorkspaceStateSchema = z.object({
+  workspace: z.object({
+    workspace_id: z.string(),
+    status: WorkspaceStatusSchema,
+  }),
+});
+export type WorkspaceState = z.infer<typeof WorkspaceStateSchema>;
+
+export const WorkspaceEnsureInputSchema = z.object({
+  app_id: AppIdSchema,
+});
+export type WorkspaceEnsureInput = z.infer<typeof WorkspaceEnsureInputSchema>;
+
+export const WorkspaceEnsureResultSchema = z.object({
+  workspace: z.object({
+    workspace_id: z.string(),
+    status: WorkspaceStatusSchema,
+  }),
+  preview_url: z.string(),
+});
+export type WorkspaceEnsureResult = z.infer<typeof WorkspaceEnsureResultSchema>;
+
+export const WorkspaceReadInputSchema = z
+  .object({
+    app_id: AppIdSchema,
+    path: z.string().min(1, "Path is required"),
+    start_line: z.number().int().min(1).default(1),
+    end_line: z.number().int().min(1).optional(),
+    limit: z.number().int().min(1).max(MAX_READ_LINES).optional(),
+  })
+  .refine(
+    (val) => val.end_line === undefined || val.end_line >= val.start_line,
+    {
+      message: "end_line must be greater than or equal to start_line",
+      path: ["end_line"],
+    },
+  );
+
+export type WorkspaceReadInput = z.infer<typeof WorkspaceReadInputSchema>;
+
+export const WorkspaceTextSliceSchema = z.object({
+  path: z.string(),
+  start_line: z.number().int().min(1),
+  end_line: z.number().int().min(0),
+  total_lines: z.number().int().min(0),
+  truncated: z.boolean(),
+  content: z.string(),
+});
+export type WorkspaceTextSlice = z.infer<typeof WorkspaceTextSliceSchema>;
+
+export const WorkspaceWriteInputSchema = z.object({
+  app_id: AppIdSchema,
+  path: z.string().min(1, "Path is required"),
+  content: z.string(),
+});
+export type WorkspaceWriteInput = z.infer<typeof WorkspaceWriteInputSchema>;
+
+export const WorkspaceWriteResultSchema = z.object({
+  path: z.string(),
+  written: z.literal(true),
+});
+export type WorkspaceWriteResult = z.infer<typeof WorkspaceWriteResultSchema>;
+
+export const WorkspaceFileInfoSchema = z.object({
+  path: z.string(),
+  is_dir: z.boolean(),
+  size: z.number(),
+});
+export type WorkspaceFileInfo = z.infer<typeof WorkspaceFileInfoSchema>;
+
+export const WorkspaceListInputSchema = z.object({
+  app_id: AppIdSchema,
+  path: z.string().optional(),
+});
+export type WorkspaceListInput = z.infer<typeof WorkspaceListInputSchema>;
+
+export const WorkspaceListResultSchema = z.object({
+  files: z.array(WorkspaceFileInfoSchema),
+});
+export type WorkspaceListResult = z.infer<typeof WorkspaceListResultSchema>;
+
+export const WorkspaceExecInputSchema = z
+  .object({
+    app_id: AppIdSchema,
+    argv: z.array(z.string()).min(1, "argv must contain at least one command"),
+  })
+  .strict();
+export type WorkspaceExecInput = z.infer<typeof WorkspaceExecInputSchema>;
+
+export const WorkspaceExecResultSchema = z.object({
+  exit_code: z.number(),
+  stdout: z.string(),
+  stderr: z.string(),
+  timed_out: z.boolean(),
+  truncated: z.boolean(),
+  execution_outcome: z.enum(["completed", "unknown"]),
+});
+export type WorkspaceExecResult = z.infer<typeof WorkspaceExecResultSchema>;
+
+export const WorkspaceLogsInputSchema = z.object({
+  app_id: AppIdSchema,
+});
+export type WorkspaceLogsInput = z.infer<typeof WorkspaceLogsInputSchema>;
+
+export const WorkspaceLogsResultSchema = z.object({
+  stdout: z.string(),
+  stderr: z.string(),
+  truncated: z.boolean(),
+  status: z.string(),
+});
+export type WorkspaceLogsResult = z.infer<typeof WorkspaceLogsResultSchema>;
+
+export const WorkspaceProcessInfoSchema = z.object({
+  state: z.string(),
+  command: z.array(z.string()),
+  cwd: z.string(),
+});
+export type WorkspaceProcessInfo = z.infer<typeof WorkspaceProcessInfoSchema>;
+
+export const WorkspaceProcessesInputSchema = z.object({
+  app_id: AppIdSchema,
+});
+export type WorkspaceProcessesInput = z.infer<
+  typeof WorkspaceProcessesInputSchema
+>;
+
+export const WorkspaceProcessesResultSchema = z.object({
+  processes: z.array(WorkspaceProcessInfoSchema),
+});
+export type WorkspaceProcessesResult = z.infer<
+  typeof WorkspaceProcessesResultSchema
+>;
+
+export const WorkspaceCheckpointInputSchema = z
+  .object({
+    app_id: AppIdSchema,
+    message: z
+      .string()
+      .max(500, "Message must be at most 500 characters")
+      .optional(),
+  })
+  .strict();
+export type WorkspaceCheckpointInput = z.infer<
+  typeof WorkspaceCheckpointInputSchema
+>;
+
+export const WorkspaceCheckpointResultSchema = z.object({
+  checkpointed: z.literal(true),
+});
+export type WorkspaceCheckpointResult = z.infer<
+  typeof WorkspaceCheckpointResultSchema
+>;

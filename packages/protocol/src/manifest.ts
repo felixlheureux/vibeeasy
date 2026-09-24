@@ -1,0 +1,263 @@
+export type ConsequenceClass =
+  | "READ"
+  | "DEVELOPMENT_WRITE"
+  | "DURABLE_DEVELOPMENT_WRITE"
+  | "PRODUCTION_WRITE"
+  | "LIFECYCLE_DESTRUCTIVE";
+
+export interface ToolAnnotations {
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  idempotentHint: boolean;
+  openWorldHint: boolean;
+}
+
+export interface AgentToolManifestEntry {
+  name: string;
+  description: string;
+  scope: string;
+  consequence: ConsequenceClass;
+  annotations: ToolAnnotations;
+  inputSchemaKeys: string[];
+  outputSchemaKeys: string[];
+}
+
+export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
+  {
+    name: "apps.list",
+    description: "List apps in a workspace the actor belongs to.",
+    scope: "apps:read",
+    consequence: "READ",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["workspace_id"],
+    outputSchemaKeys: ["apps"],
+  },
+  {
+    name: "apps.inspect",
+    description: "Inspect an app the actor can access.",
+    scope: "apps:read",
+    consequence: "READ",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["app_id"],
+    outputSchemaKeys: [
+      "id",
+      "object",
+      "workspace_id",
+      "name",
+      "slug",
+      "created_at",
+      "updated_at",
+    ],
+  },
+  {
+    name: "apps.create",
+    description:
+      "Create an app and its managed source repository. Reuse the same idempotency_key when retrying the same create intent.",
+    scope: "apps:write",
+    consequence: "DURABLE_DEVELOPMENT_WRITE",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchemaKeys: ["workspace_id", "name", "idempotency_key"],
+    outputSchemaKeys: [
+      "id",
+      "object",
+      "workspace_id",
+      "name",
+      "slug",
+      "created_at",
+      "updated_at",
+    ],
+  },
+  {
+    name: "workspace.status",
+    description:
+      "Inspect the development workspace without waking compute. Safe to retry.",
+    scope: "workspace:read",
+    consequence: "READ",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["app_id"],
+    outputSchemaKeys: ["workspace"],
+  },
+  {
+    name: "workspace.ensure",
+    description:
+      "Convergently hydrate the development workspace, install locked dependencies as needed, start the dev server, and return its live preview. Safe to retry the same ensure intent.",
+    scope: "workspace:write",
+    consequence: "DEVELOPMENT_WRITE",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchemaKeys: ["app_id"],
+    outputSchemaKeys: ["workspace", "preview_url"],
+  },
+  {
+    name: "workspace.read",
+    description:
+      "Read a bounded UTF-8 text slice from the development checkout. Safe to retry.",
+    scope: "workspace:read",
+    consequence: "READ",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["app_id", "path", "start_line", "end_line", "limit"],
+    outputSchemaKeys: [
+      "path",
+      "start_line",
+      "end_line",
+      "total_lines",
+      "truncated",
+      "content",
+    ],
+  },
+  {
+    name: "workspace.write",
+    description:
+      "Replace one UTF-8 file with the supplied desired content. Safe to retry when the same content is still intended.",
+    scope: "workspace:write",
+    consequence: "DEVELOPMENT_WRITE",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["app_id", "path", "content"],
+    outputSchemaKeys: ["path", "written"],
+  },
+  {
+    name: "workspace.list",
+    description:
+      "List files in the development checkout. The workspace may be hydrated internally if required. Safe to retry.",
+    scope: "workspace:read",
+    consequence: "READ",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["app_id", "path"],
+    outputSchemaKeys: ["files"],
+  },
+  {
+    name: "workspace.exec",
+    description:
+      "Run argv in the development checkout. This is not exactly-once: if execution_outcome is unknown, inspect workspace/process state before retrying a side-effectful command.",
+    scope: "workspace:exec",
+    consequence: "DEVELOPMENT_WRITE",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+    inputSchemaKeys: ["app_id", "argv"],
+    outputSchemaKeys: [
+      "exit_code",
+      "stdout",
+      "stderr",
+      "timed_out",
+      "truncated",
+      "execution_outcome",
+    ],
+  },
+  {
+    name: "workspace.logs",
+    description:
+      "Observe bounded development-process stdout/stderr without waking compute. Safe to retry.",
+    scope: "workspace:read",
+    consequence: "READ",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["app_id"],
+    outputSchemaKeys: ["stdout", "stderr", "truncated", "status"],
+  },
+  {
+    name: "workspace.processes",
+    description:
+      "Observe development processes without waking compute. Provider/runtime process identifiers are intentionally omitted. Safe to retry.",
+    scope: "workspace:read",
+    consequence: "READ",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["app_id"],
+    outputSchemaKeys: ["processes"],
+  },
+  {
+    name: "workspace.checkpoint",
+    description:
+      "Persist the current development checkout to the durable development branch. Repeating on an unchanged tree has no additional semantic effect.",
+    scope: "workspace:write",
+    consequence: "DURABLE_DEVELOPMENT_WRITE",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchemaKeys: ["app_id", "message"],
+    outputSchemaKeys: ["checkpointed"],
+  },
+] as const;
+
+export function getPublicContractManifest(): readonly AgentToolManifestEntry[] {
+  return PUBLIC_CONTRACT_MANIFEST;
+}
+
+export function calculateManifestContextCost(
+  manifest: readonly AgentToolManifestEntry[] = PUBLIC_CONTRACT_MANIFEST,
+): {
+  toolCount: number;
+  totalCharacters: number;
+  totalEstimatedTokens: number;
+} {
+  let characters = 0;
+  for (const tool of manifest) {
+    characters += tool.name.length;
+    characters += tool.description.length;
+    characters += tool.scope.length;
+    characters += tool.consequence.length;
+    characters += tool.inputSchemaKeys.join(",").length;
+    characters += tool.outputSchemaKeys.join(",").length;
+  }
+  // Rough estimate of 4 characters per token
+  const estimatedTokens = Math.ceil(characters / 4);
+  return {
+    toolCount: manifest.length,
+    totalCharacters: characters,
+    totalEstimatedTokens: estimatedTokens,
+  };
+}

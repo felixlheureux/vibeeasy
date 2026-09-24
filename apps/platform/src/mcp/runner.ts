@@ -12,22 +12,67 @@ type ToolFailure = {
   isError: true;
 };
 
+export interface McpToolRunOptions<T> {
+  summary?: (value: T) => string;
+}
+
 export type McpToolRunner = <T>(
   scope: string,
   action: () => Promise<T>,
+  options?: McpToolRunOptions<T>,
 ) => Promise<ToolSuccess | ToolFailure>;
 
-function structuredContent(value: unknown): Record<string, unknown> {
+function toStructuredContent(value: unknown): Record<string, unknown> {
   if (typeof value === "object" && value !== null && !Array.isArray(value)) {
     return value as Record<string, unknown>;
   }
   return { value };
 }
 
-function toolResult(value: unknown): ToolSuccess {
+function defaultSummary(value: unknown): string {
+  if (typeof value === "object" && value !== null) {
+    const record = value as Record<string, unknown>;
+    if (typeof record.summary === "string") return record.summary;
+    if (typeof record.message === "string") return record.message;
+    if (typeof record.name === "string" && typeof record.id === "string") {
+      return `${record.name} (${record.id})`;
+    }
+    if (typeof record.status === "string") {
+      return `Status: ${record.status}`;
+    }
+    if (record.workspace && typeof record.workspace === "object") {
+      const wsp = record.workspace as Record<string, unknown>;
+      if (typeof wsp.status === "string") {
+        return `Workspace status: ${wsp.status}`;
+      }
+    }
+    if (Array.isArray(record.apps)) {
+      return `Found ${record.apps.length} app(s).`;
+    }
+    if (Array.isArray(record.files)) {
+      return `Listed ${record.files.length} file(s).`;
+    }
+    if (Array.isArray(record.processes)) {
+      return `${record.processes.length} process(es) running.`;
+    }
+    if (record.checkpointed === true) {
+      return "Checkpointed workspace to development branch.";
+    }
+    if (record.written === true && typeof record.path === "string") {
+      return `Wrote ${record.path}`;
+    }
+  }
+  return "Success";
+}
+
+function toolResult<T>(value: T, options?: McpToolRunOptions<T>): ToolSuccess {
+  const structured = toStructuredContent(value);
+  const text = options?.summary
+    ? options.summary(value)
+    : defaultSummary(value);
   return {
-    content: [{ type: "text", text: JSON.stringify(value) }],
-    structuredContent: structuredContent(value),
+    content: [{ type: "text", text }],
+    structuredContent: structured,
   };
 }
 
@@ -35,11 +80,15 @@ export function createMcpToolRunner(
   scopes: ReadonlySet<string>,
   telemetry: Telemetry,
 ): McpToolRunner {
-  return async <T>(scope: string, action: () => Promise<T>) => {
+  return async <T>(
+    scope: string,
+    action: () => Promise<T>,
+    options?: McpToolRunOptions<T>,
+  ) => {
     if (!scopes.has(scope)) throw createInsufficientScopeError([scope]);
 
     try {
-      return toolResult(await action());
+      return toolResult(await action(), options);
     } catch (error) {
       return mcpToolError(normalizeError(error), telemetry.capture(error));
     }

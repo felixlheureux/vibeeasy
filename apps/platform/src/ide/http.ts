@@ -1,9 +1,13 @@
+import {
+  MAX_FILE_BYTES,
+  WorkspaceCheckpointInputSchema,
+  WorkspaceExecInputSchema,
+  WorkspaceReadInputSchema,
+} from "@vibeeasy/protocol";
 import { Hono } from "hono";
 import { VibeEasyError } from "../errors.js";
 import type { AppBindings, AppContext } from "../http/context.js";
 import type { HeadlessIdeService } from "./service.js";
-
-const MAX_FILE_BYTES = 1024 * 1024;
 
 function validationFailed(): never {
   throw new VibeEasyError("request.validation_failed");
@@ -71,23 +75,18 @@ export function createIdeHttp(
 
   app.post("/:appId/workspace/exec", async (c) => {
     const body: unknown = await c.req.json().catch(() => null);
-    if (
-      !body ||
-      typeof body !== "object" ||
-      Array.isArray(body) ||
-      !("argv" in body) ||
-      !Array.isArray(body.argv) ||
-      body.argv.length === 0 ||
-      body.argv.some((arg) => typeof arg !== "string") ||
-      "cwd" in body
-    )
-      validationFailed();
+    const parsed = WorkspaceExecInputSchema.safeParse(
+      typeof body === "object" && body !== null && !Array.isArray(body)
+        ? { ...body, app_id: c.req.param("appId") }
+        : null,
+    );
+    if (!parsed.success) validationFailed();
 
     const result = await withIde(c, (service, actor) =>
       service.exec(
         actor,
-        c.req.param("appId"),
-        body.argv as [string, ...string[]],
+        parsed.data.app_id,
+        parsed.data.argv as [string, ...string[]],
       ),
     );
     return c.json(result);
@@ -95,28 +94,56 @@ export function createIdeHttp(
 
   app.post("/:appId/workspace/checkpoint", async (c) => {
     const body: unknown = await c.req.json().catch(() => null);
-    if (
-      !body ||
-      typeof body !== "object" ||
-      Array.isArray(body) ||
-      ("message" in body &&
-        (typeof body.message !== "string" || body.message.length > 500))
-    )
-      validationFailed();
+    const parsed = WorkspaceCheckpointInputSchema.safeParse(
+      typeof body === "object" && body !== null && !Array.isArray(body)
+        ? { ...body, app_id: c.req.param("appId") }
+        : body === null
+          ? { app_id: c.req.param("appId") }
+          : null,
+    );
+    if (!parsed.success) validationFailed();
 
     await withIde(c, (service, actor) =>
-      service.checkpoint(
-        actor,
-        c.req.param("appId"),
-        "message" in body ? (body.message as string) : undefined,
-      ),
+      service.checkpoint(actor, parsed.data.app_id, parsed.data.message),
     );
     return c.json({ checkpointed: true });
   });
 
   app.get("/:appId/workspace/files", async (c) => {
+    const path = filePath(c);
+    const acceptHeader = c.req.header("Accept") ?? "";
+    const startLineQuery = c.req.query("start_line");
+    const endLineQuery = c.req.query("end_line");
+    const limitQuery = c.req.query("limit");
+
+    // If client requested JSON slice or specified line bounds:
+    if (
+      acceptHeader.includes("application/json") ||
+      startLineQuery !== undefined ||
+      endLineQuery !== undefined ||
+      limitQuery !== undefined
+    ) {
+      const parsed = WorkspaceReadInputSchema.safeParse({
+        app_id: c.req.param("appId"),
+        path,
+        start_line: startLineQuery ? Number(startLineQuery) : undefined,
+        end_line: endLineQuery ? Number(endLineQuery) : undefined,
+        limit: limitQuery ? Number(limitQuery) : undefined,
+      });
+      if (!parsed.success) validationFailed();
+
+      const slice = await withIde(c, (service, actor) =>
+        service.readText(actor, parsed.data.app_id, parsed.data.path, {
+          start_line: parsed.data.start_line,
+          end_line: parsed.data.end_line,
+          limit: parsed.data.limit,
+        }),
+      );
+      return c.json(slice);
+    }
+
     const bytes = await withIde(c, (service, actor) =>
-      service.readFile(actor, c.req.param("appId"), filePath(c)),
+      service.readFile(actor, c.req.param("appId"), path),
     );
     if (bytes.byteLength > MAX_FILE_BYTES) validationFailed();
 

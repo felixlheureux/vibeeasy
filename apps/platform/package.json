@@ -33,6 +33,7 @@
     "@cloudflare/vitest-plugin": "^1.2.2",
     "@testcontainers/postgresql": "^12.1.0",
     "@types/node": "^24.5.2",
+    "jose": "^6.2.12",
     "typescript": "^5.7.2",
     "vitest": "^4.1.11",
     "wrangler": "^4.134.0"

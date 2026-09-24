@@ -1,5 +1,10 @@
 import { type Database, schema } from "@vibeeasy/db";
-import { parseId } from "@vibeeasy/protocol";
+import {
+  DEFAULT_READ_LINES,
+  MAX_FILE_BYTES,
+  parseId,
+  type WorkspaceTextSlice,
+} from "@vibeeasy/protocol";
 import { eq } from "drizzle-orm";
 import type { Actor, AppsService } from "../apps/service.js";
 import type { Env } from "../env.js";
@@ -190,6 +195,74 @@ export class HeadlessIdeService {
     return this.serialized(appId, () =>
       this.runtime.readFile(appId, source, path),
     );
+  }
+
+  async readText(
+    actor: Actor,
+    appPublicId: string,
+    path: string,
+    options?: { start_line?: number; end_line?: number; limit?: number },
+  ): Promise<WorkspaceTextSlice> {
+    const startLine = options?.start_line ?? 1;
+    if (startLine < 1) throw new VibeEasyError("request.validation_failed");
+    if (options?.end_line !== undefined && options.end_line < startLine) {
+      throw new VibeEasyError("request.validation_failed");
+    }
+
+    const bytes = await this.readFile(actor, appPublicId, path);
+    if (bytes.byteLength > MAX_FILE_BYTES) {
+      throw new VibeEasyError("request.validation_failed");
+    }
+
+    let decoded: string;
+    try {
+      decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      throw new VibeEasyError("request.validation_failed");
+    }
+
+    const lines = decoded.length === 0 ? [] : decoded.split("\n");
+    const totalLines = lines.length;
+
+    if (totalLines === 0) {
+      return {
+        path,
+        start_line: startLine,
+        end_line: 0,
+        total_lines: 0,
+        truncated: false,
+        content: "",
+      };
+    }
+
+    const limit = options?.limit ?? DEFAULT_READ_LINES;
+    const maxAllowedEnd = startLine + limit - 1;
+    const requestedEnd = options?.end_line ?? maxAllowedEnd;
+    const targetEnd = Math.min(requestedEnd, maxAllowedEnd);
+    const endLine = Math.min(totalLines, targetEnd);
+
+    if (startLine > totalLines) {
+      return {
+        path,
+        start_line: startLine,
+        end_line: totalLines,
+        total_lines: totalLines,
+        truncated: false,
+        content: "",
+      };
+    }
+
+    const sliceLines = lines.slice(startLine - 1, endLine);
+    const truncated = endLine < totalLines;
+
+    return {
+      path,
+      start_line: startLine,
+      end_line: endLine,
+      total_lines: totalLines,
+      truncated,
+      content: sliceLines.join("\n"),
+    };
   }
 
   async writeFile(

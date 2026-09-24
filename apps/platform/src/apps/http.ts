@@ -1,3 +1,8 @@
+import {
+  CreateAppInputSchema,
+  InspectAppInputSchema,
+  ListAppsInputSchema,
+} from "@vibeeasy/protocol";
 import { Hono } from "hono";
 import { VibeEasyError } from "../errors.js";
 import { type AppBindings, withActor } from "../http/context.js";
@@ -7,32 +12,36 @@ export function createAppsHttp() {
 
   app.post("/", async (c) => {
     const body: unknown = await c.req.json().catch(() => null);
-    if (
-      !body ||
-      typeof body !== "object" ||
-      !("workspace_id" in body) ||
-      typeof body.workspace_id !== "string" ||
-      !("name" in body) ||
-      typeof body.name !== "string"
-    )
+    const key = c.req.header("Idempotency-Key") ?? "";
+    const parsed = CreateAppInputSchema.safeParse(
+      typeof body === "object" && body !== null
+        ? {
+            ...body,
+            idempotency_key:
+              (body as { idempotency_key?: string }).idempotency_key ?? key,
+          }
+        : null,
+    );
+    if (!parsed.success) {
       throw new VibeEasyError("request.validation_failed");
+    }
 
     const resource = await withActor(c, (_db, service, actor) =>
-      service.create(actor, {
-        workspace_id: body.workspace_id as string,
-        name: body.name as string,
-        idempotency_key: c.req.header("Idempotency-Key") ?? "",
-      }),
+      service.create(actor, parsed.data),
     );
     return c.json(resource, 201);
   });
 
   app.get("/", async (c) => {
-    const workspaceId = c.req.query("workspace_id");
-    if (!workspaceId) throw new VibeEasyError("request.validation_failed");
+    const parsed = ListAppsInputSchema.safeParse({
+      workspace_id: c.req.query("workspace_id"),
+    });
+    if (!parsed.success) {
+      throw new VibeEasyError("request.validation_failed");
+    }
 
     const resources = await withActor(c, (_db, service, actor) =>
-      service.list(actor, workspaceId),
+      service.list(actor, parsed.data.workspace_id),
     );
     return c.json({
       object: "list",
@@ -43,8 +52,15 @@ export function createAppsHttp() {
   });
 
   app.get("/:appId", async (c) => {
+    const parsed = InspectAppInputSchema.safeParse({
+      app_id: c.req.param("appId"),
+    });
+    if (!parsed.success) {
+      throw new VibeEasyError("request.validation_failed");
+    }
+
     const resource = await withActor(c, (_db, service, actor) =>
-      service.get(actor, c.req.param("appId")),
+      service.get(actor, parsed.data.app_id),
     );
     return c.json(resource);
   });

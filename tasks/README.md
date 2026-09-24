@@ -115,6 +115,7 @@ Completed:
 - [`47-cloud-e2e-runtime-hardening.md`](47-cloud-e2e-runtime-hardening.md)
 - [`48-distributed-runtime-correctness-and-cloud-safety.md`](48-distributed-runtime-correctness-and-cloud-safety.md)
 - [`41-testing-architecture-and-conventions.md`](41-testing-architecture-and-conventions.md)
+- [`38-agent-interface-foundation.md`](38-agent-interface-foundation.md)
 
 ## P0 — Lock the agent/code architecture foundation early
 
@@ -122,9 +123,8 @@ Before the beta machine surface becomes much larger, harden the existing interfa
 
 Complete next:
 
-1. [`38-agent-interface-foundation.md`](38-agent-interface-foundation.md) — establish canonical public schemas in `@vibeeasy/protocol`, remove touched REST/MCP validation drift, add MCP output schemas, stop duplicating full structured JSON into text, make existing agent-facing reads bounded by default, research/support the safe modern+legacy stateless MCP compatibility profile, and baseline tool/schema context cost.
-2. [`40-architecture-enforcement-and-boundary-hardening.md`](40-architecture-enforcement-and-boundary-hardening.md) — structurally separate public resources from internal authorized state, move Principal to a neutral boundary, replace broad provider `Env` access with narrow capabilities where justified, make services the provider-leak firewall, add useful typed IDs, consequence/retry-aware tool definitions, typed safe error data, architecture import tests, bounded-result contracts, and a checked normalized public contract manifest.
-3. [`39-agent-source-editing-and-ax-evals.md`](39-agent-source-editing-and-ax-evals.md) — use the researched OpenAI/Claude/Gemini comparison to benchmark the leading structured exact-replacement editing contract, add the chosen model-neutral `workspace.edit` primitive, and build the initial Agent Experience evaluation harness/corpus for tool choice, retries, editing, context efficiency, and duplicate-resource avoidance.
+1. [`40-architecture-enforcement-and-boundary-hardening.md`](40-architecture-enforcement-and-boundary-hardening.md) — structurally separate public resources from internal authorized state, move Principal to a neutral boundary, replace broad provider `Env` access with narrow capabilities where justified, make services the provider-leak firewall, add useful typed IDs, consequence/retry-aware tool definitions, typed safe error data, architecture import tests, bounded-result contracts, and a checked normalized public contract manifest.
+2. [`39-agent-source-editing-and-ax-evals.md`](39-agent-source-editing-and-ax-evals.md) — use the researched OpenAI/Claude/Gemini comparison to benchmark the leading structured exact-replacement editing contract, add the chosen model-neutral `workspace.edit` primitive, and build the initial Agent Experience evaluation harness/corpus for tool choice, retries, editing, context efficiency, and duplicate-resource avoidance.
 
 These tasks are an **early foundation pass**, not the final audit. They must preserve the existing modular monolith/domain/provider architecture and explicitly avoid framework-heavy cleanup.
 

@@ -203,14 +203,16 @@ rather than preloading everything into context.
 
 Do not duplicate a large structured result by JSON-stringifying the same object into model-visible text.
 
-For structured tools, prefer the conceptual shape:
+Every structured MCP tool advertises and validates an explicit `outputSchema`. The model context protocol server validates returned payloads against this schema and presents it under `structuredContent`.
+
+For structured tools, use the shape:
 
 ```text
 content:
-  concise human/model summary
+  concise human/model summary (via tool runner summary adapter)
 
 structuredContent:
-  authoritative typed machine result
+  authoritative typed machine result (validated against outputSchema)
 ```
 
 Example:
@@ -220,7 +222,7 @@ text: "Created project CRM."
 structuredContent: { id: "app_...", name: "CRM", ... }
 ```
 
-If a client/protocol compatibility requirement needs richer text, keep it bounded and avoid mechanically duplicating the entire object unless current interoperability evidence requires it.
+Full JSON duplication into `content[0].text` is avoided by default. If a client/protocol compatibility requirement needs richer text, keep it bounded and avoid mechanically duplicating the entire object.
 
 ## 7. Tool count is an engineering budget, not a vanity metric
 
@@ -582,7 +584,17 @@ deployment history
 maintenance diagnostics
 ```
 
-Source reads should return a bounded slice rather than accidentally sending a very large file to the model. A conceptual shape is:
+Source reads return a bounded slice (`WorkspaceTextSlice`) rather than accidentally sending a very large file to the model.
+
+Canonical bounds and thresholds defined in `@vibeeasy/protocol`:
+
+```text
+DEFAULT_READ_LINES = 500
+MAX_READ_LINES     = 2000
+MAX_FILE_BYTES     = 10 * 1024 * 1024 (10 MB)
+```
+
+The canonical shape is:
 
 ```text
 {
@@ -595,7 +607,7 @@ Source reads should return a bounded slice rather than accidentally sending a ve
 }
 ```
 
-Line numbers are valid read/navigation metadata. They are not authoritative identity for focused mutation.
+Line numbers are 1-based read/navigation metadata. They are not authoritative identity for focused mutation.
 
 Bounds belong to application/public contracts, not only transport-specific cleanup.
 
@@ -649,3 +661,13 @@ exact token/context budgets
 ```
 
 These decisions should be measured across realistic model/client workflows rather than guessed.
+
+## 23. Canonical schemas and contract manifest
+
+Public contract schemas for REST and MCP live in `@vibeeasy/protocol` (e.g. `AppResourceSchema`, `WorkspaceTextSliceSchema`, `CreateAppInputSchema`, etc.). REST route handlers and MCP tool definitions consume these shared Zod schemas directly to prevent divergence.
+
+`@vibeeasy/protocol` also publishes `PUBLIC_CONTRACT_MANIFEST`, an inspectable inventory of all public agent tools with:
+- `consequence`: classified as `safe-read`, `idempotent-mutation`, or `irreversible-mutation`.
+- `annotations`: `readOnly`, `idempotent`, `destructive`, and `requiresConfirmation`.
+- `inputSchema` and `outputSchema` Zod representations.
+- `calculateManifestContextCost`: deterministic measurement of context token overhead.

@@ -7,6 +7,8 @@ import { createMcpToolRunner, type McpToolRunner } from "./runner.js";
 interface RegisteredTool {
   config: {
     description?: string;
+    inputSchema?: unknown;
+    outputSchema?: unknown;
     annotations?: {
       readOnlyHint?: boolean;
       destructiveHint?: boolean;
@@ -32,29 +34,50 @@ function fakeServer() {
 }
 
 function passthroughRunner(calls: string[]): McpToolRunner {
-  return async (scope, action) => {
+  return async (scope, action, options) => {
     calls.push(scope);
     const value = await action();
+    const structuredContent =
+      typeof value === "object" && value !== null && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : { value };
+    const text = options?.summary
+      ? options.summary(value)
+      : "Operation completed";
     return {
-      content: [{ type: "text", text: JSON.stringify(value) }],
-      structuredContent:
-        typeof value === "object" && value !== null && !Array.isArray(value)
-          ? (value as Record<string, unknown>)
-          : { value },
+      content: [{ type: "text", text }],
+      structuredContent,
     };
   };
 }
 
 describe("MCP domain adapters", () => {
-  it("exposes the complete tool surface through the MCP HTTP handler", async () => {
+  it("exposes the complete tool surface with outputSchema through the MCP HTTP handler", async () => {
+    const sampleApp = {
+      id: "app_1",
+      object: "app" as const,
+      workspace_id: "wsp_1",
+      name: "App 1",
+      slug: "app-1",
+      created_at: "2026-01-01T00:00:00.000Z",
+      updated_at: "2026-01-01T00:00:00.000Z",
+    };
     const apps = {
-      list: vi.fn().mockResolvedValue([{ app_id: "app_1" }]),
+      list: vi.fn().mockResolvedValue([sampleApp]),
       get: vi.fn(),
       create: vi.fn(),
     };
     const ide = {
       state: vi.fn().mockResolvedValue({ workspace: { status: "cold" } }),
       ensure: vi.fn(),
+      readText: vi.fn().mockResolvedValue({
+        path: "src/a.ts",
+        start_line: 1,
+        end_line: 1,
+        total_lines: 1,
+        truncated: false,
+        content: "hello",
+      }),
     };
     const runner = createMcpToolRunner(
       new Set(["apps:read", "workspace:read"]),
@@ -108,9 +131,13 @@ describe("MCP domain adapters", () => {
       );
       const body = (await response.json()) as {
         result: {
-          tools: { name: string; annotations: { idempotentHint?: boolean } }[];
+          tools: {
+            name: string;
+            outputSchema?: unknown;
+            annotations: { idempotentHint?: boolean };
+          }[];
           structuredContent?: unknown;
-          content?: unknown;
+          content?: { type: string; text: string }[];
           isError?: boolean;
           error?: unknown;
         };
@@ -136,21 +163,45 @@ describe("MCP domain adapters", () => {
       "workspace.status",
       "workspace.write",
     ]);
+
+    // Verify all tools advertise outputSchema
+    for (const tool of listed.tools) {
+      expect(tool.outputSchema).toBeDefined();
+    }
+
     expect(
       listed.tools.find(
         (tool: { name: string }) => tool.name === "workspace.exec",
       )?.annotations.idempotentHint,
     ).toBe(false);
 
+    // Call apps.list and verify structuredContent and compact text (NO full JSON stringification)
     const called = await request("tools/call", {
       name: "apps.list",
       arguments: { workspace_id: "wsp_1" },
     });
-    expect(called.structuredContent).toEqual({ value: [{ app_id: "app_1" }] });
+    expect(called.structuredContent).toEqual({ apps: [sampleApp] });
     expect(called.content).toEqual([
-      { type: "text", text: '[{"app_id":"app_1"}]' },
+      { type: "text", text: "Found 1 app(s): App 1 (app_1)" },
     ]);
     expect(apps.list).toHaveBeenCalledWith({ userId: "user-1" }, "wsp_1");
+
+    // Call workspace.read and verify bounded slice result
+    const readResult = await request("tools/call", {
+      name: "workspace.read",
+      arguments: { app_id: "app_1", path: "src/a.ts" },
+    });
+    expect(readResult.structuredContent).toEqual({
+      path: "src/a.ts",
+      start_line: 1,
+      end_line: 1,
+      total_lines: 1,
+      truncated: false,
+      content: "hello",
+    });
+    expect(readResult.content).toEqual([
+      { type: "text", text: "Read src/a.ts (lines 1-1 of 1):\nhello" },
+    ]);
 
     const denied = await request("tools/call", {
       name: "workspace.ensure",
@@ -160,7 +211,7 @@ describe("MCP domain adapters", () => {
     expect(ide.ensure).not.toHaveBeenCalled();
   });
 
-  it("registers the complete apps and workspace surface with the expected scopes", async () => {
+  it("registers the complete apps and workspace surface with output schemas and expected scopes", async () => {
     const { server, tools } = fakeServer();
     const scopes: string[] = [];
     const run = passthroughRunner(scopes);
@@ -168,14 +219,22 @@ describe("MCP domain adapters", () => {
 
     const apps = {
       list: vi.fn().mockResolvedValue([]),
-      get: vi.fn().mockResolvedValue({ app_id: "app_1" }),
-      create: vi.fn().mockResolvedValue({ app_id: "app_1" }),
+      get: vi.fn().mockResolvedValue({ id: "app_1" }),
+      create: vi.fn().mockResolvedValue({ id: "app_1" }),
     };
     const ide = {
       state: vi.fn().mockResolvedValue({ workspace: { status: "ready" } }),
       ensure: vi.fn().mockResolvedValue({
         workspace: { status: "ready" },
         preview_url: "https://sandbox.vibeeasy.dev/s/token/",
+      }),
+      readText: vi.fn().mockResolvedValue({
+        path: "src/a.ts",
+        start_line: 1,
+        end_line: 1,
+        total_lines: 1,
+        truncated: false,
+        content: "hello",
       }),
       readFile: vi.fn().mockResolvedValue(new TextEncoder().encode("hello")),
       writeFile: vi.fn().mockResolvedValue(undefined),
@@ -232,6 +291,14 @@ describe("MCP domain adapters", () => {
       ].sort(),
     );
 
+    // Verify all tools configured outputSchema
+    for (const [name, tool] of tools) {
+      expect(
+        tool.config.outputSchema,
+        `Tool ${name} missing outputSchema`,
+      ).toBeDefined();
+    }
+
     await tools.get("apps.list")?.handler({ workspace_id: "wsp_1" } as never);
     await tools.get("apps.inspect")?.handler({ app_id: "app_1" } as never);
     await tools.get("apps.create")?.handler({
@@ -283,6 +350,11 @@ describe("MCP domain adapters", () => {
       "src/a.ts",
       new TextEncoder().encode("next"),
     );
+    expect(ide.readText).toHaveBeenCalledWith(actor, "app_1", "src/a.ts", {
+      start_line: undefined,
+      end_line: undefined,
+      limit: undefined,
+    });
   });
 
   it("keeps provider identities out of MCP workspace results", async () => {
@@ -379,7 +451,7 @@ describe("MCP domain adapters", () => {
 });
 
 describe("MCP tool runner", () => {
-  it("returns structured content for successful tools", async () => {
+  it("returns structured content for successful tools with compact text summary", async () => {
     const runner = createMcpToolRunner(new Set(["workspace:read"]), {
       capture: vi.fn(),
     } as never);
@@ -389,7 +461,23 @@ describe("MCP tool runner", () => {
 
     expect(result).toMatchObject({
       structuredContent: { status: "ready" },
-      content: [{ type: "text", text: '{"status":"ready"}' }],
+      content: [{ type: "text", text: "Status: ready" }],
+    });
+  });
+
+  it("uses custom summary when provided", async () => {
+    const runner = createMcpToolRunner(new Set(["workspace:write"]), {
+      capture: vi.fn(),
+    } as never);
+    const result = await runner(
+      "workspace:write",
+      async () => ({ path: "src/a.ts", written: true }),
+      { summary: (v) => `Successfully wrote file ${v.path}` },
+    );
+
+    expect(result).toMatchObject({
+      structuredContent: { path: "src/a.ts", written: true },
+      content: [{ type: "text", text: "Successfully wrote file src/a.ts" }],
     });
   });
 
