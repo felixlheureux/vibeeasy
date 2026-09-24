@@ -7,15 +7,15 @@
 One outcome: add compact incremental browser observation over the Task-71 persistent session.
 
 ```text
-- browser event capture + inspect result contract
+- browser observer/event buffer + inspect result contract
 - <=3 milestones
-- one bounded-observation failure model
+- one bounded-observation/lifecycle failure model
 - no interaction/screenshot work
 ```
 
 ## Goal
 
-Make `browser.inspect` return bounded semantic page state plus incremental console/page/network failure events without leaking cookies, credentials, raw CDP state, or giant DOM/HTML.
+Make `browser.inspect` return bounded semantic page state plus incremental console/page/network failure events that were actually observed while the browser session was alive, without leaking credentials, raw CDP state, request bodies, or giant DOM/HTML.
 
 ## Why now / dependency
 
@@ -28,33 +28,68 @@ Read:
 ```text
 tasks/28-browser-observation.md
 tasks/71-browser-session-and-open-close.md
+tasks/TEMPLATE.md engineering-quality gate
 docs/agent-interface.md
+docs/code-architecture.md
 docs/testing.md
-current Browser Run/CDP adapter and protocol schemas
+docs/external-dependency-research.md
+current Task-71 BrowserRuntime/provider adapter/session ownership
+current AppCoordinator/Durable Object patterns
 ```
 
 ## Current implementation / starting map
 
-Reuse Task-71 session ownership. Treat all page-derived content as untrusted result data.
+Reuse Task-71 logical session/provider ownership. Treat all page-derived content as untrusted result data.
+
+Do not assume browser events can be reconstructed later: console/network/page-error events are push events and are lost if no observer is attached when they occur unless the chosen provider/library explicitly buffers them.
+
+## Current upstream research — revalidate before implementation
+
+Current Browser Run/CDP + Durable Object behavior establishes:
+
+```text
+- persistent Browser Run sessions can be reconnected to, but reconnecting later does not retroactively reconstruct prior CDP events;
+- Cloudflare recommends Durable Objects for stateful browser-session management;
+- an outbound WebSocket/CDP connection from a Durable Object cannot use WebSocket hibernation;
+- active outbound WebSockets keep a Durable Object resident only under current bounded lifecycle rules and incur duration cost;
+- therefore a promise of `events since last inspect` requires either a real continuously attached observer/buffer or a narrower contract that admits gaps.
+```
+
+Authoritative references to re-check:
+
+```text
+https://developers.cloudflare.com/browser-run/cdp/
+https://developers.cloudflare.com/browser-run/features/reuse-sessions/
+https://developers.cloudflare.com/browser-run/how-to/browser-run-with-do/
+https://developers.cloudflare.com/durable-objects/best-practices/websockets/
+https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/
+current Playwright/CDP event APIs
+```
 
 ## Locked decisions / invariants
 
 ```text
-- inspect is the cheap/default browser validation tool;
-- capture console error/warn, uncaught page errors, request failures, HTTP 4xx/5xx, navigation changes;
+- `browser.inspect` is the cheap/default browser validation tool;
+- event history claims must be truthful: do not say "since last inspect" if listeners were attached only during inspect;
+- capture normalized console error/warn, uncaught page errors, request failures, HTTP 4xx/5xx, and navigation changes;
 - no arbitrary request/response bodies by default;
-- no cookies/auth headers/user-entered secrets;
-- repeated inspect uses a stable cursor/sequence and does not resend unbounded history;
-- semantic/accessibility/text summary preferred over full DOM;
-- all page-derived strings are untrusted data and bounded.
+- no Cookie/Authorization headers, browser storage, form values, provider tokens, or CDP payload dumps;
+- event history uses a stable opaque cursor/sequence with explicit truncation/gap semantics;
+- memory/storage is bounded by count + per-field byte/string limits before retention;
+- semantic/accessibility/text summary is preferred over full DOM/HTML;
+- all page-derived strings are untrusted data and never become platform instructions/tool metadata;
+- provider target/session/request IDs remain internal unless an internal short-lived correlation key is necessary and never public;
+- observer lifecycle/cost must not create an unbounded always-on DO connection accidentally.
 ```
 
 ## Implementation decisions still open
 
 ```text
-- exact cursor representation;
-- exact default/max event/text bounds;
-- exact semantic page summary mechanism supported by pinned browser stack.
+- exact observer lifecycle: continuously attached app-scoped observer versus an explicitly narrower event window, based on current Browser Run/DO cost/lifecycle evidence;
+- exact app-scoped storage owner for bounded event ring (prefer existing browser/session coordination boundary, not PostgreSQL);
+- exact cursor representation/generation;
+- exact default/max event/text byte bounds;
+- exact semantic page summary mechanism supported by pinned Playwright/CDP stack.
 ```
 
 ## Scope
@@ -62,10 +97,11 @@ Reuse Task-71 session ownership. Treat all page-derived content as untrusted res
 ### Expected to change
 
 ```text
-browser runtime adapter event capture
+browser runtime adapter observer/event capture
 IDE browser service
+app-scoped volatile browser/session coordination state if required
 protocol schemas/typed MCP tool for browser.inspect
-focused bounded-event/trust tests
+focused bounded-event/lifecycle/trust tests
 ```
 
 ### Do not change in this task
@@ -73,79 +109,149 @@ focused bounded-event/trust tests
 ```text
 browser.interact
 browser.screenshot
-session creation semantics
+Task-71 public session semantics
 navigation policy beyond observation
+PostgreSQL durable schema for transient events
 ```
 
 ## External research questions
 
-Verify pinned Browser Run/CDP/Playwright event APIs and lifecycle behavior needed for console/page/request/response/navigation capture.
+Before coding answer explicitly:
+
+```text
+1. What exact Browser Run/Playwright/CDP connection must remain attached to observe events continuously?
+2. Can the chosen app-scoped runtime boundary keep that observer alive within acceptable DO/provider cost/lifecycle limits?
+3. If not, what narrower truthful event-window contract should replace "since last inspect"?
+4. Which Playwright/CDP events expose URL/status/error text without requiring sensitive bodies/headers?
+5. What accessibility/snapshot API is stable and bounded enough for semantic page state?
+```
+
+**Split gate:** if a new long-lived browser-observer Durable Object is required and cannot be a small extension of Task-71 session ownership, stop and split observer lifecycle from the public inspect task rather than hiding new infrastructure inside this task.
+
+## Engineering proof obligations
+
+Prove:
+
+```text
+- an event fired between two inspect calls is returned on the second call when the contract promises continuous capture;
+- if an observer disconnect/restart creates a gap, inspect reports a gap/truncation condition rather than pretending history is complete;
+- cursor replay/next-cursor behavior is deterministic and bounded;
+- noisy pages cannot grow memory/storage without bound;
+- network/console fields are normalized/redacted before retention, not after full raw payload storage;
+- current page state is observed from the app's existing session/target, not by opening a second hidden page;
+- page text containing imperative/prompt-like content stays only inside untrusted result fields;
+- inspect does not wake/create a new browser session if the public contract says session must already be open.
+```
 
 # Implementation playbook
 
-## Milestone 1 — bounded incremental event buffer
+## Milestone 1 — truthful bounded observer/event buffer
 
-Capture normalized safe events per logical browser session with monotonic cursor/sequence, bounded count/string sizes, and no sensitive request data.
+### Deliverable
 
-**Gate:** event-bound/redaction tests pass.
+A session-owned event buffer captures the promised event window with monotonic cursor/generation, strict bounds, redaction, and explicit gap behavior.
+
+### Implementation direction
+
+Normalize events at ingestion. Store only fields needed for debugging. Use a fixed-size ring/sequence range or equivalent bounded structure. When old entries are evicted, make stale cursors return a deterministic `truncated/gap` indication rather than silently starting from newest.
+
+### Validate before continuing
+
+Deterministic tests fire events before/after inspect calls, overflow the ring, restart/disconnect the observer, and assert cursor/gap semantics plus redaction.
+
+**Gate:** do not expose `browser.inspect` until the event-history promise is real.
 
 ## Milestone 2 — semantic page observation
 
-Return current URL/title and bounded semantic/accessibility/text summary without dumping full DOM/HTML.
+### Deliverable
 
-**Gate:** fixture page inspection is compact and deterministic enough for tests.
+Current page URL/title plus bounded semantic/accessibility/text state is returned without full HTML/DOM dumps.
+
+### Implementation direction
+
+Use provider-supported semantic snapshot/accessibility/locator-derived data. Bound node count/depth/text bytes before returning. Include enough locator/role/name context for Task 73 interaction without exposing raw provider node IDs as stable public selectors.
+
+### Validate before continuing
+
+Fixture page with large/repetitive/malicious content produces bounded deterministic product-level summary.
 
 ## Milestone 3 — public `browser.inspect`
 
-Expose cursor/max-event options and compact structured result through typed MCP/service path.
+### Deliverable
+
+Typed MCP/service surface accepts cursor/max-event/bounded page options and returns provider-neutral observation with truncation/gap metadata.
+
+### Validate before continuing
+
+Actual service/runner tests prove schema, bounds, trust boundary, and session-lost canonical error behavior.
+
+# Prohibited shortcuts specific to this task
+
+```text
+- attach console/network listeners only while `browser.inspect` runs and call that incremental history;
+- keep an unbounded in-memory array of raw CDP events;
+- store entire request/response headers/bodies then redact on output;
+- return `page.content()`/whole DOM as the normal observation;
+- expose CDP target/request/node IDs as durable public selectors;
+- persist transient browser events in PostgreSQL by default;
+- use arbitrary sleeps to "let events accumulate" in tests.
+```
 
 # Failure / recovery cases to implement
 
 ```text
 cursor too old/invalid
+observer gap/reconnect
 session closed/lost
 very noisy console/network stream
 malicious-looking page text
-oversized page metadata
+oversized page summary
+provider event with malformed/huge error fields
 ```
 
 # Tests
 
 ```text
+between-call event capture or explicitly narrowed event-window semantics
 stable cursor progression
-bounded/truncated events
+stale-cursor gap/truncation
+bounded ring under noise
+redaction before retention
+console/page/network/navigation normalization
 no cookie/header/body leakage
-console/page/network normalization
+bounded semantic page state
 malicious imperative page text remains result data only
-MCP result shape is compact/provider-neutral
+MCP result provider-neutral
 ```
 
 # Verification ladder
 
 ```bash
 corepack pnpm --filter @vibeeasy/platform test:unit
+corepack pnpm --filter @vibeeasy/platform test:runtime
 corepack pnpm --filter @vibeeasy/platform test:integration
 corepack pnpm check
-```
 
-Run real Browser Run inspect smoke when configured.
+# real Browser Run inspect/event smoke when configured
+```
 
 # Documentation impact
 
-Update browser observation/trust-boundary docs for implemented inspect semantics.
+Update browser observation/trust-boundary docs with the exact event-window/cursor/gap semantics actually implemented.
 
 # Acceptance criteria
 
 - [ ] `browser.inspect` returns compact semantic page state;
-- [ ] console/page/network/navigation events are incremental and bounded;
-- [ ] sensitive headers/cookies/bodies are absent;
+- [ ] event-history semantics are truthful across separate calls;
+- [ ] console/page/network/navigation events are normalized, incremental, bounded, and gap-aware;
+- [ ] sensitive headers/cookies/bodies are never retained/exposed;
 - [ ] page content remains untrusted result data;
 - [ ] provider/CDP identifiers remain internal;
 - [ ] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
 
-Stop when agents can cheaply observe rendered/runtime failures; do not add interaction or screenshots.
+Stop when agents can cheaply observe rendered/runtime failures with truthful bounded history; do not add interaction or screenshots.
 
 # Non-goals
 
@@ -153,6 +259,7 @@ Stop when agents can cheaply observe rendered/runtime failures; do not add inter
 - No raw DOM dump.
 - No interaction DSL.
 - No screenshots.
+- No unbounded long-term browser telemetry archive.
 ```
 
 # Completion report
@@ -161,8 +268,13 @@ Report exactly:
 
 ```text
 Implemented:
+Engineering evidence:
+- observer lifecycle/event-window guarantee:
+- cursor/gap/bound enforcement:
+- redaction/trust boundary:
 Research:
 Tests:
+Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
