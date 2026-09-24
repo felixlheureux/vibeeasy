@@ -37,21 +37,41 @@ export class BetterAuthSessionVerifier implements SessionVerifier {
         ? await this.authFetcher.fetch(sessionRequest)
         : await fetch(sessionRequest);
     } catch (error) {
-      throw new VibeEasyError("auth.unavailable", { cause: error });
+      throw new VibeEasyError("auth.unavailable", {
+        cause: error,
+        diagnostic: {
+          provider: "better_auth",
+          provider_operation: "session.get_session",
+          phase: "auth_verification",
+        },
+      });
     }
 
     if (response.status === 401 || response.status === 403) {
       return { kind: "anonymous" };
     }
     if (!response.ok) {
-      throw new VibeEasyError("auth.unavailable");
+      throw new VibeEasyError("auth.unavailable", {
+        diagnostic: {
+          provider: "better_auth",
+          provider_operation: "session.get_session",
+          phase: "auth_verification",
+        },
+      });
     }
 
     let data: { user?: { id?: unknown } } | null;
     try {
       data = (await response.json()) as { user?: { id?: unknown } } | null;
     } catch (error) {
-      throw new VibeEasyError("auth.unavailable", { cause: error });
+      throw new VibeEasyError("auth.unavailable", {
+        cause: error,
+        diagnostic: {
+          provider: "better_auth",
+          provider_operation: "session.get_session",
+          phase: "auth_verification",
+        },
+      });
     }
     return typeof data?.user?.id === "string" && data.user.id.length > 0
       ? { kind: "authenticated", principal: { userId: data.user.id } }

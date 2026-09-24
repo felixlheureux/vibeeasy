@@ -1,5 +1,6 @@
 import type { createAppAuth } from "@octokit/auth-app";
 import { describe, expect, it, vi } from "vitest";
+import { getDiagnosticContext } from "../errors.js";
 import { GitHubClient, type GitHubConfig } from "./client.js";
 
 const appId = "01995b6f-9999-7999-8999-999999999999";
@@ -183,5 +184,26 @@ describe("managed GitHub repository", () => {
       client.getScopedInstallationTokenForRepository(`other/${name}`),
     ).rejects.toThrow();
     expect(appAuth).toHaveBeenCalledTimes(1);
+  });
+
+  it("enriches failures with GitHub provider diagnostic context without logging", async () => {
+    const request = vi.fn(async () => {
+      throw new Error("GitHub API unavailable");
+    });
+    const { client } = clientWith(request);
+    let caught: unknown;
+    try {
+      await client.ensureRepository(appId, "Test app");
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeDefined();
+    const diagnostic = getDiagnosticContext(caught);
+    expect(diagnostic).toMatchObject({
+      provider: "github",
+      provider_operation: "github.ensure_repository",
+      phase: "repository_provisioning",
+      app_id: appId,
+    });
   });
 });

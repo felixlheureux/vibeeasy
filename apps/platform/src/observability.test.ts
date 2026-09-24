@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { enrichError, normalizeError, VibeEasyError } from "./errors.js";
 import { requestTelemetry } from "./observability.js";
 
 function sink() {
@@ -250,5 +251,124 @@ describe("platform observability", () => {
       outcome: "failed",
       error_code: "internal.unexpected",
     });
+  });
+
+  it("captures reportable failures once with safe exception diagnostics and enriched provider context", () => {
+    const output = sink();
+    const telemetry = requestTelemetry(
+      { VIBEEASY_ENVIRONMENT: "test", VIBEEASY_RELEASE: "rel_1" },
+      "req_reportable",
+      "op_reportable",
+      output,
+    ).child({ app_id: "app_789" });
+
+    const rawError = new Error("Database timeout after 5000ms");
+    enrichError(rawError, {
+      provider: "neon",
+      provider_operation: "pool.connect",
+      phase: "db_connect",
+      attempt: 1,
+    });
+
+    const errorId = telemetry.capture(rawError);
+    expect(errorId).toBeDefined();
+
+    // Calling capture again with same error does not duplicate platform.error
+    const secondId = telemetry.capture(rawError);
+    expect(secondId).toBe(errorId);
+
+    expect(output.error).toHaveBeenCalledTimes(1);
+    const eventPayload = output.error.mock.calls[0]?.[0];
+    expect(eventPayload).toMatchObject({
+      level: "error",
+      event: "platform.error",
+      error_id: errorId,
+      error_code: "internal.unexpected",
+      service: "platform",
+      request_id: "req_reportable",
+      operation_id: "op_reportable",
+      app_id: "app_789",
+      provider: "neon",
+      provider_operation: "pool.connect",
+      phase: "db_connect",
+      attempt: 1,
+      "exception.type": "Error",
+      "exception.message": "Database timeout after 5000ms",
+      "exception.stacktrace": expect.any(String),
+    });
+  });
+
+  it("does not emit platform.error for expected/domain errors but returns error_id", () => {
+    const output = sink();
+    const telemetry = requestTelemetry(
+      undefined,
+      "req_expected",
+      "op_expected",
+      output,
+    );
+
+    const expectedErr = new VibeEasyError("auth.required");
+    const errorId = telemetry.capture(expectedErr);
+
+    expect(errorId).toBeDefined();
+    // expected error must not emit defect event platform.error
+    expect(output.error).not.toHaveBeenCalled();
+  });
+
+  it("normalizing before capture reuses same errorId and emits platform.error once", () => {
+    const output = sink();
+    const telemetry = requestTelemetry(
+      undefined,
+      "req_norm",
+      "op_norm",
+      output,
+    );
+
+    const underlying = new Error("Underlying network crash");
+    enrichError(underlying, {
+      provider: "cloudflare",
+      provider_operation: "sandbox.ensure",
+    });
+
+    const normalized = normalizeError(underlying);
+
+    const firstId = telemetry.capture(underlying);
+    const secondId = telemetry.capture(normalized);
+
+    expect(firstId).toBe(secondId);
+    expect(output.error).toHaveBeenCalledTimes(1);
+    const eventPayload = output.error.mock.calls[0]?.[0];
+    expect(eventPayload).toMatchObject({
+      error_id: firstId,
+      error_code: "internal.unexpected",
+      provider: "cloudflare",
+      provider_operation: "sandbox.ensure",
+      "exception.type": "Error",
+      "exception.message": "Underlying network crash",
+    });
+  });
+
+  it("preserves errorId and does not throw in production if sink throws during capture", () => {
+    const throwingSink = {
+      log: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn().mockImplementation(() => {
+        throw new Error("Disk full in sink");
+      }),
+    };
+    const prodTelemetry = requestTelemetry(
+      { VIBEEASY_ENVIRONMENT: "production" },
+      "req_prod_err",
+      "op_prod_err",
+      throwingSink,
+    );
+
+    const error = new Error("Real application failure");
+    let returnedId: string | undefined;
+    expect(() => {
+      returnedId = prodTelemetry.capture(error);
+    }).not.toThrow();
+
+    expect(returnedId).toBeDefined();
   });
 });

@@ -408,7 +408,7 @@ Public error envelopes across REST and MCP are validated against `PublicErrorSch
 
 Provider response bodies/causes stay internal.
 
-Internal telemetry contracts are similarly typed and schema-validated. Event names map to a canonical event catalog with strict event-specific schemas, safe string/number sanitization, and non-throwing production degradation. Telemetry rejects arbitrary object dumping and never serializes customer source, raw command output, prompts, or provider secrets.
+Internal telemetry contracts are similarly typed and schema-validated. Event names map to a canonical event catalog with strict event-specific schemas, safe string/number sanitization, and non-throwing production degradation. Telemetry rejects arbitrary object dumping and never serializes customer source, raw command output, prompts, or provider secrets. Reportable failures emit bounded, redacted internal diagnostic context (`phase`, `provider`, `provider_operation`, etc.) and safe exception identity (`exception.type`, `exception.message`, `exception.stacktrace`, `exception.cause_*`) correlated to the public `error_id`, captured once at top-level boundaries while public error envelopes remain strictly redacted.
 
 ## 14. Long-running operation state is domain-owned
 

@@ -293,14 +293,14 @@ Update the durable internal error/observability rules if the implemented enrichm
 
 # Acceptance criteria
 
-- [ ] internal diagnostic context is typed and allowlisted;
-- [ ] reportable failures emit bounded safe exception identity/context;
-- [ ] arbitrary error/provider objects are never generically serialized;
-- [ ] public error responses remain redacted and schema-valid;
-- [ ] one propagated failure is defect-logged once;
-- [ ] selected provider/runtime boundaries demonstrate enrich-and-rethrow without duplicate logging;
-- [ ] serializer/logging failure cannot replace product behavior;
-- [ ] focused validation and `corepack pnpm check` are green.
+- [x] internal diagnostic context is typed and allowlisted;
+- [x] reportable failures emit bounded safe exception identity/context;
+- [x] arbitrary error/provider objects are never generically serialized;
+- [x] public error responses remain redacted and schema-valid;
+- [x] one propagated failure is defect-logged once;
+- [x] selected provider/runtime boundaries demonstrate enrich-and-rethrow without duplicate logging;
+- [x] serializer/logging failure cannot replace product behavior;
+- [x] focused validation and `corepack pnpm check` are green.
 
 # Stop condition
 

@@ -2,6 +2,7 @@ import { createAppAuth } from "@octokit/auth-app";
 import { Octokit } from "@octokit/core";
 import { retry } from "@octokit/plugin-retry";
 import { throttling } from "@octokit/plugin-throttling";
+import { enrichError } from "../errors.js";
 
 export interface GitHubConfig {
   GITHUB_APP_ID: string;
@@ -176,76 +177,93 @@ export class GitHubClient {
     appId: string,
     appName: string,
   ): Promise<ManagedRepository> {
-    if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
-        appId,
-      )
-    ) {
-      throw new Error("App ID must be a full UUID");
-    }
-    const name = `app-${appId}`;
-    const fullName = `${this.config.GITHUB_ORGANIZATION}/${name}`;
-    let repository = await this.getRepository(fullName);
-    if (!repository) {
-      const template = await this.getRepository(
-        this.config.GITHUB_STARTER_TEMPLATE,
-      );
-      if (!template?.is_template || !template.private) {
+    try {
+      if (
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+          appId,
+        )
+      ) {
+        throw new Error("App ID must be a full UUID");
+      }
+      const name = `app-${appId}`;
+      const fullName = `${this.config.GITHUB_ORGANIZATION}/${name}`;
+      let repository = await this.getRepository(fullName);
+      if (!repository) {
+        const template = await this.getRepository(
+          this.config.GITHUB_STARTER_TEMPLATE,
+        );
+        if (!template?.is_template || !template.private) {
+          throw new Error(
+            "GitHub starter must exist as a private template repository",
+          );
+        }
+        const response = await this.request.request(
+          "POST /repos/{template_owner}/{template_repo}/generate",
+          {
+            template_owner: repositoryParts(this.config.GITHUB_STARTER_TEMPLATE)
+              .owner,
+            template_repo: repositoryParts(this.config.GITHUB_STARTER_TEMPLATE)
+              .repo,
+            owner: this.config.GITHUB_ORGANIZATION,
+            name,
+            description: `VibeEasy source storage for ${appName}`,
+            private: true,
+            include_all_branches: false,
+          },
+        );
+        repository = response.data as GitHubRepositoryResponse;
+      }
+      if (
+        !repository.private ||
+        repository.full_name !== fullName ||
+        !Number.isSafeInteger(repository.id)
+      ) {
         throw new Error(
-          "GitHub starter must exist as a private template repository",
+          "Managed GitHub repository is not private or has an invalid identity",
         );
       }
-      const response = await this.request.request(
-        "POST /repos/{template_owner}/{template_repo}/generate",
-        {
-          template_owner: repositoryParts(this.config.GITHUB_STARTER_TEMPLATE)
-            .owner,
-          template_repo: repositoryParts(this.config.GITHUB_STARTER_TEMPLATE)
-            .repo,
-          owner: this.config.GITHUB_ORGANIZATION,
-          name,
-          description: `VibeEasy source storage for ${appName}`,
-          private: true,
-          include_all_branches: false,
-        },
-      );
-      repository = response.data as GitHubRepositoryResponse;
+      const mainSha = await this.waitForMain(fullName);
+      let developmentSha = await this.getRef(fullName, "vibeeasy/dev");
+      if (!developmentSha) {
+        await this.createRef(fullName, "vibeeasy/dev", mainSha);
+        developmentSha = await this.getRef(fullName, "vibeeasy/dev");
+      }
+      if (!developmentSha)
+        throw new Error("GitHub development branch was not created");
+      return { id: repository.id, fullName, mainSha, developmentSha };
+    } catch (error) {
+      throw enrichError(error, {
+        provider: "github",
+        provider_operation: "github.ensure_repository",
+        phase: "repository_provisioning",
+        app_id: appId,
+      });
     }
-    if (
-      !repository.private ||
-      repository.full_name !== fullName ||
-      !Number.isSafeInteger(repository.id)
-    ) {
-      throw new Error(
-        "Managed GitHub repository is not private or has an invalid identity",
-      );
-    }
-    const mainSha = await this.waitForMain(fullName);
-    let developmentSha = await this.getRef(fullName, "vibeeasy/dev");
-    if (!developmentSha) {
-      await this.createRef(fullName, "vibeeasy/dev", mainSha);
-      developmentSha = await this.getRef(fullName, "vibeeasy/dev");
-    }
-    if (!developmentSha)
-      throw new Error("GitHub development branch was not created");
-    return { id: repository.id, fullName, mainSha, developmentSha };
   }
 
   async getScopedInstallationToken(repositoryId: number): Promise<string> {
-    if (!Number.isSafeInteger(repositoryId) || repositoryId <= 0)
-      throw new Error("Repository ID is invalid");
-    const result = await this.appAuth({
-      type: "installation",
-      installationId: positiveInteger(
-        this.config.GITHUB_APP_INSTALLATION_ID,
-        "GITHUB_APP_INSTALLATION_ID",
-      ),
-      repositoryIds: [repositoryId],
-      permissions: { contents: "write" },
-    });
-    if (!result.token)
-      throw new Error("GitHub returned an empty installation token");
-    return result.token;
+    try {
+      if (!Number.isSafeInteger(repositoryId) || repositoryId <= 0)
+        throw new Error("Repository ID is invalid");
+      const result = await this.appAuth({
+        type: "installation",
+        installationId: positiveInteger(
+          this.config.GITHUB_APP_INSTALLATION_ID,
+          "GITHUB_APP_INSTALLATION_ID",
+        ),
+        repositoryIds: [repositoryId],
+        permissions: { contents: "write" },
+      });
+      if (!result.token)
+        throw new Error("GitHub returned an empty installation token");
+      return result.token;
+    } catch (error) {
+      throw enrichError(error, {
+        provider: "github",
+        provider_operation: "github.installation_token",
+        phase: "github_auth",
+      });
+    }
   }
 
   async getScopedInstallationTokenForRepository(

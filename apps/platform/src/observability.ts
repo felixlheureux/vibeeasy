@@ -1,6 +1,10 @@
 import { newId } from "@vibeeasy/protocol";
 import { z } from "zod";
-import { normalizeError } from "./errors.js";
+import {
+  getDiagnosticContext,
+  normalizeError,
+  serializeDiagnosticError,
+} from "./errors.js";
 
 export type Level = "info" | "warn" | "error";
 
@@ -171,6 +175,61 @@ export const telemetryEvents = {
         .string()
         .max(128)
         .regex(/^[a-zA-Z0-9_.-]+$/),
+      phase: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.:-]+$/)
+        .optional(),
+      app_id: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.:-]+$/)
+        .optional(),
+      workspace_id: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.:-]+$/)
+        .optional(),
+      deployment_id: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.:-]+$/)
+        .optional(),
+      provider: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.:-]+$/)
+        .optional(),
+      provider_operation: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.:-]+$/)
+        .optional(),
+      provider_request_id: z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.:-]+$/)
+        .optional(),
+      attempt: z.number().int().positive().optional(),
+      "exception.type": z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.-]+$/)
+        .optional(),
+      "exception.message": z.string().max(512).optional(),
+      "exception.stacktrace": z.string().max(4096).optional(),
+      "exception.cause_type": z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.-]+$/)
+        .optional(),
+      "exception.cause_message": z.string().max(512).optional(),
+      "exception.root_cause_type": z
+        .string()
+        .max(128)
+        .regex(/^[a-zA-Z0-9_.-]+$/)
+        .optional(),
+      "exception.root_cause_message": z.string().max(512).optional(),
     })
     .strict(),
   "telemetry.invalid": z
@@ -232,12 +291,24 @@ export interface TelemetrySink {
 
 function sanitizeSafeValues(
   obj: Record<string, unknown>,
-): Record<string, string | number> {
-  const result: Record<string, string | number> = {};
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(obj)) {
     if (value === undefined || value === null) continue;
     if (typeof value === "number" && Number.isFinite(value)) {
       result[key] = value;
+    } else if (
+      key === "exception.message" ||
+      key === "exception.cause_message" ||
+      key === "exception.root_cause_message"
+    ) {
+      if (typeof value === "string" && value.length <= 512) {
+        result[key] = value;
+      }
+    } else if (key === "exception.stacktrace") {
+      if (typeof value === "string" && value.length <= 4096) {
+        result[key] = value;
+      }
     } else if (
       typeof value === "string" &&
       value.length <= 128 &&
@@ -407,16 +478,47 @@ export class Telemetry {
   /** Call only at the response/protocol boundary. Nested layers enrich, then rethrow. */
   capture(error: unknown): string {
     const key = typeof error === "object" && error !== null ? error : null;
-    const previous = key && this.captured.get(key);
+    let previous = key && this.captured.get(key);
+    if (
+      !previous &&
+      key &&
+      "cause" in key &&
+      typeof key.cause === "object" &&
+      key.cause !== null
+    ) {
+      previous = this.captured.get(key.cause);
+    }
     if (previous) return previous;
+
     const errorId = crypto.randomUUID();
-    if (key) this.captured.set(key, errorId);
-    const normalized = normalizeError(error);
-    if (normalized.definition.reporting === "reportable") {
-      this.emit("error", "platform.error", {
-        error_id: errorId,
-        error_code: normalized.code,
-      });
+    if (key) {
+      this.captured.set(key, errorId);
+      if (
+        "cause" in key &&
+        typeof key.cause === "object" &&
+        key.cause !== null
+      ) {
+        this.captured.set(key.cause, errorId);
+      }
+    }
+
+    try {
+      const normalized = normalizeError(error);
+      if (key && normalized !== key) {
+        this.captured.set(normalized, errorId);
+      }
+      if (normalized.definition.reporting === "reportable") {
+        const diagnostic = getDiagnosticContext(error);
+        const exceptionDiag = serializeDiagnosticError(error);
+        this.emit("error", "platform.error", {
+          error_id: errorId,
+          error_code: normalized.code,
+          ...diagnostic,
+          ...exceptionDiag,
+        });
+      }
+    } catch {
+      // In production and unexpected failure, telemetry error emission must never replace the error
     }
     return errorId;
   }
