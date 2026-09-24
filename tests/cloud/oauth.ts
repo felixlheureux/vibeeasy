@@ -68,6 +68,7 @@ const scope = [
   "workspace:read",
   "workspace:write",
   "workspace:exec",
+  "deployments:write",
 ].join(" ");
 
 class CloudOAuthProvider implements OAuthClientProvider {
@@ -133,6 +134,7 @@ class CloudOAuthProvider implements OAuthClientProvider {
 
 export interface CloudIdentity {
   readonly email: string;
+  readonly password: string;
   readonly sessionCookie: string;
   readonly accessToken: string;
 }
@@ -144,7 +146,7 @@ export class CloudOAuthFlow {
   private constructor(
     private readonly authUrl: string,
     readonly email: string,
-    private readonly password: string,
+    readonly password: string,
     readonly provider: CloudOAuthProvider,
   ) {}
 
@@ -206,7 +208,9 @@ export class CloudOAuthFlow {
     });
     const signInUrl = await resolveRedirect(authorization, this.authUrl);
     if (signInUrl.pathname !== "/sign-in") {
-      throw new Error("PRODUCT: OAuth authorization bypassed sign-in");
+      throw new Error(
+        `PRODUCT: OAuth authorization bypassed sign-in: ${signInUrl.toString()}`,
+      );
     }
     const signInPage = await fetch(signInUrl);
     if (!(await responseBody(signInPage)).includes("Sign in to VibeEasy")) {
@@ -247,6 +251,11 @@ export class CloudOAuthFlow {
     if (!accessToken || !this.cookie) {
       throw new Error("PRODUCT: OAuth flow has not completed");
     }
-    return { email: this.email, sessionCookie: this.cookie, accessToken };
+    return {
+      email: this.email,
+      password: this.password,
+      sessionCookie: this.cookie,
+      accessToken,
+    };
   }
 }

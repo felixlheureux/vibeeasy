@@ -14,21 +14,30 @@ export type SandboxFailure =
 
 /** Keep preview-SDK error classes inside the Cloudflare adapter boundary. */
 export function classifySandboxFailure(error: unknown): SandboxFailure {
-  if (error instanceof ContainerUnavailableError) {
-    const retryAfterMs = error.context.retryAfterMs;
+  const name = (error as { name?: string })?.name;
+  if (
+    error instanceof ContainerUnavailableError ||
+    name === "ContainerUnavailableError"
+  ) {
+    const retryAfterMs = (error as { context?: { retryAfterMs?: number } })
+      ?.context?.retryAfterMs;
     return retryAfterMs === undefined
       ? { kind: "not_started" }
       : { kind: "not_started", retryAfterMs };
   }
   if (
     error instanceof OperationInterruptedError ||
-    error instanceof RPCTransportError
+    error instanceof RPCTransportError ||
+    name === "OperationInterruptedError" ||
+    name === "RPCTransportError"
   ) {
     return { kind: "outcome_unknown" };
   }
   if (
     error instanceof RuntimeIdentityInactiveError ||
-    error instanceof StaleProcessHandleError
+    error instanceof StaleProcessHandleError ||
+    name === "RuntimeIdentityInactiveError" ||
+    name === "StaleProcessHandleError"
   ) {
     return { kind: "stale_runtime" };
   }

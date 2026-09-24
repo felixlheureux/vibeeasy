@@ -125,6 +125,61 @@ describe("real-cloud auth and platform worker boundary", () => {
         user?: { email?: string };
       };
       expect(currentData.user?.email).toBe(identity.email);
+
+      // 8. Real Playwright browser authentication reaches authenticated platform REST without manual cookie injection
+      const browserPage = await world.browser.newPage();
+      await browserPage.goto(new URL("/health", config.platformUrl).toString());
+
+      // In-browser login via platform session façade
+      const browserSignInResult = await browserPage.evaluate(
+        async (creds) => {
+          const res = await fetch("/session/sign-in", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(creds),
+            credentials: "include",
+          });
+          return { ok: res.ok, status: res.status };
+        },
+        { email: identity.email, password: identity.password },
+      );
+      expect(browserSignInResult.ok).toBe(true);
+
+      // Verify browser automatically includes session cookie on subsequent calls to /session/current
+      const browserCurrentResult = await browserPage.evaluate(async () => {
+        const res = await fetch("/session/current", {
+          credentials: "include",
+        });
+        return {
+          ok: res.ok,
+          status: res.status,
+          data: (await res.json()) as { user?: { email?: string } },
+        };
+      });
+      expect(browserCurrentResult.ok).toBe(true);
+      expect(browserCurrentResult.data.user?.email).toBe(identity.email);
+
+      // Verify browser automatically includes session cookie on authenticated /v1/apps route
+      const browserAppsResult = await browserPage.evaluate(
+        async (workspacePublicId) => {
+          const res = await fetch(
+            `/v1/apps?workspace_id=${workspacePublicId}`,
+            {
+              credentials: "include",
+            },
+          );
+          return {
+            ok: res.ok,
+            status: res.status,
+            data: (await res.json()) as { data: unknown[] },
+          };
+        },
+        workspace.publicId,
+      );
+      expect(browserAppsResult.ok).toBe(true);
+      expect(Array.isArray(browserAppsResult.data.data)).toBe(true);
+
+      await browserPage.close();
     });
   });
 });

@@ -80,5 +80,26 @@ export async function handleMcp(
     },
   );
 
-  return await protectedHandler(request);
+  if (!env.AUTH) {
+    return await protectedHandler(request);
+  }
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const urlStr =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : (input as Request).url;
+    if (urlStr === jwksUrl || (authBase && urlStr.startsWith(authBase))) {
+      return env.AUTH!.fetch(input as RequestInfo, init);
+    }
+    return originalFetch(input, init);
+  };
+  try {
+    return await protectedHandler(request);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 }

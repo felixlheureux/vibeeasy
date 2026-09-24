@@ -7,15 +7,29 @@ import { promisify } from "node:util";
 import type { CloudTestConfig } from "../config.js";
 
 const execFileAsync = promisify(execFile);
-const instanceDiscoveryTimeoutMs = 60_000;
+const instanceDiscoveryTimeoutMs = 120_000;
 const stateLossTimeoutMs = 60_000;
 const operatorStartupTimeoutMs = 30_000;
 const pollIntervalMs = 2_000;
 
-export interface ContainerInstance {
-  id: string | null;
+export interface ContainerInstanceObservation {
+  durableObjectId: string | null;
   name: string | null;
   state: string;
+  location: string | null;
+  version: string | null;
+  created: string | null;
+}
+
+export interface ActivePlacementWitness {
+  durableObjectId: string;
+  sandboxName: string;
+  // Linux boot ID from workspace.exec; Cloudflare runs each container in its own VM.
+  bootId: string;
+  // Provider diagnostic only: this timestamp can predate allocation to the DO.
+  created: string;
+  location: string | null;
+  version: string | null;
 }
 
 interface Operator {
@@ -66,12 +80,15 @@ export class CloudflareFixture {
           XDG_CONFIG_HOME: this.configHome,
         },
         maxBuffer: 1024 * 1024,
+        timeout: 15_000,
       },
     );
     return stdout;
   }
 
-  private async instances(): Promise<ContainerInstance[]> {
+  private async instances(
+    sandboxName?: string,
+  ): Promise<ContainerInstanceObservation[]> {
     try {
       const parsed: unknown = JSON.parse(
         await this.wrangler([
@@ -79,10 +96,42 @@ export class CloudflareFixture {
           "instances",
           this.config.containerApplicationId,
           "--json",
+          // Exact search makes Wrangler join all pages before selecting this DO.
+          ...(sandboxName ? ["--search", sandboxName] : []),
         ]),
       );
       if (!Array.isArray(parsed)) throw new Error("invalid Wrangler JSON");
-      return parsed as ContainerInstance[];
+      return parsed.map((row: unknown) => {
+        if (
+          !row ||
+          typeof row !== "object" ||
+          !("state" in row) ||
+          typeof row.state !== "string"
+        ) {
+          throw new Error("invalid Wrangler observation");
+        }
+        const raw = row as Record<string, unknown>;
+        const nullableString = (key: string): string | null => {
+          const value = raw[key];
+          if (value == null) return null;
+          if (typeof value !== "string")
+            throw new Error(`invalid Wrangler ${key}`);
+          return value;
+        };
+        return {
+          // Wrangler's DO-backed JSON id is the Durable Object ID, not the
+          // physical container placement/deployment ID. Nameless rows lack a DO.
+          durableObjectId: raw.name == null ? null : nullableString("id"),
+          name: nullableString("name"),
+          state: row.state,
+          location: nullableString("location"),
+          version:
+            typeof raw.version === "number"
+              ? String(raw.version)
+              : nullableString("version"),
+          created: nullableString("created"),
+        };
+      });
     } catch (error) {
       throw new Error(
         `PROVIDER_ASSERTION: Cloudflare instance query failed (${error instanceof Error ? error.message.slice(0, 500) : "unknown error"})`,
@@ -164,22 +213,69 @@ export class CloudflareFixture {
     throw new Error("FIXTURE: local Cloudflare operator did not start");
   }
 
-  private async waitForPhysicalStateLoss(
+  private async observe(sandboxName: string, phase: string) {
+    const observation = (await this.instances(sandboxName)).find(
+      (row) => row.name === sandboxName,
+    );
+    console.info(
+      "CLOUD_PLACEMENT",
+      JSON.stringify({
+        observedAt: new Date().toISOString(),
+        phase,
+        sandboxName,
+        observation: observation ?? null,
+      }),
+    );
+    return observation;
+  }
+
+  private async waitForNoActivePlacement(
     sandboxName: string,
-    generation: string,
+    priorPlacement?: Pick<
+      ActivePlacementWitness,
+      "durableObjectId" | "created"
+    >,
   ): Promise<void> {
-    const deadline = Date.now() + stateLossTimeoutMs;
-    while (Date.now() < deadline) {
-      const instance = (await this.instances()).find(
-        (candidate) =>
-          candidate.id === generation && candidate.name === sandboxName,
-      );
-      if (!instance || ["inactive", "stopped"].includes(instance.state)) return;
+    const started = Date.now();
+    let last: ContainerInstanceObservation | undefined;
+    while (Date.now() - started < stateLossTimeoutMs) {
+      last = await this.observe(sandboxName, "post-destroy");
+      if (!last || ["inactive", "stopped"].includes(last.state)) return;
+      if (last.state === "running") {
+        const active = this.placementWitness(last, sandboxName);
+        if (priorPlacement && active.created !== priorPlacement.created) {
+          throw new Error(
+            `PROVIDER_ASSERTION: A new physical placement appeared before workspace recovery; prior=${JSON.stringify(priorPlacement)} observed=${JSON.stringify(last)}`,
+          );
+        }
+      }
       await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
     }
     throw new Error(
-      "PROVIDER_ASSERTION: Sandbox generation was not destroyed within the bounded cleanup window",
+      `PROVIDER_ASSERTION: No physical state loss observed; sandbox=${sandboxName} phase=post-destroy elapsed_ms=${Date.now() - started} last=${JSON.stringify(last)}`,
     );
+  }
+
+  private placementWitness(
+    row: ContainerInstanceObservation,
+    sandboxName: string,
+  ): Omit<ActivePlacementWitness, "bootId"> {
+    if (
+      !row.durableObjectId ||
+      !row.created ||
+      !Number.isFinite(Date.parse(row.created))
+    ) {
+      throw new Error(
+        `PROVIDER_ASSERTION: Running placement lacks valid DO identity or physical-instance created timestamp; sandbox=${sandboxName} observed=${JSON.stringify(row)}`,
+      );
+    }
+    return {
+      durableObjectId: row.durableObjectId,
+      sandboxName,
+      created: row.created,
+      location: row.location,
+      version: row.version,
+    };
   }
 
   private assertDestructiveAllowed(): void {
@@ -206,49 +302,84 @@ export class CloudflareFixture {
     }
   }
 
-  async runningGeneration(sandboxName: string): Promise<string> {
-    const deadline = Date.now() + instanceDiscoveryTimeoutMs;
-    while (Date.now() < deadline) {
-      const instance = (await this.instances()).find(
-        (candidate) =>
-          candidate.name === sandboxName && candidate.state === "running",
-      );
-      if (instance?.id) return instance.id;
+  async activePlacement(
+    sandboxName: string,
+    readBootId: () => Promise<string>,
+  ): Promise<ActivePlacementWitness> {
+    const started = Date.now();
+    let last: ContainerInstanceObservation | undefined;
+    let firstBootId: string | undefined;
+    while (Date.now() - started < instanceDiscoveryTimeoutMs) {
+      // Probe through the product's command path while awaiting provider telemetry.
+      // This also keeps the intended live runtime active; never called after destroy.
+      const bootId = await readBootId();
+      if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(bootId)) {
+        throw new Error(
+          "PROVIDER_ASSERTION: Runtime returned an invalid Linux boot ID",
+        );
+      }
+      firstBootId ??= bootId;
+      if (bootId !== firstBootId) {
+        throw new Error(
+          `PROVIDER_ASSERTION: Runtime boot changed while observing active placement; sandbox=${sandboxName}`,
+        );
+      }
+      last = await this.observe(sandboxName, "active-placement");
+      const hasPlacement =
+        last &&
+        (last.state === "running" ||
+          (last.state === "stopped" && last.location !== null));
+      if (hasPlacement) {
+        const witness = { ...this.placementWitness(last, sandboxName), bootId };
+        console.info("CLOUD_ACTIVE_PLACEMENT", JSON.stringify(witness));
+        return witness;
+      }
       await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
     }
     throw new Error(
-      "PROVIDER_ASSERTION: Cloudflare did not report the app Sandbox as running within the bounded discovery window",
+      `PROVIDER_ASSERTION: Sandbox never reached an observable active placement; sandbox=${sandboxName} elapsed_ms=${Date.now() - started} last=${JSON.stringify(last)}`,
     );
   }
 
   async destroyPhysicalState(
     sandboxName: string,
-    generation: string,
+    priorPlacement: ActivePlacementWitness,
   ): Promise<void> {
     await this.destroy(sandboxName);
-    await this.waitForPhysicalStateLoss(sandboxName, generation);
+    console.info(
+      "CLOUD_DESTROY",
+      JSON.stringify({ sandboxName, returnedAt: new Date().toISOString() }),
+    );
+    await this.waitForNoActivePlacement(sandboxName, priorPlacement);
   }
 
-  async assertReplacementRunning(
+  async assertReplacementPlacement(
     sandboxName: string,
-    priorGeneration: string,
-  ): Promise<string> {
-    const replacement = await this.runningGeneration(sandboxName);
-    if (replacement === priorGeneration) {
+    priorPlacement: ActivePlacementWitness,
+    readBootId: () => Promise<string>,
+  ): Promise<ActivePlacementWitness> {
+    const replacement = await this.activePlacement(sandboxName, readBootId);
+    const evidence = `prior=${JSON.stringify(priorPlacement)} replacement=${JSON.stringify(replacement)}`;
+    if (replacement.durableObjectId !== priorPlacement.durableObjectId) {
       throw new Error(
-        "PROVIDER_ASSERTION: Cloudflare reused the pre-loss container generation",
+        `PROVIDER_ASSERTION: Unexpected Durable Object identity change; ${evidence}`,
+      );
+    }
+    if (replacement.bootId === priorPlacement.bootId) {
+      throw new Error(
+        `PROVIDER_ASSERTION: Physical runtime boot ID did not change; ${evidence}`,
       );
     }
     return replacement;
   }
 
   async inspectDiagnostics(sandboxName?: string): Promise<{
-    instances?: ContainerInstance[] | undefined;
-    matchedInstance?: ContainerInstance | undefined;
+    instances?: ContainerInstanceObservation[] | undefined;
+    matchedInstance?: ContainerInstanceObservation | undefined;
     error?: string | undefined;
   }> {
     try {
-      const instances = await this.instances();
+      const instances = await this.instances(sandboxName);
       const matched = sandboxName
         ? instances.find((candidate) => candidate.name === sandboxName)
         : undefined;
@@ -264,14 +395,16 @@ export class CloudflareFixture {
     const errors: unknown[] = [];
     try {
       if (sandboxName) {
-        const running = (await this.instances()).find(
-          (candidate) =>
-            candidate.name === sandboxName && candidate.state === "running",
+        const observed = await this.observe(sandboxName, "cleanup");
+        await this.destroy(sandboxName);
+        await this.waitForNoActivePlacement(
+          sandboxName,
+          observed?.state === "running" &&
+            observed.created &&
+            observed.durableObjectId
+            ? this.placementWitness(observed, sandboxName)
+            : undefined,
         );
-        if (running?.id) {
-          await this.destroy(sandboxName);
-          await this.waitForPhysicalStateLoss(sandboxName, running.id);
-        }
       }
     } catch (error) {
       errors.push(error);

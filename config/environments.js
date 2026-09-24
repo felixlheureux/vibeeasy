@@ -73,9 +73,13 @@ export const ENVIRONMENTS = {
  * @returns {import("./environments.d.ts").EnvironmentConfig}
  */
 export function getEnvironmentConfig(name) {
-  const normalized = /** @type {import("./environments.d.ts").EnvironmentName} */ (
-    name?.trim().toLowerCase() || "development"
-  );
+  const raw = name?.trim().toLowerCase() || "development";
+  const normalized =
+    raw === "preview"
+      ? "test"
+      : raw === "dev"
+        ? "development"
+        : /** @type {import("./environments.d.ts").EnvironmentName} */ (raw);
   const config = ENVIRONMENTS[normalized];
   if (!config) {
     const valid = Object.keys(ENVIRONMENTS).join(", ");

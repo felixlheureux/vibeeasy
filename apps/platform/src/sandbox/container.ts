@@ -113,9 +113,10 @@ export async function authenticatedGithubHandler(
 
 export class Sandbox extends BaseSandbox {
   override defaultPort = 5173;
-  static outboundHandlers = {
-    authenticatedGithub: authenticatedGithubHandler,
-  };
 }
+
+Sandbox.outboundHandlers = {
+  authenticatedGithub: authenticatedGithubHandler,
+};
 
 export { ContainerProxy };

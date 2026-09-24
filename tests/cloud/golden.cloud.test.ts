@@ -82,14 +82,26 @@ describe("real-cloud golden development loop", () => {
       );
       const originalSha = await world.github.branchSha();
 
-      const ensured = await client.callTool("workspace.ensure", {
-        app_id: appId,
+      // Concurrent workspace.ensure calls converge safely to a ready workspace
+      const [ensured1, ensured2] = await Promise.all([
+        client.callTool("workspace.ensure", { app_id: appId }),
+        client.callTool("workspace.ensure", { app_id: appId }),
+      ]);
+      expect(providerFieldNames(ensured1)).toEqual([]);
+      expect(providerFieldNames(ensured2)).toEqual([]);
+      expect(ensured1).toMatchObject({
+        workspace: { status: "ready" },
       });
-      expect(providerFieldNames(ensured)).toEqual([]);
-      const previewUrl = stringField(ensured, "preview_url");
-      const firstGeneration = await world.cloudflare.runningGeneration(
-        world.appId,
+      expect(ensured2).toMatchObject({
+        workspace: { status: "ready" },
+      });
+      expect(stringField(ensured1, "preview_url")).toMatch(
+        /^https:\/\/[^/]+\/s\/v1\./,
       );
+      expect(stringField(ensured2, "preview_url")).toMatch(
+        /^https:\/\/[^/]+\/s\/v1\./,
+      );
+      const previewUrl = stringField(ensured1, "preview_url");
 
       const initial = await client.callTool("workspace.read", {
         app_id: appId,
@@ -97,7 +109,29 @@ describe("real-cloud golden development loop", () => {
       });
       const initialSource = stringField(initial, "content");
       expect(initialSource).toContain("VIBEEASY_E2E_INITIAL");
-      const page = await world.browser.open(previewUrl, "VIBEEASY_E2E_INITIAL");
+      let page = await world.browser.open(previewUrl, "VIBEEASY_E2E_INITIAL");
+      const probeRuntimeBootId = async () => {
+        // Exercise the live preview during provider discovery; a rendered page
+        // alone is not evidence that subsequent requests still reach compute.
+        const response = await page.request.get(page.url(), {
+          timeout: 10_000,
+        });
+        expect(response.status()).toBe(200);
+        const result = await client.callTool("workspace.exec", {
+          app_id: appId,
+          argv: ["cat", "/proc/sys/kernel/random/boot_id"],
+        });
+        expect(result).toMatchObject({
+          exit_code: 0,
+          timed_out: false,
+          execution_outcome: "completed",
+        });
+        return stringField(result, "stdout").trim();
+      };
+      const firstPlacement = await world.cloudflare.activePlacement(
+        world.appId,
+        probeRuntimeBootId,
+      );
 
       const baselineMarker = `VIBEEASY_E2E_CHECKPOINT_${crypto.randomUUID()}`;
       const baselineSource = initialSource.replace(
@@ -123,11 +157,13 @@ describe("real-cloud golden development loop", () => {
         execution_outcome: "completed",
       });
 
-      await client.callTool("workspace.checkpoint", {
+      const checkpoint = await client.callTool("workspace.checkpoint", {
         app_id: appId,
         message: `Cloud acceptance checkpoint ${runId}`,
       });
-      expect(await world.github.branchSha()).not.toBe(originalSha);
+      expect(checkpoint).toEqual({ checkpointed: true });
+      const remoteSha = await world.github.branchSha();
+      expect(remoteSha).not.toBe(originalSha);
 
       const restState = await fetch(
         new URL(`/v1/apps/${appId}/workspace`, config.platformUrl),
@@ -141,31 +177,28 @@ describe("real-cloud golden development loop", () => {
       expect(providerFieldNames(restBody)).toEqual([]);
 
       await world.browser.closeContext();
-      await world.cloudflare.destroyPhysicalState(world.appId, firstGeneration);
+      await world.cloudflare.destroyPhysicalState(world.appId, firstPlacement);
       const recovered = await client.callTool("workspace.ensure", {
         app_id: appId,
       });
-      await world.cloudflare.assertReplacementRunning(
+      page = await world.browser.open(
+        stringField(recovered, "preview_url"),
+        baselineMarker,
+      );
+      const secondPlacement = await world.cloudflare.assertReplacementPlacement(
         world.appId,
-        firstGeneration,
+        firstPlacement,
+        probeRuntimeBootId,
       );
       const recoveredSource = await client.callTool("workspace.read", {
         app_id: appId,
         path: "src/App.tsx",
       });
       expect(stringField(recoveredSource, "content")).toContain(baselineMarker);
-      const recoveredPage = await world.browser.open(
-        stringField(recovered, "preview_url"),
-        baselineMarker,
-      );
-
-      const secondGeneration = await world.cloudflare.runningGeneration(
-        world.appId,
-      );
       const dirtyMarker = `VIBEEASY_E2E_EPHEMERAL_${crypto.randomUUID()}`;
       const dirtySource = baselineSource.replace(baselineMarker, dirtyMarker);
       await world.browser.assertHmr(
-        recoveredPage,
+        page,
         client,
         appId,
         dirtySource,
@@ -173,16 +206,18 @@ describe("real-cloud golden development loop", () => {
       );
 
       await world.browser.closeContext();
-      await world.cloudflare.destroyPhysicalState(
-        world.appId,
-        secondGeneration,
-      );
+      await world.cloudflare.destroyPhysicalState(world.appId, secondPlacement);
       const restored = await client.callTool("workspace.ensure", {
         app_id: appId,
       });
-      await world.cloudflare.assertReplacementRunning(
+      page = await world.browser.open(
+        stringField(restored, "preview_url"),
+        baselineMarker,
+      );
+      await world.cloudflare.assertReplacementPlacement(
         world.appId,
-        secondGeneration,
+        secondPlacement,
+        probeRuntimeBootId,
       );
       const restoredSource = await client.callTool("workspace.read", {
         app_id: appId,
@@ -190,10 +225,6 @@ describe("real-cloud golden development loop", () => {
       });
       expect(stringField(restoredSource, "content")).toContain(baselineMarker);
       expect(stringField(restoredSource, "content")).not.toContain(dirtyMarker);
-      await world.browser.open(
-        stringField(restored, "preview_url"),
-        baselineMarker,
-      );
     });
   });
 });

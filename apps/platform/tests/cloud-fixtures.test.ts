@@ -162,7 +162,7 @@ describe("diagnostic block formatter", () => {
         workspaceId: "wsp-test-id",
         userEmail: "test@example.invalid",
         githubRepository: "vibeeasy/app-test",
-        runningGeneration: "gen-1 (running)",
+        placementObservation: '{"durableObjectId":"do-1","state":"running"}',
       },
       git: {
         remoteDevBranchSha: "9f8b4a2e5d6c7b8a1f0e2d3c4b5a6f7e8d9c0b1a",

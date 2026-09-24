@@ -86,13 +86,17 @@ function privateKeyFromFile(value: string, problems: string[]): string {
   return key;
 }
 
-export function cloudTestConfig(): CloudTestConfig {
-  if (cached) return cached;
+export function cloudTestConfig(envNameOverride?: string): CloudTestConfig {
+  if (cached && !envNameOverride) return cached;
+
+  const envArg = process.argv
+    .find((arg) => arg.startsWith("--env="))
+    ?.slice("--env=".length);
+  const targetEnv =
+    envNameOverride || envArg || process.env.VIBEEASY_ENVIRONMENT || "test";
 
   // Canonical public coordinates come from the committed test environment config
-  const envConfig = getEnvironmentConfig(
-    process.env.VIBEEASY_ENVIRONMENT || "test",
-  );
+  const envConfig = getEnvironmentConfig(targetEnv);
 
   if (!envConfig.destructiveTestsAllowed) {
     throw new Error(

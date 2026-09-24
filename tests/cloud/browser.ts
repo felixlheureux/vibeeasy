@@ -11,6 +11,17 @@ export class PreviewBrowser {
   private browser: Browser | undefined;
   private context: BrowserContext | undefined;
 
+  async getContext(): Promise<BrowserContext> {
+    this.browser ??= await chromium.launch();
+    this.context ??= await this.browser.newContext();
+    return this.context;
+  }
+
+  async newPage(): Promise<Page> {
+    const context = await this.getContext();
+    return context.newPage();
+  }
+
   async open(previewUrl: string, expectedMarker: string): Promise<Page> {
     await this.closeContext();
     this.browser ??= await chromium.launch();

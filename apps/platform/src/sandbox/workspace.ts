@@ -126,7 +126,14 @@ export class WorkspaceManager {
             : undefined,
       };
     } catch (error) {
-      if (error instanceof FileNotFoundError || error instanceof SyntaxError) {
+      if (
+        error instanceof FileNotFoundError ||
+        (error instanceof Error &&
+          (error.name === "FileNotFoundError" ||
+            error.message.includes("File not found") ||
+            error.message.includes("ENOENT"))) ||
+        error instanceof SyntaxError
+      ) {
         return null;
       }
       throw error;

@@ -36,7 +36,7 @@ export interface FailureDiagnostics {
     workspaceId?: string | undefined;
     userEmail?: string | undefined;
     githubRepository?: string | undefined;
-    runningGeneration?: string | null | undefined;
+    placementObservation?: string | null | undefined;
   };
   workspace?:
     | {
@@ -62,7 +62,7 @@ export interface CloudResourceOwnership {
     inspectDiagnostics?(sandboxName?: string): Promise<{
       matchedInstance?:
         | {
-            id: string | null;
+            durableObjectId: string | null;
             name: string | null;
             state: string;
           }
@@ -325,7 +325,7 @@ export function formatDiagnosticBlock(diagnostics: FailureDiagnostics): string {
     lines.push(`Git Status Error:   ${diagnostics.git.error}`);
   }
   lines.push(
-    `Cloudflare Instance:${diagnostics.resources.runningGeneration ?? "none"}`,
+    `Cloudflare Instance:${diagnostics.resources.placementObservation ?? "none"}`,
   );
 
   if (diagnostics.workspace) {
@@ -562,7 +562,9 @@ export class CloudAcceptanceWorld implements CloudResourceOwnership {
           ),
         ]);
         if (diag?.matchedInstance && extra.resources) {
-          extra.resources.runningGeneration = `${diag.matchedInstance.id} (${diag.matchedInstance.state})`;
+          extra.resources.placementObservation = JSON.stringify(
+            diag.matchedInstance,
+          );
         }
       } catch {}
     }
