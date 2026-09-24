@@ -1,62 +1,105 @@
-# Task 94 — Workers for Platforms Staging Publisher
+# Task 94 — Workers for Platforms Candidate Publisher
 
 **Priority:** P0
 
 ## Task-size gate — must pass before implementation
 
-One outcome: implement the concrete `ProductionPublisher` that stages the Task-93 artifact into Workers for Platforms with canonical assets/bindings/release metadata, without activating production.
+One outcome: publish one immutable deployment-specific Task-93 artifact into Workers for Platforms without changing which deployment receives normal production traffic.
 
 ```text
-- publisher/provider adapter only
+- concrete ProductionPublisher/WfP adapter only
 - <=3 milestones
-- one upload/stage failure model
-- no health/activation/public API work
+- one upload/unknown-outcome reconciliation model
+- no health/routing activation/public API work
 ```
 
 ## Goal
 
-Stage one exact build artifact in the configured Workers for Platforms namespace using current supported upload/version semantics while keeping provider payload types and IDs internal.
+Upload one exact build artifact as a uniquely named WfP user-Worker candidate, attach canonical assets/bindings/release identity, and make retries/lost responses converge to that same candidate without overwriting the currently active production script.
 
 ## Why now / dependency
 
-Depends on Tasks 90 and 93. Task 95 verifies/activates the staged candidate.
+Depends on Tasks 90 and 93. Task 95 health-checks and activates the published candidate through VibeEasy routing.
 
 ## Required context
 
 Read:
 
 ```text
+tasks/TEMPLATE.md engineering-quality gate
 tasks/32-production-deployment-workflow.md
 tasks/90-production-d1-binding-integration.md
+tasks/92-durable-deployment-workflow-orchestration.md
 tasks/93-clean-exact-sha-deployment-builder.md
 docs/external-dependency-research.md
-current ProductionPublisher port
-Task 45 Workers-for-Platforms activation research/implementation if applicable
+docs/platform-infrastructure.md
+apps/platform/src/deployments/service.ts
+current dispatch namespace config/generated Env types
 ```
 
 ## Current implementation / starting map
 
-Inspect current WfP dispatch namespace/script naming helpers and any existing Task-45 provider adapter. Reuse supported patterns instead of rebuilding upload logic.
+Current `ProductionPublisher` is only an internal port. There is no production WfP adapter yet.
+
+Preserve the port boundary and change its shape if needed so it expresses product concepts such as:
+
+```text
+publishCandidate(deployment identity, artifact, bindings)
+inspectCandidate(candidate identity)
+```
+
+rather than Cloudflare request objects.
+
+## Current upstream research — revalidate before implementation
+
+Current Workers for Platforms provider model:
+
+```text
+- user Workers live in a dispatch namespace;
+- a user Worker is identified by `script_name`;
+- upload/update is `PUT /accounts/{account_id}/workers/dispatch/namespaces/{namespace}/scripts/{script_name}`;
+- static assets use an asset upload session and are attached on the final script upload;
+- bindings are supplied through upload metadata; Wrangler config is not uploaded as the binding contract;
+- WfP API exposes get script/details/content/settings/bindings/tags for reconciliation/inspection;
+- dynamic dispatch invokes a selected user Worker with `env.DISPATCHER.get(scriptName)`;
+- current WfP docs do NOT provide the ordinary Workers version/deployment activation model for one dispatch script name.
+```
+
+Authoritative sources to re-check:
+
+```text
+https://developers.cloudflare.com/api/resources/workers_for_platforms/subresources/dispatch/
+https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/configuration/static-assets/
+https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/configuration/bindings/
+https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/configuration/tags/
+https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/configuration/dynamic-dispatch/
+current Cloudflare API client types, if used
+```
 
 ## Locked decisions / invariants
 
 ```text
-- use canonical production script naming from protocol/internal helper;
-- target configured shared dispatch namespace;
-- upload exact Task-93 Worker/assets artifact;
-- attach canonical Task-90 `DB` binding;
-- stamp immutable source/release metadata where supported;
-- stage provider candidate without changing active DB pointer/public deployment success state;
-- account IDs/tokens/provider payloads never enter customer code/public results;
-- Cloudflare API types remain inside adapter.
+- every deployment candidate gets a deterministic deployment-specific script name; publishing a new deployment never overwrites the currently active candidate;
+- candidate script identity is derived from internal app/deployment identity, not caller input/display name;
+- retries for one deployment target the same script name;
+- Task-93 artifact exact SHA/checksum identity is attached internally through tags/metadata/bindings only where provider supports it safely;
+- canonical Task-90 production D1 is bound as `DB`;
+- static assets use the provider-supported asset upload session/final attachment flow;
+- account ID/API token/namespace/provider request payloads stay inside adapter/config;
+- no provider ID/script name appears in ordinary public deployment results;
+- candidate publication does not update `apps.active_deployment_id` and does not route normal production requests to the candidate;
+- uncertain upload outcomes are inspected/reconciled; never blindly upload under a new script name;
+- provider tags/metadata are ownership/reconciliation evidence, not authorization input from callers.
 ```
 
 ## Implementation decisions still open
 
 ```text
-- exact current WfP upload/version/stage API in pinned Cloudflare surface;
-- exact provider candidate identity stored internally for Task 95;
-- exact static-assets upload format.
+- exact deterministic candidate script-name encoding within provider length/character constraints;
+- exact ownership/release tags supported by current API;
+- exact artifact fingerprint metadata representation;
+- exact Cloudflare API client vs narrow fetch adapter, following current repository dependency/config style;
+- how to prove an existing candidate matches the intended artifact when reconciling an ambiguous PUT.
 ```
 
 ## Scope
@@ -64,95 +107,203 @@ Inspect current WfP dispatch namespace/script naming helpers and any existing Ta
 ### Expected to change
 
 ```text
-ProductionPublisher concrete Cloudflare adapter
-provider upload/stage types/helpers
-focused publisher contract tests
-config/generated types only if binding requirements change
+ProductionPublisher internal port if required
+Cloudflare WfP publisher adapter
+provider config/types/helpers
+focused upload/asset/binding/reconciliation tests
+```
+
+### May change if required
+
+```text
+small deployment DB/internal candidate fields needed by Tasks 95/maintenance
+small typed telemetry events for provider request/result identity
 ```
 
 ### Do not change in this task
 
 ```text
+production dispatcher routing
+apps.active_deployment_id activation
 health verification
-production activation/app pointer
 public deployment API
 cancellation semantics
 ```
 
 ## External research questions
 
-Verify current Workers for Platforms API for script/version upload, assets, bindings, staged candidate addressing, release metadata, and failure/unknown-outcome semantics.
+Before coding verify:
+
+```text
+1. Exact WfP user-Worker upload metadata shape for module Worker + assets + D1 binding in the current API.
+2. Asset upload session completion-token flow and retry/expiry behavior.
+3. Script-name limits and GET/details/settings/bindings/content endpoints useful for reconciliation.
+4. Tag semantics/limits and whether tags can provide stable deployment/source ownership evidence.
+5. Provider behavior when PUT response is lost or repeated for the same script name.
+```
+
+Do not import ordinary Workers Versions/Deployments assumptions into the dispatch-namespace API without explicit current documentation.
+
+# Engineering proof obligations
+
+Prove:
+
+```text
+- one deployment ID deterministically maps to one candidate script name;
+- a second deployment for the same app uses a different candidate script and leaves prior script untouched;
+- exact artifact source SHA/checksum and expected D1 binding are known before upload;
+- assets are content-identified/bounded and attached through supported WfP flow;
+- a lost/ambiguous upload response triggers inspection of the same candidate identity;
+- if inspection cannot prove intended candidate state, deployment stays reconciling/unknown rather than reporting staged;
+- retries do not allocate new script identities;
+- API token/account/namespace/provider payloads never enter customer code, public results, or generic logs;
+- candidate publication alone never changes production routing.
+```
+
+## Prohibited shortcuts for this task
+
+```text
+- using one mutable `app-<id>` script name and overwriting active production on every deploy;
+- treating WfP upload success as production activation;
+- generating a random candidate name per retry;
+- passing Cloudflare multipart/binding types through DeploymentService;
+- logging multipart metadata containing secrets/bindings indiscriminately;
+- assuming PUT retry is harmless without proving same identity/artifact semantics;
+- using provider dashboard/list telemetry instead of direct GET/known candidate identity for reconciliation;
+- re-uploading static assets through an unbounded in-memory base64 envelope.
+```
 
 # Implementation playbook
 
-## Milestone 1 — provider upload mapping
+## Milestone 1 — deterministic candidate identity + provider mapping
 
-Map Task-93 artifact + Task-90 DB binding to current WfP provider request inside adapter only.
+### Deliverable
 
-**Gate:** architecture/type tests prove provider payload types do not leak to services.
+The adapter maps one Task-93 artifact and Task-90 `DB` descriptor to one deterministic deployment-specific WfP script candidate.
 
-## Milestone 2 — stage exact candidate
+### Implementation direction
 
-Upload/stage one candidate and return a narrow internal candidate descriptor suitable for Task 95 verification, with bounded/redacted failure mapping.
+Define one canonical internal helper for candidate script names and provider tags. Map artifact/bindings/assets inside the adapter only.
 
-**Gate:** retries do not accidentally create semantically competing candidates for one deployment intent.
+For static assets:
 
-## Milestone 3 — real provider staging fixture
+```text
+artifact asset manifest
+→ create WfP asset upload session
+→ upload only requested asset buckets/files using bounded streaming
+→ receive completion token
+→ final candidate script PUT with asset token + module + bindings
+```
 
-Stage a disposable canonical starter artifact in the development namespace and inspect expected provider state without activating customer production.
+### Validate before continuing
+
+Architecture tests prove provider request/binding types stay adapter-local. Unit tests prove candidate names are deterministic and distinct across deployment IDs.
+
+## Milestone 2 — upload + ambiguous-outcome reconciliation
+
+### Deliverable
+
+`publishCandidate` either proves the intended candidate exists or returns a typed retry/reconcile outcome.
+
+### Implementation direction
+
+After successful PUT, inspect provider state sufficiently to record a narrow internal candidate descriptor.
+
+On timeout/lost response:
+
+```text
+GET deterministic candidate script/details/settings/bindings/tags
+→ prove ownership + expected source/artifact/binding identity when possible
+→ success if intended state is proven
+→ otherwise remain outcome-unknown/reconciling
+```
+
+Do not create a second script to escape ambiguity.
+
+### Validate before continuing
+
+Failure injection must cover provider committed + response lost, asset session interruption, and final PUT rejection.
+
+## Milestone 3 — real provider candidate fixture
+
+### Deliverable
+
+A disposable exact starter artifact is uploaded to the development dispatch namespace under a fixture-owned candidate script name, inspected directly, and cleaned safely.
+
+### Implementation direction
+
+Capture diagnostics before cleanup. Delete only script names/tags owned by the fixture. Do not route ordinary production traffic to the fixture.
 
 # Failure / recovery cases to implement
 
 ```text
-upload rejection
-asset/binding mismatch
-provider timeout after possible stage
-retry after response loss
-wrong namespace/script identity
+asset upload-session failure/expiry
+asset upload partial failure
+final script PUT rejection
+PUT commits but response lost
+direct GET returns candidate with mismatched ownership/artifact metadata
+binding mismatch
+wrong namespace/config
+cleanup/delete failure
 ```
 
 # Tests
 
+Required coverage:
+
 ```text
-canonical script name
+deterministic candidate naming
+second deployment does not overwrite prior candidate
 assets + DB binding included
-provider types/IDs remain internal
-bounded error mapping
-stage retry/unknown outcome safe
+provider types/credentials remain internal
+ambiguous PUT reconciles by same identity
+mismatched existing candidate fails closed
+bounded asset transfer
+real disposable WfP fixture
 ```
 
 # Verification ladder
 
 ```bash
 corepack pnpm --filter @vibeeasy/platform test:integration
+corepack pnpm check:architecture
 corepack pnpm check
-# configured real WfP staging fixture
+# configured real WfP candidate publish/inspect/cleanup fixture
 ```
 
 # Documentation impact
 
-Update architecture/platform-infrastructure docs for concrete production publisher only if current provider mechanism changes durable design.
+Update deployment/platform-infrastructure docs to state the actual candidate model:
+
+```text
+one immutable deployment-specific WfP user Worker
+activation occurs later through VibeEasy dispatch routing
+```
+
+Do not document a nonexistent WfP version activation primitive.
 
 # Acceptance criteria
 
-- [ ] exact build artifact stages through current WfP API;
-- [ ] DB binding/assets/release metadata are attached correctly;
-- [ ] staging does not mark production active;
-- [ ] provider IDs/payloads remain internal;
-- [ ] unknown/retry behavior is safe;
-- [ ] real staging fixture passes or is reported accurately;
+- [ ] each deployment publishes to one deterministic deployment-specific WfP candidate script;
+- [ ] new candidate publication cannot overwrite current production candidate;
+- [ ] exact artifact/assets/DB binding are attached through supported WfP APIs;
+- [ ] lost-response/retry converges on the same candidate identity;
+- [ ] ambiguous/mismatched provider state remains reconciling/fails closed;
+- [ ] provider credentials/types/IDs remain internal;
+- [ ] real candidate fixture passes or is reported accurately;
 - [ ] `corepack pnpm check` is green.
 
 # Stop condition
 
-Stop when exact candidate can be staged safely; do not health-check or activate it.
+Stop when a deployment-specific candidate can be published and reconciled safely. Do not change active routing or public deployment state to succeeded.
 
 # Non-goals
 
 ```text
-- No activation.
+- No production cutover.
+- No health activation.
 - No public deployment history.
-- No custom domains.
+- No ordinary Workers Versions/Deployments abstraction unless WfP provider docs explicitly support it.
 ```
 
 # Completion report
@@ -161,8 +312,13 @@ Report exactly:
 
 ```text
 Implemented:
+Engineering evidence:
+- candidate identity/ownership:
+- provider upload/reconciliation:
+- active-production preservation:
 Research:
 Tests:
+Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
