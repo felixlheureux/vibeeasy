@@ -578,3 +578,16 @@ Am I introducing an abstraction because of a real volatile/dangerous boundary, o
 ```
 
 When the lowest practical enforcement is cheap and clear, encode it in code/tests rather than relying only on prose.
+
+## 21. Automated architecture and boundary enforcement
+
+VibeEasy enforces structural boundaries deterministically in CI via `scripts/check-architecture.mjs` (tested by `tests/architecture.test.ts` and run as part of `corepack pnpm check`):
+
+1. **Auth & Platform Separation**: Platform product domains (`apps`, `ide`, `deployments`) consume a neutral `Principal` (`apps/platform/src/principal.ts`) and must never import `apps/auth` or Better Auth server implementations.
+2. **Public vs Authorized Resource Separation**: Public DTOs (`AppResource`) are mapped from internal authorized state (`AuthorizedApp`), preventing internal provider/workspace IDs from leaking to callers.
+3. **Narrow Capability Injection**: Services receive narrow capabilities (e.g. `WorkspaceCoordinator`, `PreviewUrlIssuer`) rather than broad Worker `Env`.
+4. **Provider Isolation**: Only `apps/platform/src/sandbox/` may import `@cloudflare/sandbox`. IDE and deployment application services stay decoupled from concrete compute SDKs.
+5. **Domain Independence**: Deployments domain does not import IDE workspace state or services.
+6. **Transport Purity**: HTTP routes and MCP tools do not import database layers directly.
+7. **Cross-Runtime Protocol Purity**: `@vibeeasy/protocol` contains pure schemas and definitions without runtime, provider, or database imports.
+

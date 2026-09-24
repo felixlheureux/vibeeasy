@@ -294,20 +294,20 @@ Update `docs/code-architecture.md` for durable enforced boundaries and `docs/age
 
 # Acceptance criteria
 
-- [ ] platform product domains depend on a neutral Principal, not Better Auth server/app implementation types;
-- [ ] auth Worker remains the only authorization-server owner;
-- [ ] public DTOs are not reused as internal authorized/provider state;
-- [ ] services consume narrow capabilities where justified instead of broad Env;
-- [ ] application services normalize provider/runtime results before transports;
-- [ ] useful IDs are typed/branded across important boundaries;
-- [ ] canonical errors support only typed safe public recovery details;
-- [ ] MCP tool registry carries checked output/effect/retry metadata;
-- [ ] architecture import/dependency checks catch Task 46 boundary regressions;
-- [ ] normalized public contract manifest remains checked;
-- [ ] focused validation is green;
-- [ ] `corepack pnpm check` is green;
-- [ ] docs impact is handled;
-- [ ] no unrelated framework/refactor work is included.
+- [x] platform product domains depend on a neutral Principal, not Better Auth server/app implementation types;
+- [x] auth Worker remains the only authorization-server owner;
+- [x] public DTOs are not reused as internal authorized/provider state;
+- [x] services consume narrow capabilities where justified instead of broad Env;
+- [x] application services normalize provider/runtime results before transports;
+- [x] useful IDs are typed/branded across important boundaries;
+- [x] canonical errors support only typed safe public recovery details;
+- [x] MCP tool registry carries checked output/effect/retry metadata;
+- [x] architecture import/dependency checks catch Task 46 boundary regressions;
+- [x] normalized public contract manifest remains checked;
+- [x] focused validation is green;
+- [x] `corepack pnpm check` is green;
+- [x] docs impact is handled;
+- [x] no unrelated framework/refactor work is included.
 
 # Stop condition
 

@@ -42,4 +42,26 @@ describe("error adapters", () => {
     expect(unknown.code).not.toBe(failed.code);
     expect(unknown.definition.retry).toBe("inspect_first");
   });
+
+  it("exposes typed safe error details while keeping cause internal", async () => {
+    const internalCause = new Error("internal postgres unique violation 23505");
+    const error = new VibeEasyError("app.slug_conflict", {
+      cause: internalCause,
+      details: { slug: "duplicate-app" },
+    });
+    const rest = (await restError(error).json()) as {
+      details?: { slug?: string };
+      cause?: unknown;
+    };
+    const mcp = JSON.parse(mcpToolError(error).content[0]?.text ?? "null");
+
+    expect(rest.details).toEqual({ slug: "duplicate-app" });
+    expect(mcp.details).toEqual({ slug: "duplicate-app" });
+    expect(JSON.stringify(rest)).not.toContain(
+      "internal postgres unique violation",
+    );
+    expect(JSON.stringify(mcp)).not.toContain(
+      "internal postgres unique violation",
+    );
+  });
 });

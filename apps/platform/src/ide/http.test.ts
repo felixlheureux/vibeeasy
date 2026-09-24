@@ -75,7 +75,6 @@ describe("workspace REST surface", () => {
       { path: "a.txt", is_dir: false, size: 5 },
     ]);
     mocks.logs.mockResolvedValue({
-      process_id: "internal",
       stdout: "log",
       stderr: "",
       truncated: false,
@@ -83,8 +82,6 @@ describe("workspace REST surface", () => {
     });
     mocks.processes.mockResolvedValue([
       {
-        id: "internal",
-        pid: 123,
         state: "running",
         command: ["pnpm"],
         cwd: "/workspace/app",

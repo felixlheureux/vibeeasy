@@ -1,19 +1,31 @@
-import { type ErrorCode, errors } from "@vibeeasy/protocol";
+import {
+  type ErrorCode,
+  type ErrorSafeDetailsMap,
+  errors,
+} from "@vibeeasy/protocol";
 
-export class VibeEasyError extends Error {
+export type SafeDetailsFor<C extends ErrorCode> =
+  C extends keyof ErrorSafeDetailsMap ? ErrorSafeDetailsMap[C] : undefined;
+
+export class VibeEasyError<C extends ErrorCode = ErrorCode> extends Error {
   readonly definition;
+  readonly safeDetails?: SafeDetailsFor<C>;
 
   get status(): number {
     return this.definition.status;
   }
 
   constructor(
-    readonly code: ErrorCode,
-    options?: { cause?: unknown },
+    readonly code: C,
+    options?: {
+      cause?: unknown;
+      details?: SafeDetailsFor<C>;
+    },
   ) {
-    super(errors[code].detail, options);
+    super(errors[code].detail, options ? { cause: options.cause } : undefined);
     this.name = "VibeEasyError";
     this.definition = errors[code];
+    this.safeDetails = options?.details;
   }
 }
 
@@ -42,6 +54,7 @@ export function publicError(
     title,
     detail,
     retry,
+    ...(normalized.safeDetails ? { details: normalized.safeDetails } : {}),
     ...(errorId ? { error_id: errorId } : {}),
     ...(operationId ? { operation_id: operationId } : {}),
   };

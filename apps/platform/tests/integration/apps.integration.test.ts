@@ -12,6 +12,8 @@ vi.mock("@cloudflare/sandbox", () => ({
 import { AppsService } from "../../src/apps/service.js";
 import type { Env } from "../../src/env.js";
 import { normalizeError, VibeEasyError } from "../../src/errors.js";
+import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
+import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
 import { HeadlessIdeService } from "../../src/ide/service.js";
 import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
 import type { SandboxInstance } from "../../src/sandbox/runtime.js";
@@ -116,8 +118,12 @@ describe("apps service with PostgreSQL", () => {
     const ide = new HeadlessIdeService(
       db,
       service,
-      env,
       new CloudflareWorkspaceRuntime(env, sandboxForApp, workspace),
+      createWorkspaceCoordinator(env.APP_COORDINATOR),
+      createPreviewUrlIssuer({
+        sandboxAccessSecret: env.SANDBOX_ACCESS_SECRET,
+        sandboxHostname: env.SANDBOX_HOSTNAME,
+      }),
     );
     expect(
       (await ide.ensure({ userId: actorId }, first.id)).workspace.status,
@@ -273,8 +279,12 @@ describe("apps service with PostgreSQL", () => {
         ide: new HeadlessIdeService(
           db,
           service,
-          env,
           new CloudflareWorkspaceRuntime(env, sandboxForApp, workspace),
+          createWorkspaceCoordinator(env.APP_COORDINATOR),
+          createPreviewUrlIssuer({
+            sandboxAccessSecret: env.SANDBOX_ACCESS_SECRET,
+            sandboxHostname: env.SANDBOX_HOSTNAME,
+          }),
         ),
         workspace,
         sandboxForApp,

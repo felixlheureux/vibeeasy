@@ -161,3 +161,26 @@ export const errors = {
 >;
 
 export type ErrorCode = keyof typeof errors;
+
+/**
+ * Error-code-specific safe structured details allowed to cross the public wire.
+ * Unconstrained Record<string, unknown> or provider error dumps are forbidden.
+ */
+export interface ErrorSafeDetailsMap {
+  "app.slug_conflict": {
+    readonly existing_app_id?: string;
+    readonly slug?: string;
+  };
+  "request.invalid_id": {
+    readonly expected_prefix?: string;
+  };
+  "request.validation_failed": {
+    readonly fields?: readonly string[];
+  };
+  "execution.failed": {
+    readonly exit_code?: number;
+  };
+}
+
+export type SafeErrorDetails<C extends ErrorCode> =
+  C extends keyof ErrorSafeDetailsMap ? ErrorSafeDetailsMap[C] : never;

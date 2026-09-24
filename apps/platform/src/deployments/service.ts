@@ -7,8 +7,11 @@ import {
   type SourceRevision,
 } from "@vibeeasy/protocol";
 import { and, eq } from "drizzle-orm";
-import type { Actor, AppsService } from "../apps/service.js";
+import type { AppsService } from "../apps/service.js";
 import { VibeEasyError } from "../errors.js";
+import type { Principal } from "../principal.js";
+
+export type Actor = Principal;
 
 /** Repository identity is trusted platform state and never part of SourceRevision. */
 export interface DeploymentSource {
@@ -60,23 +63,18 @@ export class DeploymentService {
 
   /** Create durable intent from a caller-selected, exact production source revision. */
   async create(
-    actor: Actor,
+    actor: Principal,
     revision: SourceRevision,
     idempotencyKey: string,
   ): Promise<string> {
-    let appId: string;
-    try {
-      appId = parseId("app", revision.app_id);
-    } catch {
-      throw new VibeEasyError("request.invalid_id");
-    }
     if (
       !isSourceSha(revision.source_sha) ||
       !idempotencyKey ||
       idempotencyKey.length > 255
     )
       throw new VibeEasyError("request.validation_failed");
-    const app = await this.apps.get(actor, revision.app_id);
+    const app = await this.apps.getAuthorizedApp(actor, revision.app_id);
+    const appId = app.id;
     const [repository] = await this.db
       .select({
         fullName: schema.repositories.fullName,
@@ -91,7 +89,7 @@ export class DeploymentService {
       repository.providerRepositoryNumber <= 0
     )
       throw new VibeEasyError("app.provisioning");
-    const workspaceId = parseId("workspace", app.workspace_id);
+    const workspaceId = app.workspaceId;
     const scope = and(
       eq(schema.idempotencyKeys.workspaceId, workspaceId),
       eq(schema.idempotencyKeys.actorId, actor.userId),

@@ -7,6 +7,7 @@ import {
 import { Hono } from "hono";
 import { VibeEasyError } from "../errors.js";
 import type { AppBindings, AppContext } from "../http/context.js";
+import type { Principal } from "../principal.js";
 import type { HeadlessIdeService } from "./service.js";
 
 function validationFailed(): never {
@@ -50,10 +51,7 @@ async function boundedBody(request: Request): Promise<Uint8Array> {
 export function createIdeHttp(
   withIde: <T>(
     c: AppContext,
-    action: (
-      service: HeadlessIdeService,
-      actor: { userId: string },
-    ) => Promise<T>,
+    action: (service: HeadlessIdeService, principal: Principal) => Promise<T>,
   ) => Promise<T>,
 ) {
   const app = new Hono<AppBindings>();
@@ -169,9 +167,8 @@ export function createIdeHttp(
   });
 
   app.get("/:appId/workspace/logs", async (c) => {
-    const { process_id: _processId, ...logs } = await withIde(
-      c,
-      (service, actor) => service.logs(actor, c.req.param("appId")),
+    const logs = await withIde(c, (service, actor) =>
+      service.logs(actor, c.req.param("appId")),
     );
     return c.json(logs);
   });
@@ -180,13 +177,7 @@ export function createIdeHttp(
     const processes = await withIde(c, (service, actor) =>
       service.processes(actor, c.req.param("appId")),
     );
-    return c.json({
-      processes: processes.map(({ state, command, cwd }) => ({
-        state,
-        command,
-        cwd,
-      })),
-    });
+    return c.json({ processes });
   });
 
   return app;

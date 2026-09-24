@@ -20,17 +20,42 @@ export { type AgentScope, agentScopes } from "./auth.js";
 export { isSourceSha, type SourceRevision } from "./deployments.js";
 export {
   type ErrorCode,
+  type ErrorSafeDetailsMap,
   errors,
   type Reporting,
   type Retry,
+  type SafeErrorDetails,
 } from "./errors.js";
-export type { ResourceType } from "./ids.js";
+export type {
+  AppId,
+  AppInternalId,
+  Brand,
+  DeploymentId,
+  DeploymentInternalId,
+  RequestId,
+  ResourceType,
+  UserId,
+  UserInternalId,
+  WorkspaceId,
+  WorkspaceInternalId,
+} from "./ids.js";
 export {
+  asAppId,
+  asDeploymentId,
+  asWorkspaceId,
   decodeId,
   encodeId,
+  formatAppId,
+  formatDeploymentId,
+  formatUserId,
+  formatWorkspaceId,
   newId,
   newUuidV7,
+  parseAppId,
+  parseDeploymentId,
   parseId,
+  parseUserId,
+  parseWorkspaceId,
   prefix,
 } from "./ids.js";
 export {
@@ -40,6 +65,7 @@ export {
   getPublicContractManifest,
   PUBLIC_CONTRACT_MANIFEST,
   type ToolAnnotations,
+  type ToolRetryGuidance,
 } from "./manifest.js";
 export { appIdFromProductionHost, productionScriptName } from "./production.js";
 export { CONTROL_PLANE_CONTRACT_VERSION } from "./version.js";

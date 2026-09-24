@@ -13,6 +13,13 @@ describe("HeadlessIdeService bounded reads", () => {
         : fileContent;
 
     const mockApps = {
+      getAuthorizedApp: vi.fn().mockResolvedValue({
+        id: "01933f7b-687e-7c59-a29d-54188078f111",
+        publicId: appId,
+        workspaceId: "01933f7b-687e-7c59-a29d-54188078f222",
+        name: "Test",
+        slug: "test",
+      }),
       get: vi.fn().mockResolvedValue({
         id: appId,
         object: "app",
@@ -50,22 +57,20 @@ describe("HeadlessIdeService bounded reads", () => {
       processes: vi.fn(),
     };
 
-    const mockEnv = {
-      APP_COORDINATOR: {
-        idFromName: () => "coord-id",
-        get: () => ({
-          acquire: async () => ({ status: "acquired", token: "test-token" }),
-          heartbeat: async () => {},
-          release: async () => {},
-        }),
-      },
+    const coordinator = {
+      withAppLease: async <T>(_appId: string, action: () => Promise<T>) =>
+        action(),
+    };
+    const previewIssuer = {
+      issuePreviewUrl: async (_appId: string) => "https://example.com/preview",
     };
 
     const service = new HeadlessIdeService(
       mockDb as never,
       mockApps as never,
-      mockEnv as never,
       mockRuntime as never,
+      coordinator,
+      previewIssuer,
     );
 
     return { service, mockRuntime };

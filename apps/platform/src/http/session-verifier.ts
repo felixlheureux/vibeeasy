@@ -1,9 +1,9 @@
-import type { Actor } from "../apps/service.js";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
+import type { Principal } from "../principal.js";
 
 export type SessionVerification =
-  | { kind: "authenticated"; principal: Actor }
+  | { kind: "authenticated"; principal: Principal }
   | { kind: "anonymous" };
 
 export interface SessionVerifier {

@@ -118,3 +118,24 @@ export async function verifyAndExtractWorkspaceId(
 
   return workspaceId;
 }
+
+export function createPreviewUrlIssuer(options: {
+  sandboxAccessSecret?: string;
+  sandboxHostname?: string;
+}) {
+  return {
+    async issuePreviewUrl(appId: string): Promise<string> {
+      if (!options.sandboxAccessSecret) {
+        throw new Error("SANDBOX_ACCESS_SECRET is not configured");
+      }
+      if (!options.sandboxHostname) {
+        throw new Error("SANDBOX_HOSTNAME is not configured");
+      }
+      const token = await createWorkspaceToken(
+        appId,
+        options.sandboxAccessSecret,
+      );
+      return `https://${options.sandboxHostname}/s/${token}/`;
+    },
+  };
+}

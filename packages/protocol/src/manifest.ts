@@ -5,6 +5,12 @@ export type ConsequenceClass =
   | "PRODUCTION_WRITE"
   | "LIFECYCLE_DESTRUCTIVE";
 
+export type ToolRetryGuidance =
+  | "safe"
+  | "durable_intent"
+  | "inspect_first"
+  | "never";
+
 export interface ToolAnnotations {
   readOnlyHint: boolean;
   destructiveHint: boolean;
@@ -17,6 +23,8 @@ export interface AgentToolManifestEntry {
   description: string;
   scope: string;
   consequence: ConsequenceClass;
+  retry: ToolRetryGuidance;
+  bounded?: boolean;
   annotations: ToolAnnotations;
   inputSchemaKeys: string[];
   outputSchemaKeys: string[];
@@ -28,6 +36,8 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     description: "List apps in a workspace the actor belongs to.",
     scope: "apps:read",
     consequence: "READ",
+    retry: "safe",
+    bounded: true,
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -42,6 +52,8 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     description: "Inspect an app the actor can access.",
     scope: "apps:read",
     consequence: "READ",
+    retry: "safe",
+    bounded: false,
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -65,6 +77,8 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       "Create an app and its managed source repository. Reuse the same idempotency_key when retrying the same create intent.",
     scope: "apps:write",
     consequence: "DURABLE_DEVELOPMENT_WRITE",
+    retry: "durable_intent",
+    bounded: false,
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -88,6 +102,8 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       "Inspect the development workspace without waking compute. Safe to retry.",
     scope: "workspace:read",
     consequence: "READ",
+    retry: "safe",
+    bounded: false,
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -103,6 +119,8 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       "Convergently hydrate the development workspace, install locked dependencies as needed, start the dev server, and return its live preview. Safe to retry the same ensure intent.",
     scope: "workspace:write",
     consequence: "DEVELOPMENT_WRITE",
+    retry: "safe",
+    bounded: false,
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -118,6 +136,8 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       "Read a bounded UTF-8 text slice from the development checkout. Safe to retry.",
     scope: "workspace:read",
     consequence: "READ",
+    retry: "safe",
+    bounded: true,
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -140,6 +160,8 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       "Replace one UTF-8 file with the supplied desired content. Safe to retry when the same content is still intended.",
     scope: "workspace:write",
     consequence: "DEVELOPMENT_WRITE",
+    retry: "safe",
+    bounded: false,
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
@@ -155,6 +177,8 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       "List files in the development checkout. The workspace may be hydrated internally if required. Safe to retry.",
     scope: "workspace:read",
     consequence: "READ",
+    retry: "safe",
+    bounded: false,
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -170,6 +194,8 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       "Run argv in the development checkout. This is not exactly-once: if execution_outcome is unknown, inspect workspace/process state before retrying a side-effectful command.",
     scope: "workspace:exec",
     consequence: "DEVELOPMENT_WRITE",
+    retry: "inspect_first",
+    bounded: true,
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
@@ -192,6 +218,8 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       "Observe bounded development-process stdout/stderr without waking compute. Safe to retry.",
     scope: "workspace:read",
     consequence: "READ",
+    retry: "safe",
+    bounded: true,
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -207,6 +235,8 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       "Observe development processes without waking compute. Provider/runtime process identifiers are intentionally omitted. Safe to retry.",
     scope: "workspace:read",
     consequence: "READ",
+    retry: "safe",
+    bounded: true,
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -222,6 +252,8 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       "Persist the current development checkout to the durable development branch. Repeating on an unchanged tree has no additional semantic effect.",
     scope: "workspace:write",
     consequence: "DURABLE_DEVELOPMENT_WRITE",
+    retry: "safe",
+    bounded: false,
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -250,6 +282,7 @@ export function calculateManifestContextCost(
     characters += tool.description.length;
     characters += tool.scope.length;
     characters += tool.consequence.length;
+    characters += tool.retry.length;
     characters += tool.inputSchemaKeys.join(",").length;
     characters += tool.outputSchemaKeys.join(",").length;
   }

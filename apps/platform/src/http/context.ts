@@ -1,14 +1,17 @@
 import { createDb, type Database } from "@vibeeasy/db";
 import type { Context } from "hono";
-import { type Actor, AppsService } from "../apps/service.js";
+import { AppsService } from "../apps/service.js";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import { createGitHubClient } from "../github/client.js";
 import type { Telemetry } from "../observability.js";
+import type { Principal } from "../principal.js";
 import {
   createSessionVerifier,
   type SessionVerifier,
 } from "./session-verifier.js";
+
+export type Actor = Principal;
 
 export type AppBindings = {
   Bindings: Env;
@@ -17,20 +20,26 @@ export type AppBindings = {
 
 export type AppContext = Context<AppBindings>;
 
-export async function resolveActor(
+export async function resolvePrincipal(
   c: AppContext,
   verifier: SessionVerifier = createSessionVerifier(c.env),
-): Promise<Actor | null> {
+): Promise<Principal | null> {
   const result = await verifier.verify(c.req.raw);
   return result.kind === "authenticated" ? result.principal : null;
 }
 
-export async function withActor<T>(
+export const resolveActor = resolvePrincipal;
+
+export async function withPrincipal<T>(
   c: AppContext,
-  action: (db: Database, service: AppsService, actor: Actor) => Promise<T>,
+  action: (
+    db: Database,
+    service: AppsService,
+    principal: Principal,
+  ) => Promise<T>,
 ): Promise<T> {
-  const actor = await resolveActor(c);
-  if (!actor?.userId) throw new VibeEasyError("auth.required");
+  const principal = await resolvePrincipal(c);
+  if (!principal?.userId) throw new VibeEasyError("auth.required");
 
   const db = createDb(c.env);
   try {
@@ -38,10 +47,15 @@ export async function withActor<T>(
       ensureRepository: (appId: string, name: string) =>
         createGitHubClient(c.env).ensureRepository(appId, name),
     };
-    c.set("telemetry", c.get("telemetry").child({ actor_id: actor.userId }));
+    c.set(
+      "telemetry",
+      c.get("telemetry").child({ actor_id: String(principal.userId) }),
+    );
 
-    return await action(db, new AppsService(db, github), actor);
+    return await action(db, new AppsService(db, github), principal);
   } finally {
     await db.$client.end();
   }
 }
+
+export const withActor = withPrincipal;

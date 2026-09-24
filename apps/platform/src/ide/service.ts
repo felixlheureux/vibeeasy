@@ -1,43 +1,51 @@
 import { type Database, schema } from "@vibeeasy/db";
 import {
   DEFAULT_READ_LINES,
+  formatWorkspaceId,
   MAX_FILE_BYTES,
-  parseId,
+  type WorkspaceLogsResult,
+  type WorkspaceProcessInfo,
   type WorkspaceTextSlice,
 } from "@vibeeasy/protocol";
 import { eq } from "drizzle-orm";
-import type { Actor, AppsService } from "../apps/service.js";
-import type { Env } from "../env.js";
+import type { AppsService, AuthorizedApp } from "../apps/service.js";
 import { VibeEasyError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
-import { withAppLease } from "./coordinator-client.js";
-import { createWorkspaceToken } from "./preview-token.js";
+import type { Principal } from "../principal.js";
 import type {
   WorkspaceRuntime,
   WorkspaceSource,
   WorkspaceState,
 } from "./runtime.js";
 
+export interface WorkspaceCoordinator {
+  withAppLease<T>(appId: string, action: () => Promise<T>): Promise<T>;
+}
+
+export interface PreviewUrlIssuer {
+  issuePreviewUrl(appId: string): Promise<string>;
+}
+
 /** Authoritative application service for development workspace operations. */
 export class HeadlessIdeService {
   constructor(
     private readonly db: Database,
     private readonly apps: AppsService,
-    private readonly env: Env,
     private readonly runtime: WorkspaceRuntime,
+    private readonly coordinator: WorkspaceCoordinator,
+    private readonly previewIssuer: PreviewUrlIssuer,
     private readonly telemetry?: Telemetry,
   ) {}
 
-  private async authorizedApp(actor: Actor, appPublicId: string) {
-    const app = await this.apps.get(actor, appPublicId);
-    return {
-      appId: parseId("app", appPublicId),
-      workspaceId: app.workspace_id,
-    };
+  private async authorizedApp(
+    principal: Principal,
+    appPublicId: string,
+  ): Promise<AuthorizedApp> {
+    return this.apps.getAuthorizedApp(principal, appPublicId);
   }
 
-  private async authorizedWorkspace(actor: Actor, appPublicId: string) {
-    const { appId, workspaceId } = await this.authorizedApp(actor, appPublicId);
+  private async authorizedWorkspace(principal: Principal, appPublicId: string) {
+    const app = await this.authorizedApp(principal, appPublicId);
     const [repository] = await this.db
       .select({
         fullName: schema.repositories.fullName,
@@ -45,7 +53,7 @@ export class HeadlessIdeService {
         providerRepositoryNumber: schema.repositories.providerRepositoryNumber,
       })
       .from(schema.repositories)
-      .where(eq(schema.repositories.appId, appId))
+      .where(eq(schema.repositories.appId, app.id))
       .limit(1);
     if (
       !repository?.providerRepositoryNumber ||
@@ -58,28 +66,38 @@ export class HeadlessIdeService {
       branch: repository.branch,
       repository_id: repository.providerRepositoryNumber,
     };
-    return { appId, workspaceId, source };
+    return {
+      appId: app.id,
+      appPublicId: app.publicId,
+      workspaceId: app.workspaceId,
+      source,
+    };
   }
 
   private serialized<T>(appId: string, action: () => Promise<T>): Promise<T> {
-    return withAppLease(this.env.APP_COORDINATOR, appId, action);
+    return this.coordinator.withAppLease(appId, action);
   }
 
   /** Observe without acquiring a lease or hydrating compute. */
-  async state(actor: Actor, appPublicId: string) {
-    const { appId, workspaceId } = await this.authorizedApp(actor, appPublicId);
-    const state = await this.runtime.inspect(appId);
-    return { workspace: { workspace_id: workspaceId, status: state.status } };
+  async state(principal: Principal, appPublicId: string) {
+    const app = await this.authorizedApp(principal, appPublicId);
+    const state = await this.runtime.inspect(app.id);
+    return {
+      workspace: {
+        workspace_id: formatWorkspaceId(app.workspaceId),
+        status: state.status,
+      },
+    };
   }
 
-  async ensure(actor: Actor, appPublicId: string) {
+  async ensure(principal: Principal, appPublicId: string) {
     const { appId, workspaceId, source } = await this.authorizedWorkspace(
-      actor,
+      principal,
       appPublicId,
     );
     const telemetry = this.telemetry?.child({
       app_id: appPublicId,
-      workspace_id: workspaceId,
+      workspace_id: formatWorkspaceId(workspaceId),
     });
     const action = () =>
       this.serialized(appId, () => this.runtime.ensure(appId, source));
@@ -115,23 +133,23 @@ export class HeadlessIdeService {
     telemetry?.info("workspace.ready", {
       duration_ms: state.timings_ms?.ensure_total_ms,
     });
-    if (!this.env.SANDBOX_ACCESS_SECRET)
-      throw new Error("SANDBOX_ACCESS_SECRET is not configured");
-    if (!this.env.SANDBOX_HOSTNAME)
-      throw new Error("SANDBOX_HOSTNAME is not configured");
-    const token = await createWorkspaceToken(
-      appId,
-      this.env.SANDBOX_ACCESS_SECRET,
-    );
+    const previewUrl = await this.previewIssuer.issuePreviewUrl(appId);
     return {
-      workspace: { workspace_id: workspaceId, status: state.status },
-      preview_url: `https://${this.env.SANDBOX_HOSTNAME}/s/${token}/`,
+      workspace: {
+        workspace_id: formatWorkspaceId(workspaceId),
+        status: state.status,
+      },
+      preview_url: previewUrl,
     };
   }
 
-  async checkpoint(actor: Actor, appPublicId: string, message?: string) {
+  async checkpoint(
+    principal: Principal,
+    appPublicId: string,
+    message?: string,
+  ) {
     const { appId, workspaceId, source } = await this.authorizedWorkspace(
-      actor,
+      principal,
       appPublicId,
     );
     const action = () =>
@@ -140,7 +158,7 @@ export class HeadlessIdeService {
       );
     const telemetry = this.telemetry?.child({
       app_id: appPublicId,
-      workspace_id: workspaceId,
+      workspace_id: formatWorkspaceId(workspaceId),
     });
     try {
       const result = telemetry
@@ -158,16 +176,23 @@ export class HeadlessIdeService {
   }
 
   /** A timed-out command has an unknown outcome and requires inspection before retry. */
-  async exec(actor: Actor, appPublicId: string, argv: [string, ...string[]]) {
+  async exec(
+    principal: Principal,
+    appPublicId: string,
+    argv: [string, ...string[]],
+  ) {
     const { appId, workspaceId, source } = await this.authorizedWorkspace(
-      actor,
+      principal,
       appPublicId,
     );
     return this.serialized(appId, async () => {
       const started = Date.now();
       const result = await this.runtime.exec(appId, source, argv);
       this.telemetry
-        ?.child({ app_id: appPublicId, workspace_id: workspaceId })
+        ?.child({
+          app_id: appPublicId,
+          workspace_id: formatWorkspaceId(workspaceId),
+        })
         .info("workspace.exec", {
           executable: argv[0],
           duration_ms: Date.now() - started,
@@ -187,9 +212,9 @@ export class HeadlessIdeService {
     });
   }
 
-  async readFile(actor: Actor, appPublicId: string, path: string) {
+  async readFile(principal: Principal, appPublicId: string, path: string) {
     const { appId, source } = await this.authorizedWorkspace(
-      actor,
+      principal,
       appPublicId,
     );
     return this.serialized(appId, () =>
@@ -198,18 +223,27 @@ export class HeadlessIdeService {
   }
 
   async readText(
-    actor: Actor,
+    principal: Principal,
     appPublicId: string,
     path: string,
     options?: { start_line?: number; end_line?: number; limit?: number },
   ): Promise<WorkspaceTextSlice> {
-    const startLine = options?.start_line ?? 1;
-    if (startLine < 1) throw new VibeEasyError("request.validation_failed");
-    if (options?.end_line !== undefined && options.end_line < startLine) {
-      throw new VibeEasyError("request.validation_failed");
+    if (options?.start_line !== undefined && options.start_line < 1) {
+      throw new VibeEasyError("request.validation_failed", {
+        details: { fields: ["start_line"] },
+      });
+    }
+    if (
+      options?.start_line !== undefined &&
+      options?.end_line !== undefined &&
+      options.end_line < options.start_line
+    ) {
+      throw new VibeEasyError("request.validation_failed", {
+        details: { fields: ["end_line"] },
+      });
     }
 
-    const bytes = await this.readFile(actor, appPublicId, path);
+    const bytes = await this.readFile(principal, appPublicId, path);
     if (bytes.byteLength > MAX_FILE_BYTES) {
       throw new VibeEasyError("request.validation_failed");
     }
@@ -217,17 +251,14 @@ export class HeadlessIdeService {
     let decoded: string;
     try {
       decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    } catch {
-      throw new VibeEasyError("request.validation_failed");
+    } catch (cause) {
+      throw new VibeEasyError("request.validation_failed", { cause });
     }
 
-    const lines = decoded.length === 0 ? [] : decoded.split("\n");
-    const totalLines = lines.length;
-
-    if (totalLines === 0) {
+    if (bytes.byteLength === 0 || decoded === "") {
       return {
         path,
-        start_line: startLine,
+        start_line: 1,
         end_line: 0,
         total_lines: 0,
         truncated: false,
@@ -235,11 +266,9 @@ export class HeadlessIdeService {
       };
     }
 
-    const limit = options?.limit ?? DEFAULT_READ_LINES;
-    const maxAllowedEnd = startLine + limit - 1;
-    const requestedEnd = options?.end_line ?? maxAllowedEnd;
-    const targetEnd = Math.min(requestedEnd, maxAllowedEnd);
-    const endLine = Math.min(totalLines, targetEnd);
+    const lines = decoded.split("\n");
+    const totalLines = lines.length;
+    const startLine = options?.start_line ?? 1;
 
     if (startLine > totalLines) {
       return {
@@ -252,6 +281,14 @@ export class HeadlessIdeService {
       };
     }
 
+    const defaultEnd = Math.min(totalLines, startLine + DEFAULT_READ_LINES - 1);
+    const requestedEnd = options?.end_line ?? defaultEnd;
+    const maxAllowedEnd = options?.limit
+      ? startLine + options.limit - 1
+      : startLine + DEFAULT_READ_LINES - 1;
+    const effectiveEnd = Math.min(requestedEnd, maxAllowedEnd, totalLines);
+
+    const endLine = Math.max(startLine, effectiveEnd);
     const sliceLines = lines.slice(startLine - 1, endLine);
     const truncated = endLine < totalLines;
 
@@ -266,13 +303,13 @@ export class HeadlessIdeService {
   }
 
   async writeFile(
-    actor: Actor,
+    principal: Principal,
     appPublicId: string,
     path: string,
     bytes: Uint8Array,
   ) {
     const { appId, source } = await this.authorizedWorkspace(
-      actor,
+      principal,
       appPublicId,
     );
     await this.serialized(appId, () =>
@@ -280,9 +317,9 @@ export class HeadlessIdeService {
     );
   }
 
-  async listFiles(actor: Actor, appPublicId: string, path?: string) {
+  async listFiles(principal: Principal, appPublicId: string, path?: string) {
     const { appId, source } = await this.authorizedWorkspace(
-      actor,
+      principal,
       appPublicId,
     );
     return this.serialized(appId, () =>
@@ -290,13 +327,30 @@ export class HeadlessIdeService {
     );
   }
 
-  async logs(actor: Actor, appPublicId: string) {
-    const { appId } = await this.authorizedApp(actor, appPublicId);
-    return this.runtime.logs(appId);
+  async logs(
+    principal: Principal,
+    appPublicId: string,
+  ): Promise<WorkspaceLogsResult> {
+    const app = await this.authorizedApp(principal, appPublicId);
+    const raw = await this.runtime.logs(app.id);
+    return {
+      stdout: raw.stdout,
+      stderr: raw.stderr,
+      truncated: raw.truncated,
+      status: raw.status,
+    };
   }
 
-  async processes(actor: Actor, appPublicId: string) {
-    const { appId } = await this.authorizedApp(actor, appPublicId);
-    return this.runtime.processes(appId);
+  async processes(
+    principal: Principal,
+    appPublicId: string,
+  ): Promise<WorkspaceProcessInfo[]> {
+    const app = await this.authorizedApp(principal, appPublicId);
+    const raw = await this.runtime.processes(app.id);
+    return raw.map((p) => ({
+      state: p.state,
+      command: Array.isArray(p.command) ? p.command : [p.command],
+      cwd: p.cwd ?? "/workspace/app",
+    }));
   }
 }

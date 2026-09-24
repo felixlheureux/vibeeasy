@@ -55,6 +55,10 @@ describe("Public contract manifest and schemas", () => {
         "PRODUCTION_WRITE",
         "LIFECYCLE_DESTRUCTIVE",
       ]).toContain(tool.consequence);
+      expect(["safe", "durable_intent", "inspect_first", "never"]).toContain(
+        tool.retry,
+      );
+      expect(typeof tool.bounded).toBe("boolean");
       expect(typeof tool.annotations.readOnlyHint).toBe("boolean");
       expect(typeof tool.annotations.destructiveHint).toBe("boolean");
       expect(typeof tool.annotations.idempotentHint).toBe("boolean");

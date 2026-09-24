@@ -8,7 +8,9 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createAppsHttp } from "../apps/http.js";
 import { normalizeError, restError, VibeEasyError } from "../errors.js";
+import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
 import { createIdeHttp } from "../ide/http.js";
+import { createPreviewUrlIssuer } from "../ide/preview-token.js";
 import { HeadlessIdeService } from "../ide/service.js";
 import { handleMcp } from "../mcp/server.js";
 import { requestTelemetry } from "../observability.js";
@@ -110,8 +112,12 @@ export function createApiApp() {
           new HeadlessIdeService(
             db,
             apps,
-            c.env,
             new CloudflareWorkspaceRuntime(c.env),
+            createWorkspaceCoordinator(c.env.APP_COORDINATOR),
+            createPreviewUrlIssuer({
+              sandboxAccessSecret: c.env.SANDBOX_ACCESS_SECRET ?? "",
+              sandboxHostname: c.env.SANDBOX_HOSTNAME ?? "",
+            }),
             c.get("telemetry"),
           ),
           actor,

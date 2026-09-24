@@ -114,8 +114,9 @@ Completed:
 - [`43-centralized-secrets-and-configuration.md`](43-centralized-secrets-and-configuration.md)
 - [`47-cloud-e2e-runtime-hardening.md`](47-cloud-e2e-runtime-hardening.md)
 - [`48-distributed-runtime-correctness-and-cloud-safety.md`](48-distributed-runtime-correctness-and-cloud-safety.md)
-- [`41-testing-architecture-and-conventions.md`](41-testing-architecture-and-conventions.md)
+- [x] [`41-testing-architecture-and-conventions.md`](41-testing-architecture-and-conventions.md)
 - [`38-agent-interface-foundation.md`](38-agent-interface-foundation.md)
+- [`40-architecture-enforcement-and-boundary-hardening.md`](40-architecture-enforcement-and-boundary-hardening.md)
 
 ## P0 — Lock the agent/code architecture foundation early
 
@@ -123,12 +124,11 @@ Before the beta machine surface becomes much larger, harden the existing interfa
 
 Complete next:
 
-1. [`40-architecture-enforcement-and-boundary-hardening.md`](40-architecture-enforcement-and-boundary-hardening.md) — structurally separate public resources from internal authorized state, move Principal to a neutral boundary, replace broad provider `Env` access with narrow capabilities where justified, make services the provider-leak firewall, add useful typed IDs, consequence/retry-aware tool definitions, typed safe error data, architecture import tests, bounded-result contracts, and a checked normalized public contract manifest.
-2. [`49-protocol-error-schema-hardening.md`](49-protocol-error-schema-hardening.md) — build on Task 40's landed safe-error shape with canonical Zod public-error schemas, stable machine-readable recovery actions, REST/MCP contract enforcement, and removal of raw Auth readiness dependency errors.
-3. [`50-typed-telemetry-event-contracts.md`](50-typed-telemetry-event-contracts.md) — replace free-form telemetry event/field combinations with a small typed event catalog, event-specific schemas, safe runtime sanitization, and non-throwing production emission.
-4. [`51-safe-diagnostic-error-serialization.md`](51-safe-diagnostic-error-serialization.md) — add bounded/redacted diagnostic context and exception serialization so reportable failures carry useful type/message/stack/cause metadata internally while remaining capture-once and safe by default.
-5. [`52-agent-human-diagnostic-cli.md`](52-agent-human-diagnostic-cli.md) — add a bounded `pnpm diagnose <error_id|operation_id>` workflow with deterministic local query tests and explicit Cloudflare Workers Logs integration for fast correlated debugging by agents and humans.
-6. [`39-agent-source-editing-and-ax-evals.md`](39-agent-source-editing-and-ax-evals.md) — use the researched OpenAI/Claude/Gemini comparison to benchmark the leading structured exact-replacement editing contract, add the chosen model-neutral `workspace.edit` primitive, and build the initial Agent Experience evaluation harness/corpus for tool choice, retries, editing, context efficiency, and duplicate-resource avoidance.
+1. [`49-protocol-error-schema-hardening.md`](49-protocol-error-schema-hardening.md) — build on Task 40's landed safe-error shape with canonical Zod public-error schemas, stable machine-readable recovery actions, REST/MCP contract enforcement, and removal of raw Auth readiness dependency errors.
+2. [`50-typed-telemetry-event-contracts.md`](50-typed-telemetry-event-contracts.md) — replace free-form telemetry event/field combinations with a small typed event catalog, event-specific schemas, safe runtime sanitization, and non-throwing production emission.
+3. [`51-safe-diagnostic-error-serialization.md`](51-safe-diagnostic-error-serialization.md) — add bounded/redacted diagnostic context and exception serialization so reportable failures carry useful type/message/stack/cause metadata internally while remaining capture-once and safe by default.
+4. [`52-agent-human-diagnostic-cli.md`](52-agent-human-diagnostic-cli.md) — add a bounded `pnpm diagnose <error_id|operation_id>` workflow with deterministic local query tests and explicit Cloudflare Workers Logs integration for fast correlated debugging by agents and humans.
+5. [`39-agent-source-editing-and-ax-evals.md`](39-agent-source-editing-and-ax-evals.md) — use the researched OpenAI/Claude/Gemini comparison to benchmark the leading structured exact-replacement editing contract, add the chosen model-neutral `workspace.edit` primitive, and build the initial Agent Experience evaluation harness/corpus for tool choice, retries, editing, context efficiency, and duplicate-resource avoidance.
 
 These tasks are an **early foundation pass**, not the final audit. They must preserve the existing modular monolith/domain/provider architecture and explicitly avoid framework-heavy cleanup. Tasks 49–52 are follow-on hardening work: they must consume Task 40's final landed error/boundary contracts rather than rewriting the in-flight architecture task.
 

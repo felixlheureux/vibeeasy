@@ -12,6 +12,8 @@ vi.mock("@cloudflare/sandbox", () => ({
 import { AppsService } from "../../src/apps/service.js";
 import type { Env } from "../../src/env.js";
 import type { VibeEasyError } from "../../src/errors.js";
+import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
+import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
 import { HeadlessIdeService } from "../../src/ide/service.js";
 import { requestTelemetry, type Telemetry } from "../../src/observability.js";
 import {
@@ -190,8 +192,12 @@ async function createTestServices(options?: {
   const service = new HeadlessIdeService(
     db,
     apps,
-    env,
     new CloudflareWorkspaceRuntime(env, sandboxForApp, workspace),
+    createWorkspaceCoordinator(env.APP_COORDINATOR),
+    createPreviewUrlIssuer({
+      sandboxAccessSecret: env.SANDBOX_ACCESS_SECRET,
+      sandboxHostname: env.SANDBOX_HOSTNAME,
+    }),
     options?.telemetry,
   );
 

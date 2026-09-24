@@ -1,7 +1,9 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { registerAppsMcpTools } from "../apps/mcp.js";
 import { registerIdeMcpTools } from "../ide/mcp.js";
+import { deriveToolAnnotations, registerVibeEasyTool } from "./registry.js";
 import { createMcpToolRunner, type McpToolRunner } from "./runner.js";
 
 interface RegisteredTool {
@@ -363,7 +365,6 @@ describe("MCP domain adapters", () => {
     const run = passthroughRunner([]);
     const ide = {
       logs: vi.fn().mockResolvedValue({
-        process_id: "secret-runtime-id",
         stdout: "log",
         stderr: "",
         truncated: false,
@@ -371,8 +372,6 @@ describe("MCP domain adapters", () => {
       }),
       processes: vi.fn().mockResolvedValue([
         {
-          id: "secret-runtime-id",
-          pid: 999,
           state: "running",
           command: ["pnpm", "dev"],
           cwd: "/workspace/app",
@@ -502,5 +501,100 @@ describe("MCP tool runner", () => {
     expect(result).toMatchObject({ isError: true });
     expect(JSON.stringify(result)).not.toContain("provider secret payload");
     expect(JSON.stringify(result)).toContain("err_test");
+  });
+});
+
+describe("registerVibeEasyTool and registry metadata", () => {
+  it("fails fast if required metadata is missing", () => {
+    const { server } = fakeServer();
+    const runner = vi.fn() as never;
+
+    expect(() =>
+      registerVibeEasyTool(
+        server,
+        runner,
+        {
+          name: "",
+          scope: "apps:read",
+          description: "test",
+          inputSchema: z.object({}),
+          outputSchema: z.object({}),
+          consequence: "READ",
+          retry: "safe",
+        },
+        async () => ({}),
+      ),
+    ).toThrow(/missing name, scope, or description/);
+
+    expect(() =>
+      registerVibeEasyTool(
+        server,
+        runner,
+        {
+          name: "test.tool",
+          scope: "apps:read",
+          description: "test",
+          inputSchema: z.object({}),
+          outputSchema: z.object({}),
+          consequence: undefined as never,
+          retry: "safe",
+        },
+        async () => ({}),
+      ),
+    ).toThrow(/missing consequence metadata/);
+
+    expect(() =>
+      registerVibeEasyTool(
+        server,
+        runner,
+        {
+          name: "test.tool",
+          scope: "apps:read",
+          description: "test",
+          inputSchema: z.object({}),
+          outputSchema: z.object({}),
+          consequence: "READ",
+          retry: undefined as never,
+        },
+        async () => ({}),
+      ),
+    ).toThrow(/missing retry guidance metadata/);
+  });
+
+  it("truthfully derives annotations according to consequence and retry class", () => {
+    const read = deriveToolAnnotations("READ", "safe");
+    expect(read).toEqual({
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+
+    const devWrite = deriveToolAnnotations("DEVELOPMENT_WRITE", "safe");
+    expect(devWrite).toEqual({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    });
+
+    const durableWrite = deriveToolAnnotations(
+      "DURABLE_DEVELOPMENT_WRITE",
+      "durable_intent",
+    );
+    expect(durableWrite).toEqual({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    });
+
+    const destructive = deriveToolAnnotations("LIFECYCLE_DESTRUCTIVE", "safe");
+    expect(destructive).toEqual({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
   });
 });

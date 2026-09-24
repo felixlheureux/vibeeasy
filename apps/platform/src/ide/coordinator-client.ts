@@ -26,3 +26,16 @@ export async function withAppLease<T>(
     await stub.release(lease.token).catch(() => {});
   }
 }
+
+export function createWorkspaceCoordinator(
+  coordinatorNamespace?: Env["APP_COORDINATOR"],
+) {
+  return {
+    withAppLease: <T>(appId: string, action: () => Promise<T>): Promise<T> => {
+      if (!coordinatorNamespace) {
+        return action();
+      }
+      return withAppLease(coordinatorNamespace, appId, action);
+    },
+  };
+}

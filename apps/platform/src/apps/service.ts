@@ -1,32 +1,43 @@
 import { type Database, schema } from "@vibeeasy/db";
-import { encodeId, newUuidV7, parseId } from "@vibeeasy/protocol";
+import {
+  type AppId,
+  type AppInternalId,
+  type AppResource,
+  formatAppId,
+  formatWorkspaceId,
+  newUuidV7,
+  parseAppId as protocolParseAppId,
+  parseWorkspaceId as protocolParseWorkspaceId,
+  type WorkspaceId,
+  type WorkspaceInternalId,
+} from "@vibeeasy/protocol";
 import { and, eq } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
 import type { ManagedRepository } from "../github/client.js";
+import type { Principal } from "../principal.js";
+
+export type Actor = Principal;
 
 export interface RepositoryProvisioner {
   ensureRepository(appId: string, appName: string): Promise<ManagedRepository>;
 }
 
-export interface Actor {
-  userId: string;
+/** Authoritative internal authorized app context; never exposed directly as a public wire DTO. */
+export interface AuthorizedApp {
+  readonly id: AppInternalId;
+  readonly publicId: AppId;
+  readonly workspaceId: WorkspaceInternalId;
+  readonly name: string;
+  readonly slug: string;
 }
 
-export interface AppResource {
-  id: string;
-  object: "app";
-  workspace_id: string;
-  name: string;
-  slug: string;
-  created_at: string;
-  updated_at: string;
-}
+export type { AppResource };
 
 function publicApp(row: typeof schema.apps.$inferSelect): AppResource {
   return {
-    id: `app_${encodeId(row.id)}`,
+    id: formatAppId(row.id),
     object: "app",
-    workspace_id: `wsp_${encodeId(row.workspaceId)}`,
+    workspace_id: formatWorkspaceId(row.workspaceId),
     name: row.name,
     slug: row.slug,
     created_at: row.createdAt.toISOString(),
@@ -34,17 +45,17 @@ function publicApp(row: typeof schema.apps.$inferSelect): AppResource {
   };
 }
 
-function parseWorkspaceId(value: string): string {
+function parseWorkspaceId(value: string): WorkspaceInternalId {
   try {
-    return parseId("workspace", value);
+    return protocolParseWorkspaceId(value);
   } catch {
     throw new VibeEasyError("request.invalid_id");
   }
 }
 
-function parseAppId(value: string): string {
+function parseAppId(value: string): AppInternalId {
   try {
-    return parseId("app", value);
+    return protocolParseAppId(value);
   } catch {
     throw new VibeEasyError("request.invalid_id");
   }
@@ -224,7 +235,28 @@ export class AppsService {
     return publicApp(app);
   }
 
-  async get(actor: Actor, publicId: string): Promise<AppResource> {
+  async getAuthorizedApp(
+    actor: Actor,
+    publicId: string | AppId,
+  ): Promise<AuthorizedApp> {
+    const appId = parseAppId(publicId);
+    const [app] = await this.db
+      .select()
+      .from(schema.apps)
+      .where(eq(schema.apps.id, appId))
+      .limit(1);
+    if (!app) throw new VibeEasyError("app.not_found");
+    await this.requireMember(app.workspaceId, actor);
+    return {
+      id: app.id as AppInternalId,
+      publicId: formatAppId(app.id),
+      workspaceId: app.workspaceId as WorkspaceInternalId,
+      name: app.name,
+      slug: app.slug,
+    };
+  }
+
+  async get(actor: Actor, publicId: string | AppId): Promise<AppResource> {
     const appId = parseAppId(publicId);
     const [app] = await this.db
       .select()

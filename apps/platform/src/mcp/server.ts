@@ -7,9 +7,12 @@ import { AppsService } from "../apps/service.js";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import { createGitHubClient } from "../github/client.js";
+import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
 import { registerIdeMcpTools } from "../ide/mcp.js";
+import { createPreviewUrlIssuer } from "../ide/preview-token.js";
 import { HeadlessIdeService } from "../ide/service.js";
 import type { Telemetry } from "../observability.js";
+import type { Principal } from "../principal.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 import { createMcpToolRunner } from "./runner.js";
 
@@ -39,11 +42,13 @@ export async function handleMcp(
     async (authorizedRequest, claims) => {
       if (!claims.sub) throw new VibeEasyError("auth.required");
 
-      const actor = { userId: claims.sub };
+      const actor: Principal = { userId: claims.sub };
       const scopes = new Set(
         typeof claims.scope === "string" ? claims.scope.split(" ") : [],
       );
-      const actorTelemetry = telemetry.child({ actor_id: actor.userId });
+      const actorTelemetry = telemetry.child({
+        actor_id: String(actor.userId),
+      });
       const db = createDb(env);
       try {
         const github = {
@@ -54,8 +59,12 @@ export async function handleMcp(
         const ide = new HeadlessIdeService(
           db,
           apps,
-          env,
           new CloudflareWorkspaceRuntime(env),
+          createWorkspaceCoordinator(env.APP_COORDINATOR),
+          createPreviewUrlIssuer({
+            sandboxAccessSecret: env.SANDBOX_ACCESS_SECRET ?? "",
+            sandboxHostname: env.SANDBOX_HOSTNAME ?? "",
+          }),
           actorTelemetry,
         );
         const run = createMcpToolRunner(scopes, actorTelemetry);

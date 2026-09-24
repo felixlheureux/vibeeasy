@@ -1,5 +1,21 @@
 const alphabet = "0123456789abcdefghjkmnpqrstvwxyz";
 
+declare const brandSymbol: unique symbol;
+export type Brand<T, B> = T & { readonly [brandSymbol]: B };
+
+// Public branded IDs
+export type AppId = Brand<string, "AppId">;
+export type WorkspaceId = Brand<string, "WorkspaceId">;
+export type DeploymentId = Brand<string, "DeploymentId">;
+export type UserId = Brand<string, "UserId">;
+export type RequestId = Brand<string, "RequestId">;
+
+// Internal branded UUIDs
+export type AppInternalId = Brand<string, "AppInternalId">;
+export type WorkspaceInternalId = Brand<string, "WorkspaceInternalId">;
+export type DeploymentInternalId = Brand<string, "DeploymentInternalId">;
+export type UserInternalId = Brand<string, "UserInternalId">;
+
 export const prefix = {
   user: "usr_",
   workspace: "wsp_",
@@ -68,4 +84,51 @@ export function parseId(type: ResourceType, value: string): string {
   if (`${prefix[type]}${encodeId(uuid)}` !== value)
     throw new Error("Resource ID must use canonical encoding");
   return uuid;
+}
+
+export function parseAppId(value: string): AppInternalId {
+  return parseId("app", value) as AppInternalId;
+}
+
+export function parseWorkspaceId(value: string): WorkspaceInternalId {
+  return parseId("workspace", value) as WorkspaceInternalId;
+}
+
+export function parseDeploymentId(value: string): DeploymentInternalId {
+  return parseId("deployment", value) as DeploymentInternalId;
+}
+
+export function parseUserId(value: string): UserInternalId {
+  return parseId("user", value) as UserInternalId;
+}
+
+export function formatAppId(uuid: string): AppId {
+  return `app_${encodeId(uuid)}` as AppId;
+}
+
+export function formatWorkspaceId(uuid: string): WorkspaceId {
+  return `wsp_${encodeId(uuid)}` as WorkspaceId;
+}
+
+export function formatDeploymentId(uuid: string): DeploymentId {
+  return `dep_${encodeId(uuid)}` as DeploymentId;
+}
+
+export function formatUserId(uuid: string): UserId {
+  return `usr_${encodeId(uuid)}` as UserId;
+}
+
+export function asAppId(value: string): AppId {
+  parseId("app", value);
+  return value as AppId;
+}
+
+export function asWorkspaceId(value: string): WorkspaceId {
+  parseId("workspace", value);
+  return value as WorkspaceId;
+}
+
+export function asDeploymentId(value: string): DeploymentId {
+  parseId("deployment", value);
+  return value as DeploymentId;
 }
