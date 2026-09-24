@@ -8,33 +8,41 @@
 
 ## Goal
 
-Give development preview the canonical `DB` binding through local D1 simulation with **zero real D1 provisioning**, and make checkpointed development DB state recoverable together with the exact durable source revision after physical Sandbox recreation.
+Give development preview the canonical `DB` binding through supported local D1 simulation with **zero real D1 provisioning**, and make checkpointed development DB state recoverable together with the exact durable source revision after physical Sandbox recreation.
 
 ## Locked product invariants
 
 ```text
 - generated application code uses the same logical `env.DB` contract in development and production;
 - ordinary development/preview/checkpoint provisions zero real Cloudflare D1 databases;
-- local D1 uses supported Cloudflare/Wrangler development mechanisms, not private Miniflare file-layout assumptions;
+- local D1 uses current supported Cloudflare/Wrangler local binding/persistence/migration/export/import mechanisms (`--local`/supported persist root as verified), never private Miniflare/.wrangler file-layout copying;
+- committed migrations converge before a workspace is reported ready;
 - checkpoint is the explicit durability boundary for supported source + development DB state;
-- durable DB snapshot is logical/export-based rather than copied private SQLite state;
+- durable DB snapshot is a logical SQL export, not a copied SQLite/Miniflare file;
+- a coherent DB snapshot requires the local DB to be quiesced/stably snapshotted; an actively mutating app DB cannot be called "the DB at checkpoint" without a real consistency boundary;
+- snapshot bytes stream through bounded platform-owned transfer to private object storage where practical; do not buffer arbitrary SQL into Worker memory;
+- immutable snapshot object identity uses application-computed checksum/size/content identity; provider ETag semantics are not assumed to be canonical content hashes;
+- source + DB are not one distributed transaction; checkpoint uses an explicit staged/finalized protocol and truthful partial/unknown-outcome reconciliation;
+- preferred coherence ordering is conceptually: prepare exact local Git commit → quiesce/export/upload snapshot tied to that SHA → push/verify the exact SHA remotely → atomically finalize Postgres checkpoint pointer to that source+snapshot pair;
+- no older known-good checkpoint/snapshot pointer is replaced until the new exact source + snapshot durability is proven;
 - snapshot storage is private platform-owned infrastructure and never a customer-facing R2 capability;
 - snapshot data/credentials never enter logs/public errors/customer code;
-- restored snapshot must match the exact durable source revision;
+- restored snapshot must match the exact durable source revision and pass checksum/size integrity before import;
 - corrupt/missing expected snapshot fails safely rather than silently resetting user data;
 - uncheckpointed source/DB changes may disappear after physical compute destruction;
-- development snapshot rows are never implicitly copied into production.
+- development snapshot rows are never implicitly copied into production;
+- Task 106 retention protects the current/only-known-good snapshot and uses R2's real consistency model rather than sleeps.
 ```
 
 ## Executable child tasks
 
-1. [`84-local-d1-preview-runtime.md`](84-local-d1-preview-runtime.md) — supported local `DB` binding, isolated persistence, and ensure-time migration convergence.
-2. [`85-development-db-snapshot-storage.md`](85-development-db-snapshot-storage.md) — logical SQL snapshot format, private object storage, metadata, integrity, and Task-78 bounds.
-3. [`86-checkpoint-source-db-coherence.md`](86-checkpoint-source-db-coherence.md) — make source + matching DB snapshot one coherent checkpoint with partial/unknown-outcome recovery.
-4. [`87-development-db-restore-and-cloud-acceptance.md`](87-development-db-restore-and-cloud-acceptance.md) — fresh-Sandbox restore + real no-production-D1 acceptance + final MCP durability guidance update.
+1. [`84-local-d1-preview-runtime.md`](84-local-d1-preview-runtime.md) — supported local `DB` binding/persistence root and ensure-time migration convergence with zero remote D1.
+2. [`85-development-db-snapshot-storage.md`](85-development-db-snapshot-storage.md) — logical SQL export, bounded streamed private object storage, immutable checksum/metadata, and exact import/retrieval primitive.
+3. [`86-checkpoint-source-db-coherence.md`](86-checkpoint-source-db-coherence.md) — quiesce/stage/finalize source + matching DB snapshot against one exact Git SHA with partial/unknown-outcome recovery.
+4. [`87-development-db-restore-and-cloud-acceptance.md`](87-development-db-restore-and-cloud-acceptance.md) — fresh-Sandbox exact source+snapshot restore + dirty-state loss + real zero-production-D1 acceptance + final MCP durability guidance.
 
 ## Parent completion condition
 
-Task 36 is complete when Tasks 84–87 are complete and a real physical Sandbox recreation restores checkpointed source + local DB state while dirty changes disappear and no real app D1 exists before production deployment.
+Task 36 is complete when Tasks 84–87 are complete and real physical Sandbox recreation restores the **same finalized exact source SHA + matching logical DB snapshot**, dirty/uncheckpointed state disappears as documented, and provider assertions prove zero real app D1 exists before production deployment.
 
 Do not implement this parent directly.
