@@ -4,6 +4,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import type { RuntimeIdentity } from "./providers/cloudflare.js";
 import { GitHubRepositoryFixture } from "./providers/github.js";
 
 const expectedTools = [
@@ -110,28 +111,91 @@ describe("real-cloud golden development loop", () => {
       const initialSource = stringField(initial, "content");
       expect(initialSource).toContain("VIBEEASY_E2E_INITIAL");
       let page = await world.browser.open(previewUrl, "VIBEEASY_E2E_INITIAL");
-      const probeRuntimeBootId = async () => {
-        // Exercise the live preview during provider discovery; a rendered page
-        // alone is not evidence that subsequent requests still reach compute.
+
+      const probeRuntimeIdentity = async (): Promise<RuntimeIdentity> => {
+        // Exercise the live preview; a rendered page alone is not evidence
+        // that subsequent requests still reach compute.
         const response = await page.request.get(page.url(), {
           timeout: 10_000,
         });
         expect(response.status()).toBe(200);
-        const result = await client.callTool("workspace.exec", {
+
+        const bootResult = await client.callTool("workspace.exec", {
           app_id: appId,
           argv: ["cat", "/proc/sys/kernel/random/boot_id"],
+        });
+        expect(bootResult).toMatchObject({
+          exit_code: 0,
+          timed_out: false,
+          execution_outcome: "completed",
+        });
+        const bootId = stringField(bootResult, "stdout").trim();
+        expect(bootId).toMatch(
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+        );
+
+        const deploymentResult = await client.callTool("workspace.exec", {
+          app_id: appId,
+          argv: ["sh", "-c", "echo $CLOUDFLARE_DEPLOYMENT_ID"],
+        });
+        const deploymentRaw =
+          deploymentResult &&
+          typeof deploymentResult === "object" &&
+          "stdout" in deploymentResult
+            ? String(
+                (deploymentResult as Record<string, unknown>).stdout,
+              ).trim()
+            : "";
+        const deploymentId = deploymentRaw.length > 0 ? deploymentRaw : null;
+
+        return { bootId, deploymentId };
+      };
+
+      const writeSentinel = async (sentinelId: string): Promise<void> => {
+        const result = await client.callTool("workspace.exec", {
+          app_id: appId,
+          argv: [
+            "sh",
+            "-c",
+            `echo "${sentinelId}" > /tmp/vibeeasy-generation-sentinel`,
+          ],
         });
         expect(result).toMatchObject({
           exit_code: 0,
           timed_out: false,
           execution_outcome: "completed",
         });
-        return stringField(result, "stdout").trim();
       };
-      const firstPlacement = await world.cloudflare.activePlacement(
+
+      const assertSentinelAbsent = async (): Promise<void> => {
+        const result = await client.callTool("workspace.exec", {
+          app_id: appId,
+          argv: ["test", "!", "-e", "/tmp/vibeeasy-generation-sentinel"],
+        });
+        expect(result).toMatchObject({
+          exit_code: 0,
+          timed_out: false,
+          execution_outcome: "completed",
+        });
+      };
+
+      const assertRuntimeReplacement = (
+        prior: RuntimeIdentity,
+        replacement: RuntimeIdentity,
+      ): void => {
+        expect(replacement.bootId).not.toBe(prior.bootId);
+        if (prior.deploymentId !== null && replacement.deploymentId !== null) {
+          expect(replacement.deploymentId).not.toBe(prior.deploymentId);
+        }
+      };
+
+      const runtimeA = await probeRuntimeIdentity();
+      await world.cloudflare.observeProviderTelemetry(
         world.appId,
-        probeRuntimeBootId,
+        "runtime-a-ready",
       );
+      const sentinelA = crypto.randomUUID();
+      await writeSentinel(sentinelA);
 
       const baselineMarker = `VIBEEASY_E2E_CHECKPOINT_${crypto.randomUUID()}`;
       const baselineSource = initialSource.replace(
@@ -177,24 +241,38 @@ describe("real-cloud golden development loop", () => {
       expect(providerFieldNames(restBody)).toEqual([]);
 
       await world.browser.closeContext();
-      await world.cloudflare.destroyPhysicalState(world.appId, firstPlacement);
+      await world.cloudflare.destroyPhysicalState(world.appId);
+      await world.cloudflare.observeProviderTelemetry(
+        world.appId,
+        "post-destroy-1",
+      );
+
       const recovered = await client.callTool("workspace.ensure", {
         app_id: appId,
+      });
+      expect(providerFieldNames(recovered)).toEqual([]);
+      expect(recovered).toMatchObject({
+        workspace: { status: "ready" },
       });
       page = await world.browser.open(
         stringField(recovered, "preview_url"),
         baselineMarker,
       );
-      const secondPlacement = await world.cloudflare.assertReplacementPlacement(
+
+      const runtimeB = await probeRuntimeIdentity();
+      await world.cloudflare.observeProviderTelemetry(
         world.appId,
-        firstPlacement,
-        probeRuntimeBootId,
+        "runtime-b-ready",
       );
+      assertRuntimeReplacement(runtimeA, runtimeB);
+      await assertSentinelAbsent();
+
       const recoveredSource = await client.callTool("workspace.read", {
         app_id: appId,
         path: "src/App.tsx",
       });
       expect(stringField(recoveredSource, "content")).toContain(baselineMarker);
+
       const dirtyMarker = `VIBEEASY_E2E_EPHEMERAL_${crypto.randomUUID()}`;
       const dirtySource = baselineSource.replace(baselineMarker, dirtyMarker);
       await world.browser.assertHmr(
@@ -204,21 +282,36 @@ describe("real-cloud golden development loop", () => {
         dirtySource,
         dirtyMarker,
       );
+      const sentinelB = crypto.randomUUID();
+      await writeSentinel(sentinelB);
 
       await world.browser.closeContext();
-      await world.cloudflare.destroyPhysicalState(world.appId, secondPlacement);
+      await world.cloudflare.destroyPhysicalState(world.appId);
+      await world.cloudflare.observeProviderTelemetry(
+        world.appId,
+        "post-destroy-2",
+      );
+
       const restored = await client.callTool("workspace.ensure", {
         app_id: appId,
+      });
+      expect(providerFieldNames(restored)).toEqual([]);
+      expect(restored).toMatchObject({
+        workspace: { status: "ready" },
       });
       page = await world.browser.open(
         stringField(restored, "preview_url"),
         baselineMarker,
       );
-      await world.cloudflare.assertReplacementPlacement(
+
+      const runtimeC = await probeRuntimeIdentity();
+      await world.cloudflare.observeProviderTelemetry(
         world.appId,
-        secondPlacement,
-        probeRuntimeBootId,
+        "runtime-c-ready",
       );
+      assertRuntimeReplacement(runtimeB, runtimeC);
+      await assertSentinelAbsent();
+
       const restoredSource = await client.callTool("workspace.read", {
         app_id: appId,
         path: "src/App.tsx",

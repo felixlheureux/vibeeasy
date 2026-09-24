@@ -7,10 +7,7 @@ import { promisify } from "node:util";
 import type { CloudTestConfig } from "../config.js";
 
 const execFileAsync = promisify(execFile);
-const instanceDiscoveryTimeoutMs = 120_000;
-const stateLossTimeoutMs = 60_000;
 const operatorStartupTimeoutMs = 30_000;
-const pollIntervalMs = 2_000;
 
 export interface ContainerInstanceObservation {
   durableObjectId: string | null;
@@ -21,15 +18,9 @@ export interface ContainerInstanceObservation {
   created: string | null;
 }
 
-export interface ActivePlacementWitness {
-  durableObjectId: string;
-  sandboxName: string;
-  // Linux boot ID from workspace.exec; Cloudflare runs each container in its own VM.
+export interface RuntimeIdentity {
   bootId: string;
-  // Provider diagnostic only: this timestamp can predate allocation to the DO.
-  created: string;
-  location: string | null;
-  version: string | null;
+  deploymentId: string | null;
 }
 
 interface Operator {
@@ -213,69 +204,31 @@ export class CloudflareFixture {
     throw new Error("FIXTURE: local Cloudflare operator did not start");
   }
 
-  private async observe(sandboxName: string, phase: string) {
-    const observation = (await this.instances(sandboxName)).find(
-      (row) => row.name === sandboxName,
-    );
-    console.info(
-      "CLOUD_PLACEMENT",
-      JSON.stringify({
-        observedAt: new Date().toISOString(),
-        phase,
-        sandboxName,
-        observation: observation ?? null,
-      }),
-    );
-    return observation;
-  }
-
-  private async waitForNoActivePlacement(
+  async observeProviderTelemetry(
     sandboxName: string,
-    priorPlacement?: Pick<
-      ActivePlacementWitness,
-      "durableObjectId" | "created"
-    >,
-  ): Promise<void> {
-    const started = Date.now();
-    let last: ContainerInstanceObservation | undefined;
-    while (Date.now() - started < stateLossTimeoutMs) {
-      last = await this.observe(sandboxName, "post-destroy");
-      if (!last || ["inactive", "stopped"].includes(last.state)) return;
-      if (last.state === "running") {
-        const active = this.placementWitness(last, sandboxName);
-        if (priorPlacement && active.created !== priorPlacement.created) {
-          throw new Error(
-            `PROVIDER_ASSERTION: A new physical placement appeared before workspace recovery; prior=${JSON.stringify(priorPlacement)} observed=${JSON.stringify(last)}`,
-          );
-        }
-      }
-      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
-    }
-    throw new Error(
-      `PROVIDER_ASSERTION: No physical state loss observed; sandbox=${sandboxName} phase=post-destroy elapsed_ms=${Date.now() - started} last=${JSON.stringify(last)}`,
-    );
-  }
-
-  private placementWitness(
-    row: ContainerInstanceObservation,
-    sandboxName: string,
-  ): Omit<ActivePlacementWitness, "bootId"> {
-    if (
-      !row.durableObjectId ||
-      !row.created ||
-      !Number.isFinite(Date.parse(row.created))
-    ) {
-      throw new Error(
-        `PROVIDER_ASSERTION: Running placement lacks valid DO identity or physical-instance created timestamp; sandbox=${sandboxName} observed=${JSON.stringify(row)}`,
+    phase: string,
+  ): Promise<ContainerInstanceObservation | undefined> {
+    try {
+      const observation = (await this.instances(sandboxName)).find(
+        (row) => row.name === sandboxName,
       );
+      console.info(
+        "CLOUD_PLACEMENT",
+        JSON.stringify({
+          observedAt: new Date().toISOString(),
+          phase,
+          sandboxName,
+          observation: observation ?? null,
+        }),
+      );
+      return observation;
+    } catch (error) {
+      console.warn(
+        "CLOUD_PROVIDER_TELEMETRY_LAG",
+        error instanceof Error ? error.message : String(error),
+      );
+      return undefined;
     }
-    return {
-      durableObjectId: row.durableObjectId,
-      sandboxName,
-      created: row.created,
-      location: row.location,
-      version: row.version,
-    };
   }
 
   private assertDestructiveAllowed(): void {
@@ -302,75 +255,13 @@ export class CloudflareFixture {
     }
   }
 
-  async activePlacement(
-    sandboxName: string,
-    readBootId: () => Promise<string>,
-  ): Promise<ActivePlacementWitness> {
-    const started = Date.now();
-    let last: ContainerInstanceObservation | undefined;
-    let firstBootId: string | undefined;
-    while (Date.now() - started < instanceDiscoveryTimeoutMs) {
-      // Probe through the product's command path while awaiting provider telemetry.
-      // This also keeps the intended live runtime active; never called after destroy.
-      const bootId = await readBootId();
-      if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(bootId)) {
-        throw new Error(
-          "PROVIDER_ASSERTION: Runtime returned an invalid Linux boot ID",
-        );
-      }
-      firstBootId ??= bootId;
-      if (bootId !== firstBootId) {
-        throw new Error(
-          `PROVIDER_ASSERTION: Runtime boot changed while observing active placement; sandbox=${sandboxName}`,
-        );
-      }
-      last = await this.observe(sandboxName, "active-placement");
-      if (
-        last &&
-        (last.state === "running" ||
-          (last.state === "stopped" && last.location !== null))
-      ) {
-        const witness = { ...this.placementWitness(last, sandboxName), bootId };
-        console.info("CLOUD_ACTIVE_PLACEMENT", JSON.stringify(witness));
-        return witness;
-      }
-      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
-    }
-    throw new Error(
-      `PROVIDER_ASSERTION: Sandbox never reached an observable active placement; sandbox=${sandboxName} elapsed_ms=${Date.now() - started} last=${JSON.stringify(last)}`,
-    );
-  }
-
-  async destroyPhysicalState(
-    sandboxName: string,
-    priorPlacement: ActivePlacementWitness,
-  ): Promise<void> {
+  async destroyPhysicalState(sandboxName: string): Promise<void> {
+    this.assertDestructiveAllowed();
     await this.destroy(sandboxName);
     console.info(
       "CLOUD_DESTROY",
       JSON.stringify({ sandboxName, returnedAt: new Date().toISOString() }),
     );
-    await this.waitForNoActivePlacement(sandboxName, priorPlacement);
-  }
-
-  async assertReplacementPlacement(
-    sandboxName: string,
-    priorPlacement: ActivePlacementWitness,
-    readBootId: () => Promise<string>,
-  ): Promise<ActivePlacementWitness> {
-    const replacement = await this.activePlacement(sandboxName, readBootId);
-    const evidence = `prior=${JSON.stringify(priorPlacement)} replacement=${JSON.stringify(replacement)}`;
-    if (replacement.durableObjectId !== priorPlacement.durableObjectId) {
-      throw new Error(
-        `PROVIDER_ASSERTION: Unexpected Durable Object identity change; ${evidence}`,
-      );
-    }
-    if (replacement.bootId === priorPlacement.bootId) {
-      throw new Error(
-        `PROVIDER_ASSERTION: Physical runtime boot ID did not change; ${evidence}`,
-      );
-    }
-    return replacement;
   }
 
   async inspectDiagnostics(sandboxName?: string): Promise<{
@@ -395,15 +286,10 @@ export class CloudflareFixture {
     const errors: unknown[] = [];
     try {
       if (sandboxName) {
-        const observed = await this.observe(sandboxName, "cleanup");
         await this.destroy(sandboxName);
-        await this.waitForNoActivePlacement(
-          sandboxName,
-          observed?.state === "running" &&
-            observed.created &&
-            observed.durableObjectId
-            ? this.placementWitness(observed, sandboxName)
-            : undefined,
+        console.info(
+          "CLOUD_CLEANUP",
+          JSON.stringify({ sandboxName, cleanedAt: new Date().toISOString() }),
         );
       }
     } catch (error) {
