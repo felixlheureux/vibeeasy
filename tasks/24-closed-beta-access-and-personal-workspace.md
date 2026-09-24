@@ -16,11 +16,22 @@ admitted human
 → exactly one personal workspace
 → standards-based OAuth authorization
 → platform /mcp protected resource
-→ compatible client registration paths
+→ modern client registration/metadata discovery
 → ordinary product calls resolve personal ownership internally
 ```
 
 No permanent account-wide agent API key is introduced.
+
+## Modern MCP registration direction
+
+For the final MCP `2026-07-28` profile:
+
+```text
+CIMD = preferred modern client-registration/metadata path when VibeEasy can fetch metadata with the required SSRF/TLS safety
+DCR  = compatibility fallback for clients that still require it; never implicitly enabled and never an authorization bypass
+```
+
+The execution queue may implement/test bounded Better Auth DCR compatibility before the safe CIMD transport because the CIMD networking invariant needs separate research. That implementation order does **not** make DCR the preferred public protocol path.
 
 ## Locked product invariants
 
@@ -31,8 +42,9 @@ No permanent account-wide agent API key is introduced.
 - personal workspace identity is derived internally for ordinary product calls;
 - OAuth resource/audience is canonical platform /mcp;
 - no provider side effects occur during account/personal-workspace bootstrap;
-- CIMD stays fail-closed unless a transport satisfying the SSRF/TLS invariant is proven;
-- DCR is client registration compatibility, never an authorization bypass;
+- current supported Better Auth semantic identity-admission hooks are used; route-string/session heuristics are not the policy boundary;
+- CIMD stays fail-closed unless a transport satisfying the SSRF/DNS-rebinding/TLS-host invariant is proven;
+- DCR is bounded compatibility only, never the preferred modern path or an authorization bypass;
 - no vendor-specific auth fork;
 - no permanent VibeEasy personal API key.
 ```
@@ -43,9 +55,9 @@ Run in this order unless current code/research proves a dependency can be safely
 
 1. [`55-beta-admission-and-personal-workspace-persistence.md`](55-beta-admission-and-personal-workspace-persistence.md) — durable admission + DB-enforced one personal workspace + resolver.
 2. [`56-auth-worker-beta-admission-lifecycle.md`](56-auth-worker-beta-admission-lifecycle.md) — enforce admission and converge personal workspace through supported Better Auth lifecycle hooks.
-3. [`57-two-origin-oauth-protected-resource-contract.md`](57-two-origin-oauth-protected-resource-contract.md) — prove auth-origin OAuth → platform-origin `/mcp` protected-resource flow with PKCE/resource binding/JWKS validation.
-4. [`58-better-auth-dcr-compatibility.md`](58-better-auth-dcr-compatibility.md) — bounded Better Auth DCR compatibility.
-5. [`59-safe-cimd-client-metadata-transport.md`](59-safe-cimd-client-metadata-transport.md) — safe CIMD metadata transport or explicit fail-closed decision if current Worker primitives cannot satisfy the invariant.
+3. [`57-two-origin-oauth-protected-resource-contract.md`](57-two-origin-oauth-protected-resource-contract.md) — prove auth-origin OAuth → platform-origin `/mcp` protected-resource flow with PKCE/resource binding/JWKS validation on the modern MCP profile.
+4. [`58-better-auth-dcr-compatibility.md`](58-better-auth-dcr-compatibility.md) — bounded/explicit Better Auth DCR compatibility fallback.
+5. [`59-safe-cimd-client-metadata-transport.md`](59-safe-cimd-client-metadata-transport.md) — preferred modern CIMD metadata transport only when the Worker networking stack can satisfy the fail-closed SSRF/TLS invariant; otherwise retain explicit safe failure and DCR compatibility.
 6. [`60-beta-admission-maintainer-tooling.md`](60-beta-admission-maintainer-tooling.md) — small auditable maintainer admission command.
 
 ## Hosted-client interoperability
