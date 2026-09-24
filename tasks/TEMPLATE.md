@@ -38,6 +38,122 @@ See `docs/task-authoring.md` for the authoritative sizing rules and the narrow u
 
 Do not resize an already in-flight task; apply this gate before the next task begins.
 
+---
+
+# Engineering-quality gate — mandatory before coding
+
+The goal is **production-quality engineering through the current repository architecture**, not the shortest implementation that makes the task superficially green.
+
+Before editing code, the implementing agent must establish all applicable facts below.
+
+## A. Current authoritative path
+
+Identify the current path that owns the behavior:
+
+```text
+public schema / input
+→ REST/MCP adapter
+→ application service/domain
+→ narrow provider/runtime port
+→ provider implementation
+→ durable state, if any
+```
+
+Record the exact current files/types/functions that form this path.
+
+If the task can be implemented by changing an existing authoritative path, do that. Do **not** create a second behavior path because it is faster locally.
+
+## B. Known-good repository pattern
+
+Identify at least one existing repository pattern to reuse when one exists, for example:
+
+```text
+AppsService authorization + narrow RepositoryProvisioner
+HeadlessIdeService + WorkspaceRuntime + WorkspaceCoordinator
+DeploymentService + ProductionSource / DeploymentBuilder / ProductionPublisher
+registerVibeEasyTool + canonical @vibeeasy/protocol schemas
+VibeEasyError + typed safe details + next_action
+Telemetry typed event catalog / correlation context
+Testcontainers PostgreSQL integration pattern
+real-cloud preflight + resource ownership + diagnostic-before-cleanup fixture pattern
+```
+
+If the agent chooses a different architecture, it must explain why the existing pattern is technically insufficient for this task.
+
+## C. State, race, and retry model
+
+Before writing the happy path, answer the applicable questions:
+
+```text
+What state is authoritative?
+What operation is atomic?
+What can race with this operation?
+What happens when two identical requests arrive concurrently?
+What happens when the response is lost after a side effect commits?
+What happens when a provider times out with an unknown outcome?
+What state allows reconciliation after restart/retry?
+Which operations are naturally idempotent, convergent, or inspect-first?
+```
+
+Do not use a check-then-act sequence for a concurrent invariant unless the database/provider/runtime supplies a real atomic guard or the task explicitly proves serialization.
+
+## D. Trust and data-boundary model
+
+For any auth, browser, source, logs, provider response, URL, secret, or customer-controlled value, identify:
+
+```text
+trusted control data
+untrusted returned/customer data
+public-safe output
+durable internal/provider identity
+secret/credential material
+```
+
+Do not move data to a higher-trust boundary merely because doing so simplifies implementation.
+
+## E. External guarantees vs observations
+
+When external systems are involved, distinguish:
+
+```text
+documented/normative guarantee
+pinned SDK/type/source behavior
+observed provider behavior
+assumption/inference
+```
+
+Never implement a correctness invariant using an observed dashboard/status/telemetry behavior as though it were a documented synchronization guarantee.
+
+---
+
+# Prohibited shortcut implementations
+
+Unless the task explicitly proves one is correct, do **not** satisfy a task by using these shortcuts:
+
+```text
+- transport-local business logic that bypasses the application service;
+- provider SDK/API calls directly from REST/MCP/UI adapters;
+- duplicated validation/error/retry semantics outside @vibeeasy/protocol or the owning service;
+- SELECT/count/check followed by INSERT/create as a concurrency guard without an atomic constraint/claim/lease;
+- DB transactions held open across remote provider/network calls;
+- caller-generated opaque idempotency tokens when VibeEasy can derive durable intent itself;
+- catch-all error swallowing that treats every failure as "not found" or "retry";
+- blind retry of operations with unknown side-effect outcome;
+- arbitrary sleeps where an observable condition can be polled;
+- full unbounded output collection followed by slicing/truncation after the expensive work already happened;
+- in-memory-only limits for horizontally distributed/global provider resources;
+- mocks presented as proof of real provider/protocol behavior;
+- raw provider objects/IDs/tokens passed through application services to transports;
+- direct raw `process.env` access outside established typed configuration seams;
+- new generic repository/service/provider/framework abstractions merely to complete one task;
+- TODO placeholders for an acceptance criterion that is required for this task to be correct;
+- weakening/removing an existing test solely to make a new implementation pass.
+```
+
+If the simplest correct implementation genuinely looks like one of these patterns, the task must explain why it is safe in this specific boundary.
+
+---
+
 ## Goal
 
 Describe the concrete state that must be true when this task is complete.
@@ -93,6 +209,8 @@ Describe what is wrong today using concrete current behavior.
 ```
 
 Paths are starting points, not permission to overwrite newer correct code. Inspect current contents before editing.
+
+If the current code already solves part of the task correctly, preserve it and narrow the implementation to the remaining gap. Do not overwrite a newer correct design with stale task wording.
 
 **Sizing alarm:** if the core `Expected to change` set grows beyond roughly 8–10 implementation files across multiple subsystems, re-run the task-size gate. Tests/docs supporting the same outcome are not equivalent to an independent architectural boundary.
 
@@ -153,16 +271,73 @@ If scope naturally divides into several independently shippable groups, stop and
 
 _Omit if no material external dependency/protocol/provider behavior is involved._
 
-Before coding, verify the current pinned implementation and official upstream answer to the few questions that directly affect this outcome:
+Before coding, inspect the **exact pinned dependency/runtime/configuration** and verify current official upstream answers to the few questions that directly affect this outcome.
+
+Use questions with implementation consequences, for example:
 
 ```text
-1. ...?
-2. ...?
+1. What does the current provider/spec guarantee about retry/atomicity/lifecycle for this exact operation?
+2. What current API/type is supported by the pinned SDK/runtime?
+3. What provider limit/permission/security rule must be enforced locally versus reconciled remotely?
+4. Which failure states are definitive versus outcome-unknown/eventually-consistent?
 ```
 
-Record concise implementation consequences before editing.
+For each material external fact, record before coding:
+
+```text
+Dependency/capability:
+Pinned repo version/runtime:
+Official source/spec checked:
+Current supported mechanism:
+Guarantee/constraint relevant to this task:
+Task assumption still valid?: yes / partially / no
+Implementation consequence:
+```
 
 Do not research broadly without tying findings to a task decision. Several unrelated research tracks are a task-split signal.
+
+**Research quality rule:** a blog/tutorial/search snippet is not sufficient evidence for a security, persistence, concurrency, deployment, or provider-lifecycle invariant when an official spec/doc/source exists.
+
+---
+
+# Engineering proof obligations
+
+Define the applicable proof obligations **before** implementation. Do not add them after the happy path works.
+
+Every task should prove the subset relevant to its outcome:
+
+```text
+Happy path
+- ordinary intended behavior works through the authoritative public/application path.
+
+Concurrency / duplicate delivery
+- simultaneous or repeated requests preserve the invariant.
+
+Lost response / unknown outcome
+- committed external side effects do not cause blind duplicate work.
+
+Restart / cold-state recovery
+- durable state is sufficient to continue/reconcile when this task owns durable behavior.
+
+Authorization / trust boundary
+- caller cannot select or inject internal ownership/provider state.
+
+Bounds / resource safety
+- size/time/count limits are enforced before or during expensive work, not merely after collection.
+
+Provider failure
+- typed/retryable/terminal/unknown outcomes are distinguished where the provider permits it.
+
+Cleanup
+- partial resources are cleaned/reconciled without deleting resources not owned by the operation/test.
+
+Observability
+- important failure/outcome can be diagnosed using existing typed telemetry/correlation without dumping secrets/customer source.
+```
+
+If a proof obligation is not relevant, do not invent code/tests for it. If it is relevant and cannot be proven in this task, either split the task or state the explicit external acceptance task that owns the proof.
+
+---
 
 # Implementation playbook
 
@@ -177,10 +352,11 @@ Describe what exists after this milestone.
 ### Implementation direction
 
 ```text
-1. Add/change the authoritative type/schema/seam first.
-2. Reuse <existing pattern> rather than inventing <bad abstraction>.
-3. Migrate the caller(s) owned by this outcome.
-4. Remove/disable the obsolete parallel path when safe.
+1. Add/change the authoritative type/schema/state invariant first.
+2. Reuse <existing repository pattern> rather than inventing <bad abstraction>.
+3. Add the failure/concurrency proof for the seam before broad caller migration.
+4. Migrate the caller(s) owned by this outcome.
+5. Remove/disable the obsolete parallel path when safe.
 ```
 
 ### Expected touch points
@@ -200,6 +376,7 @@ Also assert:
 
 ```text
 - observable invariant
+- relevant non-happy-path invariant
 ```
 
 **Gate:** if this milestone is red, fix it before starting the next milestone unless the task explicitly documents a temporarily non-compiling migration sequence.
@@ -239,6 +416,8 @@ Include only rules specific to this task, for example:
 ```text
 - application service owns semantics; transports remain adapters
 - no public provider IDs
+- provider/network calls happen outside DB transactions
+- durable claim/state is written before a non-repeatable external side effect
 - no raw process.env outside the typed config loader
 - no new generic framework/package
 ```
@@ -250,11 +429,25 @@ Do not paste repository-wide instructions already owned by `AGENTS.md` or active
 List the important non-happy paths for this one outcome:
 
 ```text
-- ...
-- ...
+- concurrent duplicate request
+- provider commits side effect but response is lost
+- provider returns terminal validation error
+- provider returns retryable/transient error
+- local durable-state write fails before/after provider side effect
 ```
 
-Omit trivial exhaustive error catalogs.
+Use only cases applicable to the task. Omit trivial exhaustive error catalogs.
+
+For every case, the task should make clear whether the correct result is:
+
+```text
+retry safely
+inspect/reconcile first
+return a terminal canonical error
+continue from durable state
+clean owned partial state
+leave state explicitly reconcilable
+```
 
 If several unrelated failure models are needed, split the task.
 
@@ -262,30 +455,42 @@ If several unrelated failure models are needed, split the task.
 
 Add/adjust the smallest tests that prove the behavior at the correct boundary.
 
-Required focused coverage:
+Required focused coverage should include the relevant engineering proof obligations, not only one happy-path assertion.
+
+Prefer deterministic failure injection through the narrow VibeEasy-owned port when proving application-service recovery, for example:
 
 ```text
-- ...
-- ...
+provider succeeds then simulated local persistence failure
+provider timeout after possible commit
+same request issued concurrently
+stale state between read and mutation
+quota boundary crossed concurrently
 ```
 
+Use the real dependency only when that dependency's behavior is what the test must prove.
+
 Follow `docs/testing.md` for tier/folder/secrets/network conventions.
+
+Do not mock internal business logic and then claim the business invariant was proven.
 
 # Verification ladder
 
 Run in this order so failures remain local and diagnosable:
 
 ```bash
-# 1. focused tests
+# 1. focused unit/schema/domain tests
 ...
 
-# 2. affected package tier(s)
+# 2. focused integration/runtime tests for real DB/runtime invariants
 ...
 
 # 3. architecture/contract checks when relevant
+corepack pnpm check:architecture
+
+# 4. affected package tier(s)
 ...
 
-# 4. full deterministic repository gate
+# 5. full deterministic repository gate
 corepack pnpm check
 ```
 
@@ -313,8 +518,9 @@ If no active doc changes, completion report must state why.
 
 The task is complete only when the small set of statements proving this single outcome are observably true:
 
-- [ ] ...
-- [ ] ...
+- [ ] implementation uses the current authoritative domain/service/provider path rather than a parallel shortcut;
+- [ ] relevant concurrency/retry/failure proof obligations are covered;
+- [ ] no provider/internal identity or untrusted data crosses a public/trust boundary unintentionally;
 - [ ] focused validation is green;
 - [ ] `corepack pnpm check` is green unless explicitly exempted;
 - [ ] required provider/cloud/AX evidence passed or is reported accurately as unavailable/failed;
@@ -329,6 +535,8 @@ The task is complete only when the small set of statements proving this single o
 Stop when the acceptance criteria for this one outcome are proven.
 
 Do **not** continue with opportunistic refactors, adjacent fixes, dependency upgrades, new abstractions, or newly discovered follow-up work.
+
+Do **not** weaken the engineering model to make the task finish faster. If the correct implementation requires a capability the task did not anticipate, report the discrepancy and create/suggest a narrow follow-up rather than silently using a weaker shortcut.
 
 If additional work is valuable but independently mergeable, create/report a follow-up task instead of expanding this one.
 
@@ -347,10 +555,19 @@ Report exactly:
 
 ```text
 Implemented:
+Engineering evidence:
+- authoritative path reused:
+- invariants/atomicity/concurrency model:
+- shortcuts explicitly avoided:
 Research:
 Tests:
+Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+
+For tasks with material external dependencies, `Research:` must name the official/spec/source material actually checked and the implementation consequence. "Researched current docs" is not sufficient.
+
+For tasks with durable/provider side effects, `Failure/recovery evidence:` must state which duplicate/race/lost-response/unknown-outcome cases were actually proven and at what test boundary.
