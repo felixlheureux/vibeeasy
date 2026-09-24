@@ -4,91 +4,269 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: reconcile uncertain deployment activation/cancellation outcomes from observed provider truth and converge durable VibeEasy deployment/app state accordingly.
+One outcome: reconcile deployments left in explicit unknown/reconciling/cancellation-race states by combining durable VibeEasy state with exact provider candidate/Workflow inspection, without inventing a provider-side activation concept that does not exist.
 
 ```text
-- deployment reconciliation worker/handler + provider inspection adapter
+- bounded deployment reconciliation handler + exact candidate/Workflow inspectors
 - <=3 milestones
-- one unknown-outcome/cancellation-race failure model
+- one unknown-outcome/cancellation/cutover-repair model
 - no generic resource reconciliation framework
 ```
 
 ## Goal
 
-Make unresolved deployment states from Tasks 95/97 converge to actual provider truth without fabricating rollback, cancellation, failure, or success from request intent alone.
+Make unresolved deployment states from Tasks 92/94/95/97 converge monotonically to truthful VibeEasy product state when enough evidence exists, while preserving `reconciling` when provider or durable evidence remains insufficient.
 
 ## Why now / dependency
 
-Depends on Tasks 95, 97, and 104. It closes the deployment-specific maintenance part of Task 34.
+Depends on Tasks 92, 94, 95, 97, and 104. It closes the deployment-specific maintenance part of Task 34.
 
 ## Required context
 
 Read:
 
 ```text
+tasks/TEMPLATE.md engineering-quality gate
 tasks/34-maintenance-and-reconciliation.md
+tasks/92-durable-deployment-workflow-orchestration.md
+tasks/94-workers-for-platforms-staging-publisher.md
 tasks/95-production-health-and-activation.md
 tasks/97-deployment-cancellation-semantics.md
 tasks/104-maintenance-resource-ownership-foundation.md
 docs/external-dependency-research.md
-current deployment durable states/provider activation inspection APIs
+packages/db/src/schema/apps.ts
+packages/db/src/schema/deployments.ts
+current deployment service/Workflow/provider adapters
 ```
+
+## Correct truth model after Tasks 94–95
+
+The production deployment model is:
+
+```text
+WfP provider truth
+- immutable deployment-specific candidate script exists or does not exist;
+- candidate settings/bindings/tags/content can be inspected by exact script identity.
+
+VibeEasy product activation truth
+- apps.active_deployment_id is the authoritative production routing pointer;
+- deployment succeeded/current state must agree with that pointer;
+- there is no separate WfP "active deployment/version" to discover for the candidate.
+
+Workflow truth
+- deterministic Workflow instance/status shows orchestration progress/control only;
+- Workflow complete/terminated/error does not override DB cutover or external provider side-effect truth.
+```
+
+Therefore reconciliation must never ask "which WfP version is active?" or infer production routing from the newest script. It repairs product state from the DB pointer and exact provider candidate identity.
 
 ## Locked decisions / invariants
 
 ```text
-- provider-observed truth wins over local request intent;
-- cancel_requested never proves non-execution or rollback;
-- activation/provider response loss remains reconcilable until inspected;
-- final `apps.active_deployment_id` reflects verified actual activation semantics;
-- reconciliation is idempotent and bounded;
-- provider success + local persistence failure can be repaired;
-- no generic long-running-operation framework across unrelated domains.
+- PostgreSQL app/deployment state remains authoritative product truth;
+- `apps.active_deployment_id == deployment.id` is conclusive local evidence that Task-95 cutover transaction committed;
+- exact WfP candidate existence/ownership is provider-resource truth for candidate publish, not activation truth;
+- Workflow status is supporting orchestration evidence only;
+- `cancel_requested` never proves non-execution, rollback, or provider deletion;
+- reconciliation only processes explicit unresolved/reconciling states, never routinely re-drives stable succeeded/failed/cancelled deployments;
+- transitions are monotonic: never downgrade a verified active/succeeded deployment because a stale Workflow says terminated/errored;
+- an active DB pointer whose exact WfP candidate is missing is a production integrity incident/unavailable state; never fall back automatically to latest/previous candidate;
+- a non-active deployment candidate that exists after an ambiguous publish may allow publish phase repair/resume but does not imply successful deployment;
+- provider inspection unavailable/ambiguous leaves state reconciling with backoff/operator visibility;
+- D1 migration unknown outcome remains owned by Task-89 migration ledger/reconciliation contract; this task consumes its state rather than guessing from candidate existence;
+- provider calls happen outside DB transactions;
+- repeated reconciliation is idempotent and bounded;
+- no generic saga/resource reconciler across unrelated domains.
+```
+
+## Implementation decisions still open
+
+```text
+- exact unresolved deployment states/phase fields after Tasks 92–97 land;
+- exact claim/lease/backoff fields reused from Task-105 maintenance patterns;
+- exact repair transition when DB active pointer proves cutover but deployment success fields were not persisted (ideally impossible if Task 95 transaction is correct, but handle legacy/partial state intentionally);
+- exact owning-domain signal for active candidate missing.
 ```
 
 ## Scope
 
-Expected: deployment reconciliation candidate query, provider inspection adapter use, durable state repair tests, operator/telemetry visibility. Do not reconcile unrelated orphan resources here.
+### Expected to change
+
+```text
+bounded unresolved-deployment candidate query/claim
+DeploymentService reconciliation method/state transitions
+exact WfP candidate inspector + deterministic Workflow instance inspector reuse
+focused state-repair/ambiguity/race tests
+operator/typed telemetry visibility
+```
+
+### Do not change in this task
+
+```text
+WfP candidate upload algorithm
+production routing/cutover semantics
+D1 migration implementation
+provider orphan inventory
+persistent resource purge
+rollback feature
+```
 
 ## External research questions
 
-Verify current WfP/Workflow APIs that can prove which candidate/version/script is actually active after ambiguous activation/cancellation outcomes.
+Before coding verify pinned/current:
+
+```text
+1. WfP exact script details/settings/bindings/tags GET semantics and 404 behavior.
+2. Workflow deterministic instance get/status semantics after complete/terminated/error/missing.
+3. Any provider transient/error distinctions needed to avoid treating temporary inspection failure as missing.
+```
+
+Do not research or implement a WfP active-version endpoint unless current official WfP docs actually introduce one; Task-95 DB-pointer routing remains the locked product invariant otherwise.
+
+# Engineering proof obligations
+
+Prove at least these reconciliation cases:
+
+```text
+A. Task-95 activation transaction committed; response/Workflow acknowledgement lost
+   apps.active_deployment_id == deployment.id
+   exact candidate exists/owned
+   → deployment converges/repairs to succeeded/current as needed.
+
+B. candidate publish committed; response/local phase persistence lost
+   candidate exact identity exists with expected ownership/artifact metadata
+   active pointer != deployment.id
+   → repair publish/staged phase and allow Workflow/domain resume; do NOT mark succeeded.
+
+C. cancel_requested but activation transaction committed first
+   active pointer == deployment.id
+   → succeeded/current wins; never cancelled.
+
+D. cancel_requested before activation; Workflow terminated; candidate may exist inactive
+   active pointer != deployment.id
+   all earlier phase outcomes are known/non-ambiguous
+   → may converge to cancelled according to Task-97 state machine; inactive candidate remains cleanup-owned.
+
+E. provider/phase side effect outcome still unknown
+   → remain reconciling; no blind replay/terminal fabrication.
+
+F. active pointer references deployment whose exact WfP candidate is missing
+   → high-severity production integrity state/alert; do not select another candidate automatically.
+
+G. stale Workflow reports errored/terminated after active pointer committed
+   → DB active/succeeded truth wins; Workflow state cannot downgrade product.
+```
+
+Also prove:
+
+```text
+- two reconciliation workers cannot concurrently perform conflicting repairs for one deployment;
+- terminal repair DB update is guarded by current expected state/pointer predicates;
+- candidate inspection uses exact deterministic identity + Task-104 ownership, not WfP list newest/name heuristic;
+- provider inspection failure leaves retry/backoff state without destructive side effect;
+- reconciliation logs/correlation contain no customer source/provider secret.
+```
+
+## Prohibited shortcuts for this task
+
+```text
+- ask WfP "latest script" and make it active;
+- infer active deployment from candidate creation time/name;
+- Workflow status complete => succeeded;
+- Workflow status terminated => cancelled;
+- cancel_requested timestamp => cancelled;
+- provider candidate exists => deployment succeeded;
+- active candidate missing => automatically route previous/newest candidate;
+- re-upload/re-migrate provider state directly in reconciler without owning phase contract;
+- direct state UPDATE without expected-state/pointer predicate;
+- unbounded scan of every historical deployment each run.
+```
 
 # Implementation playbook
 
-## Milestone 1 — bounded unresolved-deployment selection
+## Milestone 1 — bounded unresolved selection + reconciliation claim
 
-Select deployments in explicit reconciling/unknown/cancel-race states in small batches with lease/idempotency protection.
+### Deliverable
 
-**Gate:** succeeded/failed/cancelled final states are not unnecessarily re-driven.
+Only explicit unresolved/reconciling deployment rows are selected in small pages and atomically claimed for one reconciliation attempt.
 
-## Milestone 2 — provider truth inspection and durable convergence
+### Implementation direction
 
-Inspect actual activation/execution state and transition deployment/app pointer to verified succeeded/failed/cancelled/reconciling truth. Never infer rollback from cancellation timestamp.
+Reuse Task-105 maintenance lease/claim conventions where practical, but keep deployment transition logic inside DeploymentService. Stable terminal deployments are excluded except explicit integrity audits.
 
-**Gate:** contradictory provider/local fixtures converge to provider-observed truth.
+### Validate before continuing
 
-## Milestone 3 — real ambiguity/race fixture where feasible
+Overlapping workers cannot both apply conflicting repairs; expired claim resumes safely.
 
-Exercise one provider success/local failure or cancellation/activation ambiguity in the designated development environment and prove subsequent reconciliation converges correctly.
+## Milestone 2 — evidence matrix + monotonic durable convergence
+
+### Deliverable
+
+A single DeploymentService reconciliation method evaluates durable pointer/state plus narrow exact provider/Workflow evidence and performs only justified monotonic transitions.
+
+### Implementation direction
+
+Gather evidence outside transaction:
+
+```text
+load deployment/app/current pointer
+inspect exact candidate if phase requires it
+inspect deterministic Workflow status when useful
+consume D1/migration phase state from owning records
+```
+
+Then perform a short guarded DB transaction that re-reads current state/pointer and applies the transition only if assumptions still hold. If state changed meanwhile, discard/re-evaluate rather than overwrite newer truth.
+
+### Validate before continuing
+
+Table-driven tests cover cases A–G above plus provider unavailable/mismatched ownership.
+
+## Milestone 3 — real ambiguity/integrity fixture where feasible
+
+### Deliverable
+
+At least one real provider ambiguity is demonstrated and repaired without manual DB hacking through the normal reconciliation path.
+
+### Preferred fixtures
+
+Use deterministic scenarios such as:
+
+```text
+candidate PUT succeeds but local publish-phase persistence is intentionally failed/lost
+or
+activation DB transaction commits but surrounding Workflow/request response is intentionally lost
+```
+
+Then run reconciliation and prove correct durable/public state. A missing-active-candidate destructive fixture is optional and must be strictly fixture-owned; deterministic integration tests may be safer for that incident path.
 
 # Failure / recovery cases to implement
 
 ```text
-activation succeeded, response/DB update lost
-cancel requested before provider start
-cancel requested but activation actually completed
-provider inspection temporarily unavailable
-provider state remains ambiguous
+activation committed, acknowledgement lost
+candidate publish committed, persistence lost
+cancel races committed activation
+cancel before activation with inactive candidate left behind
+Workflow status contradictory/stale relative to DB pointer
+provider candidate inspection unavailable
+provider candidate ownership mismatch
+active candidate missing
+reconciliation worker crashes after evidence read/before DB update
 ```
 
 # Tests
 
+Required focused coverage:
+
 ```text
-active pointer repaired only from verified truth
-false cancelled/failed state not fabricated
+bounded claim/lease
+DB active pointer authoritative
+candidate existence repairs publish phase only
+false cancelled/failed/succeeded states not fabricated
+stale Workflow cannot downgrade active success
+provider unavailable leaves reconciling
+active missing candidate escalates without fallback
 idempotent repeated reconciliation
-provider unavailable leaves state reconcilable
+state/pointer compare-and-set prevents stale overwrite
 ```
 
 # Verification ladder
@@ -96,32 +274,42 @@ provider unavailable leaves state reconcilable
 ```bash
 corepack pnpm --filter @vibeeasy/platform test:integration
 corepack pnpm check
-# configured provider ambiguity/race fixture where feasible
+# configured WfP/Workflow ambiguity fixture where feasible
 ```
 
 # Documentation impact
 
-Update maintenance/deployment docs for actual reconciliation behavior and operator visibility.
+Update maintenance/deployment docs to state the exact reconciliation truth hierarchy:
+
+```text
+DB active pointer = production cutover truth
+WfP exact candidate = candidate resource truth
+Workflow = orchestration evidence
+unknown evidence = remain reconciling
+```
 
 # Acceptance criteria
 
-- [ ] uncertain activation/cancellation states reconcile from provider truth;
-- [ ] cancel intent never fabricates rollback/non-execution;
-- [ ] active deployment pointer is repaired correctly;
-- [ ] provider-unavailable cases remain safely reconcilable;
-- [ ] repeated reconciliation is idempotent/bounded;
-- [ ] `corepack pnpm check` is green.
+- [ ] unresolved deployments are reconciled in bounded overlap-safe batches;
+- [ ] DB active pointer is treated as production activation truth and stale Workflow cannot override it;
+- [ ] WfP candidate inspection repairs candidate-phase truth only and never implies activation by itself;
+- [ ] cancellation cannot fabricate rollback/non-execution;
+- [ ] active missing candidate becomes explicit production integrity incident with no heuristic fallback;
+- [ ] provider-unavailable/ambiguous evidence remains safely reconcilable;
+- [ ] repeated reconciliation is idempotent and compare-and-set guarded;
+- [ ] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
 
-Stop when deployment unknown outcomes converge safely; do not broaden into a generic reconciliation engine.
+Stop when deployment unknown outcomes converge monotonically and safely under the final immutable-candidate + DB-pointer model. Do not broaden into generic resource reconciliation or rollback.
 
 # Non-goals
 
 ```text
-- No generic workflow reconciler.
-- No orphan resource inventory.
-- No automatic database rollback.
+- No generic workflow/reconciliation framework.
+- No provider orphan inventory (Task 108).
+- No automatic database/source rollback.
+- No heuristic production fallback to another candidate.
 ```
 
 # Completion report
@@ -130,8 +318,13 @@ Report exactly:
 
 ```text
 Implemented:
+Engineering evidence:
+- truth hierarchy/evidence matrix:
+- compare-and-set convergence:
+- ambiguous/provider-unavailable behavior:
 Research:
 Tests:
+Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
