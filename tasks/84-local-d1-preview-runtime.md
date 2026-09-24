@@ -7,7 +7,7 @@
 One outcome: make the canonical `DB` binding work in development preview through supported local Cloudflare D1 simulation with zero real D1 provisioning.
 
 ```text
-- starter/runtime local D1 config + workspace ensure migration convergence
+- canonical starter/local runtime config + workspace ensure migration convergence
 - <=3 milestones
 - one local-runtime/migration failure model
 - no durable snapshot/R2 work
@@ -15,7 +15,7 @@ One outcome: make the canonical `DB` binding work in development preview through
 
 ## Goal
 
-Make a standard VibeEasy workspace preview use local D1-compatible storage behind `env.DB`, initialized/migrated from durable source, without creating or contacting a real app D1 resource.
+Make a standard VibeEasy workspace preview use a per-app local D1-compatible database behind the canonical `env.DB` binding, initialized/migrated from hydrated source, with **no remote D1 database, remote binding, or D1 control-plane credential required during ordinary development**.
 
 ## Why now / dependency
 
@@ -27,35 +27,74 @@ Read:
 
 ```text
 tasks/36-development-d1-preview-state.md
+tasks/78-beta-quota-policy-foundation.md
+tasks/TEMPLATE.md engineering-quality gate
 docs/app-standard.md
+docs/testing.md
 docs/external-dependency-research.md
-starter Worker/Vite/Drizzle config
-workspace prepare/ensure runtime
-pinned Wrangler/Cloudflare Vite plugin versions
+canonical starter Worker/Vite/Cloudflare config
+workspace prepare/ensure + prepared-state fingerprint code
+Sandbox image/tool versions
+pinned Wrangler 4.134 / Cloudflare Vite plugin versions
+```
+
+## Current upstream research — revalidate before implementation
+
+Current Cloudflare local-development contract:
+
+```text
+- D1 has fully featured local simulation through Wrangler/Miniflare and the Cloudflare Vite plugin;
+- local bindings are simulated by default; remote binding access is opt-in;
+- local D1 state persists across dev runs by default and `--persist-to=<dir>` provides an explicit persistence root;
+- `wrangler d1 execute <binding-or-name> --local --persist-to=<dir>` targets that local database;
+- `wrangler d1 migrations list/apply <binding-or-name> --local --persist-to=<dir>` is the supported local migration path;
+- `wrangler d1 export <binding-or-name> --local --output=<file>` is a supported logical export path for later snapshot work;
+- local-data manipulation should go through Wrangler-supported commands rather than private Miniflare storage layout.
+```
+
+Authoritative sources:
+
+```text
+https://developers.cloudflare.com/d1/best-practices/local-development/
+https://developers.cloudflare.com/workers/local-development/bindings-per-env/
+https://developers.cloudflare.com/workers/local-development/local-data/
+https://developers.cloudflare.com/d1/wrangler-commands/
+https://developers.cloudflare.com/d1/reference/migrations/
+pinned Wrangler/Vite plugin source/types where config behavior is ambiguous
 ```
 
 ## Current implementation / starting map
 
-Inspect the canonical starter `DB` binding, Vite/Cloudflare plugin config, workspace prepare fingerprint, and current migration tooling. Do not couple product logic to private `.wrangler/state` layout.
+Inspect the canonical starter `DB` binding, the exact `vite`/Wrangler command used by the dev server, workspace prepare fingerprint, and current migration folder convention.
+
+The product must use one explicit app-scoped persistence root owned by the physical workspace, conceptually under VibeEasy runtime state rather than source-controlled application files. Do not depend on Cloudflare's default `.wrangler/state/v3/...` location or discover SQLite filenames by globbing.
 
 ## Locked decisions / invariants
 
 ```text
-- canonical app binding remains `DB` in dev and prod;
-- ordinary development creates zero real Cloudflare D1 databases;
-- generated app code contains no development-only DB branch;
-- use supported local Cloudflare/Wrangler D1 persistence mechanism;
-- local state is isolated per app/workspace;
-- committed migrations from hydrated source converge before workspace is reported ready;
-- migration failure prevents ready state and maps to safe canonical error.
+- canonical generated-app binding remains exactly `DB` in development and production;
+- generated application source contains no `if (development) use sqlite` branch;
+- ordinary development provisions zero real Cloudflare D1 databases and performs zero remote D1 data/control-plane requests;
+- local Cloudflare simulation is the development DB implementation;
+- local/remote mode is explicit: all VibeEasy migration/data setup commands include `--local` and the same explicit `--persist-to` root;
+- the dev server uses the same local persistence root as migrations/export tooling;
+- each app physical workspace has isolated local D1 persistence; no global shared `.wrangler` state across apps;
+- persistence root is runtime state, not Git source and not checkpointed by Git;
+- committed migration files are the source of schema evolution; migrations are applied through the supported Wrangler D1 migration mechanism;
+- migrations converge before workspace `ready` and before starting/reusing a dev server that expects the new schema;
+- failed migration blocks ready state and preserves enough diagnostics to identify migration name/phase without logging SQL/data unnecessarily;
+- migration/config/tooling changes invalidate prepared state using the existing dependency/prepared fingerprint mechanism;
+- do not inspect/copy private Miniflare SQLite files as a product contract.
 ```
 
 ## Implementation decisions still open
 
 ```text
-- exact supported local persistence-root/config mechanism in pinned toolchain;
-- exact local migration command/API;
-- exact prepare-fingerprint inputs required for DB config/migrations.
+- exact app-scoped persistence-root path inside Sandbox runtime-owned state;
+- exact starter config shape needed so Vite dev and Wrangler CLI agree on the local binding without a real D1 ID;
+- exact committed migrations directory/name convention from app standard;
+- exact safe migration diagnostic fields;
+- exact prepared fingerprint inputs (wrangler/vite config, migrations, package/lockfile/tool version where relevant).
 ```
 
 ## Scope
@@ -64,8 +103,9 @@ Inspect the canonical starter `DB` binding, Vite/Cloudflare plugin config, works
 
 ```text
 canonical starter Cloudflare/Vite config
-workspace prepare/ensure local DB setup
-runtime/image config if needed
+workspace prepare/ensure local DB setup + migration phase
+prepared-state fingerprint inputs
+runtime/image config only if pinned Wrangler CLI availability needs adjustment
 focused local D1/migration tests
 ```
 
@@ -73,50 +113,120 @@ focused local D1/migration tests
 
 ```text
 R2/object storage
-workspace.checkpoint semantics
+workspace.checkpoint DB durability
 production D1 provisioning
-snapshot export/import
+snapshot export/upload/import orchestration
+private Miniflare implementation files
 ```
 
 ## External research questions
 
-Verify current pinned Wrangler/Vite plugin supported local D1 binding/persistence/migration configuration. Do not implement from Miniflare private layout memory.
+Before coding verify against the exact pinned toolchain:
+
+```text
+1. What starter config lets `vite` expose a local simulated `DB` binding while requiring no real remote D1 resource for VibeEasy development?
+2. How is the identical persistence root supplied to the Vite/Cloudflare dev server and every `wrangler d1 ... --local` command?
+3. Does `wrangler d1 migrations apply DB --local --persist-to=...` reliably target the binding in the app config under the pinned version?
+4. What files/config changes cause local runtime or migrations to need re-prepare/restart?
+5. How can a test prove no remote binding/control-plane call occurred rather than merely observing local success?
+```
+
+## Engineering proof obligations
+
+Prove:
+
+```text
+- `env.DB` works inside the generated preview Worker with no remote D1 database ID/token required;
+- each app/workspace gets a separate explicit local persistence root;
+- Vite dev, migration commands, and later export command all resolve the same local database state;
+- app A cannot observe app B local D1 rows;
+- first ensure applies migrations before reporting ready;
+- second ensure with unchanged migrations is convergent and does not recreate/reset data;
+- adding a migration invalidates prepared state and applies only pending migrations;
+- failed migration never marks workspace ready and a corrected migration/retry follows documented D1 migration semantics;
+- dev-server restart/HMR within the same physical workspace preserves rows;
+- physical runtime destruction is allowed to lose uncheckpointed DB state (Task 87 owns restore);
+- local/dev execution cannot silently switch to remote D1 through a missing flag/config change;
+- no provider D1 credentials/remote IDs are injected into generated app/Sandbox solely for local DB use.
+```
 
 # Implementation playbook
 
-## Milestone 1 — local `DB` binding and isolated persistence root
+## Milestone 1 — explicit isolated local `DB` binding/persistence root
 
-Configure supported local D1 simulation so preview backend receives `env.DB` and no remote D1 access/resource identity is required.
+### Deliverable
 
-**Gate:** starter can create/query rows locally and provider-side fixture proves no real D1 was created.
+The canonical starter runs with a local simulated `DB` using one VibeEasy-owned persistence directory per physical app workspace.
+
+### Implementation direction
+
+Use supported Wrangler/Vite configuration. Make the persistence root an explicit runtime composition value reused by dev-server command + Wrangler local commands. Do not locate Miniflare's generated SQLite file yourself.
+
+### Validate before continuing
+
+Two isolated fixture apps write distinct values through `env.DB`; same-app dev restart preserves values; no remote D1 config/network requirement is present.
+
+**Gate:** do not add migration orchestration until all local tools point at the same DB.
 
 ## Milestone 2 — ensure-time migration convergence
 
-During workspace prepare/ensure, initialize local DB and apply committed pending migrations before ready. Make retries safe/idempotent.
+### Deliverable
 
-**Gate:** migration success/retry tests pass and migration failure blocks ready state.
+Workspace preparation applies committed pending migrations to the explicit local persistence root before dev server readiness.
 
-## Milestone 3 — same-Sandbox persistence proof
+### Implementation direction
 
-Prove HMR/dev-server restart/same physical workspace retain local D1 rows according to supported persistence semantics.
+Use `wrangler d1 migrations list/apply ... --local --persist-to=...` or the exact supported pinned equivalent. Bound it with the existing operation deadline. Capture migration command exit/status only; do not dump customer SQL/data into generic telemetry.
+
+### Validate before continuing
+
+Tests cover first apply, unchanged retry, newly added migration, failed migration, and corrected retry.
+
+## Milestone 3 — prepared-state/runtime regression
+
+### Deliverable
+
+Config/migration fingerprint changes force the minimum necessary re-prepare while ordinary HMR/code edits preserve local DB state.
+
+### Validate before continuing
+
+Focused runtime tests prove migration/config changes invalidate preparation and ordinary source edits do not reset the DB.
+
+# Prohibited shortcuts specific to this task
+
+```text
+- real/preview remote D1 database for ordinary development;
+- `wrangler d1 ...` without explicit `--local` in platform-managed dev setup;
+- copy/glob `.wrangler/state/v3/d1/*.sqlite` as the application contract;
+- per-request migration application inside generated Worker code;
+- dev-only database branch in generated application source;
+- global persistence directory shared by all app Sandboxes;
+- reset/drop local DB on every ensure to make migrations deterministic;
+- arbitrary sleep after migration/dev server start instead of real readiness.
+```
 
 # Failure / recovery cases to implement
 
 ```text
-local DB init failure
-migration failure/retry
-persistence root missing/corrupt within same workspace
-remote D1 accidentally configured
+local persistence root missing on first boot
+migration syntax/runtime failure
+new migration after prepared workspace
+migration command timeout
+local DB state corrupt/unreadable
+app config accidentally requests remote binding
+physical Sandbox replacement (state may reset here; Task 87 handles durable restore)
 ```
 
 # Tests
 
 ```text
-env.DB works
-local row persists through dev-server restart/HMR
-migration replay safe
-no real D1 credentials/IDs in Sandbox
-provider-side no-real-D1 assertion where configured
+env.DB works locally
+per-app isolation
+same-app row persists through HMR/dev-server restart
+migration list/apply replay safe
+migration failure blocks ready
+migration change invalidates prepared state
+no real D1 credential/ID/control-plane call for ordinary dev
 ```
 
 # Verification ladder
@@ -125,21 +235,22 @@ provider-side no-real-D1 assertion where configured
 corepack pnpm --filter @vibeeasy/platform test:runtime
 corepack pnpm --filter vibeeasy-starter build
 corepack pnpm check
-```
 
-Run configured no-real-D1 provider assertion separately.
+# configured provider-side assertion that no app D1 was provisioned, when available
+```
 
 # Documentation impact
 
-Update app-standard/local-development/architecture docs for local `DB` semantics only.
+Update app-standard/local-development/architecture docs with the explicit local `DB` persistence/migration semantics only.
 
 # Acceptance criteria
 
-- [ ] preview backend receives canonical `env.DB` through local D1 simulation;
-- [ ] ordinary development provisions zero real D1 resources;
-- [ ] committed local migrations converge before ready;
+- [ ] preview backend receives canonical `env.DB` through supported local D1 simulation;
+- [ ] one explicit app-scoped persistence root is shared by dev server and local migration tooling;
+- [ ] ordinary development provisions/contacts zero real D1 resources;
+- [ ] committed migrations converge before ready and migration/config changes invalidate preparation correctly;
 - [ ] same physical workspace retains local DB state across normal dev-server lifecycle;
-- [ ] generated app code has no dev-only DB branch;
+- [ ] generated app code has no development-only database branch;
 - [ ] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
@@ -152,6 +263,7 @@ Stop when local D1 preview works reliably; do not implement durable snapshots.
 - No R2 snapshots.
 - No checkpoint DB durability.
 - No production D1.
+- No private Miniflare storage-layout dependency.
 ```
 
 # Completion report
@@ -160,8 +272,13 @@ Report exactly:
 
 ```text
 Implemented:
+Engineering evidence:
+- local D1 mechanism/persist root:
+- migration convergence/fingerprint:
+- no-remote-D1 proof:
 Research:
 Tests:
+Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
