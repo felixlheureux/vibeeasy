@@ -4,22 +4,22 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: enforce the Task-78 configured public result limits across the already-implemented browser-observation and TypeScript semantic surfaces.
+One outcome: enforce the Task-78 configured public result limits across already-implemented Browser observation and TypeScript semantic read surfaces without changing their provider/runtime architecture.
 
 ```text
-- browser inspect/events + code outline/references/diagnostics result limits
-- 2 existing read-only domains with the same bounded-result invariant
+- Browser inspect/events + Code outline/references/diagnostics application results
+- 2 existing read-only domains sharing one bounded-result invariant
 - <=3 milestones
 - no provider/session/runtime redesign
 ```
 
 ## Goal
 
-Make all potentially large Browser and Code observation results explicitly bounded, truncated/cursor-aware, and consistent with the central beta policy.
+Make every potentially large Browser and Code observation result enforce central beta limits **while producing/normalizing the result**, with truthful truncation/cursor/gap semantics and no transport-only slicing.
 
 ## Why now / dependency
 
-Depends on Tasks 72, 75–77, and 78. This is intentionally after those tools exist; do not implement speculative bounds before their real result shapes land.
+Depends on Tasks 72, 75–78. This runs only after the real Browser/Code result shapes exist.
 
 ## Required context
 
@@ -32,48 +32,149 @@ tasks/75-typescript-semantic-runtime-and-outline.md
 tasks/76-typescript-definition-and-references.md
 tasks/77-typescript-diagnostics-and-edit-synchronization.md
 tasks/78-beta-quota-policy-foundation.md
+tasks/TEMPLATE.md engineering-quality gate
 docs/agent-interface.md
+docs/code-architecture.md
+docs/testing.md
+actual Browser/Code application-service result builders after Tasks 72/75–77
 ```
 
 ## Locked decisions / invariants
 
 ```text
-- limits come from Task-78 policy;
-- application/public contract owns bounds, not MCP adapter-only truncation;
-- truncation is explicit;
-- cursor/continuation is used where result ordering supports it;
-- source/DOM/diagnostic content remains untrusted data;
-- no provider/internal identifiers appear because of pagination/debugging.
+- Task-78 policy is the only tunable product-limit source;
+- domain/application result construction owns bounds; MCP/REST adapters merely serialize the already-bounded result;
+- bounds are applied incrementally/during normalization wherever the provider result can be streamed/traversed, not after building giant arrays/strings;
+- byte limits use encoded bytes where content size matters; count/depth limits are explicit separately;
+- truncation is never silent;
+- cursors/continuations are used only when stable ordering + query/generation identity make them truthful;
+- browser event cursors preserve Task-72 gap/truncation semantics;
+- Code reference/diagnostic continuation preserves Task-76/77 query/workspace-generation binding;
+- a max result option from a caller may request **less** than policy max, never more;
+- source/DOM/console/diagnostic/symbol strings remain untrusted data;
+- no provider/internal identifiers are added as cursor/debug helpers;
+- errors/results themselves remain bounded; do not return thousands of validation-field errors for oversized content.
+```
+
+## Implementation decisions still open
+
+```text
+- exact helper placement for small byte/count budget accounting shared only where the semantic is truly identical;
+- exact public default/max fields already introduced by Tasks 72/75–77;
+- whether any current provider API supports source-level max limits that can reduce upstream work safely.
 ```
 
 ## Scope
 
-Expected: browser inspect/event bounds, code outline/reference/diagnostic bounds, focused contract tests. Do not change browser session/interaction or semantic runtime lifecycle.
+### Expected to change
+
+```text
+Browser inspect/event normalization/buffer policy plumbing
+Code outline/reference/diagnostic normalization policy plumbing
+canonical schemas/default/max validation where values are caller-selectable
+focused contract/runtime tests
+```
+
+### Do not change in this task
+
+```text
+Browser session lifecycle/interaction/screenshot architecture
+semantic runtime lifecycle/freshness model
+Task-36 snapshot bounds
+provider acquisition APIs
+```
+
+## Engineering proof obligations
+
+Prove:
+
+```text
+- caller cannot exceed policy max by passing a larger limit;
+- browser noisy-event/page-summary processing stops/bounds work before unbounded output is materialized;
+- stale browser cursor still preserves Task-72 gap semantics under tighter Task-78 limits;
+- outline traversal stops at count/depth/text budgets rather than constructing the whole provider tree first;
+- reference continuation remains bound to app/query/semantic generation and pages cannot collectively expose a different mutable snapshot silently;
+- diagnostic normalization bounds count + individual message + total text budget before MCP serialization;
+- provider results exceeding bounds do not cause Worker memory growth proportional to the full public payload where avoidable;
+- both REST/MCP see identical bounded application results;
+- normalized manifest marks bounded tools consistently with actual behavior.
+```
 
 # Implementation playbook
 
-## Milestone 1 — browser result policy wiring
+## Milestone 1 — Browser result policy wiring
 
-Apply central event/text/count limits to browser inspect output and prove cursor/truncated semantics remain stable.
+### Deliverable
 
-**Gate:** noisy-browser fixture stays bounded.
+Task-72 event/page observation consumes Task-78 limits for events, text bytes, semantic nodes/depth, and caller-requested max values.
 
-## Milestone 2 — semantic result policy wiring
+### Implementation direction
 
-Apply central symbol/reference/diagnostic count/message limits while preserving continuation metadata and workspace-relative paths.
+Keep bounds where Task 72 owns buffering/normalization. Do not move them to MCP handlers. Overflow must update `truncated`/gap/cursor metadata consistently.
 
-## Milestone 3 — normalized contract regression
+### Validate before continuing
 
-Assert default/max bounds in canonical schemas/tool contract so future adapters cannot silently unbound the surfaces.
+Noisy browser fixtures exceed every bound and prove returned/memory-visible normalized data stays within limits.
+
+## Milestone 2 — Code semantic result policy wiring
+
+### Deliverable
+
+Outline/references/diagnostics consume central count/text/depth/deadline-related result bounds without breaking their Task-75–77 semantic freshness/continuation models.
+
+### Implementation direction
+
+Apply count/text budgets during provider normalization. Preserve query/generation identifiers privately for continuation validation. Never create a single giant source excerpt/result only to drop it later.
+
+### Validate before continuing
+
+Large outline/reference/diagnostic fixtures hit each limit with explicit truncation/continuation and no external-path/provider leak.
+
+## Milestone 3 — public-contract/default-max regression
+
+### Deliverable
+
+Canonical Zod schemas + normalized MCP manifest encode default/max behavior and reject caller overrides beyond product policy.
+
+### Validate before continuing
+
+REST/MCP parity tests plus manifest tests prove bounded metadata matches runtime behavior.
+
+# Prohibited shortcuts specific to this task
+
+```text
+- `.slice(0, max)` in MCP after service returned thousands of items;
+- JSON stringify full result to measure bytes, then truncate;
+- one generic pagination cursor shared across unrelated browser/code domains;
+- plain offset cursor over mutable semantic/browser history without generation/query binding;
+- caller `limit` trusted without clamping/rejecting above policy max;
+- truncating strings by JS code-unit length when a byte limit is promised;
+- adding provider IDs to make cursor state easier.
+```
+
+# Failure / recovery cases to implement
+
+```text
+caller requests over-max value
+noisy browser ring/page summary overflow
+cursor becomes stale after ring eviction
+huge/deep outline
+reference result continuation after semantic generation changes
+large diagnostic messages/count
+multibyte content at byte boundary
+```
 
 # Tests
 
 ```text
-noisy browser event stream
-large outline/reference set
-large diagnostics/messages
-explicit truncated/next_cursor where applicable
-no silent data loss semantics
+noisy browser event/page stream bounded during normalization
+large outline traversal bound
+large reference set with truthful continuation
+large diagnostic count/message totals
+caller over-max rejection/clamp according to schema contract
+UTF-8 byte-bound correctness
+REST/MCP identical bounded result
+normalized manifest bounded flags agree
 ```
 
 # Verification ladder
@@ -81,20 +182,26 @@ no silent data loss semantics
 ```bash
 corepack pnpm --filter @vibeeasy/platform test:unit
 corepack pnpm --filter @vibeeasy/platform test:runtime
+corepack pnpm check:architecture
 corepack pnpm check
 ```
 
+# Documentation impact
+
+Update `docs/agent-interface.md` only for durable default/max/cursor semantics that are public. Do not document internal buffer sizes unless they affect the public contract.
+
 # Acceptance criteria
 
-- [ ] Browser inspect/events obey central bounds;
-- [ ] Code outline/references/diagnostics obey central bounds;
-- [ ] truncation/continuation is explicit;
-- [ ] adapters cannot bypass application-level bounds;
+- [ ] Browser inspect/events obey Task-78 bounds during buffering/normalization;
+- [ ] Code outline/references/diagnostics obey Task-78 bounds during normalization;
+- [ ] truncation/gap/continuation semantics remain explicit and generation-safe;
+- [ ] callers cannot request beyond hard product limits;
+- [ ] REST/MCP adapters cannot bypass application-level bounds;
 - [ ] `corepack pnpm check` is green.
 
 # Stop condition
 
-Stop when high-volume read-only agent surfaces are bounded; Task-36 snapshot bounds remain owned by Task-36 children.
+Stop when high-volume read-only agent surfaces are bounded consistently; Task-36 snapshot bounds remain owned by Tasks 84–87.
 
 # Non-goals
 
@@ -102,6 +209,7 @@ Stop when high-volume read-only agent surfaces are bounded; Task-36 snapshot bou
 - No browser/session quotas.
 - No semantic-runtime redesign.
 - No development DB snapshot enforcement.
+- No generic pagination framework.
 ```
 
 # Completion report
@@ -110,8 +218,13 @@ Report exactly:
 
 ```text
 Implemented:
+Engineering evidence:
+- bounds applied at:
+- byte/count/depth model:
+- cursor/generation safety proof:
 Research:
 Tests:
+Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
