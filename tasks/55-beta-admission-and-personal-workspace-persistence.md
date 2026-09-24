@@ -34,6 +34,7 @@ Read:
 - docs/architecture.md
 - docs/code-architecture.md
 - docs/testing.md
+- tasks/TEMPLATE.md engineering-quality gate
 - packages/db/src/schema/auth.ts
 - packages/db/src/schema/workspaces.ts
 - packages/db/src/schema/index.ts
@@ -48,8 +49,17 @@ Inspect first:
 packages/db/src/schema/workspaces.ts
 packages/db/src/schema/auth.ts
 packages/db/migrations/**
-apps/auth/** only to understand user identity shape; do not wire hooks here
-apps/platform/src/** ownership/workspace service patterns
+apps/auth/** only to understand Better Auth user identity shape; do not wire hooks here
+apps/platform/src/apps/service.ts for direct Drizzle/application-service style
+```
+
+Known-good repository patterns to reuse:
+
+```text
+- direct Drizzle queries inside an application service;
+- PostgreSQL unique constraints as the authoritative concurrency guard;
+- newUuidV7()/typed IDs from @vibeeasy/protocol;
+- VibeEasyError canonical errors rather than DB/provider messages leaking outward.
 ```
 
 Current gap:
@@ -69,7 +79,8 @@ ordinary product code has no single personal-workspace resolver
 - repeated/concurrent ensure calls converge;
 - no GitHub/Cloudflare side effects occur while creating the personal workspace;
 - provider/internal IDs remain private;
-- raw invite/admission secrets are stored hashed when recovery is unnecessary.
+- raw invite/admission secrets are never stored when a non-reversible verifier is sufficient;
+- personal-workspace creation and owner-membership creation converge transactionally as one local DB invariant.
 ```
 
 ## Implementation decisions still open
@@ -77,7 +88,8 @@ ordinary product code has no single personal-workspace resolver
 ```text
 - exact admission table/column names;
 - exact personal-workspace representation, provided uniqueness is DB-enforced;
-- exact service/module names.
+- exact service/module names;
+- whether admission is email-bound, token-bound, or both, based on the parent product contract and current schema.
 ```
 
 ## Scope
@@ -104,6 +116,22 @@ GitHub provisioning
 maintainer CLI
 ```
 
+## Engineering proof obligations
+
+Before implementation, write down the chosen DB invariant and prove all applicable cases:
+
+```text
+- two concurrent first-use requests cannot create two personal workspaces;
+- owner membership cannot be omitted while the workspace is considered successfully created;
+- retry after a transaction/result loss resolves the existing personal workspace;
+- expired/revoked/consumed admission cannot be resurrected by retry;
+- impossible duplicate legacy state is detected rather than arbitrarily selecting one row.
+```
+
+The concurrency proof must come from a real PostgreSQL constraint/atomic write path, not an in-memory mutex or a pre-insert SELECT.
+
+If a token is used for admission, require cryptographically random high-entropy tokens and store only a non-reversible verifier appropriate for that entropy. Do not use a human-memorable/low-entropy code with a fast unsalted hash.
+
 # Implementation playbook
 
 ## Milestone 1 — durable admission + personal-workspace constraints
@@ -114,11 +142,19 @@ PostgreSQL can represent admission state and enforces at most one personal works
 
 ### Implementation direction
 
-Use explicit durable ownership fields/relations and a unique constraint/index. Preserve `workspace_members` for membership authorization. Add deterministic invite expiry/revocation/single-use state only as needed by the admission contract.
+```text
+1. Model the durable invariant first.
+2. Enforce uniqueness with a real PostgreSQL UNIQUE/partial-UNIQUE constraint or equivalent schema invariant.
+3. Make workspace + owner membership creation one local transaction.
+4. Use INSERT ... ON CONFLICT / conflict-aware convergence rather than SELECT-then-INSERT.
+5. Make migrations safe for existing rows: explicitly detect/backfill/abort on conflicting legacy state rather than silently choosing one.
+```
+
+Do not add a generic repository layer around Drizzle.
 
 ### Validate before continuing
 
-Run focused migration/PostgreSQL integration tests proving concurrent inserts cannot create duplicate personal workspaces.
+Use real PostgreSQL/Testcontainers integration tests. Issue concurrent inserts/ensure calls from independent promises/connections and prove one logical personal workspace remains.
 
 **Gate:** do not add the resolver until the database invariant is real.
 
@@ -137,17 +173,21 @@ resolvePersonalWorkspace(user/principal)
 
 Use transaction/upsert/conflict semantics backed by the unique DB invariant. Repeated and concurrent calls must resolve the same workspace. Impossible corrupt state must fail rather than choose arbitrarily.
 
+Return product/domain state only. Do not expose internal workspace ownership mechanics to ordinary callers.
+
 ### Validate before continuing
 
-Focused service/PostgreSQL integration tests must prove convergence and authorization membership integrity.
+Focused service/PostgreSQL integration tests must prove convergence, owner membership integrity, and retry after simulated local result loss.
 
 # Failure / recovery cases to implement
 
 ```text
 concurrent first-use workspace creation
 repeated admission/workspace convergence
+transaction/result retry after commit
 revoked/expired/used admission state
 impossible duplicate/corrupt ownership state
+migration encountering conflicting legacy ownership
 ```
 
 # Tests
@@ -155,18 +195,27 @@ impossible duplicate/corrupt ownership state
 Required focused coverage:
 
 ```text
-DB uniqueness
-concurrent ensure
-membership creation/integrity
+DB uniqueness under real concurrency
+workspace + owner membership atomicity
+concurrent ensure convergence
 resolve existing personal workspace
+retry after commit/result loss
 admission expiry/revocation/single-use semantics implemented by the schema
+migration behavior for existing valid and conflicting state
 ```
+
+Do not mock PostgreSQL for the uniqueness/concurrency proof.
 
 # Verification ladder
 
 ```bash
-# focused DB/service integration tests
+# focused DB/service integration tests using committed migrations
 corepack pnpm --filter @vibeeasy/platform test:integration
+
+# architecture/contract guardrails where touched
+corepack pnpm check:architecture
+
+# full deterministic repository gate
 corepack pnpm check
 ```
 
@@ -178,18 +227,20 @@ Update `docs/architecture.md` only if the durable personal-workspace/admission r
 
 # Acceptance criteria
 
-- [ ] admission state is durable;
-- [ ] PostgreSQL enforces one personal workspace per user;
+- [ ] admission state is durable and secret-safe;
+- [ ] PostgreSQL, not application timing, enforces one personal workspace per user;
+- [ ] workspace + owner membership creation is one local DB invariant;
 - [ ] repeated/concurrent ensure calls converge to one workspace;
-- [ ] owner membership integrity is preserved;
+- [ ] retry after commit/result loss converges without duplicate state;
 - [ ] one reusable resolver/service owns personal-workspace lookup/convergence;
 - [ ] no provider side effects occur;
-- [ ] focused validation and `corepack pnpm check` are green;
-- [ ] no Auth/OAuth/project-lifecycle work is mixed into the diff.
+- [ ] focused validation and `corepack pnpm check` are green.
 
 # Stop condition
 
 Stop when Task 56 can consume one proven admission/personal-workspace service without inventing ownership SQL.
+
+Do not add Auth Worker hooks or project lifecycle behavior here.
 
 # Non-goals
 
@@ -207,8 +258,13 @@ Report exactly:
 
 ```text
 Implemented:
+Engineering evidence:
+- authoritative DB/service path reused:
+- uniqueness/atomicity model:
+- shortcuts explicitly avoided:
 Research:
 Tests:
+Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
