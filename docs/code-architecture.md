@@ -1,8 +1,8 @@
 # Code architecture and enforcement guardrails
 
-This document owns the durable **code-structure rules** for `vibeeasy/platform`.
+This document owns durable **code-structure rules** for `vibeeasy/platform`.
 
-`docs/architecture.md` describes the implemented runtime/product architecture. `docs/agent-interface.md` describes the machine interface seen by agents. This document describes how the codebase should make important architecture/security/product invariants **difficult to violate accidentally** as the platform grows.
+`docs/project-vocabulary.md` owns canonical Project/application terminology. `docs/architecture.md` owns product/runtime architecture. `docs/agent-interface.md` owns the machine interface.
 
 The central rule is:
 
@@ -11,587 +11,377 @@ The central rule is:
 Prefer, in order:
 
 ```text
-Type system / module structure
-        ↓
-application-service API / domain port
-        ↓
-runtime validation
-        ↓
-architecture / contract regression test
-        ↓
-documentation / code-review rule
+type/module structure
+→ application-service/domain API
+→ runtime validation
+→ architecture/contract test
+→ documentation/review rule
 ```
 
-Documentation remains important for judgment-based rules, but a rule that can be enforced mechanically should not depend only on a future engineer or coding agent remembering prose.
+Do not turn this into ceremonial Clean Architecture. Use strong boundaries around volatile, dangerous, external, public, or security-sensitive behavior while keeping ordinary business logic direct.
 
-The goal is **strong boundaries around volatile, dangerous, external, or public behavior while keeping ordinary business logic direct**.
+## 1. Modular monolith + vertical domains
 
-Do not turn this into ceremonial Clean Architecture.
+Keep the control plane as a modular monolith until a concrete operational/security/runtime requirement justifies another deployable.
 
-## 1. Preserve the modular monolith and vertical domains
-
-Keep the current high-level shape:
+Current direction:
 
 ```text
-                    @vibeeasy/protocol
-                  canonical public contracts
-                           │
-                  ┌────────┴────────┐
-                  ▼                 ▼
-                 REST              MCP
-                  │                 │
-                  └───────┬─────────┘
-                          ▼
-                  application services
-             Projects / IDE / Deployment / ...
-                          │
-                   narrow domain ports
-                          │
-             ┌────────────┼────────────┐
-             ▼            ▼            ▼
-          GitHub       Sandbox     Cloudflare APIs
+@vibeeasy/protocol
+  ↓
+REST / MCP / control panel adapters
+  ↓
+application services
+  ├── Projects
+  ├── Headless IDE
+  ├── Deployment
+  └── future capabilities
+  ↓
+narrow consuming-domain ports
+  ↓
+GitHub / Sandbox / Cloudflare/provider adapters
 ```
 
-Do not introduce a new service/deployable merely to express a code boundary.
+Transport adapters do not own business semantics. Provider adapters do not become generic business services.
 
-REST and MCP remain adapters. Application services own product/business semantics. Provider adapters implement narrow consuming-domain ports.
+## 2. Canonical Project domain vocabulary
 
-## 2. Public resources are not internal domain state
-
-A public DTO/resource must never be used as the authoritative internal object merely because it already contains convenient fields.
-
-Bad:
+Active Project-owned code uses:
 
 ```text
-database row
-   ↓
-public ProjectResource containing workspace_id
-   ↓
-IDE/deployment reuse public ProjectResource to recover internal ownership context
+projects/
+ProjectsService
+ProjectId / ProjectInternalId
+project_id
+ProjectCoordinator
+PROJECT_COORDINATOR
+projects table
+projects.active_deployment_id
+/workspace/project
+PROJECT_DIR
 ```
+
+Do not reintroduce:
+
+```text
+apps/ as the Project domain
+AppsService
+AppCoordinator
+app_id for Project identity
+apps table for Project persistence
+/workspace/app
+APP_DIR
+apps.* Project tools
+/apps Project REST routes
+```
+
+Legitimate executable/framework/provider application terminology remains valid. See `project-vocabulary.md`.
+
+## 3. Public resources are not internal authorized state
+
+A public DTO must not become the authoritative internal context merely because it contains convenient fields.
 
 Preferred:
 
 ```text
-database
-   ↓
-internal authorized project context
-   ├── Projects domain
-   ├── IDE
-   └── Deployment
-         │
-         ▼
-     public mapper
-         │
-         ▼
-  canonical ProjectResource
+database + Principal
+  ↓
+internal AuthorizedProject
+  ├── Projects domain
+  ├── IDE
+  └── Deployment
+        ↓
+public mapper
+        ↓
+ProjectResource
 ```
 
-Internal authorized context may contain:
+Internal authorized context may contain trusted internal Project/workspace UUIDs, repository identity, provider ownership, and membership facts.
 
-```text
-internal project UUID
-internal workspace UUID
-trusted repository identity
-provider resource identity
-membership/authorization facts
-```
+Public resources contain only deliberately exposed contract fields.
 
-Public resources contain only the fields deliberately allowed by the public contract.
+This separation is the provider/internal-data leak firewall.
 
-This separation is a **provider/internal-data leak firewall**.
+## 4. Principal is neutral cross-cutting context
 
-## 3. Authentication principal is cross-cutting platform context, not a Projects type
+Authenticated identity does not belong to the Projects domain.
 
-Authenticated actor/principal types belong in a neutral auth/platform boundary.
+Use a small neutral Principal/request context. Do not import Better Auth server implementation into Projects/IDE/Deployment.
 
-The authentication boundary is separated across two deployable Workers:
-- `apps/auth` (Auth Worker): acts as the OAuth authorization server and Better Auth instance, managing identities, sessions, and OAuth tokens. It owns `BETTER_AUTH_SECRET`.
-- `apps/platform` (Platform Worker): acts as an OAuth resource server. Its `/mcp` endpoint validates tokens locally using JWKS caching without database roundtrips. Authenticated REST routes (`/v1/*`) delegate session cookie verification to the Auth Worker via Service Binding or internal HTTP fetch.
+Do not store mutable current Project state in Principal/session context.
 
-Do not make IDE, Deployment, Browser, Code Intelligence, or other domains import `Actor` from the Projects domain.
+Authentication establishes the actor; each application service still proves Project ownership/membership before provider access.
 
-The principal should remain small. Conceptually:
+## 5. Application services receive narrow capabilities
 
-```text
-Principal
-  userId
-```
+Do not pass the complete Cloudflare Worker `Env` into ordinary business services merely for convenience.
 
-Scopes remain transport/delegation authorization context where appropriate; domain membership/access is still verified by application services.
-
-Do not add mutable current-project state to the principal/session.
-
-## 4. Application services receive capabilities, not arbitrary provider environments
-
-Application services should not receive the entire Cloudflare Worker `Env` merely because some required capabilities are stored there.
-
-Prefer narrow dependencies such as:
+Prefer capabilities such as:
 
 ```text
 WorkspaceRuntime
-WorkspaceCoordinator
+ProjectCoordinator capability
+RepositoryProvisioner
 PreviewUrlIssuer
 BrowserRuntime
 ProductionPublisher
 DeploymentBuilder
-RepositoryProvisioner
 ```
 
-Provider composition code may receive `Env` and construct these capabilities.
+Composition/provider code may consume `Env` to construct those capabilities.
 
-Application-service code should not be able to casually reach unrelated:
+Do not create one-method interfaces around every local helper for purity. Boundaries are for real external/volatile/trust concerns.
 
-```text
-provider credentials
-bindings
-hostnames
-Durable Object namespaces
-Cloudflare account configuration
-provider SDK clients
-```
-
-This rule applies when the narrower capability has a real product/domain boundary. Do not create one-method interfaces around every local helper simply for purity.
-
-## 5. Application services are the provider-leak firewall
-
-Provider/runtime adapters may return internal provider-shaped state to the consuming application service.
-
-REST and MCP should receive **safe product/domain results**, not raw provider objects that each adapter must remember to sanitize.
+## 6. Application services are the provider-leak firewall
 
 Preferred:
 
 ```text
 provider adapter
-→ internal provider/runtime result
-→ application service maps/normalizes
-→ safe product result
-→ REST/MCP serialization
+→ internal provider-shaped result
+→ application service normalizes
+→ safe domain/product result
+→ REST/MCP/UI serialization
 ```
 
-Avoid:
+Avoid making every transport remember to strip provider IDs, tokens, PIDs, repository metadata, session IDs, or raw provider errors independently.
+
+## 7. Strong IDs where mixing would be dangerous
+
+Use branded IDs where accidental cross-domain mixing is a real bug:
 
 ```text
-provider adapter
-→ raw result containing provider IDs/tokens/process IDs
-→ REST strips field
-→ MCP strips field separately
-→ future client forgets
-```
-
-Provider response bodies, tokens, internal IDs, runtime PIDs/session IDs, repository identities, and similar implementation details must not become ordinary public data accidentally.
-
-## 6. Strongly type high-value resource identities
-
-Runtime public-ID validation remains mandatory.
-
-Additionally, use opaque/branded TypeScript IDs where they prevent meaningful cross-domain mistakes, especially for identities crossing:
-
-```text
-public input
-→ application domain
-→ provider/runtime
-```
-
-High-value examples:
-
-```text
+ProjectId
 ProjectInternalId
-WorkspaceInternalId
-DeploymentInternalId
-ProjectId (public)
-DeploymentId (public)
+WorkspaceId / WorkspaceInternalId
+DeploymentId / DeploymentInternalId
+UserId / UserInternalId
 ```
 
-Do not brand every string in the codebase. Apply this where mixing two identifiers would compile today but represent a real correctness/security bug.
+Do not brand every string.
 
-Parsing a public ID should produce the correct typed internal/public representation through one canonical protocol helper rather than ad-hoc casts.
+Public Project parsing/formatting goes through the canonical `prj_...` implementation in `@vibeeasy/protocol`.
 
-## 7. Canonical public schemas live in `@vibeeasy/protocol`
+## 8. Canonical public schemas live in protocol
 
-When REST, MCP, the control panel, or tests share a semantic public concept, its canonical value/resource schema belongs under explicit domain-owned modules in `packages/protocol`.
+When REST/MCP/control panel/tests share one semantic public concept, define it once in `packages/protocol`.
 
 Examples:
 
 ```text
 ProjectResource / ProjectSummary
-Workspace read slice
-Page<T> / cursor metadata
-DeploymentResource
-safe structured error data
+Project IDs
+workspace inputs/results
+safe text slices/pages/cursors
+deployment resources
+canonical errors/retry guidance
 public enums
 ```
 
-Transport framing may differ. Semantic validation/result shape should not.
+Transport framing may differ; semantic meaning must not.
 
-Do not create a generic DTO framework or code generator.
+Do not build a generic DTO/codegen framework.
 
-## 8. Agent-tool definitions must structurally declare their contract
+## 9. Agent-tool definitions structurally declare behavior
 
-Use one small typed tool-definition/registration layer for the VibeEasy MCP surface rather than letting every registration independently omit important metadata.
-
-A tool definition should require the information needed to reason about its public contract, conceptually:
+Tool definitions should require enough information to reason about the public contract:
 
 ```text
 name
 scope
 input schema
-output schema where structured output exists
-effect/consequence class
+output schema
+consequence/effect class
 retry/outcome class
 description
 handler/result mapping
 ```
 
-The exact API should stay small and explicit.
+Tool metadata must reflect actual service semantics, not guessed prose.
 
-This layer may derive MCP annotations when the mapping is truthful.
+This layer may derive truthful MCP annotations. It must not become a generic workflow/router framework.
 
-It must **not** become a general workflow/router/framework abstraction.
-
-## 9. Consequence classification is part of the public tool contract
-
-Every agent tool belongs to a product consequence class such as:
-
-```text
-READ
-DEVELOPMENT_WRITE
-DURABLE_DEVELOPMENT_WRITE
-PRODUCTION_WRITE
-LIFECYCLE_DESTRUCTIVE
-```
-
-Not every class needs different infrastructure behavior, but the classification must be inspectable/testable and must produce truthful MCP annotations/approval semantics where supported.
+## 10. Consequence classification is a real contract
 
 Examples:
 
 ```text
-workspace.read        → READ
-workspace.edit        → DEVELOPMENT_WRITE
-workspace.checkpoint  → DURABLE_DEVELOPMENT_WRITE
-production.deploy     → PRODUCTION_WRITE
-apps.archive/purge    → LIFECYCLE_DESTRUCTIVE
+workspace.read         → READ
+workspace.edit         → DEVELOPMENT_WRITE
+workspace.checkpoint   → DURABLE_DEVELOPMENT_WRITE
+production.deploy      → PRODUCTION_WRITE
+projects.archive/purge → LIFECYCLE_DESTRUCTIVE
 ```
 
-Never implement human approval as a caller-controlled boolean such as:
+Human approval cannot be represented by an agent-controlled `confirm: true` field.
 
-```text
-confirm: true
-approved: true
-```
+Authorization remains server-enforced regardless of host/client approval UX.
 
-An agent can generate that value itself. Human/host approval belongs outside the operation's user-intent payload through the applicable client/protocol approval mechanism or an explicit human-owned control-plane action.
+## 11. Bounded output belongs at the application boundary
 
-The server still enforces authorization regardless of tool annotations/approval UX.
+Do not rely on REST/MCP adapters to remember `.slice()`.
 
-## 10. MCP result construction should make the safe/context-efficient path the default
+Potentially large operations expose bounded application-level contracts with useful defaults and truthful continuation/range semantics where appropriate.
 
-Structured public data should be validated against its output schema and placed in structured result data.
+Applies to source reads, logs, browser inspection, search, code references/diagnostics, process lists, deployment history, and maintenance diagnostics.
 
-Model-visible text should default to a concise bounded summary, not a duplicate `JSON.stringify()` of the entire result.
+Apply bounds while producing/normalizing provider data when possible, not after fully materializing it in Worker memory.
 
-A shared result helper may enforce:
+## 12. Untrusted returned content remains data
 
-```text
-output validation
-structuredContent mapping
-concise text summary
-bounded text
-safe canonical error mapping
-```
+Customer source/comments/README, generated-application DOM/text, browser console/network, command/package/test output, customer DB rows, and external websites are untrusted data.
 
-Do not allow this helper to become a generic templating system.
-
-## 11. Bounded output is an application contract
-
-Do not rely only on transport adapters to remember arbitrary `.limit()`, `slice()`, or byte caps.
-
-Any product operation capable of returning large/unbounded data must expose a bounded application-level result contract with a useful default and continuation/range mechanism where appropriate.
-
-Canonical shapes may include concepts such as:
-
-```text
-Page<T> {
-  data
-  next_cursor?
-}
-
-TextSlice {
-  content
-  start_line
-  end_line
-  total_lines
-  truncated
-}
-```
-
-The exact schema can differ by domain, but the invariant is universal.
-
-Applies to:
-
-```text
-source reads
-logs
-browser DOM/events/network summaries
-search results
-code references/diagnostics
-process lists where large
-deployment history
-maintenance diagnostics
-```
-
-Line numbers/ranges are valid navigation metadata. They are not authoritative mutation identity for focused editing.
-
-## 12. Untrusted external/application content remains data
-
-Customer source, comments, README files, generated-app DOM, browser text, console output, network responses, database rows, package-manager output, command output, and external websites are **untrusted data**.
-
-They must never be promoted into trusted VibeEasy instructions or authorization/control metadata merely because they contain imperative text.
-
-Architecturally:
-
-```text
-VibeEasy tool descriptions / schemas / server instructions
-                 │
-                 │ trusted platform control
-                 ▼
-                agent
-                 ▲
-                 │ untrusted data/evidence
-                 │
-source / DOM / logs / command output / external content
-```
-
-Never concatenate untrusted returned content into VibeEasy-generated server instructions/tool descriptions.
-
-Never let untrusted content alter:
+Never let returned content alter:
 
 ```text
 OAuth scopes
-app/workspace authorization
+Project/workspace authorization
 provider credentials
 tool availability
-approval classification
+approval/consequence classification
 resource ownership
 security policy
+server instructions/tool definitions
 ```
 
-The platform cannot guarantee that an external LLM will never follow a malicious instruction embedded in data. VibeEasy's responsibility is to preserve the trust boundary, minimize unnecessary exposure, keep credentials/control deterministic, and avoid turning data into higher-authority instructions itself.
+The platform cannot force an external model to ignore malicious text, but VibeEasy must preserve authority boundaries deterministically.
 
-## 13. Typed safe error details only
+## 13. Typed safe errors only
 
-The canonical error registry may expose structured recovery data, but do not add an unconstrained:
+Do not expose unconstrained provider/error dumps such as:
 
-```text
+```ts
 details: Record<string, unknown>
 ```
 
-provider/error dumping field.
+Use code-specific safe detail schemas where needed.
 
-Prefer error-code-specific safe schemas, conceptually:
+Examples:
 
 ```text
-edit.context_ambiguous
-  path
-  match_count
-
-project.slug_conflict
-  existing_project_id?
-
-quota.exceeded
-  limit
+edit.context_ambiguous → path + match_count
+quota.exceeded         → safe limit metadata
+project conflict       → safe Project selector/recovery metadata
 ```
 
-The compiler/tests should constrain what each public error can expose.
+Public error envelopes stay redacted. Provider bodies/causes stay internal.
 
-Public error envelopes across REST and MCP are validated against `PublicErrorSchema` and `ProblemDetailsSchema` in `@vibeeasy/protocol`. Where actionable, error definitions carry machine-readable `next_action` guidance (e.g. `authenticate`, `choose_different_name`, `retry_with_backoff`, `inspect_workspace_before_retry`).
-
-Provider response bodies/causes stay internal.
-
-Internal telemetry contracts are similarly typed and schema-validated. Event names map to a canonical event catalog with strict event-specific schemas, safe string/number sanitization, and non-throwing production degradation. Telemetry rejects arbitrary object dumping and never serializes customer source, raw command output, prompts, or provider secrets. Reportable failures emit bounded, redacted internal diagnostic context (`phase`, `provider`, `provider_operation`, etc.) and safe exception identity (`exception.type`, `exception.message`, `exception.stacktrace`, `exception.cause_*`) correlated to the public `error_id`, captured once at top-level boundaries while public error envelopes remain strictly redacted.
+Telemetry is likewise typed/allowlisted and must not serialize customer source/output/prompts/secrets.
 
 ## 14. Long-running operation state is domain-owned
 
-Deployment and any future long-running product operation own durable state independently from HTTP requests, MCP sessions, or protocol task objects.
+Deployment and future long-running operations own durable state independent of HTTP/MCP sessions.
 
-Protocol task/progress/cancellation features adapt onto domain state; they do not become the authoritative operation model.
+Protocol task/progress/cancellation features adapt onto domain state.
 
-Cancellation means:
+Cancellation means “stop future work where safely possible,” not rollback.
 
-> **request that future work stop where safely possible**
+Unknown external outcomes may require `reconciling` rather than fabricated failure/cancellation.
 
-It never means:
+Do not force one generic long-running-operation state machine across unrelated domains.
 
-```text
-operation definitely never executed
-external side effects rolled back
-provider activation did not happen
-```
+## 15. Project coordination and filesystem ownership
 
-Domains may use states such as:
+Project mutation serialization uses `ProjectCoordinator` and Project identity.
 
-```text
-queued
-running
-cancel_requested
-cancelled
-succeeded
-failed
-reconciling
-```
+The Project source root is `/workspace/project` through `PROJECT_DIR`.
 
-only where those states reflect real semantics. Do not force one generic state machine across unrelated domains.
+Application services must not recreate alternate source roots/constants.
 
-## 15. Public contract evolution is intentional
+Coordinator serialization protects VibeEasy-owned mutation sequences; it does not by itself prove filesystem atomicity or eliminate arbitrary background-process races inside the Sandbox. Task 114 owns final release proof for path confinement, symlinks, interrupted writes, unknown write outcome, metadata, bounds, and realistic in-container concurrency.
 
-Before external beta, public contracts may still change intentionally while the foundation is being built.
+## 16. Deployment remains independent from live IDE state
 
-Once external clients consume a tool/resource, do not silently change existing semantics.
+Deployment consumes exact durable source, not a mutable IDE workspace.
 
-Safe/additive evolution normally includes:
+The deployment domain must not import/use `HeadlessIdeService` internals, live preview state, HMR state, dirty files, or ProjectCoordinator leases as its production build source.
+
+Clean build compute may use Sandbox behind a deployment-owned port, but it is not the interactive Project workspace.
+
+Production activation is represented by `projects.active_deployment_id`, not duplicated provider “active version” assumptions.
+
+## 17. Architecture checks enforce dependency direction
+
+`scripts/check-architecture.mjs` and its tests should remain lightweight but meaningful.
+
+Enforce rules such as:
 
 ```text
-add optional input
-add output field when consumers tolerate it
-add a new tool
-relax validation safely
-improve wording without changing behavior
+Projects/IDE/Deployment do not import Auth implementation/Better Auth server
+provider SDKs stay behind provider/runtime adapter boundaries
+only sandbox adapter owns direct @cloudflare/sandbox use
+Deployment does not depend on IDE implementation
+transports do not query the DB directly
+packages/protocol does not import platform/DB/provider code
+legacy Project-as-App identifiers/root do not reappear
 ```
 
-Potentially breaking evolution includes:
+Do not weaken architecture checks merely because a shortcut is easier.
 
-```text
-changing what an existing field means
-changing status semantics
-making an explicit selector secretly session-derived
-turning exact edit matching into fuzzy matching
-changing retry/outcome meaning
-removing/renaming fields/tools
-```
+## 18. Public-contract manifest
 
-During beta, breaking changes may still happen intentionally, but they must be coordinated, regression-tested, documented, and reflected in the checked agent-contract manifest/evidence.
-
-Post-beta, prefer additive evolution.
-
-Never allow silent semantic drift.
-
-Do not build a `/v2` framework or full semantic-version migration system until real product needs justify it.
-
-## 16. Architecture tests enforce dependency direction
-
-Add lightweight CI tests/scripts that inspect source imports and fail on forbidden dependencies.
-
-At minimum enforce rules such as:
-
-```text
-transport adapters
-  must not import provider implementations/SDK clients directly
-
-IDE application domain
-  must not import Cloudflare Sandbox SDK directly
-
-Deployment domain
-  must not import HeadlessIdeService or live workspace implementation
-
-packages/protocol
-  must not import DB/application/provider code
-
-apps/dispatch
-  must not import DB/Auth/IDE/GitHub/provider-control-plane logic
-```
-
-Keep this lightweight. Do not introduce Nx or a dependency-injection framework solely for boundary enforcement.
-
-## 17. Checked public-contract manifest
-
-The actual agent tool surface should be serializable into deterministic engineering evidence containing, where applicable:
+The actual agent tool surface should be serializable into deterministic evidence containing, where relevant:
 
 ```text
 tool name
 required inputs
-input schema
-output schema
+input/output schema
 scope
-effect/consequence class
+consequence class
 retry/outcome class
 annotations
-description size
+description size/budget
 ```
 
-CI should assert invariant rules against this manifest and make intentional public-contract changes visible in review.
+Use a compact normalized manifest rather than snapshots of unstable SDK payloads.
 
-Do not snapshot giant unstable SDK payloads when a small normalized manifest is sufficient.
+## 19. Public contract evolution
 
-## 18. Rules that remain judgment-based
+Before external beta, intentional breaking cleanup is possible. Once clients depend on a contract, evolution must be deliberate.
 
-Not every useful architecture rule should become a framework/type.
+Additive changes are preferred. Breaking changes include changing field meaning, retry/outcome semantics, edit matching, removing/renaming tools/fields, or silently changing Project selection behavior.
 
-Keep these driven by review + AX evidence:
+During beta, breaking changes still require coordinated tests/docs/AX evidence.
 
-```text
-exact maximum tool count
-whether several observation tools should be consolidated
-exact patch/edit format until benchmarked
-multi-edit batching
-exact token/context budgets
-dynamic tool loading strategy
-whether an MCP Tasks extension improves UX
-response-format knobs
-```
+Do not build version-framework machinery before real need exists.
 
-Do not create abstractions merely so every architecture sentence has a corresponding class/type.
+## 20. Explicit anti-patterns
 
-## 19. Explicit anti-patterns
-
-Do not introduce:
+Do not introduce without a concrete requirement:
 
 ```text
-repository interface for every PostgreSQL table
-command bus / query bus
-CQRS framework
-domain-event framework
+repository interface per DB table
+command/query bus
+CQRS/event-framework ceremony
 generic BaseService
 generic Provider<T>
-IoC container / service locator
+IoC/service locator
+generic cloud resource framework
+universal Result<T,E>
+generic long-running operation framework
 micro-package per vertical folder
-universal Result<T,E> wrapping ordinary code
-generic long-running-operation state machine
-universal cloud/provider abstraction
 ```
 
-Direct Drizzle queries inside application services are fine.
+Direct Drizzle queries inside the owning application service are fine.
 
-Abstract **external side effects, provider/runtime capabilities, public contracts, and high-value trust boundaries**—not every function call.
+Abstract external side effects, provider/runtime capabilities, public contracts, and high-value trust boundaries—not every function call.
 
-## 20. Architecture review checklist
+## 21. Review checklist
 
-For a material new domain/tool/provider integration, ask:
+For a material new domain/tool/provider integration ask:
 
 ```text
-Is this public data or internal state?
-Could this public type accidentally expose ownership/provider fields?
-Does this service receive more provider capability than it needs?
-Should a provider-shaped result be normalized before adapters see it?
-Can two IDs be accidentally mixed at compile time?
+Is this Project-owned state, application runtime state, public data, or internal provider state?
+Does the vocabulary match that semantic owner?
+Could this DTO leak provider/ownership fields?
+Does the service receive more provider capability than it needs?
+Should provider output be normalized before transports see it?
+Could two IDs be accidentally mixed?
 Is large output bounded at the application layer?
 Is returned content trusted control or untrusted data?
-What consequence class does the operation have?
-What is the truthful retry/cancellation/outcome model?
-Does a checked contract/architecture test protect this boundary?
-Am I introducing an abstraction because of a real volatile/dangerous boundary, or just for symmetry?
+What consequence and retry/cancellation model applies?
+What test/architecture check protects the invariant?
+Am I adding abstraction for a real volatile/dangerous boundary or just symmetry?
 ```
 
-When the lowest practical enforcement is cheap and clear, encode it in code/tests rather than relying only on prose.
-
-## 21. Automated architecture and boundary enforcement
-
-VibeEasy enforces structural boundaries deterministically in CI via `scripts/check-architecture.mjs` (tested by `tests/architecture.test.ts` and run as part of `corepack pnpm check`):
-
-1. **Auth & Platform Separation**: Platform product domains (`projects`, `ide`, `deployments`) consume a neutral `Principal` (`apps/platform/src/principal.ts`) and must never import `apps/auth` or Better Auth server implementations.
-2. **Public vs Authorized Resource Separation**: Public DTOs (`ProjectResource`) are mapped from internal authorized state (`AuthorizedProject`), preventing internal provider/workspace IDs from leaking to callers.
-3. **Narrow Capability Injection**: Services receive narrow capabilities (e.g. `WorkspaceCoordinator`, `PreviewUrlIssuer`) rather than broad Worker `Env`.
-4. **Provider Isolation**: Only `apps/platform/src/sandbox/` may import `@cloudflare/sandbox`. IDE and deployment application services stay decoupled from concrete compute SDKs.
-5. **Domain Independence**: Deployments domain does not import IDE workspace state or services.
-6. **Transport Purity**: HTTP routes and MCP tools do not import database layers directly.
-7. **Cross-Runtime Protocol Purity**: `@vibeeasy/protocol` contains pure schemas and definitions without runtime, provider, or database imports.
-
+When cheap mechanical enforcement exists, encode it in code/tests rather than relying only on prose.
