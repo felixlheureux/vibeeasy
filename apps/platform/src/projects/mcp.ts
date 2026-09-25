@@ -149,7 +149,8 @@ export function registerProjectsMcpTools(
     },
     ({ project_id, name }) => projects.rename(actor, project_id, { name }),
     {
-      summary: (project) => `Renamed project to ${project.name} (${project.id})`,
+      summary: (project) =>
+        `Renamed project to ${project.name} (${project.id})`,
     },
   );
 

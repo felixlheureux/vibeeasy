@@ -88,7 +88,8 @@ export const errors = {
   },
   "project.archived": {
     title: "Project is archived",
-    detail: "This project is archived and must be reopened before performing this action.",
+    detail:
+      "This project is archived and must be reopened before performing this action.",
     status: 409,
     retry: "after_user_action",
     reporting: "expected",

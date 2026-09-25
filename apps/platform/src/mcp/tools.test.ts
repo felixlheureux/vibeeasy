@@ -528,7 +528,11 @@ describe("MCP domain adapters", () => {
     });
     expect(processes.structuredContent).toEqual({
       processes: [
-        { state: "running", command: ["pnpm", "dev"], cwd: "/workspace/project" },
+        {
+          state: "running",
+          command: ["pnpm", "dev"],
+          cwd: "/workspace/project",
+        },
       ],
     });
     expect(checkpoint.structuredContent).toEqual({ checkpointed: true });

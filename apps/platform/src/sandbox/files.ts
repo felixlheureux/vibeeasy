@@ -107,7 +107,9 @@ export async function listWorkspaceFiles(
   sandbox: ISandbox,
   relativePath: string = "",
 ): Promise<WorkspaceFileEntry[]> {
-  const fullPath = relativePath ? resolveWorkspacePath(relativePath) : PROJECT_DIR;
+  const fullPath = relativePath
+    ? resolveWorkspacePath(relativePath)
+    : PROJECT_DIR;
   const result = await sandbox.listFiles(fullPath, { recursive: true });
   return (result.files || []).map((f) => ({
     path: f.relativePath,

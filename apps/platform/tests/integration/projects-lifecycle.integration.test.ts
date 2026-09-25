@@ -3,8 +3,8 @@ import {
   encodeId,
   formatProjectId,
   newUuidV7,
-  parseProjectId,
   type ProjectResource,
+  parseProjectId,
 } from "@vibeeasy/protocol";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -16,20 +16,20 @@ vi.mock("@cloudflare/sandbox", () => ({
   getSandbox: vi.fn(),
 }));
 
-import { VibeEasyError } from "../../src/errors.js";
+import type { McpServer } from "@modelcontextprotocol/server";
+import { DeploymentService } from "../../src/deployments/service.js";
+import type { VibeEasyError } from "../../src/errors.js";
+import type { AppBindings } from "../../src/http/context.js";
+import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
+import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
+import { HeadlessIdeService } from "../../src/ide/service.js";
+import { createMcpToolRunner } from "../../src/mcp/runner.js";
 import { createProjectsHttp } from "../../src/projects/http.js";
 import { registerProjectsMcpTools } from "../../src/projects/mcp.js";
 import { ProjectsService } from "../../src/projects/service.js";
-import { McpServer } from "@modelcontextprotocol/server";
-import { createMcpToolRunner } from "../../src/mcp/runner.js";
-import { HeadlessIdeService } from "../../src/ide/service.js";
-import { DeploymentService } from "../../src/deployments/service.js";
-import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
-import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
 import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
 import type { SandboxInstance } from "../../src/sandbox/runtime.js";
 import type { WorkspaceManager } from "../../src/sandbox/workspace.js";
-import type { AppBindings } from "../../src/http/context.js";
 
 describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
   const db = createDb({
@@ -146,7 +146,9 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
         .select()
         .from(schema.repositories)
         .where(eq(schema.repositories.projectId, parseProjectId(created.id)));
-      expect(repoRow?.fullName).toBe(`vibeeasy/project-${parseProjectId(created.id)}`);
+      expect(repoRow?.fullName).toBe(
+        `vibeeasy/project-${parseProjectId(created.id)}`,
+      );
     });
 
     it("treats renaming to the exact same name and slug as a no-op without bumping activity", async () => {
@@ -169,8 +171,14 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
     it("enforces slug uniqueness within the workspace on rename via PostgreSQL", async () => {
       const name1 = `Unique Target One ${newUuidV7().slice(-6)}`;
       const name2 = `Unique Target Two ${newUuidV7().slice(-6)}`;
-      const project1 = await service.create({ userId: actorId }, { name: name1 });
-      const project2 = await service.create({ userId: actorId }, { name: name2 });
+      const project1 = await service.create(
+        { userId: actorId },
+        { name: name1 },
+      );
+      const project2 = await service.create(
+        { userId: actorId },
+        { name: name2 },
+      );
 
       // Attempt to rename project2 to project1's name (same workspace)
       await expect(
@@ -320,7 +328,9 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
         { userId: actorId },
         { query: p.name, includeArchived: true },
       );
-      expect(searchIncluded.projects.some((item) => item.id === p.id)).toBe(true);
+      expect(searchIncluded.projects.some((item) => item.id === p.id)).toBe(
+        true,
+      );
 
       // Inspect/get still retrieves the project with archived_at present
       const inspected = await service.get({ userId: actorId }, p.id);
@@ -442,7 +452,9 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
 
       // Workspace read should reject
       await expect(
-        ideService.readText({ userId: actorId }, p.id, { path: "src/index.ts" }),
+        ideService.readText({ userId: actorId }, p.id, {
+          path: "src/index.ts",
+        }),
       ).rejects.toMatchObject({
         code: "project.archived",
       } satisfies Partial<VibeEasyError>);
@@ -593,15 +605,18 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
       >();
 
       const fakeMcpServer = {
-        registerTool: (name: string, _config: unknown, handler: (args: unknown) => Promise<unknown>) => {
+        registerTool: (
+          name: string,
+          _config: unknown,
+          handler: (args: unknown) => Promise<unknown>,
+        ) => {
           registeredTools.set(name, { handler });
         },
       } as unknown as McpServer;
 
-      const runner = createMcpToolRunner(
-        new Set(["projects:write"]),
-        { capture: vi.fn(() => "err-id") } as never,
-      );
+      const runner = createMcpToolRunner(new Set(["projects:write"]), {
+        capture: vi.fn(() => "err-id"),
+      } as never);
 
       registerProjectsMcpTools(
         fakeMcpServer,
