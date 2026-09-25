@@ -4,7 +4,7 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: provision the long-lived wildcard DNS + Worker Route needed for stable per-app preview origins.
+One outcome: provision the long-lived wildcard DNS + Worker Route needed for stable per-project preview origins.
 
 ```text
 - OpenTofu/Cloudflare routing only
@@ -19,14 +19,14 @@ Route `*.sandbox.<environment-domain>` over HTTPS to the platform Worker using o
 
 ## Why now / dependency
 
-Depends on Tasks 67–68 so infrastructure points at a fail-closed host/bootstrap implementation. Task 70 then proves HTTP/HMR through the real route.
+Depends on Tasks 67–68 so infrastructure points at a fail-closed project host/bootstrap implementation. Task 70 then proves HTTP/HMR through the real route.
 
 ## Required context
 
 Read:
 
 ```text
-tasks/27-per-app-preview-origins.md
+tasks/27-per-project-preview-origins.md
 tasks/67-preview-host-mapping-and-fail-closed-routing.md
 tasks/68-preview-bootstrap-cookie-isolation.md
 tasks/TEMPLATE.md engineering-quality gate
@@ -69,7 +69,7 @@ pinned OpenTofu Cloudflare provider resource schemas
 
 ```text
 - do not use Worker Custom Domain for `*.sandbox...`; current Custom Domains do not support wildcard matching;
-- use proxied wildcard DNS + Worker Route for this stable per-app host model;
+- use proxied wildcard DNS + Worker Route for this stable per-project host model;
 - exactly one system owns the Worker Route declaration (OpenTofu preferred if it already owns the zone/routing resources);
 - long-lived DNS/routing resources are declarative and imported/reconciled before apply when pre-existing;
 - preview base host is trusted environment config consumed by Task 67, not generated from request state;
@@ -104,7 +104,7 @@ focused IaC validation/provider-smoke support
 preview token/cookie code
 proxy/HMR logic
 browser tooling
-production app domains
+production application domains
 dispatch Worker production routing
 ```
 
@@ -132,7 +132,7 @@ Prove:
 - a canonical arbitrary preview hostname resolves through Cloudflare and reaches platform Worker;
 - a non-preview sibling hostname is not accidentally captured;
 - TLS handshake succeeds for the exact wildcard depth;
-- Task-67 host classifier still rejects malformed/noncanonical app hostnames even though infrastructure wildcard routes them to the Worker;
+- Task-67 host classifier still rejects malformed/noncanonical project hostnames even though infrastructure wildcard routes them to the Worker;
 - destroy/plan cannot delete unrelated zone records/routes due to broad resource selection.
 ```
 
@@ -146,7 +146,7 @@ Wildcard proxied DNS, Worker Route, and required certificate coverage have one d
 
 ### Implementation direction
 
-Inventory/import first. Use the narrowest route pattern that still covers every canonical app preview hostname. Avoid `*/*` at the whole zone unless current topology genuinely requires it; this is a preview subdomain, not a general SaaS dispatch router.
+Inventory/import first. Use the narrowest route pattern that still covers every canonical project preview hostname. Avoid `*/*` at the whole zone unless current topology genuinely requires it; this is a preview subdomain, not a general SaaS dispatch router.
 
 ### Validate before continuing
 
@@ -162,7 +162,7 @@ A real canonical preview hostname resolves, negotiates TLS, and reaches the plat
 
 ### Implementation direction
 
-Use an app-like canonical label plus negative sibling/malformed host probes. Provider smoke should identify DNS resolution, TLS, Worker route reachability, and returned platform host-classifier behavior separately.
+Use a project-like canonical label plus negative sibling/malformed host probes. Provider smoke should identify DNS resolution, TLS, Worker route reachability, and returned platform host-classifier behavior separately.
 
 ### Validate before continuing
 
@@ -220,7 +220,7 @@ Update platform-infrastructure/local-development docs for final ownership, certi
 
 # Stop condition
 
-Stop when infrastructure routes canonical preview hosts safely; do not debug HMR/application behavior here.
+Stop when infrastructure routes canonical project preview hosts safely; do not debug HMR/application behavior here.
 
 # Non-goals
 
