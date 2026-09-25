@@ -1,6 +1,6 @@
 import type { ISandbox } from "@cloudflare/sandbox";
 import { VibeEasyError } from "../errors.js";
-import { APP_DIR } from "./processes.js";
+import { PROJECT_DIR } from "./processes.js";
 
 export function resolveWorkspacePath(relativePath: string): string {
   if (relativePath.includes("\0")) {
@@ -22,7 +22,7 @@ export function resolveWorkspacePath(relativePath: string): string {
   }
 
   const sub = resolved.join("/");
-  return sub ? `${APP_DIR}/${sub}` : APP_DIR;
+  return sub ? `${PROJECT_DIR}/${sub}` : PROJECT_DIR;
 }
 
 export interface WorkspaceFileEntry {
@@ -67,14 +67,13 @@ export async function writeWorkspaceFile(
   relativePath: string,
   content: Uint8Array,
 ): Promise<void> {
-  // Inspect-and-converge: if file exists and matches desired content, avoid redundant I/O
   try {
     const existing = await readWorkspaceFile(sandbox, relativePath);
     if (areByteArraysEqual(existing, content)) {
       return;
     }
   } catch {
-    // File does not exist yet; proceed to write
+    // Existing behavior: proceed to write. Task 114 owns production error classification hardening.
   }
 
   const fullPath = resolveWorkspacePath(relativePath);
@@ -108,7 +107,7 @@ export async function listWorkspaceFiles(
   sandbox: ISandbox,
   relativePath: string = "",
 ): Promise<WorkspaceFileEntry[]> {
-  const fullPath = relativePath ? resolveWorkspacePath(relativePath) : APP_DIR;
+  const fullPath = relativePath ? resolveWorkspacePath(relativePath) : PROJECT_DIR;
   const result = await sandbox.listFiles(fullPath, { recursive: true });
   return (result.files || []).map((f) => ({
     path: f.relativePath,
