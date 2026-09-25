@@ -33,15 +33,14 @@ tasks/94-workers-for-platforms-staging-publisher.md
 tasks/95-production-health-and-activation.md
 tasks/97-deployment-cancellation-semantics.md
 tasks/104-maintenance-resource-ownership-foundation.md
+docs/project-vocabulary.md
 docs/external-dependency-research.md
-packages/db/src/schema/apps.ts
+packages/db/src/schema/projects.ts
 packages/db/src/schema/deployments.ts
 current deployment service/Workflow/provider adapters
 ```
 
 ## Correct truth model after Tasks 94–95
-
-The production deployment model is:
 
 ```text
 WfP provider truth
@@ -49,7 +48,7 @@ WfP provider truth
 - candidate settings/bindings/tags/content can be inspected by exact script identity.
 
 VibeEasy product activation truth
-- apps.active_deployment_id is the authoritative production routing pointer;
+- projects.active_deployment_id is the authoritative Project production routing pointer;
 - deployment succeeded/current state must agree with that pointer;
 - there is no separate WfP "active deployment/version" to discover for the candidate.
 
@@ -58,19 +57,19 @@ Workflow truth
 - Workflow complete/terminated/error does not override DB cutover or external provider side-effect truth.
 ```
 
-Therefore reconciliation must never ask "which WfP version is active?" or infer production routing from the newest script. It repairs product state from the DB pointer and exact provider candidate identity.
+Therefore reconciliation must never ask "which WfP version is active?" or infer production routing from the newest script. It repairs product state from the Project DB pointer and exact provider candidate identity.
 
 ## Locked decisions / invariants
 
 ```text
-- PostgreSQL app/deployment state remains authoritative product truth;
-- `apps.active_deployment_id == deployment.id` is conclusive local evidence that Task-95 cutover transaction committed;
+- PostgreSQL Project/deployment state remains authoritative product truth;
+- `projects.active_deployment_id == deployment.id` is conclusive local evidence that Task-95 cutover transaction committed;
 - exact WfP candidate existence/ownership is provider-resource truth for candidate publish, not activation truth;
 - Workflow status is supporting orchestration evidence only;
 - `cancel_requested` never proves non-execution, rollback, or provider deletion;
 - reconciliation only processes explicit unresolved/reconciling states, never routinely re-drives stable succeeded/failed/cancelled deployments;
 - transitions are monotonic: never downgrade a verified active/succeeded deployment because a stale Workflow says terminated/errored;
-- an active DB pointer whose exact WfP candidate is missing is a production integrity incident/unavailable state; never fall back automatically to latest/previous candidate;
+- an active Project DB pointer whose exact WfP candidate is missing is a production integrity incident/unavailable state; never fall back automatically to latest/previous candidate;
 - a non-active deployment candidate that exists after an ambiguous publish may allow publish phase repair/resume but does not imply successful deployment;
 - provider inspection unavailable/ambiguous leaves state reconciling with backoff/operator visibility;
 - D1 migration unknown outcome remains owned by Task-89 migration ledger/reconciliation contract; this task consumes its state rather than guessing from candidate existence;
@@ -84,7 +83,7 @@ Therefore reconciliation must never ask "which WfP version is active?" or infer 
 ```text
 - exact unresolved deployment states/phase fields after Tasks 92–97 land;
 - exact claim/lease/backoff fields reused from Task-105 maintenance patterns;
-- exact repair transition when DB active pointer proves cutover but deployment success fields were not persisted (ideally impossible if Task 95 transaction is correct, but handle legacy/partial state intentionally);
+- exact repair transition when Project active pointer proves cutover but deployment success fields were not persisted;
 - exact owning-domain signal for active candidate missing.
 ```
 
@@ -121,7 +120,7 @@ Before coding verify pinned/current:
 3. Any provider transient/error distinctions needed to avoid treating temporary inspection failure as missing.
 ```
 
-Do not research or implement a WfP active-version endpoint unless current official WfP docs actually introduce one; Task-95 DB-pointer routing remains the locked product invariant otherwise.
+Do not research or implement a WfP active-version endpoint unless current official WfP docs actually introduce one; Task-95 Project DB-pointer routing remains the locked product invariant otherwise.
 
 # Engineering proof obligations
 
@@ -129,12 +128,12 @@ Prove at least these reconciliation cases:
 
 ```text
 A. Task-95 activation transaction committed; response/Workflow acknowledgement lost
-   apps.active_deployment_id == deployment.id
+   projects.active_deployment_id == deployment.id
    exact candidate exists/owned
    → deployment converges/repairs to succeeded/current as needed.
 
 B. candidate publish committed; response/local phase persistence lost
-   candidate exact identity exists with expected ownership/artifact metadata
+   candidate exact identity exists with expected Project/deployment/artifact metadata
    active pointer != deployment.id
    → repair publish/staged phase and allow Workflow/domain resume; do NOT mark succeeded.
 
@@ -150,11 +149,11 @@ D. cancel_requested before activation; Workflow terminated; candidate may exist 
 E. provider/phase side effect outcome still unknown
    → remain reconciling; no blind replay/terminal fabrication.
 
-F. active pointer references deployment whose exact WfP candidate is missing
+F. Project active pointer references deployment whose exact WfP candidate is missing
    → high-severity production integrity state/alert; do not select another candidate automatically.
 
 G. stale Workflow reports errored/terminated after active pointer committed
-   → DB active/succeeded truth wins; Workflow state cannot downgrade product.
+   → Project DB active/succeeded truth wins; Workflow state cannot downgrade product.
 ```
 
 Also prove:
@@ -202,14 +201,14 @@ Overlapping workers cannot both apply conflicting repairs; expired claim resumes
 
 ### Deliverable
 
-A single DeploymentService reconciliation method evaluates durable pointer/state plus narrow exact provider/Workflow evidence and performs only justified monotonic transitions.
+A single DeploymentService reconciliation method evaluates durable Project pointer/state plus narrow exact provider/Workflow evidence and performs only justified monotonic transitions.
 
 ### Implementation direction
 
 Gather evidence outside transaction:
 
 ```text
-load deployment/app/current pointer
+load deployment/Project/current pointer
 inspect exact candidate if phase requires it
 inspect deterministic Workflow status when useful
 consume D1/migration phase state from owning records
@@ -246,7 +245,7 @@ activation committed, acknowledgement lost
 candidate publish committed, persistence lost
 cancel races committed activation
 cancel before activation with inactive candidate left behind
-Workflow status contradictory/stale relative to DB pointer
+Workflow status contradictory/stale relative to Project DB pointer
 provider candidate inspection unavailable
 provider candidate ownership mismatch
 active candidate missing
@@ -259,7 +258,7 @@ Required focused coverage:
 
 ```text
 bounded claim/lease
-DB active pointer authoritative
+Project DB active pointer authoritative
 candidate existence repairs publish phase only
 false cancelled/failed/succeeded states not fabricated
 stale Workflow cannot downgrade active success
@@ -282,7 +281,7 @@ corepack pnpm check
 Update maintenance/deployment docs to state the exact reconciliation truth hierarchy:
 
 ```text
-DB active pointer = production cutover truth
+projects.active_deployment_id = production cutover truth
 WfP exact candidate = candidate resource truth
 Workflow = orchestration evidence
 unknown evidence = remain reconciling
@@ -291,7 +290,7 @@ unknown evidence = remain reconciling
 # Acceptance criteria
 
 - [ ] unresolved deployments are reconciled in bounded overlap-safe batches;
-- [ ] DB active pointer is treated as production activation truth and stale Workflow cannot override it;
+- [ ] `projects.active_deployment_id` is treated as production activation truth and stale Workflow cannot override it;
 - [ ] WfP candidate inspection repairs candidate-phase truth only and never implies activation by itself;
 - [ ] cancellation cannot fabricate rollback/non-execution;
 - [ ] active missing candidate becomes explicit production integrity incident with no heuristic fallback;
@@ -301,7 +300,7 @@ unknown evidence = remain reconciling
 
 # Stop condition
 
-Stop when deployment unknown outcomes converge monotonically and safely under the final immutable-candidate + DB-pointer model. Do not broaden into generic resource reconciliation or rollback.
+Stop when deployment unknown outcomes converge monotonically and safely under the final immutable-candidate + Project DB-pointer model. Do not broaden into generic resource reconciliation or rollback.
 
 # Non-goals
 
