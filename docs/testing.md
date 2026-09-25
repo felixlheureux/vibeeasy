@@ -158,7 +158,7 @@ The source checkout fixture root is:
 /workspace/project
 ```
 
-Tests should use the canonical `PROJECT_DIR` constant/path contract where applicable rather than embedding `/workspace/app`.
+Tests should use the canonical `PROJECT_DIR` constant/path contract where applicable rather than embedding `/workspace/project`.
 
 Project coordination fixtures use `ProjectCoordinator` / `PROJECT_COORDINATOR`.
 

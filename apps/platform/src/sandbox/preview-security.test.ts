@@ -209,7 +209,7 @@ describe("host-based routing", () => {
 
       const paths = [
         "/@vite/client",
-        "/@fs/workspace/app/src/main.tsx?import",
+        "/@fs/workspace/project/src/main.tsx?import",
         "/src/main.tsx?t=123",
         "/node_modules/.vite/deps/react.js?v=abc",
         "/__vite_ping",

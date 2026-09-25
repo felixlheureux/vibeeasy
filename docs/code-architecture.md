@@ -66,11 +66,11 @@ Do not reintroduce:
 ```text
 apps/ as the Project domain
 AppsService
-AppCoordinator
+ProjectCoodinator
 app_id for Project identity
 apps table for Project persistence
-/workspace/app
-APP_DIR
+/workspace/project
+PROJECT_DIR
 apps.* Project tools
 /apps Project REST routes
 ```

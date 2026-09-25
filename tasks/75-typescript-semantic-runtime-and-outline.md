@@ -218,7 +218,7 @@ Actual service/MCP tests prove authorization, provider-neutral output, bounds/tr
 - implement outline using regex/AST parsing and call it semantic code intelligence;
 - expose file:// URIs, absolute paths, tsserver project names, process IDs, or provider protocol payloads;
 - recursively materialize an unbounded symbol tree before truncation;
-- reintroduce `/workspace/app` or `APP_DIR` for Project source.
+- reintroduce `/workspace/project` or `PROJECT_DIR` for Project source.
 ```
 
 # Failure / recovery cases to implement

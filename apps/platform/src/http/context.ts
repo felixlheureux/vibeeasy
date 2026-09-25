@@ -24,6 +24,8 @@ export async function resolvePrincipal(
   c: AppContext,
   verifier: SessionVerifier = createSessionVerifier(c.env),
 ): Promise<Principal | null> {
+  const existing = (c.var as unknown as { actor?: Principal })?.actor;
+  if (existing) return existing;
   const result = await verifier.verify(c.req.raw);
   return result.kind === "authenticated" ? result.principal : null;
 }
@@ -47,10 +49,13 @@ export async function withPrincipal<T>(
       ensureRepository: (projectId: string, name: string) =>
         createGitHubClient(c.env).ensureRepository(projectId, name),
     };
-    c.set(
-      "telemetry",
-      c.get("telemetry").child({ actor_id: String(principal.userId) }),
-    );
+    const currentTelemetry = c.get("telemetry");
+    if (currentTelemetry) {
+      c.set(
+        "telemetry",
+        currentTelemetry.child({ actor_id: String(principal.userId) }),
+      );
+    }
 
     return await action(db, new ProjectsService(db, github), principal);
   } finally {

@@ -46,7 +46,7 @@ export class HeadlessIdeService {
     principal: Principal,
     projectPublicId: string,
   ): Promise<AuthorizedProject> {
-    return this.projects.getAuthorizedProject(principal, projectPublicId);
+    return this.projects.getAuthorizedActiveProject(principal, projectPublicId);
   }
 
   private async authorizedWorkspace(
@@ -473,7 +473,7 @@ export class HeadlessIdeService {
     return raw.map((p) => ({
       state: p.state,
       command: Array.isArray(p.command) ? p.command : [p.command],
-      cwd: p.cwd ?? "/workspace/app",
+      cwd: p.cwd ?? "/workspace/project",
     }));
   }
 }

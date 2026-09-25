@@ -86,6 +86,13 @@ export const errors = {
     reporting: "expected",
     next_action: "choose_different_name",
   },
+  "project.archived": {
+    title: "Project is archived",
+    detail: "This project is archived and must be reopened before performing this action.",
+    status: 409,
+    retry: "after_user_action",
+    reporting: "expected",
+  },
   "project.provisioning": {
     title: "Project source not ready",
     detail: "Project source is not ready yet.",

@@ -130,7 +130,7 @@ Ownership/authorization
   workspace membership + app access enforced server-side
 ```
 
-An OAuth client registration must never grant project access by itself. OAuth scopes must never replace server-side workspace/app authorization.
+An OAuth client registration must never grant project access by itself. OAuth scopes must never replace server-side workspace/project authorization.
 
 Do not introduce a permanent account-wide VibeEasy API key as the beta's normal agent authentication path.
 

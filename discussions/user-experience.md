@@ -41,7 +41,7 @@ src/client/App.tsx
 with `workspace.write`, that writes directly into:
 
 ```text
-/workspace/app/src/client/App.tsx
+/workspace/project/src/client/App.tsx
 ```
 
 Vite's watcher sees the filesystem event just as it would on a developer's laptop.

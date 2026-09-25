@@ -68,7 +68,7 @@ app/
 The Sandbox runs the starter with:
 
 ```text
-cwd  = /workspace/app
+cwd  = /workspace/project
 argv = pnpm dev --host 0.0.0.0 --port 5173
 port = 5173
 ```

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ArchiveProjectInputSchema,
   CreateProjectInputSchema,
   calculateManifestContextCost,
   decodeProjectsCursor,
@@ -10,6 +11,8 @@ import {
   ListProjectsInputSchema,
   MAX_READ_LINES,
   ProjectResourceSchema,
+  RenameProjectInputSchema,
+  ReopenProjectInputSchema,
   SearchProjectsInputSchema,
   type WorkspaceEditInput,
   WorkspaceEditInputSchema,
@@ -137,6 +140,42 @@ describe("Public contract manifest and schemas", () => {
       InspectProjectInputSchema.safeParse({ project_id: "app_012345" }).success,
     ).toBe(false);
 
+    // Rename project
+    expect(
+      RenameProjectInputSchema.safeParse({
+        project_id: "prj_012345",
+        name: "Renamed Project",
+      }).success,
+    ).toBe(true);
+    expect(
+      RenameProjectInputSchema.safeParse({
+        project_id: "prj_012345",
+        name: "a",
+      }).success,
+    ).toBe(false);
+    expect(
+      RenameProjectInputSchema.safeParse({
+        project_id: "invalid_id",
+        name: "Renamed Project",
+      }).success,
+    ).toBe(false);
+
+    // Archive project
+    expect(
+      ArchiveProjectInputSchema.safeParse({ project_id: "prj_012345" }).success,
+    ).toBe(true);
+    expect(
+      ArchiveProjectInputSchema.safeParse({ project_id: "invalid_id" }).success,
+    ).toBe(false);
+
+    // Reopen project
+    expect(
+      ReopenProjectInputSchema.safeParse({ project_id: "prj_012345" }).success,
+    ).toBe(true);
+    expect(
+      ReopenProjectInputSchema.safeParse({ project_id: "invalid_id" }).success,
+    ).toBe(false);
+
     // Project resource - verifies no workspace_id required/exposed and last_activity_at required
     expect(
       ProjectResourceSchema.safeParse({
@@ -147,6 +186,18 @@ describe("Public contract manifest and schemas", () => {
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         last_activity_at: new Date().toISOString(),
+      }).success,
+    ).toBe(true);
+    expect(
+      ProjectResourceSchema.safeParse({
+        id: "prj_012345",
+        object: "project",
+        name: "My Project",
+        slug: "my-project",
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        last_activity_at: new Date().toISOString(),
+        archived_at: new Date().toISOString(),
       }).success,
     ).toBe(true);
   });

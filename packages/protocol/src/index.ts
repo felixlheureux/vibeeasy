@@ -74,6 +74,8 @@ export {
   projectIdFromProductionHost,
 } from "./production.js";
 export {
+  type ArchiveProjectInput,
+  ArchiveProjectInputSchema,
   type CreateProjectInput,
   CreateProjectInputSchema,
   decodeProjectsCursor,
@@ -96,6 +98,10 @@ export {
   ProjectsListRestResponseSchema,
   type ProjectsListResult,
   ProjectsListResultSchema,
+  type RenameProjectInput,
+  RenameProjectInputSchema,
+  type ReopenProjectInput,
+  ReopenProjectInputSchema,
   type SearchProjectsInput,
   SearchProjectsInputSchema,
   WorkspaceIdSchema,

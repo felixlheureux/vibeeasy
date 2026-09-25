@@ -86,7 +86,7 @@ describe("workspace REST surface", () => {
       {
         state: "running",
         command: ["pnpm"],
-        cwd: "/workspace/app",
+        cwd: "/workspace/project",
       },
     ]);
   });
@@ -176,7 +176,7 @@ describe("workspace REST surface", () => {
     });
     expect(await (await request("/processes")).json()).toEqual({
       processes: [
-        { state: "running", command: ["pnpm"], cwd: "/workspace/app" },
+        { state: "running", command: ["pnpm"], cwd: "/workspace/project" },
       ],
     });
   });

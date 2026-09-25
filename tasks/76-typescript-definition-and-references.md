@@ -179,7 +179,7 @@ Fixtures include many references, comments/string false positives, external decl
 - arbitrary `sleep` before first reference request;
 - returning the first definition when multiple exist;
 - `path.replace("/workspace/project/", "")` without real root-containment validation;
-- reintroducing `/workspace/app` as an alias/root;
+- reintroducing `/workspace/project` as an alias/root;
 - exposing node_modules/lib/file:// paths because "they are useful";
 - collecting a huge provider response and returning all of it;
 - cursor = plain array offset with no Project/query/generation binding when cached state can change;

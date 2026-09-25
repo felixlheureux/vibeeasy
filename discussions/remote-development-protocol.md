@@ -146,7 +146,7 @@ Prefer:
 ```json
 {
   "argv": ["pnpm", "test", "--", "foo"],
-  "cwd": "/workspace/app",
+  "cwd": "/workspace/project",
   "timeout_ms": 30000
 }
 ```

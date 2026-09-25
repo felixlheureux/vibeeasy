@@ -245,7 +245,7 @@ Service Binding/public-origin mismatches
 
 Real-cloud acceptance must exercise a topology representative of production protocol/routing behavior, even though it remains isolated from production data/resources.
 
-## 5. AppCoordinator lease expiry can permit overlapping owners
+## 5. ProjectCoodinator lease expiry can permit overlapping owners
 
 Current coordinator design uses a time-limited active lease.
 
@@ -732,7 +732,7 @@ https://developers.cloudflare.com/workers/local-development/bindings-per-env/
 ## Durable Objects coordination
 
 ```text
-1. Confirm current storage transaction/concurrency semantics for AppCoordinator.
+1. Confirm current storage transaction/concurrency semantics for ProjectCoodinator.
 2. Confirm retryable vs overloaded Durable Object errors and recommended backoff.
 3. Confirm alarm at-least-once behavior if alarms are used for stale waiter cleanup.
 4. Confirm the current recommended way to delete all durable state when the coordinator is empty.
@@ -903,7 +903,7 @@ Add deterministic tests that compare declared budgets and fail if a future lower
 
 ---
 
-## Milestone 4 — Make AppCoordinator ownership safe under delay, failure, and contention
+## Milestone 4 — Make ProjectCoodinator ownership safe under delay, failure, and contention
 
 ### Deliverable
 

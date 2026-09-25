@@ -415,9 +415,9 @@ Among other rules, active code rejects legacy Project-as-App vocabulary such as:
 
 ```text
 AppsService
-AppCoordinator
-APP_DIR
-/workspace/app
+ProjectCoodinator
+PROJECT_DIR
+/workspace/project
 app_id in Project-owned code
 legacy apps Project-domain directory/table semantics
 ```

@@ -25,7 +25,7 @@ pnpm install --frozen-lockfile
         ↓
 remove disposable caches
         ↓
-createBackup("/workspace/app")
+createBackup("/workspace/project")
         ↓
 store backup handle
 ```
@@ -148,7 +148,7 @@ GitHub still remains authoritative.
 We could technically do:
 
 ```dockerfile
-COPY starter /workspace/app
+COPY starter /workspace/project
 RUN pnpm install
 ```
 
@@ -209,7 +209,7 @@ still dominates startup time.
 So I'd backup approximately:
 
 ```text
-/workspace/app/
+/workspace/project/
 ├── node_modules/        ← yes
 ├── package.json
 ├── pnpm-lock.yaml
@@ -224,7 +224,7 @@ So:
 
 ```ts
 await sandbox.createBackup({
-  dir: "/workspace/app",
+  dir: "/workspace/project",
   excludes: [
     "node_modules/.vite",
     "dist",

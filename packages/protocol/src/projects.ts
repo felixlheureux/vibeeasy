@@ -72,6 +72,25 @@ export const InspectProjectInputSchema = z.object({
 
 export type InspectProjectInput = z.infer<typeof InspectProjectInputSchema>;
 
+export const RenameProjectInputSchema = z.object({
+  project_id: ProjectIdSchema,
+  name: ProjectNameSchema,
+});
+
+export type RenameProjectInput = z.infer<typeof RenameProjectInputSchema>;
+
+export const ArchiveProjectInputSchema = z.object({
+  project_id: ProjectIdSchema,
+});
+
+export type ArchiveProjectInput = z.infer<typeof ArchiveProjectInputSchema>;
+
+export const ReopenProjectInputSchema = z.object({
+  project_id: ProjectIdSchema,
+});
+
+export type ReopenProjectInput = z.infer<typeof ReopenProjectInputSchema>;
+
 export const ProjectsListResultSchema = z.object({
   projects: z.array(ProjectSummarySchema),
   next_cursor: z.string().nullable().optional(),

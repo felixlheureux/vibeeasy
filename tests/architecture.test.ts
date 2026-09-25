@@ -135,12 +135,12 @@ describe("architecture and boundary enforcement", () => {
       mkdirSync(dir, { recursive: true });
       writeFileSync(
         join(dir, "legacy.ts"),
-        "export class AppCoordinator {}\nexport class AppsService {}\n",
+        "export class ProjectCoodinator {}\nexport class AppsService {}\n",
       );
 
       const result = checkArchitecture({ rootDir: tempDir });
       expect(result.ok).toBe(false);
-      expect(result.errors.some((e: string) => e.includes("AppCoordinator"))).toBe(
+      expect(result.errors.some((e: string) => e.includes("ProjectCoodinator"))).toBe(
         true,
       );
       expect(result.errors.some((e: string) => e.includes("AppsService"))).toBe(
@@ -153,14 +153,14 @@ describe("architecture and boundary enforcement", () => {
       mkdirSync(dir, { recursive: true });
       writeFileSync(
         join(dir, "legacy.ts"),
-        'export const APP_DIR = "/workspace/app";\n',
+        'export const PROJECT_DIR = "/workspace/project";\n',
       );
 
       const result = checkArchitecture({ rootDir: tempDir });
       expect(result.ok).toBe(false);
-      expect(result.errors.some((e: string) => e.includes("APP_DIR"))).toBe(true);
+      expect(result.errors.some((e: string) => e.includes("PROJECT_DIR"))).toBe(true);
       expect(
-        result.errors.some((e: string) => e.includes("/workspace/app")),
+        result.errors.some((e: string) => e.includes("/workspace/project")),
       ).toBe(true);
     });
 

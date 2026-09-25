@@ -20,7 +20,7 @@ RUN cd /tmp/starter \
 
 # Setup default workspace directory
 WORKDIR /workspace
-RUN mkdir -p /workspace/app
+RUN mkdir -p /workspace/project
 
 EXPOSE 5173 3000
 

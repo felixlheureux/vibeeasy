@@ -134,7 +134,7 @@ There is no beta compatibility alias for `apps.*`, `/apps`, or Project-domain `a
 apps/platform/src/apps/** → apps/platform/src/projects/**
 AppsService               → ProjectsService
 AuthorizedApp             → AuthorizedProject
-AppCoordinator            → ProjectCoordinator
+ProjectCoodinator            → ProjectCoordinator
 getAuthorizedApp          → getAuthorizedProject
 app-scoped Project state  → project-scoped state
 ```
@@ -146,8 +146,8 @@ Use the exact current names found in the code. Do not create aliases merely to m
 The Project development source root is part of the migration invariant:
 
 ```text
-/workspace/app     → /workspace/project
-APP_DIR            → PROJECT_DIR
+/workspace/project     → /workspace/project
+PROJECT_DIR            → PROJECT_DIR
 appRoot/appDir     → projectRoot/projectDir when they mean the Project source root
 ```
 
@@ -236,7 +236,7 @@ Does this specifically describe executable/generated software or an upstream pro
 → app/application
 ```
 
-`/workspace/app` is **not** a legitimate exception.
+`/workspace/project` is **not** a legitimate exception.
 
 ---
 
@@ -319,12 +319,12 @@ After implementation prove:
 6. Workspace/browser/code/production selectors use project_id.
 7. ProjectsService / ProjectCoordinator own Project semantics.
 8. Project source resolves under /workspace/project.
-9. No APP_DIR or Project-source /workspace/app remains in active implementation.
+9. No PROJECT_DIR or Project-source /workspace/project remains in active implementation.
 10. Task-62 concurrency/lost-response creation behavior remains unchanged.
 11. Telemetry/diagnostics use project_id for Project identity.
 12. projects.active_deployment_id is the production cutover pointer vocabulary.
 13. Architecture/contract tests reject high-risk legacy Project-as-App identifiers.
-14. Downstream unfinished tasks/docs do not instruct agents to reintroduce AppsService, AppCoordinator, app_id, apps.active_deployment_id, APP_DIR, /workspace/app, or per-app wording when scope is Project.
+14. Downstream unfinished tasks/docs do not instruct agents to reintroduce AppsService, ProjectCoodinator, app_id, apps.active_deployment_id, PROJECT_DIR, /workspace/project, or per-app wording when scope is Project.
 15. Legitimate executable/framework/provider app/application usages remain intact.
 ```
 
@@ -338,8 +338,8 @@ After implementation prove:
 - old apps.* tools or /apps routes retained for hypothetical compatibility;
 - dual-write apps + projects;
 - compatibility views/triggers/backfills despite approved reset;
-- retain AppsService/AppCoordinator internally because users cannot see them;
-- retain APP_DIR or /workspace/app because "it contains an app";
+- retain AppsService/ProjectCoodinator internally because users cannot see them;
+- retain PROJECT_DIR or /workspace/project because "it contains an app";
 - globally replace every literal app and break legitimate application/framework/provider terminology;
 - regenerate DB migrations without checking resulting SQL/schema;
 - hand-edit generated migration metadata instead of using tooling;
@@ -384,9 +384,9 @@ Platform internals and the development workspace use one Project vocabulary.
 apps/platform/src/apps/** → apps/platform/src/projects/**
 AppsService → ProjectsService
 App* Project-domain types → Project*
-AppCoordinator → ProjectCoordinator
-APP_DIR → PROJECT_DIR
-/workspace/app → /workspace/project
+ProjectCoodinator → ProjectCoordinator
+PROJECT_DIR → PROJECT_DIR
+/workspace/project → /workspace/project
 Project-scoped provider naming/telemetry fields updated
 REST/MCP registration/imports/tests updated
 ```
@@ -411,10 +411,10 @@ Update active docs, normalized public contract snapshots, queue/unfinished tasks
 
 ```text
 AppsService
-AppCoordinator
+ProjectCoodinator
 Project-domain app_id
-APP_DIR
-/workspace/app
+PROJECT_DIR
+/workspace/project
 legacy apps product-domain directory
 ```
 
@@ -523,7 +523,7 @@ projects.active_deployment_id
 - [ ] REST Project resources use `/projects` only.
 - [ ] application service/coordinator/types use Project terminology.
 - [ ] Project development source root is `/workspace/project` via `PROJECT_DIR`.
-- [ ] `APP_DIR` and Project-source `/workspace/app` are absent from active implementation.
+- [ ] `PROJECT_DIR` and Project-source `/workspace/project` are absent from active implementation.
 - [ ] telemetry/diagnostic Project correlation uses `project_id`.
 - [ ] `projects.active_deployment_id` is used for Project production cutover vocabulary.
 - [ ] Task-62 convergence/lost-response behavior remains green.

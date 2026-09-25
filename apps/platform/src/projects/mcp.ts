@@ -1,10 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import {
+  ArchiveProjectInputSchema,
   CreateProjectInputSchema,
   InspectProjectInputSchema,
   ListProjectsInputSchema,
   ProjectResourceSchema,
   ProjectsListResultSchema,
+  RenameProjectInputSchema,
+  ReopenProjectInputSchema,
   SearchProjectsInputSchema,
 } from "@vibeeasy/protocol";
 import { registerVibeEasyTool } from "../mcp/registry.js";
@@ -127,6 +130,65 @@ export function registerProjectsMcpTools(
     (input) => projects.create(actor, input),
     {
       summary: (project) => `Created project ${project.name} (${project.id})`,
+    },
+  );
+
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      name: "projects.rename",
+      description:
+        "Rename an active project. Updates display name and URL slug without changing project ID or repository.",
+      scope: "projects:write",
+      inputSchema: RenameProjectInputSchema,
+      outputSchema: ProjectResourceSchema,
+      consequence: "DEVELOPMENT_WRITE",
+      retry: "safe",
+      bounded: false,
+    },
+    ({ project_id, name }) => projects.rename(actor, project_id, { name }),
+    {
+      summary: (project) => `Renamed project to ${project.name} (${project.id})`,
+    },
+  );
+
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      name: "projects.archive",
+      description:
+        "Archive a project logically. Archived projects are protected from accidental mutation and excluded from default listings.",
+      scope: "projects:write",
+      inputSchema: ArchiveProjectInputSchema,
+      outputSchema: ProjectResourceSchema,
+      consequence: "LIFECYCLE_DESTRUCTIVE",
+      retry: "safe",
+      bounded: false,
+    },
+    ({ project_id }) => projects.archive(actor, project_id),
+    {
+      summary: (project) => `Archived project ${project.name} (${project.id})`,
+    },
+  );
+
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      name: "projects.reopen",
+      description: "Reopen an archived project, restoring it to active status.",
+      scope: "projects:write",
+      inputSchema: ReopenProjectInputSchema,
+      outputSchema: ProjectResourceSchema,
+      consequence: "DEVELOPMENT_WRITE",
+      retry: "safe",
+      bounded: false,
+    },
+    ({ project_id }) => projects.reopen(actor, project_id),
+    {
+      summary: (project) => `Reopened project ${project.name} (${project.id})`,
     },
   );
 

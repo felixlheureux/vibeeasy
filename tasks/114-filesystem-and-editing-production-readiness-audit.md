@@ -47,7 +47,7 @@ runtime constant = PROJECT_DIR
 application/app = generated/executable software only
 ```
 
-No finding may reintroduce `APP_DIR`, `/workspace/app`, `AppCoordinator`, `app_id`, or other Project-as-App vocabulary as a shortcut.
+No finding may reintroduce `PROJECT_DIR`, `/workspace/project`, `ProjectCoodinator`, `app_id`, or other Project-as-App vocabulary as a shortcut.
 
 ## Audit principle
 
@@ -309,7 +309,7 @@ Only create those tasks if evidence says they are required.
 - use fuzzy source matching as a filesystem correctness fix;
 - weaken exact edit conflict semantics;
 - claim provider behavior from model memory instead of pinned docs/source/real evidence;
-- reintroduce /workspace/app or APP_DIR while hardening filesystem behavior;
+- reintroduce /workspace/project or PROJECT_DIR while hardening filesystem behavior;
 - leave a release-critical unknown as a discussion note with no owner.
 ```
 

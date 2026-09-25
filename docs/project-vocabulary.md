@@ -41,7 +41,7 @@ and active runtime code uses:
 PROJECT_DIR
 ```
 
-not `APP_DIR`.
+not `PROJECT_DIR`.
 
 `workspace.*` is the public tool namespace for operations on the selected Project's development workspace. It does not mean that Workspace is the primary product resource.
 
@@ -98,14 +98,14 @@ Do not introduce these into active Project-domain/runtime code:
 
 ```text
 AppsService
-AppCoordinator
+ProjectCoodinator
 AppPublicId / AppInternalId when they mean the VibeEasy Project
 app_id when it means Project identity
 apps table when it means Project persistence
 apps.* project tools
 /apps project REST routes
-APP_DIR
-/workspace/app
+PROJECT_DIR
+/workspace/project
 apps.active_deployment_id
 app-scoped when the scope is actually one VibeEasy Project
 per-app preview origin when the origin is selected by Project identity

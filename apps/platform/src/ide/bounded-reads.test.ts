@@ -20,6 +20,13 @@ describe("HeadlessIdeService bounded reads", () => {
         name: "Test",
         slug: "test",
       }),
+      getAuthorizedActiveProject: vi.fn().mockResolvedValue({
+        id: "01933f7b-687e-7c59-a29d-54188078f111",
+        publicId: projectId,
+        workspaceId: "01933f7b-687e-7c59-a29d-54188078f222",
+        name: "Test",
+        slug: "test",
+      }),
       get: vi.fn().mockResolvedValue({
         id: projectId,
         object: "project",

@@ -96,6 +96,21 @@ function normalizeName(value: string): { name: string; slug: string } {
   return { name, slug };
 }
 
+function isUniqueViolation(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  if ("code" in error && error.code === "23505") return true;
+  if (
+    "cause" in error &&
+    typeof error.cause === "object" &&
+    error.cause !== null &&
+    "code" in error.cause &&
+    error.cause.code === "23505"
+  ) {
+    return true;
+  }
+  return false;
+}
+
 async function fingerprint(value: unknown): Promise<string> {
   const digest = await crypto.subtle.digest(
     "SHA-256",
@@ -250,13 +265,9 @@ export class ProjectsService {
       });
     } catch (error) {
       if (error instanceof VibeEasyError) throw error;
-      if (
-        typeof error === "object" &&
-        error !== null &&
-        "code" in error &&
-        error.code === "23505"
-      )
+      if (isUniqueViolation(error)) {
         throw new VibeEasyError("project.slug_conflict");
+      }
       throw error;
     }
 
@@ -314,6 +325,179 @@ export class ProjectsService {
       name: project.name,
       slug: project.slug,
     };
+  }
+
+  async getAuthorizedActiveProject(
+    actor: Actor,
+    publicId: string | ProjectId,
+  ): Promise<AuthorizedProject> {
+    const projectId = parseProjectId(publicId);
+    const [project] = await this.db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId))
+      .limit(1);
+    if (!project) throw new VibeEasyError("project.not_found");
+    await this.requireMember(project.workspaceId, actor);
+    if (project.archivedAt !== null) {
+      throw new VibeEasyError("project.archived");
+    }
+    return {
+      id: project.id as ProjectInternalId,
+      publicId: formatProjectId(project.id),
+      workspaceId: project.workspaceId as WorkspaceInternalId,
+      name: project.name,
+      slug: project.slug,
+    };
+  }
+
+  async rename(
+    actor: Actor,
+    publicId: string | ProjectId,
+    input: { name: string },
+  ): Promise<ProjectResource> {
+    const projectId = parseProjectId(publicId);
+    const { name, slug } = normalizeName(input.name);
+
+    const [project] = await this.db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId))
+      .limit(1);
+    if (!project) throw new VibeEasyError("project.not_found");
+    await this.requireMember(project.workspaceId, actor);
+
+    if (project.archivedAt !== null) {
+      throw new VibeEasyError("project.archived");
+    }
+
+    if (project.name === name && project.slug === slug) {
+      return publicProject(project);
+    }
+
+    try {
+      const now = new Date();
+      const [updated] = await this.db
+        .update(schema.projects)
+        .set({
+          name,
+          slug,
+          updatedAt: now,
+          lastActivityAt: now,
+        })
+        .where(
+          and(
+            eq(schema.projects.id, projectId),
+            isNull(schema.projects.archivedAt),
+          ),
+        )
+        .returning();
+
+      if (!updated) {
+        const [current] = await this.db
+          .select()
+          .from(schema.projects)
+          .where(eq(schema.projects.id, projectId))
+          .limit(1);
+        if (!current) throw new VibeEasyError("project.not_found");
+        if (current.archivedAt !== null) {
+          throw new VibeEasyError("project.archived");
+        }
+        return publicProject(current);
+      }
+
+      return publicProject(updated);
+    } catch (error) {
+      if (error instanceof VibeEasyError) throw error;
+      if (isUniqueViolation(error)) {
+        throw new VibeEasyError("project.slug_conflict");
+      }
+      throw error;
+    }
+  }
+
+  async archive(
+    actor: Actor,
+    publicId: string | ProjectId,
+  ): Promise<ProjectResource> {
+    const projectId = parseProjectId(publicId);
+    const [project] = await this.db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId))
+      .limit(1);
+    if (!project) throw new VibeEasyError("project.not_found");
+    await this.requireMember(project.workspaceId, actor);
+
+    const now = new Date();
+    const [updated] = await this.db
+      .update(schema.projects)
+      .set({
+        archivedAt: now,
+        updatedAt: now,
+        lastActivityAt: now,
+      })
+      .where(
+        and(
+          eq(schema.projects.id, projectId),
+          isNull(schema.projects.archivedAt),
+        ),
+      )
+      .returning();
+
+    if (updated) {
+      return publicProject(updated);
+    }
+
+    const [current] = await this.db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId))
+      .limit(1);
+    if (!current) throw new VibeEasyError("project.not_found");
+    return publicProject(current);
+  }
+
+  async reopen(
+    actor: Actor,
+    publicId: string | ProjectId,
+  ): Promise<ProjectResource> {
+    const projectId = parseProjectId(publicId);
+    const [project] = await this.db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId))
+      .limit(1);
+    if (!project) throw new VibeEasyError("project.not_found");
+    await this.requireMember(project.workspaceId, actor);
+
+    const now = new Date();
+    const [updated] = await this.db
+      .update(schema.projects)
+      .set({
+        archivedAt: null,
+        updatedAt: now,
+        lastActivityAt: now,
+      })
+      .where(
+        and(
+          eq(schema.projects.id, projectId),
+          sql`${schema.projects.archivedAt} IS NOT NULL`,
+        ),
+      )
+      .returning();
+
+    if (updated) {
+      return publicProject(updated);
+    }
+
+    const [current] = await this.db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId))
+      .limit(1);
+    if (!current) throw new VibeEasyError("project.not_found");
+    return publicProject(current);
   }
 
   async get(

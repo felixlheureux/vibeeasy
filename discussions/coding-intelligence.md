@@ -328,7 +328,7 @@ Don't execute a new TypeScript parser/compiler every time an LLM asks:
 Inside the Sandbox I'd have:
 
 ```text
-/workspace/app
+/workspace/project
       │
       ├── Vite dev server
       │

@@ -56,6 +56,16 @@ export class AxHarness {
         name: "Fixture Project",
         slug: "fixture-project",
       }),
+      getAuthorizedActiveProject: async (
+        _principal: Principal,
+        projectPublicId: string,
+      ) => ({
+        id: "01933f7b-687e-7c59-a29d-54188078f111",
+        publicId: projectPublicId,
+        workspaceId: "01933f7b-687e-7c59-a29d-54188078f222",
+        name: "Fixture Project",
+        slug: "fixture-project",
+      }),
       get: async (_principal: Principal, projectPublicId: string) => ({
         id: projectPublicId,
         object: "project" as const,

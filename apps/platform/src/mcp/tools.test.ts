@@ -161,9 +161,12 @@ describe("MCP domain adapters", () => {
     expect(
       listed.tools.map((tool: { name: string }) => tool.name).sort(),
     ).toEqual([
+      "projects.archive",
       "projects.create",
       "projects.inspect",
       "projects.list",
+      "projects.rename",
+      "projects.reopen",
       "projects.search",
       "workspace.checkpoint",
       "workspace.edit",
@@ -284,6 +287,9 @@ describe("MCP domain adapters", () => {
       }),
       get: vi.fn().mockResolvedValue({ id: "prj_1" }),
       create: vi.fn().mockResolvedValue({ id: "prj_1" }),
+      rename: vi.fn().mockResolvedValue({ id: "prj_1", name: "Renamed" }),
+      archive: vi.fn().mockResolvedValue({ id: "prj_1", name: "Archived" }),
+      reopen: vi.fn().mockResolvedValue({ id: "prj_1", name: "Reopened" }),
     };
     const ide = {
       state: vi.fn().mockResolvedValue({ workspace: { status: "ready" } }),
@@ -330,7 +336,7 @@ describe("MCP domain adapters", () => {
           pid: 123,
           state: "running",
           command: ["pnpm", "dev"],
-          cwd: "/workspace/app",
+          cwd: "/workspace/project",
         },
       ]),
       checkpoint: vi.fn().mockResolvedValue({
@@ -344,9 +350,12 @@ describe("MCP domain adapters", () => {
 
     expect([...tools.keys()].sort()).toEqual(
       [
+        "projects.archive",
         "projects.create",
         "projects.inspect",
         "projects.list",
+        "projects.rename",
+        "projects.reopen",
         "projects.search",
         "workspace.checkpoint",
         "workspace.edit",
@@ -380,6 +389,21 @@ describe("MCP domain adapters", () => {
     expect(projects.create).toHaveBeenCalledWith(expect.anything(), {
       name: "Demo",
     });
+    await tools.get("projects.rename")?.handler({
+      project_id: "prj_1",
+      name: "Renamed",
+    } as never);
+    expect(projects.rename).toHaveBeenCalledWith(expect.anything(), "prj_1", {
+      name: "Renamed",
+    });
+    await tools.get("projects.archive")?.handler({
+      project_id: "prj_1",
+    } as never);
+    expect(projects.archive).toHaveBeenCalledWith(expect.anything(), "prj_1");
+    await tools.get("projects.reopen")?.handler({
+      project_id: "prj_1",
+    } as never);
+    expect(projects.reopen).toHaveBeenCalledWith(expect.anything(), "prj_1");
     await tools
       .get("workspace.status")
       ?.handler({ project_id: "prj_1" } as never);
@@ -420,6 +444,9 @@ describe("MCP domain adapters", () => {
       "projects:read",
       "projects:read",
       "projects:read",
+      "projects:write",
+      "projects:write",
+      "projects:write",
       "projects:write",
       "workspace:read",
       "workspace:write",
@@ -466,7 +493,7 @@ describe("MCP domain adapters", () => {
         {
           state: "running",
           command: ["pnpm", "dev"],
-          cwd: "/workspace/app",
+          cwd: "/workspace/project",
         },
       ]),
       checkpoint: vi.fn().mockResolvedValue({
@@ -501,7 +528,7 @@ describe("MCP domain adapters", () => {
     });
     expect(processes.structuredContent).toEqual({
       processes: [
-        { state: "running", command: ["pnpm", "dev"], cwd: "/workspace/app" },
+        { state: "running", command: ["pnpm", "dev"], cwd: "/workspace/project" },
       ],
     });
     expect(checkpoint.structuredContent).toEqual({ checkpointed: true });

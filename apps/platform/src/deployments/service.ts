@@ -74,7 +74,7 @@ export class DeploymentService {
       idempotencyKey.length > 255
     )
       throw new VibeEasyError("request.validation_failed");
-    const project = await this.projects.getAuthorizedProject(
+    const project = await this.projects.getAuthorizedActiveProject(
       actor,
       revision.project_id,
     );

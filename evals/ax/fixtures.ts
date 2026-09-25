@@ -268,7 +268,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
         pid: 1234,
         state: "running",
         command: ["npm", "run", "dev"],
-        cwd: "/workspace/app",
+        cwd: "/workspace/project",
       },
     ];
   }

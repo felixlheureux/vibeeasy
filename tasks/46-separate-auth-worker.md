@@ -101,7 +101,7 @@ These are already decided and should not be re-litigated during implementation:
 - Keep the existing shared PostgreSQL truth. Do not create a second auth database merely because auth becomes a separate Worker.
 - The auth Worker owns Better Auth server endpoints, OAuth authorization/token behavior, authorization-server discovery, JWKS, CIMD behavior, human sessions, and sign-in/consent pages.
 - The platform Worker owns /mcp, /v1/*, product/domain authorization, app/workspace access, Sandbox orchestration, GitHub, and deployments.
-- Authentication/token validity is not product authorization. Workspace/app/deployment authorization remains in platform application services.
+- Authentication/token validity is not product authorization. workspace/project/deployment authorization remains in platform application services.
 - MCP access-token verification in the platform Worker must use the current supported remote-resource-server pattern with explicit stable issuer/resource/audience/JWKS semantics. Do not keep a Better Auth authorization server inside the platform merely to reuse requireMcpAuth(auth, ...).
 - MCP token verification must not require a synchronous auth-service/database round trip on every request when the supported JWKS/local-verification path can prove the token.
 - Do not solve same-zone Worker routing with global_fetch_strictly_public, a workers.dev-only topology, or another compatibility escape hatch as the permanent architecture.

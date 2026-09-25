@@ -69,9 +69,9 @@ Do **not** reintroduce:
 
 ```text
 AppsService
-AppCoordinator
-APP_DIR
-/workspace/app
+ProjectCoodinator
+PROJECT_DIR
+/workspace/project
 app_id for Project identity
 apps table for Project persistence
 apps.* as Project tools

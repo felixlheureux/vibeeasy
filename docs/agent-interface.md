@@ -113,7 +113,7 @@ Do not reintroduce:
 ```text
 apps.* as Project tools
 app_id for Project identity
-AppCoordinator
+ProjectCoodinator
 AppsService
 per-app when the scope is Project-owned
 ```

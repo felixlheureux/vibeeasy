@@ -1,7 +1,10 @@
 import {
+  ArchiveProjectInputSchema,
   CreateProjectInputSchema,
   InspectProjectInputSchema,
   ListProjectsInputSchema,
+  RenameProjectInputSchema,
+  ReopenProjectInputSchema,
   SearchProjectsInputSchema,
 } from "@vibeeasy/protocol";
 import { Hono } from "hono";
@@ -122,6 +125,53 @@ export function createProjectsHttp() {
 
     const resource = await withActor(c, (_db, service, actor) =>
       service.get(actor, parsed.data.project_id),
+    );
+    return c.json(resource);
+  });
+
+  const handleRename = async (c: import("hono").Context<AppBindings>) => {
+    const body: unknown = await c.req.json().catch(() => null);
+    const parsed = RenameProjectInputSchema.safeParse({
+      project_id: c.req.param("projectId"),
+      ...(typeof body === "object" && body !== null ? body : {}),
+    });
+    if (!parsed.success) {
+      throw new VibeEasyError("request.validation_failed");
+    }
+
+    const resource = await withActor(c, (_db, service, actor) =>
+      service.rename(actor, parsed.data.project_id, { name: parsed.data.name }),
+    );
+    return c.json(resource);
+  };
+
+  app.patch("/:projectId", handleRename);
+  app.post("/:projectId/rename", handleRename);
+
+  app.post("/:projectId/archive", async (c) => {
+    const parsed = ArchiveProjectInputSchema.safeParse({
+      project_id: c.req.param("projectId"),
+    });
+    if (!parsed.success) {
+      throw new VibeEasyError("request.validation_failed");
+    }
+
+    const resource = await withActor(c, (_db, service, actor) =>
+      service.archive(actor, parsed.data.project_id),
+    );
+    return c.json(resource);
+  });
+
+  app.post("/:projectId/reopen", async (c) => {
+    const parsed = ReopenProjectInputSchema.safeParse({
+      project_id: c.req.param("projectId"),
+    });
+    if (!parsed.success) {
+      throw new VibeEasyError("request.validation_failed");
+    }
+
+    const resource = await withActor(c, (_db, service, actor) =>
+      service.reopen(actor, parsed.data.project_id),
     );
     return c.json(resource);
   });

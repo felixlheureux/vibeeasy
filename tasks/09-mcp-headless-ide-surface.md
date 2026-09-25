@@ -67,7 +67,7 @@ Do not duplicate inside MCP adapters:
 authorization
 repository lookup
 hydration
-AppCoordinator locking
+ProjectCoodinator locking
 Git behavior
 workspace runtime/provider behavior
 retry/outcome semantics
