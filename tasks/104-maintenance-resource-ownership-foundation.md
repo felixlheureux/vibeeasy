@@ -4,7 +4,7 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: define the explicit durable resource/ownership evidence maintenance needs before any destructive cleanup or orphan reconciliation can run.
+One outcome: define the explicit durable Project/resource ownership evidence maintenance needs before any destructive cleanup or orphan reconciliation can run.
 
 ```text
 - resource inventory model + owner-specific proof contracts
@@ -15,7 +15,7 @@ One outcome: define the explicit durable resource/ownership evidence maintenance
 
 ## Goal
 
-Give VibeEasy one explicit, typed way to determine whether a provider resource is known-owned, ambiguous/quarantinable, or not actionable, using exact provider identity plus controlled account/namespace/bucket evidence—not names or age alone.
+Give VibeEasy one explicit, typed way to determine whether a provider resource is known-owned by a Project/platform scope, ambiguous/quarantinable, or not actionable, using exact provider identity plus controlled account/namespace/bucket evidence—not names or age alone.
 
 ## Why now / dependency
 
@@ -28,11 +28,12 @@ Read:
 ```text
 tasks/TEMPLATE.md engineering-quality gate
 tasks/34-maintenance-and-reconciliation.md
+docs/project-vocabulary.md
 docs/code-architecture.md
 docs/platform-infrastructure.md
 docs/external-dependency-research.md
 current browser session metadata
-current Sandbox/app/workspace metadata
+current Sandbox/Project/workspace metadata
 Task-85 snapshot metadata/object keys
 Task-88 production D1 resource metadata
 Task-92 Workflow identity
@@ -50,13 +51,13 @@ Browser Run
 - provider getSession(sessionId)/listSessions can confirm presence/state.
 
 Sandbox
-- logical sandbox ID is VibeEasy-derived/known;
+- logical Project sandbox ID is VibeEasy-derived/known;
 - destroy targets that exact logical sandbox and destroys only its current physical container state;
 - provider/container instance telemetry is not ownership identity.
 
 R2 development snapshots
 - private VibeEasy-owned bucket;
-- immutable/content-addressed object key + Postgres snapshot row + SHA-256/size;
+- immutable/content-addressed object key + Project-owned Postgres snapshot row + SHA-256/size;
 - R2 Worker binding reads/list/delete are strongly consistent.
 
 Production D1
@@ -65,18 +66,18 @@ Production D1
 - deterministic name may help diagnostics but is not sufficient alone.
 
 WfP deployment candidates
-- exact deterministic script name from internal deployment identity;
+- exact deterministic script name from internal Project/deployment identity;
 - controlled dispatch namespace;
-- Task-94 provider tags/metadata tying app/deployment/source/artifact where supported.
+- Task-94 provider tags/metadata tying Project/deployment/source/artifact where supported.
 
 Workflow
 - deterministic Workflow instance ID from internal deployment ID;
-- Workflow is orchestration evidence, not customer/provider resource ownership for production routing.
+- Workflow is orchestration evidence, not production routing truth.
 
 GitHub
 - exact persisted numeric repository ID + full managed organization/name;
 - configured GitHub App installation/org;
-- deterministic repository name from internal app identity;
+- deterministic repository name from internal Project identity;
 - name alone is not sufficient because repositories may be renamed/recreated.
 ```
 
@@ -90,11 +91,11 @@ Authoritative provider docs/source for each kind must be rechecked when implemen
 - name/prefix/age alone never proves ownership;
 - exact provider identity must be compared inside the expected controlled account/org/namespace/bucket;
 - a provider resource whose identity conflicts with durable metadata is quarantined/escalated, never adopted/deleted automatically;
-- public app/user/tool contracts never expose provider identities used for maintenance proof;
+- public Project/user/tool contracts never expose provider identities used for maintenance proof;
 - domain-owned metadata remains in focused typed tables where appropriate; do not create one universal JSON blob registry;
 - maintenance depends on narrow domain/provider proof/query ports;
 - proof functions are side-effect free; they do not delete/adopt/repair;
-- native logical resources that are already deterministically addressable (for example app Sandbox ID) need not be duplicated into a generic resource table;
+- native logical resources that are already deterministically addressable (for example Project Sandbox ID) need not be duplicated into a generic resource table;
 - no generic Kubernetes-style cloud controller/reconciler framework.
 ```
 
@@ -137,13 +138,13 @@ For each resource kind later tasks may act on, prove the ownership contract iden
 ```text
 known_owned
 - durable exact identity matches provider object in expected account/org/namespace/bucket
-- expected app/deployment/snapshot relationship is intact
+- expected Project/deployment/snapshot relationship is intact
 
 missing
 - durable record exists but exact provider resource no longer exists
 
 ambiguous
-- provider resource resembles VibeEasy resource but durable identity/metadata cannot prove it
+- provider resource resembles a VibeEasy resource but durable identity/metadata cannot prove it
 - conflicting tags/name/ID or incomplete historical metadata
 
 foreign
@@ -167,7 +168,7 @@ Also prove:
 - `created more than N days ago => safe to delete`;
 - universal table with arbitrary JSON provider blobs because typed domain metadata is inconvenient;
 - calling provider delete to discover whether identity is valid;
-- trusting WfP tags without matching controlled namespace + durable deployment identity;
+- trusting WfP tags without matching controlled namespace + durable Project/deployment identity;
 - trusting DB provider ID without confirming expected configured account/org/namespace where cross-account ambiguity exists;
 - using current container instance ID/status as Sandbox ownership identity;
 - exposing provider IDs in public APIs so maintenance can round-trip them.
@@ -179,7 +180,7 @@ Also prove:
 
 ### Deliverable
 
-A documented/tested ownership matrix maps each managed resource kind to its durable owner record and provider proof inputs.
+A documented/tested ownership matrix maps each managed resource kind to its durable Project/platform owner record and provider proof inputs.
 
 ### Implementation direction
 
@@ -187,10 +188,10 @@ Inventory at minimum:
 
 ```text
 managed GitHub repository
-logical development Sandbox/browser session
+logical Project development Sandbox/browser session
 build Sandbox
 R2 development snapshot object
-production D1
+Project production D1
 WfP deployment candidate
 Workflow instance (diagnostic/control)
 ```
@@ -199,7 +200,7 @@ Add schema only when the actual implementation lacks required identity/state. Pr
 
 ### Validate before continuing
 
-Architecture/schema tests prove provider identity is available after normal archive/failure paths that later require cleanup.
+Architecture/schema tests prove provider identity is available after normal Project archive/failure paths that later require cleanup.
 
 ## Milestone 2 — typed ownership proof ports
 
@@ -275,7 +276,7 @@ Update architecture/code-architecture/maintenance docs with the ownership matrix
 
 # Acceptance criteria
 
-- [ ] every later destructible resource kind has explicit typed ownership evidence;
+- [ ] every later destructible resource kind has explicit typed Project/platform ownership evidence;
 - [ ] proof distinguishes known-owned/missing/ambiguous/foreign safely;
 - [ ] name/prefix/age alone cannot authorize action;
 - [ ] provider identity/config remains internal to domain/provider adapters;
@@ -286,7 +287,7 @@ Update architecture/code-architecture/maintenance docs with the ownership matrix
 
 # Stop condition
 
-Stop when destructive follow-up tasks can prove ownership safely. Do not delete, quarantine, adopt, or repair provider resources yet.
+Stop when destructive follow-up tasks can prove Project/resource ownership safely. Do not delete, quarantine, adopt, or repair provider resources yet.
 
 # Non-goals
 
