@@ -4,7 +4,7 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: apply ordered production D1 migrations from a trusted exact source revision with safe ledger/replay/failure semantics and no customer access to Cloudflare control-plane credentials.
+One outcome: apply ordered production D1 migrations from a trusted exact Project source revision with safe ledger/replay/failure semantics and no customer access to Cloudflare control-plane credentials.
 
 ```text
 - exact-source migration bundle + narrow trusted migration executor
@@ -15,7 +15,7 @@ One outcome: apply ordered production D1 migrations from a trusted exact source 
 
 ## Goal
 
-Given an internally trusted exact app source SHA and the Task-88 production D1 resource, derive the exact `migrations/` bundle for that SHA and apply only pending migrations through Cloudflare's supported migration mechanism before production code can be considered migration-ready.
+Given an internally trusted exact Project source SHA and the Task-88 Project-owned production D1 resource, derive the exact `migrations/` bundle for that SHA and apply only pending migrations through Cloudflare's supported migration mechanism before production code can be considered migration-ready.
 
 ## Why now / dependency
 
@@ -67,17 +67,17 @@ real provider fixture against the designated D1 account
 ## Locked decisions / invariants
 
 ```text
-- migration input is an internal exact `SourceRevision`/SHA, never the mutable live workspace/branch;
-- canonical app path remains flat ordered `migrations/*.sql` unless app-standard explicitly changes it;
+- migration input is an internal exact Project `SourceRevision`/SHA, never the mutable live workspace/branch;
+- canonical generated-application path remains flat ordered `migrations/*.sql` unless app-standard explicitly changes it;
 - bundle is resolved/fetched by trusted VibeEasy source adapter at exact SHA and copied into a runtime-owned trusted directory; customer Wrangler config is not trusted deployment configuration;
 - migration filenames/order are validated deterministically before provider work (no duplicate names, path traversal, nested surprises unless current supported app-standard explicitly allows them);
 - migration file count + individual/total bytes are bounded before execution;
 - no arbitrary repository scripts, package scripts, shell hooks, or `npm run migrate` are executed;
 - use Cloudflare's supported D1 migration ledger/mechanism rather than a new VibeEasy SQL parser/transaction engine unless official/pinned behavior is proven insufficient and the task is explicitly replanned;
-- control-plane D1 credential never becomes available to customer app code/build scripts/background processes;
+- control-plane D1 credential never becomes available to generated application code/build scripts/background processes;
 - if Wrangler CLI is the chosen mechanism, run it in a **platform-controlled isolated migration runner** containing only pinned Wrangler + trusted generated config + copied migration files, with no customer processes; inject credential only to that operation or via an existing credential-interception boundary;
 - generated trusted Wrangler config binds `DB` to the exact Task-88 provider database ID and exact copied migrations directory; never use customer-controlled Wrangler deployment config for production resource selection;
-- migration result is tied to exact source SHA and production DB identity in internal durable deployment/resource state where later tasks need it;
+- migration result is tied to exact Project source SHA and production DB identity in internal durable deployment/resource state where later tasks need it;
 - already-applied migration names replay/skip through official ledger semantics;
 - modified/reused applied migration name is detected by VibeEasy checksum metadata when Cloudflare's ledger does not record checksums;
 - production code rollback never automatically rolls back D1 schema/data;
@@ -138,10 +138,10 @@ Before coding answer against **Wrangler 4.134 / current D1**:
 Prove:
 
 ```text
-- modifying `main`/workspace after exact SHA resolution cannot alter the migration bundle;
+- modifying mutable Project source after exact SHA resolution cannot alter the migration bundle;
 - source adapter rejects path traversal/symlink/outside-bundle ambiguity and validates ordered filenames/count/bytes;
 - exact migration bundle checksum/manifest is known before provider apply;
-- control-plane credential is absent from customer app/build process environment/filesystem/argv/logs;
+- control-plane credential is absent from generated-application/build process environment/filesystem/argv/logs;
 - first apply records migrations and resulting schema on the exact Task-88 DB;
 - rerun against unchanged exact SHA safely skips already applied migrations;
 - same migration name with different checksum fails before provider mutation (or at least before being accepted as already-applied);
@@ -158,7 +158,7 @@ Prove:
 
 ### Deliverable
 
-Exact `SourceRevision` produces one validated ordered migration manifest and runtime-owned files, independent of live workspace/mutable branch.
+Exact Project `SourceRevision` produces one validated ordered migration manifest and runtime-owned files, independent of live Project workspace/mutable branch.
 
 ### Implementation direction
 
@@ -166,7 +166,7 @@ Use the trusted GitHub/source adapter at exact SHA or an existing immutable sour
 
 ### Validate before continuing
 
-Tests mutate live source after SHA selection and prove bundle unchanged; duplicate/order/path/size/checksum cases fail before provider call.
+Tests mutate live Project source after SHA selection and prove bundle unchanged; duplicate/order/path/size/checksum cases fail before provider call.
 
 **Gate:** provider migration cannot read customer mutable working-tree/config paths.
 
@@ -250,11 +250,11 @@ corepack pnpm check
 
 # Documentation impact
 
-Update app-standard/architecture docs for flat migration layout, exact-source semantics, checksum immutability, and any provider-confirmed SQL constraints.
+Update app-standard/architecture docs for flat migration layout, exact-Project-source semantics, checksum immutability, and any provider-confirmed SQL constraints.
 
 # Acceptance criteria
 
-- [ ] migration bundle comes from one trusted exact source SHA and is immutable/bounded/checksummed;
+- [ ] migration bundle comes from one trusted exact Project source SHA and is immutable/bounded/checksummed;
 - [ ] production migration mechanism uses official/pinned D1 semantics through a credential-isolated platform-owned path;
 - [ ] replay and modified-applied-migration behavior are deterministic;
 - [ ] ambiguous results are inspected before retry;
@@ -265,7 +265,7 @@ Update app-standard/architecture docs for flat migration layout, exact-source se
 
 # Stop condition
 
-Stop when exact-source production migrations are independently proven; do not publish/activate production code.
+Stop when exact-Project-source production migrations are independently proven; do not publish/activate production code.
 
 # Non-goals
 
