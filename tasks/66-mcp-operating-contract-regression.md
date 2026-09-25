@@ -105,7 +105,7 @@ normalized contract baseline data if already owned by tests
 ```text
 business logic
 server instruction wording except a tiny regression-proven correction
-Apps/IDE behavior
+Projects/IDE behavior
 OAuth/project/runtime semantics
 future Browser/Code/Deployment features
 ```
@@ -128,7 +128,7 @@ Prove through the actual handler:
 - modern discovery succeeds without initialize/initialized/session state;
 - server instructions are present and semantically match the current operating contract;
 - tool list matches the normalized manifest for name/schema/scope/effect/retry/annotations;
-- representative Apps and Workspace tool calls validate input/output schemas end to end;
+- representative Projects and Workspace tool calls validate input/output schemas end to end;
 - canonical public errors and next_action survive the transport mapping;
 - provider/internal fields do not appear in discovery or representative structured results;
 - context/discovery footprint stays within the explicit Task-53 budget;
