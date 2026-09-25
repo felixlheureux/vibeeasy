@@ -29,15 +29,9 @@ function findFiles(dir, filter = () => true, fileList = []) {
   return fileList;
 }
 
-/**
- * Extract import/export statements from file content.
- */
+/** Extract import/export statements from file content. */
 function extractImportSources(content) {
   const sources = [];
-  // Match standard static imports and re-exports:
-  // import ... from "source";
-  // export ... from "source";
-  // import("source");
   const regex =
     /(?:import|export)\s+(?:[\s\S]*?from\s+)?['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
   let match;
@@ -48,14 +42,19 @@ function extractImportSources(content) {
   return sources;
 }
 
+function isSourceFile(path) {
+  return (path.endsWith(".ts") || path.endsWith(".js")) && !path.includes(".test.");
+}
+
 /**
  * Enforces VibeEasy architecture rules and boundaries:
  * 1. Platform product domains do not import apps/auth implementation or Better Auth server.
  * 2. Public protocol does not import platform/internal/provider modules or database.
  * 3. Only apps/platform/src/sandbox/ may import @cloudflare/sandbox.
  * 4. Deployments does not import IDE workspace service/internals.
- * 5. Transports (projects/http.ts, ide/http.ts, projects/mcp.ts, ide/mcp.ts) do not import database directly.
- * 6. Legacy apps/platform/src/apps/ domain directory is forbidden.
+ * 5. Transports do not import database directly.
+ * 6. Legacy apps/platform/src/apps/ product-domain directory is forbidden.
+ * 7. Active Project-domain/runtime code must use Project vocabulary and /workspace/project.
  */
 export function checkArchitecture(options = {}) {
   const rootDir = options.rootDir ?? defaultRoot;
@@ -67,8 +66,8 @@ export function checkArchitecture(options = {}) {
 
   const platformSrc = join(rootDir, "apps/platform/src");
   const protocolSrc = join(rootDir, "packages/protocol/src");
+  const dbSchemaSrc = join(rootDir, "packages/db/src/schema");
 
-  // Check forbidden legacy domain directory
   const legacyAppsDomain = join(platformSrc, "apps");
   if (existsSync(legacyAppsDomain)) {
     errors.push(
@@ -76,18 +75,50 @@ export function checkArchitecture(options = {}) {
     );
   }
 
-  // 1. Platform must not import apps/auth or @vibeeasy/auth
   if (existsSync(platformSrc)) {
-    const platformFiles = findFiles(
-      platformSrc,
-      (p) => (p.endsWith(".ts") || p.endsWith(".js")) && !p.includes(".test."),
-    );
+    const platformFiles = findFiles(platformSrc, isSourceFile);
     details.checkedFilesCount += platformFiles.length;
 
     for (const file of platformFiles) {
       const content = readFileSync(file, "utf8");
       const imports = extractImportSources(content);
       const relPath = relative(rootDir, file);
+
+      // Project is the VibeEasy resource. Application/app remains valid only when it
+      // truly describes executable/generated software or an upstream product term.
+      // These legacy identifiers/literals have no legitimate meaning in active
+      // platform source after the Project migration.
+      if (/\bAppsService\b/.test(content)) {
+        errors.push(
+          `Legacy Project-domain vocabulary in ${relPath}: AppsService is forbidden; use ProjectsService`,
+        );
+      }
+      if (/\bAppCoordinator\b/.test(content)) {
+        errors.push(
+          `Legacy Project-domain vocabulary in ${relPath}: AppCoordinator is forbidden; use ProjectCoordinator`,
+        );
+      }
+      if (/\bAPP_DIR\b/.test(content)) {
+        errors.push(
+          `Legacy Project workspace constant in ${relPath}: APP_DIR is forbidden; use PROJECT_DIR`,
+        );
+      }
+      if (content.includes("/workspace/app")) {
+        errors.push(
+          `Legacy Project workspace root in ${relPath}: /workspace/app is forbidden; use /workspace/project`,
+        );
+      }
+
+      const isProjectOwnedDomain =
+        relPath.startsWith("apps/platform/src/projects/") ||
+        relPath.startsWith("apps/platform/src/ide/") ||
+        relPath.startsWith("apps/platform/src/deployments/") ||
+        relPath.startsWith("apps/platform/src/sandbox/");
+      if (isProjectOwnedDomain && /\bapp_id\b/.test(content)) {
+        errors.push(
+          `Legacy Project identity field in ${relPath}: app_id is forbidden; use project_id`,
+        );
+      }
 
       for (const imp of imports) {
         let isAuthImport =
@@ -109,7 +140,6 @@ export function checkArchitecture(options = {}) {
           );
         }
 
-        // Product domains (projects, ide, deployments) must not import better-auth
         const isProductDomain =
           relPath.startsWith("apps/platform/src/projects/") ||
           relPath.startsWith("apps/platform/src/ide/") ||
@@ -128,17 +158,13 @@ export function checkArchitecture(options = {}) {
           }
         }
 
-        // Only sandbox adapter may import @cloudflare/sandbox
-        const isSandboxAdapter = relPath.startsWith(
-          "apps/platform/src/sandbox/",
-        );
+        const isSandboxAdapter = relPath.startsWith("apps/platform/src/sandbox/");
         if (!isSandboxAdapter && imp.startsWith("@cloudflare/sandbox")) {
           errors.push(
             `Module ${relPath} must not import @cloudflare/sandbox directly; only apps/platform/src/sandbox/ may consume it: imports "${imp}"`,
           );
         }
 
-        // Deployments must not import IDE
         if (
           relPath.startsWith("apps/platform/src/deployments/") &&
           (imp.includes("/ide/") || imp.startsWith("../ide"))
@@ -148,7 +174,6 @@ export function checkArchitecture(options = {}) {
           );
         }
 
-        // Transports must not import @vibeeasy/db or drizzle-orm directly
         const isTransport =
           relPath.endsWith("/http.ts") ||
           relPath.endsWith("/mcp.ts") ||
@@ -169,18 +194,20 @@ export function checkArchitecture(options = {}) {
     }
   }
 
-  // 2. Protocol must remain pure cross-runtime contracts
   if (existsSync(protocolSrc)) {
-    const protocolFiles = findFiles(
-      protocolSrc,
-      (p) => (p.endsWith(".ts") || p.endsWith(".js")) && !p.includes(".test."),
-    );
+    const protocolFiles = findFiles(protocolSrc, isSourceFile);
     details.checkedFilesCount += protocolFiles.length;
 
     for (const file of protocolFiles) {
       const content = readFileSync(file, "utf8");
       const imports = extractImportSources(content);
       const relPath = relative(rootDir, file);
+
+      if (/\bapp_id\b/.test(content)) {
+        errors.push(
+          `Legacy Project identity field in ${relPath}: app_id is forbidden in public protocol; use project_id`,
+        );
+      }
 
       for (const imp of imports) {
         if (
@@ -200,6 +227,27 @@ export function checkArchitecture(options = {}) {
     }
   }
 
+  if (existsSync(dbSchemaSrc)) {
+    const dbSchemaFiles = findFiles(dbSchemaSrc, isSourceFile);
+    details.checkedFilesCount += dbSchemaFiles.length;
+    for (const file of dbSchemaFiles) {
+      const content = readFileSync(file, "utf8");
+      const relPath = relative(rootDir, file);
+      if (/\bapp_id\b/.test(content)) {
+        errors.push(
+          `Legacy Project persistence field in ${relPath}: app_id is forbidden; use project_id`,
+        );
+      }
+      if (/\bapps\b/.test(content) && !relPath.endsWith("auth.ts")) {
+        // This intentionally targets schema source, where the old Project table name
+        // should never return. Auth/provider application terminology lives elsewhere.
+        errors.push(
+          `Legacy Project persistence vocabulary in ${relPath}: apps table/schema reference is forbidden; use projects`,
+        );
+      }
+    }
+  }
+
   details.enforcedRules = [
     "No apps/auth imports in platform",
     "No better-auth server imports in product domains (projects, ide, deployments)",
@@ -208,6 +256,8 @@ export function checkArchitecture(options = {}) {
     "No database imports in transports",
     "No runtime/provider/database imports in packages/protocol",
     "No legacy apps/platform/src/apps/ directory",
+    "Project-owned active code uses Project/project_id vocabulary",
+    "Canonical Project source root is /workspace/project via PROJECT_DIR",
   ];
 
   return {
@@ -217,7 +267,6 @@ export function checkArchitecture(options = {}) {
   };
 }
 
-// Direct CLI invocation
 if (
   process.argv[1] &&
   fileURLToPath(import.meta.url) === resolve(process.argv[1])
