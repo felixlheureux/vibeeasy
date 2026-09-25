@@ -35,6 +35,12 @@
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Sandbox"] },
-    { "tag": "v2", "new_sqlite_classes": ["ProjectCoordinator"] }
+    { "tag": "v2", "new_sqlite_classes": ["AppCoordinator"] },
+    {
+      "tag": "v3",
+      "renamed_classes": [
+        { "from": "AppCoordinator", "to": "ProjectCoordinator" }
+      ]
+    }
   ]
 }
