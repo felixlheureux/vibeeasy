@@ -451,11 +451,11 @@ Old Project-as-App examples are not valid current targets:
 
 ```text
 GitHub managed repo
-  app-<raw UUID>
+  project-<raw UUID>
   → project-<full_project_token>
 
 Project preview identity
-  app-<token>...
+  project-<token>...
   → project-<full_project_token>...
 
 Project-owned identifiers/helpers

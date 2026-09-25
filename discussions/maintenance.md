@@ -157,13 +157,13 @@ Every resource VibeEasy creates should be identifiable as VibeEasy-owned.
 You already have a good model with repositories:
 
 ```text
-vibeeasy/app-<full UUID>
+vibeeasy/project-<full UUID>
 ```
 
 Production Workers similarly:
 
 ```text
-app-<canonical app id>
+project-<canonical app id>
 ```
 
 For providers that support tags/metadata, add something equivalent to:

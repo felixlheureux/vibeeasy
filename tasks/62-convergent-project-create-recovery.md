@@ -47,7 +47,7 @@ Verify current invariants before coding:
 ```text
 unique(workspace_id, slug)
 internal app UUID persisted before provider provisioning
-managed repository name is deterministic: app-<full internal app UUID>
+managed repository name is deterministic: project-<full internal app UUID>
 GitHub repository row is unique per app
 GitHubClient.ensureRepository GETs deterministic repository name before generation
 GitHubClient.createRef already reconciles a 422 by re-reading the deterministic branch

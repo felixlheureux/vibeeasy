@@ -1030,7 +1030,7 @@ same key/different request rejected
 concurrent same-key requests
 ```
 
-Keep deterministic external identity (`app-<internal app uuid>`) unless current code proves a better already-established invariant.
+Keep deterministic external identity (`project-<internal app uuid>`) unless current code proves a better already-established invariant.
 
 Do not redesign Task-25 lifecycle/UI semantics here. Fix only correctness/reconciliation defects found in the existing create path.
 

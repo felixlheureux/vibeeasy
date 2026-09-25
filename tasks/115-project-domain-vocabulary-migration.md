@@ -197,7 +197,7 @@ This applies to typed telemetry schemas, correlation context, diagnostic CLI/que
 VibeEasy-owned provider resource naming that represents a Project should use Project vocabulary, for example:
 
 ```text
-app-<project UUID> → project-<project UUID>
+project-<project UUID> → project-<project UUID>
 ```
 
 Do not rename official upstream concepts such as **GitHub App**, framework application objects, or generated application terminology.

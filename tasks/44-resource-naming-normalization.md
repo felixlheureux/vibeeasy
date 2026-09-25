@@ -131,16 +131,16 @@ Existing deployed resources named `api-dev` and `sandbox-dev` are **desired cano
 
 ```text
 GitHub source repo:
-  app-<full_app_token>
+  project-<full_app_token>
 
 User Worker nested under environment-scoped dispatch namespace:
-  app-<full_app_token>
+  project-<full_app_token>
 
 Production D1:
   appdb-<provider_app_token>-prd
 
 Preview hostname label:
-  app-<full_app_token>
+  project-<full_app_token>
 ```
 
 The GitHub source repository is app-scoped across dev/prd because `vibeeasy/dev` and `main` coexist in one repo.
@@ -379,7 +379,7 @@ Register cleanup by provider identity/ownership, never prefix alone.
 For newly provisioned repositories:
 
 ```text
-app-<full_app_token>
+project-<full_app_token>
 ```
 
 Do not silently rename existing repositories in `ensureRepository()`.
@@ -542,8 +542,8 @@ No production deploy/apply solely to validate naming.
 - WfP namespace target is `apps-prd` and no dev namespace is created merely for symmetry;
 - control-plane Neon + Hyperdrive names are `control-db-dev` / `control-db-prd`;
 - snapshot bucket names are `snapshots-dev` / `snapshots-prd` when those resources exist;
-- GitHub managed repo is `app-<full_app_token>` across dev/prd;
-- User Worker is `app-<full_app_token>` under its environment-scoped namespace;
+- GitHub managed repo is `project-<full_app_token>` across dev/prd;
+- User Worker is `project-<full_app_token>` under its environment-scoped namespace;
 - production D1 follows `appdb-<provider_app_token>-prd`;
 - E2E run ID is `e2e-<12 hex>` and direct fixture resources use `e2e-<run-token>-<role>`;
 - one tested implementation owns constrained provider tokens;

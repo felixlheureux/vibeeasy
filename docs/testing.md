@@ -374,7 +374,7 @@ Do not create legacy names such as:
 
 ```text
 app-cloud-...
-vibeeasy/app-<uuid>
+vibeeasy/project-<uuid>
 ```
 
 for Project resources.
