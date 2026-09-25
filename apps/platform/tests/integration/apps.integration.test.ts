@@ -429,5 +429,144 @@ describe("apps service with PostgreSQL", () => {
       expect(keys).toHaveLength(1);
       expect(keys[0].statusCode).toBe(201);
     });
+
+    it("creates an app naturally with only name (no workspace_id, no idempotency_key)", async () => {
+      const naturalName = `Natural App ${newUuidV7().slice(-8)}`;
+      const app = await service.create(
+        { userId: actorId },
+        { name: naturalName },
+      );
+      expect(app.id).toMatch(/^app_[0-9a-z]{26}$/);
+      expect(app.name).toBe(naturalName);
+      expect(app.last_activity_at).toBeDefined();
+
+      // Verify no row was inserted into idempotency_keys
+      const keys = await db
+        .select()
+        .from(schema.idempotencyKeys)
+        .where(
+          and(
+            eq(schema.idempotencyKeys.workspaceId, workspaceId),
+            eq(schema.idempotencyKeys.actorId, actorId),
+            eq(schema.idempotencyKeys.key, app.id),
+          ),
+        );
+      expect(keys).toHaveLength(0);
+    });
+
+    it("converges concurrent creation with the same name without idempotency keys", async () => {
+      const concurrentName = `Concurrent Natural ${newUuidV7().slice(-8)}`;
+
+      const [res1, res2] = await Promise.all([
+        service.create({ userId: actorId }, { name: concurrentName }),
+        service.create({ userId: actorId }, { name: concurrentName }),
+      ]);
+
+      expect(res1.id).toBe(res2.id);
+      expect(res1.name).toBe(concurrentName);
+
+      // Verify exactly ONE app row in DB
+      const appInternalId = parseId("app", res1.id);
+      const appRows = await db
+        .select()
+        .from(schema.apps)
+        .where(
+          and(
+            eq(schema.apps.workspaceId, workspaceId),
+            eq(schema.apps.id, appInternalId),
+          ),
+        );
+      expect(appRows).toHaveLength(1);
+
+      // Verify exactly ONE repository row in DB
+      const repoRows = await db
+        .select()
+        .from(schema.repositories)
+        .where(eq(schema.repositories.appId, appInternalId));
+      expect(repoRows).toHaveLength(1);
+    });
+
+    it("recovers identical app on repeat/lost-response intent without creating duplicate app or repo", async () => {
+      const repeatName = `Lost Response App ${newUuidV7().slice(-8)}`;
+      const first = await service.create(
+        { userId: actorId },
+        { name: repeatName },
+      );
+
+      // Simulate caller losing response and retrying with the same natural intent
+      const retry = await service.create(
+        { userId: actorId },
+        { name: repeatName },
+      );
+
+      expect(retry.id).toBe(first.id);
+      expect(retry.name).toBe(first.name);
+      expect(retry.slug).toBe(first.slug);
+
+      const appInternalId = parseId("app", first.id);
+      const appRows = await db
+        .select()
+        .from(schema.apps)
+        .where(
+          and(
+            eq(schema.apps.workspaceId, workspaceId),
+            eq(schema.apps.id, appInternalId),
+          ),
+        );
+      expect(appRows).toHaveLength(1);
+
+      const repoRows = await db
+        .select()
+        .from(schema.repositories)
+        .where(eq(schema.repositories.appId, appInternalId));
+      expect(repoRows).toHaveLength(1);
+    });
+
+    it("recovers when local repository persistence initially failed", async () => {
+      const orphanName = `Orphan Repo App ${newUuidV7().slice(-8)}`;
+      const orphanAppId = newUuidV7();
+      const slug = orphanName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+      // App row exists, GitHub repo exists, but repositories table row is missing (local failure)
+      await db.insert(schema.apps).values({
+        id: orphanAppId,
+        workspaceId,
+        name: orphanName,
+        slug,
+      });
+
+      const recovered = await service.create(
+        { userId: actorId },
+        { name: orphanName },
+      );
+      expect(parseId("app", recovered.id)).toBe(orphanAppId);
+
+      const [linkedRepo] = await db
+        .select()
+        .from(schema.repositories)
+        .where(eq(schema.repositories.appId, orphanAppId));
+      expect(linkedRepo).toBeDefined();
+      expect(linkedRepo?.fullName).toBe(`vibeeasy/app-${orphanAppId}`);
+    });
+
+    it("rejects creation when an app with the same slug is archived", async () => {
+      const archivedName = `Archived App ${newUuidV7().slice(-8)}`;
+      const archivedAppId = newUuidV7();
+      const slug = archivedName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+      await db.insert(schema.apps).values({
+        id: archivedAppId,
+        workspaceId,
+        name: archivedName,
+        slug,
+        archivedAt: new Date(),
+      });
+
+      await expect(
+        service.create({ userId: actorId }, { name: archivedName }),
+      ).rejects.toMatchObject({
+        code: "app.slug_conflict",
+      } satisfies Partial<VibeEasyError>);
+    });
   });
 });

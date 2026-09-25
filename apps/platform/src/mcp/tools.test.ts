@@ -369,10 +369,11 @@ describe("MCP domain adapters", () => {
     await tools.get("apps.search")?.handler({ query: "Demo" } as never);
     await tools.get("apps.inspect")?.handler({ app_id: "app_1" } as never);
     await tools.get("apps.create")?.handler({
-      workspace_id: "wsp_1",
       name: "Demo",
-      idempotency_key: "key",
     } as never);
+    expect(apps.create).toHaveBeenCalledWith(expect.anything(), {
+      name: "Demo",
+    });
     await tools.get("workspace.status")?.handler({ app_id: "app_1" } as never);
     await tools.get("workspace.ensure")?.handler({ app_id: "app_1" } as never);
     await tools

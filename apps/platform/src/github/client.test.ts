@@ -233,9 +233,12 @@ describe("managed GitHub repository", () => {
         }
         if (route === "POST /repos/{template_owner}/{template_repo}/generate") {
           // Simulate lost response or concurrent create race returning 422
-          throw Object.assign(new Error("Repository creation failed or timed out"), {
-            status: 422,
-          });
+          throw Object.assign(
+            new Error("Repository creation failed or timed out"),
+            {
+              status: 422,
+            },
+          );
         }
         if (route === "GET /repos/{owner}/{repo}/git/ref/{ref}") {
           if (params.ref === "heads/main")
@@ -276,9 +279,12 @@ describe("managed GitHub repository", () => {
           };
         }
         if (route === "POST /repos/{template_owner}/{template_repo}/generate") {
-          throw Object.assign(new Error("Validation failed or spam limit exceeded"), {
-            status: 422,
-          });
+          throw Object.assign(
+            new Error("Validation failed or spam limit exceeded"),
+            {
+              status: 422,
+            },
+          );
         }
         throw new Error(`Unexpected GitHub route ${route}`);
       },

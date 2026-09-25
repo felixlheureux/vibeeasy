@@ -194,10 +194,12 @@ export class GitHubClient {
           const response = await this.request.request(
             "POST /repos/{template_owner}/{template_repo}/generate",
             {
-              template_owner: repositoryParts(this.config.GITHUB_STARTER_TEMPLATE)
-                .owner,
-              template_repo: repositoryParts(this.config.GITHUB_STARTER_TEMPLATE)
-                .repo,
+              template_owner: repositoryParts(
+                this.config.GITHUB_STARTER_TEMPLATE,
+              ).owner,
+              template_repo: repositoryParts(
+                this.config.GITHUB_STARTER_TEMPLATE,
+              ).repo,
               owner: this.config.GITHUB_ORGANIZATION,
               name,
               description: `VibeEasy source storage for ${appName}`,

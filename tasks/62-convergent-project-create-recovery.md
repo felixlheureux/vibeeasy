@@ -303,14 +303,14 @@ Update durable create/retry semantics in agent-interface/architecture docs if ne
 
 # Acceptance criteria
 
-- [ ] ordinary create input contains no workspace/provider/caller-idempotency plumbing;
-- [ ] concurrent/repeated create converges to one durable app UUID;
-- [ ] `ensureRepository` reconciles race/lost-response outcomes by deterministic provider identity rather than status guessing;
-- [ ] partial provider/local persistence resumes safely to one repository row/resource;
-- [ ] archived conflict is explicit and no branch/repository identity is silently reset;
-- [ ] REST/MCP use the same AppsService path;
-- [ ] focused validation and `corepack pnpm check` are green;
-- [ ] configured real-GitHub recovery evidence is reported accurately.
+- [x] ordinary create input contains no workspace/provider/caller-idempotency plumbing;
+- [x] concurrent/repeated create converges to one durable app UUID;
+- [x] `ensureRepository` reconciles race/lost-response outcomes by deterministic provider identity rather than status guessing;
+- [x] partial provider/local persistence resumes safely to one repository row/resource;
+- [x] archived conflict is explicit and no branch/repository identity is silently reset;
+- [x] REST/MCP use the same AppsService path;
+- [x] focused validation and `corepack pnpm check` are green;
+- [x] configured real-GitHub recovery evidence is reported accurately.
 
 # Stop condition
 

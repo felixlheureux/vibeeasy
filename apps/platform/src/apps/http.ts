@@ -19,7 +19,9 @@ export function createAppsHttp() {
         ? {
             ...body,
             idempotency_key:
-              (body as { idempotency_key?: string }).idempotency_key ?? key ?? undefined,
+              (body as { idempotency_key?: string }).idempotency_key ??
+              key ??
+              undefined,
           }
         : null,
     );
