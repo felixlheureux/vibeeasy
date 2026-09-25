@@ -17,7 +17,7 @@ If implementation starts designing builder internals, Workers-for-Platforms uplo
 
 ## Goal
 
-Make deployment execution survive request/Worker loss by starting exactly one recoverable Workflow instance per durable deployment intent and by treating every external phase as a resumable/reconcilable semantic operation rather than assuming Workflow retries make provider side effects exactly-once.
+Make deployment execution survive request/Worker loss by starting exactly one recoverable Workflow instance per durable Project deployment intent and by treating every external phase as a resumable/reconcilable semantic operation rather than assuming Workflow retries make provider side effects exactly-once.
 
 ## Why now / dependency
 
@@ -50,7 +50,7 @@ status=deploying
 publisher.stage
 publisher.verify
 publisher.activate
-transaction: succeeded + apps.active_deployment_id
+transaction: succeeded + projects.active_deployment_id
 ```
 
 The code already has useful narrow ports:
@@ -99,6 +99,7 @@ pinned generated Workflow binding types
 - a completed Workflow step result may prevent re-running pure/idempotent preparation work, but does not replace provider reconciliation for uncertain side effects;
 - provider/Workflow IDs remain internal;
 - Workflow params carry immutable identifiers only; mutable orchestration truth is read from PostgreSQL/step results;
+- Project identity/ownership comes from the durable deployment record, never Workflow parameters supplied by a caller;
 - no deployment microservice is introduced.
 ```
 
