@@ -5,7 +5,7 @@ import { classifyRequestHost } from "./routing.js";
 import { ContainerProxy, Sandbox } from "./sandbox/container.js";
 import { ProjectCoordinator } from "./sandbox/coordinator.js";
 import { WorkspaceOperations } from "./sandbox/operations.js";
-import { createPreviewApp } from "./sandbox/preview-project.js";
+import { createPreviewApp } from "./sandbox/preview-app.js";
 
 export { ContainerProxy, ProjectCoordinator, Sandbox, WorkspaceOperations };
 
