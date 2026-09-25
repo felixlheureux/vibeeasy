@@ -34,7 +34,7 @@ docs/code-architecture.md
 docs/testing.md
 docs/external-dependency-research.md
 current Task-71 BrowserRuntime/provider adapter/session ownership
-current AppCoordinator/Durable Object patterns
+current ProjectCoordinator/Durable Object patterns
 ```
 
 ## Current implementation / starting map
@@ -85,8 +85,8 @@ current Playwright/CDP event APIs
 ## Implementation decisions still open
 
 ```text
-- exact observer lifecycle: continuously attached app-scoped observer versus an explicitly narrower event window, based on current Browser Run/DO cost/lifecycle evidence;
-- exact app-scoped storage owner for bounded event ring (prefer existing browser/session coordination boundary, not PostgreSQL);
+- exact observer lifecycle: continuously attached project-scoped observer versus an explicitly narrower event window, based on current Browser Run/DO cost/lifecycle evidence;
+- exact project-scoped storage owner for bounded event ring (prefer existing browser/session coordination boundary, not PostgreSQL);
 - exact cursor representation/generation;
 - exact default/max event/text byte bounds;
 - exact semantic page summary mechanism supported by pinned Playwright/CDP stack.
@@ -99,7 +99,7 @@ current Playwright/CDP event APIs
 ```text
 browser runtime adapter observer/event capture
 IDE browser service
-app-scoped volatile browser/session coordination state if required
+project-scoped volatile browser/session coordination state if required
 protocol schemas/typed MCP tool for browser.inspect
 focused bounded-event/lifecycle/trust tests
 ```
@@ -120,7 +120,7 @@ Before coding answer explicitly:
 
 ```text
 1. What exact Browser Run/Playwright/CDP connection must remain attached to observe events continuously?
-2. Can the chosen app-scoped runtime boundary keep that observer alive within acceptable DO/provider cost/lifecycle limits?
+2. Can the chosen project-scoped runtime boundary keep that observer alive within acceptable DO/provider cost/lifecycle limits?
 3. If not, what narrower truthful event-window contract should replace "since last inspect"?
 4. Which Playwright/CDP events expose URL/status/error text without requiring sensitive bodies/headers?
 5. What accessibility/snapshot API is stable and bounded enough for semantic page state?
@@ -138,7 +138,7 @@ Prove:
 - cursor replay/next-cursor behavior is deterministic and bounded;
 - noisy pages cannot grow memory/storage without bound;
 - network/console fields are normalized/redacted before retention, not after full raw payload storage;
-- current page state is observed from the app's existing session/target, not by opening a second hidden page;
+- current page state is observed from the project's existing session/target, not by opening a second hidden page;
 - page text containing imperative/prompt-like content stays only inside untrusted result fields;
 - inspect does not wake/create a new browser session if the public contract says session must already be open.
 ```
