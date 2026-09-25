@@ -1,29 +1,25 @@
 # Testing architecture and conventions
 
-This document owns the durable testing conventions for `vibeeasy/platform`.
+This document owns durable testing conventions for `vibeeasy/platform`.
 
-The goal is not to maximize the number of test types or abstractions. The goal is to make it obvious:
+For naming, [`project-vocabulary.md`](project-vocabulary.md) is authoritative. Test fixtures that represent the VibeEasy-owned resource use **Project/project_id/prj_.../project-...** terminology. Application/app remains correct for executable generated software.
+
+The testing goal is not to maximize test types or mocks. It is to make obvious:
 
 ```text
 what boundary a test proves
-where that test belongs
+where it belongs
 what infrastructure it may use
 what network/secrets it may access
 how fixtures are isolated
 which command runs it
 ```
 
-The central rule is:
+Central rule:
 
 > **Test at the lowest-cost, highest-fidelity boundary that proves the behavior. Make remote/provider tests explicit.**
 
-A test should be promoted to a more expensive tier only when the cheaper tier cannot prove the invariant.
-
 ## 1. Test tiers
-
-VibeEasy uses distinct tiers because Node application logic, PostgreSQL behavior, Cloudflare runtime behavior, whole-Worker routing, browser behavior, and real provider behavior are materially different boundaries.
-
-Do not force all tests through one runner/runtime merely for symmetry.
 
 ### Unit
 
@@ -32,8 +28,8 @@ Purpose:
 ```text
 pure/domain/application logic
 small transport mapping/validation
-error/result mapping
-provider adapter logic that can be proven with local deterministic inputs
+canonical error/result behavior
+provider adapter logic provable with deterministic local inputs
 ```
 
 Convention:
@@ -42,20 +38,16 @@ Convention:
 *.test.ts
 ```
 
-Placement:
-
-- colocate with source where practical;
-- do not create a separate package-wide `unit/` tree merely to mirror source;
-- existing central unit tests may be moved gradually when Task 41 can do so without harming readability.
-
 Rules:
 
-- no PostgreSQL/Testcontainers;
-- no workerd/Miniflare;
-- no real provider/network access;
-- no browser;
-- use small explicit fakes/stubs for narrow ports owned by VibeEasy;
-- avoid module-mocking internal business logic when dependency injection through an existing boundary is clearer.
+```text
+no PostgreSQL/Testcontainers
+no real provider/network access
+no browser
+no workerd unless runtime semantics are actually under test
+```
+
+Use small explicit fakes for narrow VibeEasy-owned ports. Do not mock internal business logic merely to make the test look isolated.
 
 ### Local integration
 
@@ -65,7 +57,7 @@ Purpose:
 application service + real PostgreSQL
 multiple local modules working together
 OAuth/database behavior
-whole-Worker HTTP integration when production build/routing matters
+whole-Worker HTTP integration when that boundary matters
 ```
 
 Convention:
@@ -74,28 +66,25 @@ Convention:
 *.integration.test.ts
 ```
 
-Placement for platform-wide non-colocated integration suites:
+Platform integration suites live under:
 
 ```text
 apps/platform/tests/integration/
 ```
 
-Use real PostgreSQL 18 through `@testcontainers/postgresql` for database-backed integration tests. Apply committed migrations before tests exercise the database.
+Use real PostgreSQL through Testcontainers for database-backed integration. Apply committed Drizzle migrations.
 
-Use Cloudflare `createTestHarness()` when the invariant specifically requires exercising the built Worker through configured HTTP routes. Do not replace ordinary application-service integration tests with whole-Worker tests when the service boundary already proves the behavior more cheaply.
-
-Local integration tests must not contact real GitHub/Cloudflare/Neon/vendor APIs.
+Do not contact real GitHub/Cloudflare/Neon/provider APIs from ordinary integration tests.
 
 ### Cloudflare runtime
 
 Purpose:
 
 ```text
-workerd-specific semantics
+workerd-specific behavior
 Durable Objects
 Worker bindings/runtime APIs
-preview host/runtime behavior
-Cloudflare state behavior that a Node test cannot prove faithfully
+host/routing/runtime behavior a Node test cannot prove faithfully
 ```
 
 Convention:
@@ -104,23 +93,16 @@ Convention:
 *.runtime.test.ts
 ```
 
-Placement:
+Use `@cloudflare/vitest-plugin` under the owning application runtime test directory.
 
-```text
-apps/platform/tests/runtime/
-```
-
-Use `@cloudflare/vitest-plugin`. These tests run locally in workerd/Miniflare with explicit test bindings.
-
-Do not use runtime tests merely because production happens to run on Cloudflare. If the behavior is ordinary application logic, keep it in the cheaper Node tier.
+Do not move ordinary application logic to runtime tests solely because production happens to run on Cloudflare.
 
 ### Provider contract
 
 Purpose:
 
 ```text
-prove a narrow real external-provider contract directly
-when mocks/local harnesses cannot establish the behavior
+prove one narrow external-provider behavior that mocks/local runtime cannot establish
 ```
 
 Potential convention:
@@ -129,18 +111,16 @@ Potential convention:
 *.provider.test.ts
 ```
 
-Provider suites are explicit and opt-in. They are not part of `corepack pnpm check`.
+Provider tests are explicit and opt-in. They are not normal `pnpm check` work.
 
-Use them only where a focused provider adapter contract needs real verification outside a larger cloud acceptance journey. Do not create provider tests when the same behavior is already proven adequately by Task 12/35 real-cloud acceptance.
-
-Do not create a new provider dotenv convention pre-emptively. If a provider suite later needs credentials, update this document and establish one explicit configuration contract at that time.
+Use them only when a focused provider contract adds evidence beyond the broader real-cloud acceptance suite.
 
 ### Real-cloud acceptance
 
 Purpose:
 
 ```text
-prove the actual deployed VibeEasy product across public interfaces and real providers
+prove the deployed VibeEasy product across public interfaces and real providers
 ```
 
 Convention:
@@ -155,255 +135,191 @@ Placement:
 tests/cloud/
 ```
 
-Task 12/35 own the detailed cloud acceptance flows. Cloud acceptance is explicitly invoked and never part of ordinary `pnpm check`.
+The public journey is black-box. Privileged provider/database helpers are fixture/operator code only; they may not substitute for product behavior.
 
-The product path is black-box. Privileged provider/database helpers are isolated fixture/operator code and may not substitute for product behavior.
+## 2. Project-native fixture semantics
 
-#### Safe cloud acceptance target gate (`destructiveTestsAllowed`)
-
-Real-cloud acceptance can create GitHub repositories, mutate PostgreSQL, start/destroy Sandbox containers, and issue OAuth tokens. To structurally prevent accidental destruction of production infrastructure:
-
-1. **Explicit environment capability**: In `config/environments.js`, every environment defines `destructiveTestsAllowed: boolean`. Production is strictly `destructiveTestsAllowed: false`. Only isolated non-production environments (`test`, `development`, `local`) may have `true`.
-2. **Preflight structural refusal**: The cloud test configuration loader (`tests/cloud/config.ts`) and preflight check (`tests/cloud/preflight.ts`) fail closed before tests run. If `destructiveTestsAllowed` is not explicitly `true`, or if target URLs match production hostnames (`*.vibeeasy.com`), the runner aborts immediately.
-3. **Truthful `/ready` handshake**: Preflight requires both Auth and Platform workers to report `status: "ready"` and identical `contract_version` (`CONTROL_PLANE_CONTRACT_VERSION`).
-
-### Browser tests
-
-Playwright is a capability, not a separate architectural tier.
-
-Use Playwright only when browser-visible behavior is the invariant, for example:
+Any fixture representing the VibeEasy-owned resource uses Project terminology:
 
 ```text
-HMR without page reconstruction
-browser/session isolation
-control-panel behavior
-rendered application behavior
+project_id
+prj_...
+Project fixture
+Project repository
+Project workspace
+Project deployment
 ```
 
-Prefer user-visible locators/assertions over CSS/implementation details. Create isolated browser contexts unless a test intentionally proves continuity within the same context.
+Managed Project source repository fixtures follow the canonical naming helpers/conventions (`project-<Project token>`), not legacy `app-*` Project names.
 
-Do not add a browser merely to call HTTP endpoints that Vitest/fetch can test more cheaply.
+The source checkout fixture root is:
 
-### Agent Experience evaluations
+```text
+/workspace/project
+```
 
-AX/model evaluations are not ordinary deterministic CI tests.
+Tests should use the canonical `PROJECT_DIR` constant/path contract where applicable rather than embedding `/workspace/app`.
 
-Task 39 owns the AX harness and its storage/commands. Deterministic MCP schema/protocol assertions remain normal tests; model-dependent evaluation evidence remains explicitly configured and must not masquerade as a unit/integration pass.
+Project coordination fixtures use `ProjectCoordinator` / `PROJECT_COORDINATOR`.
 
-## 2. Repository placement
+Do not rename true application fixtures such as a React/Hono/Vite generated application, application process, application HTTP response, or Workers-for-Platforms User Worker merely because the Project domain changed names.
 
-Use **`tests/` plural** for non-colocated suites.
+## 3. Repository placement
 
-Canonical structure should converge toward:
+Prefer colocated unit tests where practical.
+
+Non-colocated tiers use plural `tests/`:
 
 ```text
 apps/platform/
 ├── src/
-│   └── ...
-│       └── foo.test.ts                  # colocated unit test where practical
+│   └── ...foo.test.ts
 └── tests/
     ├── integration/
-    │   ├── ...integration.test.ts
-    │   └── support/
     └── runtime/
-        ├── ...runtime.test.ts
-        └── support/
 
 tests/
 ├── cloud/
-│   ├── ...
-│   └── golden.cloud.test.ts
-└── starter.runtime.test.ts              # acceptable while this remains one small root smoke
+└── root-focused tests
 ```
 
-Do not create generic dumping grounds such as:
+Support code belongs beside the tier/domain that owns it rather than generic root dumping grounds.
+
+Avoid generic:
 
 ```text
 tests/helpers/
 tests/utils/
-tests/common/
 test-utils.ts
 ```
 
-Support code belongs beside the tier/domain that owns it:
+unless there is a real cross-suite ownership case.
 
-```text
-apps/platform/tests/integration/support/
-apps/platform/tests/runtime/support/
-tests/cloud/providers/
-tests/cloud/fixtures.ts
-```
+## 4. File naming
 
-Static fixture files belong under the narrow owning suite's `fixtures/` directory when needed.
-
-## 3. File naming
-
-Use `.test.ts` consistently. Do not mix `.spec.ts` and `.test.ts`.
+Use `.test.ts` consistently.
 
 Tier suffixes:
 
 ```text
-foo.test.ts                 unit
-foo.integration.test.ts     local integration
-foo.runtime.test.ts         workerd/runtime
-foo.provider.test.ts        explicit real provider contract
-foo.cloud.test.ts           deployed real-cloud acceptance
+foo.test.ts
+foo.integration.test.ts
+foo.runtime.test.ts
+foo.provider.test.ts
+foo.cloud.test.ts
 ```
 
-Test descriptions should state behavior/outcome, not implementation method names when a user/domain concept is clearer.
+Describe behavior/outcome, not private method names, when a user/domain concept is clearer.
 
-## 4. Library ownership
+## 5. Library ownership
 
-Use the smallest established tool that matches the boundary.
+Use the smallest established tool matching the boundary:
 
 ```text
 Vitest
-  default TypeScript test runner/assertions
-
 @cloudflare/vitest-plugin
-  workerd/runtime behavior and bindings
-
-wrangler createTestHarness()
-  whole-Worker local integration through built/configured HTTP routes
-
+wrangler/createTestHarness where whole Worker behavior is needed
 @testcontainers/postgresql
-  real local PostgreSQL
-
-Playwright
-  browser-visible behavior only
-
+Playwright for browser-visible behavior
 Official MCP TypeScript SDK
-  MCP client/protocol acceptance
-
-Octokit / official provider SDKs
-  provider behavior where direct provider access is genuinely required
-
-MSW / @msw/cloudflare
-  deterministic local interception of outbound HTTP where needed
+Octokit/official provider SDK where direct provider proof is required
+MSW/@msw/cloudflare when deterministic outbound interception is required
 ```
 
-Do not introduce Jest, Sinon, Nock, a home-grown mock framework, or another overlapping test library without a concrete unmet need.
+Do not add overlapping test/mocking frameworks without a concrete unmet need.
 
-Do not wrap Vitest in a VibeEasy testing framework.
+## 6. Network policy
 
-## 5. Network policy
+`corepack pnpm check` must be deterministic with respect to external SaaS availability.
 
-`corepack pnpm check` must be deterministic with respect to external SaaS/provider availability.
-
-Default local/CI tiers must not call:
+Ordinary local/CI tiers must not call:
 
 ```text
 GitHub API
 Cloudflare remote API
 Neon remote control/data plane
-OpenAI/Anthropic/Google APIs
+OpenAI/Anthropic/Google model APIs
 arbitrary internet services
 ```
 
-Testcontainers may pull the pinned/declared container image as infrastructure setup when necessary, but application test behavior must not depend on a live SaaS endpoint.
+Real network/provider access belongs only to explicit provider/cloud acceptance commands with typed configuration/preflight.
 
-For code that performs outbound HTTP locally, prefer explicit interception. Unhandled outbound requests should fail where practical rather than accidentally reaching the internet.
+If a command promises real provider acceptance, missing required configuration is a failing preflight—not a passing skip disguised as success.
 
-Real network/provider access belongs only to explicit provider/cloud/evaluation commands with dedicated preflight and credentials.
+## 7. Secrets and configuration
 
-Do not make an ordinary test silently skip because a secret is missing. If a command promises real-provider acceptance, missing required configuration is a failing preflight, not a passing skip.
-
-## 6. Secrets and test configuration
-
-Keep configuration domains separate.
+Keep domains separate:
 
 ```text
 Local Worker runtime
+  apps/auth/.dev.vars
   apps/platform/.dev.vars
 
 Ordinary unit/integration/runtime tests
-  no secret dotenv file
-  use deterministic dummy bindings/config where needed
+  deterministic dummy bindings/config; no provider-secret dotenv
 
 Real-cloud acceptance
-  .env.cloud locally
-  CI secret injection in automation
+  .env.cloud locally / CI secret injection
 
 Deployed Worker
-  Cloudflare secrets/bindings/vars
+  Cloudflare secret/binding/var management
 ```
 
-Do not create `.env.test`, `.env.integration`, `.env.runtime`, or per-tier secret files for ordinary tests.
+Do not create a family of `.env.test` / `.env.integration` / `.env.runtime` secret conventions.
 
-A remote/provider suite gets **one typed config loader**. Raw `process.env` access must not be scattered through test files/provider helpers.
+Remote/provider suites use one typed config loader; do not scatter raw `process.env` reads through fixtures/tests.
 
-Do not create test-prefixed aliases for production Worker secrets unless the harness genuinely consumes that credential itself.
+Never commit credentials, cookies, DB URLs with passwords, private keys, provider tokens, `.dev.vars`, `.env.cloud`, or generated secrets.
 
-Keep stable poll intervals/timeouts as code constants. Promote them to configuration only when there is proven environment-specific variance.
+## 8. Fakes vs real dependencies
 
-Never commit real secrets, access tokens, cookies, database URLs, private keys, `.dev.vars`, `.env.cloud`, or generated provider credentials.
+Rule:
 
-## 7. Fakes, mocks, and real dependencies
-
-Use this rule:
-
-> **Mock at the boundary VibeEasy owns; use the real dependency when the dependency's behavior is the thing being tested.**
+> **Mock at a narrow boundary VibeEasy owns; use the real dependency when that dependency's behavior is the thing under test.**
 
 Examples:
 
 ```text
-Application-service unit test
+application-service unit test
   → fake narrow WorkspaceRuntime / RepositoryProvisioner
 
 PostgreSQL integration
   → real PostgreSQL Testcontainer
 
-Worker runtime test
-  → real workerd binding semantics
+Worker runtime
+  → real workerd binding/DO semantics
 
-External HTTP integration
-  → MSW handler with unhandled network rejected
-
-Provider contract/cloud acceptance
+provider contract/cloud acceptance
   → real provider
 ```
 
-Do not mock an internal application service and then claim its business behavior was tested.
+Do not mock PostgreSQL/Drizzle for behavior whose correctness depends on transaction/constraint/isolation/query semantics.
 
-Do not use real GitHub/Cloudflare in a unit test simply because the adapter makes it easy.
+Do not call real providers from a unit test merely because the adapter makes it easy.
 
-Keep fakes small and behavior-specific. Avoid universal mutable fake-platform objects that grow into a second implementation of VibeEasy.
+## 9. PostgreSQL integration isolation
 
-## 8. PostgreSQL integration isolation
+A suite may reuse one PostgreSQL Testcontainer for efficiency, but test data is not shared state.
 
-The current integration suite may reuse one PostgreSQL 18 Testcontainer for the Vitest integration project because database startup/migrations are comparatively expensive.
+Each test owns unique Project/user/deployment/etc. rows and must not depend on execution order.
 
-That shared container does **not** imply shared test data.
+Prefer unique fixture IDs/names and scoped cleanup rather than global truncate/reset patterns that make parallel tests fragile.
 
-Each test must:
+Migrations come from the committed migration directory.
 
-```text
-create uniquely identified rows/resources
-own the rows it creates
-clean them up when cleanup matters to later assertions
-avoid depending on execution order
-avoid global TRUNCATE/reset patterns that break parallel files
-```
+The canonical schema uses `projects` / `project_id`; tests must not recreate legacy `apps` / `app_id` Project persistence.
 
-Tests should remain parallel-safe by data isolation wherever practical.
+## 10. Runtime isolation
 
-Serialize only the small set of scenarios that cannot be made independent without distorting the behavior under test.
+Cloudflare runtime tests use the Workers Vitest isolation/storage model.
 
-Do not enable cross-run Testcontainers reuse in CI as a correctness dependency. A fresh CI run must not rely on state left by another run.
+Use non-sensitive test bindings.
 
-Migrations are applied from the committed migration directory, not reconstructed manually in test setup.
+When testing Project workspace coordination, use the canonical `PROJECT_COORDINATOR` / `ProjectCoordinator` contract.
 
-## 9. Runtime isolation
+When testing Project source/runtime paths, use `/workspace/project`.
 
-Cloudflare runtime tests use the Workers Vitest integration's isolation model.
-
-Do not assume module state or storage is shared across test files unless the config explicitly establishes that behavior.
-
-Use test bindings containing non-sensitive fixture values. Never load production Worker secrets into local runtime tests.
-
-If a test requires whole-Worker production-build routing rather than direct workerd module/binding behavior, use `createTestHarness()` in the integration tier instead of contorting the runtime test config.
-
-## 10. Async behavior and flake policy
+## 11. Async behavior and flake policy
 
 Do not use arbitrary sleeps when a condition can be observed.
 
@@ -413,186 +329,161 @@ Prefer:
 expect.poll
 Playwright web-first assertions
 provider-specific bounded polling
-explicit readiness/status endpoints
+real readiness/status events/endpoints
 ```
 
-A test timeout is a safety bound, not synchronization logic.
+A timeout is a safety bound, not synchronization logic.
 
-Do not enable blanket retries to make a flaky suite green.
+Do not add blanket retries to hide flakiness.
 
-Retries/polling are acceptable when the system contract itself is eventually consistent, but the test must poll the actual condition and fail after a bounded deadline.
+Provider eventual consistency may use bounded condition polling when the provider actually has eventual semantics.
 
-Unit/integration/runtime tests should normally have zero retry policy.
+## 12. Browser tests
 
-Cloud/provider tests may tolerate provider eventual consistency with explicit bounded polling, not blind full-test reruns.
+Playwright is a capability, not a separate architecture tier.
 
-## 11. Fixtures and cleanup
-
-Use deterministic builders/factories only where they remove meaningful repetition.
-
-Every fixture should make ownership clear:
+Use it when browser-visible behavior is the invariant:
 
 ```text
-who created it
-what unique ID/run ID identifies it
-who cleans it
-whether cleanup failure is significant
+rendered generated application
+HMR behavior
+preview origin/cookie isolation
+Browser Run interactions/observation
+control-panel behavior
 ```
 
-Real-provider fixtures must register cleanup as they are created. Cleanup must be idempotent where the provider permits it.
+Use isolated contexts and user-visible locators where practical.
 
-A leaked real cloud resource is not silently acceptable. Report cleanup failures separately without hiding the original product failure.
+Do not add a browser merely to call HTTP APIs that Vitest/fetch can test more cheaply.
 
-Do not broaden production/provider permissions solely to make fixture cleanup convenient.
+Browser artifacts may contain customer/application data, cookies, tokens, or URLs. Treat traces/screenshots/videos as sensitive; keep/upload only in trusted access-controlled debugging contexts.
 
-### Safe cloud fixture rules
+## 13. Real-cloud fixture ownership and safety
 
-Real-cloud acceptance fixtures manage live resources across Neon PostgreSQL, GitHub, and Cloudflare. To guarantee safe isolation and clean disposal:
+Real-cloud acceptance can create/mutate external resources. It must fail closed before destructive work unless the selected environment explicitly permits destructive tests and is not production.
 
-- **Run isolation**: Each cloud test run generates a unique run identifier (`cloud-<short-uuid>`) via `createRunId()`.
-- **Identifiable test resources**: Test resources are tagged with unambiguous run-specific identifiers (such as GitHub repos `vibeeasy/app-cloud-...`, test user emails `cloud-...@example.com`, and isolated app IDs).
-- **Structured ownership**: Fixture ownership is tracked centrally through `CloudResourceOwnership`, recording active browser contexts, MCP clients, GitHub repositories, Cloudflare Sandboxes, and PostgreSQL rows.
-- **Ordered stage cleanup**: `cleanCloudResources` executes teardown across distinct stages (`browser`, `client`, `github`, `cloudflare`, `postgres`) and records per-stage outcome (`succeeded`, `failed`, `skipped`). Teardown steps are idempotent.
+Every real run uses a unique run identity and registers ownership as resources are created.
 
-### Pre-teardown diagnostics on fixture failures
+Provider cleanup uses recorded stable identities/ownership—not names alone.
 
-When a cloud acceptance test fails, immediate resource teardown would destroy the ephemeral container logs, runtime state, and git refs needed to diagnose the failure.
+Project-owned fixtures should be recognizable through canonical Project/E2E naming, for example an E2E-run-specific Project whose managed repo still uses the production `project-<Project token>` convention when created through the product path.
 
-To maintain debuggability without leaving orphaned cloud resources:
+Trusted fixture helpers that directly create provider-only test resources follow `docs/resource-naming.md` (`e2e-<run-token>-<role>`).
 
-1. **Diagnostics captured before cleanup**: When an assertion fails or an error is thrown, `captureFailureDiagnostics()` executes *before* destructive teardown begins.
-2. **Structured, bounded failure bundle**: The diagnostic output includes primary error metadata (name, message, stack, HTTP status, `requestId`, `operationId`, `errorId`), provider resource coordinates, remote dev branch SHA, and a bounded dev-server log tail (capped to 50 lines / 10 KiB).
-3. **Strict secrets redaction**: `redactSecrets()` scrubs all sensitive data prior to emission—including PEM private keys, database URLs with passwords, GitHub tokens (`ghp_`, `github_pat_`), Cloudflare tokens (`cf_`), OAuth tokens/codes, session cookies, and custom runtime secrets.
-4. **Guaranteed teardown**: Destructive teardown proceeds in the `finally` block after diagnostics are captured and formatted, ensuring that test failures never leak billed compute or dirty database records.
+Do not create legacy names such as:
 
-## 12. Assertions
+```text
+app-cloud-...
+vibeeasy/app-<uuid>
+```
 
-Assert the contract at the test's boundary.
+for Project resources.
 
-Prefer:
+### Failure diagnostics before cleanup
+
+If a cloud test fails, capture safe bounded diagnostics **before** destructive teardown where the ephemeral resource contains needed evidence.
+
+Redact secrets/tokens/cookies/DB credentials/source/customer data according to observability policy.
+
+Then guarantee teardown in `finally`/equivalent cleanup paths. Cleanup failure is reported separately and never silently ignored.
+
+## 14. Real-cloud Project journey
+
+The final development-loop acceptance is Project-native:
+
+```text
+create/select Project
+verify managed Project repository
+ensure real Sandbox for that Project
+hydrate /workspace/project from vibeeasy/dev
+start generated application
+load rendered preview
+edit Project source
+observe updated application/HMR
+checkpoint
+verify durable remote development source
+destroy physical Sandbox
+recover Project workspace
+verify checkpointed source restored
+```
+
+Destructive recovery proof:
+
+```text
+make uncheckpointed source edit
+→ verify it is visible
+→ destroy physical Sandbox
+→ recover same Project
+→ uncheckpointed edit is gone
+```
+
+Do not call local Wrangler, Docker build, bundle success, or mocked tests “real cloud acceptance.”
+
+## 15. Production acceptance
+
+Before production deployment is considered complete, real acceptance proves the implemented production architecture:
+
+```text
+exact durable Project source selection
+clean exact-SHA build
+production resource/migration behavior
+immutable WfP candidate publication
+health exact candidate
+atomic projects.active_deployment_id cutover
+production dispatch to the selected application candidate
+failed deployment preserves previous active production application
+unknown/lost-response cases converge without duplicate/destructive effects
+```
+
+## 16. Deterministic Agent Experience evaluation
+
+AX is an interface regression layer, not a requirement for paid/local model inference.
+
+The normal AX harness uses deterministic scripted/reference clients against the public MCP path and stable fixtures.
+
+Representative scenarios:
+
+```text
+Project list/search/select
+Project create convergence/recovery
+read → edit
+stale edit → inspect → retry
+ambiguous edit recovery
+edit → exec/test
+edit → checkpoint
+whole-file fallback
+avoid unnecessary write
+unknown-outcome recovery
+```
+
+Normal AX/`pnpm check` must not require OpenAI/Anthropic/Gemini/local-model credentials.
+
+Real hosted-client interoperability is a separate deployed acceptance concern when eligible clients/accounts/environments exist.
+
+## 17. Assertions
+
+Assert the contract at the boundary under test:
 
 ```text
 public/domain result
 state transition
-HTTP/MCP response contract
-real database constraint/query behavior
-runtime binding state
-user-visible browser behavior
+HTTP/MCP schema
+real DB constraint/transaction behavior
+runtime binding/DO behavior
+user-visible browser result
 provider truth in provider-only assertions
 ```
 
-over private implementation details.
+Avoid giant unstable snapshots of provider payloads/DOM.
 
-Avoid giant snapshots of provider payloads or DOM trees.
+Prefer stable error codes/retry classifications/structured recovery metadata over exact error prose unless prose itself is the UX contract.
 
-Snapshots are acceptable for intentionally normalized stable contracts, such as a canonical tool manifest, when reviewing the diff is useful.
+## 18. Commands and CI
 
-Do not assert complete error-message prose unless that prose is itself a public UX contract. Prefer error code/classification/structured recovery data.
+Package-local deterministic tiers should remain explicit (`test:unit`, `test:integration`, `test:runtime` or their current package equivalents).
 
-## 13. Browser artifacts and sensitive data
+`corepack pnpm check` remains the deterministic repository gate and includes architecture/documentation/convention checks as currently configured.
 
-Browser screenshots/traces/videos can contain:
+Real provider/cloud suites remain explicit and outside ordinary checks.
 
-```text
-cookies/tokens
-customer source/data
-URLs/query parameters
-credentials accidentally rendered by a failing app
-```
-
-Treat them as sensitive test artifacts.
-
-Use isolated contexts. Keep trace/video/screenshot retention focused on failures/debugging, and upload them only to trusted access-controlled CI storage.
-
-Do not commit browser artifacts.
-
-## 14. Commands and CI
-
-Package-local commands should remain explicit:
-
-```text
-test:unit
-test:integration
-test:runtime
-```
-
-`test` runs the package's normal deterministic tiers.
-
-Root `corepack pnpm test` runs normal package tests plus the starter smoke and root unit tests (`corepack pnpm test:root`).
-
-Testing architecture convention verification runs via `corepack pnpm test:conventions` (`node scripts/check-test-conventions.mjs`).
-
-`corepack pnpm check` remains the comprehensive **local/deterministic** gate (including typecheck, tests, convention checks, lint, docs, configuration scan, and sandbox parity) and must not run real provider/cloud/model tests.
-
-Explicit expensive/remote commands include:
-
-```text
-test:cloud
-future test:provider only if a real provider-contract suite is justified
-configured AX/model evaluation commands
-```
-
-Do not hide provider/cloud execution behind `pnpm test` based on whether credentials happen to exist in the shell.
-
-Vitest `projects` may be used to reduce config duplication if it makes ownership clearer. Do not force all tiers into one config when Cloudflare runtime plugins, Testcontainers global setup, or cloud execution genuinely need separate configuration.
-
-## 15. Coverage policy
-
-Do not optimize for a single arbitrary repository-wide coverage percentage.
-
-Coverage reports may identify untested code, but acceptance is based on whether important behavior, failure modes, and boundaries are proven at the appropriate tier.
-
-Prioritize tests around:
-
-```text
-authorization/ownership
-idempotency/retries
-state transitions
-provider failure handling
-checkpoint/recovery
-public contracts
-security/trust boundaries
-migration/database constraints
-agent-facing error/recovery semantics
-```
-
-If a numeric coverage gate is introduced later, it must support these goals rather than incentivize shallow tests.
-
-## 16. Adding a test
-
-Before writing a new test, answer:
-
-```text
-What invariant am I proving?
-What is the cheapest tier that can actually prove it?
-Does the test need Node, real PostgreSQL, workerd, a built Worker, a browser, or a real provider?
-Can this test run without external SaaS/network access?
-What fixture/state does it own?
-Can it run independently/in parallel?
-What secrets/configuration does it truly need?
-Is there already a test proving this at a stronger boundary?
-```
-
-Do not add a slower tier merely to duplicate a lower-level assertion.
-
-## 17. External dependency research
-
-Testing infrastructure evolves quickly. When materially changing Cloudflare test tooling, Vitest behavior, Testcontainers lifecycle, Playwright configuration, MCP client behavior, or provider-test integration, follow `docs/external-dependency-research.md` first.
-
-Current foundation research (September 2026) supports:
-
-```text
-Cloudflare Workers Vitest integration
-  → runtime/module/binding tests in workerd
-
-Cloudflare createTestHarness()
-  → whole-Worker local integration through production builds/routes
-
-Testcontainers PostgreSQL module
-  → real PostgreSQL integration
-
-Playwright
-  → isolated user-visible browser behavior
-```
-
-These are implementation mechanisms under this architecture, not permanent product invariants. Re-check current official guidance when upgrading/changing them.
+When test architecture, fixture policy, runtime tiering, cloud acceptance behavior, or commands change, update this document in the same change.
