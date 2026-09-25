@@ -4,7 +4,7 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: introduce canonical per-app preview host mapping and make platform host classification fail closed.
+One outcome: introduce canonical per-project preview host mapping and make platform host classification fail closed.
 
 ```text
 - protocol ID/host helper + top-level platform routing
@@ -15,18 +15,18 @@ One outcome: introduce canonical per-app preview host mapping and make platform 
 
 ## Goal
 
-Make each app map deterministically to `app-<public-id-payload>.<preview-base-host>` and make the platform Worker route only canonical control-plane and preview hosts while rejecting malformed, ambiguous, or unknown hosts.
+Make each project map deterministically to `project-<public-id-payload>.<preview-base-host>` and make the platform Worker route only canonical control-plane and preview hosts while rejecting malformed, ambiguous, or unknown hosts.
 
 ## Why now / dependency
 
-Depends on Tasks 64–66 only for current public-contract stability. Task 68 binds preview authorization to this canonical host identity.
+Depends on Tasks 64–66 only for current public-contract stability. Task 68 binds preview authorization to this canonical project host identity.
 
 ## Required context
 
 Read:
 
 ```text
-tasks/27-per-app-preview-origins.md
+tasks/27-per-project-preview-origins.md
 tasks/TEMPLATE.md engineering-quality gate
 docs/architecture.md
 docs/code-architecture.md
@@ -39,27 +39,27 @@ current preview routing tests
 
 ## Current implementation / starting map
 
-Inspect the current shared `SANDBOX_HOSTNAME` route and canonical public app-ID codec. Preserve existing preview proxy/token security until Task 68.
+Inspect the current shared `SANDBOX_HOSTNAME` route and canonical public project-ID codec. Preserve existing preview proxy/token security until Task 68.
 
 Known-good patterns:
 
 ```text
 @vibeeasy/protocol owns canonical public ID parse/format
 platform top-level Worker owns host classification
-application/preview handlers receive already-parsed trusted app identity
+application/preview handlers receive already-parsed trusted project identity
 ```
 
 ## Locked decisions / invariants
 
 ```text
-- hostname identity uses the canonical public app-ID payload, never internal UUID, display name, or mutable slug;
+- hostname identity uses the canonical public project-ID payload, never internal UUID, display name, or mutable slug;
 - preview host construction/parsing has one protocol-owned implementation;
 - canonical DNS form is ASCII/lowercase and round-trippable;
-- the app label and total hostname obey DNS length constraints;
+- the project label and total hostname obey DNS length constraints;
 - rename does not change preview origin;
 - routing derives host from the Worker Request URL/canonical request host, not caller-supplied X-Forwarded-Host/X-Original-Host headers;
 - API/control-plane hosts and preview hosts are classified explicitly;
-- wrong base host, extra labels, trailing-dot aliases, malformed/unknown app payloads, and other noncanonical variants fail closed;
+- wrong base host, extra labels, trailing-dot aliases, malformed/unknown project payloads, and other noncanonical variants fail closed;
 - no preview cookie/token can turn an unknown host into a valid preview route;
 - local-development exceptions are explicit configuration, never deployed wildcard acceptance.
 ```
@@ -103,11 +103,11 @@ No broad provider research is required for the core parser. If Worker request-ho
 Prove:
 
 ```text
-- build(parse(host)) and parse(build(app_id)) round-trip only for canonical supported hosts;
-- malformed/forged forwarded-host headers cannot select another app;
+- build(parse(host)) and parse(build(project_id)) round-trip only for canonical supported hosts;
+- malformed/forged forwarded-host headers cannot select another project;
 - uppercase, trailing-dot, extra-label, wrong-base, invalid-ID, and overlength variants fail closed according to the chosen canonical rule;
 - API/control-plane host can never fall through into preview dispatch;
-- a valid preview host yields one trusted public/internal app identity through the canonical ID codec;
+- a valid preview host yields one trusted public/internal project identity through the canonical ID codec;
 - local/dev exceptions are absent from deployed production classification.
 ```
 
@@ -117,11 +117,11 @@ Prove:
 
 ### Deliverable
 
-One protocol-owned helper maps canonical public app IDs to preview hostnames and parses only exact canonical hostnames back.
+One protocol-owned helper maps canonical public project IDs to preview hostnames and parses only exact canonical hostnames back.
 
 ### Implementation direction
 
-Reuse the existing app-ID codec. Validate the configured base host at composition/config time rather than accepting arbitrary request-derived suffixes. Compare against the canonical re-formatted hostname so alternate textual spellings do not become aliases accidentally.
+Reuse the existing project-ID codec. Validate the configured base host at composition/config time rather than accepting arbitrary request-derived suffixes. Compare against the canonical re-formatted hostname so alternate textual spellings do not become aliases accidentally.
 
 ### Validate before continuing
 
@@ -137,7 +137,7 @@ Platform entry routing classifies control-plane versus preview traffic before do
 
 ### Implementation direction
 
-Use the canonical request URL hostname plus trusted environment config. Pass parsed app identity to preview handling; do not make downstream proxy/token code reparse arbitrary host headers independently.
+Use the canonical request URL hostname plus trusted environment config. Pass parsed project identity to preview handling; do not make downstream proxy/token code reparse arbitrary host headers independently.
 
 ### Validate before continuing
 
@@ -147,7 +147,7 @@ Runtime/whole-Worker tests prove API host, valid preview host, and unknown host 
 
 ### Deliverable
 
-A focused regression matrix proves spoofed forwarded headers and noncanonical host aliases cannot cross app/control-plane boundaries.
+A focused regression matrix proves spoofed forwarded headers and noncanonical host aliases cannot cross project/control-plane boundaries.
 
 # Prohibited shortcuts specific to this task
 
@@ -162,7 +162,7 @@ A focused regression matrix proves spoofed forwarded headers and noncanonical ho
 # Failure / recovery cases to implement
 
 ```text
-malformed app payload
+malformed project payload
 wrong base host
 uppercase/noncanonical/trailing-dot host
 extra/missing DNS label
@@ -178,8 +178,8 @@ canonical round-trip table
 DNS label/hostname bounds
 rename-independent origin
 unknown/noncanonical host rejection
-spoofed forwarding headers cannot change app selection
-valid preview host selects exactly one app identity
+spoofed forwarding headers cannot change project selection
+valid preview host selects exactly one project identity
 control-plane host never dispatches preview
 ```
 
@@ -198,11 +198,11 @@ Update preview-origin architecture docs only for implemented canonical host/rout
 
 # Acceptance criteria
 
-- [ ] one canonical public-ID ↔ preview-host implementation exists;
+- [ ] one canonical public project-ID ↔ preview-host implementation exists;
 - [ ] internal UUID/display name never appears in host identity;
 - [ ] malformed/unknown/alias hosts fail closed;
 - [ ] control-plane and preview routing are explicitly separated;
-- [ ] forwarded/untrusted headers cannot choose app identity;
+- [ ] forwarded/untrusted headers cannot choose project identity;
 - [ ] local behavior does not weaken deployed validation;
 - [ ] focused tests and `corepack pnpm check` are green.
 
