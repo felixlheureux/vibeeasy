@@ -1,3 +1,4 @@
+export { MCP_SERVER_INSTRUCTIONS } from "../../apps/platform/src/mcp/instructions.js";
 export { ScriptedAxAgent } from "./client.js";
 export { DEFAULT_FIXTURE_FILES, FixtureWorkspaceRuntime } from "./fixtures.js";
 export { AxHarness, FIXTURE_APP_ID, FIXTURE_WORKSPACE_ID } from "./harness.js";

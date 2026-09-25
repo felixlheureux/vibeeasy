@@ -278,6 +278,8 @@ connect/authenticate
 
 Legacy/modern protocol support must adapt into the same Project/application services, not create separate business semantics.
 
+Cross-tool workflow guidance is delivered through the standard modern MCP server `instructions` capability advertised on `server/discover`. Instructions teach essential cross-tool rules (search before create, explicit `project_id`, inspect before edit, focused exact replacement with re-read on conflict, disposable workspace vs durable `workspace.checkpoint`, and safe recovery) without private prompt mechanisms or provider coaching. Tool-specific schemas and error contracts remain authoritative machine-readable facts.
+
 ## 13. Long-running operations are VibeEasy-owned durable resources
 
 Deployment/other long-running operations own durable state independent of HTTP/MCP sessions.

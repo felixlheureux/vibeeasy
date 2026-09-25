@@ -14,6 +14,7 @@ import type { Principal } from "../principal.js";
 import { registerProjectsMcpTools } from "../projects/mcp.js";
 import { ProjectsService } from "../projects/service.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
+import { MCP_SERVER_INSTRUCTIONS } from "./instructions.js";
 import { createMcpToolRunner } from "./runner.js";
 
 export async function handleMcp(
@@ -71,10 +72,15 @@ export async function handleMcp(
 
         const handler = createMcpHandler(
           () => {
-            const server = new McpServer({
-              name: "vibeeasy",
-              version: "0.1.0",
-            });
+            const server = new McpServer(
+              {
+                name: "vibeeasy",
+                version: "0.1.0",
+              },
+              {
+                instructions: MCP_SERVER_INSTRUCTIONS,
+              },
+            );
             registerProjectsMcpTools(server, projects, actor, run);
             registerIdeMcpTools(server, ide, actor, run);
             return server;

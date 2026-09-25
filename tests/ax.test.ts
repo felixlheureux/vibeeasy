@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AxHarness,
   BASELINE_SCENARIOS,
+  MCP_SERVER_INSTRUCTIONS,
   runAllScenarios,
   runScenario,
 } from "../evals/ax/index.js";
@@ -146,5 +147,31 @@ describe("Deterministic AX Evaluation Harness", () => {
 
     const finalized = metrics.finalizeScenario("unsafe-retry-check", false);
     expect(finalized.metrics.unsafeRetryCount).toBeGreaterThanOrEqual(1);
+  });
+
+  it("advertises concise MCP server instructions within AX context budget", () => {
+    const encoder = new TextEncoder();
+    const bytes = encoder.encode(MCP_SERVER_INSTRUCTIONS).byteLength;
+
+    // Strict AX context budget: <= 2048 bytes
+    expect(bytes).toBeLessThanOrEqual(2048);
+    expect(bytes).toBeGreaterThan(500);
+
+    // Verifies the core cross-tool workflow rules taught to agents
+    expect(MCP_SERVER_INSTRUCTIONS).toContain("projects.search");
+    expect(MCP_SERVER_INSTRUCTIONS).toContain("projects.list");
+    expect(MCP_SERVER_INSTRUCTIONS).toContain("project_id");
+    expect(MCP_SERVER_INSTRUCTIONS).toContain("workspace.read");
+    expect(MCP_SERVER_INSTRUCTIONS).toContain("workspace.edit");
+    expect(MCP_SERVER_INSTRUCTIONS).toContain("workspace.checkpoint");
+    expect(MCP_SERVER_INSTRUCTIONS).toContain("workspace.exec");
+    expect(MCP_SERVER_INSTRUCTIONS).toContain("edit.context_not_found");
+    expect(MCP_SERVER_INSTRUCTIONS).toContain("edit.context_ambiguous");
+
+    // Prohibits internal/provider vocabulary leaks
+    expect(MCP_SERVER_INSTRUCTIONS).not.toContain("vibeeasy/dev");
+    expect(MCP_SERVER_INSTRUCTIONS).not.toContain("Sandbox");
+    expect(MCP_SERVER_INSTRUCTIONS).not.toContain("container");
+    expect(MCP_SERVER_INSTRUCTIONS).not.toContain("Hyperdrive");
   });
 });

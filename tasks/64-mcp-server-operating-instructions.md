@@ -226,12 +226,12 @@ Update `docs/agent-interface.md`/architecture docs to state that cross-tool work
 
 # Acceptance criteria
 
-- [ ] instructions use the supported `server/discover` MCP mechanism on the deployed modern handler;
-- [ ] no legacy handshake/session/private prompt mechanism is introduced;
-- [ ] cross-tool guidance is concise, static, truthful, and contains no untrusted/internal/provider data;
-- [ ] schemas/results/retry metadata remain authoritative and are not duplicated inconsistently in prose;
-- [ ] deterministic AX/context evidence shows the intended guidance gap is addressed within budget;
-- [ ] focused tests and `corepack pnpm check` are green.
+- [x] instructions use the supported `server/discover` MCP mechanism on the deployed modern handler;
+- [x] no legacy handshake/session/private prompt mechanism is introduced;
+- [x] cross-tool guidance is concise, static, truthful, and contains no untrusted/internal/provider data;
+- [x] schemas/results/retry metadata remain authoritative and are not duplicated inconsistently in prose;
+- [x] deterministic AX/context evidence shows the intended guidance gap is addressed within budget;
+- [x] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
 

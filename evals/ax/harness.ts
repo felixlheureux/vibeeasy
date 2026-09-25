@@ -2,6 +2,7 @@ import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { McpServer } from "@modelcontextprotocol/server";
 import { registerIdeMcpTools } from "../../apps/platform/src/ide/mcp.js";
 import { HeadlessIdeService } from "../../apps/platform/src/ide/service.js";
+import { MCP_SERVER_INSTRUCTIONS } from "../../apps/platform/src/mcp/instructions.js";
 import { createMcpToolRunner } from "../../apps/platform/src/mcp/runner.js";
 import type { Principal } from "../../apps/platform/src/principal.js";
 import { registerProjectsMcpTools } from "../../apps/platform/src/projects/mcp.js";
@@ -173,10 +174,15 @@ export class AxHarness {
       } as never,
     );
 
-    const server = new McpServer({
-      name: "vibeeasy-ax",
-      version: "1.0.0",
-    });
+    const server = new McpServer(
+      {
+        name: "vibeeasy-ax",
+        version: "1.0.0",
+      },
+      {
+        instructions: MCP_SERVER_INSTRUCTIONS,
+      },
+    );
 
     registerProjectsMcpTools(server, mockProjects as never, actor, runner);
     registerIdeMcpTools(server, ide, actor, runner);
