@@ -1,0 +1,120 @@
+# Project and application vocabulary
+
+This document defines VibeEasy's canonical domain vocabulary for active code, public contracts, runtime state, docs, and unfinished tasks.
+
+## Core distinction
+
+```text
+Project = the VibeEasy-owned resource a user or agent creates, selects, edits, previews, deploys, and manages.
+Application / app = executable/generated software produced or run by a Project.
+```
+
+Use **Project** whenever the concept is identity, ownership, lifecycle, coordination, persistence, authorization, or resource scope inside VibeEasy.
+
+Use **application/app** only when the concept genuinely refers to executable software or an upstream product/framework term.
+
+## Canonical Project vocabulary
+
+```text
+projects PostgreSQL table
+project_id public/domain/persistence selector
+ProjectPublicId / ProjectInternalId
+ProjectsService
+ProjectCoordinator
+project-scoped runtime/provider state
+projects.* public project tools
+/projects REST project resources
+projects.active_deployment_id
+per-project preview origin
+Project-owned development DB/snapshots/deployments/provider resources
+```
+
+The canonical Project development source root is:
+
+```text
+/workspace/project
+```
+
+and active runtime code uses:
+
+```ts
+PROJECT_DIR
+```
+
+not `APP_DIR`.
+
+`workspace.*` is the public tool namespace for operations on the selected Project's development workspace. It does not mean that Workspace is the primary product resource.
+
+## Legitimate application/app vocabulary
+
+These remain correct because they refer to executable software or official upstream terminology:
+
+```text
+apps/                         # monorepo deployable applications
+apps/platform
+apps/auth
+apps/dispatch
+GitHub App
+Hono app / React app / Vite app
+generated application
+preview application
+production application
+customer application code
+application process / application response
+Cloudflare User Worker when discussed as deployed application code
+```
+
+The generated application's source lives inside `/workspace/project`; the path is named after the owning VibeEasy resource, not after the executable artifact.
+
+## Decision rule for agents
+
+When naming a type, field, variable, path, table, provider resource, task, or document, ask:
+
+```text
+Does this exist because VibeEasy owns/coordinates a user's Project?
+→ use Project terminology.
+
+Does this specifically describe executable/generated software or an upstream product called an App/Application?
+→ app/application is correct.
+```
+
+Examples:
+
+```text
+ProjectCoordinator          # owns Project mutation serialization
+project_id                  # identifies VibeEasy resource
+project preview origin      # origin belongs to Project
+Project production D1       # provider resource owned by Project
+
+DEV_SERVER_ARGV             # runs generated application
+production application      # deployed executable software
+GitHub App                  # official provider product name
+const app = new Hono()      # framework application object
+```
+
+## Forbidden legacy Project-as-App vocabulary
+
+Do not introduce these into active Project-domain/runtime code:
+
+```text
+AppsService
+AppCoordinator
+AppPublicId / AppInternalId when they mean the VibeEasy Project
+app_id when it means Project identity
+apps table when it means Project persistence
+apps.* project tools
+/apps project REST routes
+APP_DIR
+/workspace/app
+apps.active_deployment_id
+app-scoped when the scope is actually one VibeEasy Project
+per-app preview origin when the origin is selected by Project identity
+```
+
+There is no pre-beta compatibility requirement for the old Project-as-App contract.
+
+## Mechanical enforcement
+
+`corepack pnpm check:architecture` rejects high-risk legacy Project-as-App identifiers in active implementation boundaries, including the old workspace root.
+
+The check is intentionally semantic rather than a repository-wide ban on the word `app`; legitimate executable/framework/provider application terminology remains allowed.
