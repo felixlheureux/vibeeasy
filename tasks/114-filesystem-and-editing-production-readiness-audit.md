@@ -8,7 +8,7 @@
 
 ## Goal
 
-Prove that VibeEasy's development filesystem/source-mutation layer has explicit, production-defensible semantics for confinement, symlinks, write atomicity/interruption, unknown outcomes, metadata, bounds, concurrency, and provider errors before real users depend on `workspace.write` / `workspace.edit`.
+Prove that VibeEasy's Project development filesystem/source-mutation layer has explicit, production-defensible semantics for confinement, symlinks, write atomicity/interruption, unknown outcomes, metadata, bounds, concurrency, and provider errors before real users depend on `workspace.write` / `workspace.edit`.
 
 ## Why now / dependency
 
@@ -26,13 +26,28 @@ tasks/TEMPLATE.md
 tasks/39-agent-source-editing-and-ax-evals.md
 tasks/48-distributed-runtime-correctness-and-cloud-safety.md
 tasks/82-workspace-execution-and-output-bounds.md
+docs/project-vocabulary.md
 docs/code-architecture.md
 docs/testing.md
 docs/external-dependency-research.md
 apps/platform/src/ide/**
 apps/platform/src/sandbox/** current filesystem/runtime helpers
+apps/platform/src/sandbox/processes.ts (`PROJECT_DIR = /workspace/project`)
 pinned @cloudflare/sandbox version + generated types/source used by the repo
 ```
+
+## Canonical workspace invariant
+
+This audit starts from the post-Task-115 vocabulary/runtime contract:
+
+```text
+Project = VibeEasy-owned resource
+Project development source root = /workspace/project
+runtime constant = PROJECT_DIR
+application/app = generated/executable software only
+```
+
+No finding may reintroduce `APP_DIR`, `/workspace/app`, `AppCoordinator`, `app_id`, or other Project-as-App vocabulary as a shortcut.
 
 ## Audit principle
 
@@ -54,11 +69,11 @@ Only add implementation complexity where it closes a concrete correctness/securi
 Remember:
 
 ```text
-active Sandbox filesystem = ephemeral working state
+active Sandbox filesystem = ephemeral Project working state
 Git checkpoint + DB snapshot = durable recovery boundary
 ```
 
-Do not demand full local-disk crash durability that the product does not need, but do demand that ordinary source mutation cannot silently escape the workspace, corrupt the target, or lie about an unknown outcome.
+Do not demand full local-disk crash durability that the product does not need, but do demand that ordinary source mutation cannot silently escape `/workspace/project`, corrupt the target, or lie about an unknown outcome.
 
 ## Research tracks — all must produce explicit decisions
 
@@ -70,7 +85,7 @@ Decide and document one policy for all source mutations:
 
 ```text
 - whether symlinks are followed;
-- whether final canonical target must remain under APP_DIR;
+- whether final canonical target must remain under PROJECT_DIR (`/workspace/project`);
 - whether reads/writes differ;
 - how TOCTOU/symlink replacement risk is handled if relevant;
 - how future rename/delete operations must reuse the same policy.
@@ -173,17 +188,17 @@ malformed input/source behavior
 
 Preserve the exact-edit invariants already proven by Task 39.
 
-### 8. Concurrency beyond AppCoordinator
+### 8. Concurrency beyond ProjectCoordinator
 
-Document what AppCoordinator proves and what it does not prove about processes inside the Sandbox.
+Document what `ProjectCoordinator` proves and what it does not prove about processes inside the Sandbox.
 
 Evaluate realistic races from:
 
 ```text
-background process
+background generated-application process
 watcher/code generator
 package lifecycle hook
-running app
+running application
 future filesystem operations
 ```
 
@@ -191,7 +206,7 @@ Decide whether beta requires only VibeEasy-operation serialization or a stronger
 
 ### 9. Provider preparation/read-write path
 
-Measure/inspect repeated workspace `prepare` around read/write and decide whether it is merely overhead or a correctness/lifecycle problem.
+Measure/inspect repeated Project workspace `prepare` around read/write and decide whether it is merely overhead or a correctness/lifecycle problem.
 
 If optimization is justified, preserve the `WorkspaceRuntime` provider boundary; do not leak `ISandbox` into the application service.
 
@@ -286,7 +301,7 @@ Only create those tasks if evidence says they are required.
 
 ```text
 - assume writeFile is atomic because it has a simple API;
-- assume AppCoordinator prevents in-container process races;
+- assume ProjectCoordinator prevents in-container process races;
 - treat lexical path normalization as symlink confinement proof;
 - treat every read error as not-found;
 - add read-after-write verification everywhere without a defined guarantee it buys;
@@ -294,6 +309,7 @@ Only create those tasks if evidence says they are required.
 - use fuzzy source matching as a filesystem correctness fix;
 - weaken exact edit conflict semantics;
 - claim provider behavior from model memory instead of pinned docs/source/real evidence;
+- reintroduce /workspace/app or APP_DIR while hardening filesystem behavior;
 - leave a release-critical unknown as a discussion note with no owner.
 ```
 
@@ -306,11 +322,12 @@ Task 114 is complete only when:
 - current pinned Cloudflare Sandbox/provider behavior was inspected, not assumed;
 - all release-critical implementation gaps became small executable tasks;
 - all release-blocking child tasks are resolved and the affected evidence rerun;
-- path/symlink policy is explicit;
+- path/symlink policy explicitly confines Project source to /workspace/project;
 - write interruption/atomicity semantics are explicit;
 - unknown write outcomes have a truthful policy;
 - read errors and file-size bounds are correctly classified/enforced;
 - metadata/text/concurrency/preparation invariants are documented and tested at the owning boundary;
+- `corepack pnpm check:architecture` still rejects legacy Project-as-App workspace vocabulary;
 - no unresolved critical source-corruption/workspace-escape risk remains.
 ```
 
