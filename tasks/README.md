@@ -62,6 +62,12 @@ invariants belong at the lowest practical layer
 → architecture/contract tests
 → docs only where judgment remains
 
+Project = the VibeEasy-owned resource the user/agent works on
+Application/app = executable/generated software produced or run by a Project
+project-owned development source root = /workspace/project
+canonical runtime constant = PROJECT_DIR
+never reintroduce app_id / AppsService / AppCoordinator / APP_DIR for Project ownership
+
 providers/internal IDs stay server-side
 public DTOs are not internal domain/provider state
 application services own product semantics and authorization
@@ -124,9 +130,9 @@ Parent: [`26-model-independent-mcp-operating-contract.md`](26-model-independent-
 2. [`65-agent-tool-description-and-result-cleanup.md`](65-agent-tool-description-and-result-cleanup.md)
 3. [`66-mcp-operating-contract-regression.md`](66-mcp-operating-contract-regression.md)
 
-## Phase D — Per-app preview origins
+## Phase D — Per-project preview origins
 
-Parent: [`27-per-app-preview-origins.md`](27-per-app-preview-origins.md)
+Parent: [`27-per-project-preview-origins.md`](27-per-project-preview-origins.md)
 
 1. [`67-preview-host-mapping-and-fail-closed-routing.md`](67-preview-host-mapping-and-fail-closed-routing.md)
 2. [`68-preview-bootstrap-cookie-isolation.md`](68-preview-bootstrap-cookie-isolation.md)
@@ -286,7 +292,7 @@ Task 41 testing architecture complete
 Tasks 38–40 and 49–53 foundation work complete
 Parent 24 complete via 55–60
 Parent 25 complete via 61 → 62 → 115 → 63
-Task 115 leaves one canonical Project/project_id/projects.* vocabulary from DB through public contract
+Task 115 leaves one canonical Project/project_id/projects.* vocabulary from DB through public contract and /workspace/project + PROJECT_DIR in runtime source ownership
 Parent 26 complete via 64–66
 Parent 27 complete via 67–70
 Parent 28 complete via 71–74 + 80
