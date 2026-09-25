@@ -4,10 +4,10 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: purge one explicitly tombstoned app's known-owned persistent resources conservatively after grace periods, preserving ownership evidence until every supported external resource reaches a terminal reconciled state.
+One outcome: purge one explicitly tombstoned Project's known-owned persistent resources conservatively after grace periods, preserving ownership evidence until every supported external resource reaches a terminal reconciled state.
 
 ```text
-- persistent app purge state machine + owner-specific provider deletes
+- persistent Project purge state machine + owner-specific provider deletes
 - <=3 milestones
 - one destructive delete/unknown-outcome/resume model
 - no unknown-orphan discovery or deployment activation reconciliation
@@ -17,7 +17,7 @@ One outcome: purge one explicitly tombstoned app's known-owned persistent resour
 
 ## Goal
 
-When—and only when—the product has an explicit permanent-delete intent, make VibeEasy retire access and later remove the app's known-owned persistent provider resources after a conservative grace period, with resumable exact-identity reconciliation and no accidental deletion caused by archive, name matching, or incomplete local state.
+When—and only when—the product has an explicit permanent-delete intent, make VibeEasy retire access and later remove the Project's known-owned persistent provider resources after a conservative grace period, with resumable exact-identity reconciliation and no accidental deletion caused by archive, name matching, or incomplete local state.
 
 ## Why now / dependency
 
@@ -34,8 +34,9 @@ tasks/63-project-rename-and-archive-lifecycle.md
 tasks/88-production-d1-resource-provisioning.md
 tasks/94-workers-for-platforms-staging-publisher.md
 tasks/104-maintenance-resource-ownership-foundation.md
+docs/project-vocabulary.md
 docs/external-dependency-research.md
-current app lifecycle/tombstone schema if it exists
+current Project lifecycle/tombstone schema if it exists
 current exact provider ownership records/adapters for GitHub, D1, WfP, snapshots
 ```
 
@@ -43,12 +44,12 @@ current exact provider ownership records/adapters for GitHub, D1, WfP, snapshots
 
 ```text
 - archive/reopen semantics never trigger persistent purge;
-- permanent purge requires explicit product-level tombstone/delete intent recorded durably before provider deletion;
+- permanent purge requires explicit Project-level tombstone/delete intent recorded durably before provider deletion;
 - grace period begins from durable delete/tombstone intent, not last activity or provider age;
-- tombstoned app is removed from ordinary product use/routing before destructive provider purge, but ownership metadata remains durable;
+- tombstoned Project is removed from ordinary product use/routing before destructive provider purge, but ownership metadata remains durable;
 - exact provider IDs/ownership tags/namespace/org/account evidence are retained until each resource is terminally reconciled;
-- do not cascade-delete the app/resource rows before external cleanup is complete;
-- each provider resource has its own durable purge state/attempt outcome so partial app purge can resume;
+- do not cascade-delete the Project/resource rows before external cleanup is complete;
+- each provider resource has its own durable purge state/attempt outcome so partial Project purge can resume;
 - every provider delete performs a fresh Task-104 ownership proof + still-tombstoned/grace check immediately before the external call;
 - provider calls happen outside DB transactions;
 - already-missing is converged success only after exact known-owned identity + durable delete intent;
@@ -56,17 +57,17 @@ current exact provider ownership records/adapters for GitHub, D1, WfP, snapshots
 - high-value persistent data (production D1, GitHub source) is purged later/more conservatively than disposable inactive WfP candidates unless explicit product policy says otherwise;
 - no missing production D1/repository is automatically recreated during purge;
 - GitHub delete permission is not broadened implicitly: if the installed GitHub App/token lacks or intentionally omits repository deletion, record a blocked/manual terminal state rather than changing permissions in this task;
-- production WfP candidates are immutable deployment resources; current/active relationship is DB-owned. Purge may delete them only after the app is definitively tombstoned and no normal production routing can select them;
+- production WfP candidates are immutable deployment resources; current/active relationship is DB-owned through `projects.active_deployment_id`. Purge may delete them only after the Project is definitively tombstoned and no normal production routing can select them;
 - customer data/source contents never enter cleanup logs/errors.
 ```
 
 ## Implementation decisions still open
 
 ```text
-- exact purge metadata shape (app-level purge intent + per-resource states);
+- exact purge metadata shape (Project-level purge intent + per-resource states);
 - exact grace periods per resource class from product/operator policy;
 - exact safe provider deletion order after inspecting dependencies;
-- whether final local app row becomes a compact tombstone/audit record or is physically deleted after all resources converge;
+- whether final local Project row becomes a compact tombstone/audit record or is physically deleted after all resources converge;
 - whether GitHub source deletion is enabled at all for closed beta.
 ```
 
@@ -75,7 +76,7 @@ current exact provider ownership records/adapters for GitHub, D1, WfP, snapshots
 ### Expected to change
 
 ```text
-app permanent-delete/tombstone/purge state only if already product-supported
+Project permanent-delete/tombstone/purge state only if already product-supported
 bounded purge candidate query/claim
 per-resource purge progress/state
 owner-specific provider delete handlers
@@ -113,11 +114,11 @@ At minimum re-check Cloudflare D1 database deletion, WfP dispatch script deletio
 Prove:
 
 ```text
-- archive-only app can never become a purge candidate;
+- archive-only Project can never become a purge candidate;
 - permanent-delete intent is durable and grace-expired before any destructive provider call;
-- ordinary product access/routing is disabled for tombstoned app before persistent deletes begin;
+- ordinary product access/routing is disabled for tombstoned Project before persistent deletes begin;
 - provider ownership records survive until after provider deletion is proven/reconciled;
-- two maintenance workers cannot independently purge the same app/resource through separate claims;
+- two maintenance workers cannot independently purge the same Project/resource through separate claims;
 - fresh ownership + tombstone/grace eligibility is revalidated immediately before each delete;
 - provider success + local update failure retries the exact same resource ID and converges;
 - provider delete timeout/lost response uses exact GET/known identity to classify absent/still-present/unknown;
@@ -131,15 +132,15 @@ Prove:
 
 ```text
 - treating archive as permanent delete;
-- deleting/cascading app DB row first and then trying to discover provider resources by name;
+- deleting/cascading Project DB row first and then trying to discover provider resources by name;
 - `name startsWith vibeeasy => delete`;
 - deleting all provider resources in parallel without dependency/routing analysis;
 - changing GitHub App/provider permissions automatically so cleanup can succeed;
 - blindly retrying DELETE after unknown outcome without exact identity inspection;
 - recreating missing D1/repository to make state consistent;
-- deleting the active WfP candidate while ordinary app routing can still select it;
+- deleting the active WfP candidate while ordinary Project routing can still select it;
 - one giant DB transaction around provider deletes;
-- marking app fully purged while any high-value resource remains unknown/blocked.
+- marking Project fully purged while any high-value resource remains unknown/blocked.
 ```
 
 # Implementation playbook
@@ -148,11 +149,11 @@ Prove:
 
 ### Deliverable
 
-A permanent-delete-capable app can become a bounded purge candidate only through an explicit durable tombstone + grace period; all resource ownership metadata remains available.
+A permanent-delete-capable Project can become a bounded purge candidate only through an explicit durable tombstone + grace period; all resource ownership metadata remains available.
 
 ### Implementation direction
 
-Use an app-level purge state with per-resource progress rather than cascading deletion. Disable normal product actions/routing according to the existing lifecycle contract while retaining internal provider identities.
+Use a Project-level purge state with per-resource progress rather than cascading deletion. Disable normal product actions/routing according to the existing lifecycle contract while retaining internal provider identities.
 
 ### Validate before continuing
 
@@ -171,7 +172,7 @@ For each resource:
 ```text
 atomically claim resource purge step
 → commit
-→ reload tombstone/grace + Task-104 ownership
+→ reload Project tombstone/grace + Task-104 ownership
 → provider DELETE exact identity outside tx
 → reconcile absent/still present/unknown
 → persist terminal deleted/blocked/retryable/unknown state
@@ -187,7 +188,7 @@ Inject response loss, provider 404/already absent, local DB failure after provid
 
 ### Deliverable
 
-A fixture-owned tombstoned test app purges only intentionally permissioned resources and reaches terminal app purge state only after every required resource is reconciled.
+A fixture-owned tombstoned test Project purges only intentionally permissioned resources and reaches terminal Project purge state only after every required resource is reconciled.
 
 ### Implementation direction
 
@@ -198,7 +199,7 @@ Use fail-closed environment/account/org/namespace assertions. Capture direct pro
 ```text
 archive mistaken for delete
 purge grace not elapsed
-candidate becomes non-tombstoned/reopened before irreversible delete (if reopen is allowed during grace)
+candidate Project becomes non-tombstoned/reopened before irreversible delete (if reopen is allowed during grace)
 ownership proof missing/conflicting
 provider delete succeeds, DB update fails
 provider delete response lost
@@ -251,17 +252,17 @@ retained tombstone/audit behavior
 
 - [ ] task executes only when explicit permanent-delete/tombstone semantics already exist;
 - [ ] archive alone can never trigger persistent purge;
-- [ ] tombstone + grace + fresh Task-104 ownership proof precede every delete;
+- [ ] Project tombstone + grace + fresh Task-104 ownership proof precede every delete;
 - [ ] provider ownership records survive until all external resources are reconciled;
 - [ ] partial/lost-response purge resumes by exact identity without permission broadening;
-- [ ] ordinary routing/use is disabled before persistent provider deletion;
+- [ ] ordinary Project routing/use is disabled before persistent provider deletion;
 - [ ] terminal purge is withheld while a required resource is unknown/blocked;
 - [ ] real fixture is reported accurately;
 - [ ] `corepack pnpm check` is green when implementation is applicable.
 
 # Stop condition
 
-Stop when known-owned persistent purge is conservative, resumable, and terminally truthful. Do not process unknown provider orphans or invent permanent deletion if it does not exist.
+Stop when known-owned Project persistent purge is conservative, resumable, and terminally truthful. Do not process unknown provider orphans or invent permanent deletion if it does not exist.
 
 # Non-goals
 
