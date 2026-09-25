@@ -1,15 +1,78 @@
 # Platform infrastructure ownership
 
-OpenTofu owns long-lived VibeEasy infrastructure: the control-plane Neon project, its Cloudflare Hyperdrive connection, and the Workers for Platforms dispatch namespace. VibeEasy runtime operations use provider APIs and SDKs for app repositories, Sandboxes, User Workers, and future customer D1/R2/KV resources. Runtime code must never invoke `tofu apply`.
+OpenTofu owns **long-lived VibeEasy platform infrastructure**. Runtime product code owns dynamic Project/application resources through provider APIs/SDKs where required.
 
-Worker code and Workflow implementations deploy through pnpm/Wrangler and CI. OpenTofu provisions only their long-lived dependencies. The deployed Worker applications include:
-- `apps/auth`: Authentication and OAuth 2.0 authorization server (Better Auth, JWKS, sign-in, consent), connected to PostgreSQL via Hyperdrive.
-- `apps/platform`: Platform resource server and headless IDE (Hono REST, MCP, Sandbox execution), connected to PostgreSQL via Hyperdrive, GitHub App, and Cloudflare Sandbox.
-- `apps/dispatch`: Production hostname router to customer Workers for Platforms scripts.
-- `apps/preview`: Development preview ingress router.
+For domain terminology, [`project-vocabulary.md`](project-vocabulary.md) is authoritative.
 
-The initial modules and environment roots are under [`infra/`](../infra/README.md). Provider versions are pinned. The Neon provider is community-maintained, so review its changes before upgrading. The Hyperdrive origin password and Neon project credentials enter OpenTofu state even when variables and outputs are marked sensitive. Every environment uses the private `vibeeasy-opentofu-state` R2 bucket through OpenTofu's S3 backend, with a distinct state key and native lock file. The bucket is a one-time bootstrap dependency; its R2 S3 credentials are bucket-scoped secrets supplied through the shell or CI secret store. Never commit state, plans, variable values, or backend credentials.
+## Long-lived OpenTofu ownership
 
-The infrastructure stack has not been applied. Existing Neon or Cloudflare resources must be imported into the matching environment state before an apply to avoid duplicate long-lived resources.
+OpenTofu owns resources such as:
 
-CI checks OpenTofu formatting and validates each environment root after backend-free initialization with the committed provider lockfiles. It does not plan or apply infrastructure and needs no Cloudflare or Neon credentials.
+```text
+control-plane Neon PostgreSQL project
+Cloudflare Hyperdrive connection
+Workers for Platforms dispatch namespace
+long-lived environment DNS/R2/platform resources when explicitly added
+```
+
+Worker code and Workflow implementations deploy through pnpm/Wrangler/CI. OpenTofu provisions their long-lived dependencies; runtime product code must never invoke `tofu apply` to create a Project.
+
+## Runtime/provider ownership
+
+Dynamic resources are created/reconciled through narrow provider APIs/SDKs, including as applicable:
+
+```text
+Project managed GitHub repository
+Project Sandbox/development runtime
+Project-owned production D1
+Project development snapshot objects
+immutable deployment-specific Workers-for-Platforms candidates
+other future Project/customer runtime resources
+```
+
+Use **Project** for ownership/identity of these resources. Use **application/User Worker** when referring to executable deployed software.
+
+Provider names follow [`resource-naming.md`](resource-naming.md). Names are not ownership proof; PostgreSQL ownership + stable provider identity remain authoritative.
+
+## Deployable Worker applications
+
+Current deployable application directories include:
+
+- `apps/auth` — Better Auth identity/session/OAuth authorization server, connected to PostgreSQL through Hyperdrive.
+- `apps/platform` — platform resource server/control plane: Projects, REST/MCP, GitHub App, headless IDE, Sandbox/provider adapters, deployments.
+- `apps/preview` — development preview ingress/routing application.
+- `apps/dispatch` — production hostname router to Workers-for-Platforms User Workers.
+
+The monorepo directory name `apps/` is legitimate application terminology: these are executable/deployable software applications, not VibeEasy Project resources.
+
+## State and credentials
+
+The environment roots live under [`infra/`](../infra/README.md). Provider versions are pinned.
+
+The Neon provider is community-maintained; review current provider behavior/changelog before upgrading.
+
+Hyperdrive origin credentials, Neon credentials, and other provider secrets can enter OpenTofu state even when values are marked sensitive. Every environment uses the private `vibeeasy-opentofu-state` R2 bucket through the S3 backend with a distinct state key and native lock file.
+
+The state bucket is a bootstrap dependency. Its R2/S3 credentials are shell/CI secrets, not source-controlled values.
+
+Never commit:
+
+```text
+OpenTofu state
+plan files
+provider credentials
+backend credentials
+secret tfvars
+```
+
+## Existing-resource safety
+
+Before applying a stack to an environment with pre-existing provider resources, reconcile/import the exact resource identity into the matching state rather than creating a duplicate or assuming a matching name proves ownership.
+
+Do not rename/delete a live provider resource merely because a naming document changed. Use stable provider identity and an explicit migration/adoption plan.
+
+## Validation
+
+CI/local infrastructure validation may run formatting and backend-free initialization/validation with committed provider lockfiles.
+
+Validation must not provision resources and does not prove remote provider behavior.
