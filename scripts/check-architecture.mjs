@@ -93,19 +93,19 @@ export function checkArchitecture(options = {}) {
           `Legacy Project-domain vocabulary in ${relPath}: AppsService is forbidden; use ProjectsService`,
         );
       }
-      if (/\bProjectCoordinator\b/.test(content)) {
+      if (/\bAppCoordinator\b/.test(content)) {
         errors.push(
-          `Legacy Project-domain vocabulary in ${relPath}: ProjectCoordinator is forbidden; use ProjectCoordinator`,
+          `Legacy Project-domain vocabulary in ${relPath}: AppCoordinator is forbidden; use ProjectCoordinator`,
         );
       }
-      if (/\bPROJECT_DIR\b/.test(content)) {
+      if (/\bAPP_DIR\b/.test(content)) {
         errors.push(
-          `Legacy Project workspace constant in ${relPath}: PROJECT_DIR is forbidden; use PROJECT_DIR`,
+          `Legacy Project workspace constant in ${relPath}: APP_DIR is forbidden; use PROJECT_DIR`,
         );
       }
-      if (content.includes("/workspace/project")) {
+      if (content.includes("/workspace/app")) {
         errors.push(
-          `Legacy Project workspace root in ${relPath}: /workspace/project is forbidden; use /workspace/project`,
+          `Legacy Project workspace root in ${relPath}: /workspace/app is forbidden; use /workspace/project`,
         );
       }
 
