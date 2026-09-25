@@ -45,6 +45,26 @@ not `PROJECT_DIR`.
 
 `workspace.*` is the public tool namespace for operations on the selected Project's development workspace. It does not mean that Workspace is the primary product resource.
 
+## Workspace terminology
+
+`Workspace` remains a valid VibeEasy term and currently has two distinct uses:
+
+```text
+Ownership Workspace
+= persistent ownership and membership boundary that contains Projects
+= represented by the `workspaces` and `workspace_members` tables
+
+Development Workspace
+= live development environment belonging to a Project
+= exposed through the public `workspace.*` tools
+```
+
+Do not rename the ownership concept to `Tenant`. The existing Workspace terminology is intentional.
+
+When the meaning is obvious from the surrounding module, type, or API, plain `Workspace` is acceptable. When both concepts can reasonably appear in the same context, qualify the name as `OwnershipWorkspace` or `DevelopmentWorkspace` (and similarly for related types and variables) rather than introducing a new domain concept.
+
+In user- and agent-facing development APIs, an unqualified `workspace` refers to the Project's development workspace. The persistent ownership Workspace is primarily an internal grouping and authorization concept.
+
 ## Legitimate application/app vocabulary
 
 These remain correct because they refer to executable software or official upstream terminology:
