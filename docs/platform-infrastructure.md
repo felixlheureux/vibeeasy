@@ -12,8 +12,20 @@ OpenTofu owns resources such as:
 control-plane Neon PostgreSQL project
 Cloudflare Hyperdrive connection
 Workers for Platforms dispatch namespace
+preview wildcard and base DNS records (*.sandbox.<domain>, sandbox.<domain>)
+preview Workers routes (*.sandbox.<domain>/*, sandbox.<domain>/*)
+preview certificate packs (ACM 2nd-level wildcard coverage)
 long-lived environment DNS/R2/platform resources when explicitly added
 ```
+
+### Preview wildcard routing infrastructure (Task 69)
+
+Stable per-project preview origins (`project-<payload>.sandbox.<domain>`) require long-lived wildcard routing at Cloudflare's edge:
+
+- **Authoritative owner**: OpenTofu is the single declarative owner for preview DNS records and Workers Routes. Wrangler configurations do not declare routes.
+- **DNS records**: Proxied `A` records for `*.sandbox` and `sandbox` point to `192.0.2.0` (RFC 5737 TEST-NET-1 dummy origin). Cloudflare edge proxies the traffic and intercepts requests via Workers Routes before any origin connection is attempted.
+- **Route precedence & scope**: Route pattern `*.sandbox.<domain>/*` matches only subhosts of `sandbox.<domain>`. It does not match `api.<domain>`, `auth.<domain>`, or apex `<domain>`, preventing accidental capture of control-plane or production traffic.
+- **TLS certificate coverage**: Because preview origins are 2nd-level wildcards (`*.sandbox.<domain>`), Cloudflare's 1st-level Universal SSL (`*.domain`) does not cover them. OpenTofu provisions an Advanced Certificate Manager pack (`cloudflare_certificate_pack` covering the apex domain, `*.sandbox.<domain>`, and `sandbox.<domain>`) or activates Total TLS (`cloudflare_total_tls`).
 
 Worker code and Workflow implementations deploy through pnpm/Wrangler/CI. OpenTofu provisions their long-lived dependencies; runtime product code must never invoke `tofu apply` to create a Project.
 

@@ -6,7 +6,7 @@ OpenTofu provisions the long-lived platform foundation only. Customer and app re
 
 - `modules/neon-postgres`: one control-plane Neon project.
 - `modules/cloudflare-platform`: one Hyperdrive config and one dispatch namespace.
-- `environments/{development,staging,production}`: independent roots and state.
+- `environments/{development,production}`: independent roots and state.
 
 ## Before applying
 
@@ -45,7 +45,6 @@ All environment roots use Cloudflare R2 through OpenTofu's S3 backend. The non-s
 | Environment | R2 object key |
 | --- | --- |
 | development | `development/terraform.tfstate` |
-| staging | `staging/terraform.tfstate` |
 | production | `production/terraform.tfstate` |
 
 OpenTofu also writes a sibling `.tflock` object while an operation holds the native S3 lock. R2 supports the conditional object writes needed by this lock. Do not configure an R2 retention lock on the active state or `.tflock` objects because OpenTofu must overwrite and delete them.

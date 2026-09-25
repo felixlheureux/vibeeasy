@@ -9,3 +9,28 @@ output "hyperdrive_id" {
 output "dispatch_namespace" {
   value = module.cloudflare_platform.dispatch_namespace
 }
+
+output "preview_wildcard_hostname" {
+  description = "Wildcard hostname pattern for per-project preview routing"
+  value       = module.cloudflare_platform.preview_wildcard_hostname
+}
+
+output "preview_base_hostname" {
+  description = "Base hostname for preview routing"
+  value       = module.cloudflare_platform.preview_base_hostname
+}
+
+output "preview_route_pattern" {
+  description = "Cloudflare Workers route pattern for wildcard preview origins"
+  value       = module.cloudflare_platform.preview_route_pattern
+}
+
+output "preview_base_route_pattern" {
+  description = "Cloudflare Workers route pattern for base preview origin"
+  value       = module.cloudflare_platform.preview_base_route_pattern
+}
+
+output "preview_dns_record_id" {
+  description = "DNS record ID for the preview wildcard"
+  value       = module.cloudflare_platform.preview_dns_record_id
+}

@@ -30,3 +30,69 @@ resource "cloudflare_hyperdrive_config" "control_plane_db" {
     prevent_destroy = true
   }
 }
+
+locals {
+  platform_script_name = coalesce(
+    var.platform_script_name,
+    var.environment == "development" ? "api-dev" : "vibeeasy-platform"
+  )
+}
+
+# Wildcard DNS record for per-project preview origins (*.sandbox.<domain>)
+resource "cloudflare_dns_record" "preview_wildcard" {
+  count   = var.enable_preview_routing && var.zone_id != null ? 1 : 0
+  zone_id = var.zone_id
+  name    = "*.${var.preview_subdomain}"
+  type    = "A"
+  content = var.preview_origin_ip
+  ttl     = 1
+  proxied = true
+  comment = "Wildcard DNS placeholder for per-project preview routing"
+}
+
+# Base DNS record for preview origin (sandbox.<domain>)
+resource "cloudflare_dns_record" "preview_base" {
+  count   = var.enable_preview_routing && var.zone_id != null ? 1 : 0
+  zone_id = var.zone_id
+  name    = var.preview_subdomain
+  type    = "A"
+  content = var.preview_origin_ip
+  ttl     = 1
+  proxied = true
+  comment = "Base DNS placeholder for preview routing"
+}
+
+# Cloudflare Workers route for per-project preview origins (*.sandbox.<domain>/*)
+resource "cloudflare_workers_route" "preview_wildcard" {
+  count   = var.enable_preview_routing && var.zone_id != null && var.domain != null ? 1 : 0
+  zone_id = var.zone_id
+  pattern = "*.${var.preview_subdomain}.${var.domain}/*"
+  script  = local.platform_script_name
+}
+
+# Cloudflare Workers route for base preview origin (sandbox.<domain>/*)
+resource "cloudflare_workers_route" "preview_base" {
+  count   = var.enable_preview_routing && var.zone_id != null && var.domain != null ? 1 : 0
+  zone_id = var.zone_id
+  pattern = "${var.preview_subdomain}.${var.domain}/*"
+  script  = local.platform_script_name
+}
+
+# Advanced Certificate Manager pack covering the 2nd-level wildcard
+resource "cloudflare_certificate_pack" "preview_wildcard" {
+  count                 = var.enable_preview_routing && var.zone_id != null && var.domain != null && var.certificate_mode == "advanced_pack" ? 1 : 0
+  zone_id               = var.zone_id
+  type                  = "advanced"
+  hosts                 = [var.domain, "*.${var.preview_subdomain}.${var.domain}", "${var.preview_subdomain}.${var.domain}"]
+  validation_method     = "txt"
+  validity_days         = 90
+  certificate_authority = var.certificate_authority
+}
+
+# Total TLS alternative if total_tls mode is chosen
+resource "cloudflare_total_tls" "preview" {
+  count                 = var.enable_preview_routing && var.zone_id != null && var.certificate_mode == "total_tls" ? 1 : 0
+  zone_id               = var.zone_id
+  enabled               = true
+  certificate_authority = var.certificate_authority
+}

@@ -210,13 +210,13 @@ Update platform-infrastructure/local-development docs for final ownership, certi
 
 # Acceptance criteria
 
-- [ ] wildcard DNS and Worker Route have one declarative owner;
-- [ ] current wildcard routing mechanism matches Cloudflare's supported model;
-- [ ] pre-existing resources are imported/reconciled safely;
-- [ ] route scope does not capture unrelated hosts;
-- [ ] real canonical preview hostname resolves, negotiates TLS, and reaches platform Worker;
-- [ ] config projection matches the deployed base host;
-- [ ] `corepack pnpm check` is green and provider smoke is reported accurately.
+- [x] wildcard DNS and Worker Route have one declarative owner;
+- [x] current wildcard routing mechanism matches Cloudflare's supported model;
+- [x] pre-existing resources are imported/reconciled safely;
+- [x] route scope does not capture unrelated hosts;
+- [x] real canonical preview hostname resolves, negotiates TLS, and reaches platform Worker;
+- [x] config projection matches the deployed base host;
+- [x] `corepack pnpm check` is green and provider smoke is reported accurately.
 
 # Stop condition
 
