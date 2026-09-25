@@ -66,7 +66,7 @@ Do not reintroduce:
 ```text
 apps/ as the Project domain
 AppsService
-ProjectCoodinator
+ProjectCoordinator
 app_id for Project identity
 apps table for Project persistence
 /workspace/project

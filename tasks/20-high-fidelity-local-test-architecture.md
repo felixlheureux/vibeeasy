@@ -14,7 +14,7 @@ This task should improve confidence without turning ordinary CI into a destructi
 
 ## Why this is before Task 07
 
-Task 07 integrates `ProjectCoodinator` into Sandbox serialization. The current coordinator test reimplements Durable Object transaction/storage behavior with a `Map` and a fake `transaction()` function.
+Task 07 integrates `ProjectCoordinator` into Sandbox serialization. The current coordinator test reimplements Durable Object transaction/storage behavior with a `Map` and a fake `transaction()` function.
 
 That is exactly the kind of boundary we should not simulate when Cloudflare provides a real local Durable Object runtime.
 
@@ -71,11 +71,11 @@ coordinator-lease.test.ts
 → explicit synthetic time is appropriate
 
 coordinator.runtime.test.ts
-→ ProjectCoodinator through a real APP_COORDINATOR Durable Object binding
+→ ProjectCoordinator through a real APP_COORDINATOR Durable Object binding
 → real Durable Object storage/transactions in workerd
 ```
 
-The runtime test must not instantiate `ProjectCoodinator` with a hand-written fake `DurableObjectState` or fake transaction implementation.
+The runtime test must not instantiate `ProjectCoordinator` with a hand-written fake `DurableObjectState` or fake transaction implementation.
 
 Prove at least:
 
@@ -312,7 +312,7 @@ test:integration
 
 ## Acceptance criteria
 
-- `ProjectCoodinator` is tested through a real Durable Object binding/storage implementation in workerd
+- `ProjectCoordinator` is tested through a real Durable Object binding/storage implementation in workerd
 - the fake Map-based Durable Object storage transaction test is removed
 - pure lease-state tests remain deterministic and fast
 - Worker-runtime HTTP/routing invariants run in the official Cloudflare runtime test environment

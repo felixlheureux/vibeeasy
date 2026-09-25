@@ -185,7 +185,7 @@ Those provider/runtime types must not leak into REST, MCP, protocol contracts, o
 
 ## Serialization from Task 07
 
-Task 07 will already have integrated `ProjectCoodinator` around operations that may hydrate/mutate the physical workspace.
+Task 07 will already have integrated `ProjectCoordinator` around operations that may hydrate/mutate the physical workspace.
 
 Preserve that behavior during this refactor.
 

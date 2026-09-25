@@ -16,7 +16,7 @@ ProjectCoordinator
 PROJECT_COORDINATOR
 ```
 
-Do not reintroduce `/workspace/project`, `PROJECT_DIR`, `ProjectCoodinator`, or `APP_COORDINATOR` for Project-owned development state.
+Do not reintroduce `/workspace/project`, `PROJECT_DIR`, `ProjectCoordinator`, or `APP_COORDINATOR` for Project-owned development state.
 
 ## Prerequisites
 

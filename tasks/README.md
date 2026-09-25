@@ -66,7 +66,7 @@ Project = the VibeEasy-owned resource the user/agent works on
 Application/app = executable/generated software produced or run by a Project
 project-owned development source root = /workspace/project
 canonical runtime constant = PROJECT_DIR
-never reintroduce app_id / AppsService / ProjectCoodinator / PROJECT_DIR for Project ownership
+never reintroduce app_id / AppsService / ProjectCoordinator / PROJECT_DIR for Project ownership
 
 providers/internal IDs stay server-side
 public DTOs are not internal domain/provider state

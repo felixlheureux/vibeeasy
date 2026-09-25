@@ -138,7 +138,7 @@ IDE file APIs
 IDE process/log APIs
 HMR
 uncheckpointed Sandbox state
-ProjectCoodinator IDE serialization
+ProjectCoordinator IDE serialization
 ```
 
 A production build may use an ephemeral clean Cloudflare Sandbox/container as build infrastructure, but that build environment is deployment-owned infrastructure and must not reuse the mutable developer workspace as its source of truth.

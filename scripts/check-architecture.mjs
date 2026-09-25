@@ -93,9 +93,9 @@ export function checkArchitecture(options = {}) {
           `Legacy Project-domain vocabulary in ${relPath}: AppsService is forbidden; use ProjectsService`,
         );
       }
-      if (/\bProjectCoodinator\b/.test(content)) {
+      if (/\bProjectCoordinator\b/.test(content)) {
         errors.push(
-          `Legacy Project-domain vocabulary in ${relPath}: ProjectCoodinator is forbidden; use ProjectCoordinator`,
+          `Legacy Project-domain vocabulary in ${relPath}: ProjectCoordinator is forbidden; use ProjectCoordinator`,
         );
       }
       if (/\bPROJECT_DIR\b/.test(content)) {

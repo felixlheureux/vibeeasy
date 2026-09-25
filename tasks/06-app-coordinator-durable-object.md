@@ -22,7 +22,7 @@ One Durable Object instance per app gives VibeEasy a globally addressable coordi
 
 ## Required design
 
-Create `ProjectCoodinator` Durable Object.
+Create `ProjectCoordinator` Durable Object.
 
 Use one DO instance per internal app UUID.
 
@@ -61,7 +61,7 @@ Do not invent a second Sandbox service boundary.
 
 ## Wrangler
 
-Add the `ProjectCoodinator` Durable Object binding and migration without disturbing the existing `Sandbox` DO binding/migration.
+Add the `ProjectCoordinator` Durable Object binding and migration without disturbing the existing `Sandbox` DO binding/migration.
 
 ## Tests
 

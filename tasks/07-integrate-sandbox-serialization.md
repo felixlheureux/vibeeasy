@@ -2,7 +2,7 @@
 
 ## Goal
 
-Use `ProjectCoodinator` to serialize all SandboxService operations that may mutate or hydrate the physical workspace.
+Use `ProjectCoordinator` to serialize all SandboxService operations that may mutate or hydrate the physical workspace.
 
 ## Files in scope
 

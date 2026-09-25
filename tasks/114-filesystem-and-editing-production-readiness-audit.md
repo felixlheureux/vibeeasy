@@ -47,7 +47,7 @@ runtime constant = PROJECT_DIR
 application/app = generated/executable software only
 ```
 
-No finding may reintroduce `PROJECT_DIR`, `/workspace/project`, `ProjectCoodinator`, `app_id`, or other Project-as-App vocabulary as a shortcut.
+No finding may reintroduce `PROJECT_DIR`, `/workspace/project`, `ProjectCoordinator`, `app_id`, or other Project-as-App vocabulary as a shortcut.
 
 ## Audit principle
 

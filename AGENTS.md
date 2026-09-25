@@ -69,7 +69,7 @@ Do **not** reintroduce:
 
 ```text
 AppsService
-ProjectCoodinator
+ProjectCoordinator
 PROJECT_DIR
 /workspace/project
 app_id for Project identity

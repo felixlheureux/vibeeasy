@@ -26,7 +26,7 @@ When complete:
 - workspace.edit exists through Task 40 typed MCP registration
 - REST PATCH /:appId/workspace/files exposes the identical service behavior
 - literal string replacement is deterministic (no regex or $ substitution traps)
-- entire read-match-write operation executes inside a single ProjectCoodinator lease
+- entire read-match-write operation executes inside a single ProjectCoordinator lease
 - UTF-8 BOM, line endings (CRLF/LF), and no-final-newline formatting are preserved
 - stale or ambiguous target text produces safe, typed, actionable conflict errors
 - old_text === new_text acts as a no-op after validating context presence
@@ -36,7 +36,7 @@ When complete:
 
 ## Why now / dependency
 
-Whole-file `workspace.write` is universal but inefficient and risky for normal localized coding changes. Task 40 established the typed tool registry, ProjectCoodinator serialization, safe error architecture, and public contract manifest.
+Whole-file `workspace.write` is universal but inefficient and risky for normal localized coding changes. Task 40 established the typed tool registry, ProjectCoordinator serialization, safe error architecture, and public contract manifest.
 
 Task 39 builds directly on Task 40 foundation without requiring speculative candidate benchmarking.
 
@@ -56,7 +56,7 @@ Current official OpenAI, Anthropic, and Gemini editing contracts/guidance provid
 
 1. **Exact literal replacement**: Zero fuzzy matching, zero whitespace/indentation normalization, zero Unicode NFC/NFD transformation, zero regex interpretation.
 2. **Safe literal substitution**: Do not use JavaScript `replaceAll(old, new)` or pattern-interpreting replacement because agent code contains `$*` patterns (`$&`, `$'`, `$\``, `${...}`). Use literal manual slicing or safe split/join.
-3. **Single ProjectCoodinator lease**: Resolve `authorizedWorkspace()` once, then execute `runtime.readFile()`, decode, match, replace, and `runtime.writeFile()` inside a single `serialized(appId, ...)` closure.
+3. **Single ProjectCoordinator lease**: Resolve `authorizedWorkspace()` once, then execute `runtime.readFile()`, decode, match, replace, and `runtime.writeFile()` inside a single `serialized(appId, ...)` closure.
 4. **Context conflicts**:
    - `0 matches` → `edit.context_not_found` (HTTP 409, retry: `inspect_first`, next_action: `inspect_source_before_retry`, safe details: `{ path }`).
    - `>1 matches && !replace_all` → `edit.context_ambiguous` (HTTP 409, retry: `inspect_first`, next_action: `inspect_source_before_retry`, safe details: `{ path, match_count }`).
@@ -134,7 +134,7 @@ Current official OpenAI, Anthropic, and Gemini editing contracts/guidance provid
 - [x] `WorkspaceEditInputSchema` and `WorkspaceEditResultSchema` exported from `@vibeeasy/protocol`;
 - [x] `edit.context_not_found` and `edit.context_ambiguous` defined with typed safe details and `inspect_source_before_retry`;
 - [x] `workspace.edit` registered in public contract manifest with `idempotentHint: false` and `destructiveHint: true`;
-- [x] `editFile` executes inside one ProjectCoodinator lease across read-match-write;
+- [x] `editFile` executes inside one ProjectCoordinator lease across read-match-write;
 - [x] matching is literal and non-overlapping with zero fuzzy/heuristic repair;
 - [x] replacement does not interpret `$` substitution patterns;
 - [x] UTF-8 BOM, CRLF, and no-final-newline are preserved;

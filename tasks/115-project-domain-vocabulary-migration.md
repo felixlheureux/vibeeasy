@@ -134,7 +134,7 @@ There is no beta compatibility alias for `apps.*`, `/apps`, or Project-domain `a
 apps/platform/src/apps/** → apps/platform/src/projects/**
 AppsService               → ProjectsService
 AuthorizedApp             → AuthorizedProject
-ProjectCoodinator            → ProjectCoordinator
+ProjectCoordinator            → ProjectCoordinator
 getAuthorizedApp          → getAuthorizedProject
 app-scoped Project state  → project-scoped state
 ```
@@ -324,7 +324,7 @@ After implementation prove:
 11. Telemetry/diagnostics use project_id for Project identity.
 12. projects.active_deployment_id is the production cutover pointer vocabulary.
 13. Architecture/contract tests reject high-risk legacy Project-as-App identifiers.
-14. Downstream unfinished tasks/docs do not instruct agents to reintroduce AppsService, ProjectCoodinator, app_id, apps.active_deployment_id, PROJECT_DIR, /workspace/project, or per-app wording when scope is Project.
+14. Downstream unfinished tasks/docs do not instruct agents to reintroduce AppsService, ProjectCoordinator, app_id, apps.active_deployment_id, PROJECT_DIR, /workspace/project, or per-app wording when scope is Project.
 15. Legitimate executable/framework/provider app/application usages remain intact.
 ```
 
@@ -338,7 +338,7 @@ After implementation prove:
 - old apps.* tools or /apps routes retained for hypothetical compatibility;
 - dual-write apps + projects;
 - compatibility views/triggers/backfills despite approved reset;
-- retain AppsService/ProjectCoodinator internally because users cannot see them;
+- retain AppsService/ProjectCoordinator internally because users cannot see them;
 - retain PROJECT_DIR or /workspace/project because "it contains an app";
 - globally replace every literal app and break legitimate application/framework/provider terminology;
 - regenerate DB migrations without checking resulting SQL/schema;
@@ -384,7 +384,7 @@ Platform internals and the development workspace use one Project vocabulary.
 apps/platform/src/apps/** → apps/platform/src/projects/**
 AppsService → ProjectsService
 App* Project-domain types → Project*
-ProjectCoodinator → ProjectCoordinator
+ProjectCoordinator → ProjectCoordinator
 PROJECT_DIR → PROJECT_DIR
 /workspace/project → /workspace/project
 Project-scoped provider naming/telemetry fields updated
@@ -411,7 +411,7 @@ Update active docs, normalized public contract snapshots, queue/unfinished tasks
 
 ```text
 AppsService
-ProjectCoodinator
+ProjectCoordinator
 Project-domain app_id
 PROJECT_DIR
 /workspace/project

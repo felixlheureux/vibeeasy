@@ -62,7 +62,7 @@ That is the correct default for an optimistic agent edit: stale source becomes a
 
 ## One VibeEasy mutation lease
 
-The service holds one `ProjectCoodinator` lease across:
+The service holds one `ProjectCoordinator` lease across:
 
 ```text
 read
@@ -288,7 +288,7 @@ Only not-found should fall through to file creation.
 
 ---
 
-## 6. ProjectCoodinator serialization is necessary but not a complete OS-level concurrency guarantee
+## 6. ProjectCoordinator serialization is necessary but not a complete OS-level concurrency guarantee
 
 The app lease serializes VibeEasy-controlled operations, which is valuable.
 
@@ -378,7 +378,7 @@ The current `WorkspaceRuntime` abstraction prepares the Sandbox for each `readFi
 Therefore one logical edit may currently do:
 
 ```text
-ProjectCoodinator lease
+ProjectCoordinator lease
   → runtime.readFile
       → prepare
       → read
@@ -539,7 +539,7 @@ Before inviting real users to depend on VibeEasy for source mutation, all of the
 [ ] metadata preservation policy is tested
 [ ] provider not-found is distinguished from provider/read failure
 [ ] unknown write outcomes have an inspect/reconcile strategy
-[ ] logical ProjectCoodinator serialization assumptions are documented
+[ ] logical ProjectCoordinator serialization assumptions are documented
 [ ] concurrency with in-container processes has been threat-modeled/tested
 [ ] UTF-8/text policy is explicit
 [ ] dependency/prepared-state invalidation survives every mutation path

@@ -98,7 +98,7 @@ Do not introduce these into active Project-domain/runtime code:
 
 ```text
 AppsService
-ProjectCoodinator
+ProjectCoordinator
 AppPublicId / AppInternalId when they mean the VibeEasy Project
 app_id when it means Project identity
 apps table when it means Project persistence
