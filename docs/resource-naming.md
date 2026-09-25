@@ -12,6 +12,13 @@ VibeEasy resources normally live inside dedicated VibeEasy provider scopes. Repe
 
 Names are operational labels, not durable identity. Provider IDs and VibeEasy durable records remain authoritative.
 
+For domain terminology, [`project-vocabulary.md`](project-vocabulary.md) is authoritative:
+
+```text
+Project = VibeEasy-owned resource
+application/app = executable/generated software
+```
+
 ---
 
 ## Research basis
@@ -92,11 +99,11 @@ Before constructing a name, identify the namespace that already scopes ownership
 Examples:
 
 ```text
-Cloudflare account       → VibeEasy account
-workers.dev subdomain    → vibeeasy.workers.dev
-GitHub organization      → vibeeasy
-Neon organization/account→ VibeEasy-owned scope
-Doppler project          → platform
+Cloudflare account        → VibeEasy account
+workers.dev subdomain     → vibeeasy.workers.dev
+GitHub organization       → vibeeasy
+Neon organization/account → VibeEasy-owned scope
+Doppler project           → platform
 ```
 
 Inside those scopes, do **not** repeat `vibeeasy` in each child name.
@@ -108,7 +115,7 @@ api-dev.vibeeasy.workers.dev
 sandbox-dev.vibeeasy.workers.dev
 control-db-dev
 apps-prd
-app-<token> under github.com/vibeeasy/
+project-<token> under github.com/vibeeasy/
 ```
 
 Avoid:
@@ -143,7 +150,7 @@ Do not mechanically append environment to every resource. First classify it:
 
 ```text
 environment-scoped
-app-scoped across environments
+Project-scoped across environments
 nested under an already environment-scoped parent
 E2E-run-scoped
 ```
@@ -155,8 +162,8 @@ Examples:
 - API Worker is environment-scoped → `api-dev`, `api-prd`.
 - Sandbox/preview ingress Worker is environment-scoped → `sandbox-dev`, `sandbox-prd`.
 - Control-plane Neon project is environment-scoped → `control-db-dev`, `control-db-prd`.
-- Managed GitHub source repository is app-scoped across environments because `vibeeasy/dev` and `main` coexist in one repo → no environment suffix.
-- A User Worker nested inside `apps-prd` does not repeat `prd`.
+- Managed GitHub source repository is **Project-scoped across environments** because `vibeeasy/dev` and `main` coexist in one repo → no environment suffix.
+- A generated application/User Worker nested inside `apps-prd` does not repeat `prd`.
 - A preview hostname nested under an environment-specific preview domain does not repeat environment in its left-hand label.
 
 Environment suffixes are scope discriminators, not decoration.
@@ -180,10 +187,12 @@ The role should describe the externally meaningful service/resource responsibili
 | Public platform/API Worker | `api` | `api-dev`, `api-prd` |
 | Sandbox/preview Worker/service | `sandbox` | `sandbox-dev`, `sandbox-prd` |
 | Workers for Platforms dispatch Worker | `dispatch` | `dispatch-prd` when enabled; `dispatch-dev` only if later explicitly needed |
-| Workers for Platforms dispatch namespace | `apps` | `apps-prd`; dev/stg only if later explicitly justified |
+| Workers for Platforms **application/User-Worker** dispatch namespace | `apps` | `apps-prd`; dev/stg only if later explicitly justified |
 | Control-plane Neon project | `control-db` | `control-db-dev`, `control-db-prd` |
 | Control-plane Hyperdrive | `control-db` | `control-db-dev`, `control-db-prd` |
 | Development DB snapshot R2 bucket, when required | `snapshots` | `snapshots-dev`, `snapshots-prd` |
+
+`apps-prd` is intentionally legitimate application terminology: the namespace contains deployed user applications/User Workers. It is **not** the old VibeEasy Project-domain `apps` table/API vocabulary.
 
 Current Cloudflare `workers.dev` examples therefore read naturally:
 
@@ -196,15 +205,15 @@ The Cloudflare account subdomain already carries product ownership; the Worker n
 
 Neon project and Hyperdrive may intentionally share `control-db-<env>` because their provider/type already disambiguates them while their logical role is the same.
 
-Do not create a development/staging WfP namespace merely for naming symmetry; Task 45 owns the paid production activation gate.
+Do not create a development/staging WfP namespace merely for naming symmetry.
 
 ---
 
-# 6. Stable per-project identity token
+# 6. Stable per-Project identity token
 
-Generated project infrastructure must never depend on mutable project name/slug.
+Generated Project infrastructure must never depend on mutable Project name/slug.
 
-Canonical public project IDs are:
+Canonical public Project IDs are:
 
 ```text
 prj_<26-char-lowercase-crockford-base32-payload>
@@ -218,13 +227,13 @@ full_project_token = payload after `prj_`
 
 Use the full token where the provider comfortably supports it.
 
-Never put the raw internal UUID into a new provider resource name when the canonical encoded project token is available.
+Never put the raw internal UUID into a new provider resource name when the canonical encoded Project token is available.
 
 Project rename must not rename provider resources.
 
 ---
 
-# 7. Constrained per-project token
+# 7. Constrained per-Project token
 
 For provider names with tight practical limits, define one deterministic:
 
@@ -236,27 +245,27 @@ Locked algorithm:
 
 ```text
 20 lowercase Crockford-base32 characters
-= first 100 bits of SHA-256(canonical public project ID)
+= first 100 bits of SHA-256(canonical public Project ID)
   encoded as lowercase Crockford base32
 ```
 
 Properties:
 
 - deterministic across retries/processes;
-- independent of mutable project name;
+- independent of mutable Project name;
 - not a public selector;
-- never parsed back into project identity;
+- never parsed back into Project identity;
 - implemented once, never ad-hoc sliced in individual adapters.
 
 The durable VibeEasy/provider record remains authoritative; matching a generated token/name alone is never proof of ownership.
 
 ---
 
-# 8. Per-project resource grammar
+# 8. Per-Project resource grammar
 
 ## GitHub managed source repository
 
-One durable source repo per project spans development + production branches:
+One durable source repo per Project spans development + production branches:
 
 ```text
 project-<full_project_token>
@@ -264,19 +273,15 @@ project-<full_project_token>
 
 No `-dev` / `-prd` suffix.
 
-## Workers for Platforms User Worker
+## Workers for Platforms User Worker candidate
 
-The parent dispatch namespace identifies environment:
+The parent dispatch namespace identifies environment. Each immutable deployment candidate is owned by one Project/deployment and uses the canonical Project/deployment naming helper defined by the deployment adapter. It must not derive identity from mutable Project display names.
 
-```text
-project-<full_project_token>
-```
-
-No repeated environment suffix.
+The currently active candidate is selected by `projects.active_deployment_id`; provider names are not routing truth.
 
 ## Production D1
 
-Use the constrained token:
+Use the constrained Project token:
 
 ```text
 projdb-<provider_project_token>-<env>
@@ -343,11 +348,11 @@ Where supported, use metadata in addition to names:
 managed-by = vibeeasy
 environment = dev | test | prd
 resource-role = <role>
-project-id = <canonical public project id>   # project-owned resources only
-e2e-run = <run id>                  # E2E-only resources
+project-id = <canonical public Project id>   # Project-owned resources only
+e2e-run = <run id>                          # E2E-only resources
 ```
 
-Do not put secrets, email addresses, mutable project names, or credentials in tags.
+Do not put secrets, email addresses, mutable Project names, or credentials in tags.
 
 ---
 
@@ -358,7 +363,7 @@ Never use a provider resource name as the only durable ownership proof.
 Reconcile:
 
 ```text
-VibeEasy durable resource/project record
+VibeEasy durable resource/Project record
 +
 expected deterministic name
 +
@@ -371,11 +376,11 @@ A matching name with conflicting ownership is an error, not permission to adopt/
 
 # 12. Rename semantics
 
-User-facing project rename changes human metadata only. It does not rename:
+User-facing Project rename changes human metadata only. It does not rename:
 
 ```text
 GitHub managed repository
-Workers for Platforms User Worker
+Workers for Platforms User Worker candidate
 D1 database
 preview host identity
 checkpoint/object prefixes
@@ -416,6 +421,8 @@ control-db-dev
 apps-prd
 ```
 
+Again, `apps-prd` names a provider namespace containing deployed applications; it is not Project-domain vocabulary.
+
 Do not build a generic naming framework merely to concatenate strings.
 
 ---
@@ -427,7 +434,7 @@ Centralize runtime-generated provider names behind small semantic functions, con
 ```ts
 workerServiceName(service, env)
 managedGitHubRepoName(projectId)
-userWorkerName(projectId)
+userWorkerCandidateName(projectId, deploymentId)
 productionD1Name(projectId, env)
 previewHostLabel(projectId)
 providerProjectToken(projectId)
@@ -438,26 +445,41 @@ Do not expose provider names as public API inputs and do not create a generic `r
 
 ---
 
-# 15. Current drift to normalize
+# 15. Historical naming drift to reject
 
-Known current/stale examples include:
+Old Project-as-App examples are not valid current targets:
 
 ```text
-Worker config/code terminology
+GitHub managed repo
+  app-<raw UUID>
+  → project-<full_project_token>
+
+Project preview identity
+  app-<token>...
+  → project-<full_project_token>...
+
+Project-owned identifiers/helpers
+  full_app_token / provider_app_token
+  → full_project_token / provider_project_token
+```
+
+Other infrastructure drift may include:
+
+```text
+Worker service
   vibeeasy-platform
-  → canonical deployed API service: api-dev / api-prd
+  → api-dev / api-prd
 
 sandbox/preview service
-  existing deployed service uses sandbox-dev
-  → preserve/converge to sandbox-dev / sandbox-prd
+  preserve/converge to sandbox-dev / sandbox-prd
 
 dispatch Worker
   vibeeasy-dispatch
   → dispatch-prd when WfP is enabled
 
-dispatch namespace
-  vibeeasy-development or stale vibeeasy-apps-* examples
-  → apps-prd (dev only if later justified)
+dispatch application namespace
+  stale vibeeasy-apps-* forms
+  → apps-prd when production WfP is enabled
 
 Hyperdrive
   vibeeasy-development-control-plane-db
@@ -466,10 +488,6 @@ Hyperdrive
 Neon project
   vibeeasy-development
   → control-db-dev
-
-GitHub managed repo
-  app-<raw UUID>
-  → app-<full_app_token>
 
 cloud E2E run ID
   cloud-<8 hex>
@@ -480,27 +498,13 @@ stale E2E provider names
   → e2e-<run-token>-<role>
 ```
 
-Do not rename an already-live resource merely because this doc exists. Task 44 must inventory provider truth and choose explicit migration/adoption/grandfathering behavior.
-
-Existing correctly named resources such as `api-dev` and `sandbox-dev` should be converged to/imported/adopted by stable provider identity rather than replaced just to satisfy code history.
+Do not rename a live provider resource merely because a naming document changed. Reconcile by stable provider identity and use an explicit migration/adoption/grandfathering task when a real resource exists.
 
 ---
 
 # 16. Repository-wide consistency rule
 
-Task 44 must sweep all active code/config/docs/tasks/tests for stale provider-name assumptions.
-
-In particular, remove active target examples such as:
-
-```text
-vibeeasy-platform-dev
-vibeeasy-dispatch-dev
-vibeeasy-apps-prd
-vibeeasy-control-db-dev
-vibeeasy-e2e-...
-```
-
-unless the text is explicitly documenting a legacy/current drift value being migrated.
+Active code/config/docs/tasks/tests must use Project vocabulary for Project-owned provider resources.
 
 Do **not** remove legitimate semantic/ownership uses of `vibeeasy` such as:
 
@@ -513,6 +517,15 @@ vibeeasy/starter
 managed-by=vibeeasy
 ```
 
+Do **not** remove legitimate application terminology such as:
+
+```text
+apps-prd WfP application namespace
+apps/platform monorepo application
+GitHub App
+generated application / production application
+```
+
 ---
 
 # 17. Naming checklist
@@ -523,15 +536,16 @@ Before adding/changing a provider resource:
 Which provider account/org/project already scopes ownership?
 Would adding `vibeeasy-` repeat that ownership?
 What is the resource's semantic service/role?
-Is the resource environment-scoped, app-scoped, nested, or E2E-run-scoped?
+Is the resource environment-scoped, Project-scoped, nested, or E2E-run-scoped?
 Does the parent already encode environment?
 Is a mutable user value accidentally being used as identity?
 What are the provider's current length/character constraints?
 Can lowercase-kebab fit without truncation?
-If constrained, is the canonical provider_app_token used?
+If constrained, is the canonical provider_project_token used?
 Is stable provider identity persisted separately from the name?
 Does provider metadata add useful ownership context?
 Will rename/retry/reconciliation remain safe?
+Is any remaining `app` terminology actually describing executable software/upstream product, rather than Project ownership?
 ```
 
 If a new ownership prefix, abbreviation, or token scheme is required, update this document before introducing another naming dialect.
