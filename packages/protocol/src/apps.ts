@@ -38,9 +38,9 @@ export const AppSummarySchema = AppResourceSchema;
 export type AppSummary = AppResource;
 
 export const CreateAppInputSchema = z.object({
-  workspace_id: WorkspaceIdSchema,
   name: AppNameSchema,
-  idempotency_key: IdempotencyKeySchema,
+  workspace_id: WorkspaceIdSchema.optional(),
+  idempotency_key: IdempotencyKeySchema.optional(),
 });
 
 export type CreateAppInput = z.infer<typeof CreateAppInputSchema>;

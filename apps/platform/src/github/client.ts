@@ -151,15 +151,8 @@ export class GitHubClient {
         sha: validSha(sha),
       });
     } catch (error) {
-      // Another idempotent request may have created the ref. Never reset it.
-      if (
-        typeof error === "object" &&
-        error !== null &&
-        "status" in error &&
-        error.status === 422
-      ) {
-        if (await this.getRef(fullName, branch)) return;
-      }
+      // Another concurrent request or lost response may have created the ref. Never reset it.
+      if (await this.getRef(fullName, branch)) return;
       throw error;
     }
   }
@@ -197,21 +190,32 @@ export class GitHubClient {
             "GitHub starter must exist as a private template repository",
           );
         }
-        const response = await this.request.request(
-          "POST /repos/{template_owner}/{template_repo}/generate",
-          {
-            template_owner: repositoryParts(this.config.GITHUB_STARTER_TEMPLATE)
-              .owner,
-            template_repo: repositoryParts(this.config.GITHUB_STARTER_TEMPLATE)
-              .repo,
-            owner: this.config.GITHUB_ORGANIZATION,
-            name,
-            description: `VibeEasy source storage for ${appName}`,
-            private: true,
-            include_all_branches: false,
-          },
-        );
-        repository = response.data as GitHubRepositoryResponse;
+        try {
+          const response = await this.request.request(
+            "POST /repos/{template_owner}/{template_repo}/generate",
+            {
+              template_owner: repositoryParts(this.config.GITHUB_STARTER_TEMPLATE)
+                .owner,
+              template_repo: repositoryParts(this.config.GITHUB_STARTER_TEMPLATE)
+                .repo,
+              owner: this.config.GITHUB_ORGANIZATION,
+              name,
+              description: `VibeEasy source storage for ${appName}`,
+              private: true,
+              include_all_branches: false,
+            },
+          );
+          repository = response.data as GitHubRepositoryResponse;
+        } catch (error) {
+          // Concurrent request or lost response: re-read deterministic repository identity.
+          // Never assume 422 or any status proves existence without verifying provider truth.
+          const reconciled = await this.getRepository(fullName);
+          if (reconciled) {
+            repository = reconciled;
+          } else {
+            throw error;
+          }
+        }
       }
       if (
         !repository.private ||

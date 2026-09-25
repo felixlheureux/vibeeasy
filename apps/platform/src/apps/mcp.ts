@@ -116,7 +116,7 @@ export function registerAppsMcpTools(
     {
       name: "apps.create",
       description:
-        "Create an app and its managed source repository. Reuse the same idempotency_key when retrying the same create intent.",
+        "Create a project and its managed source repository in the personal workspace.",
       scope: "apps:write",
       inputSchema: CreateAppInputSchema,
       outputSchema: AppResourceSchema,

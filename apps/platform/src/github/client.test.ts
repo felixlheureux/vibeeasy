@@ -206,4 +206,116 @@ describe("managed GitHub repository", () => {
       app_id: appId,
     });
   });
+
+  it("reconciles deterministic provider identity after ambiguous template generation failure", async () => {
+    let callCount = 0;
+    const request = vi.fn(
+      async (route: string, params: Record<string, unknown>) => {
+        if (route === "GET /repos/{owner}/{repo}" && params.repo === name) {
+          callCount++;
+          // First check: does not exist
+          if (callCount === 1) notFound();
+          // Subsequent checks (reconciliation after ambiguous generate or ref check): exists
+          return { data: { id: 99, full_name: fullName, private: true } };
+        }
+        if (
+          route === "GET /repos/{owner}/{repo}" &&
+          params.repo === "starter"
+        ) {
+          return {
+            data: {
+              id: 1,
+              full_name: "vibeeasy/starter",
+              private: true,
+              is_template: true,
+            },
+          };
+        }
+        if (route === "POST /repos/{template_owner}/{template_repo}/generate") {
+          // Simulate lost response or concurrent create race returning 422
+          throw Object.assign(new Error("Repository creation failed or timed out"), {
+            status: 422,
+          });
+        }
+        if (route === "GET /repos/{owner}/{repo}/git/ref/{ref}") {
+          if (params.ref === "heads/main")
+            return { data: { object: { sha: mainSha } } };
+          return { data: { object: { sha: devSha } } };
+        }
+        throw new Error(`Unexpected GitHub route ${route}`);
+      },
+    );
+    const { client } = clientWith(request);
+
+    const result = await client.ensureRepository(appId, "Test app");
+    expect(result).toEqual({
+      id: 99,
+      fullName,
+      mainSha,
+      developmentSha: devSha,
+    });
+  });
+
+  it("does not treat 422 as success when repository is still absent", async () => {
+    const request = vi.fn(
+      async (route: string, params: Record<string, unknown>) => {
+        if (route === "GET /repos/{owner}/{repo}" && params.repo === name) {
+          notFound();
+        }
+        if (
+          route === "GET /repos/{owner}/{repo}" &&
+          params.repo === "starter"
+        ) {
+          return {
+            data: {
+              id: 1,
+              full_name: "vibeeasy/starter",
+              private: true,
+              is_template: true,
+            },
+          };
+        }
+        if (route === "POST /repos/{template_owner}/{template_repo}/generate") {
+          throw Object.assign(new Error("Validation failed or spam limit exceeded"), {
+            status: 422,
+          });
+        }
+        throw new Error(`Unexpected GitHub route ${route}`);
+      },
+    );
+    const { client } = clientWith(request);
+
+    await expect(client.ensureRepository(appId, "Test app")).rejects.toThrow(
+      "Validation failed or spam limit exceeded",
+    );
+  });
+
+  it("reconciles concurrent ref creation when POST /git/refs throws 409 or 422", async () => {
+    let refCreatedOnServer = false;
+    const request = vi.fn(
+      async (route: string, params: Record<string, unknown>) => {
+        if (route === "GET /repos/{owner}/{repo}" && params.repo === name) {
+          return { data: { id: 99, full_name: fullName, private: true } };
+        }
+        if (route === "GET /repos/{owner}/{repo}/git/ref/{ref}") {
+          if (params.ref === "heads/main")
+            return { data: { object: { sha: mainSha } } };
+          if (!refCreatedOnServer) notFound();
+          return { data: { object: { sha: devSha } } };
+        }
+        if (route === "POST /repos/{owner}/{repo}/git/refs") {
+          // Another concurrent request created the ref first
+          refCreatedOnServer = true;
+          throw Object.assign(new Error("Reference already exists"), {
+            status: 409,
+          });
+        }
+        throw new Error(`Unexpected GitHub route ${route}`);
+      },
+    );
+    const { client } = clientWith(request);
+
+    const result = await client.ensureRepository(appId, "Test app");
+    expect(result.developmentSha).toBe(devSha);
+  });
 });

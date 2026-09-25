@@ -82,6 +82,13 @@ describe("Public contract manifest and schemas", () => {
       }).success,
     ).toBe(true);
 
+    // Natural create (name only)
+    expect(
+      CreateAppInputSchema.safeParse({
+        name: "My App",
+      }).success,
+    ).toBe(true);
+
     // Invalid workspace_id prefix
     expect(
       CreateAppInputSchema.safeParse({

@@ -140,77 +140,111 @@ export class AppsService {
 
   async create(
     actor: Actor,
-    input: { workspace_id: string; name: string; idempotency_key: string },
+    input: { name: string; workspace_id?: string; idempotency_key?: string },
   ): Promise<AppResource> {
-    const workspaceId = parseWorkspaceId(input.workspace_id);
     const { name, slug } = normalizeName(input.name);
+
+    let workspaceId: string;
+    if (input.workspace_id) {
+      workspaceId = parseWorkspaceId(input.workspace_id);
+      await this.requireMember(workspaceId, actor);
+    } else {
+      const workspace = await resolveUserWorkspace(this.db, actor.userId);
+      if (!workspace) throw new VibeEasyError("workspace.not_found");
+      workspaceId = workspace.id;
+    }
+
     const key = input.idempotency_key;
-    if (!key || key.length > 255)
+    if (key !== undefined && (key.length === 0 || key.length > 255)) {
       throw new VibeEasyError("request.validation_failed");
-    await this.requireMember(workspaceId, actor);
+    }
+
     const requestHash = await fingerprint({ workspaceId, name });
-    const scope = and(
-      eq(schema.idempotencyKeys.workspaceId, workspaceId),
-      eq(schema.idempotencyKeys.actorId, actor.userId),
-      eq(schema.idempotencyKeys.operation, "apps.create"),
-      eq(schema.idempotencyKeys.key, key),
-    );
+    const scope = key
+      ? and(
+          eq(schema.idempotencyKeys.workspaceId, workspaceId),
+          eq(schema.idempotencyKeys.actorId, actor.userId),
+          eq(schema.idempotencyKeys.operation, "apps.create"),
+          eq(schema.idempotencyKeys.key, key),
+        )
+      : undefined;
 
     let appId: string;
     try {
       appId = await this.db.transaction(async (tx) => {
-        const proposedId = newUuidV7();
-        const [claim] = await tx
-          .insert(schema.idempotencyKeys)
-          .values({
-            id: newUuidV7(),
-            workspaceId,
-            actorId: actor.userId,
-            operation: "apps.create",
-            key,
-            requestHash,
-            responseJson: { appId: proposedId },
-            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-          })
-          .onConflictDoNothing()
-          .returning({ id: schema.idempotencyKeys.id });
-        if (!claim) {
+        if (key && scope) {
           const [prior] = await tx
             .select()
             .from(schema.idempotencyKeys)
             .where(scope)
             .limit(1);
-          if (!prior) throw new Error("Idempotency claim disappeared");
 
-          if (prior.expiresAt <= new Date()) {
-            // Reclaim expired idempotency key
-            await tx
-              .delete(schema.idempotencyKeys)
-              .where(eq(schema.idempotencyKeys.id, prior.id));
-            await tx.insert(schema.idempotencyKeys).values({
+          if (prior) {
+            if (prior.expiresAt <= new Date()) {
+              // Reclaim expired idempotency key
+              await tx
+                .delete(schema.idempotencyKeys)
+                .where(eq(schema.idempotencyKeys.id, prior.id));
+            } else {
+              if (prior.requestHash !== requestHash) {
+                throw new VibeEasyError("request.idempotency_conflict");
+              }
+              return pendingAppId(prior.responseJson);
+            }
+          }
+        }
+
+        // Atomically claim or recover the app row using unique(workspace_id, slug)
+        const proposedId = newUuidV7();
+        const [inserted] = await tx
+          .insert(schema.apps)
+          .values({ id: proposedId, workspaceId, name, slug })
+          .onConflictDoNothing({
+            target: [schema.apps.workspaceId, schema.apps.slug],
+          })
+          .returning({ id: schema.apps.id });
+
+        let resolvedAppId: string;
+        if (inserted) {
+          resolvedAppId = inserted.id;
+        } else {
+          const [existing] = await tx
+            .select()
+            .from(schema.apps)
+            .where(
+              and(
+                eq(schema.apps.workspaceId, workspaceId),
+                eq(schema.apps.slug, slug),
+              ),
+            )
+            .limit(1);
+
+          if (!existing) {
+            throw new Error("App conflict resolution failed");
+          }
+          if (existing.archivedAt !== null) {
+            throw new VibeEasyError("app.slug_conflict");
+          }
+          resolvedAppId = existing.id;
+        }
+
+        if (key && scope) {
+          await tx
+            .insert(schema.idempotencyKeys)
+            .values({
               id: newUuidV7(),
               workspaceId,
               actorId: actor.userId,
               operation: "apps.create",
               key,
               requestHash,
-              responseJson: { appId: proposedId },
+              responseJson: { appId: resolvedAppId },
               expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-            });
-            await tx
-              .insert(schema.apps)
-              .values({ id: proposedId, workspaceId, name, slug });
-            return proposedId;
-          }
-
-          if (prior.requestHash !== requestHash)
-            throw new VibeEasyError("request.idempotency_conflict");
-          return pendingAppId(prior.responseJson);
+            })
+            .onConflictDoNothing();
         }
-        await tx
-          .insert(schema.apps)
-          .values({ id: proposedId, workspaceId, name, slug });
-        return proposedId;
+
+        return resolvedAppId;
       });
     } catch (error) {
       if (error instanceof VibeEasyError) throw error;
@@ -234,7 +268,7 @@ export class AppsService {
           fullName: repository.fullName,
           providerRepositoryNumber: repository.id,
         })
-        .onConflictDoNothing();
+        .onConflictDoNothing({ target: schema.repositories.appId });
       const [stored] = await tx
         .select()
         .from(schema.repositories)
@@ -242,10 +276,12 @@ export class AppsService {
         .limit(1);
       if (!stored || stored.fullName !== repository.fullName)
         throw new Error("App repository identity conflict");
-      await tx
-        .update(schema.idempotencyKeys)
-        .set({ statusCode: 201 })
-        .where(scope);
+      if (key && scope) {
+        await tx
+          .update(schema.idempotencyKeys)
+          .set({ statusCode: 201 })
+          .where(scope);
+      }
     });
 
     const [app] = await this.db

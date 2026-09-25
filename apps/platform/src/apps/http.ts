@@ -13,13 +13,13 @@ export function createAppsHttp() {
 
   app.post("/", async (c) => {
     const body: unknown = await c.req.json().catch(() => null);
-    const key = c.req.header("Idempotency-Key") ?? "";
+    const key = c.req.header("Idempotency-Key");
     const parsed = CreateAppInputSchema.safeParse(
       typeof body === "object" && body !== null
         ? {
             ...body,
             idempotency_key:
-              (body as { idempotency_key?: string }).idempotency_key ?? key,
+              (body as { idempotency_key?: string }).idempotency_key ?? key ?? undefined,
           }
         : null,
     );
