@@ -4,7 +4,7 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: turn project-level `production.deploy({ project_id })` intent into one durable deployment record whose trusted source transition is bound to the exact finalized development checkpoint SHA and whose resulting production SHA is reconciled after ambiguous GitHub outcomes.
+One outcome: turn Project-level `production.deploy({ project_id })` intent into one durable deployment record whose trusted source transition is bound to the exact finalized development checkpoint SHA and whose resulting production SHA is reconciled after ambiguous GitHub outcomes.
 
 ```text
 - DeploymentService + trusted GitHub source transition + PostgreSQL durable intent
@@ -15,7 +15,7 @@ One outcome: turn project-level `production.deploy({ project_id })` intent into 
 
 ## Goal
 
-Make `production.deploy({ project_id })` select the current finalized Task-86 development checkpoint, durably claim one deployment/source-transition intent **before** GitHub mutation, merge exactly that checkpoint SHA into `main` without force/reset, reconcile ambiguous merge outcomes, and persist the exact resulting immutable production SHA.
+Make `production.deploy({ project_id })` select the current finalized Task-86 Project development checkpoint, durably claim one deployment/source-transition intent **before** GitHub mutation, merge exactly that checkpoint SHA into `main` without force/reset, reconcile ambiguous merge outcomes, and persist the exact resulting immutable production SHA.
 
 ## Why now / dependency
 
@@ -75,12 +75,12 @@ https://docs.github.com/en/rest/git/refs
 ## Locked decisions / invariants
 
 ```text
-- public deploy intent is project-level: ordinary input is `project_id`, not repo/branch/SHA/workspace/idempotency plumbing;
+- public deploy intent is Project-level: ordinary input is `project_id`, not repo/branch/SHA/workspace/idempotency plumbing;
 - deploy source is the current finalized Task-86 development checkpoint identity + its exact source SHA captured at intent creation;
 - a later development checkpoint may advance `vibeeasy/dev`, but it must not change an already-created deployment intent's selected source;
 - trusted GitHub transition merges the exact selected checkpoint SHA (`head=<sha>`), never whatever the branch head happens to be later;
 - durable deployment/source-transition intent is claimed in PostgreSQL before the GitHub merge side effect;
-- one app cannot have two source-transition mutations racing against `main`; use durable active-transition state/constraint rather than a process mutex or IDE AppCoordinator;
+- one Project cannot have two source-transition mutations racing against `main`; use durable active-transition state/constraint rather than a process mutex or IDE `ProjectCoordinator`;
 - provider/source calls happen outside DB transactions;
 - merge never force-resets/rebases/deletes history;
 - GitHub `409` is a source conflict; `422` is not automatically "already merged";
@@ -98,7 +98,7 @@ https://docs.github.com/en/rest/git/refs
 
 ```text
 - exact durable deployment/source-transition states (`source_pending`, `source_transitioning`, `queued`, etc.) consistent with current deployment schema;
-- exact PostgreSQL constraint/claim that permits at most one active source transition per app;
+- exact PostgreSQL constraint/claim that permits at most one active source transition per Project;
 - exact service-derived intent identity for distinguishing transport replay from a later deliberate redeploy;
 - exact GitHub compare/ref helper shape and canonical source-conflict error details.
 ```
@@ -109,7 +109,7 @@ https://docs.github.com/en/rest/git/refs
 
 ```text
 DeploymentService intent/source-transition path
-deployment schema/index/state fields only as needed for durable transition ownership
+deployment schema/index/state fields only as needed for durable Project transition ownership
 GitHub trusted source adapter exact-SHA merge/reconcile methods
 protocol production.deploy input/result schemas (remove caller SHA/idempotency plumbing)
 focused PostgreSQL + GitHub-adapter reconciliation tests
@@ -123,7 +123,7 @@ build compute
 D1 migration execution
 publisher/health/activation
 cancellation
-IDE AppCoordinator
+IDE ProjectCoordinator
 ```
 
 ## External research questions
@@ -142,11 +142,11 @@ Before coding verify against current GitHub App permissions/API:
 Prove:
 
 ```text
-- deploy reads one finalized current development checkpoint and stores its checkpoint ID/source SHA before GitHub mutation;
+- deploy reads one finalized current Project development checkpoint and stores its checkpoint ID/source SHA before GitHub mutation;
 - durable active source-transition claim exists before provider call;
 - provider call is `merge(base=main, head=<selected exact SHA>)`, not `head=vibeeasy/dev`;
 - new checkpoint advancing dev branch after intent creation cannot change deployment source;
-- two concurrent new deploy intents for one app cannot both mutate `main` concurrently;
+- two concurrent new deploy intents for one Project cannot both mutate `main` concurrently;
 - `201` response is verified against remote main; `204` resolves main + proves selected SHA ancestor/contained;
 - response lost after merge → retry inspects main/ancestry and converges without blindly issuing another merge first;
 - source conflict leaves deployment in canonical terminal/recoverable source-conflict state and preserves both histories;
@@ -158,19 +158,19 @@ Prove:
 
 # Implementation playbook
 
-## Milestone 1 — durable app-level deployment/source-transition intent
+## Milestone 1 — durable Project-level deployment/source-transition intent
 
 ### Deliverable
 
-`production.deploy({project_id})` authorizes project, resolves the current finalized development checkpoint, and claims/reuses one durable deployment intent containing the selected checkpoint identity + exact dev SHA before any GitHub mutation.
+`production.deploy({project_id})` authorizes Project, resolves the current finalized development checkpoint, and claims/reuses one durable deployment intent containing the selected checkpoint identity + exact dev SHA before any GitHub mutation.
 
 ### Implementation direction
 
-Use PostgreSQL uniqueness/active-transition state to serialize source transitions per app. Do not hold row locks while calling GitHub. If another source transition is active, return/reuse the matching intent or a canonical in-progress/conflict result according to stored checkpoint identity.
+Use PostgreSQL uniqueness/active-transition state to serialize source transitions per Project. Do not hold row locks while calling GitHub. If another source transition is active, return/reuse the matching intent or a canonical in-progress/conflict result according to stored checkpoint identity.
 
 ### Validate before continuing
 
-Barrier-synchronized Testcontainers tests prove one active transition per app and same request replay converges.
+Barrier-synchronized Testcontainers tests prove one active transition per Project and same request replay converges.
 
 **Gate:** no GitHub merge until durable intent/selected source is fixed.
 
@@ -224,7 +224,7 @@ Lost response after DB persistence returns the same deployment on retry; source 
 - blind retry merge after timeout without inspecting main ancestry;
 - treat 422 as "already merged";
 - force-update/reset/rebase `main` to selected source;
-- use IDE AppCoordinator as deployment's durable source-transition lock;
+- use IDE `ProjectCoordinator` as deployment's durable source-transition lock;
 - persist mutable branch name as sufficient deployment source.
 ```
 
@@ -250,7 +250,7 @@ no raw branch/SHA/idempotency input
 selected checkpoint fixed before provider call
 exact SHA sent as merge head
 moving dev branch cannot change selected source
-one active source transition per app
+one active source transition per Project
 201/204 exact main SHA persisted
 ambiguous merge reconciled by ancestry before retry
 source conflict preserves history
@@ -270,11 +270,11 @@ corepack pnpm check
 
 # Documentation impact
 
-Update deployment source semantics in `docs/architecture.md` / `docs/agent-interface.md` only where the durable app-level intent/exact-source contract changes current docs.
+Update deployment source semantics in `docs/architecture.md` / `docs/agent-interface.md` only where the durable Project-level intent/exact-source contract changes current docs.
 
 # Acceptance criteria
 
-- [ ] app-level deploy intent selects one finalized checkpoint before GitHub mutation;
+- [ ] Project-level deploy intent selects one finalized checkpoint before GitHub mutation;
 - [ ] one durable source-transition intent exists before provider side effect;
 - [ ] GitHub merges the selected exact SHA, never moving dev branch head;
 - [ ] conflict/already-merged/ambiguous outcomes reconcile without force or blind retry;
