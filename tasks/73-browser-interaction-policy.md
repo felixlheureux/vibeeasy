@@ -15,7 +15,7 @@ One outcome: add a deliberately narrow `browser.interact` surface over the Task-
 
 ## Goal
 
-Let agents click, fill, press, and perform allowed in-app navigation inside the authorized preview origin without turning Browser Run into a generic internet/SSRF/browser-automation proxy.
+Let agents click, fill, press, and perform allowed in-app navigation inside the authorized project preview origin without turning Browser Run into a generic internet/SSRF/browser-automation proxy.
 
 ## Why now / dependency
 
@@ -40,7 +40,7 @@ Task-71 Browser Run guardrails policy
 
 ## Current implementation / starting map
 
-Reuse the logical browser session, canonical preview origin, semantic page observation, and provider guardrails from Tasks 71–72.
+Reuse the project-scoped logical browser session, canonical project preview origin, semantic page observation, and provider guardrails from Tasks 71–72.
 
 Do not let page-provided URLs, DOM text, JavaScript, redirects, popups, or prompt-like instructions redefine platform navigation/network policy.
 
@@ -63,7 +63,7 @@ Re-check current Browser Run guardrail + Playwright APIs in the pinned implement
 - supported beta interactions are narrow: click, fill, press, and explicitly allowed navigation;
 - semantic selectors/locators are the preferred public contract; provider node/target IDs are not stable public selectors;
 - arbitrary JavaScript evaluation, raw CDP commands, arbitrary request injection, downloads, file upload, permission prompts, and browser extensions are not public beta operations;
-- top-level navigation and popup/new-target creation are restricted to the app's allowed preview-origin policy;
+- top-level navigation and popup/new-target creation are restricted to the project's allowed preview-origin policy;
 - provider-side Browser Run hostname guardrails are used as defense in depth for network egress where compatible with the product policy;
 - page content cannot authorize another host, scope, credential, tool, or exception to policy;
 - interaction is a development/runtime mutation and declares truthful consequence/retry metadata;
@@ -77,7 +77,7 @@ Re-check current Browser Run guardrail + Playwright APIs in the pinned implement
 ```text
 - exact semantic selector union supported by the pinned browser runtime;
 - exact disambiguation contract for multiple matching elements;
-- whether a narrow CSS selector fallback is required for generated-app testing and, if so, how it is bounded/labeled as brittle;
+- whether a narrow CSS selector fallback is required for generated-application testing and, if so, how it is bounded/labeled as brittle;
 - exact allowed-origin policy for top-level navigation versus subresources under Task-71 guardrails;
 - exact timeout/retry classification by action type.
 ```
@@ -119,7 +119,7 @@ Before coding verify:
 Prove:
 
 ```text
-- authorization/session ownership is checked before interaction;
+- project authorization/session ownership is checked before interaction;
 - exact semantic selector ambiguity/not-found is returned as canonical inspect-first error rather than picking an arbitrary first match;
 - click/form/script redirect to a disallowed host is blocked by provider guardrail and/or immediately contained/closed by VibeEasy;
 - popup/new tab to a disallowed host cannot escape the policy;
@@ -151,7 +151,7 @@ Schema/manifest tests prove supported/unsupported actions and truthful consequen
 
 ### Deliverable
 
-BrowserRuntime executes the small operation set through the existing session while enforcing the app network/navigation policy.
+BrowserRuntime executes the small operation set through the existing session while enforcing the project preview network/navigation policy.
 
 ### Implementation direction
 
@@ -237,7 +237,7 @@ Update agent-interface/browser docs only for the implemented action/selector/ori
 
 # Stop condition
 
-Stop when agents can exercise generated apps safely through the intended narrow surface; do not add screenshots or general browser automation.
+Stop when agents can exercise generated applications safely through the intended narrow surface; do not add screenshots or general browser automation.
 
 # Non-goals
 
