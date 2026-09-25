@@ -4,7 +4,7 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: restore the exact finalized Task-86 development checkpoint after physical Sandbox recreation and prove the source+DB durability contract in the real cloud.
+One outcome: restore the exact finalized Task-86 Project development checkpoint after physical Sandbox recreation and prove the source+DB durability contract in the real cloud.
 
 ```text
 - workspace hydrate/restore path + explicit Sandbox/R2/provider acceptance
@@ -15,11 +15,11 @@ One outcome: restore the exact finalized Task-86 development checkpoint after ph
 
 ## Goal
 
-Make a fresh physical Sandbox hydrate the exact durable source revision and restore the DB snapshot selected by the finalized **current development checkpoint identity**, while allowing uncheckpointed source/DB changes to disappear and proving ordinary development still creates zero real app D1 databases.
+Make a fresh physical Sandbox hydrate the exact durable Project source revision under `/workspace/project` and restore the DB snapshot selected by the finalized **current development checkpoint identity**, while allowing uncheckpointed source/DB changes to disappear and proving ordinary development still creates zero real Project-owned D1 databases.
 
 ## Why now / dependency
 
-Depends on Tasks 84–86. Tasks 88+ can then rely on a proven separation between recoverable local development data and production D1 lifecycle.
+Depends on Tasks 84–86. Tasks 88+ can then rely on a proven separation between recoverable Project-local development data and production D1 lifecycle.
 
 ## Required context
 
@@ -33,7 +33,8 @@ tasks/86-checkpoint-source-db-coherence.md
 tasks/TEMPLATE.md engineering-quality gate
 docs/testing.md
 docs/external-dependency-research.md
-current workspace prepare/ensure/prepared-state code
+current Project workspace prepare/ensure/prepared-state code
+apps/platform/src/sandbox/processes.ts (`PROJECT_DIR = /workspace/project`)
 tests/cloud lifecycle/destruction fixtures from Tasks 47–48
 ```
 
@@ -47,7 +48,7 @@ Current supported mechanisms:
 - raw SQLite import is not the D1 product contract; logical SQL is;
 - Task-85 R2/Sandbox RPC streaming can move snapshot artifacts without exposing R2 credentials to the container;
 - physical Sandbox lifecycle must be proven by runtime-local evidence (boot ID / fresh runtime + ephemeral sentinel), not laggy Wrangler container-list status;
-- D1 remote resources are control-plane-visible and provider fixture code may query/list them for the explicit "zero real app D1" acceptance check.
+- D1 remote resources are control-plane-visible and provider fixture code may query/list them for the explicit "zero real Project D1" acceptance check.
 ```
 
 References:
@@ -62,17 +63,17 @@ Tasks 47–48 cloud runtime-authority rules
 ## Locked decisions / invariants
 
 ```text
-- restore source of truth is the finalized Postgres current-development-checkpoint pointer from Task 86, not "latest R2 object" or timestamp scanning;
-- each checkpoint points to exact source SHA + exact ready snapshot ID/checksum;
-- hydrate/fetch remote `vibeeasy/dev`, resolve exact remote SHA, then reconcile it against checkpoint metadata before starting dev server;
+- restore source of truth is the finalized Postgres current-development-checkpoint pointer for one Project from Task 86, not "latest R2 object" or timestamp scanning;
+- each checkpoint points to exact Project source SHA + exact ready snapshot ID/checksum;
+- hydrate/fetch remote `vibeeasy/dev`, resolve exact remote SHA, then reconcile it against checkpoint metadata before starting the generated-application dev server;
 - if a Task-86 staged checkpoint targets the exact durable remote SHA and its immutable snapshot verifies, restore path may invoke the same narrow reconciliation/finalization helper to recover from "Git push succeeded, Postgres finalization failed";
 - if durable Git remote SHA and finalized/reconcilable checkpoint state disagree, fail with an explicit checkpoint-incomplete/mismatch error rather than silently restoring an old snapshot or resetting DB;
-- legacy/no-snapshot initialization is allowed only when durable metadata says no checkpointed DB is expected for that app (for fresh beta apps this may simply mean no current checkpoint record exists and no staged/incomplete record conflicts);
+- legacy/no-snapshot initialization is allowed only when durable metadata says no checkpointed DB is expected for that Project (for fresh beta Projects this may simply mean no current checkpoint record exists and no staged/incomplete record conflicts);
 - a ready expected snapshot missing/corrupt is a hard recoverable error; never silently create empty DB and lose user data;
 - snapshot checksum/size/format version is verified before import;
-- import target must be known-empty for that physical restore generation; retry after partial import must reset/replace the entire VibeEasy-owned local persistence root, not replay INSERT SQL into unknown partial state;
+- import target must be known-empty for that physical restore generation; retry after partial import must reset/replace the entire VibeEasy-owned Project-local persistence root, not replay INSERT SQL into unknown partial state;
 - after import, apply migrations from the **same hydrated source revision** using Task-84 supported migration path, then start dev server;
-- migration/import/restore complete before workspace is reported ready;
+- migration/import/restore complete before Project workspace is reported ready;
 - uncheckpointed source/DB state is intentionally ephemeral and may disappear after physical destruction;
 - restore never provisions, writes to, or copies data into production D1;
 - customer SQL/data never enters telemetry/errors;
@@ -93,7 +94,7 @@ Tasks 47–48 cloud runtime-authority rules
 ### Expected to change
 
 ```text
-workspace prepare/ensure hydration phases
+Project workspace prepare/ensure hydration phases
 checkpoint metadata reconciliation lookup
 Task-85 download → Sandbox temp file stream + local D1 import
 prepared-state marker/fingerprint only as needed to represent restored DB generation
@@ -116,17 +117,17 @@ D1 production provider adapter
 Prove:
 
 ```text
-- fresh runtime hydrates the exact remote `vibeeasy/dev` SHA and never chooses a snapshot before that SHA is known;
+- fresh runtime hydrates the exact remote `vibeeasy/dev` SHA under `/workspace/project` and never chooses a snapshot before that SHA is known;
 - current ready checkpoint source SHA == hydrated remote SHA before snapshot import;
 - staged Task-86 "remote push succeeded, finalization lost" state can be reconciled safely or blocks restore explicitly;
 - current pointer mismatch with remote source never falls back to empty DB/old snapshot silently;
 - ready snapshot is streamed/downloaded, size/checksum/format verified, then imported into a known-empty local DB root;
 - failed/partial import retry starts from a clean local DB target and cannot duplicate rows from half-imported SQL;
 - migrations are applied after snapshot import and before dev server readiness;
-- same fresh restore repeated/concurrent through ensure converges under existing AppCoordinator/prepared-state semantics;
+- same fresh restore repeated/concurrent through ensure converges under existing `ProjectCoordinator`/prepared-state semantics;
 - checkpointed row/source returns after physical runtime replacement;
 - a DB row + source edit made after the checkpoint and not checkpointed disappear after replacement;
-- provider fixture proves no new remote D1 database was created by create/preview/checkpoint/destroy/restore;
+- provider fixture proves no new remote D1 database was created by Project create/preview/checkpoint/destroy/restore;
 - no SQL/object key/provider D1 inventory appears in product-visible output/telemetry;
 - cloud failure diagnostics are captured before cleanup and cleanup remains idempotent.
 ```
@@ -137,15 +138,15 @@ Prove:
 
 ### Deliverable
 
-Workspace ensure can map hydrated remote source → one finalized/reconcilable development checkpoint → one verified snapshot → one clean local D1 import.
+Project workspace ensure can map hydrated remote source → one finalized/reconcilable development checkpoint → one verified snapshot → one clean local D1 import.
 
 ### Implementation direction
 
-Add an explicit restore phase after Git hydration/dependencies needed for Wrangler tooling but before starting Vite/dev server. Resolve checkpoint metadata from PostgreSQL through a narrow application/runtime input rather than giving Sandbox DB access. Stream snapshot to a runtime-owned temp path, verify, import with `--local --persist-to`, then apply pending migrations.
+Add an explicit restore phase after Git hydration/dependencies needed for Wrangler tooling but before starting Vite/dev server. Resolve checkpoint metadata from PostgreSQL through a narrow application/runtime input rather than giving Sandbox DB access. Stream snapshot to a runtime-owned temp path outside `/workspace/project`, verify, import with `--local --persist-to`, then apply pending migrations.
 
 ### Validate before continuing
 
-Tests cover no-snapshot fresh app, exact matching checkpoint, staged-finalization reconciliation, source mismatch, missing object, corrupt checksum, failed import + clean retry.
+Tests cover no-snapshot fresh Project, exact matching checkpoint, staged-finalization reconciliation, source mismatch, missing object, corrupt checksum, failed import + clean retry.
 
 **Gate:** no real-cloud test until mismatch/corruption can never silently reset data.
 
@@ -153,7 +154,7 @@ Tests cover no-snapshot fresh app, exact matching checkpoint, staged-finalizatio
 
 ### Deliverable
 
-A deterministic runtime test/cloud-fixture shape proves checkpointed state survives and dirty state disappears across a genuinely new physical Sandbox generation.
+A deterministic runtime test/cloud-fixture shape proves checkpointed Project state survives and dirty state disappears across a genuinely new physical Sandbox generation.
 
 ### Implementation direction
 
@@ -181,7 +182,7 @@ Local deterministic pieces plus existing cloud runtime identity helpers pass.
 
 ### Deliverable
 
-Real Sandbox/R2/GitHub/Postgres path proves the full development durability contract and provider control plane confirms no app D1 resource was provisioned.
+Real Sandbox/R2/GitHub/Postgres path proves the full Project development durability contract and provider control plane confirms no Project-owned D1 resource was provisioned.
 
 ### Implementation direction
 
@@ -222,7 +223,7 @@ provider-side accidental remote D1 provisioning
 # Tests
 
 ```text
-fresh app/no checkpoint initializes empty local D1 + migrations
+fresh Project/no checkpoint initializes empty local D1 + migrations
 exact current checkpoint restore
 staged finalization reconciliation
 source/checkpoint mismatch fails
@@ -231,7 +232,7 @@ dirty row/source disappear
 failed import retries from clean local DB
 corrupt expected snapshot fails instead of reset
 no customer SQL in telemetry
-no real D1 before production deploy
+no real Project D1 before production deploy
 ```
 
 # Verification ladder
@@ -247,21 +248,21 @@ corepack pnpm test:cloud
 
 # Documentation impact
 
-Update architecture/app-standard/local-development and MCP server instructions for the now-true recoverable local DB checkpoint contract. Do not promise production-data continuity.
+Update architecture/app-standard/local-development and MCP server instructions for the now-true recoverable Project-local DB checkpoint contract. Do not promise production-data continuity.
 
 # Acceptance criteria
 
-- [ ] fresh physical workspace restores the snapshot selected by the finalized exact source+DB checkpoint identity;
+- [ ] fresh physical Project workspace restores the snapshot selected by the finalized exact source+DB checkpoint identity;
 - [ ] source/checkpoint mismatch or missing/corrupt expected snapshot fails safely;
 - [ ] failed imports retry from a clean local DB target;
 - [ ] checkpointed source/DB survive physical replacement while dirty uncheckpointed state disappears;
-- [ ] ordinary development still creates zero remote app D1 databases;
+- [ ] ordinary development still creates zero remote Project-owned D1 databases;
 - [ ] production data remains independent;
 - [ ] deterministic checks are green and real cloud recovery evidence passes or is reported accurately.
 
 # Stop condition
 
-Stop when Task 36's development-state contract is proven end to end; do not implement production D1.
+Stop when Task 36's Project development-state contract is proven end to end; do not implement production D1.
 
 # Non-goals
 
