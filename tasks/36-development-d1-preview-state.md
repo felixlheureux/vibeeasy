@@ -8,7 +8,7 @@
 
 ## Goal
 
-Give development preview the canonical `DB` binding through supported local D1 simulation with **zero real D1 provisioning**, and make checkpointed development DB state recoverable together with the exact durable source revision after physical Sandbox recreation.
+Give each Project's development preview the canonical `DB` binding through supported local D1 simulation with **zero real D1 provisioning**, and make checkpointed development DB state recoverable together with the exact durable Project source revision after physical Sandbox recreation.
 
 ## Locked product invariants
 
@@ -16,10 +16,11 @@ Give development preview the canonical `DB` binding through supported local D1 s
 - generated application code uses the same logical `env.DB` contract in development and production;
 - ordinary development/preview/checkpoint provisions zero real Cloudflare D1 databases;
 - local D1 uses current supported Cloudflare/Wrangler local binding/persistence/migration/export/import mechanisms (`--local`/supported persist root as verified), never private Miniflare/.wrangler file-layout copying;
-- committed migrations converge before a workspace is reported ready;
-- checkpoint is the explicit durability boundary for supported source + development DB state;
+- each Project owns isolated development DB/runtime state rooted from the canonical Project workspace model; generated application code does not own provider credentials/IDs;
+- committed migrations converge before a Project workspace is reported ready;
+- checkpoint is the explicit durability boundary for supported Project source + development DB state;
 - durable DB snapshot is a logical SQL export, not a copied SQLite/Miniflare file;
-- a coherent DB snapshot requires the local DB to be quiesced/stably snapshotted; an actively mutating app DB cannot be called "the DB at checkpoint" without a real consistency boundary;
+- a coherent DB snapshot requires the local DB to be quiesced/stably snapshotted; an actively mutating generated-application DB cannot be called "the DB at checkpoint" without a real consistency boundary;
 - snapshot bytes stream through bounded platform-owned transfer to private object storage where practical; do not buffer arbitrary SQL into Worker memory;
 - immutable snapshot object identity uses application-computed checksum/size/content identity; provider ETag semantics are not assumed to be canonical content hashes;
 - source + DB are not one distributed transaction; checkpoint uses an explicit staged/finalized protocol and truthful partial/unknown-outcome reconciliation;
@@ -27,7 +28,7 @@ Give development preview the canonical `DB` binding through supported local D1 s
 - no older known-good checkpoint/snapshot pointer is replaced until the new exact source + snapshot durability is proven;
 - snapshot storage is private platform-owned infrastructure and never a customer-facing R2 capability;
 - snapshot data/credentials never enter logs/public errors/customer code;
-- restored snapshot must match the exact durable source revision and pass checksum/size integrity before import;
+- restored snapshot must match the exact durable Project source revision and pass checksum/size integrity before import;
 - corrupt/missing expected snapshot fails safely rather than silently resetting user data;
 - uncheckpointed source/DB changes may disappear after physical compute destruction;
 - development snapshot rows are never implicitly copied into production;
@@ -43,6 +44,6 @@ Give development preview the canonical `DB` binding through supported local D1 s
 
 ## Parent completion condition
 
-Task 36 is complete when Tasks 84–87 are complete and real physical Sandbox recreation restores the **same finalized exact source SHA + matching logical DB snapshot**, dirty/uncheckpointed state disappears as documented, and provider assertions prove zero real app D1 exists before production deployment.
+Task 36 is complete when Tasks 84–87 are complete and real physical Sandbox recreation restores the **same finalized exact Project source SHA + matching logical DB snapshot**, dirty/uncheckpointed state disappears as documented, and provider assertions prove zero real Project-owned D1 resource exists before production deployment.
 
 Do not implement this parent directly.
