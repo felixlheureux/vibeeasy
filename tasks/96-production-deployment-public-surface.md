@@ -15,7 +15,7 @@ One outcome: expose the durable production deployment model through one bounded 
 
 ## Goal
 
-Expose app-level deploy/status/history semantics that reflect durable product state truthfully, require no Git/SHA/Workflow/Cloudflare plumbing, and remain useful during queued/running/failed/reconciling/cancel-related states.
+Expose Project-level deploy/status/history semantics that reflect durable product state truthfully, require no Git/SHA/Workflow/Cloudflare plumbing, and remain useful during queued/running/failed/reconciling/cancel-related states.
 
 ## Why now / dependency
 
@@ -43,7 +43,7 @@ packages/db/src/schema/deployments.ts
 
 Reuse one `DeploymentService` application path. Public resources map PostgreSQL product state, not Workflow/provider status.
 
-Current pre-Task-91 deployment APIs may still expose caller SHA/idempotency details. Remove obsolete public plumbing only when the Task-91 app-level intent path has replaced it.
+Current pre-Task-91 deployment APIs may still expose caller SHA/idempotency details. Remove obsolete public plumbing only when the Task-91 Project-level intent path has replaced it.
 
 ## Locked decisions / invariants
 
@@ -56,7 +56,7 @@ Current pre-Task-91 deployment APIs may still expose caller SHA/idempotency deta
 - status/history are READ and safe to retry;
 - PostgreSQL state/phase is authoritative; Workflow/provider statuses are diagnostic only;
 - `reconciling`/outcome-unknown product state is represented explicitly rather than collapsed into failed;
-- failed pre-activation deployment exposes that previous production remains active where useful, without leaking provider details;
+- failed pre-activation deployment exposes that previous Project production remains active where useful, without leaking provider details;
 - provider/Workflow/account/script/resource IDs remain internal;
 - source SHA is internal provenance and not required in ordinary agent result; expose only if there is a clearly justified human diagnostic field owned by docs/contracts;
 - no fake `confirm`/`approved` boolean represents human approval;
@@ -101,12 +101,12 @@ Prove:
 
 ```text
 - REST and MCP use the same DeploymentService functions/mappers;
-- app authorization is rechecked server-side for deploy/status/history;
+- Project authorization is rechecked server-side for deploy/status/history;
 - callers cannot select repository, source SHA, WfP candidate, Workflow instance, D1 ID, or active pointer;
 - same durable deployment is returned after Task-91 lost-response retry semantics;
 - public `reconciling` is distinguishable from terminal failure;
 - history ordering is deterministic when timestamps collide;
-- cursor cannot cross app/authorization scope silently;
+- cursor cannot cross Project/authorization scope silently;
 - page-size bounds are enforced by query/schema before unbounded collection;
 - safe deployment errors never include provider response bodies, build logs, customer source, or secrets;
 - MCP text summaries do not duplicate large structured result payloads.
@@ -155,7 +155,7 @@ Do not leak internal execution identity.
 
 Contract tests assert allowed fields and explicitly reject known internal/provider fields.
 
-## Milestone 2 — app-level deploy + inspect/status adapters
+## Milestone 2 — Project-level deploy + inspect/status adapters
 
 ### Deliverable
 
@@ -180,16 +180,16 @@ Authorization, effect/retry metadata, and lost-response replay tests pass throug
 
 ### Deliverable
 
-Authorized deployment history uses deterministic keyset pagination and the canonical mapper.
+Authorized Project deployment history uses deterministic keyset pagination and the canonical mapper.
 
 ### Validate before continuing
 
-Test equal timestamps, invalid/tampered cursor, max limit, inaccessible app, empty page, and continuation without duplicates/skips.
+Test equal timestamps, invalid/tampered cursor, max limit, inaccessible Project, empty page, and continuation without duplicates/skips.
 
 # Failure / recovery cases to implement
 
 ```text
-inaccessible app/deployment
+inaccessible Project/deployment
 invalid/tampered/out-of-scope cursor
 failed deployment safe error mapping
 reconciling/unknown state
@@ -222,11 +222,11 @@ Run deterministic AX contract scenarios from Task 53 if deployment scenarios alr
 
 # Documentation impact
 
-Update `docs/agent-interface.md` and deployment architecture for the final public vocabulary/effect/retry semantics.
+Update `docs/agent-interface.md` and deployment architecture for the final public Project vocabulary/effect/retry semantics.
 
 # Acceptance criteria
 
-- [ ] app-level deploy/status/history surface exists through one DeploymentService path;
+- [ ] Project-level deploy/status/history surface exists through one DeploymentService path;
 - [ ] ordinary contracts expose no Git/SHA/provider/Workflow/idempotency plumbing;
 - [ ] statuses including reconciling/unknown truth are represented accurately;
 - [ ] results/history are bounded, keyset-stable, and provider-neutral;
