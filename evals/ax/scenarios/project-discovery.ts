@@ -1,5 +1,4 @@
 import type { AxHarness } from "../harness.js";
-import { FIXTURE_WORKSPACE_ID } from "../harness.js";
 import type { AxScenario, AxScenarioResult } from "../types.js";
 
 export const projectDiscoveryScenario: AxScenario = {
@@ -12,9 +11,7 @@ export const projectDiscoveryScenario: AxScenario = {
 
     try {
       // 1. List apps in workspace
-      const listApps = await agent.callTool("apps.list", {
-        workspace_id: FIXTURE_WORKSPACE_ID,
-      });
+      const listApps = await agent.callTool("apps.list", {});
 
       if (listApps.isError) {
         return metrics.finalizeScenario("project-discovery", false, {

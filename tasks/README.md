@@ -103,7 +103,7 @@ Parent: [`24-closed-beta-access-and-personal-workspace.md`](24-closed-beta-acces
 3. [x] [`57-two-origin-oauth-protected-resource-contract.md`](57-two-origin-oauth-protected-resource-contract.md) — completed
 4. [x] [`58-better-auth-dcr-compatibility.md`](58-better-auth-dcr-compatibility.md) — completed
 5. [x] [`59-safe-cimd-client-metadata-transport.md`](59-safe-cimd-client-metadata-transport.md) — completed
-6. [`60-beta-admission-maintainer-tooling.md`](60-beta-admission-maintainer-tooling.md)
+6. [x] [`60-beta-admission-maintainer-tooling.md`](60-beta-admission-maintainer-tooling.md) — completed
 
 Hosted Claude/Gemini/ChatGPT interoperability is not duplicated here; Task 35 owns deployed-client acceptance.
 
@@ -111,7 +111,7 @@ Hosted Claude/Gemini/ChatGPT interoperability is not duplicated here; Task 35 ow
 
 Parent: [`25-natural-project-discovery-and-lifecycle.md`](25-natural-project-discovery-and-lifecycle.md)
 
-1. [`61-project-list-search-and-activity.md`](61-project-list-search-and-activity.md)
+1. [x] [`61-project-list-search-and-activity.md`](61-project-list-search-and-activity.md) — completed
 2. [`62-convergent-project-create-recovery.md`](62-convergent-project-create-recovery.md)
 3. [`63-project-rename-and-archive-lifecycle.md`](63-project-rename-and-archive-lifecycle.md)
 

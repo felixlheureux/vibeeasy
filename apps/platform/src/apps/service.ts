@@ -1,17 +1,20 @@
-import { type Database, schema } from "@vibeeasy/db";
+import { type Database, resolveUserWorkspace, schema } from "@vibeeasy/db";
 import {
   type AppId,
   type AppInternalId,
   type AppResource,
+  type AppsCursorPayload,
+  type AppsListResult,
+  decodeAppsCursor,
+  encodeAppsCursor,
+  escapeLikePattern,
   formatAppId,
-  formatWorkspaceId,
   newUuidV7,
   parseAppId as protocolParseAppId,
   parseWorkspaceId as protocolParseWorkspaceId,
-  type WorkspaceId,
   type WorkspaceInternalId,
 } from "@vibeeasy/protocol";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
 import type { ManagedRepository } from "../github/client.js";
 import type { Principal } from "../principal.js";
@@ -19,7 +22,7 @@ import type { Principal } from "../principal.js";
 export type Actor = Principal;
 
 export interface RepositoryProvisioner {
-  ensureRepository(appId: string, appName: string): Promise<ManagedRepository>;
+  ensureRepository(appId: string, name: string): Promise<ManagedRepository>;
 }
 
 /** Authoritative internal authorized app context; never exposed directly as a public wire DTO. */
@@ -33,15 +36,34 @@ export interface AuthorizedApp {
 
 export type { AppResource };
 
+export interface ListAppsOptions {
+  cursor?: string;
+  limit?: number;
+  includeArchived?: boolean;
+}
+
+export interface SearchAppsOptions {
+  query: string;
+  cursor?: string;
+  limit?: number;
+  includeArchived?: boolean;
+}
+
 function publicApp(row: typeof schema.apps.$inferSelect): AppResource {
   return {
     id: formatAppId(row.id),
     object: "app",
-    workspace_id: formatWorkspaceId(row.workspaceId),
     name: row.name,
     slug: row.slug,
-    created_at: row.createdAt.toISOString(),
-    updated_at: row.updatedAt.toISOString(),
+    created_at: (row.createdAt ?? new Date()).toISOString(),
+    updated_at: (row.updatedAt ?? new Date()).toISOString(),
+    last_activity_at: (
+      row.lastActivityAt ??
+      row.updatedAt ??
+      row.createdAt ??
+      new Date()
+    ).toISOString(),
+    ...(row.archivedAt ? { archived_at: row.archivedAt.toISOString() } : {}),
   };
 }
 
@@ -268,15 +290,128 @@ export class AppsService {
     return publicApp(app);
   }
 
-  async list(actor: Actor, workspacePublicId: string): Promise<AppResource[]> {
-    const workspaceId = parseWorkspaceId(workspacePublicId);
-    await this.requireMember(workspaceId, actor);
+  private async queryApps(
+    actor: Actor,
+    options?: {
+      query?: string;
+      cursor?: string;
+      limit?: number;
+      includeArchived?: boolean;
+    },
+  ): Promise<AppsListResult> {
+    const workspace = await resolveUserWorkspace(this.db, actor.userId);
+    if (!workspace) throw new VibeEasyError("workspace.not_found");
+    const workspaceId = workspace.id;
+
+    const rawLimit = options?.limit ?? 20;
+    if (
+      typeof rawLimit !== "number" ||
+      rawLimit < 1 ||
+      rawLimit > 100 ||
+      !Number.isInteger(rawLimit)
+    ) {
+      throw new VibeEasyError("request.validation_failed");
+    }
+    const limit = rawLimit;
+
+    let normalizedQuery: string | undefined;
+    if (options?.query !== undefined) {
+      const trimmed = options.query.trim();
+      if (!trimmed || trimmed.length > 100) {
+        throw new VibeEasyError("request.validation_failed");
+      }
+      normalizedQuery = trimmed;
+    }
+
+    let cursorPayload: AppsCursorPayload | null = null;
+    if (options?.cursor !== undefined) {
+      cursorPayload = decodeAppsCursor(options.cursor);
+      if (!cursorPayload) {
+        throw new VibeEasyError("request.validation_failed");
+      }
+      if (cursorPayload.w !== workspaceId) {
+        throw new VibeEasyError("request.validation_failed");
+      }
+      if ((cursorPayload.q ?? undefined) !== normalizedQuery) {
+        throw new VibeEasyError("request.validation_failed");
+      }
+    }
+
+    const conditions: SQL[] = [eq(schema.apps.workspaceId, workspaceId)];
+
+    if (!options?.includeArchived) {
+      conditions.push(isNull(schema.apps.archivedAt));
+    }
+
+    if (normalizedQuery) {
+      const escaped = escapeLikePattern(normalizedQuery);
+      const pattern = `%${escaped}%`;
+      conditions.push(
+        sql`(${schema.apps.name} ILIKE ${pattern} ESCAPE '\\' OR ${schema.apps.slug} ILIKE ${pattern} ESCAPE '\\')`,
+      );
+    }
+
+    if (cursorPayload) {
+      const cursorDate = new Date(cursorPayload.t);
+      const cursorId = cursorPayload.id;
+      const seekCondition = or(
+        lt(schema.apps.lastActivityAt, cursorDate),
+        and(
+          eq(schema.apps.lastActivityAt, cursorDate),
+          lt(schema.apps.id, cursorId),
+        ),
+      );
+      if (seekCondition) {
+        conditions.push(seekCondition);
+      }
+    }
+
     const rows = await this.db
       .select()
       .from(schema.apps)
-      .where(eq(schema.apps.workspaceId, workspaceId))
-      .orderBy(schema.apps.createdAt)
-      .limit(100);
-    return rows.map(publicApp);
+      .where(and(...conditions))
+      .orderBy(desc(schema.apps.lastActivityAt), desc(schema.apps.id))
+      .limit(limit + 1);
+
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+
+    let nextCursor: string | null = null;
+    if (hasMore && pageRows.length > 0) {
+      const last = pageRows[pageRows.length - 1];
+      if (last) {
+        nextCursor = encodeAppsCursor({
+          v: 1,
+          w: workspaceId,
+          t: last.lastActivityAt.getTime(),
+          id: last.id,
+          ...(normalizedQuery ? { q: normalizedQuery } : {}),
+        });
+      }
+    }
+
+    return {
+      apps: pageRows.map(publicApp),
+      has_more: hasMore,
+      next_cursor: nextCursor,
+    };
+  }
+
+  async list(actor: Actor, options?: ListAppsOptions): Promise<AppsListResult> {
+    return this.queryApps(actor, options);
+  }
+
+  async search(
+    actor: Actor,
+    options: SearchAppsOptions,
+  ): Promise<AppsListResult> {
+    return this.queryApps(actor, options);
+  }
+
+  async touchActivity(appId: string, timestamp?: Date): Promise<void> {
+    await this.db
+      .update(schema.apps)
+      .set({ lastActivityAt: timestamp ?? new Date() })
+      .where(eq(schema.apps.id, appId));
   }
 }

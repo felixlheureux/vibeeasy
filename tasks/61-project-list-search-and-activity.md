@@ -240,13 +240,13 @@ Update agent-interface/architecture docs only if durable public discovery/activi
 
 # Acceptance criteria
 
-- [ ] list/search require no workspace ID and expose no workspace/provider identity;
-- [ ] results are authorized, application-bounded, and use deterministic keyset pagination;
-- [ ] cursor/filter validation prevents accidental cross-query/cross-workspace semantics;
-- [ ] literal lexical search works without speculative search infrastructure;
-- [ ] activity/archive semantics are explicit and SQL-enforced;
-- [ ] REST/MCP share one AppsService/canonical protocol path;
-- [ ] focused tests and `corepack pnpm check` are green.
+- [x] list/search require no workspace ID and expose no workspace/provider identity;
+- [x] results are authorized, application-bounded, and use deterministic keyset pagination;
+- [x] cursor/filter validation prevents accidental cross-query/cross-workspace semantics;
+- [x] literal lexical search works without speculative search infrastructure;
+- [x] activity/archive semantics are explicit and SQL-enforced;
+- [x] REST/MCP share one AppsService/canonical protocol path;
+- [x] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
 

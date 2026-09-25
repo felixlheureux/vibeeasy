@@ -33,7 +33,8 @@ export interface AgentToolManifestEntry {
 export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "apps.list",
-    description: "List apps in a workspace the actor belongs to.",
+    description:
+      "List recent projects in the personal workspace ordered by activity.",
     scope: "apps:read",
     consequence: "READ",
     retry: "safe",
@@ -44,8 +45,25 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       idempotentHint: true,
       openWorldHint: false,
     },
-    inputSchemaKeys: ["workspace_id"],
-    outputSchemaKeys: ["apps"],
+    inputSchemaKeys: ["cursor", "limit"],
+    outputSchemaKeys: ["apps", "next_cursor", "has_more"],
+  },
+  {
+    name: "apps.search",
+    description:
+      "Search projects in the personal workspace by literal name or slug query.",
+    scope: "apps:read",
+    consequence: "READ",
+    retry: "safe",
+    bounded: true,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["query", "cursor", "limit"],
+    outputSchemaKeys: ["apps", "next_cursor", "has_more"],
   },
   {
     name: "apps.inspect",

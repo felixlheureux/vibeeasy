@@ -43,6 +43,13 @@
       "when": 1790300219143,
       "tag": "0005_colorful_madrox",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1790302405260,
+      "tag": "0006_burly_surge",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@ import {
   CreateAppInputSchema,
   InspectAppInputSchema,
   ListAppsInputSchema,
+  SearchAppsInputSchema,
 } from "@vibeeasy/protocol";
 import { registerVibeEasyTool } from "../mcp/registry.js";
 import type { McpToolRunner } from "../mcp/runner.js";
@@ -22,7 +23,8 @@ export function registerAppsMcpTools(
     run,
     {
       name: "apps.list",
-      description: "List apps in a workspace the actor belongs to.",
+      description:
+        "List recent projects in the personal workspace ordered by last activity.",
       scope: "apps:read",
       inputSchema: ListAppsInputSchema,
       outputSchema: AppsListResultSchema,
@@ -30,15 +32,62 @@ export function registerAppsMcpTools(
       retry: "safe",
       bounded: true,
     },
-    async ({ workspace_id }) => {
-      const list = await apps.list(actor, workspace_id);
-      return { apps: list };
+    async (input) => {
+      const result = await apps.list(actor, {
+        cursor: input.cursor,
+        limit: input.limit,
+        includeArchived: input.include_archived,
+      });
+      return {
+        apps: result.apps,
+        next_cursor: result.next_cursor,
+        has_more: result.has_more,
+      };
     },
     {
-      summary: ({ apps: appList }) =>
-        appList.length === 0
+      summary: (result) => {
+        const appList = result?.apps ?? [];
+        return appList.length === 0
           ? "No apps found."
-          : `Found ${appList.length} app(s): ${appList.map((a) => `${a.name} (${a.id})`).join(", ")}`,
+          : `Found ${appList.length} app(s)${result?.has_more ? " (more available)" : ""}: ${appList.map((a) => `${a.name} (${a.id})`).join(", ")}`;
+      },
+    },
+  );
+
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      name: "apps.search",
+      description:
+        "Search projects in the personal workspace by literal name or slug query.",
+      scope: "apps:read",
+      inputSchema: SearchAppsInputSchema,
+      outputSchema: AppsListResultSchema,
+      consequence: "READ",
+      retry: "safe",
+      bounded: true,
+    },
+    async (input) => {
+      const result = await apps.search(actor, {
+        query: input.query,
+        cursor: input.cursor,
+        limit: input.limit,
+        includeArchived: input.include_archived,
+      });
+      return {
+        apps: result.apps,
+        next_cursor: result.next_cursor,
+        has_more: result.has_more,
+      };
+    },
+    {
+      summary: (result) => {
+        const appList = result?.apps ?? [];
+        return appList.length === 0
+          ? "No apps found matching search query."
+          : `Found ${appList.length} app(s)${result?.has_more ? " (more available)" : ""}: ${appList.map((a) => `${a.name} (${a.id})`).join(", ")}`;
+      },
     },
   );
 

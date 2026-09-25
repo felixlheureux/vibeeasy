@@ -3,6 +3,7 @@ import {
   CreateAppInputSchema,
   InspectAppInputSchema,
   ListAppsInputSchema,
+  SearchAppsInputSchema,
   WorkspaceCheckpointInputSchema,
   WorkspaceEditInputSchema,
   WorkspaceEnsureInputSchema,
@@ -20,6 +21,7 @@ import type { AxToolCallRecord } from "./types.js";
 
 const TOOL_INPUT_SCHEMAS: Record<string, z.ZodType> = {
   "apps.list": ListAppsInputSchema,
+  "apps.search": SearchAppsInputSchema,
   "apps.inspect": InspectAppInputSchema,
   "apps.create": CreateAppInputSchema,
   "workspace.status": WorkspaceStatusInputSchema,

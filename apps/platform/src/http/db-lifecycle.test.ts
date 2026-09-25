@@ -231,9 +231,18 @@ describe("Database client request lifecycle and ownership invariants (platform)"
       $client: { end: endSpy },
       select: vi.fn().mockReturnThis(),
       from: vi.fn().mockReturnThis(),
+      innerJoin: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
       orderBy: vi.fn().mockReturnThis(),
-      limit: vi.fn().mockResolvedValue([]),
+      limit: vi.fn().mockResolvedValue([
+        {
+          id: "0191eb5d-0000-7000-8000-000000000001",
+          name: "Workspace",
+          slug: "w",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ]),
     };
 
     const mockGithub = {
@@ -246,14 +255,13 @@ describe("Database client request lifecycle and ownership invariants (platform)"
     };
 
     const service = new AppsService(mockDb as never, mockGithub);
-    const validWorkspaceId = newId("workspace");
 
     (
       service as unknown as { requireMember: () => Promise<void> }
     ).requireMember = vi.fn(async () => {});
 
     // Call service methods with the shared db handle
-    await service.list({ userId: "user-1" }, validWorkspaceId);
+    await service.list({ userId: "user-1" });
 
     // The service must NOT close the db handle
     expect(endSpy).not.toHaveBeenCalled();

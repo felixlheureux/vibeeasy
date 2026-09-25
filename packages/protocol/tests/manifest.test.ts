@@ -3,40 +3,32 @@ import {
   AppResourceSchema,
   CreateAppInputSchema,
   calculateManifestContextCost,
-  DEFAULT_READ_LINES,
+  decodeAppsCursor,
+  encodeAppsCursor,
+  escapeLikePattern,
   getPublicContractManifest,
   InspectAppInputSchema,
   ListAppsInputSchema,
   MAX_READ_LINES,
-  PUBLIC_CONTRACT_MANIFEST,
-  WorkspaceCheckpointInputSchema,
-  WorkspaceCheckpointResultSchema,
+  SearchAppsInputSchema,
   type WorkspaceEditInput,
   WorkspaceEditInputSchema,
   WorkspaceEditResultSchema,
-  WorkspaceEnsureResultSchema,
-  WorkspaceExecInputSchema,
-  WorkspaceExecResultSchema,
-  WorkspaceListResultSchema,
-  WorkspaceLogsResultSchema,
-  WorkspaceProcessesResultSchema,
   WorkspaceReadInputSchema,
-  WorkspaceStateSchema,
   WorkspaceTextSliceSchema,
-  WorkspaceWriteInputSchema,
-  WorkspaceWriteResultSchema,
 } from "../src/index.js";
 
 describe("Public contract manifest and schemas", () => {
-  it("defines the complete set of 13 baseline tools with consequence and annotation metadata", () => {
+  it("defines the complete set of 14 baseline tools with consequence and annotation metadata", () => {
     const manifest = getPublicContractManifest();
-    expect(manifest.length).toBe(13);
+    expect(manifest.length).toBe(14);
 
     const toolNames = manifest.map((t) => t.name).sort();
     expect(toolNames).toEqual([
       "apps.create",
       "apps.inspect",
       "apps.list",
+      "apps.search",
       "workspace.checkpoint",
       "workspace.edit",
       "workspace.ensure",
@@ -74,7 +66,7 @@ describe("Public contract manifest and schemas", () => {
 
   it("calculates deterministic context cost baseline", () => {
     const cost = calculateManifestContextCost();
-    expect(cost.toolCount).toBe(13);
+    expect(cost.toolCount).toBe(14);
     expect(cost.totalCharacters).toBeGreaterThan(500);
     expect(cost.totalCharacters).toBeLessThan(4000);
     expect(cost.totalEstimatedTokens).toBeGreaterThan(100);
@@ -108,13 +100,22 @@ describe("Public contract manifest and schemas", () => {
       }).success,
     ).toBe(false);
 
-    // List apps query
+    // Natural List apps query (no workspace_id)
+    expect(ListAppsInputSchema.safeParse({}).success).toBe(true);
     expect(
-      ListAppsInputSchema.safeParse({ workspace_id: "wsp_012345" }).success,
+      ListAppsInputSchema.safeParse({ limit: 10, cursor: "abc" }).success,
     ).toBe(true);
-    expect(
-      ListAppsInputSchema.safeParse({ workspace_id: "invalid" }).success,
-    ).toBe(false);
+    expect(ListAppsInputSchema.safeParse({ limit: 0 }).success).toBe(false);
+    expect(ListAppsInputSchema.safeParse({ limit: 101 }).success).toBe(false);
+
+    // Natural Search apps query
+    expect(SearchAppsInputSchema.safeParse({ query: "CRM" }).success).toBe(
+      true,
+    );
+    expect(SearchAppsInputSchema.safeParse({ query: "   " }).success).toBe(
+      false,
+    );
+    expect(SearchAppsInputSchema.safeParse({}).success).toBe(false);
 
     // Inspect app
     expect(
@@ -124,18 +125,55 @@ describe("Public contract manifest and schemas", () => {
       false,
     );
 
-    // App resource
+    // App resource - verifies no workspace_id required/exposed and last_activity_at required
     expect(
       AppResourceSchema.safeParse({
         id: "app_012345",
         object: "app",
-        workspace_id: "wsp_012345",
         name: "My App",
         slug: "my-app",
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
+        last_activity_at: new Date().toISOString(),
       }).success,
     ).toBe(true);
+  });
+
+  it("encodes and decodes keyset pagination cursors safely", () => {
+    const payload = {
+      v: 1 as const,
+      w: "0191eb5d-0000-7000-8000-000000000001",
+      t: Date.now(),
+      id: "0191eb5d-0000-7000-8000-000000000002",
+      q: "crm",
+    };
+    const cursor = encodeAppsCursor(payload);
+    expect(typeof cursor).toBe("string");
+    expect(cursor.length).toBeLessThan(512);
+
+    const decoded = decodeAppsCursor(cursor);
+    expect(decoded).toEqual(payload);
+
+    // Rejects invalid cursors
+    expect(decodeAppsCursor("")).toBeNull();
+    expect(decodeAppsCursor("invalid-base64-###")).toBeNull();
+    expect(decodeAppsCursor("a".repeat(600))).toBeNull();
+    // Tampered payload
+    expect(
+      decodeAppsCursor(
+        btoa(
+          JSON.stringify({ v: 2, w: payload.w, t: payload.t, id: payload.id }),
+        ),
+      ),
+    ).toBeNull();
+  });
+
+  it("escapes SQL LIKE pattern wildcards literally", () => {
+    expect(escapeLikePattern("normal")).toBe("normal");
+    expect(escapeLikePattern("100%")).toBe("100\\%");
+    expect(escapeLikePattern("test_app")).toBe("test\\_app");
+    expect(escapeLikePattern("slash\\test")).toBe("slash\\\\test");
+    expect(escapeLikePattern("%_\\")).toBe("\\%\\_\\\\");
   });
 
   it("validates workspace read bounded defaults and continuation range", () => {

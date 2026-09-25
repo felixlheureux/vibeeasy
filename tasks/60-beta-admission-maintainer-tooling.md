@@ -68,7 +68,7 @@ Do not write a shell script that opens PostgreSQL and mutates admission tables d
 ```text
 - exact command name/subcommands;
 - exact inspect output fields;
-- whether email-based and token-based admission are both needed by current schema;
+- whether email-based and token-based admission are both needed by current schema; only token based
 - whether JSON output is useful in addition to concise human output.
 ```
 

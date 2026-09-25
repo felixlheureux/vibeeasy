@@ -24,14 +24,18 @@ export const IdempotencyKeySchema = z
 export const AppResourceSchema = z.object({
   id: z.string(),
   object: z.literal("app"),
-  workspace_id: z.string(),
   name: z.string(),
   slug: z.string(),
   created_at: z.string(),
   updated_at: z.string(),
+  last_activity_at: z.string(),
+  archived_at: z.string().nullable().optional(),
 });
 
 export type AppResource = z.infer<typeof AppResourceSchema>;
+
+export const AppSummarySchema = AppResourceSchema;
+export type AppSummary = AppResource;
 
 export const CreateAppInputSchema = z.object({
   workspace_id: WorkspaceIdSchema,
@@ -42,10 +46,25 @@ export const CreateAppInputSchema = z.object({
 export type CreateAppInput = z.infer<typeof CreateAppInputSchema>;
 
 export const ListAppsInputSchema = z.object({
-  workspace_id: WorkspaceIdSchema,
+  cursor: z.string().max(512).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+  include_archived: z.boolean().optional(),
 });
 
 export type ListAppsInput = z.infer<typeof ListAppsInputSchema>;
+
+export const SearchAppsInputSchema = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(1, "Search query is required")
+    .max(100, "Search query must be at most 100 characters"),
+  cursor: z.string().max(512).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+  include_archived: z.boolean().optional(),
+});
+
+export type SearchAppsInput = z.infer<typeof SearchAppsInputSchema>;
 
 export const InspectAppInputSchema = z.object({
   app_id: AppIdSchema,
@@ -54,16 +73,57 @@ export const InspectAppInputSchema = z.object({
 export type InspectAppInput = z.infer<typeof InspectAppInputSchema>;
 
 export const AppsListResultSchema = z.object({
-  apps: z.array(AppResourceSchema),
+  apps: z.array(AppSummarySchema),
+  next_cursor: z.string().nullable().optional(),
+  has_more: z.boolean(),
 });
 
 export type AppsListResult = z.infer<typeof AppsListResultSchema>;
 
 export const AppsListRestResponseSchema = z.object({
   object: z.literal("list"),
-  data: z.array(AppResourceSchema),
+  data: z.array(AppSummarySchema),
+  next_cursor: z.string().nullable().optional(),
   has_more: z.boolean(),
   url: z.string(),
 });
 
 export type AppsListRestResponse = z.infer<typeof AppsListRestResponseSchema>;
+
+export const AppsCursorPayloadSchema = z.object({
+  v: z.literal(1),
+  w: z.string().uuid(),
+  t: z.number().int(),
+  id: z.string().uuid(),
+  q: z.string().max(100).optional(),
+});
+
+export type AppsCursorPayload = z.infer<typeof AppsCursorPayloadSchema>;
+
+export function encodeAppsCursor(payload: AppsCursorPayload): string {
+  const json = JSON.stringify(payload);
+  return btoa(json).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export function decodeAppsCursor(raw: string): AppsCursorPayload | null {
+  if (typeof raw !== "string" || !raw || raw.length > 512) {
+    return null;
+  }
+  try {
+    let base64 = raw.replace(/-/g, "+").replace(/_/g, "/");
+    while (base64.length % 4 !== 0) {
+      base64 += "=";
+    }
+    const json = atob(base64);
+    const parsed = JSON.parse(json);
+    const result = AppsCursorPayloadSchema.safeParse(parsed);
+    if (!result.success) return null;
+    return result.data;
+  } catch {
+    return null;
+  }
+}
+
+export function escapeLikePattern(term: string): string {
+  return term.replace(/[\\%_]/g, "\\$&");
+}

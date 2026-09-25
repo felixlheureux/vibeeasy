@@ -11,6 +11,7 @@ const INSPECTION_TOOLS = new Set([
   "workspace.processes",
   "workspace.list",
   "apps.list",
+  "apps.search",
   "apps.inspect",
 ]);
 

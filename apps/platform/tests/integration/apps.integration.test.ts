@@ -71,9 +71,9 @@ describe("apps service with PostgreSQL", () => {
     expect(replay).toEqual(first);
     expect(first.id).toMatch(/^app_[0-9a-z]{26}$/);
     expect(await service.get({ userId: actorId }, first.id)).toEqual(first);
-    expect(
-      await service.list({ userId: actorId }, command.workspace_id),
-    ).toContainEqual(first);
+    expect((await service.list({ userId: actorId })).apps).toContainEqual(
+      first,
+    );
     const [repository] = await db
       .select()
       .from(schema.repositories)

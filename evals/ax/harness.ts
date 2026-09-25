@@ -55,23 +55,42 @@ export class AxHarness {
       get: async (_principal: Principal, appPublicId: string) => ({
         id: appPublicId,
         object: "app" as const,
-        workspace_id: FIXTURE_WORKSPACE_ID,
         name: "Fixture App",
         slug: "fixture-app",
         created_at: "2026-01-01T00:00:00.000Z",
         updated_at: "2026-01-01T00:00:00.000Z",
+        last_activity_at: "2026-01-01T00:00:00.000Z",
       }),
-      list: async (_principal: Principal, _workspaceId?: string) => [
-        {
-          id: FIXTURE_APP_ID,
-          object: "app" as const,
-          workspace_id: FIXTURE_WORKSPACE_ID,
-          name: "Fixture App",
-          slug: "fixture-app",
-          created_at: "2026-01-01T00:00:00.000Z",
-          updated_at: "2026-01-01T00:00:00.000Z",
-        },
-      ],
+      list: async () => ({
+        apps: [
+          {
+            id: FIXTURE_APP_ID,
+            object: "app" as const,
+            name: "Fixture App",
+            slug: "fixture-app",
+            created_at: "2026-01-01T00:00:00.000Z",
+            updated_at: "2026-01-01T00:00:00.000Z",
+            last_activity_at: "2026-01-01T00:00:00.000Z",
+          },
+        ],
+        has_more: false,
+        next_cursor: null,
+      }),
+      search: async () => ({
+        apps: [
+          {
+            id: FIXTURE_APP_ID,
+            object: "app" as const,
+            name: "Fixture App",
+            slug: "fixture-app",
+            created_at: "2026-01-01T00:00:00.000Z",
+            updated_at: "2026-01-01T00:00:00.000Z",
+            last_activity_at: "2026-01-01T00:00:00.000Z",
+          },
+        ],
+        has_more: false,
+        next_cursor: null,
+      }),
       create: async (
         _principal: Principal,
         input: { name: string; workspace_id?: string },

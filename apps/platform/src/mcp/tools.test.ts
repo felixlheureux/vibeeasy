@@ -58,14 +58,23 @@ describe("MCP domain adapters", () => {
     const sampleApp = {
       id: "app_1",
       object: "app" as const,
-      workspace_id: "wsp_1",
       name: "App 1",
       slug: "app-1",
       created_at: "2026-01-01T00:00:00.000Z",
       updated_at: "2026-01-01T00:00:00.000Z",
+      last_activity_at: "2026-01-01T00:00:00.000Z",
     };
     const apps = {
-      list: vi.fn().mockResolvedValue([sampleApp]),
+      list: vi.fn().mockResolvedValue({
+        apps: [sampleApp],
+        has_more: false,
+        next_cursor: null,
+      }),
+      search: vi.fn().mockResolvedValue({
+        apps: [sampleApp],
+        has_more: false,
+        next_cursor: null,
+      }),
       get: vi.fn(),
       create: vi.fn(),
     };
@@ -155,6 +164,7 @@ describe("MCP domain adapters", () => {
       "apps.create",
       "apps.inspect",
       "apps.list",
+      "apps.search",
       "workspace.checkpoint",
       "workspace.edit",
       "workspace.ensure",
@@ -192,13 +202,43 @@ describe("MCP domain adapters", () => {
     // Call apps.list and verify structuredContent and compact text (NO full JSON stringification)
     const called = await request("tools/call", {
       name: "apps.list",
-      arguments: { workspace_id: "wsp_1" },
+      arguments: {},
     });
-    expect(called.structuredContent).toEqual({ apps: [sampleApp] });
+    expect(called.structuredContent).toEqual({
+      apps: [sampleApp],
+      has_more: false,
+      next_cursor: null,
+    });
     expect(called.content).toEqual([
       { type: "text", text: "Found 1 app(s): App 1 (app_1)" },
     ]);
-    expect(apps.list).toHaveBeenCalledWith({ userId: "user-1" }, "wsp_1");
+    expect(apps.list).toHaveBeenCalledWith(
+      { userId: "user-1" },
+      { cursor: undefined, limit: undefined, includeArchived: undefined },
+    );
+
+    // Call apps.search and verify structuredContent and compact text
+    const searchCalled = await request("tools/call", {
+      name: "apps.search",
+      arguments: { query: "App 1" },
+    });
+    expect(searchCalled.structuredContent).toEqual({
+      apps: [sampleApp],
+      has_more: false,
+      next_cursor: null,
+    });
+    expect(searchCalled.content).toEqual([
+      { type: "text", text: "Found 1 app(s): App 1 (app_1)" },
+    ]);
+    expect(apps.search).toHaveBeenCalledWith(
+      { userId: "user-1" },
+      {
+        query: "App 1",
+        cursor: undefined,
+        limit: undefined,
+        includeArchived: undefined,
+      },
+    );
 
     // Call workspace.read and verify bounded slice result
     const readResult = await request("tools/call", {
@@ -232,7 +272,12 @@ describe("MCP domain adapters", () => {
     const actor = { userId: "user-1" };
 
     const apps = {
-      list: vi.fn().mockResolvedValue([]),
+      list: vi
+        .fn()
+        .mockResolvedValue({ apps: [], has_more: false, next_cursor: null }),
+      search: vi
+        .fn()
+        .mockResolvedValue({ apps: [], has_more: false, next_cursor: null }),
       get: vi.fn().mockResolvedValue({ id: "app_1" }),
       create: vi.fn().mockResolvedValue({ id: "app_1" }),
     };
@@ -298,6 +343,7 @@ describe("MCP domain adapters", () => {
         "apps.create",
         "apps.inspect",
         "apps.list",
+        "apps.search",
         "workspace.checkpoint",
         "workspace.edit",
         "workspace.ensure",
@@ -319,7 +365,8 @@ describe("MCP domain adapters", () => {
       ).toBeDefined();
     }
 
-    await tools.get("apps.list")?.handler({ workspace_id: "wsp_1" } as never);
+    await tools.get("apps.list")?.handler({} as never);
+    await tools.get("apps.search")?.handler({ query: "Demo" } as never);
     await tools.get("apps.inspect")?.handler({ app_id: "app_1" } as never);
     await tools.get("apps.create")?.handler({
       workspace_id: "wsp_1",
@@ -357,6 +404,7 @@ describe("MCP domain adapters", () => {
       ?.handler({ app_id: "app_1", message: "save" } as never);
 
     expect(scopes).toEqual([
+      "apps:read",
       "apps:read",
       "apps:read",
       "apps:write",
