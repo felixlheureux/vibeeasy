@@ -4,7 +4,7 @@ export const DEFAULT_OPERATION_TIMEOUT_MS = 120_000;
 export const DEFAULT_HEADROOM_MS = 1_000;
 export const PNPM_INSTALL_CAP_MS = 90_000;
 export const GIT_HYDRATE_CAP_MS = 60_000;
-export const DEV_SERVER_READY_CAP_MS = 30_000;
+export const DEV_SERVER_READY_CAP_MS = 60_000;
 export const EXEC_DEFAULT_CAP_MS = 60_000;
 
 export interface IOperationDeadline {

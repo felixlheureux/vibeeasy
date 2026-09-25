@@ -97,10 +97,10 @@ describe("real-cloud golden development loop", () => {
         workspace: { status: "ready" },
       });
       expect(stringField(ensured1, "preview_url")).toMatch(
-        /^https:\/\/[^/]+\/s\/v1\./,
+        /^https:\/\/[^/]+\/s\/v[12]\./,
       );
       expect(stringField(ensured2, "preview_url")).toMatch(
-        /^https:\/\/[^/]+\/s\/v1\./,
+        /^https:\/\/[^/]+\/s\/v[12]\./,
       );
       const previewUrl = stringField(ensured1, "preview_url");
 

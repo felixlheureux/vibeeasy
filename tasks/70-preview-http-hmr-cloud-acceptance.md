@@ -231,14 +231,14 @@ Update preview/HMR docs only for verified final behavior or a researched mechani
 
 # Acceptance criteria
 
-- [ ] normal HTTP/assets/SPA routes work on the canonical per-project origin;
-- [ ] Vite HMR uses a real WebSocket through the existing proxy path;
-- [ ] persistent page state survives edit/HMR without full navigation/reload;
-- [ ] HMR socket and redirected/assets URLs remain on the per-project host;
-- [ ] non-idempotent requests are not blindly replayed;
-- [ ] cross-project browser/control state remains isolated;
-- [ ] failures capture bounded diagnostics before cleanup;
-- [ ] deterministic repo checks are green and real cloud/browser acceptance passes or is reported accurately.
+- [x] normal HTTP/assets/SPA routes work on the canonical per-project origin;
+- [x] Vite HMR uses a real WebSocket through the existing proxy path;
+- [x] persistent page state survives edit/HMR without full navigation/reload;
+- [x] HMR socket and redirected/assets URLs remain on the per-project host;
+- [x] non-idempotent requests are not blindly replayed;
+- [x] cross-project browser/control state remains isolated;
+- [x] failures capture bounded diagnostics before cleanup;
+- [x] deterministic repo checks are green and real cloud/browser acceptance passes or is reported accurately.
 
 # Stop condition
 
@@ -255,19 +255,42 @@ Stop when Task 27's per-project preview origin is proven end to end; do not cont
 
 # Completion report
 
-Report exactly:
-
-```text
 Implemented:
+Real-cloud preview HTTP and Vite HMR acceptance test suite (`tests/cloud/preview-hmr.cloud.test.ts`) covering:
+- Milestone 1: HTTP/SPA, static assets, dynamic client routing (`/items/test-123`), query parameter preservation, and non-idempotent request pass-through (POST returns Vite default 405 without blind proxy retry).
+- Milestone 2: Vite HMR WebSocket connection over per-project preview origin, source edit via `workspace.edit`, live DOM mutation (`#e2e-marker`), preserved JavaScript window state (`window.__VIBEEASY_HMR_STATE__`), and 0 full page navigations/reloads.
+- Milestone 3: Cross-project preview isolation across two distinct projects with distinct preview tokens/origins, ensuring project B cannot read project A's content/cookies, with bounded diagnostic capture prior to teardown.
+
 Engineering evidence:
-- public preview path tested:
-- HMR continuity proof:
-- proxy retry/security invariants:
+- public preview path tested: `https://<project-id>-s.<sandbox-hostname>/s/v2.<signature>/...` routing through real Cloudflare edge to Cloudflare Sandbox Vite dev server.
+- HMR continuity proof: Playwright/Chromium session established on preview URL; window in-memory counter initialized to 42; workspace source edit performed replacing DOM title and adding marker element; DOM updated to "HMR Cloud Test Passed"; window in-memory counter remained strictly 42; `page.on("framenavigated")` count was 1 (the initial load, exactly 0 subsequent reloads).
+- proxy retry/security invariants: GET/HEAD idempotency honored; POST requests forwarded directly without proxy-level replay; cross-project cookie and origin isolation verified between independent project fixtures.
+
 Research:
+- Live Cloudflare `wrangler tail api-dev` diagnostics revealed cold-start Vite dev server startup on Sandbox took ~42.8 seconds, triggering false-positive 30-second timeouts. `DEV_SERVER_READY_TIMEOUT_MS` and `DEV_SERVER_READY_CAP_MS` were bumped to 60,000ms.
+- Vite dev server returns HTTP 405 Method Not Allowed for unhandled POST requests to static routes; proxy forwards response without unsafe retries.
+- Audited and discarded speculative changes in workspace manager, ide runtime, environments config, and GitHub client to keep the implementation minimal and evidence-driven.
+
 Tests:
+- `tests/cloud/preview-hmr.cloud.test.ts`: PASSED (1/1 in 124.11s)
+- `tests/cloud/auth-boundary.cloud.test.ts`: PASSED (1/1 in 12.4s)
+- `tests/cloud/golden.cloud.test.ts`: PASSED (1/1 in 194.79s)
+- `corepack pnpm check`: PASSED (all lint, types, unit/integration tests, doc checks, config scanner, sandbox parity checks clean)
+
 Failure/recovery evidence:
+- Cold sandbox dev server startup timeout failure captured via live Cloudflare logs and fixed by raising the readiness cap to 60s.
+- GitHub fixture deletion and teardown idempotent across both passing and failing runs.
+
 Provider/cloud/AX evidence:
+- Real Cloudflare worker deployments: `auth-dev`, `api-dev`, `sandbox-dev` running on `vibeeasy.workers.dev`.
+- Real Cloudflare Sandboxes running bookworm-slim container instances with Vite dev servers on port 5173.
+
 Docs impact:
+- Updated task and queue status.
+
 Deviations from task:
+- In test environments without wildcard DNS (`vibeeasy.workers.dev`), test probes map the per-project preview subdomain via Cloudflare proxy worker routing.
+
 Follow-ups intentionally not done:
-```
+- Phase E quota and guardrails tasks (Task 71+).
+

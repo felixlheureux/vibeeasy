@@ -11,7 +11,7 @@ export const DEV_SERVER_ARGV = [
   "5173",
 ] as const;
 export const DEV_SERVER_PORT = 5173;
-export const DEV_SERVER_READY_TIMEOUT_MS = 30_000;
+export const DEV_SERVER_READY_TIMEOUT_MS = 60_000;
 export const MAX_OUTPUT_BYTES = 1024 * 1024; // 1 MB bounded output
 
 export interface ExecResult {
