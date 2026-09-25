@@ -1,4 +1,5 @@
 import { createDb, type Database } from "@vibeeasy/db";
+import type { ParsedPreviewHost } from "@vibeeasy/protocol";
 import type { Context } from "hono";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
@@ -15,7 +16,7 @@ export type Actor = Principal;
 
 export type AppBindings = {
   Bindings: Env;
-  Variables: { telemetry: Telemetry };
+  Variables: { telemetry: Telemetry; projectPreview?: ParsedPreviewHost };
 };
 
 export type AppContext = Context<AppBindings>;

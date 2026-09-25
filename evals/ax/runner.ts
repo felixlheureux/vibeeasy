@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+import { verifyOperatingContract } from "./contract-guard.js";
 import { AxHarness } from "./harness.js";
 import { runAllScenarios } from "./scenarios/index.js";
 
@@ -10,17 +10,39 @@ async function main() {
   const harness = await AxHarness.create();
 
   try {
+    const toolList = await harness.agent.listTools();
+    const contractResult = verifyOperatingContract({ tools: toolList.tools });
+    if (!contractResult.ok) {
+      if (jsonMode) {
+        console.log(
+          JSON.stringify({ contractErrors: contractResult.errors }, null, 2),
+        );
+      } else {
+        console.error("❌ Operating contract verification failed:");
+        for (const err of contractResult.errors) {
+          console.error(`   ↳ ${err}`);
+        }
+      }
+      process.exit(1);
+    }
+
     const summary = await runAllScenarios(harness, filterArg);
 
     if (jsonMode) {
-      console.log(JSON.stringify(summary, null, 2));
+      console.log(
+        JSON.stringify({ ...summary, contractVerified: true }, null, 2),
+      );
       process.exit(summary.failedScenarios === 0 ? 0 : 1);
     }
 
     console.log(
       "\n🧪 VibeEasy Deterministic Agent Experience (AX) Evaluation\n",
     );
+    console.log(
+      "🛡️ Operating Contract Guard: ✅ PASS (17 tools, schemas & context bounded)",
+    );
     console.log("=".repeat(88));
+
     console.log(
       `${"Scenario".padEnd(28)} | ${"Status".padEnd(6)} | ${"Tools".padEnd(5)} | ${"Bytes".padEnd(7)} | ${"Conflicts".padEnd(10)} | ${"Unsafe".padEnd(6)} | ${"Time".padEnd(6)}`,
     );

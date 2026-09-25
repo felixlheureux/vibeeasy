@@ -128,13 +128,13 @@ Parent: [`26-model-independent-mcp-operating-contract.md`](26-model-independent-
 
 1. [x] [`64-mcp-server-operating-instructions.md`](64-mcp-server-operating-instructions.md) — completed
 2. [x] [`65-agent-tool-description-and-result-cleanup.md`](65-agent-tool-description-and-result-cleanup.md) — completed
-3. [`66-mcp-operating-contract-regression.md`](66-mcp-operating-contract-regression.md)
+3. [x] [`66-mcp-operating-contract-regression.md`](66-mcp-operating-contract-regression.md) — completed
 
 ## Phase D — Per-project preview origins
 
 Parent: [`27-per-project-preview-origins.md`](27-per-project-preview-origins.md)
 
-1. [`67-preview-host-mapping-and-fail-closed-routing.md`](67-preview-host-mapping-and-fail-closed-routing.md)
+1. [x] [`67-preview-host-mapping-and-fail-closed-routing.md`](67-preview-host-mapping-and-fail-closed-routing.md) — completed
 2. [`68-preview-bootstrap-cookie-isolation.md`](68-preview-bootstrap-cookie-isolation.md)
 3. [`69-preview-wildcard-routing-infrastructure.md`](69-preview-wildcard-routing-infrastructure.md)
 4. [`70-preview-http-hmr-cloud-acceptance.md`](70-preview-http-hmr-cloud-acceptance.md)

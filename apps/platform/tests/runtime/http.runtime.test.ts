@@ -71,4 +71,39 @@ describe("platform Worker HTTP boundary", () => {
       (await fetchWorker("https://sandbox.vibeeasy.dev/s/invalid/")).status,
     ).toBe(404);
   });
+
+  it("routes canonical per-project preview hosts and rejects unknown or spoofed hosts fail-closed", async () => {
+    // Valid project preview host routes to preview app (404 on invalid preview token)
+    const validProjectHost =
+      "project-01m3chn8tcf2bscd6f2687xze9.sandbox.vibeeasy.dev";
+    const previewRes = await fetchWorker(
+      `https://${validProjectHost}/s/invalid/`,
+    );
+    expect(previewRes.status).toBe(404);
+
+    // Unknown host fails closed
+    const unknownRes = await fetchWorker("https://evil.example.com/health");
+    expect(unknownRes.status).toBe(404);
+
+    // Spoofed X-Forwarded-Host cannot cross host boundaries
+    const spoofedRes = await fetchWorker("https://evil.example.com/health", {
+      headers: {
+        "X-Forwarded-Host": "api.vibeeasy.dev",
+        "X-Original-Host": "api.vibeeasy.dev",
+      },
+    });
+    expect(spoofedRes.status).toBe(404);
+
+    // Trailing-dot host fails closed
+    const trailingDotRes = await fetchWorker(
+      "https://api.vibeeasy.dev./health",
+    );
+    expect(trailingDotRes.status).toBe(404);
+
+    // Malformed preview project ID fails closed
+    const malformedProjectRes = await fetchWorker(
+      "https://project-badpayload.sandbox.vibeeasy.dev/",
+    );
+    expect(malformedProjectRes.status).toBe(404);
+  });
 });

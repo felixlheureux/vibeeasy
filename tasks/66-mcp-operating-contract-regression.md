@@ -224,13 +224,13 @@ No doc change is expected unless regression work reveals an actual durable contr
 
 # Acceptance criteria
 
-- [ ] the deployed modern MCP handler—not a parallel test server—is exercised;
-- [ ] modern 2026-07-28 discovery/tool calls work without legacy session lifecycle;
-- [ ] normalized schemas/effect/retry/annotations agree with runtime registration;
-- [ ] representative success/error results preserve canonical structured contracts;
-- [ ] deterministic AX detects internal-ID/retry/context regressions;
-- [ ] no external LLM dependency is introduced;
-- [ ] `corepack pnpm check` is green.
+- [x] the deployed modern MCP handler—not a parallel test server—is exercised;
+- [x] modern 2026-07-28 discovery/tool calls work without legacy session lifecycle;
+- [x] normalized schemas/effect/retry/annotations agree with runtime registration;
+- [x] representative success/error results preserve canonical structured contracts;
+- [x] deterministic AX detects internal-ID/retry/context regressions;
+- [x] no external LLM dependency is introduced;
+- [x] `corepack pnpm check` is green.
 
 # Stop condition
 

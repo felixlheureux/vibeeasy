@@ -198,13 +198,13 @@ Update preview-origin architecture docs only for implemented canonical host/rout
 
 # Acceptance criteria
 
-- [ ] one canonical public project-ID ↔ preview-host implementation exists;
-- [ ] internal UUID/display name never appears in host identity;
-- [ ] malformed/unknown/alias hosts fail closed;
-- [ ] control-plane and preview routing are explicitly separated;
-- [ ] forwarded/untrusted headers cannot choose project identity;
-- [ ] local behavior does not weaken deployed validation;
-- [ ] focused tests and `corepack pnpm check` are green.
+- [x] one canonical public project-ID ↔ preview-host implementation exists;
+- [x] internal UUID/display name never appears in host identity;
+- [x] malformed/unknown/alias hosts fail closed;
+- [x] control-plane and preview routing are explicitly separated;
+- [x] forwarded/untrusted headers cannot choose project identity;
+- [x] local behavior does not weaken deployed validation;
+- [x] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
 

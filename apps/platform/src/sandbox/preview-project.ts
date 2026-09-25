@@ -14,6 +14,9 @@ export function createPreviewApp() {
 
   preview.use("*", async (c, next) => {
     c.set("telemetry", requestTelemetry(c.env));
+    if (c.env.PROJECT_PREVIEW) {
+      c.set("projectPreview", c.env.PROJECT_PREVIEW);
+    }
     await next();
   });
 

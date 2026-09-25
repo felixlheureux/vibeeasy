@@ -174,4 +174,89 @@ describe("Deterministic AX Evaluation Harness", () => {
     expect(MCP_SERVER_INSTRUCTIONS).not.toContain("container");
     expect(MCP_SERVER_INSTRUCTIONS).not.toContain("Hyperdrive");
   });
+
+  it("verifies operating contract passes deterministic AX contract guard without errors", async () => {
+    const { DRIFT_FIXTURES, verifyOperatingContract } = await import(
+      "../evals/ax/contract-guard.js"
+    );
+    const tools = await harness.agent.listTools();
+    const result = verifyOperatingContract({ tools: tools.tools });
+    expect(result.ok).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
+
+  it("detects and flags deliberate contract drift fixtures", async () => {
+    const { DRIFT_FIXTURES, verifyOperatingContract } = await import(
+      "../evals/ax/contract-guard.js"
+    );
+
+    // 1. Forbidden internal output field in schema
+    const internalFieldResult = verifyOperatingContract(
+      DRIFT_FIXTURES.internalOutputField(),
+    );
+    expect(internalFieldResult.ok).toBe(false);
+    expect(
+      internalFieldResult.errors.some((e) =>
+        e.includes("exposes forbidden internal/provider field"),
+      ),
+    ).toBe(true);
+
+    // 2. Retry guidance contradiction (workspace.edit safe retry)
+    const retryResult = verifyOperatingContract(
+      DRIFT_FIXTURES.retryContradiction(),
+    );
+    expect(retryResult.ok).toBe(false);
+    expect(
+      retryResult.errors.some((e) =>
+        e.includes('must be classified as "inspect_first"'),
+      ),
+    ).toBe(true);
+
+    // 3. Annotation mismatch (workspace.write marked readOnlyHint: true)
+    const annotationResult = verifyOperatingContract(
+      DRIFT_FIXTURES.annotationMismatch(),
+    );
+    expect(annotationResult.ok).toBe(false);
+    expect(
+      annotationResult.errors.some((e) => e.includes("readOnlyHint is true")),
+    ).toBe(true);
+
+    // 4. Context budget bloat in instructions (> 2048B)
+    const bloatResult = verifyOperatingContract(DRIFT_FIXTURES.contextBloat());
+    expect(bloatResult.ok).toBe(false);
+    expect(
+      bloatResult.errors.some((e) => e.includes("exceed context budget")),
+    ).toBe(true);
+
+    // 5. Provider vocabulary leak in instructions
+    const leakResult = verifyOperatingContract(DRIFT_FIXTURES.forbiddenTerm());
+    expect(leakResult.ok).toBe(false);
+    expect(
+      leakResult.errors.some((e) =>
+        e.includes("leak internal/provider vocabulary"),
+      ),
+    ).toBe(true);
+
+    // 6. Missing canonical tool
+    const missingToolResult = verifyOperatingContract(
+      DRIFT_FIXTURES.missingTool(),
+    );
+    expect(missingToolResult.ok).toBe(false);
+    expect(
+      missingToolResult.errors.some((e) =>
+        e.includes("Manifest tool count mismatch"),
+      ),
+    ).toBe(true);
+
+    // 7. Missing required guidance concept
+    const missingConceptResult = verifyOperatingContract(
+      DRIFT_FIXTURES.missingConcept(),
+    );
+    expect(missingConceptResult.ok).toBe(false);
+    expect(
+      missingConceptResult.errors.some((e) =>
+        e.includes("missing required guidance concept"),
+      ),
+    ).toBe(true);
+  });
 });
