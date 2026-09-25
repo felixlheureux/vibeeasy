@@ -15,7 +15,7 @@ One outcome: publish one immutable deployment-specific Task-93 artifact into Wor
 
 ## Goal
 
-Upload one exact build artifact as a uniquely named WfP user-Worker candidate, attach canonical assets/bindings/release identity, and make retries/lost responses converge to that same candidate without overwriting the currently active production script.
+Upload one exact build artifact as a uniquely named WfP user-Worker candidate for one Project deployment, attach canonical assets/bindings/release identity, and make retries/lost responses converge to that same candidate without overwriting the currently active production application script.
 
 ## Why now / dependency
 
@@ -44,7 +44,7 @@ Current `ProductionPublisher` is only an internal port. There is no production W
 Preserve the port boundary and change its shape if needed so it expresses product concepts such as:
 
 ```text
-publishCandidate(deployment identity, artifact, bindings)
+publishCandidate(Project/deployment identity, artifact, bindings)
 inspectCandidate(candidate identity)
 ```
 
@@ -80,14 +80,14 @@ current Cloudflare API client types, if used
 
 ```text
 - every deployment candidate gets a deterministic deployment-specific script name; publishing a new deployment never overwrites the currently active candidate;
-- candidate script identity is derived from internal app/deployment identity, not caller input/display name;
+- candidate script identity is derived from internal Project/deployment identity, not caller input/display name;
 - retries for one deployment target the same script name;
 - Task-93 artifact exact SHA/checksum identity is attached internally through tags/metadata/bindings only where provider supports it safely;
-- canonical Task-90 production D1 is bound as `DB`;
+- canonical Task-90 Project production D1 is bound as `DB`;
 - static assets use the provider-supported asset upload session/final attachment flow;
 - account ID/API token/namespace/provider request payloads stay inside adapter/config;
 - no provider ID/script name appears in ordinary public deployment results;
-- candidate publication does not update `apps.active_deployment_id` and does not route normal production requests to the candidate;
+- candidate publication does not update `projects.active_deployment_id` and does not route normal production requests to the candidate;
 - uncertain upload outcomes are inspected/reconciled; never blindly upload under a new script name;
 - provider tags/metadata are ownership/reconciliation evidence, not authorization input from callers.
 ```
@@ -124,7 +124,7 @@ small typed telemetry events for provider request/result identity
 
 ```text
 production dispatcher routing
-apps.active_deployment_id activation
+projects.active_deployment_id activation
 health verification
 public deployment API
 cancellation semantics
@@ -138,7 +138,7 @@ Before coding verify:
 1. Exact WfP user-Worker upload metadata shape for module Worker + assets + D1 binding in the current API.
 2. Asset upload session completion-token flow and retry/expiry behavior.
 3. Script-name limits and GET/details/settings/bindings/content endpoints useful for reconciliation.
-4. Tag semantics/limits and whether tags can provide stable deployment/source ownership evidence.
+4. Tag semantics/limits and whether tags can provide stable Project/deployment/source ownership evidence.
 5. Provider behavior when PUT response is lost or repeated for the same script name.
 ```
 
@@ -150,20 +150,20 @@ Prove:
 
 ```text
 - one deployment ID deterministically maps to one candidate script name;
-- a second deployment for the same app uses a different candidate script and leaves prior script untouched;
+- a second deployment for the same Project uses a different candidate script and leaves prior script untouched;
 - exact artifact source SHA/checksum and expected D1 binding are known before upload;
 - assets are content-identified/bounded and attached through supported WfP flow;
 - a lost/ambiguous upload response triggers inspection of the same candidate identity;
 - if inspection cannot prove intended candidate state, deployment stays reconciling/unknown rather than reporting staged;
 - retries do not allocate new script identities;
-- API token/account/namespace/provider payloads never enter customer code, public results, or generic logs;
+- API token/account/namespace/provider payloads never enter generated application code, public results, or generic logs;
 - candidate publication alone never changes production routing.
 ```
 
 ## Prohibited shortcuts for this task
 
 ```text
-- using one mutable `app-<id>` script name and overwriting active production on every deploy;
+- using one mutable `project-<id>` script name and overwriting active production on every deploy;
 - treating WfP upload success as production activation;
 - generating a random candidate name per retry;
 - passing Cloudflare multipart/binding types through DeploymentService;
@@ -213,7 +213,7 @@ On timeout/lost response:
 
 ```text
 GET deterministic candidate script/details/settings/bindings/tags
-→ prove ownership + expected source/artifact/binding identity when possible
+→ prove Project/deployment ownership + expected source/artifact/binding identity when possible
 → success if intended state is proven
 → otherwise remain outcome-unknown/reconciling
 ```
@@ -253,7 +253,7 @@ Required coverage:
 
 ```text
 deterministic candidate naming
-second deployment does not overwrite prior candidate
+second Project deployment does not overwrite prior candidate
 assets + DB binding included
 provider types/credentials remain internal
 ambiguous PUT reconciles by same identity
@@ -277,14 +277,14 @@ Update deployment/platform-infrastructure docs to state the actual candidate mod
 
 ```text
 one immutable deployment-specific WfP user Worker
-activation occurs later through VibeEasy dispatch routing
+activation occurs later through VibeEasy Project dispatch routing
 ```
 
 Do not document a nonexistent WfP version activation primitive.
 
 # Acceptance criteria
 
-- [ ] each deployment publishes to one deterministic deployment-specific WfP candidate script;
+- [ ] each Project deployment publishes to one deterministic deployment-specific WfP candidate script;
 - [ ] new candidate publication cannot overwrite current production candidate;
 - [ ] exact artifact/assets/DB binding are attached through supported WfP APIs;
 - [ ] lost-response/retry converges on the same candidate identity;
