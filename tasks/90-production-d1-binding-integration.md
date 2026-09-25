@@ -4,7 +4,7 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: make production publishing consume the Task-88/89 production database capability as the canonical Workers-for-Platforms `DB` binding with provider details confined to the publisher adapter.
+One outcome: make production publishing consume the Task-88/89 Project production-database capability as the canonical Workers-for-Platforms `DB` binding with provider details confined to the publisher adapter.
 
 ```text
 - internal binding descriptor + publisher adapter seam + real binding fixture
@@ -15,7 +15,7 @@ One outcome: make production publishing consume the Task-88/89 production databa
 
 ## Goal
 
-Make the deployment domain represent "this exact app has a migration-ready production database" as one internal provider-neutral capability, then let the Cloudflare Workers-for-Platforms adapter encode that capability as a current D1 binding named exactly `DB`.
+Make the deployment domain represent "this exact Project has a migration-ready production database" as one internal provider-neutral capability, then let the Cloudflare Workers-for-Platforms adapter encode that capability for the Project's generated production application as a current D1 binding named exactly `DB`.
 
 ## Why now / dependency
 
@@ -62,15 +62,15 @@ current multipart/upload API docs used by Task 94 publisher
 ## Locked decisions / invariants
 
 ```text
-- canonical generated-app production binding name is exactly `DB`;
+- canonical generated-application production binding name is exactly `DB`;
 - public/agent/user contracts never contain Cloudflare D1 `database_id`;
-- DeploymentService consumes an internal `ProductionDatabaseBinding`/capability containing only product-level readiness + opaque internal resource reference; Cloudflare binding payload construction remains inside publisher adapter;
-- Task-88 resource must be owned/ready and Task-89 exact-source migrations must be successfully reconciled for the deployment source before publisher can obtain the binding capability;
-- migration readiness is bound to the exact source/migration manifest identity, not a loose boolean that remains true forever after later source changes;
-- development local D1 and production D1 share `env.DB` application API only; they never share bytes/state/lifecycle;
+- DeploymentService consumes an internal `ProductionDatabaseBinding`/capability containing only product-level readiness + opaque internal Project-owned resource reference; Cloudflare binding payload construction remains inside publisher adapter;
+- Task-88 resource must be owned/ready for the Project and Task-89 exact-source migrations must be successfully reconciled for the deployment source before publisher can obtain the binding capability;
+- migration readiness is bound to the exact Project source/migration manifest identity, not a loose boolean that remains true forever after later source changes;
+- development local D1 and production D1 share `env.DB` generated-application API only; they never share bytes/state/lifecycle;
 - publisher uses current `database_id`, not deprecated `id`, unless pinned API research proves a specific endpoint still requires the old field;
 - publisher constructs trusted metadata itself; customer wrangler config cannot substitute/override `DB` to a different provider resource;
-- a Worker update must explicitly set/verify the intended `DB` binding rather than rely on `keep_bindings` preserving whichever DB happened to be attached before;
+- a User Worker update must explicitly set/verify the intended `DB` binding rather than rely on `keep_bindings` preserving whichever DB happened to be attached before;
 - missing/stale migration readiness prevents publishing rather than silently binding an unmigrated DB;
 - provider resource identifiers may be logged only in safe internal diagnostic context if allowed by observability policy, never public output.
 ```
@@ -123,12 +123,12 @@ Prove:
 
 ```text
 - application/deployment service cannot construct Cloudflare `type:"d1"` payloads directly;
-- a binding capability cannot be issued for missing/unowned/not-ready Task-88 resource;
+- a binding capability cannot be issued for missing/unowned/not-ready Task-88 Project resource;
 - a binding capability cannot be issued when Task-89 migration manifest/source readiness does not match the intended deployment source;
 - adapter maps exactly one capability to `{type:"d1", name:"DB", database_id:<internal provider id>}` using current API;
 - customer source/config cannot add a second `DB` or substitute another database;
 - updating an existing test User Worker from DB A to DB B/invalid DB cannot accidentally keep DB A because of `keep_bindings` defaults;
-- public schemas/resources/manifests contain no database_id/provider binding payload;
+- public Project/deployment schemas/resources/manifests contain no database_id/provider binding payload;
 - real disposable Worker can query the expected migrated schema/data through `env.DB`, proving the actual binding not merely upload acceptance.
 ```
 
@@ -138,7 +138,7 @@ Prove:
 
 ### Deliverable
 
-Deployment domain can resolve one internal canonical `DB` capability only when exact production resource + migration state is valid for the intended source.
+Deployment domain can resolve one internal canonical `DB` capability only when exact Project production resource + migration state is valid for the intended source.
 
 ### Implementation direction
 
@@ -154,7 +154,7 @@ Type/architecture/integration tests cover missing resource, stale migration mani
 
 ### Deliverable
 
-Cloudflare adapter attaches exactly `DB` to the expected production D1 using the current typed/API field and a disposable User Worker successfully queries it.
+Cloudflare adapter attaches exactly `DB` to the expected Project production D1 using the current typed/API field and a disposable User Worker successfully queries it.
 
 ### Implementation direction
 
@@ -167,7 +167,7 @@ Provider fixture creates owned disposable D1, applies representative Task-89 mig
 # Prohibited shortcuts specific to this task
 
 ```text
-- return database_id in public App/Deployment resource;
+- return database_id in public Project/Deployment resource;
 - let customer `wrangler.toml/jsonc` determine production D1 binding target;
 - pass raw Cloudflare binding objects through DeploymentService;
 - bind DB merely because Task-88 row exists without exact migration readiness;
@@ -179,7 +179,7 @@ Provider fixture creates owned disposable D1, applies representative Task-89 mig
 # Failure / recovery cases to implement
 
 ```text
-missing/unowned production DB
+missing/unowned Project production DB
 migration readiness absent/stale for source
 conflicting duplicate DB binding in artifact metadata
 provider rejects database_id/binding
@@ -212,11 +212,11 @@ corepack pnpm check
 
 # Documentation impact
 
-Update app-standard/architecture docs for final production `DB` binding semantics and resource isolation only.
+Update app-standard/architecture docs for final production `DB` binding semantics and Project resource isolation only.
 
 # Acceptance criteria
 
-- [ ] deployment domain exposes one provider-neutral migration-ready production DB capability;
+- [ ] deployment domain exposes one provider-neutral migration-ready Project production DB capability;
 - [ ] Cloudflare adapter maps it to current `type:d1`, `name:DB`, `database_id` metadata;
 - [ ] customer config cannot override/substitute the binding;
 - [ ] updates cannot silently preserve a stale DB binding;
@@ -226,7 +226,7 @@ Update app-standard/architecture docs for final production `DB` binding semantic
 
 # Stop condition
 
-Stop when Task 31's production D1 capability is complete and safely consumable by deployment orchestration.
+Stop when Task 31's Project production-D1 capability is complete and safely consumable by deployment orchestration.
 
 # Non-goals
 
