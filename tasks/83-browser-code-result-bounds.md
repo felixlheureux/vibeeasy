@@ -49,7 +49,7 @@ actual Browser/Code application-service result builders after Tasks 72/75–77
 - truncation is never silent;
 - cursors/continuations are used only when stable ordering + query/generation identity make them truthful;
 - browser event cursors preserve Task-72 gap/truncation semantics;
-- Code reference/diagnostic continuation preserves Task-76/77 query/workspace-generation binding;
+- Code reference/diagnostic continuation preserves Task-76/77 Project/query/workspace-generation binding;
 - a max result option from a caller may request **less** than policy max, never more;
 - source/DOM/console/diagnostic/symbol strings remain untrusted data;
 - no provider/internal identifiers are added as cursor/debug helpers;
@@ -93,7 +93,7 @@ Prove:
 - browser noisy-event/page-summary processing stops/bounds work before unbounded output is materialized;
 - stale browser cursor still preserves Task-72 gap semantics under tighter Task-78 limits;
 - outline traversal stops at count/depth/text budgets rather than constructing the whole provider tree first;
-- reference continuation remains bound to app/query/semantic generation and pages cannot collectively expose a different mutable snapshot silently;
+- reference continuation remains bound to Project/query/semantic generation and pages cannot collectively expose a different mutable snapshot silently;
 - diagnostic normalization bounds count + individual message + total text budget before MCP serialization;
 - provider results exceeding bounds do not cause Worker memory growth proportional to the full public payload where avoidable;
 - both REST/MCP see identical bounded application results;
@@ -124,7 +124,7 @@ Outline/references/diagnostics consume central count/text/depth/deadline-related
 
 ### Implementation direction
 
-Apply count/text budgets during provider normalization. Preserve query/generation identifiers privately for continuation validation. Never create a single giant source excerpt/result only to drop it later.
+Apply count/text budgets during provider normalization. Preserve Project/query/generation identifiers privately for continuation validation. Never create a single giant source excerpt/result only to drop it later.
 
 ### Validate before continuing
 
@@ -194,7 +194,7 @@ Update `docs/agent-interface.md` only for durable default/max/cursor semantics t
 
 - [ ] Browser inspect/events obey Task-78 bounds during buffering/normalization;
 - [ ] Code outline/references/diagnostics obey Task-78 bounds during normalization;
-- [ ] truncation/gap/continuation semantics remain explicit and generation-safe;
+- [ ] truncation/gap/continuation semantics remain explicit and Project-generation-safe;
 - [ ] callers cannot request beyond hard product limits;
 - [ ] REST/MCP adapters cannot bypass application-level bounds;
 - [ ] `corepack pnpm check` is green.
