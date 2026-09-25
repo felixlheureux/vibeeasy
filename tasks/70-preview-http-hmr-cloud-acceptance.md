@@ -4,7 +4,7 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: prove the final per-app preview origin works for normal HTTP/SPAs/assets and Vite HMR WebSockets through the real Cloudflare route.
+One outcome: prove the final per-project preview origin works for normal HTTP/SPAs/assets and Vite HMR WebSockets through the real Cloudflare route.
 
 ```text
 - real preview/proxy acceptance + only evidence-driven proxy fixes
@@ -15,7 +15,7 @@ One outcome: prove the final per-app preview origin works for normal HTTP/SPAs/a
 
 ## Goal
 
-Prove a bootstrapped per-app preview origin serves normal application traffic and preserves live Vite HMR over a real WebSocket upgrade without full page reload, cross-app state leakage, or unsafe proxy retries.
+Prove a bootstrapped per-project preview origin serves normal application traffic and preserves live Vite HMR over a real WebSocket upgrade without full page reload, cross-project state leakage, or unsafe proxy retries.
 
 ## Why now / dependency
 
@@ -26,7 +26,7 @@ Depends on Tasks 67–69. This closes the Task-27 parent plan with real provider
 Read:
 
 ```text
-tasks/27-per-app-preview-origins.md
+tasks/27-per-project-preview-origins.md
 tasks/67-preview-host-mapping-and-fail-closed-routing.md
 tasks/68-preview-bootstrap-cookie-isolation.md
 tasks/69-preview-wildcard-routing-infrastructure.md
@@ -69,11 +69,11 @@ Re-check pinned `@cloudflare/sandbox` source/types and current Vite behavior onl
 ## Locked decisions / invariants
 
 ```text
-- absolute Vite assets/routes stay on the canonical per-app origin;
-- HMR socket uses the same per-app hostname and browser cookie/origin state;
+- absolute Vite assets/routes stay on the canonical per-project origin;
+- HMR socket uses the same per-project hostname and browser cookie/origin state;
 - HMR is a genuine WebSocket upgrade path, not polling or forced navigation;
 - persistent browser session survives source edit via HMR;
-- app A and app B browser/application/control cookies remain isolated;
+- project A and project B browser/application/control cookies remain isolated;
 - no provider/runtime IDs or control credentials leak into public/upstream generated-app traffic;
 - no forced reload is accepted as an HMR substitute;
 - non-idempotent HTTP methods are never blindly retried by the proxy;
@@ -127,11 +127,11 @@ Prove with the real deployed route:
 
 ```text
 - bootstrap → clean URL → `/` works;
-- `/@vite/client`, JS/CSS/assets, query strings, redirects, and an SPA history route preserve the per-app origin;
+- `/@vite/client`, JS/CSS/assets, query strings, redirects, and an SPA history route preserve the per-project origin;
 - HMR WebSocket request upgrades successfully through Worker → Sandbox and stays connected;
 - a focused source edit changes rendered DOM without a full navigation/reload;
 - a marker placed only in page JS memory survives the update, proving continuity;
-- browser records no cross-app cookie/control leakage between two app origins;
+- browser records no cross-project cookie/control leakage between two project origins;
 - POST/other non-idempotent proxy requests are not replayed after an ambiguous upstream failure;
 - diagnostics identify whether a failure is DNS/TLS/routing/auth/proxy/runtime/Vite before cleanup.
 ```
@@ -142,7 +142,7 @@ Prove with the real deployed route:
 
 ### Deliverable
 
-The real preview origin serves ordinary app traffic after Task-68 bootstrap.
+The real preview origin serves ordinary generated-application traffic after Task-68 bootstrap.
 
 ### Implementation direction
 
@@ -168,11 +168,11 @@ Capture browser navigation count/load events and WebSocket/network evidence befo
 
 Rendered update appears, HMR socket remains on same origin, and sentinel/navigation evidence proves no full reload.
 
-## Milestone 3 — cross-app isolation + diagnostics/cleanup
+## Milestone 3 — cross-project isolation + diagnostics/cleanup
 
 ### Deliverable
 
-Two preview origins remain isolated and failures preserve enough bounded diagnostics before fixture teardown.
+Two project preview origins remain isolated and failures preserve enough bounded diagnostics before fixture teardown.
 
 ### Implementation direction
 
@@ -204,7 +204,7 @@ asset/redirect host escape
 WebSocket upgrade rejected/dropped
 HMR falls back to full reload
 non-idempotent request ambiguous failure
-cross-app cookie/control leakage
+cross-project cookie/control leakage
 runtime replacement during active preview
 ```
 
@@ -231,18 +231,18 @@ Update preview/HMR docs only for verified final behavior or a researched mechani
 
 # Acceptance criteria
 
-- [ ] normal HTTP/assets/SPA routes work on the canonical per-app origin;
+- [ ] normal HTTP/assets/SPA routes work on the canonical per-project origin;
 - [ ] Vite HMR uses a real WebSocket through the existing proxy path;
 - [ ] persistent page state survives edit/HMR without full navigation/reload;
-- [ ] HMR socket and redirected/assets URLs remain on the per-app host;
+- [ ] HMR socket and redirected/assets URLs remain on the per-project host;
 - [ ] non-idempotent requests are not blindly replayed;
-- [ ] cross-app browser/control state remains isolated;
+- [ ] cross-project browser/control state remains isolated;
 - [ ] failures capture bounded diagnostics before cleanup;
 - [ ] deterministic repo checks are green and real cloud/browser acceptance passes or is reported accurately.
 
 # Stop condition
 
-Stop when Task 27's per-app preview origin is proven end to end; do not continue into Browser Run product work.
+Stop when Task 27's per-project preview origin is proven end to end; do not continue into Browser Run product work.
 
 # Non-goals
 
