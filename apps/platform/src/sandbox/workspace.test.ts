@@ -7,7 +7,7 @@ import {
 } from "./workspace.js";
 
 const spec: WorkspaceSpec = {
-  repository_full_name: "vibeeasy/app-test",
+  repository_full_name: "vibeeasy/project-test",
   repository_id: 42,
   branch: "vibeeasy/dev",
 };
@@ -33,7 +33,7 @@ function sandbox(marker?: object) {
   };
 }
 
-describe("prepared workspace invariant", () => {
+describe("prepared Project workspace invariant", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -82,7 +82,6 @@ describe("prepared workspace invariant", () => {
       dependency_fingerprint: "stale-fingerprint-1234",
     });
     const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
-    // Mock package.json existence check
     runtime.exec = vi.fn(async (argv: string[]) => {
       if (argv[0] === "test" && argv[1] === "-f") {
         return {
@@ -113,7 +112,7 @@ describe("prepared workspace invariant", () => {
     );
     expect(result.warm).toBe(true);
     expect(result.git_hydrate_ms).toBe(0);
-    expect(hydrate).not.toHaveBeenCalled(); // source repo did not need rehydration
+    expect(hydrate).not.toHaveBeenCalled();
     expect(runtime.exec).toHaveBeenCalledWith(
       expect.arrayContaining(["pnpm", "install"]),
       expect.anything(),
