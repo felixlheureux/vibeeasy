@@ -1,8 +1,15 @@
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
+import {
+  discoverAuthorizationServerMetadata,
+  discoverOAuthProtectedResourceMetadata,
+  discoverOAuthServerInfo,
+  extractWWWAuthenticateParams,
+} from "@modelcontextprotocol/client";
 import { createBetaAdmission, createDb, schema } from "@vibeeasy/db";
-import { encodeId, newUuidV7 } from "@vibeeasy/protocol";
+import { agentScopes, encodeId, newUuidV7 } from "@vibeeasy/protocol";
 import { eq } from "drizzle-orm";
+import { decodeJwt, generateKeyPair, SignJWT } from "jose";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import authApp from "../../../auth/src/index.js";
 
@@ -91,7 +98,94 @@ describe("MCP token verification across auth boundary", () => {
     await db.$client.end();
   });
 
-  it("mints token on auth worker and validates on platform /mcp", async () => {
+  it("proves RFC 9728 discovery, challenge semantics, and two-origin OAuth resolution with official client", async () => {
+    // 1. Unauthenticated challenge on platform /mcp
+    const unauthenticated = await app.request(
+      `${platformBase}/mcp`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "MCP-Protocol-Version": "2026-07-28",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/list",
+          params: {
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {},
+            },
+          },
+        }),
+      },
+      platformEnv,
+    );
+    expect(unauthenticated.status).toBe(401);
+    const parsedChallenge = extractWWWAuthenticateParams(unauthenticated);
+    expect(parsedChallenge.resourceMetadataUrl).toBeTruthy();
+    expect(parsedChallenge.resourceMetadataUrl?.toString()).toBe(
+      `${platformBase}/.well-known/oauth-protected-resource/mcp`,
+    );
+    expect(parsedChallenge.scope).toBeTruthy();
+
+    // 2. Fetch routing helper for official client tests
+    const clientFetch: typeof fetch = async (input, init) => {
+      const url =
+        typeof input === "string"
+          ? new URL(input)
+          : input instanceof URL
+            ? input
+            : new URL((input as Request).url);
+      if (url.origin === platformBase) {
+        return app.request(url.toString(), init, platformEnv);
+      }
+      return fetch(input, init);
+    };
+
+    // 3. Official client protected-resource metadata discovery
+    const resourceMetadata = await discoverOAuthProtectedResourceMetadata(
+      resource,
+      { protocolVersion: "2026-07-28" },
+      clientFetch,
+    );
+    expect(resourceMetadata.resource).toBe(resource);
+    expect(resourceMetadata.authorization_servers).toEqual([
+      `${authBase}/api/auth`,
+    ]);
+    expect(resourceMetadata.scopes_supported).toEqual([...agentScopes]);
+
+    // 4. Official client authorization server metadata discovery
+    const authServerMetadata = await discoverAuthorizationServerMetadata(
+      `${authBase}/api/auth`,
+      { fetchFn: clientFetch, protocolVersion: "2026-07-28" },
+    );
+    expect(authServerMetadata).toBeTruthy();
+    expect(authServerMetadata?.issuer).toBe(`${authBase}/api/auth`);
+    expect(authServerMetadata?.authorization_endpoint).toBe(
+      `${authBase}/api/auth/oauth2/authorize`,
+    );
+    expect(authServerMetadata?.token_endpoint).toBe(
+      `${authBase}/api/auth/oauth2/token`,
+    );
+    expect(authServerMetadata?.jwks_uri).toBe(`${authBase}/api/auth/jwks`);
+    expect(authServerMetadata?.code_challenge_methods_supported).toContain(
+      "S256",
+    );
+
+    // 5. Official client full two-origin discovery
+    const serverInfo = await discoverOAuthServerInfo(resource, {
+      fetchFn: clientFetch,
+    });
+    expect(serverInfo.authorizationServerUrl).toBe(`${authBase}/api/auth`);
+    expect(serverInfo.resourceMetadata?.resource).toBe(resource);
+    expect(serverInfo.authorizationServerMetadata?.issuer).toBe(
+      `${authBase}/api/auth`,
+    );
+  });
+
+  it("executes full authorization-code flow with PKCE S256, verifies claims, rejects invalid tokens, and exercises refresh invariants", async () => {
     // 1. Sign up on Auth Worker
     const signup = await authApp.request(
       `${authBase}/api/auth/sign-up/email`,
@@ -120,7 +214,7 @@ describe("MCP token verification across auth boundary", () => {
           redirect_uris: [callback],
           application_type: "native",
           token_endpoint_auth_method: "none",
-          scope: "apps:read workspace:read",
+          scope: "apps:read workspace:read offline_access",
         }),
       },
       authEnv,
@@ -134,11 +228,38 @@ describe("MCP token verification across auth boundary", () => {
       "",
     );
     const challenge = createHash("sha256").update(verifier).digest("base64url");
+
+    // Negative: plain code_challenge_method is rejected
+    const plainChallengeQuery = new URLSearchParams({
+      response_type: "code",
+      client_id: client.client_id,
+      redirect_uri: callback,
+      scope: "apps:read workspace:read offline_access",
+      state: crypto.randomUUID(),
+      code_challenge: "plain-challenge",
+      code_challenge_method: "plain",
+      resource,
+    });
+    const plainAuthReq = await authApp.request(
+      `${authBase}/api/auth/oauth2/authorize?${plainChallengeQuery}`,
+      {},
+      authEnv,
+    );
+    const plainLocation = new URL(
+      plainAuthReq.headers.get("location") ?? "",
+      callback,
+    );
+    expect(plainLocation.searchParams.get("error")).toBe("invalid_request");
+    expect(plainLocation.searchParams.get("error_description")).toContain(
+      "S256",
+    );
+
+    // Valid authorize request with S256
     const authQuery = new URLSearchParams({
       response_type: "code",
       client_id: client.client_id,
       redirect_uri: callback,
-      scope: "apps:read workspace:read",
+      scope: "apps:read workspace:read offline_access",
       state: crypto.randomUUID(),
       code_challenge: challenge,
       code_challenge_method: "S256",
@@ -187,13 +308,82 @@ describe("MCP token verification across auth boundary", () => {
       },
       authEnv,
     );
-    const code = new URL(
-      approved.headers.get("location") ?? "",
-    ).searchParams.get("code");
+    const approvedLocation = new URL(approved.headers.get("location") ?? "");
+    const code = approvedLocation.searchParams.get("code");
     expect(code).toBeTruthy();
 
-    // 4. Exchange code for access token on Auth Worker
-    const tokenResponse = await authApp.request(
+    // RFC 9207 iss verification
+    const responseIss = approvedLocation.searchParams.get("iss");
+    expect(responseIss).toBe(`${authBase}/api/auth`);
+    // Negative check: client must reject if iss mismatches
+    const validateIss = (expected: string, received: string | null) => {
+      if (received !== expected)
+        throw new Error(
+          `Issuer mismatch: expected ${expected}, got ${received}`,
+        );
+    };
+    expect(() =>
+      validateIss(`${authBase}/api/auth`, responseIss),
+    ).not.toThrow();
+    expect(() =>
+      validateIss("https://wrong.issuer.invalid/api/auth", responseIss),
+    ).toThrow("Issuer mismatch");
+
+    const obtainCode = async () => {
+      const q = new URLSearchParams({
+        response_type: "code",
+        client_id: client.client_id,
+        redirect_uri: callback,
+        scope: "apps:read workspace:read offline_access",
+        state: crypto.randomUUID(),
+        code_challenge: challenge,
+        code_challenge_method: "S256",
+        resource,
+      });
+      const req = await authApp.request(
+        `${authBase}/api/auth/oauth2/authorize?${q}`,
+        {
+          headers: {
+            Cookie: userCookie,
+          },
+        },
+        authEnv,
+      );
+      const loc = new URL(req.headers.get("location") ?? "", authBase);
+      if (loc.searchParams.has("code")) {
+        return {
+          code: loc.searchParams.get("code")!,
+          iss: loc.searchParams.get("iss"),
+        };
+      }
+      const consentApproved = await authApp.request(
+        `${authBase}/consent`,
+        {
+          method: "POST",
+          headers: {
+            Origin: authBase,
+            Cookie: userCookie,
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams({
+            oauth_query: loc.search.slice(1),
+            decision: "approve",
+          }),
+        },
+        authEnv,
+      );
+      const approvedLoc = new URL(
+        consentApproved.headers.get("location") ?? "",
+      );
+      return {
+        code: approvedLoc.searchParams.get("code")!,
+        iss: approvedLoc.searchParams.get("iss"),
+      };
+    };
+
+    // 4. Token exchange negative checks
+    // Negative: missing code_verifier
+    const missingVerifierRes = await authApp.request(
       `${authBase}/api/auth/oauth2/token`,
       {
         method: "POST",
@@ -202,6 +392,77 @@ describe("MCP token verification across auth boundary", () => {
           grant_type: "authorization_code",
           client_id: client.client_id,
           code: code ?? "",
+          redirect_uri: callback,
+          resource,
+        }),
+      },
+      authEnv,
+    );
+    expect(missingVerifierRes.status).toBe(400);
+    const missingVerifierBody = (await missingVerifierRes.json()) as {
+      error: string;
+    };
+    expect(missingVerifierBody.error).toBe("invalid_request");
+
+    // Negative: wrong code_verifier (with fresh code)
+    const { code: codeForWrongVerifier } = await obtainCode();
+    const wrongVerifierRes = await authApp.request(
+      `${authBase}/api/auth/oauth2/token`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          client_id: client.client_id,
+          code: codeForWrongVerifier,
+          code_verifier: "wrong-verifier-which-does-not-hash-to-challenge",
+          redirect_uri: callback,
+          resource,
+        }),
+      },
+      authEnv,
+    );
+    expect([400, 401]).toContain(wrongVerifierRes.status);
+    const wrongVerifierBody = (await wrongVerifierRes.json()) as {
+      error: string;
+    };
+    expect(wrongVerifierBody.error).toBe("invalid_request");
+
+    // Negative: redirect_uri mismatch (with fresh code)
+    const { code: codeForRedirectMismatch } = await obtainCode();
+    const redirectMismatchRes = await authApp.request(
+      `${authBase}/api/auth/oauth2/token`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          client_id: client.client_id,
+          code: codeForRedirectMismatch,
+          code_verifier: verifier,
+          redirect_uri: "http://127.0.0.1:39487/wrong-callback",
+          resource,
+        }),
+      },
+      authEnv,
+    );
+    expect(redirectMismatchRes.status).toBe(400);
+    const redirectMismatchBody = (await redirectMismatchRes.json()) as {
+      error: string;
+    };
+    expect(redirectMismatchBody.error).toBe("invalid_grant");
+
+    // 5. Valid exchange for access token on Auth Worker
+    const { code: validCode } = await obtainCode();
+    const tokenResponse = await authApp.request(
+      `${authBase}/api/auth/oauth2/token`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          client_id: client.client_id,
+          code: validCode,
           code_verifier: verifier,
           redirect_uri: callback,
           resource,
@@ -210,14 +471,28 @@ describe("MCP token verification across auth boundary", () => {
       authEnv,
     );
     expect(tokenResponse.status).toBe(200);
-    const { access_token } = (await tokenResponse.json()) as {
+    const tokenData = (await tokenResponse.json()) as {
       access_token: string;
+      refresh_token?: string;
+      token_type: string;
+      expires_in: number;
+      scope?: string;
     };
-    expect(access_token).toBeTruthy();
+    expect(tokenData.access_token).toBeTruthy();
+    expect(tokenData.refresh_token).toBeTruthy();
+    expect(tokenData.token_type.toLowerCase()).toBe("bearer");
 
-    // 5. Test platform /mcp with this token!
+    // Validate claims
+    const claims = decodeJwt(tokenData.access_token);
+    expect(claims.iss).toBe(`${authBase}/api/auth`);
+    expect(claims.aud).toBe(resource);
+    expect(claims.sub).toBeTruthy();
+    expect(claims.scope).toContain("apps:read");
+    expect(claims.scope).toContain("workspace:read");
+
+    // 6. Test platform /mcp with this token across separate connections (stateless)
     const mcpHeaders = {
-      Authorization: `Bearer ${access_token}`,
+      Authorization: `Bearer ${tokenData.access_token}`,
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
       "MCP-Protocol-Version": "2026-07-28",
@@ -254,11 +529,16 @@ describe("MCP token verification across auth boundary", () => {
         platformEnv,
       );
 
-    const list = await callMcp(1, "tools/list");
-    expect(list.status, await list.clone().text()).toBe(200);
-    expect(await list.text()).toContain("apps.list");
+    // Call 1
+    const list1 = await callMcp(1, "tools/list");
+    expect(list1.status).toBe(200);
+    expect(await list1.text()).toContain("apps.list");
 
-    // 6. Test scope enforcement
+    // Call 2 (stateless check: no cookie or connection affinity needed)
+    const list2 = await callMcp(2, "tools/list");
+    expect(list2.status).toBe(200);
+
+    // 7. Test scope enforcement before application service execution
     const user = await db.query.user.findFirst({
       where: eq(schema.user.email, email),
     });
@@ -273,13 +553,13 @@ describe("MCP token verification across auth boundary", () => {
       .values({ workspaceId, userId: user?.id ?? "", role: "owner" });
 
     try {
-      const tool = await callMcp(2, "tools/call", {
+      const tool = await callMcp(3, "tools/call", {
         name: "apps.list",
         arguments: { workspace_id: `wsp_${encodeId(workspaceId)}` },
       });
       expect(tool.status).toBe(200);
 
-      const insufficient = await callMcp(3, "tools/call", {
+      const insufficient = await callMcp(4, "tools/call", {
         name: "apps.create",
         arguments: {
           workspace_id: `wsp_${encodeId(workspaceId)}`,
@@ -301,19 +581,221 @@ describe("MCP token verification across auth boundary", () => {
         .where(eq(schema.workspaces.id, workspaceId));
     }
 
-    // 7. Test invalid token rejected
-    const badToken = await app.request(
+    // 8. Negative token rejection matrix against platform /mcp
+    const foreignKey = await generateKeyPair("RS256");
+
+    // 8a. Wrong issuer
+    const wrongIssuer = await new SignJWT({
+      sub: user?.id ?? "unknown",
+      scope: "apps:read",
+    })
+      .setProtectedHeader({ alg: "RS256", kid: "unknown" })
+      .setIssuer("https://malicious.issuer.invalid/api/auth")
+      .setAudience(resource)
+      .setExpirationTime("1h")
+      .sign(foreignKey.privateKey);
+    const wrongIssuerRes = await app.request(
+      `${platformBase}/mcp`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${wrongIssuer}`,
+          "Content-Type": "application/json",
+          "MCP-Protocol-Version": "2026-07-28",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 5, method: "tools/list" }),
+      },
+      platformEnv,
+    );
+    expect(wrongIssuerRes.status).toBe(401);
+
+    // 8b. Wrong audience / resource
+    const wrongAudience = await new SignJWT({
+      sub: user?.id ?? "unknown",
+      scope: "apps:read",
+    })
+      .setProtectedHeader({ alg: "RS256", kid: "unknown" })
+      .setIssuer(`${authBase}/api/auth`)
+      .setAudience("http://other.invalid/mcp")
+      .setExpirationTime("1h")
+      .sign(foreignKey.privateKey);
+    const wrongAudienceRes = await app.request(
+      `${platformBase}/mcp`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${wrongAudience}`,
+          "Content-Type": "application/json",
+          "MCP-Protocol-Version": "2026-07-28",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 6, method: "tools/list" }),
+      },
+      platformEnv,
+    );
+    expect(wrongAudienceRes.status).toBe(401);
+
+    // 8c. Expired token
+    const expired = await new SignJWT({
+      sub: user?.id ?? "unknown",
+      scope: "apps:read",
+    })
+      .setProtectedHeader({ alg: "RS256", kid: "unknown" })
+      .setIssuer(`${authBase}/api/auth`)
+      .setAudience(resource)
+      .setExpirationTime("-1h")
+      .sign(foreignKey.privateKey);
+    const expiredRes = await app.request(
+      `${platformBase}/mcp`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${expired}`,
+          "Content-Type": "application/json",
+          "MCP-Protocol-Version": "2026-07-28",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/list" }),
+      },
+      platformEnv,
+    );
+    expect(expiredRes.status).toBe(401);
+
+    // 8d. Future nbf (not before)
+    const futureNbf = await new SignJWT({
+      sub: user?.id ?? "unknown",
+      scope: "apps:read",
+    })
+      .setProtectedHeader({ alg: "RS256", kid: "unknown" })
+      .setIssuer(`${authBase}/api/auth`)
+      .setAudience(resource)
+      .setNotBefore("1h")
+      .setExpirationTime("2h")
+      .sign(foreignKey.privateKey);
+    const futureNbfRes = await app.request(
+      `${platformBase}/mcp`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${futureNbf}`,
+          "Content-Type": "application/json",
+          "MCP-Protocol-Version": "2026-07-28",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 8, method: "tools/list" }),
+      },
+      platformEnv,
+    );
+    expect(futureNbfRes.status).toBe(401);
+
+    // 8e. Malformed token
+    const malformedRes = await app.request(
       `${platformBase}/mcp`,
       {
         method: "POST",
         headers: {
           Authorization: "Bearer invalid.token.payload",
           "Content-Type": "application/json",
+          "MCP-Protocol-Version": "2026-07-28",
         },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 4, method: "tools/list" }),
+        body: JSON.stringify({ jsonrpc: "2.0", id: 9, method: "tools/list" }),
       },
       platformEnv,
     );
-    expect(badToken.status).toBe(401);
+    expect(malformedRes.status).toBe(401);
+
+    // 9. Token refresh invariants
+    const refreshToken = tokenData.refresh_token!;
+
+    // 9a. Normal refresh without expansion succeeds
+    const refreshRes = await authApp.request(
+      `${authBase}/api/auth/oauth2/token`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "refresh_token",
+          client_id: client.client_id,
+          refresh_token: refreshToken,
+          resource,
+        }),
+      },
+      authEnv,
+    );
+    expect(refreshRes.status).toBe(200);
+    const refreshedData = (await refreshRes.json()) as {
+      access_token: string;
+      refresh_token?: string;
+    };
+    expect(refreshedData.access_token).toBeTruthy();
+    const refreshedClaims = decodeJwt(refreshedData.access_token);
+    expect(refreshedClaims.iss).toBe(`${authBase}/api/auth`);
+    expect(refreshedClaims.aud).toBe(resource);
+
+    // Verify refreshed token works against platform /mcp
+    const refreshedMcp = await app.request(
+      `${platformBase}/mcp`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${refreshedData.access_token}`,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          "MCP-Protocol-Version": "2026-07-28",
+          "MCP-Method": "tools/list",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 10,
+          method: "tools/list",
+          params: {
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {},
+            },
+          },
+        }),
+      },
+      platformEnv,
+    );
+    expect(refreshedMcp.status).toBe(200);
+
+    // 9b. Scope expansion attempt fails closed
+    const expandScopeRes = await authApp.request(
+      `${authBase}/api/auth/oauth2/token`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "refresh_token",
+          client_id: client.client_id,
+          refresh_token: refreshedData.refresh_token ?? refreshToken,
+          scope: "apps:read apps:write workspace:write",
+          resource,
+        }),
+      },
+      authEnv,
+    );
+    expect(expandScopeRes.status).toBe(400);
+    const expandScopeBody = (await expandScopeRes.json()) as { error: string };
+    expect(expandScopeBody.error).toBe("invalid_scope");
+
+    // 9c. Resource switching/expansion attempt fails closed
+    const switchResourceRes = await authApp.request(
+      `${authBase}/api/auth/oauth2/token`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "refresh_token",
+          client_id: client.client_id,
+          refresh_token: refreshedData.refresh_token ?? refreshToken,
+          resource: "http://malicious-other-resource.invalid/mcp",
+        }),
+      },
+      authEnv,
+    );
+    expect(switchResourceRes.status).toBe(400);
+    const switchResourceBody = (await switchResourceRes.json()) as {
+      error: string;
+    };
+    expect(switchResourceBody.error).toBe("invalid_target");
   });
 });

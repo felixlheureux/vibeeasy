@@ -27,5 +27,12 @@ describe("Auth Worker routing", () => {
 
     const apps = await app.request("/v1/apps", {}, env);
     expect(apps.status).toBe(404);
+
+    const protectedResource = await app.request(
+      "/.well-known/oauth-protected-resource",
+      {},
+      env,
+    );
+    expect(protectedResource.status).toBe(404);
   });
 });

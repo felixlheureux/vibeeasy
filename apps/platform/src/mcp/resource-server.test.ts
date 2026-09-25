@@ -19,7 +19,36 @@ describe("MCP resource server and Task 46 separation contracts", () => {
   const issuer = `${authBase}/api/auth`;
   const jwksUrl = `${authBase}/api/auth/jwks`;
 
-  it("serves RFC 9728 protected-resource metadata referencing the auth worker", async () => {
+  it("serves RFC 9728 protected-resource metadata referencing the auth worker via GET and HEAD", async () => {
+    const env = {
+      MCP_RESOURCE_URL: resource,
+      AUTH_ISSUER_URL: issuer,
+      BETTER_AUTH_URL: authBase,
+    } as never;
+
+    for (const path of [
+      "/.well-known/oauth-protected-resource",
+      "/.well-known/oauth-protected-resource/mcp",
+    ]) {
+      const getRes = await app.request(path, { method: "GET" }, env);
+      expect(getRes.status).toBe(200);
+      expect(getRes.headers.get("Cache-Control")).toContain("public");
+      const body = await getRes.json();
+      expect(body).toEqual({
+        resource,
+        authorization_servers: [issuer],
+        bearer_methods_supported: ["header"],
+        scopes_supported: [...agentScopes],
+      });
+
+      const headRes = await app.request(path, { method: "HEAD" }, env);
+      expect(headRes.status).toBe(200);
+      expect(headRes.headers.get("Content-Type")).toBe("application/json");
+      expect(headRes.headers.get("Cache-Control")).toContain("public");
+    }
+  });
+
+  it("challenges unauthenticated MCP requests with RFC 9728 resource_metadata", async () => {
     const env = {
       MCP_RESOURCE_URL: resource,
       AUTH_ISSUER_URL: issuer,
@@ -27,19 +56,34 @@ describe("MCP resource server and Task 46 separation contracts", () => {
     } as never;
 
     const res = await app.request(
-      "/.well-known/oauth-protected-resource",
-      { method: "GET" },
+      "/mcp",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "MCP-Protocol-Version": "2026-07-28",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/list",
+          params: {
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {},
+            },
+          },
+        }),
+      },
       env,
     );
-    expect(res.status).toBe(200);
-
-    const body = await res.json();
-    expect(body).toEqual({
-      resource,
-      authorization_servers: [issuer],
-      bearer_methods_supported: ["header"],
-      scopes_supported: [...agentScopes],
-    });
+    expect(res.status).toBe(401);
+    const authHeader = res.headers.get("WWW-Authenticate");
+    expect(authHeader).toBeTruthy();
+    expect(authHeader).toContain("Bearer");
+    expect(authHeader).toContain(
+      `resource_metadata="${resource.replace(/\/mcp$/, "")}/.well-known/oauth-protected-resource/mcp"`,
+    );
   });
 
   it("does not expose auth authorization server, JWKS, or sign-in/consent routes", async () => {
@@ -182,5 +226,40 @@ describe("MCP resource server and Task 46 separation contracts", () => {
 
     const badKeyRes = await sendMcp(badKeyToken);
     expect(badKeyRes.status).toBe(401);
+
+    // 5. Token with future nbf (not before)
+    const futureNbfToken = await new SignJWT({
+      sub: "user-1",
+      scope: "apps:read",
+    })
+      .setProtectedHeader({ alg: "RS256", kid: "test-key-id" })
+      .setIssuer(issuer)
+      .setAudience(resource)
+      .setNotBefore("1h")
+      .setExpirationTime("2h")
+      .sign(keyPair.privateKey);
+
+    const futureNbfRes = await sendMcp(futureNbfToken);
+    expect(futureNbfRes.status).toBe(401);
+
+    // 6. Unknown authorization scheme
+    const unknownSchemeRes = await app.request(
+      "/mcp",
+      {
+        method: "POST",
+        headers: {
+          Authorization: "Basic dXNlcjpwYXNz",
+          "Content-Type": "application/json",
+          "MCP-Protocol-Version": "2026-07-28",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/list",
+        }),
+      },
+      env,
+    );
+    expect(unknownSchemeRes.status).toBe(401);
   });
 });

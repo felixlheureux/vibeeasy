@@ -98,11 +98,26 @@ describe("Auth Worker OAuth flow with PostgreSQL", () => {
   });
 
   it("serves OAuth authorization-server discovery and JWKS", async () => {
-    const discovery = await request("/.well-known/oauth-authorization-server/api/auth");
+    const discovery = await request(
+      "/.well-known/oauth-authorization-server/api/auth",
+    );
     expect(discovery.status).toBe(200);
     expect(await discovery.json()).toMatchObject({
       issuer: "http://localhost:8788/api/auth",
     });
+
+    const rootDiscovery = await request(
+      "/.well-known/oauth-authorization-server",
+    );
+    expect(rootDiscovery.status).toBe(200);
+    expect(await rootDiscovery.json()).toMatchObject({
+      issuer: "http://localhost:8788/api/auth",
+    });
+
+    const protectedResource = await request(
+      "/.well-known/oauth-protected-resource",
+    );
+    expect(protectedResource.status).toBe(404);
 
     const jwks = await request("/api/auth/jwks");
     expect(jwks.status).toBe(200);

@@ -100,7 +100,7 @@ Parent: [`24-closed-beta-access-and-personal-workspace.md`](24-closed-beta-acces
 
 1. [x] [`55-beta-admission-and-personal-workspace-persistence.md`](55-beta-admission-and-personal-workspace-persistence.md) — completed
 2. [x] [`56-auth-worker-beta-admission-lifecycle.md`](56-auth-worker-beta-admission-lifecycle.md) — completed
-3. [`57-two-origin-oauth-protected-resource-contract.md`](57-two-origin-oauth-protected-resource-contract.md)
+3. [x] [`57-two-origin-oauth-protected-resource-contract.md`](57-two-origin-oauth-protected-resource-contract.md) — completed
 4. [`58-better-auth-dcr-compatibility.md`](58-better-auth-dcr-compatibility.md)
 5. [`59-safe-cimd-client-metadata-transport.md`](59-safe-cimd-client-metadata-transport.md)
 6. [`60-beta-admission-maintainer-tooling.md`](60-beta-admission-maintainer-tooling.md)

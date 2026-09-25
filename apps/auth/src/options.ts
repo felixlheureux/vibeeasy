@@ -21,7 +21,7 @@ export function authOptions(baseURL: string, resourceURL?: string) {
         loginPage: "/sign-in",
         consentPage: "/consent",
         resource,
-        scopes: [...agentScopes],
+        scopes: [...agentScopes, "offline_access"],
       }),
       cimd({
         fetchClientMetadataResource: rejectUnconfiguredCimdFetch,

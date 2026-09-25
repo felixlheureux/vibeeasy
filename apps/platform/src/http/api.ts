@@ -83,7 +83,7 @@ export function createApiApp() {
   api.post("/mcp", (c) => handleMcp(c.req.raw, c.env, c.get("telemetry")));
   api.on(["GET", "DELETE"], "/mcp", (c) => c.text("Method Not Allowed", 405));
 
-  api.get("/.well-known/oauth-protected-resource*", (c) => {
+  api.on(["GET", "HEAD"], "/.well-known/oauth-protected-resource*", (c) => {
     const resource =
       (c.env as { MCP_RESOURCE_URL?: string }).MCP_RESOURCE_URL ??
       new URL("/mcp", c.req.url).toString();
@@ -94,11 +94,23 @@ export function createApiApp() {
         (c.env as { BETTER_AUTH_URL?: string }).BETTER_AUTH_URL ??
           "http://localhost:8788",
       ).toString();
-    return c.json({
+    const metadata = {
       resource,
       authorization_servers: [authUrl],
       bearer_methods_supported: ["header"],
       scopes_supported: [...agentScopes],
+    };
+    if (c.req.method === "HEAD") {
+      return new Response(null, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "public, max-age=15, stale-while-revalidate=15",
+        },
+      });
+    }
+    return c.json(metadata, 200, {
+      "Cache-Control": "public, max-age=15, stale-while-revalidate=15",
     });
   });
 

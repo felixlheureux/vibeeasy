@@ -37,6 +37,39 @@ export function createAuthApp() {
     }
   });
 
+  // Auth Worker is not the MCP protected resource
+  app.all("/.well-known/oauth-protected-resource*", (c) =>
+    c.text("Not Found", 404),
+  );
+
+  // Root RFC 8414 OAuth authorization-server metadata forwarder
+  app.get("/.well-known/oauth-authorization-server", async (c) => {
+    const forwarded = new Request(
+      new URL("/.well-known/oauth-authorization-server/api/auth", c.req.url),
+      c.req.raw,
+    );
+    const db = createDb(c.env);
+    try {
+      return await createAuth(c.env, db).handler(forwarded);
+    } finally {
+      await db.$client.end();
+    }
+  });
+
+  // Root OpenID Connect configuration forwarder
+  app.get("/.well-known/openid-configuration", async (c) => {
+    const forwarded = new Request(
+      new URL("/api/auth/.well-known/openid-configuration", c.req.url),
+      c.req.raw,
+    );
+    const db = createDb(c.env);
+    try {
+      return await createAuth(c.env, db).handler(forwarded);
+    } finally {
+      await db.$client.end();
+    }
+  });
+
   app.all("/api/auth/*", authHandler);
   app.all("/.well-known/*", authHandler);
   app.route("/", createAuthPages());
