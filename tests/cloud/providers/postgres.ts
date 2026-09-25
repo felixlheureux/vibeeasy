@@ -39,6 +39,14 @@ export class PostgresFixture {
     };
   }
 
+  async admitEmail(email: string): Promise<void> {
+    await this.db.insert(schema.betaAdmissions).values({
+      id: newUuidV7(),
+      email: email.trim().toLowerCase(),
+      note: "Cloud acceptance test admission",
+    });
+  }
+
   async cleanup(input: {
     projectId?: string | undefined;
     workspaceId?: string | undefined;
@@ -60,6 +68,9 @@ export class PostgresFixture {
         .where(eq(schema.workspaces.id, input.workspaceId));
     }
     if (input.userEmail) {
+      await this.db
+        .delete(schema.betaAdmissions)
+        .where(eq(schema.betaAdmissions.email, input.userEmail));
       await this.db
         .delete(schema.user)
         .where(eq(schema.user.email, input.userEmail));

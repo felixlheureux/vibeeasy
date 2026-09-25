@@ -6,6 +6,8 @@ import type {
   StoredOAuthClientInformation,
   StoredOAuthTokens,
 } from "@modelcontextprotocol/client";
+import { cloudTestConfig } from "./config.js";
+import { PostgresFixture } from "./providers/postgres.js";
 
 async function responseBody(response: Response): Promise<string> {
   const body = await response.text();
@@ -69,6 +71,7 @@ const scope = [
   "workspace:write",
   "workspace:exec",
   "deployments:write",
+  "offline_access",
 ].join(" ");
 
 class CloudOAuthProvider implements OAuthClientProvider {
@@ -150,9 +153,15 @@ export class CloudOAuthFlow {
     readonly provider: CloudOAuthProvider,
   ) {}
 
-  static async create(authUrl: string, runId: string): Promise<CloudOAuthFlow> {
+  static async create(
+    authUrl: string,
+    runId: string,
+    postgres?: PostgresFixture,
+  ): Promise<CloudOAuthFlow> {
     const email = `${runId}-${randomUUID()}@example.invalid`;
     const password = `cloud-${randomUUID()}-${randomUUID()}`;
+    const pg = postgres ?? new PostgresFixture(cloudTestConfig());
+    await pg.admitEmail(email);
     const signup = await fetch(new URL("/api/auth/sign-up/email", authUrl), {
       method: "POST",
       headers: { Origin: authUrl, "Content-Type": "application/json" },

@@ -138,8 +138,10 @@ export function createAuthPages() {
         headers: c.req.raw.headers,
       });
       const requested = (query.get("scope") ?? "").split(" ").filter(Boolean);
-      const scopes = requested.filter((scope) =>
-        agentScopes.includes(scope as (typeof agentScopes)[number]),
+      const scopes = requested.filter(
+        (scope) =>
+          scope === "offline_access" ||
+          agentScopes.includes(scope as (typeof agentScopes)[number]),
       );
       if (scopes.length !== requested.length)
         return c.text("Invalid authorization request", 400);
