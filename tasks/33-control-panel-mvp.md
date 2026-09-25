@@ -4,11 +4,11 @@
 
 > **Parent plan — do not assign directly.**
 >
-> The original Task 33 combined auth/session integration, project discovery/create, project overview, live preview, deployment history/action, lifecycle settings, error/recovery UX, and deployed smoke acceptance. Those are separate executable UI slices.
+> The original Task 33 combined auth/session integration, Project discovery/create, Project overview, live preview, deployment history/action, lifecycle settings, error/recovery UX, and deployed smoke acceptance. Those are separate executable UI slices.
 
 ## Goal
 
-Provide the minimum human oversight surface needed to authenticate, find/open projects, understand development/production state, open preview, deploy, and perform safe lifecycle/recovery actions during closed beta.
+Provide the minimum human oversight surface needed to authenticate, find/open Projects, understand development/production state, open preview, deploy, and perform safe lifecycle/recovery actions during closed beta.
 
 ## Locked product invariants
 
@@ -23,12 +23,12 @@ Provide the minimum human oversight surface needed to authenticate, find/open pr
 - trusted Origins/CORS/cookie scope are explicit and minimal;
 - if the control panel needs a narrow same-origin BFF/handoff to preserve HttpOnly host-scoped credentials, it remains an adapter rather than a second product service and the browser cannot forge its internal assertion;
 - no provider credentials/provider IDs/internal runtime IDs are exposed to browser UI;
-- UI does not duplicate Apps/Workspace/Deployment business rules or product state machines;
+- UI does not duplicate Projects/Workspace/Deployment business rules or product state machines;
 - server responses/errors are consumed through canonical runtime-validated public contracts;
 - list/history/search pagination uses server cursor/keyset semantics; UI does not recreate OFFSET pagination;
 - unknown mutation responses trigger authoritative refetch/recovery, never automatic duplicate POST loops;
-- live preview uses the same canonical per-app origin/bootstrap path as agents;
-- tokenized preview bootstrap capability is fetched on demand, never persisted in browser storage/query persistence/analytics, and generated app opens isolated from the control-panel window;
+- live preview uses the same canonical per-Project origin/bootstrap path as agents;
+- tokenized preview bootstrap capability is fetched on demand, never persisted in browser storage/query persistence/analytics, and the generated application opens isolated from the control-panel window;
 - provider-neutral deployment state + `current`/active product fields drive UI; latest timestamp is not production truth;
 - UI polling/refetch loops are bounded/cancellable and stop on navigation/logout/terminal state;
 - normal users see safe product errors/recovery actions through a closed mapping of canonical error/next_action values, never raw stack/provider payloads or arbitrary executable recovery instructions;
@@ -39,12 +39,12 @@ Provide the minimum human oversight surface needed to authenticate, find/open pr
 
 ## Frontend implementation direction
 
-If no frontend package exists when Task 99 starts, the default researched beta choice is a small React + TypeScript + Vite app on the current Cloudflare Vite/Static Assets path. Do not introduce a large SSR/full-stack framework merely for routing/auth convenience without a concrete requirement the simple SPA cannot meet.
+If no frontend package exists when Task 99 starts, the default researched beta choice is a small React + TypeScript + Vite application on the current Cloudflare Vite/Static Assets path. Do not introduce a large SSR/full-stack framework merely for routing/auth convenience without a concrete requirement the simple SPA cannot meet.
 
 ## Executable child tasks
 
 1. [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md) — minimal production-shaped shell + secure Auth Worker human session → platform REST identity path without broad-domain cookies/JS token storage.
-2. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md) — typed/race-safe recent list/search/create/open projects with server-state authority and lost-response recovery.
+2. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md) — typed/race-safe recent list/search/create/open Projects with server-state authority and lost-response recovery.
 3. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md) — authoritative development/production summary + ephemeral canonical preview-open capability.
 4. [`102-control-panel-deployments.md`](102-control-panel-deployments.md) — bounded keyset history/status + non-auto-retried deploy action + cancellable polling.
 5. [`103-control-panel-lifecycle-and-recovery.md`](103-control-panel-lifecycle-and-recovery.md) — server-confirmed lifecycle + closed canonical recovery mapping + deployed beta-like smoke.
