@@ -24,8 +24,50 @@ const STRIPPED_REQUEST_HEADERS = [
 /** Prefix-based stripping: remove all headers starting with these prefixes. */
 const STRIPPED_REQUEST_PREFIXES = ["x-vibeeasy-", "x-forwarded-"];
 
-/** Cookie names that Sandbox responses must not set. */
-const RESERVED_COOKIE_NAMES = ["ve_sandbox_token"];
+/** Cookie names that Sandbox responses must not set, and must not receive from control plane. */
+export const RESERVED_COOKIE_NAMES = [
+  "__host-ve_preview",
+  "ve_preview",
+  "ve_sandbox_token",
+  "__host-ve_sandbox_token",
+];
+
+export function isReservedCookieName(name: string): boolean {
+  const lower = name.toLowerCase();
+  return RESERVED_COOKIE_NAMES.some((r) => r.toLowerCase() === lower);
+}
+
+export function isPlatformAuthCookieName(name: string): boolean {
+  const lower = name.toLowerCase();
+  return (
+    lower.startsWith("better-auth.") ||
+    lower.startsWith("__secure-better-auth.") ||
+    lower.startsWith("better_auth") ||
+    lower.startsWith("vibeeasy_") ||
+    lower.startsWith("ve_auth")
+  );
+}
+
+export function sanitizeInboundCookie(
+  cookieHeader: string | null,
+): string | null {
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(";");
+  const allowed: string[] = [];
+
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const eqIdx = trimmed.indexOf("=");
+    const name = eqIdx === -1 ? trimmed : trimmed.slice(0, eqIdx).trim();
+    if (isReservedCookieName(name) || isPlatformAuthCookieName(name)) {
+      continue;
+    }
+    allowed.push(trimmed);
+  }
+
+  return allowed.length > 0 ? allowed.join("; ") : null;
+}
 
 function sanitizeRequestHeaders(
   original: Headers,
@@ -40,6 +82,13 @@ function sanitizeRequestHeaders(
     if (STRIPPED_REQUEST_PREFIXES.some((p) => lower.startsWith(p))) continue;
     headers.append(key, value);
   }
+
+  // Preserve only non-platform application cookies
+  const sanitizedCookie = sanitizeInboundCookie(original.get("cookie"));
+  if (sanitizedCookie) {
+    headers.set("Cookie", sanitizedCookie);
+  }
+
   // Set our own proxy headers
   headers.set("Host", `localhost:${targetPort}`);
   headers.set("x-forwarded-host", forwardedHost);
@@ -52,23 +101,36 @@ function sanitizeRequestHeaders(
 
 /**
  * Strips reserved Set-Cookie headers from the upstream Sandbox response
- * so generated apps cannot overwrite platform preview-control cookies.
+ * so generated apps cannot overwrite or delete platform preview-control cookies.
+ * Preserves all non-reserved application Set-Cookie headers individually.
  */
-function sanitizeResponseHeaders(original: Headers): Headers {
+export function sanitizeResponseHeaders(original: Headers): Headers {
   const headers = new Headers();
   for (const [key, value] of original) {
     if (key.toLowerCase() === "set-cookie") {
-      // Parse cookie name from "name=value; ..." format
-      const cookieName = value.split("=")[0]?.trim().toLowerCase();
-      if (
-        cookieName &&
-        RESERVED_COOKIE_NAMES.some((r) => r.toLowerCase() === cookieName)
-      ) {
-        continue; // Strip reserved cookie
-      }
+      continue;
     }
     headers.append(key, value);
   }
+
+  const fallbackCookie = original.get("set-cookie");
+  const setCookies =
+    typeof original.getSetCookie === "function"
+      ? original.getSetCookie()
+      : fallbackCookie
+        ? [fallbackCookie]
+        : [];
+
+  for (const cookieStr of setCookies) {
+    const eqIdx = cookieStr.indexOf("=");
+    const cookieName =
+      eqIdx === -1 ? cookieStr.trim() : cookieStr.slice(0, eqIdx).trim();
+    if (cookieName && isReservedCookieName(cookieName)) {
+      continue; // Strip reserved control cookie overwrite/delete attempt
+    }
+    headers.append("Set-Cookie", cookieStr);
+  }
+
   return headers;
 }
 

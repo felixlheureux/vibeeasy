@@ -1,3 +1,5 @@
+import { buildPreviewHost } from "@vibeeasy/protocol";
+
 // Utility functions for Base64URL encoding/decoding
 function base64UrlEncode(bytes: Uint8Array): string {
   let binary = "";
@@ -41,15 +43,72 @@ async function getHmacKey(secret: string): Promise<CryptoKey> {
   );
 }
 
+export interface PreviewTokenClaims {
+  projectId: string;
+  purpose: string;
+  expiresAt: number;
+}
+
+/**
+ * Creates a project-scoped, purpose-scoped, cryptographically signed, expiring preview token.
+ * Token structure: v2.base64url(projectId).base64url(purpose).expiresAt.nonce.base64url(hmac)
+ */
+export async function createPreviewToken(
+  projectId: string,
+  secret: string,
+  options?: {
+    ttlSeconds?: number;
+    purpose?: string;
+  },
+): Promise<string> {
+  const ttlSeconds = options?.ttlSeconds ?? 86400;
+  const purpose = options?.purpose ?? "preview";
+
+  if (!projectId || !secret) {
+    throw new Error("projectId and secret are required to sign tokens");
+  }
+
+  const enc = new TextEncoder();
+  const idBytes = enc.encode(projectId);
+  const b64Id = base64UrlEncode(idBytes);
+
+  const purposeBytes = enc.encode(purpose);
+  const b64Purpose = base64UrlEncode(purposeBytes);
+
+  const expiresAt = String(Date.now() + ttlSeconds * 1000);
+
+  // Generate 8-byte random nonce (16 hex chars)
+  const nonceBytes = new Uint8Array(8);
+  crypto.getRandomValues(nonceBytes);
+  const nonce = Array.from(nonceBytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+
+  const payload = enc.encode(
+    `v2:${projectId}:${purpose}:${expiresAt}:${nonce}`,
+  );
+  const key = await getHmacKey(secret);
+  const sigBuffer = await crypto.subtle.sign("HMAC", key, payload);
+  const b64Sig = base64UrlEncode(new Uint8Array(sigBuffer));
+
+  return `v2.${b64Id}.${b64Purpose}.${expiresAt}.${nonce}.${b64Sig}`;
+}
+
 /**
  * Creates a self-routing, cryptographically signed, expiring workspace access token.
+ * Retained for backward compatibility with v1 token structure.
  * Token structure: v1.base64url(workspaceId).expiresAt.nonce.base64url(hmac)
  */
 export async function createWorkspaceToken(
   workspaceId: string,
   secret: string,
   ttlSeconds: number = 86400, // default 24h expiration
+  purpose: string = "preview",
 ): Promise<string> {
+  if (purpose !== "preview") {
+    return createPreviewToken(workspaceId, secret, { ttlSeconds, purpose });
+  }
+
   if (!workspaceId || !secret) {
     throw new Error("workspaceId and secret are required to sign tokens");
   }
@@ -76,37 +135,85 @@ export async function createWorkspaceToken(
 }
 
 /**
- * Verifies a self-routing token's HMAC signature and expiration, recovering the target workspaceId.
- * Returns null if the signature is invalid, expired, or tampered with.
+ * Verifies a preview token's HMAC signature, expiration, project identity, and purpose.
+ * Uses Web Crypto constant-time verification.
+ * Returns null if the signature is invalid, expired, tampered with, or mismatched.
  */
-export async function verifyAndExtractWorkspaceId(
+export async function verifyPreviewToken(
   token: string,
   secret: string,
-): Promise<string | null> {
+  options?: {
+    expectedProjectId?: string;
+    expectedPurpose?: string;
+  },
+): Promise<PreviewTokenClaims | null> {
   if (!token || !secret) return null;
 
   const parts = token.split(".");
-  if (parts.length !== 5) return null;
+  const version = parts[0];
 
-  const [version, b64Id, expiresAt, nonce, b64Sig] = parts;
-  if (version !== "v1" || !b64Id || !expiresAt || !nonce || !b64Sig)
+  let projectId: string;
+  let purpose: string;
+  let expiresAt: string;
+  let nonce: string;
+  let b64Sig: string;
+  let payloadString: string;
+
+  if (version === "v2" && parts.length === 6) {
+    const [, b64Id, b64Purpose, exp, n, sig] = parts;
+    if (!b64Id || !b64Purpose || !exp || !n || !sig) return null;
+
+    const idBytes = base64UrlDecode(b64Id);
+    if (!idBytes) return null;
+    projectId = new TextDecoder().decode(idBytes);
+
+    const purposeBytes = base64UrlDecode(b64Purpose);
+    if (!purposeBytes) return null;
+    purpose = new TextDecoder().decode(purposeBytes);
+
+    expiresAt = exp;
+    nonce = n;
+    b64Sig = sig;
+    payloadString = `v2:${projectId}:${purpose}:${expiresAt}:${nonce}`;
+  } else if (version === "v1" && parts.length === 5) {
+    const [, b64Id, exp, n, sig] = parts;
+    if (!b64Id || !exp || !n || !sig) return null;
+
+    const idBytes = base64UrlDecode(b64Id);
+    if (!idBytes) return null;
+    projectId = new TextDecoder().decode(idBytes);
+
+    purpose = "preview";
+    expiresAt = exp;
+    nonce = n;
+    b64Sig = sig;
+    payloadString = `v1:${projectId}:${expiresAt}:${nonce}`;
+  } else {
     return null;
+  }
 
   // Check expiration
-  const exp = parseInt(expiresAt, 10);
-  if (Number.isNaN(exp) || exp <= Date.now()) {
+  const expNum = parseInt(expiresAt, 10);
+  if (Number.isNaN(expNum) || expNum <= Date.now()) {
     return null; // Expired or malformed timestamp
   }
 
-  const idBytes = base64UrlDecode(b64Id);
-  if (!idBytes) return null;
+  // Check expected project ID if provided
+  if (options?.expectedProjectId && projectId !== options.expectedProjectId) {
+    return null;
+  }
 
-  const workspaceId = new TextDecoder().decode(idBytes);
+  // Check expected purpose if provided
+  const expectedPurpose = options?.expectedPurpose ?? "preview";
+  if (expectedPurpose && purpose !== expectedPurpose) {
+    return null;
+  }
+
   const sigBytes = base64UrlDecode(b64Sig);
   if (!sigBytes) return null;
 
   const enc = new TextEncoder();
-  const payload = enc.encode(`v1:${workspaceId}:${expiresAt}:${nonce}`);
+  const payload = enc.encode(payloadString);
   const key = await getHmacKey(secret);
   const isValid = await crypto.subtle.verify(
     "HMAC",
@@ -116,26 +223,64 @@ export async function verifyAndExtractWorkspaceId(
   );
   if (!isValid) return null;
 
-  return workspaceId;
+  return {
+    projectId,
+    purpose,
+    expiresAt: expNum,
+  };
+}
+
+/**
+ * Verifies a self-routing token's HMAC signature and expiration, recovering the target workspaceId.
+ * Returns null if the signature is invalid, expired, or tampered with.
+ */
+export async function verifyAndExtractWorkspaceId(
+  token: string,
+  secret: string,
+  expectedProjectId?: string,
+): Promise<string | null> {
+  const claims = await verifyPreviewToken(token, secret, {
+    expectedProjectId,
+    expectedPurpose: "preview",
+  });
+  return claims?.projectId ?? null;
 }
 
 export function createPreviewUrlIssuer(options: {
   sandboxAccessSecret?: string;
+  secret?: string;
   sandboxHostname?: string;
+  previewOrigin?: string;
+  previewBaseHost?: string;
 }) {
+  const secret = options.sandboxAccessSecret ?? options.secret;
   return {
     async issuePreviewUrl(projectId: string): Promise<string> {
-      if (!options.sandboxAccessSecret) {
+      if (!secret) {
         throw new Error("SANDBOX_ACCESS_SECRET is not configured");
       }
-      if (!options.sandboxHostname) {
+      const token = await createPreviewToken(projectId, secret, {
+        purpose: "preview",
+      });
+
+      if (options.previewBaseHost) {
+        const host = buildPreviewHost(projectId, options.previewBaseHost);
+        return `https://${host}/s/${token}`;
+      }
+
+      let host = options.sandboxHostname;
+      if (!host && options.previewOrigin) {
+        try {
+          host = new URL(options.previewOrigin).hostname;
+        } catch {
+          host = options.previewOrigin;
+        }
+      }
+
+      if (!host) {
         throw new Error("SANDBOX_HOSTNAME is not configured");
       }
-      const token = await createWorkspaceToken(
-        projectId,
-        options.sandboxAccessSecret,
-      );
-      return `https://${options.sandboxHostname}/s/${token}/`;
+      return `https://${host}/s/${token}/`;
     },
   };
 }

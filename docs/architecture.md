@@ -251,6 +251,8 @@ Project identity
 
 Host identity and signed authorization must agree. Unknown hosts fail closed.
 
+Preview bootstrap converts a signed, project-scoped, purpose-scoped preview token into a host-only, HttpOnly, SameSite=Lax control cookie (`__Host-ve_preview` on HTTPS) with no `Domain` attribute. Token-bearing bootstrap responses issue a 302 redirect with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, stripping the token from ordinary browser location and history.
+
 Platform credentials must never reach generated application requests, including:
 
 ```text
@@ -262,7 +264,7 @@ internal platform headers
 reserved VibeEasy preview-control cookies
 ```
 
-Generated applications cannot overwrite reserved preview-control cookies.
+Generated applications cannot overwrite or delete reserved preview-control cookies (`__Host-ve_preview`, `ve_preview`, `ve_sandbox_token`), but ordinary application cookies remain isolated and intact for that project origin.
 
 The preview origin is intentionally separate from Auth/API origins. The preview/application framework owns HMR semantics; VibeEasy proxies HTTP/WebSocket traffic correctly without implementing HMR itself.
 

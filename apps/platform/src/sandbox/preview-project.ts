@@ -2,11 +2,54 @@ import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { normalizeError, restError, VibeEasyError } from "../errors.js";
 import type { AppBindings, AppContext } from "../http/context.js";
-import { verifyAndExtractWorkspaceId } from "../ide/preview-token.js";
+import { verifyPreviewToken } from "../ide/preview-token.js";
 import { requestTelemetry } from "../observability.js";
 import { SandboxProxyHandler } from "./proxy.js";
 import { getSandboxInstance } from "./runtime.js";
 import { WorkspaceManager } from "./workspace.js";
+
+export function getPreviewCookieName(isSecure: boolean): string {
+  return isSecure ? "__Host-ve_preview" : "ve_preview";
+}
+
+export function extractPreviewToken(c: AppContext): string | null {
+  return (
+    getCookie(c, "__Host-ve_preview") ??
+    getCookie(c, "ve_preview") ??
+    getCookie(c, "ve_sandbox_token") ??
+    null
+  );
+}
+
+export function buildBootstrapCookieHeader(
+  token: string,
+  isSecure: boolean,
+  ttlSeconds = 86400,
+): string {
+  const cookieName = getPreviewCookieName(isSecure);
+  const secureFlag = isSecure ? "; Secure" : "";
+  return `${cookieName}=${token}; Path=/; SameSite=Lax; HttpOnly${secureFlag}; Max-Age=${ttlSeconds}`;
+}
+
+export function createBootstrapRedirectResponse(
+  targetUrl: string,
+  token: string,
+  isSecure: boolean,
+  ttlSeconds: number,
+): Response {
+  const cookieHeader = buildBootstrapCookieHeader(token, isSecure, ttlSeconds);
+  const headers = new Headers();
+  headers.set("Location", targetUrl);
+  headers.set("Set-Cookie", cookieHeader);
+  headers.set("Cache-Control", "no-store, no-cache, must-revalidate");
+  headers.set("Pragma", "no-cache");
+  headers.set("Referrer-Policy", "no-referrer");
+
+  return new Response(null, {
+    status: 302,
+    headers,
+  });
+}
 
 export function createPreviewApp() {
   const preview = new Hono<AppBindings>();
@@ -27,18 +70,61 @@ export function createPreviewApp() {
 
   preview.notFound(() => restError(new VibeEasyError("preview.not_found")));
 
+  // Query-parameter bootstrap middleware (e.g. ?ve_token=... on per-project host)
+  preview.use("*", async (c, next) => {
+    const projectPreview = c.get("projectPreview");
+    if (!projectPreview) {
+      return next();
+    }
+
+    const url = new URL(c.req.raw.url);
+    const queryToken =
+      url.searchParams.get("ve_token") ?? url.searchParams.get("token");
+
+    if (queryToken && !url.pathname.startsWith("/s/")) {
+      const secret = c.env.SANDBOX_ACCESS_SECRET;
+      if (!secret) throw new Error("SANDBOX_ACCESS_SECRET is not configured");
+
+      const claims = await verifyPreviewToken(queryToken, secret, {
+        expectedProjectId: projectPreview.projectId,
+        expectedPurpose: "preview",
+      });
+
+      if (!claims) {
+        return restError(new VibeEasyError("preview.not_found"));
+      }
+
+      url.searchParams.delete("ve_token");
+      url.searchParams.delete("token");
+      const remainingSearch = url.searchParams.toString();
+      const cleanTarget =
+        `${url.pathname}${remainingSearch ? `?${remainingSearch}` : ""}` || "/";
+
+      const isSecure =
+        url.protocol === "https:" ||
+        c.env.VIBEEASY_ENVIRONMENT === "production";
+      const ttlSeconds = claims.expiresAt
+        ? Math.max(0, Math.floor((claims.expiresAt - Date.now()) / 1000))
+        : 86400;
+
+      return createBootstrapRedirectResponse(
+        cleanTarget,
+        queryToken,
+        isSecure,
+        ttlSeconds,
+      );
+    }
+
+    return next();
+  });
+
   async function proxyPreview(
     c: AppContext,
+    projectId: string,
     token: string,
     subpath: string,
     establishCookie: boolean,
   ) {
-    const secret = c.env.SANDBOX_ACCESS_SECRET;
-    if (!secret) throw new Error("SANDBOX_ACCESS_SECRET is not configured");
-
-    const projectId = await verifyAndExtractWorkspaceId(token, secret);
-    if (!projectId) return restError(new VibeEasyError("preview.not_found"));
-
     const sandbox = getSandboxInstance(c.env, projectId);
     const state = await new WorkspaceManager().inspect(sandbox);
     const response = await proxy.handleProxyRequest(
@@ -59,36 +145,101 @@ export function createPreviewApp() {
     return new Response(response.body, { status: response.status, headers });
   }
 
+  // Path-based bootstrap: /s/:token
   preview.all("/s/:token", async (c) => {
-    if (!c.env.SANDBOX_ACCESS_SECRET)
-      throw new Error("SANDBOX_ACCESS_SECRET is not configured");
+    const secret = c.env.SANDBOX_ACCESS_SECRET;
+    if (!secret) throw new Error("SANDBOX_ACCESS_SECRET is not configured");
 
     const token = c.req.param("token");
-    if (
-      !(await verifyAndExtractWorkspaceId(token, c.env.SANDBOX_ACCESS_SECRET))
-    )
-      return restError(new VibeEasyError("preview.not_found"));
+    const projectPreview = c.get("projectPreview");
 
+    const claims = await verifyPreviewToken(token, secret, {
+      expectedProjectId: projectPreview?.projectId,
+      expectedPurpose: "preview",
+    });
+
+    if (!claims) {
+      return restError(new VibeEasyError("preview.not_found"));
+    }
+
+    if (projectPreview) {
+      const url = new URL(c.req.raw.url);
+      const isSecure =
+        url.protocol === "https:" ||
+        c.env.VIBEEASY_ENVIRONMENT === "production";
+      const ttlSeconds = claims.expiresAt
+        ? Math.max(0, Math.floor((claims.expiresAt - Date.now()) / 1000))
+        : 86400;
+      return createBootstrapRedirectResponse("/", token, isSecure, ttlSeconds);
+    }
+
+    // Legacy preview_shared fallback
     return c.redirect(`/s/${token}/`, 302);
   });
 
-  preview.all("/s/:token/*", (c) => {
+  // Path-based bootstrap with subpath: /s/:token/*
+  preview.all("/s/:token/*", async (c) => {
+    const secret = c.env.SANDBOX_ACCESS_SECRET;
+    if (!secret) throw new Error("SANDBOX_ACCESS_SECRET is not configured");
+
     const token = c.req.param("token");
-    const url = new URL(c.req.url);
-    return proxyPreview(
-      c,
-      token,
-      `${url.pathname.slice(`/s/${token}`.length) || "/"}${url.search}`,
-      true,
-    );
+    const projectPreview = c.get("projectPreview");
+
+    const claims = await verifyPreviewToken(token, secret, {
+      expectedProjectId: projectPreview?.projectId,
+      expectedPurpose: "preview",
+    });
+
+    if (!claims) {
+      return restError(new VibeEasyError("preview.not_found"));
+    }
+
+    const url = new URL(c.req.raw.url);
+    const subpath = `${url.pathname.slice(`/s/${token}`.length) || "/"}${url.search}`;
+
+    if (projectPreview) {
+      const isSecure =
+        url.protocol === "https:" ||
+        c.env.VIBEEASY_ENVIRONMENT === "production";
+      const ttlSeconds = claims.expiresAt
+        ? Math.max(0, Math.floor((claims.expiresAt - Date.now()) / 1000))
+        : 86400;
+      return createBootstrapRedirectResponse(
+        subpath,
+        token,
+        isSecure,
+        ttlSeconds,
+      );
+    }
+
+    // Legacy preview_shared fallback: proxies directly
+    return proxyPreview(c, claims.projectId, token, subpath, true);
   });
 
-  preview.all("*", (c) => {
-    const token = getCookie(c, "ve_sandbox_token");
+  // Ordinary browsing requests: requires valid control cookie
+  preview.all("*", async (c) => {
+    const token = extractPreviewToken(c);
     if (!token) return restError(new VibeEasyError("preview.not_found"));
 
-    const url = new URL(c.req.url);
-    return proxyPreview(c, token, `${url.pathname}${url.search}`, false);
+    const secret = c.env.SANDBOX_ACCESS_SECRET;
+    if (!secret) throw new Error("SANDBOX_ACCESS_SECRET is not configured");
+
+    const projectPreview = c.get("projectPreview");
+    const claims = await verifyPreviewToken(token, secret, {
+      expectedProjectId: projectPreview?.projectId,
+      expectedPurpose: "preview",
+    });
+
+    if (!claims) return restError(new VibeEasyError("preview.not_found"));
+
+    const url = new URL(c.req.raw.url);
+    return proxyPreview(
+      c,
+      claims.projectId,
+      token,
+      `${url.pathname}${url.search}`,
+      false,
+    );
   });
 
   return preview;

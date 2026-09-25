@@ -215,13 +215,13 @@ Update preview security/bootstrap docs only for implemented behavior.
 
 # Acceptance criteria
 
-- [ ] preview authorization is bound to both canonical host and signed project-scoped token/cookie;
-- [ ] token-bearing bootstrap response is non-cacheable/referrer-safe and normal URL is token-free;
-- [ ] control cookie is host-only and browser-protected with no parent Domain;
-- [ ] generated apps cannot replace/delete the reserved cookie but can use ordinary application cookies;
-- [ ] platform credentials/control headers are never forwarded to generated code;
-- [ ] sibling project origins remain browser-state isolated;
-- [ ] focused tests and `corepack pnpm check` are green.
+- [x] preview authorization is bound to both canonical host and signed project-scoped token/cookie;
+- [x] token-bearing bootstrap response is non-cacheable/referrer-safe and normal URL is token-free;
+- [x] control cookie is host-only and browser-protected with no parent Domain;
+- [x] generated apps cannot replace/delete the reserved cookie but can use ordinary application cookies;
+- [x] platform credentials/control headers are never forwarded to generated code;
+- [x] sibling project origins remain browser-state isolated;
+- [x] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
 
