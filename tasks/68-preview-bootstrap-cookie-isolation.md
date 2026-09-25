@@ -4,7 +4,7 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: bind preview authorization to canonical per-app host identity and convert signed preview URLs into a host-scoped HttpOnly bootstrap cookie flow.
+One outcome: bind preview authorization to canonical per-project host identity and convert signed preview URLs into a host-scoped HttpOnly bootstrap cookie flow.
 
 ```text
 - preview token/bootstrap/proxy boundary
@@ -15,7 +15,7 @@ One outcome: bind preview authorization to canonical per-app host identity and c
 
 ## Goal
 
-Make a signed preview token establish authorization only for the matching canonical per-app preview host, then remove the token from normal browser URLs while preserving reserved-cookie, cache, referrer, and credential isolation.
+Make a signed preview token establish authorization only for the matching canonical per-project preview host, then remove the token from normal browser URLs while preserving reserved-cookie, cache, referrer, and credential isolation.
 
 ## Why now / dependency
 
@@ -26,7 +26,7 @@ Depends on Task 67. Task 69 routes wildcard DNS to this already-safe host/bootst
 Read:
 
 ```text
-tasks/27-per-app-preview-origins.md
+tasks/27-per-project-preview-origins.md
 tasks/67-preview-host-mapping-and-fail-closed-routing.md
 tasks/TEMPLATE.md engineering-quality gate
 docs/agent-interface.md
@@ -38,13 +38,13 @@ apps/platform/src/sandbox/proxy.ts
 
 ## Current implementation / starting map
 
-Reuse existing signed-token cryptography, Task-67 trusted host identity, and current inbound/outbound proxy sanitation. Current proxy code already strips platform credentials and blocks a reserved control-cookie name; preserve that security boundary rather than reimplementing it in transport handlers.
+Reuse existing signed-token cryptography, Task-67 trusted project host identity, and current inbound/outbound proxy sanitation. Current proxy code already strips platform credentials and blocks a reserved control-cookie name; preserve that security boundary rather than reimplementing it in transport handlers.
 
 ## Locked decisions / invariants
 
 ```text
-- host-selected app identity and token app identity must match exactly;
-- bootstrap token is signed, expiring, app-scoped, and purpose-scoped;
+- host-selected project identity and token project identity must match exactly;
+- bootstrap token is signed, expiring, project-scoped, and purpose-scoped;
 - token expiry/verification uses one canonical helper and constant-time cryptographic verification supplied by the runtime/library;
 - after bootstrap, ordinary browsing URL contains no signed preview token;
 - bootstrap responses are non-cacheable and must not leak the token through normal referrer behavior;
@@ -53,7 +53,7 @@ Reuse existing signed-token cryptography, Task-67 trusted host identity, and cur
 - SameSite is chosen from the actual top-level navigation/embed behavior, not copied from memory;
 - generated apps cannot overwrite/delete the reserved control cookie through upstream Set-Cookie;
 - generated app requests never receive platform Authorization, Better Auth session cookies, preview bootstrap tokens, Cloudflare control headers, or other control-plane credentials;
-- application-owned cookies remain normal browser state for that one app origin;
+- application-owned cookies remain normal browser state for that one project preview origin;
 - bootstrap credentials are never logged or returned in structured errors/telemetry.
 ```
 
@@ -106,14 +106,14 @@ Do not weaken host-only/Secure semantics simply because localhost tests are inco
 Prove:
 
 ```text
-- token for app A cannot bootstrap app B host;
+- token for project A cannot bootstrap project B host;
 - tampered/expired/wrong-purpose token fails before Sandbox lookup/proxy;
 - successful bootstrap issues only the host-scoped control cookie and redirects to a token-free URL;
 - bootstrap response uses Cache-Control no-store (or equivalent strict non-cache policy) and a referrer policy that prevents token propagation;
 - browser history/current URL after bootstrap contains no usable token;
-- generated app Set-Cookie can set ordinary app cookies but cannot overwrite/expire the reserved control cookie;
+- generated app Set-Cookie can set ordinary application cookies but cannot overwrite/expire the reserved control cookie;
 - platform Authorization/session/control cookies and internal forwarding headers are absent from the upstream generated-app request;
-- sibling app origins cannot receive each other's control/application cookies by host scope;
+- sibling project preview origins cannot receive each other's control/application cookies by host scope;
 - cookie/token values never appear in telemetry/error output.
 ```
 
@@ -123,11 +123,11 @@ Prove:
 
 ### Deliverable
 
-Preview handler consumes the trusted Task-67 app identity and validates token identity/purpose/expiry against it before any runtime access.
+Preview handler consumes the trusted Task-67 project identity and validates token identity/purpose/expiry against it before any runtime access.
 
 ### Implementation direction
 
-Keep token verification in the existing preview-token seam. Do not make proxy code parse identity from arbitrary request headers or query strings independently.
+Keep token verification in the existing preview-token seam. Do not make proxy code parse project identity from arbitrary request headers or query strings independently.
 
 ### Validate before continuing
 
@@ -172,7 +172,7 @@ Tests cover multiple ordinary Set-Cookie headers plus reserved overwrite/delete 
 - using SameSite as cross-subdomain isolation (host-only scoping is the isolation mechanism);
 - forwarding the original Cookie header and then trying to redact selected values inside generated code;
 - collapsing multiple Set-Cookie headers into one comma-joined value;
-- accepting any valid token without checking the Task-67 host app identity.
+- accepting any valid token without checking the Task-67 host project identity.
 ```
 
 # Failure / recovery cases to implement
@@ -181,7 +181,7 @@ Tests cover multiple ordinary Set-Cookie headers plus reserved overwrite/delete 
 wrong-host token
 tampered/expired/wrong-purpose token
 reserved cookie overwrite/delete attempt
-multiple app Set-Cookie headers
+multiple application Set-Cookie headers
 platform auth cookie/bearer/header leakage
 unknown host from Task 67
 local HTTP development versus deployed Secure-cookie behavior
@@ -194,10 +194,10 @@ A token + A host succeeds
 A token + B host fails before runtime access
 bootstrap redirects token away and is no-store/referrer-safe
 control cookie is host-only/Secure/HttpOnly/Path=/ and no Domain
-app cannot overwrite/delete control cookie
+generated app cannot overwrite/delete control cookie
 ordinary application cookies still work
 platform credentials absent from proxied request
-sibling app browser context does not receive A's cookies
+sibling project browser context does not receive A's cookies
 ```
 
 # Verification ladder
@@ -215,17 +215,17 @@ Update preview security/bootstrap docs only for implemented behavior.
 
 # Acceptance criteria
 
-- [ ] preview authorization is bound to both canonical host and signed app-scoped token/cookie;
+- [ ] preview authorization is bound to both canonical host and signed project-scoped token/cookie;
 - [ ] token-bearing bootstrap response is non-cacheable/referrer-safe and normal URL is token-free;
 - [ ] control cookie is host-only and browser-protected with no parent Domain;
-- [ ] generated apps cannot replace/delete the reserved cookie but can use ordinary app cookies;
+- [ ] generated apps cannot replace/delete the reserved cookie but can use ordinary application cookies;
 - [ ] platform credentials/control headers are never forwarded to generated code;
-- [ ] sibling app origins remain browser-state isolated;
+- [ ] sibling project origins remain browser-state isolated;
 - [ ] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
 
-Stop when per-app preview authorization/cookie isolation is correct; do not implement DNS/HMR infrastructure.
+Stop when per-project preview authorization/cookie isolation is correct; do not implement DNS/HMR infrastructure.
 
 # Non-goals
 
