@@ -15,7 +15,7 @@ One outcome: prove Tasks 91–97 as one real production deployment contract agai
 
 ## Goal
 
-Prove checkpointed source deploys through the public API into a real deployment-specific Workers-for-Platforms candidate + production D1, health-verified DB-pointer cutover works, lost responses/retries do not duplicate durable/provider resources, and a broken later deployment preserves the previous production/data.
+Prove checkpointed Project source deploys through the public API into a real deployment-specific Workers-for-Platforms candidate + Project production D1, health-verified DB-pointer cutover works, lost responses/retries do not duplicate durable/provider resources, and a broken later deployment preserves the previous production/data.
 
 ## Why now / dependency
 
@@ -60,14 +60,14 @@ Reuse established real-cloud principles:
 The expected implemented production path is:
 
 ```text
-durable checkpoint exact SHA
+durable Project checkpoint exact SHA
 → Task 91 durable deployment/source transition
 → Task 92 deterministic Workflow
 → Task 89 production D1 migrations
 → Task 93 clean exact-SHA artifact
 → Task 94 immutable deployment-specific WfP candidate script
 → internal exact-candidate /health
-→ Task 95 atomic deployment-succeeded + apps.active_deployment_id cutover
+→ Task 95 atomic deployment-succeeded + projects.active_deployment_id cutover
 → dynamic dispatcher env.DISPATCHER.get(activeCandidate)
 ```
 
@@ -80,9 +80,9 @@ A later deployment creates a **new candidate script**, not an in-place overwrite
 - provider setup/diagnostic fixture helpers may inspect provider resources but cannot bypass product execution;
 - real clean build, real D1, real WfP asset/binding upload, Workflow, candidate health, and dynamic dispatch are exercised;
 - production DB data persists across later code deployments;
-- broken deployment before cutover leaves active_deployment_id and production response on previous candidate;
+- broken deployment before cutover leaves `projects.active_deployment_id` and production response on previous candidate;
 - deployment/provider IDs remain absent from ordinary public results except VibeEasy public deployment ID;
-- lost-response retry converges to same durable deployment + same WfP candidate + same D1;
+- lost-response retry converges to same durable deployment + same WfP candidate + same Project D1;
 - destructive test target is explicit and fail-closed;
 - cleanup deletes only fixture-owned inactive/candidate/test resources and never current unrelated production;
 - provider control-plane status is never the sole synchronization condition.
@@ -123,17 +123,17 @@ The cloud acceptance must prove the following with direct evidence.
 ## Durable/product identity
 
 ```text
-- one public deploy request yields one durable VibeEasy deployment ID;
+- one public Project deploy request yields one durable VibeEasy deployment ID;
 - lost response + same user intent rediscovers/resumes that deployment rather than creating a duplicate intent;
-- provider inspection shows one production D1 for app and one candidate script for that deployment;
-- candidate script ownership/source metadata matches intended deployment.
+- provider inspection shows one production D1 for the Project and one candidate script for that deployment;
+- candidate script ownership/source metadata matches intended Project/deployment.
 ```
 
 ## Exact source/build
 
 ```text
 - production response identifies fixture release content that exists only in checkpointed exact SHA;
-- dirty/uncheckpointed workspace content is not deployed;
+- dirty/uncheckpointed Project workspace content is not deployed;
 - candidate release metadata/artifact identity agrees with durable source intent where inspectable internally.
 ```
 
@@ -141,7 +141,7 @@ The cloud acceptance must prove the following with direct evidence.
 
 ```text
 - exact-source migration exists in real production D1;
-- application writes/reads production row through canonical `DB` binding;
+- generated application writes/reads production row through canonical `DB` binding;
 - later code deployment preserves that production row;
 - development snapshot rows were not copied implicitly.
 ```
@@ -149,7 +149,7 @@ The cloud acceptance must prove the following with direct evidence.
 ## Candidate + cutover
 
 ```text
-- first successful deployment candidate becomes active through product pointer;
+- first successful deployment candidate becomes active through Project product pointer;
 - second deployment uses a different candidate script;
 - broken second candidate fails health/pre-cutover;
 - first candidate remains production-active and continues serving production DB data;
@@ -179,16 +179,16 @@ The cloud acceptance must prove the following with direct evidence.
 ### Scenario
 
 ```text
-create/resolve fixture app
-→ write migration + release marker + app health
-→ checkpoint source
+create/resolve fixture Project
+→ write migration + release marker + generated-application health
+→ checkpoint Project source
 → create a dirty uncheckpointed marker that must NOT deploy
 → call public production.deploy with an injected lost response at one durable boundary
 → rediscover/resume through public status/history
 → wait on public durable state with absolute deadline
 → call production URL
 → prove exact release marker and dirty marker absent
-→ write/read production D1 row through app
+→ write/read production D1 row through generated application
 → inspect fixture-owned provider resources for one D1 + one candidate for deployment
 ```
 
@@ -202,7 +202,7 @@ create/resolve fixture app
 checkpoint second revision that deterministically fails build, migration, or candidate /health before cutover
 → deploy publicly
 → wait for terminal failed/reconcilable state as appropriate
-→ verify apps active production still first successful deployment
+→ verify Project active production still first successful deployment
 → production URL still serves first release
 → production D1 row still present
 → provider may contain inactive failed candidate if phase reached upload, but it is not routed as active
@@ -262,12 +262,12 @@ Update cloud-test/operator documentation only for the final fixture requirements
 
 # Acceptance criteria
 
-- [ ] public deployment reaches real production dynamic dispatch successfully;
-- [ ] exact checkpointed source and clean build are proven; dirty workspace state is excluded;
-- [ ] real production D1 migration/binding/read-write path works and data persists across deploys;
+- [ ] public Project deployment reaches real production dynamic dispatch successfully;
+- [ ] exact checkpointed source and clean build are proven; dirty Project workspace state is excluded;
+- [ ] real Project production D1 migration/binding/read-write path works and data persists across deploys;
 - [ ] lost-response retry does not create duplicate deployment/D1/candidate resources;
 - [ ] broken later candidate preserves previous active production and data;
-- [ ] later healthy deployment cuts over to a distinct candidate through durable active pointer;
+- [ ] later healthy deployment cuts over to a distinct candidate through durable `projects.active_deployment_id`;
 - [ ] public state remains provider-neutral/truthful and control-plane telemetry is diagnostic only;
 - [ ] destructive fixture safety/cleanup is fail-closed and ownership-scoped;
 - [ ] real cloud acceptance passes;
