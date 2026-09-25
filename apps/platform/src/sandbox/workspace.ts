@@ -11,9 +11,9 @@ import {
   type WorkspaceSpec,
 } from "./git.js";
 import {
-  APP_DIR,
   DEV_SERVER_PORT,
   findDevServerProcess,
+  PROJECT_DIR,
   runCommand,
   startDevServer,
 } from "./processes.js";
@@ -49,7 +49,7 @@ export async function computeDependencyFingerprint(
   const files = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"];
   for (const file of files) {
     try {
-      const res = await sandbox.readFile(`${APP_DIR}/${file}`, {
+      const res = await sandbox.readFile(`${PROJECT_DIR}/${file}`, {
         encoding: "utf8",
       });
       if (res?.content) {
@@ -224,13 +224,13 @@ export class WorkspaceManager {
       const pkgCheck = await runCommand(sandbox, [
         "test",
         "-f",
-        `${APP_DIR}/package.json`,
+        `${PROJECT_DIR}/package.json`,
       ]);
       if (pkgCheck.exit_code === 0) {
         const nmCheck = await runCommand(sandbox, [
           "test",
           "-d",
-          `${APP_DIR}/node_modules`,
+          `${PROJECT_DIR}/node_modules`,
         ]);
         if (nmCheck.exit_code !== 0 || !fingerprintMatch) {
           options.deadline?.ensureHeadroom(5_000);
@@ -248,7 +248,7 @@ export class WorkspaceManager {
               "--store-dir",
               "/pnpm/store",
             ],
-            { cwd: APP_DIR, timeoutMs: installTimeoutMs },
+            { cwd: PROJECT_DIR, timeoutMs: installTimeoutMs },
           );
           if (installRes.exit_code !== 0) {
             throw new Error(
@@ -302,7 +302,6 @@ export class WorkspaceManager {
       deadline,
     });
 
-    // 3. Inspect actual processes for running dev server
     const tDevStart = Date.now();
     const devProc = await findDevServerProcess(sandbox);
     let devServerReadyMs = 0;
