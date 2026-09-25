@@ -354,6 +354,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@vibeeasy/protocol':
+        specifier: workspace:*
+        version: link:../protocol
       drizzle-orm:
         specifier: ^0.45.3
         version: 0.45.3(@cloudflare/workers-types@5.20260921.1)(@types/pg@8.23.1)(gel@2.2.1(supports-color@10.2.2))(kysely@0.29.6)(pg@8.23.0)

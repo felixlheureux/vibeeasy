@@ -371,6 +371,17 @@ export class VibeEasyError<C extends ErrorCode = ErrorCode> extends Error {
 
 export function normalizeError(error: unknown): VibeEasyError {
   if (error instanceof VibeEasyError) return error;
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof (error as { code: unknown }).code === "string" &&
+    (error as { code: string }).code in errors
+  ) {
+    return new VibeEasyError((error as { code: ErrorCode }).code, {
+      cause: error,
+    });
+  }
   // Provider details remain internal; only a known transient condition is normalized.
   if (
     typeof error === "object" &&

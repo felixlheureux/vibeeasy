@@ -29,6 +29,13 @@
       "when": 1790032931277,
       "tag": "0003_sticky_multiple_man",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1790296824010,
+      "tag": "0004_glorious_lord_hawal",
+      "breakpoints": true
     }
   ]
 }

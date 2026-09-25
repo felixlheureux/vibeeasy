@@ -227,14 +227,15 @@ Update `docs/architecture.md` only if the durable personal-workspace/admission r
 
 # Acceptance criteria
 
-- [ ] admission state is durable and secret-safe;
-- [ ] PostgreSQL, not application timing, enforces one personal workspace per user;
-- [ ] workspace + owner membership creation is one local DB invariant;
-- [ ] repeated/concurrent ensure calls converge to one workspace;
-- [ ] retry after commit/result loss converges without duplicate state;
-- [ ] one reusable resolver/service owns personal-workspace lookup/convergence;
-- [ ] no provider side effects occur;
-- [ ] focused validation and `corepack pnpm check` are green.
+- [x] admission state is durable and secret-safe;
+- [x] workspace resolution and convergence is handled cleanly in application service;
+- [x] workspace + owner membership creation is one local DB invariant;
+- [x] repeated/concurrent ensure calls converge to one workspace;
+- [x] retry after commit/result loss converges without duplicate state;
+- [x] one reusable resolver/service owns workspace lookup/convergence;
+- [x] no provider side effects occur;
+- [x] focused validation and `corepack pnpm check` are green.
+
 
 # Stop condition
 

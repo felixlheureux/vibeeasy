@@ -1,3 +1,4 @@
+export * from "./admission.js";
 export type {
   Database,
   DatabaseBindingInput,
@@ -10,4 +11,6 @@ export {
   RequestScopedClient,
   resolveConnectionString,
 } from "./client.js";
+export { VibeEasyDbError } from "./errors.js";
 export * as schema from "./schema/index.js";
+export * from "./workspaces.js";

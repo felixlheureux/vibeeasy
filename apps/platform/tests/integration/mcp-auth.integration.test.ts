@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { createDb, schema } from "@vibeeasy/db";
+import { createBetaAdmission, createDb, schema } from "@vibeeasy/db";
 import { encodeId, newUuidV7 } from "@vibeeasy/protocol";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
@@ -74,6 +74,7 @@ describe("MCP token verification across auth boundary", () => {
   });
 
   beforeAll(async () => {
+    await createBetaAdmission(db, { email });
     await new Promise<void>((resolve) =>
       authHttpServer.listen(8788, "127.0.0.1", resolve),
     );
@@ -83,6 +84,9 @@ describe("MCP token verification across auth boundary", () => {
     await new Promise<void>((resolve, reject) =>
       authHttpServer.close((error) => (error ? reject(error) : resolve())),
     );
+    await db
+      .delete(schema.betaAdmissions)
+      .where(eq(schema.betaAdmissions.email, email));
     await db.delete(schema.user).where(eq(schema.user.email, email));
     await db.$client.end();
   });

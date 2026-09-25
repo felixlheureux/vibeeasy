@@ -83,6 +83,7 @@ Completed:
 13–15
 18–23
 38–53 except intentionally unused 54
+55, 56
 ```
 
 Also completed foundation/architecture work includes Tasks 41, 43, 46, 47, 48, 49, 50, 51, 52, 39, 40, and 53.
@@ -97,8 +98,8 @@ The queue is dependency-aware, not numerically sorted.
 
 Parent: [`24-closed-beta-access-and-personal-workspace.md`](24-closed-beta-access-and-personal-workspace.md)
 
-1. [`55-beta-admission-and-personal-workspace-persistence.md`](55-beta-admission-and-personal-workspace-persistence.md)
-2. [`56-auth-worker-beta-admission-lifecycle.md`](56-auth-worker-beta-admission-lifecycle.md)
+1. [x] [`55-beta-admission-and-personal-workspace-persistence.md`](55-beta-admission-and-personal-workspace-persistence.md) — completed
+2. [x] [`56-auth-worker-beta-admission-lifecycle.md`](56-auth-worker-beta-admission-lifecycle.md) — completed
 3. [`57-two-origin-oauth-protected-resource-contract.md`](57-two-origin-oauth-protected-resource-contract.md)
 4. [`58-better-auth-dcr-compatibility.md`](58-better-auth-dcr-compatibility.md)
 5. [`59-safe-cimd-client-metadata-transport.md`](59-safe-cimd-client-metadata-transport.md)

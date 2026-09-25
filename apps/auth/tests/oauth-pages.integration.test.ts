@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { createDb, schema } from "@vibeeasy/db";
+import { createBetaAdmission, createDb, schema } from "@vibeeasy/db";
 import { newUuidV7 } from "@vibeeasy/protocol";
-import { eq } from "drizzle-orm";
-import { afterAll, describe, expect, inject, it } from "vitest";
+import { eq, inArray } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import app from "../src/index.js";
 
 const base = "http://localhost:8788";
@@ -65,7 +65,34 @@ async function submit(
 }
 
 describe("Auth Worker OAuth flow with PostgreSQL", () => {
+  beforeAll(async () => {
+    await createBetaAdmission(db, { email });
+  });
+
   afterAll(async () => {
+    const [u] = await db
+      .select({ id: schema.user.id })
+      .from(schema.user)
+      .where(eq(schema.user.email, email))
+      .limit(1);
+
+    if (u) {
+      const members = await db
+        .select({ workspaceId: schema.workspaceMembers.workspaceId })
+        .from(schema.workspaceMembers)
+        .where(inArray(schema.workspaceMembers.userId, [u.id]));
+
+      const workspaceIds = members.map((m) => m.workspaceId);
+      if (workspaceIds.length > 0) {
+        await db
+          .delete(schema.workspaces)
+          .where(inArray(schema.workspaces.id, workspaceIds));
+      }
+    }
+
+    await db
+      .delete(schema.betaAdmissions)
+      .where(eq(schema.betaAdmissions.email, email));
     await db.delete(schema.user).where(eq(schema.user.email, email));
     await db.$client.end();
   });
