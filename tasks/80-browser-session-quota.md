@@ -7,14 +7,14 @@
 One outcome: enforce the Task-78 active browser-session limit without leaking provider sessions or killing arbitrary healthy sessions.
 
 ```text
-- browser session application service + app/user quota ownership
+- browser session application service + project/user quota ownership
 - <=2 milestones
 - one concurrent-acquire/provider-expiry failure model
 ```
 
 ## Goal
 
-Bound Browser Run session creation under concurrent `browser.open` calls while reusing the Task-71 healthy logical session and reconciling provider-expired sessions before consuming capacity.
+Bound Browser Run session creation under concurrent `browser.open` calls while reusing the Task-71 healthy logical project session and reconciling provider-expired sessions before consuming capacity.
 
 ## Why now / dependency
 
@@ -62,7 +62,7 @@ current Browser Run binding session methods/history types
 - one healthy reusable Task-71 session is checked before any new quota claim/provider acquire;
 - provider-expired/dead sessions do not permanently consume VibeEasy capacity;
 - quota is enforced at the browser application-service/session-ownership boundary, not MCP adapter;
-- concurrency guard is distributed/app-scoped or durable enough for multiple Worker invocations; no process-global counter;
+- concurrency guard is distributed/project-scoped or durable enough for multiple Worker invocations; no process-global counter;
 - a successful local quota claim followed by provider-acquire failure is released/reconciled;
 - provider acquire success followed by local publication failure must close/reconcile the extra provider session rather than leak capacity;
 - limit denial is canonical/expected and causes zero new provider acquisition;
@@ -74,8 +74,8 @@ current Browser Run binding session methods/history types
 ## Implementation decisions still open
 
 ```text
-- exact quota scope: per user, per personal workspace, and/or one session per app plus a user-wide cap;
-- exact atomic claim owner using Task-71 app/session coordination plus a small user/workspace-scoped durable/DB guard if cross-app quota is needed;
+- exact quota scope: per user, per personal workspace, and/or one session per project plus a user-wide cap;
+- exact atomic claim owner using Task-71 project/session coordination plus a small user/workspace-scoped durable/DB guard if cross-project quota is needed;
 - whether provider history is consulted only on suspected stale state or on every acquire (avoid unnecessary remote listing);
 - exact retry-after/error mapping for provider 429.
 ```
@@ -105,9 +105,9 @@ billing
 Prove:
 
 ```text
-- healthy same-app reuse performs no quota reservation and no provider acquire;
-- concurrent opens across apps cannot exceed the configured user/workspace cap;
-- concurrent same-app opens still converge through Task-71 to one provider session;
+- healthy same-project reuse performs no quota reservation and no provider acquire;
+- concurrent opens across projects cannot exceed the configured user/workspace cap;
+- concurrent same-project opens still converge through Task-71 to one provider session;
 - dead/expired session ownership is reconciled before denying capacity when safe to detect;
 - VibeEasy cap denial makes zero provider acquire calls;
 - provider acquire failure after reservation releases the slot;
@@ -126,11 +126,11 @@ Browser session creation path can reserve/release one slot atomically at the cho
 
 ### Implementation direction
 
-If quota is only one-session-per-app, Task-71 app-scoped coordinator may already provide most serialization. If there is a user/workspace-wide cap across many app coordinators, use a real cross-app atomic guard (PostgreSQL row/advisory lock/counter or a dedicated narrow DO) rather than summing local in-memory state. Keep it small and product-specific.
+If quota is only one-session-per-project, Task-71 project-scoped coordinator may already provide most serialization. If there is a user/workspace-wide cap across many project coordinators, use a real cross-project atomic guard (PostgreSQL row/advisory lock/counter or a dedicated narrow DO) rather than summing local in-memory state. Keep it small and product-specific.
 
 ### Validate before continuing
 
-Barrier-synchronized concurrency tests across multiple apps/worker invocations cannot exceed the cap; a naive count/check would fail the fixture.
+Barrier-synchronized concurrency tests across multiple projects/worker invocations cannot exceed the cap; a naive count/check would fail the fixture.
 
 ## Milestone 2 — provider acquisition/reconciliation/error proof
 
@@ -157,8 +157,8 @@ Failure-injection tests cover provider 429, provider creation failure, acquire-s
 # Failure / recovery cases to implement
 
 ```text
-concurrent same-app open
-concurrent cross-app opens at cap
+concurrent same-project open
+concurrent cross-project opens at cap
 provider session expired while locally owned
 quota reservation succeeds, provider acquire fails
 provider acquire succeeds, local publication fails
@@ -192,7 +192,7 @@ corepack pnpm check
 # Acceptance criteria
 
 - [ ] active browser sessions are bounded by a real cross-request concurrency invariant;
-- [ ] healthy same-app reuse does not consume duplicate capacity;
+- [ ] healthy same-project reuse does not consume duplicate capacity;
 - [ ] expired/failed/orphan provider sessions reconcile capacity correctly;
 - [ ] product-quota denial performs no provider acquire;
 - [ ] provider 429 remains separately actionable/backoff-aware;
