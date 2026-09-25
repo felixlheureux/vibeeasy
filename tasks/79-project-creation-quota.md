@@ -7,7 +7,7 @@
 One outcome: enforce the Task-78 project-count limit atomically before any provider provisioning.
 
 ```text
-- AppsService + PostgreSQL concurrency invariant
+- ProjectsService + PostgreSQL concurrency invariant
 - <=2 milestones
 - one race/claim failure model
 - no browser/deployment quotas
@@ -19,7 +19,7 @@ Prevent concurrent project creates from bypassing the configured beta project ca
 
 ## Why now / dependency
 
-Depends on Tasks 62 and 78.
+Depends on Tasks 62, 78, and completed Task 115 vocabulary migration.
 
 ## Required context
 
@@ -29,17 +29,18 @@ Read:
 tasks/30-closed-beta-quotas-and-guardrails.md
 tasks/62-convergent-project-create-recovery.md
 tasks/78-beta-quota-policy-foundation.md
+tasks/115-project-domain-vocabulary-migration.md
 tasks/TEMPLATE.md engineering-quality gate
 docs/code-architecture.md
 docs/testing.md
-apps/platform/src/apps/service.ts
-packages/db/src/schema/apps.ts
+apps/platform/src/projects/service.ts
+packages/db/src/schema/projects.ts
 Task-55 personal-workspace ownership representation
 ```
 
 ## Current implementation / starting map
 
-Task 62 owns one durable app intent + deterministic GitHub repository convergence. Insert quota enforcement into that authoritative create path **before** `RepositoryProvisioner.ensureRepository`.
+Task 62 owns one durable project intent + deterministic GitHub repository convergence through the post-Task-115 `ProjectsService` and `projects` table. Insert quota enforcement into that authoritative create path **before** `RepositoryProvisioner.ensureRepository`.
 
 A plain `SELECT count(*)` followed by `INSERT` in PostgreSQL's default isolation level is not sufficient under concurrent requests: two transactions can observe the same count and both insert.
 
@@ -48,8 +49,8 @@ A plain `SELECT count(*)` followed by `INSERT` in PostgreSQL's default isolation
 ```text
 - durable PostgreSQL state decides VibeEasy project count;
 - quota is scoped to the intended closed-beta owner (normally the personal workspace/user), not process instance;
-- the atomic quota guard and app-row creation are one database critical section/invariant;
-- provider calls happen only after the durable app intent/claim succeeds and outside the DB transaction;
+- the atomic quota guard and project-row creation are one database critical section/invariant;
+- provider calls happen only after the durable project intent/claim succeeds and outside the DB transaction;
 - concurrent creates cannot cause the durable count to exceed the configured hard cap;
 - retry/recovery of an already-created Task-62 durable intent does not consume a second slot;
 - archived/tombstoned counting policy is explicit and chosen to avoid archive/create cycling as an easy cost bypass;
@@ -71,7 +72,7 @@ A plain `SELECT count(*)` followed by `INSERT` in PostgreSQL's default isolation
 ### Expected to change
 
 ```text
-AppsService create path
+ProjectsService create path
 small DB/schema change only if the chosen atomic mechanism genuinely requires it
 canonical quota error/details if missing
 PostgreSQL integration/concurrency tests
@@ -93,7 +94,7 @@ Prove with real PostgreSQL:
 
 ```text
 - N concurrent distinct create intents at limit-1 result in at most one new counted project;
-- the quota decision and app-row insert cannot be separated by a race window;
+- the quota decision and project-row insert cannot be separated by a race window;
 - same-intent Task-62 retry/resume does not re-run a quota reservation or consume a slot twice;
 - quota rejection occurs before RepositoryProvisioner is invoked;
 - DB transaction contains no GitHub/provider call;
@@ -104,11 +105,11 @@ Prove with real PostgreSQL:
 
 # Implementation playbook
 
-## Milestone 1 — atomic database quota guard + app intent creation
+## Milestone 1 — atomic database quota guard + project intent creation
 
 ### Deliverable
 
-The Task-62 durable app-row claim cannot raise counted projects above the Task-78 limit under concurrency.
+The Task-62 durable project-row claim cannot raise counted projects above the Task-78 limit under concurrency.
 
 ### Implementation direction
 
@@ -135,10 +136,10 @@ Use a narrow fake `RepositoryProvisioner` that fails the test if called on denia
 ```text
 - `SELECT COUNT(*)` then INSERT with no lock/serializable invariant;
 - process-global mutex/Map as a distributed quota guard;
-- count in REST/MCP then call AppsService;
+- count in REST/MCP then call ProjectsService;
 - reserve quota by creating GitHub first and deleting it when DB says no;
 - hold DB transaction open while calling GitHub;
-- treat a Task-62 retry of the same app intent as a fresh quota claim;
+- treat a Task-62 retry of the same project intent as a fresh quota claim;
 - exclude archived projects merely to make the test easier without considering archive/create abuse.
 ```
 
@@ -147,7 +148,7 @@ Use a narrow fake `RepositoryProvisioner` that fails the test if called on denia
 ```text
 many concurrent creates at boundary
 transaction deadlock/serialization retry if chosen mechanism can produce it
-same-intent retry after app row exists
+same-intent retry after project row exists
 transaction rollback after quota lock acquired
 quota denial before provider call
 archive/count boundary according to chosen policy
