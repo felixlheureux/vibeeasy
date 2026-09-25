@@ -86,8 +86,8 @@ The implementing agent must decide **direct tsserver protocol vs typescript-lang
 - use TypeScript's standard semantic engine (`tsserver`), directly or through one pinned standard LSP adapter;
 - no runtime `npx ...@latest` / global unpinned tool install;
 - one semantic process/session is reused while the physical workspace generation lives;
-- semantic process/version identity is bound to the current workspace generation and rebuilt after physical Sandbox replacement;
-- prefer the workspace project's own TypeScript version when supported so semantics match the app's compiler/toolchain;
+- semantic process/version identity is bound to the current project workspace generation and rebuilt after physical Sandbox replacement;
+- prefer the workspace project's own TypeScript version when supported so semantics match the generated application's compiler/toolchain;
 - do not silently fall back to an unrelated global TypeScript when the workspace TypeScript cannot be loaded; return a diagnosable canonical unavailable/unsupported outcome instead unless an explicit pinned fallback policy is documented;
 - wait for a real project-ready/loading signal before claiming complete semantic results; no fixed startup sleeps;
 - semantic state is disposable/reconstructable and never source of truth;
@@ -138,10 +138,10 @@ Before coding answer:
 ```text
 1. Which current standard layer (direct tsserver vs language-server v6) gives the smallest reliable implementation for all planned semantic tools?
 2. What exact Node/tool versions are supported by the actual Sandbox image?
-3. How is the app-local TypeScript version selected explicitly and how is fallback/unsupported state detected?
+3. How is the generated-application-local TypeScript version selected explicitly and how is fallback/unsupported state detected?
 4. What project-loading/progress signal proves the relevant configured project is ready before complete results are claimed?
 5. Which request (`navtree` or LSP documentSymbol) gives a stable outline for one file without opening every workspace file manually?
-6. How is process shutdown/restart detected and correlated to the current physical workspace generation?
+6. How is process shutdown/restart detected and correlated to the current physical project workspace generation?
 ```
 
 Record the chosen tool/version/mechanism in the task completion evidence.
@@ -151,13 +151,13 @@ Record the chosen tool/version/mechanism in the task completion evidence.
 Prove:
 
 ```text
-- semantic process runs inside the app Sandbox/runtime boundary, not the platform Worker;
+- semantic process runs inside the project's Sandbox/runtime boundary, not the platform Worker;
 - exact semantic tool and TypeScript versions are deterministic/pinned or deliberately selected from the workspace;
 - server reports/uses the expected workspace TypeScript source/version; wrong/global fallback is detected;
 - first outline request waits for project readiness using protocol events/progress, not an arbitrary sleep;
 - two outline calls reuse one healthy semantic runtime/process;
 - killing the semantic process causes one bounded restart/reinitialize path and the query succeeds or returns canonical unavailable state;
-- physical Sandbox replacement cannot reuse stale process/session state from the previous generation;
+- physical Sandbox replacement cannot reuse stale process/session state from the previous project workspace generation;
 - absolute/outside-workspace paths from provider output are rejected, not trimmed into plausible relative paths;
 - outline limits are applied during normalization/tree traversal so a pathological file cannot build an unbounded public result;
 - symbol text/comments/source bodies are not logged or copied into telemetry.
@@ -199,7 +199,7 @@ Deterministic fixture covers nested declarations, merged declarations, TSX, Unic
 
 ### Deliverable
 
-Typed protocol/service/MCP tool authorizes app, ensures current workspace/semantic runtime, and returns the bounded outline with READ/safe retry semantics.
+Typed protocol/service/MCP tool authorizes the project, ensures current workspace/semantic runtime, and returns the bounded outline with READ/safe retry semantics.
 
 ### Validate before continuing
 
