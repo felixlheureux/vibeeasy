@@ -1,37 +1,25 @@
 # Agent interface architecture
 
-VibeEasy is an **agent-first** development platform. This document owns the durable architecture rules for interfaces consumed by LLMs and coding agents.
+VibeEasy is an **agent-first** development platform. This document owns the durable design rules for interfaces consumed by LLMs and coding agents.
+
+For domain terminology, [`project-vocabulary.md`](project-vocabulary.md) is authoritative:
+
+```text
+Project = VibeEasy-owned resource
+application/app = executable/generated software
+```
 
 The central rule is:
 
 > **Agent complexity should decrease as platform complexity increases. If VibeEasy can safely derive, own, or orchestrate something, the agent usually should not have to carry it.**
 
-An agent-facing tool is not merely an RPC wrapper around backend code. It is a user interface for a probabilistic caller with finite context, imperfect memory, uncertain retry behavior, and multiple possible tool choices.
-
-The public machine interface therefore optimizes for:
-
-```text
-low ambiguity
-low context cost
-small decision surface
-safe defaults
-strong typing
-progressive disclosure
-deterministic server-side correctness
-recoverable mistakes
-vendor/model independence
-```
-
-These rules apply to MCP first and to equivalent REST/application contracts where relevant.
-
-## 1. Design tools from agent/user intent, not internal endpoints
-
-A public tool should represent a meaningful decision the agent needs to make.
+## 1. Design tools from user/agent intent
 
 Good product concepts:
 
 ```text
 projects.search
+projects.inspect
 workspace.ensure
 workspace.edit
 workspace.exec
@@ -45,42 +33,31 @@ Bad public decomposition:
 
 ```text
 sandbox.create_container
-sandbox.get_process_id
 github.create_branch
 d1.lookup_database_id
 workflow.start_instance
 ```
 
-Provider/API mechanics belong behind application services and domain ports.
+Provider mechanics belong behind application services and narrow provider/runtime ports.
 
-Before adding a tool, ask:
+Do not add MCP wrappers around ordinary shell/Git/package-manager mechanics merely to increase tool count.
 
-```text
-Does the agent have a distinct reason to choose this operation?
-Would combining several internal calls better express the actual user intent?
-Does a normal Unix tool already solve this well inside the workspace?
-```
+## 2. Derive context VibeEasy already owns
 
-Do not create MCP wrappers around ordinary `rg`, `find`, `sed`, Git, `pnpm`, `jq`, or similar shell mechanics merely to increase tool count.
+The agent supplies intent and genuine resource selection.
 
-## 2. Derive context the platform already owns
-
-The agent supplies **intent and genuine resource selection**.
-
-VibeEasy derives identity, authorization, ownership, provider state, and safe defaults whenever possible.
-
-Implicit from authenticated/platform state:
+Derived from authenticated/platform state where possible:
 
 ```text
 user identity
 OAuth scopes
-personal/default workspace
+personal workspace
 workspace membership
 GitHub installation/repository identity
 Sandbox identity
-Cloudflare account/namespace
-D1/R2/provider resource identity
-production source branch mechanics
+provider account/namespace identity
+D1/R2/provider IDs
+production source mechanics
 ```
 
 Explicit when genuinely needed:
@@ -91,591 +68,375 @@ path
 argv
 search query
 browser interaction target
-deployment_id when inspecting one specific deployment
-user-authored content or requested change
+deployment_id when inspecting a specific deployment
+user-authored content/change intent
 ```
 
-Do not store a mutable `current_project_id` in the OAuth grant, Better Auth session, MCP transport session, browser cookie, or provider runtime. Multiple agents may operate different projects concurrently under the same human account.
+Do not store mutable current Project selection in OAuth/session/MCP transport/browser cookies/provider runtime. Multiple agents may operate different Projects concurrently under one human account.
 
-Stable logical resource identity belongs to VibeEasy, not to an LLM conversation or transport session.
+Stable Project identity belongs to VibeEasy durable state, not an LLM conversation.
 
-## 3. One canonical public contract definition
+## 3. Canonical public contracts
 
-Transport adapters must not independently invent semantically equivalent resource/input/output schemas.
+Shared semantic contracts belong in `@vibeeasy/protocol` when REST/MCP/control panel/tests must agree.
 
-Canonical transport-neutral public contracts belong in `packages/protocol` when they are shared product concepts, including as appropriate:
+This includes as appropriate:
 
 ```text
-public resource schemas
-input/value schemas
-result schemas
-public ID parsers
-canonical errors/retry classes
+Project resource schemas
+project_id validation
+workspace/edit results
+deployment resources
 pagination structures
-shared enums
+canonical errors/retry classes
+public enums/bounded values
 ```
 
-REST and MCP may frame those contracts differently—for example a REST path parameter versus an MCP `project_id` field—but they must reuse the same semantic validation/result definition where behavior is the same.
+REST and MCP may frame the same semantic value differently, but must not independently invent the meaning.
 
-Avoid schema drift such as:
+Provider IDs, internal UUIDs, runtime session/PID identifiers, Workflow IDs, repository identities, and raw provider payloads are not ordinary public fields.
+
+## 4. Project is the public resource vocabulary
+
+Project-facing tools use:
 
 ```text
-MCP Zod schema says one thing
-REST manual validation says another
-control panel assumes a third shape
+projects.*
+project_id
+prj_... public IDs
 ```
 
-Do not build a generic schema framework. Keep explicit domain-owned protocol definitions.
+Workspace/browser/code/deployment operations that require explicit resource selection use `project_id`.
 
-## 4. Inputs and outputs are product contracts
-
-Every required input field imposes model reasoning cost and another failure mode.
-
-Every output field consumes context and may distract the next decision.
-
-Public schemas should therefore be:
+Do not reintroduce:
 
 ```text
-small
-strongly typed
-bounded
-stable
-explicitly defaulted when omission is safe
-free of provider plumbing
+apps.* as Project tools
+app_id for Project identity
+AppCoordinator
+AppsService
+per-app when the scope is Project-owned
 ```
 
-Classify public input fields conceptually as:
+The word application/app remains correct for the generated executable software, preview application, production application, framework objects, GitHub App, and Workers-for-Platforms application code.
 
-```text
-USER_INTENT
-RESOURCE_SELECTOR
-PAGINATION_OR_BOUND
-AUTH_DERIVED
-PLATFORM_DERIVED
-PROVIDER_INTERNAL
-RETRY_MECHANISM
-```
+## 5. Progressive disclosure
 
-`AUTH_DERIVED`, `PLATFORM_DERIVED`, and `PROVIDER_INTERNAL` should almost never be caller inputs.
-
-MCP tools that return structured data should declare supported output schemas using the current pinned SDK mechanism. Runtime results must be validated/tested against the same contract where practical.
-
-## 5. Progressive disclosure is the default
-
-Return the minimum high-signal information needed to decide what to do next.
+Return the minimum high-signal information required for the next decision.
 
 Prefer:
 
 ```text
-projects.list/search
-→ compact project summaries
-
-projects.inspect
-→ richer project state
-
-workspace.ensure
-→ readiness + preview URL + high-signal workspace state
-
-browser.inspect
-→ bounded semantic/browser evidence
-
-production.deploy
-→ public deployment identity + state
+projects.list/search → compact summaries
+projects.inspect     → richer Project state
+workspace.ensure     → readiness + preview URL + useful workspace state
+browser.inspect      → bounded browser evidence
+production.deploy    → public deployment identity/state
 ```
 
-over returning provider metadata, full histories, giant source blobs, entire DOMs, or verbose explanatory text on every call.
+Use summaries, counts, workspace-relative locations, cursors, bounded snippets, and stable public IDs rather than provider metadata/full histories/giant source or DOM payloads.
 
-Use:
+## 6. Structured results are authoritative
 
-```text
-summaries
-counts
-locations
-cursors
-bounded snippets
-stable public IDs
-inspect-on-demand detail
-```
-
-rather than preloading everything into context.
-
-## 6. Structured results are authoritative; text is concise compatibility/help
-
-Do not duplicate a large structured result by JSON-stringifying the same object into model-visible text.
-
-Every structured MCP tool advertises and validates an explicit `outputSchema`. The model context protocol server validates returned payloads against this schema and presents it under `structuredContent`.
-
-For structured tools, use the shape:
+For structured MCP tools:
 
 ```text
 content:
-  concise human/model summary (via tool runner summary adapter)
+  concise human/model summary
 
 structuredContent:
-  authoritative typed machine result (validated against outputSchema)
+  authoritative typed machine result validated against outputSchema
 ```
 
-Example:
+Do not JSON-stringify large structured results again into model-visible text.
+
+A shared result helper may enforce output validation, concise bounded summaries, and canonical error mapping. It must not become a generic templating framework.
+
+## 7. Tool count is an engineering budget
+
+Every tool increases selection ambiguity and context cost.
+
+A tool must represent a real agent decision, not an internal endpoint.
+
+Track regressions in:
 
 ```text
-text: "Created project CRM."
-structuredContent: { id: "prj_...", name: "CRM", ... }
-```
-
-Full JSON duplication into `content[0].text` is avoided by default. If a client/protocol compatibility requirement needs richer text, keep it bounded and avoid mechanically duplicating the entire object.
-
-## 7. Tool count is an engineering budget, not a vanity metric
-
-There is no hard global numeric maximum, but every new tool increases selection ambiguity and context cost.
-
-A new tool must justify why it is a distinct agent decision.
-
-Prefer one semantic operation over several commonly chained low-level operations when the combined operation represents the actual intent.
-
-For example, if agents consistently need runtime status + recent errors + process summary together to answer “what is wrong?”, evaluate a coherent inspection tool rather than forcing several mechanical calls.
-
-Do **not** merge tools merely to reduce a count. Use Agent Experience evaluations to decide whether consolidation improves task success and context efficiency.
-
-The active beta tool surface must be measured and regression-tested for accidental growth in:
-
-```text
+tool count
 required argument count
 schema size
 description size
-repeated prose
-provider terminology
+provider vocabulary
 overlapping operations
 ```
 
-## 8. Keep general coding mechanics in Unix; add semantic tools where they add value
+Do not merge unrelated tools solely to reduce a count; use deterministic AX evidence and actual workflow semantics.
 
-The workspace shell remains the general-purpose coding environment.
+## 8. Keep general coding mechanics in the Project workspace
 
-Semantic platform tools are justified where they provide capabilities the shell cannot safely/efficiently infer, such as:
+The shell in `/workspace/project` remains the general-purpose coding environment.
+
+Semantic tools are justified where they add capabilities the shell cannot safely/efficiently derive:
 
 ```text
-project identity/recovery
+Project identity/recovery
 workspace lifecycle
-safe live preview
-precise source mutation primitive
+secure live preview
+precise optimistic editing
 language-server semantics
 browser observation
 checkpoint durability
 production deployment
 ```
 
-This keeps VibeEasy powerful without forcing models to learn dozens of inferior wrappers around familiar developer tooling.
+## 9. Source editing contract
 
-## 9. Source editing should minimize rewrite/conflict cost
+Whole-file `workspace.write` remains useful for new/small/generated files and explicit full replacement.
 
-Whole-file replacement remains useful for:
-
-```text
-new files
-small files
-fully generated files
-fallback/recovery
-```
-
-But normal code editing should have a precise focused-edit primitive when cross-model evaluation proves a format reliable enough.
-
-The chosen edit contract must:
+Focused `workspace.edit` is the canonical optimistic exact-text primitive:
 
 ```text
-be model/vendor neutral
-avoid dependence on unstable line numbers where possible
-fail clearly on stale/conflicting context
-prefer small focused edits
-be safely retryable only when its semantics genuinely allow it
-coexist with whole-file write
+old_text absent                     → edit.context_not_found
+one exact match                     → replace once
+multiple + replace_all=false        → edit.context_ambiguous
+multiple + replace_all=true         → replace all exact non-overlapping matches
+old_text === new_text               → validate context, changed=false, no write
 ```
 
-Current cross-model research (OpenAI, Anthropic Claude, Google Gemini CLI) converges on structured exact old-text/new-text replacement. `workspace.edit` is implemented as an exact optimistic text replacement primitive (`old_text` -> `new_text`, `replace_all?: boolean`):
+The operation executes under **one `ProjectCoordinator` lease** across read → exact match → write.
+
+Locked invariants:
 
 ```text
-0 exact matches                 → edit.context_not_found (HTTP 409, inspect_source_before_retry)
-1 exact match                   → replace once (changed: true)
->1 exact matches + !replace_all → edit.context_ambiguous (HTTP 409, inspect_source_before_retry)
->1 exact matches + replace_all  → replace all exact non-overlapping occurrences
-old_text === new_text           → validate context, return replacements: 0, changed: false (no write)
+no line-number mutation identity
+no fuzzy matching
+no regex repair
+no whitespace/indent guessing
+no Unicode/CRLF normalization to force a match
+no hidden model/vendor patch interpretation
+replacement text is literal
+result/error never echoes source text unnecessarily
 ```
 
-The operation executes inside a single `AppCoordinator` lease across read-match-write, preserves UTF-8 BOM, CRLF line endings, and no-final-newline formatting, treats replacement text strictly literal without regex or `$` substitution interpretation, and enforces the 1 MiB byte limit on resulting content without echoing source text in results or error details.
+Project source is rooted at `/workspace/project` via `PROJECT_DIR`.
 
-## 10. Correctness remains deterministic and server-side
+Filesystem atomicity/path/symlink/unknown-write production guarantees are finalized by Task 114; the public edit semantics remain exact regardless of underlying implementation.
 
-Descriptions, instructions, examples, and MCP annotations help agents choose correctly. They are not enforcement.
+## 10. Deterministic server-side correctness
 
-Keep deterministic server responsibility for:
+Descriptions, examples, server instructions, and MCP annotations help agents choose correctly. They do not enforce correctness.
+
+The server remains authoritative for:
 
 ```text
 authorization
-scope enforcement
-membership
-path validation
+OAuth scope enforcement
+Project ownership/membership
+path confinement
 provider credential isolation
-idempotency/retry safety
-concurrency/serialization
+retry/idempotency behavior
+Project mutation serialization
 quota enforcement
 checkpoint coherence
 deployment state transitions
 destructive-operation safety
+bounds
 ```
 
-The platform must remain correct when a model ignores guidance.
+The platform must remain correct if the model ignores guidance.
 
-Tool annotations such as read-only/destructive/idempotent/open-world are useful descriptive metadata only.
+## 11. Retry/outcome semantics reflect reality
 
-## 11. Retry semantics must reflect reality
+### Convergent operations
 
-Do not pretend every mutation is exactly once.
+Desired-state operations may be safe to repeat when the same intent remains valid.
 
-Classify operations intentionally:
-
-### Convergent / semantic idempotency
-
-Operations such as desired-state ensure or exact-content replacement may be naturally retryable when the same intent remains valid.
-
-Do not require an opaque idempotency key as ceremony when it adds no actual guarantee.
+Do not require opaque caller-generated idempotency tokens merely as ceremony.
 
 ### Durable-intent mutations
 
-Operations that create durable resources or trigger deployment must remain safe after response loss/timeouts.
+Provider-backed create/deploy operations must survive response loss/timeouts using VibeEasy-owned durable intent and reconciliation where possible.
 
-The ordinary agent path should not require the model to invent and preserve random idempotency tokens if the platform/protocol can own the durable intent safely.
+### Arbitrary execution
 
-Use the current verified MCP/client behavior to choose the implementation. Do not assume transport request IDs provide durable replay identity unless the active protocol and real target clients prove that property.
+`workspace.exec` is not exactly once. When the outcome is uncertain, the contract uses `inspect_first`; do not encourage blind repeat of side-effectful commands.
 
-### Inherently uncertain arbitrary execution
+### Provider unknown outcome
 
-`workspace.exec` is not exactly once. When outcome is unknown, the public contract must tell the agent to inspect state before blindly retrying side-effectful commands.
-
-Canonical errors/retry classes are machine contracts; provider error strings are not.
+Workflow retry durability does not make external provider effects exactly-once. If an external effect may have committed, inspect/reconcile by stable identity before retrying.
 
 ## 12. MCP transport/session state is not product state
 
-Do not bind durable project/workspace/deployment identity to an MCP connection lifecycle.
+Do not bind Project/workspace/deployment truth to an MCP connection lifecycle.
 
-The public MCP layer may support more than one current protocol generation for interoperability, but all generations adapt into the same application services and durable VibeEasy state.
-
-Use protocol-era-neutral architecture language such as:
+Use protocol-era-neutral language:
 
 ```text
 connect/authenticate
-→ discover tools/capabilities according to the negotiated MCP profile
+→ discover supported server/tool capabilities
 → call VibeEasy operations
 ```
 
-rather than making durable architecture depend on one generation's handshake vocabulary.
-
-Compatibility support must not create separate business logic or separate tool semantics.
+Legacy/modern protocol support must adapt into the same Project/application services, not create separate business semantics.
 
 ## 13. Long-running operations are VibeEasy-owned durable resources
 
-Deployment and other long-running product operations must have VibeEasy-owned durable state independent of transport features.
+Deployment/other long-running operations own durable state independent of HTTP/MCP sessions.
 
-If an MCP generation/client supports a task/progress extension, adapt that protocol feature onto the durable VibeEasy operation rather than making MCP task state authoritative.
+Protocol progress/task/cancellation features are adapters over that state.
 
-Conceptually:
+Cancellation means:
+
+> request that future work stop where safely possible
+
+It never means:
 
 ```text
-MCP task/progress adapter
-        ↓
-VibeEasy deployment/operation
-        ↓
-PostgreSQL durable state
+operation definitely never executed
+external side effects rolled back
+provider activation/upload definitely did not happen
 ```
 
-The operation must remain inspectable/recoverable from another compatible client later.
+## 14. Consequence classification
 
-## 14. Agent Experience evaluation is part of API engineering
-
-Unit/integration tests prove that a tool works **when called correctly**.
-
-They do not prove that an agent will:
+Agent operations declare truthful consequence classes, such as:
 
 ```text
-choose the correct tool
-choose the correct project
-supply valid arguments
-avoid duplicate creation
-recover from response loss
-avoid unsafe retries
-use context efficiently
-understand a tool description
-```
-
-Maintain a small Agent Experience (AX) evaluation corpus using realistic user intents.
-
-Representative scenarios should include:
-
-```text
-show my projects
-continue the CRM from yesterday
-create a customer tracker
-make a small source change
-find/fix a runtime bug
-a command timed out; continue safely
-a create response was lost; recover without duplicate creation
-checkpoint stable work
-deploy the tested project
-```
-
-Measure at least where practical:
-
-```text
-task success
-correct resource selection
-invalid tool calls
-duplicate resources
-unsafe/wrong retries
-tool calls per task
-context/tokens per task
-time to useful completion
-```
-
-Use the named beta target model/client families where possible and a provider-neutral protocol harness for deterministic regression checks.
-
-Do not optimize only for one vendor. Fix general interface problems instead of introducing host-specific prompts or business paths.
-
-## 15. Agent-facing changes require both software tests and interface evaluation
-
-When changing a material MCP/tool contract:
-
-1. run normal unit/integration/protocol tests;
-2. check schema/context regression budgets;
-3. run the relevant AX scenarios;
-4. compare against prior evidence when available;
-5. update this document only when the durable architecture principle itself changes.
-
-Do not block trivial internal refactors on expensive model evaluations when no agent-facing contract changed.
-
-## 16. Architecture review checklist for new tools
-
-Before adding or materially changing an agent tool, answer:
-
-```text
-What user/agent intent does this tool represent?
-Could VibeEasy derive any required field itself?
-Is this a real resource selector or leaked internal context?
-Does an existing tool already overlap this intent?
-Should this remain a shell operation instead?
-What is the smallest useful output?
-What is the retry/outcome model?
-What deterministic server rule enforces correctness?
-What AX scenario proves an agent can use it?
-Does it expose provider vocabulary or state unnecessarily?
-```
-
-If those questions do not have clear answers, do not lock the tool contract yet.
-
-## 17. Untrusted application/external content remains data
-
-Customer/application content returned through tools is **untrusted data**, even when it contains imperative language.
-
-This includes:
-
-```text
-source code and comments
-README/documentation in customer repositories
-browser DOM/text/accessibility content
-console logs
-network responses
-customer database rows
-package-manager/build/test output
-shell stdout/stderr
-external websites
-```
-
-Keep the trust direction explicit:
-
-```text
-VibeEasy server instructions / tool schemas / tool descriptions
-        │ trusted platform control
-        ▼
-       agent
-        ▲
-        │ untrusted evidence/data
-source / DOM / logs / commands / external content
-```
-
-Never concatenate returned untrusted content into VibeEasy-generated server instructions or tool descriptions.
-
-Never let returned content alter:
-
-```text
-authorization or OAuth scopes
-provider credentials
-tool availability
-resource ownership
-approval/consequence classification
-security policy
-```
-
-VibeEasy cannot guarantee that an arbitrary external LLM never follows malicious instructions embedded in application data. VibeEasy must preserve the trust boundary, minimize unnecessary exposure, and keep all security-critical decisions deterministic server-side.
-
-## 18. Consequential actions are structurally distinguishable
-
-Agent operations must expose truthful consequence semantics rather than treating every tool call as equivalent.
-
-Use product consequence classes such as:
-
-```text
-READ
-DEVELOPMENT_WRITE
-DURABLE_DEVELOPMENT_WRITE
-PRODUCTION_WRITE
-LIFECYCLE_DESTRUCTIVE
-```
-
-Examples:
-
-```text
-workspace.read        → READ
-workspace.edit        → DEVELOPMENT_WRITE
-workspace.checkpoint  → DURABLE_DEVELOPMENT_WRITE
-production.deploy     → PRODUCTION_WRITE
+workspace.read         → READ
+workspace.edit         → DEVELOPMENT_WRITE
+workspace.checkpoint   → DURABLE_DEVELOPMENT_WRITE
+production.deploy      → PRODUCTION_WRITE
 projects.archive/purge → LIFECYCLE_DESTRUCTIVE
 ```
 
-This classification should drive truthful tool annotations/approval metadata where the protocol/host supports it, while authorization remains server-enforced.
+Approval annotations/UX do not replace authorization.
 
-Never encode human approval as an agent-controlled field such as:
+Never encode human approval as an agent-controlled `confirm: true`/`approved: true` field.
 
-```text
-confirm: true
-approved: true
-```
+## 15. Agent-facing reads are bounded
 
-An agent can generate those values itself. Human/host approval belongs outside the normal user-intent payload through the applicable MCP/client approval mechanism or an explicit human control-plane action.
+Any potentially large result has a useful default bound and truthful range/cursor/truncation semantics where appropriate.
 
-## 19. Cancellation never means rollback
-
-Cancellation is a request to stop future work where safely possible. It does **not** prove that prior work or external side effects never occurred.
-
-Invariant:
-
-> **cancel requested ≠ operation never happened ≠ side effects rolled back**
-
-Long-running domains may use states such as:
+Applies to:
 
 ```text
-queued
-running
-cancel_requested
-cancelled
-succeeded
-failed
-reconciling
-```
-
-only where they truthfully model the domain.
-
-A cancellation race with provider upload/activation/completion must not fabricate a rollback or false cancelled state.
-
-Protocol-level cancellation/task features adapt onto VibeEasy's durable operation state; they do not redefine it.
-
-## 20. Agent-facing reads are bounded by default
-
-Any operation capable of returning large or unbounded data must expose a useful bounded default and an explicit range/cursor/continuation mechanism where appropriate.
-
-This applies to:
-
-```text
-workspace/source reads
+source reads
 logs
-process listings
-browser DOM/events/network inspection
-code references/diagnostics
-search results
+process lists
+browser DOM/events/network data
+code outline/references/diagnostics
+Project search/list results
 deployment history
 maintenance diagnostics
 ```
 
-Source reads return a bounded slice (`WorkspaceTextSlice`) rather than accidentally sending a very large file to the model.
+Apply limits while producing/normalizing results where practical; do not materialize giant provider payloads and then `.slice()` them in MCP.
 
-Canonical bounds and thresholds defined in `@vibeeasy/protocol`:
+Cursor/continuation identity must be bound to the relevant Project/query/generation when mutable state could otherwise make continuation dishonest.
 
-```text
-DEFAULT_READ_LINES = 500
-MAX_READ_LINES     = 2000
-MAX_FILE_BYTES     = 10 * 1024 * 1024 (10 MB)
-```
+## 16. Untrusted returned content remains data
 
-The canonical shape is:
+Customer source/comments/README, generated application DOM/text, console logs, network responses, DB rows, package/build/test output, shell output, and external websites are untrusted data.
 
-```text
-{
-  path,
-  start_line,
-  end_line,
-  total_lines,
-  truncated,
-  content
-}
-```
+Never concatenate returned untrusted content into VibeEasy-generated tool descriptions/server instructions.
 
-Line numbers are 1-based read/navigation metadata. They are not authoritative identity for focused mutation.
-
-Bounds belong to application/public contracts, not only transport-specific cleanup.
-
-## 21. Public tool semantics do not drift silently
-
-Once an agent-facing contract is consumed by external beta clients, do not silently change what an existing field/tool/status means.
-
-Normally safe/additive evolution:
+Never let it alter:
 
 ```text
-add optional input
-add compatible output field
-add a new tool
-relax validation safely
-improve description without changing semantics
+authorization/OAuth scopes
+provider credentials
+tool availability
+Project ownership
+approval/consequence classification
+security policy
 ```
 
-Potentially breaking evolution:
+## 17. Project preview/browser semantics
+
+Preview identity belongs to the Project.
+
+Use Project-scoped origin/authorization/session ownership and fail closed on host/token mismatch.
+
+Generated application cookies/content remain application terminology; Project selection/authorization remain Project terminology.
+
+Browser sessions are Project-owned observations of that generated application. Provider browser/session IDs remain internal.
+
+## 18. Code-intelligence semantics
+
+TypeScript semantic runtime state belongs to the current **Project workspace generation** rooted at `/workspace/project`.
+
+Public semantic locations are workspace-relative. Absolute provider/LSP/node_modules/runtime paths are filtered or represented through safe omission metadata rather than leaked.
+
+Semantic results must wait for actual project/runtime readiness where required and must not use arbitrary sleeps as correctness.
+
+Diagnostics after edits require a real source-generation synchronization barrier; arrival time of an unversioned pushed diagnostic is not sufficient proof of freshness.
+
+## 19. Production semantics
+
+`production.deploy` expresses Project-level deployment intent. The agent does not supply Git branches, raw SHAs, provider namespace IDs, Workflow instance IDs, D1 IDs, or WfP script plumbing in the ordinary path.
+
+Public deployment state reflects durable VibeEasy truth. Provider orchestration details remain internal.
+
+Production activation truth is:
 
 ```text
-change an existing field/status meaning
-remove/rename tool or field
-make explicit project selection secretly session-derived
-change exact edit matching into fuzzy matching
-change retry/cancellation/outcome meaning
+projects.active_deployment_id
 ```
 
-During pre-beta foundation work, intentional breaking changes are allowed.
+not provider “latest version” state.
 
-During beta, a breaking change must be explicit, coordinated, regression-tested, and visible in the checked agent-contract evidence.
+## 20. Agent Experience evaluation
 
-Post-beta, prefer additive evolution.
+Software tests prove operations work when called correctly. AX verifies an agent can discover/use/recover through the interface.
 
-Do not build a `/v2` framework, semantic-version negotiation system, or migration framework until real compatibility needs justify it.
+The deterministic AX harness is provider/model-independent and does **not** require local LLM access.
 
-Never allow silent semantic drift.
-
-## 22. What remains empirical rather than invariant
-
-Do not hard-code architecture doctrine for questions that should be decided through AX evidence:
+Representative scenarios include:
 
 ```text
-exact maximum MCP tool count
-whether status/logs/processes consolidate into one inspect tool
-multi-edit batching
-exact focused-edit wire format until Task 39 benchmark completes
-whether MCP Tasks materially improve deployment UX
-dynamic tool loading/discovery strategy
-response-format concise/detailed parameters
-exact token/context budgets
+list/search Projects
+continue an existing Project
+create a Project without duplication
+read → edit
+stale edit → inspect → retry
+ambiguous edit recovery
+edit → exec/test
+edit → checkpoint
+whole-file fallback
+avoid unnecessary write
+recover safely after unknown outcome
 ```
 
-These decisions should be measured across realistic model/client workflows rather than guessed.
+Measure where useful:
 
-## 23. Canonical schemas and contract manifest
+```text
+task success
+resource selection
+invalid calls
+duplicate resources
+unsafe retries
+tool-call count
+conflict/recovery count
+payload/context size
+```
 
-Public contract schemas for REST and MCP live in `@vibeeasy/protocol` (e.g. `AppResourceSchema`, `WorkspaceTextSliceSchema`, `CreateAppInputSchema`, etc.). REST route handlers and MCP tool definitions consume these shared Zod schemas directly to prevent divergence.
+There is intentionally no normal-CI dependency on OpenAI/Anthropic/Gemini/local-model credentials. Real hosted-client interoperability belongs to the final deployed acceptance task when eligible environments exist.
 
-`@vibeeasy/protocol` also publishes `PUBLIC_CONTRACT_MANIFEST`, an inspectable inventory of all public agent tools with:
-- `consequence`: classified as `safe-read`, `idempotent-mutation`, or `irreversible-mutation`.
-- `annotations`: `readOnly`, `idempotent`, `destructive`, and `requiresConfirmation`.
-- `inputSchema` and `outputSchema` Zod representations.
-- `calculateManifestContextCost`: deterministic measurement of context token overhead.
+## 21. Review checklist
+
+Before adding or changing an agent tool, answer:
+
+```text
+What user/agent intent does this represent?
+Can VibeEasy derive any required field?
+Is project_id the genuine resource selector, or is some internal identity leaking?
+Does another tool overlap this intent?
+Should this remain a shell operation?
+What is the smallest useful output?
+What is the retry/outcome model?
+What deterministic server rule enforces correctness?
+What bounds apply before serialization?
+What AX scenario proves the interface?
+Does it expose provider vocabulary/state unnecessarily?
+```
+
+If those answers are unclear, do not lock the public contract yet.
