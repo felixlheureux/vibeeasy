@@ -4,7 +4,7 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: expose bounded TypeScript diagnostics that reflect the current workspace after VibeEasy edits without returning an acknowledged older semantic version.
+One outcome: expose bounded TypeScript diagnostics that reflect the current project workspace after VibeEasy edits without returning an acknowledged older semantic version.
 
 ```text
 - semantic mutation synchronization + diagnostics tool
@@ -15,7 +15,7 @@ One outcome: expose bounded TypeScript diagnostics that reflect the current work
 
 ## Goal
 
-Add `code.diagnostics` with bounded `changed` / `workspace` scopes and a synchronization barrier so a diagnostic request after an acknowledged source mutation observes the intended current source state or fails/reports staleness truthfully.
+Add `code.diagnostics` with bounded `changed` / `workspace` scopes and a synchronization barrier so a diagnostic request after an acknowledged source mutation observes the intended current Project source state or fails/reports staleness truthfully.
 
 ## Why now / dependency
 
@@ -35,14 +35,14 @@ docs/code-architecture.md
 docs/testing.md
 docs/external-dependency-research.md
 apps/platform/src/ide/service.ts
-current semantic runtime + WorkspaceRuntime/AppCoordinator mutation implementation
+current semantic runtime + WorkspaceRuntime/ProjectCoordinator mutation implementation
 ```
 
 ## Current implementation / starting map
 
-Inspect how `workspace.write` / `workspace.edit` are serialized and how Task-75 semantic runtime sees filesystem changes.
+Inspect how `workspace.write` / `workspace.edit` are serialized for the Project and how Task-75 semantic runtime sees filesystem changes under `/workspace/project`.
 
-Do not globally serialize every semantic read under the workspace mutation lease unless evidence shows that is required; instead define an explicit source-version/generation synchronization model.
+Do not globally serialize every semantic read under the project workspace mutation lease unless evidence shows that is required; instead define an explicit source-version/generation synchronization model.
 
 ## Current upstream research — revalidate before implementation
 
@@ -70,7 +70,7 @@ Task-75 pinned adapter/version
 
 ```text
 - diagnostics are READ observations, not mutations;
-- an acknowledged VibeEasy edit/write establishes a source generation/version that semantic queries must not silently precede;
+- an acknowledged VibeEasy edit/write establishes a Project source generation/version that semantic queries must not silently precede;
 - do not use arrival time of `publishDiagnostics`, a fixed sleep, or "the last diagnostic event we saw" as proof of source freshness when the protocol cannot bind it to the current document version;
 - mutation→semantic synchronization is explicit: either update an open semantic document with the exact new content/version or notify/reload the semantic engine from disk and wait for a definitive barrier before requesting diagnostics;
 - changed-file diagnostics should be cheap by default when feasible;
@@ -79,14 +79,14 @@ Task-75 pinned adapter/version
 - source snippets, full related-information blobs, absolute paths, project names, provider IDs, and tsserver/LSP payloads are not public by default;
 - source/diagnostic strings are untrusted result data;
 - semantic state is disposable and restartable;
-- `code.diagnostics` is advisory editor feedback; authoritative app tests/builds remain separate;
+- `code.diagnostics` is advisory editor feedback; authoritative generated-application tests/builds remain separate;
 - no task may mutate source merely to make diagnostics current.
 ```
 
 ## Implementation decisions still open
 
 ```text
-- exact source-generation token: app/workspace mutation generation, file hash/version, or another deterministic current-state identifier;
+- exact source-generation token: Project/workspace mutation generation, file hash/version, or another deterministic current-state identifier;
 - exact sync mechanism for files not persistently open in Task-75 runtime;
 - exact request/response diagnostic command (`semanticDiagnosticsSync` etc.) versus a proven version-bound push mechanism if upstream has changed;
 - exact workspace-scope implementation (`geterrForProject`, bounded per-file requests, or another current TypeScript-native mechanism);
@@ -139,7 +139,7 @@ Prove:
 - edit introducing an error → immediately requested diagnostics returns the new error or a canonical sync timeout/stale error, never the known old clean set as fresh;
 - edit fixing the error → immediately requested diagnostics no longer returns the known old error as fresh;
 - freshness proof does not depend on wall-clock sleeps or event arrival time alone;
-- the sync barrier is bound to the same app/workspace generation and exact file content/version that was acknowledged by the mutation;
+- the sync barrier is bound to the same Project/workspace generation and exact file content/version that was acknowledged by the mutation;
 - semantic process restart during the barrier either reconstructs from current disk and re-proves freshness or fails explicitly;
 - tsconfig/package/project-structure edits trigger project reload/readiness handling before workspace diagnostics are claimed complete;
 - changed-file scope is derived from current workspace/durable-development semantics, not an unbounded recursive scan performed on every call when a cheaper Git/runtime query exists;
@@ -154,7 +154,7 @@ Prove:
 
 ### Deliverable
 
-The semantic runtime can synchronize a known current source generation and prove it has reached a state suitable for a fresh diagnostic request.
+The semantic runtime can synchronize a known current Project source generation and prove it has reached a state suitable for a fresh diagnostic request.
 
 ### Implementation direction
 
@@ -170,7 +170,7 @@ Deterministic tests perform edit→diagnostics and fix→diagnostics with no sle
 
 ### Deliverable
 
-Changed/workspace scopes compute TypeScript-native diagnostics from the synchronized runtime and normalize only safe workspace-owned fields.
+Changed/workspace scopes compute TypeScript-native diagnostics from the synchronized runtime and normalize only safe Project-workspace-owned fields.
 
 ### Implementation direction
 
@@ -250,7 +250,7 @@ Update code-intelligence docs with exact freshness/source-generation, changed/wo
 
 # Acceptance criteria
 
-- [ ] diagnostics after acknowledged edits are tied to a proven current source generation or fail explicitly as stale/unavailable;
+- [ ] diagnostics after acknowledged edits are tied to a proven current Project source generation or fail explicitly as stale/unavailable;
 - [ ] freshness does not rely on unversioned push-event timing or arbitrary sleeps;
 - [ ] changed/workspace scopes are bounded and truthful;
 - [ ] project-structure edits and semantic-process restarts re-establish readiness before complete results;
