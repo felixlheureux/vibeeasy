@@ -15,7 +15,7 @@ One outcome: establish the IDE-owned TypeScript semantic runtime and expose boun
 
 ## Goal
 
-Make one warm, disposable TypeScript semantic runtime available per live workspace and expose bounded workspace-relative symbol outlines without source bodies or provider/LSP internals.
+Make one warm, disposable TypeScript semantic runtime available per live Project workspace and expose bounded workspace-relative symbol outlines without source bodies or provider/LSP internals.
 
 ## Why now / dependency
 
@@ -28,12 +28,14 @@ Read:
 ```text
 tasks/29-typescript-code-intelligence.md
 tasks/TEMPLATE.md engineering-quality gate
+docs/project-vocabulary.md
 docs/agent-interface.md
 docs/code-architecture.md
 docs/testing.md
 docs/external-dependency-research.md
 apps/platform/src/ide/**
 apps/platform/src/sandbox/** process/runtime ownership
+apps/platform/src/sandbox/processes.ts (`PROJECT_DIR = /workspace/project`)
 Docker/Sandbox image tooling + sandbox version lockstep check
 canonical starter package.json/tsconfig
 ```
@@ -45,7 +47,7 @@ There is no semantic runtime yet. Reuse current architecture:
 ```text
 HeadlessIdeService/application semantics
 → narrow IDE-owned semantic runtime port
-→ Sandbox provider adapter/process
+→ Project Sandbox provider adapter/process
 → tool installed/pinned in the Sandbox image or immutable runtime toolchain
 ```
 
@@ -85,13 +87,13 @@ The implementing agent must decide **direct tsserver protocol vs typescript-lang
 - MCP/REST/application services never expose LSP/tsserver/provider protocol objects;
 - use TypeScript's standard semantic engine (`tsserver`), directly or through one pinned standard LSP adapter;
 - no runtime `npx ...@latest` / global unpinned tool install;
-- one semantic process/session is reused while the physical workspace generation lives;
-- semantic process/version identity is bound to the current project workspace generation and rebuilt after physical Sandbox replacement;
-- prefer the workspace project's own TypeScript version when supported so semantics match the generated application's compiler/toolchain;
+- one semantic process/session is reused while the physical Project workspace generation lives;
+- semantic process/version identity is bound to the current Project workspace generation and rebuilt after physical Sandbox replacement;
+- prefer the Project workspace's own TypeScript version when supported so semantics match the generated application's compiler/toolchain;
 - do not silently fall back to an unrelated global TypeScript when the workspace TypeScript cannot be loaded; return a diagnosable canonical unavailable/unsupported outcome instead unless an explicit pinned fallback policy is documented;
 - wait for a real project-ready/loading signal before claiming complete semantic results; no fixed startup sleeps;
 - semantic state is disposable/reconstructable and never source of truth;
-- all filesystem paths are canonicalized under `/workspace/app` and normalized to workspace-relative public paths;
+- all filesystem paths are canonicalized under `/workspace/project` and normalized to workspace-relative public paths;
 - source-derived symbol names remain untrusted result data;
 - shell remains the default for broad text/file/Git operations;
 - language-server logs are off/terse by default and never exposed publicly; verbose tracing is diagnostic-only and bounded/redacted.
@@ -102,7 +104,7 @@ The implementing agent must decide **direct tsserver protocol vs typescript-lang
 ```text
 - direct tsserver protocol vs pinned `typescript-language-server` adapter after research;
 - exact pinned semantic-tool version and how it is baked into the Sandbox image/toolchain;
-- exact workspace-TypeScript selection and explicit fallback/unsupported policy;
+- exact Project-workspace TypeScript selection and explicit fallback/unsupported policy;
 - exact process/session ownership inside WorkspaceRuntime/Sandbox adapter;
 - exact project-ready barrier/events used;
 - exact outline symbol kinds/ranges and result bounds.
@@ -141,7 +143,7 @@ Before coding answer:
 3. How is the generated-application-local TypeScript version selected explicitly and how is fallback/unsupported state detected?
 4. What project-loading/progress signal proves the relevant configured project is ready before complete results are claimed?
 5. Which request (`navtree` or LSP documentSymbol) gives a stable outline for one file without opening every workspace file manually?
-6. How is process shutdown/restart detected and correlated to the current physical project workspace generation?
+6. How is process shutdown/restart detected and correlated to the current physical Project workspace generation?
 ```
 
 Record the chosen tool/version/mechanism in the task completion evidence.
@@ -151,13 +153,13 @@ Record the chosen tool/version/mechanism in the task completion evidence.
 Prove:
 
 ```text
-- semantic process runs inside the project's Sandbox/runtime boundary, not the platform Worker;
+- semantic process runs inside the Project's Sandbox/runtime boundary, not the platform Worker;
 - exact semantic tool and TypeScript versions are deterministic/pinned or deliberately selected from the workspace;
-- server reports/uses the expected workspace TypeScript source/version; wrong/global fallback is detected;
+- server reports/uses the expected Project-workspace TypeScript source/version; wrong/global fallback is detected;
 - first outline request waits for project readiness using protocol events/progress, not an arbitrary sleep;
 - two outline calls reuse one healthy semantic runtime/process;
 - killing the semantic process causes one bounded restart/reinitialize path and the query succeeds or returns canonical unavailable state;
-- physical Sandbox replacement cannot reuse stale process/session state from the previous project workspace generation;
+- physical Sandbox replacement cannot reuse stale process/session state from the previous Project workspace generation;
 - absolute/outside-workspace paths from provider output are rejected, not trimmed into plausible relative paths;
 - outline limits are applied during normalization/tree traversal so a pathological file cannot build an unbounded public result;
 - symbol text/comments/source bodies are not logged or copied into telemetry.
@@ -169,7 +171,7 @@ Prove:
 
 ### Deliverable
 
-One IDE-owned semantic runtime port starts/reuses a deterministic TypeScript semantic process in `/workspace/app`, selects the intended TypeScript version, observes project readiness, and recovers after process/workspace-generation loss.
+One IDE-owned semantic runtime port starts/reuses a deterministic TypeScript semantic process in `/workspace/project`, selects the intended TypeScript version, observes project readiness, and recovers after process/workspace-generation loss.
 
 ### Implementation direction
 
@@ -199,7 +201,7 @@ Deterministic fixture covers nested declarations, merged declarations, TSX, Unic
 
 ### Deliverable
 
-Typed protocol/service/MCP tool authorizes the project, ensures current workspace/semantic runtime, and returns the bounded outline with READ/safe retry semantics.
+Typed protocol/service/MCP tool authorizes the Project, ensures current workspace/semantic runtime, and returns the bounded outline with READ/safe retry semantics.
 
 ### Validate before continuing
 
@@ -215,7 +217,8 @@ Actual service/MCP tests prove authorization, provider-neutral output, bounds/tr
 - run TypeScript compiler APIs in the control-plane Worker over fetched source files;
 - implement outline using regex/AST parsing and call it semantic code intelligence;
 - expose file:// URIs, absolute paths, tsserver project names, process IDs, or provider protocol payloads;
-- recursively materialize an unbounded symbol tree before truncation.
+- recursively materialize an unbounded symbol tree before truncation;
+- reintroduce `/workspace/app` or `APP_DIR` for Project source.
 ```
 
 # Failure / recovery cases to implement
@@ -226,7 +229,7 @@ workspace TypeScript unsupported/missing under chosen policy
 project load timeout
 language server/tsserver start failure
 semantic process dies and restarts
-physical workspace generation changes
+physical Project workspace generation changes
 outside-workspace/absolute provider path
 large/deep symbol tree
 malicious-looking symbol/comment text
@@ -267,7 +270,7 @@ Update architecture/local-development/Sandbox-image docs for semantic runtime ow
 - [ ] semantic tool/version selection is deterministic and cannot silently use an unrelated global TypeScript;
 - [ ] project readiness is event/protocol-driven rather than sleep-driven;
 - [ ] `code.outline` returns bounded semantic symbols without source bodies/provider internals;
-- [ ] paths are workspace-relative and fail closed outside root;
+- [ ] all source paths are rooted under `/workspace/project` and public paths are workspace-relative;
 - [ ] runtime recovers after process/physical-workspace loss;
 - [ ] focused tests and `corepack pnpm check` are green.
 
