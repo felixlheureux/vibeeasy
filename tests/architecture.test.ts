@@ -129,5 +129,52 @@ describe("architecture and boundary enforcement", () => {
         ),
       ).toBe(true);
     });
+
+    it("detects legacy Project-as-App service/coordinator vocabulary", () => {
+      const dir = join(tempDir, "apps/platform/src/ide");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        join(dir, "legacy.ts"),
+        "export class AppCoordinator {}\nexport class AppsService {}\n",
+      );
+
+      const result = checkArchitecture({ rootDir: tempDir });
+      expect(result.ok).toBe(false);
+      expect(result.errors.some((e: string) => e.includes("AppCoordinator"))).toBe(
+        true,
+      );
+      expect(result.errors.some((e: string) => e.includes("AppsService"))).toBe(
+        true,
+      );
+    });
+
+    it("detects legacy Project workspace root and constant", () => {
+      const dir = join(tempDir, "apps/platform/src/sandbox");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        join(dir, "legacy.ts"),
+        'export const APP_DIR = "/workspace/app";\n',
+      );
+
+      const result = checkArchitecture({ rootDir: tempDir });
+      expect(result.ok).toBe(false);
+      expect(result.errors.some((e: string) => e.includes("APP_DIR"))).toBe(true);
+      expect(
+        result.errors.some((e: string) => e.includes("/workspace/app")),
+      ).toBe(true);
+    });
+
+    it("detects app_id in Project-owned active code", () => {
+      const dir = join(tempDir, "apps/platform/src/projects");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        join(dir, "legacy.ts"),
+        'export const input = { app_id: "legacy" };\n',
+      );
+
+      const result = checkArchitecture({ rootDir: tempDir });
+      expect(result.ok).toBe(false);
+      expect(result.errors.some((e: string) => e.includes("app_id"))).toBe(true);
+    });
   });
 });
