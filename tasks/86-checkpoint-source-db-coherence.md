@@ -4,7 +4,7 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: extend `workspace.checkpoint` so one successful logical checkpoint durably identifies an exact Git source revision **and** one matching immutable Task-85 local-D1 snapshot, with recoverable partial-outcome state.
+One outcome: extend `workspace.checkpoint` so one successful logical Project checkpoint durably identifies an exact Git source revision **and** one matching immutable Task-85 local-D1 snapshot, with recoverable partial-outcome state.
 
 ```text
 - existing Git checkpoint seam + dev-server quiescence + Task-85 snapshot staging/finalization
@@ -15,7 +15,7 @@ One outcome: extend `workspace.checkpoint` so one successful logical checkpoint 
 
 ## Goal
 
-Make a successful standard-app `workspace.checkpoint` mean: the exact source revision is verified durable on `vibeeasy/dev`, the exact frozen development DB snapshot is verified durable in R2, and PostgreSQL atomically records which pair is the current recoverable development checkpoint—without pretending Git + R2 + PostgreSQL form one distributed transaction.
+Make a successful standard-Project `workspace.checkpoint` mean: the exact source revision is verified durable on `vibeeasy/dev`, the exact frozen development DB snapshot is verified durable in R2, and PostgreSQL atomically records which pair is the current recoverable development checkpoint—without pretending Git + R2 + PostgreSQL form one distributed transaction.
 
 ## Why now / dependency
 
@@ -36,7 +36,7 @@ docs/testing.md
 apps/platform/src/ide/service.ts
 apps/platform/src/sandbox/workspace.ts
 apps/platform/src/sandbox/git.ts
-apps/platform/src/sandbox/processes.ts
+apps/platform/src/sandbox/processes.ts (`PROJECT_DIR = /workspace/project`)
 Task-48 checkpoint unknown-outcome/reconciliation principles
 ```
 
@@ -55,24 +55,24 @@ git status
 
 Preserve the fast-forward/no-force/remote-verification invariants. The current method combines local commit preparation + remote publication; this task may split it behind a narrow internal Git checkpoint port so the exact **local target SHA is known before the irreversible remote push**.
 
-Current `HeadlessIdeService.checkpoint` already holds the AppCoordinator mutation lease. Preserve one lease across quiesce → local source prepare → DB snapshot staging → remote source publication → durable metadata finalization → dev-server recovery.
+Current `HeadlessIdeService.checkpoint` already holds the `ProjectCoordinator` mutation lease. Preserve one Project lease across quiesce → local source prepare → DB snapshot staging → remote source publication → durable metadata finalization → dev-server recovery.
 
 ## Core coherence model — locked
 
 There is no distributed transaction across local D1, GitHub, R2, and PostgreSQL. Implement a staged protocol with durable reconciliation points:
 
 ```text
-1. acquire existing app mutation lease
-2. prepare/hydrate workspace; capture whether dev server was running
-3. quiesce local app DB writers (at minimum stop the canonical dev server and verify it is stopped)
-4. prepare source locally:
+1. acquire existing Project mutation lease
+2. prepare/hydrate `/workspace/project`; capture whether generated-application dev server was running
+3. quiesce local generated-application DB writers (at minimum stop the canonical dev server and verify it is stopped)
+4. prepare Project source locally:
       - stage/commit current working tree
       - resolve exact immutable local commit SHA
       - DO NOT push yet
 5. export the now-quiesced local D1 logically
 6. upload/verify immutable Task-85 snapshot
 7. persist a durable staged checkpoint record containing:
-      app ownership
+      Project ownership
       exact target source SHA
       snapshot ID/checksum
       state=staged
@@ -82,7 +82,7 @@ There is no distributed transaction across local D1, GitHub, R2, and PostgreSQL.
       - verify remote vibeeasy/dev == target SHA
 9. atomically finalize in PostgreSQL:
       staged checkpoint → ready
-      app/current-development-checkpoint pointer → this checkpoint
+      Project/current-development-checkpoint pointer → this checkpoint
 10. restart/ensure dev server if it was running before
 11. return public checkpoint success
 ```
@@ -92,13 +92,13 @@ Equivalent ordering is allowed only if it preserves the same safety properties a
 ## Locked decisions / invariants
 
 ```text
-- one successful public checkpoint points to one exact source SHA + one exact immutable DB snapshot;
-- the DB snapshot is taken while normal generated-app DB writes are quiesced;
-- source tree is committed locally before snapshot finalization so the intended exact target SHA is known before remote publication;
+- one successful public checkpoint points to one exact Project source SHA + one exact immutable DB snapshot;
+- the DB snapshot is taken while normal generated-application DB writes are quiesced;
+- source tree under `/workspace/project` is committed locally before snapshot finalization so the intended exact target SHA is known before remote publication;
 - snapshot object is durable/verified and staged metadata exists before Git push;
 - Git remote push remains fast-forward-only and exact-SHA verified;
 - current checkpoint pointer is updated only after both remote Git durability and R2 snapshot integrity are proven;
-- Postgres finalization of checkpoint state + current pointer is one local transaction;
+- Postgres finalization of checkpoint state + current Project pointer is one local transaction;
 - no DB transaction is open while exporting/uploading/pushing/fetching providers;
 - source push success + Postgres finalization failure remains explicitly reconcilable from the staged row + exact source SHA + immutable snapshot;
 - R2 snapshot success + Git push failure leaves a staged/orphan object/row, never current; retry/Task-106 cleanup can reconcile it;
@@ -113,7 +113,7 @@ Equivalent ordering is allowed only if it preserves the same safety properties a
 ## Implementation decisions still open
 
 ```text
-- exact internal checkpoint metadata schema/table vs extending Task-85 metadata plus app pointer;
+- exact internal checkpoint metadata schema/table vs extending Task-85 metadata plus Project pointer;
 - exact internal Git split (`prepareLocalCheckpoint` / `publishPreparedCheckpoint` or equivalent);
 - how the staged row records an operation generation/id to reject stale finalization;
 - exact canonical error mapping for staged/incomplete checkpoint;
@@ -127,7 +127,7 @@ Equivalent ordering is allowed only if it preserves the same safety properties a
 ```text
 internal Git checkpoint helper split in sandbox/git.ts/workspace.ts
 workspace checkpoint application/runtime orchestration
-Task-85 snapshot/checkpoint metadata + current pointer
+Task-85 snapshot/checkpoint metadata + current Project pointer
 canonical checkpoint error/result only if needed
 focused quiescence/partial-outcome/concurrency/retry tests
 ```
@@ -148,7 +148,7 @@ Revalidate only the provider mechanics used by the staged protocol:
 
 ```text
 1. Does `wrangler d1 export --local` provide a consistent logical export while it runs, and what concurrent-query behavior does current D1 document? (Current D1 export docs say export blocks other DB requests; VibeEasy still quiesces dev writes explicitly.)
-2. What exact current Sandbox process stop/readiness behavior proves the canonical dev server is no longer serving DB writes?
+2. What exact current Sandbox process stop/readiness behavior proves the canonical generated-application dev server is no longer serving DB writes?
 3. What Git operations can prepare a local commit SHA without publishing, then safely fast-forward push exactly that SHA and verify remote state?
 4. What Task-85 R2 metadata/checksum state is sufficient to reconcile an ambiguous upload before source publication?
 ```
@@ -160,14 +160,14 @@ Do not invent a two-phase-commit abstraction. This is a small domain-specific sa
 Prove:
 
 ```text
-- checkpoint blocks/serializes new VibeEasy workspace mutations for the whole logical operation;
-- canonical dev server is stopped before local DB export and is not restarted before durable pair finalization/failure handling decides the outcome;
+- checkpoint blocks/serializes new VibeEasy Project workspace mutations for the whole logical operation;
+- canonical generated-application dev server is stopped before local DB export and is not restarted before durable pair finalization/failure handling decides the outcome;
 - exact local source SHA is known before R2 snapshot is associated/staged;
 - Git push is not attempted when DB export/upload/verification/staged metadata failed;
 - current checkpoint pointer is not changed when Git push/remote verification failed;
 - Git push succeeds + final DB transaction fails → retry can inspect remote exact SHA + staged snapshot and finalize without another force push/wrong pairing;
 - staged snapshot + Git push fails/diverges → staged state never becomes current and retry does not overwrite/delete previous ready checkpoint;
-- app current checkpoint update is generation-safe so an old retry cannot overwrite a newer completed checkpoint;
+- Project current checkpoint update is generation-safe so an old retry cannot overwrite a newer completed checkpoint;
 - response loss after finalization + unchanged state converges to the same ready checkpoint;
 - previous ready checkpoint remains recoverable until the new one is fully ready/current;
 - restart failure after durability finalization is reported as runtime readiness failure, not by rolling back/falsifying the durable checkpoint;
@@ -180,7 +180,7 @@ Prove:
 
 ### Deliverable
 
-Checkpoint can stop the dev server, prepare an exact local Git commit SHA without remote push, export/upload/verify DB snapshot, and persist a staged checkpoint row tying that snapshot to the exact target SHA.
+Checkpoint can stop the generated-application dev server, prepare an exact local Git commit SHA from `/workspace/project` without remote push, export/upload/verify DB snapshot, and persist a staged checkpoint row tying that snapshot to the exact target SHA.
 
 ### Implementation direction
 
@@ -199,7 +199,7 @@ publishPreparedCheckpoint(expectedSha)
   → fetch/verify remote exact SHA
 ```
 
-Do not expose these phases publicly. Before DB export, stop the canonical dev server using existing exact process identity and verify it is absent. Keep app lease held.
+Do not expose these phases publicly. Before DB export, stop the canonical dev server using existing exact process identity and verify it is absent. Keep Project lease held.
 
 ### Validate before continuing
 
@@ -215,7 +215,7 @@ Staged checkpoint publishes exactly its source SHA, verifies remote durability, 
 
 ### Implementation direction
 
-Use compare/generation conditions in final DB update so a stale staged attempt cannot replace a newer current checkpoint. On retry, inspect staged/ready state + remote dev SHA + snapshot integrity before deciding which step remains.
+Use compare/generation conditions in final DB update so a stale staged attempt cannot replace a newer current Project checkpoint. On retry, inspect staged/ready state + remote dev SHA + snapshot integrity before deciding which step remains.
 
 ### Validate before continuing
 
@@ -225,7 +225,7 @@ Tests cover every provider/local failure boundary and response-loss replay.
 
 ### Deliverable
 
-`workspace.checkpoint` returns success only after durable pair finalization and restores normal dev-server readiness when appropriate.
+`workspace.checkpoint` returns success only after durable pair finalization and restores normal generated-application dev-server readiness when appropriate.
 
 ### Implementation direction
 
@@ -240,7 +240,7 @@ Repeated unchanged checkpoint is harmless/convergent; DB-only state change can c
 ```text
 - source push first, then start DB snapshot with no durable staged snapshot;
 - claim Git + R2 + PostgreSQL are atomic;
-- keep dev server accepting app DB writes during export/checkpoint;
+- keep dev server accepting generated-application DB writes during export/checkpoint;
 - identify checkpoint only by source SHA when DB-only checkpoints can share the same SHA;
 - choose "latest snapshot for SHA" by timestamp at restore time;
 - delete previous ready snapshot before new pair finalizes;
@@ -268,7 +268,7 @@ dev server restart fails after durability success
 # Tests
 
 ```text
-exact source/snapshot/checkpoint identity pairing
+exact Project source/snapshot/checkpoint identity pairing
 quiesce before export
 no Git push before staged snapshot durability
 partial outcome never reported complete
@@ -292,21 +292,21 @@ corepack pnpm check
 
 # Documentation impact
 
-Update checkpoint durability docs only after the staged source+DB pair/current-pointer contract is implemented.
+Update checkpoint durability docs only after the staged Project source+DB pair/current-pointer contract is implemented.
 
 # Acceptance criteria
 
-- [ ] successful checkpoint is one finalized checkpoint identity containing exact durable source + immutable DB snapshot;
-- [ ] generated-app DB writes are quiesced for snapshot/pair finalization;
+- [ ] successful checkpoint is one finalized checkpoint identity containing exact durable Project source + immutable DB snapshot;
+- [ ] generated-application DB writes are quiesced for snapshot/pair finalization;
 - [ ] DB snapshot is durable/staged before exact source is remotely published;
-- [ ] current pointer changes only after remote Git + R2 integrity are proven;
+- [ ] current Project pointer changes only after remote Git + R2 integrity are proven;
 - [ ] all partial/unknown outcomes remain reconcilable and never false-success;
 - [ ] stale retries cannot replace a newer checkpoint;
 - [ ] public contract stays provider-neutral and `corepack pnpm check` is green.
 
 # Stop condition
 
-Stop when checkpoint durability is coherent and recoverable; do not implement fresh-Sandbox restore.
+Stop when Project checkpoint durability is coherent and recoverable; do not implement fresh-Sandbox restore.
 
 # Non-goals
 
