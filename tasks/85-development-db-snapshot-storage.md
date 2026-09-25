@@ -15,7 +15,7 @@ One outcome: define/store an immutable durable logical development-D1 snapshot w
 
 ## Goal
 
-Make VibeEasy able to create, stream, persist, retrieve, and verify a bounded logical local-D1 SQL snapshot through private platform-owned R2 with PostgreSQL metadata, without depending on Miniflare private files or exposing storage/provider credentials to generated apps.
+Make VibeEasy able to create, stream, persist, retrieve, and verify a bounded logical local-D1 SQL snapshot for one Project through private platform-owned R2 with PostgreSQL metadata, without depending on Miniflare private files or exposing storage/provider credentials to generated applications.
 
 ## Why now / dependency
 
@@ -67,9 +67,9 @@ pinned @cloudflare/sandbox + Wrangler source/types
 
 ## Current implementation / starting map
 
-Task 84 owns the explicit local D1 persistence root. This task should invoke supported `wrangler d1 export --local` to a runtime-owned temporary path, then transfer that artifact through the Sandbox file API.
+Task 84 owns the explicit Project-scoped local D1 persistence root associated with the physical Project workspace. This task should invoke supported `wrangler d1 export --local` to a runtime-owned temporary path, then transfer that artifact through the Sandbox file API.
 
-Do **not** read/copy private Miniflare SQLite files and do not put R2 credentials inside the Sandbox/generated app.
+Do **not** read/copy private Miniflare SQLite files and do not put R2 credentials inside the Sandbox/generated application.
 
 ## Locked decisions / invariants
 
@@ -77,14 +77,14 @@ Do **not** read/copy private Miniflare SQLite files and do not put R2 credential
 - canonical durable snapshot format is a logical SQL export from the supported local D1 interface; optional deterministic compression is allowed;
 - snapshot artifact is immutable after successful upload;
 - application-computed SHA-256 is the canonical content integrity identity; R2 ETag is provider metadata only;
-- prefer content-addressed/immutable object keys containing app identity + snapshot checksum or an immutable snapshot UUID/checksum, never a mutable "latest.sql" object as the only durable copy;
+- prefer content-addressed/immutable object keys containing Project identity + snapshot checksum or an immutable snapshot UUID/checksum, never a mutable "latest.sql" object as the only durable copy;
 - object keys/provider bucket details stay internal;
 - snapshot object lives in private platform-owned R2;
-- generated app/Sandbox never receives long-lived R2 credentials; platform Worker streams file bytes using its binding;
+- generated application/Sandbox never receives long-lived R2 credentials; platform Worker streams file bytes using its binding;
 - use streaming transfer when supported; do not buffer the entire snapshot in the 128 MiB Worker just to upload/download it;
 - Task-78 size/time bounds are checked before/during transfer using export file size + streaming/deadline controls;
 - customer SQL/data never enters telemetry, error messages, logs, or public results;
-- PostgreSQL metadata records immutable object identity, app ownership, content checksum, byte size, format/schema version, state, timestamps, and later source association fields needed by Task 86;
+- PostgreSQL metadata records immutable object identity, Project ownership, content checksum, byte size, format/schema version, state, timestamps, and later source association fields needed by Task 86;
 - `ready` means object existence + expected size/checksum/integrity have been verified, not merely that R2 `put()` was invoked;
 - unknown upload outcomes are reconciled by checking the immutable expected object key/metadata/checksum before retrying;
 - failed/unknown replacement never deletes the previous known-good snapshot;
@@ -107,7 +107,7 @@ Do **not** read/copy private Miniflare SQLite files and do not put R2 credential
 ### Expected to change
 
 ```text
-DB schema/migrations for development snapshot metadata
+DB schema/migrations for Project-owned development snapshot metadata
 narrow snapshot/object-store application port + R2 adapter
 Sandbox/local-D1 export artifact helper
 streaming Sandbox→R2 transfer helper
@@ -130,7 +130,7 @@ customer-facing R2 capability
 Before coding verify against pinned dependencies:
 
 ```text
-1. Does pinned Wrangler support `d1 export <binding> --local --output=...` with the Task-84 explicit persistence root/config exactly as intended?
+1. Does pinned Wrangler support `d1 export <binding> --local --output=...` with the Task-84 explicit Project-scoped persistence root/config exactly as intended?
 2. Is current Sandbox transport RPC-enabled and does pinned `readFile(...,{encoding:"none"})` return a stream + exact size? If not, is enabling RPC a small supported prerequisite or a separate task?
 3. What R2 checksum option/result is available for SHA-256 and how does `head()` expose it for reconciliation?
 4. Does R2 `put` with a stream require FixedLengthStream/content length for this binding/version, and how can Task-78 size bounds be enforced before/during transfer?
@@ -144,7 +144,7 @@ Before coding verify against pinned dependencies:
 Prove:
 
 ```text
-- export command targets Task-84 local DB only and emits logical SQL;
+- export command targets Task-84 local DB for exactly one Project and emits logical SQL;
 - export artifact size is checked against hard limit before upload when exact file size is available;
 - platform streams artifact to R2 without base64/full ArrayBuffer buffering;
 - object is immutable/content-addressed and retry of identical bytes converges on the same identity;
@@ -163,7 +163,7 @@ Prove:
 
 ### Deliverable
 
-PostgreSQL models snapshot identity/state/integrity while one narrow platform-owned R2 port stores immutable objects.
+PostgreSQL models Project-owned snapshot identity/state/integrity while one narrow platform-owned R2 port stores immutable objects.
 
 ### Implementation direction
 
@@ -171,7 +171,7 @@ Keep R2 types in the adapter. Application service receives product-level methods
 
 ### Validate before continuing
 
-Schema/integration tests prove ownership, state transitions, immutable identity, and no public/provider leakage.
+Schema/integration tests prove Project ownership, state transitions, immutable identity, and no public/provider leakage.
 
 ## Milestone 2 — logical export + streaming upload/reconciliation
 
@@ -181,7 +181,7 @@ Task-84 local DB can be exported within deadline/size bounds and streamed to imm
 
 ### Implementation direction
 
-Use a runtime temp path outside source. Calculate exact file size/checksum safely. Prefer Sandbox RPC stream → R2 stream; do not load SQL into a JS string. On ambiguous R2 write failure, reconcile the expected immutable object key/checksum before deciding to retry/fail.
+Use a runtime temp path outside `/workspace/project` source. Calculate exact file size/checksum safely. Prefer Sandbox RPC stream → R2 stream; do not load SQL into a JS string. On ambiguous R2 write failure, reconcile the expected immutable object key/checksum before deciding to retry/fail.
 
 ### Validate before continuing
 
@@ -193,7 +193,7 @@ Failure injection covers oversize, export timeout, stream failure, R2 failure be
 
 ### Deliverable
 
-A ready snapshot can be looked up by internal ID/ownership, streamed from R2, verified, and written/exposed to Sandbox for later local import without credential leakage.
+A ready snapshot can be looked up by internal ID/Project ownership, streamed from R2, verified, and written/exposed to Sandbox for later local import without credential leakage.
 
 ### Implementation direction
 
@@ -212,7 +212,7 @@ Corrupt/missing/wrong-size object fails before Task-87 import seam receives it.
 - mutable `latest.sql` overwrite as only durable snapshot;
 - mark ready immediately after calling `put()` without integrity verification;
 - retry unknown R2 writes by overwriting/deleting blindly;
-- place R2 API credentials inside Sandbox/generated app;
+- place R2 API credentials inside Sandbox/generated application;
 - log export SQL or include it in thrown provider errors.
 ```
 
@@ -254,12 +254,12 @@ corepack pnpm check
 
 # Documentation impact
 
-Update architecture/platform-infrastructure/local-development docs for private development-snapshot storage, format/version/checksum ownership, and R2 binding only.
+Update architecture/platform-infrastructure/local-development docs for private Project-owned development-snapshot storage, format/version/checksum ownership, and R2 binding only.
 
 # Acceptance criteria
 
 - [ ] logical SQL is the durable local-D1 snapshot format;
-- [ ] snapshot objects are immutable/private and identified by VibeEasy-owned SHA-256 integrity metadata;
+- [ ] snapshot objects are immutable/private and owned by one Project, identified by VibeEasy-owned SHA-256 integrity metadata;
 - [ ] transfer is streamed/bounded rather than whole-object buffered;
 - [ ] unknown R2 outcomes are reconciled safely;
 - [ ] `ready` requires verified object integrity;
@@ -268,7 +268,7 @@ Update architecture/platform-infrastructure/local-development docs for private d
 
 # Stop condition
 
-Stop when snapshots can be safely stored/retrieved independently; do not change checkpoint/restore semantics yet.
+Stop when Project development snapshots can be safely stored/retrieved independently; do not change checkpoint/restore semantics yet.
 
 # Non-goals
 
