@@ -1,188 +1,441 @@
 # VibeEasy architecture
 
+This document describes the **current product/runtime architecture**. For naming, [`project-vocabulary.md`](project-vocabulary.md) is authoritative.
+
+```text
+Project = VibeEasy-owned resource
+application/app = executable/generated software produced or run by a Project
+Project development source root = /workspace/project
+```
+
 ## Runtime boundaries
 
 ```text
-agent / future console
+agent / control panel
         │
-        ├── OAuth 2.0 / Session Auth
+        ├── OAuth 2.0 / human session
         ▼
-apps/auth (Better Auth issuer, sign-in, consent, JWKS)
+apps/auth
+Better Auth identity + OAuth authorization server
         │
-        ├── packages/db → Hyperdrive → PostgreSQL
+        ▼
+apps/platform
+REST + MCP resource server
         │
-        ▼ (tokens / RFC 9470 / session verification)
-apps/platform (Hono REST + MCP Resource Server)
-        ├── packages/db → Hyperdrive → PostgreSQL
-        ├── GitHub App → private managed source repositories
-        ├── headless IDE → Cloudflare Sandbox runtime → isolated container
-        └── future deployment workflow → Workers for Platforms
+        ├── PostgreSQL through Hyperdrive
+        ├── GitHub App → private Project repositories
+        ├── headless IDE → Cloudflare Sandbox
+        └── deployment domain → durable Workflow/provider adapters
 
-production request → apps/dispatch → dispatch namespace → app user Worker
+preview request
+        ↓
+apps/preview
+        ↓
+Project development application
+
+production request
+        ↓
+apps/dispatch
+        ↓
+Workers for Platforms dispatch namespace
+        ↓
+Project production application/User Worker
 ```
 
-The control plane is composed of two cooperating Workers: `apps/auth` (the authentication and OAuth authorization server) and `apps/platform` (the core resource server and headless IDE). REST and MCP adapters on `apps/platform` call the same application services. Token verification on MCP requests is performed locally against the Auth Worker's cached JWKS; authenticated REST calls validate sessions against the Auth Worker via Service Binding or internal HTTP fetch. Authorization is checked before provider or Sandbox access. Durable VibeEasy state lives in PostgreSQL. A request ID follows each public HTTP request. Public resource IDs use UUIDv7 with type prefixes and canonical Crockford encoding from `packages/protocol`; alternate character encodings are rejected at the shared parser.
+`apps/auth` owns identity, sessions, OAuth authorization, consent, and JWKS. `apps/platform` is the core OAuth resource server and control plane. `apps/preview` owns preview ingress. `apps/dispatch` is the deliberately tiny production router.
 
-### Truthful readiness and contract versioning
+Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may live natively in Cloudflare/GitHub, but VibeEasy persists the ownership/identity needed to authorize, resume, and reconcile it.
 
-Unlike `/health` (which only verifies local Worker runtime execution), the `/ready` endpoint on both `apps/auth` and `apps/platform` performs a truthful readiness handshake. It executes an active database ping (`SELECT 1`) using a request-scoped Hyperdrive client and returns structured service identity:
+## Canonical Project model
 
-```json
-{
-  "status": "ready",
-  "service": "auth" | "platform",
-  "environment": "development" | "test" | "production" | "local",
-  "release": "<git commit sha>",
-  "contract_version": 1
-}
+The primary resource is a **Project**.
+
+```text
+User
+└── Personal Workspace              # ownership/grouping container
+    └── Project                     # primary user/agent resource
+        ├── managed source
+        ├── development workspace
+        ├── preview application
+        ├── development DB state
+        ├── checkpoints
+        ├── browser/code tooling
+        └── deployments
+            └── production application
 ```
 
-Preflight gates and acceptance harnesses query `/ready` on both services before routing traffic. Both services must report `status: "ready"`, the expected service name, and matching `CONTROL_PLANE_CONTRACT_VERSION` (`1`). If releases drift or database connectivity fails, preflight fails closed with HTTP 503 before any side-effectful or destructive operations can begin.
+Canonical identifiers/contracts:
+
+```text
+projects PostgreSQL table
+project_id
+prj_... public Project ID
+ProjectsService
+ProjectCoordinator
+PROJECT_COORDINATOR binding
+projects.* Project tools
+/v1/projects/... REST resources
+projects.active_deployment_id
+```
+
+The word `app/application` remains correct for executable/generated software, framework application objects, GitHub App, monorepo `apps/`, and deployed Workers-for-Platforms application code.
 
 ## Transport and composition boundaries
 
-REST and MCP are transport adapters over the same domain/application services. They do not own workspace, project, deployment, Git, or provider semantics.
+REST and MCP are adapters over the same application services. They do not independently own Project, workspace, deployment, Git, or provider semantics.
 
-The current platform code is organized vertically by domain:
+Current vertical domain shape:
 
 ```text
 apps/platform/src/
-├── index.ts                 # Worker entrypoint + host routing only
+├── index.ts
 ├── http/
-│   ├── api.ts               # API composition, middleware, transport wiring
-│   └── context.ts           # authenticated request/DB lifetime helper
 ├── projects/
-│   ├── service.ts           # Projects application semantics
-│   ├── http.ts              # Projects REST adapter
-│   └── mcp.ts               # Projects MCP adapter
+│   ├── service.ts
+│   ├── http.ts
+│   └── mcp.ts
 ├── ide/
-│   ├── service.ts           # Headless IDE application semantics
-│   ├── runtime.ts           # IDE-owned workspace runtime port
-│   ├── http.ts              # Workspace REST adapter
-│   └── mcp.ts               # Workspace MCP adapter
+│   ├── service.ts
+│   ├── runtime.ts
+│   ├── http.ts
+│   └── mcp.ts
+├── deployments/
 ├── mcp/
-│   ├── server.ts            # OAuth/auth + MCP server composition
-│   └── runner.ts            # shared scope/error/result transport helper
 └── sandbox/
-    ├── ide-runtime.ts       # Cloudflare implementation of WorkspaceRuntime
-    ├── preview-app.ts       # preview-origin HTTP application
-    └── ...                  # Sandbox/provider implementation details
+    ├── ide-runtime.ts
+    ├── preview/runtime helpers
+    └── provider implementation details
 ```
 
-Keep `index.ts` intentionally small. It exports the required Durable Object classes, creates the API and preview applications, and routes by hostname. Do not append product REST routes, MCP tools, request validation, provider orchestration, or preview implementation logic directly to the Worker entrypoint.
+Transport adapters validate framing, call the owning service, and serialize safe results. They do not instantiate provider SDKs or implement business rules independently.
 
-Transport adapters live beside the domain they expose. `projects/http.ts` and `projects/mcp.ts` adapt `ProjectsService`; `ide/http.ts` and `ide/mcp.ts` adapt `HeadlessIdeService`. Shared HTTP/MCP modules contain only cross-domain transport composition and mechanics. Do not replace this with a generic `controllers/`, `routes/`, or `services/` layer that mixes domains.
+Provider construction belongs at composition boundaries. Domain services receive narrow capabilities such as `WorkspaceRuntime`, repository provisioning, preview issuance, deployment build/publish capabilities, and coordination—not arbitrary Worker environment/provider access.
 
-Provider construction belongs at a composition boundary. Domain HTTP/MCP adapters must not instantiate Cloudflare Sandbox SDK objects or call provider APIs directly. Both REST and MCP reach Cloudflare development compute only through `HeadlessIdeService` and its IDE-owned `WorkspaceRuntime` port.
+## Authentication and authorization
 
-The preview origin is a separate Hono application under `sandbox/preview-app.ts` because proxying is currently a Sandbox-specific infrastructure concern. The top-level Worker chooses API vs preview by hostname; ordinary API routes never fall through into preview routing.
+Better Auth runs in `apps/auth`.
+
+The Auth Worker owns:
+
+```text
+BETTER_AUTH_SECRET
+human identity/session lifecycle
+sign-in/consent
+OAuth authorization server behavior
+JWKS
+authorization grants/tokens
+```
+
+The Platform Worker does **not** hold `BETTER_AUTH_SECRET`.
+
+MCP access tokens are verified against the Auth Worker/JWKS boundary. Human REST sessions are verified through the narrow Auth Worker session boundary/Service Binding.
+
+Authorization order for Project operations is:
+
+```text
+resolve authenticated principal
+→ resolve Project ownership/membership
+→ only then access GitHub/Cloudflare/Sandbox/provider state
+```
+
+OAuth scopes do not replace Project ownership checks.
+
+Session cookies remain host-scoped; do not broaden them to a parent domain that contains untrusted preview applications.
+
+CIMD/DCR behavior follows the current auth tasks and verified runtime capabilities. Security-sensitive metadata fetching remains fail-closed where DNS/IP/TLS pinning cannot be implemented safely.
 
 ## MCP surface
 
-MCP uses the same Projects and Headless IDE services as REST. `mcp/server.ts` is limited to OAuth/authentication, database lifetime, application-service composition, and MCP handler construction; domain tool registration lives in `projects/mcp.ts` and `ide/mcp.ts`.
+MCP uses the same services as REST. Canonical schemas and public ID/error primitives live in `@vibeeasy/protocol` where shared across transports.
 
-The current headless-IDE tool surface is:
+Project tools use `projects.*`. Workspace/browser/code/deployment tools take `project_id` when the caller must select a Project.
+
+The machine interface optimizes for semantic intent rather than provider plumbing:
 
 ```text
-projects.list
-projects.inspect
-projects.create
-
-workspace.status
-workspace.ensure
-workspace.read
-workspace.write
-workspace.list
-workspace.exec
-workspace.logs
-workspace.processes
-workspace.checkpoint
+projects.*
+workspace.*
+browser.*
+code.*
+production.*
 ```
 
-Workspace MCP tools do not duplicate authorization, hydration, coordinator locking, repository lookup, Git behavior, or retry/outcome rules. Those remain in `HeadlessIdeService` and its runtime implementation.
+Provider IDs, repository URLs, raw internal UUIDs, runtime PIDs/session IDs, Workflow IDs, D1 IDs, dispatch namespace details, and credentials remain internal unless a deliberate product feature exposes them.
 
-Normal successful tool results expose structured JSON through MCP `structuredContent` while retaining text content for compatibility/human inspection. Tool definitions declare read-only/destructive/idempotency/open-world hints where those semantics are known. Those annotations are descriptive hints, not substitutes for authorization, durable idempotency, or the canonical VibeEasy retry contract.
+Tool descriptions/annotations are guidance, not enforcement. Application services remain responsible for authorization, concurrency, idempotency/retry behavior, bounds, and destructive-operation safety.
 
-Tool descriptions must state retry-sensitive behavior explicitly. In particular, `workspace.exec` is not exactly once: `execution_outcome: "unknown"` means execution may have begun and the agent must inspect state before retrying side-effectful work. Whole-file `workspace.write` is desired-state replacement and is safe to retry only when the same content remains intended. `workspace.ensure` is convergent. Repeating `workspace.checkpoint` on an unchanged tree has no additional semantic effect.
+## Project source and development workspace
 
-MCP scopes remain enforced at the adapter boundary before invoking the application service. Domain/service errors use the same canonical VibeEasy error definitions as REST and are returned as safe MCP tool failures; authentication/protocol failures remain transport-level MCP/OAuth concerns.
+Each Project has one VibeEasy-managed private GitHub repository as durable source truth.
 
-The auth domain is implemented by the dedicated Auth Worker (`apps/auth`) and serves `/sign-in` and `/consent` as server-rendered human authorization pages. Email/password sign-in uses the existing Better Auth session and passes its signed OAuth query through Better Auth's sign-in hook. Consent displays the registered client's public name and the requested canonical agent scopes, then sends approve or deny to Better Auth's OAuth consent endpoint. The resulting resource-bound token authorizes the Platform Worker's `/mcp` handler; no separate MCP identity or session exists. The Platform Worker (`apps/platform`) acts as an RFC 9470/9728 protected resource server with remote JWKS verification against the Auth Worker, eliminating Cloudflare same-zone self-fetch loops and keeping `BETTER_AUTH_SECRET` isolated to `apps/auth`. Unknown CIMD clients remain strictly fail-closed on the Auth Worker (`apps/auth/src/cimd.ts`): under the pinned Cloudflare Worker runtime (`compatibility_date: 2026-09-21`), `node:dns` lacks `lookup`/`resolve` implementation, `node:https` delegates to `fetch()` ignoring custom lookup pinning, `fetch()` re-resolves dynamically at the edge without peer pinning, and `cloudflare:sockets` lacks SNI overrides when connecting to IP destinations. Because IP pinning with original-host TLS verification cannot be satisfied without unsafe approximations, CIMD document retrieval is explicitly disabled and fails closed with standard `invalid_client` responses. Dynamic Client Registration (RFC 7591) is enabled on the Auth Worker solely as a legacy compatibility path for public clients (`token_endpoint_auth_method: "none"`) using PKCE S256 with loopback or HTTPS callbacks. It is strictly compatibility-only, bounded by PostgreSQL-backed distributed rate limiting (via Hyperdrive), and cannot assign confidential secrets, user grants, trusted fields, platform scopes, or arbitrary resources. Modern MCP client identity continues to evolve toward verified Client ID Metadata Documents (RFC 9470 / CIMD).
+Current source model:
 
-### Human session façade and cookie isolation
+```text
+managed repository: project-<Project token>
+branches:
+  main          = production-intended source
+  vibeeasy/dev  = durable development checkpoints
+```
 
-To prevent cross-subdomain cookie leakage and ensure browser credentials never reach untrusted preview origins (such as `sandbox.vibeeasy.dev`), Better Auth session cookies are strictly host-only on the Auth Worker origin. No parent-domain wildcard cookies (`.vibeeasy.dev` or `.vibeeasy.com`) are issued.
+The mutable Project checkout lives at:
 
-The Auth Worker is the sole authorization server issuing OAuth 2.0 tokens and publishing JWKS (`/.well-known/jwks.json`, `/oauth2/*`). The Platform Worker strictly refuses blanket proxying of `/api/auth/*` and returns 404 for OAuth endpoints. Instead, the Platform Worker exposes a narrow, explicit session façade:
+```text
+/workspace/project
+```
 
-- `POST /session/sign-in`: forwards email credentials to Auth Worker `/api/auth/sign-in/email` and mirrors `Set-Cookie` response headers.
-- `POST /session/sign-out`: forwards session cookie to Auth Worker `/api/auth/sign-out` and mirrors `Set-Cookie` clearing headers.
-- `GET /session/current`: forwards session cookie to Auth Worker `/api/auth/get-session` to resolve the current session.
+and runtime code uses:
 
-The façade reaches the Auth Worker via Cloudflare Service Binding (`c.env.AUTH`) or direct internal fetch, keeping human authentication logic, session tables, and `BETTER_AUTH_SECRET` isolated to `apps/auth`.
+```ts
+PROJECT_DIR
+```
+
+Conceptual hydration/recovery:
+
+```text
+Project metadata
+  ↓
+managed repository identity
+  ↓
+create/wake physical Sandbox
+  ↓
+clone/fetch vibeeasy/dev into /workspace/project
+  ↓
+frozen dependency preparation if needed
+  ↓
+start generated application dev server if needed
+```
+
+Physical Sandbox compute is disposable. Uncheckpointed edits are intentionally ephemeral. `workspace.checkpoint` is the durable development boundary.
+
+Workspace operations that require source recover cold/recreated compute transparently rather than forcing callers to call a separate preparation primitive first.
+
+### ProjectCoordinator
+
+Each Project uses a `ProjectCoordinator` Durable Object keyed from trusted Project identity.
+
+The coordinator serializes mutation/hydration sequences that must observe one coherent Project workspace state. It prevents overlapping platform-owned mutations and provides the established lease/epoch/recycle behavior when an operation overruns or physical compute becomes uncertain.
+
+The coordinator is not public product state and does not make arbitrary in-container background-process races disappear; Task 114 owns the final filesystem/concurrency production-readiness audit.
+
+## Source editing
+
+`workspace.write` is whole-file desired-state replacement.
+
+`workspace.edit` is an exact optimistic replacement primitive:
+
+```text
+old_text missing            → context conflict
+old_text unique             → replace
+old_text ambiguous          → conflict unless explicit replace_all semantics apply
+old_text === new_text       → validate context, no write
+```
+
+The service performs read-match-write inside one Project coordination lease.
+
+No fuzzy matching, hidden normalization, regex repair, line-number mutation identity, or provider/model-specific patch language belongs in the canonical edit contract.
+
+UTF-8/text semantics, byte bounds, BOM/line-ending preservation, and final filesystem atomicity/path/symlink/unknown-write guarantees are owned by the current workspace implementation plus Task 114's release audit.
+
+## Preview architecture and trust boundary
+
+Preview traffic serves **generated application code**, which is untrusted relative to the VibeEasy control plane.
+
+The preview model is Project-scoped:
+
+```text
+Project identity
+→ deterministic Project preview host/origin
+→ signed Project-scoped preview authorization
+→ Project Sandbox generated application
+```
+
+Host identity and signed authorization must agree. Unknown hosts fail closed.
+
+Platform credentials must never reach generated application requests, including:
+
+```text
+Authorization
+human session cookies
+OAuth control cookies
+provider credentials
+internal platform headers
+reserved VibeEasy preview-control cookies
+```
+
+Generated applications cannot overwrite reserved preview-control cookies.
+
+The preview origin is intentionally separate from Auth/API origins. The preview/application framework owns HMR semantics; VibeEasy proxies HTTP/WebSocket traffic correctly without implementing HMR itself.
+
+## Browser and code-intelligence ownership
+
+Browser sessions, semantic runtimes, cursors, and observation state are scoped to the owning **Project**, not to a generic “app” identity.
+
+Provider/internal browser session IDs remain server-side. Browser-returned DOM/text/console/network content is untrusted data.
+
+TypeScript semantic tooling operates against the current Project workspace generation rooted at `/workspace/project`. Public locations are workspace-relative and bounded; provider/LSP absolute paths and internals remain private.
+
+## Development D1 and checkpoint coherence
+
+Development database state belongs to the Project's development workspace.
+
+Preview uses local D1 simulation through the canonical generated-application `DB` binding. Development mode does not provision real remote D1 merely to support preview.
+
+Checkpointing eventually pairs exact durable source with the corresponding development DB snapshot. GitHub, local D1, R2, and PostgreSQL do not form one distributed transaction, so checkpoint flow must use explicit staging/quiescence/finalization/reconciliation rather than claiming atomicity it does not have.
+
+The durable current Project checkpoint pointer is VibeEasy/PostgreSQL state; immutable snapshot objects are provider resources tied to exact Project/source identity.
+
+## Production D1
+
+Production D1 is Project-owned provider state and is separate from development preview data.
+
+A real production D1 is provisioned only when the production deployment path requires it. Migrations execute from the exact trusted deployment source revision—not a moving development checkout.
+
+Generated application code still refers to its database binding as `env.DB`; that is legitimate application terminology and independent from the Project control-plane vocabulary.
+
+## Deployment architecture
+
+Deployment is a separate durable domain. It consumes exact durable source; it does not build from dirty/live IDE state.
+
+Intended flow:
+
+```text
+exact checkpoint/source revision
+  ↓
+durable deployment intent
+  ↓
+durable Workflow orchestration
+  ↓
+production resource/migration preparation
+  ↓
+clean exact-SHA build
+  ↓
+immutable deployment-specific WfP candidate
+  ↓
+health exact candidate
+  ↓
+PostgreSQL transaction:
+  deployment = succeeded
+  projects.active_deployment_id = deployment
+  ↓
+dispatch resolves the active candidate
+```
+
+Important truth hierarchy:
+
+```text
+projects.active_deployment_id = production cutover/routing truth
+WfP candidate existence        = provider resource truth
+Workflow state/history         = orchestration evidence
+```
+
+Workers for Platforms does not provide VibeEasy's product activation state. VibeEasy owns blue/green cutover through the durable active-deployment pointer and dispatch resolution.
+
+A failed candidate never replaces a healthy active production deployment.
+
+Cancellation is cooperative. `cancel_requested` does not mean rollback or proof that upload/activation never occurred. Unknown provider outcomes are reconciled explicitly.
+
+## Production dispatch
+
+`apps/dispatch` is deliberately tiny.
+
+It parses the canonical Project public ID from the production hostname and maps it through shared protocol helpers to the production User Worker script name.
+
+Current helper semantics are Project-native:
+
+```text
+public Project ID: prj_<payload>
+production script: project-<payload>
+```
+
+The generated-application domain/env may still be named with `apps` terminology because it routes executable applications; that is not the old Project resource model.
+
+Dispatch must not acquire PostgreSQL, GitHub, Better Auth, Sandbox, billing, Project lifecycle, or workspace business logic.
+
+## Errors, retries, and unknown outcomes
+
+`@vibeeasy/protocol` owns stable public error/retry semantics.
+
+Retry classes include:
+
+```text
+never
+safe
+backoff
+inspect_first
+after_user_action
+```
+
+Provider-specific failures normally map to VibeEasy semantic errors; raw provider bodies/causes stay internal.
+
+Unknown outcome is a real state. A timed-out side-effectful `workspace.exec`, provider create, deployment phase, or similar operation must not be converted into ordinary failure + blind retry when the remote effect may have committed.
 
 ## Observability and correlation
 
-Platform telemetry uses structured, allowlisted console objects backed by a typed internal event catalog with event-specific schemas. Each request has a `request_id`; each attempt has a `trace_id`; one logical operation has an `operation_id` that can continue across retries; each concrete error occurrence has an `error_id`. A client may supply a UUID `Operation-Id` header to correlate retries, and the platform returns the selected ID in that header. The ID is correlation metadata, not authorization or durable idempotency. Services receive context explicitly, so nested work retains authorized actor and app identifiers without isolate-global request state. Spans record duration and outcome for work such as workspace ensure and checkpoint; events mark meaningful state changes with compile-time checked and schema-validated fields. Invalid telemetry fails deterministically in test/local environments and degrades safely in production without throwing into product flows or leaking rejected values. Errors are captured once at the HTTP or MCP boundary, while lower layers enrich context and rethrow.
-
-Events carry platform service, environment, and immutable release identifier. Deploy configuration stamps the Git commit SHA; local development uses `local`. Telemetry excludes request bodies, secrets, source, command output, and customer application logs. The latter remain a separate trust domain. Exporters and external error reporting are separate release work.
-
-## Public errors and retries
-
-`packages/protocol` defines each stable error code once with a safe title and detail, HTTP status, retry class, and reporting class. REST exposes these as RFC 9457 `application/problem+json` responses with `code`, `retry`, and `error_id`; MCP tool failures expose the same code and retry class in tool result content. Domain/tool errors are not MCP protocol errors. Messages are for people and may change; agents should branch on codes and retry classes. Unknown failures use `internal.unexpected`, and provider response bodies and causes never enter public error payloads.
-
-Retry classes are `never`, `safe`, `backoff`, `inspect_first`, and `after_user_action`. A timed-out workspace command returns `execution_outcome: "unknown"` with `timed_out: true`: it may have started before the timeout, so inspect the workspace before retrying side-effectful work. Commands with known outcomes return `execution_outcome: "completed"` even if their exit code is nonzero. The canonical `execution.outcome_unknown` error remains available for failures where no command result can be returned.
-
-## Source and execution
-
-A managed private GitHub repository is the only durable source of an app. Its name is `vibeeasy/app-<full app UUID>`. `vibeeasy/dev` backs the mutable Sandbox checkout at `/workspace/app`; `main` backs immutable production builds. `workspace.checkpoint` commits and pushes development changes. The physical Sandbox may be recreated from GitHub; uncheckpointed edits are ephemeral.
-
-### Remote checkpoint durability and ancestry verification
-
-`workspace.checkpoint` guarantees that development changes are durably pushed to GitHub without risk of silent divergence or phantom checkpoints:
-
-- **Ancestry verification**: Before pushing to `vibeeasy/dev`, `GitManager.checkpoint` fetches `origin vibeeasy/dev` and verifies commit ancestry using `git merge-base --is-ancestor origin/vibeeasy/dev HEAD`.
-- **Fast-forward only**: Checkpoint pushes are strictly fast-forward (`git push origin HEAD:vibeeasy/dev`); force push is strictly prohibited. If divergence is detected, checkpointing aborts with `workspace.checkpoint_conflict`.
-- **Post-push durability verification**: After pushing, the runtime queries `git ls-remote origin vibeeasy/dev` to verify that the remote ref SHA exactly matches the local `HEAD`.
-- **Idempotent checkpointing**: Invoking checkpoint on an unchanged tree verifies remote branch durability and returns the current HEAD without creating empty commits or spurious pushes.
+Structured telemetry uses safe typed events and explicit correlation identities such as:
 
 ```text
-Headless IDE ──checkpoint──> durable source revision
-                                  │
-                                  ▼
-                              Deployment
+request_id
+trace_id
+operation_id
+error_id
+project_id when Project correlation is appropriate
 ```
 
-The headless IDE and deployment are separately usable domains inside the platform Worker. Deployment accepts an exact production source SHA and trusted repository identity from PostgreSQL. Its build port receives that immutable source, never a live IDE checkout. A future `production.deploy` source transition from `vibeeasy/dev` to `main` belongs to deployment orchestration and must resolve the resulting exact SHA before creating a build. Deployment builds use clean, deployment-scoped compute. The current deployment service records idempotent intent and coordinates build, staging, health verification, and activation through provider ports; concrete production adapters and public deployment transports remain future work.
+Do not use `app_id` for Project correlation.
 
-The headless IDE application service under `apps/platform/src/ide` owns authorization, repository lookup, workspace semantics, telemetry, and per-project serialization. REST and MCP call this service. Its narrow workspace runtime interface is implemented under `apps/platform/src/sandbox` using Cloudflare's Sandbox SDK. Hydration, frozen pnpm installation, process and file operations, preview proxying, and GitHub outbound policy remain in that runtime implementation. Customer code executes only inside the Sandbox container. The trusted platform configures the exact managed repository path and its persisted numeric GitHub repository ID before Sandbox Git access. The outbound handler checks the exact smart-HTTP path and uses that ID to mint a one-repository GitHub App token outside the container. Missing or invalid repository IDs deny the request.
+Customer/generated-application logs, browser data, workspace command output, source, prompts, secrets, request bodies, auth material, and provider payload dumps do not belong in generic platform telemetry.
 
-Each project also has a `ProjectCoordinator` Durable Object addressed by its internal project UUID. It owns a persistent FIFO lease queue for workspace mutation and hydration serialization; the IDE service acquires the lease after authorization, then calls the runtime. `ensure`, `readFile`, `listFiles`, `writeFile`, `editFile`, `exec`, and `checkpoint` hold the lease for their full hydration and operation sequence, including keepalive changes. `state`, `logs`, and `processes` remain observational and do not acquire a lease. Callers use a UUID ticket to poll for acquisition and receive an opaque lease token, which is released after the operation settles.
-
-### Coordinator monotonic epochs and overrun recycling
-
-In distributed execution, wall-clock lease expiration alone is not fencing. To prevent overlapping mutations when an operation outlives its lease or crashes:
-
-- **Monotonic epochs**: The coordinator maintains an authoritative `currentEpoch` incremented on every newly granted lease.
-- **Overrun detection & quarantine**: If an active lease expires before a clean release (a 15-minute lease overrun), the coordinator marks `needsRecycle: true` and transitions the queue into `recycle_pending`. Waiters cannot acquire a lease while physical compute is in an uncertain state.
-- **Authoritative microVM recycling**: When `recycle_pending` is encountered, the coordinator invokes `sandbox.destroy()` on the physical container. This forcefully terminates any lingering processes, hung commands, or stale mutations inside the microVM.
-- **Clean recovery**: Once destruction succeeds, `needsRecycle` is cleared, and the next queued waiter is safely granted the lease with an incremented epoch.
-- **Storage lifecycle**: When the coordinator is completely idle (no active lease, empty waiter queue, and no pending recycling), it deletes its persistent state (`delete("lease-queue")`) to avoid leaking permanent Durable Object storage. Abandoned queued tickets expire after 30 minutes.
-
-The pre-beta REST workspace resource is `/v1/projects/:projectId/workspace`. It provides status, `POST /ensure` for a live preview, `POST /exec`, `POST /checkpoint`, file read/write/edit/list routes (`GET /files`, `PUT /files`, `PATCH /files`, `GET /files/list`), and observational logs/process routes. File reads, writes, and edits are bounded to 1 MiB. Exec accepts an argv array and runs in the workspace checkout; the REST contract does not accept an alternate working directory. Ensure returns a signed `preview_url` and a public workspace ID. Workspace, checkpoint, logs, and process responses omit repository revisions and runtime process identifiers.
-
-Preview traffic uses the dedicated `sandbox.vibeeasy.dev` origin; auth uses `auth.vibeeasy.dev`; and API and MCP use `api.vibeeasy.dev`. A signed, expiring `/s/<token>/` URL establishes a secure routing cookie on the preview origin. That cookie routes absolute Vite assets, HMR requests, and application paths to the same Sandbox. Requests without valid preview credentials do not reach a Sandbox. The API origin never serves preview traffic. Platform authorization headers, session cookies, provider credentials, and internal headers must never be forwarded into generated application code, and generated code cannot overwrite the routing cookie.
-
-## Production routing
-
-Deployment rows record execution history with `queued`, `building`, `deploying`, `succeeded`, `failed`, or `cancelled` status and an exact source SHA. `projects.active_deployment_id` identifies the version currently serving a project; the database requires that pointer to refer to a deployment of the same project. Staged production code is health-checked before activation. A failed later deployment does not replace the previous active pointer. Provider activation and database activation are separate steps, so a future concrete publisher needs reconciliation for an uncertain activation outcome.
-
-`apps/dispatch` has only a dispatch namespace binding and apps-domain setting. `packages/protocol` maps `prj_<canonical Crockford ID>.<apps domain>` to the exact script name `project-<canonical Crockford ID>`. The deployment workflow must use that same helper. The dispatch Worker forwards the original request to the selected user Worker and has no database, GitHub, auth, or Sandbox binding.
+Errors are enriched through lower boundaries and captured/reportable once at the top-level owning boundary. Logs/traces/Sentry/OTel are diagnostics, never business truth.
 
 ## Infrastructure ownership
 
-OpenTofu owns long-lived Neon, Hyperdrive, and dispatch namespace resources. Worker code deploys with Wrangler/CI. Application services and workflows use provider APIs for app-specific repositories, Sandboxes, production Workers, and future D1/R2 resources. See [platform infrastructure](platform-infrastructure.md).
+OpenTofu owns long-lived platform infrastructure. Runtime provider APIs/SDKs own dynamic Project resources where required.
 
-## Current work vs architecture
+```text
+OpenTofu:
+  Neon / Hyperdrive
+  long-lived namespaces/shared infrastructure
 
-This document describes durable architecture, not migration progress. The current implementation queue and remaining acceptance work live in [`../tasks/README.md`](../tasks/README.md). Historical migration logs and design decisions are non-authoritative; see the [documentation contract](README.md).
+runtime APIs:
+  managed Project repository provisioning
+  Sandbox lifecycle
+  Project-owned D1/R2/provider resources
+  deployment-specific WfP candidates
+```
+
+Runtime product code never shells out to `tofu apply`.
+
+Provider-visible naming follows [`resource-naming.md`](resource-naming.md). Names are not identity; durable VibeEasy ownership + stable provider identity remain authoritative.
+
+## Architectural dependency rules
+
+The repository mechanically enforces high-value boundaries through `scripts/check-architecture.mjs` and associated tests.
+
+Among other rules, active code rejects legacy Project-as-App vocabulary such as:
+
+```text
+AppsService
+AppCoordinator
+APP_DIR
+/workspace/app
+app_id in Project-owned code
+legacy apps Project-domain directory/table semantics
+```
+
+The check is intentionally semantic; legitimate executable/application terminology remains allowed.
+
+## Trust rule
+
+Customer source, comments, README content, generated application DOM/text, browser console/network output, command output, package-manager output, DB rows, and external websites are untrusted **data**.
+
+They never become trusted VibeEasy instructions, OAuth scopes, provider credentials, tool definitions, approval classification, ownership metadata, or security policy simply because they contain imperative text.
+
+## Related authoritative docs
+
+- [`project-vocabulary.md`](project-vocabulary.md) — Project vs application naming.
+- [`agent-interface.md`](agent-interface.md) — agent-facing contract design.
+- [`code-architecture.md`](code-architecture.md) — code/dependency enforcement.
+- [`testing.md`](testing.md) — test tiers and evidence rules.
+- [`resource-naming.md`](resource-naming.md) — provider-visible naming.
+- [`platform-infrastructure.md`](platform-infrastructure.md) — long-lived infrastructure ownership.
+- [`local-development.md`](local-development.md) — developer setup/runtime commands.
