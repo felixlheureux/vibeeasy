@@ -15,7 +15,7 @@ One outcome: expose bounded semantic definition/reference lookup on top of the T
 
 ## Goal
 
-Add `code.definition` and `code.references` that return truthful bounded workspace-owned semantic locations without source bodies, absolute dependency paths, or provider/LSP internals.
+Add `code.definition` and `code.references` that return truthful bounded Project-workspace-owned semantic locations without source bodies, absolute dependency paths, or provider/LSP internals.
 
 ## Why now / dependency
 
@@ -29,6 +29,7 @@ Read:
 tasks/29-typescript-code-intelligence.md
 tasks/75-typescript-semantic-runtime-and-outline.md
 tasks/TEMPLATE.md engineering-quality gate
+docs/project-vocabulary.md
 docs/agent-interface.md
 docs/code-architecture.md
 docs/testing.md
@@ -39,7 +40,7 @@ packages/protocol code schemas
 
 ## Current implementation / starting map
 
-Reuse Task-75 runtime/session, exact TypeScript-version selection, project-loading barrier, path containment, process recovery, and bounded-result conventions.
+Reuse Task-75 runtime/session, exact TypeScript-version selection, project-loading barrier, `/workspace/project` path containment, process recovery, and bounded-result conventions.
 
 Do not add a second language-server client or direct tsserver subprocess just for references.
 
@@ -68,9 +69,9 @@ Task-75 chosen adapter's pinned types/source
 
 ```text
 - results are semantic; grep/ripgrep/textual fallback must never be labeled `code.definition` or `code.references`;
-- every query uses the exact Task-75 runtime/project workspace generation and readiness barrier;
+- every query uses the exact Task-75 Project workspace generation and readiness barrier;
 - input position uses one canonical workspace-relative path + line/column convention from @vibeeasy/protocol;
-- returned editable locations are workspace-relative only;
+- returned editable locations are Project-workspace-relative only;
 - dependency/lib/outside-workspace locations are filtered/represented as omitted metadata, never exposed as absolute paths or silently rewritten under the workspace;
 - zero, one, or multiple definitions are represented truthfully;
 - references output is bounded and continuation semantics are truthful;
@@ -132,9 +133,9 @@ Prove:
 - a target file is synchronized/opened as required by the provider and does not remain as an untracked stale in-memory version after the request;
 - import alias/re-export/barrel paths resolve semantically;
 - textual false positives in comments/strings/unrelated identifiers are excluded;
-- all returned locations are verified descendants of the canonical workspace root before relativization;
-- dependency/lib locations never leak `/workspace/.../node_modules`, TypeScript installation paths, file:// URIs, or host/container paths;
-- large reference results are bounded in public output and any continuation token is bound to project + semantic/workspace generation + query identity;
+- all returned locations are verified descendants of `/workspace/project` before relativization;
+- dependency/lib locations never leak `/workspace/project/node_modules`, TypeScript installation paths, file:// URIs, or host/container paths;
+- large reference results are bounded in public output and any continuation token is bound to Project + semantic/workspace generation + query identity;
 - stale/mismatched continuation cannot return a different query/session's data;
 - provider timeout/process restart returns a canonical unavailable/retry classification instead of partial references mislabeled as complete.
 ```
@@ -145,7 +146,7 @@ Prove:
 
 ### Deliverable
 
-`code.definition` accepts one canonical source position and returns bounded workspace-owned definition locations plus truthful external-omission metadata when applicable.
+`code.definition` accepts one canonical source position and returns bounded Project-workspace-owned definition locations plus truthful external-omission metadata when applicable.
 
 ### Implementation direction
 
@@ -161,11 +162,11 @@ Fixtures cover local symbol, import alias, re-export/barrel, merged declarations
 
 ### Deliverable
 
-`code.references` returns semantic workspace-owned references with explicit bound/truncation/continuation semantics.
+`code.references` returns semantic Project-workspace-owned references with explicit bound/truncation/continuation semantics.
 
 ### Implementation direction
 
-Use the provider's semantic References operation only. Set a bounded request deadline/cancellation. Normalize/filter as locations are processed. If provider returns the whole set atomically, make the public result bounded and describe provider-computation cost honestly; do not claim DB-style pagination at the semantic engine. If caching a full normalized snapshot for continuation, cap memory/TTL and bind cursor to project/workspace generation/query.
+Use the provider's semantic References operation only. Set a bounded request deadline/cancellation. Normalize/filter as locations are processed. If provider returns the whole set atomically, make the public result bounded and describe provider-computation cost honestly; do not claim DB-style pagination at the semantic engine. If caching a full normalized snapshot for continuation, cap memory/TTL and bind cursor to Project/workspace generation/query.
 
 ### Validate before continuing
 
@@ -177,10 +178,11 @@ Fixtures include many references, comments/string false positives, external decl
 - ripgrep/regex fallback under semantic tool names;
 - arbitrary `sleep` before first reference request;
 - returning the first definition when multiple exist;
-- `path.replace("/workspace/app/", "")` without real root-containment validation;
+- `path.replace("/workspace/project/", "")` without real root-containment validation;
+- reintroducing `/workspace/app` as an alias/root;
 - exposing node_modules/lib/file:// paths because "they are useful";
 - collecting a huge provider response and returning all of it;
-- cursor = plain array offset with no project/query/generation binding when cached state can change;
+- cursor = plain array offset with no Project/query/generation binding when cached state can change;
 - treating provider timeout/partial response as a complete empty result.
 ```
 
@@ -206,7 +208,7 @@ multiple-definition truthfulness
 semantic references exclude textual false positives
 external locations omitted without absolute-path leak
 bounded result/continuation behavior
-cursor/query/generation binding
+Project/query/generation cursor binding
 workspace-relative paths
 READ annotations/retry semantics
 ```
@@ -225,9 +227,10 @@ Update agent-interface/architecture docs for semantic-location/external-omission
 
 # Acceptance criteria
 
-- [ ] definition returns truthful bounded semantic workspace locations;
+- [ ] definition returns truthful bounded semantic Project-workspace locations;
 - [ ] first/cold semantic queries wait for real project readiness;
 - [ ] references are semantic, publicly bounded, and have truthful continuation/truncation semantics;
+- [ ] `/workspace/project` containment is enforced before public relativization;
 - [ ] external/dependency locations never leak absolute/provider paths;
 - [ ] no source bodies/provider IDs/URIs leak;
 - [ ] tools reuse Task-75 runtime and READ metadata;
