@@ -15,11 +15,11 @@ One outcome: establish the Headless IDE browser-runtime boundary and a persisten
 
 ## Goal
 
-Let an authorized app acquire/reuse one logical browser session against its current canonical preview origin and close it idempotently without exposing provider session IDs, CDP URLs, or provider credentials.
+Let an authorized Project acquire/reuse one logical browser session against its current canonical preview origin and close it idempotently without exposing provider session IDs, CDP URLs, or provider credentials.
 
 ## Why now / dependency
 
-Depends on Task 70's stable per-app preview origins. Tasks 72–74 build observation/interaction capabilities on this lifecycle boundary.
+Depends on Task 70's stable per-project preview origins. Tasks 72–74 build observation/interaction capabilities on this lifecycle boundary.
 
 ## Required context
 
@@ -34,7 +34,7 @@ docs/code-architecture.md
 docs/testing.md
 docs/external-dependency-research.md
 apps/platform/src/ide/**
-apps/platform/src/ide/coordinator* current app-scoped volatile-state pattern
+apps/platform/src/ide/coordinator* current project-scoped volatile-state pattern
 current Cloudflare Browser Run binding/types after adding dependency/config
 ```
 
@@ -46,7 +46,7 @@ There is currently no Browser Run product implementation. Reuse existing archite
 Headless IDE application service owns product semantics
 a narrow IDE-owned BrowserRuntime port hides provider types
 provider adapter owns Cloudflare Browser Run/CDP/Playwright details
-AppCoordinator/Durable Object is the existing app-scoped volatile coordination boundary
+ProjectCoordinator/Durable Object is the existing project-scoped volatile coordination boundary
 PostgreSQL is reserved for durable VibeEasy business state, not transient provider browser connections
 ```
 
@@ -84,10 +84,10 @@ Do not choose Puppeteer/Playwright/CDP from memory; inspect current Worker-nativ
 ```text
 - browser observation belongs to the Headless IDE domain;
 - no separate deployable/microservice unless current Worker runtime constraints actually require one;
-- app authorization happens before any provider session lookup/use;
+- project authorization happens before any provider session lookup/use;
 - provider browser session IDs, target IDs, debugger URLs, API tokens, and CDP objects remain adapter-internal;
-- public browser session ID exists only if multiple addressable logical sessions are genuinely required; default beta design is one logical session per app;
-- browser session is scoped to authorized app + canonical preview origin;
+- public browser session ID exists only if multiple addressable logical sessions are genuinely required; default beta design is one logical session per project;
+- browser session is scoped to authorized project + canonical preview origin;
 - opening/reusing a browser must not expose the signed preview bootstrap token in public result/telemetry;
 - provider session expiration/loss is expected ephemeral infrastructure, not corrupt durable product state;
 - reconnect/reuse must validate provider liveness instead of trusting stale cached session identity;
@@ -100,10 +100,10 @@ Do not choose Puppeteer/Playwright/CDP from memory; inspect current Worker-nativ
 
 ```text
 - exact provider library/API (`@cloudflare/playwright`, Browser binding devtools/CDP, or another current official Worker-native route);
-- exact app-scoped volatile metadata location (prefer existing AppCoordinator DO if it can own this cleanly);
+- exact project-scoped volatile metadata location (prefer existing ProjectCoordinator DO if it can own this cleanly);
 - exact keep-alive interval within current provider limits;
 - whether provider guardrails can be preview-host-only without breaking required generated-app subresources, or whether a narrowly derived allowlist is needed;
-- whether a public browser_session_id is unnecessary for beta one-session-per-app semantics.
+- whether a public browser_session_id is unnecessary for beta one-session-per-project semantics.
 ```
 
 ## Scope
@@ -113,7 +113,7 @@ Do not choose Puppeteer/Playwright/CDP from memory; inspect current Worker-nativ
 ```text
 apps/platform/src/ide browser service/runtime port
 Cloudflare Browser Run adapter/composition
-existing AppCoordinator volatile state only if needed to track provider session identity safely
+existing ProjectCoordinator volatile state only if needed to track provider session identity safely
 protocol schemas/typed tool registration for open/close
 focused session authorization/lifecycle tests
 provider config/types
@@ -138,7 +138,7 @@ Before coding verify against pinned current Browser Run APIs:
 1. What Worker-native acquire/connect/close APIs are stable and what does `browser.close()` mean for launched vs connected sessions?
 2. What keep-alive/session-expiry guarantees exist and how is a dead session detected?
 3. Can session guardrails restrict all HTTP/HTTPS requests to the canonical preview host or a narrow allowlist at session acquisition time?
-4. What current account/session limits matter to the one-session-per-app beta model?
+4. What current account/session limits matter to the one-session-per-project beta model?
 5. Which provider APIs return secrets/short-lived debugger URLs that must never enter logs/public results?
 ```
 
@@ -149,12 +149,12 @@ Record implementation consequences before adding provider dependencies.
 Prove:
 
 ```text
-- unauthorized app access performs zero provider session operations;
-- repeated/concurrent `browser.open` converges on one logical healthy session for the app;
+- unauthorized project access performs zero provider session operations;
+- repeated/concurrent `browser.open` converges on one logical healthy session for the project;
 - if two provider acquisitions race, loser/extra provider state is closed/reconciled rather than leaked;
 - stale/dead provider session identity is detected and replaced safely;
 - provider reconnect/disconnect semantics preserve the session until VibeEasy explicitly closes it;
-- `browser.close` succeeds when session is already provider-expired/absent and clears app-scoped volatile metadata;
+- `browser.close` succeeds when session is already provider-expired/absent and clears project-scoped volatile metadata;
 - provider IDs/debugger URLs/tokens never appear in public result/error/telemetry;
 - browser initial navigation goes through the canonical public preview/bootstrap path;
 - configured provider guardrails enforce the intended network boundary and do not rely solely on agent cooperation.
@@ -166,11 +166,11 @@ Prove:
 
 ### Deliverable
 
-A narrow IDE-owned port models acquire/connect/health/close using product-level app/session concepts while the Cloudflare adapter owns provider identifiers.
+A narrow IDE-owned port models acquire/connect/health/close using product-level project/session concepts while the Cloudflare adapter owns provider identifiers.
 
 ### Implementation direction
 
-Prefer one logical session per app. Store only the minimum ephemeral provider coordinate in the existing app-scoped volatile coordination boundary. Do not write provider debugger URLs/tokens into PostgreSQL. Use an atomic app-coordination path so concurrent opens cannot leak multiple sessions silently.
+Prefer one logical session per project. Store only the minimum ephemeral provider coordinate in the existing project-scoped volatile coordination boundary. Do not write provider debugger URLs/tokens into PostgreSQL. Use an atomic project-coordination path so concurrent opens cannot leak multiple sessions silently.
 
 ### Validate before continuing
 
@@ -182,7 +182,7 @@ Unit/runtime tests prove provider types do not cross the port and concurrent ope
 
 ### Deliverable
 
-Authorized app open creates or reconnects a healthy provider session, applies network guardrails/policy, and navigates to the canonical preview origin.
+Authorized project open creates or reconnects a healthy provider session, applies network guardrails/policy, and navigates to the canonical preview origin.
 
 ### Implementation direction
 
@@ -200,7 +200,7 @@ Explicit close converges product/provider state even if provider session already
 
 ### Implementation direction
 
-Close provider session best-effort with typed outcome handling, then clear only the matching app-scoped session generation/identity so a stale close cannot delete a newly replaced session.
+Close provider session best-effort with typed outcome handling, then clear only the matching project-scoped session generation/identity so a stale close cannot delete a newly replaced session.
 
 ### Validate before continuing
 
@@ -222,7 +222,7 @@ Race test proves close of old generation cannot clear a newer session; repeated 
 # Failure / recovery cases to implement
 
 ```text
-inaccessible app
+inaccessible project
 concurrent open
 provider acquire succeeds but local session publication fails
 stale/dead provider session on reuse
