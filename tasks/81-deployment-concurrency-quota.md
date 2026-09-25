@@ -4,7 +4,7 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: bound queued/executing production deployments per configured app/user policy without inventing a scheduler.
+One outcome: bound queued/executing production deployments per configured project/user policy without inventing a scheduler.
 
 ```text
 - deployment durable state + Task-78 policy
@@ -39,7 +39,7 @@ current deployment schema/service/workflow after Tasks 91–92
 ## Locked decisions / invariants
 
 ```text
-- one executing deployment per app for beta;
+- one executing deployment per project for beta;
 - queued deployment count is bounded by Task-78 policy;
 - the same durable deployment intent/replay is not counted twice;
 - quota is enforced from authoritative durable deployment state, not Worker memory;
@@ -54,8 +54,8 @@ current deployment schema/service/workflow after Tasks 91–92
 ## Implementation decisions still open
 
 ```text
-- exact serialization point: app row lock, advisory lock, guarded counter, or serializable transaction after inspecting Tasks 91–92 state model;
-- exact user/workspace-wide queued cap in addition to per-app execution cap, if Task-78 policy defines one;
+- exact serialization point: project row lock, advisory lock, guarded counter, or serializable transaction after inspecting Tasks 91–92 state model;
+- exact user/workspace-wide queued cap in addition to per-project execution cap, if Task-78 policy defines one;
 - exact terminal statuses excluded from active count.
 ```
 
@@ -85,7 +85,7 @@ scheduler/priority/fairness
 Prove:
 
 ```text
-- two concurrent new deployment intents for the same app cannot both enter executing state;
+- two concurrent new deployment intents for the same project cannot both enter executing state;
 - concurrent new intents at queued cap cannot all persist/launch;
 - a retry/replay of the same Task-91 durable intent returns that intent without another quota slot;
 - quota denial happens before Task-92 Workflow start/provider/build invocation;
@@ -101,11 +101,11 @@ Prove:
 
 ### Deliverable
 
-Deployment intent creation/start transitions cannot exceed configured per-app/user active limits under concurrent requests/workers.
+Deployment intent creation/start transitions cannot exceed configured per-project/user active limits under concurrent requests/workers.
 
 ### Implementation direction
 
-Reuse the durable deployment row/state machine from Tasks 91–92. Choose a small PostgreSQL-native serialization point. If enforcing exactly one executing deployment per app can be represented by a partial unique index over active execution statuses, prefer a DB constraint plus service mapping over an application-only pre-check. Use an owner/app lock for count-based queued caps when needed.
+Reuse the durable deployment row/state machine from Tasks 91–92. Choose a small PostgreSQL-native serialization point. If enforcing exactly one executing deployment per project can be represented by a partial unique index over active execution statuses, prefer a DB constraint plus service mapping over an application-only pre-check. Use an owner/project lock for count-based queued caps when needed.
 
 ### Validate before continuing
 
@@ -136,7 +136,7 @@ Fake Workflow/orchestrator asserts zero start/build/provider calls on quota deni
 # Failure / recovery cases to implement
 
 ```text
-concurrent same-app start
+concurrent same-project start
 concurrent distinct intents at queued cap
 same-intent lost-response retry
 transaction deadlock/serialization retry if mechanism can produce it
@@ -148,7 +148,7 @@ quota denial before orchestration side effect
 # Tests
 
 ```text
-one executing per app under true concurrency
+one executing per project under true concurrency
 bounded queued intents
 same-intent replay does not consume duplicate slot
 new intent at cap rejected
