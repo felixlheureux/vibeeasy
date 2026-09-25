@@ -186,6 +186,35 @@ The diagnostic command retrieves bounded, sanitized telemetry only:
 - Enforces an event limit (default 100, maximum 200) with explicit truncation warnings.
 - Intentionally never exposes customer source code, user prompts, raw command stdout/stderr, request/response bodies, or arbitrary provider dumps.
 
+## Closed-beta admission CLI
+
+Maintainers can safely manage and audit closed-beta admission using repository tooling:
+
+```bash
+# Issue token-based admission in development
+corepack pnpm admission issue --env development --generate-token --note "Cohort 1 invite"
+
+# Issue email-bound admission in development or local environment
+corepack pnpm admission issue --env development --email user@example.com --expires-in 30d
+
+# Inspect admission status by email, UUID, or token
+corepack pnpm admission inspect user@example.com --env development
+corepack pnpm admission inspect 0192458a-... --env development --json
+
+# Revoke an admission
+corepack pnpm admission revoke 0192458a-... --env development
+
+# Production mutations strictly require explicit opt-in
+corepack pnpm admission issue --env production --email vip@example.com --confirm-production
+```
+
+### Safety and Operational Invariants
+- **Target environment is mandatory**: `--env` must be explicitly specified (`local`, `development`, `test`, `production`). It is never defaulted, inferred from the shell directory, or chosen from an ambient connection string alone.
+- **Production mutation guard**: Any mutating command (`issue` or `revoke`) targeting `production` requires `--confirm-production`. Omission fails closed before attempting database connection or mutation.
+- **Secret redaction**: Stored token verifier hashes (SHA-256), database passwords, Better Auth secrets, and connection URIs are never printed to stdout/stderr.
+- **Single token exposure**: If a token is generated, the raw token is printed exactly once at issuance with a warning.
+- **Convergence**: Revoking an already-revoked admission succeeds idempotently with status `revoked`. Attempting to issue a duplicate admission for an active or claimed user fails closed with a domain rejection unless `--force` is explicitly provided.
+
 ## Agent Experience (AX) evaluations
 
 VibeEasy includes a deterministic Agent Experience (AX) evaluation harness to verify that coding agents can discover, call, recover from, and complete workflows through the public MCP interface without external LLM dependencies or paid API keys.

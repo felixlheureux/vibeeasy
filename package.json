@@ -38,6 +38,7 @@
     "deploy:development": "node scripts/deploy-platform.mjs development",
     "deploy:production": "node scripts/deploy-platform.mjs production",
     "diagnose": "tsx scripts/diagnose.ts",
+    "admission": "tsx scripts/admission.ts",
     "eval:ax": "tsx evals/ax/runner.ts"
   },
   "devDependencies": {
@@ -49,6 +50,7 @@
     "@octokit/core": "^7.0.8",
     "@playwright/test": "^1.63.0",
     "@types/node": "^24.13.6",
+    "@vibeeasy/db": "workspace:*",
     "@vibeeasy/protocol": "workspace:*",
     "drizzle-orm": "^0.45.3",
     "tsx": "^4.20.5",

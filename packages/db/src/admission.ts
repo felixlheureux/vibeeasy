@@ -290,25 +290,150 @@ export async function consumeBetaAdmission(
   throw new VibeEasyDbError("admission.not_found");
 }
 
+export interface GetAdmissionInput {
+  readonly id?: string;
+  readonly email?: string;
+  readonly token?: string;
+  readonly userId?: string;
+}
+
+export type BetaAdmissionStatus = "active" | "consumed" | "expired" | "revoked";
+
 /**
- * Revokes a beta admission.
+ * Derives current status of an admission without exposing internal representation.
+ */
+export function getAdmissionStatus(
+  admission: BetaAdmission,
+  now = new Date(),
+): BetaAdmissionStatus {
+  if (admission.revokedAt !== null) {
+    return "revoked";
+  }
+  if (admission.expiresAt !== null && admission.expiresAt <= now) {
+    return "expired";
+  }
+  if (admission.consumedAt !== null) {
+    return "consumed";
+  }
+  return "active";
+}
+
+/**
+ * Retrieves a beta admission by id, email, token, or userId without applying
+ * sign-in gating assertions (useful for operator inspection and status checks).
+ */
+export async function getBetaAdmission(
+  db: Database,
+  input: GetAdmissionInput,
+): Promise<BetaAdmission | null> {
+  const id = input.id?.trim();
+  const email = normalizeEmail(input.email);
+  const token = input.token?.trim();
+  const userId = input.userId?.trim();
+
+  let row: typeof schema.betaAdmissions.$inferSelect | undefined;
+
+  if (id) {
+    const [found] = await db
+      .select()
+      .from(schema.betaAdmissions)
+      .where(eq(schema.betaAdmissions.id, id))
+      .limit(1);
+    row = found;
+  } else if (token) {
+    const hash = await hashAdmissionToken(token);
+    const [found] = await db
+      .select()
+      .from(schema.betaAdmissions)
+      .where(eq(schema.betaAdmissions.tokenHash, hash))
+      .limit(1);
+    row = found;
+  } else if (email) {
+    const rows = await db
+      .select()
+      .from(schema.betaAdmissions)
+      .where(eq(schema.betaAdmissions.email, email))
+      .orderBy(desc(schema.betaAdmissions.createdAt));
+    row = rows[0];
+  } else if (userId) {
+    const rows = await db
+      .select()
+      .from(schema.betaAdmissions)
+      .where(eq(schema.betaAdmissions.claimedByUserId, userId))
+      .orderBy(desc(schema.betaAdmissions.updatedAt));
+    row = rows[0];
+  } else {
+    throw new VibeEasyDbError("request.validation_failed", {
+      message: "An identifier (id, email, token, or userId) is required",
+    });
+  }
+
+  return row ? mapRow(row) : null;
+}
+
+/**
+ * Finds any active (non-revoked, non-expired) admission for an email.
+ */
+export async function findActiveAdmissionByEmail(
+  db: Database,
+  email: string,
+): Promise<BetaAdmission | null> {
+  const normalized = normalizeEmail(email);
+  if (!normalized) return null;
+  const rows = await db
+    .select()
+    .from(schema.betaAdmissions)
+    .where(eq(schema.betaAdmissions.email, normalized))
+    .orderBy(desc(schema.betaAdmissions.createdAt));
+
+  const now = new Date();
+  for (const row of rows) {
+    if (
+      row.revokedAt === null &&
+      (row.expiresAt === null || row.expiresAt > now)
+    ) {
+      return mapRow(row);
+    }
+  }
+  return null;
+}
+
+/**
+ * Revokes a beta admission and returns the revoked admission record.
  */
 export async function revokeBetaAdmission(
   db: Database,
   admissionId: string,
-): Promise<void> {
+): Promise<BetaAdmission> {
   const id = admissionId?.trim();
   if (!id) {
     throw new VibeEasyDbError("request.validation_failed");
   }
   const now = new Date();
-  await db
+  const [revoked] = await db
     .update(schema.betaAdmissions)
     .set({
       revokedAt: now,
       updatedAt: now,
     })
-    .where(eq(schema.betaAdmissions.id, id));
+    .where(eq(schema.betaAdmissions.id, id))
+    .returning();
+
+  if (revoked) {
+    return mapRow(revoked);
+  }
+
+  const [existing] = await db
+    .select()
+    .from(schema.betaAdmissions)
+    .where(eq(schema.betaAdmissions.id, id))
+    .limit(1);
+
+  if (!existing) {
+    throw new VibeEasyDbError("admission.not_found");
+  }
+
+  return mapRow(existing);
 }
 
 /**

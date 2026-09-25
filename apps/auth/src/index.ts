@@ -70,6 +70,20 @@ export function createAuthApp() {
     }
   });
 
+  // Root RFC 7591 OAuth registration endpoint forwarder
+  app.all("/oauth2/register", async (c) => {
+    const forwarded = new Request(
+      new URL("/api/auth/oauth2/register", c.req.url),
+      c.req.raw,
+    );
+    const db = createDb(c.env);
+    try {
+      return await createAuth(c.env, db).handler(forwarded);
+    } finally {
+      await db.$client.end();
+    }
+  });
+
   app.all("/api/auth/*", authHandler);
   app.all("/.well-known/*", authHandler);
   app.route("/", createAuthPages());

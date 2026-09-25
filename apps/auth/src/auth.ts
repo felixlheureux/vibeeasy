@@ -6,18 +6,23 @@ import {
   type AdmissionLifecycleOptions,
   createAdmissionLifecycleHooks,
 } from "./lifecycle.js";
-import { authOptions } from "./options.js";
+import { type AuthOptionsOverrides, authOptions } from "./options.js";
 
 export function createAuth(
   env: Env,
   db: Database,
   lifecycleOptions?: AdmissionLifecycleOptions,
+  overrides?: AuthOptionsOverrides,
 ) {
   const lifecycle = createAdmissionLifecycleHooks(db, lifecycleOptions);
+  const isProd = env.VIBEEASY_ENVIRONMENT === "production";
   return betterAuth({
-    ...authOptions(env.BETTER_AUTH_URL, env.MCP_RESOURCE_URL),
+    ...authOptions(env.BETTER_AUTH_URL, env.MCP_RESOURCE_URL, {
+      rateLimitEnabled: overrides?.rateLimitEnabled ?? isProd,
+    }),
     ...lifecycle,
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(db, { provider: "pg", schema }),
   });
 }
+

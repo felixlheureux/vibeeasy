@@ -1,5 +1,5 @@
 import { newUuidV7 } from "@vibeeasy/protocol";
-import { and, asc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { Database } from "./client.js";
 import { VibeEasyDbError } from "./errors.js";
 import * as schema from "./schema/index.js";

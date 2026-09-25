@@ -190,6 +190,9 @@ importers:
       '@types/node':
         specifier: ^24.13.6
         version: 24.13.6
+      '@vibeeasy/db':
+        specifier: workspace:*
+        version: link:packages/db
       '@vibeeasy/protocol':
         specifier: workspace:*
         version: link:packages/protocol
