@@ -7,20 +7,20 @@ import { CloudflareWorkspaceRuntime } from "./ide-runtime.js";
 import { CloudflareWorkspaceComputeControl } from "./runtime.js";
 
 describe("Cloudflare workspace compute control", () => {
-  it("destroys the app Sandbox exactly once", async () => {
+  it("destroys the project Sandbox exactly once", async () => {
     const destroy = vi.fn(async () => {});
-    const sandboxForApp = vi.fn(() => ({ destroy }));
+    const sandboxForProject = vi.fn(() => ({ destroy }));
     const control = new CloudflareWorkspaceComputeControl(
       {} as never,
-      sandboxForApp as never,
+      sandboxForProject as never,
     );
     await control.destroy("018f0000-0000-7000-8000-000000000000");
-    expect(sandboxForApp).toHaveBeenCalledOnce();
+    expect(sandboxForProject).toHaveBeenCalledOnce();
     expect(destroy).toHaveBeenCalledOnce();
   });
 
   it("enriches Cloudflare Sandbox failures with diagnostic context without logging", async () => {
-    const sandboxForApp = vi.fn(() => ({}));
+    const sandboxForProject = vi.fn(() => ({}));
     const mockWorkspace = {
       inspect: vi.fn(),
       ensure: vi.fn(async () => {
@@ -31,13 +31,13 @@ describe("Cloudflare workspace compute control", () => {
     };
     const runtime = new CloudflareWorkspaceRuntime(
       {} as never,
-      sandboxForApp as never,
+      sandboxForProject as never,
       mockWorkspace as never,
     );
     let caught: unknown;
     try {
-      await runtime.ensure("app_cf_1", {
-        repository_full_name: "vibeeasy/app-1",
+      await runtime.ensure("prj_cf_1", {
+        repository_full_name: "vibeeasy/project-1",
         repository_id: 1,
         branch: "vibeeasy/dev",
       });
@@ -50,7 +50,7 @@ describe("Cloudflare workspace compute control", () => {
       provider: "cloudflare",
       provider_operation: "sandbox.ensure",
       phase: "workspace_ensure",
-      app_id: "app_cf_1",
+      project_id: "prj_cf_1",
     });
   });
 });

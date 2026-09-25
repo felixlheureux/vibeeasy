@@ -7,12 +7,12 @@ export const twoRelatedEditsScenario: AxScenario = {
     "Perform coordinated refactoring across two related files (definition and callsite) and verify tests pass",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
-    const { agent, appId, metrics, runtime } = harness;
+    const { agent, projectId, metrics, runtime } = harness;
 
     try {
       // 1. Read src/math.ts
       const readMath = await agent.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/math.ts",
         start_line: 1,
         limit: 10,
@@ -26,7 +26,7 @@ export const twoRelatedEditsScenario: AxScenario = {
 
       // 2. Edit src/math.ts: rename add to addNumbers
       const editMath = await agent.callTool("workspace.edit", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/math.ts",
         old_text:
           "export function add(a: number, b: number): number {\n  return a + b;\n}",
@@ -42,7 +42,7 @@ export const twoRelatedEditsScenario: AxScenario = {
 
       // 3. Read src/index.ts
       const readIndex = await agent.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/index.ts",
         start_line: 1,
         limit: 15,
@@ -56,7 +56,7 @@ export const twoRelatedEditsScenario: AxScenario = {
 
       // 4. Edit src/index.ts: update import and callsite
       const editIndex = await agent.callTool("workspace.edit", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/index.ts",
         old_text: 'import { add, multiply } from "./math.js";',
         new_text: 'import { addNumbers, multiply } from "./math.js";',
@@ -69,7 +69,7 @@ export const twoRelatedEditsScenario: AxScenario = {
       }
 
       const editCallsite = await agent.callTool("workspace.edit", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/index.ts",
         old_text: "const sum = add(a, b);",
         new_text: "const sum = addNumbers(a, b);",
@@ -83,7 +83,7 @@ export const twoRelatedEditsScenario: AxScenario = {
 
       // 5. Run test suite to verify coordinated change
       const execResult = await agent.callTool("workspace.exec", {
-        app_id: appId,
+        project_id: projectId,
         argv: ["npm", "test"],
       });
 

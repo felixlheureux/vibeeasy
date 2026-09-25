@@ -80,12 +80,12 @@ describe("public error registry and schemas", () => {
 
   it("validates PublicErrorSchema for valid envelopes and rejects unknown fields", () => {
     const validPublicError = {
-      code: "app.slug_conflict",
-      title: "App name in use",
-      detail: "An app with this name already exists.",
+      code: "project.slug_conflict",
+      title: "Project name in use",
+      detail: "A project with this name already exists.",
       retry: "after_user_action",
       next_action: "choose_different_name",
-      details: { slug: "test-app" },
+      details: { slug: "test-project" },
       error_id: "err_123",
       operation_id: "op_456",
     };
@@ -108,11 +108,11 @@ describe("public error registry and schemas", () => {
 
   it("validates ProblemDetailsSchema for RFC 7807 responses and rejects invalid status/fields", () => {
     const validProblemDetails = {
-      type: "https://vibeeasy.dev/problems/app.slug_conflict",
+      type: "https://vibeeasy.dev/problems/project.slug_conflict",
       status: 409,
-      code: "app.slug_conflict",
-      title: "App name in use",
-      detail: "An app with this name already exists.",
+      code: "project.slug_conflict",
+      title: "Project name in use",
+      detail: "A project with this name already exists.",
       retry: "after_user_action",
       next_action: "choose_different_name",
     };
@@ -142,12 +142,12 @@ describe("public error registry and schemas", () => {
   it("strictly validates safe error details and forbids unconstrained properties", () => {
     expect(
       SafeErrorDetailsSchema.safeParse({
-        slug: "app-1",
-        existing_app_id: "app_1",
+        slug: "project-1",
+        existing_project_id: "prj_1",
       }).success,
     ).toBe(true);
     expect(
-      SafeErrorDetailsSchema.safeParse({ expected_prefix: "app_" }).success,
+      SafeErrorDetailsSchema.safeParse({ expected_prefix: "prj_" }).success,
     ).toBe(true);
     expect(
       SafeErrorDetailsSchema.safeParse({ fields: ["name", "slug"] }).success,
@@ -168,7 +168,7 @@ describe("public error registry and schemas", () => {
     // Forbids unconstrained fields like raw sql, stack, or unknown keys
     expect(
       SafeErrorDetailsSchema.safeParse({
-        slug: "app-1",
+        slug: "project-1",
         sql: "SELECT * FROM users",
       }).success,
     ).toBe(false);

@@ -1,30 +1,30 @@
 import { createDb, schema } from "@vibeeasy/db";
-import { encodeId, newUuidV7 } from "@vibeeasy/protocol";
+import { formatProjectId, newUuidV7 } from "@vibeeasy/protocol";
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
-import { AppsService } from "../../src/apps/service.js";
 import { DeploymentService } from "../../src/deployments/service.js";
+import { ProjectsService } from "../../src/projects/service.js";
 
 describe("deployment service with PostgreSQL", () => {
   const db = createDb({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
   });
   const workspaceId = newUuidV7();
-  const appId = newUuidV7();
+  const projectId = newUuidV7();
   const actorId = `test-${newUuidV7()}`;
-  const appPublicId = `app_${encodeId(appId)}`;
-  const apps = new AppsService(db, { ensureRepository: vi.fn() });
+  const projectPublicId = formatProjectId(projectId);
+  const projects = new ProjectsService(db, { ensureRepository: vi.fn() });
   const verifySource = vi.fn(async () => {});
   const build = vi.fn(async () => ({ artifact: "built" }));
   const stage = vi.fn(async () => ({
     workerName: "worker",
-    url: "https://app.example.test",
+    url: "https://project.example.test",
   }));
   const verify = vi.fn(async () => {});
   const activate = vi.fn(async () => {});
   const service = new DeploymentService(
     db,
-    apps,
+    projects,
     { verify: verifySource },
     { build },
     { stage, verify, activate },
@@ -32,9 +32,9 @@ describe("deployment service with PostgreSQL", () => {
 
   afterAll(async () => {
     await db
-      .update(schema.apps)
+      .update(schema.projects)
       .set({ activeDeploymentId: null })
-      .where(eq(schema.apps.id, appId));
+      .where(eq(schema.projects.id, projectId));
     await db
       .delete(schema.workspaces)
       .where(eq(schema.workspaces.id, workspaceId));
@@ -57,16 +57,19 @@ describe("deployment service with PostgreSQL", () => {
       .insert(schema.workspaceMembers)
       .values({ workspaceId, userId: actorId, role: "owner" });
     await db
-      .insert(schema.apps)
-      .values({ id: appId, workspaceId, name: "App", slug: "app" });
+      .insert(schema.projects)
+      .values({ id: projectId, workspaceId, name: "Project", slug: "project" });
     await db.insert(schema.repositories).values({
       id: newUuidV7(),
-      appId,
-      fullName: `vibeeasy/app-${appId}`,
+      projectId,
+      fullName: `vibeeasy/project-${projectId}`,
       providerRepositoryNumber: 123,
     });
     const actor = { userId: actorId };
-    const firstRevision = { app_id: appPublicId, source_sha: "a".repeat(40) };
+    const firstRevision = {
+      project_id: projectPublicId,
+      source_sha: "a".repeat(40),
+    };
     verifySource.mockRejectedValueOnce(new Error("source SHA unavailable"));
     await expect(service.create(actor, firstRevision, "first")).rejects.toThrow(
       "source SHA unavailable",
@@ -75,11 +78,14 @@ describe("deployment service with PostgreSQL", () => {
       await db
         .select()
         .from(schema.deployments)
-        .where(eq(schema.deployments.appId, appId)),
+        .where(eq(schema.deployments.projectId, projectId)),
     ).toHaveLength(0);
     const first = await service.create(actor, firstRevision, "first");
     expect(verifySource).toHaveBeenCalledWith(
-      { fullName: `vibeeasy/app-${appId}`, providerRepositoryNumber: 123 },
+      {
+        fullName: `vibeeasy/project-${projectId}`,
+        providerRepositoryNumber: 123,
+      },
       firstRevision.source_sha,
     );
     const sourceChecks = verifySource.mock.calls.length;
@@ -100,42 +106,42 @@ describe("deployment service with PostgreSQL", () => {
     expect(build).toHaveBeenCalledWith({
       revision: firstRevision,
       repository: {
-        fullName: `vibeeasy/app-${appId}`,
+        fullName: `vibeeasy/project-${projectId}`,
         providerRepositoryNumber: 123,
       },
     });
-    expect(stage).toHaveBeenCalledWith(appId, { artifact: "built" });
-    expect(verify).toHaveBeenCalledWith("https://app.example.test");
-    expect(activate).toHaveBeenCalledWith(appId, "worker");
+    expect(stage).toHaveBeenCalledWith(projectId, { artifact: "built" });
+    expect(verify).toHaveBeenCalledWith("https://project.example.test");
+    expect(activate).toHaveBeenCalledWith(projectId, "worker");
     const [active] = await db
       .select()
-      .from(schema.apps)
-      .where(eq(schema.apps.id, appId));
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId));
     const firstInternalId = (
       await db
         .select()
         .from(schema.deployments)
-        .where(eq(schema.deployments.appId, appId))
+        .where(eq(schema.deployments.projectId, projectId))
     )[0]?.id;
     expect(active?.activeDeploymentId).toBe(firstInternalId);
 
     verify.mockRejectedValueOnce(new Error("health failed"));
     const second = await service.create(
       actor,
-      { app_id: appPublicId, source_sha: "b".repeat(40) },
+      { project_id: projectPublicId, source_sha: "b".repeat(40) },
       "second",
     );
     await expect(service.execute(second)).rejects.toThrow("health failed");
     expect(activate).toHaveBeenCalledTimes(1);
     const [stillActive] = await db
       .select()
-      .from(schema.apps)
-      .where(eq(schema.apps.id, appId));
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId));
     expect(stillActive?.activeDeploymentId).toBe(firstInternalId);
     const rows = await db
       .select()
       .from(schema.deployments)
-      .where(eq(schema.deployments.appId, appId));
+      .where(eq(schema.deployments.projectId, projectId));
     expect(rows.find((row) => row.sourceSha === "b".repeat(40))?.status).toBe(
       "failed",
     );
@@ -143,7 +149,7 @@ describe("deployment service with PostgreSQL", () => {
     activate.mockRejectedValueOnce(new Error("activation outcome unknown"));
     const third = await service.create(
       actor,
-      { app_id: appPublicId, source_sha: "c".repeat(40) },
+      { project_id: projectPublicId, source_sha: "c".repeat(40) },
       "third",
     );
     await expect(service.execute(third)).rejects.toThrow(
@@ -152,14 +158,14 @@ describe("deployment service with PostgreSQL", () => {
     const afterUnknown = await db
       .select()
       .from(schema.deployments)
-      .where(eq(schema.deployments.appId, appId));
+      .where(eq(schema.deployments.projectId, projectId));
     expect(
       afterUnknown.find((row) => row.sourceSha === "c".repeat(40))?.status,
     ).toBe("deploying");
     const [activeAfterUnknown] = await db
       .select()
-      .from(schema.apps)
-      .where(eq(schema.apps.id, appId));
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId));
     expect(activeAfterUnknown?.activeDeploymentId).toBe(firstInternalId);
   });
 });

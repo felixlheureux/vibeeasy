@@ -39,7 +39,7 @@ export class PreviewBrowser {
   async assertHmr(
     page: Page,
     client: CloudMcpClient,
-    appId: string,
+    projectId: string,
     source: string,
     expectedMarker: string,
   ): Promise<void> {
@@ -53,7 +53,7 @@ export class PreviewBrowser {
     const originalUrl = page.url();
 
     await client.callTool("workspace.write", {
-      app_id: appId,
+      project_id: projectId,
       path: "src/App.tsx",
       content: source,
     });

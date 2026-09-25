@@ -245,7 +245,7 @@ export class CloudflareFixture {
     const response = await fetch(`${operator.url}/destroy`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ app_id: sandboxName }),
+      body: JSON.stringify({ project_id: sandboxName }),
       signal: AbortSignal.timeout(30_000),
     });
     if (!response.ok) {

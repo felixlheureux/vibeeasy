@@ -11,8 +11,8 @@ import {
 import { deployments } from "./deployments.js";
 import { workspaces } from "./workspaces.js";
 
-export const apps = pgTable(
-  "apps",
+export const projects = pgTable(
+  "projects",
   {
     id: uuid("id").primaryKey(),
     workspaceId: uuid("workspace_id")
@@ -33,13 +33,16 @@ export const apps = pgTable(
     archivedAt: timestamp("archived_at", { withTimezone: true }),
   },
   (table) => [
-    uniqueIndex("apps_workspace_slug_unique").on(table.workspaceId, table.slug),
+    uniqueIndex("projects_workspace_slug_unique").on(
+      table.workspaceId,
+      table.slug,
+    ),
     foreignKey({
-      name: "apps_active_deployment_same_app_fk",
+      name: "projects_active_deployment_same_project_fk",
       columns: [table.id, table.activeDeploymentId],
-      foreignColumns: [deployments.appId, deployments.id],
+      foreignColumns: [deployments.projectId, deployments.id],
     }),
-    index("apps_workspace_active_activity_idx")
+    index("projects_workspace_active_activity_idx")
       .on(table.workspaceId, table.lastActivityAt.desc(), table.id.desc())
       .where(sql`"archived_at" IS NULL`),
   ],

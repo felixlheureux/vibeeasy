@@ -2,11 +2,11 @@ import { Hono } from "hono";
 import type { Env } from "./env.js";
 import { createApiApp } from "./http/api.js";
 import { ContainerProxy, Sandbox } from "./sandbox/container.js";
-import { AppCoordinator } from "./sandbox/coordinator.js";
+import { ProjectCoordinator } from "./sandbox/coordinator.js";
 import { WorkspaceOperations } from "./sandbox/operations.js";
 import { createPreviewApp } from "./sandbox/preview-app.js";
 
-export { AppCoordinator, ContainerProxy, Sandbox, WorkspaceOperations };
+export { ContainerProxy, ProjectCoordinator, Sandbox, WorkspaceOperations };
 
 const api = createApiApp();
 const preview = createPreviewApp();

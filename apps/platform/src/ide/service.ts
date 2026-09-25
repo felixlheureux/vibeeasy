@@ -9,10 +9,13 @@ import {
   type WorkspaceTextSlice,
 } from "@vibeeasy/protocol";
 import { eq } from "drizzle-orm";
-import type { AppsService, AuthorizedApp } from "../apps/service.js";
 import { VibeEasyError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
 import type { Principal } from "../principal.js";
+import type {
+  AuthorizedProject,
+  ProjectsService,
+} from "../projects/service.js";
 import { planExactEdit } from "./exact-edit.js";
 import type {
   WorkspaceRuntime,
@@ -21,33 +24,36 @@ import type {
 } from "./runtime.js";
 
 export interface WorkspaceCoordinator {
-  withAppLease<T>(appId: string, action: () => Promise<T>): Promise<T>;
+  withProjectLease<T>(projectId: string, action: () => Promise<T>): Promise<T>;
 }
 
 export interface PreviewUrlIssuer {
-  issuePreviewUrl(appId: string): Promise<string>;
+  issuePreviewUrl(projectId: string): Promise<string>;
 }
 
 /** Authoritative application service for development workspace operations. */
 export class HeadlessIdeService {
   constructor(
     private readonly db: Database,
-    private readonly apps: AppsService,
+    private readonly projects: ProjectsService,
     private readonly runtime: WorkspaceRuntime,
     private readonly coordinator: WorkspaceCoordinator,
     private readonly previewIssuer: PreviewUrlIssuer,
     private readonly telemetry?: Telemetry,
   ) {}
 
-  private async authorizedApp(
+  private async authorizedProject(
     principal: Principal,
-    appPublicId: string,
-  ): Promise<AuthorizedApp> {
-    return this.apps.getAuthorizedApp(principal, appPublicId);
+    projectPublicId: string,
+  ): Promise<AuthorizedProject> {
+    return this.projects.getAuthorizedProject(principal, projectPublicId);
   }
 
-  private async authorizedWorkspace(principal: Principal, appPublicId: string) {
-    const app = await this.authorizedApp(principal, appPublicId);
+  private async authorizedWorkspace(
+    principal: Principal,
+    projectPublicId: string,
+  ) {
+    const project = await this.authorizedProject(principal, projectPublicId);
     const [repository] = await this.db
       .select({
         fullName: schema.repositories.fullName,
@@ -55,54 +61,57 @@ export class HeadlessIdeService {
         providerRepositoryNumber: schema.repositories.providerRepositoryNumber,
       })
       .from(schema.repositories)
-      .where(eq(schema.repositories.appId, app.id))
+      .where(eq(schema.repositories.projectId, project.id))
       .limit(1);
     if (
       !repository?.providerRepositoryNumber ||
       !Number.isSafeInteger(repository.providerRepositoryNumber) ||
       repository.providerRepositoryNumber <= 0
     )
-      throw new VibeEasyError("app.provisioning");
+      throw new VibeEasyError("project.provisioning");
     const source: WorkspaceSource = {
       repository_full_name: repository.fullName,
       branch: repository.branch,
       repository_id: repository.providerRepositoryNumber,
     };
     return {
-      appId: app.id,
-      appPublicId: app.publicId,
-      workspaceId: app.workspaceId,
+      projectId: project.id,
+      projectPublicId: project.publicId,
+      workspaceId: project.workspaceId,
       source,
     };
   }
 
-  private serialized<T>(appId: string, action: () => Promise<T>): Promise<T> {
-    return this.coordinator.withAppLease(appId, action);
+  private serialized<T>(
+    projectId: string,
+    action: () => Promise<T>,
+  ): Promise<T> {
+    return this.coordinator.withProjectLease(projectId, action);
   }
 
   /** Observe without acquiring a lease or hydrating compute. */
-  async state(principal: Principal, appPublicId: string) {
-    const app = await this.authorizedApp(principal, appPublicId);
-    const state = await this.runtime.inspect(app.id);
+  async state(principal: Principal, projectPublicId: string) {
+    const project = await this.authorizedProject(principal, projectPublicId);
+    const state = await this.runtime.inspect(project.id);
     return {
       workspace: {
-        workspace_id: formatWorkspaceId(app.workspaceId),
+        workspace_id: formatWorkspaceId(project.workspaceId),
         status: state.status,
       },
     };
   }
 
-  async ensure(principal: Principal, appPublicId: string) {
-    const { appId, workspaceId, source } = await this.authorizedWorkspace(
+  async ensure(principal: Principal, projectPublicId: string) {
+    const { projectId, workspaceId, source } = await this.authorizedWorkspace(
       principal,
-      appPublicId,
+      projectPublicId,
     );
     const telemetry = this.telemetry?.child({
-      app_id: appPublicId,
+      project_id: projectPublicId,
       workspace_id: formatWorkspaceId(workspaceId),
     });
     const action = () =>
-      this.serialized(appId, () => this.runtime.ensure(appId, source));
+      this.serialized(projectId, () => this.runtime.ensure(projectId, source));
     let state: WorkspaceState;
     try {
       state = telemetry
@@ -135,7 +144,8 @@ export class HeadlessIdeService {
     telemetry?.info("workspace.ready", {
       duration_ms: state.timings_ms?.ensure_total_ms,
     });
-    const previewUrl = await this.previewIssuer.issuePreviewUrl(appId);
+    const previewUrl = await this.previewIssuer.issuePreviewUrl(projectId);
+    await this.projects.touchActivity(projectId, new Date());
     return {
       workspace: {
         workspace_id: formatWorkspaceId(workspaceId),
@@ -147,19 +157,19 @@ export class HeadlessIdeService {
 
   async checkpoint(
     principal: Principal,
-    appPublicId: string,
+    projectPublicId: string,
     message?: string,
   ) {
-    const { appId, workspaceId, source } = await this.authorizedWorkspace(
+    const { projectId, workspaceId, source } = await this.authorizedWorkspace(
       principal,
-      appPublicId,
+      projectPublicId,
     );
     const action = () =>
-      this.serialized(appId, () =>
-        this.runtime.checkpoint(appId, source, message),
+      this.serialized(projectId, () =>
+        this.runtime.checkpoint(projectId, source, message),
       );
     const telemetry = this.telemetry?.child({
-      app_id: appPublicId,
+      project_id: projectPublicId,
       workspace_id: formatWorkspaceId(workspaceId),
     });
     try {
@@ -180,19 +190,19 @@ export class HeadlessIdeService {
   /** A timed-out command has an unknown outcome and requires inspection before retry. */
   async exec(
     principal: Principal,
-    appPublicId: string,
+    projectPublicId: string,
     argv: [string, ...string[]],
   ) {
-    const { appId, workspaceId, source } = await this.authorizedWorkspace(
+    const { projectId, workspaceId, source } = await this.authorizedWorkspace(
       principal,
-      appPublicId,
+      projectPublicId,
     );
-    return this.serialized(appId, async () => {
+    return this.serialized(projectId, async () => {
       const started = Date.now();
-      const result = await this.runtime.exec(appId, source, argv);
+      const result = await this.runtime.exec(projectId, source, argv);
       this.telemetry
         ?.child({
-          app_id: appPublicId,
+          project_id: projectPublicId,
           workspace_id: formatWorkspaceId(workspaceId),
         })
         .info("workspace.exec", {
@@ -214,19 +224,19 @@ export class HeadlessIdeService {
     });
   }
 
-  async readFile(principal: Principal, appPublicId: string, path: string) {
-    const { appId, source } = await this.authorizedWorkspace(
+  async readFile(principal: Principal, projectPublicId: string, path: string) {
+    const { projectId, source } = await this.authorizedWorkspace(
       principal,
-      appPublicId,
+      projectPublicId,
     );
-    return this.serialized(appId, () =>
-      this.runtime.readFile(appId, source, path),
+    return this.serialized(projectId, () =>
+      this.runtime.readFile(projectId, source, path),
     );
   }
 
   async readText(
     principal: Principal,
-    appPublicId: string,
+    projectPublicId: string,
     path: string,
     options?: { start_line?: number; end_line?: number; limit?: number },
   ): Promise<WorkspaceTextSlice> {
@@ -245,7 +255,7 @@ export class HeadlessIdeService {
       });
     }
 
-    const bytes = await this.readFile(principal, appPublicId, path);
+    const bytes = await this.readFile(principal, projectPublicId, path);
     if (bytes.byteLength > MAX_FILE_BYTES) {
       throw new VibeEasyError("request.validation_failed");
     }
@@ -309,22 +319,22 @@ export class HeadlessIdeService {
 
   async writeFile(
     principal: Principal,
-    appPublicId: string,
+    projectPublicId: string,
     path: string,
     bytes: Uint8Array,
   ) {
-    const { appId, source } = await this.authorizedWorkspace(
+    const { projectId, source } = await this.authorizedWorkspace(
       principal,
-      appPublicId,
+      projectPublicId,
     );
-    await this.serialized(appId, () =>
-      this.runtime.writeFile(appId, source, path, bytes),
+    await this.serialized(projectId, () =>
+      this.runtime.writeFile(projectId, source, path, bytes),
     );
   }
 
   async editFile(
     principal: Principal,
-    appPublicId: string,
+    projectPublicId: string,
     input: {
       path: string;
       old_text: string;
@@ -340,12 +350,12 @@ export class HeadlessIdeService {
       });
     }
 
-    const { appId, source } = await this.authorizedWorkspace(
+    const { projectId, source } = await this.authorizedWorkspace(
       principal,
-      appPublicId,
+      projectPublicId,
     );
-    return this.serialized(appId, async () => {
-      const bytes = await this.runtime.readFile(appId, source, input.path);
+    return this.serialized(projectId, async () => {
+      const bytes = await this.runtime.readFile(projectId, source, input.path);
       if (bytes.byteLength > MAX_FILE_BYTES) {
         throw new VibeEasyError("request.validation_failed");
       }
@@ -409,7 +419,12 @@ export class HeadlessIdeService {
             finalBytes = encoded;
           }
 
-          await this.runtime.writeFile(appId, source, input.path, finalBytes);
+          await this.runtime.writeFile(
+            projectId,
+            source,
+            input.path,
+            finalBytes,
+          );
 
           return {
             path: input.path,
@@ -421,22 +436,26 @@ export class HeadlessIdeService {
     });
   }
 
-  async listFiles(principal: Principal, appPublicId: string, path?: string) {
-    const { appId, source } = await this.authorizedWorkspace(
+  async listFiles(
+    principal: Principal,
+    projectPublicId: string,
+    path?: string,
+  ) {
+    const { projectId, source } = await this.authorizedWorkspace(
       principal,
-      appPublicId,
+      projectPublicId,
     );
-    return this.serialized(appId, () =>
-      this.runtime.listFiles(appId, source, path),
+    return this.serialized(projectId, () =>
+      this.runtime.listFiles(projectId, source, path),
     );
   }
 
   async logs(
     principal: Principal,
-    appPublicId: string,
+    projectPublicId: string,
   ): Promise<WorkspaceLogsResult> {
-    const app = await this.authorizedApp(principal, appPublicId);
-    const raw = await this.runtime.logs(app.id);
+    const project = await this.authorizedProject(principal, projectPublicId);
+    const raw = await this.runtime.logs(project.id);
     return {
       stdout: raw.stdout,
       stderr: raw.stderr,
@@ -447,10 +466,10 @@ export class HeadlessIdeService {
 
   async processes(
     principal: Principal,
-    appPublicId: string,
+    projectPublicId: string,
   ): Promise<WorkspaceProcessInfo[]> {
-    const app = await this.authorizedApp(principal, appPublicId);
-    const raw = await this.runtime.processes(app.id);
+    const project = await this.authorizedProject(principal, projectPublicId);
+    const raw = await this.runtime.processes(project.id);
     return raw.map((p) => ({
       state: p.state,
       command: Array.isArray(p.command) ? p.command : [p.command],

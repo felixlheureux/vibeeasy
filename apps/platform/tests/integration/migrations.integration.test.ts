@@ -16,16 +16,18 @@ it("applies the full committed migration chain to fresh PostgreSQL 18", async ()
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(7);
+    expect(migrations.rows[0]?.count).toBe(1);
     const tables = await db.execute(
-      sql`select to_regclass('public.workspaces') as workspaces, to_regclass('public.deployments') as deployments, to_regclass('public.beta_admissions') as beta_admissions, to_regclass('public.rate_limit') as rate_limit, to_regclass('public.apps_workspace_active_activity_idx') as active_index`,
+      sql`select to_regclass('public.workspaces') as workspaces, to_regclass('public.projects') as projects, to_regclass('public.apps') as apps, to_regclass('public.deployments') as deployments, to_regclass('public.beta_admissions') as beta_admissions, to_regclass('public.rate_limit') as rate_limit, to_regclass('public.projects_workspace_active_activity_idx') as active_index`,
     );
     expect(tables.rows[0]).toMatchObject({
       workspaces: "workspaces",
+      projects: "projects",
+      apps: null,
       deployments: "deployments",
       beta_admissions: "beta_admissions",
       rate_limit: "rate_limit",
-      active_index: "apps_workspace_active_activity_idx",
+      active_index: "projects_workspace_active_activity_idx",
     });
   } finally {
     await db.$client.end();

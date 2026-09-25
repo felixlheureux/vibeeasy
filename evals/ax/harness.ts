@@ -1,22 +1,23 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { McpServer } from "@modelcontextprotocol/server";
-import { registerAppsMcpTools } from "../../apps/platform/src/apps/mcp.js";
 import { registerIdeMcpTools } from "../../apps/platform/src/ide/mcp.js";
 import { HeadlessIdeService } from "../../apps/platform/src/ide/service.js";
 import { createMcpToolRunner } from "../../apps/platform/src/mcp/runner.js";
 import type { Principal } from "../../apps/platform/src/principal.js";
+import { registerProjectsMcpTools } from "../../apps/platform/src/projects/mcp.js";
 import { ScriptedAxAgent } from "./client.js";
 import { DEFAULT_FIXTURE_FILES, FixtureWorkspaceRuntime } from "./fixtures.js";
 import { MetricCollector } from "./metrics.js";
 
-export const FIXTURE_APP_ID = "app_01m39z16jyecrtbqaa3803s7gj";
+export const FIXTURE_PROJECT_ID = "prj_01m39z16jyecrtbqaa3803s7gj";
+export const FIXTURE_APP_ID = FIXTURE_PROJECT_ID;
 export const FIXTURE_WORKSPACE_ID = "wsp_01m39z16jyecrtbqaa3803s7gj";
 
 export class AxHarness {
   public readonly runtime: FixtureWorkspaceRuntime;
   public readonly metrics: MetricCollector;
   public readonly agent: ScriptedAxAgent;
-  public readonly appId = FIXTURE_APP_ID;
+  public readonly projectId = FIXTURE_PROJECT_ID;
   public readonly actor: Principal = {
     userId: "usr_01933f7b687e7c59a29d54188078f111",
   };
@@ -44,30 +45,33 @@ export class AxHarness {
     const runtime = new FixtureWorkspaceRuntime(initialFiles);
     const metrics = new MetricCollector();
 
-    const mockApps = {
-      getAuthorizedApp: async (_principal: Principal, appPublicId: string) => ({
+    const mockProjects = {
+      getAuthorizedProject: async (
+        _principal: Principal,
+        projectPublicId: string,
+      ) => ({
         id: "01933f7b-687e-7c59-a29d-54188078f111",
-        publicId: appPublicId,
+        publicId: projectPublicId,
         workspaceId: "01933f7b-687e-7c59-a29d-54188078f222",
-        name: "Fixture App",
-        slug: "fixture-app",
+        name: "Fixture Project",
+        slug: "fixture-project",
       }),
-      get: async (_principal: Principal, appPublicId: string) => ({
-        id: appPublicId,
-        object: "app" as const,
-        name: "Fixture App",
-        slug: "fixture-app",
+      get: async (_principal: Principal, projectPublicId: string) => ({
+        id: projectPublicId,
+        object: "project" as const,
+        name: "Fixture Project",
+        slug: "fixture-project",
         created_at: "2026-01-01T00:00:00.000Z",
         updated_at: "2026-01-01T00:00:00.000Z",
         last_activity_at: "2026-01-01T00:00:00.000Z",
       }),
       list: async () => ({
-        apps: [
+        projects: [
           {
-            id: FIXTURE_APP_ID,
-            object: "app" as const,
-            name: "Fixture App",
-            slug: "fixture-app",
+            id: FIXTURE_PROJECT_ID,
+            object: "project" as const,
+            name: "Fixture Project",
+            slug: "fixture-project",
             created_at: "2026-01-01T00:00:00.000Z",
             updated_at: "2026-01-01T00:00:00.000Z",
             last_activity_at: "2026-01-01T00:00:00.000Z",
@@ -77,12 +81,12 @@ export class AxHarness {
         next_cursor: null,
       }),
       search: async () => ({
-        apps: [
+        projects: [
           {
-            id: FIXTURE_APP_ID,
-            object: "app" as const,
-            name: "Fixture App",
-            slug: "fixture-app",
+            id: FIXTURE_PROJECT_ID,
+            object: "project" as const,
+            name: "Fixture Project",
+            slug: "fixture-project",
             created_at: "2026-01-01T00:00:00.000Z",
             updated_at: "2026-01-01T00:00:00.000Z",
             last_activity_at: "2026-01-01T00:00:00.000Z",
@@ -95,8 +99,8 @@ export class AxHarness {
         _principal: Principal,
         input: { name: string; workspace_id?: string },
       ) => ({
-        id: "app_new1234567890abcdef",
-        object: "app" as const,
+        id: "prj_new1234567890abcdef",
+        object: "project" as const,
         workspace_id: input.workspace_id ?? FIXTURE_WORKSPACE_ID,
         name: input.name,
         slug: input.name.toLowerCase().replace(/\s+/g, "-"),
@@ -111,7 +115,7 @@ export class AxHarness {
           where: () => ({
             limit: () => [
               {
-                fullName: "vibeeasy/app-fixture",
+                fullName: "vibeeasy/project-fixture",
                 branch: "vibeeasy/dev",
                 providerRepositoryNumber: 12345,
               },
@@ -122,12 +126,15 @@ export class AxHarness {
     };
 
     const coordinator = {
-      withAppLease: async (_appId: string, action: () => Promise<unknown>) =>
-        action(),
+      withProjectLease: async (
+        _projectId: string,
+        action: () => Promise<unknown>,
+      ) => action(),
     };
 
     const previewIssuer = {
-      issuePreviewUrl: async (_appId: string) => "https://preview.vibeeasy.dev",
+      issuePreviewUrl: async (_projectId: string) =>
+        "https://preview.vibeeasy.dev",
     };
 
     const actor: Principal = {
@@ -136,7 +143,7 @@ export class AxHarness {
 
     const ide = new HeadlessIdeService(
       mockDb as never,
-      mockApps as never,
+      mockProjects as never,
       runtime,
       coordinator,
       previewIssuer,
@@ -144,8 +151,8 @@ export class AxHarness {
 
     const runner = createMcpToolRunner(
       new Set([
-        "apps:read",
-        "apps:write",
+        "projects:read",
+        "projects:write",
         "workspace:read",
         "workspace:write",
         "workspace:exec",
@@ -161,7 +168,7 @@ export class AxHarness {
       version: "1.0.0",
     });
 
-    registerAppsMcpTools(server, mockApps as never, actor, runner);
+    registerProjectsMcpTools(server, mockProjects as never, actor, runner);
     registerIdeMcpTools(server, ide, actor, runner);
 
     const [clientTransport, serverTransport] =

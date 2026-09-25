@@ -29,7 +29,7 @@ export const TelemetryContextSchema = z
       .max(128)
       .regex(/^[a-zA-Z0-9_.:-]+$/)
       .optional(),
-    app_id: z
+    project_id: z
       .string()
       .max(128)
       .regex(/^[a-zA-Z0-9_.:-]+$/)
@@ -118,7 +118,7 @@ export const telemetryEvents = {
     .strict(),
   "workspace.ready": z
     .object({
-      app_id: z
+      project_id: z
         .string()
         .max(128)
         .regex(/^[a-zA-Z0-9_.:-]+$/)
@@ -180,7 +180,7 @@ export const telemetryEvents = {
         .max(128)
         .regex(/^[a-zA-Z0-9_.:-]+$/)
         .optional(),
-      app_id: z
+      project_id: z
         .string()
         .max(128)
         .regex(/^[a-zA-Z0-9_.:-]+$/)

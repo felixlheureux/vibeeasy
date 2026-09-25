@@ -19,18 +19,22 @@ const env = {
 describe("Platform HTTP and resource server boundary", () => {
   it("uses workspace routes and rejects unauthenticated requests", async () => {
     const workspace = await app.request(
-      "/v1/apps/app_invalid/workspace",
+      "/v1/projects/prj_invalid/workspace",
       {},
       env,
     );
     expect(workspace.status).toBe(401);
     const ensure = await app.request(
-      "/v1/apps/app_invalid/workspace/ensure",
+      "/v1/projects/prj_invalid/workspace/ensure",
       { method: "POST", headers: { "Idempotency-Key": "test" } },
       env,
     );
     expect(ensure.status).toBe(401);
-    const stale = await app.request("/v1/apps/app_invalid/sandbox", {}, env);
+    const stale = await app.request(
+      "/v1/projects/prj_invalid/sandbox",
+      {},
+      env,
+    );
     expect(stale.status).toBe(404);
   });
 

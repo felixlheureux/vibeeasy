@@ -146,7 +146,7 @@ describe("Auth Worker OAuth flow with PostgreSQL", () => {
         redirect_uris: [callback],
         application_type: "native",
         token_endpoint_auth_method: "none",
-        scope: "apps:read workspace:read",
+        scope: "projects:read workspace:read",
       }),
     });
     expect(clientResponse.status, await clientResponse.clone().text()).toBe(
@@ -155,7 +155,7 @@ describe("Auth Worker OAuth flow with PostgreSQL", () => {
     const client = (await clientResponse.json()) as { client_id: string };
     expect(client.client_id).toBeTruthy();
 
-    const first = await authorize(client.client_id, "apps:read");
+    const first = await authorize(client.client_id, "projects:read");
     expect(first.response.status).toBe(302);
     const signInUrl = new URL(
       first.response.headers.get("location") ?? "",
@@ -180,7 +180,7 @@ describe("Auth Worker OAuth flow with PostgreSQL", () => {
     });
     const html = await consent.text();
     expect(html).toContain("Local agent");
-    expect(html).toContain("apps:read");
+    expect(html).toContain("projects:read");
 
     const denied = await submit(
       "/consent",
@@ -192,7 +192,7 @@ describe("Auth Worker OAuth flow with PostgreSQL", () => {
       new URL(denied.headers.get("location") ?? "").searchParams.get("error"),
     ).toBe("access_denied");
 
-    const second = await authorize(client.client_id, "apps:read");
+    const second = await authorize(client.client_id, "projects:read");
     const secondSignIn = new URL(
       second.response.headers.get("location") ?? "",
       base,

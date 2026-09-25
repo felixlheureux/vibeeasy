@@ -1,6 +1,6 @@
 /** An immutable, durable source selection for production deployment. */
 export interface SourceRevision {
-  app_id: string;
+  project_id: string;
   source_sha: string;
 }
 

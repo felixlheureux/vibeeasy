@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { AppIdSchema } from "./apps.js";
+import { ProjectIdSchema } from "./projects.js";
 
 export const DEFAULT_READ_LINES = 500;
 export const MAX_READ_LINES = 2000;
@@ -9,7 +9,7 @@ export const WorkspaceStatusSchema = z.enum(["ready", "cold", "stopped"]);
 export type WorkspaceStatus = z.infer<typeof WorkspaceStatusSchema>;
 
 export const WorkspaceStatusInputSchema = z.object({
-  app_id: AppIdSchema,
+  project_id: ProjectIdSchema,
 });
 export type WorkspaceStatusInput = z.infer<typeof WorkspaceStatusInputSchema>;
 
@@ -22,7 +22,7 @@ export const WorkspaceStateSchema = z.object({
 export type WorkspaceState = z.infer<typeof WorkspaceStateSchema>;
 
 export const WorkspaceEnsureInputSchema = z.object({
-  app_id: AppIdSchema,
+  project_id: ProjectIdSchema,
 });
 export type WorkspaceEnsureInput = z.infer<typeof WorkspaceEnsureInputSchema>;
 
@@ -37,7 +37,7 @@ export type WorkspaceEnsureResult = z.infer<typeof WorkspaceEnsureResultSchema>;
 
 export const WorkspaceReadInputSchema = z
   .object({
-    app_id: AppIdSchema,
+    project_id: ProjectIdSchema,
     path: z.string().min(1, "Path is required"),
     start_line: z.number().int().min(1).default(1),
     end_line: z.number().int().min(1).optional(),
@@ -64,7 +64,7 @@ export const WorkspaceTextSliceSchema = z.object({
 export type WorkspaceTextSlice = z.infer<typeof WorkspaceTextSliceSchema>;
 
 export const WorkspaceWriteInputSchema = z.object({
-  app_id: AppIdSchema,
+  project_id: ProjectIdSchema,
   path: z.string().min(1, "Path is required"),
   content: z.string(),
 });
@@ -78,7 +78,7 @@ export type WorkspaceWriteResult = z.infer<typeof WorkspaceWriteResultSchema>;
 
 export const WorkspaceEditInputSchema = z
   .object({
-    app_id: AppIdSchema,
+    project_id: ProjectIdSchema,
     path: z.string().min(1, "Path is required"),
     old_text: z.string().min(1, "old_text cannot be empty"),
     new_text: z.string(),
@@ -104,7 +104,7 @@ export const WorkspaceFileInfoSchema = z.object({
 export type WorkspaceFileInfo = z.infer<typeof WorkspaceFileInfoSchema>;
 
 export const WorkspaceListInputSchema = z.object({
-  app_id: AppIdSchema,
+  project_id: ProjectIdSchema,
   path: z.string().optional(),
 });
 export type WorkspaceListInput = z.infer<typeof WorkspaceListInputSchema>;
@@ -116,7 +116,7 @@ export type WorkspaceListResult = z.infer<typeof WorkspaceListResultSchema>;
 
 export const WorkspaceExecInputSchema = z
   .object({
-    app_id: AppIdSchema,
+    project_id: ProjectIdSchema,
     argv: z.array(z.string()).min(1, "argv must contain at least one command"),
   })
   .strict();
@@ -133,7 +133,7 @@ export const WorkspaceExecResultSchema = z.object({
 export type WorkspaceExecResult = z.infer<typeof WorkspaceExecResultSchema>;
 
 export const WorkspaceLogsInputSchema = z.object({
-  app_id: AppIdSchema,
+  project_id: ProjectIdSchema,
 });
 export type WorkspaceLogsInput = z.infer<typeof WorkspaceLogsInputSchema>;
 
@@ -153,7 +153,7 @@ export const WorkspaceProcessInfoSchema = z.object({
 export type WorkspaceProcessInfo = z.infer<typeof WorkspaceProcessInfoSchema>;
 
 export const WorkspaceProcessesInputSchema = z.object({
-  app_id: AppIdSchema,
+  project_id: ProjectIdSchema,
 });
 export type WorkspaceProcessesInput = z.infer<
   typeof WorkspaceProcessesInputSchema
@@ -168,7 +168,7 @@ export type WorkspaceProcessesResult = z.infer<
 
 export const WorkspaceCheckpointInputSchema = z
   .object({
-    app_id: AppIdSchema,
+    project_id: ProjectIdSchema,
     message: z
       .string()
       .max(500, "Message must be at most 500 characters")

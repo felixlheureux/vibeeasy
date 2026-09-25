@@ -1,12 +1,12 @@
 interface PlatformOperations {
-  destroyWorkspaceCompute(appId: string): Promise<{ destroyed: true }>;
+  destroyWorkspaceCompute(projectId: string): Promise<{ destroyed: true }>;
 }
 
 interface Env {
   PLATFORM_OPERATIONS: PlatformOperations;
 }
 
-const canonicalInternalAppId =
+const canonicalInternalProjectId =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 export default {
@@ -19,16 +19,16 @@ export default {
       return new Response("Not found", { status: 404 });
     }
     const body = (await request.json().catch(() => null)) as {
-      app_id?: unknown;
+      project_id?: unknown;
     } | null;
     if (
-      typeof body?.app_id !== "string" ||
-      !canonicalInternalAppId.test(body.app_id)
+      typeof body?.project_id !== "string" ||
+      !canonicalInternalProjectId.test(body.project_id)
     ) {
       return new Response("Invalid request", { status: 400 });
     }
     return Response.json(
-      await env.PLATFORM_OPERATIONS.destroyWorkspaceCompute(body.app_id),
+      await env.PLATFORM_OPERATIONS.destroyWorkspaceCompute(body.project_id),
     );
   },
 };

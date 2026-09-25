@@ -5,50 +5,8 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1790009615569,
-      "tag": "0000_cool_squirrel_girl",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1790010234873,
-      "tag": "0001_wild_elektra",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1790014026083,
-      "tag": "0002_fat_forgotten_one",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1790032931277,
-      "tag": "0003_sticky_multiple_man",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1790296824010,
-      "tag": "0004_glorious_lord_hawal",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1790300219143,
-      "tag": "0005_colorful_madrox",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1790302405260,
-      "tag": "0006_burly_surge",
+      "when": 1790306175000,
+      "tag": "0000_wealthy_agent_brand",
       "breakpoints": true
     }
   ]

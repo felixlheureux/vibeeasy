@@ -7,12 +7,12 @@ export const ambiguousEditRecoveryScenario: AxScenario = {
     "Attempt an edit with ambiguous context, receive conflict error, disambiguate with enclosing context, and recover",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
-    const { agent, appId, metrics, runtime } = harness;
+    const { agent, projectId, metrics, runtime } = harness;
 
     try {
       // 1. Attempt edit with non-unique snippet
       const ambiguousEdit = await agent.callTool("workspace.edit", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/service.ts",
         old_text: "return false;",
         new_text: "return false; // inactive",
@@ -27,7 +27,7 @@ export const ambiguousEditRecoveryScenario: AxScenario = {
 
       // 2. Follow inspect_first retry guidance: read file to get enclosing context
       const readResult = await agent.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/service.ts",
         start_line: 1,
         limit: 20,
@@ -41,7 +41,7 @@ export const ambiguousEditRecoveryScenario: AxScenario = {
 
       // 3. Disambiguate by providing unique enclosing context
       const disambiguatedEdit = await agent.callTool("workspace.edit", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/service.ts",
         old_text: "if (!user.active) {\n    return false;\n  }",
         new_text: "if (!user.active) {\n    return false; // inactive\n  }",

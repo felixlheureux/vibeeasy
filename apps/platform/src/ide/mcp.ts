@@ -46,7 +46,7 @@ export function registerIdeMcpTools(
       retry: "safe",
       bounded: false,
     },
-    ({ app_id }) => ide.state(actor, app_id),
+    ({ project_id }) => ide.state(actor, project_id),
     {
       summary: (result) => `Workspace status: ${result.workspace.status}`,
     },
@@ -66,7 +66,7 @@ export function registerIdeMcpTools(
       retry: "safe",
       bounded: false,
     },
-    ({ app_id }) => ide.ensure(actor, app_id),
+    ({ project_id }) => ide.ensure(actor, project_id),
     {
       summary: (result) =>
         `Workspace ready. Preview URL: ${result.preview_url}`,
@@ -87,8 +87,8 @@ export function registerIdeMcpTools(
       retry: "safe",
       bounded: true,
     },
-    ({ app_id, path, start_line, end_line, limit }) =>
-      ide.readText(actor, app_id, path, {
+    ({ project_id, path, start_line, end_line, limit }) =>
+      ide.readText(actor, project_id, path, {
         start_line,
         end_line,
         limit,
@@ -117,10 +117,10 @@ export function registerIdeMcpTools(
         openWorldHint: false,
       },
     },
-    async ({ app_id, path, content }) => {
+    async ({ project_id, path, content }) => {
       await ide.writeFile(
         actor,
-        app_id,
+        project_id,
         path,
         new TextEncoder().encode(content),
       );
@@ -151,8 +151,8 @@ export function registerIdeMcpTools(
         openWorldHint: false,
       },
     },
-    ({ app_id, path, old_text, new_text, replace_all }) =>
-      ide.editFile(actor, app_id, {
+    ({ project_id, path, old_text, new_text, replace_all }) =>
+      ide.editFile(actor, project_id, {
         path,
         old_text,
         new_text,
@@ -178,8 +178,8 @@ export function registerIdeMcpTools(
       retry: "safe",
       bounded: false,
     },
-    async ({ app_id, path }) => ({
-      files: await ide.listFiles(actor, app_id, path),
+    async ({ project_id, path }) => ({
+      files: await ide.listFiles(actor, project_id, path),
     }),
     {
       summary: (result) => `Listed ${result.files.length} file(s)`,
@@ -204,8 +204,8 @@ export function registerIdeMcpTools(
         idempotentHint: false,
       },
     },
-    ({ app_id, argv }) =>
-      ide.exec(actor, app_id, argv as [string, ...string[]]),
+    ({ project_id, argv }) =>
+      ide.exec(actor, project_id, argv as [string, ...string[]]),
     {
       summary: (result) =>
         `Command exited with code ${result.exit_code}.${result.stdout ? `\n${result.stdout}` : ""}${result.stderr ? `\n${result.stderr}` : ""}`,
@@ -226,7 +226,7 @@ export function registerIdeMcpTools(
       retry: "safe",
       bounded: true,
     },
-    ({ app_id }) => ide.logs(actor, app_id),
+    ({ project_id }) => ide.logs(actor, project_id),
     {
       summary: (result) =>
         `Process logs (${result.status}):\n${result.stdout || result.stderr || "(no output)"}`,
@@ -247,8 +247,8 @@ export function registerIdeMcpTools(
       retry: "safe",
       bounded: true,
     },
-    async ({ app_id }) => ({
-      processes: await ide.processes(actor, app_id),
+    async ({ project_id }) => ({
+      processes: await ide.processes(actor, project_id),
     }),
     {
       summary: (result) => `${result.processes.length} process(es) running.`,
@@ -269,8 +269,8 @@ export function registerIdeMcpTools(
       retry: "safe",
       bounded: false,
     },
-    async ({ app_id, message }) => {
-      await ide.checkpoint(actor, app_id, message);
+    async ({ project_id, message }) => {
+      await ide.checkpoint(actor, project_id, message);
       return { checkpointed: true as const };
     },
     {

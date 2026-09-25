@@ -1,6 +1,6 @@
 export const agentScopes = [
-  "apps:read",
-  "apps:write",
+  "projects:read",
+  "projects:write",
   "workspace:read",
   "workspace:write",
   "workspace:exec",

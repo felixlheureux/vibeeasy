@@ -1,20 +1,20 @@
 import {
-  CreateAppInputSchema,
-  InspectAppInputSchema,
-  ListAppsInputSchema,
-  SearchAppsInputSchema,
+  CreateProjectInputSchema,
+  InspectProjectInputSchema,
+  ListProjectsInputSchema,
+  SearchProjectsInputSchema,
 } from "@vibeeasy/protocol";
 import { Hono } from "hono";
 import { VibeEasyError } from "../errors.js";
 import { type AppBindings, withActor } from "../http/context.js";
 
-export function createAppsHttp() {
+export function createProjectsHttp() {
   const app = new Hono<AppBindings>();
 
   app.post("/", async (c) => {
     const body: unknown = await c.req.json().catch(() => null);
     const key = c.req.header("Idempotency-Key");
-    const parsed = CreateAppInputSchema.safeParse(
+    const parsed = CreateProjectInputSchema.safeParse(
       typeof body === "object" && body !== null
         ? {
             ...body,
@@ -60,7 +60,7 @@ export function createAppsHttp() {
             : undefined;
 
     if (q !== undefined) {
-      const parsed = SearchAppsInputSchema.safeParse({
+      const parsed = SearchProjectsInputSchema.safeParse({
         query: q,
         cursor: cursor || undefined,
         limit,
@@ -80,14 +80,14 @@ export function createAppsHttp() {
       );
       return c.json({
         object: "list",
-        data: result.apps,
+        data: result.projects,
         next_cursor: result.next_cursor,
         has_more: result.has_more,
-        url: "/v1/apps",
+        url: "/v1/projects",
       });
     }
 
-    const parsed = ListAppsInputSchema.safeParse({
+    const parsed = ListProjectsInputSchema.safeParse({
       cursor: cursor || undefined,
       limit,
       include_archived,
@@ -105,23 +105,23 @@ export function createAppsHttp() {
     );
     return c.json({
       object: "list",
-      data: result.apps,
+      data: result.projects,
       next_cursor: result.next_cursor,
       has_more: result.has_more,
-      url: "/v1/apps",
+      url: "/v1/projects",
     });
   });
 
-  app.get("/:appId", async (c) => {
-    const parsed = InspectAppInputSchema.safeParse({
-      app_id: c.req.param("appId"),
+  app.get("/:projectId", async (c) => {
+    const parsed = InspectProjectInputSchema.safeParse({
+      project_id: c.req.param("projectId"),
     });
     if (!parsed.success) {
       throw new VibeEasyError("request.validation_failed");
     }
 
     const resource = await withActor(c, (_db, service, actor) =>
-      service.get(actor, parsed.data.app_id),
+      service.get(actor, parsed.data.project_id),
     );
     return c.json(resource);
   });

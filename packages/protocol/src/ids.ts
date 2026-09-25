@@ -4,14 +4,14 @@ declare const brandSymbol: unique symbol;
 export type Brand<T, B> = T & { readonly [brandSymbol]: B };
 
 // Public branded IDs
-export type AppId = Brand<string, "AppId">;
+export type ProjectId = Brand<string, "ProjectId">;
 export type WorkspaceId = Brand<string, "WorkspaceId">;
 export type DeploymentId = Brand<string, "DeploymentId">;
 export type UserId = Brand<string, "UserId">;
 export type RequestId = Brand<string, "RequestId">;
 
 // Internal branded UUIDs
-export type AppInternalId = Brand<string, "AppInternalId">;
+export type ProjectInternalId = Brand<string, "ProjectInternalId">;
 export type WorkspaceInternalId = Brand<string, "WorkspaceInternalId">;
 export type DeploymentInternalId = Brand<string, "DeploymentInternalId">;
 export type UserInternalId = Brand<string, "UserInternalId">;
@@ -19,7 +19,7 @@ export type UserInternalId = Brand<string, "UserInternalId">;
 export const prefix = {
   user: "usr_",
   workspace: "wsp_",
-  app: "app_",
+  project: "prj_",
   deployment: "dep_",
   request: "req_",
 } as const;
@@ -86,8 +86,8 @@ export function parseId(type: ResourceType, value: string): string {
   return uuid;
 }
 
-export function parseAppId(value: string): AppInternalId {
-  return parseId("app", value) as AppInternalId;
+export function parseProjectId(value: string): ProjectInternalId {
+  return parseId("project", value) as ProjectInternalId;
 }
 
 export function parseWorkspaceId(value: string): WorkspaceInternalId {
@@ -102,8 +102,8 @@ export function parseUserId(value: string): UserInternalId {
   return parseId("user", value) as UserInternalId;
 }
 
-export function formatAppId(uuid: string): AppId {
-  return `app_${encodeId(uuid)}` as AppId;
+export function formatProjectId(uuid: string): ProjectId {
+  return `prj_${encodeId(uuid)}` as ProjectId;
 }
 
 export function formatWorkspaceId(uuid: string): WorkspaceId {
@@ -118,9 +118,9 @@ export function formatUserId(uuid: string): UserId {
   return `usr_${encodeId(uuid)}` as UserId;
 }
 
-export function asAppId(value: string): AppId {
-  parseId("app", value);
-  return value as AppId;
+export function asProjectId(value: string): ProjectId {
+  parseId("project", value);
+  return value as ProjectId;
 }
 
 export function asWorkspaceId(value: string): WorkspaceId {

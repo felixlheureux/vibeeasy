@@ -7,12 +7,12 @@ export const avoidUnnecessaryWriteScenario: AxScenario = {
     "Verify that an edit with old_text === new_text validates context presence and returns changed: false without writing",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
-    const { agent, appId, metrics } = harness;
+    const { agent, projectId, metrics } = harness;
 
     try {
       // 1. Read config file
       const readResult = await agent.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/config.ts",
         start_line: 1,
         limit: 10,
@@ -26,7 +26,7 @@ export const avoidUnnecessaryWriteScenario: AxScenario = {
 
       // 2. Perform no-op edit (old_text === new_text)
       const editResult = await agent.callTool("workspace.edit", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/config.ts",
         old_text: '  env: "development",',
         new_text: '  env: "development",',

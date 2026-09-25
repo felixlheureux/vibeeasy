@@ -1,12 +1,12 @@
 import type { Env } from "../env.js";
 
-/** Hold one app's lease until the complete Sandbox operation has settled. */
-export async function withAppLease<T>(
-  coordinator: Env["APP_COORDINATOR"],
-  appId: string,
+/** Hold one project's lease until the complete Sandbox operation has settled. */
+export async function withProjectLease<T>(
+  coordinator: Env["PROJECT_COORDINATOR"],
+  projectId: string,
   action: () => Promise<T>,
 ): Promise<T> {
-  const stub = coordinator.get(coordinator.idFromName(appId));
+  const stub = coordinator.get(coordinator.idFromName(projectId));
   const ticket = crypto.randomUUID();
   let lease = await stub.acquire(ticket);
   while (lease.status === "waiting" || lease.status === "recycle_pending") {
@@ -28,14 +28,17 @@ export async function withAppLease<T>(
 }
 
 export function createWorkspaceCoordinator(
-  coordinatorNamespace?: Env["APP_COORDINATOR"],
+  coordinatorNamespace?: Env["PROJECT_COORDINATOR"],
 ) {
   return {
-    withAppLease: <T>(appId: string, action: () => Promise<T>): Promise<T> => {
+    withProjectLease: <T>(
+      projectId: string,
+      action: () => Promise<T>,
+    ): Promise<T> => {
       if (!coordinatorNamespace) {
         return action();
       }
-      return withAppLease(coordinatorNamespace, appId, action);
+      return withProjectLease(coordinatorNamespace, projectId, action);
     },
   };
 }

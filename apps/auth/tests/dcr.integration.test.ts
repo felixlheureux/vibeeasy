@@ -96,7 +96,7 @@ describe("Better Auth DCR Compatibility (apps/auth)", () => {
         token_endpoint_auth_method: "none",
         grant_types: ["authorization_code"],
         response_types: ["code"],
-        scope: "apps:read workspace:read",
+        scope: "projects:read workspace:read",
       }),
     });
     expect(regRes.status).toBe(201);
@@ -288,7 +288,7 @@ describe("Better Auth DCR Compatibility (apps/auth)", () => {
         redirect_uris: [callback],
         application_type: "native",
         token_endpoint_auth_method: "none",
-        scope: "apps:read admin:root_access",
+        scope: "projects:read admin:root_access",
       }),
     });
     expect(unapprovedScope.status).toBe(400);
@@ -335,7 +335,7 @@ describe("Better Auth DCR Compatibility (apps/auth)", () => {
         token_endpoint_auth_method: "none",
         grant_types: ["authorization_code"],
         response_types: ["code"],
-        scope: "apps:read workspace:read",
+        scope: "projects:read workspace:read",
       }),
     });
     expect(regRes.status).toBe(201);
@@ -351,7 +351,7 @@ describe("Better Auth DCR Compatibility (apps/auth)", () => {
       response_type: "code",
       client_id,
       redirect_uri: callback,
-      scope: "apps:read workspace:read",
+      scope: "projects:read workspace:read",
       state: "dcr-oauth-state-123",
       code_challenge: challenge,
       code_challenge_method: "S256",

@@ -113,7 +113,7 @@ Parent: [`25-natural-project-discovery-and-lifecycle.md`](25-natural-project-dis
 
 1. [x] [`61-project-list-search-and-activity.md`](61-project-list-search-and-activity.md) — completed
 2. [x] [`62-convergent-project-create-recovery.md`](62-convergent-project-create-recovery.md) — completed
-3. [`115-project-domain-vocabulary-migration.md`](115-project-domain-vocabulary-migration.md) — full pre-beta `App` → `Project` migration across PostgreSQL, protocol, services/modules, coordinator/runtime identity, telemetry, tests, active docs, and unfinished downstream tasks. The DB baseline may be reset/regenerated; no compatibility/backfill layer.
+3. [x] [`115-project-domain-vocabulary-migration.md`](115-project-domain-vocabulary-migration.md) — completed
 4. [`63-project-rename-and-archive-lifecycle.md`](63-project-rename-and-archive-lifecycle.md) — runs only against the post-Task-115 `Project` domain model.
 
 ## Phase C — MCP operating contract

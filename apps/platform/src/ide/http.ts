@@ -57,26 +57,26 @@ export function createIdeHttp(
 ) {
   const app = new Hono<AppBindings>();
 
-  app.get("/:appId/workspace", async (c) => {
+  app.get("/:projectId/workspace", async (c) => {
     const result = await withIde(c, (service, actor) =>
-      service.state(actor, c.req.param("appId")),
+      service.state(actor, c.req.param("projectId")),
     );
     return c.json(result);
   });
 
-  app.post("/:appId/workspace/ensure", async (c) => {
+  app.post("/:projectId/workspace/ensure", async (c) => {
     if (!c.req.header("Idempotency-Key")) validationFailed();
     const result = await withIde(c, (service, actor) =>
-      service.ensure(actor, c.req.param("appId")),
+      service.ensure(actor, c.req.param("projectId")),
     );
     return c.json(result);
   });
 
-  app.post("/:appId/workspace/exec", async (c) => {
+  app.post("/:projectId/workspace/exec", async (c) => {
     const body: unknown = await c.req.json().catch(() => null);
     const parsed = WorkspaceExecInputSchema.safeParse(
       typeof body === "object" && body !== null && !Array.isArray(body)
-        ? { ...body, app_id: c.req.param("appId") }
+        ? { ...body, project_id: c.req.param("projectId") }
         : null,
     );
     if (!parsed.success) validationFailed();
@@ -84,31 +84,31 @@ export function createIdeHttp(
     const result = await withIde(c, (service, actor) =>
       service.exec(
         actor,
-        parsed.data.app_id,
+        parsed.data.project_id,
         parsed.data.argv as [string, ...string[]],
       ),
     );
     return c.json(result);
   });
 
-  app.post("/:appId/workspace/checkpoint", async (c) => {
+  app.post("/:projectId/workspace/checkpoint", async (c) => {
     const body: unknown = await c.req.json().catch(() => null);
     const parsed = WorkspaceCheckpointInputSchema.safeParse(
       typeof body === "object" && body !== null && !Array.isArray(body)
-        ? { ...body, app_id: c.req.param("appId") }
+        ? { ...body, project_id: c.req.param("projectId") }
         : body === null
-          ? { app_id: c.req.param("appId") }
+          ? { project_id: c.req.param("projectId") }
           : null,
     );
     if (!parsed.success) validationFailed();
 
     await withIde(c, (service, actor) =>
-      service.checkpoint(actor, parsed.data.app_id, parsed.data.message),
+      service.checkpoint(actor, parsed.data.project_id, parsed.data.message),
     );
     return c.json({ checkpointed: true });
   });
 
-  app.get("/:appId/workspace/files", async (c) => {
+  app.get("/:projectId/workspace/files", async (c) => {
     const path = filePath(c);
     const acceptHeader = c.req.header("Accept") ?? "";
     const startLineQuery = c.req.query("start_line");
@@ -123,7 +123,7 @@ export function createIdeHttp(
       limitQuery !== undefined
     ) {
       const parsed = WorkspaceReadInputSchema.safeParse({
-        app_id: c.req.param("appId"),
+        project_id: c.req.param("projectId"),
         path,
         start_line: startLineQuery ? Number(startLineQuery) : undefined,
         end_line: endLineQuery ? Number(endLineQuery) : undefined,
@@ -132,7 +132,7 @@ export function createIdeHttp(
       if (!parsed.success) validationFailed();
 
       const slice = await withIde(c, (service, actor) =>
-        service.readText(actor, parsed.data.app_id, parsed.data.path, {
+        service.readText(actor, parsed.data.project_id, parsed.data.path, {
           start_line: parsed.data.start_line,
           end_line: parsed.data.end_line,
           limit: parsed.data.limit,
@@ -142,7 +142,7 @@ export function createIdeHttp(
     }
 
     const bytes = await withIde(c, (service, actor) =>
-      service.readFile(actor, c.req.param("appId"), path),
+      service.readFile(actor, c.req.param("projectId"), path),
     );
     if (bytes.byteLength > MAX_FILE_BYTES) validationFailed();
 
@@ -151,26 +151,26 @@ export function createIdeHttp(
     });
   });
 
-  app.put("/:appId/workspace/files", async (c) => {
+  app.put("/:projectId/workspace/files", async (c) => {
     const path = filePath(c);
     const bytes = await boundedBody(c.req.raw);
     await withIde(c, (service, actor) =>
-      service.writeFile(actor, c.req.param("appId"), path, bytes),
+      service.writeFile(actor, c.req.param("projectId"), path, bytes),
     );
     return c.body(null, 204);
   });
 
-  app.patch("/:appId/workspace/files", async (c) => {
+  app.patch("/:projectId/workspace/files", async (c) => {
     const body: unknown = await c.req.json().catch(() => null);
     const parsed = WorkspaceEditInputSchema.safeParse(
       typeof body === "object" && body !== null && !Array.isArray(body)
-        ? { ...body, app_id: c.req.param("appId") }
+        ? { ...body, project_id: c.req.param("projectId") }
         : null,
     );
     if (!parsed.success) validationFailed();
 
     const result = await withIde(c, (service, actor) =>
-      service.editFile(actor, parsed.data.app_id, {
+      service.editFile(actor, parsed.data.project_id, {
         path: parsed.data.path,
         old_text: parsed.data.old_text,
         new_text: parsed.data.new_text,
@@ -180,23 +180,23 @@ export function createIdeHttp(
     return c.json(result);
   });
 
-  app.get("/:appId/workspace/files/list", async (c) => {
+  app.get("/:projectId/workspace/files/list", async (c) => {
     const files = await withIde(c, (service, actor) =>
-      service.listFiles(actor, c.req.param("appId"), c.req.query("path")),
+      service.listFiles(actor, c.req.param("projectId"), c.req.query("path")),
     );
     return c.json({ files });
   });
 
-  app.get("/:appId/workspace/logs", async (c) => {
+  app.get("/:projectId/workspace/logs", async (c) => {
     const logs = await withIde(c, (service, actor) =>
-      service.logs(actor, c.req.param("appId")),
+      service.logs(actor, c.req.param("projectId")),
     );
     return c.json(logs);
   });
 
-  app.get("/:appId/workspace/processes", async (c) => {
+  app.get("/:projectId/workspace/processes", async (c) => {
     const processes = await withIde(c, (service, actor) =>
-      service.processes(actor, c.req.param("appId")),
+      service.processes(actor, c.req.param("projectId")),
     );
     return c.json({ processes });
   });

@@ -1,8 +1,8 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { registerAppsMcpTools } from "../apps/mcp.js";
 import { registerIdeMcpTools } from "../ide/mcp.js";
+import { registerProjectsMcpTools } from "../projects/mcp.js";
 import { deriveToolAnnotations, registerVibeEasyTool } from "./registry.js";
 import { createMcpToolRunner, type McpToolRunner } from "./runner.js";
 
@@ -55,23 +55,23 @@ function passthroughRunner(calls: string[]): McpToolRunner {
 
 describe("MCP domain adapters", () => {
   it("exposes the complete tool surface with outputSchema through the MCP HTTP handler", async () => {
-    const sampleApp = {
-      id: "app_1",
-      object: "app" as const,
-      name: "App 1",
-      slug: "app-1",
+    const sampleProject = {
+      id: "prj_1",
+      object: "project" as const,
+      name: "Project 1",
+      slug: "project-1",
       created_at: "2026-01-01T00:00:00.000Z",
       updated_at: "2026-01-01T00:00:00.000Z",
       last_activity_at: "2026-01-01T00:00:00.000Z",
     };
-    const apps = {
+    const projects = {
       list: vi.fn().mockResolvedValue({
-        apps: [sampleApp],
+        projects: [sampleProject],
         has_more: false,
         next_cursor: null,
       }),
       search: vi.fn().mockResolvedValue({
-        apps: [sampleApp],
+        projects: [sampleProject],
         has_more: false,
         next_cursor: null,
       }),
@@ -91,7 +91,7 @@ describe("MCP domain adapters", () => {
       }),
     };
     const runner = createMcpToolRunner(
-      new Set(["apps:read", "workspace:read"]),
+      new Set(["projects:read", "workspace:read"]),
       {
         capture: vi.fn().mockReturnValue("err_test"),
       } as never,
@@ -102,9 +102,9 @@ describe("MCP domain adapters", () => {
           name: "vibeeasy-test",
           version: "0.1.0",
         });
-        registerAppsMcpTools(
+        registerProjectsMcpTools(
           server,
-          apps as never,
+          projects as never,
           { userId: "user-1" },
           runner,
         );
@@ -161,10 +161,10 @@ describe("MCP domain adapters", () => {
     expect(
       listed.tools.map((tool: { name: string }) => tool.name).sort(),
     ).toEqual([
-      "apps.create",
-      "apps.inspect",
-      "apps.list",
-      "apps.search",
+      "projects.create",
+      "projects.inspect",
+      "projects.list",
+      "projects.search",
       "workspace.checkpoint",
       "workspace.edit",
       "workspace.ensure",
@@ -199,41 +199,41 @@ describe("MCP domain adapters", () => {
       openWorldHint: false,
     });
 
-    // Call apps.list and verify structuredContent and compact text (NO full JSON stringification)
+    // Call projects.list and verify structuredContent and compact text (NO full JSON stringification)
     const called = await request("tools/call", {
-      name: "apps.list",
+      name: "projects.list",
       arguments: {},
     });
     expect(called.structuredContent).toEqual({
-      apps: [sampleApp],
+      projects: [sampleProject],
       has_more: false,
       next_cursor: null,
     });
     expect(called.content).toEqual([
-      { type: "text", text: "Found 1 app(s): App 1 (app_1)" },
+      { type: "text", text: "Found 1 project(s): Project 1 (prj_1)" },
     ]);
-    expect(apps.list).toHaveBeenCalledWith(
+    expect(projects.list).toHaveBeenCalledWith(
       { userId: "user-1" },
       { cursor: undefined, limit: undefined, includeArchived: undefined },
     );
 
-    // Call apps.search and verify structuredContent and compact text
+    // Call projects.search and verify structuredContent and compact text
     const searchCalled = await request("tools/call", {
-      name: "apps.search",
-      arguments: { query: "App 1" },
+      name: "projects.search",
+      arguments: { query: "Project 1" },
     });
     expect(searchCalled.structuredContent).toEqual({
-      apps: [sampleApp],
+      projects: [sampleProject],
       has_more: false,
       next_cursor: null,
     });
     expect(searchCalled.content).toEqual([
-      { type: "text", text: "Found 1 app(s): App 1 (app_1)" },
+      { type: "text", text: "Found 1 project(s): Project 1 (prj_1)" },
     ]);
-    expect(apps.search).toHaveBeenCalledWith(
+    expect(projects.search).toHaveBeenCalledWith(
       { userId: "user-1" },
       {
-        query: "App 1",
+        query: "Project 1",
         cursor: undefined,
         limit: undefined,
         includeArchived: undefined,
@@ -243,7 +243,7 @@ describe("MCP domain adapters", () => {
     // Call workspace.read and verify bounded slice result
     const readResult = await request("tools/call", {
       name: "workspace.read",
-      arguments: { app_id: "app_1", path: "src/a.ts" },
+      arguments: { project_id: "prj_1", path: "src/a.ts" },
     });
     expect(readResult.structuredContent).toEqual({
       path: "src/a.ts",
@@ -259,27 +259,31 @@ describe("MCP domain adapters", () => {
 
     const denied = await request("tools/call", {
       name: "workspace.ensure",
-      arguments: { app_id: "app_1" },
+      arguments: { project_id: "prj_1" },
     });
     expect(denied.isError).toBe(true);
     expect(ide.ensure).not.toHaveBeenCalled();
   });
 
-  it("registers the complete apps and workspace surface with output schemas and expected scopes", async () => {
+  it("registers the complete projects and workspace surface with output schemas and expected scopes", async () => {
     const { server, tools } = fakeServer();
     const scopes: string[] = [];
     const run = passthroughRunner(scopes);
     const actor = { userId: "user-1" };
 
-    const apps = {
-      list: vi
-        .fn()
-        .mockResolvedValue({ apps: [], has_more: false, next_cursor: null }),
-      search: vi
-        .fn()
-        .mockResolvedValue({ apps: [], has_more: false, next_cursor: null }),
-      get: vi.fn().mockResolvedValue({ id: "app_1" }),
-      create: vi.fn().mockResolvedValue({ id: "app_1" }),
+    const projects = {
+      list: vi.fn().mockResolvedValue({
+        projects: [],
+        has_more: false,
+        next_cursor: null,
+      }),
+      search: vi.fn().mockResolvedValue({
+        projects: [],
+        has_more: false,
+        next_cursor: null,
+      }),
+      get: vi.fn().mockResolvedValue({ id: "prj_1" }),
+      create: vi.fn().mockResolvedValue({ id: "prj_1" }),
     };
     const ide = {
       state: vi.fn().mockResolvedValue({ workspace: { status: "ready" } }),
@@ -335,15 +339,15 @@ describe("MCP domain adapters", () => {
       }),
     };
 
-    registerAppsMcpTools(server, apps as never, actor, run);
+    registerProjectsMcpTools(server, projects as never, actor, run);
     registerIdeMcpTools(server, ide as never, actor, run);
 
     expect([...tools.keys()].sort()).toEqual(
       [
-        "apps.create",
-        "apps.inspect",
-        "apps.list",
-        "apps.search",
+        "projects.create",
+        "projects.inspect",
+        "projects.list",
+        "projects.search",
         "workspace.checkpoint",
         "workspace.edit",
         "workspace.ensure",
@@ -365,50 +369,58 @@ describe("MCP domain adapters", () => {
       ).toBeDefined();
     }
 
-    await tools.get("apps.list")?.handler({} as never);
-    await tools.get("apps.search")?.handler({ query: "Demo" } as never);
-    await tools.get("apps.inspect")?.handler({ app_id: "app_1" } as never);
-    await tools.get("apps.create")?.handler({
+    await tools.get("projects.list")?.handler({} as never);
+    await tools.get("projects.search")?.handler({ query: "Demo" } as never);
+    await tools
+      .get("projects.inspect")
+      ?.handler({ project_id: "prj_1" } as never);
+    await tools.get("projects.create")?.handler({
       name: "Demo",
     } as never);
-    expect(apps.create).toHaveBeenCalledWith(expect.anything(), {
+    expect(projects.create).toHaveBeenCalledWith(expect.anything(), {
       name: "Demo",
     });
-    await tools.get("workspace.status")?.handler({ app_id: "app_1" } as never);
-    await tools.get("workspace.ensure")?.handler({ app_id: "app_1" } as never);
+    await tools
+      .get("workspace.status")
+      ?.handler({ project_id: "prj_1" } as never);
+    await tools
+      .get("workspace.ensure")
+      ?.handler({ project_id: "prj_1" } as never);
     await tools
       .get("workspace.read")
-      ?.handler({ app_id: "app_1", path: "src/a.ts" } as never);
+      ?.handler({ project_id: "prj_1", path: "src/a.ts" } as never);
     await tools.get("workspace.write")?.handler({
-      app_id: "app_1",
+      project_id: "prj_1",
       path: "src/a.ts",
       content: "next",
     } as never);
     await tools.get("workspace.edit")?.handler({
-      app_id: "app_1",
+      project_id: "prj_1",
       path: "src/a.ts",
       old_text: "hello",
       new_text: "world",
     } as never);
     await tools
       .get("workspace.list")
-      ?.handler({ app_id: "app_1", path: "src" } as never);
+      ?.handler({ project_id: "prj_1", path: "src" } as never);
     await tools
       .get("workspace.exec")
-      ?.handler({ app_id: "app_1", argv: ["pnpm", "test"] } as never);
-    await tools.get("workspace.logs")?.handler({ app_id: "app_1" } as never);
+      ?.handler({ project_id: "prj_1", argv: ["pnpm", "test"] } as never);
+    await tools
+      .get("workspace.logs")
+      ?.handler({ project_id: "prj_1" } as never);
     await tools
       .get("workspace.processes")
-      ?.handler({ app_id: "app_1" } as never);
+      ?.handler({ project_id: "prj_1" } as never);
     await tools
       .get("workspace.checkpoint")
-      ?.handler({ app_id: "app_1", message: "save" } as never);
+      ?.handler({ project_id: "prj_1", message: "save" } as never);
 
     expect(scopes).toEqual([
-      "apps:read",
-      "apps:read",
-      "apps:read",
-      "apps:write",
+      "projects:read",
+      "projects:read",
+      "projects:read",
+      "projects:write",
       "workspace:read",
       "workspace:write",
       "workspace:read",
@@ -422,17 +434,17 @@ describe("MCP domain adapters", () => {
     ]);
     expect(ide.writeFile).toHaveBeenCalledWith(
       actor,
-      "app_1",
+      "prj_1",
       "src/a.ts",
       new TextEncoder().encode("next"),
     );
-    expect(ide.editFile).toHaveBeenCalledWith(actor, "app_1", {
+    expect(ide.editFile).toHaveBeenCalledWith(actor, "prj_1", {
       path: "src/a.ts",
       old_text: "hello",
       new_text: "world",
       replace_all: undefined,
     });
-    expect(ide.readText).toHaveBeenCalledWith(actor, "app_1", "src/a.ts", {
+    expect(ide.readText).toHaveBeenCalledWith(actor, "prj_1", "src/a.ts", {
       start_line: undefined,
       end_line: undefined,
       limit: undefined,
@@ -467,17 +479,17 @@ describe("MCP domain adapters", () => {
 
     const logs = (await tools
       .get("workspace.logs")
-      ?.handler({ app_id: "app_1" } as never)) as {
+      ?.handler({ project_id: "prj_1" } as never)) as {
       structuredContent: unknown;
     };
     const processes = (await tools
       .get("workspace.processes")
-      ?.handler({ app_id: "app_1" } as never)) as {
+      ?.handler({ project_id: "prj_1" } as never)) as {
       structuredContent: unknown;
     };
     const checkpoint = (await tools
       .get("workspace.checkpoint")
-      ?.handler({ app_id: "app_1" } as never)) as {
+      ?.handler({ project_id: "prj_1" } as never)) as {
       structuredContent: unknown;
     };
 
@@ -515,7 +527,7 @@ describe("MCP domain adapters", () => {
     );
     const response = (await tools
       .get("workspace.exec")
-      ?.handler({ app_id: "app_1", argv: ["sleep", "60"] } as never)) as {
+      ?.handler({ project_id: "prj_1", argv: ["sleep", "60"] } as never)) as {
       structuredContent: unknown;
     };
 
@@ -595,7 +607,7 @@ describe("registerVibeEasyTool and registry metadata", () => {
         runner,
         {
           name: "",
-          scope: "apps:read",
+          scope: "projects:read",
           description: "test",
           inputSchema: z.object({}),
           outputSchema: z.object({}),
@@ -612,7 +624,7 @@ describe("registerVibeEasyTool and registry metadata", () => {
         runner,
         {
           name: "test.tool",
-          scope: "apps:read",
+          scope: "projects:read",
           description: "test",
           inputSchema: z.object({}),
           outputSchema: z.object({}),
@@ -629,7 +641,7 @@ describe("registerVibeEasyTool and registry metadata", () => {
         runner,
         {
           name: "test.tool",
-          scope: "apps:read",
+          scope: "projects:read",
           description: "test",
           inputSchema: z.object({}),
           outputSchema: z.object({}),

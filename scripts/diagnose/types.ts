@@ -19,7 +19,7 @@ export interface DiagnosticEvent {
   provider_request_id?: string;
   operation_id?: string;
   error_id?: string;
-  app_id?: string;
+  project_id?: string;
   workspace_id?: string;
   deployment_id?: string;
   phase?: string;

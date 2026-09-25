@@ -92,7 +92,7 @@ embedded IDE/browser tooling
 Prove:
 
 ```text
-- route app_id is authorized server-side before any state/preview capability is returned;
+- route project_id is authorized server-side before any state/preview capability is returned;
 - overview never displays provider/runtime/internal identifiers;
 - concurrent state requests are keyed/cancelled so old response cannot replace newer app/session state;
 - preview URL is requested only on explicit user action (or immediately before open), not pre-fetched into long-lived cache;

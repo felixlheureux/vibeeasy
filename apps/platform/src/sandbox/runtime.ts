@@ -8,8 +8,11 @@ export type SandboxInstance = ISandbox & {
   destroy(): Promise<void>;
 };
 
-export function getSandboxInstance(env: Env, appId: string): SandboxInstance {
-  return getSandbox(env.Sandbox, appId, {
+export function getSandboxInstance(
+  env: Env,
+  projectId: string,
+): SandboxInstance {
+  return getSandbox(env.Sandbox, projectId, {
     sleepAfter: env.SANDBOX_SLEEP_AFTER ?? "2m",
   }) as SandboxInstance;
 }
@@ -19,19 +22,19 @@ export class CloudflareWorkspaceComputeControl
 {
   constructor(
     private readonly env: Env,
-    private readonly sandboxForApp: (
+    private readonly sandboxForProject: (
       env: Env,
-      appId: string,
+      projectId: string,
     ) => SandboxInstance = getSandboxInstance,
   ) {}
 
-  async destroy(appId: string): Promise<void> {
-    await this.sandboxForApp(this.env, appId).destroy();
+  async destroy(projectId: string): Promise<void> {
+    await this.sandboxForProject(this.env, projectId).destroy();
   }
 }
 
 // Keepalive applies to the whole Sandbox. Serialize concurrent mutations before
-// using this helper for multiple callers of the same app.
+// using this helper for multiple callers of the same project.
 export async function withKeepAlive<T>(
   sandbox: SandboxInstance,
   action: () => Promise<T>,

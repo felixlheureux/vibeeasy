@@ -7,12 +7,12 @@ export const boundedReadPaginationScenario: AxScenario = {
     "Read a file in bounded slices using start_line and limit pagination, reconstructing content",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
-    const { agent, appId, metrics } = harness;
+    const { agent, projectId, metrics } = harness;
 
     try {
       // 1. Read first slice (lines 1-4)
       const slice1 = await agent.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/index.ts",
         start_line: 1,
         limit: 4,
@@ -37,7 +37,7 @@ export const boundedReadPaginationScenario: AxScenario = {
       // 2. Read second slice (lines 5 onwards)
       const nextStart = (struct1?.end_line ?? 4) + 1;
       const slice2 = await agent.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/index.ts",
         start_line: nextStart,
         limit: 10,

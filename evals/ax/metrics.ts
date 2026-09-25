@@ -10,9 +10,9 @@ const INSPECTION_TOOLS = new Set([
   "workspace.logs",
   "workspace.processes",
   "workspace.list",
-  "apps.list",
-  "apps.search",
-  "apps.inspect",
+  "projects.list",
+  "projects.search",
+  "projects.inspect",
 ]);
 
 const INSPECT_FIRST_TOOLS = new Set(["workspace.edit", "workspace.exec"]);

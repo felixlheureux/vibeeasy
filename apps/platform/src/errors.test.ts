@@ -15,7 +15,7 @@ import {
 
 describe("error adapters", () => {
   it("preserves code, retry, and next_action across REST and MCP", async () => {
-    const error = new VibeEasyError("app.provisioning");
+    const error = new VibeEasyError("project.provisioning");
     const rest = (await restError(
       error,
       "req_public",
@@ -30,7 +30,7 @@ describe("error adapters", () => {
     expect(() => PublicErrorSchema.parse(mcp)).not.toThrow();
 
     expect(rest).toMatchObject({
-      code: "app.provisioning",
+      code: "project.provisioning",
       retry: "backoff",
       next_action: "retry_with_backoff",
       error_id: "req_public",
@@ -39,14 +39,16 @@ describe("error adapters", () => {
       detail: mcp.detail,
     });
     expect(mcp).toMatchObject({
-      code: "app.provisioning",
+      code: "project.provisioning",
       retry: "backoff",
       next_action: "retry_with_backoff",
       error_id: "req_public",
       operation_id: "op_123",
     });
     expect(rest.status).toBe(409);
-    expect(rest.type).toBe("https://vibeeasy.dev/problems/app.provisioning");
+    expect(rest.type).toBe(
+      "https://vibeeasy.dev/problems/project.provisioning",
+    );
   });
 
   it("hides unknown causes and provider payloads", async () => {
@@ -94,7 +96,7 @@ describe("error adapters", () => {
 
   it("exposes typed safe error details while keeping cause internal", async () => {
     const internalCause = new Error("internal postgres unique violation 23505");
-    const error = new VibeEasyError("app.slug_conflict", {
+    const error = new VibeEasyError("project.slug_conflict", {
       cause: internalCause,
       details: { slug: "duplicate-app" },
     });
@@ -146,7 +148,7 @@ describe("error adapters", () => {
   it("DiagnosticContextSchema enforces strict allowlisting", () => {
     const valid = DiagnosticContextSchema.parse({
       phase: "workspace_ensure",
-      app_id: "app_123",
+      project_id: "prj_123",
       workspace_id: "wrk_123",
       deployment_id: "dep_123",
       provider: "cloudflare",

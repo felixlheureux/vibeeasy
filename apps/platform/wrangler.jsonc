@@ -30,11 +30,11 @@
   "durable_objects": {
     "bindings": [
       { "name": "Sandbox", "class_name": "Sandbox" },
-      { "name": "APP_COORDINATOR", "class_name": "AppCoordinator" }
+      { "name": "PROJECT_COORDINATOR", "class_name": "ProjectCoordinator" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Sandbox"] },
-    { "tag": "v2", "new_sqlite_classes": ["AppCoordinator"] }
+    { "tag": "v2", "new_sqlite_classes": ["ProjectCoordinator"] }
   ]
 }

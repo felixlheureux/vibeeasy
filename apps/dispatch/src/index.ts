@@ -1,6 +1,6 @@
 import {
-  appIdFromProductionHost,
   productionScriptName,
+  projectIdFromProductionHost,
 } from "@vibeeasy/protocol";
 
 interface DispatchEnv {
@@ -12,13 +12,13 @@ interface DispatchEnv {
 
 export default {
   async fetch(request: Request, env: DispatchEnv): Promise<Response> {
-    const appId = appIdFromProductionHost(
+    const projectId = projectIdFromProductionHost(
       new URL(request.url).hostname,
       env.APPS_DOMAIN,
     );
-    if (!appId) return new Response("Not Found", { status: 404 });
+    if (!projectId) return new Response("Not Found", { status: 404 });
     try {
-      return await env.DISPATCHER.get(productionScriptName(appId)).fetch(
+      return await env.DISPATCHER.get(productionScriptName(projectId)).fetch(
         request,
       );
     } catch (error) {

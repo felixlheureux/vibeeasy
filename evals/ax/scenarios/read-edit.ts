@@ -6,12 +6,12 @@ export const readEditScenario: AxScenario = {
   description: "Read a source file slice and apply a focused exact edit",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
-    const { agent, appId, metrics, runtime } = harness;
+    const { agent, projectId, metrics, runtime } = harness;
 
     try {
       // 1. Read slice from src/math.ts
       const readResult = await agent.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/math.ts",
         start_line: 1,
         limit: 10,
@@ -25,7 +25,7 @@ export const readEditScenario: AxScenario = {
 
       // 2. Perform focused edit
       const editResult = await agent.callTool("workspace.edit", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/math.ts",
         old_text:
           "export function add(a: number, b: number): number {\n  return a + b;\n}",

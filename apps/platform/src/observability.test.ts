@@ -17,7 +17,7 @@ describe("platform observability", () => {
     );
     await first
       .child({ actor_id: "usr_123" })
-      .child({ app_id: "app_123" })
+      .child({ project_id: "prj_123" })
       .span("workspace.ensure", async () => {});
     const second = first.retry("req_second");
     second.info("workspace.ready");
@@ -32,7 +32,7 @@ describe("platform observability", () => {
       request_id: "req_first",
       operation_id: "logical-operation",
       actor_id: "usr_123",
-      app_id: "app_123",
+      project_id: "prj_123",
       attempt: 1,
       outcome: "succeeded",
       duration_ms: expect.any(Number),
@@ -221,7 +221,9 @@ describe("platform observability", () => {
       await telemetry.span("workspace.ensure", () => Promise.reject(error));
     } catch (caught) {
       const id = telemetry.capture(caught);
-      expect(telemetry.child({ app_id: "app_123" }).capture(caught)).toBe(id);
+      expect(telemetry.child({ project_id: "prj_123" }).capture(caught)).toBe(
+        id,
+      );
     }
     expect(output.warn).toHaveBeenCalledTimes(1);
     expect(output.error).toHaveBeenCalledTimes(1);
@@ -260,7 +262,7 @@ describe("platform observability", () => {
       "req_reportable",
       "op_reportable",
       output,
-    ).child({ app_id: "app_789" });
+    ).child({ project_id: "prj_789" });
 
     const rawError = new Error("Database timeout after 5000ms");
     enrichError(rawError, {
@@ -287,7 +289,7 @@ describe("platform observability", () => {
       service: "platform",
       request_id: "req_reportable",
       operation_id: "op_reportable",
-      app_id: "app_789",
+      project_id: "prj_789",
       provider: "neon",
       provider_operation: "pool.connect",
       phase: "db_connect",

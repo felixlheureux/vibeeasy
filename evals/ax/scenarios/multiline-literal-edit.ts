@@ -7,12 +7,12 @@ export const multilineLiteralEditScenario: AxScenario = {
     "Apply a multiline edit with literal $, backticks, template expressions, and regex syntax without substitution corruption",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
-    const { agent, appId, metrics, runtime } = harness;
+    const { agent, projectId, metrics, runtime } = harness;
 
     try {
       // 1. Read target file
       const readResult = await agent.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/index.ts",
         start_line: 1,
         limit: 10,
@@ -36,7 +36,7 @@ export const multilineLiteralEditScenario: AxScenario = {
 }`;
 
       const editResult = await agent.callTool("workspace.edit", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/index.ts",
         old_text: targetOld,
         new_text: targetNew,

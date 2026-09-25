@@ -167,18 +167,18 @@ export class GitHubClient {
   }
 
   async ensureRepository(
-    appId: string,
-    appName: string,
+    projectId: string,
+    projectName: string,
   ): Promise<ManagedRepository> {
     try {
       if (
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
-          appId,
+          projectId,
         )
       ) {
-        throw new Error("App ID must be a full UUID");
+        throw new Error("Project ID must be a full UUID");
       }
-      const name = `app-${appId}`;
+      const name = `project-${projectId}`;
       const fullName = `${this.config.GITHUB_ORGANIZATION}/${name}`;
       let repository = await this.getRepository(fullName);
       if (!repository) {
@@ -202,7 +202,7 @@ export class GitHubClient {
               ).repo,
               owner: this.config.GITHUB_ORGANIZATION,
               name,
-              description: `VibeEasy source storage for ${appName}`,
+              description: `VibeEasy source storage for ${projectName}`,
               private: true,
               include_all_branches: false,
             },
@@ -242,7 +242,7 @@ export class GitHubClient {
         provider: "github",
         provider_operation: "github.ensure_repository",
         phase: "repository_provisioning",
-        app_id: appId,
+        project_id: projectId,
       });
     }
   }

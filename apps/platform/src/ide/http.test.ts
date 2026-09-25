@@ -35,7 +35,7 @@ vi.mock("./service.js", () => ({
 
 import app from "../index.js";
 
-const path = "/v1/apps/app_test/workspace";
+const path = "/v1/projects/prj_test/workspace";
 const request = (suffix: string, init?: RequestInit) => {
   const headers = new Headers(init?.headers);
   if (!headers.has("Cookie")) {
@@ -131,7 +131,7 @@ describe("workspace REST surface", () => {
       body: JSON.stringify({ argv: ["echo", "ok"] }),
     });
     expect(exec.status).toBe(200);
-    expect(mocks.exec).toHaveBeenCalledWith({ userId: "user-1" }, "app_test", [
+    expect(mocks.exec).toHaveBeenCalledWith({ userId: "user-1" }, "prj_test", [
       "echo",
       "ok",
     ]);
@@ -145,7 +145,7 @@ describe("workspace REST surface", () => {
     expect(checkpoint.status).toBe(200);
     expect(mocks.checkpoint).toHaveBeenCalledWith(
       { userId: "user-1" },
-      "app_test",
+      "prj_test",
       "save",
     );
     expect(await checkpoint.json()).toEqual({ checkpointed: true });
@@ -154,7 +154,7 @@ describe("workspace REST surface", () => {
     expect(await file.text()).toBe("hello");
     expect(mocks.readFile).toHaveBeenCalledWith(
       { userId: "user-1" },
-      "app_test",
+      "prj_test",
       "a.txt",
     );
 
@@ -164,7 +164,7 @@ describe("workspace REST surface", () => {
     });
     expect(mocks.listFiles).toHaveBeenCalledWith(
       { userId: "user-1" },
-      "app_test",
+      "prj_test",
       "src",
     );
 
@@ -216,7 +216,7 @@ describe("workspace REST surface", () => {
     expect(valid.status).toBe(204);
     expect(mocks.writeFile).toHaveBeenCalledWith(
       { userId: "user-1" },
-      "app_test",
+      "prj_test",
       "a.txt",
       new TextEncoder().encode("hello"),
     );
@@ -263,7 +263,7 @@ describe("workspace REST surface", () => {
     });
     expect(mocks.editFile).toHaveBeenCalledWith(
       { userId: "user-1" },
-      "app_test",
+      "prj_test",
       {
         path: "src/index.ts",
         old_text: "const a = 1;",

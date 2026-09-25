@@ -7,12 +7,12 @@ export const editCheckpointScenario: AxScenario = {
     "Edit configuration with workspace.edit and persist to development branch with workspace.checkpoint",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
-    const { agent, appId, metrics, runtime } = harness;
+    const { agent, projectId, metrics, runtime } = harness;
 
     try {
       // 1. Apply edit to config
       const editResult = await agent.callTool("workspace.edit", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/config.ts",
         old_text: "  debug: true,",
         new_text: "  debug: false,",
@@ -26,7 +26,7 @@ export const editCheckpointScenario: AxScenario = {
 
       // 2. Checkpoint workspace
       const checkpointResult = await agent.callTool("workspace.checkpoint", {
-        app_id: appId,
+        project_id: projectId,
         message: "disable debug in config",
       });
 

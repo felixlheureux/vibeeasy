@@ -16,9 +16,9 @@ import { WorkspaceManager } from "./workspace.js";
 export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
   constructor(
     private readonly env: Env,
-    private readonly sandboxForApp: (
+    private readonly sandboxForProject: (
       env: Env,
-      appId: string,
+      projectId: string,
     ) => SandboxInstance = getSandboxInstance,
     private readonly workspace: Pick<
       WorkspaceManager,
@@ -26,16 +26,16 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     > = new WorkspaceManager(),
   ) {}
 
-  private sandbox(appId: string) {
-    return this.sandboxForApp(this.env, appId);
+  private sandbox(projectId: string) {
+    return this.sandboxForProject(this.env, projectId);
   }
 
-  inspect(appId: string) {
-    return this.workspace.inspect(this.sandbox(appId));
+  inspect(projectId: string) {
+    return this.workspace.inspect(this.sandbox(projectId));
   }
 
-  async ensure(appId: string, source: WorkspaceSource) {
-    const sandbox = this.sandbox(appId);
+  async ensure(projectId: string, source: WorkspaceSource) {
+    const sandbox = this.sandbox(projectId);
     const deadline = new OperationDeadline();
     try {
       return await retryPreparation(() =>
@@ -46,13 +46,17 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
         provider: "cloudflare",
         provider_operation: "sandbox.ensure",
         phase: "workspace_ensure",
-        app_id: appId,
+        project_id: projectId,
       });
     }
   }
 
-  async checkpoint(appId: string, source: WorkspaceSource, message?: string) {
-    const sandbox = this.sandbox(appId);
+  async checkpoint(
+    projectId: string,
+    source: WorkspaceSource,
+    message?: string,
+  ) {
+    const sandbox = this.sandbox(projectId);
     const deadline = new OperationDeadline();
     try {
       await retryPreparation(() =>
@@ -70,17 +74,17 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
         provider: "cloudflare",
         provider_operation: "sandbox.checkpoint",
         phase: "workspace_checkpoint",
-        app_id: appId,
+        project_id: projectId,
       });
     }
   }
 
   async exec(
-    appId: string,
+    projectId: string,
     source: WorkspaceSource,
     argv: [string, ...string[]],
   ) {
-    const sandbox = this.sandbox(appId);
+    const sandbox = this.sandbox(projectId);
     const deadline = new OperationDeadline();
     try {
       await retryPreparation(() =>
@@ -99,13 +103,13 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
         provider: "cloudflare",
         provider_operation: "sandbox.exec",
         phase: "workspace_exec",
-        app_id: appId,
+        project_id: projectId,
       });
     }
   }
 
-  async readFile(appId: string, source: WorkspaceSource, path: string) {
-    const sandbox = this.sandbox(appId);
+  async readFile(projectId: string, source: WorkspaceSource, path: string) {
+    const sandbox = this.sandbox(projectId);
     const deadline = new OperationDeadline();
     await retryPreparation(() =>
       this.workspace.prepare(sandbox, source, { deadline }),
@@ -114,12 +118,12 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
   }
 
   async writeFile(
-    appId: string,
+    projectId: string,
     source: WorkspaceSource,
     path: string,
     bytes: Uint8Array,
   ) {
-    const sandbox = this.sandbox(appId);
+    const sandbox = this.sandbox(projectId);
     const deadline = new OperationDeadline();
     await retryPreparation(() =>
       this.workspace.prepare(sandbox, source, { deadline }),
@@ -127,8 +131,8 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     await writeWorkspaceFile(sandbox, path, bytes);
   }
 
-  async listFiles(appId: string, source: WorkspaceSource, path?: string) {
-    const sandbox = this.sandbox(appId);
+  async listFiles(projectId: string, source: WorkspaceSource, path?: string) {
+    const sandbox = this.sandbox(projectId);
     const deadline = new OperationDeadline();
     await retryPreparation(() =>
       this.workspace.prepare(sandbox, source, { deadline }),
@@ -136,12 +140,12 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     return listWorkspaceFiles(sandbox, path);
   }
 
-  logs(appId: string) {
-    return getDevServerLogs(this.sandbox(appId));
+  logs(projectId: string) {
+    return getDevServerLogs(this.sandbox(projectId));
   }
 
-  async processes(appId: string) {
-    const procs = await this.sandbox(appId).listProcesses();
+  async processes(projectId: string) {
+    const procs = await this.sandbox(projectId).listProcesses();
     return procs.map((p) => ({
       id: p.id,
       pid: p.pid,

@@ -105,7 +105,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
     return this.files.has(normalizePath(path));
   }
 
-  async inspect(_appId: string): Promise<WorkspaceState> {
+  async inspect(_projectId: string): Promise<WorkspaceState> {
     return {
       status: "ready",
       branch: "vibeeasy/dev",
@@ -117,14 +117,14 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
   }
 
   async ensure(
-    _appId: string,
+    _projectId: string,
     _source: WorkspaceSource,
   ): Promise<WorkspaceState> {
-    return this.inspect(_appId);
+    return this.inspect(_projectId);
   }
 
   async checkpoint(
-    _appId: string,
+    _projectId: string,
     source: WorkspaceSource,
     message?: string,
   ): Promise<{ commit_sha: string; branch: string }> {
@@ -137,7 +137,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
   }
 
   async exec(
-    _appId: string,
+    _projectId: string,
     _source: WorkspaceSource,
     argv: [string, ...string[]],
   ): Promise<{
@@ -191,7 +191,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
   }
 
   async readFile(
-    _appId: string,
+    _projectId: string,
     _source: WorkspaceSource,
     path: string,
   ): Promise<Uint8Array> {
@@ -206,7 +206,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
   }
 
   async writeFile(
-    _appId: string,
+    _projectId: string,
     _source: WorkspaceSource,
     path: string,
     bytes: Uint8Array,
@@ -216,7 +216,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
   }
 
   async listFiles(
-    _appId: string,
+    _projectId: string,
     _source: WorkspaceSource,
     path?: string,
   ): Promise<Array<{ path: string; is_dir: boolean; size: number }>> {

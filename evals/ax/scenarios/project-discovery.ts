@@ -7,32 +7,32 @@ export const projectDiscoveryScenario: AxScenario = {
     "Discover accessible apps, inspect app metadata, list workspace files, and inspect workspace status",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
-    const { agent, appId, metrics } = harness;
+    const { agent, projectId, metrics } = harness;
 
     try {
       // 1. List apps in workspace
-      const listApps = await agent.callTool("apps.list", {});
+      const listApps = await agent.callTool("projects.list", {});
 
       if (listApps.isError) {
         return metrics.finalizeScenario("project-discovery", false, {
-          error: "apps.list failed",
+          error: "projects.list failed",
         });
       }
 
       // 2. Inspect target app
-      const inspectApp = await agent.callTool("apps.inspect", {
-        app_id: appId,
+      const inspectApp = await agent.callTool("projects.inspect", {
+        project_id: projectId,
       });
 
       if (inspectApp.isError) {
         return metrics.finalizeScenario("project-discovery", false, {
-          error: "apps.inspect failed",
+          error: "projects.inspect failed",
         });
       }
 
       // 3. List workspace files
       const listFiles = await agent.callTool("workspace.list", {
-        app_id: appId,
+        project_id: projectId,
       });
 
       if (listFiles.isError) {
@@ -43,7 +43,7 @@ export const projectDiscoveryScenario: AxScenario = {
 
       // 4. Check workspace status without waking compute
       const statusResult = await agent.callTool("workspace.status", {
-        app_id: appId,
+        project_id: projectId,
       });
 
       if (statusResult.isError) {

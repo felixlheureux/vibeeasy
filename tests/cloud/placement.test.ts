@@ -6,7 +6,7 @@ import {
 
 const row = {
   id: "do-123",
-  name: "app-123",
+  name: "project-123",
   state: "running",
   location: "iad09",
   version: 4,
@@ -15,7 +15,7 @@ const row = {
 
 const expectedObservation: ContainerInstanceObservation = {
   durableObjectId: "do-123",
-  name: "app-123",
+  name: "project-123",
   state: "running",
   location: "iad09",
   version: "4",
@@ -112,7 +112,7 @@ describe("Cloudflare fixture telemetry and diagnostics", () => {
   it("inspectDiagnostics returns matchedInstance and instances", async () => {
     const { cloud } = fixture([
       row,
-      { ...row, name: "other-app", id: "do-456" },
+      { ...row, name: "other-project", id: "do-456" },
     ]);
     const diag = await cloud.inspectDiagnostics(row.name);
     expect(diag.matchedInstance).toEqual(expectedObservation);

@@ -173,7 +173,7 @@ describe("MCP resource server and Task 46 separation contracts", () => {
     // 1. Wrong issuer
     const wrongIssuerToken = await new SignJWT({
       sub: "user-1",
-      scope: "apps:read",
+      scope: "projects:read",
     })
       .setProtectedHeader({ alg: "RS256", kid: "test-key-id" })
       .setIssuer("https://malicious.issuer.invalid/api/auth")
@@ -187,7 +187,7 @@ describe("MCP resource server and Task 46 separation contracts", () => {
     // 2. Wrong audience
     const wrongAudienceToken = await new SignJWT({
       sub: "user-1",
-      scope: "apps:read",
+      scope: "projects:read",
     })
       .setProtectedHeader({ alg: "RS256", kid: "test-key-id" })
       .setIssuer(issuer)
@@ -201,7 +201,7 @@ describe("MCP resource server and Task 46 separation contracts", () => {
     // 3. Expired token
     const expiredToken = await new SignJWT({
       sub: "user-1",
-      scope: "apps:read",
+      scope: "projects:read",
     })
       .setProtectedHeader({ alg: "RS256", kid: "test-key-id" })
       .setIssuer(issuer)
@@ -216,7 +216,7 @@ describe("MCP resource server and Task 46 separation contracts", () => {
     const differentKeyPair = await generateKeyPair("RS256");
     const badKeyToken = await new SignJWT({
       sub: "user-1",
-      scope: "apps:read",
+      scope: "projects:read",
     })
       .setProtectedHeader({ alg: "RS256", kid: "test-key-id" })
       .setIssuer(issuer)
@@ -230,7 +230,7 @@ describe("MCP resource server and Task 46 separation contracts", () => {
     // 5. Token with future nbf (not before)
     const futureNbfToken = await new SignJWT({
       sub: "user-1",
-      scope: "apps:read",
+      scope: "projects:read",
     })
       .setProtectedHeader({ alg: "RS256", kid: "test-key-id" })
       .setIssuer(issuer)

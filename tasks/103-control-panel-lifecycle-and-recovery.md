@@ -48,7 +48,7 @@ Do not parse error message strings to decide behavior. Recovery actions are driv
 - UI invokes only lifecycle operations implemented by Task 63/public REST;
 - no business-rule duplication in frontend;
 - rename/archive/reopen are durable server mutations; optimistic visual state cannot be treated as committed truth;
-- stable app_id remains the route identity across rename;
+- stable project_id remains the route identity across rename;
 - archive never implies immediate provider deletion;
 - reopen exists only if backend/public Task-63 semantics actually implemented it;
 - canonical safe errors + bounded `next_action` drive recovery choices;
@@ -91,7 +91,7 @@ new auth behavior
 Prove:
 
 ```text
-- rename sends only stable app_id + intended product name and server owns normalization/conflict rules;
+- rename sends only stable project_id + intended product name and server owns normalization/conflict rules;
 - successful rename changes display/name but not route identity or provider resource identity;
 - mutation timeout/unknown outcome leads to authoritative refetch before another mutation attempt;
 - archive UI does not claim resources/data were physically deleted;

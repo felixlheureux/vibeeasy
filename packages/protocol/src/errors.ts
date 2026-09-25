@@ -71,24 +71,24 @@ export const errors = {
     retry: "never",
     reporting: "expected",
   },
-  "app.not_found": {
-    title: "App not found",
-    detail: "App not found.",
+  "project.not_found": {
+    title: "Project not found",
+    detail: "Project not found.",
     status: 404,
     retry: "never",
     reporting: "expected",
   },
-  "app.slug_conflict": {
-    title: "App name in use",
-    detail: "An app with this name already exists.",
+  "project.slug_conflict": {
+    title: "Project name in use",
+    detail: "A project with this name already exists.",
     status: 409,
     retry: "after_user_action",
     reporting: "expected",
     next_action: "choose_different_name",
   },
-  "app.provisioning": {
-    title: "App source not ready",
-    detail: "App source is not ready yet.",
+  "project.provisioning": {
+    title: "Project source not ready",
+    detail: "Project source is not ready yet.",
     status: 409,
     retry: "backoff",
     reporting: "expected",
@@ -262,9 +262,9 @@ export type ErrorDefinition = z.infer<typeof ErrorDefinitionSchema>;
  * Error-code-specific safe structured details allowed to cross the public wire.
  * Unconstrained Record<string, unknown> or provider error dumps are forbidden.
  */
-export const AppSlugConflictDetailsSchema = z
+export const ProjectSlugConflictDetailsSchema = z
   .object({
-    existing_app_id: z.string().optional(),
+    existing_project_id: z.string().optional(),
     slug: z.string().optional(),
   })
   .strict();
@@ -301,7 +301,7 @@ export const EditContextAmbiguousDetailsSchema = z
   .strict();
 
 export const SafeErrorDetailsSchema = z.union([
-  AppSlugConflictDetailsSchema,
+  ProjectSlugConflictDetailsSchema,
   RequestInvalidIdDetailsSchema,
   RequestValidationFailedDetailsSchema,
   ExecutionFailedDetailsSchema,
@@ -312,7 +312,7 @@ export const SafeErrorDetailsSchema = z.union([
 export type SafeErrorDetailsPayload = z.infer<typeof SafeErrorDetailsSchema>;
 
 export interface ErrorSafeDetailsMap {
-  "app.slug_conflict": z.infer<typeof AppSlugConflictDetailsSchema>;
+  "project.slug_conflict": z.infer<typeof ProjectSlugConflictDetailsSchema>;
   "request.invalid_id": z.infer<typeof RequestInvalidIdDetailsSchema>;
   "request.validation_failed": z.infer<
     typeof RequestValidationFailedDetailsSchema

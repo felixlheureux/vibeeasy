@@ -31,7 +31,7 @@ A public tool should represent a meaningful decision the agent needs to make.
 Good product concepts:
 
 ```text
-apps.search
+projects.search
 workspace.ensure
 workspace.edit
 workspace.exec
@@ -86,7 +86,7 @@ production source branch mechanics
 Explicit when genuinely needed:
 
 ```text
-app_id
+project_id
 path
 argv
 search query
@@ -95,7 +95,7 @@ deployment_id when inspecting one specific deployment
 user-authored content or requested change
 ```
 
-Do not store a mutable `current_app_id` in the OAuth grant, Better Auth session, MCP transport session, browser cookie, or provider runtime. Multiple agents may operate different projects concurrently under the same human account.
+Do not store a mutable `current_project_id` in the OAuth grant, Better Auth session, MCP transport session, browser cookie, or provider runtime. Multiple agents may operate different projects concurrently under the same human account.
 
 Stable logical resource identity belongs to VibeEasy, not to an LLM conversation or transport session.
 
@@ -115,7 +115,7 @@ pagination structures
 shared enums
 ```
 
-REST and MCP may frame those contracts differently—for example a REST path parameter versus an MCP `app_id` field—but they must reuse the same semantic validation/result definition where behavior is the same.
+REST and MCP may frame those contracts differently—for example a REST path parameter versus an MCP `project_id` field—but they must reuse the same semantic validation/result definition where behavior is the same.
 
 Avoid schema drift such as:
 
@@ -167,10 +167,10 @@ Return the minimum high-signal information needed to decide what to do next.
 Prefer:
 
 ```text
-apps.list/search
+projects.list/search
 → compact project summaries
 
-apps.inspect
+projects.inspect
 → richer project state
 
 workspace.ensure
@@ -219,7 +219,7 @@ Example:
 
 ```text
 text: "Created project CRM."
-structuredContent: { id: "app_...", name: "CRM", ... }
+structuredContent: { id: "prj_...", name: "CRM", ... }
 ```
 
 Full JSON duplication into `content[0].text` is avoided by default. If a client/protocol compatibility requirement needs richer text, keep it bounded and avoid mechanically duplicating the entire object.
@@ -535,7 +535,7 @@ workspace.read        → READ
 workspace.edit        → DEVELOPMENT_WRITE
 workspace.checkpoint  → DURABLE_DEVELOPMENT_WRITE
 production.deploy     → PRODUCTION_WRITE
-apps.archive/purge    → LIFECYCLE_DESTRUCTIVE
+projects.archive/purge → LIFECYCLE_DESTRUCTIVE
 ```
 
 This classification should drive truthful tool annotations/approval metadata where the protocol/host supports it, while authorization remains server-enforced.
@@ -638,7 +638,7 @@ Potentially breaking evolution:
 ```text
 change an existing field/status meaning
 remove/rename tool or field
-make explicit app selection secretly session-derived
+make explicit project selection secretly session-derived
 change exact edit matching into fuzzy matching
 change retry/cancellation/outcome meaning
 ```

@@ -40,7 +40,7 @@ export class PostgresFixture {
   }
 
   async cleanup(input: {
-    appId?: string | undefined;
+    projectId?: string | undefined;
     workspaceId?: string | undefined;
     userEmail?: string | undefined;
   }): Promise<void> {
@@ -49,8 +49,10 @@ export class PostgresFixture {
         "SAFETY: Destructive Postgres action attempted when destructiveTestsAllowed is not true",
       );
     }
-    if (input.appId) {
-      await this.db.delete(schema.apps).where(eq(schema.apps.id, input.appId));
+    if (input.projectId) {
+      await this.db
+        .delete(schema.projects)
+        .where(eq(schema.projects.id, input.projectId));
     }
     if (input.workspaceId) {
       await this.db

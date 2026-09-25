@@ -156,9 +156,9 @@ D1/R2/Worker/provider identity
 internal source branch/SHA when deployment/source ownership can derive it
 ```
 
-Conversely, explicit resource selection remains explicit when genuine ambiguity exists. After an agent selects a project, `app_id` is the stable public handle for project-specific operations.
+Conversely, explicit resource selection remains explicit when genuine ambiguity exists. After an agent selects a project, `project_id` is the stable public handle for project-specific operations.
 
-Do **not** store a mutable `current_app_id` in Better Auth/OAuth/MCP session state. The same user may work on different projects concurrently from Claude, Gemini, ChatGPT, the control panel, or other clients.
+Do **not** store a mutable `current_project_id` in Better Auth/OAuth/MCP session state. The same user may work on different projects concurrently from Claude, Gemini, ChatGPT, the control panel, or other clients.
 
 The intended rule is:
 
@@ -405,7 +405,7 @@ The beta surface is intentionally compact:
 
 ```text
 Projects
-  apps.list / apps.search / apps.inspect / apps.create / lifecycle
+  projects.list / projects.search / projects.inspect / projects.create / lifecycle
 
 Workspace/runtime
   ensure / bounded files / edit / whole-file write / exec / logs / processes / checkpoint
@@ -595,8 +595,8 @@ fresh invited user
 → authorize a standards-compliant remote MCP client through OAuth
 → discover compact typed MCP tools according to the negotiated profile
 → list projects with no workspace/user/provider context supplied
-→ create an app by expressing user intent, without caller-generated opaque idempotency ceremony
-→ ensure development workspace using the selected app_id
+→ create a project by expressing user intent, without caller-generated opaque idempotency ceremony
+→ ensure development workspace using the selected project_id
 → read bounded source slices
 → make a focused source change through workspace.edit
 → open/keep live preview
@@ -611,7 +611,7 @@ fresh invited user
 → destroy physical Sandbox
 → rehydrate latest checkpoint
 → checkpointed source + row A return; uncheckpointed changes do not
-→ deploy production using app_id, not Git/SHA/provider identities or fake approval booleans
+→ deploy production using project_id, not Git/SHA/provider identities or fake approval booleans
 → first real app D1 is provisioned
 → exact-source migrations applied
 → verify production starts independently from preview data

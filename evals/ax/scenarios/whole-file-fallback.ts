@@ -7,7 +7,7 @@ export const wholeFileFallbackScenario: AxScenario = {
     "Write a full new file using workspace.write and verify contents with workspace.read",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
-    const { agent, appId, metrics, runtime } = harness;
+    const { agent, projectId, metrics, runtime } = harness;
 
     try {
       const newSettingsContent = JSON.stringify(
@@ -25,7 +25,7 @@ export const wholeFileFallbackScenario: AxScenario = {
 
       // 1. Write whole file
       const writeResult = await agent.callTool("workspace.write", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/settings.json",
         content: newSettingsContent,
       });
@@ -38,7 +38,7 @@ export const wholeFileFallbackScenario: AxScenario = {
 
       // 2. Read back file to verify
       const readResult = await agent.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/settings.json",
         start_line: 1,
         limit: 20,

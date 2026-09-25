@@ -200,66 +200,66 @@ Do not create a development/staging WfP namespace merely for naming symmetry; Ta
 
 ---
 
-# 6. Stable per-app identity token
+# 6. Stable per-project identity token
 
-Generated app infrastructure must never depend on mutable app name/slug.
+Generated project infrastructure must never depend on mutable project name/slug.
 
-Canonical public app IDs are:
+Canonical public project IDs are:
 
 ```text
-app_<26-char-lowercase-crockford-base32-payload>
+prj_<26-char-lowercase-crockford-base32-payload>
 ```
 
 Define:
 
 ```text
-full_app_token = payload after `app_`
+full_project_token = payload after `prj_`
 ```
 
 Use the full token where the provider comfortably supports it.
 
-Never put the raw internal UUID into a new provider resource name when the canonical encoded app token is available.
+Never put the raw internal UUID into a new provider resource name when the canonical encoded project token is available.
 
-App rename must not rename provider resources.
+Project rename must not rename provider resources.
 
 ---
 
-# 7. Constrained per-app token
+# 7. Constrained per-project token
 
 For provider names with tight practical limits, define one deterministic:
 
 ```text
-provider_app_token
+provider_project_token
 ```
 
 Locked algorithm:
 
 ```text
 20 lowercase Crockford-base32 characters
-= first 100 bits of SHA-256(canonical public app ID)
+= first 100 bits of SHA-256(canonical public project ID)
   encoded as lowercase Crockford base32
 ```
 
 Properties:
 
 - deterministic across retries/processes;
-- independent of mutable app name;
+- independent of mutable project name;
 - not a public selector;
-- never parsed back into app identity;
+- never parsed back into project identity;
 - implemented once, never ad-hoc sliced in individual adapters.
 
 The durable VibeEasy/provider record remains authoritative; matching a generated token/name alone is never proof of ownership.
 
 ---
 
-# 8. Per-app resource grammar
+# 8. Per-project resource grammar
 
 ## GitHub managed source repository
 
-One durable source repo per app spans development + production branches:
+One durable source repo per project spans development + production branches:
 
 ```text
-app-<full_app_token>
+project-<full_project_token>
 ```
 
 No `-dev` / `-prd` suffix.
@@ -269,7 +269,7 @@ No `-dev` / `-prd` suffix.
 The parent dispatch namespace identifies environment:
 
 ```text
-app-<full_app_token>
+project-<full_project_token>
 ```
 
 No repeated environment suffix.
@@ -279,13 +279,13 @@ No repeated environment suffix.
 Use the constrained token:
 
 ```text
-appdb-<provider_app_token>-<env>
+projdb-<provider_project_token>-<env>
 ```
 
 Current closed-beta normal form:
 
 ```text
-appdb-<provider_app_token>-prd
+projdb-<provider_project_token>-prd
 ```
 
 Task 36 uses local D1 simulation and creates no real development D1.
@@ -295,7 +295,7 @@ Task 36 uses local D1 simulation and creates no real development D1.
 Use:
 
 ```text
-app-<full_app_token>.<preview-domain>
+project-<full_project_token>.<preview-domain>
 ```
 
 Do not derive identity from display name/slug.
@@ -343,11 +343,11 @@ Where supported, use metadata in addition to names:
 managed-by = vibeeasy
 environment = dev | test | prd
 resource-role = <role>
-app-id = <canonical public app id>   # app-owned resources only
+project-id = <canonical public project id>   # project-owned resources only
 e2e-run = <run id>                  # E2E-only resources
 ```
 
-Do not put secrets, email addresses, mutable app names, or credentials in tags.
+Do not put secrets, email addresses, mutable project names, or credentials in tags.
 
 ---
 
@@ -358,7 +358,7 @@ Never use a provider resource name as the only durable ownership proof.
 Reconcile:
 
 ```text
-VibeEasy durable resource/app record
+VibeEasy durable resource/project record
 +
 expected deterministic name
 +
@@ -371,7 +371,7 @@ A matching name with conflicting ownership is an error, not permission to adopt/
 
 # 12. Rename semantics
 
-User-facing app rename changes human metadata only. It does not rename:
+User-facing project rename changes human metadata only. It does not rename:
 
 ```text
 GitHub managed repository
@@ -426,11 +426,11 @@ Centralize runtime-generated provider names behind small semantic functions, con
 
 ```ts
 workerServiceName(service, env)
-managedGitHubRepoName(appId)
-userWorkerName(appId)
-productionD1Name(appId, env)
-previewHostLabel(appId)
-providerAppToken(appId)
+managedGitHubRepoName(projectId)
+userWorkerName(projectId)
+productionD1Name(projectId, env)
+previewHostLabel(projectId)
+providerProjectToken(projectId)
 newE2ERunId()
 ```
 

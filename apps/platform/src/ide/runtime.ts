@@ -26,19 +26,19 @@ export interface WorkspaceState {
 
 /** Privileged control of disposable physical compute behind a logical workspace. */
 export interface WorkspaceComputeControl {
-  destroy(appId: string): Promise<void>;
+  destroy(projectId: string): Promise<void>;
 }
 
 export interface WorkspaceRuntime {
-  inspect(appId: string): Promise<WorkspaceState>;
-  ensure(appId: string, source: WorkspaceSource): Promise<WorkspaceState>;
+  inspect(projectId: string): Promise<WorkspaceState>;
+  ensure(projectId: string, source: WorkspaceSource): Promise<WorkspaceState>;
   checkpoint(
-    appId: string,
+    projectId: string,
     source: WorkspaceSource,
     message?: string,
   ): Promise<{ commit_sha: string; branch: string }>;
   exec(
-    appId: string,
+    projectId: string,
     source: WorkspaceSource,
     argv: [string, ...string[]],
   ): Promise<{
@@ -49,29 +49,29 @@ export interface WorkspaceRuntime {
     truncated: boolean;
   }>;
   readFile(
-    appId: string,
+    projectId: string,
     source: WorkspaceSource,
     path: string,
   ): Promise<Uint8Array>;
   writeFile(
-    appId: string,
+    projectId: string,
     source: WorkspaceSource,
     path: string,
     bytes: Uint8Array,
   ): Promise<void>;
   listFiles(
-    appId: string,
+    projectId: string,
     source: WorkspaceSource,
     path?: string,
   ): Promise<Array<{ path: string; is_dir: boolean; size: number }>>;
-  logs(appId: string): Promise<{
+  logs(projectId: string): Promise<{
     process_id: string | null;
     stdout: string;
     stderr: string;
     truncated: boolean;
     status: string;
   }>;
-  processes(appId: string): Promise<
+  processes(projectId: string): Promise<
     Array<{
       id: string;
       pid: number;

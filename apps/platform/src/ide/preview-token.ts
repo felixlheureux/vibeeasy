@@ -124,7 +124,7 @@ export function createPreviewUrlIssuer(options: {
   sandboxHostname?: string;
 }) {
   return {
-    async issuePreviewUrl(appId: string): Promise<string> {
+    async issuePreviewUrl(projectId: string): Promise<string> {
       if (!options.sandboxAccessSecret) {
         throw new Error("SANDBOX_ACCESS_SECRET is not configured");
       }
@@ -132,7 +132,7 @@ export function createPreviewUrlIssuer(options: {
         throw new Error("SANDBOX_HOSTNAME is not configured");
       }
       const token = await createWorkspaceToken(
-        appId,
+        projectId,
         options.sandboxAccessSecret,
       );
       return `https://${options.sandboxHostname}/s/${token}/`;

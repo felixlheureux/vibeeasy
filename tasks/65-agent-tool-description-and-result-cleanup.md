@@ -84,7 +84,7 @@ packages/protocol normalized VibeEasy agent contract manifest
 - canonical schemas/results/errors are authoritative facts;
 - consequence/retry/annotations must reflect actual handler behavior, not aspirational semantics;
 - descriptions/results omit workspace/provider/internal IDs unless a public stable selector is intentionally required;
-- app_id remains explicit after project selection;
+- project_id remains explicit after project selection;
 - workspace.edit exact conflict semantics remain unchanged;
 - unknown-outcome operations never become "safe retry" merely to simplify agent behavior;
 - structured result data is authoritative; text summary is concise and bounded;

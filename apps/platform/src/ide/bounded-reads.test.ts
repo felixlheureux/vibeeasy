@@ -4,7 +4,7 @@ import { HeadlessIdeService } from "./service.js";
 
 describe("HeadlessIdeService bounded reads", () => {
   const actor = { userId: "user-1" };
-  const appId = "app_01m39z16jyecrtbqaa3803s7gj";
+  const projectId = "prj_01m39z16jyecrtbqaa3803s7gj";
 
   function createMockService(fileContent: string | Uint8Array) {
     const bytes =
@@ -12,17 +12,17 @@ describe("HeadlessIdeService bounded reads", () => {
         ? new TextEncoder().encode(fileContent)
         : fileContent;
 
-    const mockApps = {
-      getAuthorizedApp: vi.fn().mockResolvedValue({
+    const mockProjects = {
+      getAuthorizedProject: vi.fn().mockResolvedValue({
         id: "01933f7b-687e-7c59-a29d-54188078f111",
-        publicId: appId,
+        publicId: projectId,
         workspaceId: "01933f7b-687e-7c59-a29d-54188078f222",
         name: "Test",
         slug: "test",
       }),
       get: vi.fn().mockResolvedValue({
-        id: appId,
-        object: "app",
+        id: projectId,
+        object: "project",
         workspace_id: "wsp_01m39z16jyecrtbqaa3803s7gj",
         name: "Test",
         slug: "test",
@@ -35,7 +35,7 @@ describe("HeadlessIdeService bounded reads", () => {
           where: () => ({
             limit: () => [
               {
-                fullName: "vibeeasy/app-test",
+                fullName: "vibeeasy/project-test",
                 branch: "vibeeasy/dev",
                 providerRepositoryNumber: 12345,
               },
@@ -58,16 +58,19 @@ describe("HeadlessIdeService bounded reads", () => {
     };
 
     const coordinator = {
-      withAppLease: async <T>(_appId: string, action: () => Promise<T>) =>
-        action(),
+      withProjectLease: async <T>(
+        _projectId: string,
+        action: () => Promise<T>,
+      ) => action(),
     };
     const previewIssuer = {
-      issuePreviewUrl: async (_appId: string) => "https://example.com/preview",
+      issuePreviewUrl: async (_projectId: string) =>
+        "https://example.com/preview",
     };
 
     const service = new HeadlessIdeService(
       mockDb as never,
-      mockApps as never,
+      mockProjects as never,
       mockRuntime as never,
       coordinator,
       previewIssuer,
@@ -81,7 +84,7 @@ describe("HeadlessIdeService bounded reads", () => {
     const lines = Array.from({ length: total }, (_, i) => `line ${i + 1}`);
     const { service } = createMockService(lines.join("\n"));
 
-    const slice = await service.readText(actor, appId, "src/large.ts");
+    const slice = await service.readText(actor, projectId, "src/large.ts");
     expect(slice.start_line).toBe(1);
     expect(slice.end_line).toBe(DEFAULT_READ_LINES);
     expect(slice.total_lines).toBe(total);
@@ -100,7 +103,7 @@ describe("HeadlessIdeService bounded reads", () => {
     const lines = Array.from({ length: total }, (_, i) => `line ${i + 1}`);
     const { service } = createMockService(lines.join("\n"));
 
-    const slice = await service.readText(actor, appId, "src/small.ts");
+    const slice = await service.readText(actor, projectId, "src/small.ts");
     expect(slice.start_line).toBe(1);
     expect(slice.end_line).toBe(total);
     expect(slice.total_lines).toBe(total);
@@ -113,7 +116,7 @@ describe("HeadlessIdeService bounded reads", () => {
     const lines = Array.from({ length: total }, (_, i) => `line ${i + 1}`);
     const { service } = createMockService(lines.join("\n"));
 
-    const slice = await service.readText(actor, appId, "src/large.ts", {
+    const slice = await service.readText(actor, projectId, "src/large.ts", {
       start_line: 501,
       end_line: 700,
     });
@@ -131,7 +134,7 @@ describe("HeadlessIdeService bounded reads", () => {
   it("handles empty files gracefully", async () => {
     const { service } = createMockService("");
 
-    const slice = await service.readText(actor, appId, "src/empty.txt");
+    const slice = await service.readText(actor, projectId, "src/empty.txt");
     expect(slice.start_line).toBe(1);
     expect(slice.end_line).toBe(0);
     expect(slice.total_lines).toBe(0);
@@ -143,7 +146,7 @@ describe("HeadlessIdeService bounded reads", () => {
     const lines = ["line 1", "line 2"];
     const { service } = createMockService(lines.join("\n"));
 
-    const slice = await service.readText(actor, appId, "src/short.ts", {
+    const slice = await service.readText(actor, projectId, "src/short.ts", {
       start_line: 10,
     });
     expect(slice.start_line).toBe(10);
@@ -156,7 +159,7 @@ describe("HeadlessIdeService bounded reads", () => {
   it("rejects invalid range where end_line < start_line", async () => {
     const { service } = createMockService("line 1\nline 2");
     await expect(
-      service.readText(actor, appId, "src/test.ts", {
+      service.readText(actor, projectId, "src/test.ts", {
         start_line: 10,
         end_line: 5,
       }),
@@ -166,7 +169,7 @@ describe("HeadlessIdeService bounded reads", () => {
   it("rejects start_line < 1", async () => {
     const { service } = createMockService("line 1\nline 2");
     await expect(
-      service.readText(actor, appId, "src/test.ts", {
+      service.readText(actor, projectId, "src/test.ts", {
         start_line: 0,
       }),
     ).rejects.toMatchObject({ code: "request.validation_failed" });
@@ -177,7 +180,7 @@ describe("HeadlessIdeService bounded reads", () => {
     const invalidUtf8 = new Uint8Array([0xff, 0xff, 0x00]);
     const { service } = createMockService(invalidUtf8);
     await expect(
-      service.readText(actor, appId, "src/binary.bin"),
+      service.readText(actor, projectId, "src/binary.bin"),
     ).rejects.toMatchObject({ code: "request.validation_failed" });
   });
 });

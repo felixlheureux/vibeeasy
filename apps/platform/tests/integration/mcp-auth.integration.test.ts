@@ -214,7 +214,7 @@ describe("MCP token verification across auth boundary", () => {
           redirect_uris: [callback],
           application_type: "native",
           token_endpoint_auth_method: "none",
-          scope: "apps:read workspace:read offline_access",
+          scope: "projects:read workspace:read offline_access",
         }),
       },
       authEnv,
@@ -234,7 +234,7 @@ describe("MCP token verification across auth boundary", () => {
       response_type: "code",
       client_id: client.client_id,
       redirect_uri: callback,
-      scope: "apps:read workspace:read offline_access",
+      scope: "projects:read workspace:read offline_access",
       state: crypto.randomUUID(),
       code_challenge: "plain-challenge",
       code_challenge_method: "plain",
@@ -259,7 +259,7 @@ describe("MCP token verification across auth boundary", () => {
       response_type: "code",
       client_id: client.client_id,
       redirect_uri: callback,
-      scope: "apps:read workspace:read offline_access",
+      scope: "projects:read workspace:read offline_access",
       state: crypto.randomUUID(),
       code_challenge: challenge,
       code_challenge_method: "S256",
@@ -334,7 +334,7 @@ describe("MCP token verification across auth boundary", () => {
         response_type: "code",
         client_id: client.client_id,
         redirect_uri: callback,
-        scope: "apps:read workspace:read offline_access",
+        scope: "projects:read workspace:read offline_access",
         state: crypto.randomUUID(),
         code_challenge: challenge,
         code_challenge_method: "S256",
@@ -487,7 +487,7 @@ describe("MCP token verification across auth boundary", () => {
     expect(claims.iss).toBe(`${authBase}/api/auth`);
     expect(claims.aud).toBe(resource);
     expect(claims.sub).toBeTruthy();
-    expect(claims.scope).toContain("apps:read");
+    expect(claims.scope).toContain("projects:read");
     expect(claims.scope).toContain("workspace:read");
 
     // 6. Test platform /mcp with this token across separate connections (stateless)
@@ -532,7 +532,7 @@ describe("MCP token verification across auth boundary", () => {
     // Call 1
     const list1 = await callMcp(1, "tools/list");
     expect(list1.status).toBe(200);
-    expect(await list1.text()).toContain("apps.list");
+    expect(await list1.text()).toContain("projects.list");
 
     // Call 2 (stateless check: no cookie or connection affinity needed)
     const list2 = await callMcp(2, "tools/list");
@@ -554,13 +554,13 @@ describe("MCP token verification across auth boundary", () => {
 
     try {
       const tool = await callMcp(3, "tools/call", {
-        name: "apps.list",
+        name: "projects.list",
         arguments: { workspace_id: `wsp_${encodeId(workspaceId)}` },
       });
       expect(tool.status).toBe(200);
 
       const insufficient = await callMcp(4, "tools/call", {
-        name: "apps.create",
+        name: "projects.create",
         arguments: {
           workspace_id: `wsp_${encodeId(workspaceId)}`,
           name: "Denied",
@@ -571,7 +571,7 @@ describe("MCP token verification across auth boundary", () => {
         result: {
           isError: true,
           content: [
-            { text: "access token is missing required scope: apps:write" },
+            { text: "access token is missing required scope: projects:write" },
           ],
         },
       });
@@ -587,7 +587,7 @@ describe("MCP token verification across auth boundary", () => {
     // 8a. Wrong issuer
     const wrongIssuer = await new SignJWT({
       sub: user?.id ?? "unknown",
-      scope: "apps:read",
+      scope: "projects:read",
     })
       .setProtectedHeader({ alg: "RS256", kid: "unknown" })
       .setIssuer("https://malicious.issuer.invalid/api/auth")
@@ -612,7 +612,7 @@ describe("MCP token verification across auth boundary", () => {
     // 8b. Wrong audience / resource
     const wrongAudience = await new SignJWT({
       sub: user?.id ?? "unknown",
-      scope: "apps:read",
+      scope: "projects:read",
     })
       .setProtectedHeader({ alg: "RS256", kid: "unknown" })
       .setIssuer(`${authBase}/api/auth`)
@@ -637,7 +637,7 @@ describe("MCP token verification across auth boundary", () => {
     // 8c. Expired token
     const expired = await new SignJWT({
       sub: user?.id ?? "unknown",
-      scope: "apps:read",
+      scope: "projects:read",
     })
       .setProtectedHeader({ alg: "RS256", kid: "unknown" })
       .setIssuer(`${authBase}/api/auth`)
@@ -662,7 +662,7 @@ describe("MCP token verification across auth boundary", () => {
     // 8d. Future nbf (not before)
     const futureNbf = await new SignJWT({
       sub: user?.id ?? "unknown",
-      scope: "apps:read",
+      scope: "projects:read",
     })
       .setProtectedHeader({ alg: "RS256", kid: "unknown" })
       .setIssuer(`${authBase}/api/auth`)
@@ -767,7 +767,7 @@ describe("MCP token verification across auth boundary", () => {
           grant_type: "refresh_token",
           client_id: client.client_id,
           refresh_token: refreshedData.refresh_token ?? refreshToken,
-          scope: "apps:read apps:write workspace:write",
+          scope: "projects:read projects:write workspace:write",
           resource,
         }),
       },

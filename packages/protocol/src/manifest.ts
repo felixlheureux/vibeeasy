@@ -32,10 +32,10 @@ export interface AgentToolManifestEntry {
 
 export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
-    name: "apps.list",
+    name: "projects.list",
     description:
       "List recent projects in the personal workspace ordered by activity.",
-    scope: "apps:read",
+    scope: "projects:read",
     consequence: "READ",
     retry: "safe",
     bounded: true,
@@ -46,13 +46,13 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       openWorldHint: false,
     },
     inputSchemaKeys: ["cursor", "limit"],
-    outputSchemaKeys: ["apps", "next_cursor", "has_more"],
+    outputSchemaKeys: ["projects", "next_cursor", "has_more"],
   },
   {
-    name: "apps.search",
+    name: "projects.search",
     description:
       "Search projects in the personal workspace by literal name or slug query.",
-    scope: "apps:read",
+    scope: "projects:read",
     consequence: "READ",
     retry: "safe",
     bounded: true,
@@ -63,12 +63,12 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       openWorldHint: false,
     },
     inputSchemaKeys: ["query", "cursor", "limit"],
-    outputSchemaKeys: ["apps", "next_cursor", "has_more"],
+    outputSchemaKeys: ["projects", "next_cursor", "has_more"],
   },
   {
-    name: "apps.inspect",
-    description: "Inspect an app the actor can access.",
-    scope: "apps:read",
+    name: "projects.inspect",
+    description: "Inspect a project the actor can access.",
+    scope: "projects:read",
     consequence: "READ",
     retry: "safe",
     bounded: false,
@@ -78,7 +78,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       idempotentHint: true,
       openWorldHint: false,
     },
-    inputSchemaKeys: ["app_id"],
+    inputSchemaKeys: ["project_id"],
     outputSchemaKeys: [
       "id",
       "object",
@@ -90,10 +90,10 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     ],
   },
   {
-    name: "apps.create",
+    name: "projects.create",
     description:
-      "Create an app and its managed source repository. Reuse the same idempotency_key when retrying the same create intent.",
-    scope: "apps:write",
+      "Create a project and its managed source repository. Reuse the same idempotency_key when retrying the same create intent.",
+    scope: "projects:write",
     consequence: "DURABLE_DEVELOPMENT_WRITE",
     retry: "durable_intent",
     bounded: false,
@@ -128,7 +128,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       idempotentHint: true,
       openWorldHint: false,
     },
-    inputSchemaKeys: ["app_id"],
+    inputSchemaKeys: ["project_id"],
     outputSchemaKeys: ["workspace"],
   },
   {
@@ -145,7 +145,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       idempotentHint: true,
       openWorldHint: true,
     },
-    inputSchemaKeys: ["app_id"],
+    inputSchemaKeys: ["project_id"],
     outputSchemaKeys: ["workspace", "preview_url"],
   },
   {
@@ -162,7 +162,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       idempotentHint: true,
       openWorldHint: false,
     },
-    inputSchemaKeys: ["app_id", "path", "start_line", "end_line", "limit"],
+    inputSchemaKeys: ["project_id", "path", "start_line", "end_line", "limit"],
     outputSchemaKeys: [
       "path",
       "start_line",
@@ -186,7 +186,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       idempotentHint: true,
       openWorldHint: false,
     },
-    inputSchemaKeys: ["app_id", "path", "content"],
+    inputSchemaKeys: ["project_id", "path", "content"],
     outputSchemaKeys: ["path", "written"],
   },
   {
@@ -203,7 +203,13 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       idempotentHint: false,
       openWorldHint: false,
     },
-    inputSchemaKeys: ["app_id", "path", "old_text", "new_text", "replace_all"],
+    inputSchemaKeys: [
+      "project_id",
+      "path",
+      "old_text",
+      "new_text",
+      "replace_all",
+    ],
     outputSchemaKeys: ["path", "replacements", "changed"],
   },
   {
@@ -220,7 +226,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       idempotentHint: true,
       openWorldHint: false,
     },
-    inputSchemaKeys: ["app_id", "path"],
+    inputSchemaKeys: ["project_id", "path"],
     outputSchemaKeys: ["files"],
   },
   {
@@ -237,7 +243,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       idempotentHint: false,
       openWorldHint: true,
     },
-    inputSchemaKeys: ["app_id", "argv"],
+    inputSchemaKeys: ["project_id", "argv"],
     outputSchemaKeys: [
       "exit_code",
       "stdout",
@@ -261,7 +267,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       idempotentHint: true,
       openWorldHint: false,
     },
-    inputSchemaKeys: ["app_id"],
+    inputSchemaKeys: ["project_id"],
     outputSchemaKeys: ["stdout", "stderr", "truncated", "status"],
   },
   {
@@ -278,7 +284,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       idempotentHint: true,
       openWorldHint: false,
     },
-    inputSchemaKeys: ["app_id"],
+    inputSchemaKeys: ["project_id"],
     outputSchemaKeys: ["processes"],
   },
   {
@@ -295,7 +301,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       idempotentHint: true,
       openWorldHint: true,
     },
-    inputSchemaKeys: ["app_id", "message"],
+    inputSchemaKeys: ["project_id", "message"],
     outputSchemaKeys: ["checkpointed"],
   },
 ] as const;

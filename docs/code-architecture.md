@@ -43,7 +43,7 @@ Keep the current high-level shape:
                   └───────┬─────────┘
                           ▼
                   application services
-             Apps / IDE / Deployment / ...
+             Projects / IDE / Deployment / ...
                           │
                    narrow domain ports
                           │
@@ -65,9 +65,9 @@ Bad:
 ```text
 database row
    ↓
-public AppResource containing workspace_id
+public ProjectResource containing workspace_id
    ↓
-IDE/deployment reuse public AppResource to recover internal ownership context
+IDE/deployment reuse public ProjectResource to recover internal ownership context
 ```
 
 Preferred:
@@ -75,8 +75,8 @@ Preferred:
 ```text
 database
    ↓
-internal authorized app context
-   ├── Apps domain
+internal authorized project context
+   ├── Projects domain
    ├── IDE
    └── Deployment
          │
@@ -84,13 +84,13 @@ internal authorized app context
      public mapper
          │
          ▼
-  canonical AppResource
+  canonical ProjectResource
 ```
 
 Internal authorized context may contain:
 
 ```text
-internal app UUID
+internal project UUID
 internal workspace UUID
 trusted repository identity
 provider resource identity
@@ -101,7 +101,7 @@ Public resources contain only the fields deliberately allowed by the public cont
 
 This separation is a **provider/internal-data leak firewall**.
 
-## 3. Authentication principal is cross-cutting platform context, not an Apps type
+## 3. Authentication principal is cross-cutting platform context, not a Projects type
 
 Authenticated actor/principal types belong in a neutral auth/platform boundary.
 
@@ -109,7 +109,7 @@ The authentication boundary is separated across two deployable Workers:
 - `apps/auth` (Auth Worker): acts as the OAuth authorization server and Better Auth instance, managing identities, sessions, and OAuth tokens. It owns `BETTER_AUTH_SECRET`.
 - `apps/platform` (Platform Worker): acts as an OAuth resource server. Its `/mcp` endpoint validates tokens locally using JWKS caching without database roundtrips. Authenticated REST routes (`/v1/*`) delegate session cookie verification to the Auth Worker via Service Binding or internal HTTP fetch.
 
-Do not make IDE, Deployment, Browser, Code Intelligence, or other domains import `Actor` from the Apps domain.
+Do not make IDE, Deployment, Browser, Code Intelligence, or other domains import `Actor` from the Projects domain.
 
 The principal should remain small. Conceptually:
 
@@ -196,10 +196,10 @@ public input
 High-value examples:
 
 ```text
-AppInternalId
+ProjectInternalId
 WorkspaceInternalId
 DeploymentInternalId
-AppId (public)
+ProjectId (public)
 DeploymentId (public)
 ```
 
@@ -214,7 +214,7 @@ When REST, MCP, the control panel, or tests share a semantic public concept, its
 Examples:
 
 ```text
-AppResource / AppSummary
+ProjectResource / ProjectSummary
 Workspace read slice
 Page<T> / cursor metadata
 DeploymentResource
@@ -395,8 +395,8 @@ edit.context_ambiguous
   path
   match_count
 
-app.slug_conflict
-  existing_app_id?
+project.slug_conflict
+  existing_project_id?
 
 quota.exceeded
   limit
@@ -587,8 +587,8 @@ When the lowest practical enforcement is cheap and clear, encode it in code/test
 
 VibeEasy enforces structural boundaries deterministically in CI via `scripts/check-architecture.mjs` (tested by `tests/architecture.test.ts` and run as part of `corepack pnpm check`):
 
-1. **Auth & Platform Separation**: Platform product domains (`apps`, `ide`, `deployments`) consume a neutral `Principal` (`apps/platform/src/principal.ts`) and must never import `apps/auth` or Better Auth server implementations.
-2. **Public vs Authorized Resource Separation**: Public DTOs (`AppResource`) are mapped from internal authorized state (`AuthorizedApp`), preventing internal provider/workspace IDs from leaking to callers.
+1. **Auth & Platform Separation**: Platform product domains (`projects`, `ide`, `deployments`) consume a neutral `Principal` (`apps/platform/src/principal.ts`) and must never import `apps/auth` or Better Auth server implementations.
+2. **Public vs Authorized Resource Separation**: Public DTOs (`ProjectResource`) are mapped from internal authorized state (`AuthorizedProject`), preventing internal provider/workspace IDs from leaking to callers.
 3. **Narrow Capability Injection**: Services receive narrow capabilities (e.g. `WorkspaceCoordinator`, `PreviewUrlIssuer`) rather than broad Worker `Env`.
 4. **Provider Isolation**: Only `apps/platform/src/sandbox/` may import `@cloudflare/sandbox`. IDE and deployment application services stay decoupled from concrete compute SDKs.
 5. **Domain Independence**: Deployments domain does not import IDE workspace state or services.

@@ -33,10 +33,10 @@ export function createPreviewApp() {
     const secret = c.env.SANDBOX_ACCESS_SECRET;
     if (!secret) throw new Error("SANDBOX_ACCESS_SECRET is not configured");
 
-    const appId = await verifyAndExtractWorkspaceId(token, secret);
-    if (!appId) return restError(new VibeEasyError("preview.not_found"));
+    const projectId = await verifyAndExtractWorkspaceId(token, secret);
+    if (!projectId) return restError(new VibeEasyError("preview.not_found"));
 
-    const sandbox = getSandboxInstance(c.env, appId);
+    const sandbox = getSandboxInstance(c.env, projectId);
     const state = await new WorkspaceManager().inspect(sandbox);
     const response = await proxy.handleProxyRequest(
       sandbox,

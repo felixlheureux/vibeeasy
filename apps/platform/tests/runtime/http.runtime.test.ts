@@ -40,7 +40,7 @@ describe("platform Worker HTTP boundary", () => {
   });
 
   it("rejects invalid API input with a safe error identifier", async () => {
-    const response = await fetchWorker("https://api.vibeeasy.dev/v1/apps", {
+    const response = await fetchWorker("https://api.vibeeasy.dev/v1/projects", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: "{}",
@@ -56,7 +56,7 @@ describe("platform Worker HTTP boundary", () => {
   });
 
   it("keeps platform and preview routes on their own origins", async () => {
-    const paths = ["/v1/apps", "/mcp", "/api/auth/session"];
+    const paths = ["/v1/projects", "/mcp", "/api/auth/session"];
     for (const path of paths) {
       expect(
         (await fetchWorker(`https://sandbox.vibeeasy.dev${path}`)).status,

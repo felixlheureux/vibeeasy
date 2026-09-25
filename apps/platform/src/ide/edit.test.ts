@@ -5,7 +5,7 @@ import { HeadlessIdeService } from "./service.js";
 
 describe("HeadlessIdeService editFile", () => {
   const actor = { userId: "usr_01933f7b687e7c59a29d54188078f111" };
-  const appId = "app_01m39z16jyecrtbqaa3803s7gj";
+  const projectId = "prj_01m39z16jyecrtbqaa3803s7gj";
 
   function createMockService(initialContent: string | Uint8Array) {
     let currentBytes =
@@ -13,17 +13,17 @@ describe("HeadlessIdeService editFile", () => {
         ? new TextEncoder().encode(initialContent)
         : initialContent;
 
-    const mockApps = {
-      getAuthorizedApp: vi.fn().mockResolvedValue({
+    const mockProjects = {
+      getAuthorizedProject: vi.fn().mockResolvedValue({
         id: "01933f7b-687e-7c59-a29d-54188078f111",
-        publicId: appId,
+        publicId: projectId,
         workspaceId: "01933f7b-687e-7c59-a29d-54188078f222",
         name: "Test",
         slug: "test",
       }),
       get: vi.fn().mockResolvedValue({
-        id: appId,
-        object: "app",
+        id: projectId,
+        object: "project",
         workspace_id: "wsp_01m39z16jyecrtbqaa3803s7gj",
         name: "Test",
         slug: "test",
@@ -52,7 +52,7 @@ describe("HeadlessIdeService editFile", () => {
       readFile: vi.fn().mockImplementation(async () => currentBytes),
       writeFile: vi
         .fn()
-        .mockImplementation(async (_appId, _source, path, bytes) => {
+        .mockImplementation(async (_projectId, _source, path, bytes) => {
           writtenFiles.push({ path, bytes });
           currentBytes = bytes;
         }),
@@ -67,11 +67,11 @@ describe("HeadlessIdeService editFile", () => {
 
     const leaseAcquisitions: string[] = [];
     const coordinator = {
-      withAppLease: vi
+      withProjectLease: vi
         .fn()
         .mockImplementation(
-          async (leaseAppId: string, action: () => Promise<unknown>) => {
-            leaseAcquisitions.push(leaseAppId);
+          async (leaseProjectId: string, action: () => Promise<unknown>) => {
+            leaseAcquisitions.push(leaseProjectId);
             return action();
           },
         ),
@@ -85,7 +85,7 @@ describe("HeadlessIdeService editFile", () => {
 
     const service = new HeadlessIdeService(
       mockDb as never,
-      mockApps as never,
+      mockProjects as never,
       mockRuntime as never,
       coordinator,
       previewIssuer,
@@ -113,7 +113,7 @@ describe("HeadlessIdeService editFile", () => {
       "const a = 1;\nconst b = 2;\n",
     );
 
-    const result = await service.editFile(actor, appId, {
+    const result = await service.editFile(actor, projectId, {
       path: "src/index.ts",
       old_text: "const a = 1;",
       new_text: "const a = 100;",
@@ -134,7 +134,7 @@ describe("HeadlessIdeService editFile", () => {
       "function test() {\n  const x = 1;\n  return x;\n}\n",
     );
 
-    const result = await service.editFile(actor, appId, {
+    const result = await service.editFile(actor, projectId, {
       path: "src/index.ts",
       old_text: "  const x = 1;\n  return x;",
       new_text: "  const x = 2;\n  const y = 3;\n  return x + y;",
@@ -156,7 +156,7 @@ describe("HeadlessIdeService editFile", () => {
       "line1\nREMOVE_ME\nline2\n",
     );
 
-    const result = await service.editFile(actor, appId, {
+    const result = await service.editFile(actor, projectId, {
       path: "src/index.ts",
       old_text: "REMOVE_ME\n",
       new_text: "",
@@ -176,7 +176,7 @@ describe("HeadlessIdeService editFile", () => {
       "foo and foo and foo",
     );
 
-    const result = await service.editFile(actor, appId, {
+    const result = await service.editFile(actor, projectId, {
       path: "src/index.ts",
       old_text: "foo",
       new_text: "bar",
@@ -196,7 +196,7 @@ describe("HeadlessIdeService editFile", () => {
     const { service, writtenFiles } = createMockService("const x = 1;\n");
 
     await expect(
-      service.editFile(actor, appId, {
+      service.editFile(actor, projectId, {
         path: "src/index.ts",
         old_text: "const missing = 2;",
         new_text: "const present = 2;",
@@ -216,7 +216,7 @@ describe("HeadlessIdeService editFile", () => {
     const { service, writtenFiles } = createMockService("item\nitem\nitem\n");
 
     await expect(
-      service.editFile(actor, appId, {
+      service.editFile(actor, projectId, {
         path: "src/index.ts",
         old_text: "item",
         new_text: "thing",
@@ -236,7 +236,7 @@ describe("HeadlessIdeService editFile", () => {
   it("returns replacements: 0, changed: false without writing file when old_text === new_text", async () => {
     const { service, writtenFiles } = createMockService("const a = 1;\n");
 
-    const result = await service.editFile(actor, appId, {
+    const result = await service.editFile(actor, projectId, {
       path: "src/index.ts",
       old_text: "const a = 1;",
       new_text: "const a = 1;",
@@ -251,7 +251,7 @@ describe("HeadlessIdeService editFile", () => {
 
     // But fails if context not found
     await expect(
-      service.editFile(actor, appId, {
+      service.editFile(actor, projectId, {
         path: "src/index.ts",
         old_text: "missing",
         new_text: "missing",
@@ -271,7 +271,7 @@ describe("HeadlessIdeService editFile", () => {
 
     // biome-ignore lint/suspicious/noTemplateCurlyInString: intentionally testing literal template placeholder in source
     const replacement = "`hello ${name}` and $& and $' and $` and \\n and \\\\";
-    const result = await service.editFile(actor, appId, {
+    const result = await service.editFile(actor, projectId, {
       path: "src/index.ts",
       old_text: "'PLACEHOLDER'",
       new_text: replacement,
@@ -292,7 +292,7 @@ describe("HeadlessIdeService editFile", () => {
 
     // Searching NFD in NFC content must NOT match (zero normalization)
     await expect(
-      service.editFile(actor, appId, {
+      service.editFile(actor, projectId, {
         path: "src/index.ts",
         old_text: nfdSearch,
         new_text: "cafe",
@@ -304,7 +304,7 @@ describe("HeadlessIdeService editFile", () => {
     );
 
     // Exact NFC search matches
-    const result = await service.editFile(actor, appId, {
+    const result = await service.editFile(actor, projectId, {
       path: "src/index.ts",
       old_text: "caf\u00e9",
       new_text: "coffee",
@@ -317,7 +317,7 @@ describe("HeadlessIdeService editFile", () => {
     const crlfContent = "line1\r\nline2\r\nline3\r\n";
     const { service, getWrittenText } = createMockService(crlfContent);
 
-    const result = await service.editFile(actor, appId, {
+    const result = await service.editFile(actor, projectId, {
       path: "src/index.ts",
       old_text: "line2",
       new_text: "line2_updated",
@@ -339,7 +339,7 @@ describe("HeadlessIdeService editFile", () => {
 
     const { service, getWrittenBytes } = createMockService(withBom);
 
-    const result = await service.editFile(actor, appId, {
+    const result = await service.editFile(actor, projectId, {
       path: "src/index.ts",
       old_text: "const a = 1;",
       new_text: "const a = 2;",
@@ -361,7 +361,7 @@ describe("HeadlessIdeService editFile", () => {
     const noNewline = "line1\nline2";
     const { service, getWrittenText } = createMockService(noNewline);
 
-    const result = await service.editFile(actor, appId, {
+    const result = await service.editFile(actor, projectId, {
       path: "src/index.ts",
       old_text: "line2",
       new_text: "line2_updated",
@@ -378,7 +378,7 @@ describe("HeadlessIdeService editFile", () => {
 
     const hugeText = "a".repeat(MAX_FILE_BYTES + 10);
     await expect(
-      service.editFile(actor, appId, {
+      service.editFile(actor, projectId, {
         path: "src/index.ts",
         old_text: "REPLACE_ME",
         new_text: hugeText,
@@ -398,7 +398,7 @@ describe("HeadlessIdeService editFile", () => {
     const { service } = createMockService(invalidUtf8);
 
     await expect(
-      service.editFile(actor, appId, {
+      service.editFile(actor, projectId, {
         path: "src/index.ts",
         old_text: "a",
         new_text: "b",
@@ -418,7 +418,7 @@ describe("HeadlessIdeService editFile", () => {
     );
 
     await expect(
-      service.editFile(actor, appId, {
+      service.editFile(actor, projectId, {
         path: "../secret",
         old_text: "test",
         new_text: "test2",
@@ -447,7 +447,7 @@ describe("HeadlessIdeService editFile", () => {
       leaseActiveDuringWrite = leaseAcquisitions.length === 1;
     });
 
-    await service.editFile(actor, appId, {
+    await service.editFile(actor, projectId, {
       path: "src/index.ts",
       old_text: "const a = 1;",
       new_text: "const a = 2;",
@@ -464,7 +464,7 @@ describe("HeadlessIdeService editFile", () => {
     const loneSurrogate = "\uD800";
 
     await expect(
-      service.editFile(actor, appId, {
+      service.editFile(actor, projectId, {
         path: "src/index.ts",
         old_text: loneSurrogate,
         new_text: "valid",
@@ -477,7 +477,7 @@ describe("HeadlessIdeService editFile", () => {
     );
 
     await expect(
-      service.editFile(actor, appId, {
+      service.editFile(actor, projectId, {
         path: "src/index.ts",
         old_text: "valid",
         new_text: loneSurrogate,

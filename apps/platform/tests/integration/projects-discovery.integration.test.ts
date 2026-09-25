@@ -1,8 +1,12 @@
 import { createDb, schema } from "@vibeeasy/db";
-import { encodeAppsCursor, formatAppId, newUuidV7 } from "@vibeeasy/protocol";
+import {
+  encodeProjectsCursor,
+  formatProjectId,
+  newUuidV7,
+} from "@vibeeasy/protocol";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
-import { AppsService } from "../../src/apps/service.js";
+import { ProjectsService } from "../../src/projects/service.js";
 
 vi.mock("@cloudflare/sandbox", () => ({
   Sandbox: class {},
@@ -21,15 +25,15 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
   const workspace2Id = newUuidV7();
 
   const github = {
-    ensureRepository: vi.fn(async (appId: string, _name: string) => ({
+    ensureRepository: vi.fn(async (projectId: string, _name: string) => ({
       id: 12345,
-      fullName: `vibeeasy/app-${appId}`,
+      fullName: `vibeeasy/project-${projectId}`,
       mainSha: "a".repeat(40),
       developmentSha: "a".repeat(40),
     })),
   };
 
-  const service = new AppsService(db, github);
+  const service = new ProjectsService(db, github);
 
   beforeAll(async () => {
     // Seed User 1 & Personal Workspace 1
@@ -80,46 +84,48 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
   });
 
   it("resolves personal workspace server-side without workspace input and isolates users", async () => {
-    // Create apps in workspace 1
-    const app1Id = newUuidV7();
-    const app2Id = newUuidV7();
-    await db.insert(schema.apps).values([
+    // Create projects in workspace 1
+    const project1Id = newUuidV7();
+    const project2Id = newUuidV7();
+    await db.insert(schema.projects).values([
       {
-        id: app1Id,
+        id: project1Id,
         workspaceId: workspace1Id,
-        name: "User 1 App A",
-        slug: "user-1-app-a",
+        name: "User 1 Project A",
+        slug: "user-1-project-a",
         lastActivityAt: new Date(Date.now() - 2000),
       },
       {
-        id: app2Id,
+        id: project2Id,
         workspaceId: workspace1Id,
-        name: "User 1 App B",
-        slug: "user-1-app-b",
+        name: "User 1 Project B",
+        slug: "user-1-project-b",
         lastActivityAt: new Date(Date.now() - 1000),
       },
     ]);
 
-    // Create app in workspace 2
-    const app3Id = newUuidV7();
-    await db.insert(schema.apps).values({
-      id: app3Id,
+    // Create project in workspace 2
+    const project3Id = newUuidV7();
+    await db.insert(schema.projects).values({
+      id: project3Id,
       workspaceId: workspace2Id,
-      name: "User 2 App",
-      slug: "user-2-app",
+      name: "User 2 Project",
+      slug: "user-2-project",
       lastActivityAt: new Date(),
     });
 
     // User 1 lists without workspace input
     const user1List = await service.list({ userId: user1.id });
-    expect(user1List.apps.map((a) => a.id)).toEqual([
-      formatAppId(app2Id),
-      formatAppId(app1Id),
+    expect(user1List.projects.map((p) => p.id)).toEqual([
+      formatProjectId(project2Id),
+      formatProjectId(project1Id),
     ]);
 
     // User 2 lists without workspace input
     const user2List = await service.list({ userId: user2.id });
-    expect(user2List.apps.map((a) => a.id)).toEqual([formatAppId(app3Id)]);
+    expect(user2List.projects.map((p) => p.id)).toEqual([
+      formatProjectId(project3Id),
+    ]);
 
     // Unknown user throws workspace.not_found
     await expect(
@@ -131,31 +137,31 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
 
   it("public summaries omit workspace, provider, and internal identities", async () => {
     const list = await service.list({ userId: user1.id });
-    expect(list.apps.length).toBeGreaterThan(0);
+    expect(list.projects.length).toBeGreaterThan(0);
 
-    for (const app of list.apps) {
-      expect(app.id).toMatch(/^app_[0-9a-z]{26}$/);
-      expect(app.object).toBe("app");
-      expect(typeof app.name).toBe("string");
-      expect(typeof app.slug).toBe("string");
-      expect(typeof app.created_at).toBe("string");
-      expect(typeof app.updated_at).toBe("string");
-      expect(typeof app.last_activity_at).toBe("string");
+    for (const project of list.projects) {
+      expect(project.id).toMatch(/^prj_[0-9a-z]{26}$/);
+      expect(project.object).toBe("project");
+      expect(typeof project.name).toBe("string");
+      expect(typeof project.slug).toBe("string");
+      expect(typeof project.created_at).toBe("string");
+      expect(typeof project.updated_at).toBe("string");
+      expect(typeof project.last_activity_at).toBe("string");
 
       // Verify no leaked internal or provider properties
-      expect((app as Record<string, unknown>).workspace_id).toBeUndefined();
-      expect((app as Record<string, unknown>).workspaceId).toBeUndefined();
+      expect((project as Record<string, unknown>).workspace_id).toBeUndefined();
+      expect((project as Record<string, unknown>).workspaceId).toBeUndefined();
       expect(
-        (app as Record<string, unknown>).providerRepositoryNumber,
+        (project as Record<string, unknown>).providerRepositoryNumber,
       ).toBeUndefined();
-      expect((app as Record<string, unknown>).fullName).toBeUndefined();
+      expect((project as Record<string, unknown>).fullName).toBeUndefined();
     }
   });
 
   it("performs deterministic equal-timestamp keyset pagination with unique tie-breaking", async () => {
-    // Insert 5 apps with identical lastActivityAt
+    // Insert 5 projects with identical lastActivityAt
     const fixedTime = new Date("2026-05-01T12:00:00.000Z");
-    const testAppIds = [
+    const testProjectIds = [
       newUuidV7(),
       newUuidV7(),
       newUuidV7(),
@@ -163,18 +169,18 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
       newUuidV7(),
     ].sort(); // sorted ascending
 
-    for (let i = 0; i < testAppIds.length; i++) {
-      await db.insert(schema.apps).values({
-        id: testAppIds[i],
+    for (let i = 0; i < testProjectIds.length; i++) {
+      await db.insert(schema.projects).values({
+        id: testProjectIds[i],
         workspaceId: workspace1Id,
-        name: `Equal Timestamp App ${i}`,
-        slug: `equal-timestamp-app-${i}`,
+        name: `Equal Timestamp Project ${i}`,
+        slug: `equal-timestamp-project-${i}`,
         lastActivityAt: fixedTime,
       });
     }
 
-    // Expected order: (last_activity_at DESC, id DESC) -> testAppIds in reverse
-    const expectedIds = [...testAppIds].reverse().map(formatAppId);
+    // Expected order: (last_activity_at DESC, id DESC) -> testProjectIds in reverse
+    const expectedIds = [...testProjectIds].reverse().map(formatProjectId);
 
     // Page 1: limit 2
     const page1 = await service.search(
@@ -184,10 +190,10 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
         limit: 2,
       },
     );
-    expect(page1.apps.length).toBe(2);
+    expect(page1.projects.length).toBe(2);
     expect(page1.has_more).toBe(true);
     expect(page1.next_cursor).not.toBeNull();
-    expect(page1.apps.map((a) => a.id)).toEqual(expectedIds.slice(0, 2));
+    expect(page1.projects.map((p) => p.id)).toEqual(expectedIds.slice(0, 2));
 
     expect(page1.next_cursor).toBeDefined();
     const cursor1 = page1.next_cursor ?? "";
@@ -201,10 +207,10 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
         limit: 2,
       },
     );
-    expect(page2.apps.length).toBe(2);
+    expect(page2.projects.length).toBe(2);
     expect(page2.has_more).toBe(true);
     expect(page2.next_cursor).not.toBeNull();
-    expect(page2.apps.map((a) => a.id)).toEqual(expectedIds.slice(2, 4));
+    expect(page2.projects.map((p) => p.id)).toEqual(expectedIds.slice(2, 4));
 
     expect(page2.next_cursor).toBeDefined();
     const cursor2 = page2.next_cursor ?? "";
@@ -218,16 +224,16 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
         limit: 2,
       },
     );
-    expect(page3.apps.length).toBe(1);
+    expect(page3.projects.length).toBe(1);
     expect(page3.has_more).toBe(false);
     expect(page3.next_cursor).toBeNull();
-    expect(page3.apps.map((a) => a.id)).toEqual(expectedIds.slice(4, 5));
+    expect(page3.projects.map((p) => p.id)).toEqual(expectedIds.slice(4, 5));
 
     // Combined items: all 5 returned in exact order without duplicates or skips
     const allFetched = [
-      ...page1.apps.map((a) => a.id),
-      ...page2.apps.map((a) => a.id),
-      ...page3.apps.map((a) => a.id),
+      ...page1.projects.map((p) => p.id),
+      ...page2.projects.map((p) => p.id),
+      ...page3.projects.map((p) => p.id),
     ];
     expect(allFetched).toEqual(expectedIds);
   });
@@ -268,7 +274,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
     });
 
     // 3. Cursor for workspace 2 used by user 1
-    const foreignCursor = encodeAppsCursor({
+    const foreignCursor = encodeProjectsCursor({
       v: 1,
       w: workspace2Id,
       t: Date.now(),
@@ -281,7 +287,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
     });
 
     // 4. Cursor for search query "alpha" used for search query "beta"
-    const queryCursor = encodeAppsCursor({
+    const queryCursor = encodeProjectsCursor({
       v: 1,
       w: workspace1Id,
       t: Date.now(),
@@ -306,19 +312,19 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
   });
 
   it("executes literal case-insensitive lexical search including %, _, and backslash edge cases", async () => {
-    const specialApps = [
+    const specialProjects = [
       {
         id: newUuidV7(),
         workspaceId: workspace1Id,
-        name: "100% Guaranteed App",
+        name: "100% Guaranteed Project",
         slug: "100-percent-guaranteed",
         lastActivityAt: new Date(Date.now() - 5000),
       },
       {
         id: newUuidV7(),
         workspaceId: workspace1Id,
-        name: "1000 Reasons App",
-        slug: "1000-reasons-app",
+        name: "1000 Reasons Project",
+        slug: "1000-reasons-project",
         lastActivityAt: new Date(Date.now() - 4000),
       },
       {
@@ -338,33 +344,33 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
       {
         id: newUuidV7(),
         workspaceId: workspace1Id,
-        name: "path\\to\\app",
-        slug: "path-to-app",
+        name: "path\\to\\project",
+        slug: "path-to-project",
         lastActivityAt: new Date(Date.now() - 1000),
       },
     ];
 
-    await db.insert(schema.apps).values(specialApps);
+    await db.insert(schema.projects).values(specialProjects);
 
-    // Literal "%": must match "100% Guaranteed App", must NOT match "1000 Reasons App"
+    // Literal "%": must match "100% Guaranteed Project", must NOT match "1000 Reasons Project"
     const percentSearch = await service.search(
       { userId: user1.id },
       { query: "%" },
     );
-    expect(percentSearch.apps.map((a) => a.name)).toContain(
-      "100% Guaranteed App",
+    expect(percentSearch.projects.map((p) => p.name)).toContain(
+      "100% Guaranteed Project",
     );
-    expect(percentSearch.apps.map((a) => a.name)).not.toContain(
-      "1000 Reasons App",
+    expect(percentSearch.projects.map((p) => p.name)).not.toContain(
+      "1000 Reasons Project",
     );
 
-    // Literal "100%": must match "100% Guaranteed App", must NOT match "1000 Reasons App"
+    // Literal "100%": must match "100% Guaranteed Project", must NOT match "1000 Reasons Project"
     const hundredPercent = await service.search(
       { userId: user1.id },
       { query: "100%" },
     );
-    expect(hundredPercent.apps.map((a) => a.name)).toEqual([
-      "100% Guaranteed App",
+    expect(hundredPercent.projects.map((p) => p.name)).toEqual([
+      "100% Guaranteed Project",
     ]);
 
     // Literal "_": must match "under_score project", must NOT match "under-score project 2"
@@ -372,23 +378,27 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
       { userId: user1.id },
       { query: "under_score" },
     );
-    expect(underscoreSearch.apps.map((a) => a.name)).toEqual([
+    expect(underscoreSearch.projects.map((p) => p.name)).toEqual([
       "under_score project",
     ]);
 
-    // Literal "\": must match "path\to\app"
+    // Literal "\": must match "path\to\project"
     const slashSearch = await service.search(
       { userId: user1.id },
       { query: "path\\to" },
     );
-    expect(slashSearch.apps.map((a) => a.name)).toEqual(["path\\to\\app"]);
+    expect(slashSearch.projects.map((p) => p.name)).toEqual([
+      "path\\to\\project",
+    ]);
 
-    // Case-insensitivity: "gUaRaNtEeD" matches "100% Guaranteed App"
+    // Case-insensitivity: "gUaRaNtEeD" matches "100% Guaranteed Project"
     const caseSearch = await service.search(
       { userId: user1.id },
       { query: "gUaRaNtEeD" },
     );
-    expect(caseSearch.apps.map((a) => a.name)).toEqual(["100% Guaranteed App"]);
+    expect(caseSearch.projects.map((p) => p.name)).toEqual([
+      "100% Guaranteed Project",
+    ]);
 
     // Reject empty/whitespace query
     await expect(
@@ -399,9 +409,9 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
   });
 
   it("excludes archived projects by default and includes them when requested", async () => {
-    const archivedAppId = newUuidV7();
-    await db.insert(schema.apps).values({
-      id: archivedAppId,
+    const archivedProjectId = newUuidV7();
+    await db.insert(schema.projects).values({
+      id: archivedProjectId,
       workspaceId: workspace1Id,
       name: "Archived Secret Project",
       slug: "archived-secret-project",
@@ -412,7 +422,9 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
     // Default list: excluded
     const defaultList = await service.list({ userId: user1.id });
     expect(
-      defaultList.apps.some((a) => a.id === formatAppId(archivedAppId)),
+      defaultList.projects.some(
+        (p) => p.id === formatProjectId(archivedProjectId),
+      ),
     ).toBe(false);
 
     // Default search: excluded
@@ -420,7 +432,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
       { userId: user1.id },
       { query: "Archived Secret" },
     );
-    expect(defaultSearch.apps).toHaveLength(0);
+    expect(defaultSearch.projects).toHaveLength(0);
 
     // Explicit includeArchived: true in list: included
     const withArchivedList = await service.list(
@@ -428,7 +440,9 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
       { includeArchived: true },
     );
     expect(
-      withArchivedList.apps.some((a) => a.id === formatAppId(archivedAppId)),
+      withArchivedList.projects.some(
+        (p) => p.id === formatProjectId(archivedProjectId),
+      ),
     ).toBe(true);
 
     // Explicit includeArchived: true in search: included
@@ -436,18 +450,20 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
       { userId: user1.id },
       { query: "Archived Secret", includeArchived: true },
     );
-    expect(withArchivedSearch.apps).toHaveLength(1);
-    expect(withArchivedSearch.apps[0].id).toBe(formatAppId(archivedAppId));
+    expect(withArchivedSearch.projects).toHaveLength(1);
+    expect(withArchivedSearch.projects[0].id).toBe(
+      formatProjectId(archivedProjectId),
+    );
   });
 
   it("passive list, search, and inspect leave last_activity_at unchanged", async () => {
     const targetId = newUuidV7();
     const fixedActivity = new Date("2026-06-15T10:00:00.000Z");
-    await db.insert(schema.apps).values({
+    await db.insert(schema.projects).values({
       id: targetId,
       workspaceId: workspace1Id,
-      name: "Passive Target App",
-      slug: "passive-target-app",
+      name: "Passive Target Project",
+      slug: "passive-target-project",
       lastActivityAt: fixedActivity,
     });
 
@@ -458,13 +474,13 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
     await service.search({ userId: user1.id }, { query: "Passive Target" });
 
     // Passive get
-    await service.get({ userId: user1.id }, formatAppId(targetId));
+    await service.get({ userId: user1.id }, formatProjectId(targetId));
 
     // Verify row in DB is completely untouched
     const [row] = await db
-      .select({ lastActivityAt: schema.apps.lastActivityAt })
-      .from(schema.apps)
-      .where(eq(schema.apps.id, targetId));
+      .select({ lastActivityAt: schema.projects.lastActivityAt })
+      .from(schema.projects)
+      .where(eq(schema.projects.id, targetId));
 
     expect(row?.lastActivityAt.getTime()).toBe(fixedActivity.getTime());
   });

@@ -174,7 +174,7 @@ Cover only durable cross-tool rules such as:
 
 ```text
 - discover/search existing projects before creating when user intent is ambiguous;
-- once selected, pass explicit app_id rather than relying on hidden current-project state;
+- once selected, pass explicit project_id rather than relying on hidden current-project state;
 - use workspace.read/edit/write/exec/checkpoint according to their actual contracts;
 - use workspace.edit for focused exact edits and re-read on inspect-first conflicts;
 - use the shell for general coding mechanics rather than requesting VibeEasy-specific wrappers;

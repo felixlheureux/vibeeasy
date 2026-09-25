@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { getDiagnosticContext } from "../errors.js";
 import { GitHubClient, type GitHubConfig } from "./client.js";
 
-const appId = "01995b6f-9999-7999-8999-999999999999";
+const projectId = "01995b6f-9999-7999-8999-999999999999";
 const mainSha = "a".repeat(40);
 const devSha = "b".repeat(40);
-const name = `app-${appId}`;
+const name = `project-${projectId}`;
 const fullName = `vibeeasy/${name}`;
 const config: GitHubConfig = {
   GITHUB_APP_ID: "123",
@@ -88,7 +88,7 @@ describe("managed GitHub repository", () => {
     );
     const { client } = clientWith(request);
 
-    expect(await client.ensureRepository(appId, "Test app")).toEqual({
+    expect(await client.ensureRepository(projectId, "Test app")).toEqual({
       id: 99,
       fullName,
       mainSha,
@@ -119,7 +119,7 @@ describe("managed GitHub repository", () => {
     const { client } = clientWith(request);
 
     expect(
-      (await client.ensureRepository(appId, "Test app")).developmentSha,
+      (await client.ensureRepository(projectId, "Test app")).developmentSha,
     ).toBe(devSha);
     expect(request.mock.calls.some(([route]) => route.startsWith("POST"))).toBe(
       false,
@@ -149,7 +149,7 @@ describe("managed GitHub repository", () => {
     const { client } = clientWith(request);
 
     expect(
-      (await client.ensureRepository(appId, "Test app")).developmentSha,
+      (await client.ensureRepository(projectId, "Test app")).developmentSha,
     ).toBe(mainSha);
     expect(
       request.mock.calls.filter(([route]) => route.startsWith("POST")),
@@ -193,7 +193,7 @@ describe("managed GitHub repository", () => {
     const { client } = clientWith(request);
     let caught: unknown;
     try {
-      await client.ensureRepository(appId, "Test app");
+      await client.ensureRepository(projectId, "Test app");
     } catch (err) {
       caught = err;
     }
@@ -203,7 +203,7 @@ describe("managed GitHub repository", () => {
       provider: "github",
       provider_operation: "github.ensure_repository",
       phase: "repository_provisioning",
-      app_id: appId,
+      project_id: projectId,
     });
   });
 
@@ -250,7 +250,7 @@ describe("managed GitHub repository", () => {
     );
     const { client } = clientWith(request);
 
-    const result = await client.ensureRepository(appId, "Test app");
+    const result = await client.ensureRepository(projectId, "Test app");
     expect(result).toEqual({
       id: 99,
       fullName,
@@ -291,9 +291,9 @@ describe("managed GitHub repository", () => {
     );
     const { client } = clientWith(request);
 
-    await expect(client.ensureRepository(appId, "Test app")).rejects.toThrow(
-      "Validation failed or spam limit exceeded",
-    );
+    await expect(
+      client.ensureRepository(projectId, "Test app"),
+    ).rejects.toThrow("Validation failed or spam limit exceeded");
   });
 
   it("reconciles concurrent ref creation when POST /git/refs throws 409 or 422", async () => {
@@ -321,7 +321,7 @@ describe("managed GitHub repository", () => {
     );
     const { client } = clientWith(request);
 
-    const result = await client.ensureRepository(appId, "Test app");
+    const result = await client.ensureRepository(projectId, "Test app");
     expect(result.developmentSha).toBe(devSha);
   });
 });

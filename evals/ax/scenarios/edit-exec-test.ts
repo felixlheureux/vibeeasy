@@ -7,12 +7,12 @@ export const editExecTestScenario: AxScenario = {
     "Modify source code with workspace.edit and verify tests pass with workspace.exec",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
-    const { agent, appId, metrics, runtime } = harness;
+    const { agent, projectId, metrics, runtime } = harness;
 
     try {
       // 1. Read target file
       const readResult = await agent.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/math.ts",
         start_line: 1,
         limit: 15,
@@ -26,7 +26,7 @@ export const editExecTestScenario: AxScenario = {
 
       // 2. Apply focused edit
       const editResult = await agent.callTool("workspace.edit", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/math.ts",
         old_text:
           "export function multiply(a: number, b: number): number {\n  return a * b;\n}",
@@ -42,7 +42,7 @@ export const editExecTestScenario: AxScenario = {
 
       // 3. Execute tests via workspace.exec
       const execResult = await agent.callTool("workspace.exec", {
-        app_id: appId,
+        project_id: projectId,
         argv: ["npm", "test"],
       });
 

@@ -57,7 +57,7 @@ Do not create a generic frontend SDK package.
 ```text
 - platform REST/Application services own project authorization/business semantics;
 - ordinary UI list/search/create inputs contain no workspace_id/user_id/repository/provider identity;
-- public app_id is the only stable route selector after project selection;
+- public project_id is the only stable route selector after project selection;
 - list/search remain bounded/keyset-paginated according to Task 61;
 - no hidden "current project" session state;
 - create sends natural name intent only and relies on Task-62 convergence;
@@ -173,7 +173,7 @@ Network-failure/lost-response fixture proves UI does not invent a duplicate proj
 
 ### Deliverable
 
-Clicking/opening a project navigates to a route keyed only by public `app_id`; browser reload/deep-link preserves selection without hidden session state.
+Clicking/opening a project navigates to a route keyed only by public `project_id`; browser reload/deep-link preserves selection without hidden session state.
 
 ### Validate before continuing
 
@@ -222,7 +222,7 @@ No durable architecture change expected unless a new public REST route is requir
 - [ ] recent list/search is bounded, cursor-driven, and race-safe;
 - [ ] create uses natural name intent and Task-62 server-owned convergence;
 - [ ] unknown create outcome cannot create an optimistic duplicate;
-- [ ] open route uses stable public app_id only;
+- [ ] open route uses stable public project_id only;
 - [ ] network responses/errors follow canonical typed runtime contracts;
 - [ ] auth/user cache isolation is correct;
 - [ ] no business/provider/internal logic is duplicated into UI;

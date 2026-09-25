@@ -7,12 +7,12 @@ export const invalidArgRecoveryScenario: AxScenario = {
     "Attempt a tool call with missing required arguments, receive validation error, repair arguments, and succeed",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
-    const { agent, appId, metrics } = harness;
+    const { agent, projectId, metrics } = harness;
 
     try {
       // 1. Call workspace.read with missing required 'path'
       const invalidCall = await agent.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         // Missing 'path'
         start_line: 1,
       });
@@ -26,7 +26,7 @@ export const invalidArgRecoveryScenario: AxScenario = {
 
       // 2. Repair arguments and retry with valid payload
       const validCall = await agent.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/index.ts",
         start_line: 1,
         limit: 10,

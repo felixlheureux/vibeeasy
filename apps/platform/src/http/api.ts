@@ -6,7 +6,6 @@ import {
 } from "@vibeeasy/protocol";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { createAppsHttp } from "../apps/http.js";
 import { normalizeError, restError, VibeEasyError } from "../errors.js";
 import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
 import { createIdeHttp } from "../ide/http.js";
@@ -14,6 +13,7 @@ import { createPreviewUrlIssuer } from "../ide/preview-token.js";
 import { HeadlessIdeService } from "../ide/service.js";
 import { handleMcp } from "../mcp/server.js";
 import { requestTelemetry } from "../observability.js";
+import { createProjectsHttp } from "../projects/http.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 import { type AppBindings, withActor } from "./context.js";
 import { createSessionFacade } from "./session-facade.js";
@@ -115,17 +115,17 @@ export function createApiApp() {
   });
 
   api.route("/session", createSessionFacade());
-  api.route("/v1/apps", createAppsHttp());
+  api.route("/v1/projects", createProjectsHttp());
   api.route(
-    "/v1/apps",
+    "/v1/projects",
     createIdeHttp((c, action) =>
-      withActor(c, (db, apps, actor) =>
+      withActor(c, (db, projects, actor) =>
         action(
           new HeadlessIdeService(
             db,
-            apps,
+            projects,
             new CloudflareWorkspaceRuntime(c.env),
-            createWorkspaceCoordinator(c.env.APP_COORDINATOR),
+            createWorkspaceCoordinator(c.env.PROJECT_COORDINATOR),
             createPreviewUrlIssuer({
               sandboxAccessSecret: c.env.SANDBOX_ACCESS_SECRET ?? "",
               sandboxHostname: c.env.SANDBOX_HOSTNAME ?? "",

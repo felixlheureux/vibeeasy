@@ -1,16 +1,16 @@
 import { type Database, resolveUserWorkspace, schema } from "@vibeeasy/db";
 import {
-  type AppId,
-  type AppInternalId,
-  type AppResource,
-  type AppsCursorPayload,
-  type AppsListResult,
-  decodeAppsCursor,
-  encodeAppsCursor,
+  decodeProjectsCursor,
+  encodeProjectsCursor,
   escapeLikePattern,
-  formatAppId,
+  formatProjectId,
   newUuidV7,
-  parseAppId as protocolParseAppId,
+  type ProjectId,
+  type ProjectInternalId,
+  type ProjectResource,
+  type ProjectsCursorPayload,
+  type ProjectsListResult,
+  parseProjectId as protocolParseProjectId,
   parseWorkspaceId as protocolParseWorkspaceId,
   type WorkspaceInternalId,
 } from "@vibeeasy/protocol";
@@ -22,37 +22,39 @@ import type { Principal } from "../principal.js";
 export type Actor = Principal;
 
 export interface RepositoryProvisioner {
-  ensureRepository(appId: string, name: string): Promise<ManagedRepository>;
+  ensureRepository(projectId: string, name: string): Promise<ManagedRepository>;
 }
 
-/** Authoritative internal authorized app context; never exposed directly as a public wire DTO. */
-export interface AuthorizedApp {
-  readonly id: AppInternalId;
-  readonly publicId: AppId;
+/** Authoritative internal authorized project context; never exposed directly as a public wire DTO. */
+export interface AuthorizedProject {
+  readonly id: ProjectInternalId;
+  readonly publicId: ProjectId;
   readonly workspaceId: WorkspaceInternalId;
   readonly name: string;
   readonly slug: string;
 }
 
-export type { AppResource };
+export type { ProjectResource };
 
-export interface ListAppsOptions {
+export interface ListProjectsOptions {
   cursor?: string;
   limit?: number;
   includeArchived?: boolean;
 }
 
-export interface SearchAppsOptions {
+export interface SearchProjectsOptions {
   query: string;
   cursor?: string;
   limit?: number;
   includeArchived?: boolean;
 }
 
-function publicApp(row: typeof schema.apps.$inferSelect): AppResource {
+function publicProject(
+  row: typeof schema.projects.$inferSelect,
+): ProjectResource {
   return {
-    id: formatAppId(row.id),
-    object: "app",
+    id: formatProjectId(row.id),
+    object: "project",
     name: row.name,
     slug: row.slug,
     created_at: (row.createdAt ?? new Date()).toISOString(),
@@ -75,9 +77,9 @@ function parseWorkspaceId(value: string): WorkspaceInternalId {
   }
 }
 
-function parseAppId(value: string): AppInternalId {
+function parseProjectId(value: string): ProjectInternalId {
   try {
-    return protocolParseAppId(value);
+    return protocolParseProjectId(value);
   } catch {
     throw new VibeEasyError("request.invalid_id");
   }
@@ -104,18 +106,18 @@ async function fingerprint(value: unknown): Promise<string> {
   ).join("");
 }
 
-function pendingAppId(value: unknown): string {
+function pendingProjectId(value: unknown): string {
   if (
     typeof value !== "object" ||
     value === null ||
-    !("appId" in value) ||
-    typeof value.appId !== "string"
+    !("projectId" in value) ||
+    typeof value.projectId !== "string"
   )
-    throw new Error("Idempotency record has no app ID");
-  return value.appId;
+    throw new Error("Idempotency record has no project ID");
+  return value.projectId;
 }
 
-export class AppsService {
+export class ProjectsService {
   constructor(
     private readonly db: Database,
     private readonly github: RepositoryProvisioner,
@@ -141,7 +143,7 @@ export class AppsService {
   async create(
     actor: Actor,
     input: { name: string; workspace_id?: string; idempotency_key?: string },
-  ): Promise<AppResource> {
+  ): Promise<ProjectResource> {
     const { name, slug } = normalizeName(input.name);
 
     let workspaceId: string;
@@ -164,14 +166,14 @@ export class AppsService {
       ? and(
           eq(schema.idempotencyKeys.workspaceId, workspaceId),
           eq(schema.idempotencyKeys.actorId, actor.userId),
-          eq(schema.idempotencyKeys.operation, "apps.create"),
+          eq(schema.idempotencyKeys.operation, "projects.create"),
           eq(schema.idempotencyKeys.key, key),
         )
       : undefined;
 
-    let appId: string;
+    let projectId: string;
     try {
-      appId = await this.db.transaction(async (tx) => {
+      projectId = await this.db.transaction(async (tx) => {
         if (key && scope) {
           const [prior] = await tx
             .select()
@@ -189,43 +191,43 @@ export class AppsService {
               if (prior.requestHash !== requestHash) {
                 throw new VibeEasyError("request.idempotency_conflict");
               }
-              return pendingAppId(prior.responseJson);
+              return pendingProjectId(prior.responseJson);
             }
           }
         }
 
-        // Atomically claim or recover the app row using unique(workspace_id, slug)
+        // Atomically claim or recover the project row using unique(workspace_id, slug)
         const proposedId = newUuidV7();
         const [inserted] = await tx
-          .insert(schema.apps)
+          .insert(schema.projects)
           .values({ id: proposedId, workspaceId, name, slug })
           .onConflictDoNothing({
-            target: [schema.apps.workspaceId, schema.apps.slug],
+            target: [schema.projects.workspaceId, schema.projects.slug],
           })
-          .returning({ id: schema.apps.id });
+          .returning({ id: schema.projects.id });
 
-        let resolvedAppId: string;
+        let resolvedProjectId: string;
         if (inserted) {
-          resolvedAppId = inserted.id;
+          resolvedProjectId = inserted.id;
         } else {
           const [existing] = await tx
             .select()
-            .from(schema.apps)
+            .from(schema.projects)
             .where(
               and(
-                eq(schema.apps.workspaceId, workspaceId),
-                eq(schema.apps.slug, slug),
+                eq(schema.projects.workspaceId, workspaceId),
+                eq(schema.projects.slug, slug),
               ),
             )
             .limit(1);
 
           if (!existing) {
-            throw new Error("App conflict resolution failed");
+            throw new Error("Project conflict resolution failed");
           }
           if (existing.archivedAt !== null) {
-            throw new VibeEasyError("app.slug_conflict");
+            throw new VibeEasyError("project.slug_conflict");
           }
-          resolvedAppId = existing.id;
+          resolvedProjectId = existing.id;
         }
 
         if (key && scope) {
@@ -235,16 +237,16 @@ export class AppsService {
               id: newUuidV7(),
               workspaceId,
               actorId: actor.userId,
-              operation: "apps.create",
+              operation: "projects.create",
               key,
               requestHash,
-              responseJson: { appId: resolvedAppId },
+              responseJson: { projectId: resolvedProjectId },
               expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
             })
             .onConflictDoNothing();
         }
 
-        return resolvedAppId;
+        return resolvedProjectId;
       });
     } catch (error) {
       if (error instanceof VibeEasyError) throw error;
@@ -254,28 +256,28 @@ export class AppsService {
         "code" in error &&
         error.code === "23505"
       )
-        throw new VibeEasyError("app.slug_conflict");
+        throw new VibeEasyError("project.slug_conflict");
       throw error;
     }
 
-    const repository = await this.github.ensureRepository(appId, name);
+    const repository = await this.github.ensureRepository(projectId, name);
     await this.db.transaction(async (tx) => {
       await tx
         .insert(schema.repositories)
         .values({
           id: newUuidV7(),
-          appId,
+          projectId,
           fullName: repository.fullName,
           providerRepositoryNumber: repository.id,
         })
-        .onConflictDoNothing({ target: schema.repositories.appId });
+        .onConflictDoNothing({ target: schema.repositories.projectId });
       const [stored] = await tx
         .select()
         .from(schema.repositories)
-        .where(eq(schema.repositories.appId, appId))
+        .where(eq(schema.repositories.projectId, projectId))
         .limit(1);
       if (!stored || stored.fullName !== repository.fullName)
-        throw new Error("App repository identity conflict");
+        throw new Error("Project repository identity conflict");
       if (key && scope) {
         await tx
           .update(schema.idempotencyKeys)
@@ -284,49 +286,52 @@ export class AppsService {
       }
     });
 
-    const [app] = await this.db
+    const [project] = await this.db
       .select()
-      .from(schema.apps)
-      .where(eq(schema.apps.id, appId))
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId))
       .limit(1);
-    if (!app) throw new Error("Created app disappeared");
-    return publicApp(app);
+    if (!project) throw new Error("Created project disappeared");
+    return publicProject(project);
   }
 
-  async getAuthorizedApp(
+  async getAuthorizedProject(
     actor: Actor,
-    publicId: string | AppId,
-  ): Promise<AuthorizedApp> {
-    const appId = parseAppId(publicId);
-    const [app] = await this.db
+    publicId: string | ProjectId,
+  ): Promise<AuthorizedProject> {
+    const projectId = parseProjectId(publicId);
+    const [project] = await this.db
       .select()
-      .from(schema.apps)
-      .where(eq(schema.apps.id, appId))
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId))
       .limit(1);
-    if (!app) throw new VibeEasyError("app.not_found");
-    await this.requireMember(app.workspaceId, actor);
+    if (!project) throw new VibeEasyError("project.not_found");
+    await this.requireMember(project.workspaceId, actor);
     return {
-      id: app.id as AppInternalId,
-      publicId: formatAppId(app.id),
-      workspaceId: app.workspaceId as WorkspaceInternalId,
-      name: app.name,
-      slug: app.slug,
+      id: project.id as ProjectInternalId,
+      publicId: formatProjectId(project.id),
+      workspaceId: project.workspaceId as WorkspaceInternalId,
+      name: project.name,
+      slug: project.slug,
     };
   }
 
-  async get(actor: Actor, publicId: string | AppId): Promise<AppResource> {
-    const appId = parseAppId(publicId);
-    const [app] = await this.db
+  async get(
+    actor: Actor,
+    publicId: string | ProjectId,
+  ): Promise<ProjectResource> {
+    const projectId = parseProjectId(publicId);
+    const [project] = await this.db
       .select()
-      .from(schema.apps)
-      .where(eq(schema.apps.id, appId))
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId))
       .limit(1);
-    if (!app) throw new VibeEasyError("app.not_found");
-    await this.requireMember(app.workspaceId, actor);
-    return publicApp(app);
+    if (!project) throw new VibeEasyError("project.not_found");
+    await this.requireMember(project.workspaceId, actor);
+    return publicProject(project);
   }
 
-  private async queryApps(
+  private async queryProjects(
     actor: Actor,
     options?: {
       query?: string;
@@ -334,7 +339,7 @@ export class AppsService {
       limit?: number;
       includeArchived?: boolean;
     },
-  ): Promise<AppsListResult> {
+  ): Promise<ProjectsListResult> {
     const workspace = await resolveUserWorkspace(this.db, actor.userId);
     if (!workspace) throw new VibeEasyError("workspace.not_found");
     const workspaceId = workspace.id;
@@ -359,9 +364,9 @@ export class AppsService {
       normalizedQuery = trimmed;
     }
 
-    let cursorPayload: AppsCursorPayload | null = null;
+    let cursorPayload: ProjectsCursorPayload | null = null;
     if (options?.cursor !== undefined) {
-      cursorPayload = decodeAppsCursor(options.cursor);
+      cursorPayload = decodeProjectsCursor(options.cursor);
       if (!cursorPayload) {
         throw new VibeEasyError("request.validation_failed");
       }
@@ -373,17 +378,17 @@ export class AppsService {
       }
     }
 
-    const conditions: SQL[] = [eq(schema.apps.workspaceId, workspaceId)];
+    const conditions: SQL[] = [eq(schema.projects.workspaceId, workspaceId)];
 
     if (!options?.includeArchived) {
-      conditions.push(isNull(schema.apps.archivedAt));
+      conditions.push(isNull(schema.projects.archivedAt));
     }
 
     if (normalizedQuery) {
       const escaped = escapeLikePattern(normalizedQuery);
       const pattern = `%${escaped}%`;
       conditions.push(
-        sql`(${schema.apps.name} ILIKE ${pattern} ESCAPE '\\' OR ${schema.apps.slug} ILIKE ${pattern} ESCAPE '\\')`,
+        sql`(${schema.projects.name} ILIKE ${pattern} ESCAPE '\\' OR ${schema.projects.slug} ILIKE ${pattern} ESCAPE '\\')`,
       );
     }
 
@@ -391,10 +396,10 @@ export class AppsService {
       const cursorDate = new Date(cursorPayload.t);
       const cursorId = cursorPayload.id;
       const seekCondition = or(
-        lt(schema.apps.lastActivityAt, cursorDate),
+        lt(schema.projects.lastActivityAt, cursorDate),
         and(
-          eq(schema.apps.lastActivityAt, cursorDate),
-          lt(schema.apps.id, cursorId),
+          eq(schema.projects.lastActivityAt, cursorDate),
+          lt(schema.projects.id, cursorId),
         ),
       );
       if (seekCondition) {
@@ -404,9 +409,9 @@ export class AppsService {
 
     const rows = await this.db
       .select()
-      .from(schema.apps)
+      .from(schema.projects)
       .where(and(...conditions))
-      .orderBy(desc(schema.apps.lastActivityAt), desc(schema.apps.id))
+      .orderBy(desc(schema.projects.lastActivityAt), desc(schema.projects.id))
       .limit(limit + 1);
 
     const hasMore = rows.length > limit;
@@ -416,7 +421,7 @@ export class AppsService {
     if (hasMore && pageRows.length > 0) {
       const last = pageRows[pageRows.length - 1];
       if (last) {
-        nextCursor = encodeAppsCursor({
+        nextCursor = encodeProjectsCursor({
           v: 1,
           w: workspaceId,
           t: last.lastActivityAt.getTime(),
@@ -427,27 +432,30 @@ export class AppsService {
     }
 
     return {
-      apps: pageRows.map(publicApp),
+      projects: pageRows.map(publicProject),
       has_more: hasMore,
       next_cursor: nextCursor,
     };
   }
 
-  async list(actor: Actor, options?: ListAppsOptions): Promise<AppsListResult> {
-    return this.queryApps(actor, options);
+  async list(
+    actor: Actor,
+    options?: ListProjectsOptions,
+  ): Promise<ProjectsListResult> {
+    return this.queryProjects(actor, options);
   }
 
   async search(
     actor: Actor,
-    options: SearchAppsOptions,
-  ): Promise<AppsListResult> {
-    return this.queryApps(actor, options);
+    options: SearchProjectsOptions,
+  ): Promise<ProjectsListResult> {
+    return this.queryProjects(actor, options);
   }
 
-  async touchActivity(appId: string, timestamp?: Date): Promise<void> {
+  async touchActivity(projectId: string, timestamp?: Date): Promise<void> {
     await this.db
-      .update(schema.apps)
+      .update(schema.projects)
       .set({ lastActivityAt: timestamp ?? new Date() })
-      .where(eq(schema.apps.id, appId));
+      .where(eq(schema.projects.id, projectId));
   }
 }

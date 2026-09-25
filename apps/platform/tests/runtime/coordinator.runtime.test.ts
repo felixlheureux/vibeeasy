@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 
 const ticket = () => crypto.randomUUID();
 const coordinator = (id: string) =>
-  env.APP_COORDINATOR.get(env.APP_COORDINATOR.idFromName(id));
+  env.PROJECT_COORDINATOR.get(env.PROJECT_COORDINATOR.idFromName(id));
 
-describe("AppCoordinator binding", () => {
+describe("ProjectCoordinator binding", () => {
   it("serializes concurrent arrivals, preserves FIFO, and rejects invalid releases", async () => {
     const stub = coordinator(ticket());
     const [firstTicket, secondTicket, thirdTicket] = [
@@ -45,7 +45,7 @@ describe("AppCoordinator binding", () => {
     expect((await stub.acquire(thirdTicket)).status).toBe("acquired");
   });
 
-  it("persists the queue across eviction and isolates different app IDs", async () => {
+  it("persists the queue across eviction and isolates different project IDs", async () => {
     const firstId = ticket();
     const first = coordinator(firstId);
     const other = coordinator(ticket());

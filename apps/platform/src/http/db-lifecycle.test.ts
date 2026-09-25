@@ -40,9 +40,9 @@ vi.mock("@modelcontextprotocol/server", () => ({
 
 import * as dbModule from "@vibeeasy/db";
 import { newId } from "@vibeeasy/protocol";
-import { AppsService } from "../apps/service.js";
 import { handleMcp } from "../mcp/server.js";
 import { Telemetry } from "../observability.js";
+import { ProjectsService } from "../projects/service.js";
 import { createApiApp } from "./api.js";
 import { withActor } from "./context.js";
 import * as sessionVerifierModule from "./session-verifier.js";
@@ -254,7 +254,7 @@ describe("Database client request lifecycle and ownership invariants (platform)"
       })),
     };
 
-    const service = new AppsService(mockDb as never, mockGithub);
+    const service = new ProjectsService(mockDb as never, mockGithub);
 
     (
       service as unknown as { requireMember: () => Promise<void> }

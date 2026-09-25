@@ -1,5 +1,5 @@
 import { createDb, schema } from "@vibeeasy/db";
-import { encodeId, newUuidV7 } from "@vibeeasy/protocol";
+import { encodeId, formatProjectId, newUuidV7 } from "@vibeeasy/protocol";
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
 
@@ -9,13 +9,13 @@ vi.mock("@cloudflare/sandbox", () => ({
   getSandbox: vi.fn(),
 }));
 
-import { AppsService } from "../../src/apps/service.js";
 import type { Env } from "../../src/env.js";
 import type { VibeEasyError } from "../../src/errors.js";
 import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
 import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
 import { HeadlessIdeService } from "../../src/ide/service.js";
 import { requestTelemetry, type Telemetry } from "../../src/observability.js";
+import { ProjectsService } from "../../src/projects/service.js";
 import {
   acquireLease,
   type LeaseState,
@@ -28,44 +28,9 @@ import type { WorkspaceManager } from "../../src/sandbox/workspace.js";
 const db = createDb({
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
 });
-const fixtureIds: Array<{ workspaceId: string; actorId: string }> = [];
-const testRepoNumber = 999;
 
-function coordinatorBinding() {
-  const states = new Map<string, LeaseState>();
-  const acquire = vi.fn(async (appId: string, ticket: string) => {
-    const current = states.get(appId) ?? { active: null, waiters: [] };
-    const next = acquireLease(current, ticket, Date.now(), () =>
-      crypto.randomUUID(),
-    );
-    states.set(appId, next.state);
-    return next.result.status === "waiting"
-      ? { ...next.result, retryAfterMs: 1 }
-      : next.result;
-  });
-  const release = vi.fn(async (appId: string, token: string) => {
-    const current = states.get(appId) ?? { active: null, waiters: [] };
-    const next = releaseLease(current, token, Date.now());
-    states.set(appId, next.state);
-    return next.released;
-  });
-  const binding = {
-    idFromName: (name: string) => name,
-    get: (appId: string) => ({
-      acquire: (ticket: string) => acquire(appId, ticket),
-      release: (token: string) => release(appId, token),
-    }),
-  } as unknown as Env["APP_COORDINATOR"];
-  return { binding, acquire, release };
-}
-
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
+const testRepoNumber = 12345;
+const fixtureIds: { workspaceId: string; actorId: string }[] = [];
 
 afterAll(async () => {
   for (const { workspaceId, actorId } of fixtureIds) {
@@ -77,6 +42,55 @@ afterAll(async () => {
   await db.$client.end();
 });
 
+function coordinatorBinding() {
+  const states = new Map<string, LeaseState>();
+  const acquire = vi.fn(async (projectId: string, ticket: string) => {
+    const current = states.get(projectId) ?? {
+      active: null,
+      waiters: [],
+      currentEpoch: 0,
+      needsRecycle: false,
+    };
+    const next = acquireLease(current, ticket, Date.now(), () =>
+      crypto.randomUUID(),
+    );
+    states.set(projectId, next.state);
+    return next.result.status === "waiting"
+      ? { ...next.result, retryAfterMs: 1 }
+      : next.result;
+  });
+  const release = vi.fn(async (projectId: string, token: string) => {
+    const current = states.get(projectId) ?? {
+      active: null,
+      waiters: [],
+      currentEpoch: 0,
+      needsRecycle: false,
+    };
+    const next = releaseLease(current, token, Date.now());
+    states.set(projectId, next.state);
+    return next.released;
+  });
+  const binding = {
+    idFromName: (name: string) => name,
+    get: (projectId: string) => ({
+      acquire: (ticket: string) => acquire(projectId, ticket),
+      heartbeat: vi.fn(async () => true),
+      release: (token: string) => release(projectId, token),
+    }),
+  } as unknown as Env["PROJECT_COORDINATOR"];
+  return { binding, acquire, release };
+}
+
+function deferred<T = void>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 async function createTestServices(options?: {
   omitRepository?: boolean;
   repositoryNumber?: number | null;
@@ -84,11 +98,11 @@ async function createTestServices(options?: {
   telemetry?: Telemetry;
   coordinator?: ReturnType<typeof coordinatorBinding>;
 }) {
-  const testAppId = newUuidV7();
+  const testProjectId = newUuidV7();
   const workspaceId = newUuidV7();
   const actorId = `test-${newUuidV7()}`;
   const actor = { userId: actorId };
-  const testFullName = `vibeeasy/app-${testAppId}`;
+  const testFullName = `vibeeasy/project-${testProjectId}`;
   fixtureIds.push({ workspaceId, actorId });
   await db.insert(schema.user).values({
     id: actorId,
@@ -105,16 +119,16 @@ async function createTestServices(options?: {
     userId: actorId,
     role: "owner",
   });
-  await db.insert(schema.apps).values({
-    id: testAppId,
+  await db.insert(schema.projects).values({
+    id: testProjectId,
     workspaceId,
-    name: "Sandbox test app",
-    slug: "sandbox-test-app",
+    name: "Sandbox test project",
+    slug: "sandbox-test-project",
   });
   if (!options?.omitRepository) {
     await db.insert(schema.repositories).values({
       id: newUuidV7(),
-      appId: testAppId,
+      projectId: testProjectId,
       fullName: testFullName,
       providerRepositoryNumber:
         options?.repositoryNumber === undefined
@@ -122,7 +136,7 @@ async function createTestServices(options?: {
           : options.repositoryNumber,
     });
   }
-  const apps = new AppsService(db, {
+  const projects = new ProjectsService(db, {
     ensureRepository: async () => {
       throw new Error("Repository provisioning is outside this test");
     },
@@ -147,7 +161,7 @@ async function createTestServices(options?: {
     listProcesses: vi.fn(async () => []),
     getProcess: vi.fn(),
   } as unknown as SandboxInstance;
-  const sandboxForApp = vi.fn(() => mockSandbox);
+  const sandboxForProject = vi.fn(() => mockSandbox);
   const workspace = {
     inspect: vi.fn(async () => ({
       status: "cold" as const,
@@ -181,19 +195,19 @@ async function createTestServices(options?: {
     "inspect" | "ensure" | "checkpoint" | "prepare"
   >;
 
-  const appPublicId = `app_${encodeId(testAppId)}`;
+  const projectPublicId = formatProjectId(testProjectId);
   const coordinator = options?.coordinator ?? coordinatorBinding();
 
   const env = {
     SANDBOX_ACCESS_SECRET: "test-secret",
     SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
-    APP_COORDINATOR: coordinator.binding,
+    PROJECT_COORDINATOR: coordinator.binding,
   } as Env;
   const service = new HeadlessIdeService(
     db,
-    apps,
-    new CloudflareWorkspaceRuntime(env, sandboxForApp, workspace),
-    createWorkspaceCoordinator(env.APP_COORDINATOR),
+    projects,
+    new CloudflareWorkspaceRuntime(env, sandboxForProject, workspace),
+    createWorkspaceCoordinator(env.PROJECT_COORDINATOR),
     createPreviewUrlIssuer({
       sandboxAccessSecret: env.SANDBOX_ACCESS_SECRET,
       sandboxHostname: env.SANDBOX_HOSTNAME,
@@ -206,8 +220,8 @@ async function createTestServices(options?: {
     actor,
     workspace,
     mockSandbox,
-    sandboxForApp,
-    appPublicId,
+    sandboxForProject,
+    projectPublicId,
     testFullName,
     workspaceId,
     coordinator,
@@ -218,27 +232,27 @@ describe("sandbox hydration semantics", () => {
   it.each(["state", "logs", "processes"] as const)(
     "%s observes without hydrating",
     async (operation) => {
-      const { service, actor, workspace, appPublicId } =
+      const { service, actor, workspace, projectPublicId } =
         await createTestServices();
-      await service[operation](actor, appPublicId);
+      await service[operation](actor, projectPublicId);
       expect(workspace.prepare).not.toHaveBeenCalled();
     },
   );
 
   it("observation operations do not acquire a lease", async () => {
-    const { service, actor, appPublicId, coordinator } =
+    const { service, actor, projectPublicId, coordinator } =
       await createTestServices();
-    await service.state(actor, appPublicId);
-    await service.logs(actor, appPublicId);
-    await service.processes(actor, appPublicId);
+    await service.state(actor, projectPublicId);
+    await service.logs(actor, projectPublicId);
+    await service.processes(actor, projectPublicId);
     expect(coordinator.acquire).not.toHaveBeenCalled();
   });
 
   it("leases ensure and listFiles through their workspace work", async () => {
-    const { service, actor, appPublicId, coordinator, workspace } =
+    const { service, actor, projectPublicId, coordinator, workspace } =
       await createTestServices();
-    await service.ensure(actor, appPublicId);
-    await service.listFiles(actor, appPublicId);
+    await service.ensure(actor, projectPublicId);
+    await service.listFiles(actor, projectPublicId);
     expect(coordinator.acquire).toHaveBeenCalledTimes(2);
     expect(coordinator.release).toHaveBeenCalledTimes(2);
     expect(workspace.ensure).toHaveBeenCalledOnce();
@@ -246,7 +260,7 @@ describe("sandbox hydration semantics", () => {
   });
 
   it("serializes concurrent writes through the entire file operation", async () => {
-    const { service, actor, appPublicId, mockSandbox, coordinator } =
+    const { service, actor, projectPublicId, mockSandbox, coordinator } =
       await createTestServices();
     const firstEntered = deferred();
     const finishFirst = deferred();
@@ -261,14 +275,14 @@ describe("sandbox hydration semantics", () => {
     });
     const first = service.writeFile(
       actor,
-      appPublicId,
+      projectPublicId,
       "first",
       new Uint8Array(),
     );
     await firstEntered.promise;
     const second = service.writeFile(
       actor,
-      appPublicId,
+      projectPublicId,
       "second",
       new Uint8Array(),
     );
@@ -283,8 +297,14 @@ describe("sandbox hydration semantics", () => {
   });
 
   it("keeps checkpoint and exec from overlapping", async () => {
-    const { service, actor, appPublicId, workspace, mockSandbox, coordinator } =
-      await createTestServices();
+    const {
+      service,
+      actor,
+      projectPublicId,
+      workspace,
+      mockSandbox,
+      coordinator,
+    } = await createTestServices();
     const entered = deferred();
     const finish = deferred();
     vi.mocked(workspace.checkpoint).mockImplementationOnce(async () => {
@@ -292,9 +312,9 @@ describe("sandbox hydration semantics", () => {
       await finish.promise;
       return { commit_sha: "a".repeat(40), branch: "vibeeasy/dev" };
     });
-    const checkpoint = service.checkpoint(actor, appPublicId);
+    const checkpoint = service.checkpoint(actor, projectPublicId);
     await entered.promise;
-    const exec = service.exec(actor, appPublicId, ["echo", "hello"]);
+    const exec = service.exec(actor, projectPublicId, ["echo", "hello"]);
     await vi.waitFor(() =>
       expect(coordinator.acquire.mock.calls.length).toBeGreaterThan(1),
     );
@@ -305,7 +325,7 @@ describe("sandbox hydration semantics", () => {
   });
 
   it("serializes cold read hydration and releases after failure", async () => {
-    const { service, actor, appPublicId, workspace, coordinator } =
+    const { service, actor, projectPublicId, workspace, coordinator } =
       await createTestServices();
     const entered = deferred();
     const finish = deferred();
@@ -314,11 +334,11 @@ describe("sandbox hydration semantics", () => {
       await finish.promise;
       throw new Error("hydration failed");
     });
-    const read = service.readFile(actor, appPublicId, "first");
+    const read = service.readFile(actor, projectPublicId, "first");
     await entered.promise;
     const write = service.writeFile(
       actor,
-      appPublicId,
+      projectPublicId,
       "second",
       new Uint8Array(),
     );
@@ -333,7 +353,7 @@ describe("sandbox hydration semantics", () => {
     expect(coordinator.release).toHaveBeenCalledTimes(2);
   });
 
-  it("allows different apps to operate independently", async () => {
+  it("allows different projects to operate independently", async () => {
     const coordinator = coordinatorBinding();
     const first = await createTestServices({ coordinator });
     const second = await createTestServices({ coordinator });
@@ -352,11 +372,15 @@ describe("sandbox hydration semantics", () => {
     });
     const read = first.service.readFile(
       first.actor,
-      first.appPublicId,
+      first.projectPublicId,
       "first",
     );
     await entered.promise;
-    await second.service.readFile(second.actor, second.appPublicId, "second");
+    await second.service.readFile(
+      second.actor,
+      second.projectPublicId,
+      "second",
+    );
     expect(second.mockSandbox.readFile).toHaveBeenCalled();
     finish.resolve();
     await read;
@@ -369,22 +393,23 @@ describe("sandbox hydration semantics", () => {
         service,
         actor,
         workspace,
-        appPublicId,
+        projectPublicId,
         testFullName,
         mockSandbox,
       } = await createTestServices();
       const actions = {
-        readFile: () => service.readFile(actor, appPublicId, "src/index.ts"),
+        readFile: () =>
+          service.readFile(actor, projectPublicId, "src/index.ts"),
         writeFile: () =>
           service.writeFile(
             actor,
-            appPublicId,
+            projectPublicId,
             "src/index.ts",
             new Uint8Array([104]),
           ),
-        exec: () => service.exec(actor, appPublicId, ["echo", "hello"]),
+        exec: () => service.exec(actor, projectPublicId, ["echo", "hello"]),
         checkpoint: () =>
-          service.checkpoint(actor, appPublicId, "test checkpoint"),
+          service.checkpoint(actor, projectPublicId, "test checkpoint"),
       };
       await actions[operation]();
       expect(workspace.prepare).toHaveBeenCalledWith(
@@ -407,11 +432,11 @@ describe("sandbox hydration semantics", () => {
   );
 
   it("exec() reports unknown outcome when a command times out", async () => {
-    const { service, actor, appPublicId } = await createTestServices({
+    const { service, actor, projectPublicId } = await createTestServices({
       commandTimedOut: true,
     });
     await expect(
-      service.exec(actor, appPublicId, ["echo", "hello"]),
+      service.exec(actor, projectPublicId, ["echo", "hello"]),
     ).resolves.toMatchObject({
       timed_out: true,
       execution_outcome: "unknown",
@@ -426,10 +451,14 @@ describe("sandbox hydration semantics", () => {
       "operation-test",
       sink,
     );
-    const { service, actor, appPublicId, workspaceId } =
+    const { service, actor, projectPublicId, workspaceId } =
       await createTestServices({ telemetry });
-    await service.ensure(actor, appPublicId);
-    await service.checkpoint(actor, appPublicId, "private source description");
+    await service.ensure(actor, projectPublicId);
+    await service.checkpoint(
+      actor,
+      projectPublicId,
+      "private source description",
+    );
     expect(sink.log.mock.calls.map(([entry]) => entry.event)).toEqual([
       "workspace.ensure",
       "workspace.ready",
@@ -439,7 +468,7 @@ describe("sandbox hydration semantics", () => {
     expect(sink.log.mock.calls[0]?.[0]).toMatchObject({
       request_id: "req_test",
       operation_id: "operation-test",
-      app_id: appPublicId,
+      project_id: projectPublicId,
       workspace_id: `wsp_${encodeId(workspaceId)}`,
       outcome: "succeeded",
     });
@@ -449,9 +478,9 @@ describe("sandbox hydration semantics", () => {
   });
 
   it("ensure() does not call prepare separately (ensure owns preparation)", async () => {
-    const { service, actor, workspace, appPublicId, workspaceId } =
+    const { service, actor, workspace, projectPublicId, workspaceId } =
       await createTestServices();
-    const result = await service.ensure(actor, appPublicId);
+    const result = await service.ensure(actor, projectPublicId);
     expect(result.preview_url).toMatch(
       /^https:\/\/sandbox\.vibeeasy\.dev\/s\/[^/]+\/$/,
     );
@@ -466,15 +495,21 @@ describe("sandbox hydration semantics", () => {
     expect(workspace.ensure).toHaveBeenCalled();
   });
 
-  it("throws APP_PROVISIONING when repository metadata is missing", async () => {
-    const { service, actor, appPublicId, mockSandbox, workspace, coordinator } =
-      await createTestServices({
-        omitRepository: true,
-      });
+  it("throws PROJECT_PROVISIONING when repository metadata is missing", async () => {
+    const {
+      service,
+      actor,
+      projectPublicId,
+      mockSandbox,
+      workspace,
+      coordinator,
+    } = await createTestServices({
+      omitRepository: true,
+    });
     await expect(
-      service.readFile(actor, appPublicId, "src/index.ts"),
+      service.readFile(actor, projectPublicId, "src/index.ts"),
     ).rejects.toMatchObject({
-      code: "app.provisioning",
+      code: "project.provisioning",
       status: 409,
     } satisfies Partial<VibeEasyError>);
     expect(workspace.prepare).not.toHaveBeenCalled();
@@ -482,15 +517,15 @@ describe("sandbox hydration semantics", () => {
     expect(coordinator.acquire).not.toHaveBeenCalled();
   });
 
-  it("throws APP_PROVISIONING when providerRepositoryNumber is missing", async () => {
-    const { service, actor, appPublicId, mockSandbox, workspace } =
+  it("throws PROJECT_PROVISIONING when providerRepositoryNumber is missing", async () => {
+    const { service, actor, projectPublicId, mockSandbox, workspace } =
       await createTestServices({
         repositoryNumber: null,
       });
     await expect(
-      service.readFile(actor, appPublicId, "src/index.ts"),
+      service.readFile(actor, projectPublicId, "src/index.ts"),
     ).rejects.toMatchObject({
-      code: "app.provisioning",
+      code: "project.provisioning",
       status: 409,
     } satisfies Partial<VibeEasyError>);
     expect(workspace.prepare).not.toHaveBeenCalled();

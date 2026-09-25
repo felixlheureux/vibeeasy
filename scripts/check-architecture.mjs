@@ -54,7 +54,8 @@ function extractImportSources(content) {
  * 2. Public protocol does not import platform/internal/provider modules or database.
  * 3. Only apps/platform/src/sandbox/ may import @cloudflare/sandbox.
  * 4. Deployments does not import IDE workspace service/internals.
- * 5. Transports (apps/http.ts, ide/http.ts, apps/mcp.ts, ide/mcp.ts) do not import database directly.
+ * 5. Transports (projects/http.ts, ide/http.ts, projects/mcp.ts, ide/mcp.ts) do not import database directly.
+ * 6. Legacy apps/platform/src/apps/ domain directory is forbidden.
  */
 export function checkArchitecture(options = {}) {
   const rootDir = options.rootDir ?? defaultRoot;
@@ -66,6 +67,14 @@ export function checkArchitecture(options = {}) {
 
   const platformSrc = join(rootDir, "apps/platform/src");
   const protocolSrc = join(rootDir, "packages/protocol/src");
+
+  // Check forbidden legacy domain directory
+  const legacyAppsDomain = join(platformSrc, "apps");
+  if (existsSync(legacyAppsDomain)) {
+    errors.push(
+      "Legacy domain directory apps/platform/src/apps/ must not exist; domain was migrated to apps/platform/src/projects/",
+    );
+  }
 
   // 1. Platform must not import apps/auth or @vibeeasy/auth
   if (existsSync(platformSrc)) {
@@ -100,9 +109,9 @@ export function checkArchitecture(options = {}) {
           );
         }
 
-        // Product domains (apps, ide, deployments) must not import better-auth
+        // Product domains (projects, ide, deployments) must not import better-auth
         const isProductDomain =
-          relPath.startsWith("apps/platform/src/apps/") ||
+          relPath.startsWith("apps/platform/src/projects/") ||
           relPath.startsWith("apps/platform/src/ide/") ||
           relPath.startsWith("apps/platform/src/deployments/");
 
@@ -193,11 +202,12 @@ export function checkArchitecture(options = {}) {
 
   details.enforcedRules = [
     "No apps/auth imports in platform",
-    "No better-auth server imports in product domains (apps, ide, deployments)",
+    "No better-auth server imports in product domains (projects, ide, deployments)",
     "No @cloudflare/sandbox imports outside apps/platform/src/sandbox/",
     "No IDE imports in deployments",
     "No database imports in transports",
     "No runtime/provider/database imports in packages/protocol",
+    "No legacy apps/platform/src/apps/ directory",
   ];
 
   return {

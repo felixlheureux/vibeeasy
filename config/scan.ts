@@ -46,6 +46,9 @@ try {
     .filter(Boolean);
 
   for (const file of gitFiles) {
+    if (!existsSync(file)) {
+      continue;
+    }
     const content = readFileSync(file, "utf8");
     const matches = content.match(/\bprocess\.env\.[A-Z0-9_]+/g);
     if (matches) {

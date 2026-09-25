@@ -8,7 +8,7 @@ import type { RuntimeIdentity } from "./providers/cloudflare.js";
 import { GitHubRepositoryFixture } from "./providers/github.js";
 
 const expectedTools = [
-  "apps.create",
+  "projects.create",
   "workspace.status",
   "workspace.ensure",
   "workspace.read",
@@ -69,24 +69,24 @@ describe("real-cloud golden development loop", () => {
         expect.arrayContaining(expectedTools),
       );
 
-      const created = await client.callTool("apps.create", {
+      const created = await client.callTool("projects.create", {
         workspace_id: workspace.publicId,
         name: `Cloud acceptance ${runId}`,
         idempotency_key: crypto.randomUUID(),
       });
-      const appId = stringField(created, "id");
-      world.appId = parseId("app", appId);
+      const projectId = stringField(created, "id");
+      world.projectId = parseId("project", projectId);
 
       world.github = await GitHubRepositoryFixture.connect(
         config.github,
-        `app-${world.appId}`,
+        `project-${world.projectId}`,
       );
       const originalSha = await world.github.branchSha();
 
       // Concurrent workspace.ensure calls converge safely to a ready workspace
       const [ensured1, ensured2] = await Promise.all([
-        client.callTool("workspace.ensure", { app_id: appId }),
-        client.callTool("workspace.ensure", { app_id: appId }),
+        client.callTool("workspace.ensure", { project_id: projectId }),
+        client.callTool("workspace.ensure", { project_id: projectId }),
       ]);
       expect(providerFieldNames(ensured1)).toEqual([]);
       expect(providerFieldNames(ensured2)).toEqual([]);
@@ -105,7 +105,7 @@ describe("real-cloud golden development loop", () => {
       const previewUrl = stringField(ensured1, "preview_url");
 
       const initial = await client.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/App.tsx",
       });
       const initialSource = stringField(initial, "content");
@@ -121,7 +121,7 @@ describe("real-cloud golden development loop", () => {
         expect(response.status()).toBe(200);
 
         const bootResult = await client.callTool("workspace.exec", {
-          app_id: appId,
+          project_id: projectId,
           argv: ["cat", "/proc/sys/kernel/random/boot_id"],
         });
         expect(bootResult).toMatchObject({
@@ -135,7 +135,7 @@ describe("real-cloud golden development loop", () => {
         );
 
         const deploymentResult = await client.callTool("workspace.exec", {
-          app_id: appId,
+          project_id: projectId,
           argv: ["sh", "-c", "echo $CLOUDFLARE_DEPLOYMENT_ID"],
         });
         const deploymentRaw =
@@ -153,7 +153,7 @@ describe("real-cloud golden development loop", () => {
 
       const writeSentinel = async (sentinelId: string): Promise<void> => {
         const result = await client.callTool("workspace.exec", {
-          app_id: appId,
+          project_id: projectId,
           argv: [
             "sh",
             "-c",
@@ -169,7 +169,7 @@ describe("real-cloud golden development loop", () => {
 
       const assertSentinelAbsent = async (): Promise<void> => {
         const result = await client.callTool("workspace.exec", {
-          app_id: appId,
+          project_id: projectId,
           argv: ["test", "!", "-e", "/tmp/vibeeasy-generation-sentinel"],
         });
         expect(result).toMatchObject({
@@ -191,7 +191,7 @@ describe("real-cloud golden development loop", () => {
 
       const runtimeA = await probeRuntimeIdentity();
       await world.cloudflare.observeProviderTelemetry(
-        world.appId,
+        world.projectId,
         "runtime-a-ready",
       );
       const sentinelA = crypto.randomUUID();
@@ -205,13 +205,13 @@ describe("real-cloud golden development loop", () => {
       await world.browser.assertHmr(
         page,
         client,
-        appId,
+        projectId,
         baselineSource,
         baselineMarker,
       );
 
       const execution = await client.callTool("workspace.exec", {
-        app_id: appId,
+        project_id: projectId,
         argv: ["node", "-e", "process.stdout.write('cloud-exec-ok')"],
       });
       expect(execution).toMatchObject({
@@ -222,7 +222,7 @@ describe("real-cloud golden development loop", () => {
       });
 
       const checkpoint = await client.callTool("workspace.checkpoint", {
-        app_id: appId,
+        project_id: projectId,
         message: `Cloud acceptance checkpoint ${runId}`,
       });
       expect(checkpoint).toEqual({ checkpointed: true });
@@ -230,7 +230,7 @@ describe("real-cloud golden development loop", () => {
       expect(remoteSha).not.toBe(originalSha);
 
       const restState = await fetch(
-        new URL(`/v1/apps/${appId}/workspace`, config.platformUrl),
+        new URL(`/v1/projects/${projectId}/workspace`, config.platformUrl),
         { headers: { Cookie: identity.sessionCookie } },
       );
       expect(restState.status).toBe(200);
@@ -241,14 +241,14 @@ describe("real-cloud golden development loop", () => {
       expect(providerFieldNames(restBody)).toEqual([]);
 
       await world.browser.closeContext();
-      await world.cloudflare.destroyPhysicalState(world.appId);
+      await world.cloudflare.destroyPhysicalState(world.projectId);
       await world.cloudflare.observeProviderTelemetry(
-        world.appId,
+        world.projectId,
         "post-destroy-1",
       );
 
       const recovered = await client.callTool("workspace.ensure", {
-        app_id: appId,
+        project_id: projectId,
       });
       expect(providerFieldNames(recovered)).toEqual([]);
       expect(recovered).toMatchObject({
@@ -261,14 +261,14 @@ describe("real-cloud golden development loop", () => {
 
       const runtimeB = await probeRuntimeIdentity();
       await world.cloudflare.observeProviderTelemetry(
-        world.appId,
+        world.projectId,
         "runtime-b-ready",
       );
       assertRuntimeReplacement(runtimeA, runtimeB);
       await assertSentinelAbsent();
 
       const recoveredSource = await client.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/App.tsx",
       });
       expect(stringField(recoveredSource, "content")).toContain(baselineMarker);
@@ -278,7 +278,7 @@ describe("real-cloud golden development loop", () => {
       await world.browser.assertHmr(
         page,
         client,
-        appId,
+        projectId,
         dirtySource,
         dirtyMarker,
       );
@@ -286,14 +286,14 @@ describe("real-cloud golden development loop", () => {
       await writeSentinel(sentinelB);
 
       await world.browser.closeContext();
-      await world.cloudflare.destroyPhysicalState(world.appId);
+      await world.cloudflare.destroyPhysicalState(world.projectId);
       await world.cloudflare.observeProviderTelemetry(
-        world.appId,
+        world.projectId,
         "post-destroy-2",
       );
 
       const restored = await client.callTool("workspace.ensure", {
-        app_id: appId,
+        project_id: projectId,
       });
       expect(providerFieldNames(restored)).toEqual([]);
       expect(restored).toMatchObject({
@@ -306,14 +306,14 @@ describe("real-cloud golden development loop", () => {
 
       const runtimeC = await probeRuntimeIdentity();
       await world.cloudflare.observeProviderTelemetry(
-        world.appId,
+        world.projectId,
         "runtime-c-ready",
       );
       assertRuntimeReplacement(runtimeB, runtimeC);
       await assertSentinelAbsent();
 
       const restoredSource = await client.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/App.tsx",
       });
       expect(stringField(restoredSource, "content")).toContain(baselineMarker);

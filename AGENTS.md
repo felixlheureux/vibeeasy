@@ -224,7 +224,7 @@ vibeeasy/dev  = durable development checkpoints
 A managed repository is deterministically named:
 
 ```text
-vibeeasy/app-<full internal app UUID>
+vibeeasy/project-<full internal project UUID>
 ```
 
 Repository provisioning must be idempotent.
@@ -409,7 +409,7 @@ but they must not collapse into one application service or depend on each other'
 
 The headless IDE owns product-level `workspace.*`, editing, execution, preview, checkpoint, code-intelligence, and browser-observation semantics.
 
-The current application service lives in `apps/platform/src/ide`; its runtime port is owned there and implemented by the Cloudflare adapter in `apps/platform/src/sandbox`. REST and MCP call the IDE service. Public workspace routes use `/v1/apps/:appId/workspace` and live preview results use `preview_url`.
+The current application service lives in `apps/platform/src/ide`; its runtime port is owned there and implemented by the Cloudflare adapter in `apps/platform/src/sandbox`. REST and MCP call the IDE service. Public workspace routes use `/v1/projects/:projectId/workspace` and live preview results use `preview_url`.
 
 Cloudflare Sandbox is an infrastructure/runtime adapter behind that domain. REST, MCP, future control-panel code, and future public clients must not orchestrate the Sandbox SDK directly or expose Cloudflare Sandbox types/IDs as public contracts.
 
@@ -544,7 +544,7 @@ MCP  ─┘
 Bad:
 
 ```text
-platform Worker has one app-ID encoder
+platform Worker has one project-ID encoder
 dispatch Worker has another
 tests implement a third
 ```
@@ -722,7 +722,7 @@ dicussions/            # preserved design discussions; do not casually rewrite
 Within `apps/platform`, business behavior should be organized by product/domain ownership. The intended direction includes explicit domains such as:
 
 ```text
-apps/
+projects/
 auth/
 ide/
 deployments/
@@ -758,7 +758,7 @@ Keep business rules in application services or focused domain modules.
 Examples:
 
 ```text
-apps/platform/src/apps/
+apps/platform/src/projects/
 apps/platform/src/ide/
 apps/platform/src/deployments/
 apps/platform/src/capabilities/    # when implemented
@@ -774,7 +774,7 @@ Good:
 
 ```ts
 interface RepositoryProvisioner {
-  ensureRepository(appId: string, appName: string): Promise<ManagedRepository>
+  ensureRepository(projectId: string, projectName: string): Promise<ManagedRepository>
 }
 ```
 
@@ -1150,7 +1150,7 @@ Recommended semantic model:
 
 ```text
 deployment.status = queued | building | deploying | succeeded | failed | cancelled
-apps.active_deployment_id = currently serving successful deployment
+projects.active_deployment_id = currently serving successful deployment
 ```
 
 Do not encode "currently active" redundantly in both a deployment row and the app pointer unless there is a very clear invariant and database enforcement.

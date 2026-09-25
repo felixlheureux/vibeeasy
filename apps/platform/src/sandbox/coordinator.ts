@@ -12,16 +12,16 @@ import { getSandboxInstance } from "./runtime.js";
 
 const STATE_KEY = "lease-queue";
 
-/** One instance per internal app UUID. Call only after app authorization. */
-export class AppCoordinator extends DurableObject<Env> {
-  private getAppId(): string {
+/** One instance per internal project UUID. Call only after project authorization. */
+export class ProjectCoordinator extends DurableObject<Env> {
+  private getProjectId(): string {
     return this.ctx.id.name ?? this.ctx.id.toString();
   }
 
   private async recycleSandboxIfPending(): Promise<boolean> {
     try {
-      const appId = this.getAppId();
-      const sandbox = getSandboxInstance(this.env, appId);
+      const projectId = this.getProjectId();
+      const sandbox = getSandboxInstance(this.env, projectId);
       await sandbox.destroy();
       return true;
     } catch {

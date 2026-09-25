@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
-  AppResourceSchema,
-  CreateAppInputSchema,
+  CreateProjectInputSchema,
   calculateManifestContextCost,
-  decodeAppsCursor,
-  encodeAppsCursor,
+  decodeProjectsCursor,
+  encodeProjectsCursor,
   escapeLikePattern,
   getPublicContractManifest,
-  InspectAppInputSchema,
-  ListAppsInputSchema,
+  InspectProjectInputSchema,
+  ListProjectsInputSchema,
   MAX_READ_LINES,
-  SearchAppsInputSchema,
+  ProjectResourceSchema,
+  SearchProjectsInputSchema,
   type WorkspaceEditInput,
   WorkspaceEditInputSchema,
   WorkspaceEditResultSchema,
@@ -25,10 +25,10 @@ describe("Public contract manifest and schemas", () => {
 
     const toolNames = manifest.map((t) => t.name).sort();
     expect(toolNames).toEqual([
-      "apps.create",
-      "apps.inspect",
-      "apps.list",
-      "apps.search",
+      "projects.create",
+      "projects.inspect",
+      "projects.list",
+      "projects.search",
       "workspace.checkpoint",
       "workspace.edit",
       "workspace.ensure",
@@ -43,7 +43,7 @@ describe("Public contract manifest and schemas", () => {
 
     for (const tool of manifest) {
       expect(tool.description.length).toBeGreaterThan(10);
-      expect(tool.scope).toMatch(/^(apps|workspace):(read|write|exec)$/);
+      expect(tool.scope).toMatch(/^(projects|workspace):(read|write|exec)$/);
       expect([
         "READ",
         "DEVELOPMENT_WRITE",
@@ -73,72 +73,77 @@ describe("Public contract manifest and schemas", () => {
     expect(cost.totalEstimatedTokens).toBeLessThan(1000);
   });
 
-  it("validates app schemas correctly", () => {
+  it("validates project schemas correctly", () => {
     expect(
-      CreateAppInputSchema.safeParse({
+      CreateProjectInputSchema.safeParse({
         workspace_id: "wsp_12345",
-        name: "My App",
+        name: "My Project",
         idempotency_key: "idem-1",
       }).success,
     ).toBe(true);
 
     // Natural create (name only)
     expect(
-      CreateAppInputSchema.safeParse({
-        name: "My App",
+      CreateProjectInputSchema.safeParse({
+        name: "My Project",
       }).success,
     ).toBe(true);
 
     // Invalid workspace_id prefix
     expect(
-      CreateAppInputSchema.safeParse({
+      CreateProjectInputSchema.safeParse({
         workspace_id: "usr_12345",
-        name: "My App",
+        name: "My Project",
         idempotency_key: "idem-1",
       }).success,
     ).toBe(false);
 
-    // Invalid app name (too short)
+    // Invalid project name (too short)
     expect(
-      CreateAppInputSchema.safeParse({
+      CreateProjectInputSchema.safeParse({
         workspace_id: "wsp_12345",
         name: "a",
         idempotency_key: "idem-1",
       }).success,
     ).toBe(false);
 
-    // Natural List apps query (no workspace_id)
-    expect(ListAppsInputSchema.safeParse({}).success).toBe(true);
+    // Natural List projects query (no workspace_id)
+    expect(ListProjectsInputSchema.safeParse({}).success).toBe(true);
     expect(
-      ListAppsInputSchema.safeParse({ limit: 10, cursor: "abc" }).success,
+      ListProjectsInputSchema.safeParse({ limit: 10, cursor: "abc" }).success,
     ).toBe(true);
-    expect(ListAppsInputSchema.safeParse({ limit: 0 }).success).toBe(false);
-    expect(ListAppsInputSchema.safeParse({ limit: 101 }).success).toBe(false);
+    expect(ListProjectsInputSchema.safeParse({ limit: 0 }).success).toBe(false);
+    expect(ListProjectsInputSchema.safeParse({ limit: 101 }).success).toBe(
+      false,
+    );
 
-    // Natural Search apps query
-    expect(SearchAppsInputSchema.safeParse({ query: "CRM" }).success).toBe(
+    // Natural Search projects query
+    expect(SearchProjectsInputSchema.safeParse({ query: "CRM" }).success).toBe(
       true,
     );
-    expect(SearchAppsInputSchema.safeParse({ query: "   " }).success).toBe(
+    expect(SearchProjectsInputSchema.safeParse({ query: "   " }).success).toBe(
       false,
     );
-    expect(SearchAppsInputSchema.safeParse({}).success).toBe(false);
+    expect(SearchProjectsInputSchema.safeParse({}).success).toBe(false);
 
-    // Inspect app
+    // Inspect project
     expect(
-      InspectAppInputSchema.safeParse({ app_id: "app_012345" }).success,
+      InspectProjectInputSchema.safeParse({ project_id: "prj_012345" }).success,
     ).toBe(true);
-    expect(InspectAppInputSchema.safeParse({ app_id: "bad" }).success).toBe(
-      false,
-    );
-
-    // App resource - verifies no workspace_id required/exposed and last_activity_at required
     expect(
-      AppResourceSchema.safeParse({
-        id: "app_012345",
-        object: "app",
-        name: "My App",
-        slug: "my-app",
+      InspectProjectInputSchema.safeParse({ project_id: "bad" }).success,
+    ).toBe(false);
+    expect(
+      InspectProjectInputSchema.safeParse({ project_id: "app_012345" }).success,
+    ).toBe(false);
+
+    // Project resource - verifies no workspace_id required/exposed and last_activity_at required
+    expect(
+      ProjectResourceSchema.safeParse({
+        id: "prj_012345",
+        object: "project",
+        name: "My Project",
+        slug: "my-project",
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         last_activity_at: new Date().toISOString(),
@@ -154,20 +159,20 @@ describe("Public contract manifest and schemas", () => {
       id: "0191eb5d-0000-7000-8000-000000000002",
       q: "crm",
     };
-    const cursor = encodeAppsCursor(payload);
+    const cursor = encodeProjectsCursor(payload);
     expect(typeof cursor).toBe("string");
     expect(cursor.length).toBeLessThan(512);
 
-    const decoded = decodeAppsCursor(cursor);
+    const decoded = decodeProjectsCursor(cursor);
     expect(decoded).toEqual(payload);
 
     // Rejects invalid cursors
-    expect(decodeAppsCursor("")).toBeNull();
-    expect(decodeAppsCursor("invalid-base64-###")).toBeNull();
-    expect(decodeAppsCursor("a".repeat(600))).toBeNull();
+    expect(decodeProjectsCursor("")).toBeNull();
+    expect(decodeProjectsCursor("invalid-base64-###")).toBeNull();
+    expect(decodeProjectsCursor("a".repeat(600))).toBeNull();
     // Tampered payload
     expect(
-      decodeAppsCursor(
+      decodeProjectsCursor(
         btoa(
           JSON.stringify({ v: 2, w: payload.w, t: payload.t, id: payload.id }),
         ),
@@ -178,21 +183,21 @@ describe("Public contract manifest and schemas", () => {
   it("escapes SQL LIKE pattern wildcards literally", () => {
     expect(escapeLikePattern("normal")).toBe("normal");
     expect(escapeLikePattern("100%")).toBe("100\\%");
-    expect(escapeLikePattern("test_app")).toBe("test\\_app");
+    expect(escapeLikePattern("test_project")).toBe("test\\_project");
     expect(escapeLikePattern("slash\\test")).toBe("slash\\\\test");
     expect(escapeLikePattern("%_\\")).toBe("\\%\\_\\\\");
   });
 
   it("validates workspace read bounded defaults and continuation range", () => {
     const defaultParsed = WorkspaceReadInputSchema.parse({
-      app_id: "app_012345",
+      project_id: "prj_012345",
       path: "src/index.ts",
     });
     expect(defaultParsed.start_line).toBe(1);
     expect(defaultParsed.end_line).toBeUndefined();
 
     const rangeParsed = WorkspaceReadInputSchema.parse({
-      app_id: "app_012345",
+      project_id: "prj_012345",
       path: "src/index.ts",
       start_line: 10,
       end_line: 50,
@@ -205,7 +210,7 @@ describe("Public contract manifest and schemas", () => {
     // Reject end_line < start_line
     expect(
       WorkspaceReadInputSchema.safeParse({
-        app_id: "app_012345",
+        project_id: "prj_012345",
         path: "src/index.ts",
         start_line: 50,
         end_line: 10,
@@ -215,7 +220,7 @@ describe("Public contract manifest and schemas", () => {
     // Reject limit > MAX_READ_LINES
     expect(
       WorkspaceReadInputSchema.safeParse({
-        app_id: "app_012345",
+        project_id: "prj_012345",
         path: "src/index.ts",
         limit: MAX_READ_LINES + 1,
       }).success,
@@ -236,7 +241,7 @@ describe("Public contract manifest and schemas", () => {
 
   it("validates workspace edit input and result schemas", () => {
     const validEdit: WorkspaceEditInput = {
-      app_id: "app_012345",
+      project_id: "prj_012345",
       path: "src/index.ts",
       old_text: "const a = 1;",
       new_text: "const a = 2;",
@@ -246,7 +251,7 @@ describe("Public contract manifest and schemas", () => {
 
     // Default replace_all to false
     const parsedDefault = WorkspaceEditInputSchema.parse({
-      app_id: "app_012345",
+      project_id: "prj_012345",
       path: "src/index.ts",
       old_text: "const a = 1;",
       new_text: "const a = 2;",
@@ -256,7 +261,7 @@ describe("Public contract manifest and schemas", () => {
     // Empty old_text rejected
     expect(
       WorkspaceEditInputSchema.safeParse({
-        app_id: "app_012345",
+        project_id: "prj_012345",
         path: "src/index.ts",
         old_text: "",
         new_text: "const a = 2;",
@@ -266,7 +271,7 @@ describe("Public contract manifest and schemas", () => {
     // Empty new_text allowed (deletion)
     expect(
       WorkspaceEditInputSchema.safeParse({
-        app_id: "app_012345",
+        project_id: "prj_012345",
         path: "src/index.ts",
         old_text: "const a = 1;",
         new_text: "",

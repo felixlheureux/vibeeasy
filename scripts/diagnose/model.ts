@@ -237,7 +237,7 @@ export function normalizeEvent(raw: unknown): DiagnosticEvent | null {
   );
   const operation_id = safeStr(r.operation_id ?? r.operationId);
   const error_id = safeStr(r.error_id ?? r.errorId);
-  const app_id = safeStr(r.app_id ?? r.appId);
+  const project_id = safeStr(r.project_id ?? r.projectId);
   const workspace_id = safeStr(r.workspace_id ?? r.workspaceId);
   const deployment_id = safeStr(r.deployment_id ?? r.deploymentId);
   const phase = safeStr(r.phase);
@@ -296,7 +296,7 @@ export function normalizeEvent(raw: unknown): DiagnosticEvent | null {
     provider_request_id,
     operation_id,
     error_id,
-    app_id,
+    project_id,
     workspace_id,
     deployment_id,
     phase,

@@ -63,8 +63,8 @@ async function formPost(
 
 const callback = "http://127.0.0.1:39487/callback";
 const scope = [
-  "apps:read",
-  "apps:write",
+  "projects:read",
+  "projects:write",
   "workspace:read",
   "workspace:write",
   "workspace:exec",

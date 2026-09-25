@@ -1,15 +1,16 @@
 import { type Database, schema } from "@vibeeasy/db";
 import {
   encodeId,
+  formatProjectId,
   isSourceSha,
   newUuidV7,
   parseId,
   type SourceRevision,
 } from "@vibeeasy/protocol";
 import { and, eq } from "drizzle-orm";
-import type { AppsService } from "../apps/service.js";
 import { VibeEasyError } from "../errors.js";
 import type { Principal } from "../principal.js";
+import type { ProjectsService } from "../projects/service.js";
 
 export type Actor = Principal;
 
@@ -34,11 +35,11 @@ export interface ProductionSource {
 
 export interface ProductionPublisher {
   stage(
-    appId: string,
+    projectId: string,
     artifact: unknown,
   ): Promise<{ workerName: string; url: string }>;
   verify(url: string): Promise<void>;
-  activate(appId: string, workerName: string): Promise<void>;
+  activate(projectId: string, workerName: string): Promise<void>;
 }
 
 function replayDeploymentId(response: unknown): string {
@@ -55,7 +56,7 @@ function replayDeploymentId(response: unknown): string {
 export class DeploymentService {
   constructor(
     private readonly db: Database,
-    private readonly apps: AppsService,
+    private readonly projects: ProjectsService,
     private readonly source: ProductionSource,
     private readonly builder: DeploymentBuilder,
     private readonly publisher: ProductionPublisher,
@@ -73,30 +74,33 @@ export class DeploymentService {
       idempotencyKey.length > 255
     )
       throw new VibeEasyError("request.validation_failed");
-    const app = await this.apps.getAuthorizedApp(actor, revision.app_id);
-    const appId = app.id;
+    const project = await this.projects.getAuthorizedProject(
+      actor,
+      revision.project_id,
+    );
+    const projectId = project.id;
     const [repository] = await this.db
       .select({
         fullName: schema.repositories.fullName,
         providerRepositoryNumber: schema.repositories.providerRepositoryNumber,
       })
       .from(schema.repositories)
-      .where(eq(schema.repositories.appId, appId))
+      .where(eq(schema.repositories.projectId, projectId))
       .limit(1);
     if (
       !repository?.providerRepositoryNumber ||
       !Number.isSafeInteger(repository.providerRepositoryNumber) ||
       repository.providerRepositoryNumber <= 0
     )
-      throw new VibeEasyError("app.provisioning");
-    const workspaceId = app.workspaceId;
+      throw new VibeEasyError("project.provisioning");
+    const workspaceId = project.workspaceId;
     const scope = and(
       eq(schema.idempotencyKeys.workspaceId, workspaceId),
       eq(schema.idempotencyKeys.actorId, actor.userId),
       eq(schema.idempotencyKeys.operation, "deployments.create"),
       eq(schema.idempotencyKeys.key, idempotencyKey),
     );
-    const requestHash = `${appId}:${revision.source_sha}`;
+    const requestHash = `${projectId}:${revision.source_sha}`;
     const [prior] = await this.db
       .select()
       .from(schema.idempotencyKeys)
@@ -143,7 +147,7 @@ export class DeploymentService {
       }
       await tx.insert(schema.deployments).values({
         id: deploymentId,
-        appId,
+        projectId,
         sourceSha: revision.source_sha,
       });
       return `dep_${encodeId(deploymentId)}`;
@@ -173,17 +177,17 @@ export class DeploymentService {
             schema.repositories.providerRepositoryNumber,
         })
         .from(schema.repositories)
-        .where(eq(schema.repositories.appId, deployment.appId))
+        .where(eq(schema.repositories.projectId, deployment.projectId))
         .limit(1);
       if (
         !repository?.providerRepositoryNumber ||
         !Number.isSafeInteger(repository.providerRepositoryNumber) ||
         repository.providerRepositoryNumber <= 0
       )
-        throw new VibeEasyError("app.provisioning");
+        throw new VibeEasyError("project.provisioning");
       const artifact = await this.builder.build({
         revision: {
-          app_id: `app_${encodeId(deployment.appId)}`,
+          project_id: formatProjectId(deployment.projectId),
           source_sha: deployment.sourceSha,
         },
         repository: {
@@ -195,10 +199,13 @@ export class DeploymentService {
         .update(schema.deployments)
         .set({ status: "deploying" })
         .where(eq(schema.deployments.id, deploymentId));
-      const published = await this.publisher.stage(deployment.appId, artifact);
+      const published = await this.publisher.stage(
+        deployment.projectId,
+        artifact,
+      );
       await this.publisher.verify(published.url);
       activationStarted = true;
-      await this.publisher.activate(deployment.appId, published.workerName);
+      await this.publisher.activate(deployment.projectId, published.workerName);
       await this.db.transaction(async (tx) => {
         await tx
           .update(schema.deployments)
@@ -210,9 +217,9 @@ export class DeploymentService {
           })
           .where(eq(schema.deployments.id, deploymentId));
         await tx
-          .update(schema.apps)
+          .update(schema.projects)
           .set({ activeDeploymentId: deploymentId })
-          .where(eq(schema.apps.id, deployment.appId));
+          .where(eq(schema.projects.id, deployment.projectId));
       });
     } catch (error) {
       // Activation may have taken effect despite a timeout or database failure.

@@ -1,11 +1,11 @@
 import { createDb, type Database } from "@vibeeasy/db";
 import type { Context } from "hono";
-import { AppsService } from "../apps/service.js";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import { createGitHubClient } from "../github/client.js";
 import type { Telemetry } from "../observability.js";
 import type { Principal } from "../principal.js";
+import { ProjectsService } from "../projects/service.js";
 import {
   createSessionVerifier,
   type SessionVerifier,
@@ -34,7 +34,7 @@ export async function withPrincipal<T>(
   c: AppContext,
   action: (
     db: Database,
-    service: AppsService,
+    service: ProjectsService,
     principal: Principal,
   ) => Promise<T>,
 ): Promise<T> {
@@ -44,15 +44,15 @@ export async function withPrincipal<T>(
   const db = createDb(c.env);
   try {
     const github = {
-      ensureRepository: (appId: string, name: string) =>
-        createGitHubClient(c.env).ensureRepository(appId, name),
+      ensureRepository: (projectId: string, name: string) =>
+        createGitHubClient(c.env).ensureRepository(projectId, name),
     };
     c.set(
       "telemetry",
       c.get("telemetry").child({ actor_id: String(principal.userId) }),
     );
 
-    return await action(db, new AppsService(db, github), principal);
+    return await action(db, new ProjectsService(db, github), principal);
   } finally {
     await db.$client.end();
   }

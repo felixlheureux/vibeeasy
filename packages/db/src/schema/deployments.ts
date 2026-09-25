@@ -8,10 +8,11 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { apps } from "./apps.js";
+import { projects } from "./projects.js";
 
 export const deploymentStatus = pgEnum("deployment_status", [
   "queued",
@@ -26,9 +27,9 @@ export const deployments = pgTable(
   "deployments",
   {
     id: uuid("id").primaryKey(),
-    appId: uuid("app_id")
+    projectId: uuid("project_id")
       .notNull()
-      .references((): AnyPgColumn => apps.id, { onDelete: "cascade" }),
+      .references((): AnyPgColumn => projects.id, { onDelete: "cascade" }),
     sourceSha: char("source_sha", { length: 40 }).notNull(),
     status: deploymentStatus("status").notNull().default("queued"),
     workflowInstanceId: text("workflow_instance_id"),
@@ -43,8 +44,11 @@ export const deployments = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (table) => [
-    uniqueIndex("deployments_app_id_id_unique").on(table.appId, table.id),
-    index("deployments_app_id_created_at_idx").on(table.appId, table.createdAt),
+    unique("deployments_project_id_id_unique").on(table.projectId, table.id),
+    index("deployments_project_id_created_at_idx").on(
+      table.projectId,
+      table.createdAt,
+    ),
     uniqueIndex("deployments_workflow_instance_id_unique")
       .on(table.workflowInstanceId)
       .where(sql`${table.workflowInstanceId} IS NOT NULL`),

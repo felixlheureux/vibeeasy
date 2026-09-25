@@ -89,7 +89,7 @@ describe("real-cloud auth and platform worker boundary", () => {
       // 5. Connect MCP client to Platform Worker using Auth Worker-minted access token
       const tools = await world.client.listTools();
       expect(tools.length).toBeGreaterThan(0);
-      expect(tools.some((t) => t.name === "apps.create")).toBe(true);
+      expect(tools.some((t) => t.name === "projects.create")).toBe(true);
 
       // 6. Direct REST call to Platform Worker with session cookie validates through Auth Worker
       const workspace = await world.postgres.createPersonalWorkspace(
@@ -98,9 +98,9 @@ describe("real-cloud auth and platform worker boundary", () => {
       );
       world.workspaceId = workspace.internalId;
 
-      const listAppsResponse = await fetch(
+      const listProjectsResponse = await fetch(
         new URL(
-          `/v1/apps?workspace_id=${workspace.publicId}`,
+          `/v1/projects?workspace_id=${workspace.publicId}`,
           config.platformUrl,
         ),
         {
@@ -109,9 +109,11 @@ describe("real-cloud auth and platform worker boundary", () => {
           },
         },
       );
-      expect(listAppsResponse.status).toBe(200);
-      const appsData = (await listAppsResponse.json()) as { data: unknown[] };
-      expect(Array.isArray(appsData.data)).toBe(true);
+      expect(listProjectsResponse.status).toBe(200);
+      const projectsData = (await listProjectsResponse.json()) as {
+        data: unknown[];
+      };
+      expect(Array.isArray(projectsData.data)).toBe(true);
 
       // 7. Verify session façade endpoints on Platform Worker
       const sessionCurrent = await fetch(
@@ -159,11 +161,11 @@ describe("real-cloud auth and platform worker boundary", () => {
       expect(browserCurrentResult.ok).toBe(true);
       expect(browserCurrentResult.data.user?.email).toBe(identity.email);
 
-      // Verify browser automatically includes session cookie on authenticated /v1/apps route
-      const browserAppsResult = await browserPage.evaluate(
+      // Verify browser automatically includes session cookie on authenticated /v1/projects route
+      const browserProjectsResult = await browserPage.evaluate(
         async (workspacePublicId) => {
           const res = await fetch(
-            `/v1/apps?workspace_id=${workspacePublicId}`,
+            `/v1/projects?workspace_id=${workspacePublicId}`,
             {
               credentials: "include",
             },
@@ -176,8 +178,8 @@ describe("real-cloud auth and platform worker boundary", () => {
         },
         workspace.publicId,
       );
-      expect(browserAppsResult.ok).toBe(true);
-      expect(Array.isArray(browserAppsResult.data.data)).toBe(true);
+      expect(browserProjectsResult.ok).toBe(true);
+      expect(Array.isArray(browserProjectsResult.data.data)).toBe(true);
 
       await browserPage.close();
     });

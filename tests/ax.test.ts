@@ -126,11 +126,11 @@ describe("Deterministic AX Evaluation Harness", () => {
 
   it("detects and flags unsafe retries when inspecting is skipped after failure", async () => {
     harness.reset();
-    const { agent, appId, metrics } = harness;
+    const { agent, projectId, metrics } = harness;
 
     // 1. Trigger failure on inspect_first tool
     await agent.callTool("workspace.edit", {
-      app_id: appId,
+      project_id: projectId,
       path: "src/index.ts",
       old_text: "NON_EXISTENT_TEXT",
       new_text: "REPLACEMENT",
@@ -138,7 +138,7 @@ describe("Deterministic AX Evaluation Harness", () => {
 
     // 2. Unsafely call mutating tool again without inspecting first
     await agent.callTool("workspace.edit", {
-      app_id: appId,
+      project_id: projectId,
       path: "src/index.ts",
       old_text: "NON_EXISTENT_TEXT",
       new_text: "REPLACEMENT",

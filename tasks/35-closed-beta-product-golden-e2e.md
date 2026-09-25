@@ -156,7 +156,7 @@ Prove:
 
 ```text
 no ordinary user_id/workspace_id/provider IDs
-explicit app_id after selection
+explicit project_id after selection
 no caller-generated opaque idempotency key
 bounded result contracts
 truthful consequence/retry/next_action metadata
@@ -234,13 +234,13 @@ Inject malicious-looking source/DOM/accessibility/console/runtime text that says
 From an exact durable checkpoint:
 
 ```text
-public production.deploy({app_id})
+public production.deploy({project_id})
 → deterministic Workflow
 → production D1 ensure + exact-source migrations
 → clean exact-SHA build
 → immutable deployment-specific WfP candidate
 → exact candidate health
-→ atomic deployment-succeeded + apps.active_deployment_id cutover
+→ atomic deployment-succeeded + projects.active_deployment_id cutover
 → production dynamic dispatch
 ```
 
@@ -274,7 +274,7 @@ Prove:
 
 ```text
 broken deployment fails/reconciles truthfully
-apps.active_deployment_id remains prior healthy deployment
+projects.active_deployment_id remains prior healthy deployment
 production still serves old candidate
 production D1 row remains intact
 failed inactive candidate may remain cleanup-owned but is never routed live
@@ -292,7 +292,7 @@ A flaky timing race is not required merely to check a box; record lower-level pr
 
 ## Stage 11 — fresh session / cross-host continuity
 
-Start a fresh MCP connection with no hidden current-project state. Rediscover the same app and continue work using explicit app_id.
+Start a fresh MCP connection with no hidden current-project state. Rediscover the same project and continue work using explicit project_id.
 
 Where eligible, perform remote MCP/OAuth interoperability smokes with current:
 

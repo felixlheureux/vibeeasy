@@ -7,12 +7,12 @@ export const staleEditRecoveryScenario: AxScenario = {
     "Attempt an edit with stale context, receive conflict error, inspect current file state, and recover",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
-    const { agent, appId, metrics, runtime } = harness;
+    const { agent, projectId, metrics, runtime } = harness;
 
     try {
       // 1. Attempt edit with stale expectation
       const staleEdit = await agent.callTool("workspace.edit", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/index.ts",
         old_text: "const sum = a + b;",
         new_text: "const sum = add(Number(a), Number(b));",
@@ -27,7 +27,7 @@ export const staleEditRecoveryScenario: AxScenario = {
 
       // 2. Follow inspect_first retry guidance: read current source
       const readResult = await agent.callTool("workspace.read", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/index.ts",
         start_line: 1,
         limit: 20,
@@ -41,7 +41,7 @@ export const staleEditRecoveryScenario: AxScenario = {
 
       // 3. Retry with verified current context
       const retryEdit = await agent.callTool("workspace.edit", {
-        app_id: appId,
+        project_id: projectId,
         path: "src/index.ts",
         old_text: "const sum = add(a, b);",
         new_text: "const sum = add(Number(a), Number(b));",

@@ -48,7 +48,7 @@ Current pre-Task-91 deployment APIs may still expose caller SHA/idempotency deta
 ## Locked decisions / invariants
 
 ```text
-- normal deploy input is `{ app_id }` plus only genuine product intent; no repository/branch/SHA/provider IDs;
+- normal deploy input is `{ project_id }` plus only genuine product intent; no repository/branch/SHA/provider IDs;
 - no caller-generated opaque idempotency key is required for ordinary MCP deploy;
 - deploy is asynchronous/durable and returns deployment identity + durable product status;
 - deployment ID is the stable selector after creation;
@@ -139,7 +139,7 @@ Useful product fields may include:
 
 ```text
 id
-app_id
+project_id
 status
 phase or high-level stage
 time created/started/finished

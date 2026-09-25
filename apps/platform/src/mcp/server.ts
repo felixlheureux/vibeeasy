@@ -2,8 +2,6 @@ import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { createDb } from "@vibeeasy/db";
 import { agentScopes } from "@vibeeasy/protocol";
-import { registerAppsMcpTools } from "../apps/mcp.js";
-import { AppsService } from "../apps/service.js";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import { createGitHubClient } from "../github/client.js";
@@ -13,6 +11,8 @@ import { createPreviewUrlIssuer } from "../ide/preview-token.js";
 import { HeadlessIdeService } from "../ide/service.js";
 import type { Telemetry } from "../observability.js";
 import type { Principal } from "../principal.js";
+import { registerProjectsMcpTools } from "../projects/mcp.js";
+import { ProjectsService } from "../projects/service.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 import { createMcpToolRunner } from "./runner.js";
 
@@ -52,15 +52,15 @@ export async function handleMcp(
       const db = createDb(env);
       try {
         const github = {
-          ensureRepository: (appId: string, name: string) =>
-            createGitHubClient(env).ensureRepository(appId, name),
+          ensureRepository: (projectId: string, name: string) =>
+            createGitHubClient(env).ensureRepository(projectId, name),
         };
-        const apps = new AppsService(db, github);
+        const projects = new ProjectsService(db, github);
         const ide = new HeadlessIdeService(
           db,
-          apps,
+          projects,
           new CloudflareWorkspaceRuntime(env),
-          createWorkspaceCoordinator(env.APP_COORDINATOR),
+          createWorkspaceCoordinator(env.PROJECT_COORDINATOR),
           createPreviewUrlIssuer({
             sandboxAccessSecret: env.SANDBOX_ACCESS_SECRET ?? "",
             sandboxHostname: env.SANDBOX_HOSTNAME ?? "",
@@ -75,7 +75,7 @@ export async function handleMcp(
               name: "vibeeasy",
               version: "0.1.0",
             });
-            registerAppsMcpTools(server, apps, actor, run);
+            registerProjectsMcpTools(server, projects, actor, run);
             registerIdeMcpTools(server, ide, actor, run);
             return server;
           },

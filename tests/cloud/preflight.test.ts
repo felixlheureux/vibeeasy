@@ -150,7 +150,7 @@ describe("cloud acceptance preflight and safety", () => {
       destructiveTestsAllowed: false,
     });
 
-    await expect(fixture.cleanup({ appId: "app-123" })).rejects.toThrow(
+    await expect(fixture.cleanup({ projectId: "project-123" })).rejects.toThrow(
       "SAFETY: Destructive Postgres action attempted when destructiveTestsAllowed is not true",
     );
   });

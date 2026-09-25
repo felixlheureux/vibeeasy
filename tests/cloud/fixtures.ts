@@ -32,7 +32,7 @@ export interface FailureDiagnostics {
     errorId?: string | undefined;
   };
   resources: {
-    appId?: string | undefined;
+    projectId?: string | undefined;
     workspaceId?: string | undefined;
     userEmail?: string | undefined;
     githubRepository?: string | undefined;
@@ -58,7 +58,7 @@ export interface CloudResourceOwnership {
   browser: { close(): Promise<void> };
   client?: { close(): Promise<void> } | undefined;
   cloudflare: {
-    cleanup(appId?: string): Promise<void>;
+    cleanup(projectId?: string): Promise<void>;
     inspectDiagnostics?(sandboxName?: string): Promise<{
       matchedInstance?:
         | {
@@ -79,13 +79,13 @@ export interface CloudResourceOwnership {
     | undefined;
   postgres: {
     cleanup(input: {
-      appId?: string | undefined;
+      projectId?: string | undefined;
       workspaceId?: string | undefined;
       userEmail?: string | undefined;
     }): Promise<void>;
     close(): Promise<void>;
   };
-  appId?: string | undefined;
+  projectId?: string | undefined;
   workspaceId?: string | undefined;
   userEmail?: string | undefined;
   runId?: string | undefined;
@@ -286,7 +286,7 @@ export function formatDiagnosticBlock(diagnostics: FailureDiagnostics): string {
         : ""
     }`,
     `Release:            ${diagnostics.release ?? "unknown"}`,
-    `App ID:             ${diagnostics.resources.appId ?? "none"}`,
+    `Project ID:         ${diagnostics.resources.projectId ?? "none"}`,
     `Workspace ID:       ${diagnostics.resources.workspaceId ?? "none"}`,
     `User Email:         ${diagnostics.resources.userEmail ?? "none"}`,
     "",
@@ -372,7 +372,7 @@ export async function captureFailureDiagnostics(
     contractVersion: resources.config?.contractVersion,
     error: errorDetails,
     resources: {
-      appId: resources.appId,
+      projectId: resources.projectId,
       workspaceId: resources.workspaceId,
       userEmail: resources.userEmail,
       githubRepository: resources.github?.fullName,
@@ -466,7 +466,7 @@ export async function cleanupCloudResources(
   await attempt("browser", () => resources.browser.close());
   await attempt("client", () => resources.client?.close() ?? Promise.resolve());
   await attempt("cloudflare", () =>
-    resources.cloudflare.cleanup(resources.appId),
+    resources.cloudflare.cleanup(resources.projectId),
   );
   await attempt(
     "github",
@@ -474,7 +474,7 @@ export async function cleanupCloudResources(
   );
   await attempt("postgres", () =>
     resources.postgres.cleanup({
-      appId: resources.appId,
+      projectId: resources.projectId,
       workspaceId: resources.workspaceId,
       userEmail: resources.userEmail,
     }),
@@ -503,7 +503,7 @@ export class CloudAcceptanceWorld implements CloudResourceOwnership {
   github: GitHubRepositoryFixture | undefined;
   userEmail: string | undefined;
   workspaceId: string | undefined;
-  appId: string | undefined;
+  projectId: string | undefined;
   private disposed = false;
   readonly config: CloudTestConfig;
 
@@ -537,7 +537,7 @@ export class CloudAcceptanceWorld implements CloudResourceOwnership {
   ): Promise<Partial<FailureDiagnostics>> {
     const extra: Partial<FailureDiagnostics> = {
       resources: {
-        appId: this.appId,
+        projectId: this.projectId,
         workspaceId: this.workspaceId,
         userEmail: this.userEmail,
         githubRepository: this.github?.fullName,
@@ -545,12 +545,12 @@ export class CloudAcceptanceWorld implements CloudResourceOwnership {
     };
 
     if (
-      this.appId &&
+      this.projectId &&
       typeof this.cloudflare.inspectDiagnostics === "function"
     ) {
       try {
         const diag = await Promise.race([
-          this.cloudflare.inspectDiagnostics(this.appId),
+          this.cloudflare.inspectDiagnostics(this.projectId),
           new Promise<undefined>((_, reject) =>
             setTimeout(
               () => reject(new Error("Cloudflare query timed out")),
@@ -582,13 +582,15 @@ export class CloudAcceptanceWorld implements CloudResourceOwnership {
       }
     }
 
-    if (this.client && this.appId) {
+    if (this.client && this.projectId) {
       try {
-        const publicAppId = this.appId.startsWith("app_")
-          ? this.appId
-          : `app_${encodeId(this.appId)}`;
+        const publicProjectId = this.projectId.startsWith("prj_")
+          ? this.projectId
+          : `prj_${encodeId(this.projectId)}`;
         const status = await Promise.race([
-          this.client.callTool("workspace.status", { app_id: publicAppId }),
+          this.client.callTool("workspace.status", {
+            project_id: publicProjectId,
+          }),
           new Promise<Record<string, unknown>>((_, reject) =>
             setTimeout(
               () => reject(new Error("workspace.status timed out")),
@@ -600,7 +602,7 @@ export class CloudAcceptanceWorld implements CloudResourceOwnership {
         try {
           const logs = await Promise.race([
             this.client.callTool("workspace.logs", {
-              app_id: publicAppId,
+              project_id: publicProjectId,
               limit: 50,
             }),
             new Promise<Record<string, unknown>>((_, reject) =>

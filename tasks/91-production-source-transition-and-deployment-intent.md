@@ -4,7 +4,7 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: turn app-level `production.deploy({ app_id })` intent into one durable deployment record whose trusted source transition is bound to the exact finalized development checkpoint SHA and whose resulting production SHA is reconciled after ambiguous GitHub outcomes.
+One outcome: turn project-level `production.deploy({ project_id })` intent into one durable deployment record whose trusted source transition is bound to the exact finalized development checkpoint SHA and whose resulting production SHA is reconciled after ambiguous GitHub outcomes.
 
 ```text
 - DeploymentService + trusted GitHub source transition + PostgreSQL durable intent
@@ -15,7 +15,7 @@ One outcome: turn app-level `production.deploy({ app_id })` intent into one dura
 
 ## Goal
 
-Make `production.deploy({ app_id })` select the current finalized Task-86 development checkpoint, durably claim one deployment/source-transition intent **before** GitHub mutation, merge exactly that checkpoint SHA into `main` without force/reset, reconcile ambiguous merge outcomes, and persist the exact resulting immutable production SHA.
+Make `production.deploy({ project_id })` select the current finalized Task-86 development checkpoint, durably claim one deployment/source-transition intent **before** GitHub mutation, merge exactly that checkpoint SHA into `main` without force/reset, reconcile ambiguous merge outcomes, and persist the exact resulting immutable production SHA.
 
 ## Why now / dependency
 
@@ -75,7 +75,7 @@ https://docs.github.com/en/rest/git/refs
 ## Locked decisions / invariants
 
 ```text
-- public deploy intent is app-level: ordinary input is `app_id`, not repo/branch/SHA/workspace/idempotency plumbing;
+- public deploy intent is project-level: ordinary input is `project_id`, not repo/branch/SHA/workspace/idempotency plumbing;
 - deploy source is the current finalized Task-86 development checkpoint identity + its exact source SHA captured at intent creation;
 - a later development checkpoint may advance `vibeeasy/dev`, but it must not change an already-created deployment intent's selected source;
 - trusted GitHub transition merges the exact selected checkpoint SHA (`head=<sha>`), never whatever the branch head happens to be later;
@@ -162,7 +162,7 @@ Prove:
 
 ### Deliverable
 
-`production.deploy({app_id})` authorizes app, resolves the current finalized development checkpoint, and claims/reuses one durable deployment intent containing the selected checkpoint identity + exact dev SHA before any GitHub mutation.
+`production.deploy({project_id})` authorizes project, resolves the current finalized development checkpoint, and claims/reuses one durable deployment intent containing the selected checkpoint identity + exact dev SHA before any GitHub mutation.
 
 ### Implementation direction
 

@@ -18,7 +18,7 @@ function resources(order: string[]): CloudResourceOwnership {
     cloudflare: { cleanup: step("compute") },
     github: { delete: step("github") },
     postgres: { cleanup: step("rows"), close: step("database") },
-    appId: "app-internal",
+    projectId: "project-internal",
     workspaceId: "workspace-internal",
     userEmail: "fixture@example.invalid",
   };
@@ -158,10 +158,10 @@ describe("diagnostic block formatter", () => {
         errorId: "err_def",
       },
       resources: {
-        appId: "app-test-id",
+        projectId: "project-test-id",
         workspaceId: "wsp-test-id",
         userEmail: "test@example.invalid",
-        githubRepository: "vibeeasy/app-test",
+        githubRepository: "vibeeasy/project-test",
         placementObservation: '{"durableObjectId":"do-1","state":"running"}',
       },
       git: {
@@ -242,7 +242,7 @@ describe("cloud fixture ownership and failure diagnostics", () => {
         cleanup: step("postgres_cleaned"),
         close: step("postgres_closed"),
       },
-      appId: "app-internal-12345",
+      projectId: "project-internal-12345",
       workspaceId: "workspace-internal-67890",
       userEmail: "developer@example.invalid",
       runId: "cloud-test-run-123",
@@ -289,7 +289,7 @@ describe("cloud fixture ownership and failure diagnostics", () => {
 
     // Assert diagnostic block contents
     expect(loggedDiagnostic).toContain("VIBEEASY CLOUD FAILURE DIAGNOSTICS");
-    expect(loggedDiagnostic).toContain("app-internal-12345");
+    expect(loggedDiagnostic).toContain("project-internal-12345");
     expect(loggedDiagnostic).toContain("workspace-internal-67890");
     expect(loggedDiagnostic).toContain("developer@example.invalid");
     expect(loggedDiagnostic).toContain("cloud-test-run-123");
@@ -328,7 +328,7 @@ describe("cloud fixture ownership and failure diagnostics", () => {
       cloudflare: { cleanup: step("compute") },
       github: { delete: step("github") },
       postgres: { cleanup: step("rows"), close: step("database") },
-      appId: "app-internal",
+      projectId: "project-internal",
       workspaceId: "workspace-internal",
       userEmail: "fixture@example.invalid",
       captureDiagnostics: async () => {

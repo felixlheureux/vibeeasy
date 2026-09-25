@@ -45,8 +45,8 @@ describe("architecture and boundary enforcement", () => {
       ).toBe(true);
     });
 
-    it("detects better-auth import in product domain (apps)", () => {
-      const dir = join(tempDir, "apps/platform/src/apps");
+    it("detects better-auth import in product domain (projects)", () => {
+      const dir = join(tempDir, "apps/platform/src/projects");
       mkdirSync(dir, { recursive: true });
       writeFileSync(
         join(dir, "service.ts"),
