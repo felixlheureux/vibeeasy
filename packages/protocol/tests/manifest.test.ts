@@ -22,15 +22,18 @@ import {
 } from "../src/index.js";
 
 describe("Public contract manifest and schemas", () => {
-  it("defines the complete set of 14 baseline tools with consequence and annotation metadata", () => {
+  it("defines the complete set of 17 baseline tools with consequence and annotation metadata", () => {
     const manifest = getPublicContractManifest();
-    expect(manifest.length).toBe(14);
+    expect(manifest.length).toBe(17);
 
     const toolNames = manifest.map((t) => t.name).sort();
     expect(toolNames).toEqual([
+      "projects.archive",
       "projects.create",
       "projects.inspect",
       "projects.list",
+      "projects.rename",
+      "projects.reopen",
       "projects.search",
       "workspace.checkpoint",
       "workspace.edit",
@@ -69,7 +72,7 @@ describe("Public contract manifest and schemas", () => {
 
   it("calculates deterministic context cost baseline", () => {
     const cost = calculateManifestContextCost();
-    expect(cost.toolCount).toBe(14);
+    expect(cost.toolCount).toBe(17);
     expect(cost.totalCharacters).toBeGreaterThan(500);
     expect(cost.totalCharacters).toBeLessThan(4000);
     expect(cost.totalEstimatedTokens).toBeGreaterThan(100);
@@ -344,5 +347,51 @@ describe("Public contract manifest and schemas", () => {
         changed: false,
       }).success,
     ).toBe(true);
+  });
+
+  it("enforces Task 65 tool contract invariants across manifest entries", () => {
+    const manifest = getPublicContractManifest();
+
+    // 1. projects.create does not coach caller-generated idempotency keys or workspace_id
+    const createTool = manifest.find((t) => t.name === "projects.create");
+    expect(createTool).toBeDefined();
+    expect(createTool?.description).not.toContain("idempotency_key");
+    expect(createTool?.description).not.toContain("workspace_id");
+    expect(createTool?.retry).toBe("durable_intent");
+
+    // 2. projects.* outputSchemaKeys do not expose workspace_id
+    const projectTools = manifest.filter((t) => t.name.startsWith("projects."));
+    for (const tool of projectTools) {
+      expect(tool.outputSchemaKeys).not.toContain("workspace_id");
+      expect(tool.outputSchemaKeys).not.toContain("repo_url");
+      expect(tool.outputSchemaKeys).not.toContain("github");
+    }
+
+    // 3. workspace.edit is inspect_first, non-idempotent, bounded
+    const editTool = manifest.find((t) => t.name === "workspace.edit");
+    expect(editTool?.retry).toBe("inspect_first");
+    expect(editTool?.annotations.idempotentHint).toBe(false);
+    expect(editTool?.bounded).toBe(true);
+
+    // 4. workspace.exec is inspect_first, non-idempotent, bounded
+    const execTool = manifest.find((t) => t.name === "workspace.exec");
+    expect(execTool?.retry).toBe("inspect_first");
+    expect(execTool?.annotations.idempotentHint).toBe(false);
+    expect(execTool?.bounded).toBe(true);
+
+    // 5. bounded tools are truthfully declared
+    const boundedToolNames = manifest
+      .filter((t) => t.bounded)
+      .map((t) => t.name)
+      .sort();
+    expect(boundedToolNames).toEqual([
+      "projects.list",
+      "projects.search",
+      "workspace.edit",
+      "workspace.exec",
+      "workspace.logs",
+      "workspace.processes",
+      "workspace.read",
+    ]);
   });
 });

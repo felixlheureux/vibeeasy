@@ -95,7 +95,7 @@ export function registerIdeMcpTools(
       }),
     {
       summary: (result) =>
-        `Read ${result.path} (lines ${result.start_line}-${result.end_line} of ${result.total_lines})${result.truncated ? " [truncated]" : ""}:\n${result.content}`,
+        `Read ${result.path} (lines ${result.start_line}-${result.end_line} of ${result.total_lines})${result.truncated ? " [truncated]" : ""}`,
     },
   );
 
@@ -208,7 +208,7 @@ export function registerIdeMcpTools(
       ide.exec(actor, project_id, argv as [string, ...string[]]),
     {
       summary: (result) =>
-        `Command exited with code ${result.exit_code}.${result.stdout ? `\n${result.stdout}` : ""}${result.stderr ? `\n${result.stderr}` : ""}`,
+        `Command exited with code ${result.exit_code} (${result.execution_outcome})${result.timed_out ? " [timed out]" : ""}${result.truncated ? " [truncated]" : ""}.`,
     },
   );
 
@@ -229,7 +229,7 @@ export function registerIdeMcpTools(
     ({ project_id }) => ide.logs(actor, project_id),
     {
       summary: (result) =>
-        `Process logs (${result.status}):\n${result.stdout || result.stderr || "(no output)"}`,
+        `Process logs (${result.status})${result.truncated ? " [truncated]" : ""}.`,
     },
   );
 

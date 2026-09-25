@@ -1,12 +1,10 @@
 import { createDb, schema } from "@vibeeasy/db";
 import {
-  encodeId,
-  formatProjectId,
   newUuidV7,
   type ProjectResource,
   parseProjectId,
 } from "@vibeeasy/protocol";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 
@@ -28,7 +26,6 @@ import { createProjectsHttp } from "../../src/projects/http.js";
 import { registerProjectsMcpTools } from "../../src/projects/mcp.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
-import type { SandboxInstance } from "../../src/sandbox/runtime.js";
 import type { WorkspaceManager } from "../../src/sandbox/workspace.js";
 
 describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
@@ -171,10 +168,7 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
     it("enforces slug uniqueness within the workspace on rename via PostgreSQL", async () => {
       const name1 = `Unique Target One ${newUuidV7().slice(-6)}`;
       const name2 = `Unique Target Two ${newUuidV7().slice(-6)}`;
-      const project1 = await service.create(
-        { userId: actorId },
-        { name: name1 },
-      );
+      await service.create({ userId: actorId }, { name: name1 });
       const project2 = await service.create(
         { userId: actorId },
         { name: name2 },

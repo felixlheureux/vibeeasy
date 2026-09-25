@@ -257,7 +257,7 @@ describe("MCP domain adapters", () => {
       content: "hello",
     });
     expect(readResult.content).toEqual([
-      { type: "text", text: "Read src/a.ts (lines 1-1 of 1):\nhello" },
+      { type: "text", text: "Read src/a.ts (lines 1-1 of 1)" },
     ]);
 
     const denied = await request("tools/call", {
@@ -569,6 +569,72 @@ describe("MCP domain adapters", () => {
     expect(tools.get("workspace.exec")?.config.description).toContain(
       "not exactly-once",
     );
+  });
+
+  it("formats compact text summaries without duplicating full stdout, stderr, or file content", async () => {
+    const { server, tools } = fakeServer();
+    const ide = {
+      readText: vi.fn().mockResolvedValue({
+        path: "src/big.ts",
+        start_line: 1,
+        end_line: 50,
+        total_lines: 100,
+        truncated: true,
+        content: "huge file content repeated thousands of times...",
+      }),
+      exec: vi.fn().mockResolvedValue({
+        exit_code: 0,
+        stdout: "very verbose build output line 1\nline 2\nline 3...",
+        stderr: "",
+        timed_out: false,
+        truncated: false,
+        execution_outcome: "completed",
+      }),
+      logs: vi.fn().mockResolvedValue({
+        stdout: "streaming server logs 1\nstreaming server logs 2...",
+        stderr: "",
+        truncated: true,
+        status: "running",
+      }),
+    } as never;
+
+    registerIdeMcpTools(
+      server,
+      ide,
+      { userId: "user-1" },
+      passthroughRunner([]),
+    );
+
+    const read = (await tools
+      .get("workspace.read")
+      ?.handler({ project_id: "prj_1", path: "src/big.ts" } as never)) as {
+      content: { type: string; text: string }[];
+      structuredContent: unknown;
+    };
+    expect(read.content[0]?.text).toBe(
+      "Read src/big.ts (lines 1-50 of 100) [truncated]",
+    );
+    expect(read.content[0]?.text).not.toContain("huge file content");
+
+    const exec = (await tools
+      .get("workspace.exec")
+      ?.handler({ project_id: "prj_1", argv: ["pnpm", "build"] } as never)) as {
+      content: { type: string; text: string }[];
+      structuredContent: unknown;
+    };
+    expect(exec.content[0]?.text).toBe(
+      "Command exited with code 0 (completed).",
+    );
+    expect(exec.content[0]?.text).not.toContain("very verbose build output");
+
+    const logs = (await tools
+      .get("workspace.logs")
+      ?.handler({ project_id: "prj_1" } as never)) as {
+      content: { type: string; text: string }[];
+      structuredContent: unknown;
+    };
+    expect(logs.content[0]?.text).toBe("Process logs (running) [truncated].");
+    expect(logs.content[0]?.text).not.toContain("streaming server logs");
   });
 });
 

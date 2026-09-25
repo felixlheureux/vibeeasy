@@ -127,7 +127,7 @@ Parent: [`25-natural-project-discovery-and-lifecycle.md`](25-natural-project-dis
 Parent: [`26-model-independent-mcp-operating-contract.md`](26-model-independent-mcp-operating-contract.md)
 
 1. [x] [`64-mcp-server-operating-instructions.md`](64-mcp-server-operating-instructions.md) — completed
-2. [`65-agent-tool-description-and-result-cleanup.md`](65-agent-tool-description-and-result-cleanup.md)
+2. [x] [`65-agent-tool-description-and-result-cleanup.md`](65-agent-tool-description-and-result-cleanup.md) — completed
 3. [`66-mcp-operating-contract-regression.md`](66-mcp-operating-contract-regression.md)
 
 ## Phase D — Per-project preview origins
