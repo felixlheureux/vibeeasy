@@ -1,7 +1,7 @@
 import type { ISandbox, ProcessStatus } from "@cloudflare/sandbox";
 import { ProcessWaitTimeoutError } from "@cloudflare/sandbox/errors";
 
-export const APP_DIR = "/workspace/app";
+export const PROJECT_DIR = "/workspace/project";
 export const DEV_SERVER_ARGV = [
   "pnpm",
   "dev",
@@ -48,7 +48,7 @@ export async function runCommand(
     timeout: number;
     env: Record<string, string>;
   } = {
-    cwd: options?.cwd || APP_DIR,
+    cwd: options?.cwd || PROJECT_DIR,
     timeout: processTimeout,
     env: {
       GIT_TERMINAL_PROMPT: "0",
@@ -94,7 +94,7 @@ export async function runCommand(
 /**
  * Discovers the dev server process matching the exact signature:
  * - state == "running"
- * - cwd == "/workspace/app"
+ * - cwd == "/workspace/project"
  * - command == exact DEV_SERVER_ARGV
  */
 export async function findDevServerProcess(
@@ -103,7 +103,7 @@ export async function findDevServerProcess(
   const procs = await sandbox.listProcesses();
   const found = procs.find((p) => {
     if (p.state !== "running") return false;
-    if (p.cwd !== APP_DIR) return false;
+    if (p.cwd !== PROJECT_DIR) return false;
     if (!p.command || p.command.length !== DEV_SERVER_ARGV.length) return false;
     return p.command.every((arg, idx) => arg === DEV_SERVER_ARGV[idx]);
   });
@@ -111,14 +111,14 @@ export async function findDevServerProcess(
 }
 
 /**
- * Starts the application standard dev server and strictly gates on port readiness.
+ * Starts the generated application's standard dev server and strictly gates on port readiness.
  */
 export async function startDevServer(
   sandbox: ISandbox,
   options?: { timeoutMs?: number | undefined },
 ): Promise<{ processId: string; port: number }> {
   const proc = await sandbox.exec([...DEV_SERVER_ARGV], {
-    cwd: APP_DIR,
+    cwd: PROJECT_DIR,
     env: { NODE_ENV: "development", PORT: String(DEV_SERVER_PORT) },
   });
 
@@ -132,7 +132,6 @@ export async function startDevServer(
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
-    // Terminate the process if port wait failed
     try {
       await proc.kill();
     } catch {
