@@ -52,7 +52,7 @@ Current TypeScript/language-server behavior relevant to completeness:
 - TypeScript project loading is asynchronous;
 - current `typescript-language-server` exposes project-loading progress derived from tsserver `projectLoadingStart` / `projectLoadingFinish`;
 - maintainers have documented that early reference/workspace queries can return incomplete results while a project is still loading;
-- definition/reference locations may legitimately point outside the app workspace (TypeScript libs, `node_modules`, generated declaration sources);
+- definition/reference locations may legitimately point outside the generated application's workspace (TypeScript libs, `node_modules`, generated declaration sources);
 - tsserver/LSP reference operations normally compute a complete result set rather than provider-level cursor pagination.
 ```
 
@@ -68,7 +68,7 @@ Task-75 chosen adapter's pinned types/source
 
 ```text
 - results are semantic; grep/ripgrep/textual fallback must never be labeled `code.definition` or `code.references`;
-- every query uses the exact Task-75 runtime/project generation and readiness barrier;
+- every query uses the exact Task-75 runtime/project workspace generation and readiness barrier;
 - input position uses one canonical workspace-relative path + line/column convention from @vibeeasy/protocol;
 - returned editable locations are workspace-relative only;
 - dependency/lib/outside-workspace locations are filtered/represented as omitted metadata, never exposed as absolute paths or silently rewritten under the workspace;
@@ -134,7 +134,7 @@ Prove:
 - textual false positives in comments/strings/unrelated identifiers are excluded;
 - all returned locations are verified descendants of the canonical workspace root before relativization;
 - dependency/lib locations never leak `/workspace/.../node_modules`, TypeScript installation paths, file:// URIs, or host/container paths;
-- large reference results are bounded in public output and any continuation token is bound to app + semantic/workspace generation + query identity;
+- large reference results are bounded in public output and any continuation token is bound to project + semantic/workspace generation + query identity;
 - stale/mismatched continuation cannot return a different query/session's data;
 - provider timeout/process restart returns a canonical unavailable/retry classification instead of partial references mislabeled as complete.
 ```
@@ -165,7 +165,7 @@ Fixtures cover local symbol, import alias, re-export/barrel, merged declarations
 
 ### Implementation direction
 
-Use the provider's semantic References operation only. Set a bounded request deadline/cancellation. Normalize/filter as locations are processed. If provider returns the whole set atomically, make the public result bounded and describe provider-computation cost honestly; do not claim DB-style pagination at the semantic engine. If caching a full normalized snapshot for continuation, cap memory/TTL and bind cursor to generation/query.
+Use the provider's semantic References operation only. Set a bounded request deadline/cancellation. Normalize/filter as locations are processed. If provider returns the whole set atomically, make the public result bounded and describe provider-computation cost honestly; do not claim DB-style pagination at the semantic engine. If caching a full normalized snapshot for continuation, cap memory/TTL and bind cursor to project/workspace generation/query.
 
 ### Validate before continuing
 
@@ -180,7 +180,7 @@ Fixtures include many references, comments/string false positives, external decl
 - `path.replace("/workspace/app/", "")` without real root-containment validation;
 - exposing node_modules/lib/file:// paths because "they are useful";
 - collecting a huge provider response and returning all of it;
-- cursor = plain array offset with no app/query/generation binding when cached state can change;
+- cursor = plain array offset with no project/query/generation binding when cached state can change;
 - treating provider timeout/partial response as a complete empty result.
 ```
 
