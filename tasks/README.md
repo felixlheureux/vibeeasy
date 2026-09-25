@@ -113,7 +113,8 @@ Parent: [`25-natural-project-discovery-and-lifecycle.md`](25-natural-project-dis
 
 1. [x] [`61-project-list-search-and-activity.md`](61-project-list-search-and-activity.md) — completed
 2. [`62-convergent-project-create-recovery.md`](62-convergent-project-create-recovery.md)
-3. [`63-project-rename-and-archive-lifecycle.md`](63-project-rename-and-archive-lifecycle.md)
+3. [`115-project-domain-vocabulary-migration.md`](115-project-domain-vocabulary-migration.md) — full pre-beta `App` → `Project` migration across PostgreSQL, protocol, services/modules, coordinator/runtime identity, telemetry, tests, active docs, and unfinished downstream tasks. The DB baseline may be reset/regenerated; no compatibility/backfill layer.
+4. [`63-project-rename-and-archive-lifecycle.md`](63-project-rename-and-archive-lifecycle.md) — runs only against the post-Task-115 `Project` domain model.
 
 ## Phase C — MCP operating contract
 
@@ -189,15 +190,15 @@ Parent: [`32-production-deployment-workflow.md`](32-production-deployment-workfl
 3. [`81-deployment-concurrency-quota.md`](81-deployment-concurrency-quota.md)
 4. [`93-clean-exact-sha-deployment-builder.md`](93-clean-exact-sha-deployment-builder.md)
 5. [`94-workers-for-platforms-staging-publisher.md`](94-workers-for-platforms-staging-publisher.md) — immutable deployment-specific WfP candidate; publishing never activates production.
-6. [`95-production-health-and-activation.md`](95-production-health-and-activation.md) — health exact candidate, then atomically set succeeded + `apps.active_deployment_id`; dispatch resolves that pointer.
+6. [`95-production-health-and-activation.md`](95-production-health-and-activation.md) — after Task 115's vocabulary migration this uses `projects.active_deployment_id`; health exact candidate, then atomically set succeeded + active project deployment pointer.
 7. [`96-production-deployment-public-surface.md`](96-production-deployment-public-surface.md)
 8. [`97-deployment-cancellation-semantics.md`](97-deployment-cancellation-semantics.md)
 9. [`98-production-deployment-cloud-acceptance.md`](98-production-deployment-cloud-acceptance.md)
 
-Final production truth hierarchy:
+Final production truth hierarchy after Task 115:
 
 ```text
-apps.active_deployment_id = routing/cutover truth
+projects.active_deployment_id = routing/cutover truth
 exact WfP candidate existence = provider resource truth
 Workflow state = orchestration evidence
 ```
@@ -284,7 +285,8 @@ Task 48 distributed-runtime correctness/cloud safety complete
 Task 41 testing architecture complete
 Tasks 38–40 and 49–53 foundation work complete
 Parent 24 complete via 55–60
-Parent 25 complete via 61–63
+Parent 25 complete via 61 → 62 → 115 → 63
+Task 115 leaves one canonical Project/project_id/projects.* vocabulary from DB through public contract
 Parent 26 complete via 64–66
 Parent 27 complete via 67–70
 Parent 28 complete via 71–74 + 80
@@ -309,12 +311,12 @@ Task 35 must additionally prove:
 
 ```text
 modern two-origin auth/MCP works through public boundaries
-ordinary agent flows require no workspace/user/provider IDs or caller-generated opaque idempotency keys
+ordinary agent flows use project_id and require no workspace/user/provider IDs or caller-generated opaque idempotency keys
 focused source editing runs through the final Task-114-confined production-safe filesystem path
 lost-response durable mutations do not duplicate provider resources
 preview D1 state restores with zero real D1 before production deploy
 production uses exact source + one production D1 + immutable deployment-specific WfP candidates
-candidate health precedes atomic apps.active_deployment_id cutover
+candidate health precedes atomic projects.active_deployment_id cutover
 broken later deploy preserves previous active candidate + production DB data
 untrusted browser/source/runtime content cannot alter platform control/auth/tool policy
 cancellation semantics match actual effects/outcomes
