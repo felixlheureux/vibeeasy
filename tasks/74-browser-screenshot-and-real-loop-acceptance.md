@@ -21,6 +21,29 @@ Make screenshots available as bounded opt-in visual context and prove a real per
 
 Depends on Tasks 71–73. It closes the Task-28 parent plan with real provider evidence.
 
+## Current blocker and environment decision (2026-09-26)
+
+Milestone 1 is implemented and passes deterministic checks. Milestone 2 reaches the deployed `browser.open` tool but cannot load the Project preview: the current mapping produces `project-<payload>.sandbox-dev.vibeeasy.workers.dev`, which failed HTTPS negotiation in a direct Chromium probe. The three development Workers are deployed, and the development OpenTofu plan has no changes because preview routing is disabled. A healthy Worker at `sandbox-dev.vibeeasy.workers.dev` does not prove that its additional Project subdomains are reachable.
+
+**Decision needed before the real-provider gate can pass:**
+
+1. **Recommended for the existing architecture: use the `vibeeasy.dev` Cloudflare zone for development previews.** Move the DNS zone into the development Workers account (or otherwise establish supported zone ownership there). This is a Cloudflare zone/DNS move, not necessarily a registrar transfer. Preserve existing DNS and account settings and plan for nameserver, DNSSEC, and certificate changes before moving an active zone. The current OpenTofu module can then own `*.sandbox.vibeeasy.dev` DNS, the narrow Worker route, and second-level wildcard TLS. Moving the zone alone is insufficient: enable and apply those resources, switch the development preview base host, redeploy, and prove the exact Project host over HTTPS. Advanced Certificate Manager or another verified certificate mechanism may be required for this hostname depth.
+2. **If development must remain entirely on `vibeeasy.workers.dev`: create a separate preview-routing task first.** Cloudflare's documented Workers/Preview URLs put the Worker or preview prefix in one DNS label before `vibeeasy.workers.dev`; they do not make arbitrary `project-<payload>.sandbox-dev.vibeeasy.workers.dev` hosts route to the existing Worker. Design and prove a supported Project-scoped HTTPS origin with provider-resource ownership, lifecycle/reconciliation, capacity, cleanup, canonical host/token agreement, cookie isolation, and HMR. Update the canonical host mapping and all callers/tests together. Do not replace the Project origin with a shared hostname or disable TLS verification just to pass acceptance. Resume this task only after that routing path works.
+
+For the recommended zone path, resume in this order:
+
+```text
+inventory/export the current vibeeasy.dev zone and determine its owner/registrar and active traffic
+→ move or delegate the necessary DNS authority to the development Cloudflare account with a migration plan
+→ expose reviewed preview-routing variables through the repository's OpenTofu command path (it currently filters arbitrary TF_VAR overrides)
+→ plan/apply the existing narrow wildcard DNS, Worker route, and certificate resources; wait for active certificate coverage
+→ change the development/test preview base host to sandbox.vibeeasy.dev and deploy with corepack pnpm deploy:development
+→ run the preview-routing smoke against a canonical Project hostname and verify malformed/sibling hosts fail closed
+→ run the focused real Browser Run loop through public MCP/Workspace tools and record the provider evidence
+```
+
+Keep the task open until the final real-provider journey passes. Do not count a preflight failure, local mock, Worker base-host response, or an unverified certificate as acceptance.
+
 ## Required context
 
 Read:
@@ -259,7 +282,7 @@ Stop when the Task-28 browser product loop is proven; do not expand into general
 
 # Completion report
 
-Real-provider gate remains open. On 2026-09-26, the focused test reached the deployed `browser.open` tool but received `preview.unavailable`. A direct Chromium probe of the signed Project preview URL failed TLS negotiation at the Project subdomain under `sandbox-dev.vibeeasy.workers.dev`. Development must use `vibeeasy.workers.dev`; Cloudflare Workers Preview/Version URLs use a single Worker hostname label, and aliases require a version upload. The existing per-Project hostname mapping therefore needs a supported workers.dev routing design before this task can be marked complete. The cloud test now fails configuration preflight before creating resources in this environment.
+Real-provider gate remains open. On 2026-09-26, the focused test reached the deployed `browser.open` tool but received `preview.unavailable`. A direct Chromium probe of the signed Project preview URL failed TLS negotiation at the Project subdomain under `sandbox-dev.vibeeasy.workers.dev`. The cloud test now fails configuration preflight before creating resources in this environment. The environment decision and concrete continuation steps are above; neither path has been executed yet.
 
 Report exactly:
 
