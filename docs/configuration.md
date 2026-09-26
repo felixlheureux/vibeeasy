@@ -1,0 +1,235 @@
+# Configuration and policy ownership
+
+This document owns the repository rule for **where configurable values, product safety limits, runtime tuning, public contract bounds, and hard security/correctness invariants belong**.
+
+The objective is not to make every number configurable. The objective is to prevent operational/product behavior from being scattered across unrelated hard-coded literals while also preventing security and protocol invariants from becoming casually operator-tunable.
+
+Task 118 migrates the current configuration implementation into `@vibeeasy/config`. Until that migration lands, preserve the semantic ownership below even where the physical source still lives under the current config/protocol modules.
+
+## Central rule
+
+Before adding or changing a meaningful timeout, size, count, TTL, retry interval, concurrency limit, provider coordinate, hostname, feature/runtime knob, or other operational constant, classify it first:
+
+```text
+Does changing it alter the public wire/API contract?
+→ @vibeeasy/contracts
+
+Is it a security/correctness invariant operators must not casually tune?
+→ owning code/contracts, usually a named constant + tests
+
+Is it a product resource/safety allocation?
+→ QuotaPolicy in @vibeeasy/config
+
+Is it operational/runtime tuning that may reasonably vary by environment or deployment?
+→ RuntimeConfig in @vibeeasy/config
+
+Is it an environment coordinate, provider ID, hostname, secret ownership rule, or deployment projection?
+→ EnvironmentConfig / CONFIG_CONTRACT in @vibeeasy/config
+
+Is it merely a local implementation detail with no product/operational meaning?
+→ named local constant in the owning module
+```
+
+Do **not** leave a meaningful product/runtime value as an unexplained numeric/string literal merely because only one caller currently uses it.
+
+Do **not** create an environment variable merely because a value is named. Configuration ownership and deploy-time overrideability are separate decisions.
+
+## Canonical configuration model
+
+After Task 118, `@vibeeasy/config` owns these categories:
+
+```text
+EnvironmentConfig
+= environment-specific public coordinates and flags
+= service URLs, hostnames, provider/account coordinates, sleep policy, etc.
+
+CONFIG_CONTRACT
+= source/owner/destination/forbidden-destination inventory
+= secrets, operator credentials, public config, derived values
+
+QuotaPolicy
+= VibeEasy product resource/safety allocations
+= counts/bytes/items/concurrency limits that protect users/platform resources
+
+RuntimeConfig
+= operational timing/behavior tuning
+= timeouts, TTLs, heartbeat/lease intervals, provider-runtime timing knobs
+```
+
+`@vibeeasy/config` is **not** a generic `common` package. It must not absorb domain logic, provider implementations, arbitrary constants, DTOs, or utility helpers.
+
+## QuotaPolicy naming
+
+Do not use beta/release-stage names for durable safety concepts.
+
+Preferred:
+
+```text
+QuotaPolicy
+ProjectQuota
+BrowserQuota
+DeploymentQuota
+WorkspaceQuota
+ObservationQuota
+SnapshotQuota
+
+DEFAULT_QUOTA_POLICY
+resolveQuotaPolicy(...)
+getQuotaPolicy(...)
+```
+
+Deploy-time quota variables, when genuinely required, use the durable VibeEasy namespace:
+
+```text
+VIBEEASY_QUOTA_*
+```
+
+Do not introduce new `BETA_QUOTA_*`, `BetaPolicy`, `BetaBrowserPolicy`, or similar names. Task 118 removes the existing transitional beta naming.
+
+Quotas are product safety policy, not billing plans, pricing entitlements, or provider maximums.
+
+## RuntimeConfig ownership
+
+Runtime tuning belongs in one typed object instead of repeated literals across adapters/services.
+
+Typical examples:
+
+```text
+browser keep-alive / idle / maximum session duration
+browser page-load/action/screenshot timeouts
+browser observer duration
+workspace command/install/Git/dev-server timeouts
+operation deadline/headroom
+coordinator lease/heartbeat/waiter timing
+preview token TTL
+snapshot export/import/transfer timing
+```
+
+A runtime value does not automatically need a Worker variable. Prefer a typed committed default when all environments should use the same value.
+
+Promote a runtime value to `EnvironmentConfig` / `CONFIG_CONTRACT` only when there is a real operational reason to vary it by environment/deployment without a code release.
+
+## Public contract bounds stay in contracts
+
+Values that define what callers may send/receive are part of the public contract, not runtime configuration.
+
+Examples:
+
+```text
+maximum browser screenshot width/height
+maximum public cursor length
+maximum tool input string length
+maximum array size encoded directly in a public schema
+allowed enum values
+public ID grammar
+```
+
+If the application/runtime also needs a stricter internal resource bound, that separate bound belongs to QuotaPolicy or owning implementation policy. Do not make a public Zod/schema contract depend on mutable deploy-time environment configuration.
+
+## Security and correctness invariants are not knobs
+
+Keep these fixed unless a deliberate architecture/security task changes them:
+
+```text
+recording disabled for Browser Run when privacy requires it
+preview-origin/domain confinement
+one-page/session trust assumptions
+cryptographic algorithm/version rules
+provider/internal IDs remaining server-side
+source-root confinement
+required authorization checks
+atomicity/concurrency correctness rules
+```
+
+Use named constants/types/tests where helpful, but do not move them into runtime configuration merely to eliminate a literal.
+
+## Local implementation constants are allowed
+
+Not every number belongs in config.
+
+A local named constant is appropriate when the value is an implementation detail and changing it does not represent a product, operator, environment, contract, quota, or security decision.
+
+Examples may include an internal scan batch size or encoding detail. The owning module should name it when the meaning is otherwise unclear.
+
+The smell is not "a number exists in code". The smell is "the same operational/product concept has multiple independent values or no clear owner."
+
+## Single-owner rule
+
+One semantic knob has one authoritative owner.
+
+Bad:
+
+```text
+QuotaPolicy.maxScreenshotBytes = 2 MiB
+BrowserService hard-codes 1 MiB
+CloudflareBrowserRuntime hard-codes 1 MiB
+```
+
+Good:
+
+```text
+QuotaPolicy.observation.maxScreenshotBytes
+  ↓
+application/runtime composition
+  ↓
+BrowserService / BrowserRuntime
+```
+
+If a provider has a lower hard ceiling, enforce the provider ceiling separately and validate that VibeEasy config cannot exceed it where appropriate.
+
+Do not duplicate defaults in several constructors/modules/tests. Tests should import/build the canonical typed config or intentionally supply explicit overrides.
+
+## Provider limits versus VibeEasy policy
+
+Provider limits are external constraints, not automatically VibeEasy defaults.
+
+For a value influenced by Cloudflare/GitHub/Neon/etc.:
+
+```text
+1. verify current official provider limit/behavior when material;
+2. choose the VibeEasy product/runtime value deliberately;
+3. keep the provider ceiling and VibeEasy policy conceptually separate;
+4. validate cross-field/provider-safe relationships where necessary.
+```
+
+Never name a VibeEasy product quota after a provider merely because the current implementation uses that provider.
+
+## Raw environment access
+
+Application/domain/provider code must consume typed configuration objects/capabilities. Do not scatter raw Worker Env or `process.env` parsing through business modules.
+
+Raw environment/config parsing belongs at established composition/loading seams. Parse units and numeric types once, fail closed for invalid required values, then pass typed values downward.
+
+## Adding a new configurable value
+
+Before coding, answer:
+
+```text
+What semantic category is this value?
+Who owns it?
+Is it already represented by an existing config/policy field?
+Does it need deploy-time overrideability, or only a canonical typed default?
+What unit is encoded in its name/type?
+What valid range/cross-field relationship must be checked?
+Which consumers must receive the same canonical value?
+Does changing it alter a public contract or security invariant instead?
+```
+
+If the answer implies a new `@vibeeasy/config` field, update the typed schema/defaults/tests and `CONFIG_CONTRACT` only when the value is actually projected to deployment/runtime environment variables.
+
+## Review checklist
+
+For every material change, reviewers/agents should ask:
+
+```text
+Did this change introduce a meaningful timeout/limit/TTL/retry/count/size/hostname/provider coordinate?
+Is that concept already owned by QuotaPolicy, RuntimeConfig, EnvironmentConfig, contracts, or a security invariant?
+Did the implementation duplicate an existing semantic value with a new hard-coded literal?
+Did we accidentally make a security/public-contract invariant operator-configurable?
+Did we create an env var without a real environment-specific need?
+Are units explicit (`Ms`, `Bytes`, counts, seconds) and validated once?
+Do all consumers receive the same typed canonical value?
+Would changing this value later require hunting through unrelated modules?
+```
+
+When the last answer is yes, the ownership is probably wrong.
