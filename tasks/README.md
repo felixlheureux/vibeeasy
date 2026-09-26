@@ -168,6 +168,27 @@ Required order:
 
 Do not interleave later product work through a mixed package/config/tooling state unless a human explicitly reprioritizes the queue.
 
+## Workspace cold-start acceleration gate — execute before remaining unfinished phases
+
+Parent: [`121-workspace-cold-start-acceleration.md`](121-workspace-cold-start-acceleration.md) — do not assign directly.
+
+Execute after the repository-normalization gate and before starting any currently unfinished task in Phase F or later:
+
+1. [`122-sandbox-backup-storage-foundation.md`](122-sandbox-backup-storage-foundation.md) — add the verified Cloudflare Sandbox/R2 backup boundary.
+2. [`123-project-template-catalog-and-selection.md`](123-project-template-catalog-and-selection.md) — add extensible template/version identity and optional project-create template selection with `starter` default.
+3. [`124-template-workspace-snapshot-publication.md`](124-template-workspace-snapshot-publication.md) — publish immutable verified prepared template snapshots.
+4. [`125-new-project-template-snapshot-bootstrap.md`](125-new-project-template-snapshot-bootstrap.md) — cold-bootstrap new Projects from their recorded template snapshot without inheriting template Git identity.
+5. [`126-existing-project-workspace-snapshot-resume.md`](126-existing-project-workspace-snapshot-resume.md) — snapshot verified checkpoints and resume exact-revision existing Projects from the latest valid prepared snapshot.
+6. [`127-workspace-cold-start-cloud-acceptance.md`](127-workspace-cold-start-cloud-acceptance.md) — prove correctness, fallback, and p50/p95 cold-start improvement in real Cloudflare and tune sleep policy from evidence.
+
+Required order:
+
+```text
+122 → 123 → 124 → 125 → 126 → 127
+```
+
+Do not begin later unfinished product work through a partially migrated workspace-bootstrap model unless a human explicitly reprioritizes the queue.
+
 ## Phase F — Browser observation
 
 Parent: [`28-browser-observation.md`](28-browser-observation.md)
@@ -313,6 +334,7 @@ Parent 24 complete via 55–60
 Parent 25 complete via 61 → 62 → 115 → 63
 Task 115 leaves one canonical Project/project_id/projects.* vocabulary from DB through public contract and /workspace/project + PROJECT_DIR in runtime source ownership
 Parent 116 complete via 117 → 118 → 119 → 120
+Parent 121 complete via 122 → 123 → 124 → 125 → 126 → 127
 Parent 26 complete via 64–66
 Parent 27 complete via 67–70
 Parent 28 complete via 71–74 + 80
