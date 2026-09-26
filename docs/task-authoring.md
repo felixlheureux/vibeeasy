@@ -167,6 +167,41 @@ assumption/inference
 
 Do not implement synchronization/correctness based on dashboard state, eventual telemetry, or a method name when a stronger guarantee has not been verified.
 
+## E. Classify configuration and constants before implementation
+
+If a task adds or changes a meaningful timeout, TTL, retry interval, count, byte/size bound, concurrency limit, hostname, provider coordinate, quota, runtime knob, or similar operational value, require the agent to read `docs/configuration.md` and identify the canonical owner before coding.
+
+Use this classification:
+
+```text
+public wire/API bound
+→ @vibeeasy/contracts
+
+security/correctness invariant that operators must not casually tune
+→ owning code/contracts + tests
+
+product resource/safety allocation
+→ QuotaPolicy in @vibeeasy/config
+
+operational/runtime tuning
+→ RuntimeConfig in @vibeeasy/config
+
+environment/provider/secret/deployment coordinate
+→ EnvironmentConfig / CONFIG_CONTRACT in @vibeeasy/config
+
+pure local implementation detail
+→ named constant in the owning module
+```
+
+Tasks should explicitly prevent two opposite shortcuts:
+
+```text
+- duplicated semantic magic numbers scattered across modules;
+- turning every constant into an environment variable merely because it has a name.
+```
+
+One semantic knob has one authoritative owner. If a task discovers an existing owner, migrate/reuse it rather than introducing another default. If a provider hard limit differs from VibeEasy policy, keep those concepts separate and validate their relationship when necessary.
+
 # 4. Prohibited shortcut patterns
 
 Unless the task explicitly proves one safe, do not satisfy a task with:
@@ -186,6 +221,9 @@ in-memory-only global/provider quotas
 mocks presented as proof of real provider/protocol behavior
 raw provider objects/IDs/tokens leaking through services to public adapters
 raw process.env access outside established typed configuration seams
+duplicated hard-coded product/runtime values bypassing canonical config/policy ownership
+making public-contract/security/correctness invariants deploy-time configurable merely to remove literals
+creating environment variables for values that only need canonical typed defaults
 new generic framework/repository/provider abstraction for one task
 TODO placeholder for a required correctness criterion
 weakening/removing existing tests only to make a new implementation pass
@@ -204,6 +242,7 @@ What current code/docs are authoritative starting points?
 What existing repository pattern should be reused?
 What is the state/race/retry model?
 What trust boundary matters?
+What config/constant ownership applies to meaningful operational values?
 What external facts must be revalidated?
 What implementation path should the agent follow?
 What is explicitly forbidden/out of scope?
@@ -309,11 +348,11 @@ Use the real provider when provider behavior itself is what must be proven.
 For non-trivial tasks, prefer:
 
 ```text
-0. inspect current code + revalidate external facts
-1. add/adjust authoritative type/schema/state invariant
+0. inspect current code + revalidate external facts + classify meaningful config/constant ownership
+1. add/adjust authoritative type/schema/state/config invariant
 2. add focused proof for the seam/failure model
 3. migrate the owned caller/path
-4. remove obsolete parallel path
+4. remove obsolete parallel path / duplicate semantic constants
 5. run focused validation
 6. update durable docs
 7. run full deterministic gate
@@ -330,6 +369,7 @@ Good:
 ordinary apps.create has no workspace_id input
 lost-response retry does not create a second repository
 provider IDs are absent from public result
+browser screenshot byte limit has one canonical QuotaPolicy owner
 corepack pnpm check is green
 ```
 
@@ -339,6 +379,7 @@ Bad:
 refactor service
 improve retries
 clean schemas
+move magic numbers
 ```
 
 Acceptance criteria define **what done means**, not the implementation steps.
@@ -387,6 +428,7 @@ Implemented:
 Engineering evidence:
 - authoritative path reused:
 - invariants/atomicity/concurrency model:
+- config/constant ownership:
 - shortcuts explicitly avoided:
 Research:
 Tests:
@@ -451,4 +493,4 @@ Verification
 Acceptance / stop condition
 ```
 
-Before assigning any newly authored task, run both the **task-size gate** and **engineering-quality gate** from the template.
+Before assigning any newly authored task, run both the **task-size gate** and **engineering-quality gate** from the template, including configuration/constant ownership classification when the task introduces meaningful operational values.
