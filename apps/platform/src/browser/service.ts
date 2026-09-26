@@ -4,6 +4,7 @@ import type { HeadlessIdeService } from "../ide/service.js";
 import type { Principal } from "../principal.js";
 import type { ProjectsService } from "../projects/service.js";
 import type { BrowserSessionCoordinator } from "./coordinator-client.js";
+import type { BrowserObservation } from "./observer.js";
 import type { BrowserRuntime } from "./runtime.js";
 
 /** One logical browser session per authorized Project. */
@@ -54,6 +55,8 @@ export class BrowserService {
         old.origin === origin &&
         (await this.runtime.alive(old.sessionId))
       ) {
+        if (!(await lease.startObserver(old.generation)))
+          throw new VibeEasyError("preview.unavailable");
         return { status: "open" };
       }
       if (old) {
@@ -65,11 +68,44 @@ export class BrowserService {
       try {
         await this.runtime.openPreview(sessionId, bootstrapUrl, origin);
         await lease.put({ sessionId, origin, generation });
+        if (!(await lease.startObserver(generation)))
+          throw new VibeEasyError("preview.unavailable");
         return { status: "open" };
       } catch (error) {
         await this.runtime.close(sessionId).catch(() => {});
+        await lease.clear(generation).catch(() => {});
         throw error;
       }
+    });
+  }
+
+  async inspect(
+    principal: Principal,
+    projectPublicId: string,
+    cursor?: string,
+    maxEvents = 20,
+  ): Promise<BrowserObservation> {
+    if (
+      !Number.isInteger(maxEvents) ||
+      maxEvents < 1 ||
+      maxEvents > 50 ||
+      (cursor?.length ?? 0) > 80
+    )
+      throw new VibeEasyError("request.validation_failed");
+    const project = await this.projects.getAuthorizedActiveProject(
+      principal,
+      projectPublicId,
+    );
+    return this.coordinator.withBrowserLease(project.id, async (lease) => {
+      const existing = await lease.get();
+      if (!existing) throw new VibeEasyError("preview.unavailable");
+      const observation = await lease.inspect(
+        existing.generation,
+        cursor,
+        maxEvents,
+      );
+      if (!observation) throw new VibeEasyError("preview.unavailable");
+      return observation;
     });
   }
 

@@ -2,6 +2,8 @@ export { type AgentScope, agentScopes } from "./auth.js";
 export {
   BrowserCloseInputSchema,
   BrowserCloseResultSchema,
+  BrowserInspectInputSchema,
+  BrowserInspectResultSchema,
   BrowserOpenInputSchema,
   BrowserOpenResultSchema,
 } from "./browser.js";

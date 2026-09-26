@@ -41,6 +41,8 @@ function setup(authorized = true, publishFails = false) {
           clear: async (generation) => {
             if (record?.generation === generation) record = null;
           },
+          startObserver: async () => true,
+          inspect: async () => null,
         });
       } finally {
         release();
@@ -86,6 +88,15 @@ describe("Project browser session lifecycle", () => {
     await expect(service.open(actor, projectId)).rejects.toThrow(
       "unauthorized",
     );
+    expect(ide.ensure).not.toHaveBeenCalled();
+    expect(runtime.acquire).not.toHaveBeenCalled();
+  });
+
+  it("inspects only an existing authorized session without waking the IDE", async () => {
+    const { service, ide, runtime } = setup();
+    await expect(service.inspect(actor, projectId)).rejects.toMatchObject({
+      code: "preview.unavailable",
+    });
     expect(ide.ensure).not.toHaveBeenCalled();
     expect(runtime.acquire).not.toHaveBeenCalled();
   });

@@ -137,6 +137,7 @@ Cloudflare Browser Run adapter owns Playwright and provider session APIs.
 Provider coordinates never enter REST/MCP results, PostgreSQL, or telemetry.
 Browser Run sessions may expire during inactivity; `browser.open` checks
 provider liveness and replaces an expired session.
+ProjectCoordinator also owns the connected observer for that session. Its event ring is volatile and bounded; cursor epochs expose reconnection and eviction gaps. The observer normalizes event metadata before retention and has a ten-minute attachment limit. No transient event history is stored in PostgreSQL.
 
 Do not create one-method interfaces around every local helper for purity. Boundaries are for real external/volatile/trust concerns.
 

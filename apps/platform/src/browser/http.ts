@@ -1,5 +1,6 @@
 import {
   BrowserCloseInputSchema,
+  BrowserInspectInputSchema,
   BrowserOpenInputSchema,
 } from "@vibeeasy/protocol";
 import { Hono } from "hono";
@@ -15,6 +16,27 @@ export function createBrowserHttp(
   ) => Promise<T>,
 ) {
   const app = new Hono<AppBindings>();
+  app.get("/:projectId/browser/inspect", async (c) => {
+    const parsed = BrowserInspectInputSchema.safeParse({
+      project_id: c.req.param("projectId"),
+      cursor: c.req.query("cursor"),
+      max_events:
+        c.req.query("max_events") === undefined
+          ? undefined
+          : Number(c.req.query("max_events")),
+    });
+    if (!parsed.success) throw new VibeEasyError("request.validation_failed");
+    return c.json(
+      await withBrowser(c, (service, actor) =>
+        service.inspect(
+          actor,
+          parsed.data.project_id,
+          parsed.data.cursor,
+          parsed.data.max_events,
+        ),
+      ),
+    );
+  });
   app.post("/:projectId/browser/open", async (c) => {
     const parsed = BrowserOpenInputSchema.safeParse({
       project_id: c.req.param("projectId"),

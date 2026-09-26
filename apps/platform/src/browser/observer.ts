@@ -1,0 +1,193 @@
+import type { Page } from "@cloudflare/playwright";
+import type { BrowserSessionRecord } from "./coordinator-client.js";
+
+export type BrowserEvent = {
+  sequence: number;
+  kind:
+    | "console_warn"
+    | "console_error"
+    | "page_error"
+    | "request_failed"
+    | "http_error"
+    | "navigation";
+  detail: string;
+  status?: number;
+};
+
+export type BrowserObservation = {
+  url: string;
+  title: string;
+  elements: Array<{ role: string; name: string }>;
+  elements_truncated: boolean;
+  events: BrowserEvent[];
+  next_cursor: string;
+  gap: boolean;
+  truncated: boolean;
+};
+
+const CAPACITY = 64;
+const MAX_OBSERVER_MS = 10 * 60_000;
+
+export class BoundedBrowserEvents {
+  readonly epoch = crypto.randomUUID();
+  private sequence = 0;
+  private events: BrowserEvent[] = [];
+
+  record(kind: BrowserEvent["kind"], detail: string, status?: number) {
+    this.events.push({
+      sequence: ++this.sequence,
+      kind,
+      detail: detail.slice(0, 32),
+      ...(status ? { status } : {}),
+    });
+    if (this.events.length > CAPACITY) this.events.shift();
+  }
+
+  read(cursor: string | undefined, maxEvents: number) {
+    let after = 0;
+    let gap = !cursor;
+    if (cursor) {
+      const match = /^([0-9a-f-]{36}):([0-9]+)$/.exec(cursor);
+      if (match?.[1] === this.epoch && Number(match[2]) <= this.sequence)
+        after = Number(match[2]);
+      else gap = true;
+    }
+    const oldest = this.events[0]?.sequence ?? this.sequence + 1;
+    if (after < oldest - 1) gap = true;
+    const available = this.events.filter((event) => event.sequence > after);
+    const selected = available.slice(0, maxEvents);
+    const last = selected.at(-1)?.sequence ?? (gap ? this.sequence : after);
+    return {
+      events: selected,
+      next_cursor: `${this.epoch}:${last}`,
+      gap,
+      truncated: available.length > selected.length || after < oldest - 1,
+    };
+  }
+}
+
+/** Page-derived data is reduced before entering the event ring. */
+export class BrowserObserver {
+  private readonly events = new BoundedBrowserEvents();
+  private connection?: Awaited<
+    ReturnType<typeof import("@cloudflare/playwright").connect>
+  >;
+  private page?: Page;
+  private timer?: ReturnType<typeof setTimeout>;
+  private connected = false;
+
+  constructor(readonly generation: string) {}
+
+  get active(): boolean {
+    return this.connected && !!this.connection?.isConnected();
+  }
+
+  async attach(
+    browser: Parameters<typeof import("@cloudflare/playwright").connect>[0],
+    record: BrowserSessionRecord,
+  ) {
+    const { connect } = await import("@cloudflare/playwright");
+    const connection = await connect(browser, record.sessionId);
+    try {
+      const page = connection.contexts()[0]?.pages()[0];
+      if (!page) throw new Error("Browser page missing");
+      this.connection = connection;
+      this.page = page;
+      this.connected = true;
+      connection.on("disconnected", () => {
+        this.connected = false;
+      });
+      page.on("console", (message) => {
+        if (message.type() === "error" || message.type() === "warning")
+          this.events.record(
+            message.type() === "error" ? "console_error" : "console_warn",
+            "Console message",
+          );
+      });
+      page.on("pageerror", () =>
+        this.events.record("page_error", "Uncaught page error"),
+      );
+      page.on("requestfailed", (request) => {
+        // Neither request URLs nor provider error text are retained; either can contain credentials.
+        const type = request.resourceType();
+        const safeType = [
+          "document",
+          "script",
+          "stylesheet",
+          "image",
+          "font",
+          "fetch",
+          "xhr",
+          "websocket",
+        ].includes(type)
+          ? type
+          : "other";
+        this.events.record("request_failed", safeType);
+      });
+      page.on("response", (response) => {
+        const status = response.status();
+        if (status >= 400 && status <= 599)
+          this.events.record("http_error", "HTTP response", status);
+      });
+      page.on("framenavigated", (frame) => {
+        if (frame === page.mainFrame())
+          this.events.record("navigation", "Main frame navigated");
+      });
+      this.timer = setTimeout(() => {
+        void this.close();
+      }, MAX_OBSERVER_MS);
+    } catch (error) {
+      await connection.close().catch(() => {});
+      throw error;
+    }
+  }
+
+  async inspect(
+    cursor: string | undefined,
+    maxEvents: number,
+  ): Promise<BrowserObservation> {
+    const page = this.page;
+    if (!this.active || !page) throw new Error("Browser observer disconnected");
+    const summary = await page.evaluate<{
+      elements: Array<{ role: string; name: string }>;
+      elements_truncated: boolean;
+    }>(`(() => {
+      const elements = [];
+      const tags = { A: "link", BUTTON: "button", INPUT: "textbox", SELECT: "combobox", TEXTAREA: "textbox", H1: "heading", H2: "heading", H3: "heading", P: "paragraph" };
+      const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_ELEMENT);
+      let scanned = 0;
+      while (walker.nextNode() && scanned < 300 && elements.length < 60) {
+        scanned++;
+        const node = walker.currentNode;
+        const role = node.getAttribute("role") || tags[node.tagName];
+        if (!role || node.closest("script,style,template,[hidden]")) continue;
+        const name = (node.getAttribute("aria-label") || node.getAttribute("placeholder") || node.textContent || "").trim().slice(0, 120);
+        if (name) elements.push({ role: role.slice(0, 32), name });
+      }
+      return { elements, elements_truncated: scanned >= 300 || elements.length >= 60 };
+    })()`);
+    const [rawTitle, rawUrl] = await Promise.all([
+      page.title(),
+      Promise.resolve(page.url()),
+    ]);
+    let url = "";
+    try {
+      url = new URL(rawUrl).origin;
+    } catch {
+      /* malformed page URL */
+    }
+    return {
+      url,
+      title: rawTitle.slice(0, 160),
+      elements: summary.elements,
+      elements_truncated: summary.elements_truncated,
+      ...this.events.read(cursor, maxEvents),
+    };
+  }
+
+  async close() {
+    this.connected = false;
+    if (this.timer) clearTimeout(this.timer);
+    await this.connection?.close().catch(() => {});
+  }
+}

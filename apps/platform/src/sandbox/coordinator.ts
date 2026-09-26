@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { BrowserSessionRecord } from "../browser/coordinator-client.js";
+import { BrowserObserver } from "../browser/observer.js";
 import type { Env } from "../env.js";
 import {
   type AcquireResult,
@@ -16,6 +17,60 @@ const BROWSER_KEY = "browser-session";
 
 /** One instance per internal project UUID. Call only after project authorization. */
 export class ProjectCoordinator extends DurableObject<Env> {
+  private browserObserver?: BrowserObserver;
+
+  async startBrowserObserver(
+    token: string,
+    generation: string,
+  ): Promise<boolean> {
+    const record = await this.getBrowserSession(token);
+    if (!record || record.generation !== generation) return false;
+    if (
+      this.browserObserver?.generation === generation &&
+      this.browserObserver.active
+    )
+      return true;
+    await this.browserObserver?.close();
+    const observer = new BrowserObserver(generation);
+    this.browserObserver = observer;
+    try {
+      await observer.attach(this.env.BROWSER, record);
+      const current = await this.getBrowserSession(token);
+      if (current?.generation !== generation) {
+        await observer.close();
+        if (this.browserObserver === observer) this.browserObserver = undefined;
+        return false;
+      }
+      return true;
+    } catch {
+      this.browserObserver = undefined;
+      return false;
+    }
+  }
+
+  async inspectBrowser(
+    token: string,
+    generation: string,
+    cursor: string | undefined,
+    maxEvents: number,
+  ) {
+    const record = await this.getBrowserSession(token);
+    if (!record || record.generation !== generation) return null;
+    if (
+      !this.browserObserver?.active ||
+      this.browserObserver.generation !== generation
+    ) {
+      if (!(await this.startBrowserObserver(token, generation))) return null;
+    }
+    try {
+      return (await this.browserObserver?.inspect(cursor, maxEvents)) ?? null;
+    } catch {
+      await this.browserObserver?.close();
+      this.browserObserver = undefined;
+      return null;
+    }
+  }
+
   async getBrowserSession(token: string): Promise<BrowserSessionRecord | null> {
     return this.ctx.storage.transaction(async (tx) => {
       const current = await tx.get<LeaseState>(STATE_KEY);
@@ -52,7 +107,7 @@ export class ProjectCoordinator extends DurableObject<Env> {
     token: string,
     generation: string,
   ): Promise<boolean> {
-    return this.ctx.storage.transaction(async (tx) => {
+    const result = await this.ctx.storage.transaction(async (tx) => {
       const current = await tx.get<LeaseState>(STATE_KEY);
       if (
         !current?.active ||
@@ -62,9 +117,20 @@ export class ProjectCoordinator extends DurableObject<Env> {
         return false;
       }
       const record = await tx.get<BrowserSessionRecord>(BROWSER_KEY);
-      if (record?.generation === generation) await tx.delete(BROWSER_KEY);
-      return true;
+      if (record?.generation === generation) {
+        await tx.delete(BROWSER_KEY);
+      }
+      return { authorized: true, cleared: record?.generation === generation };
     });
+    if (result && typeof result === "object") {
+      if (result.cleared && this.browserObserver?.generation === generation) {
+        const observer = this.browserObserver;
+        this.browserObserver = undefined;
+        await observer.close();
+      }
+      return result.authorized;
+    }
+    return false;
   }
   private getProjectId(): string {
     return this.ctx.id.name ?? this.ctx.id.toString();

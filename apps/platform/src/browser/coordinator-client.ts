@@ -10,6 +10,12 @@ export interface BrowserSessionLease {
   get(): Promise<BrowserSessionRecord | null>;
   put(record: BrowserSessionRecord): Promise<void>;
   clear(generation: string): Promise<void>;
+  startObserver(generation: string): Promise<boolean>;
+  inspect(
+    generation: string,
+    cursor: string | undefined,
+    maxEvents: number,
+  ): Promise<import("./observer.js").BrowserObservation | null>;
 }
 
 export interface BrowserSessionCoordinator {
@@ -53,6 +59,10 @@ export function createBrowserSessionCoordinator(
             if (!(await stub.clearBrowserSession(token, generation)))
               throw new Error("Project lease expired");
           },
+          startObserver: (generation) =>
+            stub.startBrowserObserver(token, generation),
+          inspect: (generation, cursor, maxEvents) =>
+            stub.inspectBrowser(token, generation, cursor, maxEvents),
         });
       } finally {
         clearInterval(heartbeat);

@@ -58,7 +58,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.ensure",
       description:
-        "Convergently hydrate the development workspace, install locked dependencies as needed, start the dev server, and return its live preview. Safe to retry the same ensure intent.",
+        "Prepare the workspace and preview; install locked dependencies and start the dev server as needed. Safe to retry.",
       scope: "workspace:write",
       inputSchema: WorkspaceEnsureInputSchema,
       outputSchema: WorkspaceEnsureResultSchema,
@@ -137,7 +137,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.edit",
       description:
-        "Replace exact expected UTF-8 text in one existing file. Fails if the expected text is missing or ambiguous; re-read before retrying a conflict. Use workspace.write for new files or whole-file replacement.",
+        "Replace uniquely matching UTF-8 text in a file. On conflict, re-read; use workspace.write for new files or whole-file replacement.",
       scope: "workspace:write",
       inputSchema: WorkspaceEditInputSchema,
       outputSchema: WorkspaceEditResultSchema,
@@ -192,7 +192,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.exec",
       description:
-        "Run argv in the development checkout. This is not exactly-once: if execution_outcome is unknown, inspect workspace/process state before retrying a side-effectful command.",
+        "Run argv in the workspace. Execution is not exactly-once; if outcome is unknown, inspect process state before retrying side effects.",
       scope: "workspace:exec",
       inputSchema: WorkspaceExecInputSchema,
       outputSchema: WorkspaceExecResultSchema,

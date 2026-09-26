@@ -241,13 +241,13 @@ Update browser observation/trust-boundary docs with the exact event-window/curso
 
 # Acceptance criteria
 
-- [ ] `browser.inspect` returns compact semantic page state;
-- [ ] event-history semantics are truthful across separate calls;
-- [ ] console/page/network/navigation events are normalized, incremental, bounded, and gap-aware;
-- [ ] sensitive headers/cookies/bodies are never retained/exposed;
-- [ ] page content remains untrusted result data;
-- [ ] provider/CDP identifiers remain internal;
-- [ ] focused tests and `corepack pnpm check` are green.
+- [x] `browser.inspect` returns compact semantic page state;
+- [x] event-history semantics are truthful across separate calls;
+- [x] console/page/network/navigation events are normalized, incremental, bounded, and gap-aware;
+- [x] sensitive headers/cookies/bodies are never retained/exposed;
+- [x] page content remains untrusted result data;
+- [x] provider/CDP identifiers remain internal;
+- [x] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
 
@@ -280,3 +280,35 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+
+Implemented:
+- Added `browser.inspect` through the canonical protocol, REST/MCP adapters, BrowserService, and ProjectCoordinator. It reads the existing page and returns a compact semantic summary plus a cursor-paged event window.
+- ProjectCoordinator keeps a connected observer for at most ten minutes. A volatile 64-event ring records normalized console warnings/errors, page errors, request failures, HTTP errors, and main-frame navigation.
+
+Engineering evidence:
+- observer lifecycle/event-window guarantee: listeners attach after `browser.open` navigation and remain attached while the DO connection is alive. Initial navigation, connection loss, object restart, and timed detach cause an explicit cursor gap.
+- cursor/gap/bound enforcement: epoch and sequence cursors detect restart, invalid/future cursors, and ring eviction. Results cap events at 50, semantic elements at 60, and scan depth at 300 elements.
+- redaction/trust boundary: event details are deliberately generic; raw console text, request URLs, error text, headers, bodies, and provider IDs never enter the ring. Page title and element names are untrusted output fields.
+
+Research:
+- Checked current Cloudflare Browser Run/Playwright docs and pinned `@cloudflare/playwright` types; reconnect accesses the existing page through `contexts()[0].pages()[0]`. Playwright separates `requestfailed` from HTTP 4xx/5xx responses.
+- Checked Cloudflare DO lifecycle docs: outbound WebSockets prevent hibernation and incur duration charges, with a maximum fifteen-minute keep-alive effect. The observer detaches at ten minutes and reconnects with gap reporting.
+
+Tests:
+- `corepack pnpm check` passed, including unit, workerd runtime, PostgreSQL integration, AX, architecture, lint, docs, and configuration gates.
+- Focused ring tests cover between-read events, replay, overflow, invalid/restarted cursors, and field limits. Service tests cover no-session inspect without waking the IDE.
+
+Failure/recovery evidence:
+- A disconnected or restarted observer creates a new epoch; stale cursors report a gap. A failed observer attachment prevents opening a falsely observable session and closes the acquired provider session.
+
+Provider/cloud/AX evidence:
+- Deterministic AX and public MCP contract tests passed. Real Browser Run smoke was not run because no configured cloud fixture/credentials were available.
+
+Docs impact:
+- Updated architecture, agent-interface, code-architecture, task, and queue docs for lifecycle and cursor semantics.
+
+Deviations from task:
+- Event details are generic classifications instead of raw error messages to avoid retaining arbitrary page-printed credentials. The first inspect reports a gap because attachment follows initial navigation.
+
+Follow-ups intentionally not done:
+- Browser interaction, screenshot, quota enforcement, and real cloud loop acceptance remain Tasks 73–74 and 80.
