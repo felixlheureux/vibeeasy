@@ -2,7 +2,6 @@ import {
   Client,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
-import { createDb, schema } from "@vibeeasy/db";
 import {
   agentScopes,
   formatProjectId,
@@ -13,7 +12,8 @@ import {
   PublicErrorSchema,
   WorkspaceEditResultSchema,
   WorkspaceTextSliceSchema,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
+import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";

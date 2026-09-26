@@ -49,7 +49,7 @@ function isSourceFile(path) {
 /**
  * Enforces VibeEasy architecture rules and boundaries:
  * 1. Platform product domains do not import apps/auth implementation or Better Auth server.
- * 2. Public protocol does not import platform/internal/provider modules or database.
+ * 2. Shared contracts do not import platform/internal/provider modules or database.
  * 3. Only apps/platform/src/sandbox/ may import @cloudflare/sandbox.
  * 4. Deployments does not import IDE workspace service/internals.
  * 5. Transports do not import database directly.
@@ -65,7 +65,7 @@ export function checkArchitecture(options = {}) {
   };
 
   const platformSrc = join(rootDir, "apps/platform/src");
-  const protocolSrc = join(rootDir, "packages/protocol/src");
+  const contractsSrc = join(rootDir, "packages/contracts/src");
   const dbSchemaSrc = join(rootDir, "packages/db/src/schema");
 
   const legacyAppsDomain = join(platformSrc, "apps");
@@ -194,18 +194,18 @@ export function checkArchitecture(options = {}) {
     }
   }
 
-  if (existsSync(protocolSrc)) {
-    const protocolFiles = findFiles(protocolSrc, isSourceFile);
-    details.checkedFilesCount += protocolFiles.length;
+  if (existsSync(contractsSrc)) {
+    const contractsFiles = findFiles(contractsSrc, isSourceFile);
+    details.checkedFilesCount += contractsFiles.length;
 
-    for (const file of protocolFiles) {
+    for (const file of contractsFiles) {
       const content = readFileSync(file, "utf8");
       const imports = extractImportSources(content);
       const relPath = relative(rootDir, file);
 
       if (/\bapp_id\b/.test(content)) {
         errors.push(
-          `Legacy Project identity field in ${relPath}: app_id is forbidden in public protocol; use project_id`,
+          `Legacy Project identity field in ${relPath}: app_id is forbidden in public contracts; use project_id`,
         );
       }
 
@@ -220,7 +220,7 @@ export function checkArchitecture(options = {}) {
           imp.startsWith("node:")
         ) {
           errors.push(
-            `Protocol module ${relPath} must remain pure cross-runtime; forbidden import: "${imp}"`,
+            `Contracts module ${relPath} must remain pure cross-runtime; forbidden import: "${imp}"`,
           );
         }
       }
@@ -254,7 +254,7 @@ export function checkArchitecture(options = {}) {
     "No @cloudflare/sandbox imports outside apps/platform/src/sandbox/",
     "No IDE imports in deployments",
     "No database imports in transports",
-    "No runtime/provider/database imports in packages/protocol",
+    "No runtime/provider/database imports in packages/contracts",
     "No legacy apps/platform/src/apps/ directory",
     "Project-owned active code uses Project/project_id vocabulary",
     "Canonical Project source root is /workspace/project via PROJECT_DIR",

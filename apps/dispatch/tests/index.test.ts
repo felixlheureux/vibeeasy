@@ -1,4 +1,4 @@
-import { encodeId, newUuidV7, productionScriptName } from "@vibeeasy/protocol";
+import { encodeId, newUuidV7, productionScriptName } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import dispatch from "../src/index.js";
 

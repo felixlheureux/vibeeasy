@@ -1,4 +1,4 @@
-import { newId } from "@vibeeasy/protocol";
+import { newId } from "@vibeeasy/contracts";
 import { z } from "zod";
 import {
   getDiagnosticContext,

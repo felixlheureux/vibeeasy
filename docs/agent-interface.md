@@ -78,7 +78,7 @@ Stable Project identity belongs to VibeEasy durable state, not an LLM conversati
 
 ## 3. Canonical public contracts
 
-Shared semantic contracts belong in `@vibeeasy/protocol` when REST/MCP/control panel/tests must agree.
+Shared semantic contracts belong in `@vibeeasy/contracts` when REST/MCP/control panel/tests must agree.
 
 This includes as appropriate:
 

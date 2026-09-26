@@ -1,0 +1,355 @@
+import * as z from "zod";
+
+const positive = z.number().int().safe().positive();
+
+export const QuotaPolicySchema = z
+  .object({
+    projects: z.object({ maxProjectsPerWorkspace: positive }),
+    browser: z.object({
+      maxActiveSessionsPerProject: positive,
+      maxActiveSessionsPerUser: positive,
+    }),
+    deployments: z.object({
+      maxActiveDeploymentsPerProject: positive,
+      maxQueuedDeploymentsPerProject: positive,
+      maxQueuedDeploymentsPerUser: positive,
+    }),
+    workspace: z.object({
+      maxOutputBytes: positive,
+      maxOutputLines: positive,
+    }),
+    observation: z.object({
+      maxBrowserScreenshotBytes: positive,
+      maxBrowserConsoleEvents: positive,
+      maxBrowserNetworkEvents: positive,
+      maxBrowserDomBytes: positive,
+      maxCodeOutlineDepth: positive,
+      maxCodeOutlineItems: positive,
+      maxCodeReferences: positive,
+      maxCodeDiagnostics: positive,
+    }),
+    snapshots: z.object({ maxSnapshotBytes: positive }),
+  })
+  .superRefine((policy, ctx) => {
+    if (
+      policy.browser.maxActiveSessionsPerProject >
+      policy.browser.maxActiveSessionsPerUser
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["browser", "maxActiveSessionsPerProject"],
+        message: `maxActiveSessionsPerProject (${policy.browser.maxActiveSessionsPerProject}) cannot exceed maxActiveSessionsPerUser (${policy.browser.maxActiveSessionsPerUser})`,
+      });
+    }
+    if (
+      policy.deployments.maxQueuedDeploymentsPerProject >
+      policy.deployments.maxQueuedDeploymentsPerUser
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["deployments", "maxQueuedDeploymentsPerProject"],
+        message: `maxQueuedDeploymentsPerProject (${policy.deployments.maxQueuedDeploymentsPerProject}) cannot exceed maxQueuedDeploymentsPerUser (${policy.deployments.maxQueuedDeploymentsPerUser})`,
+      });
+    }
+  });
+export type QuotaPolicy = z.infer<typeof QuotaPolicySchema>;
+export type ProjectQuota = QuotaPolicy["projects"];
+export type QuotaPolicyOverrides = {
+  [K in keyof QuotaPolicy]?: Partial<QuotaPolicy[K]>;
+};
+
+export const RuntimeConfigSchema = z
+  .object({
+    browser: z.object({
+      sessionIdleTimeoutMs: positive,
+      maxSessionDurationMs: positive,
+    }),
+    deployments: z.object({ deploymentTimeoutMs: positive }),
+    workspace: z.object({
+      commandTimeoutMs: positive,
+      devServerReadyTimeoutMs: positive,
+      pnpmInstallTimeoutMs: positive,
+      gitOperationTimeoutMs: positive,
+    }),
+    snapshots: z.object({
+      snapshotExportTimeoutMs: positive,
+      snapshotImportTimeoutMs: positive,
+      snapshotTransferTimeoutMs: positive,
+    }),
+    operations: z.object({
+      defaultOperationTimeoutMs: positive,
+      minOperationHeadroomMs: positive,
+    }),
+  })
+  .superRefine((config, ctx) => {
+    if (
+      config.browser.sessionIdleTimeoutMs > config.browser.maxSessionDurationMs
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["browser", "sessionIdleTimeoutMs"],
+        message: `sessionIdleTimeoutMs (${config.browser.sessionIdleTimeoutMs}) cannot exceed maxSessionDurationMs (${config.browser.maxSessionDurationMs})`,
+      });
+    }
+    if (
+      config.operations.minOperationHeadroomMs >=
+      config.operations.defaultOperationTimeoutMs
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["operations", "minOperationHeadroomMs"],
+        message: `minOperationHeadroomMs (${config.operations.minOperationHeadroomMs}) must be strictly less than defaultOperationTimeoutMs (${config.operations.defaultOperationTimeoutMs})`,
+      });
+    }
+    for (const [name, value] of Object.entries(config.workspace)) {
+      if (
+        value > config.operations.defaultOperationTimeoutMs &&
+        name !== "gitOperationTimeoutMs"
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["workspace", name],
+          message: `${name} (${value}) cannot exceed defaultOperationTimeoutMs (${config.operations.defaultOperationTimeoutMs})`,
+        });
+      }
+    }
+    for (const [name, value] of Object.entries(config.snapshots)) {
+      if (value > config.operations.defaultOperationTimeoutMs) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["snapshots", name],
+          message: `${name} (${value}) cannot exceed defaultOperationTimeoutMs (${config.operations.defaultOperationTimeoutMs})`,
+        });
+      }
+    }
+  });
+export type RuntimeConfig = z.infer<typeof RuntimeConfigSchema>;
+export type RuntimeConfigOverrides = {
+  [K in keyof RuntimeConfig]?: Partial<RuntimeConfig[K]>;
+};
+
+export const DEFAULT_QUOTA_POLICY: QuotaPolicy = Object.freeze({
+  projects: Object.freeze({ maxProjectsPerWorkspace: 5 }),
+  browser: Object.freeze({
+    maxActiveSessionsPerProject: 1,
+    maxActiveSessionsPerUser: 2,
+  }),
+  deployments: Object.freeze({
+    maxActiveDeploymentsPerProject: 1,
+    maxQueuedDeploymentsPerProject: 2,
+    maxQueuedDeploymentsPerUser: 5,
+  }),
+  workspace: Object.freeze({
+    maxOutputBytes: 1024 * 1024,
+    maxOutputLines: 2_000,
+  }),
+  observation: Object.freeze({
+    maxBrowserScreenshotBytes: 2 * 1024 * 1024,
+    maxBrowserConsoleEvents: 100,
+    maxBrowserNetworkEvents: 100,
+    maxBrowserDomBytes: 1024 * 1024,
+    maxCodeOutlineDepth: 5,
+    maxCodeOutlineItems: 500,
+    maxCodeReferences: 100,
+    maxCodeDiagnostics: 100,
+  }),
+  snapshots: Object.freeze({ maxSnapshotBytes: 10 * 1024 * 1024 }),
+});
+export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
+  browser: Object.freeze({
+    sessionIdleTimeoutMs: 60_000,
+    maxSessionDurationMs: 600_000,
+  }),
+  deployments: Object.freeze({ deploymentTimeoutMs: 600_000 }),
+  workspace: Object.freeze({
+    commandTimeoutMs: 60_000,
+    devServerReadyTimeoutMs: 60_000,
+    pnpmInstallTimeoutMs: 90_000,
+    gitOperationTimeoutMs: 30_000,
+  }),
+  snapshots: Object.freeze({
+    snapshotExportTimeoutMs: 60_000,
+    snapshotImportTimeoutMs: 60_000,
+    snapshotTransferTimeoutMs: 30_000,
+  }),
+  operations: Object.freeze({
+    defaultOperationTimeoutMs: 120_000,
+    minOperationHeadroomMs: 1_000,
+  }),
+});
+
+export function parsePositiveInteger(
+  value: unknown,
+  fieldName: string,
+): number {
+  if (value === undefined || value === null || value === "")
+    throw new Error(`Missing value for required integer field "${fieldName}"`);
+  let num: number;
+  if (typeof value === "number") num = value;
+  else if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!/^\d+$/.test(trimmed))
+      throw new Error(
+        `Invalid integer value for "${fieldName}": "${value}". Expected a positive decimal integer.`,
+      );
+    num = Number(trimmed);
+  } else
+    throw new Error(
+      `Invalid type for "${fieldName}": expected number or string, received ${typeof value}`,
+    );
+  if (!Number.isSafeInteger(num) || num <= 0)
+    throw new Error(
+      `Invalid integer value for "${fieldName}": ${num}. Must be a safe positive integer (> 0).`,
+    );
+  return num;
+}
+
+function merge<T extends Record<string, Record<string, number>>>(
+  defaults: T,
+  overrides?: { [K in keyof T]?: Partial<T[K]> },
+): T {
+  if (!overrides) return defaults;
+  const result = {} as T;
+  for (const key of Object.keys(defaults) as (keyof T)[]) {
+    result[key] = Object.freeze({
+      ...defaults[key],
+      ...overrides[key],
+    }) as T[typeof key];
+  }
+  return Object.freeze(result);
+}
+export function validateQuotaPolicy(value: QuotaPolicy): void {
+  QuotaPolicySchema.parse(value);
+}
+export function validateRuntimeConfig(value: RuntimeConfig): void {
+  RuntimeConfigSchema.parse(value);
+}
+export function resolveQuotaPolicy(
+  overrides?: QuotaPolicyOverrides,
+): QuotaPolicy {
+  const resolved = merge(DEFAULT_QUOTA_POLICY, overrides);
+  validateQuotaPolicy(resolved);
+  return resolved;
+}
+export function resolveRuntimeConfig(
+  overrides?: RuntimeConfigOverrides,
+): RuntimeConfig {
+  const resolved = merge(DEFAULT_RUNTIME_CONFIG, overrides);
+  validateRuntimeConfig(resolved);
+  return resolved;
+}
+
+export const POLICY_ENV_KEYS = {
+  VIBEEASY_QUOTA_MAX_PROJECTS_PER_WORKSPACE: [
+    "quota",
+    "projects",
+    "maxProjectsPerWorkspace",
+  ],
+  VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT: [
+    "quota",
+    "browser",
+    "maxActiveSessionsPerProject",
+  ],
+  VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER: [
+    "quota",
+    "browser",
+    "maxActiveSessionsPerUser",
+  ],
+  VIBEEASY_QUOTA_BROWSER_SESSION_IDLE_TIMEOUT_MS: [
+    "runtime",
+    "browser",
+    "sessionIdleTimeoutMs",
+  ],
+  VIBEEASY_QUOTA_BROWSER_MAX_SESSION_DURATION_MS: [
+    "runtime",
+    "browser",
+    "maxSessionDurationMs",
+  ],
+  VIBEEASY_QUOTA_MAX_ACTIVE_DEPLOYMENTS_PER_PROJECT: [
+    "quota",
+    "deployments",
+    "maxActiveDeploymentsPerProject",
+  ],
+  VIBEEASY_QUOTA_MAX_QUEUED_DEPLOYMENTS_PER_PROJECT: [
+    "quota",
+    "deployments",
+    "maxQueuedDeploymentsPerProject",
+  ],
+  VIBEEASY_QUOTA_MAX_QUEUED_DEPLOYMENTS_PER_USER: [
+    "quota",
+    "deployments",
+    "maxQueuedDeploymentsPerUser",
+  ],
+  VIBEEASY_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS: [
+    "runtime",
+    "workspace",
+    "commandTimeoutMs",
+  ],
+  VIBEEASY_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES: [
+    "quota",
+    "workspace",
+    "maxOutputBytes",
+  ],
+  VIBEEASY_QUOTA_WORKSPACE_MAX_OUTPUT_LINES: [
+    "quota",
+    "workspace",
+    "maxOutputLines",
+  ],
+  VIBEEASY_QUOTA_DEV_SERVER_READY_TIMEOUT_MS: [
+    "runtime",
+    "workspace",
+    "devServerReadyTimeoutMs",
+  ],
+  VIBEEASY_QUOTA_PNPM_INSTALL_TIMEOUT_MS: [
+    "runtime",
+    "workspace",
+    "pnpmInstallTimeoutMs",
+  ],
+  VIBEEASY_QUOTA_GIT_OPERATION_TIMEOUT_MS: [
+    "runtime",
+    "workspace",
+    "gitOperationTimeoutMs",
+  ],
+  VIBEEASY_QUOTA_MAX_SNAPSHOT_BYTES: ["quota", "snapshots", "maxSnapshotBytes"],
+  VIBEEASY_QUOTA_DEFAULT_OPERATION_TIMEOUT_MS: [
+    "runtime",
+    "operations",
+    "defaultOperationTimeoutMs",
+  ],
+  VIBEEASY_QUOTA_MIN_OPERATION_HEADROOM_MS: [
+    "runtime",
+    "operations",
+    "minOperationHeadroomMs",
+  ],
+} as const;
+
+export function resolvePolicyFromEnv(
+  rawEnv: Record<string, unknown> = {},
+  quotaOverrides: QuotaPolicyOverrides = {},
+  runtimeOverrides: RuntimeConfigOverrides = {},
+): { quota: QuotaPolicy; runtime: RuntimeConfig } {
+  for (const key of Object.keys(rawEnv)) {
+    if (key.startsWith("BETA_QUOTA_"))
+      throw new Error(
+        `Obsolete configuration variable ${key}; use VIBEEASY_QUOTA_*`,
+      );
+  }
+  const quota = structuredClone(quotaOverrides) as Record<
+    string,
+    Record<string, number>
+  >;
+  const runtime = structuredClone(runtimeOverrides) as Record<
+    string,
+    Record<string, number>
+  >;
+  for (const [key, [owner, group, field]] of Object.entries(POLICY_ENV_KEYS)) {
+    if (rawEnv[key] === undefined) continue;
+    const target = owner === "quota" ? quota : runtime;
+    if (!target[group]) target[group] = {};
+    target[group][field] = parsePositiveInteger(rawEnv[key], key);
+  }
+  return {
+    quota: resolveQuotaPolicy(quota),
+    runtime: resolveRuntimeConfig(runtime),
+  };
+}

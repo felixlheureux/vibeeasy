@@ -1,4 +1,3 @@
-import { type Database, schema } from "@vibeeasy/db";
 import {
   encodeId,
   formatProjectId,
@@ -6,7 +5,8 @@ import {
   newUuidV7,
   parseId,
   type SourceRevision,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
+import { type Database, schema } from "@vibeeasy/db";
 import { and, eq } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
 import type { Principal } from "../principal.js";

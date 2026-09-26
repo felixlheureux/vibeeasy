@@ -1,12 +1,12 @@
 import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import { agentScopes } from "@vibeeasy/contracts";
 import { createDb } from "@vibeeasy/db";
-import { agentScopes } from "@vibeeasy/protocol";
 import { CloudflareBrowserRuntime } from "../browser/cloudflare-runtime.js";
 import { createBrowserSessionCoordinator } from "../browser/coordinator-client.js";
 import { registerBrowserMcpTools } from "../browser/mcp.js";
 import { BrowserService } from "../browser/service.js";
-import { type Env, getBetaPolicy } from "../env.js";
+import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import { createGitHubClient } from "../github/client.js";
 import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
@@ -63,7 +63,7 @@ export async function handleMcp(
         const projects = new ProjectsService(
           db,
           github,
-          getBetaPolicy(env).projects,
+          getQuotaPolicy(env).projects,
         );
         const ide = new HeadlessIdeService(
           db,
@@ -76,7 +76,8 @@ export async function handleMcp(
               env.PREVIEW_BASE_HOST ?? env.SANDBOX_HOSTNAME ?? "",
           }),
           actorTelemetry,
-          getBetaPolicy(env),
+          getQuotaPolicy(env),
+          getRuntimeConfig(env),
         );
         const browser = new BrowserService(
           projects,

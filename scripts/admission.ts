@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { ensureDopplerEnvironment } from "../config/load-node.js";
+import { ensureDopplerEnvironment } from "@vibeeasy/config";
 import { parseCliArgs, runCli } from "./admission/cli.js";
 
 const rawArgs = process.argv.slice(2);

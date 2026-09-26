@@ -1,7 +1,10 @@
-import { type Database, schema } from "@vibeeasy/db";
 import {
-  type BetaPolicy,
-  DEFAULT_BETA_POLICY,
+  DEFAULT_QUOTA_POLICY,
+  DEFAULT_RUNTIME_CONFIG,
+  type QuotaPolicy,
+  type RuntimeConfig,
+} from "@vibeeasy/config";
+import {
   DEFAULT_READ_LINES,
   formatWorkspaceId,
   MAX_FILE_BYTES,
@@ -9,7 +12,8 @@ import {
   type WorkspaceLogsResult,
   type WorkspaceProcessInfo,
   type WorkspaceTextSlice,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
+import { type Database, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
@@ -43,9 +47,13 @@ export class HeadlessIdeService {
     private readonly previewIssuer: PreviewUrlIssuer,
     private readonly telemetry?: Telemetry,
     private readonly quotaPolicy: Pick<
-      BetaPolicy,
+      QuotaPolicy,
+      "workspace"
+    > = DEFAULT_QUOTA_POLICY,
+    private readonly runtimeConfig: Pick<
+      RuntimeConfig,
       "workspace" | "operations"
-    > = DEFAULT_BETA_POLICY,
+    > = DEFAULT_RUNTIME_CONFIG,
   ) {}
 
   private async authorizedProject(
@@ -207,10 +215,10 @@ export class HeadlessIdeService {
       const started = Date.now();
       const result = await this.runtime.exec(projectId, source, argv, {
         deadlineMs:
-          started + this.quotaPolicy.operations.defaultOperationTimeoutMs,
-        commandTimeoutMs: this.quotaPolicy.workspace.commandTimeoutMs,
+          started + this.runtimeConfig.operations.defaultOperationTimeoutMs,
+        commandTimeoutMs: this.runtimeConfig.workspace.commandTimeoutMs,
         maxOutputBytes: this.quotaPolicy.workspace.maxOutputBytes,
-        headroomMs: this.quotaPolicy.operations.minOperationHeadroomMs,
+        headroomMs: this.runtimeConfig.operations.minOperationHeadroomMs,
       });
       this.telemetry
         ?.child({

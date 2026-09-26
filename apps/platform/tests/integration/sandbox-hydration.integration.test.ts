@@ -1,11 +1,11 @@
-import { createDb, schema } from "@vibeeasy/db";
 import {
-  type BetaPolicy,
-  DEFAULT_BETA_POLICY,
-  encodeId,
-  formatProjectId,
-  newUuidV7,
-} from "@vibeeasy/protocol";
+  DEFAULT_QUOTA_POLICY,
+  DEFAULT_RUNTIME_CONFIG,
+  type QuotaPolicy,
+  type RuntimeConfig,
+} from "@vibeeasy/config";
+import { encodeId, formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
+import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
 
@@ -103,7 +103,8 @@ async function createTestServices(options?: {
   commandTimedOut?: boolean;
   telemetry?: Telemetry;
   coordinator?: ReturnType<typeof coordinatorBinding>;
-  quotaPolicy?: BetaPolicy;
+  quotaPolicy?: QuotaPolicy;
+  runtimeConfig?: RuntimeConfig;
 }) {
   const testProjectId = newUuidV7();
   const workspaceId = newUuidV7();
@@ -221,6 +222,7 @@ async function createTestServices(options?: {
     }),
     options?.telemetry,
     options?.quotaPolicy,
+    options?.runtimeConfig,
   );
 
   return {
@@ -452,21 +454,27 @@ describe("sandbox hydration semantics", () => {
   });
 
   it("passes service quota policy limits to Sandbox execution", async () => {
-    const quotaPolicy: BetaPolicy = {
-      ...DEFAULT_BETA_POLICY,
+    const quotaPolicy: QuotaPolicy = {
+      ...DEFAULT_QUOTA_POLICY,
       workspace: {
-        ...DEFAULT_BETA_POLICY.workspace,
-        commandTimeoutMs: 1_500,
+        ...DEFAULT_QUOTA_POLICY.workspace,
         maxOutputBytes: 7,
       },
+    };
+    const runtimeConfig: RuntimeConfig = {
+      ...DEFAULT_RUNTIME_CONFIG,
+      workspace: {
+        ...DEFAULT_RUNTIME_CONFIG.workspace,
+        commandTimeoutMs: 1_500,
+      },
       operations: {
-        ...DEFAULT_BETA_POLICY.operations,
+        ...DEFAULT_RUNTIME_CONFIG.operations,
         defaultOperationTimeoutMs: 5_000,
         minOperationHeadroomMs: 100,
       },
     };
     const { service, actor, projectPublicId, mockSandbox } =
-      await createTestServices({ quotaPolicy });
+      await createTestServices({ quotaPolicy, runtimeConfig });
     await service.exec(actor, projectPublicId, ["echo", "hello"]);
     expect(mockSandbox.exec).toHaveBeenCalledWith(
       ["echo", "hello"],

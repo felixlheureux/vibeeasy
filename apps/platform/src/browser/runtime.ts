@@ -1,7 +1,10 @@
 /** Internal provider coordinate; never serialized into a public result. */
 export type BrowserSessionHandle = string;
 
-import type { BrowserAction, BrowserScreenshotInput } from "@vibeeasy/protocol";
+import type {
+  BrowserAction,
+  BrowserScreenshotInput,
+} from "@vibeeasy/contracts";
 
 export interface BrowserRuntime {
   acquire(allowedHostname: string): Promise<BrowserSessionHandle>;

@@ -1,10 +1,10 @@
+import { newUuidV7 } from "@vibeeasy/contracts";
 import {
   consumeBetaAdmission,
   createDb,
   schema,
   verifyBetaAdmission,
 } from "@vibeeasy/db";
-import { newUuidV7 } from "@vibeeasy/protocol";
 import { inArray } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it } from "vitest";
 import { runCli } from "../../../../scripts/admission/cli.js";

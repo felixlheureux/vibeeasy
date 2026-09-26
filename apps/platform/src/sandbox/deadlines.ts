@@ -1,17 +1,17 @@
-import { DEFAULT_BETA_POLICY } from "@vibeeasy/protocol";
+import { DEFAULT_QUOTA_POLICY, DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { VibeEasyError } from "../errors.js";
 
 export const DEFAULT_OPERATION_TIMEOUT_MS =
-  DEFAULT_BETA_POLICY.operations.defaultOperationTimeoutMs;
+  DEFAULT_RUNTIME_CONFIG.operations.defaultOperationTimeoutMs;
 export const DEFAULT_HEADROOM_MS =
-  DEFAULT_BETA_POLICY.operations.minOperationHeadroomMs;
+  DEFAULT_RUNTIME_CONFIG.operations.minOperationHeadroomMs;
 export const PNPM_INSTALL_CAP_MS =
-  DEFAULT_BETA_POLICY.workspace.pnpmInstallTimeoutMs;
+  DEFAULT_RUNTIME_CONFIG.workspace.pnpmInstallTimeoutMs;
 export const GIT_HYDRATE_CAP_MS = 60_000;
 export const DEV_SERVER_READY_CAP_MS =
-  DEFAULT_BETA_POLICY.workspace.devServerReadyTimeoutMs;
+  DEFAULT_RUNTIME_CONFIG.workspace.devServerReadyTimeoutMs;
 export const EXEC_DEFAULT_CAP_MS =
-  DEFAULT_BETA_POLICY.workspace.commandTimeoutMs;
+  DEFAULT_RUNTIME_CONFIG.workspace.commandTimeoutMs;
 
 export interface IOperationDeadline {
   readonly deadlineMs: number;

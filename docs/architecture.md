@@ -155,7 +155,7 @@ CIMD/DCR behavior follows the current auth tasks and verified runtime capabiliti
 
 ## MCP surface
 
-MCP uses the same services as REST. Canonical schemas and public ID/error primitives live in `@vibeeasy/protocol` where shared across transports.
+MCP uses the same services as REST. Canonical schemas and public ID/error primitives live in `@vibeeasy/contracts` where shared across transports.
 
 Project tools use `projects.*`. Workspace/browser/code/deployment tools take `project_id` when the caller must select a Project.
 
@@ -357,7 +357,7 @@ Cancellation is cooperative. `cancel_requested` does not mean rollback or proof 
 
 `apps/dispatch` is deliberately tiny.
 
-It parses the canonical Project public ID from the production hostname and maps it through shared protocol helpers to the production User Worker script name.
+It parses the canonical Project public ID from the production hostname and maps it through shared contracts helpers to the production User Worker script name.
 
 Current helper semantics are Project-native:
 
@@ -372,7 +372,7 @@ Dispatch must not acquire PostgreSQL, GitHub, Better Auth, Sandbox, billing, Pro
 
 ## Errors, retries, and unknown outcomes
 
-`@vibeeasy/protocol` owns stable public error/retry semantics.
+`@vibeeasy/contracts` owns stable public error/retry semantics.
 
 Retry classes include:
 

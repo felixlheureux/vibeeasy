@@ -6,8 +6,8 @@ import {
   discoverOAuthServerInfo,
   extractWWWAuthenticateParams,
 } from "@modelcontextprotocol/client";
+import { agentScopes, encodeId, newUuidV7 } from "@vibeeasy/contracts";
 import { createBetaAdmission, createDb, schema } from "@vibeeasy/db";
-import { agentScopes, encodeId, newUuidV7 } from "@vibeeasy/protocol";
 import { eq } from "drizzle-orm";
 import { decodeJwt, generateKeyPair, SignJWT } from "jose";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";

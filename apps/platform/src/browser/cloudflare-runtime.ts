@@ -1,5 +1,5 @@
 import type { Page, Route } from "@cloudflare/playwright";
-import type { BrowserAction } from "@vibeeasy/protocol";
+import type { BrowserAction } from "@vibeeasy/contracts";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import type { BrowserRuntime } from "./runtime.js";

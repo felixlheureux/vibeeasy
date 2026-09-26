@@ -38,8 +38,8 @@ vi.mock("@modelcontextprotocol/server", () => ({
   })),
 }));
 
+import { newId } from "@vibeeasy/contracts";
 import * as dbModule from "@vibeeasy/db";
-import { newId } from "@vibeeasy/protocol";
 import { handleMcp } from "../mcp/server.js";
 import { Telemetry } from "../observability.js";
 import { ProjectsService } from "../projects/service.js";

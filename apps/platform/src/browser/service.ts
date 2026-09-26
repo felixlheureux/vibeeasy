@@ -4,7 +4,7 @@ import {
   type BrowserScreenshotInput,
   BrowserScreenshotInputSchema,
   buildPreviewHost,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
 import { VibeEasyError } from "../errors.js";
 import type { HeadlessIdeService } from "../ide/service.js";
 import type { Principal } from "../principal.js";

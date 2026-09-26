@@ -1,4 +1,4 @@
-import { type ParsedPreviewHost, parsePreviewHost } from "@vibeeasy/protocol";
+import { type ParsedPreviewHost, parsePreviewHost } from "@vibeeasy/contracts";
 import type { Env } from "./env.js";
 
 export type HostClassification =

@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
-import { getEnvironmentConfig } from "../../config/environments.js";
+import { getEnvironmentConfig } from "@vibeeasy/config";
 
-import { CONTROL_PLANE_CONTRACT_VERSION } from "../../packages/protocol/src/index.js";
+import { CONTROL_PLANE_CONTRACT_VERSION } from "../../packages/contracts/src/index.js";
 
 export interface SafeCloudAcceptanceTarget {
   readonly environment: string;

@@ -1,5 +1,5 @@
+import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
-import { formatProjectId, newUuidV7 } from "@vibeeasy/protocol";
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
 import { DeploymentService } from "../../src/deployments/service.js";

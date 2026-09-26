@@ -6,9 +6,9 @@ This guide defines the **Doppler secrets setup for VibeEasy Platform** under the
 
 VibeEasy uses a single, checked configuration boundary:
 - **Secrets and operator credentials** live in Doppler (`platform` project).
-- **Safe environment-specific coordinates and configuration** are committed as code in `config/environments.ts`.
+- **Safe environment-specific coordinates and configuration** are committed as code in `packages/config/src/environments.ts`.
 - **Derived values** (like release commit SHA, Hyperdrive ID from OpenTofu, OAuth URLs) are derived at runtime/deployment and never stored as copies in Doppler.
-- **Child process projections** are strictly allowlisted by `config/load-node.ts`; secrets are never blindly forwarded.
+- **Child process projections** are strictly allowlisted by `packages/config/src/load-node.ts`; secrets are never blindly forwarded.
 
 Verify your setup with:
 ```bash
@@ -47,7 +47,7 @@ UPPER_SNAKE_CASE
 
 1. Use canonical uppercase names (e.g. `BETTER_AUTH_SECRET`, `CLOUDFLARE_API_TOKEN`, `NEON_API_KEY`).
 2. Do **not** prefix keys with `DEV_` or `PRD_`; the Doppler config scope identifies the environment.
-3. Do **not** store non-secret coordinates (e.g. `BETTER_AUTH_URL`, `GITHUB_APP_ID`, `SANDBOX_HOSTNAME`, `CLOUDFLARE_ACCOUNT_ID`, `NEON_REGION_ID`) in Doppler; these belong in `config/environments.ts`.
+3. Do **not** store non-secret coordinates (e.g. `BETTER_AUTH_URL`, `GITHUB_APP_ID`, `SANDBOX_HOSTNAME`, `CLOUDFLARE_ACCOUNT_ID`, `NEON_REGION_ID`) in Doppler; these belong in `packages/config/src/environments.ts`.
 4. Do **not** create `TF_VAR_*` keys in Doppler; `scripts/infra.mjs` automatically projects coordinates into `TF_VAR_*` for OpenTofu subprocesses.
 
 ---
@@ -76,7 +76,7 @@ Doppler personal config inheriting from `dev`. Use for local developer overrides
 
 # 3. Test config: `test`
 
-The Test environment is **only for real-cloud acceptance**. Public URLs and IDs default to canonical development values from `config/environments.ts`. Only test-specific credentials live here:
+The Test environment is **only for real-cloud acceptance**. Public URLs and IDs default to canonical development values from `packages/config/src/environments.ts`. Only test-specific credentials live here:
 
 | Key | Secret? | Description |
 | --- | --- | --- |

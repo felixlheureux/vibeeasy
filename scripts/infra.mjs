@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
-import { getEnvironmentConfig } from "../config/environments.js";
+import { getEnvironmentConfig } from "@vibeeasy/config";
 import {
   buildTofuChildEnv,
   ensureDopplerEnvironment,
-} from "../config/load-node.js";
+} from "@vibeeasy/config";
 
 const [action, env = "development", ...extraArgs] = process.argv.slice(2);
 

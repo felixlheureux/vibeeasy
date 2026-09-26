@@ -1,5 +1,5 @@
+import { CONFIG_BY_KEY, CONFIG_CONTRACT } from "@vibeeasy/config";
 import { describe, expect, it } from "vitest";
-import { CONFIG_BY_KEY, CONFIG_CONTRACT } from "../../config/contract.js";
 
 describe("configuration contract", () => {
   it("registers all expected keys with explicit metadata", () => {
@@ -7,9 +7,31 @@ describe("configuration contract", () => {
 
     for (const item of CONFIG_CONTRACT) {
       expect(item.key).toMatch(/^[A-Z0-9_]+$/);
-      expect(["secret", "public_config", "operator_credential", "local_credential", "test_credential", "derived"]).toContain(item.kind);
-      expect(["doppler", "git", "ci_bootstrap", "opentofu", "git_sha", "provider"]).toContain(item.source);
-      expect(["auth", "platform", "local_db", "infra", "deploy", "cloud_test", "ci_bootstrap"]).toContain(item.owner);
+      expect([
+        "secret",
+        "public_config",
+        "operator_credential",
+        "local_credential",
+        "test_credential",
+        "derived",
+      ]).toContain(item.kind);
+      expect([
+        "doppler",
+        "git",
+        "ci_bootstrap",
+        "opentofu",
+        "git_sha",
+        "provider",
+      ]).toContain(item.source);
+      expect([
+        "auth",
+        "platform",
+        "local_db",
+        "infra",
+        "deploy",
+        "cloud_test",
+        "ci_bootstrap",
+      ]).toContain(item.owner);
       expect(item.destinations.length).toBeGreaterThan(0);
       expect(item.description.length).toBeGreaterThan(5);
     }

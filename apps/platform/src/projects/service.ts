@@ -1,7 +1,5 @@
-import { type Database, resolveUserWorkspace, schema } from "@vibeeasy/db";
+import { DEFAULT_QUOTA_POLICY, type ProjectQuota } from "@vibeeasy/config";
 import {
-  type BetaProjectsPolicy,
-  DEFAULT_BETA_POLICY,
   decodeProjectsCursor,
   encodeProjectsCursor,
   escapeLikePattern,
@@ -15,7 +13,8 @@ import {
   parseProjectId as protocolParseProjectId,
   parseWorkspaceId as protocolParseWorkspaceId,
   type WorkspaceInternalId,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
+import { type Database, resolveUserWorkspace, schema } from "@vibeeasy/db";
 import { and, desc, eq, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
 import type { ManagedRepository } from "../github/client.js";
@@ -138,7 +137,7 @@ export class ProjectsService {
   constructor(
     private readonly db: Database,
     private readonly github: RepositoryProvisioner,
-    private readonly quotaPolicy: Readonly<BetaProjectsPolicy> = DEFAULT_BETA_POLICY.projects,
+    private readonly quotaPolicy: Readonly<ProjectQuota> = DEFAULT_QUOTA_POLICY.projects,
   ) {}
 
   private async requireMember(

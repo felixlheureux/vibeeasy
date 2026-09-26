@@ -2,7 +2,7 @@ import {
   buildPreviewHost,
   formatProjectId,
   newUuidV7,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { HeadlessIdeService } from "../ide/service.js";
 import type { Principal } from "../principal.js";

@@ -1,7 +1,7 @@
+import type { ParsedPreviewHost } from "@vibeeasy/contracts";
 import { createDb, type Database } from "@vibeeasy/db";
-import type { ParsedPreviewHost } from "@vibeeasy/protocol";
 import type { Context } from "hono";
-import { type Env, getBetaPolicy } from "../env.js";
+import { type Env, getQuotaPolicy } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import { createGitHubClient } from "../github/client.js";
 import type { Telemetry } from "../observability.js";
@@ -60,7 +60,7 @@ export async function withPrincipal<T>(
 
     return await action(
       db,
-      new ProjectsService(db, github, getBetaPolicy(c.env).projects),
+      new ProjectsService(db, github, getQuotaPolicy(c.env).projects),
       principal,
     );
   } finally {

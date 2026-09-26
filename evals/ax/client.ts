@@ -14,7 +14,7 @@ import {
   WorkspaceReadInputSchema,
   WorkspaceStatusInputSchema,
   WorkspaceWriteInputSchema,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
 import type { z } from "zod";
 import type { MetricCollector } from "./metrics.js";
 import type { AxToolCallRecord } from "./types.js";

@@ -1,4 +1,4 @@
-import { buildPreviewHost, formatProjectId } from "@vibeeasy/protocol";
+import { buildPreviewHost, formatProjectId } from "@vibeeasy/contracts";
 
 // Utility functions for Base64URL encoding/decoding
 function base64UrlEncode(bytes: Uint8Array): string {

@@ -1,4 +1,4 @@
-import { agentScopes } from "@vibeeasy/protocol";
+import { agentScopes } from "@vibeeasy/contracts";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import app from "../index.js";

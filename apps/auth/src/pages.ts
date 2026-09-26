@@ -1,5 +1,5 @@
 import { createDb } from "@vibeeasy/db";
-import { agentScopes } from "@vibeeasy/protocol";
+import { agentScopes } from "@vibeeasy/contracts";
 import { type Context, Hono } from "hono";
 import { createAuth } from "./auth.js";
 import type { Env } from "./env.js";

@@ -6,7 +6,7 @@ import {
   buildWranglerDeployEnv,
   ensureDopplerEnvironment,
   getSanitizedBaseEnv,
-} from "../config/load-node.js";
+} from "@vibeeasy/config";
 
 const [env = "development"] = process.argv.slice(2);
 

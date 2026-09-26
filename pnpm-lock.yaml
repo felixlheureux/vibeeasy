@@ -190,12 +190,15 @@ importers:
       '@types/node':
         specifier: ^24.13.6
         version: 24.13.6
+      '@vibeeasy/config':
+        specifier: workspace:*
+        version: link:packages/config
+      '@vibeeasy/contracts':
+        specifier: workspace:*
+        version: link:packages/contracts
       '@vibeeasy/db':
         specifier: workspace:*
         version: link:packages/db
-      '@vibeeasy/protocol':
-        specifier: workspace:*
-        version: link:packages/protocol
       drizzle-orm:
         specifier: ^0.45.3
         version: 0.45.3(@cloudflare/workers-types@5.20260921.1)(@types/pg@8.23.1)(gel@2.2.1(supports-color@10.2.2))(kysely@0.29.6)(pg@8.23.0)
@@ -229,12 +232,15 @@ importers:
       '@better-auth/utils':
         specifier: 0.4.2
         version: 0.4.2
+      '@vibeeasy/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@vibeeasy/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@vibeeasy/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@vibeeasy/protocol':
-        specifier: workspace:*
-        version: link:../../packages/protocol
       better-auth:
         specifier: ^1.7.5
         version: 1.7.5(drizzle-kit@0.31.11)(drizzle-orm@0.45.3(@cloudflare/workers-types@5.20260921.1)(@types/pg@8.23.1)(gel@2.2.1(supports-color@10.2.2))(kysely@0.29.6)(pg@8.23.0))(pg@8.23.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@4.1.11(@types/node@24.13.6)(vite@6.4.3(@types/node@24.13.6)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))
@@ -272,9 +278,9 @@ importers:
 
   apps/dispatch:
     dependencies:
-      '@vibeeasy/protocol':
+      '@vibeeasy/contracts':
         specifier: workspace:*
-        version: link:../../packages/protocol
+        version: link:../../packages/contracts
     devDependencies:
       typescript:
         specifier: ^5.7.2
@@ -315,12 +321,15 @@ importers:
       '@octokit/plugin-throttling':
         specifier: ^11.0.2
         version: 11.0.5(@octokit/core@7.0.8)
+      '@vibeeasy/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@vibeeasy/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@vibeeasy/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@vibeeasy/protocol':
-        specifier: workspace:*
-        version: link:../../packages/protocol
       better-auth:
         specifier: ^1.7.5
         version: 1.7.5(drizzle-kit@0.31.11)(drizzle-orm@0.45.3(@cloudflare/workers-types@5.20260921.1)(@types/pg@8.23.1)(gel@2.2.1(supports-color@10.2.2))(kysely@0.29.6)(pg@8.23.0))(pg@8.23.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@4.1.11(@types/node@24.13.6)(vite@6.4.3(@types/node@24.13.6)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))
@@ -361,11 +370,40 @@ importers:
 
   apps/preview: {}
 
+  packages/config:
+    dependencies:
+      zod:
+        specifier: ^4.5.4
+        version: 4.6.5
+    devDependencies:
+      '@types/node':
+        specifier: ^24.13.6
+        version: 24.13.6
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.11(@types/node@24.13.6)(vite@6.4.3(@types/node@24.13.6)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/contracts:
+    dependencies:
+      zod:
+        specifier: ^4.5.4
+        version: 4.6.5
+    devDependencies:
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.11(@types/node@24.13.6)(vite@6.4.3(@types/node@24.13.6)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/db:
     dependencies:
-      '@vibeeasy/protocol':
+      '@vibeeasy/contracts':
         specifier: workspace:*
-        version: link:../protocol
+        version: link:../contracts
       drizzle-orm:
         specifier: ^0.45.3
         version: 0.45.3(@cloudflare/workers-types@5.20260921.1)(@types/pg@8.23.1)(gel@2.2.1(supports-color@10.2.2))(kysely@0.29.6)(pg@8.23.0)
@@ -382,19 +420,6 @@ importers:
       drizzle-kit:
         specifier: ^0.31.4
         version: 0.31.11
-      typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
-      vitest:
-        specifier: ^4.1.11
-        version: 4.1.11(@types/node@24.13.6)(vite@6.4.3(@types/node@24.13.6)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-
-  packages/protocol:
-    dependencies:
-      zod:
-        specifier: ^4.5.4
-        version: 4.6.5
-    devDependencies:
       typescript:
         specifier: ^5.7.2
         version: 5.9.3

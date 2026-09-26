@@ -4,7 +4,7 @@ import {
   BrowserInteractInputSchema,
   BrowserOpenInputSchema,
   BrowserScreenshotInputSchema,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
 import { Hono } from "hono";
 import { VibeEasyError } from "../errors.js";
 import type { AppBindings, AppContext } from "../http/context.js";

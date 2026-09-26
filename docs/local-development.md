@@ -116,19 +116,19 @@ Hyperdrive binding through generated environment config
 
 VibeEasy enforces typed product-level safety guardrails to bound costs, prevent runaway agent loops, and avoid Cloudflare account concurrency contention during the closed beta (~20–30 testers). These limits are safety policy, not billing entitlements or provider plan ceilings.
 
-The authoritative schema and conservative defaults are exported from `@vibeeasy/protocol` (`DEFAULT_BETA_POLICY` and `BetaPolicySchema`). Operators can tune environment thresholds using deploy-time variables:
+The authoritative schema and conservative defaults are exported from `@vibeeasy/config` (`DEFAULT_QUOTA_POLICY`, `DEFAULT_RUNTIME_CONFIG`, and their schemas). Operators can tune environment thresholds using deploy-time variables:
 
 ```text
-BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE               # default: 5 retained projects per ownership workspace
-BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT  # default: 1 session
-BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER     # default: 2 sessions
-BETA_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS             # default: 60000 (60s)
-BETA_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES               # default: 1048576 (1 MiB)
+VIBEEASY_QUOTA_MAX_PROJECTS_PER_WORKSPACE               # default: 5 retained projects per ownership workspace
+VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT  # default: 1 session
+VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER     # default: 2 sessions
+VIBEEASY_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS             # default: 60000 (60s)
+VIBEEASY_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES               # default: 1048576 (1 MiB)
 ```
 
-Project creation enforces `projects.maxProjectsPerWorkspace` atomically before provisioning. Archived Projects and incomplete provisioning intents count; retrying an existing intent uses its existing slot. The former `BETA_QUOTA_MAX_PROJECTS_PER_USER` setting has been renamed to `BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE`; update any operator overrides to the new name.
+Project creation enforces `projects.maxProjectsPerWorkspace` atomically before provisioning. Archived Projects and incomplete provisioning intents count; retrying an existing intent uses its existing slot. The Project quota is scoped to an ownership workspace.
 
-Values are validated at configuration generation / Worker startup:
+Values are validated when the Platform Worker resolves its typed policy configuration:
 - Inputs must be safe positive decimal integers (rejects non-integers, `<= 0`, `NaN`, `Infinity`).
 - Cross-field invariants are strictly enforced (e.g. sessions per project $\le$ sessions per user, idle timeout $\le$ max duration, headroom < timeout).
 - Invalid configurations fail closed before user request handling.

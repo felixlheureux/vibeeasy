@@ -1,4 +1,4 @@
-import { getEnvironmentConfig } from "../../config/environments.js";
+import { getEnvironmentConfig } from "@vibeeasy/config";
 import { CloudflareDiagnosticAdapter } from "./cloudflare-adapter.js";
 import { LocalDiagnosticAdapter } from "./local-adapter.js";
 import { parseLookup } from "./model.js";

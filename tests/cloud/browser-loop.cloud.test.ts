@@ -1,6 +1,6 @@
+import { getEnvironmentConfig } from "@vibeeasy/config";
 import { describe, expect, it } from "vitest";
-import { getEnvironmentConfig } from "../../config/environments.js";
-import { parseId } from "../../packages/protocol/src/index.js";
+import { parseId } from "../../packages/contracts/src/index.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";

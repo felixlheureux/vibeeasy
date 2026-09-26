@@ -1,7 +1,51 @@
-// @ts-check
+export type ConfigKeyKind =
+  | "secret"
+  | "public_config"
+  | "operator_credential"
+  | "local_credential"
+  | "test_credential"
+  | "derived";
 
-/** @type {readonly import("./contract.d.ts").ConfigKeyDefinition[]} */
-export const CONFIG_CONTRACT = [
+export type ConfigSource =
+  | "doppler"
+  | "git"
+  | "ci_bootstrap"
+  | "opentofu"
+  | "git_sha"
+  | "provider";
+
+export type ConfigOwner =
+  | "auth"
+  | "platform"
+  | "local_db"
+  | "infra"
+  | "deploy"
+  | "cloud_test"
+  | "ci_bootstrap";
+
+export type ConfigDestination =
+  | "auth_secret"
+  | "auth_var"
+  | "platform_secret"
+  | "platform_var"
+  | "dispatch_var"
+  | "wrangler_binding"
+  | "tofu_env"
+  | "tooling_env"
+  | "cloud_test_config"
+  | "ci_bootstrap_only";
+
+export interface ConfigKeyDefinition {
+  readonly key: string;
+  readonly kind: ConfigKeyKind;
+  readonly source: ConfigSource;
+  readonly owner: ConfigOwner;
+  readonly destinations: readonly ConfigDestination[];
+  readonly forbiddenDestinations?: readonly string[];
+  readonly description: string;
+}
+
+export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
   // 1. Secrets (Doppler)
   {
     key: "BETTER_AUTH_SECRET",
@@ -10,7 +54,8 @@ export const CONFIG_CONTRACT = [
     owner: "auth",
     destinations: ["auth_secret"],
     forbiddenDestinations: ["platform", "cloud_test", "infra", "dispatch"],
-    description: "Session and token signing secret for Better Auth issuer Worker",
+    description:
+      "Session and token signing secret for Better Auth issuer Worker",
   },
   {
     key: "GITHUB_APP_PRIVATE_KEY_PKCS8",
@@ -19,7 +64,8 @@ export const CONFIG_CONTRACT = [
     owner: "platform",
     destinations: ["platform_secret"],
     forbiddenDestinations: ["auth", "cloud_test", "infra", "dispatch"],
-    description: "PKCS#8 private key for Platform Worker to authenticate with GitHub App",
+    description:
+      "PKCS#8 private key for Platform Worker to authenticate with GitHub App",
   },
   {
     key: "SANDBOX_ACCESS_SECRET",
@@ -28,7 +74,8 @@ export const CONFIG_CONTRACT = [
     owner: "platform",
     destinations: ["platform_secret"],
     forbiddenDestinations: ["auth", "cloud_test", "infra", "dispatch"],
-    description: "HMAC signing secret for issuing and validating Sandbox preview tokens",
+    description:
+      "HMAC signing secret for issuing and validating Sandbox preview tokens",
   },
 
   // 2. Operator Credentials (Doppler)
@@ -39,7 +86,8 @@ export const CONFIG_CONTRACT = [
     owner: "deploy",
     destinations: ["tooling_env", "tofu_env"],
     forbiddenDestinations: ["auth", "platform", "dispatch"],
-    description: "Cloudflare API token for Wrangler deployments and OpenTofu infrastructure",
+    description:
+      "Cloudflare API token for Wrangler deployments and OpenTofu infrastructure",
   },
   {
     key: "NEON_API_KEY",
@@ -48,7 +96,8 @@ export const CONFIG_CONTRACT = [
     owner: "infra",
     destinations: ["tofu_env"],
     forbiddenDestinations: ["auth", "platform", "cloud_test", "dispatch"],
-    description: "Neon management API key for OpenTofu project/branch provisioning",
+    description:
+      "Neon management API key for OpenTofu project/branch provisioning",
   },
 
   // 3. Local Database Credential (Doppler personal/local)
@@ -59,7 +108,8 @@ export const CONFIG_CONTRACT = [
     owner: "local_db",
     destinations: ["tooling_env"],
     forbiddenDestinations: ["auth", "platform", "dispatch"],
-    description: "Direct PostgreSQL connection URI for local Drizzle migrations or Hyperdrive local proxy",
+    description:
+      "Direct PostgreSQL connection URI for local Drizzle migrations or Hyperdrive local proxy",
   },
 
   // 4. Test Credentials (Doppler test)
@@ -70,7 +120,8 @@ export const CONFIG_CONTRACT = [
     owner: "cloud_test",
     destinations: ["cloud_test_config"],
     forbiddenDestinations: ["auth", "platform", "infra", "dispatch"],
-    description: "Direct PostgreSQL connection URI for cloud acceptance fixture setup and cleanup",
+    description:
+      "Direct PostgreSQL connection URI for cloud acceptance fixture setup and cleanup",
   },
   {
     key: "VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN",
@@ -79,7 +130,8 @@ export const CONFIG_CONTRACT = [
     owner: "cloud_test",
     destinations: ["cloud_test_config"],
     forbiddenDestinations: ["auth", "platform", "infra", "dispatch"],
-    description: "Cloudflare API token for cloud acceptance Container inspection and temporary cleanup-Worker deploy/delete",
+    description:
+      "Cloudflare API token for cloud acceptance Container inspection and temporary cleanup-Worker deploy/delete",
   },
   {
     key: "VIBEEASY_CLOUD_TEST_CONTAINER_APPLICATION_ID",
@@ -88,7 +140,8 @@ export const CONFIG_CONTRACT = [
     owner: "cloud_test",
     destinations: ["cloud_test_config"],
     forbiddenDestinations: ["auth", "platform", "infra", "dispatch"],
-    description: "Cloudflare Container application UUID used for cloud test assertion/cleanup",
+    description:
+      "Cloudflare Container application UUID used for cloud test assertion/cleanup",
   },
   {
     key: "VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8",
@@ -97,7 +150,8 @@ export const CONFIG_CONTRACT = [
     owner: "cloud_test",
     destinations: ["cloud_test_config"],
     forbiddenDestinations: ["auth", "platform", "infra", "dispatch"],
-    description: "GitHub App PKCS#8 private key for cloud acceptance repository assertions/cleanup",
+    description:
+      "GitHub App PKCS#8 private key for cloud acceptance repository assertions/cleanup",
   },
 
   // 5. Public / Safe Configuration (Committed Git Config)
@@ -147,7 +201,8 @@ export const CONFIG_CONTRACT = [
     source: "git",
     owner: "platform",
     destinations: ["platform_var"],
-    description: "Canonical GitHub starter repository used for seeding customer applications",
+    description:
+      "Canonical GitHub starter repository used for seeding customer applications",
   },
   {
     key: "GITHUB_APP_ID",
@@ -163,7 +218,8 @@ export const CONFIG_CONTRACT = [
     source: "git",
     owner: "platform",
     destinations: ["platform_var", "cloud_test_config"],
-    description: "Installation ID of the GitHub App in the VibeEasy organization",
+    description:
+      "Installation ID of the GitHub App in the VibeEasy organization",
   },
   {
     key: "CLOUDFLARE_ACCOUNT_ID",
@@ -190,44 +246,143 @@ export const CONFIG_CONTRACT = [
     description: "Base domain for deployed customer applications",
   },
   {
-    key: "BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE",
+    key: "VIBEEASY_QUOTA_MAX_PROJECTS_PER_WORKSPACE",
     kind: "public_config",
     source: "git",
     owner: "platform",
     destinations: ["platform_var"],
-    description: "Maximum retained projects per ownership workspace during closed beta",
+    description: "Maximum retained projects per ownership workspace",
   },
   {
-    key: "BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT",
+    key: "VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT",
     kind: "public_config",
     source: "git",
     owner: "platform",
     destinations: ["platform_var"],
-    description: "Maximum concurrent active browser sessions per project during closed beta",
+    description: "Maximum concurrent active browser sessions per project",
   },
   {
-    key: "BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER",
+    key: "VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER",
     kind: "public_config",
     source: "git",
     owner: "platform",
     destinations: ["platform_var"],
-    description: "Maximum concurrent active browser sessions per user during closed beta",
+    description: "Maximum concurrent active browser sessions per user",
   },
   {
-    key: "BETA_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS",
+    key: "VIBEEASY_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS",
     kind: "public_config",
     source: "git",
     owner: "platform",
     destinations: ["platform_var"],
-    description: "Maximum execution timeout in milliseconds for workspace commands",
+    description:
+      "Maximum execution timeout in milliseconds for workspace commands",
   },
   {
-    key: "BETA_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES",
+    key: "VIBEEASY_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES",
     kind: "public_config",
     source: "git",
     owner: "platform",
     destinations: ["platform_var"],
-    description: "Maximum bytes collected from command stdout/stderr before truncation",
+    description:
+      "Maximum bytes collected from command stdout/stderr before truncation",
+  },
+
+  {
+    key: "VIBEEASY_QUOTA_BROWSER_SESSION_IDLE_TIMEOUT_MS",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Optional validated platform quota or runtime override",
+  },
+  {
+    key: "VIBEEASY_QUOTA_BROWSER_MAX_SESSION_DURATION_MS",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Optional validated platform quota or runtime override",
+  },
+  {
+    key: "VIBEEASY_QUOTA_MAX_ACTIVE_DEPLOYMENTS_PER_PROJECT",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Optional validated platform quota or runtime override",
+  },
+  {
+    key: "VIBEEASY_QUOTA_MAX_QUEUED_DEPLOYMENTS_PER_PROJECT",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Optional validated platform quota or runtime override",
+  },
+  {
+    key: "VIBEEASY_QUOTA_MAX_QUEUED_DEPLOYMENTS_PER_USER",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Optional validated platform quota or runtime override",
+  },
+  {
+    key: "VIBEEASY_QUOTA_WORKSPACE_MAX_OUTPUT_LINES",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Optional validated platform quota or runtime override",
+  },
+  {
+    key: "VIBEEASY_QUOTA_DEV_SERVER_READY_TIMEOUT_MS",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Optional validated platform quota or runtime override",
+  },
+  {
+    key: "VIBEEASY_QUOTA_PNPM_INSTALL_TIMEOUT_MS",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Optional validated platform quota or runtime override",
+  },
+  {
+    key: "VIBEEASY_QUOTA_GIT_OPERATION_TIMEOUT_MS",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Optional validated platform quota or runtime override",
+  },
+  {
+    key: "VIBEEASY_QUOTA_MAX_SNAPSHOT_BYTES",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Optional validated platform quota or runtime override",
+  },
+  {
+    key: "VIBEEASY_QUOTA_DEFAULT_OPERATION_TIMEOUT_MS",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Optional validated platform quota or runtime override",
+  },
+  {
+    key: "VIBEEASY_QUOTA_MIN_OPERATION_HEADROOM_MS",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Optional validated platform quota or runtime override",
   },
 
   // 6. Derived Values (Computed at build / deployment / runtime)
@@ -245,7 +400,8 @@ export const CONFIG_CONTRACT = [
     source: "git",
     owner: "auth",
     destinations: ["platform_var"],
-    description: "Derived Better Auth issuer endpoint: BETTER_AUTH_URL + '/api/auth'",
+    description:
+      "Derived Better Auth issuer endpoint: BETTER_AUTH_URL + '/api/auth'",
   },
   {
     key: "AUTH_JWKS_URL",
@@ -277,7 +433,8 @@ export const CONFIG_CONTRACT = [
     source: "opentofu",
     owner: "deploy",
     destinations: ["wrangler_binding"],
-    description: "Cloudflare Hyperdrive configuration ID resolved from OpenTofu output",
+    description:
+      "Cloudflare Hyperdrive configuration ID resolved from OpenTofu output",
   },
   {
     key: "VIBEEASY_DISPATCH_NAMESPACE",
@@ -285,7 +442,8 @@ export const CONFIG_CONTRACT = [
     source: "opentofu",
     owner: "deploy",
     destinations: ["wrangler_binding"],
-    description: "Workers for Platforms dispatch namespace resolved from OpenTofu output",
+    description:
+      "Workers for Platforms dispatch namespace resolved from OpenTofu output",
   },
 
   // 7. CI Bootstrap Identity
@@ -295,8 +453,15 @@ export const CONFIG_CONTRACT = [
     source: "ci_bootstrap",
     owner: "ci_bootstrap",
     destinations: ["ci_bootstrap_only"],
-    forbiddenDestinations: ["auth", "platform", "cloud_test", "infra", "dispatch"],
-    description: "Service token used in CI to authenticate with Doppler CLI; never forwarded to children",
+    forbiddenDestinations: [
+      "auth",
+      "platform",
+      "cloud_test",
+      "infra",
+      "dispatch",
+    ],
+    description:
+      "Service token used in CI to authenticate with Doppler CLI; never forwarded to children",
   },
 ];
 

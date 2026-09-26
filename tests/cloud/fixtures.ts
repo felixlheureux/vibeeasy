@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { encodeId } from "../../packages/protocol/src/index.js";
+import { encodeId } from "../../packages/contracts/src/index.js";
 import { PreviewBrowser } from "./browser.js";
 import type { CloudTestConfig } from "./config.js";
 import type { CloudMcpClient } from "./mcp.js";

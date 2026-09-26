@@ -35,7 +35,7 @@ docs/code-architecture.md
 docs/testing.md
 docs/external-dependency-research.md
 current Task-75 semantic runtime/service
-packages/protocol code schemas
+packages/contracts code schemas
 ```
 
 ## Current implementation / starting map
@@ -70,7 +70,7 @@ Task-75 chosen adapter's pinned types/source
 ```text
 - results are semantic; grep/ripgrep/textual fallback must never be labeled `code.definition` or `code.references`;
 - every query uses the exact Task-75 Project workspace generation and readiness barrier;
-- input position uses one canonical workspace-relative path + line/column convention from @vibeeasy/protocol;
+- input position uses one canonical workspace-relative path + line/column convention from @vibeeasy/contracts;
 - returned editable locations are Project-workspace-relative only;
 - dependency/lib/outside-workspace locations are filtered/represented as omitted metadata, never exposed as absolute paths or silently rewritten under the workspace;
 - zero, one, or multiple definitions are represented truthfully;

@@ -3,7 +3,7 @@ import type {
   ConsequenceClass,
   ToolAnnotations,
   ToolRetryGuidance,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
 import type { z } from "zod";
 import type { McpToolRunner } from "./runner.js";
 

@@ -1,4 +1,4 @@
-import { ProblemDetailsSchema, PublicErrorSchema } from "@vibeeasy/protocol";
+import { ProblemDetailsSchema, PublicErrorSchema } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 import {
   DiagnosticContextSchema,

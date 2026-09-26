@@ -19,7 +19,7 @@ Project development source root = /workspace/project
 | `apps/preview` | Development preview ingress application |
 | `apps/dispatch` | Production hostname routing to Workers for Platforms user Workers |
 | `packages/db` | PostgreSQL/Drizzle schema and migrations |
-| `packages/protocol` | Canonical public IDs, schemas, errors, and shared production naming |
+| `packages/contracts` | Canonical public IDs, schemas, errors, and shared production naming |
 | `templates/starter` | Canonical React/Hono/D1/Vite generated application template |
 | `infra` | OpenTofu for long-lived Neon and Cloudflare resources |
 | `docs` | Active architecture and operational documentation |

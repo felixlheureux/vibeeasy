@@ -112,7 +112,7 @@ Typical VibeEasy patterns to reuse when applicable:
 AppsService authorization + narrow RepositoryProvisioner
 HeadlessIdeService + WorkspaceRuntime + WorkspaceCoordinator
 DeploymentService + narrow production/provider ports
-registerVibeEasyTool + canonical @vibeeasy/protocol schemas
+registerVibeEasyTool + canonical @vibeeasy/contracts schemas
 VibeEasyError + typed safe details + next_action
 Task-50/51 telemetry + capture-once diagnostics
 PostgreSQL/Testcontainers integration patterns

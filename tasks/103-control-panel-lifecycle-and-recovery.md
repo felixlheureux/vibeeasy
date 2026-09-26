@@ -32,7 +32,7 @@ tasks/63-project-rename-and-archive-lifecycle.md
 tasks/99-control-panel-authenticated-shell.md
 tasks/101-control-panel-project-overview-and-preview.md
 tasks/102-control-panel-deployments.md
-packages/protocol public error/NextAction schemas
+packages/contracts public error/NextAction schemas
 current control-panel request/cache/error conventions
 ```
 

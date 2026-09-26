@@ -1,5 +1,5 @@
 import { createDb } from "@vibeeasy/db";
-import { CONTROL_PLANE_CONTRACT_VERSION } from "@vibeeasy/protocol";
+import { CONTROL_PLANE_CONTRACT_VERSION } from "@vibeeasy/contracts";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createAuth } from "./auth.js";

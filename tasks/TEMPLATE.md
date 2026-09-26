@@ -71,7 +71,7 @@ Identify at least one existing repository pattern to reuse when one exists, for 
 AppsService authorization + narrow RepositoryProvisioner
 HeadlessIdeService + WorkspaceRuntime + WorkspaceCoordinator
 DeploymentService + ProductionSource / DeploymentBuilder / ProductionPublisher
-registerVibeEasyTool + canonical @vibeeasy/protocol schemas
+registerVibeEasyTool + canonical @vibeeasy/contracts schemas
 VibeEasyError + typed safe details + next_action
 Telemetry typed event catalog / correlation context
 Testcontainers PostgreSQL integration pattern
@@ -163,7 +163,7 @@ Unless the task explicitly proves one is correct, do **not** satisfy a task by u
 ```text
 - transport-local business logic that bypasses the application service;
 - provider SDK/API calls directly from REST/MCP/UI adapters;
-- duplicated validation/error/retry semantics outside @vibeeasy/protocol or the owning service;
+- duplicated validation/error/retry semantics outside @vibeeasy/contracts or the owning service;
 - SELECT/count/check followed by INSERT/create as a concurrency guard without an atomic constraint/claim/lease;
 - DB transactions held open across remote provider/network calls;
 - caller-generated opaque idempotency tokens when VibeEasy can derive durable intent itself;

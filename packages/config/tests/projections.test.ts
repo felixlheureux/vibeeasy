@@ -1,18 +1,18 @@
-import { describe, expect, it } from "vitest";
-import { getEnvironmentConfig } from "../../config/environments.js";
 import {
   buildAuthSecretProjection,
   buildPlatformSecretProjection,
   buildTofuChildEnv,
   buildWranglerDeployEnv,
-  getSanitizedBaseEnv,
+  getEnvironmentConfig,
   resolveDopplerConfig,
-} from "../../config/load-node.js";
+} from "@vibeeasy/config";
+import { describe, expect, it } from "vitest";
 
 describe("configuration projections and allowlisting", () => {
   const dummySecrets = {
     BETTER_AUTH_SECRET: "test-auth-secret-12345678901234567890",
-    GITHUB_APP_PRIVATE_KEY_PKCS8: "-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----",
+    GITHUB_APP_PRIVATE_KEY_PKCS8:
+      "-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----",
     SANDBOX_ACCESS_SECRET: "test-sandbox-access-secret-12345",
     CLOUDFLARE_API_TOKEN: "test-cf-token-12345",
     NEON_API_KEY: "test-neon-key-12345",
@@ -27,27 +27,42 @@ describe("configuration projections and allowlisting", () => {
     expect(projected).toEqual({
       BETTER_AUTH_SECRET: "test-auth-secret-12345678901234567890",
     });
-    expect((projected as Record<string, string>).GITHUB_APP_PRIVATE_KEY_PKCS8).toBeUndefined();
-    expect((projected as Record<string, string>).SANDBOX_ACCESS_SECRET).toBeUndefined();
-    expect((projected as Record<string, string>).CLOUDFLARE_API_TOKEN).toBeUndefined();
+    expect(
+      (projected as Record<string, string>).GITHUB_APP_PRIVATE_KEY_PKCS8,
+    ).toBeUndefined();
+    expect(
+      (projected as Record<string, string>).SANDBOX_ACCESS_SECRET,
+    ).toBeUndefined();
+    expect(
+      (projected as Record<string, string>).CLOUDFLARE_API_TOKEN,
+    ).toBeUndefined();
   });
 
   it("throws when auth secret is missing", () => {
-    expect(() => buildAuthSecretProjection({})).toThrow(/Missing required auth secret/);
+    expect(() => buildAuthSecretProjection({})).toThrow(
+      /Missing required auth secret/,
+    );
   });
 
   it("builds platform secret projection with only platform-owned secrets", () => {
     const projected = buildPlatformSecretProjection(dummySecrets);
     expect(projected).toEqual({
-      GITHUB_APP_PRIVATE_KEY_PKCS8: "-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----",
+      GITHUB_APP_PRIVATE_KEY_PKCS8:
+        "-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----",
       SANDBOX_ACCESS_SECRET: "test-sandbox-access-secret-12345",
     });
-    expect((projected as Record<string, string>).BETTER_AUTH_SECRET).toBeUndefined();
-    expect((projected as Record<string, string>).CLOUDFLARE_API_TOKEN).toBeUndefined();
+    expect(
+      (projected as Record<string, string>).BETTER_AUTH_SECRET,
+    ).toBeUndefined();
+    expect(
+      (projected as Record<string, string>).CLOUDFLARE_API_TOKEN,
+    ).toBeUndefined();
   });
 
   it("throws when platform secrets are missing", () => {
-    expect(() => buildPlatformSecretProjection({})).toThrow(/Missing required platform secrets/);
+    expect(() => buildPlatformSecretProjection({})).toThrow(
+      /Missing required platform secrets/,
+    );
   });
 
   it("builds sanitized OpenTofu environment containing only essentials and tofu vars", () => {
@@ -58,7 +73,9 @@ describe("configuration projections and allowlisting", () => {
     expect(tofuEnv.HOME).toBe("/home/test");
     expect(tofuEnv.CLOUDFLARE_API_TOKEN).toBe("test-cf-token-12345");
     expect(tofuEnv.NEON_API_KEY).toBe("test-neon-key-12345");
-    expect(tofuEnv.TF_VAR_cloudflare_account_id).toBe(envConfig.cloudflareAccountId);
+    expect(tofuEnv.TF_VAR_cloudflare_account_id).toBe(
+      envConfig.cloudflareAccountId,
+    );
     expect(tofuEnv.TF_VAR_neon_region_id).toBe(envConfig.neonRegionId);
 
     // Verify secrets are NOT leaked to OpenTofu
@@ -85,7 +102,9 @@ describe("configuration projections and allowlisting", () => {
     // Respects dev_ops alias if provided
     expect(resolveDopplerConfig("development", "dev_ops")).toBe("dev_ops");
     // Respects preferOps flag
-    expect(resolveDopplerConfig("development", undefined, true)).toBe("dev_ops");
+    expect(resolveDopplerConfig("development", undefined, true)).toBe(
+      "dev_ops",
+    );
     expect(resolveDopplerConfig("production", undefined, true)).toBe("prd_ops");
   });
 });

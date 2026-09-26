@@ -20,7 +20,7 @@ import {
   WorkspaceTextSliceSchema,
   WorkspaceWriteInputSchema,
   WorkspaceWriteResultSchema,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
 import { registerVibeEasyTool } from "../mcp/registry.js";
 import type { McpToolRunner } from "../mcp/runner.js";
 import type { Principal } from "../principal.js";

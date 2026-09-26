@@ -1,5 +1,5 @@
 import { createBetaAdmission, createDb, schema } from "@vibeeasy/db";
-import { newUuidV7 } from "@vibeeasy/protocol";
+import { newUuidV7 } from "@vibeeasy/contracts";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import app from "../src/index.js";

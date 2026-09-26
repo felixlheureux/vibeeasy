@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import {
   getDerivedCoordinates,
   getEnvironmentConfig,
-} from "../../../config/environments.js";
+} from "@vibeeasy/config";
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const root = join(directory, "..");

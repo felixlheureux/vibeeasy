@@ -1,7 +1,7 @@
 import {
   productionScriptName,
   projectIdFromProductionHost,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
 
 interface DispatchEnv {
   APPS_DOMAIN: string;

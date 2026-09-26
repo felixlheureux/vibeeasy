@@ -2,10 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  getDerivedCoordinates,
-  getEnvironmentConfig,
-} from "../../../config/environments.js";
+import { getDerivedCoordinates, getEnvironmentConfig } from "@vibeeasy/config";
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const root = join(directory, "..");
@@ -72,11 +69,11 @@ base.vars = {
 };
 
 const betaQuotaKeys = [
-  "BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE",
-  "BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT",
-  "BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER",
-  "BETA_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS",
-  "BETA_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES",
+  "VIBEEASY_QUOTA_MAX_PROJECTS_PER_WORKSPACE",
+  "VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT",
+  "VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER",
+  "VIBEEASY_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS",
+  "VIBEEASY_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES",
 ];
 for (const key of betaQuotaKeys) {
   if (process.env[key] !== undefined) {

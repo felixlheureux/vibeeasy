@@ -1,9 +1,9 @@
-import { createDb, schema } from "@vibeeasy/db";
 import {
   newUuidV7,
   type ProjectResource,
   parseProjectId,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
+import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";

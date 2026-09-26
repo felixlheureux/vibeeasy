@@ -8,7 +8,7 @@ import {
   schema,
   verifyBetaAdmission,
 } from "@vibeeasy/db";
-import { newUuidV7 } from "@vibeeasy/protocol";
+import { newUuidV7 } from "@vibeeasy/contracts";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it } from "vitest";
 import { createAuth } from "../src/auth.js";

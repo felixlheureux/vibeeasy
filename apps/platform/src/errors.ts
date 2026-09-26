@@ -7,7 +7,7 @@ import {
   ProblemDetailsSchema,
   type PublicError,
   PublicErrorSchema,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
 import { z } from "zod";
 
 export const DiagnosticContextSchema = z

@@ -1,4 +1,4 @@
-import { DEFAULT_READ_LINES, MAX_READ_LINES } from "@vibeeasy/protocol";
+import { DEFAULT_READ_LINES, MAX_READ_LINES } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { HeadlessIdeService } from "./service.js";
 

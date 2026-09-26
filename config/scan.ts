@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { CONFIG_BY_KEY, CONFIG_CONTRACT } from "./contract.js";
+import { CONFIG_BY_KEY, CONFIG_CONTRACT } from "@vibeeasy/config";
 
 console.log("\n🛡️ Running VibeEasy Configuration & Secrets Scanner...\n");
 
@@ -13,11 +13,10 @@ function reportFailure(msg: string) {
 }
 
 // 1. Check for forbidden ...process.env forwarding in protected scripts
-console.log("1. Checking protected scripts for broad process.env forwarding...");
-const protectedScripts = [
-  "scripts/deploy-platform.mjs",
-  "scripts/infra.mjs",
-];
+console.log(
+  "1. Checking protected scripts for broad process.env forwarding...",
+);
+const protectedScripts = ["scripts/deploy-platform.mjs", "scripts/infra.mjs"];
 
 for (const script of protectedScripts) {
   if (existsSync(script)) {
@@ -26,7 +25,9 @@ for (const script of protectedScripts) {
       reportFailure(`${script} contains forbidden '...process.env' forwarding`);
     }
     if (/env:\s*process\.env\b/.test(content)) {
-      reportFailure(`${script} contains forbidden 'env: process.env' forwarding`);
+      reportFailure(
+        `${script} contains forbidden 'env: process.env' forwarding`,
+      );
     }
   }
 }
@@ -35,7 +36,9 @@ if (failures === 0) {
 }
 
 // 2. Check for process.env reads in application domain code
-console.log("\n2. Checking application domain code for undeclared process.env reads...");
+console.log(
+  "\n2. Checking application domain code for undeclared process.env reads...",
+);
 const appSrcDirs = ["apps/platform/src", "apps/auth/src"];
 
 try {
@@ -58,7 +61,9 @@ try {
     }
   }
   if (failures === 0) {
-    console.log("  ✅ No direct process.env reads found in Worker application source.");
+    console.log(
+      "  ✅ No direct process.env reads found in Worker application source.",
+    );
   }
 } catch (err) {
   console.warn("  ⚠️ Could not scan git files for process.env:", err);
@@ -72,7 +77,11 @@ try {
     .filter(Boolean);
 
   for (const file of trackedFiles) {
-    if (file.endsWith(".dev.vars") || file.endsWith(".env.cloud") || file.endsWith(".env")) {
+    if (
+      file.endsWith(".dev.vars") ||
+      file.endsWith(".env.cloud") ||
+      file.endsWith(".env")
+    ) {
       reportFailure(`Forbidden environment file committed to git: ${file}`);
     }
     if (file.endsWith(".pem") || file.endsWith(".key")) {
@@ -87,7 +96,9 @@ try {
 }
 
 // 4. Validate doppler-template.yaml drift against contract
-console.log("\n4. Checking doppler-template.yaml for drift against configuration contract...");
+console.log(
+  "\n4. Checking doppler-template.yaml for drift against configuration contract...",
+);
 const templatePath = resolve("doppler-template.yaml");
 if (existsSync(templatePath)) {
   const content = readFileSync(templatePath, "utf8");
@@ -112,13 +123,17 @@ if (existsSync(templatePath)) {
     for (const line of declaredLines) {
       const key = line.replace(/[:\s]/g, "");
       if (!CONFIG_BY_KEY.has(key)) {
-        reportFailure(`doppler-template.yaml declares unknown key "${key}" not in config/contract.ts`);
+        reportFailure(
+          `doppler-template.yaml declares unknown key "${key}" not in @vibeeasy/config`,
+        );
       }
     }
   }
 }
 if (failures === 0) {
-  console.log("  ✅ doppler-template.yaml is strictly aligned with the contract.");
+  console.log(
+    "  ✅ doppler-template.yaml is strictly aligned with the contract.",
+  );
 }
 
 if (failures > 0) {

@@ -2,7 +2,7 @@ import {
   type AgentToolManifestEntry,
   calculateManifestContextCost,
   getPublicContractManifest,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
 import { MCP_SERVER_INSTRUCTIONS } from "../../apps/platform/src/mcp/instructions.js";
 
 export const REQUIRED_INSTRUCTION_CONCEPTS = [

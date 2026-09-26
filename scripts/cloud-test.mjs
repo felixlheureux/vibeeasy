@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { DOPPLER_PROJECT } from "../config/load-node.js";
+import { DOPPLER_PROJECT } from "@vibeeasy/config";
 
 const args = process.argv.slice(2);
 

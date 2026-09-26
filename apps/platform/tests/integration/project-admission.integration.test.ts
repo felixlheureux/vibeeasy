@@ -1,11 +1,11 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { McpServer } from "@modelcontextprotocol/server";
-import { createDb, type Database, schema } from "@vibeeasy/db";
 import {
   formatProjectId,
   formatWorkspaceId,
   newUuidV7,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
+import { createDb, type Database, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import {
@@ -124,7 +124,7 @@ describe("Project creation admission (PostgreSQL)", () => {
       },
       {
         HYPERDRIVE: { connectionString: inject("databaseUrl") },
-        BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE: "2",
+        VIBEEASY_QUOTA_MAX_PROJECTS_PER_WORKSPACE: "2",
       },
     );
     expect(response.status).toBe(409);

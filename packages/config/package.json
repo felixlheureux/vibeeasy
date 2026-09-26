@@ -1,5 +1,5 @@
 {
-  "name": "@vibeeasy/protocol",
+  "name": "@vibeeasy/config",
   "private": true,
   "type": "module",
   "exports": {
@@ -13,6 +13,7 @@
     "zod": "^4.5.4"
   },
   "devDependencies": {
+    "@types/node": "^24.13.6",
     "typescript": "^5.7.2",
     "vitest": "^4.1.11"
   }

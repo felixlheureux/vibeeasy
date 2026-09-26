@@ -1,4 +1,4 @@
-import { type ErrorCode, errors } from "@vibeeasy/protocol";
+import { type ErrorCode, errors } from "@vibeeasy/contracts";
 
 export class VibeEasyDbError extends Error {
   readonly code: ErrorCode;

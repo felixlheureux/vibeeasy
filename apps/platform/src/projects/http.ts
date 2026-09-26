@@ -6,7 +6,7 @@ import {
   RenameProjectInputSchema,
   ReopenProjectInputSchema,
   SearchProjectsInputSchema,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
 import { Hono } from "hono";
 import { VibeEasyError } from "../errors.js";
 import { type AppBindings, withActor } from "../http/context.js";

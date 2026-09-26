@@ -4,7 +4,7 @@ This document owns the repository rule for **where configurable values, product 
 
 The objective is not to make every number configurable. The objective is to prevent operational/product behavior from being scattered across unrelated hard-coded literals while also preventing security and protocol invariants from becoming casually operator-tunable.
 
-Task 118 migrates the current configuration implementation into `@vibeeasy/config`. Until that migration lands, preserve the semantic ownership below even where the physical source still lives under the current config/protocol modules.
+`@vibeeasy/config` is the typed owner of committed environment coordinates, the projection inventory, resource quotas, and runtime tuning. The package contains no public wire schemas or provider implementations.
 
 ## Central rule
 
@@ -84,7 +84,7 @@ Deploy-time quota variables, when genuinely required, use the durable VibeEasy n
 VIBEEASY_QUOTA_*
 ```
 
-Do not introduce new `BETA_QUOTA_*`, `BetaPolicy`, `BetaBrowserPolicy`, or similar names. Task 118 removes the existing transitional beta naming.
+Do not introduce new `BETA_QUOTA_*`, `BetaPolicy`, `BetaBrowserPolicy`, or similar names. The former beta naming has been removed from active configuration.
 
 Quotas are product safety policy, not billing plans, pricing entitlements, or provider maximums.
 

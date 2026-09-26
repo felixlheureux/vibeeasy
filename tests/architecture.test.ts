@@ -113,8 +113,8 @@ describe("architecture and boundary enforcement", () => {
       ).toBe(true);
     });
 
-    it("detects database/provider import in packages/protocol", () => {
-      const dir = join(tempDir, "packages/protocol/src");
+    it("detects database/provider import in packages/contracts", () => {
+      const dir = join(tempDir, "packages/contracts/src");
       mkdirSync(dir, { recursive: true });
       writeFileSync(
         join(dir, "bad.ts"),

@@ -1,5 +1,5 @@
+import { getDerivedCoordinates, getEnvironmentConfig } from "@vibeeasy/config";
 import { describe, expect, it } from "vitest";
-import { ENVIRONMENTS, getDerivedCoordinates, getEnvironmentConfig } from "../../config/environments.js";
 
 describe("committed environments configuration", () => {
   it("provides valid configurations for local, development, production, and test", () => {
@@ -29,7 +29,16 @@ describe("committed environments configuration", () => {
     }
   });
 
+  it("preserves supported environment aliases", () => {
+    expect(getEnvironmentConfig("dev")).toBe(
+      getEnvironmentConfig("development"),
+    );
+    expect(getEnvironmentConfig("preview")).toBe(getEnvironmentConfig("test"));
+  });
+
   it("throws for unknown environment names", () => {
-    expect(() => getEnvironmentConfig("staging_invalid")).toThrow(/Unknown environment/);
+    expect(() => getEnvironmentConfig("staging_invalid")).toThrow(
+      /Unknown environment/,
+    );
   });
 });

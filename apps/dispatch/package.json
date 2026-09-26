@@ -9,7 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@vibeeasy/protocol": "workspace:*"
+    "@vibeeasy/contracts": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.7.2",

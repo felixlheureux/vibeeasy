@@ -1,6 +1,7 @@
 import type { ISandbox, ProcessStatus } from "@cloudflare/sandbox";
 import { ProcessWaitTimeoutError } from "@cloudflare/sandbox/errors";
-import { DEFAULT_BETA_POLICY } from "@vibeeasy/protocol";
+import { DEFAULT_QUOTA_POLICY, DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
+import {} from "@vibeeasy/contracts";
 import type { IOperationDeadline } from "./deadlines.js";
 
 export const PROJECT_DIR = "/workspace/project";
@@ -14,8 +15,8 @@ export const DEV_SERVER_ARGV = [
 ] as const;
 export const DEV_SERVER_PORT = 5173;
 export const DEV_SERVER_READY_TIMEOUT_MS =
-  DEFAULT_BETA_POLICY.workspace.devServerReadyTimeoutMs;
-export const MAX_OUTPUT_BYTES = DEFAULT_BETA_POLICY.workspace.maxOutputBytes; // 1 MB bounded output
+  DEFAULT_RUNTIME_CONFIG.workspace.devServerReadyTimeoutMs;
+export const MAX_OUTPUT_BYTES = DEFAULT_QUOTA_POLICY.workspace.maxOutputBytes; // 1 MB bounded output
 
 export interface ExecResult {
   exit_code: number;

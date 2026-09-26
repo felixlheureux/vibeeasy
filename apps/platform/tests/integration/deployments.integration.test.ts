@@ -1,5 +1,5 @@
+import { newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
-import { newUuidV7 } from "@vibeeasy/protocol";
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it } from "vitest";
 

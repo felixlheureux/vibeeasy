@@ -1,4 +1,4 @@
-import { formatProjectId, newUuidV7 } from "@vibeeasy/protocol";
+import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@cloudflare/sandbox", () => ({

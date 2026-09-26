@@ -1,4 +1,28 @@
-// @ts-check
+export type EnvironmentName = "local" | "development" | "production" | "test";
+
+export interface EnvironmentConfig {
+  readonly environment: EnvironmentName;
+  readonly authUrl: string;
+  readonly platformUrl: string;
+  readonly authServiceName: string;
+  readonly platformServiceName: string;
+  readonly sandboxHostname: string;
+  readonly sandboxSleepAfter: string;
+  readonly githubOrganization: string;
+  readonly githubStarterTemplate: string;
+  readonly githubAppId: string;
+  readonly githubInstallationId: string;
+  readonly cloudflareAccountId: string;
+  readonly neonRegionId: string;
+  readonly appsDomain: string;
+  readonly destructiveTestsAllowed: boolean;
+}
+
+export interface DerivedEnvironmentCoordinates {
+  readonly mcpResourceUrl: string;
+  readonly authIssuerUrl: string;
+  readonly authJwksUrl: string;
+}
 
 const COMMON_GITHUB = {
   githubOrganization: "vibeeasy",
@@ -12,11 +36,9 @@ const COMMON_INFRA = {
   neonRegionId: "aws-us-east-1",
 };
 
-const DEVELOPMENT_CLOUDFLARE_ACCOUNT_ID =
-  "672764fb301314616907f08c99358164";
+const DEVELOPMENT_CLOUDFLARE_ACCOUNT_ID = "672764fb301314616907f08c99358164";
 
-/** @type {Record<import("./environments.d.ts").EnvironmentName, import("./environments.d.ts").EnvironmentConfig>} */
-export const ENVIRONMENTS = {
+export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
   local: {
     environment: "local",
     authUrl: "http://localhost:8788",
@@ -73,19 +95,11 @@ export const ENVIRONMENTS = {
   },
 };
 
-/**
- * @param {string} name
- * @returns {import("./environments.d.ts").EnvironmentConfig}
- */
-export function getEnvironmentConfig(name) {
+export function getEnvironmentConfig(name: string): EnvironmentConfig {
   const raw = name?.trim().toLowerCase() || "development";
   const normalized =
-    raw === "preview"
-      ? "test"
-      : raw === "dev"
-        ? "development"
-        : /** @type {import("./environments.d.ts").EnvironmentName} */ (raw);
-  const config = ENVIRONMENTS[normalized];
+    raw === "preview" ? "test" : raw === "dev" ? "development" : raw;
+  const config = ENVIRONMENTS[normalized as EnvironmentName];
   if (!config) {
     const valid = Object.keys(ENVIRONMENTS).join(", ");
     throw new Error(`Unknown environment "${name}". Expected one of: ${valid}`);
@@ -93,11 +107,9 @@ export function getEnvironmentConfig(name) {
   return config;
 }
 
-/**
- * @param {import("./environments.d.ts").EnvironmentConfig} config
- * @returns {import("./environments.d.ts").DerivedEnvironmentCoordinates}
- */
-export function getDerivedCoordinates(config) {
+export function getDerivedCoordinates(
+  config: EnvironmentConfig,
+): DerivedEnvironmentCoordinates {
   return {
     mcpResourceUrl: new URL("/mcp", config.platformUrl).toString(),
     authIssuerUrl: new URL("/api/auth", config.authUrl).toString(),

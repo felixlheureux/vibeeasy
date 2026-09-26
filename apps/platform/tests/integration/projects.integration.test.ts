@@ -1,10 +1,10 @@
-import { createDb, schema } from "@vibeeasy/db";
 import {
   encodeId,
   formatProjectId,
   newUuidV7,
   parseId,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
+import { createDb, schema } from "@vibeeasy/db";
 import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
 

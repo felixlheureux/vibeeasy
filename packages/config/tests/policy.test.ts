@@ -1,0 +1,111 @@
+import {
+  CONFIG_BY_KEY,
+  DEFAULT_QUOTA_POLICY,
+  DEFAULT_RUNTIME_CONFIG,
+  POLICY_ENV_KEYS,
+  parsePositiveInteger,
+  resolvePolicyFromEnv,
+  resolveQuotaPolicy,
+  resolveRuntimeConfig,
+} from "@vibeeasy/config";
+import { describe, expect, it } from "vitest";
+
+describe("typed policy ownership", () => {
+  it("keeps original resource and runtime defaults under separate owners", () => {
+    expect(DEFAULT_QUOTA_POLICY.projects.maxProjectsPerWorkspace).toBe(5);
+    expect(DEFAULT_QUOTA_POLICY.browser).toEqual({
+      maxActiveSessionsPerProject: 1,
+      maxActiveSessionsPerUser: 2,
+    });
+    expect(DEFAULT_QUOTA_POLICY.workspace).toEqual({
+      maxOutputBytes: 1_048_576,
+      maxOutputLines: 2_000,
+    });
+    expect(DEFAULT_QUOTA_POLICY.snapshots.maxSnapshotBytes).toBe(10_485_760);
+    expect(DEFAULT_RUNTIME_CONFIG.browser).toEqual({
+      sessionIdleTimeoutMs: 60_000,
+      maxSessionDurationMs: 600_000,
+    });
+    expect(DEFAULT_RUNTIME_CONFIG.deployments.deploymentTimeoutMs).toBe(
+      600_000,
+    );
+    expect(DEFAULT_RUNTIME_CONFIG.workspace).toEqual({
+      commandTimeoutMs: 60_000,
+      devServerReadyTimeoutMs: 60_000,
+      pnpmInstallTimeoutMs: 90_000,
+      gitOperationTimeoutMs: 30_000,
+    });
+    expect(DEFAULT_RUNTIME_CONFIG.snapshots).toEqual({
+      snapshotExportTimeoutMs: 60_000,
+      snapshotImportTimeoutMs: 60_000,
+      snapshotTransferTimeoutMs: 30_000,
+    });
+    expect(DEFAULT_RUNTIME_CONFIG.operations).toEqual({
+      defaultOperationTimeoutMs: 120_000,
+      minOperationHeadroomMs: 1_000,
+    });
+    expect(Object.isFrozen(DEFAULT_QUOTA_POLICY)).toBe(true);
+    expect(Object.isFrozen(DEFAULT_RUNTIME_CONFIG)).toBe(true);
+  });
+
+  it("rejects invalid integers and cross-field relationships", () => {
+    for (const value of [
+      0,
+      -1,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.MAX_SAFE_INTEGER + 1,
+      "5junk",
+      "-1",
+      "1.5",
+      null,
+    ]) {
+      expect(() => parsePositiveInteger(value, "limit")).toThrow();
+    }
+    expect(parsePositiveInteger(" 42 ", "limit")).toBe(42);
+    expect(() =>
+      resolveQuotaPolicy({ browser: { maxActiveSessionsPerProject: 3 } }),
+    ).toThrow(/cannot exceed/);
+    expect(() =>
+      resolveQuotaPolicy({
+        deployments: { maxQueuedDeploymentsPerProject: 6 },
+      }),
+    ).toThrow(/cannot exceed/);
+    expect(() =>
+      resolveRuntimeConfig({ browser: { sessionIdleTimeoutMs: 700_000 } }),
+    ).toThrow(/cannot exceed/);
+    expect(() =>
+      resolveRuntimeConfig({ operations: { minOperationHeadroomMs: 120_000 } }),
+    ).toThrow(/strictly less/);
+    expect(() =>
+      resolveRuntimeConfig({ workspace: { commandTimeoutMs: 150_000 } }),
+    ).toThrow(/cannot exceed/);
+    expect(() =>
+      resolveRuntimeConfig({ snapshots: { snapshotExportTimeoutMs: 150_000 } }),
+    ).toThrow(/cannot exceed/);
+  });
+
+  it("parses supported deploy-time overrides through the canonical inventory", () => {
+    expect(Object.keys(POLICY_ENV_KEYS).sort()).toEqual(
+      [...CONFIG_BY_KEY.keys()]
+        .filter((key) => key.startsWith("VIBEEASY_QUOTA_"))
+        .sort(),
+    );
+    const config = resolvePolicyFromEnv({
+      VIBEEASY_QUOTA_MAX_PROJECTS_PER_WORKSPACE: "8",
+      VIBEEASY_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS: "30000",
+      VIBEEASY_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES: "2048",
+    });
+    expect(config.quota.projects.maxProjectsPerWorkspace).toBe(8);
+    expect(config.quota.workspace.maxOutputBytes).toBe(2048);
+    expect(config.runtime.workspace.commandTimeoutMs).toBe(30_000);
+    expect(config.runtime.workspace.devServerReadyTimeoutMs).toBe(60_000);
+    expect(() =>
+      resolvePolicyFromEnv({ VIBEEASY_QUOTA_MAX_PROJECTS_PER_WORKSPACE: "0" }),
+    ).toThrow();
+    expect(() =>
+      resolvePolicyFromEnv({ BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE: "8" }),
+    ).toThrow(/Obsolete/);
+  });
+});

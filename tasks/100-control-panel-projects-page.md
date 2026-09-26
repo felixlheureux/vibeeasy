@@ -31,7 +31,7 @@ tasks/33-control-panel-mvp.md
 tasks/61-project-list-search-and-activity.md
 tasks/62-convergent-project-create-recovery.md
 tasks/99-control-panel-authenticated-shell.md
-packages/protocol/src/apps.ts or current app schemas
+packages/contracts/src/apps.ts or current app schemas
 current control-panel REST/data-client conventions after Task 99
 current platform Apps HTTP endpoints
 ```
@@ -45,7 +45,7 @@ If no request/cache abstraction exists yet, add one narrow control-panel platfor
 ```text
 - sends credentials only through the Task-99 supported mechanism;
 - parses canonical success/error envelopes;
-- validates public response payloads with shared @vibeeasy/protocol Zod schemas where practical;
+- validates public response payloads with shared @vibeeasy/contracts Zod schemas where practical;
 - maps 401/403/auth-unavailable into the shell's central session/error handling;
 - supports AbortSignal for stale requests.
 ```

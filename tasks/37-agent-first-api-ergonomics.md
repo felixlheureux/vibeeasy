@@ -22,7 +22,7 @@ Reuse rather than rebuild:
 Task 40 normalized contract/architecture enforcement
 Task 53 deterministic AX harness
 Task 114 filesystem/editing production-readiness decisions/evidence
-canonical @vibeeasy/protocol schemas + manifest
+canonical @vibeeasy/contracts schemas + manifest
 Tasks 49–52 error/telemetry/diagnostic foundation
 Tasks 64–66 modern MCP operating-contract regressions
 Tasks 78–83 bounds/quotas

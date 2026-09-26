@@ -1,4 +1,4 @@
-import { MAX_FILE_BYTES } from "@vibeeasy/protocol";
+import { MAX_FILE_BYTES } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { VibeEasyError } from "../errors.js";
 import { HeadlessIdeService } from "./service.js";

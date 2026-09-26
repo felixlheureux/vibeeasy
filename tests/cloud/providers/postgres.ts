@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
+import { encodeId, newUuidV7 } from "../../../packages/contracts/src/index.js";
 import { createDb, schema } from "../../../packages/db/src/index.js";
-import { encodeId, newUuidV7 } from "../../../packages/protocol/src/index.js";
 import type { CloudTestConfig } from "../config.js";
 
 export class PostgresFixture {

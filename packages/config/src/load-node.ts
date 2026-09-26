@@ -1,28 +1,35 @@
-// @ts-check
 import { spawnSync } from "node:child_process";
-import { getEnvironmentConfig } from "./environments.js";
+import {
+  type EnvironmentConfig,
+  type EnvironmentName,
+  getEnvironmentConfig,
+} from "./environments.ts";
 
 export const DOPPLER_PROJECT = "platform";
 
-/** @type {Record<import("./environments.d.ts").EnvironmentName, string>} */
-export const DOPPLER_CONFIG_MAP = {
+export const DOPPLER_CONFIG_MAP: Record<EnvironmentName, string> = {
   development: "dev",
   production: "prd",
   test: "test",
   local: "dev_personal",
 };
 
-/**
- * @param {import("./environments.d.ts").EnvironmentName} env
- * @param {string} [currentDopplerConfig]
- * @returns {string}
- */
-export function resolveDopplerConfig(env, currentDopplerConfig, preferOps = false) {
+export function resolveDopplerConfig(
+  env: EnvironmentName,
+  currentDopplerConfig?: string,
+  preferOps = false,
+) {
   if (currentDopplerConfig) {
-    if (env === "development" && (currentDopplerConfig === "dev" || currentDopplerConfig === "dev_ops")) {
+    if (
+      env === "development" &&
+      (currentDopplerConfig === "dev" || currentDopplerConfig === "dev_ops")
+    ) {
       return currentDopplerConfig;
     }
-    if (env === "production" && (currentDopplerConfig === "prd" || currentDopplerConfig === "prd_ops")) {
+    if (
+      env === "production" &&
+      (currentDopplerConfig === "prd" || currentDopplerConfig === "prd_ops")
+    ) {
       return currentDopplerConfig;
     }
     if (env === "test" && currentDopplerConfig === "test") {
@@ -36,16 +43,13 @@ export function resolveDopplerConfig(env, currentDopplerConfig, preferOps = fals
   return DOPPLER_CONFIG_MAP[env] ?? "dev";
 }
 
-/**
- * @param {{
- *   environment: import("./environments.d.ts").EnvironmentName;
- *   scriptPath: string;
- *   args?: string[];
- *   preferOps?: boolean;
- *   currentEnv?: Record<string, string | undefined>;
- * }} options
- */
-export function ensureDopplerEnvironment(options) {
+export function ensureDopplerEnvironment(options: {
+  environment: EnvironmentName;
+  scriptPath: string;
+  args?: string[];
+  preferOps?: boolean;
+  currentEnv?: NodeJS.ProcessEnv;
+}) {
   const currentEnv = options.currentEnv ?? process.env;
   const targetConfig = resolveDopplerConfig(
     options.environment,
@@ -105,13 +109,11 @@ const ALLOWED_OS_VARS = new Set([
   "NODE_PATH",
 ]);
 
-/**
- * @param {Record<string, string | undefined>} [sourceEnv]
- * @returns {Record<string, string>}
- */
-export function getSanitizedBaseEnv(sourceEnv = process.env) {
+export function getSanitizedBaseEnv(
+  sourceEnv: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
   /** @type {Record<string, string>} */
-  const clean = {};
+  const clean: Record<string, string> = {};
   for (const key of Object.keys(sourceEnv)) {
     if (ALLOWED_OS_VARS.has(key) && sourceEnv[key]) {
       clean[key] = sourceEnv[key];
@@ -120,11 +122,9 @@ export function getSanitizedBaseEnv(sourceEnv = process.env) {
   return clean;
 }
 
-/**
- * @param {Record<string, string | undefined>} [sourceEnv]
- * @returns {Record<string, string>}
- */
-export function buildAuthSecretProjection(sourceEnv = process.env) {
+export function buildAuthSecretProjection(
+  sourceEnv: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
   const secret = sourceEnv.BETTER_AUTH_SECRET?.trim();
   if (!secret) {
     throw new Error(
@@ -136,11 +136,9 @@ export function buildAuthSecretProjection(sourceEnv = process.env) {
   };
 }
 
-/**
- * @param {Record<string, string | undefined>} [sourceEnv]
- * @returns {Record<string, string>}
- */
-export function buildPlatformSecretProjection(sourceEnv = process.env) {
+export function buildPlatformSecretProjection(
+  sourceEnv: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
   const missing = [];
   const privateKey = sourceEnv.GITHUB_APP_PRIVATE_KEY_PKCS8?.trim();
   const sandboxSecret = sourceEnv.SANDBOX_ACCESS_SECRET?.trim();
@@ -148,24 +146,22 @@ export function buildPlatformSecretProjection(sourceEnv = process.env) {
   if (!privateKey) missing.push("GITHUB_APP_PRIVATE_KEY_PKCS8");
   if (!sandboxSecret) missing.push("SANDBOX_ACCESS_SECRET");
 
-  if (missing.length > 0) {
+  if (!privateKey || !sandboxSecret) {
     throw new Error(
       `CONFIGURATION: Missing required platform secrets: ${missing.join(", ")} (expected from Doppler dev/prd)`,
     );
   }
 
   return {
-    GITHUB_APP_PRIVATE_KEY_PKCS8: /** @type {string} */ (privateKey),
-    SANDBOX_ACCESS_SECRET: /** @type {string} */ (sandboxSecret),
+    GITHUB_APP_PRIVATE_KEY_PKCS8: privateKey,
+    SANDBOX_ACCESS_SECRET: sandboxSecret,
   };
 }
 
-/**
- * @param {Record<string, string | undefined>} [sourceEnv]
- * @param {import("./environments.d.ts").EnvironmentConfig} [envConfig]
- * @returns {Record<string, string>}
- */
-export function buildTofuChildEnv(sourceEnv = process.env, envConfig = getEnvironmentConfig("development")) {
+export function buildTofuChildEnv(
+  sourceEnv: NodeJS.ProcessEnv = process.env,
+  envConfig: EnvironmentConfig = getEnvironmentConfig("development"),
+): Record<string, string> {
   const base = getSanitizedBaseEnv(sourceEnv);
   const cfToken = sourceEnv.CLOUDFLARE_API_TOKEN?.trim();
   const neonKey = sourceEnv.NEON_API_KEY?.trim();
@@ -174,17 +170,17 @@ export function buildTofuChildEnv(sourceEnv = process.env, envConfig = getEnviro
   if (!cfToken) missing.push("CLOUDFLARE_API_TOKEN");
   if (!neonKey) missing.push("NEON_API_KEY");
 
-  if (missing.length > 0) {
+  if (!cfToken || !neonKey) {
     throw new Error(
       `CONFIGURATION: Missing required infra operator credentials: ${missing.join(", ")} (expected from Doppler dev/prd)`,
     );
   }
 
   /** @type {Record<string, string>} */
-  const out = {
+  const out: Record<string, string> = {
     ...base,
-    CLOUDFLARE_API_TOKEN: /** @type {string} */ (cfToken),
-    NEON_API_KEY: /** @type {string} */ (neonKey),
+    CLOUDFLARE_API_TOKEN: cfToken,
+    NEON_API_KEY: neonKey,
     TF_VAR_cloudflare_account_id: envConfig.cloudflareAccountId,
     TF_VAR_neon_region_id: envConfig.neonRegionId,
   };
@@ -197,14 +193,12 @@ export function buildTofuChildEnv(sourceEnv = process.env, envConfig = getEnviro
   return out;
 }
 
-/**
- * @param {Record<string, string | undefined>} [sourceEnv]
- * @returns {Record<string, string>}
- */
-export function buildWranglerDeployEnv(sourceEnv = process.env) {
+export function buildWranglerDeployEnv(
+  sourceEnv: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
   const base = getSanitizedBaseEnv(sourceEnv);
   /** @type {Record<string, string>} */
-  const out = { ...base };
+  const out: Record<string, string> = { ...base };
   if (sourceEnv.CLOUDFLARE_API_TOKEN) {
     out.CLOUDFLARE_API_TOKEN = sourceEnv.CLOUDFLARE_API_TOKEN;
   }

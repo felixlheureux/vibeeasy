@@ -79,7 +79,7 @@ Current pre-Task-91 deployment APIs may still expose caller SHA/idempotency deta
 ### Expected to change
 
 ```text
-packages/protocol deployment schemas/manifest
+packages/contracts deployment schemas/manifest
 apps/platform deployment HTTP/MCP adapters
 DeploymentService public queries/mappers
 bounded history/status query tests
@@ -211,7 +211,7 @@ canonical safe error only
 # Verification ladder
 
 ```bash
-corepack pnpm --filter @vibeeasy/protocol test
+corepack pnpm --filter @vibeeasy/contracts test
 corepack pnpm --filter @vibeeasy/platform test:unit
 corepack pnpm --filter @vibeeasy/platform test:integration
 corepack pnpm check:architecture

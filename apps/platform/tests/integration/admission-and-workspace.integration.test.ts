@@ -1,3 +1,4 @@
+import { newUuidV7 } from "@vibeeasy/contracts";
 import {
   checkUserAdmission,
   consumeBetaAdmission,
@@ -10,7 +11,6 @@ import {
   schema,
   verifyBetaAdmission,
 } from "@vibeeasy/db";
-import { newUuidV7 } from "@vibeeasy/protocol";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it } from "vitest";
 

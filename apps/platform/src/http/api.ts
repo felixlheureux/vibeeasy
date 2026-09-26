@@ -1,16 +1,16 @@
-import { createDb } from "@vibeeasy/db";
 import {
   agentScopes,
   CONTROL_PLANE_CONTRACT_VERSION,
   newId,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
+import { createDb } from "@vibeeasy/db";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { CloudflareBrowserRuntime } from "../browser/cloudflare-runtime.js";
 import { createBrowserSessionCoordinator } from "../browser/coordinator-client.js";
 import { createBrowserHttp } from "../browser/http.js";
 import { BrowserService } from "../browser/service.js";
-import { getBetaPolicy } from "../env.js";
+import { getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { normalizeError, restError, VibeEasyError } from "../errors.js";
 import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
 import { createIdeHttp } from "../ide/http.js";
@@ -137,7 +137,8 @@ export function createApiApp() {
                 c.env.PREVIEW_BASE_HOST ?? c.env.SANDBOX_HOSTNAME ?? "",
             }),
             c.get("telemetry"),
-            getBetaPolicy(c.env),
+            getQuotaPolicy(c.env),
+            getRuntimeConfig(c.env),
           ),
           actor,
         ),
@@ -160,7 +161,8 @@ export function createApiApp() {
             previewBaseHost,
           }),
           c.get("telemetry"),
-          getBetaPolicy(c.env),
+          getQuotaPolicy(c.env),
+          getRuntimeConfig(c.env),
         );
         return action(
           new BrowserService(

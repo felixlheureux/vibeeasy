@@ -157,8 +157,8 @@ Parent: [`116-repository-contracts-config-tooling-normalization.md`](116-reposit
 
 Execute this sequence before starting any currently unfinished task in Phase F or later:
 
-1. [`117-contracts-package-migration.md`](117-contracts-package-migration.md) — rename `packages/protocol` / `@vibeeasy/protocol` to `packages/contracts` / `@vibeeasy/contracts`.
-2. [`118-config-package-consolidation.md`](118-config-package-consolidation.md) — create typed `@vibeeasy/config`, move root config, and establish durable `QuotaPolicy` + `RuntimeConfig` ownership without Beta naming.
+1. [x] [`117-contracts-package-migration.md`](117-contracts-package-migration.md) — rename the shared package to `packages/contracts` / `@vibeeasy/contracts`. completed
+2. [x] [`118-config-package-consolidation.md`](118-config-package-consolidation.md) — completed.
 3. [`128-browser-config-policy-consolidation.md`](128-browser-config-policy-consolidation.md) — migrate duplicated browser safety/runtime literals to canonical quota/runtime ownership while keeping public/security invariants fixed.
 4. [`129-workspace-runtime-config-consolidation.md`](129-workspace-runtime-config-consolidation.md) — migrate workspace/coordinator/preview operational timing to canonical RuntimeConfig ownership.
 5. [`119-typescript-root-tooling-normalization.md`](119-typescript-root-tooling-normalization.md) — normalize root developer/operator executable tooling to TypeScript and the canonical script layout.

@@ -19,7 +19,7 @@ import {
   newUuidV7,
   parsePreviewHost,
   validatePreviewBaseHost,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
 
 const args = process.argv.slice(2);
 function getArg(name, envVar, fallback) {

@@ -255,7 +255,7 @@ public metadata/result truthful
 # Verification ladder
 
 ```bash
-corepack pnpm --filter @vibeeasy/protocol test
+corepack pnpm --filter @vibeeasy/contracts test
 corepack pnpm --filter @vibeeasy/platform test:integration
 corepack pnpm check
 # configured Workflow terminate/race smoke when useful

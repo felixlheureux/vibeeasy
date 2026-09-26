@@ -27,7 +27,7 @@ Keep the control plane as a modular monolith until a concrete operational/securi
 Current direction:
 
 ```text
-@vibeeasy/protocol
+@vibeeasy/contracts
   ↓
 REST / MCP / control panel adapters
   ↓
@@ -170,11 +170,11 @@ UserId / UserInternalId
 
 Do not brand every string.
 
-Public Project parsing/formatting goes through the canonical `prj_...` implementation in `@vibeeasy/protocol`.
+Public Project parsing/formatting goes through the canonical `prj_...` implementation in `@vibeeasy/contracts`.
 
-## 8. Canonical public schemas live in protocol
+## 8. Canonical public schemas live in contracts
 
-When REST/MCP/control panel/tests share one semantic public concept, define it once in `packages/protocol`.
+When REST/MCP/control panel/tests share one semantic public concept, define it once in `packages/contracts`.
 
 Examples:
 
@@ -324,7 +324,7 @@ provider SDKs stay behind provider/runtime adapter boundaries
 only sandbox adapter owns direct @cloudflare/sandbox use
 Deployment does not depend on IDE implementation
 transports do not query the DB directly
-packages/protocol does not import platform/DB/provider code
+packages/contracts does not import platform/DB/provider code
 legacy Project-as-App identifiers/root do not reappear
 ```
 

@@ -1,6 +1,6 @@
 import { cimd } from "@better-auth/cimd";
 import { mcp } from "@better-auth/mcp";
-import { agentScopes } from "@vibeeasy/protocol";
+import { agentScopes } from "@vibeeasy/contracts";
 import { jwt } from "better-auth/plugins";
 
 import { failClosedCimdFetch, rejectUnconfiguredCimdFetch } from "./cimd.js";

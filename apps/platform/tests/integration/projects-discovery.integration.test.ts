@@ -1,9 +1,9 @@
-import { createDb, schema } from "@vibeeasy/db";
 import {
   encodeProjectsCursor,
   formatProjectId,
   newUuidV7,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
+import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { ProjectsService } from "../../src/projects/service.js";

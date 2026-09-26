@@ -441,7 +441,7 @@ dispatch namespace
 
 It must not acquire PostgreSQL/Hyperdrive, GitHub, Better Auth, Sandbox, billing, Project lifecycle, or workspace business logic.
 
-Production host parsing and script naming use canonical helpers from `@vibeeasy/protocol`; do not duplicate the mapping.
+Production host parsing and script naming use canonical helpers from `@vibeeasy/contracts`; do not duplicate the mapping.
 
 ---
 
@@ -469,7 +469,7 @@ Application/runtime identity may legitimately use application terminology when i
 
 # 12. Public IDs and contracts
 
-Canonical public IDs live in `@vibeeasy/protocol`.
+Canonical public IDs live in `@vibeeasy/contracts`.
 
 Current resource prefixes include:
 
@@ -483,7 +483,7 @@ req_  request
 
 Use the canonical parser/formatter. Reject wrong prefixes and non-canonical alternate encodings. Do not expose raw internal UUIDs as public selectors.
 
-Canonical shared REST/MCP/control-panel semantic schemas belong in `packages/protocol` when multiple consumers need the same product contract.
+Canonical shared REST/MCP/control-panel semantic schemas belong in `packages/contracts` when multiple consumers need the same product contract.
 
 Do not maintain handwritten semantic duplicates across REST, MCP, tests, and clients.
 
@@ -626,7 +626,7 @@ apps/
 
 packages/
 ├── db/            # PostgreSQL schema/migrations/client
-└── protocol/      # truly shared cross-runtime public contracts/primitives
+└── contracts/     # truly shared cross-runtime public contracts/primitives
 
 templates/
 └── starter/       # canonical generated/customer application starter
@@ -651,7 +651,7 @@ future capabilities/
 
 Do not create top-level generic `controllers/`, `services/`, `repositories/`, `models/`, or `utils/` dumping grounds.
 
-`packages/protocol` stays small and cross-runtime. `packages/db` owns database infrastructure/schema, not every business query.
+`packages/contracts` stays small and cross-runtime. `packages/db` owns database infrastructure/schema, not every business query.
 
 The architecture checker is part of the contract. Do not weaken it merely to make a shortcut compile.
 

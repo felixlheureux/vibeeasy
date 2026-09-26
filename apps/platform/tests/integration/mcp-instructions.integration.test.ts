@@ -2,7 +2,7 @@ import {
   Client,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
-import { agentScopes } from "@vibeeasy/protocol";
+import { agentScopes } from "@vibeeasy/contracts";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { MCP_SERVER_INSTRUCTIONS } from "../../src/mcp/instructions.js";

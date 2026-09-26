@@ -1,4 +1,4 @@
-import { getEnvironmentConfig } from "../../config/environments.js";
+import { getEnvironmentConfig } from "@vibeeasy/config";
 import {
   type BetaAdmission,
   createBetaAdmission,

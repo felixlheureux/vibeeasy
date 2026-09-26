@@ -31,7 +31,7 @@ The complete rules live in [`AGENTS.md`](AGENTS.md).
 apps/platform       REST + MCP + Better Auth + GitHub + Sandbox + preview
 apps/dispatch       production hostname → Workers for Platforms routing
 packages/db         PostgreSQL / Drizzle schema and migrations
-packages/protocol   shared public-ID and production naming primitives
+packages/contracts   shared public-ID and production naming primitives
 templates/starter   canonical customer application template
 infra               OpenTofu long-lived platform infrastructure
 docs                active architecture and operational docs

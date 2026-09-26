@@ -3,7 +3,7 @@ import {
   buildPreviewHost,
   formatProjectId,
   newUuidV7,
-} from "@vibeeasy/protocol";
+} from "@vibeeasy/contracts";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   createPreviewToken,
