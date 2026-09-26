@@ -143,7 +143,7 @@ Parent: [`27-per-project-preview-origins.md`](27-per-project-preview-origins.md)
 
 Parent: [`30-closed-beta-quotas-and-guardrails.md`](30-closed-beta-quotas-and-guardrails.md)
 
-1. [`78-beta-quota-policy-foundation.md`](78-beta-quota-policy-foundation.md)
+1. [x] [`78-beta-quota-policy-foundation.md`](78-beta-quota-policy-foundation.md) — completed
 2. [`79-project-creation-quota.md`](79-project-creation-quota.md)
 3. [`82-workspace-execution-and-output-bounds.md`](82-workspace-execution-and-output-bounds.md)
 

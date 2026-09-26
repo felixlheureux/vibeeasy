@@ -112,6 +112,25 @@ Hyperdrive binding through generated environment config
 
 `PROJECT_COORDINATOR` is the canonical binding. `APP_COORDINATOR` is legacy Project-as-App vocabulary and must not return.
 
+### Closed-beta safety policy & quota overrides
+
+VibeEasy enforces typed product-level safety guardrails to bound costs, prevent runaway agent loops, and avoid Cloudflare account concurrency contention during the closed beta (~20–30 testers). These limits are safety policy, not billing entitlements or provider plan ceilings.
+
+The authoritative schema and conservative defaults are exported from `@vibeeasy/protocol` (`DEFAULT_BETA_POLICY` and `BetaPolicySchema`). Operators can tune environment thresholds using deploy-time variables:
+
+```text
+BETA_QUOTA_MAX_PROJECTS_PER_USER                    # default: 5 projects
+BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT  # default: 1 session
+BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER     # default: 2 sessions
+BETA_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS             # default: 60000 (60s)
+BETA_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES               # default: 1048576 (1 MiB)
+```
+
+Values are validated at configuration generation / Worker startup:
+- Inputs must be safe positive decimal integers (rejects non-integers, `<= 0`, `NaN`, `Infinity`).
+- Cross-field invariants are strictly enforced (e.g. sessions per project $\le$ sessions per user, idle timeout $\le$ max duration, headroom < timeout).
+- Invalid configurations fail closed before user request handling.
+
 ## Project workspace runtime
 
 The generated application's mutable source checkout is owned by the Project and lives at:

@@ -189,6 +189,46 @@ export const CONFIG_CONTRACT = [
     destinations: ["dispatch_var"],
     description: "Base domain for deployed customer applications",
   },
+  {
+    key: "BETA_QUOTA_MAX_PROJECTS_PER_USER",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Maximum active projects allowed per user during closed beta",
+  },
+  {
+    key: "BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Maximum concurrent active browser sessions per project during closed beta",
+  },
+  {
+    key: "BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Maximum concurrent active browser sessions per user during closed beta",
+  },
+  {
+    key: "BETA_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Maximum execution timeout in milliseconds for workspace commands",
+  },
+  {
+    key: "BETA_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Maximum bytes collected from command stdout/stderr before truncation",
+  },
 
   // 6. Derived Values (Computed at build / deployment / runtime)
   {

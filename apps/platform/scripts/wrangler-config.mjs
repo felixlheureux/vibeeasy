@@ -71,6 +71,25 @@ base.vars = {
   VIBEEASY_RELEASE: release,
 };
 
+const betaQuotaKeys = [
+  "BETA_QUOTA_MAX_PROJECTS_PER_USER",
+  "BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT",
+  "BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER",
+  "BETA_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS",
+  "BETA_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES",
+];
+for (const key of betaQuotaKeys) {
+  if (process.env[key] !== undefined) {
+    const val = process.env[key].trim();
+    if (!/^\d+$/.test(val) || Number(val) <= 0) {
+      throw new Error(
+        `Invalid integer for ${key}: "${process.env[key]}". Expected a positive decimal integer.`,
+      );
+    }
+    base.vars[key] = val;
+  }
+}
+
 writeFileSync(
   join(root, "wrangler.generated.jsonc"),
   `${JSON.stringify(base, null, 2)}\n`,

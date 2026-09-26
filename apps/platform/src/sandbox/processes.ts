@@ -1,5 +1,6 @@
 import type { ISandbox, ProcessStatus } from "@cloudflare/sandbox";
 import { ProcessWaitTimeoutError } from "@cloudflare/sandbox/errors";
+import { DEFAULT_BETA_POLICY } from "@vibeeasy/protocol";
 
 export const PROJECT_DIR = "/workspace/project";
 export const DEV_SERVER_ARGV = [
@@ -11,8 +12,9 @@ export const DEV_SERVER_ARGV = [
   "5173",
 ] as const;
 export const DEV_SERVER_PORT = 5173;
-export const DEV_SERVER_READY_TIMEOUT_MS = 60_000;
-export const MAX_OUTPUT_BYTES = 1024 * 1024; // 1 MB bounded output
+export const DEV_SERVER_READY_TIMEOUT_MS =
+  DEFAULT_BETA_POLICY.workspace.devServerReadyTimeoutMs;
+export const MAX_OUTPUT_BYTES = DEFAULT_BETA_POLICY.workspace.maxOutputBytes; // 1 MB bounded output
 
 export interface ExecResult {
   exit_code: number;
