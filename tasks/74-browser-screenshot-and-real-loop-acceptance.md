@@ -259,6 +259,8 @@ Stop when the Task-28 browser product loop is proven; do not expand into general
 
 # Completion report
 
+Real-provider gate remains open. On 2026-09-26, the focused test reached the deployed `browser.open` tool but received `preview.unavailable`. A direct Chromium probe of the signed Project preview URL failed TLS negotiation at the Project subdomain under `sandbox-dev.vibeeasy.workers.dev`. Development must use `vibeeasy.workers.dev`; Cloudflare Workers Preview/Version URLs use a single Worker hostname label, and aliases require a version upload. The existing per-Project hostname mapping therefore needs a supported workers.dev routing design before this task can be marked complete. The cloud test now fails configuration preflight before creating resources in this environment.
+
 Report exactly:
 
 ```text

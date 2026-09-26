@@ -12,6 +12,9 @@ const COMMON_INFRA = {
   neonRegionId: "aws-us-east-1",
 };
 
+const DEVELOPMENT_CLOUDFLARE_ACCOUNT_ID =
+  "672764fb301314616907f08c99358164";
+
 /** @type {Record<import("./environments.d.ts").EnvironmentName, import("./environments.d.ts").EnvironmentConfig>} */
 export const ENVIRONMENTS = {
   local: {
@@ -37,6 +40,7 @@ export const ENVIRONMENTS = {
     sandboxSleepAfter: "2m",
     ...COMMON_GITHUB,
     ...COMMON_INFRA,
+    cloudflareAccountId: DEVELOPMENT_CLOUDFLARE_ACCOUNT_ID,
     appsDomain: "apps.vibeeasy.dev",
     destructiveTestsAllowed: true,
   },
@@ -63,6 +67,7 @@ export const ENVIRONMENTS = {
     sandboxSleepAfter: "2m",
     ...COMMON_GITHUB,
     ...COMMON_INFRA,
+    cloudflareAccountId: DEVELOPMENT_CLOUDFLARE_ACCOUNT_ID,
     appsDomain: "apps.vibeeasy.dev",
     destructiveTestsAllowed: true,
   },
