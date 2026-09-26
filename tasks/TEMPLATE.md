@@ -124,6 +124,36 @@ assumption/inference
 
 Never implement a correctness invariant using an observed dashboard/status/telemetry behavior as though it were a documented synchronization guarantee.
 
+## F. Configuration and constant ownership
+
+Before adding or changing a meaningful timeout, size, count, TTL, retry interval, concurrency limit, hostname, provider coordinate, runtime knob, or other operational constant, classify it using [`../docs/configuration.md`](../docs/configuration.md).
+
+Record the owner when applicable:
+
+```text
+public wire/API bound
+→ @vibeeasy/contracts
+
+security/correctness invariant that operators must not casually tune
+→ owning code/contracts + tests
+
+product resource/safety allocation
+→ QuotaPolicy in @vibeeasy/config
+
+operational/runtime tuning
+→ RuntimeConfig in @vibeeasy/config
+
+environment/provider/secret/deployment coordinate
+→ EnvironmentConfig / CONFIG_CONTRACT in @vibeeasy/config
+
+pure local implementation detail
+→ named constant in the owning module
+```
+
+Do not leave a meaningful product/runtime value as an unexplained duplicate literal because only one caller currently uses it. Search for an existing semantic owner before introducing a new constant/config field.
+
+Do not make every named constant an environment variable. Deploy-time overrideability requires a real environment/operational need.
+
 ---
 
 # Prohibited shortcut implementations
@@ -145,6 +175,9 @@ Unless the task explicitly proves one is correct, do **not** satisfy a task by u
 - mocks presented as proof of real provider/protocol behavior;
 - raw provider objects/IDs/tokens passed through application services to transports;
 - direct raw `process.env` access outside established typed configuration seams;
+- duplicated hard-coded product/runtime values that bypass an existing QuotaPolicy, RuntimeConfig, EnvironmentConfig, or contract owner;
+- making a public-contract/security/correctness invariant deploy-time configurable merely to remove a literal;
+- creating a new environment variable for a value that only needs a canonical typed default;
 - new generic repository/service/provider/framework abstractions merely to complete one task;
 - TODO placeholders for an acceptance criterion that is required for this task to be correct;
 - weakening/removing an existing test solely to make a new implementation pass.
@@ -521,6 +554,7 @@ The task is complete only when the small set of statements proving this single o
 - [ ] implementation uses the current authoritative domain/service/provider path rather than a parallel shortcut;
 - [ ] relevant concurrency/retry/failure proof obligations are covered;
 - [ ] no provider/internal identity or untrusted data crosses a public/trust boundary unintentionally;
+- [ ] meaningful new product/runtime values use the canonical configuration/contract/security/local owner instead of unexplained duplicate hard-coded literals;
 - [ ] focused validation is green;
 - [ ] `corepack pnpm check` is green unless explicitly exempted;
 - [ ] required provider/cloud/AX evidence passed or is reported accurately as unavailable/failed;
@@ -558,6 +592,7 @@ Implemented:
 Engineering evidence:
 - authoritative path reused:
 - invariants/atomicity/concurrency model:
+- config/constant ownership:
 - shortcuts explicitly avoided:
 Research:
 Tests:
