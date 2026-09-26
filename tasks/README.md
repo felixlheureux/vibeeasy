@@ -149,6 +149,25 @@ Parent: [`30-closed-beta-quotas-and-guardrails.md`](30-closed-beta-quotas-and-gu
 
 Browser/code/deployment quota children run after their owning primitives exist.
 
+## Repository normalization gate — execute before remaining unfinished phases
+
+Parent: [`116-repository-contracts-config-tooling-normalization.md`](116-repository-contracts-config-tooling-normalization.md) — do not assign directly.
+
+Execute this sequence before starting any currently unfinished task in Phase F or later:
+
+1. [`117-contracts-package-migration.md`](117-contracts-package-migration.md) — rename `packages/protocol` / `@vibeeasy/protocol` to `packages/contracts` / `@vibeeasy/contracts`.
+2. [`118-config-package-consolidation.md`](118-config-package-consolidation.md) — consolidate reusable configuration into typed `@vibeeasy/config` while preserving Task-43 ownership/projection invariants.
+3. [`119-typescript-root-tooling-normalization.md`](119-typescript-root-tooling-normalization.md) — normalize root developer/operator executable tooling to TypeScript and the canonical script layout.
+4. [`120-typescript-app-tooling-normalization.md`](120-typescript-app-tooling-normalization.md) — normalize app-local Wrangler/config generators to TypeScript against the final contracts/config packages.
+
+Required order:
+
+```text
+117 → 118 → 119 → 120
+```
+
+Do not interleave later product work through a mixed package/config/tooling state unless a human explicitly reprioritizes the queue.
+
 ## Phase F — Browser observation
 
 Parent: [`28-browser-observation.md`](28-browser-observation.md)
@@ -293,6 +312,7 @@ Tasks 38–40 and 49–53 foundation work complete
 Parent 24 complete via 55–60
 Parent 25 complete via 61 → 62 → 115 → 63
 Task 115 leaves one canonical Project/project_id/projects.* vocabulary from DB through public contract and /workspace/project + PROJECT_DIR in runtime source ownership
+Parent 116 complete via 117 → 118 → 119 → 120
 Parent 26 complete via 64–66
 Parent 27 complete via 67–70
 Parent 28 complete via 71–74 + 80
