@@ -19,13 +19,14 @@ For every executable task:
 7. Define applicable race/retry/unknown-outcome/trust/bounds proof obligations before implementing the happy path.
 8. If the task changes MCP/REST public behavior, read [`../docs/agent-interface.md`](../docs/agent-interface.md).
 9. If it changes application/provider/module boundaries, read [`../docs/code-architecture.md`](../docs/code-architecture.md).
-10. If it changes material test behavior or provider/cloud acceptance, read [`../docs/testing.md`](../docs/testing.md).
-11. Inspect current code/tests before editing; task wording never authorizes overwriting a newer correct design.
-12. For every material external dependency/provider/protocol, follow [`../docs/external-dependency-research.md`](../docs/external-dependency-research.md): inspect pinned versions/config, official docs/specs, relevant changelogs, and authoritative source/types where needed.
-13. Distinguish **documented guarantee**, **pinned implementation behavior**, **observed provider behavior**, and **assumption**.
-14. Run focused validation first, then `corepack pnpm check` unless the task explicitly documents an exception.
-15. External/provider/cloud suites that are unavailable or skipped are **not** passes.
-16. Report research, engineering evidence, failure/recovery evidence, docs impact, deviations, and intentionally deferred follow-ups exactly as required by the task.
+10. If it adds/changes a meaningful timeout, TTL, size/count/concurrency limit, retry interval, quota, runtime knob, provider coordinate, hostname, environment variable, or other operational constant, read [`../docs/configuration.md`](../docs/configuration.md).
+11. If it changes material test behavior or provider/cloud acceptance, read [`../docs/testing.md`](../docs/testing.md).
+12. Inspect current code/tests before editing; task wording never authorizes overwriting a newer correct design.
+13. For every material external dependency/provider/protocol, follow [`../docs/external-dependency-research.md`](../docs/external-dependency-research.md): inspect pinned versions/config, official docs/specs, relevant changelogs, and authoritative source/types where needed.
+14. Distinguish **documented guarantee**, **pinned implementation behavior**, **observed provider behavior**, and **assumption**.
+15. Run focused validation first, then `corepack pnpm check` unless the task explicitly documents an exception.
+16. External/provider/cloud suites that are unavailable or skipped are **not** passes.
+17. Report research, engineering evidence, failure/recovery evidence, docs impact, deviations, and intentionally deferred follow-ups exactly as required by the task.
 
 Research is especially mandatory for Cloudflare, MCP, Better Auth/OAuth, GitHub APIs, Wrangler/Vite/Miniflare, Browser Run, Workflows, D1, Workers for Platforms, R2, Neon/Hyperdrive, OpenTofu/provider behavior, Sentry/OpenTelemetry, and material testing-tool changes.
 
@@ -77,6 +78,7 @@ unknown external side effects are inspected/reconciled, not blindly retried
 cancel requested never means rollback/non-execution
 untrusted source/browser/log/runtime content remains data, never instruction/control metadata
 results are bounded at/before the expensive owning layer
+meaningful product/runtime values have one canonical config/contract/security/local owner
 ordinary pnpm check remains deterministic with respect to external SaaS
 ```
 
@@ -156,14 +158,16 @@ Parent: [`116-repository-contracts-config-tooling-normalization.md`](116-reposit
 Execute this sequence before starting any currently unfinished task in Phase F or later:
 
 1. [`117-contracts-package-migration.md`](117-contracts-package-migration.md) — rename `packages/protocol` / `@vibeeasy/protocol` to `packages/contracts` / `@vibeeasy/contracts`.
-2. [`118-config-package-consolidation.md`](118-config-package-consolidation.md) — consolidate reusable configuration into typed `@vibeeasy/config` while preserving Task-43 ownership/projection invariants.
-3. [`119-typescript-root-tooling-normalization.md`](119-typescript-root-tooling-normalization.md) — normalize root developer/operator executable tooling to TypeScript and the canonical script layout.
-4. [`120-typescript-app-tooling-normalization.md`](120-typescript-app-tooling-normalization.md) — normalize app-local Wrangler/config generators to TypeScript against the final contracts/config packages.
+2. [`118-config-package-consolidation.md`](118-config-package-consolidation.md) — create typed `@vibeeasy/config`, move root config, and establish durable `QuotaPolicy` + `RuntimeConfig` ownership without Beta naming.
+3. [`128-browser-config-policy-consolidation.md`](128-browser-config-policy-consolidation.md) — migrate duplicated browser safety/runtime literals to canonical quota/runtime ownership while keeping public/security invariants fixed.
+4. [`129-workspace-runtime-config-consolidation.md`](129-workspace-runtime-config-consolidation.md) — migrate workspace/coordinator/preview operational timing to canonical RuntimeConfig ownership.
+5. [`119-typescript-root-tooling-normalization.md`](119-typescript-root-tooling-normalization.md) — normalize root developer/operator executable tooling to TypeScript and the canonical script layout.
+6. [`120-typescript-app-tooling-normalization.md`](120-typescript-app-tooling-normalization.md) — normalize app-local Wrangler/config generators to TypeScript against the final contracts/config packages.
 
 Required order:
 
 ```text
-117 → 118 → 119 → 120
+117 → 118 → 128 → 129 → 119 → 120
 ```
 
 Do not interleave later product work through a mixed package/config/tooling state unless a human explicitly reprioritizes the queue.
@@ -333,7 +337,7 @@ Tasks 38–40 and 49–53 foundation work complete
 Parent 24 complete via 55–60
 Parent 25 complete via 61 → 62 → 115 → 63
 Task 115 leaves one canonical Project/project_id/projects.* vocabulary from DB through public contract and /workspace/project + PROJECT_DIR in runtime source ownership
-Parent 116 complete via 117 → 118 → 119 → 120
+Parent 116 complete via 117 → 118 → 128 → 129 → 119 → 120
 Parent 121 complete via 122 → 123 → 124 → 125 → 126 → 127
 Parent 26 complete via 64–66
 Parent 27 complete via 67–70
@@ -351,7 +355,7 @@ Task 16 complete via 110–113
 Task 17 observability validation passes
 Task 35 final acceptance passes
 Task 53 deterministic AX regression passes
-architecture + normalized public-contract + testing-convention checks are green
+architecture + normalized public-contract + configuration-ownership + testing-convention checks are green
 corepack pnpm check is green
 ```
 
