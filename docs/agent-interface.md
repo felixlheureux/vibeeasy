@@ -366,6 +366,13 @@ Generated application cookies/content remain application terminology; Project se
 
 Browser sessions are Project-owned observations of that generated application. Provider browser/session IDs remain internal.
 
+`browser.open` ensures the generated application is ready, opens or reuses the
+Project browser at its canonical preview origin, and returns only an `open`
+status. `browser.close` convergently closes it and returns `closed`. Both use
+explicit `project_id`; no public browser session ID is needed for the one
+session per Project beta contract. The browser is restricted by a Browser Run
+session guardrail to the exact preview hostname.
+
 ## 18. Code-intelligence semantics
 
 TypeScript semantic runtime state belongs to the current **Project workspace generation** rooted at `/workspace/project`.

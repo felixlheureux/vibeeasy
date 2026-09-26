@@ -1,0 +1,159 @@
+import {
+  buildPreviewHost,
+  formatProjectId,
+  newUuidV7,
+} from "@vibeeasy/protocol";
+import { describe, expect, it, vi } from "vitest";
+import type { HeadlessIdeService } from "../ide/service.js";
+import type { Principal } from "../principal.js";
+import type { ProjectsService } from "../projects/service.js";
+import type {
+  BrowserSessionCoordinator,
+  BrowserSessionRecord,
+} from "./coordinator-client.js";
+import type { BrowserRuntime } from "./runtime.js";
+import { BrowserService } from "./service.js";
+
+const projectId = formatProjectId(newUuidV7());
+const internalId = newUuidV7();
+const host = buildPreviewHost(projectId, "sandbox.vibeeasy.dev");
+const previewUrl = `https://${host}/s/private-preview-token`;
+const actor = { userId: newUuidV7() } as Principal;
+
+function setup(authorized = true, publishFails = false) {
+  let record: BrowserSessionRecord | null = null;
+  let tail = Promise.resolve();
+  const coordinator: BrowserSessionCoordinator = {
+    withBrowserLease: async (_projectId, action) => {
+      const prior = tail;
+      let release = () => {};
+      tail = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await prior;
+      try {
+        return await action({
+          get: async () => record,
+          put: async (value) => {
+            if (publishFails) throw new Error("Project lease expired");
+            record = value;
+          },
+          clear: async (generation) => {
+            if (record?.generation === generation) record = null;
+          },
+        });
+      } finally {
+        release();
+      }
+    },
+  };
+  const projects = {
+    getAuthorizedActiveProject: vi.fn(async () => {
+      if (!authorized) throw new Error("unauthorized");
+      return { id: internalId, publicId: projectId };
+    }),
+  } as unknown as ProjectsService;
+  const ide = {
+    ensure: vi.fn(async () => ({ preview_url: previewUrl })),
+  } as unknown as HeadlessIdeService;
+  const live = new Set<string>();
+  let next = 0;
+  const runtime: BrowserRuntime = {
+    acquire: vi.fn(async () => {
+      const id = `provider-${++next}`;
+      live.add(id);
+      return id;
+    }),
+    alive: vi.fn(async (id) => live.has(id)),
+    openPreview: vi.fn(async () => {}),
+    close: vi.fn(async (id) => {
+      live.delete(id);
+    }),
+  };
+  const service = new BrowserService(
+    projects,
+    ide,
+    runtime,
+    coordinator,
+    "sandbox.vibeeasy.dev",
+  );
+  return { service, projects, ide, runtime, live, getRecord: () => record };
+}
+
+describe("Project browser session lifecycle", () => {
+  it("authorizes before workspace and provider access", async () => {
+    const { service, ide, runtime } = setup(false);
+    await expect(service.open(actor, projectId)).rejects.toThrow(
+      "unauthorized",
+    );
+    expect(ide.ensure).not.toHaveBeenCalled();
+    expect(runtime.acquire).not.toHaveBeenCalled();
+  });
+
+  it("converges concurrent and repeated open on one guarded session", async () => {
+    const { service, runtime, live, getRecord } = setup();
+    expect(
+      await Promise.all(
+        Array.from({ length: 4 }, () => service.open(actor, projectId)),
+      ),
+    ).toEqual(Array.from({ length: 4 }, () => ({ status: "open" })));
+    expect(runtime.acquire).toHaveBeenCalledTimes(1);
+    expect(runtime.acquire).toHaveBeenCalledWith(host);
+    expect(runtime.openPreview).toHaveBeenCalledWith(
+      "provider-1",
+      previewUrl,
+      `https://${host}`,
+    );
+    expect(live.size).toBe(1);
+    expect(JSON.stringify(await service.open(actor, projectId))).not.toContain(
+      "provider-",
+    );
+    expect(getRecord()?.sessionId).toBe("provider-1");
+  });
+
+  it("replaces a dead provider session and closes idempotently", async () => {
+    const { service, runtime, live, getRecord } = setup();
+    await service.open(actor, projectId);
+    live.clear();
+    await service.open(actor, projectId);
+    expect(runtime.acquire).toHaveBeenCalledTimes(2);
+    expect(getRecord()?.sessionId).toBe("provider-2");
+    expect(await service.close(actor, projectId)).toEqual({ status: "closed" });
+    expect(await service.close(actor, projectId)).toEqual({ status: "closed" });
+    expect(live.size).toBe(0);
+    expect(getRecord()).toBeNull();
+  });
+
+  it("does not publish a session when preview navigation fails", async () => {
+    const { service, runtime, live, getRecord } = setup();
+    vi.mocked(runtime.openPreview).mockRejectedValueOnce(
+      new Error("private-preview-token"),
+    );
+    await expect(service.open(actor, projectId)).rejects.toThrow(
+      "private-preview-token",
+    );
+    expect(live.size).toBe(0);
+    expect(getRecord()).toBeNull();
+  });
+
+  it("closes a newly acquired session if fenced publication fails", async () => {
+    const { service, runtime, live, getRecord } = setup(true, true);
+    await expect(service.open(actor, projectId)).rejects.toThrow(
+      "Project lease expired",
+    );
+    expect(runtime.close).toHaveBeenCalledWith("provider-1");
+    expect(live.size).toBe(0);
+    expect(getRecord()).toBeNull();
+  });
+
+  it("rejects a preview URL outside the canonical project host before acquisition", async () => {
+    const { service, runtime, ide } = setup();
+    vi.mocked(ide.ensure).mockResolvedValueOnce({
+      preview_url: "https://other.example/s/token",
+    } as never);
+    await expect(service.open(actor, projectId)).rejects.toMatchObject({
+      code: "preview.unavailable",
+    });
+    expect(runtime.acquire).not.toHaveBeenCalled();
+  });
+});

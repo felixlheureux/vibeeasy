@@ -130,6 +130,14 @@ DeploymentBuilder
 
 Composition/provider code may consume `Env` to construct those capabilities.
 
+The `browser/` domain's `BrowserService` owns one logical session per authorized Project. It uses
+the ProjectCoordinator lease for open/close and stores the short-lived provider
+session coordinate in ProjectCoordinator storage with a generation. The
+Cloudflare Browser Run adapter owns Playwright and provider session APIs.
+Provider coordinates never enter REST/MCP results, PostgreSQL, or telemetry.
+Browser Run sessions may expire during inactivity; `browser.open` checks
+provider liveness and replaces an expired session.
+
 Do not create one-method interfaces around every local helper for purity. Boundaries are for real external/volatile/trust concerns.
 
 ## 6. Application services are the provider-leak firewall

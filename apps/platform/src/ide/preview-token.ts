@@ -1,4 +1,4 @@
-import { buildPreviewHost } from "@vibeeasy/protocol";
+import { buildPreviewHost, formatProjectId } from "@vibeeasy/protocol";
 
 // Utility functions for Base64URL encoding/decoding
 function base64UrlEncode(bytes: Uint8Array): string {
@@ -264,7 +264,10 @@ export function createPreviewUrlIssuer(options: {
       });
 
       if (options.previewBaseHost) {
-        const host = buildPreviewHost(projectId, options.previewBaseHost);
+        const host = buildPreviewHost(
+          formatProjectId(projectId),
+          options.previewBaseHost,
+        );
         return `https://${host}/s/${token}`;
       }
 

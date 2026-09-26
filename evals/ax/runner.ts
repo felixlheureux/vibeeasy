@@ -39,7 +39,7 @@ async function main() {
       "\n🧪 VibeEasy Deterministic Agent Experience (AX) Evaluation\n",
     );
     console.log(
-      "🛡️ Operating Contract Guard: ✅ PASS (17 tools, schemas & context bounded)",
+      "🛡️ Operating Contract Guard: ✅ PASS (19 tools, schemas & context bounded)",
     );
     console.log("=".repeat(88));
 

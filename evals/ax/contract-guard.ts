@@ -41,6 +41,8 @@ export const FORBIDDEN_OUTPUT_SCHEMA_FIELDS = [
 ] as const;
 
 export const EXPECTED_BOUNDED_TOOLS = [
+  "browser.close",
+  "browser.open",
   "projects.list",
   "projects.search",
   "workspace.edit",
@@ -54,7 +56,7 @@ export const MAX_INSTRUCTION_BYTES = 2048;
 export const MIN_INSTRUCTION_BYTES = 500;
 export const MAX_MANIFEST_CHARACTERS = 4000;
 export const MAX_MANIFEST_TOKENS = 1000;
-export const EXPECTED_TOOL_COUNT = 17;
+export const EXPECTED_TOOL_COUNT = 19;
 
 export interface RemoteToolSummary {
   readonly name: string;

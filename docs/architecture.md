@@ -25,6 +25,7 @@ REST + MCP resource server
         ├── PostgreSQL through Hyperdrive
         ├── GitHub App → private Project repositories
         ├── headless IDE → Cloudflare Sandbox
+        ├── headless IDE browser → Cloudflare Browser Run
         └── deployment domain → durable Workflow/provider adapters
 
 preview request

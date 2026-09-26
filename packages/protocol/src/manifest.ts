@@ -383,6 +383,39 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     inputSchemaKeys: ["project_id", "message"],
     outputSchemaKeys: ["checkpointed"],
   },
+  {
+    name: "browser.open",
+    description:
+      "Open or reuse the project's browser at its live preview. Safe to retry.",
+    scope: "workspace:write",
+    consequence: "DEVELOPMENT_WRITE",
+    retry: "safe",
+    bounded: true,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["project_id"],
+    outputSchemaKeys: ["status"],
+  },
+  {
+    name: "browser.close",
+    description: "Close the project's browser session. Safe to retry.",
+    scope: "workspace:write",
+    consequence: "DEVELOPMENT_WRITE",
+    retry: "safe",
+    bounded: true,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["project_id"],
+    outputSchemaKeys: ["status"],
+  },
 ] as const;
 
 export function getPublicContractManifest(): readonly AgentToolManifestEntry[] {

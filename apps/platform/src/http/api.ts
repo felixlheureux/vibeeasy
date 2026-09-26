@@ -6,6 +6,10 @@ import {
 } from "@vibeeasy/protocol";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { CloudflareBrowserRuntime } from "../browser/cloudflare-runtime.js";
+import { createBrowserSessionCoordinator } from "../browser/coordinator-client.js";
+import { createBrowserHttp } from "../browser/http.js";
+import { BrowserService } from "../browser/service.js";
 import { getBetaPolicy } from "../env.js";
 import { normalizeError, restError, VibeEasyError } from "../errors.js";
 import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
@@ -129,7 +133,8 @@ export function createApiApp() {
             createWorkspaceCoordinator(c.env.PROJECT_COORDINATOR),
             createPreviewUrlIssuer({
               sandboxAccessSecret: c.env.SANDBOX_ACCESS_SECRET ?? "",
-              sandboxHostname: c.env.SANDBOX_HOSTNAME ?? "",
+              previewBaseHost:
+                c.env.PREVIEW_BASE_HOST ?? c.env.SANDBOX_HOSTNAME ?? "",
             }),
             c.get("telemetry"),
             getBetaPolicy(c.env),
@@ -137,6 +142,37 @@ export function createApiApp() {
           actor,
         ),
       ),
+    ),
+  );
+  api.route(
+    "/v1/projects",
+    createBrowserHttp((c, action) =>
+      withActor(c, (db, projects, actor) => {
+        const previewBaseHost =
+          c.env.PREVIEW_BASE_HOST ?? c.env.SANDBOX_HOSTNAME ?? "";
+        const ide = new HeadlessIdeService(
+          db,
+          projects,
+          new CloudflareWorkspaceRuntime(c.env),
+          createWorkspaceCoordinator(c.env.PROJECT_COORDINATOR),
+          createPreviewUrlIssuer({
+            sandboxAccessSecret: c.env.SANDBOX_ACCESS_SECRET ?? "",
+            previewBaseHost,
+          }),
+          c.get("telemetry"),
+          getBetaPolicy(c.env),
+        );
+        return action(
+          new BrowserService(
+            projects,
+            ide,
+            new CloudflareBrowserRuntime(c.env.BROWSER),
+            createBrowserSessionCoordinator(c.env.PROJECT_COORDINATOR),
+            previewBaseHost,
+          ),
+          actor,
+        );
+      }),
     ),
   );
 

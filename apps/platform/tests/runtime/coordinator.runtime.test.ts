@@ -7,6 +7,39 @@ const coordinator = (id: string) =>
   env.PROJECT_COORDINATOR.get(env.PROJECT_COORDINATOR.idFromName(id));
 
 describe("ProjectCoordinator binding", () => {
+  it("fences browser session publication and clears only the matching generation", async () => {
+    const stub = coordinator(ticket());
+    const first = await stub.acquire(ticket());
+    if (first.status !== "acquired") throw new Error("lease missing");
+    const old = {
+      sessionId: "provider-old",
+      origin: "https://preview.example",
+      generation: ticket(),
+    };
+    expect(await stub.putBrowserSession(first.token, old)).toBe(true);
+    expect(await stub.getBrowserSession(first.token)).toEqual(old);
+    await stub.release(first.token);
+    expect(await stub.putBrowserSession(first.token, old)).toBe(false);
+
+    const next = await stub.acquire(ticket());
+    if (next.status !== "acquired") throw new Error("next lease missing");
+    const replacement = {
+      ...old,
+      sessionId: "provider-new",
+      generation: ticket(),
+    };
+    expect(await stub.putBrowserSession(next.token, replacement)).toBe(true);
+    expect(await stub.clearBrowserSession(next.token, old.generation)).toBe(
+      true,
+    );
+    expect(await stub.getBrowserSession(next.token)).toEqual(replacement);
+    expect(
+      await stub.clearBrowserSession(next.token, replacement.generation),
+    ).toBe(true);
+    expect(await stub.getBrowserSession(next.token)).toBeNull();
+    await stub.release(next.token);
+  });
+
   it("serializes concurrent arrivals, preserves FIFO, and rejects invalid releases", async () => {
     const stub = coordinator(ticket());
     const [firstTicket, secondTicket, thirdTicket] = [

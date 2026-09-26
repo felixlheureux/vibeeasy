@@ -1,5 +1,6 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { McpServer } from "@modelcontextprotocol/server";
+import { registerBrowserMcpTools } from "../../apps/platform/src/browser/mcp.js";
 import { registerIdeMcpTools } from "../../apps/platform/src/ide/mcp.js";
 import { HeadlessIdeService } from "../../apps/platform/src/ide/service.js";
 import { MCP_SERVER_INSTRUCTIONS } from "../../apps/platform/src/mcp/instructions.js";
@@ -186,6 +187,15 @@ export class AxHarness {
 
     registerProjectsMcpTools(server, mockProjects as never, actor, runner);
     registerIdeMcpTools(server, ide, actor, runner);
+    registerBrowserMcpTools(
+      server,
+      {
+        open: async () => ({ status: "open" as const }),
+        close: async () => ({ status: "closed" as const }),
+      } as never,
+      actor,
+      runner,
+    );
 
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair();

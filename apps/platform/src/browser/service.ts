@@ -1,0 +1,93 @@
+import { buildPreviewHost } from "@vibeeasy/protocol";
+import { VibeEasyError } from "../errors.js";
+import type { HeadlessIdeService } from "../ide/service.js";
+import type { Principal } from "../principal.js";
+import type { ProjectsService } from "../projects/service.js";
+import type { BrowserSessionCoordinator } from "./coordinator-client.js";
+import type { BrowserRuntime } from "./runtime.js";
+
+/** One logical browser session per authorized Project. */
+export class BrowserService {
+  constructor(
+    private readonly projects: ProjectsService,
+    private readonly ide: HeadlessIdeService,
+    private readonly runtime: BrowserRuntime,
+    private readonly coordinator: BrowserSessionCoordinator,
+    private readonly previewBaseHost: string,
+  ) {}
+
+  async open(
+    principal: Principal,
+    projectPublicId: string,
+  ): Promise<{ status: "open" }> {
+    const project = await this.projects.getAuthorizedActiveProject(
+      principal,
+      projectPublicId,
+    );
+    // Ensure the generated application is actually ready before spending a browser session.
+    const { preview_url: bootstrapUrl } = await this.ide.ensure(
+      principal,
+      projectPublicId,
+    );
+    let preview: URL;
+    try {
+      preview = new URL(bootstrapUrl);
+    } catch {
+      throw new VibeEasyError("preview.unavailable");
+    }
+    const expectedHost = buildPreviewHost(
+      project.publicId,
+      this.previewBaseHost,
+    );
+    if (
+      preview.protocol !== "https:" ||
+      preview.hostname !== expectedHost ||
+      !preview.pathname.startsWith("/s/")
+    ) {
+      throw new VibeEasyError("preview.unavailable");
+    }
+    const origin = preview.origin;
+    return this.coordinator.withBrowserLease(project.id, async (lease) => {
+      const old = await lease.get();
+      if (
+        old &&
+        old.origin === origin &&
+        (await this.runtime.alive(old.sessionId))
+      ) {
+        return { status: "open" };
+      }
+      if (old) {
+        await this.runtime.close(old.sessionId);
+        await lease.clear(old.generation);
+      }
+      const sessionId = await this.runtime.acquire(preview.hostname);
+      const generation = crypto.randomUUID();
+      try {
+        await this.runtime.openPreview(sessionId, bootstrapUrl, origin);
+        await lease.put({ sessionId, origin, generation });
+        return { status: "open" };
+      } catch (error) {
+        await this.runtime.close(sessionId).catch(() => {});
+        throw error;
+      }
+    });
+  }
+
+  async close(
+    principal: Principal,
+    projectPublicId: string,
+  ): Promise<{ status: "closed" }> {
+    const project = await this.projects.getAuthorizedActiveProject(
+      principal,
+      projectPublicId,
+    );
+    return this.coordinator.withBrowserLease(project.id, async (lease) => {
+      const existing = await lease.get();
+      if (existing) {
+        await this.runtime.close(existing.sessionId);
+        await lease.clear(existing.generation);
+      }
+      return { status: "closed" };
+    });
+  }
+}

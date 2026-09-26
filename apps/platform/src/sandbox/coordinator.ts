@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import type { BrowserSessionRecord } from "../browser/coordinator-client.js";
 import type { Env } from "../env.js";
 import {
   type AcquireResult,
@@ -11,9 +12,60 @@ import {
 import { getSandboxInstance } from "./runtime.js";
 
 const STATE_KEY = "lease-queue";
+const BROWSER_KEY = "browser-session";
 
 /** One instance per internal project UUID. Call only after project authorization. */
 export class ProjectCoordinator extends DurableObject<Env> {
+  async getBrowserSession(token: string): Promise<BrowserSessionRecord | null> {
+    return this.ctx.storage.transaction(async (tx) => {
+      const current = await tx.get<LeaseState>(STATE_KEY);
+      if (
+        !current?.active ||
+        current.active.token !== token ||
+        current.active.expiresAt <= Date.now()
+      ) {
+        return null;
+      }
+      return (await tx.get<BrowserSessionRecord>(BROWSER_KEY)) ?? null;
+    });
+  }
+
+  async putBrowserSession(
+    token: string,
+    record: BrowserSessionRecord,
+  ): Promise<boolean> {
+    return this.ctx.storage.transaction(async (tx) => {
+      const current = await tx.get<LeaseState>(STATE_KEY);
+      if (
+        !current?.active ||
+        current.active.token !== token ||
+        current.active.expiresAt <= Date.now()
+      ) {
+        return false;
+      }
+      await tx.put(BROWSER_KEY, record);
+      return true;
+    });
+  }
+
+  async clearBrowserSession(
+    token: string,
+    generation: string,
+  ): Promise<boolean> {
+    return this.ctx.storage.transaction(async (tx) => {
+      const current = await tx.get<LeaseState>(STATE_KEY);
+      if (
+        !current?.active ||
+        current.active.token !== token ||
+        current.active.expiresAt <= Date.now()
+      ) {
+        return false;
+      }
+      const record = await tx.get<BrowserSessionRecord>(BROWSER_KEY);
+      if (record?.generation === generation) await tx.delete(BROWSER_KEY);
+      return true;
+    });
+  }
   private getProjectId(): string {
     return this.ctx.id.name ?? this.ctx.id.toString();
   }

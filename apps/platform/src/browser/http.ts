@@ -1,0 +1,41 @@
+import {
+  BrowserCloseInputSchema,
+  BrowserOpenInputSchema,
+} from "@vibeeasy/protocol";
+import { Hono } from "hono";
+import { VibeEasyError } from "../errors.js";
+import type { AppBindings, AppContext } from "../http/context.js";
+import type { Principal } from "../principal.js";
+import type { BrowserService } from "./service.js";
+
+export function createBrowserHttp(
+  withBrowser: <T>(
+    c: AppContext,
+    action: (service: BrowserService, principal: Principal) => Promise<T>,
+  ) => Promise<T>,
+) {
+  const app = new Hono<AppBindings>();
+  app.post("/:projectId/browser/open", async (c) => {
+    const parsed = BrowserOpenInputSchema.safeParse({
+      project_id: c.req.param("projectId"),
+    });
+    if (!parsed.success) throw new VibeEasyError("request.validation_failed");
+    return c.json(
+      await withBrowser(c, (service, actor) =>
+        service.open(actor, parsed.data.project_id),
+      ),
+    );
+  });
+  app.post("/:projectId/browser/close", async (c) => {
+    const parsed = BrowserCloseInputSchema.safeParse({
+      project_id: c.req.param("projectId"),
+    });
+    if (!parsed.success) throw new VibeEasyError("request.validation_failed");
+    return c.json(
+      await withBrowser(c, (service, actor) =>
+        service.close(actor, parsed.data.project_id),
+      ),
+    );
+  });
+  return app;
+}

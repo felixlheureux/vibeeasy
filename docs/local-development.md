@@ -158,6 +158,20 @@ Managed GitHub repositories use Project naming (`project-<Project token>`), and 
 
 Preview authorization/routing state itself is Project-scoped.
 
+## Browser Run session lifecycle
+
+`apps/platform/src/browser/` owns the browser service, transport adapters, and
+Cloudflare Browser Run adapter. `apps/platform` has a `BROWSER` binding.
+`browser.open` ensures the Project
+workspace and navigates a Browser Run session through the signed public preview
+bootstrap URL. Browser Run guardrails allow only the Project's exact preview
+hostname for HTTP/HTTPS requests. `browser.close` explicitly releases that
+session. Session coordinates live in ProjectCoordinator storage and can become
+stale when Browser Run expires an idle session; the next open replaces them.
+The Browser Run idle keep-alive is ten minutes, not a permanent session
+guarantee. Local `wrangler dev` needs a usable Browser binding for an actual
+browser operation; ordinary deterministic tests use the narrow runtime fake.
+
 ## Dispatch Worker
 
 `apps/dispatch` is the production application router.

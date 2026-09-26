@@ -93,13 +93,14 @@ describe("signed Sandbox preview tokens", () => {
   });
 
   it("issues per-project preview URL when previewBaseHost is configured", async () => {
-    const projectId = formatProjectId(newUuidV7());
+    const internalProjectId = newUuidV7();
+    const projectId = formatProjectId(internalProjectId);
     const issuer = createPreviewUrlIssuer({
       sandboxAccessSecret: secret,
       previewBaseHost: "sandbox.vibeeasy.dev",
     });
 
-    const urlStr = await issuer.issuePreviewUrl(projectId);
+    const urlStr = await issuer.issuePreviewUrl(internalProjectId);
     const url = new URL(urlStr);
 
     expect(url.hostname).toBe(
@@ -109,9 +110,9 @@ describe("signed Sandbox preview tokens", () => {
 
     const token = url.pathname.slice("/s/".length);
     const verified = await verifyPreviewToken(token, secret, {
-      expectedProjectId: projectId,
+      expectedProjectId: internalProjectId,
       expectedPurpose: "preview",
     });
-    expect(verified?.projectId).toBe(projectId);
+    expect(verified?.projectId).toBe(internalProjectId);
   });
 });

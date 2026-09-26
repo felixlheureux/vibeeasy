@@ -2,6 +2,10 @@ import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { createDb } from "@vibeeasy/db";
 import { agentScopes } from "@vibeeasy/protocol";
+import { CloudflareBrowserRuntime } from "../browser/cloudflare-runtime.js";
+import { createBrowserSessionCoordinator } from "../browser/coordinator-client.js";
+import { registerBrowserMcpTools } from "../browser/mcp.js";
+import { BrowserService } from "../browser/service.js";
 import { type Env, getBetaPolicy } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import { createGitHubClient } from "../github/client.js";
@@ -68,10 +72,18 @@ export async function handleMcp(
           createWorkspaceCoordinator(env.PROJECT_COORDINATOR),
           createPreviewUrlIssuer({
             sandboxAccessSecret: env.SANDBOX_ACCESS_SECRET ?? "",
-            sandboxHostname: env.SANDBOX_HOSTNAME ?? "",
+            previewBaseHost:
+              env.PREVIEW_BASE_HOST ?? env.SANDBOX_HOSTNAME ?? "",
           }),
           actorTelemetry,
           getBetaPolicy(env),
+        );
+        const browser = new BrowserService(
+          projects,
+          ide,
+          new CloudflareBrowserRuntime(env.BROWSER),
+          createBrowserSessionCoordinator(env.PROJECT_COORDINATOR),
+          env.PREVIEW_BASE_HOST ?? env.SANDBOX_HOSTNAME ?? "",
         );
         const run = createMcpToolRunner(scopes, actorTelemetry);
 
@@ -88,6 +100,7 @@ export async function handleMcp(
             );
             registerProjectsMcpTools(server, projects, actor, run);
             registerIdeMcpTools(server, ide, actor, run);
+            registerBrowserMcpTools(server, browser, actor, run);
             return server;
           },
           { legacy: "reject" },

@@ -262,14 +262,14 @@ Update architecture/local-development docs for browser-session ownership, provid
 
 # Acceptance criteria
 
-- [ ] narrow IDE browser runtime boundary exists and provider types stay below it;
-- [ ] authorized repeated/concurrent open converges to one healthy logical session;
-- [ ] stale provider sessions recover without exposing provider state;
-- [ ] browser network/session policy is enforced server-side/provider-side where supported;
-- [ ] close is generation-safe and idempotent;
-- [ ] preview control/provider credentials are absent from public/error/telemetry output;
-- [ ] focused tests and `corepack pnpm check` are green;
-- [ ] configured provider smoke is reported accurately.
+- [x] narrow browser runtime boundary exists and provider types stay below it;
+- [x] authorized repeated/concurrent open converges to one healthy logical session;
+- [x] stale provider sessions recover without exposing provider state;
+- [x] browser network/session policy is enforced server-side/provider-side where supported;
+- [x] close is generation-safe and idempotent;
+- [x] preview control/provider credentials are absent from public/error/telemetry output;
+- [x] focused tests and `corepack pnpm check` are green;
+- [x] configured provider smoke is reported accurately.
 
 # Stop condition
 
@@ -302,3 +302,36 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+
+Implemented:
+- Added `apps/platform/src/browser/` for the service, runtime port, Cloudflare adapter, REST and MCP adapters, and ProjectCoordinator client. One logical browser session is owned per Project.
+- Added the `BROWSER` binding and `@cloudflare/playwright`. `browser.open` ensures the canonical preview, acquires a guarded Browser Run session, navigates through the signed public bootstrap URL, and reuses a live session. `browser.close` is idempotent.
+- Corrected the preview URL issuer boundary: it converts the internal Project UUID to the public Project ID for the per-Project hostname while keeping the internal ID in the signed preview token.
+
+Engineering evidence:
+- provider session ownership: only ProjectCoordinator storage contains the ephemeral provider session coordinate; REST/MCP expose only `open`/`closed`.
+- concurrent/replacement lifecycle proof: Project lease serializes operations; storage publication is token fenced and clearing is generation conditional. Focused tests cover concurrent open, stale replacement, navigation failure cleanup, publication failure cleanup, expired close, and stale generation safety.
+- network guardrail policy: Browser Run acquisition sends `allowedDomains` with exactly the canonical Project preview hostname and disables recording. The adapter checks the final navigation origin.
+
+Research:
+- Checked current Cloudflare Browser Run binding, guardrails, Playwright session reuse, and September 2026 guardrails changelog against Wrangler 4.136 and `@cloudflare/playwright` 1.3.x types. Binding `acquire` supports fixed session guardrails; Playwright `connect` followed by `browser.close()` detaches while binding `closeSession()` destroys the session. Keep-alive is an inactivity timeout.
+
+Tests:
+- `corepack pnpm check`: passed, including unit, workerd runtime, PostgreSQL integration, AX, architecture, lint, docs, configuration, and Sandbox parity gates.
+- Focused Browser Run adapter workerd and ProjectCoordinator runtime tests passed.
+
+Failure/recovery evidence:
+- Unauthorized access performs no provider operation; dead sessions are replaced; failed navigation/publication closes newly acquired sessions; already absent or concurrently expired provider sessions close successfully.
+
+Provider/cloud/AX evidence:
+- Deterministic AX and public MCP contract tests passed. Real Browser Run smoke was not run because no configured Browser Run cloud fixture/credentials are available in this environment; provider behavior remains an explicit cloud acceptance item.
+
+Docs impact:
+- Updated architecture, agent interface, local development, task, and queue documentation.
+
+Deviations from task:
+- Browser code is isolated in its own `browser/` domain folder, following the requested review correction.
+- Used the current typed Browser binding for acquisition/session management and Cloudflare Playwright only for connect/navigation.
+
+Follow-ups intentionally not done:
+- Browser inspection, interaction, screenshots, quota enforcement, and real cloud loop acceptance remain Tasks 72–74 and 80.

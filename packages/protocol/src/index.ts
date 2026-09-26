@@ -1,4 +1,10 @@
 export { type AgentScope, agentScopes } from "./auth.js";
+export {
+  BrowserCloseInputSchema,
+  BrowserCloseResultSchema,
+  BrowserOpenInputSchema,
+  BrowserOpenResultSchema,
+} from "./browser.js";
 export { isSourceSha, type SourceRevision } from "./deployments.js";
 export {
   EditContextAmbiguousDetailsSchema,
