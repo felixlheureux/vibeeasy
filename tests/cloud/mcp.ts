@@ -72,6 +72,17 @@ export class CloudMcpClient {
   }
 
   async callTool(name: string, args: JsonObject): Promise<JsonObject> {
+    const result = await this.callToolResult(name, args);
+    const value = result.structuredContent;
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw new Error(
+        `PRODUCT: MCP tool ${name} returned no structured object`,
+      );
+    }
+    return value as JsonObject;
+  }
+
+  async callToolResult(name: string, args: JsonObject) {
     const result = await this.client.callTool(
       { name, arguments: args },
       { timeout: 150_000 },
@@ -81,13 +92,7 @@ export class CloudMcpClient {
         `PRODUCT: MCP tool ${name} reported an error: ${JSON.stringify(result.content)}`,
       );
     }
-    const value = result.structuredContent;
-    if (!value || typeof value !== "object" || Array.isArray(value)) {
-      throw new Error(
-        `PRODUCT: MCP tool ${name} returned no structured object`,
-      );
-    }
-    return value as JsonObject;
+    return result;
   }
 
   async close(): Promise<void> {

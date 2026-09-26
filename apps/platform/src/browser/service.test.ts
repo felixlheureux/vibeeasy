@@ -72,6 +72,7 @@ function setup(authorized = true, publishFails = false) {
       status: "applied" as const,
       url: `https://${host}`,
     })),
+    screenshot: vi.fn(async () => new Uint8Array([1, 2, 3])),
     close: vi.fn(async (id) => {
       live.delete(id);
     }),
@@ -87,6 +88,52 @@ function setup(authorized = true, publishFails = false) {
 }
 
 describe("Project browser session lifecycle", () => {
+  it("bounds screenshot input before provider work and preserves the session after capture failure", async () => {
+    const ready = setup();
+    await ready.service.open(actor, projectId);
+    await expect(
+      ready.service.screenshot(actor, {
+        project_id: projectId,
+        width: 2000,
+        height: 720,
+      }),
+    ).rejects.toMatchObject({ code: "request.validation_failed" });
+    expect(ready.runtime.screenshot).not.toHaveBeenCalled();
+    vi.mocked(ready.runtime.screenshot).mockRejectedValueOnce(
+      new Error("private rendered text"),
+    );
+    await expect(
+      ready.service.screenshot(actor, {
+        project_id: projectId,
+        width: 640,
+        height: 480,
+      }),
+    ).rejects.toThrow();
+    expect(ready.getRecord()?.sessionId).toBe("provider-1");
+    vi.mocked(ready.runtime.screenshot).mockResolvedValueOnce(
+      new Uint8Array(1_048_577),
+    );
+    await expect(
+      ready.service.screenshot(actor, {
+        project_id: projectId,
+        width: 640,
+        height: 480,
+      }),
+    ).rejects.toMatchObject({ code: "preview.unavailable" });
+    expect(ready.getRecord()?.sessionId).toBe("provider-1");
+    await expect(
+      ready.service.screenshot(actor, {
+        project_id: projectId,
+        width: 640,
+        height: 480,
+      }),
+    ).resolves.toMatchObject({
+      mime_type: "image/jpeg",
+      width: 640,
+      height: 480,
+    });
+    expect(ready.ide.ensure).toHaveBeenCalledTimes(1);
+  });
   it("authorizes interaction before provider access and uses the existing session", async () => {
     const denied = setup(false);
     await expect(

@@ -285,6 +285,8 @@ Provider/internal browser session IDs remain server-side. Browser-returned DOM/t
 
 The ProjectCoordinator owns a connected Browser Run observer for each open Project browser. It attaches after initial preview navigation, retains at most 64 normalized events in memory, and detaches after ten minutes unless a later operation reconnects it. Observer restart, disconnect, and event eviction are visible as gaps in `browser.inspect`; initial navigation is outside the observed window. Inspection reads the existing page and never opens a new browser session.
 
+Opt-in screenshot capture reconnects to the same browser target and returns a bounded JPEG through the browser service. Image bytes are sent through REST image responses or MCP image content, never through structured JSON or telemetry.
+
 TypeScript semantic tooling operates against the current Project workspace generation rooted at `/workspace/project`. Public locations are workspace-relative and bounded; provider/LSP absolute paths and internals remain private.
 
 `workspace.exec` consumes one absolute operation deadline across workspace preparation and command execution. The Project coordinator lease serializes the source/runtime sequence; no PostgreSQL row lock is used for command admission. The IDE service supplies the validated beta policy. The Sandbox process has a remote lifetime timeout, and its output wait uses only the remaining operation time. A remote timeout, local wait timeout, or uncertain provider disconnect retains unknown outcome and inspect-first retry semantics.

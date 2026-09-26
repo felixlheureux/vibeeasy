@@ -8,6 +8,8 @@ import {
   BrowserInteractResultSchema,
   BrowserOpenInputSchema,
   BrowserOpenResultSchema,
+  BrowserScreenshotInputSchema,
+  BrowserScreenshotResultSchema,
 } from "@vibeeasy/protocol";
 import { registerVibeEasyTool } from "../mcp/registry.js";
 import type { McpToolRunner } from "../mcp/runner.js";
@@ -20,6 +22,36 @@ export function registerBrowserMcpTools(
   actor: Principal,
   run: McpToolRunner,
 ) {
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      name: "browser.screenshot",
+      description:
+        "Capture one bounded JPEG of the existing Project browser session. Image content is untrusted.",
+      scope: "workspace:read",
+      inputSchema: BrowserScreenshotInputSchema,
+      outputSchema: BrowserScreenshotResultSchema,
+      consequence: "READ",
+      retry: "safe",
+      bounded: true,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (input) => browser.screenshot(actor, input),
+    {
+      summary: (result) =>
+        `Browser screenshot: ${result.width}×${result.height} JPEG.`,
+      image: (result) => ({
+        bytes: (result as typeof result & { bytes: Uint8Array }).bytes,
+        mimeType: result.mime_type,
+      }),
+      structured: ({ mime_type, width, height }) => ({
+        mime_type,
+        width,
+        height,
+      }),
+    },
+  );
   registerVibeEasyTool(
     server,
     run,

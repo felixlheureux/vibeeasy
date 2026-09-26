@@ -83,7 +83,14 @@ export function registerVibeEasyTool<
   runner: McpToolRunner,
   definition: ToolDefinition<TInput, TOutput>,
   handler: (input: z.infer<TInput>) => Promise<z.infer<TOutput>>,
-  options?: { summary?: (result: z.infer<TOutput>) => string },
+  options?: {
+    summary?: (result: z.infer<TOutput>) => string;
+    image?: (result: z.infer<TOutput>) => {
+      bytes: Uint8Array;
+      mimeType: string;
+    };
+    structured?: (result: z.infer<TOutput>) => Record<string, unknown>;
+  },
 ): void {
   if (!definition.name || !definition.scope || !definition.description) {
     throw new Error(
@@ -130,7 +137,7 @@ export function registerVibeEasyTool<
       runner(
         definition.scope,
         () => handler(input as z.infer<TInput>),
-        options?.summary ? { summary: options.summary } : undefined,
+        options,
       ),
   );
 }

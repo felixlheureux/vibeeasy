@@ -3,6 +3,7 @@ import {
   BrowserInspectInputSchema,
   BrowserInteractInputSchema,
   BrowserOpenInputSchema,
+  BrowserScreenshotInputSchema,
 } from "@vibeeasy/protocol";
 import { Hono } from "hono";
 import { VibeEasyError } from "../errors.js";
@@ -17,6 +18,25 @@ export function createBrowserHttp(
   ) => Promise<T>,
 ) {
   const app = new Hono<AppBindings>();
+  app.post("/:projectId/browser/screenshot", async (c) => {
+    const body: unknown = await c.req.json().catch(() => ({}));
+    const parsed = BrowserScreenshotInputSchema.safeParse({
+      ...(body && typeof body === "object" && !Array.isArray(body) ? body : {}),
+      project_id: c.req.param("projectId"),
+    });
+    if (!parsed.success) throw new VibeEasyError("request.validation_failed");
+    const result = await withBrowser(c, (service, actor) =>
+      service.screenshot(actor, parsed.data),
+    );
+    return new Response(result.bytes as BodyInit, {
+      headers: {
+        "Content-Type": result.mime_type,
+        "Cache-Control": "no-store",
+        "X-Image-Width": String(result.width),
+        "X-Image-Height": String(result.height),
+      },
+    });
+  });
   app.get("/:projectId/browser/inspect", async (c) => {
     const parsed = BrowserInspectInputSchema.safeParse({
       project_id: c.req.param("projectId"),

@@ -160,6 +160,8 @@ Preview authorization/routing state itself is Project-scoped.
 
 ## Browser Run session lifecycle
 
+`browser.screenshot` requires an already open Browser Run session. It captures a bounded viewport and returns a JPEG without storing an artifact. Real browser-loop acceptance is in `tests/cloud/browser-loop.cloud.test.ts` and runs only through the explicit cloud test command with its normal non-production preflight; ordinary `pnpm check` does not call Browser Run.
+
 `apps/platform/src/browser/` owns the browser service, transport adapters, and
 Cloudflare Browser Run adapter. `apps/platform` has a `BROWSER` binding.
 `browser.open` ensures the Project

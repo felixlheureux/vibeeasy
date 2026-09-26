@@ -1,6 +1,8 @@
 import {
   type BrowserAction,
   BrowserActionSchema,
+  type BrowserScreenshotInput,
+  BrowserScreenshotInputSchema,
   buildPreviewHost,
 } from "@vibeeasy/protocol";
 import { VibeEasyError } from "../errors.js";
@@ -149,6 +151,30 @@ export class BrowserService {
       if (existing.origin !== expectedOrigin)
         throw new VibeEasyError("preview.unavailable");
       return this.runtime.interact(existing.sessionId, expectedOrigin, action);
+    });
+  }
+
+  async screenshot(principal: Principal, input: BrowserScreenshotInput) {
+    const parsed = BrowserScreenshotInputSchema.safeParse(input);
+    if (!parsed.success) throw new VibeEasyError("request.validation_failed");
+    const { project_id, width, height } = parsed.data;
+    const project = await this.projects.getAuthorizedActiveProject(
+      principal,
+      project_id,
+    );
+    return this.coordinator.withBrowserLease(project.id, async (lease) => {
+      const existing = await lease.get();
+      const origin = `https://${buildPreviewHost(project.publicId, this.previewBaseHost)}`;
+      if (!existing || existing.origin !== origin)
+        throw new VibeEasyError("preview.unavailable");
+      const bytes = await this.runtime.screenshot(existing.sessionId, origin, {
+        width,
+        height,
+      });
+      // Capture uses a bounded viewport, but compressed output is still checked.
+      if (bytes.byteLength > 1_048_576)
+        throw new VibeEasyError("preview.unavailable");
+      return { bytes, mime_type: "image/jpeg" as const, width, height };
     });
   }
 }

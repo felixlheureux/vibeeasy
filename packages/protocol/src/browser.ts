@@ -69,6 +69,24 @@ export const BrowserInteractResultSchema = z
   .strict();
 export type BrowserAction = z.infer<typeof BrowserActionSchema>;
 
+export const BrowserScreenshotInputSchema = z
+  .object({
+    project_id: ProjectIdSchema,
+    width: z.number().int().min(320).max(1280).default(1280),
+    height: z.number().int().min(240).max(720).default(720),
+  })
+  .strict();
+export const BrowserScreenshotResultSchema = z
+  .object({
+    mime_type: z.literal("image/jpeg"),
+    width: z.number().int().min(320).max(1280),
+    height: z.number().int().min(240).max(720),
+  })
+  .strict();
+export type BrowserScreenshotInput = z.infer<
+  typeof BrowserScreenshotInputSchema
+>;
+
 export const BrowserInspectInputSchema = z
   .object({
     project_id: ProjectIdSchema,

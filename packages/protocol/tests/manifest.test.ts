@@ -22,9 +22,9 @@ import {
 } from "../src/index.js";
 
 describe("Public contract manifest and schemas", () => {
-  it("defines the complete set of 21 tools with consequence and annotation metadata", () => {
+  it("defines the complete set of 22 tools with consequence and annotation metadata", () => {
     const manifest = getPublicContractManifest();
-    expect(manifest.length).toBe(21);
+    expect(manifest.length).toBe(22);
 
     const toolNames = manifest.map((t) => t.name).sort();
     expect(toolNames).toEqual([
@@ -32,6 +32,7 @@ describe("Public contract manifest and schemas", () => {
       "browser.inspect",
       "browser.interact",
       "browser.open",
+      "browser.screenshot",
       "projects.archive",
       "projects.create",
       "projects.inspect",
@@ -76,11 +77,11 @@ describe("Public contract manifest and schemas", () => {
 
   it("calculates deterministic context cost baseline", () => {
     const cost = calculateManifestContextCost();
-    expect(cost.toolCount).toBe(21);
+    expect(cost.toolCount).toBe(22);
     expect(cost.totalCharacters).toBeGreaterThan(500);
-    expect(cost.totalCharacters).toBeLessThan(4000);
+    expect(cost.totalCharacters).toBeLessThan(4300);
     expect(cost.totalEstimatedTokens).toBeGreaterThan(100);
-    expect(cost.totalEstimatedTokens).toBeLessThan(1000);
+    expect(cost.totalEstimatedTokens).toBeLessThan(1075);
   });
 
   it("validates project schemas correctly", () => {
@@ -393,6 +394,7 @@ describe("Public contract manifest and schemas", () => {
       "browser.inspect",
       "browser.interact",
       "browser.open",
+      "browser.screenshot",
       "projects.list",
       "projects.search",
       "workspace.edit",

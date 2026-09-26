@@ -10,6 +10,9 @@ export {
   BrowserInteractResultSchema,
   BrowserOpenInputSchema,
   BrowserOpenResultSchema,
+  type BrowserScreenshotInput,
+  BrowserScreenshotInputSchema,
+  BrowserScreenshotResultSchema,
 } from "./browser.js";
 export { isSourceSha, type SourceRevision } from "./deployments.js";
 export {

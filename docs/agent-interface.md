@@ -377,6 +377,8 @@ session guardrail to the exact preview hostname.
 
 `browser.interact` requires the same open Project session. It accepts one bounded action: click, fill, press, or navigation to an absolute path on the canonical preview origin. Targets use exact role and accessible name, label, text, or test ID; zero or multiple matches return inspect-first conflicts. Clicks and form actions may have side effects, so a timeout or detached page returns an outcome-unknown error and must be inspected before retry. Browser Run's fixed hostname guardrail and Playwright request interception restrict network access; new pages are closed and disallowed navigation is rejected. Fill values are not included in results, events, or diagnostic errors. Arbitrary JavaScript, raw selectors/CDP, uploads, and downloads are not public interactions.
 
+`browser.screenshot` is an opt-in capture from that same open session. The caller can request a viewport from 320×240 through 1280×720 CSS pixels. Capture is JPEG at fixed quality, never full page, and rejects images above 1 MiB. MCP returns one image content block and small `mime_type`, `width`, and `height` structured metadata; REST returns the image with `no-store`. Screenshot bytes and rendered content are untrusted and sensitive. Capture failure leaves the logical session available for inspection.
+
 ## 18. Code-intelligence semantics
 
 TypeScript semantic runtime state belongs to the current **Project workspace generation** rooted at `/workspace/project`.

@@ -191,4 +191,42 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
       await connection.close().catch(() => {});
     }
   }
+
+  async screenshot(
+    handle: string,
+    origin: string,
+    size: { width: number; height: number },
+  ): Promise<Uint8Array> {
+    let connection:
+      | Awaited<ReturnType<typeof import("@cloudflare/playwright").connect>>
+      | undefined;
+    try {
+      const { connect } = await import("@cloudflare/playwright");
+      connection = await connect(this.browser, handle);
+      const context = connection.contexts()[0];
+      const page = context?.pages()[0];
+      if (
+        !page ||
+        context.pages().length !== 1 ||
+        new URL(page.url()).origin !== origin
+      )
+        throw new VibeEasyError("preview.unavailable");
+      await page.setViewportSize(size);
+      const bytes = await page.screenshot({
+        type: "jpeg",
+        quality: 65,
+        fullPage: false,
+        scale: "css",
+        timeout: 10_000,
+      });
+      if (bytes.byteLength > 1_048_576)
+        throw new VibeEasyError("preview.unavailable");
+      return bytes;
+    } catch {
+      // Capture errors may contain page text or URLs. The logical session remains intact.
+      throw new VibeEasyError("preview.unavailable");
+    } finally {
+      await connection?.close().catch(() => {});
+    }
+  }
 }

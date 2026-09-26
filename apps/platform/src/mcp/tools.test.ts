@@ -639,6 +639,36 @@ describe("MCP domain adapters", () => {
 });
 
 describe("MCP tool runner", () => {
+  it("emits screenshot bytes once as typed image content with metadata only in structuredContent", async () => {
+    const runner = createMcpToolRunner(new Set(["workspace:read"]), {
+      capture: vi.fn(),
+    } as never);
+    const result = await runner(
+      "workspace:read",
+      async () => ({
+        bytes: new Uint8Array([1, 2, 3]),
+        mime_type: "image/jpeg",
+        width: 640,
+        height: 480,
+      }),
+      {
+        summary: (v) => `Browser screenshot: ${v.width}×${v.height} JPEG.`,
+        image: (v) => ({ bytes: v.bytes, mimeType: v.mime_type }),
+        structured: ({ mime_type, width, height }) => ({
+          mime_type,
+          width,
+          height,
+        }),
+      },
+    );
+    expect(result).toEqual({
+      content: [
+        { type: "text", text: "Browser screenshot: 640×480 JPEG." },
+        { type: "image", data: "AQID", mimeType: "image/jpeg" },
+      ],
+      structuredContent: { mime_type: "image/jpeg", width: 640, height: 480 },
+    });
+  });
   it("returns structured content for successful tools with compact text summary", async () => {
     const runner = createMcpToolRunner(new Set(["workspace:read"]), {
       capture: vi.fn(),

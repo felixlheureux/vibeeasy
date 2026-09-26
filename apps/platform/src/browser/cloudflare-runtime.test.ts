@@ -27,6 +27,8 @@ function setup() {
   };
   const page = {
     url: () => currentUrl,
+    setViewportSize: vi.fn(async () => {}),
+    screenshot: vi.fn(async () => Buffer.from([1, 2, 3])),
     goto: vi.fn(async (url: string) => {
       currentUrl = url;
     }),
@@ -83,6 +85,48 @@ function setup() {
 beforeEach(() => mock.connect.mockReset());
 
 describe("guarded browser interaction", () => {
+  it("captures the existing target within the viewport and detaches without closing the session", async () => {
+    const fixture = setup();
+    expect(
+      await fixture.runtime.screenshot("session", origin, {
+        width: 640,
+        height: 480,
+      }),
+    ).toEqual(Buffer.from([1, 2, 3]));
+    expect(fixture.page.setViewportSize).toHaveBeenCalledWith({
+      width: 640,
+      height: 480,
+    });
+    expect(fixture.page.screenshot).toHaveBeenCalledWith({
+      type: "jpeg",
+      quality: 65,
+      fullPage: false,
+      scale: "css",
+      timeout: 10_000,
+    });
+    expect(fixture.browser.closeSession).not.toHaveBeenCalled();
+    fixture.page.screenshot.mockResolvedValueOnce(Buffer.alloc(1_048_577));
+    await expect(
+      fixture.runtime.screenshot("session", origin, {
+        width: 640,
+        height: 480,
+      }),
+    ).rejects.toMatchObject({ code: "preview.unavailable" });
+    expect(fixture.browser.closeSession).not.toHaveBeenCalled();
+    fixture.page.screenshot.mockRejectedValueOnce(
+      new Error("sensitive page text"),
+    );
+    await expect(
+      fixture.runtime.screenshot("session", origin, {
+        width: 640,
+        height: 480,
+      }),
+    ).rejects.toMatchObject({
+      code: "preview.unavailable",
+      message: expect.not.stringContaining("sensitive page text"),
+    });
+    expect(fixture.browser.closeSession).not.toHaveBeenCalled();
+  });
   it("clicks a unique semantic target and supports fill, press, and same-origin path navigation", async () => {
     const fixture = setup();
     const target = { by: "role" as const, role: "button", name: "Save" };

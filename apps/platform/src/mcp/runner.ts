@@ -3,7 +3,10 @@ import { mcpToolError, normalizeError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
 
 type ToolSuccess = {
-  content: [{ type: "text"; text: string }];
+  content: Array<
+    | { type: "text"; text: string }
+    | { type: "image"; data: string; mimeType: string }
+  >;
   structuredContent: Record<string, unknown>;
 };
 
@@ -14,6 +17,8 @@ type ToolFailure = {
 
 export interface McpToolRunOptions<T> {
   summary?: (value: T) => string;
+  image?: (value: T) => { bytes: Uint8Array; mimeType: string };
+  structured?: (value: T) => Record<string, unknown>;
 }
 
 export type McpToolRunner = <T>(
@@ -66,12 +71,26 @@ function defaultSummary(value: unknown): string {
 }
 
 function toolResult<T>(value: T, options?: McpToolRunOptions<T>): ToolSuccess {
-  const structured = toStructuredContent(value);
+  const structured = options?.structured
+    ? options.structured(value)
+    : toStructuredContent(value);
   const text = options?.summary
     ? options.summary(value)
     : defaultSummary(value);
+  const image = options?.image?.(value);
   return {
-    content: [{ type: "text", text }],
+    content: [
+      { type: "text", text },
+      ...(image
+        ? [
+            {
+              type: "image" as const,
+              data: Buffer.from(image.bytes).toString("base64"),
+              mimeType: image.mimeType,
+            },
+          ]
+        : []),
+    ],
     structuredContent: structured,
   };
 }
