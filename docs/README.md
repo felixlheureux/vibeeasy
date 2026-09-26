@@ -15,9 +15,10 @@ Before changing code:
 5. Read the relevant active domain document below.
 6. **If the change adds or alters MCP/REST agent-facing tools, schemas, results, retry semantics, editing primitives, or tool discovery, read [`agent-interface.md`](agent-interface.md) before editing.**
 7. **If the change alters application-service boundaries, public/internal types, provider adapters, dependency direction, IDs, result/error shaping, or module structure, read [`code-architecture.md`](code-architecture.md) before editing.**
-8. **If the change adds, moves, renames, configures, or materially changes tests, fixtures, mocks, test secrets/configuration, browser/provider acceptance, or test commands, read [`testing.md`](testing.md) before editing.**
-9. **If the change creates, renames, provisions, reconciles, or deletes provider resources, DNS names, test resources, or environment-scoped infrastructure, read [`resource-naming.md`](resource-naming.md) before editing.**
-10. Inspect the current implementation and tests before editing.
+8. **If the change adds or changes a meaningful timeout, TTL, size/count/concurrency limit, retry interval, runtime tuning knob, provider coordinate, hostname, environment variable, quota, or other operational constant, read [`configuration.md`](configuration.md) before editing.**
+9. **If the change adds, moves, renames, configures, or materially changes tests, fixtures, mocks, test secrets/configuration, browser/provider acceptance, or test commands, read [`testing.md`](testing.md) before editing.**
+10. **If the change creates, renames, provisions, reconciles, or deletes provider resources, DNS names, test resources, or environment-scoped infrastructure, read [`resource-naming.md`](resource-naming.md) before editing.**
+11. Inspect the current implementation and tests before editing.
 
 Do **not** start by reading migration logs or design discussions. They are context, not current truth.
 
@@ -30,6 +31,7 @@ Do **not** start by reading migration logs or design discussions. They are conte
 | [`architecture.md`](architecture.md) | Runtime boundaries, transport/domain adapters, source model, Sandbox/production model, public architecture contracts |
 | [`agent-interface.md`](agent-interface.md) | Agent-first public interface architecture: tool intent, derivable context, canonical schemas, progressive disclosure, retry semantics, context/tool budgets, editing principles, trust/consequence/cancellation/compatibility rules, and Agent Experience evaluation |
 | [`code-architecture.md`](code-architecture.md) | Code-structure enforcement: public/internal separation, principal ownership, narrow capabilities, provider-leak firewall, typed IDs, tool metadata, bounded results, trust boundaries, architecture tests, and contract evolution guardrails |
+| [`configuration.md`](configuration.md) | Canonical ownership/classification of EnvironmentConfig, CONFIG_CONTRACT, QuotaPolicy, RuntimeConfig, public contract bounds, security invariants, and local implementation constants; prevents duplicated hard-coded operational values and config sprawl |
 | [`testing.md`](testing.md) | Test tiers, placement/naming, runners/libraries, fixture isolation, mocks/network policy, secrets/configuration, cloud/provider/browser conventions, CI and flake policy |
 | [`resource-naming.md`](resource-naming.md) | Provider-aware resource naming grammar, environment codes, per-Project tokens, E2E names, rename semantics, and naming/reconciliation rules |
 | [`doppler-bootstrap.md`](doppler-bootstrap.md) | Exact manual Doppler project/environment/config/key matrix required before Task 43 cutover |
@@ -63,25 +65,28 @@ Use this table during every change. It does **not** mean every edit requires a d
 
 | Code/config area changed | Re-check/update when behavior changes |
 | --- | --- |
-| `apps/platform/src/index.ts`, `apps/platform/src/http/**` | `architecture.md` when top-level host routing, API composition, request middleware, or transport/domain boundaries change; `code-architecture.md` when composition/dependency direction changes; keep `index.ts` limited to Worker exports/composition/host routing |
-| `apps/platform/src/projects/http.ts`, `apps/platform/src/projects/mcp.ts`, `apps/platform/src/ide/http.ts`, `apps/platform/src/ide/mcp.ts`, `apps/platform/src/mcp/**` | `architecture.md` when REST/MCP surface, scopes, result mapping, retry semantics, or adapter ownership changes; **always re-check `agent-interface.md` when agent-facing names, schemas, required inputs, outputs, descriptions, annotations, retry behavior, or tool count change**; `code-architecture.md` when tool/result-definition structure or transport/provider boundaries change; `project-vocabulary.md` when Project/application naming changes |
-| `packages/protocol/**` | `architecture.md` when public IDs, host routing, shared errors, or transport-neutral external contracts change; `agent-interface.md` when canonical agent-facing schema ownership or public machine semantics change; `code-architecture.md` when public/internal typing, branded IDs, bounded value shapes, or typed safe errors change; `resource-naming.md` when canonical encoded IDs are used to derive provider-visible names; `project-vocabulary.md` for Project identity vocabulary |
-| `apps/platform/src/ide/**`, `apps/platform/src/sandbox/**` | `architecture.md` when Project workspace behavior or the IDE/runtime boundary changes; `agent-interface.md` when editing/runtime operations exposed to agents change; `code-architecture.md` when provider-capability boundaries or safe result shaping change; `local-development.md` when host/config/setup changes; `resource-naming.md` when Sandbox/preview/provider names change; `project-vocabulary.md` if Project ownership or `/workspace/project` changes |
-| `apps/platform/src/sandbox/preview-app.ts`, `apps/platform/src/sandbox/proxy.ts` | `architecture.md` for preview routing/trust-boundary changes; `code-architecture.md` when trust/provider boundaries change; `local-development.md` for preview host/config/setup changes; `resource-naming.md` for preview host labels; `project-vocabulary.md` for per-Project identity versus generated-application semantics |
-| `apps/platform/src/auth/**` | `architecture.md` when auth/OAuth trust boundaries change; `agent-interface.md` when authenticated context or client/session assumptions exposed to agents change; `code-architecture.md` when Principal/request-context ownership changes; `local-development.md` for setup/config changes |
-| `apps/platform/src/deployments/**` | `architecture.md` when exact-source deployment semantics, activation, provider/build boundaries, or recovery behavior changes; `agent-interface.md` when public deployment intent/result/retry/cancellation contracts change; `code-architecture.md` when durable-operation/provider boundaries change; `resource-naming.md` when User Worker/D1/provider naming changes; `project-vocabulary.md` for Project-owned deployment state versus generated application/Worker terminology |
-| `apps/platform/src/github/**` | `resource-naming.md` when managed repository naming changes; `code-architecture.md` for provider-boundary changes; preserve official `GitHub App` terminology |
-| `apps/platform/wrangler*.jsonc`, `apps/platform/src/env.ts`, Worker scripts | `local-development.md`; `platform-infrastructure.md` when deployed bindings/ownership change; `code-architecture.md` when application services begin/stop depending directly on broad Worker environment capabilities; `resource-naming.md` when Worker/environment resource names change |
-| `apps/dispatch/**` | `architecture.md`; `platform-infrastructure.md` when namespace/domain/binding requirements change; `code-architecture.md` for dependency-direction enforcement; `resource-naming.md` when dispatch Worker/namespace names change |
+| `apps/platform/src/index.ts`, `apps/platform/src/http/**` | `architecture.md` when top-level host routing, API composition, request middleware, or transport/domain boundaries change; `code-architecture.md` when composition/dependency direction changes; `configuration.md` when composition introduces/changes runtime config/quota injection; keep `index.ts` limited to Worker exports/composition/host routing |
+| `apps/platform/src/projects/http.ts`, `apps/platform/src/projects/mcp.ts`, `apps/platform/src/ide/http.ts`, `apps/platform/src/ide/mcp.ts`, `apps/platform/src/mcp/**` | `architecture.md` when REST/MCP surface, scopes, result mapping, retry semantics, or adapter ownership changes; **always re-check `agent-interface.md` when agent-facing names, schemas, required inputs, outputs, descriptions, annotations, retry behavior, or tool count change**; `code-architecture.md` when tool/result-definition structure or transport/provider boundaries change; `configuration.md` when product/runtime limits are added/changed; `project-vocabulary.md` when Project/application naming changes |
+| `packages/protocol/**`, future `packages/contracts/**` | `architecture.md` when public IDs, host routing, shared errors, or transport-neutral external contracts change; `agent-interface.md` when canonical agent-facing schema ownership or public machine semantics change; `code-architecture.md` when public/internal typing, branded IDs, bounded value shapes, or typed safe errors change; `configuration.md` when deciding whether a numeric bound is truly public-contract-owned rather than runtime-config-owned; `resource-naming.md` when canonical encoded IDs are used to derive provider-visible names; `project-vocabulary.md` for Project identity vocabulary |
+| `packages/config/**`, root `config/**`, `apps/platform/src/env.ts` | **Always re-check `configuration.md`**; `local-development.md` when operator/developer configuration changes; `platform-infrastructure.md` when deployed bindings/ownership change; preserve Task-43 source/owner/destination restrictions |
+| `apps/platform/src/browser/**` | `architecture.md`/`code-architecture.md` for browser trust/provider boundaries; **always re-check `configuration.md` when session timing, observation/output bounds, screenshot limits, retries, or other operational constants change**; `testing.md` for Browser Run acceptance behavior |
+| `apps/platform/src/ide/**`, `apps/platform/src/sandbox/**` | `architecture.md` when Project workspace behavior or the IDE/runtime boundary changes; `agent-interface.md` when editing/runtime operations exposed to agents change; `code-architecture.md` when provider-capability boundaries or safe result shaping change; **`configuration.md` when timeouts, output limits, lease/heartbeat/TTL/runtime tuning change**; `local-development.md` when host/config/setup changes; `resource-naming.md` when Sandbox/preview/provider names change; `project-vocabulary.md` if Project ownership or `/workspace/project` changes |
+| `apps/platform/src/sandbox/preview-app.ts`, `apps/platform/src/sandbox/proxy.ts` | `architecture.md` for preview routing/trust-boundary changes; `code-architecture.md` when trust/provider boundaries change; `configuration.md` for preview token/runtime TTL/timing ownership; `local-development.md` for preview host/config/setup changes; `resource-naming.md` for preview host labels; `project-vocabulary.md` for per-Project identity versus generated-application semantics |
+| `apps/platform/src/auth/**` | `architecture.md` when auth/OAuth trust boundaries change; `agent-interface.md` when authenticated context or client/session assumptions exposed to agents change; `code-architecture.md` when Principal/request-context ownership changes; `configuration.md` for rate limits/TTLs/runtime knobs versus fixed security invariants; `local-development.md` for setup/config changes |
+| `apps/platform/src/deployments/**` | `architecture.md` when exact-source deployment semantics, activation, provider/build boundaries, or recovery behavior changes; `agent-interface.md` when public deployment intent/result/retry/cancellation contracts change; `code-architecture.md` when durable-operation/provider boundaries change; `configuration.md` for deployment quotas/timeouts/runtime tuning; `resource-naming.md` when User Worker/D1/provider naming changes; `project-vocabulary.md` for Project-owned deployment state versus generated application/Worker terminology |
+| `apps/platform/src/github/**` | `resource-naming.md` when managed repository naming changes; `code-architecture.md` for provider-boundary changes; `configuration.md` for provider coordinates/timeouts that are genuine config; preserve official `GitHub App` terminology |
+| `apps/platform/wrangler*.jsonc`, `apps/platform/src/env.ts`, Worker scripts | `local-development.md`; `configuration.md` for typed config/env projection and ownership; `platform-infrastructure.md` when deployed bindings/ownership change; `code-architecture.md` when application services begin/stop depending directly on broad Worker environment capabilities; `resource-naming.md` when Worker/environment resource names change |
+| `apps/dispatch/**` | `architecture.md`; `configuration.md` when domains/provider coordinates/config projection change; `platform-infrastructure.md` when namespace/domain/binding requirements change; `code-architecture.md` for dependency-direction enforcement; `resource-naming.md` when dispatch Worker/namespace names change |
 | `packages/db/src/schema/**`, `packages/db/migrations/**` | `architecture.md` only when durable ownership or a platform invariant changes; `project-vocabulary.md` when Project persistence vocabulary changes; migrations themselves remain schema truth |
 | `templates/starter/**` | **Always re-check `app-standard.md`** when dependencies, directory shape, runtime bindings, scripts, or supported application conventions change |
-| `apps/**/tests/**`, root `tests/**`, `*.test.ts`, `vitest*.config.ts`, Playwright/Testcontainers/MSW test infrastructure | **Always re-check `testing.md`** when tier, placement, naming, fixtures, network/secrets, runner/config, browser/provider behavior, or test commands change; `local-development.md` when developer commands/setup change; `resource-naming.md` when tests create real provider resources |
-| `infra/**` | `platform-infrastructure.md`; `resource-naming.md` when external provider names change; `local-development.md` if developer setup/validation changes |
-| root/package scripts, Docker/local tooling, CI commands | `local-development.md` when the documented developer workflow changes; `testing.md` when test commands/tier selection/CI test behavior changes; `code-architecture.md` when architecture/contract checks are added or changed; `resource-naming.md` when scripts provision/rename provider resources |
-| any security/trust-boundary change | `architecture.md` + `code-architecture.md` + the relevant operational doc |
+| `apps/**/tests/**`, root `tests/**`, `*.test.ts`, `vitest*.config.ts`, Playwright/Testcontainers/MSW test infrastructure | **Always re-check `testing.md`** when tier, placement, naming, fixtures, network/secrets, runner/config, browser/provider behavior, or test commands change; `configuration.md` when tests introduce/duplicate configuration defaults instead of consuming canonical typed config; `local-development.md` when developer commands/setup change; `resource-naming.md` when tests create real provider resources |
+| `infra/**` | `platform-infrastructure.md`; `configuration.md` for environment/provider coordinates and config projection; `resource-naming.md` when external provider names change; `local-development.md` if developer setup/validation changes |
+| root/package scripts, Docker/local tooling, CI commands | `local-development.md` when the documented developer workflow changes; `configuration.md` when scripts introduce environment variables/provider coordinates/runtime knobs; `testing.md` when test commands/tier selection/CI test behavior changes; `code-architecture.md` when architecture/contract checks are added or changed; `resource-naming.md` when scripts provision/rename provider resources |
+| any security/trust-boundary change | `architecture.md` + `code-architecture.md` + the relevant operational doc; re-check `configuration.md` before making the invariant configurable |
 | any material agent-facing contract change | `agent-interface.md` + relevant architecture/task docs; run/extend AX evaluations when the implemented behavior changes tool choice, arguments, results, retry behavior, trust/consequence classification, or editing semantics |
 | any public/internal/provider boundary change | `code-architecture.md` + `architecture.md` when implemented runtime/domain behavior changes |
 | any Project/application vocabulary or source-root change | `project-vocabulary.md` + affected architecture/agent/task docs; `corepack pnpm check:architecture` must remain green |
+| any meaningful timeout/TTL/limit/retry/count/size/runtime knob | **`configuration.md`** to classify canonical ownership before implementation; do not introduce duplicate hard-coded semantics or unnecessary env vars |
 
 ## Documentation impact protocol
 
@@ -94,7 +99,7 @@ Docs impact: none
 or:
 
 ```text
-Docs impact: architecture.md + agent-interface.md + code-architecture.md + testing.md + local-development.md
+Docs impact: architecture.md + agent-interface.md + code-architecture.md + configuration.md + testing.md + local-development.md
 ```
 
 A docs update belongs in the **same commit/change** as the behavior that invalidates it. Do not leave "update docs later" as cleanup.
@@ -102,13 +107,13 @@ A docs update belongs in the **same commit/change** as the behavior that invalid
 At completion, report one of:
 
 ```text
-Docs impact: updated docs/testing.md because the integration test tier/config changed.
+Docs impact: updated docs/configuration.md because runtime/config ownership changed.
 ```
 
 or:
 
 ```text
-Docs impact: none — internal refactor only; no public contract, architecture, setup, infrastructure ownership, agent-interface invariant, code-architecture invariant, testing invariant, resource-naming invariant, project-vocabulary invariant, or starter convention changed.
+Docs impact: none — internal refactor only; no public contract, architecture, setup, infrastructure ownership, agent-interface invariant, code-architecture invariant, configuration invariant, testing invariant, resource-naming invariant, project-vocabulary invariant, or starter convention changed.
 ```
 
 If you cannot explain why docs are unaffected, re-check the ownership table.
@@ -127,6 +132,7 @@ required configuration
 failure/recovery semantics
 agent-interface design rules that prevent drift
 code-structure rules that make important invariants mechanically enforceable
+configuration/policy ownership that prevents semantic magic-number duplication and config sprawl
 testing tiers and boundaries that prevent false confidence or accidental real-provider access
 resource naming rules that preserve stable identity and provider-safe operations
 Project/application vocabulary rules that prevent domain drift
@@ -142,4 +148,4 @@ Temporal information belongs in the task queue or CI results, not in architectur
 
 `corepack pnpm check:architecture` additionally enforces high-risk Project/application vocabulary invariants in active code, including the canonical `/workspace/project` source root.
 
-Automation can catch broken references and selected architecture/vocabulary drift. It cannot determine every semantic use of the English word `app`; agents must apply `project-vocabulary.md` rather than globally replacing valid application terminology.
+Automation can catch broken references and selected architecture/vocabulary drift. It cannot decide whether every numeric literal is a runtime knob, public bound, security invariant, or harmless local implementation detail; agents must apply `configuration.md` before introducing or duplicating meaningful operational values.
