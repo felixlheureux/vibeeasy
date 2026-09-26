@@ -1,3 +1,5 @@
+import type { Page, Route } from "@cloudflare/playwright";
+import type { BrowserAction } from "@vibeeasy/protocol";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import type { BrowserRuntime } from "./runtime.js";
@@ -78,6 +80,115 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
       )
         return;
       throw new VibeEasyError("preview.unavailable");
+    }
+  }
+
+  async interact(
+    handle: string,
+    origin: string,
+    action: BrowserAction,
+  ): Promise<{ status: "applied"; url: string }> {
+    const { connect } = await import("@cloudflare/playwright");
+    let connection: Awaited<ReturnType<typeof connect>>;
+    try {
+      connection = await connect(this.browser, handle);
+    } catch {
+      throw new VibeEasyError("preview.unavailable");
+    }
+    const context = connection.contexts()[0];
+    const page = context?.pages()[0];
+    let blocked = false;
+    let actionStarted = false;
+    const allowed = (raw: string) => {
+      try {
+        return new URL(raw).origin === origin;
+      } catch {
+        return false;
+      }
+    };
+    const onPage = (newPage: Page) => {
+      blocked = true;
+      void newPage.close().catch(() => {});
+    };
+    const routeHandler = async (route: Route) => {
+      if (!allowed(route.request().url())) {
+        blocked = true;
+        await route.abort().catch(() => {});
+      } else {
+        await route.continue();
+      }
+    };
+    try {
+      if (!context || !page) throw new VibeEasyError("preview.unavailable");
+      if (context.pages().length !== 1 || !allowed(page.url())) {
+        await this.close(handle).catch(() => {});
+        throw new VibeEasyError("browser.navigation_blocked");
+      }
+      // Browser Run's fixed hostname guardrail also blocks cross-host subresources.
+      // The route blocks cross-origin requests before navigation; the page listener
+      // contains new targets. Both are scoped to this interaction connection.
+      await context.route("**/*", routeHandler);
+      context.on("page", onPage);
+      if (action.kind === "navigate") {
+        if (
+          !action.path.startsWith("/") ||
+          action.path.startsWith("//") ||
+          action.path.includes("\\")
+        )
+          throw new VibeEasyError("request.validation_failed");
+        const destination = new URL(action.path, origin);
+        if (destination.origin !== origin)
+          throw new VibeEasyError("browser.navigation_blocked");
+        actionStarted = true;
+        await page.goto(destination.href, {
+          waitUntil: "domcontentloaded",
+          timeout: 10_000,
+        });
+      } else {
+        const target = action.target;
+        const locator =
+          target.by === "role"
+            ? page.getByRole(target.role as Parameters<Page["getByRole"]>[0], {
+                name: target.name,
+                exact: true,
+              })
+            : target.by === "label"
+              ? page.getByLabel(target.value, { exact: true })
+              : target.by === "text"
+                ? page.getByText(target.value, { exact: true })
+                : page.getByTestId(target.value);
+        const count = await locator.count();
+        if (count === 0) throw new VibeEasyError("browser.target_not_found");
+        if (count > 1) throw new VibeEasyError("browser.target_ambiguous");
+        actionStarted = true;
+        if (action.kind === "click") await locator.click({ timeout: 10_000 });
+        if (action.kind === "fill")
+          await locator.fill(action.value, { timeout: 10_000 });
+        if (action.kind === "press")
+          await locator.press(action.key === "Space" ? " " : action.key, {
+            timeout: 10_000,
+          });
+      }
+      if (blocked || !allowed(page.url()) || context.pages().length !== 1)
+        throw new VibeEasyError("browser.navigation_blocked");
+      return { status: "applied", url: origin };
+    } catch (error) {
+      if (blocked || (page && !allowed(page.url()))) {
+        await this.close(handle).catch(() => {});
+        throw new VibeEasyError("browser.navigation_blocked");
+      }
+      if (error instanceof VibeEasyError) throw error;
+      // Playwright may have dispatched an input before timeout/detach. Its raw
+      // error can contain the fill value or page text, so never retain it.
+      throw new VibeEasyError(
+        actionStarted ? "browser.outcome_unknown" : "preview.unavailable",
+      );
+    } finally {
+      if (context) {
+        context.off("page", onPage);
+        await context.unroute("**/*", routeHandler).catch(() => {});
+      }
+      await connection.close().catch(() => {});
     }
   }
 }

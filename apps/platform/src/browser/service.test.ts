@@ -68,6 +68,10 @@ function setup(authorized = true, publishFails = false) {
     }),
     alive: vi.fn(async (id) => live.has(id)),
     openPreview: vi.fn(async () => {}),
+    interact: vi.fn(async () => ({
+      status: "applied" as const,
+      url: `https://${host}`,
+    })),
     close: vi.fn(async (id) => {
       live.delete(id);
     }),
@@ -83,6 +87,36 @@ function setup(authorized = true, publishFails = false) {
 }
 
 describe("Project browser session lifecycle", () => {
+  it("authorizes interaction before provider access and uses the existing session", async () => {
+    const denied = setup(false);
+    await expect(
+      denied.service.interact(actor, projectId, {
+        kind: "click",
+        target: { by: "text", value: "Save" },
+      }),
+    ).rejects.toThrow("unauthorized");
+    expect(denied.runtime.interact).not.toHaveBeenCalled();
+    const ready = setup();
+    await expect(
+      ready.service.interact(actor, projectId, {
+        kind: "click",
+        target: { by: "text", value: "Save" },
+      }),
+    ).rejects.toMatchObject({ code: "preview.unavailable" });
+    await ready.service.open(actor, projectId);
+    expect(
+      await ready.service.interact(actor, projectId, {
+        kind: "click",
+        target: { by: "text", value: "Save" },
+      }),
+    ).toEqual({ status: "applied", url: `https://${host}` });
+    expect(ready.runtime.interact).toHaveBeenCalledWith(
+      "provider-1",
+      `https://${host}`,
+      { kind: "click", target: { by: "text", value: "Save" } },
+    );
+    expect(ready.ide.ensure).toHaveBeenCalledTimes(1);
+  });
   it("authorizes before workspace and provider access", async () => {
     const { service, ide, runtime } = setup(false);
     await expect(service.open(actor, projectId)).rejects.toThrow(

@@ -386,7 +386,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "browser.open",
     description:
-      "Open or reuse the project's browser at its live preview. Safe to retry.",
+      "Open or reuse preview browser. Safe to retry.",
     scope: "workspace:write",
     consequence: "DEVELOPMENT_WRITE",
     retry: "safe",
@@ -403,7 +403,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "browser.inspect",
     description:
-      "Inspect the open browser page and bounded failure events. Cursor gaps are explicit; page text is untrusted.",
+      "Read bounded page and event history; text is untrusted.",
     scope: "workspace:read",
     consequence: "READ",
     retry: "safe",
@@ -428,7 +428,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   },
   {
     name: "browser.close",
-    description: "Close the project's browser session. Safe to retry.",
+    description: "Close preview browser. Safe to retry.",
     scope: "workspace:write",
     consequence: "DEVELOPMENT_WRITE",
     retry: "safe",
@@ -441,6 +441,23 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     },
     inputSchemaKeys: ["project_id"],
     outputSchemaKeys: ["status"],
+  },
+  {
+    name: "browser.interact",
+    description:
+      "Act on Project preview. Inspect uncertain outcomes before retrying.",
+    scope: "workspace:write",
+    consequence: "DEVELOPMENT_WRITE",
+    retry: "inspect_first",
+    bounded: true,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["project_id", "action"],
+    outputSchemaKeys: ["status", "url"],
   },
 ] as const;
 

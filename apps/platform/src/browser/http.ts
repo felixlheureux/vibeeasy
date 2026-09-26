@@ -1,6 +1,7 @@
 import {
   BrowserCloseInputSchema,
   BrowserInspectInputSchema,
+  BrowserInteractInputSchema,
   BrowserOpenInputSchema,
 } from "@vibeeasy/protocol";
 import { Hono } from "hono";
@@ -56,6 +57,19 @@ export function createBrowserHttp(
     return c.json(
       await withBrowser(c, (service, actor) =>
         service.close(actor, parsed.data.project_id),
+      ),
+    );
+  });
+  app.post("/:projectId/browser/interact", async (c) => {
+    const body: unknown = await c.req.json().catch(() => undefined);
+    const parsed = BrowserInteractInputSchema.safeParse({
+      ...(body && typeof body === "object" && !Array.isArray(body) ? body : {}),
+      project_id: c.req.param("projectId"),
+    });
+    if (!parsed.success) throw new VibeEasyError("request.validation_failed");
+    return c.json(
+      await withBrowser(c, (service, actor) =>
+        service.interact(actor, parsed.data.project_id, parsed.data.action),
       ),
     );
   });

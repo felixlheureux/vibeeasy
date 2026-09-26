@@ -12,6 +12,63 @@ export const BrowserCloseResultSchema = z
   .object({ status: z.literal("closed") })
   .strict();
 
+export const BrowserTargetSchema = z.discriminatedUnion("by", [
+  z
+    .object({
+      by: z.literal("role"),
+      role: z.string().min(1).max(32),
+      name: z.string().min(1).max(120),
+    })
+    .strict(),
+  z
+    .object({ by: z.literal("label"), value: z.string().min(1).max(120) })
+    .strict(),
+  z
+    .object({ by: z.literal("text"), value: z.string().min(1).max(120) })
+    .strict(),
+  z
+    .object({ by: z.literal("test_id"), value: z.string().min(1).max(120) })
+    .strict(),
+]);
+export const BrowserActionSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("click"), target: BrowserTargetSchema }).strict(),
+  z
+    .object({
+      kind: z.literal("fill"),
+      target: BrowserTargetSchema,
+      value: z.string().max(4096),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("press"),
+      target: BrowserTargetSchema,
+      key: z.enum([
+        "Enter",
+        "Tab",
+        "Escape",
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+        "Backspace",
+        "Delete",
+        "Space",
+      ]),
+    })
+    .strict(),
+  z
+    .object({ kind: z.literal("navigate"), path: z.string().min(1).max(1024) })
+    .strict(),
+]);
+export const BrowserInteractInputSchema = z
+  .object({ project_id: ProjectIdSchema, action: BrowserActionSchema })
+  .strict();
+export const BrowserInteractResultSchema = z
+  .object({ status: z.literal("applied"), url: z.string().max(256) })
+  .strict();
+export type BrowserAction = z.infer<typeof BrowserActionSchema>;
+
 export const BrowserInspectInputSchema = z
   .object({
     project_id: ProjectIdSchema,

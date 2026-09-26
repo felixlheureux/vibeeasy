@@ -1,4 +1,4 @@
-import type { Page } from "@cloudflare/playwright";
+import type { BrowserContext, Page, Route } from "@cloudflare/playwright";
 import type { BrowserSessionRecord } from "./coordinator-client.js";
 
 export type BrowserEvent = {
@@ -73,6 +73,9 @@ export class BrowserObserver {
     ReturnType<typeof import("@cloudflare/playwright").connect>
   >;
   private page?: Page;
+  private context?: BrowserContext;
+  private routeHandler?: (route: Route) => Promise<void>;
+  private pageHandler?: (page: Page) => void;
   private timer?: ReturnType<typeof setTimeout>;
   private connected = false;
 
@@ -91,6 +94,28 @@ export class BrowserObserver {
     try {
       const page = connection.contexts()[0]?.pages()[0];
       if (!page) throw new Error("Browser page missing");
+      const context = page.context();
+      if (
+        context.pages().length !== 1 ||
+        new URL(page.url()).origin !== record.origin
+      )
+        throw new Error("Browser page escaped preview origin");
+      this.routeHandler = async (route) => {
+        let permitted = false;
+        try {
+          permitted = new URL(route.request().url()).origin === record.origin;
+        } catch {
+          /* malformed URL */
+        }
+        if (permitted) await route.continue();
+        else await route.abort().catch(() => {});
+      };
+      this.pageHandler = (newPage) => {
+        void newPage.close().catch(() => {});
+      };
+      await context.route("**/*", this.routeHandler);
+      context.on("page", this.pageHandler);
+      this.context = context;
       this.connection = connection;
       this.page = page;
       this.connected = true;
@@ -188,6 +213,10 @@ export class BrowserObserver {
   async close() {
     this.connected = false;
     if (this.timer) clearTimeout(this.timer);
+    if (this.context && this.pageHandler)
+      this.context.off("page", this.pageHandler);
+    if (this.context && this.routeHandler)
+      await this.context.unroute("**/*", this.routeHandler).catch(() => {});
     await this.connection?.close().catch(() => {});
   }
 }

@@ -1,0 +1,180 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CloudflareBrowserRuntime } from "./cloudflare-runtime.js";
+
+const mock = vi.hoisted(() => ({ connect: vi.fn() }));
+vi.mock("@cloudflare/playwright", () => ({ connect: mock.connect }));
+
+const origin = "https://prj-test.sandbox.vibeeasy.dev";
+
+function setup() {
+  let currentUrl = `${origin}/home`;
+  let routeHandler: ((route: unknown) => Promise<void>) | undefined;
+  let pageHandler: ((page: unknown) => void) | undefined;
+  let count = 1;
+  let effect: (() => Promise<void>) | undefined;
+  const close = vi.fn(async () => {});
+  const locator = {
+    count: vi.fn(async () => count),
+    click: vi.fn(async () => {
+      await effect?.();
+    }),
+    fill: vi.fn(async () => {
+      await effect?.();
+    }),
+    press: vi.fn(async () => {
+      await effect?.();
+    }),
+  };
+  const page = {
+    url: () => currentUrl,
+    goto: vi.fn(async (url: string) => {
+      currentUrl = url;
+    }),
+    getByRole: vi.fn(() => locator),
+    getByLabel: vi.fn(() => locator),
+    getByText: vi.fn(() => locator),
+    getByTestId: vi.fn(() => locator),
+  };
+  const context = {
+    pages: () => [page],
+    route: vi.fn(async (_pattern: string, handler: typeof routeHandler) => {
+      routeHandler = handler;
+    }),
+    unroute: vi.fn(async () => {}),
+    on: vi.fn((_event: string, handler: typeof pageHandler) => {
+      pageHandler = handler;
+    }),
+    off: vi.fn(async () => {}),
+  };
+  mock.connect.mockResolvedValue({ contexts: () => [context], close });
+  const browser = {
+    getSession: vi.fn(async () => ({ sessionId: "session" })),
+    closeSession: vi.fn(async () => {}),
+  };
+  const runtime = new CloudflareBrowserRuntime(browser as never);
+  return {
+    runtime,
+    browser,
+    page,
+    locator,
+    setCount: (value: number) => {
+      count = value;
+    },
+    setEffect: (value: () => Promise<void>) => {
+      effect = value;
+    },
+    request: async (url: string) => {
+      const abort = vi.fn(async () => {});
+      await routeHandler?.({
+        request: () => ({ url: () => url }),
+        abort,
+        continue: vi.fn(async () => {}),
+      });
+      return abort;
+    },
+    popup: () => {
+      const popupClose = vi.fn(async () => {});
+      pageHandler?.({ close: popupClose });
+      return popupClose;
+    },
+  };
+}
+
+beforeEach(() => mock.connect.mockReset());
+
+describe("guarded browser interaction", () => {
+  it("clicks a unique semantic target and supports fill, press, and same-origin path navigation", async () => {
+    const fixture = setup();
+    const target = { by: "role" as const, role: "button", name: "Save" };
+    await expect(
+      fixture.runtime.interact("session", origin, { kind: "click", target }),
+    ).resolves.toEqual({ status: "applied", url: origin });
+    await fixture.runtime.interact("session", origin, {
+      kind: "fill",
+      target: { by: "label", value: "Name" },
+      value: "private-value",
+    });
+    await fixture.runtime.interact("session", origin, {
+      kind: "press",
+      target: { by: "test_id", value: "submit" },
+      key: "Enter",
+    });
+    await fixture.runtime.interact("session", origin, {
+      kind: "navigate",
+      path: "/settings",
+    });
+    expect(fixture.page.goto).toHaveBeenCalledWith(
+      `${origin}/settings`,
+      expect.anything(),
+    );
+    expect(fixture.locator.fill).toHaveBeenCalledWith(
+      "private-value",
+      expect.anything(),
+    );
+  });
+
+  it("rejects absent and ambiguous targets before dispatching input", async () => {
+    const fixture = setup();
+    const action = {
+      kind: "click" as const,
+      target: { by: "text" as const, value: "Save" },
+    };
+    fixture.setCount(0);
+    await expect(
+      fixture.runtime.interact("session", origin, action),
+    ).rejects.toMatchObject({ code: "browser.target_not_found" });
+    fixture.setCount(2);
+    await expect(
+      fixture.runtime.interact("session", origin, action),
+    ).rejects.toMatchObject({ code: "browser.target_ambiguous" });
+    expect(fixture.locator.click).not.toHaveBeenCalled();
+  });
+
+  it("blocks direct off-origin navigation and indirect requests/popups", async () => {
+    const fixture = setup();
+    await expect(
+      fixture.runtime.interact("session", origin, {
+        kind: "navigate",
+        path: "//evil.example/",
+      }),
+    ).rejects.toMatchObject({ code: "request.validation_failed" });
+    fixture.setEffect(async () => {
+      expect(
+        await fixture.request("https://evil.example/secret"),
+      ).toHaveBeenCalled();
+    });
+    await expect(
+      fixture.runtime.interact("session", origin, {
+        kind: "click",
+        target: { by: "text", value: "External" },
+      }),
+    ).rejects.toMatchObject({ code: "browser.navigation_blocked" });
+    expect(fixture.browser.closeSession).toHaveBeenCalledWith("session");
+    fixture.setEffect(async () => {
+      fixture.popup();
+    });
+    await expect(
+      fixture.runtime.interact("session", origin, {
+        kind: "click",
+        target: { by: "text", value: "Popup" },
+      }),
+    ).rejects.toMatchObject({ code: "browser.navigation_blocked" });
+  });
+
+  it("returns inspect-first unknown outcome without exposing fill input or provider error", async () => {
+    const fixture = setup();
+    fixture.setEffect(async () => {
+      throw new Error("private-value appeared in provider trace");
+    });
+    await expect(
+      fixture.runtime.interact("session", origin, {
+        kind: "fill",
+        target: { by: "label", value: "Password" },
+        value: "private-value",
+      }),
+    ).rejects.toMatchObject({
+      code: "browser.outcome_unknown",
+      message: expect.not.stringContaining("private-value"),
+    });
+  });
+});

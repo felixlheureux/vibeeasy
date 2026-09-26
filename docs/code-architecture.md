@@ -138,6 +138,7 @@ Provider coordinates never enter REST/MCP results, PostgreSQL, or telemetry.
 Browser Run sessions may expire during inactivity; `browser.open` checks
 provider liveness and replaces an expired session.
 ProjectCoordinator also owns the connected observer for that session. Its event ring is volatile and bounded; cursor epochs expose reconnection and eviction gaps. The observer normalizes event metadata before retention and has a ten-minute attachment limit. No transient event history is stored in PostgreSQL.
+Browser interaction uses the same authorized Project lease, so open, close, and actions serialize. The Cloudflare runtime owns semantic Playwright locators and the preview-origin request/new-page policy; the service returns only compact product outcomes and canonical errors.
 
 Do not create one-method interfaces around every local helper for purity. Boundaries are for real external/volatile/trust concerns.
 

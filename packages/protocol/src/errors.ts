@@ -226,6 +226,36 @@ export const errors = {
     retry: "never",
     reporting: "expected",
   },
+  "browser.target_not_found": {
+    title: "Browser target not found",
+    detail:
+      "No element matched the target. Inspect the page before trying again.",
+    status: 409,
+    retry: "inspect_first",
+    reporting: "expected",
+  },
+  "browser.target_ambiguous": {
+    title: "Browser target ambiguous",
+    detail: "More than one element matched the target. Choose a unique target.",
+    status: 409,
+    retry: "inspect_first",
+    reporting: "expected",
+  },
+  "browser.navigation_blocked": {
+    title: "Browser navigation blocked",
+    detail: "The page attempted to leave the authorized preview origin.",
+    status: 403,
+    retry: "never",
+    reporting: "expected",
+  },
+  "browser.outcome_unknown": {
+    title: "Browser interaction outcome unknown",
+    detail:
+      "The interaction may have changed the page. Inspect it before trying again.",
+    status: 504,
+    retry: "inspect_first",
+    reporting: "expected",
+  },
   "deployment.failed": {
     title: "Deployment failed",
     detail: "The deployment could not be completed.",

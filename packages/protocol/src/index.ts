@@ -1,9 +1,13 @@
 export { type AgentScope, agentScopes } from "./auth.js";
 export {
+  type BrowserAction,
+  BrowserActionSchema,
   BrowserCloseInputSchema,
   BrowserCloseResultSchema,
   BrowserInspectInputSchema,
   BrowserInspectResultSchema,
+  BrowserInteractInputSchema,
+  BrowserInteractResultSchema,
   BrowserOpenInputSchema,
   BrowserOpenResultSchema,
 } from "./browser.js";

@@ -1,4 +1,8 @@
-import { buildPreviewHost } from "@vibeeasy/protocol";
+import {
+  type BrowserAction,
+  BrowserActionSchema,
+  buildPreviewHost,
+} from "@vibeeasy/protocol";
 import { VibeEasyError } from "../errors.js";
 import type { HeadlessIdeService } from "../ide/service.js";
 import type { Principal } from "../principal.js";
@@ -124,6 +128,27 @@ export class BrowserService {
         await lease.clear(existing.generation);
       }
       return { status: "closed" };
+    });
+  }
+
+  async interact(
+    principal: Principal,
+    projectPublicId: string,
+    action: BrowserAction,
+  ) {
+    if (!BrowserActionSchema.safeParse(action).success)
+      throw new VibeEasyError("request.validation_failed");
+    const project = await this.projects.getAuthorizedActiveProject(
+      principal,
+      projectPublicId,
+    );
+    return this.coordinator.withBrowserLease(project.id, async (lease) => {
+      const existing = await lease.get();
+      if (!existing) throw new VibeEasyError("preview.unavailable");
+      const expectedOrigin = `https://${buildPreviewHost(project.publicId, this.previewBaseHost)}`;
+      if (existing.origin !== expectedOrigin)
+        throw new VibeEasyError("preview.unavailable");
+      return this.runtime.interact(existing.sessionId, expectedOrigin, action);
     });
   }
 }
