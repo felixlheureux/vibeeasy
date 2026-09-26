@@ -6,6 +6,7 @@ import {
 } from "@vibeeasy/protocol";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { getBetaPolicy } from "../env.js";
 import { normalizeError, restError, VibeEasyError } from "../errors.js";
 import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
 import { createIdeHttp } from "../ide/http.js";
@@ -131,6 +132,7 @@ export function createApiApp() {
               sandboxHostname: c.env.SANDBOX_HOSTNAME ?? "",
             }),
             c.get("telemetry"),
+            getBetaPolicy(c.env),
           ),
           actor,
         ),

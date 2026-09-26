@@ -145,7 +145,7 @@ Parent: [`30-closed-beta-quotas-and-guardrails.md`](30-closed-beta-quotas-and-gu
 
 1. [x] [`78-beta-quota-policy-foundation.md`](78-beta-quota-policy-foundation.md) — completed
 2. [x] [`79-project-creation-quota.md`](79-project-creation-quota.md) — completed
-3. [`82-workspace-execution-and-output-bounds.md`](82-workspace-execution-and-output-bounds.md)
+3. [x] [`82-workspace-execution-and-output-bounds.md`](82-workspace-execution-and-output-bounds.md) — completed
 
 Browser/code/deployment quota children run after their owning primitives exist.
 

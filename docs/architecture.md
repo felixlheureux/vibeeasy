@@ -284,6 +284,10 @@ Provider/internal browser session IDs remain server-side. Browser-returned DOM/t
 
 TypeScript semantic tooling operates against the current Project workspace generation rooted at `/workspace/project`. Public locations are workspace-relative and bounded; provider/LSP absolute paths and internals remain private.
 
+`workspace.exec` consumes one absolute operation deadline across workspace preparation and command execution. The Project coordinator lease serializes the source/runtime sequence; no PostgreSQL row lock is used for command admission. The IDE service supplies the validated beta policy. The Sandbox process has a remote lifetime timeout, and its output wait uses only the remaining operation time. A remote timeout, local wait timeout, or uncertain provider disconnect retains unknown outcome and inspect-first retry semantics.
+
+Command output and development-server logs share a combined stdout/stderr byte budget per result. The Sandbox adapter bounds command capture through the pinned process API, and log reads stop and cancel the subscription at the budget. UTF-8 fragments at a byte cutoff are omitted; `truncated` reports a provider truncation or a local byte cutoff. Log observation does not wake compute, and log-read failure returns a safe status without a provider message.
+
 ## Development D1 and checkpoint coherence
 
 Development database state belongs to the Project's development workspace.

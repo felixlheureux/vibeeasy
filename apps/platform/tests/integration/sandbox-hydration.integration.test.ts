@@ -1,5 +1,11 @@
 import { createDb, schema } from "@vibeeasy/db";
-import { encodeId, formatProjectId, newUuidV7 } from "@vibeeasy/protocol";
+import {
+  type BetaPolicy,
+  DEFAULT_BETA_POLICY,
+  encodeId,
+  formatProjectId,
+  newUuidV7,
+} from "@vibeeasy/protocol";
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
 
@@ -97,6 +103,7 @@ async function createTestServices(options?: {
   commandTimedOut?: boolean;
   telemetry?: Telemetry;
   coordinator?: ReturnType<typeof coordinatorBinding>;
+  quotaPolicy?: BetaPolicy;
 }) {
   const testProjectId = newUuidV7();
   const workspaceId = newUuidV7();
@@ -213,6 +220,7 @@ async function createTestServices(options?: {
       sandboxHostname: env.SANDBOX_HOSTNAME,
     }),
     options?.telemetry,
+    options?.quotaPolicy,
   );
 
   return {
@@ -441,6 +449,33 @@ describe("sandbox hydration semantics", () => {
       timed_out: true,
       execution_outcome: "unknown",
     });
+  });
+
+  it("passes service quota policy limits to Sandbox execution", async () => {
+    const quotaPolicy: BetaPolicy = {
+      ...DEFAULT_BETA_POLICY,
+      workspace: {
+        ...DEFAULT_BETA_POLICY.workspace,
+        commandTimeoutMs: 1_500,
+        maxOutputBytes: 7,
+      },
+      operations: {
+        ...DEFAULT_BETA_POLICY.operations,
+        defaultOperationTimeoutMs: 5_000,
+        minOperationHeadroomMs: 100,
+      },
+    };
+    const { service, actor, projectPublicId, mockSandbox } =
+      await createTestServices({ quotaPolicy });
+    await service.exec(actor, projectPublicId, ["echo", "hello"]);
+    expect(mockSandbox.exec).toHaveBeenCalledWith(
+      ["echo", "hello"],
+      expect.objectContaining({ timeout: 1_500 }),
+    );
+    const process = await vi.mocked(mockSandbox.exec).mock.results[0]?.value;
+    expect(process?.output).toHaveBeenCalledWith(
+      expect.objectContaining({ maxBytes: 7 }),
+    );
   });
 
   it("emits correlated workspace spans and checkpoint events without customer output", async () => {

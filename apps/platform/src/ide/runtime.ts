@@ -41,6 +41,12 @@ export interface WorkspaceRuntime {
     projectId: string,
     source: WorkspaceSource,
     argv: [string, ...string[]],
+    limits?: {
+      deadlineMs: number;
+      commandTimeoutMs: number;
+      maxOutputBytes: number;
+      headroomMs: number;
+    },
   ): Promise<{
     exit_code: number;
     stdout: string;
@@ -64,7 +70,10 @@ export interface WorkspaceRuntime {
     source: WorkspaceSource,
     path?: string,
   ): Promise<Array<{ path: string; is_dir: boolean; size: number }>>;
-  logs(projectId: string): Promise<{
+  logs(
+    projectId: string,
+    maxOutputBytes?: number,
+  ): Promise<{
     process_id: string | null;
     stdout: string;
     stderr: string;

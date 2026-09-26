@@ -69,6 +69,8 @@ Current Workers/Sandbox execution constraints relevant here:
 
 Reference current Workers limits and pinned `@cloudflare/sandbox` process APIs/source before changing timeout/output handling.
 
+Implementation research (pinned `@cloudflare/sandbox` `0.13.0-next.751.1`): the installed `readProcessOutput` source uses one retained-byte counter for stdout and stderr together, even though the current API page describes `maxBytes` per stream side. Task 82 follows the pinned combined behavior. `output()` uses a local wait that does not terminate the process; `exec({ timeout })` supplies the remote lifetime bound. Log replay has no byte-limit option, so the reader stops and cancels after the product byte budget.
+
 ## Locked decisions / invariants
 
 ```text
@@ -236,13 +238,13 @@ corepack pnpm check
 
 # Acceptance criteria
 
-- [ ] command duration is bounded by one central-policy absolute deadline;
-- [ ] preparation/retries do not reset the deadline;
-- [ ] timeout/ambiguous provider failures preserve unknown-outcome semantics;
-- [ ] command/log outputs are bounded during capture/streaming, not only after collection;
-- [ ] truncation is explicit and byte-correct;
-- [ ] generic telemetry never ingests customer output;
-- [ ] `corepack pnpm check` is green.
+- [x] command duration is bounded by one central-policy absolute deadline;
+- [x] preparation/retries do not reset the deadline;
+- [x] timeout/ambiguous provider failures preserve unknown-outcome semantics;
+- [x] command/log outputs are bounded during capture/streaming, not only after collection;
+- [x] truncation is explicit and byte-correct;
+- [x] generic telemetry never ingests customer output;
+- [x] `corepack pnpm check` is green.
 
 # Stop condition
 

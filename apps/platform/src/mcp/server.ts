@@ -71,6 +71,7 @@ export async function handleMcp(
             sandboxHostname: env.SANDBOX_HOSTNAME ?? "",
           }),
           actorTelemetry,
+          getBetaPolicy(env),
         );
         const run = createMcpToolRunner(scopes, actorTelemetry);
 

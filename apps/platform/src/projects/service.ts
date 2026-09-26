@@ -138,7 +138,7 @@ export class ProjectsService {
   constructor(
     private readonly db: Database,
     private readonly github: RepositoryProvisioner,
-    private readonly policy: Readonly<BetaProjectsPolicy> = DEFAULT_BETA_POLICY.projects,
+    private readonly quotaPolicy: Readonly<BetaProjectsPolicy> = DEFAULT_BETA_POLICY.projects,
   ) {}
 
   private async requireMember(
@@ -309,9 +309,9 @@ export class ProjectsService {
               .where(eq(schema.projects.workspaceId, workspaceId));
             if (!usage)
               throw new Error("Project capacity query returned no result");
-            if (usage.count >= this.policy.maxProjectsPerWorkspace) {
+            if (usage.count >= this.quotaPolicy.maxProjectsPerWorkspace) {
               throw new VibeEasyError("project.quota_exceeded", {
-                details: { limit: this.policy.maxProjectsPerWorkspace },
+                details: { limit: this.quotaPolicy.maxProjectsPerWorkspace },
               });
             }
           }

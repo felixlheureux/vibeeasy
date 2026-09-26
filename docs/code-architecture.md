@@ -227,6 +227,8 @@ Applies to source reads, logs, browser inspection, search, code references/diagn
 
 Apply bounds while producing/normalizing provider data when possible, not after fully materializing it in Worker memory.
 
+For workspace execution, the IDE service owns the validated deadline and output policy. The runtime port carries these limits to the Sandbox adapter, which bounds process capture and cancels log reads at the byte limit. Provider process IDs and raw failure messages remain behind the adapter.
+
 ## 12. Untrusted returned content remains data
 
 Customer source/comments/README, generated-application DOM/text, browser console/network, command/package/test output, customer DB rows, and external websites are untrusted data.

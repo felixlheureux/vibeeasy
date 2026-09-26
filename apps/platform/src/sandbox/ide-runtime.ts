@@ -1,7 +1,7 @@
 import type { Env } from "../env.js";
 import { enrichError, VibeEasyError } from "../errors.js";
 import type { WorkspaceRuntime, WorkspaceSource } from "../ide/runtime.js";
-import { EXEC_DEFAULT_CAP_MS, OperationDeadline } from "./deadlines.js";
+import { OperationDeadline } from "./deadlines.js";
 import { classifySandboxFailure, retryPreparation } from "./errors.js";
 import {
   listWorkspaceFiles,
@@ -83,15 +83,32 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     projectId: string,
     source: WorkspaceSource,
     argv: [string, ...string[]],
+    limits?: {
+      deadlineMs: number;
+      commandTimeoutMs: number;
+      maxOutputBytes: number;
+      headroomMs: number;
+    },
   ) {
     const sandbox = this.sandbox(projectId);
-    const deadline = new OperationDeadline();
+    const deadline = limits
+      ? OperationDeadline.fromDeadline(limits.deadlineMs)
+      : new OperationDeadline();
     try {
       await retryPreparation(() =>
         this.workspace.prepare(sandbox, source, { deadline }),
       );
-      const timeoutMs = deadline.remainingMs(EXEC_DEFAULT_CAP_MS);
-      return await runCommand(sandbox, argv, { timeoutMs });
+      const headroomMs = limits?.headroomMs ?? 1_000;
+      deadline.ensureHeadroom(headroomMs + 1);
+      const timeoutMs = Math.min(
+        limits?.commandTimeoutMs ?? 60_000,
+        deadline.remainingMs() - headroomMs,
+      );
+      return await runCommand(sandbox, argv, {
+        timeoutMs,
+        deadline,
+        maxOutputBytes: limits?.maxOutputBytes,
+      });
     } catch (error) {
       const targetError =
         classifySandboxFailure(error).kind === "outcome_unknown"
@@ -140,8 +157,8 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     return listWorkspaceFiles(sandbox, path);
   }
 
-  logs(projectId: string) {
-    return getDevServerLogs(this.sandbox(projectId));
+  logs(projectId: string, maxOutputBytes?: number) {
+    return getDevServerLogs(this.sandbox(projectId), maxOutputBytes);
   }
 
   async processes(projectId: string) {

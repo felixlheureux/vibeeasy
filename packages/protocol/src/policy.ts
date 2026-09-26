@@ -276,8 +276,8 @@ export function parsePositiveInteger(
 /**
  * Validates that all fields in BetaPolicy satisfy the Zod schema and cross-field invariants.
  */
-export function validateBetaPolicy(policy: BetaPolicy): void {
-  BetaPolicySchema.parse(policy);
+export function validateBetaPolicy(quotaPolicy: BetaPolicy): void {
+  BetaPolicySchema.parse(quotaPolicy);
 }
 
 /**

@@ -1,5 +1,7 @@
 import { type Database, schema } from "@vibeeasy/db";
 import {
+  type BetaPolicy,
+  DEFAULT_BETA_POLICY,
   DEFAULT_READ_LINES,
   formatWorkspaceId,
   MAX_FILE_BYTES,
@@ -40,6 +42,10 @@ export class HeadlessIdeService {
     private readonly coordinator: WorkspaceCoordinator,
     private readonly previewIssuer: PreviewUrlIssuer,
     private readonly telemetry?: Telemetry,
+    private readonly quotaPolicy: Pick<
+      BetaPolicy,
+      "workspace" | "operations"
+    > = DEFAULT_BETA_POLICY,
   ) {}
 
   private async authorizedProject(
@@ -199,7 +205,13 @@ export class HeadlessIdeService {
     );
     return this.serialized(projectId, async () => {
       const started = Date.now();
-      const result = await this.runtime.exec(projectId, source, argv);
+      const result = await this.runtime.exec(projectId, source, argv, {
+        deadlineMs:
+          started + this.quotaPolicy.operations.defaultOperationTimeoutMs,
+        commandTimeoutMs: this.quotaPolicy.workspace.commandTimeoutMs,
+        maxOutputBytes: this.quotaPolicy.workspace.maxOutputBytes,
+        headroomMs: this.quotaPolicy.operations.minOperationHeadroomMs,
+      });
       this.telemetry
         ?.child({
           project_id: projectPublicId,
@@ -455,7 +467,10 @@ export class HeadlessIdeService {
     projectPublicId: string,
   ): Promise<WorkspaceLogsResult> {
     const project = await this.authorizedProject(principal, projectPublicId);
-    const raw = await this.runtime.logs(project.id);
+    const raw = await this.runtime.logs(
+      project.id,
+      this.quotaPolicy.workspace.maxOutputBytes,
+    );
     return {
       stdout: raw.stdout,
       stderr: raw.stderr,

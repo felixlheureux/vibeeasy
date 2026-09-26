@@ -1,6 +1,7 @@
 import type { ISandbox, ProcessStatus } from "@cloudflare/sandbox";
 import { ProcessWaitTimeoutError } from "@cloudflare/sandbox/errors";
 import { DEFAULT_BETA_POLICY } from "@vibeeasy/protocol";
+import type { IOperationDeadline } from "./deadlines.js";
 
 export const PROJECT_DIR = "/workspace/project";
 export const DEV_SERVER_ARGV = [
@@ -42,6 +43,8 @@ export async function runCommand(
     cwd?: string | undefined;
     env?: Record<string, string> | undefined;
     timeoutMs?: number | undefined;
+    deadline?: IOperationDeadline | undefined;
+    maxOutputBytes?: number | undefined;
   },
 ): Promise<ExecResult> {
   const processTimeout = options?.timeoutMs ?? 60_000;
@@ -62,16 +65,15 @@ export async function runCommand(
 
   try {
     const out = await proc.output({
-      encoding: "utf8",
-      maxBytes: MAX_OUTPUT_BYTES,
-      timeout: processTimeout + 5_000,
+      maxBytes: options?.maxOutputBytes ?? MAX_OUTPUT_BYTES,
+      timeout: options?.deadline?.remainingMs() ?? processTimeout + 5_000,
     });
 
     return {
       exit_code: out.exitCode,
-      stdout: out.stdout || "",
-      stderr: out.stderr || "",
-      timed_out: Boolean(out.timedOut),
+      stdout: decodeOutput(out.stdout),
+      stderr: decodeOutput(out.stderr),
+      timed_out: Boolean(out.timedOut || options?.deadline?.isExpired()),
       truncated: Boolean(out.truncated),
     };
   } catch (err: unknown) {
@@ -84,13 +86,28 @@ export async function runCommand(
       return {
         exit_code: -1,
         stdout: "",
-        stderr: "Command timed out while waiting for process output.",
+        stderr: "",
         timed_out: true,
         truncated: false,
       };
     }
     throw err;
   }
+}
+
+/** Drop an incomplete trailing UTF-8 sequence retained at a byte cutoff. */
+function decodeOutput(bytes: Uint8Array | string): string {
+  // Some narrow test doubles still provide decoded output; the pinned SDK returns bytes.
+  if (typeof bytes === "string") return bytes;
+  let end = bytes.byteLength;
+  let start = end - 1;
+  while (start >= 0 && ((bytes[start] ?? 0) & 0xc0) === 0x80) start--;
+  if (start >= 0) {
+    const lead = bytes[start] ?? 0;
+    const expected = lead < 0x80 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
+    if (end - start < expected) end = start;
+  }
+  return new TextDecoder().decode(bytes.subarray(0, end));
 }
 
 /**
@@ -153,6 +170,7 @@ export async function startDevServer(
  */
 export async function getDevServerLogs(
   sandbox: ISandbox,
+  maxOutputBytes: number = MAX_OUTPUT_BYTES,
 ): Promise<SandboxLogs> {
   const devProc = await findDevServerProcess(sandbox);
   if (!devProc) {
@@ -179,45 +197,65 @@ export async function getDevServerLogs(
 
     const stream = await proc.logs({ replay: true });
     const reader = stream.getReader();
-    let stdout = "";
-    let stderr = "";
+    const stdoutChunks: Uint8Array[] = [];
+    const stderrChunks: Uint8Array[] = [];
+    let retainedBytes = 0;
     let truncated = false;
 
     try {
       while (true) {
         const { done, value } = await reader.read();
         if (done || !value) break;
-        if (value.type === "stdout" && value.data) {
-          stdout += new TextDecoder().decode(value.data);
-        } else if (value.type === "stderr" && value.data) {
-          stderr += new TextDecoder().decode(value.data);
+        if (
+          (value.type === "stdout" || value.type === "stderr") &&
+          value.data
+        ) {
+          const remaining = Math.max(0, maxOutputBytes - retainedBytes);
+          const kept = value.data.slice(0, remaining);
+          if (kept.byteLength > 0) {
+            (value.type === "stdout" ? stdoutChunks : stderrChunks).push(kept);
+            retainedBytes += kept.byteLength;
+          }
+          if (kept.byteLength < value.data.byteLength) truncated = true;
         } else if (value.type === "truncated") {
           truncated = true;
         }
-        if (stdout.length + stderr.length >= MAX_OUTPUT_BYTES) {
+        if (retainedBytes >= maxOutputBytes) {
           truncated = true;
           break;
         }
       }
     } finally {
+      await reader.cancel();
       reader.releaseLock();
     }
 
+    const decodeChunks = (chunks: Uint8Array[]) => {
+      const bytes = new Uint8Array(
+        chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0),
+      );
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      return decodeOutput(bytes);
+    };
+
     return {
       process_id: devProc.id,
-      stdout,
-      stderr,
+      stdout: decodeChunks(stdoutChunks),
+      stderr: decodeChunks(stderrChunks),
       truncated,
       status: "running",
     };
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
+  } catch {
     return {
       process_id: devProc.id,
       stdout: "",
-      stderr: `Failed to read process logs: ${msg}`,
+      stderr: "",
       truncated: false,
-      status: "running",
+      status: "read_error",
     };
   }
 }

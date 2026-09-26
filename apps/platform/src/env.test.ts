@@ -5,8 +5,8 @@ import { type Env, getBetaPolicy } from "./env.js";
 describe("getBetaPolicy", () => {
   it("returns default beta policy when env has no quota overrides", () => {
     const env = {} as Env;
-    const policy = getBetaPolicy(env);
-    expect(policy).toEqual(DEFAULT_BETA_POLICY);
+    const quotaPolicy = getBetaPolicy(env);
+    expect(quotaPolicy).toEqual(DEFAULT_BETA_POLICY);
   });
 
   it("memoizes resolved policy on the same env instance", () => {
@@ -22,8 +22,8 @@ describe("getBetaPolicy", () => {
       projects: { maxProjectsPerWorkspace: 42 },
     };
     const env = { BETA_POLICY: custom } as Env;
-    const policy = getBetaPolicy(env);
-    expect(policy.projects.maxProjectsPerWorkspace).toBe(42);
+    const quotaPolicy = getBetaPolicy(env);
+    expect(quotaPolicy.projects.maxProjectsPerWorkspace).toBe(42);
   });
 
   it("resolves and parses BETA_QUOTA_* env string overrides", () => {
@@ -33,11 +33,11 @@ describe("getBetaPolicy", () => {
       BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER: "4",
       BETA_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS: "30000",
     } as Env;
-    const policy = getBetaPolicy(env);
-    expect(policy.projects.maxProjectsPerWorkspace).toBe(8);
-    expect(policy.browser.maxActiveSessionsPerProject).toBe(2);
-    expect(policy.browser.maxActiveSessionsPerUser).toBe(4);
-    expect(policy.workspace.commandTimeoutMs).toBe(30_000);
+    const quotaPolicy = getBetaPolicy(env);
+    expect(quotaPolicy.projects.maxProjectsPerWorkspace).toBe(8);
+    expect(quotaPolicy.browser.maxActiveSessionsPerProject).toBe(2);
+    expect(quotaPolicy.browser.maxActiveSessionsPerUser).toBe(4);
+    expect(quotaPolicy.workspace.commandTimeoutMs).toBe(30_000);
   });
 
   it("fails closed on invalid BETA_QUOTA_* values", () => {

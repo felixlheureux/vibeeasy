@@ -262,6 +262,8 @@ Provider-backed create/deploy operations must survive response loss/timeouts usi
 
 `workspace.exec` is not exactly once. When the outcome is uncertain, the contract uses `inspect_first`; do not encourage blind repeat of side-effectful commands.
 
+Command duration includes workspace preparation. `timed_out` means the original call cannot certify completion, even if cleanup was attempted or a process finishes later. Command and development-server log results use one combined stdout/stderr byte budget, with explicit `truncated` status; byte cutoffs never return broken UTF-8.
+
 ### Provider unknown outcome
 
 Workflow retry durability does not make external provider effects exactly-once. If an external effect may have committed, inspect/reconcile by stable identity before retrying.
