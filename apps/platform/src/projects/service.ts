@@ -1,5 +1,7 @@
 import { type Database, resolveUserWorkspace, schema } from "@vibeeasy/db";
 import {
+  type BetaProjectsPolicy,
+  DEFAULT_BETA_POLICY,
   decodeProjectsCursor,
   encodeProjectsCursor,
   escapeLikePattern,
@@ -136,6 +138,7 @@ export class ProjectsService {
   constructor(
     private readonly db: Database,
     private readonly github: RepositoryProvisioner,
+    private readonly policy: Readonly<BetaProjectsPolicy> = DEFAULT_BETA_POLICY.projects,
   ) {}
 
   private async requireMember(
@@ -186,90 +189,15 @@ export class ProjectsService {
         )
       : undefined;
 
-    let projectId: string;
-    try {
-      projectId = await this.db.transaction(async (tx) => {
-        if (key && scope) {
-          const [prior] = await tx
-            .select()
-            .from(schema.idempotencyKeys)
-            .where(scope)
-            .limit(1);
-
-          if (prior) {
-            if (prior.expiresAt <= new Date()) {
-              // Reclaim expired idempotency key
-              await tx
-                .delete(schema.idempotencyKeys)
-                .where(eq(schema.idempotencyKeys.id, prior.id));
-            } else {
-              if (prior.requestHash !== requestHash) {
-                throw new VibeEasyError("request.idempotency_conflict");
-              }
-              return pendingProjectId(prior.responseJson);
-            }
-          }
-        }
-
-        // Atomically claim or recover the project row using unique(workspace_id, slug)
-        const proposedId = newUuidV7();
-        const [inserted] = await tx
-          .insert(schema.projects)
-          .values({ id: proposedId, workspaceId, name, slug })
-          .onConflictDoNothing({
-            target: [schema.projects.workspaceId, schema.projects.slug],
-          })
-          .returning({ id: schema.projects.id });
-
-        let resolvedProjectId: string;
-        if (inserted) {
-          resolvedProjectId = inserted.id;
-        } else {
-          const [existing] = await tx
-            .select()
-            .from(schema.projects)
-            .where(
-              and(
-                eq(schema.projects.workspaceId, workspaceId),
-                eq(schema.projects.slug, slug),
-              ),
-            )
-            .limit(1);
-
-          if (!existing) {
-            throw new Error("Project conflict resolution failed");
-          }
-          if (existing.archivedAt !== null) {
-            throw new VibeEasyError("project.slug_conflict");
-          }
-          resolvedProjectId = existing.id;
-        }
-
-        if (key && scope) {
-          await tx
-            .insert(schema.idempotencyKeys)
-            .values({
-              id: newUuidV7(),
-              workspaceId,
-              actorId: actor.userId,
-              operation: "projects.create",
-              key,
-              requestHash,
-              responseJson: { projectId: resolvedProjectId },
-              expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-            })
-            .onConflictDoNothing();
-        }
-
-        return resolvedProjectId;
-      });
-    } catch (error) {
-      if (error instanceof VibeEasyError) throw error;
-      if (isUniqueViolation(error)) {
-        throw new VibeEasyError("project.slug_conflict");
-      }
-      throw error;
-    }
+    const projectId = await this.claimProjectIntent({
+      workspaceId,
+      actorId: actor.userId,
+      name,
+      slug,
+      key,
+      requestHash,
+      scope,
+    });
 
     const repository = await this.github.ensureRepository(projectId, name);
     await this.db.transaction(async (tx) => {
@@ -304,6 +232,153 @@ export class ProjectsService {
       .limit(1);
     if (!project) throw new Error("Created project disappeared");
     return publicProject(project);
+  }
+
+  /** Owns identity recovery and capacity admission in one durable critical section. */
+  private async claimProjectIntent({
+    workspaceId,
+    actorId,
+    name,
+    slug,
+    key,
+    requestHash,
+    scope,
+  }: {
+    workspaceId: string;
+    actorId: string;
+    name: string;
+    slug: string;
+    key: string | undefined;
+    requestHash: string;
+    scope: SQL | undefined;
+  }): Promise<string> {
+    try {
+      return await this.db.transaction(
+        async (tx) => {
+          // Serialize admission before reading capacity. NO KEY UPDATE also permits
+          // foreign-key checks on this ownership row by unrelated operations.
+          const [workspace] = await tx
+            .select({ id: schema.workspaces.id })
+            .from(schema.workspaces)
+            .where(eq(schema.workspaces.id, workspaceId))
+            .for("no key update");
+          if (!workspace) throw new VibeEasyError("workspace.not_found");
+          if (key && scope) {
+            const [prior] = await tx
+              .select()
+              .from(schema.idempotencyKeys)
+              .where(scope)
+              .limit(1);
+
+            if (prior) {
+              if (prior.expiresAt <= new Date()) {
+                // Reclaim expired idempotency key
+                await tx
+                  .delete(schema.idempotencyKeys)
+                  .where(eq(schema.idempotencyKeys.id, prior.id));
+              } else {
+                if (prior.requestHash !== requestHash) {
+                  throw new VibeEasyError("request.idempotency_conflict");
+                }
+                return pendingProjectId(prior.responseJson);
+              }
+            }
+          }
+
+          // Recover natural intent before capacity admission, including at/above cap.
+          const [priorProject] = await tx
+            .select({
+              id: schema.projects.id,
+              archivedAt: schema.projects.archivedAt,
+            })
+            .from(schema.projects)
+            .where(
+              and(
+                eq(schema.projects.workspaceId, workspaceId),
+                eq(schema.projects.slug, slug),
+              ),
+            )
+            .limit(1);
+          if (priorProject?.archivedAt)
+            throw new VibeEasyError("project.slug_conflict");
+          if (!priorProject) {
+            // All durable intents count: archive and provisioning failure do not free capacity.
+            const [usage] = await tx
+              .select({ count: sql<number>`count(*)::int` })
+              .from(schema.projects)
+              .where(eq(schema.projects.workspaceId, workspaceId));
+            if (!usage)
+              throw new Error("Project capacity query returned no result");
+            if (usage.count >= this.policy.maxProjectsPerWorkspace) {
+              throw new VibeEasyError("project.quota_exceeded", {
+                details: { limit: this.policy.maxProjectsPerWorkspace },
+              });
+            }
+          }
+
+          // Keep unique(workspace_id, slug) as the identity constraint, including rename races.
+          const proposedId = newUuidV7();
+          const [inserted] = priorProject
+            ? [priorProject]
+            : await tx
+                .insert(schema.projects)
+                .values({ id: proposedId, workspaceId, name, slug })
+                .onConflictDoNothing({
+                  target: [schema.projects.workspaceId, schema.projects.slug],
+                })
+                .returning({ id: schema.projects.id });
+
+          let resolvedProjectId: string;
+          if (inserted) {
+            resolvedProjectId = inserted.id;
+          } else {
+            const [existing] = await tx
+              .select()
+              .from(schema.projects)
+              .where(
+                and(
+                  eq(schema.projects.workspaceId, workspaceId),
+                  eq(schema.projects.slug, slug),
+                ),
+              )
+              .limit(1);
+
+            if (!existing) {
+              throw new Error("Project conflict resolution failed");
+            }
+            if (existing.archivedAt !== null) {
+              throw new VibeEasyError("project.slug_conflict");
+            }
+            resolvedProjectId = existing.id;
+          }
+
+          if (key && scope) {
+            await tx
+              .insert(schema.idempotencyKeys)
+              .values({
+                id: newUuidV7(),
+                workspaceId,
+                actorId,
+                operation: "projects.create",
+                key,
+                requestHash,
+                responseJson: { projectId: resolvedProjectId },
+                expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+              })
+              .onConflictDoNothing();
+          }
+
+          return resolvedProjectId;
+        },
+        { isolationLevel: "read committed" },
+      );
+    } catch (error) {
+      if (error instanceof VibeEasyError) throw error;
+      if (isUniqueViolation(error)) {
+        throw new VibeEasyError("project.slug_conflict");
+      }
+      throw error;
+    }
   }
 
   async getAuthorizedProject(

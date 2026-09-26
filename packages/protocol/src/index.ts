@@ -14,6 +14,7 @@ export {
   NextActionSchema,
   type ProblemDetails,
   ProblemDetailsSchema,
+  ProjectQuotaExceededDetailsSchema,
   ProjectSlugConflictDetailsSchema,
   type PublicError,
   PublicErrorSchema,

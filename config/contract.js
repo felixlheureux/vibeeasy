@@ -190,12 +190,12 @@ export const CONFIG_CONTRACT = [
     description: "Base domain for deployed customer applications",
   },
   {
-    key: "BETA_QUOTA_MAX_PROJECTS_PER_USER",
+    key: "BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE",
     kind: "public_config",
     source: "git",
     owner: "platform",
     destinations: ["platform_var"],
-    description: "Maximum active projects allowed per user during closed beta",
+    description: "Maximum retained projects per ownership workspace during closed beta",
   },
   {
     key: "BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT",

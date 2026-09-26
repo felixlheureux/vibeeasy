@@ -19,22 +19,22 @@ describe("getBetaPolicy", () => {
   it("respects pre-injected BETA_POLICY object", () => {
     const custom = {
       ...DEFAULT_BETA_POLICY,
-      projects: { maxProjectsPerUser: 42 },
+      projects: { maxProjectsPerWorkspace: 42 },
     };
     const env = { BETA_POLICY: custom } as Env;
     const policy = getBetaPolicy(env);
-    expect(policy.projects.maxProjectsPerUser).toBe(42);
+    expect(policy.projects.maxProjectsPerWorkspace).toBe(42);
   });
 
   it("resolves and parses BETA_QUOTA_* env string overrides", () => {
     const env = {
-      BETA_QUOTA_MAX_PROJECTS_PER_USER: "8",
+      BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE: "8",
       BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT: "2",
       BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER: "4",
       BETA_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS: "30000",
     } as Env;
     const policy = getBetaPolicy(env);
-    expect(policy.projects.maxProjectsPerUser).toBe(8);
+    expect(policy.projects.maxProjectsPerWorkspace).toBe(8);
     expect(policy.browser.maxActiveSessionsPerProject).toBe(2);
     expect(policy.browser.maxActiveSessionsPerUser).toBe(4);
     expect(policy.workspace.commandTimeoutMs).toBe(30_000);
@@ -42,7 +42,7 @@ describe("getBetaPolicy", () => {
 
   it("fails closed on invalid BETA_QUOTA_* values", () => {
     const env = {
-      BETA_QUOTA_MAX_PROJECTS_PER_USER: "invalid",
+      BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE: "invalid",
     } as Env;
     expect(() => getBetaPolicy(env)).toThrow(
       /Expected a positive decimal integer/,

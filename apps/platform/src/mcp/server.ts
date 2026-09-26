@@ -2,7 +2,7 @@ import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { createDb } from "@vibeeasy/db";
 import { agentScopes } from "@vibeeasy/protocol";
-import type { Env } from "../env.js";
+import { type Env, getBetaPolicy } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import { createGitHubClient } from "../github/client.js";
 import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
@@ -56,7 +56,11 @@ export async function handleMcp(
           ensureRepository: (projectId: string, name: string) =>
             createGitHubClient(env).ensureRepository(projectId, name),
         };
-        const projects = new ProjectsService(db, github);
+        const projects = new ProjectsService(
+          db,
+          github,
+          getBetaPolicy(env).projects,
+        );
         const ide = new HeadlessIdeService(
           db,
           projects,

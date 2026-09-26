@@ -39,7 +39,11 @@ describe("projects service with PostgreSQL", () => {
       developmentSha: "a".repeat(40),
     })),
   };
-  const service = new ProjectsService(db, github);
+  // This suite retains many lifecycle/recovery fixtures in one Workspace.
+  // Capacity boundaries are exercised separately in project-admission.integration.test.ts.
+  const service = new ProjectsService(db, github, {
+    maxProjectsPerWorkspace: 100,
+  });
 
   afterAll(async () => {
     await db

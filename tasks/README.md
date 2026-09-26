@@ -144,7 +144,7 @@ Parent: [`27-per-project-preview-origins.md`](27-per-project-preview-origins.md)
 Parent: [`30-closed-beta-quotas-and-guardrails.md`](30-closed-beta-quotas-and-guardrails.md)
 
 1. [x] [`78-beta-quota-policy-foundation.md`](78-beta-quota-policy-foundation.md) — completed
-2. [`79-project-creation-quota.md`](79-project-creation-quota.md)
+2. [x] [`79-project-creation-quota.md`](79-project-creation-quota.md) — completed
 3. [`82-workspace-execution-and-output-bounds.md`](82-workspace-execution-and-output-bounds.md)
 
 Browser/code/deployment quota children run after their owning primitives exist.
@@ -154,10 +154,10 @@ Browser/code/deployment quota children run after their owning primitives exist.
 Parent: [`28-browser-observation.md`](28-browser-observation.md)
 
 1. [`71-browser-session-and-open-close.md`](71-browser-session-and-open-close.md)
-2. [`80-browser-session-quota.md`](80-browser-session-quota.md)
-3. [`72-browser-inspect-and-bounded-events.md`](72-browser-inspect-and-bounded-events.md)
-4. [`73-browser-interaction-policy.md`](73-browser-interaction-policy.md)
-5. [`74-browser-screenshot-and-real-loop-acceptance.md`](74-browser-screenshot-and-real-loop-acceptance.md)
+2. [`72-browser-inspect-and-bounded-events.md`](72-browser-inspect-and-bounded-events.md)
+3. [`73-browser-interaction-policy.md`](73-browser-interaction-policy.md)
+4. [`74-browser-screenshot-and-real-loop-acceptance.md`](74-browser-screenshot-and-real-loop-acceptance.md)
+5. [`80-browser-session-quota.md`](80-browser-session-quota.md)
 
 ## Phase G — TypeScript code intelligence
 

@@ -111,6 +111,14 @@ Transport adapters validate framing, call the owning service, and serialize safe
 
 Provider construction belongs at composition boundaries. Domain services receive narrow capabilities such as `WorkspaceRuntime`, repository provisioning, preview issuance, deployment build/publish capabilities, and coordination—not arbitrary Worker environment/provider access.
 
+## Project creation admission
+
+`ProjectsService` owns one transactional admission operation for creation and recovery. It locks the ownership Workspace row with `FOR NO KEY UPDATE`, resolves existing intent, and checks `maxProjectsPerWorkspace` before inserting a new Project. Read Committed isolation makes the capacity query after lock acquisition observe previous admissions. The existing Workspace/slug uniqueness constraint continues to own natural intent identity.
+
+Every retained Project row counts, including archived Projects and incomplete repository provisioning. Recovery of an existing intent remains possible at or above the configured cap; archive and reopen do not change capacity. PostgreSQL rows are the accounting authority, without a separate counter or reservation store. GitHub provisioning starts only after admission commits. Denial is the expected `project.quota_exceeded` outcome with safe limit details.
+
+REST and MCP composition inject the validated Project policy into the service. The cap belongs to the ownership Workspace, shared by its members; it is not a total across all Workspaces a user can access.
+
 ## Authentication and authorization
 
 Better Auth runs in `apps/auth`.

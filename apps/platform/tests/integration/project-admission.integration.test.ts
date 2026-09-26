@@ -1,0 +1,401 @@
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { McpServer } from "@modelcontextprotocol/server";
+import { createDb, type Database, schema } from "@vibeeasy/db";
+import {
+  formatProjectId,
+  formatWorkspaceId,
+  newUuidV7,
+} from "@vibeeasy/protocol";
+import { eq } from "drizzle-orm";
+import { Hono } from "hono";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+  vi,
+} from "vitest";
+import { mcpToolError, restError, VibeEasyError } from "../../src/errors.js";
+import type { AppBindings } from "../../src/http/context.js";
+import { createMcpToolRunner } from "../../src/mcp/runner.js";
+import { Telemetry } from "../../src/observability.js";
+import { createProjectsHttp } from "../../src/projects/http.js";
+import { registerProjectsMcpTools } from "../../src/projects/mcp.js";
+import { ProjectsService } from "../../src/projects/service.js";
+
+// Only the external provisioning port is replaced; REST uses its real service/DB path.
+const provider = vi.hoisted(() => ({ ensureRepository: vi.fn() }));
+vi.mock("../../src/github/client.js", () => ({
+  createGitHubClient: () => provider,
+}));
+
+describe("Project creation admission (PostgreSQL)", () => {
+  let db: Database;
+  let workspaceId: string;
+  let actor: { userId: string };
+  let connections: Database[];
+
+  function connection() {
+    const handle = createDb({
+      HYPERDRIVE: { connectionString: inject("databaseUrl") },
+    });
+    connections.push(handle);
+    return handle;
+  }
+  function service(handle = db, limit = 2) {
+    return new ProjectsService(handle, provider, {
+      maxProjectsPerWorkspace: limit,
+    });
+  }
+  async function projects() {
+    return db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.workspaceId, workspaceId));
+  }
+
+  beforeEach(async () => {
+    connections = [];
+    db = connection();
+    workspaceId = newUuidV7();
+    actor = { userId: newUuidV7() };
+    await db.insert(schema.user).values({
+      id: actor.userId,
+      name: "Quota actor",
+      email: `${actor.userId}@example.invalid`,
+    });
+    await db
+      .insert(schema.workspaces)
+      .values({ id: workspaceId, name: "Quota workspace", slug: workspaceId });
+    await db
+      .insert(schema.workspaceMembers)
+      .values({ workspaceId, userId: actor.userId, role: "owner" });
+    provider.ensureRepository
+      .mockReset()
+      .mockImplementation(async (projectId: string) => ({
+        id: Number.parseInt(projectId.replaceAll("-", "").slice(-10), 16),
+        fullName: `fixture/project-${projectId}`,
+        mainSha: "a".repeat(40),
+        developmentSha: "a".repeat(40),
+      }));
+  });
+  afterEach(async () => {
+    try {
+      await db
+        .delete(schema.workspaces)
+        .where(eq(schema.workspaces.id, workspaceId));
+      await db.delete(schema.user).where(eq(schema.user.id, actor.userId));
+    } finally {
+      await Promise.all(connections.map((handle) => handle.$client.end()));
+    }
+  });
+
+  it("admits under cap, denies at cap without provisioning, and preserves safe REST/MCP error semantics", async () => {
+    await service().create(actor, { name: "First project" });
+    await service().create(actor, { name: "Second project" });
+    provider.ensureRepository.mockClear();
+    const error = await service()
+      .create(actor, { name: "Denied project" })
+      .catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(VibeEasyError);
+    expect(error).toMatchObject({
+      code: "project.quota_exceeded",
+      safeDetails: { limit: 2 },
+      definition: { reporting: "expected" },
+    });
+    expect(provider.ensureRepository).not.toHaveBeenCalled();
+    expect(await projects()).toHaveLength(2);
+
+    const app = new Hono<AppBindings>();
+    app.use("*", async (c, next) => {
+      c.set("actor" as never, actor as never);
+      await next();
+    });
+    app.onError((error) => restError(error));
+    app.route("/v1/projects", createProjectsHttp());
+    const response = await app.request(
+      "/v1/projects",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "REST denied" }),
+      },
+      {
+        HYPERDRIVE: { connectionString: inject("databaseUrl") },
+        BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE: "2",
+      },
+    );
+    expect(response.status).toBe(409);
+    const { status, type, ...rest } = (await response.json()) as Record<
+      string,
+      unknown
+    >;
+    expect(status).toBe(409);
+    expect(type).toBe("https://vibeeasy.dev/problems/project.quota_exceeded");
+    expect(rest).toEqual(
+      JSON.parse(mcpToolError(error).content[0]?.text ?? "null"),
+    );
+    expect(rest).toMatchObject({
+      details: { limit: 2 },
+      retry: "after_user_action",
+      next_action: "use_existing_project",
+    });
+    expect(JSON.stringify(rest)).not.toContain(workspaceId);
+    const server = new McpServer({ name: "admission-test", version: "1.0.0" });
+    const client = new Client({ name: "admission-test", version: "1.0.0" });
+    registerProjectsMcpTools(
+      server,
+      service(),
+      actor,
+      createMcpToolRunner(
+        new Set(["projects:write"]),
+        new Telemetry(
+          {
+            service: "platform",
+            environment: "test",
+            release: "test",
+            trace_id: newUuidV7(),
+          },
+          {},
+          { log: vi.fn(), warn: vi.fn(), error: vi.fn() },
+        ),
+      ),
+    );
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    try {
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      const result = await client.callTool({
+        name: "projects.create",
+        arguments: { name: "MCP denied" },
+      });
+      expect(result.isError).toBe(true);
+      const content = result.content as { type: string; text: string }[];
+      const { error_id: _errorId, ...mcp } = JSON.parse(
+        content[0]?.text ?? "null",
+      );
+      expect(mcp).toEqual(rest);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+    expect(provider.ensureRepository).not.toHaveBeenCalled();
+  });
+
+  it.each(["distinct", "same"])(
+    "serializes %s intents at limit-1 across independent DB connections",
+    async (kind) => {
+      await service().create(actor, { name: "Existing project" });
+      provider.ensureRepository.mockClear();
+      const clients = Array.from({ length: 4 }, () => connection());
+      const pids = await Promise.all(
+        clients.map(async (client) => {
+          const { rows } = await client.$client.query<{ pid: number }>(
+            "select pg_backend_pid() as pid",
+          );
+          return rows[0]?.pid;
+        }),
+      );
+      const fixtureName = `admission_${workspaceId.replaceAll("-", "")}`;
+      const lockKey = 79;
+      // Database barrier after the capacity read: without the admission lock every
+      // request reaches this trigger with the same stale count, proving the race.
+      await db.$client.query(`create function ${fixtureName}() returns trigger language plpgsql as $$
+      begin perform pg_advisory_xact_lock(${lockKey}, 0); return new; end $$`);
+      await db.$client.query(`create trigger ${fixtureName} before insert on projects
+      for each row when (new.workspace_id = '${workspaceId}'::uuid) execute function ${fixtureName}()`);
+      await db.$client.query("select pg_advisory_lock($1, 0)", [lockKey]);
+      const results = Promise.allSettled(
+        clients.map((client, i) =>
+          service(client).create(actor, {
+            name: `Concurrent ${kind === "same" ? 0 : i}`,
+          }),
+        ),
+      );
+      try {
+        await expect
+          .poll(async () => {
+            const { rows } = await db.$client.query<{ count: number }>(
+              "select count(*)::int as count from pg_stat_activity where pid = any($1::int[]) and wait_event_type = 'Lock'",
+              [pids],
+            );
+            return rows[0]?.count;
+          })
+          .toBe(clients.length);
+      } finally {
+        await db.$client.query("select pg_advisory_unlock($1, 0)", [lockKey]);
+        await results;
+        await db.$client.query(`drop trigger ${fixtureName} on projects`);
+        await db.$client.query(`drop function ${fixtureName}()`);
+      }
+      const outcomes = await results;
+      expect(
+        outcomes.filter((result) => result.status === "fulfilled"),
+      ).toHaveLength(kind === "same" ? clients.length : 1);
+      for (const result of outcomes) {
+        if (result.status === "rejected")
+          expect(result.reason).toMatchObject({
+            code: "project.quota_exceeded",
+          });
+      }
+      expect(await projects()).toHaveLength(2);
+      expect(provider.ensureRepository).toHaveBeenCalledTimes(
+        kind === "same" ? clients.length : 1,
+      );
+    },
+  );
+
+  it("recovers one concurrent natural intent and keyed replay at/above capacity after provider failure", async () => {
+    provider.ensureRepository.mockRejectedValueOnce(
+      new Error("Provider response lost"),
+    );
+    const input = {
+      name: "Recover project",
+      idempotency_key: "recover-intent",
+    };
+    await expect(service().create(actor, input)).rejects.toThrow(
+      "Provider response lost",
+    );
+    const [intent] = await projects();
+    await service().create(actor, { name: "Other project" });
+    const results = await Promise.all(
+      Array.from({ length: 3 }, (_, i) =>
+        service(connection(), 1).create(
+          actor,
+          i === 0 ? input : { name: input.name },
+        ),
+      ),
+    );
+    expect(new Set(results.map((project) => project.id))).toEqual(
+      new Set([formatProjectId(intent?.id ?? "missing intent")]),
+    );
+    expect(await projects()).toHaveLength(2);
+    await expect(
+      service().create(actor, { ...input, name: "Different intent" }),
+    ).rejects.toMatchObject({ code: "request.idempotency_conflict" });
+  });
+
+  it("holds no DB transaction or workspace admission lock during provider work", async () => {
+    const observer = connection();
+    provider.ensureRepository.mockImplementationOnce(
+      async (projectId: string) => {
+        const { rows } = await observer.$client.query(
+          "select id from projects where id = $1",
+          [projectId],
+        );
+        expect(rows).toHaveLength(1); // Intent is committed, visible to a different connection.
+        await observer.transaction(async (tx) => {
+          await tx
+            .select()
+            .from(schema.workspaces)
+            .where(eq(schema.workspaces.id, workspaceId))
+            .for("update", { noWait: true });
+        });
+        return {
+          id: 1,
+          fullName: "fixture/committed",
+          mainSha: "a".repeat(40),
+          developmentSha: "a".repeat(40),
+        };
+      },
+    );
+    await service().create(actor, { name: "Committed project" });
+  });
+
+  it("rolls back an inserted intent and releases admission when persistence fails", async () => {
+    const fixtureName = `rollback_${workspaceId.replaceAll("-", "")}`;
+    await db.$client.query(`create function ${fixtureName}() returns trigger language plpgsql as $$
+      begin raise exception 'injected persistence failure'; end $$`);
+    await db.$client.query(`create trigger ${fixtureName} after insert on projects
+      for each row when (new.workspace_id = '${workspaceId}'::uuid) execute function ${fixtureName}()`);
+    try {
+      await expect(
+        service(db, 1).create(actor, { name: "Rollback project" }),
+      ).rejects.toThrow();
+      expect(await projects()).toHaveLength(0);
+      expect(provider.ensureRepository).not.toHaveBeenCalled();
+    } finally {
+      await db.$client.query(`drop trigger ${fixtureName} on projects`);
+      await db.$client.query(`drop function ${fixtureName}()`);
+    }
+    await service(connection(), 1).create(actor, { name: "Rollback project" });
+    expect(await projects()).toHaveLength(1);
+  });
+
+  it("counts archived projects during archive/create races and allows reopening at capacity", async () => {
+    const project = await service(db, 1).create(actor, {
+      name: "Archive project",
+    });
+    provider.ensureRepository.mockClear();
+    const results = await Promise.allSettled([
+      service(connection(), 1).archive(actor, project.id),
+      service(connection(), 1).create(actor, { name: "New project" }),
+    ]);
+    expect(results[0]?.status).toBe("fulfilled");
+    expect(results[1]).toMatchObject({
+      status: "rejected",
+      reason: { code: "project.quota_exceeded" },
+    });
+    await expect(
+      service(db, 1).create(actor, { name: "Archive project" }),
+    ).rejects.toMatchObject({ code: "project.slug_conflict" });
+    await expect(
+      service(db, 1).create(actor, { name: "Another project" }),
+    ).rejects.toMatchObject({ code: "project.quota_exceeded" });
+    await service(db, 1).reopen(actor, project.id);
+    expect(provider.ensureRepository).not.toHaveBeenCalled();
+  });
+
+  it("scopes capacity to ownership workspace and checks membership before admission", async () => {
+    await service(db, 1).create(actor, { name: "Full workspace" });
+    const member = { userId: newUuidV7() };
+    await db.insert(schema.user).values({
+      id: member.userId,
+      name: "Quota member",
+      email: `${member.userId}@example.invalid`,
+    });
+    await db.insert(schema.workspaceMembers).values({
+      workspaceId,
+      userId: member.userId,
+      role: "member",
+    });
+    await expect(
+      service(db, 1).create(member, {
+        name: "Member cannot bypass full workspace",
+        workspace_id: formatWorkspaceId(workspaceId),
+      }),
+    ).rejects.toMatchObject({ code: "project.quota_exceeded" });
+    const otherWorkspace = newUuidV7();
+    await db.insert(schema.workspaces).values({
+      id: otherWorkspace,
+      name: "Other workspace",
+      slug: otherWorkspace,
+    });
+    try {
+      const input = {
+        name: "Independent capacity",
+        workspace_id: formatWorkspaceId(otherWorkspace),
+      };
+      provider.ensureRepository.mockClear();
+      await expect(service(db, 1).create(actor, input)).rejects.toMatchObject({
+        code: "workspace.not_found",
+      });
+      expect(provider.ensureRepository).not.toHaveBeenCalled();
+      await db.insert(schema.workspaceMembers).values({
+        workspaceId: otherWorkspace,
+        userId: actor.userId,
+        role: "owner",
+      });
+      await service(db, 1).create(actor, input);
+      expect(provider.ensureRepository).toHaveBeenCalledTimes(1);
+    } finally {
+      await db
+        .delete(schema.workspaces)
+        .where(eq(schema.workspaces.id, otherWorkspace));
+      await db.delete(schema.user).where(eq(schema.user.id, member.userId));
+    }
+  });
+});

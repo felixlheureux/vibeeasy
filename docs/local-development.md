@@ -119,12 +119,14 @@ VibeEasy enforces typed product-level safety guardrails to bound costs, prevent 
 The authoritative schema and conservative defaults are exported from `@vibeeasy/protocol` (`DEFAULT_BETA_POLICY` and `BetaPolicySchema`). Operators can tune environment thresholds using deploy-time variables:
 
 ```text
-BETA_QUOTA_MAX_PROJECTS_PER_USER                    # default: 5 projects
+BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE               # default: 5 retained projects per ownership workspace
 BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT  # default: 1 session
 BETA_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER     # default: 2 sessions
 BETA_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS             # default: 60000 (60s)
 BETA_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES               # default: 1048576 (1 MiB)
 ```
+
+Project creation enforces `projects.maxProjectsPerWorkspace` atomically before provisioning. Archived Projects and incomplete provisioning intents count; retrying an existing intent uses its existing slot. The former `BETA_QUOTA_MAX_PROJECTS_PER_USER` setting has been renamed to `BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE`; update any operator overrides to the new name.
 
 Values are validated at configuration generation / Worker startup:
 - Inputs must be safe positive decimal integers (rejects non-integers, `<= 0`, `NaN`, `Infinity`).

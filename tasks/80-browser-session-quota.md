@@ -18,7 +18,9 @@ Bound Browser Run session creation under concurrent `browser.open` calls while r
 
 ## Why now / dependency
 
-Depends on Tasks 71 and 78.
+Depends on Tasks 71 and 78. Scheduled after the browser lifecycle, inspection,
+interaction, and screenshot tasks (71–74) so its quota claims can be integrated
+with the implemented browser session application service.
 
 ## Required context
 

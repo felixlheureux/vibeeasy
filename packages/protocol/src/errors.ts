@@ -18,6 +18,7 @@ export const NextActionSchema = z.enum([
   "reauthorize",
   "correct_request",
   "choose_different_name",
+  "use_existing_project",
   "retry_with_backoff",
   "inspect_workspace_before_retry",
   "inspect_source_before_retry",
@@ -85,6 +86,15 @@ export const errors = {
     retry: "after_user_action",
     reporting: "expected",
     next_action: "choose_different_name",
+  },
+  "project.quota_exceeded": {
+    title: "Project limit reached",
+    detail:
+      "The workspace has reached its project limit. Use an existing project; archiving does not free capacity.",
+    status: 409,
+    retry: "after_user_action",
+    reporting: "expected",
+    next_action: "use_existing_project",
   },
   "project.archived": {
     title: "Project is archived",
@@ -308,7 +318,14 @@ export const EditContextAmbiguousDetailsSchema = z
   })
   .strict();
 
+export const ProjectQuotaExceededDetailsSchema = z
+  .object({
+    limit: z.number().int().positive(),
+  })
+  .strict();
+
 export const SafeErrorDetailsSchema = z.union([
+  ProjectQuotaExceededDetailsSchema,
   ProjectSlugConflictDetailsSchema,
   RequestInvalidIdDetailsSchema,
   RequestValidationFailedDetailsSchema,
@@ -320,6 +337,7 @@ export const SafeErrorDetailsSchema = z.union([
 export type SafeErrorDetailsPayload = z.infer<typeof SafeErrorDetailsSchema>;
 
 export interface ErrorSafeDetailsMap {
+  "project.quota_exceeded": z.infer<typeof ProjectQuotaExceededDetailsSchema>;
   "project.slug_conflict": z.infer<typeof ProjectSlugConflictDetailsSchema>;
   "request.invalid_id": z.infer<typeof RequestInvalidIdDetailsSchema>;
   "request.validation_failed": z.infer<

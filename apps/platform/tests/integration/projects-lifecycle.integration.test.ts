@@ -47,7 +47,11 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
     })),
   };
 
-  const service = new ProjectsService(db, github);
+  // This suite retains many lifecycle/recovery fixtures in one Workspace.
+  // Capacity boundaries are exercised separately in project-admission.integration.test.ts.
+  const service = new ProjectsService(db, github, {
+    maxProjectsPerWorkspace: 100,
+  });
 
   beforeAll(async () => {
     // Primary user and workspace

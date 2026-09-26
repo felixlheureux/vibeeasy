@@ -152,6 +152,8 @@ Do not JSON-stringify large structured results again into model-visible text.
 
 A shared result helper may enforce output validation, concise bounded summaries, and canonical error mapping. It must not become a generic templating framework.
 
+Project creation can return `project.quota_exceeded` with `details.limit`, retry class `after_user_action`, and next action `use_existing_project`. The limit counts all retained Projects in the ownership Workspace, including archived and incompletely provisioned Projects. Archiving does not free capacity. Retrying an existing creation intent can still recover provisioning when the Workspace is full; agents do not need a quota-reservation token.
+
 ## 7. Tool count is an engineering budget
 
 Every tool increases selection ambiguity and context cost.

@@ -48,7 +48,7 @@ A plain `SELECT count(*)` followed by `INSERT` in PostgreSQL's default isolation
 
 ```text
 - durable PostgreSQL state decides VibeEasy project count;
-- quota is scoped to the intended closed-beta owner (normally the personal workspace/user), not process instance;
+- quota is scoped to the ownership Workspace (`maxProjectsPerWorkspace`), shared by its members, not a per-user aggregate or process instance;
 - the atomic quota guard and project-row creation are one database critical section/invariant;
 - provider calls happen only after the durable project intent/claim succeeds and outside the DB transaction;
 - concurrent creates cannot cause the durable count to exceed the configured hard cap;
@@ -59,12 +59,13 @@ A plain `SELECT count(*)` followed by `INSERT` in PostgreSQL's default isolation
 - this is a safety cap, not billing.
 ```
 
-## Implementation decisions still open
+## Implementation decisions
 
 ```text
-- atomic mechanism after inspecting current schema: lock one stable workspace/owner row (`SELECT ... FOR UPDATE`), transaction-scoped advisory lock keyed by workspace, maintained counter with guarded update, or another simple PostgreSQL-native mechanism;
-- whether archived projects continue counting for beta or only stop counting after later permanent purge (conservative default preferred);
-- exact safe quota error details (`limit`, never internal workspace UUID).
+- selected mechanism: `FOR NO KEY UPDATE` on the ownership Workspace before intent recovery, count, and insert in a Read Committed transaction;
+- all retained Project rows count, including archived and incomplete provisioning intents;
+- canonical denial: `project.quota_exceeded`, safe `limit`, `after_user_action`, `use_existing_project`;
+- approved policy/config rename: `maxProjectsPerWorkspace` / `BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE`.
 ```
 
 ## Scope

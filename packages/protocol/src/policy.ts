@@ -1,7 +1,7 @@
 import * as z from "zod";
 
 export const BetaProjectsPolicySchema = z.object({
-  maxProjectsPerUser: z.number().int().positive(),
+  maxProjectsPerWorkspace: z.number().int().positive(),
 });
 export type BetaProjectsPolicy = z.infer<typeof BetaProjectsPolicySchema>;
 
@@ -191,7 +191,7 @@ export type BetaPolicyOverrides = z.infer<typeof BetaPolicyOverridesSchema>;
  */
 export const DEFAULT_BETA_POLICY: BetaPolicy = Object.freeze({
   projects: Object.freeze({
-    maxProjectsPerUser: 5,
+    maxProjectsPerWorkspace: 5,
   }),
   browser: Object.freeze({
     maxActiveSessionsPerProject: 1,
@@ -351,11 +351,11 @@ export function resolveBetaPolicyFromEnv(
     operations: { ...overrides.operations },
   };
 
-  if (rawEnv.BETA_QUOTA_MAX_PROJECTS_PER_USER !== undefined) {
+  if (rawEnv.BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE !== undefined) {
     envOverrides.projects = envOverrides.projects || {};
-    envOverrides.projects.maxProjectsPerUser = parsePositiveInteger(
-      rawEnv.BETA_QUOTA_MAX_PROJECTS_PER_USER,
-      "BETA_QUOTA_MAX_PROJECTS_PER_USER",
+    envOverrides.projects.maxProjectsPerWorkspace = parsePositiveInteger(
+      rawEnv.BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE,
+      "BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE",
     );
   }
 
