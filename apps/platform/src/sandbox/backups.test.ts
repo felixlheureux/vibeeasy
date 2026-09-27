@@ -31,6 +31,19 @@ function providerError(name: string) {
 }
 
 describe("Cloudflare workspace backup boundary", () => {
+  it("excludes template Git identity and volatile Vite cache from prepared backups", async () => {
+    const createBackup = vi.fn().mockResolvedValue({ id, dir: PROJECT_DIR });
+    expect(
+      await store().createPreparedTemplate({ createBackup } as never),
+    ).toEqual(handle);
+    expect(createBackup).toHaveBeenCalledWith({
+      dir: PROJECT_DIR,
+      ttl: 604_800,
+      localBucket: false,
+      gitignore: false,
+      excludes: [".git", "node_modules/.vite"],
+    });
+  });
   it("creates and restores through a fixed Project path and explicit TTL", async () => {
     const createBackup = vi.fn().mockResolvedValue({ id, dir: PROJECT_DIR });
     const restoreBackup = vi.fn().mockResolvedValue({

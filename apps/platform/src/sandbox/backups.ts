@@ -26,6 +26,9 @@ export interface WorkspaceBackupStore {
   create(
     sandbox: Pick<ISandbox, "createBackup">,
   ): Promise<WorkspaceBackupHandle>;
+  createPreparedTemplate(
+    sandbox: Pick<ISandbox, "createBackup">,
+  ): Promise<WorkspaceBackupHandle>;
   restore(
     sandbox: Pick<ISandbox, "restoreBackup">,
     storedHandle: unknown,
@@ -66,6 +69,23 @@ export class CloudflareWorkspaceBackupStore implements WorkspaceBackupStore {
         dir: PROJECT_DIR,
         ttl: getRuntimeConfig(this.env).backup.sandboxTtlSeconds,
         localBucket: this.localBucket,
+      });
+      return backupHandleSchema.parse({ version: 1, id: backup.id });
+    } catch (error) {
+      throw storageError("create", error);
+    }
+  }
+
+  async createPreparedTemplate(
+    sandbox: Pick<ISandbox, "createBackup">,
+  ): Promise<WorkspaceBackupHandle> {
+    try {
+      const backup = await sandbox.createBackup({
+        dir: PROJECT_DIR,
+        ttl: getRuntimeConfig(this.env).backup.sandboxTtlSeconds,
+        localBucket: this.localBucket,
+        gitignore: false,
+        excludes: [".git", "node_modules/.vite"],
       });
       return backupHandleSchema.parse({ version: 1, id: backup.id });
     } catch (error) {

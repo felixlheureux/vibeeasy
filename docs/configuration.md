@@ -8,6 +8,8 @@ The objective is not to make every number configurable. The objective is to prev
 
 Project template source repositories are versioned PostgreSQL catalog metadata. They are not Worker environment coordinates; the former `GITHUB_STARTER_TEMPLATE` variable was removed when template selection became durable.
 
+`TEMPLATE_PUBLISH_TOKEN` is a dedicated operator secret shared only by the publication command and Platform Worker. It is projected as a Platform secret and must contain at least 32 characters. `PLATFORM_URL` remains the canonical endpoint coordinate for the command. Template source SHA, version key, runtime compatibility version, and backup handle are durable publication metadata, not deploy-time environment variables.
+
 ## Central rule
 
 Before adding or changing a meaningful timeout, size, count, TTL, retry interval, concurrency limit, provider coordinate, hostname, feature/runtime knob, or other operational constant, classify it first:

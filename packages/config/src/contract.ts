@@ -78,6 +78,16 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
       "HMAC signing secret for issuing and validating Sandbox preview tokens",
   },
   {
+    key: "TEMPLATE_PUBLISH_TOKEN",
+    kind: "secret",
+    source: "doppler",
+    owner: "platform",
+    destinations: ["platform_secret", "tooling_env"],
+    forbiddenDestinations: ["auth", "dispatch", "cloud_test", "infra"],
+    description:
+      "Operator-only token for explicit template snapshot publication",
+  },
+  {
     key: "R2_ACCESS_KEY_ID",
     kind: "secret",
     source: "doppler",

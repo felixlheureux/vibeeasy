@@ -119,6 +119,21 @@ export class GitHubClient {
     }
   }
 
+  async getTemplateRepositoryIdentity(fullName: string): Promise<number> {
+    const repository = await this.getRepository(fullName);
+    if (
+      !repository ||
+      !repository.private ||
+      !repository.is_template ||
+      repository.full_name !== fullName ||
+      !Number.isSafeInteger(repository.id) ||
+      repository.id <= 0
+    ) {
+      throw new Error("Template source repository identity is invalid");
+    }
+    return repository.id;
+  }
+
   private async getRef(
     fullName: string,
     branch: string,

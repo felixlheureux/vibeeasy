@@ -14,6 +14,7 @@ describe("configuration projections and allowlisting", () => {
     GITHUB_APP_PRIVATE_KEY_PKCS8:
       "-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----",
     SANDBOX_ACCESS_SECRET: "test-sandbox-access-secret-12345",
+    TEMPLATE_PUBLISH_TOKEN: "test-template-publication-token-12345",
     R2_ACCESS_KEY_ID: "test-r2-access-key",
     R2_SECRET_ACCESS_KEY: "test-r2-secret-key",
     CLOUDFLARE_API_TOKEN: "test-cf-token-12345",
@@ -52,6 +53,7 @@ describe("configuration projections and allowlisting", () => {
       GITHUB_APP_PRIVATE_KEY_PKCS8:
         "-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----",
       SANDBOX_ACCESS_SECRET: "test-sandbox-access-secret-12345",
+      TEMPLATE_PUBLISH_TOKEN: "test-template-publication-token-12345",
       R2_ACCESS_KEY_ID: "test-r2-access-key",
       R2_SECRET_ACCESS_KEY: "test-r2-secret-key",
     });
@@ -89,6 +91,7 @@ describe("configuration projections and allowlisting", () => {
     expect(tofuEnv.BETTER_AUTH_SECRET).toBeUndefined();
     expect(tofuEnv.GITHUB_APP_PRIVATE_KEY_PKCS8).toBeUndefined();
     expect(tofuEnv.SANDBOX_ACCESS_SECRET).toBeUndefined();
+    expect(tofuEnv.TEMPLATE_PUBLISH_TOKEN).toBeUndefined();
     expect(tofuEnv.SECRET_ACCIDENTAL_LEAK).toBeUndefined();
   });
 
@@ -99,6 +102,7 @@ describe("configuration projections and allowlisting", () => {
     expect(wranglerEnv.BETTER_AUTH_SECRET).toBeUndefined();
     expect(wranglerEnv.GITHUB_APP_PRIVATE_KEY_PKCS8).toBeUndefined();
     expect(wranglerEnv.SANDBOX_ACCESS_SECRET).toBeUndefined();
+    expect(wranglerEnv.TEMPLATE_PUBLISH_TOKEN).toBeUndefined();
   });
 
   it("resolves Doppler configuration correctly", () => {

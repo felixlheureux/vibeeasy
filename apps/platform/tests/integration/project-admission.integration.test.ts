@@ -414,6 +414,12 @@ describe("Project creation admission (PostgreSQL)", () => {
       version: "1",
       sourceRepository: "fixture/another-template",
     });
+    await db.insert(schema.projectTemplatePublications).values({
+      versionId,
+      sourceSha: "a".repeat(40),
+      runtimeCompatibilityVersion: 1,
+      backupHandle: { version: 1, id: newUuidV7() },
+    });
     await db
       .update(schema.projectTemplates)
       .set({ activeVersionId: versionId })
@@ -475,6 +481,9 @@ describe("Project creation admission (PostgreSQL)", () => {
       await db
         .delete(schema.workspaces)
         .where(eq(schema.workspaces.id, workspaceId));
+      await db
+        .delete(schema.projectTemplatePublications)
+        .where(eq(schema.projectTemplatePublications.versionId, versionId));
       await db
         .delete(schema.projectTemplateVersions)
         .where(eq(schema.projectTemplateVersions.id, versionId));

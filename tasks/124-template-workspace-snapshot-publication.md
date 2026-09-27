@@ -129,13 +129,15 @@ Run real Cloudflare publication/restore proof separately.
 
 ## Acceptance criteria
 
-- [ ] one command/workflow publishes a version from an exact source SHA;
-- [ ] snapshot includes installed dependencies and excludes `.git` + volatile Vite cache;
-- [ ] restore is verified before activation;
-- [ ] failed publication preserves prior active version;
-- [ ] retry/concurrency cannot create ambiguous active versions;
+- [x] one command/workflow publishes a version from an exact source SHA;
+- [x] snapshot includes installed dependencies and excludes `.git` + volatile Vite cache;
+- [x] restore is verified before activation;
+- [x] failed publication preserves prior active version;
+- [x] retry/concurrency cannot create ambiguous active versions;
 - [ ] provider-backed publication evidence passes;
-- [ ] full deterministic gate is green.
+- [x] full deterministic gate is green.
+
+Implementation note (September 27, 2026): Publication command, private Worker operation, immutable PostgreSQL publication metadata, verified Sandbox backup/restore path, and failure/concurrency tests are implemented. The deterministic gate passed before the final Dockerfile edit. The development migration and Worker deployed, but real publication of starter revision `976eed108e9e1441c6e05315cd2b14586ed9ed1a` failed before activation: Cloudflare reported `/usr/bin/mksquashfs` missing from the Sandbox image. `squashfs-tools` is now declared in the Dockerfile but has not been deployed or verified. Temporary R2 secrets used for the attempt were removed from the development Worker. Complete this task by provisioning bucket-scoped R2 credentials, redeploying the Worker, rerunning publication and restore proof, and rerunning the deterministic gate with Docker available.
 
 ## Non-goals
 

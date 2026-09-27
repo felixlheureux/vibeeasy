@@ -19,6 +19,8 @@ Central rule:
 
 > **Test at the lowest-cost, highest-fidelity boundary that proves the behavior. Make remote/provider tests explicit.**
 
+Template publication tests use real PostgreSQL with a narrow fake Sandbox/backup runtime for activation, retry, and failure semantics. Cloudflare backup creation and restore must also be proven separately in a real provider environment before treating publication as cloud validated.
+
 ## 1. Test tiers
 
 ### Unit

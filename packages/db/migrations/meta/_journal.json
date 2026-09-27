@@ -15,6 +15,13 @@
       "when": 1790475310562,
       "tag": "0001_outstanding_odin",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1790516878995,
+      "tag": "0002_aspiring_pretty_boy",
+      "breakpoints": true
     }
   ]
 }

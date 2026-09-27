@@ -10,6 +10,7 @@ import {
 } from "@vibeeasy/config";
 
 const [env = "development"] = process.argv.slice(2);
+const platformOnly = process.argv.includes("--platform-only");
 
 const validEnvs = ["development", "production"];
 if (!validEnvs.includes(env)) {
@@ -24,7 +25,7 @@ ensureDopplerEnvironment({
   environment: env as EnvironmentName,
   scriptPath: "scripts/deploy-platform.ts",
   nodeArgs: ["--import", "tsx"],
-  args: [env],
+  args: platformOnly ? [env, "--platform-only"] : [env],
   preferOps: true,
 });
 
@@ -142,13 +143,15 @@ function deployWorker({ name, appDir, maxAttempts = 1, secretsToPush }: {
 }
 
 // 4. Deploy Auth Worker with auth-only secrets
-const authSecrets = buildAuthSecretProjection(process.env);
-deployWorker({
-  name: "Auth Worker",
-  appDir: "apps/auth",
-  maxAttempts: 1,
-  secretsToPush: authSecrets,
-});
+if (!platformOnly) {
+  const authSecrets = buildAuthSecretProjection(process.env);
+  deployWorker({
+    name: "Auth Worker",
+    appDir: "apps/auth",
+    maxAttempts: 1,
+    secretsToPush: authSecrets,
+  });
+}
 
 // 5. Deploy Platform Worker with platform-only secrets
 const platformSecrets = buildPlatformSecretProjection(process.env);
@@ -160,7 +163,7 @@ deployWorker({
 });
 
 // 6. Deploy preview ingress Worker in development
-if (env === "development") {
+if (env === "development" && !platformOnly) {
   console.log("\n=== Deploying Preview Ingress Worker (apps/preview) ===");
   const previewResult = spawnSync(
     "corepack",

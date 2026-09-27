@@ -16,6 +16,7 @@
     "required": [
       "GITHUB_APP_PRIVATE_KEY_PKCS8",
       "SANDBOX_ACCESS_SECRET",
+      "TEMPLATE_PUBLISH_TOKEN",
       "R2_ACCESS_KEY_ID",
       "R2_SECRET_ACCESS_KEY"
     ]
