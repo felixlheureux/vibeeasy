@@ -25,8 +25,8 @@ if (process.env.DOPPLER_CONFIG !== "test") {
 }
 
 const result = spawnSync(
-  "corepack",
-  ["pnpm", "exec", "tsx", "tests/cloud/preflight.ts", ...args],
+  process.execPath,
+  ["--import", "tsx", "tests/cloud/preflight.ts", ...args],
   {
     stdio: "inherit",
   },

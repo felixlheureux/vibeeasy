@@ -314,7 +314,7 @@ Production activation is represented by `projects.active_deployment_id`, not dup
 
 ## 17. Architecture checks enforce dependency direction
 
-`scripts/check-architecture.mjs` and its tests should remain lightweight but meaningful.
+`scripts/check-architecture.ts` and its tests should remain lightweight but meaningful.
 
 Enforce rules such as:
 

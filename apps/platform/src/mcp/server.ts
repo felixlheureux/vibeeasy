@@ -69,11 +69,15 @@ export async function handleMcp(
           db,
           projects,
           new CloudflareWorkspaceRuntime(env),
-          createWorkspaceCoordinator(env.PROJECT_COORDINATOR),
+          createWorkspaceCoordinator(
+            env.PROJECT_COORDINATOR,
+            getRuntimeConfig(env).coordinator,
+          ),
           createPreviewUrlIssuer({
             sandboxAccessSecret: env.SANDBOX_ACCESS_SECRET ?? "",
             previewBaseHost:
               env.PREVIEW_BASE_HOST ?? env.SANDBOX_HOSTNAME ?? "",
+            timing: getRuntimeConfig(env).preview,
           }),
           actorTelemetry,
           getQuotaPolicy(env),
@@ -87,7 +91,10 @@ export async function handleMcp(
             getRuntimeConfig(env).browser,
             getQuotaPolicy(env).observation,
           ),
-          createBrowserSessionCoordinator(env.PROJECT_COORDINATOR),
+          createBrowserSessionCoordinator(
+            env.PROJECT_COORDINATOR,
+            getRuntimeConfig(env).coordinator,
+          ),
           env.PREVIEW_BASE_HOST ?? env.SANDBOX_HOSTNAME ?? "",
           getQuotaPolicy(env).observation,
         );

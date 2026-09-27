@@ -1,4 +1,5 @@
 import type { ISandbox } from "@cloudflare/sandbox";
+import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import { PROJECT_DIR, runCommand } from "./processes.js";
 
 export interface CheckpointResult {
@@ -14,6 +15,9 @@ export interface WorkspaceSpec {
 }
 
 export class GitManager {
+  constructor(
+    private readonly timing: RuntimeConfig["workspace"] = DEFAULT_RUNTIME_CONFIG.workspace,
+  ) {}
   /**
    * Ensures the project workspace Git working tree is hydrated and on the expected branch.
    * If physical compute woke cold, this transparently clones the repository.
@@ -56,7 +60,7 @@ export class GitManager {
       ];
 
       const cloneRes = await runCommand(sandbox, cloneArgs, {
-        timeoutMs: 25_000,
+        timeoutMs: this.timing.gitCloneTimeoutMs,
       });
       if (cloneRes.exit_code !== 0) {
         throw new Error(
@@ -167,7 +171,7 @@ export class GitManager {
     const fetchRes = await runCommand(
       sandbox,
       ["git", "fetch", "origin", branch],
-      { cwd: PROJECT_DIR, timeoutMs: 30_000 },
+      { cwd: PROJECT_DIR, timeoutMs: this.timing.gitOperationTimeoutMs },
     );
     if (fetchRes.exit_code !== 0) {
       throw new Error(
@@ -198,7 +202,7 @@ export class GitManager {
       const pushRes = await runCommand(
         sandbox,
         ["git", "push", "origin", `HEAD:${branch}`],
-        { cwd: PROJECT_DIR, timeoutMs: 30_000 },
+        { cwd: PROJECT_DIR, timeoutMs: this.timing.gitOperationTimeoutMs },
       );
       if (pushRes.exit_code !== 0) {
         throw new Error(
@@ -209,7 +213,7 @@ export class GitManager {
       const verifyFetch = await runCommand(
         sandbox,
         ["git", "fetch", "origin", branch],
-        { cwd: PROJECT_DIR, timeoutMs: 30_000 },
+        { cwd: PROJECT_DIR, timeoutMs: this.timing.gitOperationTimeoutMs },
       );
       if (verifyFetch.exit_code !== 0) {
         throw new Error(

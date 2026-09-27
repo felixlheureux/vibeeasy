@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { chromium } from "@playwright/test";
-import { checkSandboxVersionParity } from "../../scripts/check-sandbox-version.mjs";
+import { checkSandboxVersionParity } from "../../scripts/check-sandbox-version.ts";
 import { type CloudTestConfig, cloudTestConfig } from "./config.js";
 
 export interface ReadyResponse {

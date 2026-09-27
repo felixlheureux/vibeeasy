@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": [
+    "scripts/check-architecture.ts",
+    "scripts/check-docs.ts",
+    "scripts/check-sandbox-version.ts",
+    "scripts/check-test-conventions.ts",
+    "scripts/cloud-preflight.ts",
+    "scripts/cloud-test.ts",
+    "scripts/deploy-platform.ts",
+    "scripts/infra.ts"
+  ]
+}

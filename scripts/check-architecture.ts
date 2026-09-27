@@ -7,7 +7,7 @@ const defaultRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /**
  * Recursively find all files in dir matching a filter.
  */
-function findFiles(dir, filter = () => true, fileList = []) {
+function findFiles(dir: string, filter: (path: string) => boolean = () => true, fileList: string[] = []): string[] {
   if (!existsSync(dir)) return fileList;
   const entries = readdirSync(dir, { withFileTypes: true });
   for (const entry of entries) {
@@ -30,8 +30,8 @@ function findFiles(dir, filter = () => true, fileList = []) {
 }
 
 /** Extract import/export statements from file content. */
-function extractImportSources(content) {
-  const sources = [];
+function extractImportSources(content: string): string[] {
+  const sources: string[] = [];
   const regex =
     /(?:import|export)\s+(?:[\s\S]*?from\s+)?['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
   let match;
@@ -42,7 +42,7 @@ function extractImportSources(content) {
   return sources;
 }
 
-function isSourceFile(path) {
+function isSourceFile(path: string) {
   return (path.endsWith(".ts") || path.endsWith(".js")) && !path.includes(".test.");
 }
 
@@ -56,12 +56,12 @@ function isSourceFile(path) {
  * 6. Legacy apps/platform/src/apps/ product-domain directory is forbidden.
  * 7. Active Project-domain/runtime code must use Project vocabulary and /workspace/project.
  */
-export function checkArchitecture(options = {}) {
+export function checkArchitecture(options: { rootDir?: string } = {}) {
   const rootDir = options.rootDir ?? defaultRoot;
   const errors = [];
   const details = {
     checkedFilesCount: 0,
-    enforcedRules: [],
+    enforcedRules: [] as string[],
   };
 
   const platformSrc = join(rootDir, "apps/platform/src");

@@ -162,16 +162,24 @@ export class ProjectCoordinator extends DurableObject<Env> {
     return this.ctx.storage.transaction(async (transaction) => {
       const current =
         (await transaction.get<LeaseState>(STATE_KEY)) ?? emptyState();
-      let { state, result } = acquireLease(current, ticket, Date.now(), () =>
-        crypto.randomUUID(),
+      let { state, result } = acquireLease(
+        current,
+        ticket,
+        Date.now(),
+        () => crypto.randomUUID(),
+        getRuntimeConfig(this.env).coordinator,
       );
 
       if (result.status === "recycle_pending") {
         const recycled = await this.recycleSandboxIfPending();
         if (recycled) {
           state.needsRecycle = false;
-          const retry = acquireLease(state, ticket, Date.now(), () =>
-            crypto.randomUUID(),
+          const retry = acquireLease(
+            state,
+            ticket,
+            Date.now(),
+            () => crypto.randomUUID(),
+            getRuntimeConfig(this.env).coordinator,
           );
           state = retry.state;
           result = retry.result;
@@ -193,7 +201,12 @@ export class ProjectCoordinator extends DurableObject<Env> {
     return this.ctx.storage.transaction(async (transaction) => {
       const current =
         (await transaction.get<LeaseState>(STATE_KEY)) ?? emptyState();
-      const { state, heartbeated } = heartbeatLease(current, token, Date.now());
+      const { state, heartbeated } = heartbeatLease(
+        current,
+        token,
+        Date.now(),
+        getRuntimeConfig(this.env).coordinator,
+      );
       if (heartbeated) {
         await transaction.put(STATE_KEY, state);
       }

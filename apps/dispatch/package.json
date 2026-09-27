@@ -3,13 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "config:local": "node scripts/wrangler-config.mjs local",
-    "config:deploy": "node scripts/wrangler-config.mjs deploy",
+    "config:local": "node --import tsx scripts/wrangler-config.ts local",
+    "config:deploy": "node --import tsx scripts/wrangler-config.ts deploy",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
-    "@vibeeasy/contracts": "workspace:*"
+    "@vibeeasy/contracts": "workspace:*",
+    "@vibeeasy/config": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.7.2",

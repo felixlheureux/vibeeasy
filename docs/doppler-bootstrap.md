@@ -48,7 +48,7 @@ UPPER_SNAKE_CASE
 1. Use canonical uppercase names (e.g. `BETTER_AUTH_SECRET`, `CLOUDFLARE_API_TOKEN`, `NEON_API_KEY`).
 2. Do **not** prefix keys with `DEV_` or `PRD_`; the Doppler config scope identifies the environment.
 3. Do **not** store non-secret coordinates (e.g. `BETTER_AUTH_URL`, `GITHUB_APP_ID`, `SANDBOX_HOSTNAME`, `CLOUDFLARE_ACCOUNT_ID`, `NEON_REGION_ID`) in Doppler; these belong in `packages/config/src/environments.ts`.
-4. Do **not** create `TF_VAR_*` keys in Doppler; `scripts/infra.mjs` automatically projects coordinates into `TF_VAR_*` for OpenTofu subprocesses.
+4. Do **not** create `TF_VAR_*` keys in Doppler; `scripts/infra.ts` automatically projects coordinates into `TF_VAR_*` for OpenTofu subprocesses.
 
 ---
 

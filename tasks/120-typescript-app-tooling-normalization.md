@@ -169,13 +169,13 @@ Update active docs only when they explicitly reference changed generator source 
 
 ## Acceptance criteria
 
-- [ ] app-local first-party generator source is TypeScript unless explicitly exempted;
-- [ ] generator imports use canonical workspace package boundaries;
-- [ ] generated Wrangler semantics and validation behavior are preserved;
-- [ ] package commands use the canonical TypeScript execution path;
-- [ ] obsolete duplicate `.mjs` generator files are removed;
-- [ ] affected package checks and `corepack pnpm check` are green;
-- [ ] no generic generator framework or unrelated provider/runtime redesign was introduced.
+- [x] app-local first-party generator source is TypeScript unless explicitly exempted;
+- [x] generator imports use canonical workspace package boundaries;
+- [x] generated Wrangler semantics and validation behavior are preserved;
+- [x] package commands use the canonical TypeScript execution path;
+- [x] obsolete duplicate `.mjs` generator files are removed;
+- [x] affected package checks and `corepack pnpm check` are green;
+- [x] no generic generator framework or unrelated provider/runtime redesign was introduced.
 
 # Stop condition
 

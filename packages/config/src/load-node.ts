@@ -47,6 +47,7 @@ export function ensureDopplerEnvironment(options: {
   environment: EnvironmentName;
   scriptPath: string;
   args?: string[];
+  nodeArgs?: string[];
   preferOps?: boolean;
   currentEnv?: NodeJS.ProcessEnv;
 }) {
@@ -80,6 +81,7 @@ export function ensureDopplerEnvironment(options: {
       targetConfig,
       "--",
       process.execPath,
+      ...(options.nodeArgs ?? []),
       options.scriptPath,
       ...(options.args ?? [options.environment]),
     ],

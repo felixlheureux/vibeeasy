@@ -9,5 +9,10 @@
       "@cloudflare/vitest-plugin/types"
     ]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "auth-schema.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "scripts/**/*.ts",
+    "auth-schema.config.ts"
+  ]
 }

@@ -7,7 +7,7 @@ const defaultRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /**
  * Recursively find all files in dir matching a filter.
  */
-function findFiles(dir, filter = () => true, fileList = []) {
+function findFiles(dir: string, filter: (path: string) => boolean = () => true, fileList: string[] = []): string[] {
   if (!existsSync(dir)) return fileList;
   const entries = readdirSync(dir, { withFileTypes: true });
   for (const entry of entries) {
@@ -40,12 +40,12 @@ function findFiles(dir, filter = () => true, fileList = []) {
  * 7. raw VIBEEASY_CLOUD_TEST_* process.env reads only in tests/cloud/config.ts
  * 8. no obvious real-cloud provider credential references in ordinary platform tests
  */
-export function checkTestConventions(options = {}) {
+export function checkTestConventions(options: { rootDir?: string } = {}) {
   const rootDir = options.rootDir ?? defaultRoot;
   const errors = [];
   const details = {
-    cloudTestFiles: [],
-    checkedPackages: [],
+    cloudTestFiles: [] as string[],
+    checkedPackages: [] as string[],
   };
 
   // 1. No test/cloud active path references in docs, scripts, apps, packages, config, templates
@@ -59,7 +59,7 @@ export function checkTestConventions(options = {}) {
       join(rootDir, "scripts"),
       (p) =>
         (p.endsWith(".mjs") || p.endsWith(".ts")) &&
-        !p.includes("scripts/check-test-conventions.mjs"),
+        !p.includes("scripts/check-test-conventions.ts"),
     ),
     ...findFiles(join(rootDir, "config"), (p) => p.endsWith(".js") || p.endsWith(".ts")),
     ...findFiles(join(rootDir, "apps"), (p) => p.endsWith(".ts") || p.endsWith(".json") || p.endsWith(".jsonc")),
@@ -164,7 +164,7 @@ export function checkTestConventions(options = {}) {
     (p) =>
       (p.endsWith(".ts") || p.endsWith(".js") || p.endsWith(".mjs")) &&
       !p.includes("tests/cloud/config.ts") &&
-      !p.includes("scripts/check-test-conventions.mjs") &&
+      !p.includes("scripts/check-test-conventions.ts") &&
       !p.includes("tests/test-conventions.test.ts") &&
       !p.includes("tests/config/"),
   );

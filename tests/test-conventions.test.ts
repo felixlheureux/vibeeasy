@@ -2,7 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { checkTestConventions } from "../scripts/check-test-conventions.mjs";
+import { checkTestConventions } from "../scripts/check-test-conventions.ts";
 
 describe("testing architecture and convention regression check", () => {
   it("passes against current repository", () => {

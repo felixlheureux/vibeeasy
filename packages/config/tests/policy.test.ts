@@ -43,7 +43,16 @@ describe("typed policy ownership", () => {
       devServerReadyTimeoutMs: 60_000,
       pnpmInstallTimeoutMs: 90_000,
       gitOperationTimeoutMs: 30_000,
+      gitCloneTimeoutMs: 25_000,
     });
+    expect(DEFAULT_RUNTIME_CONFIG.coordinator).toEqual({
+      leaseDurationMs: 900_000,
+      heartbeatExtensionMs: 900_000,
+      waiterDurationMs: 1_800_000,
+      retryAfterMs: 500,
+      clientHeartbeatIntervalMs: 30_000,
+    });
+    expect(DEFAULT_RUNTIME_CONFIG.preview.tokenTtlMs).toBe(86_400_000);
     expect(DEFAULT_RUNTIME_CONFIG.snapshots).toEqual({
       snapshotExportTimeoutMs: 60_000,
       snapshotImportTimeoutMs: 60_000,
@@ -97,6 +106,20 @@ describe("typed policy ownership", () => {
     expect(() =>
       resolveRuntimeConfig({ workspace: { commandTimeoutMs: 150_000 } }),
     ).toThrow(/cannot exceed/);
+    expect(() =>
+      resolveRuntimeConfig({
+        coordinator: { clientHeartbeatIntervalMs: 900_000 },
+      }),
+    ).toThrow(/at most half/);
+    expect(() =>
+      resolveRuntimeConfig({ coordinator: { heartbeatExtensionMs: 30_000 } }),
+    ).toThrow(/at most half/);
+    expect(() =>
+      resolveRuntimeConfig({ coordinator: { retryAfterMs: 1_800_000 } }),
+    ).toThrow(/strictly less/);
+    expect(() =>
+      resolveRuntimeConfig({ preview: { tokenTtlMs: 1_001 } }),
+    ).toThrow();
     expect(() =>
       resolveRuntimeConfig({ snapshots: { snapshotExportTimeoutMs: 150_000 } }),
     ).toThrow(/cannot exceed/);

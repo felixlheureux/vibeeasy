@@ -428,7 +428,7 @@ Provider-visible naming follows [`resource-naming.md`](resource-naming.md). Name
 
 ## Architectural dependency rules
 
-The repository mechanically enforces high-value boundaries through `scripts/check-architecture.mjs` and associated tests.
+The repository mechanically enforces high-value boundaries through `scripts/check-architecture.ts` and associated tests.
 
 Among other rules, active code rejects legacy Project-as-App vocabulary such as:
 

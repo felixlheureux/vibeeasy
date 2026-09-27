@@ -1,7 +1,6 @@
-// Longer than the current bounded Sandbox commands and cold hydration path.
-export const LEASE_MS = 15 * 60_000;
-export const HEARTBEAT_EXTENSION_MS = 15 * 60_000;
-export const WAITER_MS = 30 * 60_000;
+import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
+
+type CoordinatorTiming = RuntimeConfig["coordinator"];
 
 export type Waiter = { ticket: string; expiresAt: number };
 export type ActiveLease = {
@@ -35,6 +34,7 @@ export function acquireLease(
   ticket: string,
   now: number,
   newToken: () => string,
+  timing: CoordinatorTiming = DEFAULT_RUNTIME_CONFIG.coordinator,
 ): { state: LeaseState; result: AcquireResult } {
   // If active lease expired before clean release, physical compute was active and needs recycle
   const activeExpired =
@@ -58,7 +58,7 @@ export function acquireLease(
   }
 
   if (!waiters.some((waiter) => waiter.ticket === ticket)) {
-    waiters.push({ ticket, expiresAt: now + WAITER_MS });
+    waiters.push({ ticket, expiresAt: now + timing.waiterDurationMs });
   }
 
   // If physical recycle is required, do NOT grant next lease until recycled
@@ -67,7 +67,7 @@ export function acquireLease(
       state: { ...previous, active, waiters, needsRecycle },
       result: {
         status: "recycle_pending",
-        retryAfterMs: 500,
+        retryAfterMs: timing.retryAfterMs,
       },
     };
   }
@@ -79,7 +79,7 @@ export function acquireLease(
       ticket,
       token: newToken(),
       epoch: nextEpoch,
-      expiresAt: now + LEASE_MS,
+      expiresAt: now + timing.leaseDurationMs,
     };
     return {
       state: {
@@ -102,7 +102,7 @@ export function acquireLease(
     result: {
       status: "waiting",
       position: waiters.findIndex((waiter) => waiter.ticket === ticket) + 1,
-      retryAfterMs: 500,
+      retryAfterMs: timing.retryAfterMs,
     },
   };
 }
@@ -111,6 +111,7 @@ export function heartbeatLease(
   previous: LeaseState,
   token: string,
   now: number,
+  timing: CoordinatorTiming = DEFAULT_RUNTIME_CONFIG.coordinator,
 ): { state: LeaseState; heartbeated: boolean } {
   const active =
     previous.active && previous.active.expiresAt > now ? previous.active : null;
@@ -131,7 +132,7 @@ export function heartbeatLease(
 
   const updatedActive: ActiveLease = {
     ...active,
-    expiresAt: now + HEARTBEAT_EXTENSION_MS,
+    expiresAt: now + timing.heartbeatExtensionMs,
   };
 
   return {

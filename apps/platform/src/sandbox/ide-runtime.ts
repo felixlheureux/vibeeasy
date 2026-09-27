@@ -1,4 +1,6 @@
+import type { RuntimeConfig } from "@vibeeasy/config";
 import type { Env } from "../env.js";
+import { getRuntimeConfig } from "../env.js";
 import { enrichError, VibeEasyError } from "../errors.js";
 import type { WorkspaceRuntime, WorkspaceSource } from "../ide/runtime.js";
 import { OperationDeadline } from "./deadlines.js";
@@ -23,8 +25,20 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     private readonly workspace: Pick<
       WorkspaceManager,
       "inspect" | "ensure" | "checkpoint" | "prepare"
-    > = new WorkspaceManager(),
+    > = new WorkspaceManager(getRuntimeConfig(env)),
+    private readonly runtimeConfig: Pick<
+      RuntimeConfig,
+      "workspace" | "operations"
+    > = getRuntimeConfig(env),
   ) {}
+
+  private deadline(): OperationDeadline {
+    return new OperationDeadline(
+      this.runtimeConfig.operations.defaultOperationTimeoutMs,
+      Date.now(),
+      this.runtimeConfig.operations,
+    );
+  }
 
   private sandbox(projectId: string) {
     return this.sandboxForProject(this.env, projectId);
@@ -36,7 +50,7 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
 
   async ensure(projectId: string, source: WorkspaceSource) {
     const sandbox = this.sandbox(projectId);
-    const deadline = new OperationDeadline();
+    const deadline = this.deadline();
     try {
       return await retryPreparation(() =>
         this.workspace.ensure(sandbox, source, { deadline }),
@@ -57,7 +71,7 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     message?: string,
   ) {
     const sandbox = this.sandbox(projectId);
-    const deadline = new OperationDeadline();
+    const deadline = this.deadline();
     try {
       await retryPreparation(() =>
         this.workspace.prepare(sandbox, source, { deadline }),
@@ -92,16 +106,22 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
   ) {
     const sandbox = this.sandbox(projectId);
     const deadline = limits
-      ? OperationDeadline.fromDeadline(limits.deadlineMs)
-      : new OperationDeadline();
+      ? OperationDeadline.fromDeadline(
+          limits.deadlineMs,
+          this.runtimeConfig.operations,
+        )
+      : this.deadline();
     try {
       await retryPreparation(() =>
         this.workspace.prepare(sandbox, source, { deadline }),
       );
-      const headroomMs = limits?.headroomMs ?? 1_000;
+      const headroomMs =
+        limits?.headroomMs ??
+        this.runtimeConfig.operations.minOperationHeadroomMs;
       deadline.ensureHeadroom(headroomMs + 1);
       const timeoutMs = Math.min(
-        limits?.commandTimeoutMs ?? 60_000,
+        limits?.commandTimeoutMs ??
+          this.runtimeConfig.workspace.commandTimeoutMs,
         deadline.remainingMs() - headroomMs,
       );
       return await runCommand(sandbox, argv, {
@@ -127,7 +147,7 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
 
   async readFile(projectId: string, source: WorkspaceSource, path: string) {
     const sandbox = this.sandbox(projectId);
-    const deadline = new OperationDeadline();
+    const deadline = this.deadline();
     await retryPreparation(() =>
       this.workspace.prepare(sandbox, source, { deadline }),
     );
@@ -141,7 +161,7 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     bytes: Uint8Array,
   ) {
     const sandbox = this.sandbox(projectId);
-    const deadline = new OperationDeadline();
+    const deadline = this.deadline();
     await retryPreparation(() =>
       this.workspace.prepare(sandbox, source, { deadline }),
     );
@@ -150,7 +170,7 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
 
   async listFiles(projectId: string, source: WorkspaceSource, path?: string) {
     const sandbox = this.sandbox(projectId);
-    const deadline = new OperationDeadline();
+    const deadline = this.deadline();
     await retryPreparation(() =>
       this.workspace.prepare(sandbox, source, { deadline }),
     );

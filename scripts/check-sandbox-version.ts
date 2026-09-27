@@ -4,6 +4,20 @@ import { fileURLToPath } from "node:url";
 
 const defaultRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+type PackageInfo = {
+  dependencies?: Record<string, string>;
+  engines?: { node?: string };
+  packageManager?: string;
+};
+
+type CheckOptions = {
+  rootDir?: string;
+  platformPkgJson?: PackageInfo;
+  rootPkgJson?: PackageInfo;
+  dockerfileContent?: string;
+  skipFileExistenceChecks?: boolean;
+};
+
 /**
  * Checks version parity and bootstrap reproducibility between:
  * 1. apps/platform/package.json @cloudflare/sandbox host SDK
@@ -12,15 +26,15 @@ const defaultRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
  * 4. Root package.json packageManager and Dockerfile pnpm activation
  * 5. Starter template lockfile prefetch inputs
  */
-export function checkSandboxVersionParity(options = {}) {
+export function checkSandboxVersionParity(options: CheckOptions = {}) {
   const rootDir = options.rootDir ?? defaultRoot;
   const errors = [];
-  const details = {};
+  const details: Record<string, string | undefined> = {};
 
   // 1. Read files (allow injection for unit testing)
-  let platformPkg;
-  let rootPkg;
-  let dockerfileContent;
+  let platformPkg: PackageInfo;
+  let rootPkg: PackageInfo;
+  let dockerfileContent: string;
 
   try {
     if (options.platformPkgJson) {
@@ -94,7 +108,7 @@ export function checkSandboxVersionParity(options = {}) {
 
   // 3. Check Node base image policy
   const nodeFromMatch = dockerfileContent.match(/^FROM\s+node:([^\s]+)/m);
-  if (!nodeFromMatch) {
+  if (!nodeFromMatch?.[1]) {
     errors.push('apps/platform/Dockerfile does not declare a "FROM node:<version>" base image');
   } else {
     const nodeTag = nodeFromMatch[1];

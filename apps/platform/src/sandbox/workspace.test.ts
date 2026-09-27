@@ -1,3 +1,4 @@
+import { resolveRuntimeConfig } from "@vibeeasy/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GitManager, type WorkspaceSpec } from "./git.js";
 import {
@@ -105,7 +106,10 @@ describe("prepared Project workspace invariant", () => {
       return { output: async () => ({ exitCode: 0, stdout: "", stderr: "" }) };
     }) as never;
 
-    const result = await new WorkspaceManager().prepare(
+    const config = resolveRuntimeConfig({
+      workspace: { pnpmInstallTimeoutMs: 12_345 },
+    });
+    const result = await new WorkspaceManager(config).prepare(
       runtime as never,
       spec,
       { dependencies: true },
@@ -115,7 +119,7 @@ describe("prepared Project workspace invariant", () => {
     expect(hydrate).not.toHaveBeenCalled();
     expect(runtime.exec).toHaveBeenCalledWith(
       expect.arrayContaining(["pnpm", "install"]),
-      expect.anything(),
+      expect.objectContaining({ timeout: 12_345 }),
     );
     expect(runtime.writeFile).toHaveBeenCalledWith(
       expect.stringContaining(".vibeeasy-prepared.json"),

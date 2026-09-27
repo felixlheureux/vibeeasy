@@ -179,6 +179,8 @@ If a provider has a lower hard ceiling, enforce the provider ceiling separately 
 
 For browser observation, `QuotaPolicy.observation` owns the screenshot byte cap, retained event count, DOM scan count, and DOM summary byte cap. `RuntimeConfig.browser` owns Browser Run inactivity keep-alive, page load, action, screenshot, and observer attachment timeouts. Browser Run's documented keep-alive range is validated in the runtime schema. Public viewport, event page size, text lengths, and result shape remain in `@vibeeasy/contracts`; origin confinement, single-page containment, and disabled recording remain fixed security behavior.
 
+`RuntimeConfig.workspace` owns command, Git clone/operation, dependency install, and dev-server readiness timing. `RuntimeConfig.operations` owns the overall operation deadline and minimum headroom. `RuntimeConfig.coordinator` owns lease duration, heartbeat extension and client interval, waiter lifetime, and retry interval for both workspace and browser clients using the same ProjectCoordinator. `RuntimeConfig.preview` owns signed preview-token lifetime. These are sibling groups with explicit units; browser-session timing remains in `browser`, separate from Project workspace timing. The coordinator schema requires at least two heartbeat intervals within the lease and extension durations, and rejects retry intervals that reach waiter expiry. These committed defaults have no new environment-variable projection.
+
 Do not duplicate defaults in several constructors/modules/tests. Tests should import/build the canonical typed config or intentionally supply explicit overrides.
 
 ## Provider limits versus VibeEasy policy

@@ -278,6 +278,9 @@ importers:
 
   apps/dispatch:
     dependencies:
+      '@vibeeasy/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@vibeeasy/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

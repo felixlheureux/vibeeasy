@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkSandboxVersionParity } from "../scripts/check-sandbox-version.mjs";
+import { checkSandboxVersionParity } from "../scripts/check-sandbox-version.ts";
 
 describe("sandbox version parity and container bootstrap compatibility", () => {
   it("passes against current repository files", () => {

@@ -1,10 +1,7 @@
 import type { ISandbox } from "@cloudflare/sandbox";
 import { FileNotFoundError } from "@cloudflare/sandbox/errors";
-import {
-  DEV_SERVER_READY_CAP_MS,
-  OperationDeadline,
-  PNPM_INSTALL_CAP_MS,
-} from "./deadlines.js";
+import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
+import { OperationDeadline } from "./deadlines.js";
 import {
   type CheckpointResult,
   GitManager,
@@ -66,7 +63,16 @@ export async function computeDependencyFingerprint(
 }
 
 export class WorkspaceManager {
-  private git = new GitManager();
+  private git: GitManager;
+
+  constructor(
+    private readonly runtimeConfig: Pick<
+      RuntimeConfig,
+      "workspace" | "operations"
+    > = DEFAULT_RUNTIME_CONFIG,
+  ) {
+    this.git = new GitManager(runtimeConfig.workspace);
+  }
 
   private static readonly preparedMarker = "/workspace/.vibeeasy-prepared.json";
 
@@ -235,8 +241,10 @@ export class WorkspaceManager {
         if (nmCheck.exit_code !== 0 || !fingerprintMatch) {
           options.deadline?.ensureHeadroom(5_000);
           const installTimeoutMs = options.deadline
-            ? options.deadline.remainingMs(PNPM_INSTALL_CAP_MS)
-            : PNPM_INSTALL_CAP_MS;
+            ? options.deadline.remainingMs(
+                this.runtimeConfig.workspace.pnpmInstallTimeoutMs,
+              )
+            : this.runtimeConfig.workspace.pnpmInstallTimeoutMs;
           const installStarted = Date.now();
           const installRes = await runCommand(
             sandbox,
@@ -295,7 +303,13 @@ export class WorkspaceManager {
     spec: WorkspaceSpec,
     options: { deadline?: OperationDeadline } = {},
   ): Promise<WorkspaceStatusResult> {
-    const deadline = options.deadline ?? new OperationDeadline();
+    const deadline =
+      options.deadline ??
+      new OperationDeadline(
+        this.runtimeConfig.operations.defaultOperationTimeoutMs,
+        Date.now(),
+        this.runtimeConfig.operations,
+      );
     const t0 = Date.now();
     const preparation = await this.prepare(sandbox, spec, {
       dependencies: true,
@@ -311,7 +325,9 @@ export class WorkspaceManager {
 
     if (!devProc) {
       deadline.ensureHeadroom(3_000);
-      const readyTimeoutMs = deadline.remainingMs(DEV_SERVER_READY_CAP_MS);
+      const readyTimeoutMs = deadline.remainingMs(
+        this.runtimeConfig.workspace.devServerReadyTimeoutMs,
+      );
       const launch = await startDevServer(sandbox, {
         timeoutMs: readyTimeoutMs,
       });

@@ -1,3 +1,4 @@
+import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import type { Env } from "../env.js";
 
 export interface BrowserSessionRecord {
@@ -27,6 +28,7 @@ export interface BrowserSessionCoordinator {
 
 export function createBrowserSessionCoordinator(
   coordinator: Env["PROJECT_COORDINATOR"],
+  timing: RuntimeConfig["coordinator"] = DEFAULT_RUNTIME_CONFIG.coordinator,
 ): BrowserSessionCoordinator {
   return {
     async withBrowserLease<T>(
@@ -47,7 +49,7 @@ export function createBrowserSessionCoordinator(
       const token = acquired.token;
       const heartbeat = setInterval(() => {
         stub.heartbeat(token).catch(() => {});
-      }, 30_000);
+      }, timing.clientHeartbeatIntervalMs);
       try {
         return await action({
           get: () => stub.getBrowserSession(token),

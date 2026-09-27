@@ -16,19 +16,19 @@ function reportFailure(msg: string) {
 console.log(
   "1. Checking protected scripts for broad process.env forwarding...",
 );
-const protectedScripts = ["scripts/deploy-platform.mjs", "scripts/infra.mjs"];
+const protectedScripts = ["scripts/deploy-platform.ts", "scripts/infra.ts"];
 
 for (const script of protectedScripts) {
-  if (existsSync(script)) {
-    const content = readFileSync(script, "utf8");
-    if (content.includes("...process.env")) {
-      reportFailure(`${script} contains forbidden '...process.env' forwarding`);
-    }
-    if (/env:\s*process\.env\b/.test(content)) {
-      reportFailure(
-        `${script} contains forbidden 'env: process.env' forwarding`,
-      );
-    }
+  if (!existsSync(script)) {
+    reportFailure(`Protected script is missing: ${script}`);
+    continue;
+  }
+  const content = readFileSync(script, "utf8");
+  if (content.includes("...process.env")) {
+    reportFailure(`${script} contains forbidden '...process.env' forwarding`);
+  }
+  if (/env:\s*process\.env\b/.test(content)) {
+    reportFailure(`${script} contains forbidden 'env: process.env' forwarding`);
   }
 }
 if (failures === 0) {

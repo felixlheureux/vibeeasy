@@ -77,7 +77,16 @@ export const RuntimeConfigSchema = z
       devServerReadyTimeoutMs: positive,
       pnpmInstallTimeoutMs: positive,
       gitOperationTimeoutMs: positive,
+      gitCloneTimeoutMs: positive,
     }),
+    coordinator: z.object({
+      leaseDurationMs: positive,
+      heartbeatExtensionMs: positive,
+      waiterDurationMs: positive,
+      retryAfterMs: positive,
+      clientHeartbeatIntervalMs: positive,
+    }),
+    preview: z.object({ tokenTtlMs: positive.multipleOf(1_000) }),
     snapshots: z.object({
       snapshotExportTimeoutMs: positive,
       snapshotImportTimeoutMs: positive,
@@ -108,10 +117,33 @@ export const RuntimeConfigSchema = z
         message: `minOperationHeadroomMs (${config.operations.minOperationHeadroomMs}) must be strictly less than defaultOperationTimeoutMs (${config.operations.defaultOperationTimeoutMs})`,
       });
     }
+    if (
+      config.coordinator.clientHeartbeatIntervalMs * 2 >
+        config.coordinator.leaseDurationMs ||
+      config.coordinator.clientHeartbeatIntervalMs * 2 >
+        config.coordinator.heartbeatExtensionMs
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["coordinator", "clientHeartbeatIntervalMs"],
+        message:
+          "clientHeartbeatIntervalMs must be at most half of leaseDurationMs and heartbeatExtensionMs",
+      });
+    }
+    if (
+      config.coordinator.retryAfterMs >= config.coordinator.waiterDurationMs
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["coordinator", "retryAfterMs"],
+        message: "retryAfterMs must be strictly less than waiterDurationMs",
+      });
+    }
     for (const [name, value] of Object.entries(config.workspace)) {
       if (
         value > config.operations.defaultOperationTimeoutMs &&
-        name !== "gitOperationTimeoutMs"
+        name !== "gitOperationTimeoutMs" &&
+        name !== "gitCloneTimeoutMs"
       ) {
         ctx.addIssue({
           code: "custom",
@@ -179,7 +211,16 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
     devServerReadyTimeoutMs: 60_000,
     pnpmInstallTimeoutMs: 90_000,
     gitOperationTimeoutMs: 30_000,
+    gitCloneTimeoutMs: 25_000,
   }),
+  coordinator: Object.freeze({
+    leaseDurationMs: 900_000,
+    heartbeatExtensionMs: 900_000,
+    waiterDurationMs: 1_800_000,
+    retryAfterMs: 500,
+    clientHeartbeatIntervalMs: 30_000,
+  }),
+  preview: Object.freeze({ tokenTtlMs: 86_400_000 }),
   snapshots: Object.freeze({
     snapshotExportTimeoutMs: 60_000,
     snapshotImportTimeoutMs: 60_000,

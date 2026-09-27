@@ -1,17 +1,5 @@
-import { DEFAULT_QUOTA_POLICY, DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
+import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import { VibeEasyError } from "../errors.js";
-
-export const DEFAULT_OPERATION_TIMEOUT_MS =
-  DEFAULT_RUNTIME_CONFIG.operations.defaultOperationTimeoutMs;
-export const DEFAULT_HEADROOM_MS =
-  DEFAULT_RUNTIME_CONFIG.operations.minOperationHeadroomMs;
-export const PNPM_INSTALL_CAP_MS =
-  DEFAULT_RUNTIME_CONFIG.workspace.pnpmInstallTimeoutMs;
-export const GIT_HYDRATE_CAP_MS = 60_000;
-export const DEV_SERVER_READY_CAP_MS =
-  DEFAULT_RUNTIME_CONFIG.workspace.devServerReadyTimeoutMs;
-export const EXEC_DEFAULT_CAP_MS =
-  DEFAULT_RUNTIME_CONFIG.workspace.commandTimeoutMs;
 
 export interface IOperationDeadline {
   readonly deadlineMs: number;
@@ -23,20 +11,31 @@ export interface IOperationDeadline {
 
 export class OperationDeadline implements IOperationDeadline {
   readonly deadlineMs: number;
+  private readonly headroomMs: number;
 
   constructor(
-    timeoutMs: number = DEFAULT_OPERATION_TIMEOUT_MS,
+    timeoutMs: number = DEFAULT_RUNTIME_CONFIG.operations
+      .defaultOperationTimeoutMs,
     startTimeMs: number = Date.now(),
+    operations: RuntimeConfig["operations"] = DEFAULT_RUNTIME_CONFIG.operations,
   ) {
     this.deadlineMs = startTimeMs + timeoutMs;
+    this.headroomMs = operations.minOperationHeadroomMs;
   }
 
-  static fromDeadline(deadlineMs: number): OperationDeadline {
+  static fromDeadline(
+    deadlineMs: number,
+    operations: RuntimeConfig["operations"] = DEFAULT_RUNTIME_CONFIG.operations,
+  ): OperationDeadline {
     const instance = Object.create(
       OperationDeadline.prototype,
     ) as OperationDeadline;
     Object.defineProperty(instance, "deadlineMs", {
       value: deadlineMs,
+      writable: false,
+    });
+    Object.defineProperty(instance, "headroomMs", {
+      value: operations.minOperationHeadroomMs,
       writable: false,
     });
     return instance;
@@ -59,7 +58,7 @@ export class OperationDeadline implements IOperationDeadline {
     return remaining;
   }
 
-  ensureHeadroom(requiredMs: number = DEFAULT_HEADROOM_MS): void {
+  ensureHeadroom(requiredMs: number = this.headroomMs): void {
     const remaining = this.deadlineMs - Date.now();
     if (remaining < requiredMs) {
       throw new VibeEasyError("execution.outcome_unknown", {

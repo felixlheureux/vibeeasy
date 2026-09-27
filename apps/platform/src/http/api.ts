@@ -130,11 +130,15 @@ export function createApiApp() {
             db,
             projects,
             new CloudflareWorkspaceRuntime(c.env),
-            createWorkspaceCoordinator(c.env.PROJECT_COORDINATOR),
+            createWorkspaceCoordinator(
+              c.env.PROJECT_COORDINATOR,
+              getRuntimeConfig(c.env).coordinator,
+            ),
             createPreviewUrlIssuer({
               sandboxAccessSecret: c.env.SANDBOX_ACCESS_SECRET ?? "",
               previewBaseHost:
                 c.env.PREVIEW_BASE_HOST ?? c.env.SANDBOX_HOSTNAME ?? "",
+              timing: getRuntimeConfig(c.env).preview,
             }),
             c.get("telemetry"),
             getQuotaPolicy(c.env),
@@ -155,10 +159,14 @@ export function createApiApp() {
           db,
           projects,
           new CloudflareWorkspaceRuntime(c.env),
-          createWorkspaceCoordinator(c.env.PROJECT_COORDINATOR),
+          createWorkspaceCoordinator(
+            c.env.PROJECT_COORDINATOR,
+            getRuntimeConfig(c.env).coordinator,
+          ),
           createPreviewUrlIssuer({
             sandboxAccessSecret: c.env.SANDBOX_ACCESS_SECRET ?? "",
             previewBaseHost,
+            timing: getRuntimeConfig(c.env).preview,
           }),
           c.get("telemetry"),
           getQuotaPolicy(c.env),
@@ -173,7 +181,10 @@ export function createApiApp() {
               getRuntimeConfig(c.env).browser,
               getQuotaPolicy(c.env).observation,
             ),
-            createBrowserSessionCoordinator(c.env.PROJECT_COORDINATOR),
+            createBrowserSessionCoordinator(
+              c.env.PROJECT_COORDINATOR,
+              getRuntimeConfig(c.env).coordinator,
+            ),
             previewBaseHost,
             getQuotaPolicy(c.env).observation,
           ),

@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import {
+  type EnvironmentName,
   buildAuthSecretProjection,
   buildPlatformSecretProjection,
   buildWranglerDeployEnv,
@@ -13,15 +14,16 @@ const [env = "development"] = process.argv.slice(2);
 const validEnvs = ["development", "production"];
 if (!validEnvs.includes(env)) {
   console.error(
-    `Usage: node scripts/deploy-platform.mjs [${validEnvs.join("|")}]`,
+    `Usage: tsx scripts/deploy-platform.ts [${validEnvs.join("|")}]`,
   );
   process.exit(1);
 }
 
 // 1. Ensure Doppler environment wrapping if needed
 ensureDopplerEnvironment({
-  environment: env,
-  scriptPath: "scripts/deploy-platform.mjs",
+  environment: env as EnvironmentName,
+  scriptPath: "scripts/deploy-platform.ts",
+  nodeArgs: ["--import", "tsx"],
   args: [env],
   preferOps: true,
 });
@@ -30,7 +32,7 @@ ensureDopplerEnvironment({
 console.log(`Resolving Hyperdrive ID from ${env} infrastructure...`);
 const tofuOut = spawnSync(
   process.execPath,
-  ["scripts/infra.mjs", "output", env, "hyperdrive_id"],
+  ["--import", "tsx", "scripts/infra.ts", "output", env, "hyperdrive_id"],
   { encoding: "utf8" },
 );
 if (tofuOut.status !== 0) {
@@ -55,13 +57,18 @@ const wranglerDeployEnv = buildWranglerDeployEnv(process.env);
 const baseChildEnv = getSanitizedBaseEnv(process.env);
 
 // 3. Deploy helper with exact secret projection
-function deployWorker({ name, appDir, maxAttempts = 1, secretsToPush }) {
+function deployWorker({ name, appDir, maxAttempts = 1, secretsToPush }: {
+  name: string;
+  appDir: string;
+  maxAttempts?: number;
+  secretsToPush: Record<string, string>;
+}) {
   console.log(`\n=== Deploying ${name} (${appDir}) ===`);
   console.log(`Generating deployment Wrangler configuration for ${name}...`);
 
   const genResult = spawnSync(
     process.execPath,
-    [`${appDir}/scripts/wrangler-config.mjs`, "deploy"],
+    ["--import", "tsx", `${appDir}/scripts/wrangler-config.ts`, "deploy"],
     {
       stdio: "inherit",
       env: {
@@ -129,8 +136,8 @@ function deployWorker({ name, appDir, maxAttempts = 1, secretsToPush }) {
       spawnSync("sleep", ["5"]);
     }
   }
-  if (deployResult.status !== 0) {
-    process.exit(deployResult.status ?? 1);
+  if (deployResult?.status !== 0) {
+    process.exit(deployResult?.status ?? 1);
   }
 }
 

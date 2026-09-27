@@ -1,12 +1,14 @@
+import { DEFAULT_RUNTIME_CONFIG, resolveRuntimeConfig } from "@vibeeasy/config";
 import { describe, expect, it } from "vitest";
 import {
   acquireLease,
   emptyState,
   heartbeatLease,
-  LEASE_MS,
   releaseLease,
-  WAITER_MS,
 } from "./coordinator-lease.js";
+
+const LEASE_MS = DEFAULT_RUNTIME_CONFIG.coordinator.leaseDurationMs;
+const WAITER_MS = DEFAULT_RUNTIME_CONFIG.coordinator.waiterDurationMs;
 
 const empty = emptyState;
 const token = (value: string) => () => value;
@@ -123,5 +125,26 @@ describe("per-app lease queue", () => {
 
     const hbStale = heartbeatLease(first.state, "stale-token", 10_000);
     expect(hbStale.heartbeated).toBe(false);
+  });
+
+  it("uses supplied coordinator timing for grants, retries and heartbeat", () => {
+    const timing = resolveRuntimeConfig({
+      coordinator: {
+        leaseDurationMs: 60_000,
+        heartbeatExtensionMs: 45_000,
+        clientHeartbeatIntervalMs: 10_000,
+        waiterDurationMs: 120_000,
+        retryAfterMs: 250,
+      },
+    }).coordinator;
+    const first = acquireLease(empty(), "first", 0, token("lease-1"), timing);
+    expect(first.state.active?.expiresAt).toBe(60_000);
+    expect(
+      acquireLease(first.state, "second", 0, token("lease-2"), timing).result,
+    ).toMatchObject({ status: "waiting", retryAfterMs: 250 });
+    expect(
+      heartbeatLease(first.state, "lease-1", 10_000, timing).state.active
+        ?.expiresAt,
+    ).toBe(55_000);
   });
 });

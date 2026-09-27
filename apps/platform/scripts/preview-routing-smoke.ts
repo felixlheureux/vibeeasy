@@ -1,6 +1,3 @@
-#!/usr/bin/env node
-// @ts-check
-
 /**
  * Preview Wildcard Routing Infrastructure Smoke
  *
@@ -22,7 +19,7 @@ import {
 } from "@vibeeasy/contracts";
 
 const args = process.argv.slice(2);
-function getArg(name, envVar, fallback) {
+function getArg(name: string, envVar: string, fallback: string): string {
   const prefix = `--${name}=`;
   const found = args.find((a) => a.startsWith(prefix));
   if (found) return found.slice(prefix.length);
@@ -55,6 +52,10 @@ const results = {
   workerRoute: "SKIPPED",
   hostClassifier: "PENDING",
 };
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 // 1. Host Classification Probe (Deterministic In-Memory Verification)
 console.log("[1/4] Checking Platform Host Classifier...");
@@ -102,8 +103,8 @@ try {
     "  ✅ Canonical host accepted; malformed, uppercase, trailing-dot, and wrong-base hosts rejected fail-closed.\n",
   );
 } catch (err) {
-  results.hostClassifier = `FAILED: ${err.message}`;
-  console.error(`  ❌ Host classifier check failed: ${err.message}\n`);
+  results.hostClassifier = `FAILED: ${errorMessage(err)}`;
+  console.error(`  ❌ Host classifier check failed: ${errorMessage(err)}\n`);
 }
 
 // 2. DNS Resolution Probe
@@ -123,9 +124,10 @@ if (isOffline) {
       `  ✅ ${canonicalPreviewHost} resolved to: ${resolvedIps.join(", ")}\n`,
     );
   } catch (err) {
-    results.dns = `SKIPPED / UNRESOLVED (${err.code || err.message})`;
+    const reason = errorMessage(err);
+    results.dns = `SKIPPED / UNRESOLVED (${reason})`;
     console.log(
-      `  ⚠️  DNS lookup returned ${err.code || err.message}; remote wildcard record may be unapplied or propagating.\n`,
+      `  ⚠️  DNS lookup returned ${reason}; remote wildcard record may be unapplied or propagating.\n`,
     );
   }
 }
@@ -139,7 +141,12 @@ if (!dnsResolved) {
   results.tls = "SKIPPED (DNS not resolved)";
 } else {
   try {
-    const certDetails = await new Promise((resolve, reject) => {
+    const certDetails = await new Promise<{
+      peerCert: tls.DetailedPeerCertificate;
+      authorized: boolean;
+      protocol: string | null;
+      cipher: tls.CipherNameAndProtocol;
+    }>((resolve, reject) => {
       const socket = tls.connect(
         {
           host: canonicalPreviewHost,
@@ -174,8 +181,8 @@ if (!dnsResolved) {
     }
     console.log();
   } catch (err) {
-    results.tls = `FAILED / UNREACHABLE (${err.message})`;
-    console.log(`  ⚠️  TLS handshake failed: ${err.message}\n`);
+    results.tls = `FAILED / UNREACHABLE (${errorMessage(err)})`;
+    console.log(`  ⚠️  TLS handshake failed: ${errorMessage(err)}\n`);
   }
 }
 
@@ -188,7 +195,11 @@ if (!dnsResolved) {
   results.workerRoute = "SKIPPED (DNS not resolved)";
 } else {
   try {
-    const httpDetails = await new Promise((resolve, reject) => {
+    const httpDetails = await new Promise<{
+      status: number | undefined;
+      cfRay: string | undefined;
+      server: string | undefined;
+    }>((resolve, reject) => {
       const req = https.get(
         `https://${canonicalPreviewHost}/`,
         {
@@ -198,7 +209,11 @@ if (!dnsResolved) {
         (res) => {
           const cfRay = res.headers["cf-ray"];
           const server = res.headers.server;
-          resolve({ status: res.statusCode, cfRay, server });
+          resolve({
+            status: res.statusCode,
+            cfRay: typeof cfRay === "string" ? cfRay : undefined,
+            server: typeof server === "string" ? server : undefined,
+          });
         },
       );
       req.on("error", reject);
@@ -213,8 +228,8 @@ if (!dnsResolved) {
       `  ✅ Request reached Cloudflare edge. HTTP status: ${httpDetails.status}, CF-Ray: ${httpDetails.cfRay || "none"}\n`,
     );
   } catch (err) {
-    results.workerRoute = `FAILED / UNREACHABLE (${err.message})`;
-    console.log(`  ⚠️  HTTP probe failed: ${err.message}\n`);
+    results.workerRoute = `FAILED / UNREACHABLE (${errorMessage(err)})`;
+    console.log(`  ⚠️  HTTP probe failed: ${errorMessage(err)}\n`);
   }
 }
 

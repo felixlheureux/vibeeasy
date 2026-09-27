@@ -1,3 +1,4 @@
+import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import { buildPreviewHost, formatProjectId } from "@vibeeasy/contracts";
 
 // Utility functions for Base64URL encoding/decoding
@@ -61,7 +62,8 @@ export async function createPreviewToken(
     purpose?: string;
   },
 ): Promise<string> {
-  const ttlSeconds = options?.ttlSeconds ?? 86400;
+  const ttlSeconds =
+    options?.ttlSeconds ?? DEFAULT_RUNTIME_CONFIG.preview.tokenTtlMs / 1000;
   const purpose = options?.purpose ?? "preview";
 
   if (!projectId || !secret) {
@@ -102,7 +104,7 @@ export async function createPreviewToken(
 export async function createWorkspaceToken(
   workspaceId: string,
   secret: string,
-  ttlSeconds: number = 86400, // default 24h expiration
+  ttlSeconds: number = DEFAULT_RUNTIME_CONFIG.preview.tokenTtlMs / 1000,
   purpose: string = "preview",
 ): Promise<string> {
   if (purpose !== "preview") {
@@ -252,6 +254,7 @@ export function createPreviewUrlIssuer(options: {
   sandboxHostname?: string;
   previewOrigin?: string;
   previewBaseHost?: string;
+  timing?: RuntimeConfig["preview"];
 }) {
   const secret = options.sandboxAccessSecret ?? options.secret;
   return {
@@ -261,6 +264,8 @@ export function createPreviewUrlIssuer(options: {
       }
       const token = await createPreviewToken(projectId, secret, {
         purpose: "preview",
+        ttlSeconds:
+          (options.timing ?? DEFAULT_RUNTIME_CONFIG.preview).tokenTtlMs / 1000,
       });
 
       if (options.previewBaseHost) {

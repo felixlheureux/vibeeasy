@@ -1,3 +1,4 @@
+import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import type { Env } from "../env.js";
 
 /** Hold one project's lease until the complete Sandbox operation has settled. */
@@ -5,6 +6,7 @@ export async function withProjectLease<T>(
   coordinator: Env["PROJECT_COORDINATOR"],
   projectId: string,
   action: () => Promise<T>,
+  timing: RuntimeConfig["coordinator"] = DEFAULT_RUNTIME_CONFIG.coordinator,
 ): Promise<T> {
   const stub = coordinator.get(coordinator.idFromName(projectId));
   const ticket = crypto.randomUUID();
@@ -17,7 +19,7 @@ export async function withProjectLease<T>(
 
   const heartbeatInterval = setInterval(() => {
     stub.heartbeat(lease.token).catch(() => {});
-  }, 30_000);
+  }, timing.clientHeartbeatIntervalMs);
 
   try {
     return await action();
@@ -29,6 +31,7 @@ export async function withProjectLease<T>(
 
 export function createWorkspaceCoordinator(
   coordinatorNamespace?: Env["PROJECT_COORDINATOR"],
+  timing: RuntimeConfig["coordinator"] = DEFAULT_RUNTIME_CONFIG.coordinator,
 ) {
   return {
     withProjectLease: <T>(
@@ -38,7 +41,7 @@ export function createWorkspaceCoordinator(
       if (!coordinatorNamespace) {
         return action();
       }
-      return withProjectLease(coordinatorNamespace, projectId, action);
+      return withProjectLease(coordinatorNamespace, projectId, action, timing);
     },
   };
 }

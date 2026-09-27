@@ -196,13 +196,13 @@ Update active docs only when they instruct users/agents to run a concrete script
 
 ## Acceptance criteria
 
-- [ ] root first-party executable tooling under `scripts/` is TypeScript unless explicitly exempted;
-- [ ] root package commands consistently use `tsx` for first-party TypeScript scripts;
-- [ ] existing CLI behavior/arguments/outputs are preserved;
-- [ ] Task-43 env projection/secret boundaries do not regress;
-- [ ] obsolete duplicate `.mjs` entrypoints are removed;
-- [ ] focused checks and `corepack pnpm check` are green;
-- [ ] no generic CLI framework or unrelated refactor was introduced.
+- [x] root first-party executable tooling under `scripts/` is TypeScript unless explicitly exempted;
+- [x] root package commands consistently use `tsx` for first-party TypeScript scripts;
+- [x] existing CLI behavior/arguments/outputs are preserved;
+- [x] Task-43 env projection/secret boundaries do not regress;
+- [x] obsolete duplicate `.mjs` entrypoints are removed;
+- [x] focused checks and `corepack pnpm check` are green;
+- [x] no generic CLI framework or unrelated refactor was introduced.
 
 # Stop condition
 

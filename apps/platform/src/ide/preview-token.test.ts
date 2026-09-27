@@ -1,3 +1,4 @@
+import { resolveRuntimeConfig } from "@vibeeasy/config";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 import {
@@ -114,5 +115,28 @@ describe("signed Sandbox preview tokens", () => {
       expectedPurpose: "preview",
     });
     expect(verified?.projectId).toBe(internalProjectId);
+  });
+
+  it("uses the configured preview TTL when issuing URLs", async () => {
+    const timing = resolveRuntimeConfig({
+      preview: { tokenTtlMs: 120_000 },
+    }).preview;
+    const projectId = newUuidV7();
+    const issuedAt = Date.now();
+    const issuer = createPreviewUrlIssuer({
+      sandboxAccessSecret: secret,
+      previewBaseHost: "sandbox.vibeeasy.dev",
+      timing,
+    });
+    const token = new URL(
+      await issuer.issuePreviewUrl(projectId),
+    ).pathname.slice(3);
+    const claims = await verifyPreviewToken(token, secret);
+    expect(claims?.expiresAt).toBeGreaterThanOrEqual(
+      issuedAt + timing.tokenTtlMs,
+    );
+    expect(claims?.expiresAt).toBeLessThanOrEqual(
+      Date.now() + timing.tokenTtlMs,
+    );
   });
 });

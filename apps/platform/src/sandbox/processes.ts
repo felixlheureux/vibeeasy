@@ -48,7 +48,8 @@ export async function runCommand(
     maxOutputBytes?: number | undefined;
   },
 ): Promise<ExecResult> {
-  const processTimeout = options?.timeoutMs ?? 60_000;
+  const processTimeout =
+    options?.timeoutMs ?? DEFAULT_RUNTIME_CONFIG.workspace.commandTimeoutMs;
   const execOpts: {
     cwd: string;
     timeout: number;
