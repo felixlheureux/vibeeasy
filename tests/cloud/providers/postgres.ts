@@ -47,6 +47,82 @@ export class PostgresFixture {
     });
   }
 
+  async assertPublishedTemplateSnapshot(projectId: string): Promise<void> {
+    const [project] = await this.db
+      .select({ templateVersionId: schema.projects.templateVersionId })
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId))
+      .limit(1);
+    if (!project) throw new Error("FIXTURE: Project was not persisted");
+    const [publication] = await this.db
+      .select({ versionId: schema.projectTemplatePublications.versionId })
+      .from(schema.projectTemplatePublications)
+      .where(
+        eq(
+          schema.projectTemplatePublications.versionId,
+          project.templateVersionId,
+        ),
+      )
+      .limit(1);
+    if (!publication) {
+      throw new Error("PREFLIGHT: selected template has no published snapshot");
+    }
+  }
+
+  /** Fault injection is confined to the cloud run's own Project snapshot row. */
+  async withProjectSnapshotFault<T>(
+    projectId: string,
+    fault: "missing" | "incompatible" | "invalid_handle" | "not_found",
+    action: () => Promise<T>,
+  ): Promise<T> {
+    if (this.config.destructiveTestsAllowed !== true) {
+      throw new Error(
+        "SAFETY: snapshot fault injection requires destructive tests",
+      );
+    }
+    const rows = await this.db
+      .select()
+      .from(schema.projectWorkspaceSnapshots)
+      .where(eq(schema.projectWorkspaceSnapshots.projectId, projectId));
+    if (rows.length !== 1) {
+      throw new Error(
+        `FIXTURE: expected one Project snapshot, found ${rows.length}`,
+      );
+    }
+    const snapshot = rows[0];
+    if (!snapshot) throw new Error("FIXTURE: missing Project snapshot");
+    if (fault === "missing") {
+      await this.db
+        .delete(schema.projectWorkspaceSnapshots)
+        .where(eq(schema.projectWorkspaceSnapshots.id, snapshot.id));
+    } else {
+      await this.db
+        .update(schema.projectWorkspaceSnapshots)
+        .set(
+          fault === "incompatible"
+            ? { runtimeCompatibilityVersion: 2_147_483_647 }
+            : fault === "not_found"
+              ? { backupHandle: { version: 1, id: crypto.randomUUID() } }
+              : { backupHandle: {} },
+        )
+        .where(eq(schema.projectWorkspaceSnapshots.id, snapshot.id));
+    }
+    try {
+      return await action();
+    } finally {
+      await this.db
+        .insert(schema.projectWorkspaceSnapshots)
+        .values(snapshot)
+        .onConflictDoUpdate({
+          target: schema.projectWorkspaceSnapshots.id,
+          set: {
+            runtimeCompatibilityVersion: snapshot.runtimeCompatibilityVersion,
+            backupHandle: snapshot.backupHandle,
+          },
+        });
+    }
+  }
+
   async cleanup(input: {
     projectId?: string | undefined;
     workspaceId?: string | undefined;

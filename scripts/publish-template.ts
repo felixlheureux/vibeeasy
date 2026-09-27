@@ -20,6 +20,14 @@ const response = await fetch(url, {
   headers: { Authorization: `Bearer ${token}`, "X-Source-Sha": sourceSha },
   redirect: "error",
 });
-if (!response.ok) throw new Error(`Template publication failed with HTTP ${response.status}`);
+if (!response.ok) {
+  const problem: unknown = response.headers.get("Content-Type")?.includes("application/problem+json")
+    ? await response.json().catch(() => null)
+    : null;
+  const details = problem && typeof problem === "object" ? problem as Record<string, unknown> : {};
+  const code = typeof details.code === "string" ? details.code : "unknown";
+  const errorId = typeof details.error_id === "string" ? details.error_id : "none";
+  throw new Error(`Template publication failed with HTTP ${response.status} (code=${code}, error_id=${errorId})`);
+}
 const result = await response.json() as { versionId: string; status: string };
 console.log(`${result.status}: ${templateKey}@${version} (${result.versionId})`);
