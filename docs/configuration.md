@@ -10,6 +10,8 @@ Project template source repositories are versioned PostgreSQL catalog metadata. 
 
 `TEMPLATE_PUBLISH_TOKEN` is a dedicated operator secret shared only by the publication command and Platform Worker. It is projected as a Platform secret and must contain at least 32 characters. `PLATFORM_URL` remains the canonical endpoint coordinate for the command. Template source SHA, version key, runtime compatibility version, and backup handle are durable publication metadata, not deploy-time environment variables.
 
+Workspace backup R2 credentials are named `R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID` and `R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY` in Doppler. The Platform deployment projection maps them to `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` only at the Worker boundary because the pinned Sandbox SDK requires those names. Generic Doppler R2 keys are not accepted as workspace backup credentials.
+
 ## Central rule
 
 Before adding or changing a meaningful timeout, size, count, TTL, retry interval, concurrency limit, provider coordinate, hostname, feature/runtime knob, or other operational constant, classify it first:

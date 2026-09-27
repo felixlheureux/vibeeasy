@@ -60,7 +60,7 @@ UPPER_SNAKE_CASE
 | `GITHUB_APP_PRIVATE_KEY_PKCS8` | yes | Platform Worker | Multiline PKCS#8 private key for the development GitHub App. |
 | `SANDBOX_ACCESS_SECRET` | yes | Platform Worker | High-entropy secret for signing Sandbox preview tokens. |
 | `TEMPLATE_PUBLISH_TOKEN` | yes | Platform Worker and operator command | Unique secret of at least 32 characters for explicit template publication. |
-| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | yes | Platform Worker | Bucket-scoped Sandbox backup credentials. |
+| `R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID` / `R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY` | yes | Platform Worker projection | Bucket-scoped Sandbox backup credentials; projected to the SDK-required Worker secret names. |
 | `CLOUDFLARE_API_TOKEN` | yes | Deploy / Infra | Least-privilege token for Cloudflare deployment & infrastructure. |
 | `NEON_API_KEY` | yes | Infra | Neon management API key for provisioning. |
 | `DATABASE_URL` | yes | Local tooling | Direct PostgreSQL URL for Drizzle migrations / local Hyperdrive proxy. |
@@ -97,7 +97,7 @@ The Test environment is **only for real-cloud acceptance**. Public URLs and IDs 
 | `GITHUB_APP_PRIVATE_KEY_PKCS8` | yes | Platform Worker | Production GitHub App PKCS#8 private key. |
 | `SANDBOX_ACCESS_SECRET` | yes | Platform Worker | Production Sandbox preview token signing secret. |
 | `TEMPLATE_PUBLISH_TOKEN` | yes | Platform Worker and operator command | Unique production template publication secret of at least 32 characters. |
-| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | yes | Platform Worker | Production bucket-scoped Sandbox backup credentials. |
+| `R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID` / `R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY` | yes | Platform Worker projection | Production bucket-scoped Sandbox backup credentials; projected to the SDK-required Worker secret names. |
 | `CLOUDFLARE_API_TOKEN` | yes | Deploy / Infra | Production Cloudflare deployment/infra token. |
 | `NEON_API_KEY` | yes | Infra | Production Neon management API key. |
 

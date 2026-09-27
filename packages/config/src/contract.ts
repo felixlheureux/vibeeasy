@@ -88,7 +88,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
       "Operator-only token for explicit template snapshot publication",
   },
   {
-    key: "R2_ACCESS_KEY_ID",
+    key: "R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID",
     kind: "secret",
     source: "doppler",
     owner: "platform",
@@ -98,7 +98,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
       "Bucket-scoped R2 object read/write access key for Sandbox backups",
   },
   {
-    key: "R2_SECRET_ACCESS_KEY",
+    key: "R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY",
     kind: "secret",
     source: "doppler",
     owner: "platform",

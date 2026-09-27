@@ -145,15 +145,15 @@ export function buildPlatformSecretProjection(
   const privateKey = sourceEnv.GITHUB_APP_PRIVATE_KEY_PKCS8?.trim();
   const sandboxSecret = sourceEnv.SANDBOX_ACCESS_SECRET?.trim();
   const templatePublishToken = sourceEnv.TEMPLATE_PUBLISH_TOKEN?.trim();
-  const r2AccessKey = sourceEnv.R2_ACCESS_KEY_ID?.trim();
-  const r2SecretKey = sourceEnv.R2_SECRET_ACCESS_KEY?.trim();
+  const r2AccessKey = sourceEnv.R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID?.trim();
+  const r2SecretKey = sourceEnv.R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY?.trim();
 
   if (!privateKey) missing.push("GITHUB_APP_PRIVATE_KEY_PKCS8");
   if (!sandboxSecret) missing.push("SANDBOX_ACCESS_SECRET");
   if (!templatePublishToken || templatePublishToken.length < 32)
     missing.push("TEMPLATE_PUBLISH_TOKEN (minimum 32 characters)");
-  if (!r2AccessKey) missing.push("R2_ACCESS_KEY_ID");
-  if (!r2SecretKey) missing.push("R2_SECRET_ACCESS_KEY");
+  if (!r2AccessKey) missing.push("R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID");
+  if (!r2SecretKey) missing.push("R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY");
 
   if (
     !privateKey ||

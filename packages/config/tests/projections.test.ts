@@ -15,8 +15,8 @@ describe("configuration projections and allowlisting", () => {
       "-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----",
     SANDBOX_ACCESS_SECRET: "test-sandbox-access-secret-12345",
     TEMPLATE_PUBLISH_TOKEN: "test-template-publication-token-12345",
-    R2_ACCESS_KEY_ID: "test-r2-access-key",
-    R2_SECRET_ACCESS_KEY: "test-r2-secret-key",
+    R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID: "test-r2-access-key",
+    R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY: "test-r2-secret-key",
     CLOUDFLARE_API_TOKEN: "test-cf-token-12345",
     NEON_API_KEY: "test-neon-key-12345",
     DATABASE_URL: "postgres://user:pass@localhost:5432/test",
@@ -63,6 +63,23 @@ describe("configuration projections and allowlisting", () => {
     expect(
       (projected as Record<string, string>).CLOUDFLARE_API_TOKEN,
     ).toBeUndefined();
+  });
+
+  it("requires scoped Doppler backup credentials and maps them to SDK Worker names", () => {
+    const {
+      R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID,
+      R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY,
+      ...withoutScopedKeys
+    } = dummySecrets;
+    expect(R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID).toBeDefined();
+    expect(R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY).toBeDefined();
+    expect(() =>
+      buildPlatformSecretProjection({
+        ...withoutScopedKeys,
+        R2_ACCESS_KEY_ID: "generic-key",
+        R2_SECRET_ACCESS_KEY: "generic-secret",
+      }),
+    ).toThrow(/R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID/);
   });
 
   it("throws when platform secrets are missing", () => {

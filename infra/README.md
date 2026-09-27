@@ -38,7 +38,7 @@ OpenTofu provisions the long-lived platform foundation only. Customer and app re
 5. From the selected environment root, run `tofu init -reconfigure`, `tofu plan`, review the plan, and only then `tofu apply`. If state already exists locally, use `tofu init -migrate-state` instead and verify the migration before deleting any local state.
 6. Feed the resulting Hyperdrive ID into the control-plane Wrangler configuration and deploy Worker code separately.
 
-The backup bucket is named `workspace-backups-dev` or `workspace-backups-prd`. Create R2 API credentials with Object Read & Write restricted to this bucket and store them as `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in the matching Doppler `dev` or `prd` config. These are separate from the OpenTofu state bucket credentials. Existing matching buckets must be imported into the environment state before applying.
+The backup bucket is named `workspace-backups-dev` or `workspace-backups-prd`. Create R2 API credentials with Object Read & Write restricted to this bucket and store them as `R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID` and `R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY` in the matching Doppler `dev` or `prd` config. Deployment projects these to the Sandbox SDK's required `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` Worker secret names. These are separate from the OpenTofu state bucket credentials. Existing matching buckets must be imported into the environment state before applying.
 
 ## Remote state contract
 

@@ -111,7 +111,7 @@ Hyperdrive binding through generated environment config
 BACKUP_BUCKET R2 binding (local mode uses the binding directly)
 ```
 
-Deployed Sandbox backups also require `BACKUP_BUCKET_NAME`, `CLOUDFLARE_ACCOUNT_ID`, and bucket-scoped `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` Platform Worker secrets. Provision the backup bucket and lifecycle rule with OpenTofu before deploying the Worker; the deployment secret projection requires the two R2 credentials from Doppler `dev` or `prd`.
+Deployed Sandbox backups also require `BACKUP_BUCKET_NAME`, `CLOUDFLARE_ACCOUNT_ID`, and bucket-scoped `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` Platform Worker secrets. Provision the backup bucket and lifecycle rule with OpenTofu before deploying the Worker; the deployment secret projection maps Doppler `R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID` and `R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY` from `dev` or `prd` to those SDK-required Worker names.
 
 To publish a prepared template version, provision a unique `TEMPLATE_PUBLISH_TOKEN` of at least 32 characters in the matching Doppler environment, deploy the Platform Worker with that secret, and run `corepack pnpm template:publish <template-key> <version> <exact-40-character-source-sha>` with `TEMPLATE_PUBLISH_TOKEN` and `PLATFORM_URL` in the operator shell. The command uses the private Platform publication route; it does not expose the token to the Sandbox. A failed publication can be retried with the same key, version, and SHA. The backup is verified by restoring it before the version becomes active.
 
