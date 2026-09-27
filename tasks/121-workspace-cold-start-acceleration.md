@@ -4,7 +4,7 @@
 
 > **Parent plan — do not assign this file as one coding-agent implementation task.**
 >
-> This objective spans Cloudflare backup infrastructure, project-template selection, template snapshot publication, new-project bootstrap, existing-project checkpoint/restore, and real-cloud performance validation. Those are independently reviewable outcomes with different failure models, so they must remain separate executable tasks under `TEMPLATE.md`.
+> This objective spans Cloudflare backup infrastructure, project-template selection, template snapshot publication, new-project bootstrap, existing-project checkpoint/restore, Sandbox runtime-image compatibility, and real-cloud performance validation. Those are independently reviewable outcomes with different failure models, so they must remain separate executable tasks under `TEMPLATE.md`.
 
 ## Goal
 
@@ -13,9 +13,13 @@ Make development workspaces resume from prepared Cloudflare-backed filesystem sn
 Target model:
 
 ```text
-Cloudflare runtime image
-= template-neutral execution environment
-= Sandbox + Node + pnpm + git + VibeEasy runtime tools
+Cloudflare Sandbox runtime image
+= provider-owned supported execution/runtime contract
+= Sandbox server + required Linux/FUSE backup runtime
+
+VibeEasy runtime extension
+= thin template-neutral layer
+= pinned project tooling such as pnpm + VibeEasy workspace defaults
 
 Project template snapshot
 = immutable prepared filesystem for one template version
@@ -36,8 +40,9 @@ Cold boot selection:
 ```text
 new Project
   → selected immutable TemplateVersion snapshot
-  → restore to /workspace/project
+  → restore to staging path
   → attach/verify generated Project Git identity
+  → materialize /workspace/project
   → start dev server
 
 existing Project
@@ -51,22 +56,24 @@ missing/invalid/expired/incompatible snapshot
   → workspace remains correct
 ```
 
-## Verified external basis — September 26, 2026
+## Verified external basis — September 27, 2026
 
-Official Cloudflare documentation currently establishes:
+Official Cloudflare documentation/current upstream behavior currently establishes:
 
 ```text
-- Sandbox `createBackup()` snapshots an allowed directory to R2 and returns a serializable `DirectoryBackup` handle.
-- `restoreBackup()` restores that handle; production uses a squashfs/FUSE copy-on-write overlay.
+- Sandbox `createBackup()` snapshots an allowed directory to R2 and returns a serializable backup handle.
+- production `restoreBackup()` uses squashfs + FUSE copy-on-write mounting; local Wrangler behavior is not equivalent proof of that path.
 - restored mounts disappear when the physical container sleeps/restarts, so the handle must be stored durably and restored again.
-- Cloudflare explicitly positions backup/restore as the way to avoid repeating expensive git clone + npm install setup.
-- backup TTL defaults to 3 days unless explicitly set; R2 lifecycle cleanup is separate.
-- generated caches such as node_modules/.vite must be excluded or removed because overlay cross-device renames can fail with EXDEV.
-- Sandbox SDK 1.0 preview (`@cloudflare/sandbox@next`) retains storage and backup functionality, but implementation must still inspect the exact pinned package/types before coding.
-- Containers use globally distributed/pre-fetched images; cold starts are often ~1–3s but depend on image size and entrypoint work.
+- Cloudflare explicitly positions backup/restore as the way to avoid repeating expensive git clone + dependency install setup.
+- generated caches such as node_modules/.vite must be excluded/removed because overlay filesystem behavior can conflict with Vite rename operations.
+- Cloudflare supports FUSE in production Containers.
+- the Sandbox runtime image owns more than the Sandbox executable: current upstream images include/configure FUSE helpers and runtime assumptions required by backup restore.
+- custom Sandbox environments should extend the matching Cloudflare Sandbox image when they need the supported Sandbox runtime rather than copying only the Sandbox executable into an independently reconstructed OS image.
+- package/image versions must remain aligned, especially for preview/@next releases.
+- Containers use globally distributed/pre-fetched images; cold starts vary with image size, placement, and entrypoint work.
 ```
 
-Official GitHub documentation establishes that repositories generated from a template start with their own single commit/history rather than sharing the template repository's Git history. Therefore a template filesystem snapshot must not carry the template repository's `.git` identity into a generated Project.
+Official GitHub documentation establishes that repositories generated from a template start with their own commit/history rather than sharing the template repository's Git history. Therefore a template filesystem snapshot must not carry the template repository's `.git` identity into a generated Project.
 
 Authoritative references to re-check in executable tasks:
 
@@ -74,37 +81,21 @@ Authoritative references to re-check in executable tasks:
 https://developers.cloudflare.com/sandbox/api/backups/
 https://developers.cloudflare.com/sandbox/guides/backup-restore/
 https://developers.cloudflare.com/sandbox/concepts/backup-restore/
-https://developers.cloudflare.com/sandbox/1-0-preview/
-https://developers.cloudflare.com/sandbox/1-0-preview/lifecycle/
+https://developers.cloudflare.com/sandbox/configuration/dockerfile/
+https://developers.cloudflare.com/containers/examples/r2-fuse-mount/
+https://developers.cloudflare.com/containers/configuration/rollouts/
 https://developers.cloudflare.com/containers/concepts/architecture/
+https://github.com/cloudflare/sandbox-sdk/tree/main/packages/sandbox
 https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template
 ```
 
-## Current repository facts
-
-Current cold path in `apps/platform/src/sandbox/workspace.ts` is:
-
-```text
-physical container becomes available
-→ configure scoped GitHub access
-→ GitManager.hydrateWorkspace()
-→ git clone when /workspace/project/.git is absent
-→ pnpm install when node_modules/fingerprint is not ready
-→ start pnpm dev
-→ wait for port 5173
-```
-
-Current Docker image pre-fetches starter packages into `/pnpm/store`, but it does not preserve an installed starter working tree/node_modules across physical container replacement.
-
-Current configuration uses one `GITHUB_STARTER_TEMPLATE`; project creation always generates from that single GitHub template. The data model does not yet store template identity/version on Projects.
-
-No `BACKUP_BUCKET`/Sandbox backup storage integration currently exists in the repository.
-
-## Locked decisions / invariants
+## Current architecture decisions
 
 ```text
 - Do NOT create one Cloudflare container image per project template.
-- Keep the runtime image template-neutral and reasonably small.
+- Extend the exact matching Cloudflare Sandbox image; do not reconstruct its OS/FUSE runtime by copying only the Sandbox binary.
+- Keep the VibeEasy runtime extension template-neutral and reasonably small.
+- Do not put starter/template dependency caches into the runtime image once prepared snapshots own dependency acceleration.
 - Project templates are explicit VibeEasy resources/configuration, not hidden GitHub literals.
 - `starter` is the first/default template, but the model must support additional templates without schema redesign.
 - template versions are immutable once published.
@@ -128,7 +119,8 @@ No `BACKUP_BUCKET`/Sandbox backup storage integration currently exists in the re
 3. [`124-template-workspace-snapshot-publication.md`](124-template-workspace-snapshot-publication.md) — build/publish immutable prepared template snapshots from exact template source revisions and atomically activate verified versions.
 4. [`125-new-project-template-snapshot-bootstrap.md`](125-new-project-template-snapshot-bootstrap.md) — cold-bootstrap newly created Projects from their recorded template snapshot without importing template Git identity, with correctness fallback.
 5. [`126-existing-project-workspace-snapshot-resume.md`](126-existing-project-workspace-snapshot-resume.md) — create a Project snapshot after durable checkpoint and restore the latest valid exact-revision snapshot on later cold generations.
-6. [`127-workspace-cold-start-cloud-acceptance.md`](127-workspace-cold-start-cloud-acceptance.md) — prove new/existing cold paths in real Cloudflare, quantify latency improvement, verify failure fallback, and tune the interactive sleep policy from evidence.
+6. [`130-sandbox-runtime-image-alignment.md`](130-sandbox-runtime-image-alignment.md) — align VibeEasy's deployed Sandbox image with Cloudflare's supported matching runtime image and prove real `/dev/fuse` squashfuse + fuse-overlayfs mount behavior before benchmarking.
+7. [`127-workspace-cold-start-cloud-acceptance.md`](127-workspace-cold-start-cloud-acceptance.md) — after Task 130 passes, prove new/existing cold paths in real Cloudflare, verify failure fallback, quantify p50/p95 improvement with canonical startup timings, and tune the interactive sleep policy from evidence.
 
 ## Required order
 
@@ -143,24 +135,31 @@ No `BACKUP_BUCKET`/Sandbox backup storage integration currently exists in the re
   ↓
 126 existing-project snapshot resume
   ↓
-127 real-cloud cold-start acceptance
+130 Sandbox runtime image alignment + real FUSE mount proof
+  ↓
+127 real-cloud cold-start correctness/performance acceptance
 ```
 
 Tasks 125 and 126 use the same backup primitive but intentionally remain separate because new-project restore has template/Git-identity semantics while existing-project restore has checkpoint/exact-revision durability semantics.
 
+Task 130 is intentionally separate from Task 127 because provider/runtime-image compatibility has a different failure model from cold-start correctness/performance. If Task 130's supported Cloudflare base image cannot perform the documented FUSE mount contract, stop and treat that as a provider/pinned-preview blocker rather than adding runtime hacks inside Task 127.
+
 ## Parent completion condition
 
-Task 121 is complete only when Tasks **122–127** are complete and all are true:
+Task 121 is complete only when Tasks **122–126, 130, and 127** are complete and all are true:
 
 ```text
 - new Projects may choose an explicit template; omitted selection resolves to starter;
 - template selection is stored as an immutable template version on the Project;
 - template snapshots are versioned, validated, and published independently of the runtime image;
+- the VibeEasy Sandbox directly extends the exact matching Cloudflare Sandbox image instead of reconstructing its FUSE runtime;
+- real Cloudflare proves the supported Sandbox image can perform the FUSE mounts required by production restore;
 - a normal new-Project cold boot does not require clone + pnpm install when its template snapshot is valid;
 - a normal existing-Project cold boot does not require clone + pnpm install when its exact-revision snapshot is valid;
 - stale/missing/expired/corrupt/incompatible snapshots safely fall back to GitHub + install;
 - GitHub remains durable source truth and PostgreSQL remains control-plane truth;
-- real-cloud evidence demonstrates materially improved cold-start latency and records p50/p95 timings;
+- real-cloud evidence demonstrates and quantifies the optimized-vs-fallback cold-start behavior with truthful bootstrap classification and p50/p95 timings;
+- sandbox sleep policy is explicitly retained/changed from measured evidence;
 - corepack pnpm check remains green.
 ```
 
