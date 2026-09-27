@@ -1,6 +1,17 @@
 import * as z from "zod";
 import { ProjectIdSchema } from "./projects.js";
 
+export const BROWSER_INSPECT_LIMITS = {
+  maxCursorLength: 80,
+  defaultEvents: 20,
+  maxEvents: 50,
+  maxElements: 60,
+  maxTitleLength: 160,
+  maxRoleLength: 32,
+  maxNameLength: 120,
+  maxEventDetailLength: 32,
+} as const;
+
 export const BrowserOpenInputSchema = z
   .object({ project_id: ProjectIdSchema })
   .strict();
@@ -90,21 +101,29 @@ export type BrowserScreenshotInput = z.infer<
 export const BrowserInspectInputSchema = z
   .object({
     project_id: ProjectIdSchema,
-    cursor: z.string().max(80).optional(),
-    max_events: z.number().int().min(1).max(50).default(20),
+    cursor: z.string().max(BROWSER_INSPECT_LIMITS.maxCursorLength).optional(),
+    max_events: z
+      .number()
+      .int()
+      .min(1)
+      .max(BROWSER_INSPECT_LIMITS.maxEvents)
+      .default(BROWSER_INSPECT_LIMITS.defaultEvents),
   })
   .strict();
 export const BrowserInspectResultSchema = z
   .object({
     url: z.string().max(256),
-    title: z.string().max(160),
+    title: z.string().max(BROWSER_INSPECT_LIMITS.maxTitleLength),
     elements: z
       .array(
         z
-          .object({ role: z.string().max(32), name: z.string().max(120) })
+          .object({
+            role: z.string().max(BROWSER_INSPECT_LIMITS.maxRoleLength),
+            name: z.string().max(BROWSER_INSPECT_LIMITS.maxNameLength),
+          })
           .strict(),
       )
-      .max(60),
+      .max(BROWSER_INSPECT_LIMITS.maxElements),
     elements_truncated: z.boolean(),
     events: z
       .array(
@@ -119,13 +138,13 @@ export const BrowserInspectResultSchema = z
               "http_error",
               "navigation",
             ]),
-            detail: z.string().max(32),
+            detail: z.string().max(BROWSER_INSPECT_LIMITS.maxEventDetailLength),
             status: z.number().int().min(400).max(599).optional(),
           })
           .strict(),
       )
-      .max(50),
-    next_cursor: z.string().max(80),
+      .max(BROWSER_INSPECT_LIMITS.maxEvents),
+    next_cursor: z.string().max(BROWSER_INSPECT_LIMITS.maxCursorLength),
     gap: z.boolean(),
     truncated: z.boolean(),
   })

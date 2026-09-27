@@ -82,9 +82,14 @@ export async function handleMcp(
         const browser = new BrowserService(
           projects,
           ide,
-          new CloudflareBrowserRuntime(env.BROWSER),
+          new CloudflareBrowserRuntime(
+            env.BROWSER,
+            getRuntimeConfig(env).browser,
+            getQuotaPolicy(env).observation,
+          ),
           createBrowserSessionCoordinator(env.PROJECT_COORDINATOR),
           env.PREVIEW_BASE_HOST ?? env.SANDBOX_HOSTNAME ?? "",
+          getQuotaPolicy(env).observation,
         );
         const run = createMcpToolRunner(scopes, actorTelemetry);
 

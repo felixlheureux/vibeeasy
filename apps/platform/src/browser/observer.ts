@@ -1,4 +1,6 @@
 import type { BrowserContext, Page, Route } from "@cloudflare/playwright";
+import type { QuotaPolicy, RuntimeConfig } from "@vibeeasy/config";
+import { BROWSER_INSPECT_LIMITS } from "@vibeeasy/contracts";
 import type { BrowserSessionRecord } from "./coordinator-client.js";
 
 export type BrowserEvent = {
@@ -25,22 +27,21 @@ export type BrowserObservation = {
   truncated: boolean;
 };
 
-const CAPACITY = 64;
-const MAX_OBSERVER_MS = 10 * 60_000;
-
 export class BoundedBrowserEvents {
   readonly epoch = crypto.randomUUID();
   private sequence = 0;
   private events: BrowserEvent[] = [];
 
+  constructor(private readonly capacity: number) {}
+
   record(kind: BrowserEvent["kind"], detail: string, status?: number) {
     this.events.push({
       sequence: ++this.sequence,
       kind,
-      detail: detail.slice(0, 32),
+      detail: detail.slice(0, BROWSER_INSPECT_LIMITS.maxEventDetailLength),
       ...(status ? { status } : {}),
     });
-    if (this.events.length > CAPACITY) this.events.shift();
+    if (this.events.length > this.capacity) this.events.shift();
   }
 
   read(cursor: string | undefined, maxEvents: number) {
@@ -68,7 +69,7 @@ export class BoundedBrowserEvents {
 
 /** Page-derived data is reduced before entering the event ring. */
 export class BrowserObserver {
-  private readonly events = new BoundedBrowserEvents();
+  private readonly events: BoundedBrowserEvents;
   private connection?: Awaited<
     ReturnType<typeof import("@cloudflare/playwright").connect>
   >;
@@ -79,7 +80,15 @@ export class BrowserObserver {
   private timer?: ReturnType<typeof setTimeout>;
   private connected = false;
 
-  constructor(readonly generation: string) {}
+  constructor(
+    readonly generation: string,
+    private readonly observationPolicy: QuotaPolicy["observation"],
+    private readonly runtimeConfig: RuntimeConfig["browser"],
+  ) {
+    this.events = new BoundedBrowserEvents(
+      observationPolicy.maxBrowserRetainedEvents,
+    );
+  }
 
   get active(): boolean {
     return this.connected && !!this.connection?.isConnected();
@@ -160,7 +169,7 @@ export class BrowserObserver {
       });
       this.timer = setTimeout(() => {
         void this.close();
-      }, MAX_OBSERVER_MS);
+      }, this.runtimeConfig.observerAttachmentTimeoutMs);
     } catch (error) {
       await connection.close().catch(() => {});
       throw error;
@@ -178,18 +187,35 @@ export class BrowserObserver {
       elements_truncated: boolean;
     }>(`(() => {
       const elements = [];
+      const scanLimit = ${this.observationPolicy.maxBrowserScannedElements};
+      const byteLimit = ${this.observationPolicy.maxBrowserDomBytes};
+      const elementLimit = ${BROWSER_INSPECT_LIMITS.maxElements};
+      const roleLimit = ${BROWSER_INSPECT_LIMITS.maxRoleLength};
+      const nameLimit = ${BROWSER_INSPECT_LIMITS.maxNameLength};
+      const encoder = new TextEncoder();
+      let retainedBytes = 2; // JSON array brackets
+      let byteLimitReached = false;
       const tags = { A: "link", BUTTON: "button", INPUT: "textbox", SELECT: "combobox", TEXTAREA: "textbox", H1: "heading", H2: "heading", H3: "heading", P: "paragraph" };
       const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_ELEMENT);
       let scanned = 0;
-      while (walker.nextNode() && scanned < 300 && elements.length < 60) {
+      while (scanned < scanLimit && elements.length < elementLimit && walker.nextNode()) {
         scanned++;
         const node = walker.currentNode;
         const role = node.getAttribute("role") || tags[node.tagName];
         if (!role || node.closest("script,style,template,[hidden]")) continue;
-        const name = (node.getAttribute("aria-label") || node.getAttribute("placeholder") || node.textContent || "").trim().slice(0, 120);
-        if (name) elements.push({ role: role.slice(0, 32), name });
+        const name = (node.getAttribute("aria-label") || node.getAttribute("placeholder") || node.textContent || "").trim().slice(0, nameLimit);
+        if (name) {
+          const safeRole = role.slice(0, roleLimit);
+          const cost = encoder.encode(JSON.stringify({ role: safeRole, name })).length + (elements.length ? 1 : 0);
+          if (retainedBytes + cost > byteLimit) {
+            byteLimitReached = true;
+            break;
+          }
+          retainedBytes += cost;
+          elements.push({ role: safeRole, name });
+        }
       }
-      return { elements, elements_truncated: scanned >= 300 || elements.length >= 60 };
+      return { elements, elements_truncated: byteLimitReached || scanned >= scanLimit || elements.length >= elementLimit };
     })()`);
     const [rawTitle, rawUrl] = await Promise.all([
       page.title(),
@@ -203,7 +229,7 @@ export class BrowserObserver {
     }
     return {
       url,
-      title: rawTitle.slice(0, 160),
+      title: rawTitle.slice(0, BROWSER_INSPECT_LIMITS.maxTitleLength),
       elements: summary.elements,
       elements_truncated: summary.elements_truncated,
       ...this.events.read(cursor, maxEvents),

@@ -1,5 +1,6 @@
 export { type AgentScope, agentScopes } from "./auth.js";
 export {
+  BROWSER_INSPECT_LIMITS,
   type BrowserAction,
   BrowserActionSchema,
   BrowserCloseInputSchema,

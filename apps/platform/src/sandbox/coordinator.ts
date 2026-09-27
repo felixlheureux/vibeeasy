@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type { BrowserSessionRecord } from "../browser/coordinator-client.js";
 import { BrowserObserver } from "../browser/observer.js";
-import type { Env } from "../env.js";
+import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import {
   type AcquireResult,
   acquireLease,
@@ -31,7 +31,11 @@ export class ProjectCoordinator extends DurableObject<Env> {
     )
       return true;
     await this.browserObserver?.close();
-    const observer = new BrowserObserver(generation);
+    const observer = new BrowserObserver(
+      generation,
+      getQuotaPolicy(this.env).observation,
+      getRuntimeConfig(this.env).browser,
+    );
     this.browserObserver = observer;
     try {
       await observer.attach(this.env.BROWSER, record);

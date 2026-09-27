@@ -1,3 +1,9 @@
+import {
+  DEFAULT_QUOTA_POLICY,
+  DEFAULT_RUNTIME_CONFIG,
+  resolveQuotaPolicy,
+  resolveRuntimeConfig,
+} from "@vibeeasy/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CloudflareBrowserRuntime } from "./cloudflare-runtime.js";
 
@@ -6,7 +12,10 @@ vi.mock("@cloudflare/playwright", () => ({ connect: mock.connect }));
 
 const origin = "https://prj-test.sandbox.vibeeasy.dev";
 
-function setup() {
+function setup(
+  runtimeConfig = DEFAULT_RUNTIME_CONFIG.browser,
+  observationPolicy = DEFAULT_QUOTA_POLICY.observation,
+) {
   let currentUrl = `${origin}/home`;
   let routeHandler: ((route: unknown) => Promise<void>) | undefined;
   let pageHandler: ((page: unknown) => void) | undefined;
@@ -50,10 +59,15 @@ function setup() {
   };
   mock.connect.mockResolvedValue({ contexts: () => [context], close });
   const browser = {
+    acquire: vi.fn(async () => ({ sessionId: "session" })),
     getSession: vi.fn(async () => ({ sessionId: "session" })),
     closeSession: vi.fn(async () => {}),
   };
-  const runtime = new CloudflareBrowserRuntime(browser as never);
+  const runtime = new CloudflareBrowserRuntime(
+    browser as never,
+    runtimeConfig,
+    observationPolicy,
+  );
   return {
     runtime,
     browser,
@@ -85,6 +99,39 @@ function setup() {
 beforeEach(() => mock.connect.mockReset());
 
 describe("guarded browser interaction", () => {
+  it("uses typed idle, action, and screenshot overrides while keeping the guardrail fixed", async () => {
+    const runtimeConfig = resolveRuntimeConfig({
+      browser: {
+        sessionIdleTimeoutMs: 90_000,
+        actionTimeoutMs: 5_000,
+        screenshotTimeoutMs: 7_000,
+      },
+    }).browser;
+    const observationPolicy = resolveQuotaPolicy({
+      observation: { maxBrowserScreenshotBytes: 2 },
+    }).observation;
+    const fixture = setup(runtimeConfig, observationPolicy);
+    await fixture.runtime.acquire("allowed.example");
+    expect(fixture.browser.acquire).toHaveBeenCalledWith({
+      keepAlive: 90_000,
+      recording: false,
+      guardrails: { allowedDomains: ["allowed.example"] },
+    });
+    await fixture.runtime.interact("session", origin, {
+      kind: "click",
+      target: { by: "text", value: "Save" },
+    });
+    expect(fixture.locator.click).toHaveBeenCalledWith({ timeout: 5_000 });
+    await expect(
+      fixture.runtime.screenshot("session", origin, {
+        width: 640,
+        height: 480,
+      }),
+    ).rejects.toMatchObject({ code: "preview.unavailable" });
+    expect(fixture.page.screenshot).toHaveBeenCalledWith(
+      expect.objectContaining({ timeout: 7_000 }),
+    );
+  });
   it("captures the existing target within the viewport and detaches without closing the session", async () => {
     const fixture = setup();
     expect(
@@ -105,7 +152,11 @@ describe("guarded browser interaction", () => {
       timeout: 10_000,
     });
     expect(fixture.browser.closeSession).not.toHaveBeenCalled();
-    fixture.page.screenshot.mockResolvedValueOnce(Buffer.alloc(1_048_577));
+    fixture.page.screenshot.mockResolvedValueOnce(
+      Buffer.alloc(
+        DEFAULT_QUOTA_POLICY.observation.maxBrowserScreenshotBytes + 1,
+      ),
+    );
     await expect(
       fixture.runtime.screenshot("session", origin, {
         width: 640,

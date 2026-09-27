@@ -159,7 +159,7 @@ Execute this sequence before starting any currently unfinished task in Phase F o
 
 1. [x] [`117-contracts-package-migration.md`](117-contracts-package-migration.md) — rename the shared package to `packages/contracts` / `@vibeeasy/contracts`. completed
 2. [x] [`118-config-package-consolidation.md`](118-config-package-consolidation.md) — completed.
-3. [`128-browser-config-policy-consolidation.md`](128-browser-config-policy-consolidation.md) — migrate duplicated browser safety/runtime literals to canonical quota/runtime ownership while keeping public/security invariants fixed.
+3. [x] [`128-browser-config-policy-consolidation.md`](128-browser-config-policy-consolidation.md) — completed.
 4. [`129-workspace-runtime-config-consolidation.md`](129-workspace-runtime-config-consolidation.md) — migrate workspace/coordinator/preview operational timing to canonical RuntimeConfig ownership.
 5. [`119-typescript-root-tooling-normalization.md`](119-typescript-root-tooling-normalization.md) — normalize root developer/operator executable tooling to TypeScript and the canonical script layout.
 6. [`120-typescript-app-tooling-normalization.md`](120-typescript-app-tooling-normalization.md) — normalize app-local Wrangler/config generators to TypeScript against the final contracts/config packages.

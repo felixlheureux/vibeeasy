@@ -1,18 +1,25 @@
+import { DEFAULT_QUOTA_POLICY, DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { describe, expect, it, vi } from "vitest";
 import { CloudflareBrowserRuntime } from "../../src/browser/cloudflare-runtime.js";
 import type { Env } from "../../src/env.js";
 
 describe("Browser Run adapter", () => {
+  const createRuntime = (binding: Env["BROWSER"]) =>
+    new CloudflareBrowserRuntime(
+      binding,
+      DEFAULT_RUNTIME_CONFIG.browser,
+      DEFAULT_QUOTA_POLICY.observation,
+    );
   it("acquires with an exact preview-host guardrail and no recording", async () => {
     const binding = {
       acquire: vi.fn(async () => ({ sessionId: "private-provider-id" })),
     } as unknown as Env["BROWSER"];
-    const runtime = new CloudflareBrowserRuntime(binding);
+    const runtime = createRuntime(binding);
     expect(await runtime.acquire("project-abc.sandbox.vibeeasy.dev")).toBe(
       "private-provider-id",
     );
     expect(binding.acquire).toHaveBeenCalledWith({
-      keepAlive: 600_000,
+      keepAlive: DEFAULT_RUNTIME_CONFIG.browser.sessionIdleTimeoutMs,
       recording: false,
       guardrails: { allowedDomains: ["project-abc.sandbox.vibeeasy.dev"] },
     });
@@ -23,7 +30,7 @@ describe("Browser Run adapter", () => {
       getSession: vi.fn(async () => null),
       closeSession: vi.fn(),
     } as unknown as Env["BROWSER"];
-    await new CloudflareBrowserRuntime(binding).close("expired-id");
+    await createRuntime(binding).close("expired-id");
     expect(binding.closeSession).not.toHaveBeenCalled();
   });
 
@@ -35,7 +42,7 @@ describe("Browser Run adapter", () => {
       }),
     } as unknown as Env["BROWSER"];
     await expect(
-      new CloudflareBrowserRuntime(binding).close("expired-id"),
+      createRuntime(binding).close("expired-id"),
     ).resolves.toBeUndefined();
   });
 });

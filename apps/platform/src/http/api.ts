@@ -168,9 +168,14 @@ export function createApiApp() {
           new BrowserService(
             projects,
             ide,
-            new CloudflareBrowserRuntime(c.env.BROWSER),
+            new CloudflareBrowserRuntime(
+              c.env.BROWSER,
+              getRuntimeConfig(c.env).browser,
+              getQuotaPolicy(c.env).observation,
+            ),
             createBrowserSessionCoordinator(c.env.PROJECT_COORDINATOR),
             previewBaseHost,
+            getQuotaPolicy(c.env).observation,
           ),
           actor,
         );

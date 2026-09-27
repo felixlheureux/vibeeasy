@@ -1,4 +1,5 @@
 import type { Page, Route } from "@cloudflare/playwright";
+import type { QuotaPolicy, RuntimeConfig } from "@vibeeasy/config";
 import type { BrowserAction } from "@vibeeasy/contracts";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
@@ -6,12 +7,16 @@ import type { BrowserRuntime } from "./runtime.js";
 
 /** Browser Run IDs and Playwright objects stay inside this adapter. */
 export class CloudflareBrowserRuntime implements BrowserRuntime {
-  constructor(private readonly browser: Env["BROWSER"]) {}
+  constructor(
+    private readonly browser: Env["BROWSER"],
+    private readonly runtimeConfig: RuntimeConfig["browser"],
+    private readonly observationPolicy: QuotaPolicy["observation"],
+  ) {}
 
   async acquire(allowedHostname: string): Promise<string> {
     try {
       const result = await this.browser.acquire({
-        keepAlive: 600_000,
+        keepAlive: this.runtimeConfig.sessionIdleTimeoutMs,
         recording: false,
         guardrails: { allowedDomains: [allowedHostname] },
       });
@@ -51,7 +56,7 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
       const page = await connection.newPage();
       const response = await page.goto(bootstrapUrl, {
         waitUntil: "domcontentloaded",
-        timeout: 20_000,
+        timeout: this.runtimeConfig.pageLoadTimeoutMs,
       });
       const finalUrl = new URL(page.url());
       if (!response || response.status() >= 400 || finalUrl.origin !== origin) {
@@ -142,7 +147,7 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
         actionStarted = true;
         await page.goto(destination.href, {
           waitUntil: "domcontentloaded",
-          timeout: 10_000,
+          timeout: this.runtimeConfig.actionTimeoutMs,
         });
       } else {
         const target = action.target;
@@ -161,12 +166,15 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
         if (count === 0) throw new VibeEasyError("browser.target_not_found");
         if (count > 1) throw new VibeEasyError("browser.target_ambiguous");
         actionStarted = true;
-        if (action.kind === "click") await locator.click({ timeout: 10_000 });
+        if (action.kind === "click")
+          await locator.click({ timeout: this.runtimeConfig.actionTimeoutMs });
         if (action.kind === "fill")
-          await locator.fill(action.value, { timeout: 10_000 });
+          await locator.fill(action.value, {
+            timeout: this.runtimeConfig.actionTimeoutMs,
+          });
         if (action.kind === "press")
           await locator.press(action.key === "Space" ? " " : action.key, {
-            timeout: 10_000,
+            timeout: this.runtimeConfig.actionTimeoutMs,
           });
       }
       if (blocked || !allowed(page.url()) || context.pages().length !== 1)
@@ -217,9 +225,9 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
         quality: 65,
         fullPage: false,
         scale: "css",
-        timeout: 10_000,
+        timeout: this.runtimeConfig.screenshotTimeoutMs,
       });
-      if (bytes.byteLength > 1_048_576)
+      if (bytes.byteLength > this.observationPolicy.maxBrowserScreenshotBytes)
         throw new VibeEasyError("preview.unavailable");
       return bytes;
     } catch {

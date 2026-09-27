@@ -177,6 +177,8 @@ BrowserService / BrowserRuntime
 
 If a provider has a lower hard ceiling, enforce the provider ceiling separately and validate that VibeEasy config cannot exceed it where appropriate.
 
+For browser observation, `QuotaPolicy.observation` owns the screenshot byte cap, retained event count, DOM scan count, and DOM summary byte cap. `RuntimeConfig.browser` owns Browser Run inactivity keep-alive, page load, action, screenshot, and observer attachment timeouts. Browser Run's documented keep-alive range is validated in the runtime schema. Public viewport, event page size, text lengths, and result shape remain in `@vibeeasy/contracts`; origin confinement, single-page containment, and disabled recording remain fixed security behavior.
+
 Do not duplicate defaults in several constructors/modules/tests. Tests should import/build the canonical typed config or intentionally supply explicit overrides.
 
 ## Provider limits versus VibeEasy policy

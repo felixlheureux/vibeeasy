@@ -1,3 +1,4 @@
+import { DEFAULT_QUOTA_POLICY, resolveQuotaPolicy } from "@vibeeasy/config";
 import {
   buildPreviewHost,
   formatProjectId,
@@ -20,7 +21,11 @@ const host = buildPreviewHost(projectId, "sandbox.vibeeasy.dev");
 const previewUrl = `https://${host}/s/private-preview-token`;
 const actor = { userId: newUuidV7() } as Principal;
 
-function setup(authorized = true, publishFails = false) {
+function setup(
+  authorized = true,
+  publishFails = false,
+  observationPolicy = DEFAULT_QUOTA_POLICY.observation,
+) {
   let record: BrowserSessionRecord | null = null;
   let tail = Promise.resolve();
   const coordinator: BrowserSessionCoordinator = {
@@ -83,11 +88,26 @@ function setup(authorized = true, publishFails = false) {
     runtime,
     coordinator,
     "sandbox.vibeeasy.dev",
+    observationPolicy,
   );
   return { service, projects, ide, runtime, live, getRecord: () => record };
 }
 
 describe("Project browser session lifecycle", () => {
+  it("enforces an injected screenshot quota after runtime capture", async () => {
+    const policy = resolveQuotaPolicy({
+      observation: { maxBrowserScreenshotBytes: 2 },
+    }).observation;
+    const ready = setup(true, false, policy);
+    await ready.service.open(actor, projectId);
+    await expect(
+      ready.service.screenshot(actor, {
+        project_id: projectId,
+        width: 640,
+        height: 480,
+      }),
+    ).rejects.toMatchObject({ code: "preview.unavailable" });
+  });
   it("bounds screenshot input before provider work and preserves the session after capture failure", async () => {
     const ready = setup();
     await ready.service.open(actor, projectId);
@@ -111,7 +131,9 @@ describe("Project browser session lifecycle", () => {
     ).rejects.toThrow();
     expect(ready.getRecord()?.sessionId).toBe("provider-1");
     vi.mocked(ready.runtime.screenshot).mockResolvedValueOnce(
-      new Uint8Array(1_048_577),
+      new Uint8Array(
+        DEFAULT_QUOTA_POLICY.observation.maxBrowserScreenshotBytes + 1,
+      ),
     );
     await expect(
       ready.service.screenshot(actor, {

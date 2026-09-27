@@ -25,6 +25,15 @@ describe("typed policy ownership", () => {
     expect(DEFAULT_RUNTIME_CONFIG.browser).toEqual({
       sessionIdleTimeoutMs: 60_000,
       maxSessionDurationMs: 600_000,
+      pageLoadTimeoutMs: 20_000,
+      actionTimeoutMs: 10_000,
+      screenshotTimeoutMs: 10_000,
+      observerAttachmentTimeoutMs: 600_000,
+    });
+    expect(DEFAULT_QUOTA_POLICY.observation).toMatchObject({
+      maxBrowserScreenshotBytes: 2_097_152,
+      maxBrowserRetainedEvents: 64,
+      maxBrowserScannedElements: 300,
     });
     expect(DEFAULT_RUNTIME_CONFIG.deployments.deploymentTimeoutMs).toBe(
       600_000,
@@ -75,6 +84,13 @@ describe("typed policy ownership", () => {
     expect(() =>
       resolveRuntimeConfig({ browser: { sessionIdleTimeoutMs: 700_000 } }),
     ).toThrow(/cannot exceed/);
+    expect(() =>
+      resolveRuntimeConfig({ browser: { sessionIdleTimeoutMs: 1_200_001 } }),
+    ).toThrow();
+    expect(
+      resolveRuntimeConfig({ browser: { actionTimeoutMs: 5_000 } }).browser
+        .actionTimeoutMs,
+    ).toBe(5_000);
     expect(() =>
       resolveRuntimeConfig({ operations: { minOperationHeadroomMs: 120_000 } }),
     ).toThrow(/strictly less/);

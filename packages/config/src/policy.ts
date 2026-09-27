@@ -22,7 +22,9 @@ export const QuotaPolicySchema = z
       maxBrowserScreenshotBytes: positive,
       maxBrowserConsoleEvents: positive,
       maxBrowserNetworkEvents: positive,
-      maxBrowserDomBytes: positive,
+      maxBrowserDomBytes: positive.min(2),
+      maxBrowserRetainedEvents: positive,
+      maxBrowserScannedElements: positive,
       maxCodeOutlineDepth: positive,
       maxCodeOutlineItems: positive,
       maxCodeReferences: positive,
@@ -61,8 +63,13 @@ export type QuotaPolicyOverrides = {
 export const RuntimeConfigSchema = z
   .object({
     browser: z.object({
-      sessionIdleTimeoutMs: positive,
+      // Browser Run binding keepAlive accepts 10 seconds–20 minutes.
+      sessionIdleTimeoutMs: positive.min(10_000).max(1_200_000),
       maxSessionDurationMs: positive,
+      pageLoadTimeoutMs: positive,
+      actionTimeoutMs: positive,
+      screenshotTimeoutMs: positive,
+      observerAttachmentTimeoutMs: positive,
     }),
     deployments: z.object({ deploymentTimeoutMs: positive }),
     workspace: z.object({
@@ -148,6 +155,8 @@ export const DEFAULT_QUOTA_POLICY: QuotaPolicy = Object.freeze({
     maxBrowserConsoleEvents: 100,
     maxBrowserNetworkEvents: 100,
     maxBrowserDomBytes: 1024 * 1024,
+    maxBrowserRetainedEvents: 64,
+    maxBrowserScannedElements: 300,
     maxCodeOutlineDepth: 5,
     maxCodeOutlineItems: 500,
     maxCodeReferences: 100,
@@ -159,6 +168,10 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
   browser: Object.freeze({
     sessionIdleTimeoutMs: 60_000,
     maxSessionDurationMs: 600_000,
+    pageLoadTimeoutMs: 20_000,
+    actionTimeoutMs: 10_000,
+    screenshotTimeoutMs: 10_000,
+    observerAttachmentTimeoutMs: 600_000,
   }),
   deployments: Object.freeze({ deploymentTimeoutMs: 600_000 }),
   workspace: Object.freeze({

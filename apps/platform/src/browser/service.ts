@@ -1,6 +1,8 @@
+import type { QuotaPolicy } from "@vibeeasy/config";
 import {
   type BrowserAction,
   BrowserActionSchema,
+  BrowserInspectInputSchema,
   type BrowserScreenshotInput,
   BrowserScreenshotInputSchema,
   buildPreviewHost,
@@ -21,6 +23,7 @@ export class BrowserService {
     private readonly runtime: BrowserRuntime,
     private readonly coordinator: BrowserSessionCoordinator,
     private readonly previewBaseHost: string,
+    private readonly observationPolicy: QuotaPolicy["observation"],
   ) {}
 
   async open(
@@ -89,15 +92,14 @@ export class BrowserService {
     principal: Principal,
     projectPublicId: string,
     cursor?: string,
-    maxEvents = 20,
+    maxEvents?: number,
   ): Promise<BrowserObservation> {
-    if (
-      !Number.isInteger(maxEvents) ||
-      maxEvents < 1 ||
-      maxEvents > 50 ||
-      (cursor?.length ?? 0) > 80
-    )
-      throw new VibeEasyError("request.validation_failed");
+    const parsed = BrowserInspectInputSchema.safeParse({
+      project_id: projectPublicId,
+      cursor,
+      max_events: maxEvents,
+    });
+    if (!parsed.success) throw new VibeEasyError("request.validation_failed");
     const project = await this.projects.getAuthorizedActiveProject(
       principal,
       projectPublicId,
@@ -108,7 +110,7 @@ export class BrowserService {
       const observation = await lease.inspect(
         existing.generation,
         cursor,
-        maxEvents,
+        parsed.data.max_events,
       );
       if (!observation) throw new VibeEasyError("preview.unavailable");
       return observation;
@@ -172,7 +174,7 @@ export class BrowserService {
         height,
       });
       // Capture uses a bounded viewport, but compressed output is still checked.
-      if (bytes.byteLength > 1_048_576)
+      if (bytes.byteLength > this.observationPolicy.maxBrowserScreenshotBytes)
         throw new VibeEasyError("preview.unavailable");
       return { bytes, mime_type: "image/jpeg" as const, width, height };
     });
