@@ -119,7 +119,7 @@ export function registerProjectsMcpTools(
     {
       name: "projects.create",
       description:
-        "Create a project and its managed source repository in the personal workspace.",
+        "Create a project in the personal workspace. Optionally select a template key; defaults to starter.",
       scope: "projects:write",
       inputSchema: CreateProjectInputSchema,
       outputSchema: ProjectResourceSchema,

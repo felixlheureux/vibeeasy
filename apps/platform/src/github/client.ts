@@ -9,7 +9,6 @@ export interface GitHubConfig {
   GITHUB_APP_INSTALLATION_ID: string;
   GITHUB_APP_PRIVATE_KEY_PKCS8: string;
   GITHUB_ORGANIZATION: string;
-  GITHUB_STARTER_TEMPLATE: string;
 }
 
 export interface ManagedRepository {
@@ -169,6 +168,7 @@ export class GitHubClient {
   async ensureRepository(
     projectId: string,
     projectName: string,
+    sourceRepository: string,
   ): Promise<ManagedRepository> {
     try {
       if (
@@ -182,24 +182,19 @@ export class GitHubClient {
       const fullName = `${this.config.GITHUB_ORGANIZATION}/${name}`;
       let repository = await this.getRepository(fullName);
       if (!repository) {
-        const template = await this.getRepository(
-          this.config.GITHUB_STARTER_TEMPLATE,
-        );
+        const source = repositoryParts(sourceRepository);
+        const template = await this.getRepository(sourceRepository);
         if (!template?.is_template || !template.private) {
           throw new Error(
-            "GitHub starter must exist as a private template repository",
+            "GitHub source must exist as a private template repository",
           );
         }
         try {
           const response = await this.request.request(
             "POST /repos/{template_owner}/{template_repo}/generate",
             {
-              template_owner: repositoryParts(
-                this.config.GITHUB_STARTER_TEMPLATE,
-              ).owner,
-              template_repo: repositoryParts(
-                this.config.GITHUB_STARTER_TEMPLATE,
-              ).repo,
+              template_owner: source.owner,
+              template_repo: source.repo,
               owner: this.config.GITHUB_ORGANIZATION,
               name,
               description: `VibeEasy source storage for ${projectName}`,
@@ -302,7 +297,6 @@ export function createGitHubClient(config: GitHubConfig): GitHubClient {
     config.GITHUB_APP_INSTALLATION_ID,
     "GITHUB_APP_INSTALLATION_ID",
   );
-  repositoryParts(config.GITHUB_STARTER_TEMPLATE);
   if (!/^[A-Za-z0-9-]+$/.test(config.GITHUB_ORGANIZATION))
     throw new Error("GITHUB_ORGANIZATION is invalid");
   if (

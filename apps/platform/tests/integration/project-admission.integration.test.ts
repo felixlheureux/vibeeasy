@@ -94,6 +94,11 @@ describe("Project creation admission (PostgreSQL)", () => {
 
   it("admits under cap, denies at cap without provisioning, and preserves safe REST/MCP error semantics", async () => {
     await service().create(actor, { name: "First project" });
+    expect(provider.ensureRepository).toHaveBeenCalledWith(
+      expect.any(String),
+      "First project",
+      "vibeeasy/starter",
+    );
     await service().create(actor, { name: "Second project" });
     provider.ensureRepository.mockClear();
     const error = await service()
@@ -396,6 +401,86 @@ describe("Project creation admission (PostgreSQL)", () => {
         .delete(schema.workspaces)
         .where(eq(schema.workspaces.id, otherWorkspace));
       await db.delete(schema.user).where(eq(schema.user.id, member.userId));
+    }
+  });
+
+  it("stores a template version on intent and keeps it across retries", async () => {
+    const templateKey = `test-${newUuidV7().slice(-12)}`;
+    const versionId = newUuidV7();
+    await db.insert(schema.projectTemplates).values({ key: templateKey });
+    await db.insert(schema.projectTemplateVersions).values({
+      id: versionId,
+      templateKey,
+      version: "1",
+      sourceRepository: "fixture/another-template",
+    });
+    await db
+      .update(schema.projectTemplates)
+      .set({ activeVersionId: versionId })
+      .where(eq(schema.projectTemplates.key, templateKey));
+    try {
+      provider.ensureRepository.mockClear();
+      await expect(
+        service().create(actor, { name: "Unknown", template: "missing" }),
+      ).rejects.toMatchObject({ code: "request.validation_failed" });
+      expect(provider.ensureRepository).not.toHaveBeenCalled();
+
+      const input = {
+        name: "Selected project",
+        template: templateKey,
+        idempotency_key: newUuidV7(),
+      };
+      await service().create(actor, input);
+      const selected = (await projects()).find(
+        (row) => row.slug === "selected-project",
+      );
+      expect(selected?.templateVersionId).toBe(versionId);
+      expect(provider.ensureRepository).toHaveBeenCalledWith(
+        selected?.id,
+        "Selected project",
+        "fixture/another-template",
+      );
+      await expect(
+        db
+          .update(schema.projectTemplateVersions)
+          .set({ sourceRepository: "fixture/changed" })
+          .where(eq(schema.projectTemplateVersions.id, versionId)),
+      ).rejects.toThrow();
+      if (!selected) throw new Error("Selected project missing");
+      await expect(
+        db
+          .update(schema.projects)
+          .set({ templateVersionId: "01995b6f-0000-7000-8000-000000000001" })
+          .where(eq(schema.projects.id, selected.id)),
+      ).rejects.toThrow();
+      await expect(
+        service().create(actor, { ...input, template: "starter" }),
+      ).rejects.toMatchObject({ code: "request.idempotency_conflict" });
+      await db
+        .update(schema.projectTemplates)
+        .set({ activeVersionId: null })
+        .where(eq(schema.projectTemplates.key, templateKey));
+      await service().create(actor, input);
+      await expect(
+        service().create(actor, { name: "New project", template: templateKey }),
+      ).rejects.toMatchObject({ code: "request.validation_failed" });
+      expect(provider.ensureRepository).toHaveBeenCalledTimes(2);
+      await expect(
+        service().create(actor, {
+          name: "Selected project",
+          template: "starter",
+        }),
+      ).rejects.toMatchObject({ code: "request.validation_failed" });
+    } finally {
+      await db
+        .delete(schema.workspaces)
+        .where(eq(schema.workspaces.id, workspaceId));
+      await db
+        .delete(schema.projectTemplateVersions)
+        .where(eq(schema.projectTemplateVersions.id, versionId));
+      await db
+        .delete(schema.projectTemplates)
+        .where(eq(schema.projectTemplates.key, templateKey));
     }
   });
 });

@@ -47,8 +47,16 @@ export async function withPrincipal<T>(
   const db = createDb(c.env);
   try {
     const github = {
-      ensureRepository: (projectId: string, name: string) =>
-        createGitHubClient(c.env).ensureRepository(projectId, name),
+      ensureRepository: (
+        projectId: string,
+        name: string,
+        sourceRepository: string,
+      ) =>
+        createGitHubClient(c.env).ensureRepository(
+          projectId,
+          name,
+          sourceRepository,
+        ),
     };
     const currentTelemetry = c.get("telemetry");
     if (currentTelemetry) {

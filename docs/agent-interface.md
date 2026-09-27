@@ -154,6 +154,8 @@ A shared result helper may enforce output validation, concise bounded summaries,
 
 Project creation can return `project.quota_exceeded` with `details.limit`, retry class `after_user_action`, and next action `use_existing_project`. The limit counts all retained Projects in the ownership Workspace, including archived and incompletely provisioned Projects. Archiving does not free capacity. Retrying an existing creation intent can still recover provisioning when the Workspace is full; agents do not need a quota-reservation token.
 
+`projects.create` accepts an optional `template` key; omission selects `starter`. An unknown or inactive template is a validation error. Repeating a creation intent preserves its selected template version. Project results do not expose GitHub repository or snapshot metadata.
+
 ## 7. Tool count is an engineering budget
 
 Every tool increases selection ambiguity and context cost.

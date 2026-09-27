@@ -93,7 +93,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "projects.create",
     description:
-      "Create a project and its managed source repository in the personal workspace.",
+      "Create a project in the personal workspace. Optionally select a template key; defaults to starter.",
     scope: "projects:write",
     consequence: "DURABLE_DEVELOPMENT_WRITE",
     retry: "durable_intent",
@@ -104,7 +104,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       idempotentHint: true,
       openWorldHint: true,
     },
-    inputSchemaKeys: ["name", "workspace_id", "idempotency_key"],
+    inputSchemaKeys: ["name", "template", "workspace_id", "idempotency_key"],
     outputSchemaKeys: [
       "id",
       "object",

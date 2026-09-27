@@ -114,6 +114,8 @@ Provider construction belongs at composition boundaries. Domain services receive
 
 ## Project creation admission
 
+Project creation accepts an optional stable template key and defaults to `starter`. PostgreSQL owns template definitions, immutable version records, the active version pointer, and each Project's selected version. The selected version is stored with the Project intent before GitHub provisioning. Retries use that stored source repository even if the active version changes or the template is deactivated. Unknown or inactive keys fail before provider access. GitHub source metadata stays internal.
+
 `ProjectsService` owns one transactional admission operation for creation and recovery. It locks the ownership Workspace row with `FOR NO KEY UPDATE`, resolves existing intent, and checks `maxProjectsPerWorkspace` before inserting a new Project. Read Committed isolation makes the capacity query after lock acquisition observe previous admissions. The existing Workspace/slug uniqueness constraint continues to own natural intent identity.
 
 Every retained Project row counts, including archived Projects and incomplete repository provisioning. Recovery of an existing intent remains possible at or above the configured cap; archive and reopen do not change capacity. PostgreSQL rows are the accounting authority, without a separate counter or reservation store. GitHub provisioning starts only after admission commits. Denial is the expected `project.quota_exceeded` outcome with safe limit details.

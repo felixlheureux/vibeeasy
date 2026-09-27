@@ -14,6 +14,8 @@ describe("configuration projections and allowlisting", () => {
     GITHUB_APP_PRIVATE_KEY_PKCS8:
       "-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----",
     SANDBOX_ACCESS_SECRET: "test-sandbox-access-secret-12345",
+    R2_ACCESS_KEY_ID: "test-r2-access-key",
+    R2_SECRET_ACCESS_KEY: "test-r2-secret-key",
     CLOUDFLARE_API_TOKEN: "test-cf-token-12345",
     NEON_API_KEY: "test-neon-key-12345",
     DATABASE_URL: "postgres://user:pass@localhost:5432/test",
@@ -50,6 +52,8 @@ describe("configuration projections and allowlisting", () => {
       GITHUB_APP_PRIVATE_KEY_PKCS8:
         "-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----",
       SANDBOX_ACCESS_SECRET: "test-sandbox-access-secret-12345",
+      R2_ACCESS_KEY_ID: "test-r2-access-key",
+      R2_SECRET_ACCESS_KEY: "test-r2-secret-key",
     });
     expect(
       (projected as Record<string, string>).BETTER_AUTH_SECRET,
@@ -77,6 +81,9 @@ describe("configuration projections and allowlisting", () => {
       envConfig.cloudflareAccountId,
     );
     expect(tofuEnv.TF_VAR_neon_region_id).toBe(envConfig.neonRegionId);
+    expect(tofuEnv.TF_VAR_backup_bucket_name).toBe(
+      envConfig.sandboxBackupBucket,
+    );
 
     // Verify secrets are NOT leaked to OpenTofu
     expect(tofuEnv.BETTER_AUTH_SECRET).toBeUndefined();

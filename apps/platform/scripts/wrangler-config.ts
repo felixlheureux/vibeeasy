@@ -32,6 +32,12 @@ const derived = getDerivedCoordinates(envConfig);
 
 const base = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
 base.hyperdrive = [{ binding: "HYPERDRIVE", id }];
+base.r2_buckets = [
+  {
+    binding: "BACKUP_BUCKET",
+    bucket_name: envConfig.sandboxBackupBucket,
+  },
+];
 const release =
   mode === "local"
     ? "local"
@@ -59,11 +65,12 @@ base.vars = {
   AUTH_ISSUER_URL: derived.authIssuerUrl,
   AUTH_JWKS_URL: derived.authJwksUrl,
   GITHUB_ORGANIZATION: envConfig.githubOrganization,
-  GITHUB_STARTER_TEMPLATE: envConfig.githubStarterTemplate,
   GITHUB_APP_ID: envConfig.githubAppId,
   GITHUB_APP_INSTALLATION_ID: envConfig.githubInstallationId,
   SANDBOX_SLEEP_AFTER: envConfig.sandboxSleepAfter,
   SANDBOX_HOSTNAME: envConfig.sandboxHostname,
+  BACKUP_BUCKET_NAME: envConfig.sandboxBackupBucket,
+  CLOUDFLARE_ACCOUNT_ID: envConfig.cloudflareAccountId,
   VIBEEASY_ENVIRONMENT: targetEnvironment,
   VIBEEASY_RELEASE: release,
 };

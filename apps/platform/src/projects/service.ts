@@ -1,5 +1,6 @@
 import { DEFAULT_QUOTA_POLICY, type ProjectQuota } from "@vibeeasy/config";
 import {
+  DEFAULT_PROJECT_TEMPLATE_KEY,
   decodeProjectsCursor,
   encodeProjectsCursor,
   escapeLikePattern,
@@ -23,7 +24,11 @@ import type { Principal } from "../principal.js";
 export type Actor = Principal;
 
 export interface RepositoryProvisioner {
-  ensureRepository(projectId: string, name: string): Promise<ManagedRepository>;
+  ensureRepository(
+    projectId: string,
+    name: string,
+    sourceRepository: string,
+  ): Promise<ManagedRepository>;
 }
 
 /** Authoritative internal authorized project context; never exposed directly as a public wire DTO. */
@@ -159,7 +164,12 @@ export class ProjectsService {
 
   async create(
     actor: Actor,
-    input: { name: string; workspace_id?: string; idempotency_key?: string },
+    input: {
+      name: string;
+      template?: string;
+      workspace_id?: string;
+      idempotency_key?: string;
+    },
   ): Promise<ProjectResource> {
     const { name, slug } = normalizeName(input.name);
 
@@ -178,7 +188,8 @@ export class ProjectsService {
       throw new VibeEasyError("request.validation_failed");
     }
 
-    const requestHash = await fingerprint({ workspaceId, name });
+    const templateKey = input.template ?? DEFAULT_PROJECT_TEMPLATE_KEY;
+    const requestHash = await fingerprint({ workspaceId, name, templateKey });
     const scope = key
       ? and(
           eq(schema.idempotencyKeys.workspaceId, workspaceId),
@@ -188,17 +199,23 @@ export class ProjectsService {
         )
       : undefined;
 
-    const projectId = await this.claimProjectIntent({
+    const intent = await this.claimProjectIntent({
       workspaceId,
       actorId: actor.userId,
       name,
       slug,
+      templateKey,
       key,
       requestHash,
       scope,
     });
 
-    const repository = await this.github.ensureRepository(projectId, name);
+    const { projectId, sourceRepository } = intent;
+    const repository = await this.github.ensureRepository(
+      projectId,
+      name,
+      sourceRepository,
+    );
     await this.db.transaction(async (tx) => {
       await tx
         .insert(schema.repositories)
@@ -239,6 +256,7 @@ export class ProjectsService {
     actorId,
     name,
     slug,
+    templateKey,
     key,
     requestHash,
     scope,
@@ -247,10 +265,11 @@ export class ProjectsService {
     actorId: string;
     name: string;
     slug: string;
+    templateKey: string;
     key: string | undefined;
     requestHash: string;
     scope: SQL | undefined;
-  }): Promise<string> {
+  }): Promise<{ projectId: string; sourceRepository: string }> {
     try {
       return await this.db.transaction(
         async (tx) => {
@@ -279,7 +298,28 @@ export class ProjectsService {
                 if (prior.requestHash !== requestHash) {
                   throw new VibeEasyError("request.idempotency_conflict");
                 }
-                return pendingProjectId(prior.responseJson);
+                const projectId = pendingProjectId(prior.responseJson);
+                const [selected] = await tx
+                  .select({
+                    sourceRepository:
+                      schema.projectTemplateVersions.sourceRepository,
+                  })
+                  .from(schema.projects)
+                  .innerJoin(
+                    schema.projectTemplateVersions,
+                    eq(
+                      schema.projects.templateVersionId,
+                      schema.projectTemplateVersions.id,
+                    ),
+                  )
+                  .where(eq(schema.projects.id, projectId))
+                  .limit(1);
+                if (!selected)
+                  throw new Error("Idempotency project template missing");
+                return {
+                  projectId,
+                  sourceRepository: selected.sourceRepository,
+                };
               }
             }
           }
@@ -289,6 +329,7 @@ export class ProjectsService {
             .select({
               id: schema.projects.id,
               archivedAt: schema.projects.archivedAt,
+              templateVersionId: schema.projects.templateVersionId,
             })
             .from(schema.projects)
             .where(
@@ -300,6 +341,36 @@ export class ProjectsService {
             .limit(1);
           if (priorProject?.archivedAt)
             throw new VibeEasyError("project.slug_conflict");
+          const [selectedVersion] = priorProject
+            ? await tx
+                .select()
+                .from(schema.projectTemplateVersions)
+                .where(
+                  eq(
+                    schema.projectTemplateVersions.id,
+                    priorProject.templateVersionId,
+                  ),
+                )
+                .limit(1)
+            : await tx
+                .select({
+                  id: schema.projectTemplateVersions.id,
+                  templateKey: schema.projectTemplateVersions.templateKey,
+                  sourceRepository:
+                    schema.projectTemplateVersions.sourceRepository,
+                })
+                .from(schema.projectTemplates)
+                .innerJoin(
+                  schema.projectTemplateVersions,
+                  eq(
+                    schema.projectTemplates.activeVersionId,
+                    schema.projectTemplateVersions.id,
+                  ),
+                )
+                .where(eq(schema.projectTemplates.key, templateKey))
+                .limit(1);
+          if (!selectedVersion || selectedVersion.templateKey !== templateKey)
+            throw new VibeEasyError("request.validation_failed");
           if (!priorProject) {
             // All durable intents count: archive and provisioning failure do not free capacity.
             const [usage] = await tx
@@ -321,7 +392,13 @@ export class ProjectsService {
             ? [priorProject]
             : await tx
                 .insert(schema.projects)
-                .values({ id: proposedId, workspaceId, name, slug })
+                .values({
+                  id: proposedId,
+                  workspaceId,
+                  name,
+                  slug,
+                  templateVersionId: selectedVersion.id,
+                })
                 .onConflictDoNothing({
                   target: [schema.projects.workspaceId, schema.projects.slug],
                 })
@@ -348,6 +425,8 @@ export class ProjectsService {
             if (existing.archivedAt !== null) {
               throw new VibeEasyError("project.slug_conflict");
             }
+            if (existing.templateVersionId !== selectedVersion.id)
+              throw new VibeEasyError("project.slug_conflict");
             resolvedProjectId = existing.id;
           }
 
@@ -367,7 +446,10 @@ export class ProjectsService {
               .onConflictDoNothing();
           }
 
-          return resolvedProjectId;
+          return {
+            projectId: resolvedProjectId,
+            sourceRepository: selectedVersion.sourceRepository,
+          };
         },
         { isolationLevel: "read committed" },
       );

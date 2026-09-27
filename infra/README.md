@@ -5,7 +5,7 @@ OpenTofu provisions the long-lived platform foundation only. Customer and app re
 ## Layout
 
 - `modules/neon-postgres`: one control-plane Neon project.
-- `modules/cloudflare-platform`: one Hyperdrive config and one dispatch namespace.
+- `modules/cloudflare-platform`: Hyperdrive, dispatch namespace, and a dedicated Sandbox backup R2 bucket with eight-day object lifecycle cleanup.
 - `environments/{development,production}`: independent roots and state.
 
 ## Before applying
@@ -37,6 +37,8 @@ OpenTofu provisions the long-lived platform foundation only. Customer and app re
 4. Set `cloudflare_account_id` and `neon_region_id` for the selected environment. Inspect existing resources and import them first if they already exist.
 5. From the selected environment root, run `tofu init -reconfigure`, `tofu plan`, review the plan, and only then `tofu apply`. If state already exists locally, use `tofu init -migrate-state` instead and verify the migration before deleting any local state.
 6. Feed the resulting Hyperdrive ID into the control-plane Wrangler configuration and deploy Worker code separately.
+
+The backup bucket is named `workspace-backups-dev` or `workspace-backups-prd`. Create R2 API credentials with Object Read & Write restricted to this bucket and store them as `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in the matching Doppler `dev` or `prd` config. These are separate from the OpenTofu state bucket credentials. Existing matching buckets must be imported into the environment state before applying.
 
 ## Remote state contract
 

@@ -57,8 +57,16 @@ export async function handleMcp(
       const db = createDb(env);
       try {
         const github = {
-          ensureRepository: (projectId: string, name: string) =>
-            createGitHubClient(env).ensureRepository(projectId, name),
+          ensureRepository: (
+            projectId: string,
+            name: string,
+            sourceRepository: string,
+          ) =>
+            createGitHubClient(env).ensureRepository(
+              projectId,
+              name,
+              sourceRepository,
+            ),
         };
         const projects = new ProjectsService(
           db,

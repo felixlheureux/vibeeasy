@@ -101,6 +101,7 @@ export {
   ArchiveProjectInputSchema,
   type CreateProjectInput,
   CreateProjectInputSchema,
+  DEFAULT_PROJECT_TEMPLATE_KEY,
   decodeProjectsCursor,
   encodeProjectsCursor,
   escapeLikePattern,

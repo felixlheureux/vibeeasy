@@ -108,7 +108,10 @@ Sandbox Durable Object
 PROJECT_COORDINATOR Durable Object → ProjectCoordinator
 AUTH Service Binding
 Hyperdrive binding through generated environment config
+BACKUP_BUCKET R2 binding (local mode uses the binding directly)
 ```
+
+Deployed Sandbox backups also require `BACKUP_BUCKET_NAME`, `CLOUDFLARE_ACCOUNT_ID`, and bucket-scoped `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` Platform Worker secrets. Provision the backup bucket and lifecycle rule with OpenTofu before deploying the Worker; the deployment secret projection requires the two R2 credentials from Doppler `dev` or `prd`.
 
 `PROJECT_COORDINATOR` is the canonical binding. `APP_COORDINATOR` is legacy Project-as-App vocabulary and must not return.
 

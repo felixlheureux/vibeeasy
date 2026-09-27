@@ -159,13 +159,15 @@ Run the task-specific cloud proof separately; skipped/unconfigured is not a pass
 
 ## Acceptance criteria
 
-- [ ] exact pinned SDK behavior is recorded from authoritative sources/types;
-- [ ] R2 backup storage is provisioned/bound with least privilege;
-- [ ] one narrow VibeEasy backup/restore seam exists;
-- [ ] backup handles can be validated/serialized for durable storage;
-- [ ] missing/invalid backup failure is distinguishable and recoverable;
-- [ ] focused + full deterministic validation is green;
-- [ ] real-cloud backup/restore evidence is recorded.
+- [x] exact pinned SDK behavior is recorded from authoritative sources/types;
+- [x] R2 backup storage is declared/bound with least privilege (OpenTofu apply pending cloud proof);
+- [x] one narrow VibeEasy backup/restore seam exists;
+- [x] backup handles can be validated/serialized for durable storage;
+- [x] missing/invalid backup failure is distinguishable and recoverable;
+- [x] focused + full deterministic validation is green;
+- [ ] real-cloud backup/restore evidence is recorded (deferred to Task 127 at human request).
+
+Implementation note (September 26, 2026): `@cloudflare/sandbox@0.13.0-next.751.1` and its matching container image expose `createBackup(BackupOptions)` and `restoreBackup(DirectoryBackup)`. The handle contains `id`, `dir`, and optional `localBucket`; VibeEasy stores only a validated version and UUID, then reconstructs a fixed `/workspace/project` restore target. Production requires `BACKUP_BUCKET` plus bucket-scoped R2 credentials; local development uses `localBucket: true`. SDK TTL is checked at restore time, while R2 lifecycle removes objects separately. The implementation is complete. The user deferred the real-cloud proof; the Doppler CLI had no keyring token in this session. Task 127 must verify the development bucket, real backup/restore, and missing-object fallback before its cloud acceptance can complete.
 
 ## Non-goals
 

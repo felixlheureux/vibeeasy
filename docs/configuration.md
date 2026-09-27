@@ -6,6 +6,8 @@ The objective is not to make every number configurable. The objective is to prev
 
 `@vibeeasy/config` is the typed owner of committed environment coordinates, the projection inventory, resource quotas, and runtime tuning. The package contains no public wire schemas or provider implementations.
 
+Project template source repositories are versioned PostgreSQL catalog metadata. They are not Worker environment coordinates; the former `GITHUB_STARTER_TEMPLATE` variable was removed when template selection became durable.
+
 ## Central rule
 
 Before adding or changing a meaningful timeout, size, count, TTL, retry interval, concurrency limit, provider coordinate, hostname, feature/runtime knob, or other operational constant, classify it first:
@@ -103,6 +105,7 @@ operation deadline/headroom
 coordinator lease/heartbeat/waiter timing
 preview token TTL
 snapshot export/import/transfer timing
+Sandbox backup restore TTL (currently seven days; R2 lifecycle cleanup is eight days)
 ```
 
 A runtime value does not automatically need a Worker variable. Prefer a typed committed default when all environments should use the same value.

@@ -77,6 +77,26 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     description:
       "HMAC signing secret for issuing and validating Sandbox preview tokens",
   },
+  {
+    key: "R2_ACCESS_KEY_ID",
+    kind: "secret",
+    source: "doppler",
+    owner: "platform",
+    destinations: ["platform_secret"],
+    forbiddenDestinations: ["auth", "dispatch", "cloud_test", "infra"],
+    description:
+      "Bucket-scoped R2 object read/write access key for Sandbox backups",
+  },
+  {
+    key: "R2_SECRET_ACCESS_KEY",
+    kind: "secret",
+    source: "doppler",
+    owner: "platform",
+    destinations: ["platform_secret"],
+    forbiddenDestinations: ["auth", "dispatch", "cloud_test", "infra"],
+    description:
+      "Bucket-scoped R2 object read/write secret for Sandbox backups",
+  },
 
   // 2. Operator Credentials (Doppler)
   {
@@ -188,21 +208,20 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     description: "Duration before idle development containers are paused",
   },
   {
+    key: "BACKUP_BUCKET_NAME",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Dedicated Sandbox backup R2 bucket name",
+  },
+  {
     key: "GITHUB_ORGANIZATION",
     kind: "public_config",
     source: "git",
     owner: "platform",
     destinations: ["platform_var", "cloud_test_config"],
     description: "GitHub organization owning customer managed repositories",
-  },
-  {
-    key: "GITHUB_STARTER_TEMPLATE",
-    kind: "public_config",
-    source: "git",
-    owner: "platform",
-    destinations: ["platform_var"],
-    description:
-      "Canonical GitHub starter repository used for seeding customer applications",
   },
   {
     key: "GITHUB_APP_ID",
@@ -435,6 +454,14 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     destinations: ["wrangler_binding"],
     description:
       "Cloudflare Hyperdrive configuration ID resolved from OpenTofu output",
+  },
+  {
+    key: "BACKUP_BUCKET",
+    kind: "derived",
+    source: "git",
+    owner: "platform",
+    destinations: ["wrangler_binding"],
+    description: "Dedicated Sandbox backup R2 binding",
   },
   {
     key: "VIBEEASY_DISPATCH_NAMESPACE",

@@ -131,13 +131,13 @@ corepack pnpm check
 
 ## Acceptance criteria
 
-- [ ] starter is a durable/default template;
-- [ ] projects.create accepts optional template key;
-- [ ] every Project records an exact immutable template version;
-- [ ] unknown/inactive templates fail without provider side effects;
-- [ ] create convergence cannot silently change selected template version;
-- [ ] GitHub generation uses internal source metadata for that version;
-- [ ] focused + full validation is green.
+- [x] starter is a durable/default template;
+- [x] projects.create accepts optional template key;
+- [x] every Project records an exact immutable template version;
+- [x] unknown/inactive templates fail without provider side effects;
+- [x] create convergence cannot silently change selected template version;
+- [x] GitHub generation uses internal source metadata for that version;
+- [x] focused + full validation is green.
 
 ## Non-goals
 

@@ -8,8 +8,8 @@ export interface EnvironmentConfig {
   readonly platformServiceName: string;
   readonly sandboxHostname: string;
   readonly sandboxSleepAfter: string;
+  readonly sandboxBackupBucket: string;
   readonly githubOrganization: string;
-  readonly githubStarterTemplate: string;
   readonly githubAppId: string;
   readonly githubInstallationId: string;
   readonly cloudflareAccountId: string;
@@ -26,7 +26,6 @@ export interface DerivedEnvironmentCoordinates {
 
 const COMMON_GITHUB = {
   githubOrganization: "vibeeasy",
-  githubStarterTemplate: "vibeeasy/starter",
   githubAppId: "5010312",
   githubInstallationId: "163234228",
 };
@@ -47,6 +46,7 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     platformServiceName: "vibeeasy-platform",
     sandboxHostname: "sandbox.vibeeasy.dev",
     sandboxSleepAfter: "2m",
+    sandboxBackupBucket: "workspace-backups-dev",
     ...COMMON_GITHUB,
     ...COMMON_INFRA,
     appsDomain: "apps.localhost",
@@ -60,6 +60,7 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     platformServiceName: "api-dev",
     sandboxHostname: "sandbox-dev.vibeeasy.workers.dev",
     sandboxSleepAfter: "2m",
+    sandboxBackupBucket: "workspace-backups-dev",
     ...COMMON_GITHUB,
     ...COMMON_INFRA,
     cloudflareAccountId: DEVELOPMENT_CLOUDFLARE_ACCOUNT_ID,
@@ -74,6 +75,7 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     platformServiceName: "vibeeasy-platform",
     sandboxHostname: "sandbox.vibeeasy.com",
     sandboxSleepAfter: "2m",
+    sandboxBackupBucket: "workspace-backups-prd",
     ...COMMON_GITHUB,
     ...COMMON_INFRA,
     appsDomain: "apps.vibeeasy.com",
@@ -87,6 +89,7 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     platformServiceName: "api-dev",
     sandboxHostname: "sandbox-dev.vibeeasy.workers.dev",
     sandboxSleepAfter: "2m",
+    sandboxBackupBucket: "workspace-backups-dev",
     ...COMMON_GITHUB,
     ...COMMON_INFRA,
     cloudflareAccountId: DEVELOPMENT_CLOUDFLARE_ACCOUNT_ID,

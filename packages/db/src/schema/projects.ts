@@ -9,6 +9,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { deployments } from "./deployments.js";
+import { projectTemplateVersions } from "./templates.js";
 import { workspaces } from "./workspaces.js";
 
 export const projects = pgTable(
@@ -20,6 +21,10 @@ export const projects = pgTable(
       .references(() => workspaces.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
+    templateVersionId: uuid("template_version_id")
+      .notNull()
+      .default("01995b6f-0000-7000-8000-000000000001")
+      .references(() => projectTemplateVersions.id),
     activeDeploymentId: uuid("active_deployment_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

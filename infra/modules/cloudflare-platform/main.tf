@@ -31,6 +31,31 @@ resource "cloudflare_hyperdrive_config" "control_plane_db" {
   }
 }
 
+resource "cloudflare_r2_bucket" "workspace_backups" {
+  account_id = var.account_id
+  name       = var.backup_bucket_name
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "cloudflare_r2_bucket_lifecycle" "workspace_backups" {
+  account_id  = var.account_id
+  bucket_name = cloudflare_r2_bucket.workspace_backups.name
+  rules = [{
+    id         = "expire-sandbox-backups"
+    enabled    = true
+    conditions = { prefix = "backups/" }
+    delete_objects_transition = {
+      condition = { type = "Age", max_age = 8 * 24 * 60 * 60 }
+    }
+    abort_multipart_uploads_transition = {
+      condition = { type = "Age", max_age = 24 * 60 * 60 }
+    }
+  }]
+}
+
 locals {
   platform_script_name = coalesce(
     var.platform_script_name,

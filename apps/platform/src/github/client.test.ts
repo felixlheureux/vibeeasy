@@ -13,7 +13,6 @@ const config: GitHubConfig = {
   GITHUB_APP_INSTALLATION_ID: "456",
   GITHUB_APP_PRIVATE_KEY_PKCS8: "unused-in-unit-test",
   GITHUB_ORGANIZATION: "vibeeasy",
-  GITHUB_STARTER_TEMPLATE: "vibeeasy/starter",
 };
 
 function notFound(): never {
@@ -49,12 +48,12 @@ describe("managed GitHub repository", () => {
         }
         if (
           route === "GET /repos/{owner}/{repo}" &&
-          params.repo === "starter"
+          params.repo === "alternate"
         ) {
           return {
             data: {
               id: 1,
-              full_name: "vibeeasy/starter",
+              full_name: "vibeeasy/alternate",
               private: true,
               is_template: true,
             },
@@ -65,6 +64,8 @@ describe("managed GitHub repository", () => {
             name,
             private: true,
             include_all_branches: false,
+            template_owner: "vibeeasy",
+            template_repo: "alternate",
           });
           created = true;
           return { data: { id: 99, full_name: fullName, private: true } };
@@ -88,7 +89,13 @@ describe("managed GitHub repository", () => {
     );
     const { client } = clientWith(request);
 
-    expect(await client.ensureRepository(projectId, "Test app")).toEqual({
+    expect(
+      await client.ensureRepository(
+        projectId,
+        "Test app",
+        "vibeeasy/alternate",
+      ),
+    ).toEqual({
       id: 99,
       fullName,
       mainSha,
@@ -119,7 +126,8 @@ describe("managed GitHub repository", () => {
     const { client } = clientWith(request);
 
     expect(
-      (await client.ensureRepository(projectId, "Test app")).developmentSha,
+      (await client.ensureRepository(projectId, "Test app", "vibeeasy/starter"))
+        .developmentSha,
     ).toBe(devSha);
     expect(request.mock.calls.some(([route]) => route.startsWith("POST"))).toBe(
       false,
@@ -149,7 +157,8 @@ describe("managed GitHub repository", () => {
     const { client } = clientWith(request);
 
     expect(
-      (await client.ensureRepository(projectId, "Test app")).developmentSha,
+      (await client.ensureRepository(projectId, "Test app", "vibeeasy/starter"))
+        .developmentSha,
     ).toBe(mainSha);
     expect(
       request.mock.calls.filter(([route]) => route.startsWith("POST")),
@@ -193,7 +202,7 @@ describe("managed GitHub repository", () => {
     const { client } = clientWith(request);
     let caught: unknown;
     try {
-      await client.ensureRepository(projectId, "Test app");
+      await client.ensureRepository(projectId, "Test app", "vibeeasy/starter");
     } catch (err) {
       caught = err;
     }
@@ -250,7 +259,11 @@ describe("managed GitHub repository", () => {
     );
     const { client } = clientWith(request);
 
-    const result = await client.ensureRepository(projectId, "Test app");
+    const result = await client.ensureRepository(
+      projectId,
+      "Test app",
+      "vibeeasy/starter",
+    );
     expect(result).toEqual({
       id: 99,
       fullName,
@@ -292,7 +305,7 @@ describe("managed GitHub repository", () => {
     const { client } = clientWith(request);
 
     await expect(
-      client.ensureRepository(projectId, "Test app"),
+      client.ensureRepository(projectId, "Test app", "vibeeasy/starter"),
     ).rejects.toThrow("Validation failed or spam limit exceeded");
   });
 
@@ -321,7 +334,11 @@ describe("managed GitHub repository", () => {
     );
     const { client } = clientWith(request);
 
-    const result = await client.ensureRepository(projectId, "Test app");
+    const result = await client.ensureRepository(
+      projectId,
+      "Test app",
+      "vibeeasy/starter",
+    );
     expect(result.developmentSha).toBe(devSha);
   });
 });

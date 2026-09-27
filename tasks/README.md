@@ -178,8 +178,8 @@ Parent: [`121-workspace-cold-start-acceleration.md`](121-workspace-cold-start-ac
 
 Execute after the repository-normalization gate and before starting any currently unfinished task in Phase F or later:
 
-1. [`122-sandbox-backup-storage-foundation.md`](122-sandbox-backup-storage-foundation.md) — add the verified Cloudflare Sandbox/R2 backup boundary.
-2. [`123-project-template-catalog-and-selection.md`](123-project-template-catalog-and-selection.md) — add extensible template/version identity and optional project-create template selection with `starter` default.
+1. [x] [`122-sandbox-backup-storage-foundation.md`](122-sandbox-backup-storage-foundation.md) — Sandbox/R2 backup boundary implemented; real-cloud proof deferred to Task 127 at human request. completed.
+2. [x] [`123-project-template-catalog-and-selection.md`](123-project-template-catalog-and-selection.md) — completed; durable template/version selection and starter default.
 3. [`124-template-workspace-snapshot-publication.md`](124-template-workspace-snapshot-publication.md) — publish immutable verified prepared template snapshots.
 4. [`125-new-project-template-snapshot-bootstrap.md`](125-new-project-template-snapshot-bootstrap.md) — cold-bootstrap new Projects from their recorded template snapshot without inheriting template Git identity.
 5. [`126-existing-project-workspace-snapshot-resume.md`](126-existing-project-workspace-snapshot-resume.md) — snapshot verified checkpoints and resume exact-revision existing Projects from the latest valid prepared snapshot.
