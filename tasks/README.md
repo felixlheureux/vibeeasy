@@ -178,20 +178,23 @@ Parent: [`121-workspace-cold-start-acceleration.md`](121-workspace-cold-start-ac
 
 Execute after the repository-normalization gate and before starting any currently unfinished task in Phase F or later:
 
-1. [x] [`122-sandbox-backup-storage-foundation.md`](122-sandbox-backup-storage-foundation.md) — Sandbox/R2 backup boundary implemented; real-cloud proof deferred to Task 127 at human request. completed.
+1. [x] [`122-sandbox-backup-storage-foundation.md`](122-sandbox-backup-storage-foundation.md) — Sandbox/R2 backup boundary implemented. completed.
 2. [x] [`123-project-template-catalog-and-selection.md`](123-project-template-catalog-and-selection.md) — completed; durable template/version selection and starter default.
 3. [x] [`124-template-workspace-snapshot-publication.md`](124-template-workspace-snapshot-publication.md) — publish immutable verified prepared template snapshots. completed.
 4. [x] [`125-new-project-template-snapshot-bootstrap.md`](125-new-project-template-snapshot-bootstrap.md) — cold-bootstrap new Projects from their recorded template snapshot without inheriting template Git identity. completed.
 5. [x] [`126-existing-project-workspace-snapshot-resume.md`](126-existing-project-workspace-snapshot-resume.md) — snapshot verified checkpoints and resume exact-revision existing Projects from the latest valid prepared snapshot. completed.
-6. [`127-workspace-cold-start-cloud-acceptance.md`](127-workspace-cold-start-cloud-acceptance.md) — prove correctness, fallback, and p50/p95 cold-start improvement in real Cloudflare and tune sleep policy from evidence.
+6. [`130-sandbox-runtime-image-alignment.md`](130-sandbox-runtime-image-alignment.md) — replace the copied-Sandbox-binary/custom-FUSE reconstruction with the exact matching Cloudflare Sandbox base image, prevent package/image drift, and prove real `/dev/fuse` squashfuse + fuse-overlayfs mount behavior in Cloudflare.
+7. [`127-workspace-cold-start-cloud-acceptance.md`](127-workspace-cold-start-cloud-acceptance.md) — only after Task 130 passes, prove template/project snapshot correctness, Git fallback, physical-cold replacement, and optimized-vs-fallback p50/p95 timings; then decide sleep policy from evidence.
 
 Required order:
 
 ```text
-122 → 123 → 124 → 125 → 126 → 127
+122 → 123 → 124 → 125 → 126 → 130 → 127
 ```
 
-Do not begin later unfinished product work through a partially migrated workspace-bootstrap model unless a human explicitly reprioritizes the queue.
+**Hard gate:** Task 127 must not absorb Docker/FUSE/Sandbox runtime repair. If Task 130 cannot prove the documented FUSE mount contract using the matching Cloudflare Sandbox base image, stop and classify the provider/pinned-preview blocker before cold-start benchmarking.
+
+Do not begin later unfinished product work through a partially validated workspace-bootstrap/runtime model unless a human explicitly reprioritizes the queue.
 
 ## Phase F — Browser observation
 
@@ -255,7 +258,7 @@ Workflow state = orchestration evidence
 
 ## Phase K — Human control panel
 
-Parent: [`33-control-panel-mvp.md`](33-control-panel-mvp.md)
+Parent: [`33-control-panel-mvp.md`](33-control-panel-mvp.md) — do not assign directly.
 
 1. [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md)
 2. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md)
@@ -338,7 +341,7 @@ Parent 24 complete via 55–60
 Parent 25 complete via 61 → 62 → 115 → 63
 Task 115 leaves one canonical Project/project_id/projects.* vocabulary from DB through public contract and /workspace/project + PROJECT_DIR in runtime source ownership
 Parent 116 complete via 117 → 118 → 128 → 129 → 119 → 120
-Parent 121 complete via 122 → 123 → 124 → 125 → 126 → 127
+Parent 121 complete via 122 → 123 → 124 → 125 → 126 → 130 → 127
 Parent 26 complete via 64–66
 Parent 27 complete via 67–70
 Parent 28 complete via 71–74 + 80
