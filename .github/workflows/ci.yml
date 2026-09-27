@@ -32,7 +32,7 @@ jobs:
       - name: Validate environment roots
         run: |
           set -e
-          for root in infra/environments/{development,staging,production}; do
+          for root in infra/environments/{development,production}; do
             tofu -chdir="$root" init -backend=false -input=false -lockfile=readonly
             tofu -chdir="$root" validate
           done

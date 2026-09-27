@@ -180,7 +180,7 @@ Execute after the repository-normalization gate and before starting any currentl
 
 1. [x] [`122-sandbox-backup-storage-foundation.md`](122-sandbox-backup-storage-foundation.md) — Sandbox/R2 backup boundary implemented; real-cloud proof deferred to Task 127 at human request. completed.
 2. [x] [`123-project-template-catalog-and-selection.md`](123-project-template-catalog-and-selection.md) — completed; durable template/version selection and starter default.
-3. [`124-template-workspace-snapshot-publication.md`](124-template-workspace-snapshot-publication.md) — publish immutable verified prepared template snapshots.
+3. [x] [`124-template-workspace-snapshot-publication.md`](124-template-workspace-snapshot-publication.md) — publish immutable verified prepared template snapshots. completed.
 4. [`125-new-project-template-snapshot-bootstrap.md`](125-new-project-template-snapshot-bootstrap.md) — cold-bootstrap new Projects from their recorded template snapshot without inheriting template Git identity.
 5. [`126-existing-project-workspace-snapshot-resume.md`](126-existing-project-workspace-snapshot-resume.md) — snapshot verified checkpoints and resume exact-revision existing Projects from the latest valid prepared snapshot.
 6. [`127-workspace-cold-start-cloud-acceptance.md`](127-workspace-cold-start-cloud-acceptance.md) — prove correctness, fallback, and p50/p95 cold-start improvement in real Cloudflare and tune sleep policy from evidence.
