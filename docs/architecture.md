@@ -213,7 +213,8 @@ managed repository identity
   ↓
 create/wake physical Sandbox
   ↓
-clone/fetch vibeeasy/dev into /workspace/project
+restore a compatible Project snapshot only when its source SHA matches the
+current GitHub vibeeasy/dev branch; otherwise clone/fetch from GitHub
   ↓
 frozen dependency preparation if needed
   ↓
@@ -221,6 +222,8 @@ start generated application dev server if needed
 ```
 
 Physical Sandbox compute is disposable. Uncheckpointed edits are intentionally ephemeral. `workspace.checkpoint` is the durable development boundary.
+
+After GitHub verifies a checkpoint, VibeEasy may back up its prepared workspace and store an internal Project snapshot record with the exact SHA, dependency fingerprint, runtime version, and backup handle. Snapshot publication failure does not undo the checkpoint. On cold recovery, GitHub remains source truth; missing, stale, incompatible, or invalid backups fall back to Git hydration and dependency installation. Snapshot records also provide identity and creation time for later retention cleanup.
 
 Workspace operations that require source recover cold/recreated compute transparently rather than forcing callers to call a separate preparation primitive first.
 

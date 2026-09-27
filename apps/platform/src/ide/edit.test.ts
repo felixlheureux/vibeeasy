@@ -44,6 +44,7 @@ describe("HeadlessIdeService editFile", () => {
       select: () => ({
         from: () => ({
           where: () => ({
+            orderBy: () => ({ limit: () => [] }),
             limit: () => [
               {
                 fullName: "vibeeasy/app-test",

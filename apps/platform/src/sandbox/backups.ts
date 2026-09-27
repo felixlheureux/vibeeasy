@@ -72,6 +72,8 @@ export class CloudflareWorkspaceBackupStore implements WorkspaceBackupStore {
         dir: PROJECT_DIR,
         ttl: getRuntimeConfig(this.env).backup.sandboxTtlSeconds,
         localBucket: this.localBucket,
+        gitignore: false,
+        excludes: ["node_modules/.vite"],
       });
       return backupHandleSchema.parse({ version: 1, id: backup.id });
     } catch (error) {

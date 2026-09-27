@@ -22,6 +22,8 @@ Central rule:
 Template publication tests use real PostgreSQL with a narrow fake Sandbox/backup runtime for activation, retry, and failure semantics. Cloudflare backup creation and restore must also be proven separately in a real provider environment before treating publication as cloud validated.
 New-Project template bootstrap unit tests cover exact Project Git attachment, source mismatch rejection, prepared dependency reuse, and Git/install fallback. The production overlay and copy behavior require the real-cloud cold-start acceptance in Task 127.
 
+Existing-Project snapshot tests cover exact GitHub branch SHA matching before restore and Git fallback for stale snapshots. The production R2 overlay and physical cold-generation behavior require Task 127 real-cloud acceptance.
+
 ## 1. Test tiers
 
 ### Unit

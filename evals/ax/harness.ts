@@ -128,6 +128,7 @@ export class AxHarness {
       select: () => ({
         from: () => ({
           where: () => ({
+            orderBy: () => ({ limit: () => [] }),
             limit: () => [
               {
                 fullName: "vibeeasy/project-fixture",

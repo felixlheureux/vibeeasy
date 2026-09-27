@@ -57,6 +57,8 @@ describe("Cloudflare workspace backup boundary", () => {
       dir: PROJECT_DIR,
       ttl: 604_800,
       localBucket: false,
+      gitignore: false,
+      excludes: ["node_modules/.vite"],
     });
     expect(
       await store().restore(

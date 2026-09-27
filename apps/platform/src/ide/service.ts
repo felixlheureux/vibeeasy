@@ -14,7 +14,7 @@ import {
   type WorkspaceTextSlice,
 } from "@vibeeasy/contracts";
 import { type Database, schema } from "@vibeeasy/db";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
 import type { Principal } from "../principal.js";
@@ -123,6 +123,27 @@ export class HeadlessIdeService {
             publication.runtimeCompatibilityVersion,
         };
       }
+    } else {
+      const [snapshot] = await this.db
+        .select({
+          sourceSha: schema.projectWorkspaceSnapshots.sourceSha,
+          dependencyFingerprint:
+            schema.projectWorkspaceSnapshots.dependencyFingerprint,
+          backupHandle: schema.projectWorkspaceSnapshots.backupHandle,
+          runtimeCompatibilityVersion:
+            schema.projectWorkspaceSnapshots.runtimeCompatibilityVersion,
+        })
+        .from(schema.projectWorkspaceSnapshots)
+        .where(eq(schema.projectWorkspaceSnapshots.projectId, project.id))
+        .orderBy(desc(schema.projectWorkspaceSnapshots.createdAt))
+        .limit(1);
+      if (snapshot)
+        source.project_snapshot = {
+          source_sha: snapshot.sourceSha,
+          dependency_fingerprint: snapshot.dependencyFingerprint,
+          backup_handle: snapshot.backupHandle,
+          runtime_compatibility_version: snapshot.runtimeCompatibilityVersion,
+        };
     }
     return {
       projectId: project.id,
@@ -183,6 +204,8 @@ export class HeadlessIdeService {
         dev_server_ready: state.timings_ms.dev_server_ready_ms,
         orchestration: state.timings_ms.orchestration_ms,
         template_restore: state.timings_ms.template_restore_ms ?? 0,
+        project_snapshot_restore:
+          state.timings_ms.project_snapshot_restore_ms ?? 0,
       };
       for (const [phase, duration_ms] of Object.entries(phases)) {
         telemetry.info("workspace.startup_phase", {
@@ -217,9 +240,51 @@ export class HeadlessIdeService {
       projectPublicId,
     );
     const action = () =>
-      this.serialized(projectId, () =>
-        this.runtime.checkpoint(projectId, source, message),
-      );
+      this.serialized(projectId, async () => {
+        const result = await this.runtime.checkpoint(
+          projectId,
+          source,
+          message,
+        );
+        // The verified Git push is the durable checkpoint. Backup and metadata
+        // publication are best effort and stay inside the Project lease.
+        try {
+          const candidate = await this.runtime.createCheckpointSnapshot(
+            projectId,
+            source,
+            result.commit_sha,
+          );
+          await this.db
+            .insert(schema.projectWorkspaceSnapshots)
+            .values({
+              id: crypto.randomUUID(),
+              projectId,
+              sourceSha: result.commit_sha,
+              dependencyFingerprint: candidate.dependency_fingerprint,
+              runtimeCompatibilityVersion:
+                candidate.runtime_compatibility_version,
+              backupHandle: candidate.backup_handle,
+            })
+            .onConflictDoUpdate({
+              target: [
+                schema.projectWorkspaceSnapshots.projectId,
+                schema.projectWorkspaceSnapshots.sourceSha,
+              ],
+              set: {
+                dependencyFingerprint: candidate.dependency_fingerprint,
+                runtimeCompatibilityVersion:
+                  candidate.runtime_compatibility_version,
+                backupHandle: candidate.backup_handle,
+                createdAt: new Date(),
+              },
+            });
+        } catch {
+          this.telemetry
+            ?.child({ project_id: projectPublicId })
+            .warn("checkpoint.snapshot_failed");
+        }
+        return result;
+      });
     const telemetry = this.telemetry?.child({
       project_id: projectPublicId,
       workspace_id: formatWorkspaceId(workspaceId),

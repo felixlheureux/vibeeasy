@@ -100,7 +100,9 @@ export const telemetryEvents = {
     .strict(),
   "workspace.startup_phase": z
     .object({
-      outcome: z.enum(["warm", "template", "git_fallback", "git"]).optional(),
+      outcome: z
+        .enum(["warm", "template", "project_snapshot", "git_fallback", "git"])
+        .optional(),
       provider_operation: z
         .string()
         .max(128)
@@ -139,6 +141,7 @@ export const telemetryEvents = {
     })
     .strict(),
   "checkpoint.completed": z.object({}).strict(),
+  "checkpoint.snapshot_failed": z.object({}).strict(),
   "checkpoint.failed": z
     .object({
       error_code: z

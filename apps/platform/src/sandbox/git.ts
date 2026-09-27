@@ -16,6 +16,12 @@ export interface WorkspaceSpec {
     backup_handle: unknown;
     runtime_compatibility_version: number;
   };
+  project_snapshot?: {
+    source_sha: string;
+    dependency_fingerprint: string;
+    backup_handle: unknown;
+    runtime_compatibility_version: number;
+  };
 }
 
 export class GitManager {

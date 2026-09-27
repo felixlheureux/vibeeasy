@@ -134,13 +134,13 @@ Provider-backed performance proof belongs to Task 127.
 
 ## Acceptance criteria
 
-- [ ] checkpoint succeeds independently of snapshot provider availability;
-- [ ] snapshot metadata is tied to exact verified remote SHA;
-- [ ] stale/concurrent snapshot publication cannot become current after a newer checkpoint;
-- [ ] valid existing-project snapshot restores without clone/install;
-- [ ] exact-SHA/runtime mismatch falls back safely;
-- [ ] restored Project source/HEAD matches durable GitHub truth;
-- [ ] focused + full deterministic validation is green.
+- [x] checkpoint succeeds independently of snapshot provider availability;
+- [x] snapshot metadata is tied to exact verified remote SHA;
+- [x] stale/concurrent snapshot publication cannot become current after a newer checkpoint;
+- [x] valid existing-project snapshot restores without clone/install;
+- [x] exact-SHA/runtime mismatch falls back safely;
+- [x] restored Project source/HEAD matches durable GitHub truth;
+- [x] focused + full deterministic validation is green.
 
 ## Non-goals
 
@@ -169,3 +169,9 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+
+Completion (September 27, 2026): Added revision-keyed Project snapshot metadata with a unique Project/SHA constraint and creation timestamp. `HeadlessIdeService` keeps Git checkpoint, backup creation, and metadata publication under one Project lease; backup/DB publication failures leave the verified Git checkpoint successful. Repeated checkpoints of the same SHA refresh the candidate. There is no mutable current snapshot pointer: cold restore compares a candidate's SHA with GitHub's current `vibeeasy/dev` ref before mounting, and verifies restored HEAD, branch, origin, clean source, installed dependencies, and fingerprint afterward. A stale, missing, corrupt, or incompatible candidate falls back to Git hydration and install. This remote equality guard also rejects an older candidate published after a newer checkpoint.
+
+Research: Rechecked the pinned `@cloudflare/sandbox@0.13.0-next.751.1` line against Cloudflare's current [backup API](https://developers.cloudflare.com/sandbox/api/backups/) and [directory backup behavior](https://developers.cloudflare.com/sandbox/concepts/backup-restore/). The documented backup is a point-in-time R2 artifact; production restore uses a copy-on-write overlay, and generated Vite caches must be excluded. The backup remains an acceleration cache and requires Task 127 real-cloud proof.
+
+Tests: `corepack pnpm --filter @vibeeasy/db test`, platform workspace unit tests, PostgreSQL Testcontainers integration suite, and `corepack pnpm check` passed. The full gate initially encountered an unrelated timing-sensitive OAuth test and then an AX fixture missing the new query method; the fixture was updated, and the final full gate passed. Task 127 owns real Cloudflare cold-generation, R2, overlay, and performance acceptance. Docs impact: `docs/architecture.md` and `docs/testing.md` updated. No public checkpoint result changed. No snapshot retention workflow was added; Task 106 owns cleanup.

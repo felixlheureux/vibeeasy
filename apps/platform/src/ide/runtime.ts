@@ -7,6 +7,12 @@ export interface WorkspaceSource {
     backup_handle: unknown;
     runtime_compatibility_version: number;
   };
+  project_snapshot?: {
+    source_sha: string;
+    dependency_fingerprint: string;
+    backup_handle: unknown;
+    runtime_compatibility_version: number;
+  };
 }
 
 export interface WorkspaceState {
@@ -25,8 +31,14 @@ export interface WorkspaceState {
     orchestration_ms: number;
     ensure_total_ms: number;
     warm_path: boolean;
-    bootstrap_path?: "warm" | "template" | "git_fallback" | "git";
+    bootstrap_path?:
+      | "warm"
+      | "template"
+      | "project_snapshot"
+      | "git_fallback"
+      | "git";
     template_restore_ms?: number;
+    project_snapshot_restore_ms?: number;
   };
 }
 
@@ -43,6 +55,15 @@ export interface WorkspaceRuntime {
     source: WorkspaceSource,
     message?: string,
   ): Promise<{ commit_sha: string; branch: string }>;
+  createCheckpointSnapshot(
+    projectId: string,
+    source: WorkspaceSource,
+    commitSha: string,
+  ): Promise<{
+    backup_handle: unknown;
+    dependency_fingerprint: string;
+    runtime_compatibility_version: number;
+  }>;
   exec(
     projectId: string,
     source: WorkspaceSource,

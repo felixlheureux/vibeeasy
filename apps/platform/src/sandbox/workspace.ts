@@ -5,6 +5,7 @@ import {
   TEMPLATE_BOOTSTRAP_DIR,
   type TemplateBackupRestorer,
 } from "./backup-port.js";
+import type { WorkspaceBackupStore } from "./backups.js";
 import { OperationDeadline } from "./deadlines.js";
 import {
   type CheckpointResult,
@@ -28,8 +29,14 @@ export interface WorkspaceTimings {
   orchestration_ms: number;
   ensure_total_ms: number;
   warm_path: boolean;
-  bootstrap_path: "warm" | "template" | "git_fallback" | "git";
+  bootstrap_path:
+    | "warm"
+    | "template"
+    | "project_snapshot"
+    | "git_fallback"
+    | "git";
   template_restore_ms: number;
+  project_snapshot_restore_ms: number;
 }
 
 export interface WorkspaceStatusResult {
@@ -83,7 +90,8 @@ export class WorkspaceManager {
       RuntimeConfig,
       "workspace" | "operations"
     > = DEFAULT_RUNTIME_CONFIG,
-    private readonly backups?: TemplateBackupRestorer,
+    private readonly backups?: TemplateBackupRestorer &
+      Partial<Pick<WorkspaceBackupStore, "restore" | "create">>,
   ) {
     this.git = new GitManager(runtimeConfig.workspace);
   }
@@ -269,6 +277,84 @@ export class WorkspaceManager {
     }
   }
 
+  private async restoreProjectSnapshot(
+    sandbox: ISandbox,
+    spec: WorkspaceSpec,
+    deadline?: OperationDeadline,
+  ): Promise<boolean> {
+    const snapshot = spec.project_snapshot;
+    if (
+      !snapshot ||
+      !this.backups?.restore ||
+      snapshot.runtime_compatibility_version !==
+        RUNTIME_COMPATIBILITY_VERSION ||
+      !/^[0-9a-f]{40}$/.test(snapshot.source_sha) ||
+      !/^[0-9a-f]{64}$/.test(snapshot.dependency_fingerprint)
+    )
+      return false;
+    try {
+      deadline?.ensureHeadroom(2_000);
+      const remote = await runCommand(
+        sandbox,
+        [
+          "git",
+          "ls-remote",
+          `http://github.com/${spec.repository_full_name}.git`,
+          `refs/heads/${spec.branch}`,
+        ],
+        { timeoutMs: this.runtimeConfig.workspace.gitOperationTimeoutMs },
+      );
+      if (
+        remote.exit_code !== 0 ||
+        remote.timed_out ||
+        remote.truncated ||
+        remote.stdout.trim() !==
+          `${snapshot.source_sha}\trefs/heads/${spec.branch}`
+      )
+        return false;
+      const restored = await this.backups.restore(
+        sandbox,
+        snapshot.backup_handle,
+      );
+      if (restored.status !== "restored") return false;
+      const checks = await Promise.all([
+        runCommand(sandbox, ["git", "rev-parse", "HEAD"], { cwd: PROJECT_DIR }),
+        runCommand(sandbox, ["git", "branch", "--show-current"], {
+          cwd: PROJECT_DIR,
+        }),
+        runCommand(sandbox, ["git", "remote", "get-url", "origin"], {
+          cwd: PROJECT_DIR,
+        }),
+        runCommand(sandbox, ["git", "status", "--porcelain"], {
+          cwd: PROJECT_DIR,
+        }),
+        runCommand(sandbox, ["test", "-d", `${PROJECT_DIR}/node_modules`]),
+      ]);
+      if (
+        checks.some(
+          (check) =>
+            check.exit_code !== 0 || check.timed_out || check.truncated,
+        ) ||
+        checks[0]?.stdout.trim() !== snapshot.source_sha ||
+        checks[1]?.stdout.trim() !== spec.branch ||
+        checks[2]?.stdout.trim() !==
+          `http://github.com/${spec.repository_full_name}.git` ||
+        checks[3]?.stdout.trim() !== "" ||
+        (await computeDependencyFingerprint(sandbox)) !==
+          snapshot.dependency_fingerprint
+      )
+        return false;
+      const cache = await runCommand(sandbox, [
+        "rm",
+        "-rf",
+        `${PROJECT_DIR}/node_modules/.vite`,
+      ]);
+      return cache.exit_code === 0 && !cache.timed_out;
+    } catch {
+      return false;
+    }
+  }
+
   /** Prepare durable source once per physical generation, with a cheap warm path. */
   async prepare(
     sandbox: ISandbox,
@@ -282,6 +368,7 @@ export class WorkspaceManager {
     dependency_install_ms: number;
     bootstrap_path: WorkspaceTimings["bootstrap_path"];
     template_restore_ms: number;
+    project_snapshot_restore_ms: number;
   }> {
     const admissionStarted = Date.now();
     await sandbox.mkdir("/workspace", { recursive: true });
@@ -310,12 +397,14 @@ export class WorkspaceManager {
         dependency_install_ms: 0,
         bootstrap_path: "warm",
         template_restore_ms: 0,
+        project_snapshot_restore_ms: 0,
       };
     }
 
     let gitPolicyMs = 0;
     let gitHydrateMs = 0;
     let templateRestoreMs = 0;
+    let projectSnapshotRestoreMs = 0;
     let bootstrapPath: WorkspaceTimings["bootstrap_path"] = prepared
       ? "warm"
       : "git";
@@ -330,9 +419,10 @@ export class WorkspaceManager {
       gitPolicyMs = Date.now() - policyStarted;
 
       let restored = false;
-      const existingProject = spec.template_snapshot
-        ? await runCommand(sandbox, ["test", "-e", PROJECT_DIR])
-        : null;
+      const existingProject =
+        spec.template_snapshot || spec.project_snapshot
+          ? await runCommand(sandbox, ["test", "-e", PROJECT_DIR])
+          : null;
       const attemptedTemplate =
         Boolean(spec.template_snapshot) && existingProject?.exit_code === 1;
       if (attemptedTemplate) {
@@ -341,13 +431,25 @@ export class WorkspaceManager {
         templateRestoreMs = Date.now() - restoreStarted;
         bootstrapPath = restored ? "template" : "git_fallback";
       }
+      const attemptedProjectSnapshot =
+        Boolean(spec.project_snapshot) && existingProject?.exit_code === 1;
+      if (attemptedProjectSnapshot) {
+        const restoreStarted = Date.now();
+        restored = await this.restoreProjectSnapshot(
+          sandbox,
+          spec,
+          options.deadline,
+        );
+        projectSnapshotRestoreMs = Date.now() - restoreStarted;
+        bootstrapPath = restored ? "project_snapshot" : "git_fallback";
+      }
       if (!restored) {
         // A failed copy may have left a partial Project tree. This is a fresh
         // generation selected for first bootstrap, so clear only its fixed path.
-        if (attemptedTemplate) {
+        if (attemptedTemplate || attemptedProjectSnapshot) {
           const cleanup = await runCommand(sandbox, ["rm", "-rf", PROJECT_DIR]);
           if (cleanup.exit_code !== 0 || cleanup.timed_out)
-            throw new Error("Template bootstrap cleanup failed");
+            throw new Error("Workspace snapshot fallback cleanup failed");
         }
         options.deadline?.ensureHeadroom(2_000);
         const hydrateStarted = Date.now();
@@ -360,6 +462,7 @@ export class WorkspaceManager {
     if (
       needsDependencies &&
       bootstrapPath !== "template" &&
+      bootstrapPath !== "project_snapshot" &&
       (!prepared?.dependencies || !fingerprintMatch)
     ) {
       const pkgCheck = await runCommand(sandbox, [
@@ -406,7 +509,9 @@ export class WorkspaceManager {
 
     const finalFingerprint =
       currentFingerprint ??
-      (needsDependencies || bootstrapPath === "template"
+      (needsDependencies ||
+      bootstrapPath === "template" ||
+      bootstrapPath === "project_snapshot"
         ? await computeDependencyFingerprint(sandbox)
         : prepared?.fingerprint);
 
@@ -415,6 +520,7 @@ export class WorkspaceManager {
       spec,
       needsDependencies ||
         bootstrapPath === "template" ||
+        bootstrapPath === "project_snapshot" ||
         prepared?.dependencies === true,
       finalFingerprint,
     );
@@ -426,6 +532,7 @@ export class WorkspaceManager {
       dependency_install_ms: dependencyInstallMs,
       bootstrap_path: bootstrapPath,
       template_restore_ms: templateRestoreMs,
+      project_snapshot_restore_ms: projectSnapshotRestoreMs,
     };
   }
 
@@ -490,6 +597,7 @@ export class WorkspaceManager {
       preparation.git_hydrate_ms +
       preparation.dependency_install_ms +
       preparation.template_restore_ms +
+      preparation.project_snapshot_restore_ms +
       devServerReadyMs;
 
     return {
@@ -510,6 +618,7 @@ export class WorkspaceManager {
         warm_path: preparation.warm,
         bootstrap_path: preparation.bootstrap_path,
         template_restore_ms: preparation.template_restore_ms,
+        project_snapshot_restore_ms: preparation.project_snapshot_restore_ms,
       },
     };
   }
@@ -552,5 +661,48 @@ export class WorkspaceManager {
     message?: string | undefined,
   ): Promise<CheckpointResult> {
     return this.git.checkpoint(sandbox, message);
+  }
+
+  async createCheckpointSnapshot(
+    sandbox: ISandbox,
+    spec: WorkspaceSpec,
+    commitSha: string,
+  ): Promise<{
+    backup_handle: unknown;
+    dependency_fingerprint: string;
+    runtime_compatibility_version: number;
+  }> {
+    if (!this.backups?.create) throw new Error("Workspace backups unavailable");
+    await this.prepare(sandbox, spec, { dependencies: true });
+    const head = await this.git.getHeadSha(sandbox);
+    const status = await runCommand(sandbox, ["git", "status", "--porcelain"], {
+      cwd: PROJECT_DIR,
+    });
+    if (
+      head !== commitSha ||
+      status.exit_code !== 0 ||
+      status.timed_out ||
+      status.truncated ||
+      status.stdout.trim()
+    )
+      throw new Error("Checkpoint source changed before snapshot");
+    const fingerprint = await computeDependencyFingerprint(sandbox);
+    const handle = await this.backups.create(sandbox);
+    const after = await runCommand(sandbox, ["git", "status", "--porcelain"], {
+      cwd: PROJECT_DIR,
+    });
+    if (
+      (await this.git.getHeadSha(sandbox)) !== commitSha ||
+      after.exit_code !== 0 ||
+      after.timed_out ||
+      after.truncated ||
+      after.stdout.trim()
+    )
+      throw new Error("Checkpoint source changed during snapshot");
+    return {
+      backup_handle: handle,
+      dependency_fingerprint: fingerprint,
+      runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+    };
   }
 }

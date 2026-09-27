@@ -25,7 +25,11 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     ) => SandboxInstance = getSandboxInstance,
     private readonly workspace: Pick<
       WorkspaceManager,
-      "inspect" | "ensure" | "checkpoint" | "prepare"
+      | "inspect"
+      | "ensure"
+      | "checkpoint"
+      | "createCheckpointSnapshot"
+      | "prepare"
     > = new WorkspaceManager(
       getRuntimeConfig(env),
       new CloudflareWorkspaceBackupStore(env),
@@ -95,6 +99,18 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
         project_id: projectId,
       });
     }
+  }
+
+  async createCheckpointSnapshot(
+    projectId: string,
+    source: WorkspaceSource,
+    commitSha: string,
+  ) {
+    return this.workspace.createCheckpointSnapshot(
+      this.sandbox(projectId),
+      source,
+      commitSha,
+    );
   }
 
   async exec(

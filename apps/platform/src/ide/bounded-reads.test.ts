@@ -43,6 +43,7 @@ describe("HeadlessIdeService bounded reads", () => {
       select: () => ({
         from: () => ({
           where: () => ({
+            orderBy: () => ({ limit: () => [] }),
             limit: () => [
               {
                 fullName: "vibeeasy/project-test",

@@ -219,6 +219,123 @@ describe("prepared Project workspace invariant", () => {
     expect(hydrate).toHaveBeenCalledOnce();
     expect(launched.some((argv) => argv[0] === "pnpm")).toBe(true);
   });
+
+  it("restores an exact current Project snapshot without clone or install", async () => {
+    const sha = "a".repeat(40);
+    const runtime = sandbox();
+    const commands: string[][] = [];
+    runtime.exec = vi.fn(async (argv: string[]) => {
+      commands.push(argv);
+      const key = argv.slice(0, 3).join(" ");
+      const stdout =
+        key === "git ls-remote http://github.com/vibeeasy/project-test.git"
+          ? `${sha}\trefs/heads/vibeeasy/dev`
+          : key === "git rev-parse HEAD"
+            ? sha
+            : key === "git branch --show-current"
+              ? spec.branch
+              : key === "git remote get-url"
+                ? `http://github.com/${spec.repository_full_name}.git`
+                : "";
+      return {
+        output: async () => ({
+          exitCode: argv[0] === "test" && argv[1] === "-e" ? 1 : 0,
+          stdout,
+          stderr: "",
+        }),
+      };
+    }) as never;
+    const restore = vi.fn(async () => ({ status: "restored" as const }));
+    const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
+    const result = await new WorkspaceManager(undefined, {
+      restoreTemplate: vi.fn(),
+      restore,
+    }).prepare(
+      runtime as never,
+      {
+        ...spec,
+        project_snapshot: {
+          source_sha: sha,
+          dependency_fingerprint: EMPTY_FINGERPRINT,
+          runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+          backup_handle: { version: 1, id: crypto.randomUUID() },
+        },
+      },
+      { dependencies: true },
+    );
+    expect(result.bootstrap_path).toBe("project_snapshot");
+    expect(restore).toHaveBeenCalledOnce();
+    expect(hydrate).not.toHaveBeenCalled();
+    expect(commands.some((argv) => argv[0] === "pnpm")).toBe(false);
+  });
+
+  it("rejects a stale Project snapshot before restore and falls back to Git", async () => {
+    const runtime = sandbox();
+    runtime.exec = vi.fn(async (argv: string[]) => ({
+      output: async () => ({
+        exitCode: argv[0] === "test" && argv[1] === "-e" ? 1 : 0,
+        stdout:
+          argv[1] === "ls-remote"
+            ? `${"b".repeat(40)}\trefs/heads/vibeeasy/dev`
+            : "",
+        stderr: "",
+      }),
+    })) as never;
+    const restore = vi.fn();
+    const hydrate = vi
+      .spyOn(GitManager.prototype, "hydrateWorkspace")
+      .mockResolvedValue();
+    const result = await new WorkspaceManager(undefined, {
+      restoreTemplate: vi.fn(),
+      restore,
+    }).prepare(runtime as never, {
+      ...spec,
+      project_snapshot: {
+        source_sha: "a".repeat(40),
+        dependency_fingerprint: EMPTY_FINGERPRINT,
+        runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+        backup_handle: { version: 1, id: crypto.randomUUID() },
+      },
+    });
+    expect(result.bootstrap_path).toBe("git_fallback");
+    expect(restore).not.toHaveBeenCalled();
+    expect(hydrate).toHaveBeenCalledOnce();
+  });
+
+  it("rejects a snapshot if the Project source changes while backup is created", async () => {
+    const sha = "a".repeat(40);
+    const runtime = sandbox();
+    runtime.exec = vi.fn(async () => ({
+      output: async () => ({
+        exitCode: 0,
+        stdout: "",
+        stderr: "",
+      }),
+    })) as never;
+    const manager = new WorkspaceManager(undefined, {
+      restoreTemplate: vi.fn(),
+      create: vi.fn(async () => ({
+        version: 1 as const,
+        id: crypto.randomUUID(),
+      })),
+    });
+    vi.spyOn(manager, "prepare").mockResolvedValue({
+      warm: true,
+      container_ready_ms: 0,
+      git_policy_ms: 0,
+      git_hydrate_ms: 0,
+      dependency_install_ms: 0,
+      bootstrap_path: "warm",
+      template_restore_ms: 0,
+      project_snapshot_restore_ms: 0,
+    });
+    vi.spyOn(GitManager.prototype, "getHeadSha")
+      .mockResolvedValueOnce(sha)
+      .mockResolvedValueOnce("b".repeat(40));
+    await expect(
+      manager.createCheckpointSnapshot(runtime as never, spec, sha),
+    ).rejects.toThrow("changed during snapshot");
+  });
 });
 
 describe("template Git attachment", () => {
