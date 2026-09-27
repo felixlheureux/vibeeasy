@@ -127,4 +127,136 @@ describe("prepared Project workspace invariant", () => {
       expect.anything(),
     );
   });
+
+  it("uses a verified template restore without cloning or installing", async () => {
+    const sha = "a".repeat(40);
+    const runtime = sandbox();
+    const launched: string[][] = [];
+    runtime.readFile = vi.fn(async (path: string) => {
+      if (path.endsWith(".vibeeasy-prepared.json"))
+        return { content: "not-json" };
+      if (path.endsWith("package.json")) return { content: '{"name":"app"}' };
+      if (path.endsWith("pnpm-lock.yaml")) return { content: "lock" };
+      throw new Error("File not found");
+    });
+    runtime.exec = vi.fn(async (argv: string[]) => {
+      launched.push(argv);
+      return {
+        output: async () => ({
+          exitCode: argv[0] === "test" && argv[1] === "-e" ? 1 : 0,
+          stdout:
+            argv[0] === "git" && argv[1] === "rev-parse"
+              ? sha
+              : argv[0] === "git" && argv[1] === "remote"
+                ? `http://github.com/${spec.repository_full_name}.git`
+                : "",
+          stderr: "",
+        }),
+      };
+    }) as never;
+    const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
+    const attach = vi
+      .spyOn(GitManager.prototype, "attachRestoredTemplate")
+      .mockResolvedValue(true);
+    vi.spyOn(GitManager.prototype, "getHeadSha").mockResolvedValue(sha);
+    const restoreTemplate = vi.fn(async () => ({
+      status: "restored" as const,
+    }));
+    const result = await new WorkspaceManager(undefined, {
+      restoreTemplate,
+    }).prepare(
+      runtime as never,
+      {
+        ...spec,
+        template_snapshot: {
+          backup_handle: { version: 1, id: crypto.randomUUID() },
+          runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+        },
+      },
+      { dependencies: true },
+    );
+    expect(result.bootstrap_path).toBe("template");
+    expect(restoreTemplate).toHaveBeenCalledOnce();
+    expect(attach).toHaveBeenCalledOnce();
+    expect(hydrate).not.toHaveBeenCalled();
+    expect(launched.some((argv) => argv[0] === "pnpm")).toBe(false);
+  });
+
+  it("falls back to Git hydration and install after a missing template backup", async () => {
+    const runtime = sandbox();
+    const launched: string[][] = [];
+    runtime.exec = vi.fn(async (argv: string[]) => {
+      launched.push(argv);
+      return {
+        output: async () => ({
+          exitCode: argv[0] === "test" && argv[1] === "-e" ? 1 : 0,
+          stdout: "",
+          stderr: "",
+        }),
+      };
+    }) as never;
+    const hydrate = vi
+      .spyOn(GitManager.prototype, "hydrateWorkspace")
+      .mockResolvedValue();
+    const restoreTemplate = vi.fn(async () => ({
+      status: "miss" as const,
+      reason: "missing" as const,
+    }));
+    const result = await new WorkspaceManager(undefined, {
+      restoreTemplate,
+    }).prepare(
+      runtime as never,
+      {
+        ...spec,
+        template_snapshot: {
+          backup_handle: { version: 1, id: crypto.randomUUID() },
+          runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+        },
+      },
+      { dependencies: true },
+    );
+    expect(result.bootstrap_path).toBe("git_fallback");
+    expect(hydrate).toHaveBeenCalledOnce();
+    expect(launched.some((argv) => argv[0] === "pnpm")).toBe(true);
+  });
+});
+
+describe("template Git attachment", () => {
+  it("rejects source divergence from the generated Project branch", async () => {
+    const commands: string[][] = [];
+    const runtime = {
+      exec: vi.fn(async (argv: string[]) => {
+        commands.push(argv);
+        return {
+          output: async () => ({
+            exitCode:
+              argv[0] === "test"
+                ? argv[1] === "-d" || argv[1] === "-f"
+                  ? 0
+                  : 1
+                : argv[1] === "diff"
+                  ? 1
+                  : 0,
+            stdout: "",
+            stderr: "",
+          }),
+        };
+      }),
+    };
+    expect(
+      await new GitManager().attachRestoredTemplate(
+        runtime as never,
+        spec,
+        "/workspace/.vibeeasy-template-bootstrap",
+      ),
+    ).toBe(false);
+    expect(commands).toContainEqual([
+      "git",
+      "remote",
+      "add",
+      "origin",
+      `http://github.com/${spec.repository_full_name}.git`,
+    ]);
+    expect(commands).toContainEqual(["git", "diff", "--quiet", "--exit-code"]);
+  });
 });

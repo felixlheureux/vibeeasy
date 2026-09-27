@@ -8,6 +8,7 @@ vi.mock("@cloudflare/sandbox", () => ({
 }));
 
 import type { Env } from "../env.js";
+import { TEMPLATE_BOOTSTRAP_DIR } from "./backup-port.js";
 import {
   CloudflareWorkspaceBackupStore,
   type WorkspaceBackupStorageError,
@@ -86,6 +87,22 @@ describe("Cloudflare workspace backup boundary", () => {
       id,
       dir: PROJECT_DIR,
       localBucket: true,
+    });
+  });
+
+  it("restores templates only into isolated staging", async () => {
+    const restoreBackup = vi.fn().mockResolvedValue({
+      success: true,
+      id,
+      dir: TEMPLATE_BOOTSTRAP_DIR,
+    });
+    expect(
+      await store().restoreTemplate({ restoreBackup } as never, handle),
+    ).toEqual({ status: "restored" });
+    expect(restoreBackup).toHaveBeenCalledWith({
+      id,
+      dir: TEMPLATE_BOOTSTRAP_DIR,
+      localBucket: false,
     });
   });
 

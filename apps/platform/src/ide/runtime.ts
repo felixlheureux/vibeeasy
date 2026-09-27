@@ -3,6 +3,10 @@ export interface WorkspaceSource {
   repository_full_name: string;
   branch: string;
   repository_id: number;
+  template_snapshot?: {
+    backup_handle: unknown;
+    runtime_compatibility_version: number;
+  };
 }
 
 export interface WorkspaceState {
@@ -21,6 +25,8 @@ export interface WorkspaceState {
     orchestration_ms: number;
     ensure_total_ms: number;
     warm_path: boolean;
+    bootstrap_path?: "warm" | "template" | "git_fallback" | "git";
+    template_restore_ms?: number;
   };
 }
 

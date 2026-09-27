@@ -131,10 +131,7 @@ export async function authenticatedGithubHandler(
 export class Sandbox extends BaseSandbox {
   override defaultPort = 5173;
 
-  constructor(
-    ctx: ConstructorParameters<typeof BaseSandbox>[0],
-    env: Env,
-  ) {
+  constructor(ctx: ConstructorParameters<typeof BaseSandbox>[0], env: Env) {
     super(ctx, createCloudflareSandboxEnv(env));
   }
 }

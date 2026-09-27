@@ -43,7 +43,9 @@ describe("Sandbox provider environment adapter", () => {
     expect(provider.R2_ACCESS_KEY_ID).toBe("scoped-access");
     expect(provider.R2_SECRET_ACCESS_KEY).toBe("scoped-secret");
     expect(provider.R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID).toBe("scoped-access");
-    expect(provider.R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY).toBe("scoped-secret");
+    expect(provider.R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY).toBe(
+      "scoped-secret",
+    );
     expect(provider.SANDBOX_ACCESS_SECRET).toBe("sandbox-secret");
   });
 });

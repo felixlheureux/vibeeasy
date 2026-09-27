@@ -12,12 +12,105 @@ export interface WorkspaceSpec {
   branch: string;
   /** Numeric GitHub repository ID. Used for scoped installation tokens without re-querying GitHub. */
   repository_id: number;
+  template_snapshot?: {
+    backup_handle: unknown;
+    runtime_compatibility_version: number;
+  };
 }
 
 export class GitManager {
   constructor(
     private readonly timing: RuntimeConfig["workspace"] = DEFAULT_RUNTIME_CONFIG.workspace,
   ) {}
+
+  /** Attach a restored, Git-free template tree to the generated Project branch. */
+  async attachRestoredTemplate(
+    sandbox: ISandbox,
+    spec: WorkspaceSpec,
+    directory: string,
+  ): Promise<boolean> {
+    const command = async (argv: [string, ...string[]]) =>
+      runCommand(sandbox, argv, {
+        cwd: directory,
+        timeoutMs: this.timing.gitOperationTimeoutMs,
+      });
+    const gitCheck = await runCommand(sandbox, [
+      "test",
+      "-e",
+      `${directory}/.git`,
+    ]);
+    const gitLink = await runCommand(sandbox, [
+      "test",
+      "-L",
+      `${directory}/.git`,
+    ]);
+    const depsCheck = await runCommand(sandbox, [
+      "test",
+      "-d",
+      `${directory}/node_modules`,
+    ]);
+    const packageCheck = await runCommand(sandbox, [
+      "test",
+      "-f",
+      `${directory}/package.json`,
+    ]);
+    const lockCheck = await runCommand(sandbox, [
+      "test",
+      "-f",
+      `${directory}/pnpm-lock.yaml`,
+    ]);
+    if (
+      gitCheck.exit_code !== 1 ||
+      gitLink.exit_code !== 1 ||
+      depsCheck.exit_code !== 0 ||
+      packageCheck.exit_code !== 0 ||
+      lockCheck.exit_code !== 0
+    )
+      return false;
+
+    const remote = `http://github.com/${spec.repository_full_name}.git`;
+    const steps: [string, ...string[]][] = [
+      ["git", "init", "-b", spec.branch],
+      ["git", "remote", "add", "origin", remote],
+      [
+        "git",
+        "fetch",
+        "origin",
+        `refs/heads/${spec.branch}:refs/remotes/origin/${spec.branch}`,
+      ],
+      ["git", "update-ref", `refs/heads/${spec.branch}`, "FETCH_HEAD"],
+      ["git", "read-tree", "FETCH_HEAD"],
+      ["git", "branch", "--set-upstream-to", `origin/${spec.branch}`],
+    ];
+    for (const argv of steps) {
+      const result = await command(argv);
+      if (result.exit_code !== 0 || result.timed_out || result.truncated)
+        return false;
+    }
+    const diff = await command(["git", "diff", "--quiet", "--exit-code"]);
+    if (diff.exit_code !== 0 || diff.timed_out) return false;
+    const extra = await command([
+      "git",
+      "ls-files",
+      "--others",
+      "--exclude-standard",
+    ]);
+    if (
+      extra.exit_code !== 0 ||
+      extra.timed_out ||
+      extra.truncated ||
+      extra.stdout
+    )
+      return false;
+    const head = await command(["git", "rev-parse", "HEAD"]);
+    const fetched = await command(["git", "rev-parse", "FETCH_HEAD"]);
+    return (
+      head.exit_code === 0 &&
+      fetched.exit_code === 0 &&
+      /^[0-9a-f]{40}$/.test(head.stdout.trim()) &&
+      head.stdout.trim() === fetched.stdout.trim()
+    );
+  }
   /**
    * Ensures the project workspace Git working tree is hydrated and on the expected branch.
    * If physical compute woke cold, this transparently clones the repository.

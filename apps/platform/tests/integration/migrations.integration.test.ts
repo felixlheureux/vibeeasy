@@ -16,7 +16,7 @@ it("applies the full committed migration chain to fresh PostgreSQL 18", async ()
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(3);
+    expect(migrations.rows[0]?.count).toBe(4);
     const tables = await db.execute(
       sql`select to_regclass('public.workspaces') as workspaces, to_regclass('public.projects') as projects, to_regclass('public.apps') as apps, to_regclass('public.deployments') as deployments, to_regclass('public.beta_admissions') as beta_admissions, to_regclass('public.rate_limit') as rate_limit, to_regclass('public.projects_workspace_active_activity_idx') as active_index`,
     );
@@ -37,6 +37,10 @@ it("applies the full committed migration chain to fresh PostgreSQL 18", async ()
       version: "1",
       source_repository: "vibeeasy/starter",
     });
+    const bootstrapColumn = await db.execute(
+      sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'projects' and column_name = 'workspace_bootstrap_claimed_at'`,
+    );
+    expect(bootstrapColumn.rows).toHaveLength(1);
   } finally {
     await db.$client.end();
   }

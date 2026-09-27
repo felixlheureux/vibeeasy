@@ -1,4 +1,4 @@
-import { DEFAULT_READ_LINES, MAX_READ_LINES } from "@vibeeasy/contracts";
+import { DEFAULT_READ_LINES } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { HeadlessIdeService } from "./service.js";
 
@@ -37,6 +37,9 @@ describe("HeadlessIdeService bounded reads", () => {
     };
 
     const mockDb = {
+      update: () => ({
+        set: () => ({ where: () => ({ returning: () => [] }) }),
+      }),
       select: () => ({
         from: () => ({
           where: () => ({

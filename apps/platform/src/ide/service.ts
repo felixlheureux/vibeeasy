@@ -14,7 +14,7 @@ import {
   type WorkspaceTextSlice,
 } from "@vibeeasy/contracts";
 import { type Database, schema } from "@vibeeasy/db";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
 import type { Principal } from "../principal.js";
@@ -88,6 +88,42 @@ export class HeadlessIdeService {
       branch: repository.branch,
       repository_id: repository.providerRepositoryNumber,
     };
+    // Claim the one new-Project bootstrap attempt before touching compute. The
+    // conditional update is atomic across concurrent callers; later workspaces
+    // always use the durable Project repository (Task 126 owns resume snapshots).
+    const [claim] = await this.db
+      .update(schema.projects)
+      .set({ workspaceBootstrapClaimedAt: new Date() })
+      .where(
+        and(
+          eq(schema.projects.id, project.id),
+          isNull(schema.projects.workspaceBootstrapClaimedAt),
+        ),
+      )
+      .returning({ templateVersionId: schema.projects.templateVersionId });
+    if (claim) {
+      const [publication] = await this.db
+        .select({
+          backupHandle: schema.projectTemplatePublications.backupHandle,
+          runtimeCompatibilityVersion:
+            schema.projectTemplatePublications.runtimeCompatibilityVersion,
+        })
+        .from(schema.projectTemplatePublications)
+        .where(
+          eq(
+            schema.projectTemplatePublications.versionId,
+            claim.templateVersionId,
+          ),
+        )
+        .limit(1);
+      if (publication) {
+        source.template_snapshot = {
+          backup_handle: publication.backupHandle,
+          runtime_compatibility_version:
+            publication.runtimeCompatibilityVersion,
+        };
+      }
+    }
     return {
       projectId: project.id,
       projectPublicId: project.publicId,
@@ -146,12 +182,14 @@ export class HeadlessIdeService {
         dependency_install: state.timings_ms.dependency_install_ms,
         dev_server_ready: state.timings_ms.dev_server_ready_ms,
         orchestration: state.timings_ms.orchestration_ms,
+        template_restore: state.timings_ms.template_restore_ms ?? 0,
       };
       for (const [phase, duration_ms] of Object.entries(phases)) {
         telemetry.info("workspace.startup_phase", {
           provider_operation: phase,
           duration_ms,
           resource_type: state.timings_ms.warm_path ? "warm" : "cold",
+          outcome: state.timings_ms.bootstrap_path,
         });
       }
     }

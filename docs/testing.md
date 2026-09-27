@@ -20,6 +20,7 @@ Central rule:
 > **Test at the lowest-cost, highest-fidelity boundary that proves the behavior. Make remote/provider tests explicit.**
 
 Template publication tests use real PostgreSQL with a narrow fake Sandbox/backup runtime for activation, retry, and failure semantics. Cloudflare backup creation and restore must also be proven separately in a real provider environment before treating publication as cloud validated.
+New-Project template bootstrap unit tests cover exact Project Git attachment, source mismatch rejection, prepared dependency reuse, and Git/install fallback. The production overlay and copy behavior require the real-cloud cold-start acceptance in Task 127.
 
 ## 1. Test tiers
 

@@ -38,6 +38,9 @@ describe("HeadlessIdeService editFile", () => {
     };
 
     const mockDb = {
+      update: () => ({
+        set: () => ({ where: () => ({ returning: () => [] }) }),
+      }),
       select: () => ({
         from: () => ({
           where: () => ({

@@ -1,6 +1,10 @@
 import type { ISandbox } from "@cloudflare/sandbox";
 import { FileNotFoundError } from "@cloudflare/sandbox/errors";
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
+import {
+  TEMPLATE_BOOTSTRAP_DIR,
+  type TemplateBackupRestorer,
+} from "./backup-port.js";
 import { OperationDeadline } from "./deadlines.js";
 import {
   type CheckpointResult,
@@ -24,6 +28,8 @@ export interface WorkspaceTimings {
   orchestration_ms: number;
   ensure_total_ms: number;
   warm_path: boolean;
+  bootstrap_path: "warm" | "template" | "git_fallback" | "git";
+  template_restore_ms: number;
 }
 
 export interface WorkspaceStatusResult {
@@ -42,11 +48,18 @@ export const RUNTIME_COMPATIBILITY_VERSION = 1;
 export async function computeDependencyFingerprint(
   sandbox: ISandbox,
 ): Promise<string> {
+  return computeDependencyFingerprintAt(sandbox, PROJECT_DIR);
+}
+
+async function computeDependencyFingerprintAt(
+  sandbox: ISandbox,
+  directory: string,
+): Promise<string> {
   const parts: string[] = [];
   const files = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"];
   for (const file of files) {
     try {
-      const res = await sandbox.readFile(`${PROJECT_DIR}/${file}`, {
+      const res = await sandbox.readFile(`${directory}/${file}`, {
         encoding: "utf8",
       });
       if (res?.content) {
@@ -70,6 +83,7 @@ export class WorkspaceManager {
       RuntimeConfig,
       "workspace" | "operations"
     > = DEFAULT_RUNTIME_CONFIG,
+    private readonly backups?: TemplateBackupRestorer,
   ) {
     this.git = new GitManager(runtimeConfig.workspace);
   }
@@ -167,6 +181,94 @@ export class WorkspaceManager {
     );
   }
 
+  private async restoreTemplate(
+    sandbox: ISandbox,
+    spec: WorkspaceSpec,
+    deadline?: OperationDeadline,
+  ): Promise<boolean> {
+    const snapshot = spec.template_snapshot;
+    if (
+      !snapshot ||
+      !this.backups ||
+      snapshot.runtime_compatibility_version !== RUNTIME_COMPATIBILITY_VERSION
+    )
+      return false;
+
+    try {
+      deadline?.ensureHeadroom(2_000);
+      const restored = await this.backups.restoreTemplate(
+        sandbox,
+        snapshot.backup_handle,
+      );
+      if (restored.status !== "restored") return false;
+      if (
+        !(await this.git.attachRestoredTemplate(
+          sandbox,
+          spec,
+          TEMPLATE_BOOTSTRAP_DIR,
+        ))
+      )
+        return false;
+
+      const before = await computeDependencyFingerprintAt(
+        sandbox,
+        TEMPLATE_BOOTSTRAP_DIR,
+      );
+      await sandbox.mkdir(PROJECT_DIR, { recursive: true });
+      const copy = await runCommand(
+        sandbox,
+        ["cp", "-a", `${TEMPLATE_BOOTSTRAP_DIR}/.`, `${PROJECT_DIR}/`],
+        { timeoutMs: this.runtimeConfig.workspace.commandTimeoutMs },
+      );
+      if (copy.exit_code !== 0 || copy.timed_out || copy.truncated)
+        return false;
+      const after = await computeDependencyFingerprint(sandbox);
+      if (before !== after) return false;
+      const head = await this.git.getHeadSha(sandbox);
+      const source = await runCommand(
+        sandbox,
+        ["git", "status", "--porcelain"],
+        {
+          cwd: PROJECT_DIR,
+        },
+      );
+      const origin = await runCommand(
+        sandbox,
+        ["git", "remote", "get-url", "origin"],
+        {
+          cwd: PROJECT_DIR,
+        },
+      );
+      const stagedHead = await runCommand(
+        sandbox,
+        ["git", "rev-parse", "HEAD"],
+        {
+          cwd: TEMPLATE_BOOTSTRAP_DIR,
+        },
+      );
+      return (
+        head !== null &&
+        head === stagedHead.stdout.trim() &&
+        source.exit_code === 0 &&
+        !source.timed_out &&
+        !source.stdout &&
+        !source.truncated &&
+        origin.exit_code === 0 &&
+        !origin.timed_out &&
+        !origin.truncated &&
+        stagedHead.exit_code === 0 &&
+        !stagedHead.timed_out &&
+        !stagedHead.truncated &&
+        origin.stdout.trim() ===
+          `http://github.com/${spec.repository_full_name}.git`
+      );
+    } catch {
+      // The backup is an optimization. The fixed Project path is cleaned below
+      // before ordinary Git hydration; the staged overlay can expire with compute.
+      return false;
+    }
+  }
+
   /** Prepare durable source once per physical generation, with a cheap warm path. */
   async prepare(
     sandbox: ISandbox,
@@ -178,6 +280,8 @@ export class WorkspaceManager {
     git_policy_ms: number;
     git_hydrate_ms: number;
     dependency_install_ms: number;
+    bootstrap_path: WorkspaceTimings["bootstrap_path"];
+    template_restore_ms: number;
   }> {
     const admissionStarted = Date.now();
     await sandbox.mkdir("/workspace", { recursive: true });
@@ -204,11 +308,17 @@ export class WorkspaceManager {
         git_policy_ms: 0,
         git_hydrate_ms: 0,
         dependency_install_ms: 0,
+        bootstrap_path: "warm",
+        template_restore_ms: 0,
       };
     }
 
     let gitPolicyMs = 0;
     let gitHydrateMs = 0;
+    let templateRestoreMs = 0;
+    let bootstrapPath: WorkspaceTimings["bootstrap_path"] = prepared
+      ? "warm"
+      : "git";
     if (!prepared) {
       options.deadline?.ensureHeadroom(2_000);
       const policyStarted = Date.now();
@@ -219,14 +329,39 @@ export class WorkspaceManager {
       );
       gitPolicyMs = Date.now() - policyStarted;
 
-      options.deadline?.ensureHeadroom(2_000);
-      const hydrateStarted = Date.now();
-      await this.git.hydrateWorkspace(sandbox, spec);
-      gitHydrateMs = Date.now() - hydrateStarted;
+      let restored = false;
+      const existingProject = spec.template_snapshot
+        ? await runCommand(sandbox, ["test", "-e", PROJECT_DIR])
+        : null;
+      const attemptedTemplate =
+        Boolean(spec.template_snapshot) && existingProject?.exit_code === 1;
+      if (attemptedTemplate) {
+        const restoreStarted = Date.now();
+        restored = await this.restoreTemplate(sandbox, spec, options.deadline);
+        templateRestoreMs = Date.now() - restoreStarted;
+        bootstrapPath = restored ? "template" : "git_fallback";
+      }
+      if (!restored) {
+        // A failed copy may have left a partial Project tree. This is a fresh
+        // generation selected for first bootstrap, so clear only its fixed path.
+        if (attemptedTemplate) {
+          const cleanup = await runCommand(sandbox, ["rm", "-rf", PROJECT_DIR]);
+          if (cleanup.exit_code !== 0 || cleanup.timed_out)
+            throw new Error("Template bootstrap cleanup failed");
+        }
+        options.deadline?.ensureHeadroom(2_000);
+        const hydrateStarted = Date.now();
+        await this.git.hydrateWorkspace(sandbox, spec);
+        gitHydrateMs = Date.now() - hydrateStarted;
+      }
     }
 
     let dependencyInstallMs = 0;
-    if (needsDependencies && (!prepared?.dependencies || !fingerprintMatch)) {
+    if (
+      needsDependencies &&
+      bootstrapPath !== "template" &&
+      (!prepared?.dependencies || !fingerprintMatch)
+    ) {
       const pkgCheck = await runCommand(sandbox, [
         "test",
         "-f",
@@ -271,14 +406,16 @@ export class WorkspaceManager {
 
     const finalFingerprint =
       currentFingerprint ??
-      (needsDependencies
+      (needsDependencies || bootstrapPath === "template"
         ? await computeDependencyFingerprint(sandbox)
         : prepared?.fingerprint);
 
     await this.writePreparedState(
       sandbox,
       spec,
-      needsDependencies || prepared?.dependencies === true,
+      needsDependencies ||
+        bootstrapPath === "template" ||
+        prepared?.dependencies === true,
       finalFingerprint,
     );
     return {
@@ -287,6 +424,8 @@ export class WorkspaceManager {
       git_policy_ms: gitPolicyMs,
       git_hydrate_ms: gitHydrateMs,
       dependency_install_ms: dependencyInstallMs,
+      bootstrap_path: bootstrapPath,
+      template_restore_ms: templateRestoreMs,
     };
   }
 
@@ -350,6 +489,7 @@ export class WorkspaceManager {
       preparation.git_policy_ms +
       preparation.git_hydrate_ms +
       preparation.dependency_install_ms +
+      preparation.template_restore_ms +
       devServerReadyMs;
 
     return {
@@ -368,6 +508,8 @@ export class WorkspaceManager {
         orchestration_ms: Math.max(0, ensureTotalMs - measuredMs),
         ensure_total_ms: ensureTotalMs,
         warm_path: preparation.warm,
+        bootstrap_path: preparation.bootstrap_path,
+        template_restore_ms: preparation.template_restore_ms,
       },
     };
   }

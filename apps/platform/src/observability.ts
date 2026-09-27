@@ -100,6 +100,7 @@ export const telemetryEvents = {
     .strict(),
   "workspace.startup_phase": z
     .object({
+      outcome: z.enum(["warm", "template", "git_fallback", "git"]).optional(),
       provider_operation: z
         .string()
         .max(128)

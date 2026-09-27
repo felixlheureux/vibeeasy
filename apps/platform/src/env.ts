@@ -2,8 +2,8 @@ import {
   type QuotaPolicy,
   type RuntimeConfig,
   resolvePolicyFromEnv,
-} from '@vibeeasy/config';
-import type { ParsedPreviewHost } from '@vibeeasy/contracts';
+} from "@vibeeasy/config";
+import type { ParsedPreviewHost } from "@vibeeasy/contracts";
 
 export type Env = Cloudflare.Env & {
   R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID: string;
@@ -16,10 +16,7 @@ export type Env = Cloudflare.Env & {
   QUOTA_POLICY?: QuotaPolicy;
   RUNTIME_CONFIG?: RuntimeConfig;
 } & Partial<
-    Record<
-      keyof typeof import('@vibeeasy/config').POLICY_ENV_KEYS,
-      string
-    >
+    Record<keyof typeof import("@vibeeasy/config").POLICY_ENV_KEYS, string>
   >;
 
 const configCache = new WeakMap<
@@ -33,9 +30,7 @@ function getPolicyConfig(env: Env): {
 } {
   let config = configCache.get(env);
   if (!config) {
-    config = resolvePolicyFromEnv(
-      env as unknown as Record<string, unknown>,
-    );
+    config = resolvePolicyFromEnv(env as unknown as Record<string, unknown>);
     configCache.set(env, config);
   }
   return config;

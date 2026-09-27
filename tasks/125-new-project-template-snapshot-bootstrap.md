@@ -138,13 +138,15 @@ Provider-backed latency proof belongs to Task 127.
 
 ## Acceptance criteria
 
-- [ ] first cold workspace restores the recorded template snapshot when valid;
-- [ ] valid fast path does not clone or run pnpm install;
-- [ ] Project Git identity and exact durable revision are correct after restore;
-- [ ] template `.git` identity cannot leak into Project workspace;
-- [ ] invalid snapshot safely falls back to current Git/install path;
-- [ ] timings distinguish template-restore vs fallback path;
+- [x] first cold workspace restores the recorded template snapshot when valid;
+- [x] valid fast path does not clone or run pnpm install;
+- [x] Project Git identity and exact durable revision are correct after restore;
+- [x] template `.git` identity cannot leak into Project workspace;
+- [x] invalid snapshot safely falls back to current Git/install path;
+- [x] timings distinguish template-restore vs fallback path;
 - [ ] focused + full deterministic validation is green.
+
+Implementation note (September 27, 2026): First-bootstrap eligibility is an atomic PostgreSQL claim, with existing Projects backfilled as already claimed. A compatible published backup restores into isolated staging; Git attachment verifies the generated Project branch and clean source before copying prepared files into `/workspace/project`. A failed/missing backup takes the original Git hydration and dependency installation path. Focused tests, all repository test tiers, architecture, lint, documentation, configuration, and Sandbox parity checks passed. The final combined `corepack pnpm check` rerun was declined at the container-access prompt after formatting-only gate fixes, so the last checkbox remains open. Real Cloudflare overlay acceptance remains Task 127.
 
 ## Non-goals
 

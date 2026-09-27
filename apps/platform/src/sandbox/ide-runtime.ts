@@ -3,6 +3,7 @@ import type { Env } from "../env.js";
 import { getRuntimeConfig } from "../env.js";
 import { enrichError, VibeEasyError } from "../errors.js";
 import type { WorkspaceRuntime, WorkspaceSource } from "../ide/runtime.js";
+import { CloudflareWorkspaceBackupStore } from "./backups.js";
 import { OperationDeadline } from "./deadlines.js";
 import { classifySandboxFailure, retryPreparation } from "./errors.js";
 import {
@@ -25,7 +26,10 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     private readonly workspace: Pick<
       WorkspaceManager,
       "inspect" | "ensure" | "checkpoint" | "prepare"
-    > = new WorkspaceManager(getRuntimeConfig(env)),
+    > = new WorkspaceManager(
+      getRuntimeConfig(env),
+      new CloudflareWorkspaceBackupStore(env),
+    ),
     private readonly runtimeConfig: Pick<
       RuntimeConfig,
       "workspace" | "operations"

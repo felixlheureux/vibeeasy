@@ -7,6 +7,11 @@ import {
 import { z } from "zod";
 import type { Env } from "../env.js";
 import { getRuntimeConfig } from "../env.js";
+import {
+  TEMPLATE_BOOTSTRAP_DIR,
+  type TemplateBackupRestorer,
+  type WorkspaceBackupRestoreResult,
+} from "./backup-port.js";
 import { classifySandboxFailure } from "./errors.js";
 import { PROJECT_DIR } from "./processes.js";
 
@@ -18,11 +23,9 @@ const backupHandleSchema = z.strictObject({
 });
 
 export type WorkspaceBackupHandle = z.infer<typeof backupHandleSchema>;
-export type WorkspaceBackupRestoreResult =
-  | { status: "restored" }
-  | { status: "miss"; reason: "invalid" | "missing" | "expired" | "corrupt" };
+export type { WorkspaceBackupRestoreResult } from "./backup-port.js";
 
-export interface WorkspaceBackupStore {
+export interface WorkspaceBackupStore extends TemplateBackupRestorer {
   create(
     sandbox: Pick<ISandbox, "createBackup">,
   ): Promise<WorkspaceBackupHandle>;
@@ -97,18 +100,33 @@ export class CloudflareWorkspaceBackupStore implements WorkspaceBackupStore {
     sandbox: Pick<ISandbox, "restoreBackup">,
     storedHandle: unknown,
   ): Promise<WorkspaceBackupRestoreResult> {
+    return this.restoreAt(sandbox, storedHandle, PROJECT_DIR);
+  }
+
+  async restoreTemplate(
+    sandbox: Pick<ISandbox, "restoreBackup">,
+    storedHandle: unknown,
+  ): Promise<WorkspaceBackupRestoreResult> {
+    return this.restoreAt(sandbox, storedHandle, TEMPLATE_BOOTSTRAP_DIR);
+  }
+
+  private async restoreAt(
+    sandbox: Pick<ISandbox, "restoreBackup">,
+    storedHandle: unknown,
+    directory: typeof PROJECT_DIR | typeof TEMPLATE_BOOTSTRAP_DIR,
+  ): Promise<WorkspaceBackupRestoreResult> {
     const parsed = backupHandleSchema.safeParse(storedHandle);
     if (!parsed.success) return { status: "miss", reason: "invalid" };
 
     try {
       const result = await sandbox.restoreBackup({
         id: parsed.data.id,
-        dir: PROJECT_DIR,
+        dir: directory,
         localBucket: this.localBucket,
       });
       if (
         !result.success ||
-        result.dir !== PROJECT_DIR ||
+        result.dir !== directory ||
         result.id !== parsed.data.id
       ) {
         return { status: "miss", reason: "corrupt" };

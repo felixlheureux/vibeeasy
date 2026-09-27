@@ -1,17 +1,17 @@
-import { spawnSync } from 'node:child_process';
+import { spawnSync } from "node:child_process";
 import {
   type EnvironmentConfig,
   type EnvironmentName,
   getEnvironmentConfig,
-} from './environments.ts';
+} from "./environments.ts";
 
-export const DOPPLER_PROJECT = 'platform';
+export const DOPPLER_PROJECT = "platform";
 
 export const DOPPLER_CONFIG_MAP: Record<EnvironmentName, string> = {
-  development: 'dev',
-  production: 'prd',
-  test: 'test',
-  local: 'dev_personal',
+  development: "dev",
+  production: "prd",
+  test: "test",
+  local: "dev_personal",
 };
 
 export function resolveDopplerConfig(
@@ -21,28 +21,26 @@ export function resolveDopplerConfig(
 ) {
   if (currentDopplerConfig) {
     if (
-      env === 'development' &&
-      (currentDopplerConfig === 'dev' ||
-        currentDopplerConfig === 'dev_ops')
+      env === "development" &&
+      (currentDopplerConfig === "dev" || currentDopplerConfig === "dev_ops")
     ) {
       return currentDopplerConfig;
     }
     if (
-      env === 'production' &&
-      (currentDopplerConfig === 'prd' ||
-        currentDopplerConfig === 'prd_ops')
+      env === "production" &&
+      (currentDopplerConfig === "prd" || currentDopplerConfig === "prd_ops")
     ) {
       return currentDopplerConfig;
     }
-    if (env === 'test' && currentDopplerConfig === 'test') {
+    if (env === "test" && currentDopplerConfig === "test") {
       return currentDopplerConfig;
     }
   }
   if (preferOps) {
-    if (env === 'development') return 'dev_ops';
-    if (env === 'production') return 'prd_ops';
+    if (env === "development") return "dev_ops";
+    if (env === "production") return "prd_ops";
   }
-  return DOPPLER_CONFIG_MAP[env] ?? 'dev';
+  return DOPPLER_CONFIG_MAP[env] ?? "dev";
 }
 
 export function ensureDopplerEnvironment(options: {
@@ -65,8 +63,8 @@ export function ensureDopplerEnvironment(options: {
   }
 
   // Check if Doppler CLI is installed
-  const check = spawnSync('doppler', ['--version'], {
-    stdio: 'ignore',
+  const check = spawnSync("doppler", ["--version"], {
+    stdio: "ignore",
   });
   if (check.status !== 0) {
     console.warn(
@@ -76,43 +74,43 @@ export function ensureDopplerEnvironment(options: {
   }
 
   const result = spawnSync(
-    'doppler',
+    "doppler",
     [
-      'run',
-      '--project',
+      "run",
+      "--project",
       DOPPLER_PROJECT,
-      '--config',
+      "--config",
       targetConfig,
-      '--',
+      "--",
       process.execPath,
       ...(options.nodeArgs ?? []),
       options.scriptPath,
       ...(options.args ?? [options.environment]),
     ],
-    { stdio: 'inherit' },
+    { stdio: "inherit" },
   );
 
   process.exit(result.status ?? 1);
 }
 
 const ALLOWED_OS_VARS = new Set([
-  'PATH',
-  'HOME',
-  'TMPDIR',
-  'USER',
-  'LOGNAME',
-  'SHELL',
-  'TERM',
-  'LANG',
-  'LC_ALL',
-  'SYSTEMROOT',
-  'APPDATA',
-  'LOCALAPPDATA',
-  'XDG_DATA_HOME',
-  'XDG_CONFIG_HOME',
-  'XDG_CACHE_HOME',
-  'SSH_AUTH_SOCK',
-  'NODE_PATH',
+  "PATH",
+  "HOME",
+  "TMPDIR",
+  "USER",
+  "LOGNAME",
+  "SHELL",
+  "TERM",
+  "LANG",
+  "LC_ALL",
+  "SYSTEMROOT",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "XDG_DATA_HOME",
+  "XDG_CONFIG_HOME",
+  "XDG_CACHE_HOME",
+  "SSH_AUTH_SOCK",
+  "NODE_PATH",
 ]);
 
 export function getSanitizedBaseEnv(
@@ -134,7 +132,7 @@ export function buildAuthSecretProjection(
   const secret = sourceEnv.BETTER_AUTH_SECRET?.trim();
   if (!secret) {
     throw new Error(
-      'CONFIGURATION: Missing required auth secret: BETTER_AUTH_SECRET (expected from Doppler dev/prd)',
+      "CONFIGURATION: Missing required auth secret: BETTER_AUTH_SECRET (expected from Doppler dev/prd)",
     );
   }
   return {
@@ -148,21 +146,16 @@ export function buildPlatformSecretProjection(
   const missing = [];
   const privateKey = sourceEnv.GITHUB_APP_PRIVATE_KEY_PKCS8?.trim();
   const sandboxSecret = sourceEnv.SANDBOX_ACCESS_SECRET?.trim();
-  const templatePublishToken =
-    sourceEnv.TEMPLATE_PUBLISH_TOKEN?.trim();
-  const r2AccessKey =
-    sourceEnv.R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID?.trim();
-  const r2SecretKey =
-    sourceEnv.R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY?.trim();
+  const templatePublishToken = sourceEnv.TEMPLATE_PUBLISH_TOKEN?.trim();
+  const r2AccessKey = sourceEnv.R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID?.trim();
+  const r2SecretKey = sourceEnv.R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY?.trim();
 
-  if (!privateKey) missing.push('GITHUB_APP_PRIVATE_KEY_PKCS8');
-  if (!sandboxSecret) missing.push('SANDBOX_ACCESS_SECRET');
+  if (!privateKey) missing.push("GITHUB_APP_PRIVATE_KEY_PKCS8");
+  if (!sandboxSecret) missing.push("SANDBOX_ACCESS_SECRET");
   if (!templatePublishToken || templatePublishToken.length < 32)
-    missing.push('TEMPLATE_PUBLISH_TOKEN (minimum 32 characters)');
-  if (!r2AccessKey)
-    missing.push('R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID');
-  if (!r2SecretKey)
-    missing.push('R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY');
+    missing.push("TEMPLATE_PUBLISH_TOKEN (minimum 32 characters)");
+  if (!r2AccessKey) missing.push("R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID");
+  if (!r2SecretKey) missing.push("R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY");
 
   if (
     !privateKey ||
@@ -172,7 +165,7 @@ export function buildPlatformSecretProjection(
     !r2SecretKey
   ) {
     throw new Error(
-      `CONFIGURATION: Missing required platform secrets: ${missing.join(', ')} (expected from Doppler dev/prd)`,
+      `CONFIGURATION: Missing required platform secrets: ${missing.join(", ")} (expected from Doppler dev/prd)`,
     );
   }
 
@@ -187,19 +180,19 @@ export function buildPlatformSecretProjection(
 
 export function buildTofuChildEnv(
   sourceEnv: NodeJS.ProcessEnv = process.env,
-  envConfig: EnvironmentConfig = getEnvironmentConfig('development'),
+  envConfig: EnvironmentConfig = getEnvironmentConfig("development"),
 ): Record<string, string> {
   const base = getSanitizedBaseEnv(sourceEnv);
   const cfToken = sourceEnv.CLOUDFLARE_API_TOKEN?.trim();
   const neonKey = sourceEnv.NEON_API_KEY?.trim();
 
   const missing = [];
-  if (!cfToken) missing.push('CLOUDFLARE_API_TOKEN');
-  if (!neonKey) missing.push('NEON_API_KEY');
+  if (!cfToken) missing.push("CLOUDFLARE_API_TOKEN");
+  if (!neonKey) missing.push("NEON_API_KEY");
 
   if (!cfToken || !neonKey) {
     throw new Error(
-      `CONFIGURATION: Missing required infra operator credentials: ${missing.join(', ')} (expected from Doppler dev/prd)`,
+      `CONFIGURATION: Missing required infra operator credentials: ${missing.join(", ")} (expected from Doppler dev/prd)`,
     );
   }
 
