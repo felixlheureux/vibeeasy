@@ -48,15 +48,15 @@ describe('configuration projections and allowlisting', () => {
     );
   });
 
-  it('builds platform secret projection with only platform-owned secrets', () => {
+  it('builds platform secret projection with only canonical platform-owned secrets', () => {
     const projected = buildPlatformSecretProjection(dummySecrets);
     expect(projected).toEqual({
       GITHUB_APP_PRIVATE_KEY_PKCS8:
         '-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----',
       SANDBOX_ACCESS_SECRET: 'test-sandbox-access-secret-12345',
       TEMPLATE_PUBLISH_TOKEN: 'test-template-publication-token-12345',
-      R2_ACCESS_KEY_ID: 'test-r2-access-key',
-      R2_SECRET_ACCESS_KEY: 'test-r2-secret-key',
+      R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID: 'test-r2-access-key',
+      R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY: 'test-r2-secret-key',
     });
     expect(
       (projected as Record<string, string>).BETTER_AUTH_SECRET,
@@ -64,9 +64,15 @@ describe('configuration projections and allowlisting', () => {
     expect(
       (projected as Record<string, string>).CLOUDFLARE_API_TOKEN,
     ).toBeUndefined();
+    expect(
+      (projected as Record<string, string>).R2_ACCESS_KEY_ID,
+    ).toBeUndefined();
+    expect(
+      (projected as Record<string, string>).R2_SECRET_ACCESS_KEY,
+    ).toBeUndefined();
   });
 
-  it('requires scoped Doppler backup credentials and maps them to SDK Worker names', () => {
+  it('requires canonical workspace-backup R2 credentials', () => {
     const {
       R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID,
       R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY,
@@ -77,8 +83,8 @@ describe('configuration projections and allowlisting', () => {
     expect(() =>
       buildPlatformSecretProjection({
         ...withoutScopedKeys,
-        R2_WORKSPACE_BACKUPS_SECRET_KEY_ID: 'generic-key',
-        R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY: 'generic-secret',
+        R2_ACCESS_KEY_ID: 'generic-key',
+        R2_SECRET_ACCESS_KEY: 'generic-secret',
       }),
     ).toThrow(/R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID/);
   });
