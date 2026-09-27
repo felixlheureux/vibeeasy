@@ -135,9 +135,11 @@ Run real Cloudflare publication/restore proof separately.
 - [x] failed publication preserves prior active version;
 - [x] retry/concurrency cannot create ambiguous active versions;
 - [ ] provider-backed publication evidence passes;
-- [x] full deterministic gate is green.
+- [ ] full deterministic gate is green after the final credential-adapter changes.
 
-Implementation note (September 27, 2026): Publication command, private Worker operation, immutable PostgreSQL publication metadata, verified Sandbox backup/restore path, and failure/concurrency tests are implemented. The deterministic gate passed before the final Dockerfile edit. The development migration and Worker deployed, but real publication of starter revision `976eed108e9e1441c6e05315cd2b14586ed9ed1a` failed before activation: Cloudflare reported `/usr/bin/mksquashfs` missing from the Sandbox image. `squashfs-tools` is now declared in the Dockerfile but has not been deployed or verified. Temporary R2 secrets used for the attempt were removed from the development Worker. Complete this task by provisioning bucket-scoped R2 credentials, redeploying the Worker, rerunning publication and restore proof, and rerunning the deterministic gate with Docker available.
+Implementation note (September 27, 2026): Publication command, private Worker operation, immutable PostgreSQL publication metadata, verified Sandbox backup/restore path, and failure/concurrency tests are implemented. `squashfs-tools` is declared in the Sandbox Docker image. VibeEasy now preserves the canonical Worker/Doppler secret names `R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID` and `R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY`; only the Sandbox provider adapter translates those values in-memory to the pinned Cloudflare SDK's required `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` environment names. Projection and provider-adapter regression tests cover that boundary, and the Doppler bootstrap documentation reflects it.
+
+The remaining release proof is external, not another implementation path: deploy the current development Platform Worker/container image with bucket-scoped R2 credentials, publish the intended exact `vibeeasy/starter` revision, and observe successful clean-Sandbox restore/activation. The repository's automatic GitHub Actions CI is intentionally disabled while its stale infrastructure assumptions are repaired separately; therefore rerun `corepack pnpm check` locally (or manually dispatch repaired CI) after the final adapter changes before checking the deterministic-gate box.
 
 ## Non-goals
 
