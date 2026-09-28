@@ -198,6 +198,7 @@ describe("Cloudflare diagnostic telemetry adapter contract", () => {
     const forbidden = new CloudflareDiagnosticAdapter({
       accountId: "acc123",
       apiToken: "wrong_scope_token",
+      serviceName: "api-dev",
       fetchFn: async () =>
         new Response(
           "Authorization: Bearer super_secret_provider_token scope denied",
@@ -213,7 +214,8 @@ describe("Cloudflare diagnostic telemetry adapter contract", () => {
     }
 
     expect(message).toMatch(/authorization failed/i);
-    expect(message).toContain("Workers observability access");
+    expect(message).toContain("account acc123, Worker api-dev");
+    expect(message).toContain("Workers Observability Write");
     expect(message).toContain("[REDACTED]");
     expect(message).not.toContain("super_secret_provider_token");
   });
