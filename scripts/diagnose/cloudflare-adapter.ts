@@ -154,8 +154,9 @@ export class CloudflareDiagnosticAdapter implements DiagnosticQueryAdapter {
 
     if (response.status === 403) {
       const providerBody = await readSafeProviderBody(response);
+      const target = `account ${this.accountId}${this.serviceName ? `, Worker ${this.serviceName}` : ""}`;
       throw new DiagnosticQueryError(
-        `Cloudflare API authorization failed (HTTP 403). Verify the token is scoped to this Cloudflare account and has Workers observability access (Workers Metadata Read-Only or higher in the current Workers role model; the telemetry query API also documents the legacy Workers Observability Write permission).${providerBody ? ` Provider response: ${providerBody}` : ""}`,
+        `Cloudflare API authorization failed (HTTP 403) for ${target}. The Workers Observability telemetry query endpoint currently documents the account-level Workers Observability Write API-token permission. A generic Workers Admin/Workers Scripts permission does not necessarily grant this endpoint. Verify the token is scoped to the selected account and explicitly includes Workers Observability Write.${providerBody ? ` Provider response: ${providerBody}` : ""}`,
       );
     }
 
