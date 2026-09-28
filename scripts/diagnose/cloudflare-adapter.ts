@@ -1,5 +1,5 @@
 import { DiagnosticQueryError } from "./local-adapter.js";
-import { buildDiagnosticReport } from "./model.js";
+import { buildDiagnosticReport, redactDiagnosticString } from "./model.js";
 import type {
   DiagnosticLookup,
   DiagnosticQueryAdapter,
@@ -15,6 +15,50 @@ export interface CloudflareAdapterConfig {
 }
 
 const DEFAULT_SINCE_MS = 60 * 60 * 1000; // 1 hour
+const ADHOC_QUERY_ID = "vibeeasy-diagnose";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Workers Observability returns each structured console event inside `source`.
+ * VibeEasy's diagnostic model expects the structured payload itself, so unwrap
+ * the provider envelope while retaining Cloudflare's event timestamp when the
+ * application payload does not carry one of its own.
+ */
+function unwrapTelemetryEvent(value: unknown): unknown {
+  if (!isRecord(value)) return value;
+
+  let source: unknown = value.source;
+  if (typeof source === "string") {
+    try {
+      source = JSON.parse(source) as unknown;
+    } catch {
+      return value;
+    }
+  }
+
+  if (!isRecord(source)) return value;
+
+  return {
+    ...source,
+    ...(typeof source.timestamp !== "number" &&
+    typeof value.timestamp === "number"
+      ? { timestamp: value.timestamp }
+      : {}),
+  };
+}
+
+async function readSafeProviderBody(response: Response): Promise<string> {
+  try {
+    const raw = await response.text();
+    if (!raw) return "";
+    return redactDiagnosticString(raw).slice(0, 500);
+  } catch {
+    return "";
+  }
+}
 
 export class CloudflareDiagnosticAdapter implements DiagnosticQueryAdapter {
   private readonly accountId: string;
@@ -48,17 +92,39 @@ export class CloudflareDiagnosticAdapter implements DiagnosticQueryAdapter {
   ): Promise<unknown[]> {
     const url = `https://api.cloudflare.com/client/v4/accounts/${this.accountId}/workers/observability/telemetry/query`;
 
+    const filters: Array<{
+      key: string;
+      operation: "eq";
+      type: "string";
+      value: string;
+    }> = [
+      {
+        key: filterKey,
+        operation: "eq",
+        type: "string",
+        value: filterValue,
+      },
+    ];
+
+    // `$metadata.service` is Cloudflare's indexed Worker script name. Keep the
+    // lookup scoped to api-dev/vibeeasy-platform instead of searching every
+    // Worker in the account when a canonical service name is available.
+    if (this.serviceName) {
+      filters.push({
+        key: "$metadata.service",
+        operation: "eq",
+        type: "string",
+        value: this.serviceName,
+      });
+    }
+
     const body = {
+      queryId: ADHOC_QUERY_ID,
       view: "events",
       timeframe: { from, to },
       parameters: {
-        filters: [
-          {
-            key: filterKey,
-            operation: "eq",
-            value: filterValue,
-          },
-        ],
+        filterCombination: "and",
+        filters,
       },
       limit,
     };
@@ -80,9 +146,16 @@ export class CloudflareDiagnosticAdapter implements DiagnosticQueryAdapter {
       );
     }
 
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 401) {
       throw new DiagnosticQueryError(
-        `Cloudflare API authorization failed (HTTP ${response.status}). Verify that CLOUDFLARE_API_TOKEN has Workers Observability read permissions.`,
+        "Cloudflare API authentication failed (HTTP 401). Verify CLOUDFLARE_API_TOKEN is valid and has not expired or been revoked.",
+      );
+    }
+
+    if (response.status === 403) {
+      const providerBody = await readSafeProviderBody(response);
+      throw new DiagnosticQueryError(
+        `Cloudflare API authorization failed (HTTP 403). Verify the token is scoped to this Cloudflare account and has Workers observability access (Workers Metadata Read-Only or higher in the current Workers role model; the telemetry query API also documents the legacy Workers Observability Write permission).${providerBody ? ` Provider response: ${providerBody}` : ""}`,
       );
     }
 
@@ -93,14 +166,9 @@ export class CloudflareDiagnosticAdapter implements DiagnosticQueryAdapter {
     }
 
     if (!response.ok) {
-      let bodyText = "";
-      try {
-        bodyText = await response.text();
-      } catch {
-        // Ignore read failure
-      }
+      const providerBody = await readSafeProviderBody(response);
       throw new DiagnosticQueryError(
-        `Cloudflare Observability query failed with HTTP ${response.status}: ${response.statusText}${bodyText ? ` - ${bodyText.slice(0, 200)}` : ""}`,
+        `Cloudflare Observability query was rejected (HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ""}).${providerBody ? ` Provider response: ${providerBody}` : ""}`,
       );
     }
 
@@ -120,7 +188,9 @@ export class CloudflareDiagnosticAdapter implements DiagnosticQueryAdapter {
         Array.isArray(errors) && errors[0]?.message
           ? errors[0].message
           : "Cloudflare API reported an unsuccessful query";
-      throw new DiagnosticQueryError(`Cloudflare API error: ${msg}`);
+      throw new DiagnosticQueryError(
+        `Cloudflare API error: ${redactDiagnosticString(msg)}`,
+      );
     }
 
     const result = data?.result as
@@ -140,7 +210,7 @@ export class CloudflareDiagnosticAdapter implements DiagnosticQueryAdapter {
             : []
         : [];
 
-    return events;
+    return events.map(unwrapTelemetryEvent);
   }
 
   async query(
