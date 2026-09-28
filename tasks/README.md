@@ -132,7 +132,7 @@ Parent: [`26-model-independent-mcp-operating-contract.md`](26-model-independent-
 2. [x] [`65-agent-tool-description-and-result-cleanup.md`](65-agent-tool-description-and-result-cleanup.md) — completed
 3. [x] [`66-mcp-operating-contract-regression.md`](66-mcp-operating-contract-regression.md) — completed
 
-## Phase D — Per-project preview origins
+## Phase D — Development public ingress + per-project preview origins
 
 Parent: [`27-per-project-preview-origins.md`](27-per-project-preview-origins.md)
 
@@ -140,9 +140,9 @@ Parent: [`27-per-project-preview-origins.md`](27-per-project-preview-origins.md)
 2. [x] [`68-preview-bootstrap-cookie-isolation.md`](68-preview-bootstrap-cookie-isolation.md) — completed
 3. [x] [`69-preview-wildcard-routing-infrastructure.md`](69-preview-wildcard-routing-infrastructure.md) — completed
 4. [x] [`70-preview-http-hmr-cloud-acceptance.md`](70-preview-http-hmr-cloud-acceptance.md) — completed
-5. [`140-development-preview-custom-domain-routing.md`](140-development-preview-custom-domain-routing.md) — move development/test previews to `sandbox-dev.vibeeasy.dev`, apply wildcard DNS/Worker routes/certificate coverage, and prove the real HTTPS/HMR route. Execute after the in-progress Task 138 acceptance.
+5. [`140-development-preview-custom-domain-routing.md`](140-development-preview-custom-domain-routing.md) — move the complete development/test public ingress onto the owned `vibeeasy.dev` zone: `auth-dev.vibeeasy.dev` → `auth-dev`, `api-dev.vibeeasy.dev` → `api-dev`, `sandbox-dev.vibeeasy.dev` + `*.sandbox-dev.vibeeasy.dev` → `api-dev` Sandbox/preview routing; migrate OAuth/MCP/config coordinates and prove real HTTPS/auth/API/preview/HMR behavior. Execute after the in-progress Task 138 acceptance.
 
-Parent 27 is complete only after Task 140 proves the canonical custom-domain route. Historical Task-70 evidence under the temporary `workers.dev` setup does not replace this final provider proof.
+Parent 27 is complete only after Task 140 proves the canonical owned-zone preview route. Historical Task-70 evidence under the temporary `workers.dev` setup does not replace this final provider proof.
 
 ## Phase E — Quota foundation + current workspace bounds
 
@@ -199,7 +199,7 @@ Current continuation across the two gates:
 138 → 140 → 74
 ```
 
-Finish the Git-recovery acceptance first, then establish the canonical development preview domain, then resume Browser Run acceptance.
+Finish the Git-recovery acceptance first, then establish the canonical development public ingress under `vibeeasy.dev`, then resume Browser Run acceptance.
 
 **Hard gate:** closed beta must not depend on workspace filesystem snapshots, R2 backup restore, FUSE behavior, cold-start p50/p95 targets, or snapshot publication. GitHub `vibeeasy/dev` is the durable development-source truth; a cold Sandbox reconstructs from Git and installs dependencies.
 
@@ -212,7 +212,7 @@ Parent: [`28-browser-observation.md`](28-browser-observation.md)
 1. [x] [`71-browser-session-and-open-close.md`](71-browser-session-and-open-close.md) — completed
 2. [x] [`72-browser-inspect-and-bounded-events.md`](72-browser-inspect-and-bounded-events.md) — completed
 3. [x] [`73-browser-interaction-policy.md`](73-browser-interaction-policy.md) — completed
-4. [`74-browser-screenshot-and-real-loop-acceptance.md`](74-browser-screenshot-and-real-loop-acceptance.md) — real-provider milestone blocked until Task 140 proves `*.sandbox-dev.vibeeasy.dev` over HTTPS.
+4. [`74-browser-screenshot-and-real-loop-acceptance.md`](74-browser-screenshot-and-real-loop-acceptance.md) — real-provider milestone blocked until Task 140 proves the owned-zone auth/API and `*.sandbox-dev.vibeeasy.dev` HTTPS route.
 5. [`80-browser-session-quota.md`](80-browser-session-quota.md)
 
 ## Phase G — TypeScript code intelligence
@@ -277,146 +277,19 @@ Parent: [`33-control-panel-mvp.md`](33-control-panel-mvp.md) — do not assign d
 
 ## Phase L — Maintenance and reconciliation
 
-Parent: [`34-maintenance-and-reconciliation.md`](34-maintenance-and-reconciliation.md)
+Parent: [`34-maintenance-and-reconciliation.md`](34-maintenance-and-reconciliation.md) — do not assign directly.
 
 1. [`104-maintenance-resource-ownership-foundation.md`](104-maintenance-resource-ownership-foundation.md)
 2. [`105-ephemeral-resource-cleanup-workflow.md`](105-ephemeral-resource-cleanup-workflow.md)
 3. [`106-development-snapshot-retention-cleanup.md`](106-development-snapshot-retention-cleanup.md)
-4. [`107-persistent-resource-purge.md`](107-persistent-resource-purge.md) — **conditional:** execute only if explicit permanent tombstone/delete product semantics exist; archive never qualifies.
+4. [`107-persistent-resource-purge.md`](107-persistent-resource-purge.md)
 5. [`108-provider-orphan-quarantine-and-reconciliation.md`](108-provider-orphan-quarantine-and-reconciliation.md)
 6. [`109-deployment-outcome-reconciliation.md`](109-deployment-outcome-reconciliation.md)
 
-# P0 — Pre-release filesystem/source-mutation audit
+## Phase M — Observability and beta release proof
 
-## Phase M — Filesystem and editing production readiness
-
-Parent research/audit: [`114-filesystem-and-editing-production-readiness-audit.md`](114-filesystem-and-editing-production-readiness-audit.md)
-
-Task 114 is not a broad implementation PR. It must verify the pinned Sandbox/provider + applicable POSIX behavior for:
-
-```text
-workspace confinement/symlinks
-existing-file write atomicity/interruption
-unknown write outcomes
-not-found vs real read/provider errors
-pre-transfer/result byte bounds
-metadata/text semantics
-in-container concurrency assumptions
-prepared-state invalidation
-filesystem diagnostics
-```
-
-Every release-critical finding becomes a small numbered executable task using `TEMPLATE.md`. Resolve all release-blocking children before Task 37 or Task 35 can pass.
-
-# P0 — Late complete-surface audit
-
-## Phase N — Agent-first public API audit
-
-Parent audit: [`37-agent-first-api-ergonomics.md`](37-agent-first-api-ergonomics.md)
-
-Task 37 is not an implementation PR. It runs only after Task 114 is complete. Audit the final public surface against actual adapter→service→durable/provider paths and Task-53 deterministic AX. Every independently actionable finding becomes a small executable task; resolve all release-blocking findings before closing the audit.
-
-# P1 — Pre-beta observability implementation
-
-Parent: [`16-sentry-and-otel-export.md`](16-sentry-and-otel-export.md) — do not assign directly.
-
-After the major product flows and Task-37 release blockers are stable:
-
-1. [`110-worker-otel-export-and-correlation.md`](110-worker-otel-export-and-correlation.md) — Cloudflare-native auth/platform logs + automatic traces exported through current OTel destination support with safe service/release/correlation metadata.
-2. [`111-sentry-defect-capture-and-source-maps.md`](111-sentry-defect-capture-and-source-maps.md) — reportable defects exactly once + immutable release/source-map proof without duplicate OTel/SDK reporting.
-3. [`112-control-panel-observability-and-privacy.md`](112-control-panel-observability-and-privacy.md) — browser defect/source-map instrumentation with strict auth/preview/customer-data privacy; replay off unless separately proven safe.
-4. [`113-beta-observability-alerts-and-runbook.md`](113-beta-observability-alerts-and-runbook.md) — small actionable beta alerts + real alert→diagnosis proof.
-
-# P1 — Final observability release gate
-
-1. [`17-pre-beta-observability-validation.md`](17-pre-beta-observability-validation.md) — deployed validation gate for reportable vs expected failures, redaction, source maps, customer-app separation, workspace/deployment/maintenance diagnostics, and alert→diagnosis. Product defects route to small owning tasks.
-
-# P0 — Final closed-beta product acceptance
-
-1. [`35-closed-beta-product-golden-e2e.md`](35-closed-beta-product-golden-e2e.md) — final real-cloud public-path acceptance. Task 114, Task 37, and Task 17 must already pass. Product defects route back to owning small tasks; Task 35 does not become a feature rewrite.
-
-## Closed-beta release gate
-
-Do not invite the cohort until all applicable items below are true:
-
-```text
-Task 43 configuration/secrets boundary complete and least-privilege
-Task 46 auth/platform Worker separation complete
-Task 47 cloud E2E/runtime hardening complete
-Task 48 distributed-runtime correctness/cloud safety complete
-Task 41 testing architecture complete
-Tasks 38–40 and 49–53 foundation work complete
-Parent 24 complete via 55–60
-Parent 25 complete via 61 → 62 → 115 → 63
-Task 115 leaves one canonical Project/project_id/projects.* vocabulary from DB through public contract and /workspace/project + PROJECT_DIR in runtime source ownership
-Parent 116 complete via 117 → 118 → 128 → 129 → 119 → 120
-Parent 135 complete via 136 → 137 → 138
-Task 123 template catalog/selection remains completed product foundation
-Parent 26 complete via 64–66
-Parent 27 complete via 67 → 68 → 69 → 70 → 140
-Parent 28 complete via 71 → 72 → 73 → 140 → 74 → 80
-Parent 29 complete via 75–77 + 83
-Parent 30 complete via 78–83 + snapshot bounds 85–87 + retention 106
-Parent 36 complete via 84–87
-Parent 31 complete via 88–90
-Parent 32 complete via 91–98 + 81
-Parent 33 complete via 99–103
-Parent 34 complete via 104–109 as applicable; 107 only if permanent-delete semantics exist
-Task 114 complete and every release-blocking filesystem child resolved
-Task 37 complete and every release-blocking audit child resolved
-Task 16 complete via 110–113
-Task 17 observability validation passes
-Task 35 final acceptance passes
-Task 53 deterministic AX regression passes
-architecture + normalized public-contract + configuration-ownership + testing-convention checks are green
-corepack pnpm check is green
-```
-
-Task 35 must additionally prove:
-
-```text
-modern two-origin auth/MCP works through public boundaries
-ordinary agent flows use project_id and require no workspace/user/provider IDs or caller-generated opaque idempotency keys
-focused source editing runs through the final Task-114-confined production-safe filesystem path
-lost-response durable mutations do not duplicate provider resources
-preview D1 state restores with zero real D1 before production deploy
-production uses exact source + one production D1 + immutable deployment-specific WfP candidates
-candidate health precedes atomic projects.active_deployment_id cutover
-broken later deploy preserves previous active candidate + production DB data
-untrusted browser/source/runtime content cannot alter platform control/auth/tool policy
-cancellation semantics match actual effects/outcomes
-fresh-session project continuity has no hidden current-project state
-control panel uses secure human auth/preview boundaries
-Claude/Gemini/ChatGPT hosted-client interoperability succeeds in eligible environments
-observability + ownership-scoped cleanup evidence is complete
-```
-
-A provider/vendor interoperability or cloud check skipped for credentials, plan, geography, configuration, or eligibility is **not** a pass. Record the limitation and use an eligible environment rather than changing architecture around a rollout restriction.
-
-## Explicitly post-beta unless reprioritized by evidence
-
-```text
-Task 139 Cloudflare-native Project workspace backup/cold-start acceleration
-VibeEasy-owned LLM inference/chat
-permanent VibeEasy personal/API-key agent authentication
-publication in every model-vendor marketplace/directory
-managed email/payments/auth products
-R2/KV/Queues customer capability marketplace
-custom domains
-team/org administration
-billing/paid plans
-bring-your-own GitHub repo
-Git/branch UI
-browser VS Code / Monaco / terminal UI
-multi-language app standards
-provider portability
-full analytics warehouse
-automatic preview-data → production-data copy
-generalized checkpoint snapshots for every future binding
-hidden current-project state in auth/MCP sessions
-model-specific source-editing APIs
-full public API versioning framework
-prompt-injection sanitizer claimed to make arbitrary customer content trusted
-generic repository-wide testing framework/shared test-utils package
-local LLM/model-family evaluation infrastructure
-```
+1. [`110-worker-otel-export-and-correlation.md`](110-worker-otel-export-and-correlation.md)
+2. [`111-sentry-defect-capture-and-source-maps.md`](111-sentry-defect-capture-and-source-maps.md)
+3. [`112-control-panel-observability-and-privacy.md`](112-control-panel-observability-and-privacy.md)
+4. [`113-beta-observability-alerts-and-runbook.md`](113-beta-observability-alerts-and-runbook.md)
+5. [`35-closed-beta-product-golden-e2e.md`](35-closed-beta-product-golden-e2e.md)
