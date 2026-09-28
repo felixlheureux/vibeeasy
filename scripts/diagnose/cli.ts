@@ -20,6 +20,32 @@ export interface CliOptions {
   help?: boolean;
 }
 
+export interface RemoteDiagnosticTarget {
+  accountId: string;
+  apiToken?: string;
+  serviceName: string;
+}
+
+/**
+ * Resolve the remote diagnostic target from the selected VibeEasy environment.
+ *
+ * The Cloudflare account ID is a provider coordinate owned by environment config,
+ * not a credential. In particular, do not let an ambient
+ * CLOUDFLARE_ACCOUNT_ID silently redirect `diagnose --env development` to a
+ * different account. Only the API token comes from the operator environment.
+ */
+export function resolveRemoteDiagnosticTarget(
+  envName: string,
+  processEnv: Record<string, string | undefined>,
+): RemoteDiagnosticTarget {
+  const envConfig = getEnvironmentConfig(envName);
+  return {
+    accountId: envConfig.cloudflareAccountId,
+    apiToken: processEnv.CLOUDFLARE_API_TOKEN,
+    serviceName: envConfig.platformServiceName,
+  };
+}
+
 export function parseDuration(val: string): number {
   const match = val.trim().match(/^(\d+)([smhd])?$/i);
   const rawNum = match?.[1];
@@ -175,19 +201,15 @@ export async function runCli(
     adapter = new LocalDiagnosticAdapter({ filePath: cliOpts.file });
   } else {
     const envName = cliOpts.env ?? "development";
-    let envConfig: ReturnType<typeof getEnvironmentConfig>;
+    let target: RemoteDiagnosticTarget;
     try {
-      envConfig = getEnvironmentConfig(envName);
+      target = resolveRemoteDiagnosticTarget(envName, processEnv);
     } catch (err) {
       stderr(`Configuration error: ${(err as Error).message}`);
       return 1;
     }
 
-    const accountId =
-      processEnv.CLOUDFLARE_ACCOUNT_ID ?? envConfig.cloudflareAccountId;
-    const apiToken = processEnv.CLOUDFLARE_API_TOKEN;
-
-    if (!apiToken?.trim()) {
+    if (!target.apiToken?.trim()) {
       stderr(
         `Configuration error: CLOUDFLARE_API_TOKEN environment variable is not set. To query remote telemetry for ${envName}, set CLOUDFLARE_API_TOKEN (or pass --file <path> to query a local log capture).`,
       );
@@ -196,9 +218,9 @@ export async function runCli(
 
     try {
       adapter = new CloudflareDiagnosticAdapter({
-        accountId,
-        apiToken,
-        serviceName: envConfig.platformServiceName,
+        accountId: target.accountId,
+        apiToken: target.apiToken,
+        serviceName: target.serviceName,
       });
     } catch (err) {
       stderr(`Configuration error: ${(err as Error).message}`);
