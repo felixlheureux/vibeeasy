@@ -1,4 +1,3 @@
-import type { Page } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 import { parseId } from "../../packages/contracts/src/index.js";
 import { cloudTestConfig } from "./config.js";
@@ -173,27 +172,63 @@ describe("real-cloud Git workspace recovery", () => {
             }),
           );
 
-          phase = "preview";
-          let page: Page;
-          try {
-            page = await world.browser.open(
-              field(recovered, "preview_url"),
-              marker,
-            );
-          } catch (error) {
-            // Playwright's raw navigation error includes the signed preview URL.
-            const code =
-              error instanceof Error
-                ? /ERR_[A-Z_]+/.exec(error.message)?.[0]
-                : undefined;
-            throw new Error(
-              `PRODUCT: preview navigation failed (${code ?? "unknown"})`,
-            );
-          }
-          expect(await page.locator("#e2e-marker").textContent()).toBe(marker);
+          phase = "local dev-server proof";
+          // Prove the recovered dev server is actually serving the recovered
+          // Project source on its canonical local port. This task does NOT
+          // depend on public preview edge routing (Task 140 owns that).
+          const devServerRoot = await exec([
+            "curl",
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--max-time",
+            "10",
+            "http://127.0.0.1:5173/",
+          ]);
+          expect(devServerRoot.length).toBeGreaterThan(0);
+
+          // When the starter serves the module source, verify the unique
+          // recovery marker is present in the transformed application code.
+          const devServerSource = await exec([
+            "curl",
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--max-time",
+            "10",
+            "http://127.0.0.1:5173/src/App.tsx",
+          ]);
+          expect(devServerSource).toContain(marker);
           console.info(
             "CLOUD_GIT_RECOVERY",
-            JSON.stringify({ phase, runId, markerVerified: true }),
+            JSON.stringify({
+              phase,
+              runId,
+              rootNonEmpty: true,
+              markerInSource: true,
+            }),
+          );
+
+          phase = "post-recovery write sanity";
+          // Prove the reconstructed working tree remains writable.
+          const sanityMarker = `VIBEEASY_POST_RECOVERY_${runId.replaceAll("-", "_")}`;
+          const sanityPath = "src/sanity-check.txt";
+          await client.callTool("workspace.write", {
+            project_id: projectId,
+            path: sanityPath,
+            content: sanityMarker,
+          });
+          const readBack = field(
+            await client.callTool("workspace.read", {
+              project_id: projectId,
+              path: sanityPath,
+            }),
+            "content",
+          );
+          expect(readBack.trim()).toBe(sanityMarker);
+          console.info(
+            "CLOUD_GIT_RECOVERY",
+            JSON.stringify({ phase, runId, postRecoveryWriteOk: true }),
           );
         },
         runId,
