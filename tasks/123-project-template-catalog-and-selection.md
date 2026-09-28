@@ -4,96 +4,101 @@
 
 ## Goal
 
-Introduce an extensible Project template catalog/version model and allow `projects.create` to select a template explicitly, defaulting to `starter`, without exposing provider repository or snapshot internals.
+Introduce an extensible Project template catalog/version model and allow `projects.create` to select a template explicitly, defaulting to `starter`, without exposing provider repository internals.
 
-## Why now / dependency
+## Current status / architecture note
 
-Runs after Task 122 and before template snapshot publication. New-project cold bootstrap needs a durable answer to: "which exact template version owns this Project?"
+**Completed product foundation.**
+
+Task 123 is intentionally retained after the Task-121 workspace-snapshot experiment was removed from the beta architecture.
+
+Template selection is independent of filesystem backup/restore:
+
+```text
+projects.create({ template?: "starter" })
+→ resolve exact immutable ProjectTemplateVersion
+→ use that version's GitHub template source repository
+→ generate the Project's own GitHub repository
+→ record selected template version on Project
+```
+
+The Project's generated GitHub repository is the durable source used by the beta workspace runtime. No prepared template snapshot is required.
 
 ## Required context
 
 Read:
 
 ```text
-- tasks/121-workspace-cold-start-acceleration.md
-- tasks/122-sandbox-backup-storage-foundation.md completion report
 - apps/platform/src/projects/**
 - apps/platform/src/github/client.ts
 - packages/db/src/schema/projects.ts
-- packages/contracts/src/projects.ts after Task 117
+- packages/db/src/schema/templates.ts
+- packages/contracts/src/projects.ts
 - docs/project-vocabulary.md
 - docs/agent-interface.md
 ```
 
-## Current implementation / starting map
+## Starting behavior before Task 123
 
-Current behavior:
+Before this task:
 
 ```text
 projects.create(name)
 → GitHubClient.ensureRepository(projectId, name)
-→ one configured GITHUB_STARTER_TEMPLATE
+→ one configured starter template repository
 → generated Project repository
 ```
 
-There is no template selector or immutable template version recorded on the Project.
+There was no public template selector or immutable template version recorded on the Project.
 
 ## Locked decisions / invariants
 
 ```text
 - `starter` is the default template key.
 - template is a VibeEasy concept; GitHub template repository is internal implementation metadata.
-- the public create selector is a stable template key, not repository/snapshot/image ID.
+- the public create selector is a stable template key, not repository/image/provider ID.
 - Projects record one exact immutable template version selected at creation.
 - adding future templates must not require a projects-table redesign.
-- existing Projects created before this feature must receive a deterministic migration/default consistent with pre-beta reset/migration policy.
-- template publication/activation is not implemented in this task.
+- existing Projects receive deterministic starter/default migration behavior.
 - repository provisioning remains convergent and preserves Task-62 lost-response semantics.
+- filesystem snapshot publication/restore is NOT part of template selection.
 ```
 
-## Scope
-
-Includes:
+## Implemented scope
 
 ```text
-- DB schema for template definitions/versions or equivalently narrow durable model;
-- Project relation/fields identifying exact template version;
-- public contracts for optional template selector on project creation;
+- durable template definitions/versions;
+- Project relation identifying exact template version;
+- optional template selector on project creation;
 - server-side default resolution to starter;
-- ProjectsService + GitHub repository provisioner plumbing to use selected template's source repository;
+- ProjectsService + GitHub repository provisioner plumbing using selected template source repository;
 - focused API/service persistence tests.
 ```
 
-### Expected to change
+### Authoritative paths
 
 ```text
-- packages/db/src/schema/**
-- packages/contracts/src/projects.ts
-- apps/platform/src/projects/**
-- apps/platform/src/github/client.ts or narrow repository provisioner interface
-- tests/docs directly owning project-create contract
-```
-
-### Do not change
-
-```text
-- Sandbox backup creation/restoration
-- template snapshot publication
-- WorkspaceManager cold boot
-- control panel template picker unless already required by active public surface
+packages/db/src/schema/templates.ts
+packages/db/src/schema/projects.ts
+packages/contracts/src/projects.ts
+apps/platform/src/projects/**
+apps/platform/src/github/client.ts
 ```
 
 ## State / race / retry model
 
 ```text
-Authoritative state:
-PostgreSQL template/version rows + Project's selected version.
+Authoritative template state:
+PostgreSQL template/version rows + Project's immutable selected version.
+
+Durable source after creation:
+Project's generated GitHub repository.
 
 Creation atomicity:
-Project durable intent and selected template version must converge to one identity under duplicate project creation.
+Project durable intent and selected template version converge to one identity under duplicate creation.
 
 Provider retry:
-GitHub repository generation remains deterministic by Project ID and uses the selected template source; lost provider response is reconciled by existing repository identity.
+GitHub repository generation remains deterministic by Project ID and uses selected template source; lost provider response is reconciled through existing repository identity.
 ```
 
 ## Engineering proof obligations
@@ -103,22 +108,9 @@ GitHub repository generation remains deterministic by Project ID and uses the se
 - explicit valid template resolves to its active immutable version;
 - unknown/inactive template fails before provider side effects;
 - duplicate/lost-response create cannot switch template versions after Project intent exists;
-- public results do not expose GitHub/snapshot/provider IDs.
+- public results do not expose GitHub/provider IDs;
+- template selection does not require a workspace backup/publication row.
 ```
-
-## Implementation playbook
-
-### Milestone 1 — Durable template/version model
-
-Add the smallest schema and seed/default path for `starter`.
-
-### Milestone 2 — Public create selection + service invariants
-
-Add optional template key and resolve it before repository provisioning.
-
-### Milestone 3 — Provider template source
-
-Make repository generation consume the resolved template source through the existing narrow provisioner path.
 
 ## Verification ladder
 
@@ -137,15 +129,17 @@ corepack pnpm check
 - [x] unknown/inactive templates fail without provider side effects;
 - [x] create convergence cannot silently change selected template version;
 - [x] GitHub generation uses internal source metadata for that version;
-- [x] focused + full validation is green.
+- [x] public template behavior does not expose or depend on filesystem snapshot internals;
+- [x] focused + full deterministic validation was green at completion.
 
 ## Non-goals
 
 ```text
 - No user-created templates.
 - No template marketplace.
-- No template snapshot publishing.
+- No template filesystem snapshot publishing.
 - No per-template container image.
+- No workspace cold-start optimization.
 ```
 
 ## Completion report
