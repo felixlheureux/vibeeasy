@@ -3,7 +3,6 @@ import type { Env } from "../env.js";
 import { getRuntimeConfig } from "../env.js";
 import { enrichError, VibeEasyError } from "../errors.js";
 import type { WorkspaceRuntime, WorkspaceSource } from "../ide/runtime.js";
-import { CloudflareWorkspaceBackupStore } from "./backups.js";
 import { OperationDeadline } from "./deadlines.js";
 import { classifySandboxFailure, retryPreparation } from "./errors.js";
 import {
@@ -25,15 +24,8 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     ) => SandboxInstance = getSandboxInstance,
     private readonly workspace: Pick<
       WorkspaceManager,
-      | "inspect"
-      | "ensure"
-      | "checkpoint"
-      | "createCheckpointSnapshot"
-      | "prepare"
-    > = new WorkspaceManager(
-      getRuntimeConfig(env),
-      new CloudflareWorkspaceBackupStore(env),
-    ),
+      "inspect" | "ensure" | "checkpoint" | "prepare"
+    > = new WorkspaceManager(getRuntimeConfig(env)),
     private readonly runtimeConfig: Pick<
       RuntimeConfig,
       "workspace" | "operations"
@@ -99,18 +91,6 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
         project_id: projectId,
       });
     }
-  }
-
-  async createCheckpointSnapshot(
-    projectId: string,
-    source: WorkspaceSource,
-    commitSha: string,
-  ) {
-    return this.workspace.createCheckpointSnapshot(
-      this.sandbox(projectId),
-      source,
-      commitSha,
-    );
   }
 
   async exec(

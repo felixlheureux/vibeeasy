@@ -8,7 +8,7 @@ This is a **post-beta optimization task**, not a release gate.
 
 Its purpose is to reintroduce workspace backup using Cloudflare's documented native model only after the Git+pnpm beta lifecycle is stable and measured cold-start latency justifies optimization.
 
-Do not start this task merely because the R2 bucket exists.
+Do not start this task merely to add an R2 bucket.
 
 ## Goal
 
@@ -305,7 +305,7 @@ If restore is not materially better, delete/defer the optimization rather than m
 
 ## Config/infrastructure
 
-Task 137 may leave the R2 workspace-backup bucket provisioned but inert.
+The beta infrastructure does not provision a workspace-backup bucket. This task must provision any required bucket and lifecycle policy before enabling backups.
 
 If Task 139 is actually implemented:
 

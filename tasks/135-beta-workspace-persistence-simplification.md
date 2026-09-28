@@ -152,11 +152,7 @@ BACKUP_BUCKET as an ordinary beta Platform Worker binding
 
 ### Provider resource handling
 
-The existing workspace-backup R2 bucket may remain provisioned temporarily as an **inert post-beta resource** to avoid destructive infrastructure churn and to make Task 139 cheap to revisit.
-
-The beta Platform Worker must not require or consume it.
-
-Do not delete production/development R2 data as part of the runtime simplification. Existing lifecycle rules may age out experiment objects naturally. Physical bucket deletion is not required to prove beta correctness.
+The beta Platform Worker does not require or consume a workspace-backup R2 bucket. A later human follow-up removed the bucket and lifecycle rule from the OpenTofu configuration and removed obsolete Doppler backup credentials. Any existing provider bucket must be handled through a reviewed infrastructure plan; Task 139 owns future provisioning if measured need justifies it.
 
 ## Locked architecture after cleanup
 

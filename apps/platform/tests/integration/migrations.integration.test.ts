@@ -16,14 +16,15 @@ it("applies the full committed migration chain to fresh PostgreSQL 18", async ()
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(5);
+    expect(migrations.rows[0]?.count).toBe(6);
     const tables = await db.execute(
-      sql`select to_regclass('public.workspaces') as workspaces, to_regclass('public.projects') as projects, to_regclass('public.project_workspace_snapshots') as project_workspace_snapshots, to_regclass('public.apps') as apps, to_regclass('public.deployments') as deployments, to_regclass('public.beta_admissions') as beta_admissions, to_regclass('public.rate_limit') as rate_limit, to_regclass('public.projects_workspace_active_activity_idx') as active_index`,
+      sql`select to_regclass('public.workspaces') as workspaces, to_regclass('public.projects') as projects, to_regclass('public.project_workspace_snapshots') as project_workspace_snapshots, to_regclass('public.project_template_publications') as project_template_publications, to_regclass('public.apps') as apps, to_regclass('public.deployments') as deployments, to_regclass('public.beta_admissions') as beta_admissions, to_regclass('public.rate_limit') as rate_limit, to_regclass('public.projects_workspace_active_activity_idx') as active_index`,
     );
     expect(tables.rows[0]).toMatchObject({
       workspaces: "workspaces",
       projects: "projects",
-      project_workspace_snapshots: "project_workspace_snapshots",
+      project_workspace_snapshots: null,
+      project_template_publications: null,
       apps: null,
       deployments: "deployments",
       beta_admissions: "beta_admissions",
@@ -41,7 +42,28 @@ it("applies the full committed migration chain to fresh PostgreSQL 18", async ()
     const bootstrapColumn = await db.execute(
       sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'projects' and column_name = 'workspace_bootstrap_claimed_at'`,
     );
-    expect(bootstrapColumn.rows).toHaveLength(1);
+    expect(bootstrapColumn.rows).toHaveLength(0);
+
+    await db.execute(
+      sql`INSERT INTO project_templates (key) VALUES ('alternate'), ('another')`,
+    );
+    await db.execute(
+      sql`INSERT INTO project_template_versions (id, template_key, version, source_repository) VALUES ('01995b6f-0000-7000-8000-000000000002', 'alternate', '1', 'vibeeasy/alternate')`,
+    );
+    await db.execute(
+      sql`UPDATE project_templates SET active_version_id = '01995b6f-0000-7000-8000-000000000002' WHERE key = 'alternate'`,
+    );
+    await expect(
+      db.execute(
+        sql`UPDATE project_templates SET active_version_id = '01995b6f-0000-7000-8000-000000000002' WHERE key = 'another'`,
+      ),
+    ).rejects.toThrow();
+    const [another] = (
+      await db.execute(
+        sql`SELECT active_version_id FROM project_templates WHERE key = 'another'`,
+      )
+    ).rows;
+    expect(another?.active_version_id).toBeNull();
   } finally {
     await db.$client.end();
   }

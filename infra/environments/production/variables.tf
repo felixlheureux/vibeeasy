@@ -6,10 +6,6 @@ variable "neon_region_id" {
   type = string
 }
 
-variable "backup_bucket_name" {
-  type = string
-}
-
 variable "cloudflare_zone_id" {
   type        = string
   default     = null

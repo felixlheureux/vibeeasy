@@ -87,7 +87,6 @@ export const RuntimeConfigSchema = z
       clientHeartbeatIntervalMs: positive,
     }),
     preview: z.object({ tokenTtlMs: positive.multipleOf(1_000) }),
-    backup: z.object({ sandboxTtlSeconds: positive }),
     snapshots: z.object({
       snapshotExportTimeoutMs: positive,
       snapshotImportTimeoutMs: positive,
@@ -222,7 +221,6 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
     clientHeartbeatIntervalMs: 30_000,
   }),
   preview: Object.freeze({ tokenTtlMs: 86_400_000 }),
-  backup: Object.freeze({ sandboxTtlSeconds: 7 * 24 * 60 * 60 }),
   snapshots: Object.freeze({
     snapshotExportTimeoutMs: 60_000,
     snapshotImportTimeoutMs: 60_000,

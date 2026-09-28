@@ -180,8 +180,8 @@ Task 123 remains completed product foundation: [`123-project-template-catalog-an
 
 Execute:
 
-1. [`136-beta-git-workspace-runtime-simplification.md`](136-beta-git-workspace-runtime-simplification.md) — remove workspace snapshot selection/create/restore from the live runtime and restore one Git+pnpm cold path.
-2. [`137-snapshot-publication-config-schema-cleanup.md`](137-snapshot-publication-config-schema-cleanup.md) — remove snapshot publication/provider/config/schema/test/task remnants while preserving Task-123 template selection.
+1. [x] [`136-beta-git-workspace-runtime-simplification.md`](136-beta-git-workspace-runtime-simplification.md) — remove workspace snapshot selection/create/restore from the live runtime and restore one Git+pnpm cold path. completed.
+2. [x] [`137-snapshot-publication-config-schema-cleanup.md`](137-snapshot-publication-config-schema-cleanup.md) — remove snapshot publication/provider/config/schema/test/task remnants while preserving Task-123 template selection. completed.
 3. [`138-beta-git-workspace-cloud-acceptance.md`](138-beta-git-workspace-cloud-acceptance.md) — prove checkpoint durability and cold compute reconstruction from GitHub in real Cloudflare.
 
 Required order:

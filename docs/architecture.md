@@ -116,9 +116,9 @@ Provider construction belongs at composition boundaries. Domain services receive
 
 Project creation accepts an optional stable template key and defaults to `starter`. PostgreSQL owns template definitions, immutable version records, the active version pointer, and each Project's selected version. The selected version is stored with the Project intent before GitHub provisioning. Retries use that stored source repository even if the active version changes or the template is deactivated. Unknown or inactive keys fail before provider access. GitHub source metadata stays internal.
 
-Template publication is an explicit operator operation. It checks out an exact template Git commit in isolated Sandbox compute, installs dependencies, removes template Git identity and volatile Vite cache, then creates and restores a Sandbox backup into separate compute. PostgreSQL records the verified backup handle, source SHA, and runtime compatibility version. The publication record and active-version switch commit together; failure leaves the previous active version in place. Duplicate publication for the same version and SHA resolves to the recorded result. Backup handles are acceleration metadata and expire under the configured backup TTL; Git remains source truth.
+Template versions contain immutable GitHub source repository metadata. PostgreSQL permits activating a version only for its own template; activation does not require a filesystem snapshot. Project creation records its selected version before GitHub repository generation.
 
-The first source operation on a Project atomically claims its one template-bootstrap attempt in PostgreSQL. If its recorded template version has a compatible published backup, the runtime restores that backup into isolated staging, fetches the generated Project's `vibeeasy/dev` branch, and accepts the prepared files only when tracked source and nonignored files match that branch. It then copies the verified tree, including installed dependencies and Project-specific Git metadata, to `/workspace/project`. An absent, expired, incompatible, corrupt, or divergent backup falls back to ordinary Project Git hydration and dependency installation. A failed staging/copy attempt cannot become durable source truth; later physical generations use Git until Project-specific snapshot resume is implemented.
+A cold physical Project workspace hydrates the managed `vibeeasy/dev` branch from GitHub into `/workspace/project`, then installs dependencies with a frozen lockfile when needed. The selected template version still determines the generated GitHub repository at Project creation. Sandbox files are ephemeral; GitHub is durable development source truth.
 
 `ProjectsService` owns one transactional admission operation for creation and recovery. It locks the ownership Workspace row with `FOR NO KEY UPDATE`, resolves existing intent, and checks `maxProjectsPerWorkspace` before inserting a new Project. Read Committed isolation makes the capacity query after lock acquisition observe previous admissions. The existing Workspace/slug uniqueness constraint continues to own natural intent identity.
 
@@ -213,8 +213,7 @@ managed repository identity
   ↓
 create/wake physical Sandbox
   ↓
-restore a compatible Project snapshot only when its source SHA matches the
-current GitHub vibeeasy/dev branch; otherwise clone/fetch from GitHub
+clone/fetch vibeeasy/dev from GitHub into /workspace/project
   ↓
 frozen dependency preparation if needed
   ↓
@@ -223,7 +222,7 @@ start generated application dev server if needed
 
 Physical Sandbox compute is disposable. Uncheckpointed edits are intentionally ephemeral. `workspace.checkpoint` is the durable development boundary.
 
-After GitHub verifies a checkpoint, VibeEasy may back up its prepared workspace and store an internal Project snapshot record with the exact SHA, dependency fingerprint, runtime version, and backup handle. Snapshot publication failure does not undo the checkpoint. On cold recovery, GitHub remains source truth; missing, stale, incompatible, or invalid backups fall back to Git hydration and dependency installation. Snapshot records also provide identity and creation time for later retention cleanup.
+A checkpoint commits, pushes, and verifies the remote `vibeeasy/dev` revision. A later physical Sandbox generation reconstructs source from that branch. The prepared marker only avoids repeated hydration or dependency installation within the same physical generation.
 
 Workspace operations that require source recover cold/recreated compute transparently rather than forcing callers to call a separate preparation primitive first.
 

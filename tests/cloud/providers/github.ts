@@ -66,6 +66,32 @@ export class GitHubRepositoryFixture {
     }
   }
 
+  async sourceAt(sha: string, path: string): Promise<string> {
+    if (!/^[0-9a-f]{40}$/.test(sha) || path !== "src/App.tsx") {
+      throw new Error("FIXTURE: invalid source selector");
+    }
+    const [owner, repo] = this.fullName.split("/") as [string, string];
+    try {
+      const response = await this.octokit.request(
+        "GET /repos/{owner}/{repo}/contents/{path}",
+        { owner, repo, path, ref: sha },
+      );
+      const file = response.data;
+      if (
+        Array.isArray(file) ||
+        file.type !== "file" ||
+        file.encoding !== "base64"
+      ) {
+        throw new Error("expected a base64 source file");
+      }
+      return Buffer.from(file.content, "base64").toString("utf8");
+    } catch (error) {
+      throw new Error(
+        `PROVIDER_ASSERTION: GitHub source check failed (${error instanceof Error ? error.message : "unknown error"})`,
+      );
+    }
+  }
+
   async delete(): Promise<void> {
     if (this.destructiveTestsAllowed !== true) {
       throw new Error(

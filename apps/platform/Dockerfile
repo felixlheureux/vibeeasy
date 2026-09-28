@@ -4,13 +4,7 @@ FROM node:24.21.0-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     git \
-    squashfs-tools \
-    squashfuse \
-    fuse-overlayfs \
-    fuse3 \
     ca-certificates \
-    && test -x /usr/bin/squashfuse \
-    && test -x /usr/bin/fuse-overlayfs \
     && rm -rf /var/lib/apt/lists/*
 
 # Enable corepack and activate pnpm

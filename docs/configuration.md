@@ -8,9 +8,7 @@ The objective is not to make every number configurable. The objective is to prev
 
 Project template source repositories are versioned PostgreSQL catalog metadata. They are not Worker environment coordinates; the former `GITHUB_STARTER_TEMPLATE` variable was removed when template selection became durable.
 
-`TEMPLATE_PUBLISH_TOKEN` is a dedicated operator secret shared only by the publication command and Platform Worker. It is projected as a Platform secret and must contain at least 32 characters. `PLATFORM_URL` remains the canonical endpoint coordinate for the command. Template source SHA, version key, runtime compatibility version, and backup handle are durable publication metadata, not deploy-time environment variables.
-
-Workspace backup R2 credentials are named `R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID` and `R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY` in Doppler. The Platform deployment projection maps them to `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` only at the Worker boundary because the pinned Sandbox SDK requires those names. Generic Doppler R2 keys are not accepted as workspace backup credentials.
+The beta Platform Worker requires no workspace backup bucket binding or R2 backup credentials. OpenTofu no longer provisions a workspace backup bucket; a future backup feature must establish its own infrastructure and credential contract.
 
 ## Central rule
 
@@ -109,7 +107,6 @@ operation deadline/headroom
 coordinator lease/heartbeat/waiter timing
 preview token TTL
 snapshot export/import/transfer timing
-Sandbox backup restore TTL (currently seven days; R2 lifecycle cleanup is eight days)
 ```
 
 A runtime value does not automatically need a Worker variable. Prefer a typed committed default when all environments should use the same value.

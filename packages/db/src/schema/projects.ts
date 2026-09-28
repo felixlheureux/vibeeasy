@@ -35,9 +35,6 @@ export const projects = pgTable(
     lastActivityAt: timestamp("last_activity_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
-    workspaceBootstrapClaimedAt: timestamp("workspace_bootstrap_claimed_at", {
-      withTimezone: true,
-    }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
   },
   (table) => [

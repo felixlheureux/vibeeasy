@@ -6,10 +6,6 @@ variable "environment" {
   type = string
 }
 
-variable "backup_bucket_name" {
-  type = string
-}
-
 variable "enable_dispatch_namespace" {
   type    = bool
   default = false

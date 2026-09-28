@@ -77,36 +77,6 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     description:
       "HMAC signing secret for issuing and validating Sandbox preview tokens",
   },
-  {
-    key: "TEMPLATE_PUBLISH_TOKEN",
-    kind: "secret",
-    source: "doppler",
-    owner: "platform",
-    destinations: ["platform_secret", "tooling_env"],
-    forbiddenDestinations: ["auth", "dispatch", "cloud_test", "infra"],
-    description:
-      "Operator-only token for explicit template snapshot publication",
-  },
-  {
-    key: "R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID",
-    kind: "secret",
-    source: "doppler",
-    owner: "platform",
-    destinations: ["platform_secret"],
-    forbiddenDestinations: ["auth", "dispatch", "cloud_test", "infra"],
-    description:
-      "Bucket-scoped R2 object read/write access key for Sandbox backups",
-  },
-  {
-    key: "R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY",
-    kind: "secret",
-    source: "doppler",
-    owner: "platform",
-    destinations: ["platform_secret"],
-    forbiddenDestinations: ["auth", "dispatch", "cloud_test", "infra"],
-    description:
-      "Bucket-scoped R2 object read/write secret for Sandbox backups",
-  },
 
   // 2. Operator Credentials (Doppler)
   {
@@ -216,14 +186,6 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     owner: "platform",
     destinations: ["platform_var"],
     description: "Duration before idle development containers are paused",
-  },
-  {
-    key: "BACKUP_BUCKET_NAME",
-    kind: "public_config",
-    source: "git",
-    owner: "platform",
-    destinations: ["platform_var"],
-    description: "Dedicated Sandbox backup R2 bucket name",
   },
   {
     key: "GITHUB_ORGANIZATION",
@@ -464,14 +426,6 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     destinations: ["wrangler_binding"],
     description:
       "Cloudflare Hyperdrive configuration ID resolved from OpenTofu output",
-  },
-  {
-    key: "BACKUP_BUCKET",
-    kind: "derived",
-    source: "git",
-    owner: "platform",
-    destinations: ["wrangler_binding"],
-    description: "Dedicated Sandbox backup R2 binding",
   },
   {
     key: "VIBEEASY_DISPATCH_NAMESPACE",

@@ -38,7 +38,6 @@ vi.mock("@modelcontextprotocol/server", () => ({
   })),
 }));
 
-import { newId } from "@vibeeasy/contracts";
 import * as dbModule from "@vibeeasy/db";
 import { handleMcp } from "../mcp/server.js";
 import { Telemetry } from "../observability.js";
@@ -62,29 +61,6 @@ describe("Database client request lifecycle and ownership invariants (platform)"
     VIBEEASY_ENVIRONMENT: "test",
     VIBEEASY_RELEASE: "test",
   } as never;
-
-  it("keeps template publication private before database or provider access", async () => {
-    const dbSpy = vi.spyOn(dbModule, "createDb");
-    const app = createApiApp();
-    const path = "/internal/templates/starter/versions/2/publish";
-    const env = {
-      VIBEEASY_ENVIRONMENT: "test",
-      VIBEEASY_RELEASE: "test",
-      TEMPLATE_PUBLISH_TOKEN: "test-publication-token-at-least-32-characters",
-    } as never;
-    const missing = await app.request(path, { method: "POST" }, env);
-    const wrong = await app.request(
-      path,
-      {
-        method: "POST",
-        headers: { Authorization: "Bearer incorrect" },
-      },
-      env,
-    );
-    expect(missing.status).toBe(404);
-    expect(wrong.status).toBe(404);
-    expect(dbSpy).not.toHaveBeenCalled();
-  });
 
   it("1. successful request closes/releases handle", async () => {
     let closed = false;

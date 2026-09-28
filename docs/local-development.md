@@ -108,16 +108,9 @@ Sandbox Durable Object
 PROJECT_COORDINATOR Durable Object → ProjectCoordinator
 AUTH Service Binding
 Hyperdrive binding through generated environment config
-BACKUP_BUCKET R2 binding (local mode uses the binding directly)
 ```
 
-Deployed Sandbox backups also require `BACKUP_BUCKET_NAME`, `CLOUDFLARE_ACCOUNT_ID`, and bucket-scoped `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` Platform Worker secrets. Provision the backup bucket and lifecycle rule with OpenTofu before deploying the Worker; the deployment secret projection maps Doppler `R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID` and `R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY` from `dev` or `prd` to those SDK-required Worker names.
-
-The production Sandbox image must include `squashfs-tools`, `squashfuse`, `fuse-overlayfs`, and `fuse3`. Backup creation alone does not prove restore: the pinned SDK mounts the squashfs archive through FUSE in deployed Containers, while local Wrangler restore uses `unsquashfs`. Task 127's first provider run exposed a missing `/usr/bin/squashfuse` in the earlier image.
-
-To publish a prepared template version, provision a unique `TEMPLATE_PUBLISH_TOKEN` of at least 32 characters in the matching Doppler environment, deploy the Platform Worker with that secret, and run `corepack pnpm template:publish <template-key> <version> <exact-40-character-source-sha>` with `TEMPLATE_PUBLISH_TOKEN` and `PLATFORM_URL` in the operator shell. The command uses the private Platform publication route; it does not expose the token to the Sandbox. A failed publication can be retried with the same key, version, and SHA. The backup is verified by restoring it before the version becomes active.
-
-For a development publication rollout, `node --import tsx scripts/deploy-platform.ts development --platform-only` deploys only the Platform Worker and its projected secrets after the database migration; the normal development deployment command continues to deploy Auth, Platform, and Preview together.
+Cold Project workspaces reconstruct from the managed GitHub development branch and install dependencies with pnpm. The Sandbox filesystem is ephemeral. Template activation uses PostgreSQL template/version metadata; there is no workspace snapshot publication command or backup secret requirement for beta.
 
 `PROJECT_COORDINATOR` is the canonical binding. `APP_COORDINATOR` is legacy Project-as-App vocabulary and must not return.
 

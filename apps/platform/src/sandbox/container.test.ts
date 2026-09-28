@@ -16,10 +16,7 @@ vi.mock("../github/client.js", () => ({
 }));
 
 import type { Env } from "../env.js";
-import {
-  authenticatedGithubHandler,
-  createCloudflareSandboxEnv,
-} from "./container.js";
+import { authenticatedGithubHandler } from "./container.js";
 
 const repository = "vibeeasy/app-01995b6f-9999-7999-8999-999999999999";
 const repositoryId = 99;
@@ -29,26 +26,6 @@ const requestPath = `https://github.com/${repository}.git/info/refs?service=git-
 function context(params: Record<string, unknown>) {
   return { containerId: "untrusted-container-id", params };
 }
-
-describe("Sandbox provider environment adapter", () => {
-  it("maps canonical workspace-backup credentials only at the Cloudflare SDK boundary", () => {
-    const canonical = {
-      R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID: "scoped-access",
-      R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY: "scoped-secret",
-      SANDBOX_ACCESS_SECRET: "sandbox-secret",
-    } as Env;
-
-    const provider = createCloudflareSandboxEnv(canonical);
-
-    expect(provider.R2_ACCESS_KEY_ID).toBe("scoped-access");
-    expect(provider.R2_SECRET_ACCESS_KEY).toBe("scoped-secret");
-    expect(provider.R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID).toBe("scoped-access");
-    expect(provider.R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY).toBe(
-      "scoped-secret",
-    );
-    expect(provider.SANDBOX_ACCESS_SECRET).toBe("sandbox-secret");
-  });
-});
 
 describe("Sandbox outbound Git policy", () => {
   const outboundFetch = vi.fn(async (_request: Request) => new Response("ok"));

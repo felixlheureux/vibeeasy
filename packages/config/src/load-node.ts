@@ -146,24 +146,10 @@ export function buildPlatformSecretProjection(
   const missing = [];
   const privateKey = sourceEnv.GITHUB_APP_PRIVATE_KEY_PKCS8?.trim();
   const sandboxSecret = sourceEnv.SANDBOX_ACCESS_SECRET?.trim();
-  const templatePublishToken = sourceEnv.TEMPLATE_PUBLISH_TOKEN?.trim();
-  const r2AccessKey = sourceEnv.R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID?.trim();
-  const r2SecretKey = sourceEnv.R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY?.trim();
 
   if (!privateKey) missing.push("GITHUB_APP_PRIVATE_KEY_PKCS8");
   if (!sandboxSecret) missing.push("SANDBOX_ACCESS_SECRET");
-  if (!templatePublishToken || templatePublishToken.length < 32)
-    missing.push("TEMPLATE_PUBLISH_TOKEN (minimum 32 characters)");
-  if (!r2AccessKey) missing.push("R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID");
-  if (!r2SecretKey) missing.push("R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY");
-
-  if (
-    !privateKey ||
-    !sandboxSecret ||
-    !templatePublishToken ||
-    !r2AccessKey ||
-    !r2SecretKey
-  ) {
+  if (!privateKey || !sandboxSecret) {
     throw new Error(
       `CONFIGURATION: Missing required platform secrets: ${missing.join(", ")} (expected from Doppler dev/prd)`,
     );
@@ -172,9 +158,6 @@ export function buildPlatformSecretProjection(
   return {
     GITHUB_APP_PRIVATE_KEY_PKCS8: privateKey,
     SANDBOX_ACCESS_SECRET: sandboxSecret,
-    TEMPLATE_PUBLISH_TOKEN: templatePublishToken,
-    R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID: r2AccessKey,
-    R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY: r2SecretKey,
   };
 }
 
@@ -203,7 +186,6 @@ export function buildTofuChildEnv(
     NEON_API_KEY: neonKey,
     TF_VAR_cloudflare_account_id: envConfig.cloudflareAccountId,
     TF_VAR_neon_region_id: envConfig.neonRegionId,
-    TF_VAR_backup_bucket_name: envConfig.sandboxBackupBucket,
   };
   if (sourceEnv.AWS_ACCESS_KEY_ID) {
     out.AWS_ACCESS_KEY_ID = sourceEnv.AWS_ACCESS_KEY_ID;

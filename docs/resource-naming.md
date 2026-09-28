@@ -191,7 +191,6 @@ The role should describe the externally meaningful service/resource responsibili
 | Control-plane Neon project | `control-db` | `control-db-dev`, `control-db-prd` |
 | Control-plane Hyperdrive | `control-db` | `control-db-dev`, `control-db-prd` |
 | Development DB snapshot R2 bucket, when required | `snapshots` | `snapshots-dev`, `snapshots-prd` |
-| Sandbox workspace backup R2 bucket | `workspace-backups` | `workspace-backups-dev`, `workspace-backups-prd` |
 
 `apps-prd` is intentionally legitimate application terminology: the namespace contains deployed user applications/User Workers. It is **not** the old VibeEasy Project-domain `apps` table/API vocabulary.
 

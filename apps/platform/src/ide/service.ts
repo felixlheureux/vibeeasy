@@ -14,7 +14,7 @@ import {
   type WorkspaceTextSlice,
 } from "@vibeeasy/contracts";
 import { type Database, schema } from "@vibeeasy/db";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
 import type { Principal } from "../principal.js";
@@ -88,63 +88,6 @@ export class HeadlessIdeService {
       branch: repository.branch,
       repository_id: repository.providerRepositoryNumber,
     };
-    // Claim the one new-Project bootstrap attempt before touching compute. The
-    // conditional update is atomic across concurrent callers; later workspaces
-    // always use the durable Project repository (Task 126 owns resume snapshots).
-    const [claim] = await this.db
-      .update(schema.projects)
-      .set({ workspaceBootstrapClaimedAt: new Date() })
-      .where(
-        and(
-          eq(schema.projects.id, project.id),
-          isNull(schema.projects.workspaceBootstrapClaimedAt),
-        ),
-      )
-      .returning({ templateVersionId: schema.projects.templateVersionId });
-    if (claim) {
-      const [publication] = await this.db
-        .select({
-          backupHandle: schema.projectTemplatePublications.backupHandle,
-          runtimeCompatibilityVersion:
-            schema.projectTemplatePublications.runtimeCompatibilityVersion,
-        })
-        .from(schema.projectTemplatePublications)
-        .where(
-          eq(
-            schema.projectTemplatePublications.versionId,
-            claim.templateVersionId,
-          ),
-        )
-        .limit(1);
-      if (publication) {
-        source.template_snapshot = {
-          backup_handle: publication.backupHandle,
-          runtime_compatibility_version:
-            publication.runtimeCompatibilityVersion,
-        };
-      }
-    } else {
-      const [snapshot] = await this.db
-        .select({
-          sourceSha: schema.projectWorkspaceSnapshots.sourceSha,
-          dependencyFingerprint:
-            schema.projectWorkspaceSnapshots.dependencyFingerprint,
-          backupHandle: schema.projectWorkspaceSnapshots.backupHandle,
-          runtimeCompatibilityVersion:
-            schema.projectWorkspaceSnapshots.runtimeCompatibilityVersion,
-        })
-        .from(schema.projectWorkspaceSnapshots)
-        .where(eq(schema.projectWorkspaceSnapshots.projectId, project.id))
-        .orderBy(desc(schema.projectWorkspaceSnapshots.createdAt))
-        .limit(1);
-      if (snapshot)
-        source.project_snapshot = {
-          source_sha: snapshot.sourceSha,
-          dependency_fingerprint: snapshot.dependencyFingerprint,
-          backup_handle: snapshot.backupHandle,
-          runtime_compatibility_version: snapshot.runtimeCompatibilityVersion,
-        };
-    }
     return {
       projectId: project.id,
       projectPublicId: project.publicId,
@@ -203,16 +146,12 @@ export class HeadlessIdeService {
         dependency_install: state.timings_ms.dependency_install_ms,
         dev_server_ready: state.timings_ms.dev_server_ready_ms,
         orchestration: state.timings_ms.orchestration_ms,
-        template_restore: state.timings_ms.template_restore_ms ?? 0,
-        project_snapshot_restore:
-          state.timings_ms.project_snapshot_restore_ms ?? 0,
       };
       for (const [phase, duration_ms] of Object.entries(phases)) {
         telemetry.info("workspace.startup_phase", {
           provider_operation: phase,
           duration_ms,
           resource_type: state.timings_ms.warm_path ? "warm" : "cold",
-          outcome: state.timings_ms.bootstrap_path,
         });
       }
     }
@@ -240,51 +179,9 @@ export class HeadlessIdeService {
       projectPublicId,
     );
     const action = () =>
-      this.serialized(projectId, async () => {
-        const result = await this.runtime.checkpoint(
-          projectId,
-          source,
-          message,
-        );
-        // The verified Git push is the durable checkpoint. Backup and metadata
-        // publication are best effort and stay inside the Project lease.
-        try {
-          const candidate = await this.runtime.createCheckpointSnapshot(
-            projectId,
-            source,
-            result.commit_sha,
-          );
-          await this.db
-            .insert(schema.projectWorkspaceSnapshots)
-            .values({
-              id: crypto.randomUUID(),
-              projectId,
-              sourceSha: result.commit_sha,
-              dependencyFingerprint: candidate.dependency_fingerprint,
-              runtimeCompatibilityVersion:
-                candidate.runtime_compatibility_version,
-              backupHandle: candidate.backup_handle,
-            })
-            .onConflictDoUpdate({
-              target: [
-                schema.projectWorkspaceSnapshots.projectId,
-                schema.projectWorkspaceSnapshots.sourceSha,
-              ],
-              set: {
-                dependencyFingerprint: candidate.dependency_fingerprint,
-                runtimeCompatibilityVersion:
-                  candidate.runtime_compatibility_version,
-                backupHandle: candidate.backup_handle,
-                createdAt: new Date(),
-              },
-            });
-        } catch {
-          this.telemetry
-            ?.child({ project_id: projectPublicId })
-            .warn("checkpoint.snapshot_failed");
-        }
-        return result;
-      });
+      this.serialized(projectId, () =>
+        this.runtime.checkpoint(projectId, source, message),
+      );
     const telemetry = this.telemetry?.child({
       project_id: projectPublicId,
       workspace_id: formatWorkspaceId(workspaceId),

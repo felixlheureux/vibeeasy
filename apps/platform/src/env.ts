@@ -6,9 +6,6 @@ import {
 import type { ParsedPreviewHost } from "@vibeeasy/contracts";
 
 export type Env = Cloudflare.Env & {
-  R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID: string;
-  R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY: string;
-
   PLATFORM_URL?: string;
   PREVIEW_BASE_HOST?: string;
   API_HOSTNAME?: string;

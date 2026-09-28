@@ -133,21 +133,7 @@ The Cloudflare account ID remains if used by non-backup infrastructure/tests.
 
 ## Infrastructure decision
 
-The R2 workspace backup buckets may remain provisioned as inert infrastructure for post-beta Task 139.
-
-Preferred cleanup for beta:
-
-```text
-KEEP physical bucket + lifecycle policy
-REMOVE Platform Worker binding/runtime dependency
-REMOVE Platform Worker required S3-style R2 credentials
-```
-
-This avoids destructive cloud cleanup and preserves a cheap future optimization path.
-
-If the current OpenTofu module cannot keep the bucket without wiring it into Platform runtime, refactor the module output/consumer seam rather than deleting the bucket.
-
-Do not destroy R2 objects/buckets in this task.
+A later direct human instruction superseded the original inert-bucket choice. The OpenTofu bucket and lifecycle rule, bucket-name configuration, and obsolete Doppler secrets are removed from the beta contract. Any existing bucket still managed in remote OpenTofu state requires a reviewed plan before applying the resource removal. Task 139 owns fresh infrastructure if backup optimization is later justified.
 
 ## Application/provider cleanup
 
@@ -245,7 +231,7 @@ Task 135 becomes the new parent record; Tasks 136–139 are the current truth.
 2. Delete publication/backup implementation and tests listed above.
 3. Remove private publication endpoint/tooling.
 4. Remove required backup secrets and Worker binding projection.
-5. Keep physical R2 bucket infrastructure inert.
+5. Remove the workspace-backup bucket and lifecycle rule from OpenTofu configuration; review remote state before any apply.
 6. Update generated Worker types/config through canonical scripts rather than manual editing.
 
 Useful scans:
@@ -259,7 +245,7 @@ Expected remaining matches after cleanup must be explainable as:
 
 ```text
 post-beta Task 139 docs/task text
-OpenTofu inert bucket resource naming only
+historical task prose only
 ```
 
 ### Milestone 2 — Forward DB cleanup migration
@@ -326,7 +312,7 @@ If `config:doctor` requires external credentials in the current environment, run
 - [ ] snapshot publication/project snapshot/claim schema is removed through a new forward migration;
 - [ ] historical migration files are untouched;
 - [ ] backup-specific Platform secrets/bindings are no longer required;
-- [ ] physical R2 bucket may remain but is inert from Platform runtime;
+- [ ] beta OpenTofu configuration no longer declares a workspace-backup bucket or lifecycle rule;
 - [ ] publication endpoint/tooling and snapshot-only tests are deleted;
 - [ ] obsolete Task-121 task files are removed from the repository/queue;
 - [ ] active docs describe Git+pnpm beta persistence;
@@ -339,7 +325,7 @@ Report exactly:
 ```text
 Deleted application/provider files:
 Config/secrets removed:
-Infrastructure intentionally retained:
+Infrastructure removed from configuration:
 Forward migration:
 Task-123 behavior proof:
 Old task files removed:

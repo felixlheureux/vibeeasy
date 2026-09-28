@@ -14,9 +14,6 @@ describe("configuration projections and allowlisting", () => {
     GITHUB_APP_PRIVATE_KEY_PKCS8:
       "-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----",
     SANDBOX_ACCESS_SECRET: "test-sandbox-access-secret-12345",
-    TEMPLATE_PUBLISH_TOKEN: "test-template-publication-token-12345",
-    R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID: "test-r2-access-key",
-    R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY: "test-r2-secret-key",
     CLOUDFLARE_API_TOKEN: "test-cf-token-12345",
     NEON_API_KEY: "test-neon-key-12345",
     DATABASE_URL: "postgres://user:pass@localhost:5432/test",
@@ -53,9 +50,6 @@ describe("configuration projections and allowlisting", () => {
       GITHUB_APP_PRIVATE_KEY_PKCS8:
         "-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----",
       SANDBOX_ACCESS_SECRET: "test-sandbox-access-secret-12345",
-      TEMPLATE_PUBLISH_TOKEN: "test-template-publication-token-12345",
-      R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID: "test-r2-access-key",
-      R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY: "test-r2-secret-key",
     });
     expect(
       (projected as Record<string, string>).BETTER_AUTH_SECRET,
@@ -66,26 +60,6 @@ describe("configuration projections and allowlisting", () => {
     expect(
       (projected as Record<string, string>).R2_ACCESS_KEY_ID,
     ).toBeUndefined();
-    expect(
-      (projected as Record<string, string>).R2_SECRET_ACCESS_KEY,
-    ).toBeUndefined();
-  });
-
-  it("requires canonical workspace-backup R2 credentials", () => {
-    const {
-      R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID,
-      R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY,
-      ...withoutScopedKeys
-    } = dummySecrets;
-    expect(R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID).toBeDefined();
-    expect(R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY).toBeDefined();
-    expect(() =>
-      buildPlatformSecretProjection({
-        ...withoutScopedKeys,
-        R2_ACCESS_KEY_ID: "generic-key",
-        R2_SECRET_ACCESS_KEY: "generic-secret",
-      }),
-    ).toThrow(/R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID/);
   });
 
   it("throws when platform secrets are missing", () => {
@@ -106,15 +80,12 @@ describe("configuration projections and allowlisting", () => {
       envConfig.cloudflareAccountId,
     );
     expect(tofuEnv.TF_VAR_neon_region_id).toBe(envConfig.neonRegionId);
-    expect(tofuEnv.TF_VAR_backup_bucket_name).toBe(
-      envConfig.sandboxBackupBucket,
-    );
+    expect(tofuEnv.TF_VAR_backup_bucket_name).toBeUndefined();
 
     // Verify secrets are NOT leaked to OpenTofu
     expect(tofuEnv.BETTER_AUTH_SECRET).toBeUndefined();
     expect(tofuEnv.GITHUB_APP_PRIVATE_KEY_PKCS8).toBeUndefined();
     expect(tofuEnv.SANDBOX_ACCESS_SECRET).toBeUndefined();
-    expect(tofuEnv.TEMPLATE_PUBLISH_TOKEN).toBeUndefined();
     expect(tofuEnv.SECRET_ACCIDENTAL_LEAK).toBeUndefined();
   });
 
@@ -125,7 +96,6 @@ describe("configuration projections and allowlisting", () => {
     expect(wranglerEnv.BETTER_AUTH_SECRET).toBeUndefined();
     expect(wranglerEnv.GITHUB_APP_PRIVATE_KEY_PKCS8).toBeUndefined();
     expect(wranglerEnv.SANDBOX_ACCESS_SECRET).toBeUndefined();
-    expect(wranglerEnv.TEMPLATE_PUBLISH_TOKEN).toBeUndefined();
   });
 
   it("resolves Doppler configuration correctly", () => {

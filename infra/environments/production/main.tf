@@ -26,7 +26,6 @@ module "cloudflare_platform" {
   source                    = "../../modules/cloudflare-platform"
   account_id                = var.cloudflare_account_id
   environment               = "production"
-  backup_bucket_name        = var.backup_bucket_name
   enable_dispatch_namespace = true
   enable_preview_routing    = var.enable_preview_routing
   zone_id                   = var.cloudflare_zone_id

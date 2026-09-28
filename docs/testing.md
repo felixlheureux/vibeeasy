@@ -19,14 +19,11 @@ Central rule:
 
 > **Test at the lowest-cost, highest-fidelity boundary that proves the behavior. Make remote/provider tests explicit.**
 
-Template publication tests use real PostgreSQL with a narrow fake Sandbox/backup runtime for activation, retry, and failure semantics. Cloudflare backup creation and restore must also be proven separately in a real provider environment before treating publication as cloud validated.
-New-Project template bootstrap unit tests cover exact Project Git attachment, source mismatch rejection, prepared dependency reuse, and Git/install fallback. The production overlay and copy behavior require the real-cloud cold-start acceptance in Task 127.
+Template activation and Project template selection use PostgreSQL integration tests. The migration test proves activation no longer depends on a backup publication row.
 
-Existing-Project snapshot tests cover exact GitHub branch SHA matching before restore and Git fallback for stale snapshots. The production R2 overlay and physical cold-generation behavior require Task 127 real-cloud acceptance.
+Workspace unit tests cover cold Git hydration, frozen dependency installation, warm prepared-marker reuse, and stale-marker rehydration. Task 138 owns real-cloud proof after physical Sandbox destruction.
 
-`tests/cloud/workspace-cold-start.cloud.test.ts` is the explicit Task 127 acceptance suite. It destroys the physical Sandbox between trials, checks the new boot ID and exact Project Git/source identity, and uses Project-scoped PostgreSQL fault injection for missing, incompatible, and invalid snapshot handles. Its five optimized and five forced Git-fallback trials print client-observed p50/p95 latency. These numbers are evidence only after the suite runs against a deployed test environment; public `workspace.ensure` deliberately omits internal phase timings, which remain in `workspace.startup_phase` Worker telemetry. With cloud test variables injected, run `corepack pnpm test:cloud:run tests/cloud/workspace-cold-start.cloud.test.ts` to execute preflight and this suite.
-
-Cloudflare's [production backup contract](https://developers.cloudflare.com/sandbox/concepts/backup-restore/) mounts a squashfs archive through FUSE overlayfs; local `wrangler dev` extracts it with `unsquashfs`, so local restore cannot validate this path. The pinned Sandbox image's Dockerfile installs `squashfuse` and `fuse-overlayfs`; our custom image must supply those binaries because it copies only the Sandbox server binary. A successful [Containers deploy](https://developers.cloudflare.com/containers/configuration/rollouts/) starts an image rollout but does not prove every physical instance has the target image. Before interpreting a backup failure, inspect the application image and the running instance version with Wrangler, then probe the binary through the actual Sandbox path. Cloudflare documents [cold starts](https://developers.cloudflare.com/containers/concepts/architecture/) as variable with image size, placement, and entrypoint work; its container startup estimate is not an end-to-end Project readiness target. The `@next` [Sandbox lifecycle](https://developers.cloudflare.com/sandbox/1-0-preview/lifecycle/) preserves the sandbox ID across physical replacement while local files and process handles disappear.
+The former snapshot cold-start suite is superseded by Task 138. Real-cloud acceptance must destroy physical compute and prove reconstruction from the checkpointed Git branch. The `@next` [Sandbox lifecycle](https://developers.cloudflare.com/sandbox/1-0-preview/lifecycle/) preserves the sandbox ID across physical replacement while local files and process handles disappear.
 
 ## 1. Test tiers
 
@@ -425,6 +422,8 @@ make uncheckpointed source edit
 → recover same Project
 → uncheckpointed edit is gone
 ```
+
+`tests/cloud/workspace-git-recovery.cloud.test.ts` is the focused beta Git recovery gate. It verifies the checkpoint SHA and source on GitHub, destroys only Project compute, then checks the clean rehydrated branch and preview. Run it explicitly with `corepack pnpm test:cloud tests/cloud/workspace-git-recovery.cloud.test.ts`; it is outside the deterministic `pnpm check` suite.
 
 Do not call local Wrangler, Docker build, bundle success, or mocked tests “real cloud acceptance.”
 

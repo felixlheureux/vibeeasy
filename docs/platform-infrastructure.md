@@ -18,7 +18,7 @@ preview certificate packs (ACM 2nd-level wildcard coverage)
 long-lived environment DNS/R2/platform resources when explicitly added
 ```
 
-OpenTofu owns a dedicated `workspace-backups-dev` or `workspace-backups-prd` R2 bucket and its lifecycle rule. Sandbox backup archives and metadata live under `backups/`; they expire by Sandbox TTL after seven days and R2 deletes objects after eight days. These backups accelerate workspace recovery; GitHub remains durable Project source truth. The Platform Worker alone receives the bucket binding and bucket-scoped object read/write credentials.
+OpenTofu does not provision a workspace backup bucket for beta. The Platform Worker has no workspace backup binding or credentials. GitHub remains durable Project source truth. The R2 bucket used for OpenTofu state is separate and remains a required bootstrap dependency.
 
 ### Preview wildcard routing infrastructure (Task 69)
 

@@ -142,12 +142,12 @@ Call the public workspace checkpoint operation with a test-owned message.
 Assert:
 
 ```text
-checkpoint returns a canonical 40-char commit SHA
+checkpoint confirms success; workspace Git HEAD resolves to a canonical 40-char commit SHA
 GitHub vibeeasy/dev resolves to exactly that SHA
 GitHub source at that SHA contains the unique marker
 ```
 
-The remote GitHub assertion is the durable checkpoint proof.
+The public checkpoint result is `{ checkpointed: true }`; it intentionally does not expose Git provider state. Resolve HEAD through `workspace.exec`, then compare it with GitHub. The remote GitHub assertion is the durable checkpoint proof.
 
 ### 5. Destroy physical compute
 
@@ -315,3 +315,7 @@ Cleanup proof:
 Test runtime (diagnostic only):
 Deviations:
 ```
+
+## Notes
+
+The focused run proved the Git recovery path: GitHub held checkpoint 7560697aad1c199d036b8868445643f68add5b35, the Sandbox was destroyed, and a new ensure restored the same SHA on vibeeasy/dev with a clean tree and no ephemeral sentinel. The remaining failure is preview TLS: Chromium received ERR_SSL_VERSION_OR_CIPHER_MISMATCH for the Project preview host. The fixture cleanup completed. I’m recording that as an unmet release gate.

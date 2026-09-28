@@ -3,23 +3,6 @@ import type { Env } from "../env.js";
 import { createGitHubClient } from "../github/client.js";
 import { requestTelemetry } from "../observability.js";
 
-type CloudflareSandboxEnv = Env & {
-  R2_ACCESS_KEY_ID: string;
-  R2_SECRET_ACCESS_KEY: string;
-};
-
-/**
- * Keep VibeEasy's scoped backup credential names canonical at the Worker
- * boundary. The Sandbox SDK currently discovers these provider-specific names
- * directly from its Durable Object environment, so translate only here.
- */
-export function createCloudflareSandboxEnv(env: Env): CloudflareSandboxEnv {
-  return Object.assign(Object.create(env) as Env, {
-    R2_ACCESS_KEY_ID: env.R2_WORKSPACE_BACKUPS_ACCESS_KEY_ID,
-    R2_SECRET_ACCESS_KEY: env.R2_WORKSPACE_BACKUPS_SECRET_ACCESS_KEY,
-  }) as CloudflareSandboxEnv;
-}
-
 /**
  * Dynamic outbound handler for GitHub Git operations.
  * Validates request strictly against the allowed repository smart-HTTP path
@@ -132,7 +115,7 @@ export class Sandbox extends BaseSandbox {
   override defaultPort = 5173;
 
   constructor(ctx: ConstructorParameters<typeof BaseSandbox>[0], env: Env) {
-    super(ctx, createCloudflareSandboxEnv(env));
+    super(ctx, env);
   }
 }
 
