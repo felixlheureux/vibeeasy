@@ -140,6 +140,9 @@ Parent: [`27-per-project-preview-origins.md`](27-per-project-preview-origins.md)
 2. [x] [`68-preview-bootstrap-cookie-isolation.md`](68-preview-bootstrap-cookie-isolation.md) — completed
 3. [x] [`69-preview-wildcard-routing-infrastructure.md`](69-preview-wildcard-routing-infrastructure.md) — completed
 4. [x] [`70-preview-http-hmr-cloud-acceptance.md`](70-preview-http-hmr-cloud-acceptance.md) — completed
+5. [`140-development-preview-custom-domain-routing.md`](140-development-preview-custom-domain-routing.md) — move development/test previews to `sandbox-dev.vibeeasy.dev`, apply wildcard DNS/Worker routes/certificate coverage, and prove the real HTTPS/HMR route. Execute after the in-progress Task 138 acceptance.
+
+Parent 27 is complete only after Task 140 proves the canonical custom-domain route. Historical Task-70 evidence under the temporary `workers.dev` setup does not replace this final provider proof.
 
 ## Phase E — Quota foundation + current workspace bounds
 
@@ -182,13 +185,21 @@ Execute:
 
 1. [x] [`136-beta-git-workspace-runtime-simplification.md`](136-beta-git-workspace-runtime-simplification.md) — remove workspace snapshot selection/create/restore from the live runtime and restore one Git+pnpm cold path. completed.
 2. [x] [`137-snapshot-publication-config-schema-cleanup.md`](137-snapshot-publication-config-schema-cleanup.md) — remove snapshot publication/provider/config/schema/test/task remnants while preserving Task-123 template selection. completed.
-3. [`138-beta-git-workspace-cloud-acceptance.md`](138-beta-git-workspace-cloud-acceptance.md) — prove checkpoint durability and cold compute reconstruction from GitHub in real Cloudflare.
+3. [`138-beta-git-workspace-cloud-acceptance.md`](138-beta-git-workspace-cloud-acceptance.md) — prove checkpoint durability and cold compute reconstruction from GitHub in real Cloudflare. Public preview TLS is explicitly outside this task; Task 140 owns it.
 
 Required order:
 
 ```text
 136 → 137 → 138
 ```
+
+Current continuation across the two gates:
+
+```text
+138 → 140 → 74
+```
+
+Finish the Git-recovery acceptance first, then establish the canonical development preview domain, then resume Browser Run acceptance.
 
 **Hard gate:** closed beta must not depend on workspace filesystem snapshots, R2 backup restore, FUSE behavior, cold-start p50/p95 targets, or snapshot publication. GitHub `vibeeasy/dev` is the durable development-source truth; a cold Sandbox reconstructs from Git and installs dependencies.
 
@@ -201,7 +212,7 @@ Parent: [`28-browser-observation.md`](28-browser-observation.md)
 1. [x] [`71-browser-session-and-open-close.md`](71-browser-session-and-open-close.md) — completed
 2. [x] [`72-browser-inspect-and-bounded-events.md`](72-browser-inspect-and-bounded-events.md) — completed
 3. [x] [`73-browser-interaction-policy.md`](73-browser-interaction-policy.md) — completed
-4. [`74-browser-screenshot-and-real-loop-acceptance.md`](74-browser-screenshot-and-real-loop-acceptance.md)
+4. [`74-browser-screenshot-and-real-loop-acceptance.md`](74-browser-screenshot-and-real-loop-acceptance.md) — real-provider milestone blocked until Task 140 proves `*.sandbox-dev.vibeeasy.dev` over HTTPS.
 5. [`80-browser-session-quota.md`](80-browser-session-quota.md)
 
 ## Phase G — TypeScript code intelligence
@@ -342,8 +353,8 @@ Parent 116 complete via 117 → 118 → 128 → 129 → 119 → 120
 Parent 135 complete via 136 → 137 → 138
 Task 123 template catalog/selection remains completed product foundation
 Parent 26 complete via 64–66
-Parent 27 complete via 67–70
-Parent 28 complete via 71–74 + 80
+Parent 27 complete via 67 → 68 → 69 → 70 → 140
+Parent 28 complete via 71 → 72 → 73 → 140 → 74 → 80
 Parent 29 complete via 75–77 + 83
 Parent 30 complete via 78–83 + snapshot bounds 85–87 + retention 106
 Parent 36 complete via 84–87
