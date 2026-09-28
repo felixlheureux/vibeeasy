@@ -38,11 +38,11 @@ locals {
   )
 }
 
-# Wildcard DNS record for per-project preview origins (*.sandbox.<domain>)
+# First-level wildcard DNS; exact DNS records take precedence for service hosts.
 resource "cloudflare_dns_record" "preview_wildcard" {
   count   = var.enable_preview_routing && var.zone_id != null ? 1 : 0
   zone_id = var.zone_id
-  name    = "*.${var.preview_subdomain}"
+  name    = "*"
   type    = "A"
   content = var.preview_origin_ip
   ttl     = 1
@@ -50,33 +50,59 @@ resource "cloudflare_dns_record" "preview_wildcard" {
   comment = "Wildcard DNS placeholder for per-project preview routing"
 }
 
-# Base DNS record for preview origin (sandbox.<domain>)
-resource "cloudflare_dns_record" "preview_base" {
-  count   = var.enable_preview_routing && var.zone_id != null ? 1 : 0
-  zone_id = var.zone_id
-  name    = var.preview_subdomain
-  type    = "A"
-  content = var.preview_origin_ip
-  ttl     = 1
-  proxied = true
-  comment = "Base DNS placeholder for preview routing"
+resource "cloudflare_workers_custom_domain" "auth" {
+  count      = var.enable_preview_routing && var.environment == "development" ? 1 : 0
+  account_id = var.account_id
+  zone_id    = var.zone_id
+  hostname   = var.auth_hostname
+  service    = "auth-dev"
 }
 
-# Cloudflare Workers route for per-project preview origins (*.sandbox.<domain>/*)
+resource "cloudflare_workers_custom_domain" "platform" {
+  count      = var.enable_preview_routing && var.environment == "development" ? 1 : 0
+  account_id = var.account_id
+  zone_id    = var.zone_id
+  hostname   = var.platform_hostname
+  service    = local.platform_script_name
+}
+
+# Broad route accepts only canonical Project preview hosts in the Worker.
 resource "cloudflare_workers_route" "preview_wildcard" {
   count   = var.enable_preview_routing && var.zone_id != null && var.domain != null ? 1 : 0
   zone_id = var.zone_id
-  pattern = "*.${var.preview_subdomain}.${var.domain}/*"
+  pattern = "*.${var.domain}/*"
   script  = local.platform_script_name
 }
 
-# Cloudflare Workers route for base preview origin (sandbox.<domain>/*)
-resource "cloudflare_workers_route" "preview_base" {
-  count   = var.enable_preview_routing && var.zone_id != null && var.domain != null ? 1 : 0
+# These exact routes take precedence over the preview wildcard.
+resource "cloudflare_workers_route" "auth_exact" {
+  count   = var.enable_preview_routing && var.environment == "development" ? 1 : 0
   zone_id = var.zone_id
-  pattern = "${var.preview_subdomain}.${var.domain}/*"
+  pattern = "${var.auth_hostname}/*"
+  script  = "auth-dev"
+}
+
+resource "cloudflare_workers_route" "platform_exact" {
+  count   = var.enable_preview_routing && var.environment == "development" ? 1 : 0
+  zone_id = var.zone_id
+  pattern = "${var.platform_hostname}/*"
   script  = local.platform_script_name
 }
+
+# A route without a script excludes reserved hosts from the broad preview route.
+resource "cloudflare_workers_route" "preview_reserved" {
+  for_each = var.enable_preview_routing && var.environment == "development" ? toset([
+    var.apps_hostname,
+    "auth.${var.domain}",
+    "api.${var.domain}",
+    "www.${var.domain}",
+    "sandbox.${var.domain}",
+  ]) : toset([])
+  zone_id = var.zone_id
+  pattern = "${each.value}/*"
+  script  = null
+}
+
 
 # Advanced Certificate Manager pack covering the 2nd-level wildcard
 resource "cloudflare_certificate_pack" "preview_wildcard" {

@@ -1,4 +1,4 @@
-import { getEnvironmentConfig } from "@vibeeasy/config";
+import { getEnvironmentConfig, requiredCoordinate } from "@vibeeasy/config";
 import { CloudflareDiagnosticAdapter } from "./cloudflare-adapter.js";
 import { LocalDiagnosticAdapter } from "./local-adapter.js";
 import { parseLookup } from "./model.js";
@@ -29,10 +29,7 @@ export interface RemoteDiagnosticTarget {
 /**
  * Resolve the remote diagnostic target from the selected VibeEasy environment.
  *
- * The Cloudflare account ID is a provider coordinate owned by environment config,
- * not a credential. In particular, do not let an ambient
- * CLOUDFLARE_ACCOUNT_ID silently redirect `diagnose --env development` to a
- * different account. Only the API token comes from the operator environment.
+ * The selected Doppler environment supplies the provider account coordinate.
  */
 export function resolveRemoteDiagnosticTarget(
   envName: string,
@@ -40,7 +37,11 @@ export function resolveRemoteDiagnosticTarget(
 ): RemoteDiagnosticTarget {
   const envConfig = getEnvironmentConfig(envName);
   return {
-    accountId: envConfig.cloudflareAccountId,
+    accountId: requiredCoordinate(
+      processEnv,
+      "CLOUDFLARE_ACCOUNT_ID",
+      /^[0-9a-f]{32}$/i,
+    ),
     apiToken: processEnv.CLOUDFLARE_API_TOKEN,
     serviceName: envConfig.platformServiceName,
   };

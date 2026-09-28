@@ -21,11 +21,6 @@ describe("committed environments configuration", () => {
       expect(derived.authIssuerUrl).toBe(`${config.authUrl}/api/auth`);
       expect(derived.authJwksUrl).toBe(`${config.authUrl}/api/auth/jwks`);
 
-      // Coordinates
-      expect(config.githubAppId).toMatch(/^\d+$/);
-      expect(config.githubInstallationId).toMatch(/^\d+$/);
-      expect(config.cloudflareAccountId).toMatch(/^[0-9a-f]{32}$/i);
-      expect(config.neonRegionId).toBeTruthy();
     }
   });
 
@@ -34,6 +29,25 @@ describe("committed environments configuration", () => {
       getEnvironmentConfig("development"),
     );
     expect(getEnvironmentConfig("preview")).toBe(getEnvironmentConfig("test"));
+  });
+
+  it("uses owned development and test origins while preserving application domain", () => {
+    for (const name of ["development", "test"]) {
+      const config = getEnvironmentConfig(name);
+      expect(config.authUrl).toBe("https://auth-dev.vibeeasy.dev");
+      expect(config.platformUrl).toBe("https://api-dev.vibeeasy.dev");
+      expect(config.sandboxHostname).toBe("vibeeasy.dev");
+      expect(config.previewHostPrefix).toBe("p-");
+      expect(config.appsDomain).toBe("apps.vibeeasy.dev");
+      expect(getDerivedCoordinates(config)).toEqual({
+        mcpResourceUrl: "https://api-dev.vibeeasy.dev/mcp",
+        authIssuerUrl: "https://auth-dev.vibeeasy.dev/api/auth",
+        authJwksUrl: "https://auth-dev.vibeeasy.dev/api/auth/jwks",
+      });
+    }
+    expect(getEnvironmentConfig("production").authUrl).toBe(
+      "https://auth.vibeeasy.com",
+    );
   });
 
   it("throws for unknown environment names", () => {

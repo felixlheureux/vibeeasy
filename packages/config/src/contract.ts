@@ -198,7 +198,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
   {
     key: "GITHUB_APP_ID",
     kind: "public_config",
-    source: "git",
+    source: "doppler",
     owner: "platform",
     destinations: ["platform_var", "cloud_test_config"],
     description: "Numeric application ID of the VibeEasy GitHub App",
@@ -206,7 +206,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
   {
     key: "GITHUB_APP_INSTALLATION_ID",
     kind: "public_config",
-    source: "git",
+    source: "doppler",
     owner: "platform",
     destinations: ["platform_var", "cloud_test_config"],
     description:
@@ -215,15 +215,25 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
   {
     key: "CLOUDFLARE_ACCOUNT_ID",
     kind: "public_config",
-    source: "git",
+    source: "doppler",
     owner: "infra",
     destinations: ["tofu_env", "cloud_test_config"],
     description: "Cloudflare account ID coordinate",
   },
   {
+    key: "CLOUDFLARE_ZONE_ID",
+    kind: "public_config",
+    source: "doppler",
+    owner: "infra",
+    destinations: ["tofu_env"],
+    forbiddenDestinations: ["auth", "platform", "dispatch", "cloud_test"],
+    description:
+      "Cloudflare Zone ID for the environment domain (e.g., vibeeasy.dev zone)",
+  },
+  {
     key: "NEON_REGION_ID",
     kind: "public_config",
-    source: "git",
+    source: "doppler",
     owner: "infra",
     destinations: ["tofu_env"],
     description: "Neon cloud region identifier",

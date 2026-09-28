@@ -1,7 +1,8 @@
 import type { ProjectId, ProjectInternalId } from "./ids.js";
 import { parseProjectId } from "./ids.js";
 
-const PREVIEW_PREFIX = "project-";
+export type PreviewHostPrefix = "project-" | "p-";
+const DEFAULT_PREVIEW_PREFIX: PreviewHostPrefix = "project-";
 const PREVIEW_PAYLOAD_LENGTH = 26;
 const MAX_DNS_LABEL_LENGTH = 63;
 const MAX_DNS_HOSTNAME_LENGTH = 253;
@@ -46,7 +47,7 @@ export function validatePreviewBaseHost(baseHost: string): string {
   // Max preview label is "project-" (8) + payload (26) = 34 chars. Plus dot = 35 chars.
   const maxBaseLength =
     MAX_DNS_HOSTNAME_LENGTH -
-    (PREVIEW_PREFIX.length + PREVIEW_PAYLOAD_LENGTH + 1);
+    (DEFAULT_PREVIEW_PREFIX.length + PREVIEW_PAYLOAD_LENGTH + 1);
   if (baseHost.length > maxBaseLength) {
     throw new Error(
       `Preview base host is too long (maximum ${maxBaseLength} characters)`,
@@ -76,17 +77,21 @@ export function validatePreviewBaseHost(baseHost: string): string {
 
 /**
  * Constructs a canonical per-project preview hostname:
- * `project-<public-id-payload>.<preview-base-host>`
+ * `<prefix><public-id-payload>.<preview-base-host>`
  */
 export function buildPreviewHost(
   projectId: string,
   previewBaseHost: string,
+  prefix: PreviewHostPrefix = DEFAULT_PREVIEW_PREFIX,
 ): string {
+  if (prefix !== "project-" && prefix !== "p-") {
+    throw new Error("Invalid preview host prefix");
+  }
   const canonicalBase = validatePreviewBaseHost(previewBaseHost);
   parseProjectId(projectId);
 
   const payload = projectId.slice(4); // strip "prj_"
-  const label = `${PREVIEW_PREFIX}${payload}`;
+  const label = `${prefix}${payload}`;
 
   if (label.length > MAX_DNS_LABEL_LENGTH) {
     throw new Error(
@@ -112,7 +117,9 @@ export function buildPreviewHost(
 export function parsePreviewHost(
   hostname: string,
   previewBaseHost: string,
+  prefix: PreviewHostPrefix = DEFAULT_PREVIEW_PREFIX,
 ): ParsedPreviewHost | null {
+  if (prefix !== "project-" && prefix !== "p-") return null;
   if (typeof hostname !== "string" || !hostname) {
     return null;
   }
@@ -154,11 +161,11 @@ export function parsePreviewHost(
     return null;
   }
 
-  if (!label.startsWith(PREVIEW_PREFIX)) {
+  if (!label.startsWith(prefix)) {
     return null;
   }
 
-  const payload = label.slice(PREVIEW_PREFIX.length);
+  const payload = label.slice(prefix.length);
   if (payload.length !== PREVIEW_PAYLOAD_LENGTH) {
     return null;
   }
@@ -173,7 +180,7 @@ export function parsePreviewHost(
 
   let canonicalHost: string;
   try {
-    canonicalHost = buildPreviewHost(projectId, canonicalBase);
+    canonicalHost = buildPreviewHost(projectId, canonicalBase, prefix);
   } catch {
     return null;
   }

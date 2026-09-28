@@ -7,12 +7,9 @@ export interface EnvironmentConfig {
   readonly authServiceName: string;
   readonly platformServiceName: string;
   readonly sandboxHostname: string;
+  readonly previewHostPrefix: string;
   readonly sandboxSleepAfter: string;
   readonly githubOrganization: string;
-  readonly githubAppId: string;
-  readonly githubInstallationId: string;
-  readonly cloudflareAccountId: string;
-  readonly neonRegionId: string;
   readonly appsDomain: string;
   readonly destructiveTestsAllowed: boolean;
 }
@@ -23,18 +20,7 @@ export interface DerivedEnvironmentCoordinates {
   readonly authJwksUrl: string;
 }
 
-const COMMON_GITHUB = {
-  githubOrganization: "vibeeasy",
-  githubAppId: "5010312",
-  githubInstallationId: "163234228",
-};
-
-const COMMON_INFRA = {
-  cloudflareAccountId: "62d47eb3ba7509bb22cb21b0fc26685f",
-  neonRegionId: "aws-us-east-1",
-};
-
-const DEVELOPMENT_CLOUDFLARE_ACCOUNT_ID = "672764fb301314616907f08c99358164";
+const GITHUB_ORGANIZATION = "vibeeasy";
 
 export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
   local: {
@@ -44,23 +30,22 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     authServiceName: "vibeeasy-auth",
     platformServiceName: "vibeeasy-platform",
     sandboxHostname: "sandbox.vibeeasy.dev",
+    previewHostPrefix: "project-",
     sandboxSleepAfter: "2m",
-    ...COMMON_GITHUB,
-    ...COMMON_INFRA,
+    githubOrganization: GITHUB_ORGANIZATION,
     appsDomain: "apps.localhost",
     destructiveTestsAllowed: true,
   },
   development: {
     environment: "development",
-    authUrl: "https://auth-dev.vibeeasy.workers.dev",
-    platformUrl: "https://api-dev.vibeeasy.workers.dev",
+    authUrl: "https://auth-dev.vibeeasy.dev",
+    platformUrl: "https://api-dev.vibeeasy.dev",
     authServiceName: "auth-dev",
     platformServiceName: "api-dev",
-    sandboxHostname: "sandbox-dev.vibeeasy.workers.dev",
+    sandboxHostname: "vibeeasy.dev",
+    previewHostPrefix: "p-",
     sandboxSleepAfter: "2m",
-    ...COMMON_GITHUB,
-    ...COMMON_INFRA,
-    cloudflareAccountId: DEVELOPMENT_CLOUDFLARE_ACCOUNT_ID,
+    githubOrganization: GITHUB_ORGANIZATION,
     appsDomain: "apps.vibeeasy.dev",
     destructiveTestsAllowed: true,
   },
@@ -71,23 +56,22 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     authServiceName: "vibeeasy-auth",
     platformServiceName: "vibeeasy-platform",
     sandboxHostname: "sandbox.vibeeasy.com",
+    previewHostPrefix: "project-",
     sandboxSleepAfter: "2m",
-    ...COMMON_GITHUB,
-    ...COMMON_INFRA,
+    githubOrganization: GITHUB_ORGANIZATION,
     appsDomain: "apps.vibeeasy.com",
     destructiveTestsAllowed: false,
   },
   test: {
     environment: "test",
-    authUrl: "https://auth-dev.vibeeasy.workers.dev",
-    platformUrl: "https://api-dev.vibeeasy.workers.dev",
+    authUrl: "https://auth-dev.vibeeasy.dev",
+    platformUrl: "https://api-dev.vibeeasy.dev",
     authServiceName: "auth-dev",
     platformServiceName: "api-dev",
-    sandboxHostname: "sandbox-dev.vibeeasy.workers.dev",
+    sandboxHostname: "vibeeasy.dev",
+    previewHostPrefix: "p-",
     sandboxSleepAfter: "2m",
-    ...COMMON_GITHUB,
-    ...COMMON_INFRA,
-    cloudflareAccountId: DEVELOPMENT_CLOUDFLARE_ACCOUNT_ID,
+    githubOrganization: GITHUB_ORGANIZATION,
     appsDomain: "apps.vibeeasy.dev",
     destructiveTestsAllowed: true,
   },

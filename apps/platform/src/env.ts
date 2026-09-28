@@ -3,11 +3,12 @@ import {
   type RuntimeConfig,
   resolvePolicyFromEnv,
 } from "@vibeeasy/config";
-import type { ParsedPreviewHost } from "@vibeeasy/contracts";
+import type { ParsedPreviewHost, PreviewHostPrefix } from "@vibeeasy/contracts";
 
 export type Env = Cloudflare.Env & {
   PLATFORM_URL?: string;
   PREVIEW_BASE_HOST?: string;
+  PREVIEW_HOST_PREFIX?: PreviewHostPrefix;
   API_HOSTNAME?: string;
   PROJECT_PREVIEW?: ParsedPreviewHost;
   QUOTA_POLICY?: QuotaPolicy;

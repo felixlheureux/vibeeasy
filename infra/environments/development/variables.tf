@@ -18,6 +18,22 @@ variable "domain" {
   description = "Apex domain for the zone (e.g., vibeeasy.dev)"
 }
 
+variable "auth_hostname" {
+  type = string
+}
+
+variable "platform_hostname" {
+  type = string
+}
+
+variable "preview_base_hostname" {
+  type = string
+}
+
+variable "apps_hostname" {
+  type = string
+}
+
 variable "enable_preview_routing" {
   type        = bool
   default     = false
@@ -26,6 +42,6 @@ variable "enable_preview_routing" {
 
 variable "certificate_mode" {
   type        = string
-  default     = "advanced_pack"
+  default     = "none"
   description = "Certificate coverage mode: advanced_pack, total_tls, or none"
 }

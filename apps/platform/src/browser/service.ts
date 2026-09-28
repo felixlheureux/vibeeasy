@@ -6,6 +6,7 @@ import {
   type BrowserScreenshotInput,
   BrowserScreenshotInputSchema,
   buildPreviewHost,
+  type PreviewHostPrefix,
 } from "@vibeeasy/contracts";
 import { VibeEasyError } from "../errors.js";
 import type { HeadlessIdeService } from "../ide/service.js";
@@ -24,6 +25,7 @@ export class BrowserService {
     private readonly coordinator: BrowserSessionCoordinator,
     private readonly previewBaseHost: string,
     private readonly observationPolicy: QuotaPolicy["observation"],
+    private readonly previewHostPrefix: PreviewHostPrefix = "project-",
   ) {}
 
   async open(
@@ -48,6 +50,7 @@ export class BrowserService {
     const expectedHost = buildPreviewHost(
       project.publicId,
       this.previewBaseHost,
+      this.previewHostPrefix,
     );
     if (
       preview.protocol !== "https:" ||
@@ -149,7 +152,7 @@ export class BrowserService {
     return this.coordinator.withBrowserLease(project.id, async (lease) => {
       const existing = await lease.get();
       if (!existing) throw new VibeEasyError("preview.unavailable");
-      const expectedOrigin = `https://${buildPreviewHost(project.publicId, this.previewBaseHost)}`;
+      const expectedOrigin = `https://${buildPreviewHost(project.publicId, this.previewBaseHost, this.previewHostPrefix)}`;
       if (existing.origin !== expectedOrigin)
         throw new VibeEasyError("preview.unavailable");
       return this.runtime.interact(existing.sessionId, expectedOrigin, action);
@@ -166,7 +169,7 @@ export class BrowserService {
     );
     return this.coordinator.withBrowserLease(project.id, async (lease) => {
       const existing = await lease.get();
-      const origin = `https://${buildPreviewHost(project.publicId, this.previewBaseHost)}`;
+      const origin = `https://${buildPreviewHost(project.publicId, this.previewBaseHost, this.previewHostPrefix)}`;
       if (!existing || existing.origin !== origin)
         throw new VibeEasyError("preview.unavailable");
       const bytes = await this.runtime.screenshot(existing.sessionId, origin, {

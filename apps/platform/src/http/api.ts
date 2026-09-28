@@ -138,6 +138,7 @@ export function createApiApp() {
               sandboxAccessSecret: c.env.SANDBOX_ACCESS_SECRET ?? "",
               previewBaseHost:
                 c.env.PREVIEW_BASE_HOST ?? c.env.SANDBOX_HOSTNAME ?? "",
+              previewHostPrefix: c.env.PREVIEW_HOST_PREFIX,
               timing: getRuntimeConfig(c.env).preview,
             }),
             c.get("telemetry"),
@@ -166,6 +167,7 @@ export function createApiApp() {
           createPreviewUrlIssuer({
             sandboxAccessSecret: c.env.SANDBOX_ACCESS_SECRET ?? "",
             previewBaseHost,
+            previewHostPrefix: c.env.PREVIEW_HOST_PREFIX,
             timing: getRuntimeConfig(c.env).preview,
           }),
           c.get("telemetry"),
@@ -187,6 +189,7 @@ export function createApiApp() {
             ),
             previewBaseHost,
             getQuotaPolicy(c.env).observation,
+            c.env.PREVIEW_HOST_PREFIX,
           ),
           actor,
         );

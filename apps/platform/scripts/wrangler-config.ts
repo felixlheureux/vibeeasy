@@ -2,7 +2,11 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getDerivedCoordinates, getEnvironmentConfig } from "@vibeeasy/config";
+import {
+  getDerivedCoordinates,
+  getEnvironmentConfig,
+  requiredCoordinate,
+} from "@vibeeasy/config";
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const root = join(directory, "..");
@@ -45,7 +49,7 @@ if (mode === "deploy" && !/^[0-9a-f]{40}$/.test(release))
 
 if (mode === "deploy") {
   base.minify = true;
-  base.workers_dev = true;
+  base.workers_dev = targetEnvironment !== "development";
   if (targetEnvironment === "development") {
     base.name = "api-dev";
   }
@@ -59,11 +63,25 @@ base.vars = {
   AUTH_ISSUER_URL: derived.authIssuerUrl,
   AUTH_JWKS_URL: derived.authJwksUrl,
   GITHUB_ORGANIZATION: envConfig.githubOrganization,
-  GITHUB_APP_ID: envConfig.githubAppId,
-  GITHUB_APP_INSTALLATION_ID: envConfig.githubInstallationId,
+  GITHUB_APP_ID:
+    mode === "local"
+      ? (process.env.GITHUB_APP_ID ?? "")
+      : requiredCoordinate(process.env, "GITHUB_APP_ID", /^\d+$/),
+  GITHUB_APP_INSTALLATION_ID:
+    mode === "local"
+      ? (process.env.GITHUB_APP_INSTALLATION_ID ?? "")
+      : requiredCoordinate(process.env, "GITHUB_APP_INSTALLATION_ID", /^\d+$/),
   SANDBOX_SLEEP_AFTER: envConfig.sandboxSleepAfter,
   SANDBOX_HOSTNAME: envConfig.sandboxHostname,
-  CLOUDFLARE_ACCOUNT_ID: envConfig.cloudflareAccountId,
+  PREVIEW_HOST_PREFIX: envConfig.previewHostPrefix,
+  CLOUDFLARE_ACCOUNT_ID:
+    mode === "local"
+      ? (process.env.CLOUDFLARE_ACCOUNT_ID ?? "")
+      : requiredCoordinate(
+          process.env,
+          "CLOUDFLARE_ACCOUNT_ID",
+          /^[0-9a-f]{32}$/i,
+        ),
   VIBEEASY_ENVIRONMENT: targetEnvironment,
   VIBEEASY_RELEASE: release,
 };

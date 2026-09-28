@@ -6,7 +6,7 @@ This guide defines the **Doppler secrets setup for VibeEasy Platform** under the
 
 VibeEasy uses a single, checked configuration boundary:
 - **Secrets and operator credentials** live in Doppler (`platform` project).
-- **Safe environment-specific coordinates and configuration** are committed as code in `packages/config/src/environments.ts`.
+- **Public hostnames** are committed in `packages/config/src/environments.ts`; provider IDs are held in the relevant Doppler config and projected through `@vibeeasy/config`.
 - **Derived values** (like release commit SHA, Hyperdrive ID from OpenTofu, OAuth URLs) are derived at runtime/deployment and never stored as copies in Doppler.
 - **Child process projections** are strictly allowlisted by `packages/config/src/load-node.ts`; secrets are never blindly forwarded.
 
@@ -28,13 +28,15 @@ platform
 
 ## Environments and configs
 
-The Doppler topology is streamlined to 4 configs representing real trust/access boundaries:
+Development deployment and infrastructure use the `dev_ops` config. Cloud acceptance uses `test`; local application secrets use `dev` or `dev_personal`. Production deployment uses `prd_ops`.
 
 ```text
 Development   slug: dev
+  └── dev_ops         # deployment/infrastructure credentials and provider coordinates
   └── dev_personal    # Doppler personal config; local developer secret overrides
 Test          slug: test   # Test-only credentials for cloud acceptance
 Production    slug: prd    # Production secrets and operator credentials
+  └── prd_ops         # production deployment/infrastructure credentials
 ```
 
 ### Doppler key naming rules
@@ -47,7 +49,7 @@ UPPER_SNAKE_CASE
 
 1. Use canonical uppercase names (e.g. `BETTER_AUTH_SECRET`, `CLOUDFLARE_API_TOKEN`, `NEON_API_KEY`).
 2. Do **not** prefix keys with `DEV_` or `PRD_`; the Doppler config scope identifies the environment.
-3. Do **not** store non-secret coordinates (e.g. `BETTER_AUTH_URL`, `GITHUB_APP_ID`, `SANDBOX_HOSTNAME`, `CLOUDFLARE_ACCOUNT_ID`, `NEON_REGION_ID`) in Doppler; these belong in `packages/config/src/environments.ts`.
+3. Keep canonical URLs and hostnames in `packages/config/src/environments.ts`. Store provider IDs (`GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `NEON_REGION_ID`) in the selected Doppler config. Infrastructure and deployment scripts validate them before use.
 4. Do **not** create `TF_VAR_*` keys in Doppler; `scripts/infra.ts` automatically projects coordinates into `TF_VAR_*` for OpenTofu subprocesses.
 5. Preserve canonical VibeEasy secret names unchanged from Doppler through Wrangler/Worker secrets. Provider-specific aliases belong only inside the narrow provider adapter.
 
@@ -77,7 +79,7 @@ Doppler personal config inheriting from `dev`. Use for local developer overrides
 
 # 3. Test config: `test`
 
-The Test environment is **only for real-cloud acceptance**. Public URLs and IDs default to canonical development values from `packages/config/src/environments.ts`. Only test-specific credentials live here:
+The Test environment is **only for real-cloud acceptance**. Public URLs use canonical development values from `packages/config/src/environments.ts`; provider IDs come from test-scoped Doppler keys.
 
 | Key | Secret? | Description |
 | --- | --- | --- |

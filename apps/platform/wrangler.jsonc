@@ -21,8 +21,6 @@
     "AUTH_ISSUER_URL": "http://localhost:8788/api/auth",
     "AUTH_JWKS_URL": "http://localhost:8788/api/auth/jwks",
     "GITHUB_ORGANIZATION": "vibeeasy",
-    "GITHUB_APP_ID": "1158586",
-    "GITHUB_APP_INSTALLATION_ID": "62372421",
     "SANDBOX_SLEEP_AFTER": "2m",
     "SANDBOX_HOSTNAME": "sandbox.vibeeasy.dev"
   },

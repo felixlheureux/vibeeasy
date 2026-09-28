@@ -118,14 +118,14 @@ export function cloudTestConfig(envNameOverride?: string): CloudTestConfig {
     missing.push("VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8 (or _FILE)");
   }
 
-  // Canonical URLs default to environment config
+  // Cloud acceptance uses the selected environment's canonical public origins.
   const authUrl = credentialFreeHttpsOrigin(
-    value("VIBEEASY_CLOUD_TEST_AUTH_URL") || envConfig.authUrl,
+    envConfig.authUrl,
     "authUrl",
     problems,
   );
   const platformUrl = credentialFreeHttpsOrigin(
-    value("VIBEEASY_CLOUD_TEST_PLATFORM_URL") || envConfig.platformUrl,
+    envConfig.platformUrl,
     "platformUrl",
     problems,
   );
@@ -168,16 +168,16 @@ export function cloudTestConfig(envNameOverride?: string): CloudTestConfig {
   }
 
   const githubAppId =
-    value("VIBEEASY_CLOUD_TEST_GITHUB_APP_ID") || envConfig.githubAppId;
+    value("VIBEEASY_CLOUD_TEST_GITHUB_APP_ID") || value("GITHUB_APP_ID");
   const githubInstallationId =
     value("VIBEEASY_CLOUD_TEST_GITHUB_INSTALLATION_ID") ||
-    envConfig.githubInstallationId;
+    value("GITHUB_APP_INSTALLATION_ID");
   const githubOrganization =
     value("VIBEEASY_CLOUD_TEST_GITHUB_ORGANIZATION") ||
     envConfig.githubOrganization;
   const cloudflareAccountId =
     value("VIBEEASY_CLOUD_TEST_CLOUDFLARE_ACCOUNT_ID") ||
-    envConfig.cloudflareAccountId;
+    value("CLOUDFLARE_ACCOUNT_ID");
 
   if (githubAppId && !/^\d+$/.test(githubAppId)) {
     problems.push("githubAppId must be numeric");

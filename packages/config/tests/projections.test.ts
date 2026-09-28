@@ -16,10 +16,14 @@ describe("configuration projections and allowlisting", () => {
     SANDBOX_ACCESS_SECRET: "test-sandbox-access-secret-12345",
     CLOUDFLARE_API_TOKEN: "test-cf-token-12345",
     NEON_API_KEY: "test-neon-key-12345",
+    CLOUDFLARE_ACCOUNT_ID: "11111111111111111111111111111111",
+    CLOUDFLARE_ZONE_ID: "22222222222222222222222222222222",
+    NEON_REGION_ID: "aws-us-east-1",
     DATABASE_URL: "postgres://user:pass@localhost:5432/test",
     PATH: "/bin:/usr/bin",
     HOME: "/home/test",
     SECRET_ACCIDENTAL_LEAK: "do-not-forward-me",
+    TF_VAR_cloudflare_account_id: "ffffffffffffffffffffffffffffffff",
   };
 
   it("builds auth secret projection with only auth-owned secrets", () => {
@@ -77,9 +81,17 @@ describe("configuration projections and allowlisting", () => {
     expect(tofuEnv.CLOUDFLARE_API_TOKEN).toBe("test-cf-token-12345");
     expect(tofuEnv.NEON_API_KEY).toBe("test-neon-key-12345");
     expect(tofuEnv.TF_VAR_cloudflare_account_id).toBe(
-      envConfig.cloudflareAccountId,
+      dummySecrets.CLOUDFLARE_ACCOUNT_ID,
     );
-    expect(tofuEnv.TF_VAR_neon_region_id).toBe(envConfig.neonRegionId);
+    expect(tofuEnv.TF_VAR_neon_region_id).toBe(dummySecrets.NEON_REGION_ID);
+    expect(tofuEnv.TF_VAR_cloudflare_zone_id).toBe(
+      dummySecrets.CLOUDFLARE_ZONE_ID,
+    );
+    expect(tofuEnv.TF_VAR_auth_hostname).toBe("auth-dev.vibeeasy.dev");
+    expect(tofuEnv.TF_VAR_platform_hostname).toBe("api-dev.vibeeasy.dev");
+    expect(tofuEnv.TF_VAR_preview_base_hostname).toBe("vibeeasy.dev");
+    expect(tofuEnv.TF_VAR_apps_hostname).toBe("apps.vibeeasy.dev");
+    expect(tofuEnv.TF_VAR_enable_preview_routing).toBe("true");
     expect(tofuEnv.TF_VAR_backup_bucket_name).toBeUndefined();
 
     // Verify secrets are NOT leaked to OpenTofu
@@ -109,6 +121,7 @@ describe("configuration projections and allowlisting", () => {
     expect(resolveDopplerConfig("development", undefined, true)).toBe(
       "dev_ops",
     );
+    expect(resolveDopplerConfig("development", "dev", true)).toBe("dev_ops");
     expect(resolveDopplerConfig("production", undefined, true)).toBe("prd_ops");
   });
 });

@@ -13,9 +13,7 @@ OpenTofu provisions the long-lived platform foundation only. Customer and app re
 1. Bootstrap the private `vibeeasy-opentofu-state` R2 bucket once. The bucket cannot be managed by the stack whose state it stores. Creating it with Wrangler requires an account API token with R2 bucket write permission:
 
    ```sh
-   CLOUDFLARE_ACCOUNT_ID=672764fb301314616907f08c99358164 \
-     CLOUDFLARE_API_TOKEN='<account-token>' \
-     corepack pnpm exec wrangler r2 bucket create vibeeasy-opentofu-state
+   doppler run -p platform -c dev_ops -- corepack pnpm exec wrangler r2 bucket create vibeeasy-opentofu-state
    ```
 
 2. In the Cloudflare dashboard, create R2 S3 credentials with **Object Read & Write** access scoped only to `vibeeasy-opentofu-state`. Export them through the shell or CI secret store; the ordinary Cloudflare API token is not an S3 access key:
@@ -42,7 +40,7 @@ The workspace backup bucket and lifecycle rule are no longer declared. Existing 
 
 ## Remote state contract
 
-All environment roots use Cloudflare R2 through OpenTofu's S3 backend. The non-secret backend configuration is committed in each environment's `backend.tf`:
+All environment roots use Cloudflare R2 through OpenTofu's S3 backend. The development R2 endpoint is derived from the Doppler account ID as `AWS_ENDPOINT_URL_S3` by the sanitized infrastructure child environment. The production backend remains on its existing state account. Each root commits the bucket/key configuration in `backend.tf`:
 
 | Environment | R2 object key |
 | --- | --- |

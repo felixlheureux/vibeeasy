@@ -85,6 +85,7 @@ export async function handleMcp(
             sandboxAccessSecret: env.SANDBOX_ACCESS_SECRET ?? "",
             previewBaseHost:
               env.PREVIEW_BASE_HOST ?? env.SANDBOX_HOSTNAME ?? "",
+            previewHostPrefix: env.PREVIEW_HOST_PREFIX,
             timing: getRuntimeConfig(env).preview,
           }),
           actorTelemetry,
@@ -105,6 +106,7 @@ export async function handleMcp(
           ),
           env.PREVIEW_BASE_HOST ?? env.SANDBOX_HOSTNAME ?? "",
           getQuotaPolicy(env).observation,
+          env.PREVIEW_HOST_PREFIX,
         );
         const run = createMcpToolRunner(scopes, actorTelemetry);
 

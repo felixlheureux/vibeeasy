@@ -89,6 +89,7 @@ export {
 export {
   buildPreviewHost,
   type ParsedPreviewHost,
+  type PreviewHostPrefix,
   parsePreviewHost,
   validatePreviewBaseHost,
 } from "./preview.js";

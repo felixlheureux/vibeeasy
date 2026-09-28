@@ -9,6 +9,17 @@ import {
 describe("preview host mapping (Task 67)", () => {
   const baseHost = "sandbox.vibeeasy.dev";
 
+  it("maps development Projects to first-level p- hosts and rejects reserved names", () => {
+    const projectId = formatProjectId(newUuidV7());
+    const host = buildPreviewHost(projectId, "vibeeasy.dev", "p-");
+    expect(host).toBe(`p-${projectId.slice(4)}.vibeeasy.dev`);
+    expect(parsePreviewHost(host, "vibeeasy.dev", "p-")?.projectId).toBe(projectId);
+    expect(parsePreviewHost(host, "vibeeasy.dev")).toBeNull();
+    for (const reserved of ["auth-dev", "api-dev", "apps", "www", "sandbox-dev"]) {
+      expect(parsePreviewHost(`${reserved}.vibeeasy.dev`, "vibeeasy.dev", "p-")).toBeNull();
+    }
+  });
+
   it("builds and parses canonical preview hostnames deterministically", () => {
     const rawUuid = newUuidV7();
     const projectId = formatProjectId(rawUuid);

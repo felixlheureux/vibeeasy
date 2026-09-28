@@ -46,7 +46,7 @@ if (mode === "deploy" && !/^[0-9a-f]{40}$/.test(release))
 
 if (mode === "deploy") {
   base.minify = true;
-  base.workers_dev = true;
+  base.workers_dev = targetEnvironment !== "development";
   if (targetEnvironment === "development") {
     base.name = "auth-dev";
   }

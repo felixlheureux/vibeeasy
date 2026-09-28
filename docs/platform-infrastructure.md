@@ -12,22 +12,22 @@ OpenTofu owns resources such as:
 control-plane Neon PostgreSQL project
 Cloudflare Hyperdrive connection
 Workers for Platforms dispatch namespace
-preview wildcard and base DNS records (*.sandbox.<domain>, sandbox.<domain>)
-preview Workers routes (*.sandbox.<domain>/*, sandbox.<domain>/*)
-preview certificate packs (ACM 2nd-level wildcard coverage)
+development Auth, API, and preview-base Worker Custom Domains
+development preview wildcard DNS and Worker route (*.sandbox-dev.vibeeasy.dev)
+preview certificate pack (ACM 2nd-level wildcard coverage)
 long-lived environment DNS/R2/platform resources when explicitly added
 ```
 
 OpenTofu does not provision a workspace backup bucket for beta. The Platform Worker has no workspace backup binding or credentials. GitHub remains durable Project source truth. The R2 bucket used for OpenTofu state is separate and remains a required bootstrap dependency.
 
-### Preview wildcard routing infrastructure (Task 69)
+### Development ingress and preview wildcard routing
 
-Stable per-project preview origins (`project-<payload>.sandbox.<domain>`) require long-lived wildcard routing at Cloudflare's edge:
+Stable per-Project preview origins (`project-<payload>.sandbox-dev.vibeeasy.dev`) require long-lived wildcard routing at Cloudflare's edge:
 
-- **Authoritative owner**: OpenTofu is the single declarative owner for preview DNS records and Workers Routes. Wrangler configurations do not declare routes.
-- **DNS records**: Proxied `A` records for `*.sandbox` and `sandbox` point to `192.0.2.0` (RFC 5737 TEST-NET-1 dummy origin). Cloudflare edge proxies the traffic and intercepts requests via Workers Routes before any origin connection is attempted.
-- **Route precedence & scope**: Route pattern `*.sandbox.<domain>/*` matches only subhosts of `sandbox.<domain>`. It does not match `api.<domain>`, `auth.<domain>`, or apex `<domain>`, preventing accidental capture of control-plane or production traffic.
-- **TLS certificate coverage**: Because preview origins are 2nd-level wildcards (`*.sandbox.<domain>`), Cloudflare's 1st-level Universal SSL (`*.domain`) does not cover them. OpenTofu provisions an Advanced Certificate Manager pack (`cloudflare_certificate_pack` covering the apex domain, `*.sandbox.<domain>`, and `sandbox.<domain>`) or activates Total TLS (`cloudflare_total_tls`).
+- **Authoritative owner**: The development OpenTofu root owns three exact Worker Custom Domains (`auth-dev`, `api-dev`, `sandbox-dev`), wildcard DNS and the wildcard Worker route. Wrangler does not declare routes.
+- **DNS**: Custom Domains own their exact DNS and certificates. The proxied `*.sandbox-dev` A record points to `192.0.2.0` as a dummy origin for the wildcard Worker route.
+- **Route scope**: `*.sandbox-dev.vibeeasy.dev/*` reaches only Project preview subhosts and maps to `api-dev`.
+- **TLS**: Universal SSL does not cover the deeper Project wildcard. OpenTofu provisions an Advanced Certificate Manager pack that includes `*.sandbox-dev.vibeeasy.dev`.
 
 Worker code and Workflow implementations deploy through pnpm/Wrangler/CI. OpenTofu provisions their long-lived dependencies; runtime product code must never invoke `tofu apply` to create a Project.
 

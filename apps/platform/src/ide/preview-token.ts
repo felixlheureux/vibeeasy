@@ -1,5 +1,5 @@
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
-import { buildPreviewHost, formatProjectId } from "@vibeeasy/contracts";
+import { buildPreviewHost, formatProjectId, type PreviewHostPrefix } from "@vibeeasy/contracts";
 
 // Utility functions for Base64URL encoding/decoding
 function base64UrlEncode(bytes: Uint8Array): string {
@@ -254,6 +254,7 @@ export function createPreviewUrlIssuer(options: {
   sandboxHostname?: string;
   previewOrigin?: string;
   previewBaseHost?: string;
+  previewHostPrefix?: PreviewHostPrefix;
   timing?: RuntimeConfig["preview"];
 }) {
   const secret = options.sandboxAccessSecret ?? options.secret;
@@ -272,6 +273,7 @@ export function createPreviewUrlIssuer(options: {
         const host = buildPreviewHost(
           formatProjectId(projectId),
           options.previewBaseHost,
+          options.previewHostPrefix,
         );
         return `https://${host}/s/${token}`;
       }

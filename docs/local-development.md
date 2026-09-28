@@ -164,7 +164,7 @@ Preview authorization/routing state itself is Project-scoped.
 
 `browser.screenshot` requires an already open Browser Run session. It captures a bounded viewport and returns a JPEG without storing an artifact. Real browser-loop acceptance is in `tests/cloud/browser-loop.cloud.test.ts` and runs only through the explicit cloud test command with its normal non-production preflight; ordinary `pnpm check` does not call Browser Run.
 
-Development uses `vibeeasy.workers.dev`. The current preview host mapping adds a Project label beneath `sandbox-dev.vibeeasy.workers.dev`, but that hostname cannot negotiate TLS in the development account. Cloudflare's Workers Preview/Version URLs use a Project-like prefix within the single Worker hostname label; they do not automatically route arbitrary Project labels to the deployed ingress Worker. Project-scoped workers.dev routing needs its own design and provisioning before the real Browser Run loop can pass. The focused cloud test fails configuration preflight before creating fixtures while the current mapping is configured.
+The canonical development origins are `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and Project preview hosts beneath `sandbox-dev.vibeeasy.dev`. The development OpenTofu root owns exact Worker Custom Domains, the Project preview wildcard DNS and Worker route, and explicit wildcard certificate coverage. Provider IDs are loaded from Doppler `platform/dev_ops` during infrastructure and Worker deployment.
 
 `apps/platform/src/browser/` owns the browser service, transport adapters, and
 Cloudflare Browser Run adapter. `apps/platform` has a `BROWSER` binding.

@@ -19,6 +19,10 @@ export function resolveDopplerConfig(
   currentDopplerConfig?: string,
   preferOps = false,
 ) {
+  if (preferOps) {
+    if (env === "development") return "dev_ops";
+    if (env === "production") return "prd_ops";
+  }
   if (currentDopplerConfig) {
     if (
       env === "development" &&
@@ -35,10 +39,6 @@ export function resolveDopplerConfig(
     if (env === "test" && currentDopplerConfig === "test") {
       return currentDopplerConfig;
     }
-  }
-  if (preferOps) {
-    if (env === "development") return "dev_ops";
-    if (env === "production") return "prd_ops";
   }
   return DOPPLER_CONFIG_MAP[env] ?? "dev";
 }
@@ -168,6 +168,16 @@ export function buildTofuChildEnv(
   const base = getSanitizedBaseEnv(sourceEnv);
   const cfToken = sourceEnv.CLOUDFLARE_API_TOKEN?.trim();
   const neonKey = sourceEnv.NEON_API_KEY?.trim();
+  const accountId = requiredCoordinate(
+    sourceEnv,
+    "CLOUDFLARE_ACCOUNT_ID",
+    /^[0-9a-f]{32}$/i,
+  );
+  const neonRegionId = requiredCoordinate(
+    sourceEnv,
+    "NEON_REGION_ID",
+    /^[a-z0-9-]+$/,
+  );
 
   const missing = [];
   if (!cfToken) missing.push("CLOUDFLARE_API_TOKEN");
@@ -184,9 +194,25 @@ export function buildTofuChildEnv(
     ...base,
     CLOUDFLARE_API_TOKEN: cfToken,
     NEON_API_KEY: neonKey,
-    TF_VAR_cloudflare_account_id: envConfig.cloudflareAccountId,
-    TF_VAR_neon_region_id: envConfig.neonRegionId,
+    TF_VAR_cloudflare_account_id: accountId,
+    TF_VAR_neon_region_id: neonRegionId,
   };
+
+  // Project zone-level infra coordinates when the environment owns a zone
+  if (envConfig.environment === "development") {
+    out.AWS_ENDPOINT_URL_S3 = `https://${accountId}.r2.cloudflarestorage.com`;
+    out.TF_VAR_cloudflare_zone_id = requiredCoordinate(
+      sourceEnv,
+      "CLOUDFLARE_ZONE_ID",
+      /^[0-9a-f]{32}$/i,
+    );
+    out.TF_VAR_enable_preview_routing = "true";
+    out.TF_VAR_auth_hostname = new URL(envConfig.authUrl).hostname;
+    out.TF_VAR_platform_hostname = new URL(envConfig.platformUrl).hostname;
+    out.TF_VAR_preview_base_hostname = envConfig.sandboxHostname;
+    out.TF_VAR_apps_hostname = envConfig.appsDomain;
+  }
+
   if (sourceEnv.AWS_ACCESS_KEY_ID) {
     out.AWS_ACCESS_KEY_ID = sourceEnv.AWS_ACCESS_KEY_ID;
   }
@@ -194,6 +220,20 @@ export function buildTofuChildEnv(
     out.AWS_SECRET_ACCESS_KEY = sourceEnv.AWS_SECRET_ACCESS_KEY;
   }
   return out;
+}
+
+export function requiredCoordinate(
+  sourceEnv: NodeJS.ProcessEnv,
+  key: string,
+  pattern: RegExp,
+): string {
+  const value = sourceEnv[key]?.trim();
+  if (!value || !pattern.test(value)) {
+    throw new Error(
+      `CONFIGURATION: Missing or invalid ${key} (expected from Doppler)`,
+    );
+  }
+  return value;
 }
 
 export function buildWranglerDeployEnv(

@@ -76,6 +76,9 @@ function deployWorker({ name, appDir, maxAttempts = 1, secretsToPush }: {
         ...baseChildEnv,
         VIBEEASY_HYPERDRIVE_ID: hyperdriveId,
         VIBEEASY_ENVIRONMENT: env,
+        GITHUB_APP_ID: process.env.GITHUB_APP_ID ?? "",
+        GITHUB_APP_INSTALLATION_ID: process.env.GITHUB_APP_INSTALLATION_ID ?? "",
+        CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
       },
     },
   );

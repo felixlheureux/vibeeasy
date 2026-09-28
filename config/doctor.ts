@@ -53,19 +53,6 @@ for (const [envName, envConfig] of Object.entries(ENVIRONMENTS)) {
     new URL(derived.authIssuerUrl);
     new URL(derived.authJwksUrl);
     new URL(derived.mcpResourceUrl);
-
-    if (!envConfig.githubAppId || !/^\d+$/.test(envConfig.githubAppId)) {
-      throw new Error("Invalid numeric githubAppId");
-    }
-    if (
-      !envConfig.githubInstallationId ||
-      !/^\d+$/.test(envConfig.githubInstallationId)
-    ) {
-      throw new Error("Invalid numeric githubInstallationId");
-    }
-    if (!/^[0-9a-f]{32}$/i.test(envConfig.cloudflareAccountId)) {
-      throw new Error("Invalid 32-hex cloudflareAccountId");
-    }
   } catch (err) {
     console.error(
       `  ❌ Environment "${envName}" failed validation:`,

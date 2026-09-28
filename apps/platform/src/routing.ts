@@ -86,7 +86,11 @@ export function classifyRequestHost(url: URL, env?: Env): HostClassification {
   // Check for canonical preview project host
   const previewBase = env?.PREVIEW_BASE_HOST ?? env?.SANDBOX_HOSTNAME;
   if (previewBase) {
-    const project = parsePreviewHost(normalized, previewBase);
+    const project = parsePreviewHost(
+      normalized,
+      previewBase,
+      env?.PREVIEW_HOST_PREFIX,
+    );
     if (project) {
       return { kind: "preview_project", project };
     }

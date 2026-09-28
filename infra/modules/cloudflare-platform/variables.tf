@@ -46,6 +46,26 @@ variable "domain" {
   description = "Apex domain for the zone (e.g., vibeeasy.dev, vibeeasy.com)"
 }
 
+variable "auth_hostname" {
+  type    = string
+  default = null
+}
+
+variable "platform_hostname" {
+  type    = string
+  default = null
+}
+
+variable "preview_base_hostname" {
+  type    = string
+  default = null
+}
+
+variable "apps_hostname" {
+  type    = string
+  default = null
+}
+
 variable "preview_subdomain" {
   type        = string
   default     = "sandbox"

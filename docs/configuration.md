@@ -4,7 +4,7 @@ This document owns the repository rule for **where configurable values, product 
 
 The objective is not to make every number configurable. The objective is to prevent operational/product behavior from being scattered across unrelated hard-coded literals while also preventing security and protocol invariants from becoming casually operator-tunable.
 
-`@vibeeasy/config` is the typed owner of committed environment coordinates, the projection inventory, resource quotas, and runtime tuning. The package contains no public wire schemas or provider implementations.
+`@vibeeasy/config` is the typed owner of environment coordinates, the projection inventory, resource quotas, and runtime tuning. Public hostnames are committed; provider IDs (`GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `NEON_REGION_ID`) come from the selected Doppler config and are validated before projection. The package contains no public wire schemas or provider implementations.
 
 Project template source repositories are versioned PostgreSQL catalog metadata. They are not Worker environment coordinates; the former `GITHUB_STARTER_TEMPLATE` variable was removed when template selection became durable.
 
@@ -44,7 +44,7 @@ After Task 118, `@vibeeasy/config` owns these categories:
 
 ```text
 EnvironmentConfig
-= environment-specific public coordinates and flags
+= environment-specific committed hostnames and flags
 = service URLs, hostnames, provider/account coordinates, sleep policy, etc.
 
 CONFIG_CONTRACT
