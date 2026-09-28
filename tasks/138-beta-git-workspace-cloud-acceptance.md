@@ -8,7 +8,7 @@ One dominant outcome:
 
 > Prove in real Cloudflare that the simplified beta workspace lifecycle reconstructs a Project from GitHub after physical Sandbox loss and preserves checkpointed source correctly.
 
-This task does not benchmark cold-start optimization and does not use workspace backups.
+This task does not benchmark cold-start optimization, does not use workspace backups, and does **not** own public preview DNS/TLS routing.
 
 ## Goal
 
@@ -26,15 +26,17 @@ create Project
 → ensure workspace again
 → Git rehydrates exact checkpoint
 → dependencies install as needed
-→ dev server/preview becomes ready
+→ dev server becomes ready and serves recovered source
 → edited source remains present
 ```
+
+Public preview routing is independently owned by Task 140.
 
 ## Why this is the beta acceptance boundary
 
 GitHub is the durable development-source truth. Cloudflare Sandbox local filesystem is ephemeral. Closed beta needs to prove that losing compute does not lose checkpointed user source and that the normal rebuild path works.
 
-It does **not** need to prove:
+It does **not** need to prove in this task:
 
 ```text
 R2 workspace backup
@@ -43,9 +45,14 @@ copy-on-write snapshot performance
 backup corruption recovery
 p50/p95 restore speed
 sleepAfter tuning
+public wildcard preview TLS
+custom-domain DNS/Worker route
+Browser Run
 ```
 
-Those belong only to post-beta Task 139 if startup latency later warrants optimization.
+Workspace backup optimization belongs only to post-beta Task 139 if startup latency later warrants optimization.
+
+Development preview custom-domain routing belongs to Task 140.
 
 ## Required context
 
@@ -55,16 +62,16 @@ Read:
 - tasks/135-beta-workspace-persistence-simplification.md
 - tasks/136-beta-git-workspace-runtime-simplification.md completion report
 - tasks/137-snapshot-publication-config-schema-cleanup.md completion report
+- tasks/140-development-preview-custom-domain-routing.md for the separately owned preview blocker
 - docs/testing.md
 - tests/cloud/fixtures.ts
-- current cloud auth/Project/preview acceptance helpers
 - apps/platform/src/sandbox/runtime.ts
 - apps/platform/src/sandbox/workspace.ts
 ```
 
 ## Cloud acceptance design
 
-Prefer one test file with one primary lifecycle test:
+Use one test file with one primary lifecycle test:
 
 ```text
 tests/cloud/workspace-git-recovery.cloud.test.ts
@@ -80,17 +87,15 @@ Use existing `CloudAcceptanceWorld`/provider fixtures for:
 admission/auth
 Project create
 GitHub repository assertion
-workspace MCP/REST calls through public boundary
+workspace MCP calls through public boundary
 Cloudflare owned Sandbox cleanup
 resource cleanup
 failure diagnostics
 ```
 
-Add only the minimum new fixture needed to terminate/recreate the Project's physical Sandbox compute.
+Add only the minimum provider fixture needed to terminate/recreate the Project's physical Sandbox compute.
 
 Do not make provider dashboard status a correctness source. The test needs only a supported way to destroy/replace compute and then observe that a subsequent normal workspace operation succeeds.
-
-If the Sandbox SDK/runtime exposes a supported `destroy()` path already used by repository code/tests, use it through the narrow provider fixture.
 
 ## Test scenario — exact steps
 
@@ -114,26 +119,25 @@ Assert:
 
 ```text
 workspace status ready
-preview URL issued
-Git HEAD is the repository's vibeeasy/dev SHA
-working tree is usable
+Git HEAD is repository vibeeasy/dev SHA
+working tree usable
 ```
 
-Do **not** assert an exact cold-start duration.
+A preview URL may be returned, but this task does not navigate it.
+
+Do not assert an exact cold-start duration.
 
 ### 3. Make a unique source edit
 
-Write/edit one test-owned source file or a bounded marker in an existing starter file through the public workspace editing surface.
+Write/edit one test-owned source file or bounded marker through the public workspace editing surface.
 
-Use a unique run ID so stale provider state cannot accidentally satisfy the assertion.
-
-Example semantic marker:
+Use a unique run ID:
 
 ```text
 VIBEEASY_CLOUD_RECOVERY_<runId>
 ```
 
-Do not edit generated lockfiles/dependencies for this acceptance unless source editing requires it.
+Do not edit dependencies/lockfiles unless required by the source fixture.
 
 ### 4. Checkpoint
 
@@ -142,18 +146,25 @@ Call the public workspace checkpoint operation with a test-owned message.
 Assert:
 
 ```text
-checkpoint confirms success; workspace Git HEAD resolves to a canonical 40-char commit SHA
+checkpoint confirms success
+workspace Git HEAD resolves to canonical 40-char SHA
 GitHub vibeeasy/dev resolves to exactly that SHA
-GitHub source at that SHA contains the unique marker
+GitHub source at that SHA contains unique marker
 ```
 
-The public checkpoint result is `{ checkpointed: true }`; it intentionally does not expose Git provider state. Resolve HEAD through `workspace.exec`, then compare it with GitHub. The remote GitHub assertion is the durable checkpoint proof.
+The remote GitHub assertion is the durable checkpoint proof.
 
 ### 5. Destroy physical compute
 
-Terminate the Project Sandbox's physical compute using the supported test/provider path.
+Before destroy, create a test-owned ephemeral sentinel outside durable source:
 
-The test must not delete:
+```text
+/tmp/vibeeasy-recovery-<runId>
+```
+
+Terminate only the Project Sandbox physical compute using the supported provider fixture.
+
+Do not delete:
 
 ```text
 Project PostgreSQL row
@@ -162,15 +173,9 @@ ownership workspace
 admission principal
 ```
 
-Only ephemeral compute is removed.
-
-If the provider exposes physical boot/instance identity, record it for diagnostics, but do not make undocumented identity behavior the sole pass criterion.
-
-### 6. Re-ensure through the ordinary product path
+### 6. Re-ensure through ordinary product path
 
 Call workspace ensure again with no snapshot/backup manipulation.
-
-Expected implementation path is ordinary Git hydrate + dependency install.
 
 Assert:
 
@@ -178,19 +183,63 @@ Assert:
 workspace ready
 HEAD == checkpoint SHA
 branch == vibeeasy/dev
-origin points to the Project repository
-working tree is clean before any post-recovery test write
+origin == Project repository
+working tree clean
 unique source marker exists
-preview/dev server responds
+old /tmp sentinel absent
 ```
 
-The test should prove a real new compute recovery rather than merely reusing the warm process. Use the supported destroy/replacement semantics available in the current Sandbox runtime/test fixture.
+The missing sentinel is direct evidence that the previous physical filesystem was discarded rather than merely reusing a warm process.
 
-### 7. Optional post-recovery edit sanity
+### 7. Prove the recovered dev server serves recovered source
 
-Perform one small write/read after recovery to prove the reconstructed working tree remains writable.
+This task must prove more than "workspace.ensure returned ready", but it must not depend on public preview edge routing.
 
-This is useful but must not grow into another full editor acceptance suite.
+Use `workspace.exec` inside the recovered Sandbox to probe the local dev server on its canonical local port.
+
+Preferred proof:
+
+```bash
+curl --fail --silent --show-error http://127.0.0.1:5173/
+```
+
+and, when the starter/Vite route supports it:
+
+```bash
+curl --fail --silent --show-error http://127.0.0.1:5173/src/App.tsx
+```
+
+Assert the local response is non-empty and the recovered source endpoint contains the unique marker when that endpoint is part of the starter's normal Vite behavior.
+
+If Vite transforms/module routing changes, use the smallest stable local HTTP assertion that proves the dev server is actually serving the recovered Project. Do not weaken this to process existence alone.
+
+### 8. Optional post-recovery write sanity
+
+Perform one small write/read after recovery if useful to prove the reconstructed tree remains writable. Keep it bounded.
+
+## Explicit separation from Task 140
+
+A failure such as:
+
+```text
+ERR_SSL_VERSION_OR_CIPHER_MISMATCH
+DNS NXDOMAIN
+wildcard certificate mismatch
+Worker route 404 for *.sandbox-dev.vibeeasy.dev
+```
+
+is **not owned by Task 138**.
+
+Do not change preview DNS, certificates, host mapping or routing to make this test pass.
+
+Task 140 owns the public edge path:
+
+```text
+sandbox-dev.vibeeasy.dev
+*.sandbox-dev.vibeeasy.dev
+```
+
+Once Task 140 passes, dedicated preview/HMR/Browser Run tests prove the public preview surface.
 
 ## Diagnostics
 
@@ -206,17 +255,10 @@ workspace state/status
 provider instance/boot identity if available
 which lifecycle phase failed
 bounded Platform/Sandbox error message
+local dev-server probe result
 ```
 
-Never dump:
-
-```text
-GitHub private key
-Sandbox secret
-OAuth tokens
-full environment
-unbounded customer source/logs
-```
+Never dump credentials/tokens/full env/unbounded logs.
 
 ## Intermittency policy
 
@@ -225,20 +267,18 @@ This is a beta release-critical cloud test, so intermittent failures must be cla
 Allowed:
 
 ```text
-one normal product-level retry only when the production API itself documents/implements that retry behavior
-provider inspection to classify a transient provider outage
+one normal product-level retry only when production API already implements it
+provider inspection to classify an external outage
 ```
 
 Not allowed:
 
 ```text
-repeat test N times until green
-sleep 30 seconds and hope
-skip failed assertions under CI/provider flake labels
+repeat until green
+fixed sleeps and hope
+skip failed assertions as "flake"
 turn Git/pnpm timeout failures into passes
 ```
-
-If the provider is experiencing an external outage, record that run as unavailable—not passed—and rerun in a healthy environment later.
 
 ## Commands
 
@@ -248,26 +288,24 @@ Deterministic prerequisite:
 corepack pnpm check
 ```
 
-Deploy development Platform through the canonical repository deployer:
+Deploy development Platform:
 
 ```bash
 corepack pnpm deploy:development -- --platform-only
 ```
 
-Run only this acceptance test first:
+Focused acceptance:
 
 ```bash
 corepack pnpm test:cloud \
   tests/cloud/workspace-git-recovery.cloud.test.ts
 ```
 
-If `test:cloud` wrapper syntax changes during Tasks 136/137, use the canonical current command and update this task's completion report.
-
-The old snapshot cold-start suite must be absent; do not run it as part of the beta gate.
+The old snapshot cold-start suite must be absent.
 
 ## Success evidence
 
-Record a compact timeline:
+Record:
 
 ```text
 Project created:
@@ -278,24 +316,27 @@ compute destroyed:
 second ensure ready:
 recovered HEAD:
 marker verified:
-preview verified:
+ephemeral sentinel absent:
+local dev-server HTTP proof:
 cleanup complete:
 ```
 
-Timing may be recorded diagnostically, but there is no p50/p95 or startup SLO in this task.
+Timing is diagnostic only.
 
 ## Acceptance criteria
 
-- [ ] deterministic `corepack pnpm check` passes before cloud execution;
+- [ ] deterministic `corepack pnpm check` passes;
 - [ ] fresh Project first ensure succeeds through public product boundaries;
-- [ ] checkpoint commit is verified as durable on GitHub;
-- [ ] physical Sandbox compute is actually discarded/replaced without deleting durable Project state;
+- [ ] checkpoint commit is verified durable on GitHub;
+- [ ] physical Sandbox compute is discarded/replaced without deleting durable Project state;
 - [ ] second ensure reconstructs `/workspace/project` from GitHub and reaches ready;
-- [ ] recovered HEAD equals the exact checkpoint SHA and source marker is present;
-- [ ] preview/dev server works after recovery;
+- [ ] recovered HEAD equals exact checkpoint SHA and marker is present;
+- [ ] previous-generation ephemeral sentinel is absent;
+- [ ] local dev server responds after recovery and serves the recovered Project/source;
 - [ ] test cleans only resources it owns;
 - [ ] no workspace backup/R2/FUSE setup or assertions are required;
-- [ ] the obsolete Task-127 acceptance suite is removed.
+- [ ] public preview TLS/DNS is not modified or used as Task-138 pass criterion;
+- [ ] obsolete Task-127 acceptance suite is removed.
 
 ## Completion report
 
@@ -309,13 +350,31 @@ Project/repository:
 Checkpoint SHA:
 Compute replacement evidence:
 Recovered SHA/source proof:
-Preview proof:
+Ephemeral-state proof:
+Local dev-server proof:
 Failure diagnostics if any:
 Cleanup proof:
 Test runtime (diagnostic only):
 Deviations:
+Preview follow-up:
 ```
 
-## Notes
+## Current evidence — 2026-09-28
 
-The focused run proved the Git recovery path: GitHub held checkpoint 7560697aad1c199d036b8868445643f68add5b35, the Sandbox was destroyed, and a new ensure restored the same SHA on vibeeasy/dev with a clean tree and no ephemeral sentinel. The remaining failure is preview TLS: Chromium received ERR_SSL_VERSION_OR_CIPHER_MISMATCH for the Project preview host. The fixture cleanup completed. I’m recording that as an unmet release gate.
+A focused run already proved the core Git-recovery invariant:
+
+```text
+checkpoint SHA = 7560697aad1c199d036b8868445643f68add5b35
+GitHub vibeeasy/dev = same SHA
+physical Sandbox destroyed
+new ensure recovered same SHA
+branch = vibeeasy/dev
+working tree clean
+unique source marker present
+old ephemeral sentinel absent
+cleanup completed
+```
+
+The run then failed only while Chromium navigated the public Project preview host with `ERR_SSL_VERSION_OR_CIPHER_MISMATCH`.
+
+That TLS failure predates Task 135 and is now explicitly routed to Task 140. Finish Task 138 by replacing the public-browser assertion with the local recovered dev-server proof above; do not reopen workspace persistence architecture.
