@@ -65,3 +65,23 @@ export const CodeOutlineResultSchema = z
   })
   .strict();
 export type CodeOutlineResult = z.infer<typeof CodeOutlineResultSchema>;
+
+export const MAX_CODE_LOCATIONS = 200;
+export const CodeLocationInputSchema = CodeOutlineInputSchema.extend({
+  line: z.number().int().min(1),
+  character: z.number().int().min(1),
+}).strict();
+export const CodeLocationSchema = z
+  .object({
+    path: z.string().min(1).max(1024),
+    range: RangeSchema,
+  })
+  .strict();
+export const CodeLocationsResultSchema = z
+  .object({
+    locations: z.array(CodeLocationSchema).max(MAX_CODE_LOCATIONS),
+    truncated: z.boolean(),
+    external_omitted: z.number().int().min(0),
+  })
+  .strict();
+export type CodeLocationsResult = z.infer<typeof CodeLocationsResultSchema>;

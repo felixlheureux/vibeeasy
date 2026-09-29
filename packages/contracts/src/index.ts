@@ -16,9 +16,13 @@ export {
   BrowserScreenshotResultSchema,
 } from "./browser.js";
 export {
+  CodeLocationInputSchema,
+  type CodeLocationsResult,
+  CodeLocationsResultSchema,
   CodeOutlineInputSchema,
   type CodeOutlineResult,
   CodeOutlineResultSchema,
+  MAX_CODE_LOCATIONS,
   MAX_OUTLINE_NAME_LENGTH,
   MAX_OUTLINE_SYMBOLS,
 } from "./code.js";

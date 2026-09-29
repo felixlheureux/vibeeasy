@@ -392,6 +392,8 @@ TypeScript semantic runtime state belongs to the current **Project workspace gen
 
 `code.outline` takes `project_id` and a workspace-relative `.ts`, `.tsx`, `.js`, or `.jsx` path. It is a read with safe retry semantics and may hydrate a cold workspace. Its result contains up to 200 named symbols with a kind, optional container, one-based range, and truthful `truncated` marker. Source bodies, comments, LSP fields, process IDs, and absolute paths are absent. Symbol names are untrusted source data.
 
+`code.definition` and `code.references` take the same Project and source path plus one-based `line` and `character`. Both wait for the Project's TypeScript loading barrier and return semantic workspace-relative locations with one-based ranges. Results contain at most 200 locations, a `truncated` marker, and an `external_omitted` count for dependency or other outside-workspace locations. The provider computes a whole semantic result; these tools do not offer provider pagination. A truncated reference result calls for a narrower query. Neither tool returns source text or provider paths.
+
 Public semantic locations are workspace-relative. Absolute provider/LSP/node_modules/runtime paths are filtered or represented through safe omission metadata rather than leaked.
 
 Semantic results must wait for actual project/runtime readiness where required and must not use arbitrary sleeps as correctness.

@@ -200,6 +200,8 @@ liveness reconciliation; unknown acquisition outcomes retain capacity.
 
 `RuntimeConfig.workspace.semanticReadyTimeoutMs` bounds language-server initialization and the first project-load progress barrier. The image bridge receives this value at launch; public symbol count/name/file limits remain in `@vibeeasy/contracts` and are passed to the bridge as launch arguments.
 
+The same semantic timeout also bounds definition and reference requests. `@vibeeasy/contracts` owns their public 200-location result cap; the bridge receives it at launch. A result past that cap is marked truncated rather than presented as a complete set.
+
 Do not duplicate defaults in several constructors/modules/tests. Tests should import/build the canonical typed config or intentionally supply explicit overrides.
 
 ## Provider limits versus VibeEasy policy

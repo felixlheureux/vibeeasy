@@ -26,6 +26,57 @@ const result = {
 };
 
 describe("Sandbox code intelligence adapter", () => {
+  it("sends a one-based semantic query and refuses an escaped provider location", async () => {
+    const command = [
+      "node",
+      "/opt/vibeeasy-code-intelligence/outline-server.mjs",
+      crypto.randomUUID(),
+    ];
+    const sandbox = {
+      listProcesses: vi.fn(async () => [
+        { id: "process", state: "running", cwd: "/workspace/project", command },
+      ]),
+      fetch: vi.fn(async (request: Request) =>
+        new URL(request.url).pathname === "/health"
+          ? Response.json({
+              generation: command[2],
+              ready: true,
+              source: "workspace",
+            })
+          : Response.json({
+              locations: [
+                {
+                  path: "../outside.ts",
+                  range: {
+                    start: { line: 1, character: 1 },
+                    end: { line: 1, character: 2 },
+                  },
+                },
+              ],
+              truncated: false,
+              external_omitted: 0,
+            }),
+      ),
+    };
+    const runtime = new CloudflareCodeIntelligenceRuntime(
+      {} as never,
+      () => sandbox as never,
+      { prepare: vi.fn() } as never,
+    );
+    await expect(
+      runtime.references("project", source, "src/App.tsx", 2, 3),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    const query = sandbox.fetch.mock.calls[1]?.[0];
+    expect(query).toBeDefined();
+    if (!query) throw new Error("semantic_query_missing");
+    expect(new URL(query.url).pathname).toBe("/references");
+    expect(await query.json()).toEqual({
+      path: "src/App.tsx",
+      line: 2,
+      character: 3,
+    });
+  });
+
   it("reuses the live process and starts a new one when physical state is absent", async () => {
     let command: string[] | undefined;
     const handle = {

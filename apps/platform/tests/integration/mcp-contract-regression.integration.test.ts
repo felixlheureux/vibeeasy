@@ -321,7 +321,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       const manifest = getPublicContractManifest();
 
       expect(toolList.tools.length).toBe(manifest.length);
-      expect(toolList.tools.length).toBe(23);
+      expect(toolList.tools.length).toBe(25);
 
       // Verify contract guard against remote tools
       const guardResult = verifyOperatingContract({ tools: toolList.tools });

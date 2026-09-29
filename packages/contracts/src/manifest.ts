@@ -194,6 +194,23 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     ],
   },
   {
+    name: "code.definition",
+    description:
+      "Find semantic definitions for a one-based source position. Results contain at most 200 workspace-relative locations; external locations are counted as omitted. A truncated result requires a narrower query. Safe to retry.",
+    scope: "workspace:read",
+    consequence: "READ",
+    retry: "safe",
+    bounded: true,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["project_id", "path", "line", "character"],
+    outputSchemaKeys: ["locations", "truncated", "external_omitted"],
+  },
+  {
     name: "code.outline",
     description:
       "List bounded semantic symbols in a TypeScript or JavaScript source file. The workspace may be hydrated internally. Safe to retry.",
@@ -209,6 +226,23 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     },
     inputSchemaKeys: ["project_id", "path"],
     outputSchemaKeys: ["path", "symbols", "truncated"],
+  },
+  {
+    name: "code.references",
+    description:
+      "Find semantic references for a one-based source position. Results contain at most 200 workspace-relative locations; external locations are counted as omitted. A truncated result requires a narrower query. Safe to retry.",
+    scope: "workspace:read",
+    consequence: "READ",
+    retry: "safe",
+    bounded: true,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["project_id", "path", "line", "character"],
+    outputSchemaKeys: ["locations", "truncated", "external_omitted"],
   },
   {
     name: "workspace.status",

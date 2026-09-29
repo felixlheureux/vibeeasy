@@ -74,6 +74,62 @@ export class HeadlessIdeService {
     );
   }
 
+  async definition(
+    principal: Principal,
+    projectPublicId: string,
+    path: string,
+    line: number,
+    character: number,
+  ) {
+    return this.semanticLocations(
+      "definition",
+      principal,
+      projectPublicId,
+      path,
+      line,
+      character,
+    );
+  }
+
+  async references(
+    principal: Principal,
+    projectPublicId: string,
+    path: string,
+    line: number,
+    character: number,
+  ) {
+    return this.semanticLocations(
+      "references",
+      principal,
+      projectPublicId,
+      path,
+      line,
+      character,
+    );
+  }
+
+  private async semanticLocations(
+    kind: "definition" | "references",
+    principal: Principal,
+    projectPublicId: string,
+    path: string,
+    line: number,
+    character: number,
+  ) {
+    const { projectId, source } = await this.authorizedWorkspace(
+      principal,
+      projectPublicId,
+    );
+    const codeIntelligence = this.codeIntelligence;
+    if (!codeIntelligence)
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("semantic_runtime_missing"),
+      });
+    return this.serialized(projectId, () =>
+      codeIntelligence[kind](projectId, source, path, line, character),
+    );
+  }
+
   private async authorizedProject(
     principal: Principal,
     projectPublicId: string,

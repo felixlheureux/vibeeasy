@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { resolve, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { normalizeLocations } from "./locations.mjs";
 
 const ROOT = "/workspace/project";
 const PORT = Number(process.argv[3]);
@@ -10,13 +11,14 @@ const READY_TIMEOUT_MS = Number(process.argv[4]);
 const MAX_SYMBOLS = Number(process.argv[5]);
 const MAX_NAME_LENGTH = Number(process.argv[6]);
 const MAX_FILE_BYTES = Number(process.argv[7]);
+const MAX_LOCATIONS = Number(process.argv[8]);
 const MAX_FRAME_BYTES = 8 * 1024 * 1024;
 const SYMBOL_KINDS = ["file", "module", "namespace", "package", "class", "method", "property", "field", "constructor", "enum", "interface", "function", "variable", "constant", "string", "number", "boolean", "array", "object", "key", "null", "enum_member", "struct", "event", "operator", "type_parameter"];
 const SERVER = "/opt/vibeeasy-code-intelligence/node_modules/typescript-language-server/lib/cli.mjs";
 const generation = process.argv[2];
 
 if (!generation || !/^[a-f0-9-]{36}$/.test(generation) ||
-    ![PORT, READY_TIMEOUT_MS, MAX_SYMBOLS, MAX_NAME_LENGTH, MAX_FILE_BYTES]
+    ![PORT, READY_TIMEOUT_MS, MAX_SYMBOLS, MAX_NAME_LENGTH, MAX_FILE_BYTES, MAX_LOCATIONS]
       .every((value) => Number.isSafeInteger(value) && value > 0)) process.exit(2);
 
 const pending = new Map();
@@ -201,7 +203,7 @@ function normalizeSymbols(nodes, path) {
   return { path, symbols, truncated };
 }
 
-async function outline(inputPath) {
+async function query(kind, inputPath, line, character) {
   if (!await currentVersionMatches()) throw new Error("workspace_typescript_changed");
   if (typeof inputPath !== "string" || !inputPath || inputPath.startsWith("/") || inputPath.includes("\\") || inputPath.includes("\0")) throw new Error("invalid_path");
   const candidate = resolve(ROOT, inputPath);
@@ -210,6 +212,7 @@ async function outline(inputPath) {
   if (!relativePath || relativePath.startsWith(`..${sep}`) || relativePath === ".." || relativePath.startsWith("/")) throw new Error("invalid_path");
   if (!/\.(tsx?|jsx?)$/.test(relativePath)) throw new Error("unsupported_path");
   if ((await stat(actual)).size > MAX_FILE_BYTES) throw new Error("file_too_large");
+  if (kind !== "outline" && (!Number.isSafeInteger(line) || line < 1 || !Number.isSafeInteger(character) || character < 1)) throw new Error("invalid_position");
   const contents = await readFile(actual);
   if (contents.length > MAX_FILE_BYTES) throw new Error("file_too_large");
   const uri = pathToFileURL(actual).href;
@@ -221,13 +224,26 @@ async function outline(inputPath) {
     // tsserver's configured-project load progress is the readiness signal.
     if (!projectReadyOnce || projectLoading) await withTimeout(projectReady, READY_TIMEOUT_MS);
     if (!projectReadyOnce || projectLoading) throw new Error("project_not_ready");
-    const raw = await withTimeout(request("textDocument/documentSymbol", { textDocument: { uri } }), READY_TIMEOUT_MS);
-    return normalizeSymbols(raw, relativePath);
+    const raw = await withTimeout(request(
+      kind === "outline" ? "textDocument/documentSymbol" : kind === "definition" ? "textDocument/definition" : "textDocument/references",
+      kind === "outline" ? { textDocument: { uri } } : {
+        textDocument: { uri }, position: { line: line - 1, character: character - 1 },
+        ...(kind === "references" ? { context: { includeDeclaration: true } } : {}),
+      },
+    ), READY_TIMEOUT_MS);
+    return kind === "outline" ? normalizeSymbols(raw, relativePath) : await withTimeout(normalizeLocations(raw, ROOT, MAX_LOCATIONS), READY_TIMEOUT_MS);
+  } catch (error) {
+    if (error?.message === "project_load_timeout") {
+      fail(error);
+      languageServer?.kill();
+    }
+    throw error;
   } finally {
     try { send({ jsonrpc: "2.0", method: "textDocument/didClose", params: { textDocument: { uri } } }); }
     catch { /* The process is already unavailable. */ }
   }
 }
+
 
 try { await start(); } catch (error) { fail(error); }
 
@@ -237,7 +253,7 @@ createServer(async (req, res) => {
     res.end(JSON.stringify(value));
   };
   if (req.method === "GET" && req.url === "/health") return reply(200, { generation, ready: !unavailable && await currentVersionMatches(), ...initialized });
-  if (req.method !== "POST" || req.url !== "/outline") return reply(404, { error: "not_found" });
+  if (req.method !== "POST" || !["/outline", "/definition", "/references"].includes(req.url)) return reply(404, { error: "not_found" });
   let bytes = 0;
   const chunks = [];
   req.on("data", (chunk) => {
@@ -250,11 +266,11 @@ createServer(async (req, res) => {
       if (unavailable) return reply(503, { error: "semantic_unavailable" });
       try {
         const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-        return reply(200, await outline(body.path));
+        return reply(200, await query(req.url.slice(1), body.path, body.line, body.character));
       } catch (error) {
         const code = error?.message;
-        return reply(code === "invalid_path" || code === "unsupported_path" || code === "file_too_large" ? 400 : 503,
-          { error: ["invalid_path", "unsupported_path", "file_too_large"].includes(code) ? code : "semantic_unavailable" });
+        return reply(["invalid_path", "unsupported_path", "file_too_large", "invalid_position"].includes(code) ? 400 : 503,
+          { error: ["invalid_path", "unsupported_path", "file_too_large", "invalid_position"].includes(code) ? code : "semantic_unavailable" });
       }
     });
   });

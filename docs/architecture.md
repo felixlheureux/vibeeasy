@@ -228,6 +228,8 @@ Workspace operations that require source recover cold/recreated compute transpar
 
 `code.outline` uses a separate IDE-owned code-intelligence capability. A small HTTP bridge and pinned `typescript-language-server` 6.0.1 run inside the current Project Sandbox, with the language server selecting that checkout's installed TypeScript/tsserver explicitly. The bridge is disposable with the physical Sandbox; its process is discovered and checked on each leased request, so a new physical generation cannot reuse a stale session. Project source and GitHub remain authoritative. The bridge waits for TypeScript project-load progress before its first complete outline and returns only bounded workspace-relative symbols.
 
+Definition and reference lookup use the same leased semantic bridge and project-load barrier. The bridge opens the current target source for each query and closes it afterward. It validates returned locations against the Project source root, omits external locations, and bounds the public result without claiming provider pagination. Query timeout or process loss returns workspace unavailability rather than a partial result.
+
 Cold `workspace.ensure` retries only Sandbox operations the provider confirms never started, within the original operation deadline. If the retry budget ends before admission, it returns `workspace.unavailable` with backoff guidance. If an admitted call loses its outcome, the runtime observes the current process state before returning readiness or `workspace.outcome_unknown` with inspect-first guidance; it does not repeat Git hydration or dependency installation blindly.
 
 ### ProjectCoordinator

@@ -227,14 +227,14 @@ Update agent-interface/architecture docs for semantic-location/external-omission
 
 # Acceptance criteria
 
-- [ ] definition returns truthful bounded semantic Project-workspace locations;
-- [ ] first/cold semantic queries wait for real project readiness;
-- [ ] references are semantic, publicly bounded, and have truthful continuation/truncation semantics;
-- [ ] `/workspace/project` containment is enforced before public relativization;
-- [ ] external/dependency locations never leak absolute/provider paths;
-- [ ] no source bodies/provider IDs/URIs leak;
-- [ ] tools reuse Task-75 runtime and READ metadata;
-- [ ] focused tests and `corepack pnpm check` are green.
+- [x] definition returns truthful bounded semantic Project-workspace locations;
+- [x] first/cold semantic queries wait for real project readiness;
+- [x] references are semantic, publicly bounded, and have truthful continuation/truncation semantics;
+- [x] `/workspace/project` containment is enforced before public relativization;
+- [x] external/dependency locations never leak absolute/provider paths;
+- [x] no source bodies/provider IDs/URIs leak;
+- [x] tools reuse Task-75 runtime and READ metadata;
+- [x] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
 
@@ -267,3 +267,26 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+
+## Completion evidence (2026-09-29)
+
+Implemented: REST/MCP `code.definition` and `code.references` reuse the Task-75 leased semantic process. Locations use one-based positions, a 200-item public cap, `truncated`, and `external_omitted`; no cursor is exposed because the language server computes one full result.
+
+Engineering evidence:
+- Cold-project completeness barrier: each query opens the current target source, waits for the existing TypeScript project-loading progress barrier, issues a semantic LSP request with the configured deadline, and closes the document. The local pinned-image smoke passed on the first request.
+- Path/external-location containment: each returned file URI is decoded and canonicalized with `realpath` before relativization; outside-root and `node_modules` locations are omitted. The Worker independently validates normalized workspace-relative paths and rejects escaped provider data.
+- Reference bound/continuation model: the bridge normalizes at most 200 public locations from a bounded provider frame and reports `truncated` when more in-root locations exist. No continuation is advertised.
+
+Research: Checked TypeScript `src/server/protocol.ts`, the LSP specification, and the TypeScript language-server maintainer's project-loading discussion against the pinned 6.0.1 bridge. Definition/references are semantic requests; project-loading progress can recur, and LSP location results include external file URIs. The current bridge uses `useSyntaxServer: never` and closes each synthetic document after the request.
+
+Tests: `corepack pnpm check` passed, including 256 Platform unit tests, 20 runtime tests, 98 Platform integration tests, architecture/AX checks, lint, docs, config scan, and Sandbox version parity. Focused normalization tests cover multiple Location/LocationLink results, external and symlink omission, malformed ranges, and truncation. Local pinned-image smoke returned a definition and five references for a starter symbol, and omitted a dependency-only definition.
+
+Failure/recovery evidence: semantic request timeout terminates the language-server process and returns canonical workspace unavailability; adapter tests reject escaped provider locations. The existing Task-75 runtime tests cover process replacement and physical-generation recovery.
+
+Provider/cloud/AX evidence: rebuilt and queried the local Sandbox image with TypeScript 5.9.3 from the starter; MCP contract/AX integration passed. Real Cloudflare Sandbox acceptance was not run because cloud fixture configuration is unavailable.
+
+Docs impact: updated `docs/agent-interface.md`, `docs/architecture.md`, and `docs/configuration.md` for location, omission, truncation, and deadline semantics.
+
+Deviations from task: no continuation cursor was added, per the task's one-call beta default.
+
+Follow-ups intentionally not done: diagnostics and edit synchronization remain Task 77; stronger project-size limits remain Task 83.

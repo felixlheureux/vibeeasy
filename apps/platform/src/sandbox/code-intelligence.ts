@@ -1,7 +1,10 @@
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import {
+  type CodeLocationsResult,
+  CodeLocationsResultSchema,
   type CodeOutlineResult,
   CodeOutlineResultSchema,
+  MAX_CODE_LOCATIONS,
   MAX_FILE_BYTES,
   MAX_OUTLINE_NAME_LENGTH,
   MAX_OUTLINE_SYMBOLS,
@@ -18,7 +21,10 @@ import { WorkspaceManager } from "./workspace.js";
 const SEMANTIC_SCRIPT = "/opt/vibeeasy-code-intelligence/outline-server.mjs";
 const SEMANTIC_PORT = 5174;
 const MAX_SEMANTIC_RESPONSE_BYTES =
-  MAX_OUTLINE_SYMBOLS * (MAX_OUTLINE_NAME_LENGTH * 8 + 256) + 4096;
+  Math.max(
+    MAX_OUTLINE_SYMBOLS * (MAX_OUTLINE_NAME_LENGTH * 8 + 256),
+    MAX_CODE_LOCATIONS * 2048,
+  ) + 4096;
 
 async function boundedJson(response: Response): Promise<unknown> {
   const length = Number(response.headers.get("content-length"));
@@ -68,17 +74,17 @@ export class CloudflareCodeIntelligenceRuntime
   private async call(
     sandbox: SandboxInstance,
     pathname: string,
-    path?: string,
+    input?: { path: string; line?: number; character?: number },
   ): Promise<Response> {
     return sandbox.fetch(
       new Request(`http://localhost:${SEMANTIC_PORT}${pathname}`, {
-        method: path === undefined ? "GET" : "POST",
+        method: input === undefined ? "GET" : "POST",
         headers: {
           "content-type": "application/json",
           "cf-container-target-port": String(SEMANTIC_PORT),
           "x-vibeeasy-sandbox-port": String(SEMANTIC_PORT),
         },
-        body: path === undefined ? undefined : JSON.stringify({ path }),
+        body: input === undefined ? undefined : JSON.stringify(input),
       }),
     );
   }
@@ -133,6 +139,7 @@ export class CloudflareCodeIntelligenceRuntime
         String(MAX_OUTLINE_SYMBOLS),
         String(MAX_OUTLINE_NAME_LENGTH),
         String(MAX_FILE_BYTES),
+        String(MAX_CODE_LOCATIONS),
       ],
       { cwd: PROJECT_DIR },
     );
@@ -168,7 +175,7 @@ export class CloudflareCodeIntelligenceRuntime
     try {
       await this.workspace.prepare(sandbox, source, { dependencies: true });
       await this.ready(sandbox);
-      const response = await this.call(sandbox, "/outline", path);
+      const response = await this.call(sandbox, "/outline", { path });
       if (response.status === 400)
         throw new VibeEasyError("request.validation_failed");
       if (!response.ok) throw new Error("semantic_query_unavailable");
@@ -180,6 +187,97 @@ export class CloudflareCodeIntelligenceRuntime
       ) {
         throw new Error("semantic_result_invalid");
       }
+      return parsed.data;
+    } catch (error) {
+      if (error instanceof VibeEasyError) throw error;
+      throw new VibeEasyError("workspace.unavailable", { cause: error });
+    }
+  }
+
+  async definition(
+    projectId: string,
+    source: WorkspaceSource,
+    path: string,
+    line: number,
+    character: number,
+  ): Promise<CodeLocationsResult> {
+    return this.locations(
+      "definition",
+      projectId,
+      source,
+      path,
+      line,
+      character,
+    );
+  }
+
+  async references(
+    projectId: string,
+    source: WorkspaceSource,
+    path: string,
+    line: number,
+    character: number,
+  ): Promise<CodeLocationsResult> {
+    return this.locations(
+      "references",
+      projectId,
+      source,
+      path,
+      line,
+      character,
+    );
+  }
+
+  private async locations(
+    kind: "definition" | "references",
+    projectId: string,
+    source: WorkspaceSource,
+    path: string,
+    line: number,
+    character: number,
+  ): Promise<CodeLocationsResult> {
+    const resolved = resolveWorkspacePath(path);
+    if (
+      path.startsWith("/") ||
+      !resolved.startsWith(`${PROJECT_DIR}/`) ||
+      !/\.(tsx?|jsx?)$/.test(resolved) ||
+      !Number.isSafeInteger(line) ||
+      line < 1 ||
+      !Number.isSafeInteger(character) ||
+      character < 1
+    )
+      throw new VibeEasyError("request.validation_failed");
+    const sandbox = this.sandboxForProject(this.env, projectId);
+    try {
+      await this.workspace.prepare(sandbox, source, { dependencies: true });
+      await this.ready(sandbox);
+      const response = await this.call(sandbox, `/${kind}`, {
+        path,
+        line,
+        character,
+      });
+      if (response.status === 400)
+        throw new VibeEasyError("request.validation_failed");
+      if (!response.ok) throw new Error("semantic_query_unavailable");
+      const parsed = CodeLocationsResultSchema.safeParse(
+        await boundedJson(response),
+      );
+      if (
+        !parsed.success ||
+        parsed.data.locations.some((location) => {
+          try {
+            return (
+              location.path.startsWith("/") ||
+              location.path.split("/").includes("node_modules") ||
+              resolveWorkspacePath(location.path) !==
+                `${PROJECT_DIR}/${location.path}`
+            );
+          } catch {
+            return true;
+          }
+        })
+      )
+        throw new Error("semantic_result_invalid");
       return parsed.data;
     } catch (error) {
       if (error instanceof VibeEasyError) throw error;

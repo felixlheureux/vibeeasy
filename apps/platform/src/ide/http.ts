@@ -1,4 +1,5 @@
 import {
+  CodeLocationInputSchema,
   CodeOutlineInputSchema,
   MAX_FILE_BYTES,
   WorkspaceCheckpointInputSchema,
@@ -57,6 +58,28 @@ export function createIdeHttp(
   ) => Promise<T>,
 ) {
   const app = new Hono<AppBindings>();
+
+  for (const kind of ["definition", "references"] as const) {
+    app.get(`/:projectId/code/${kind}`, async (c) => {
+      const parsed = CodeLocationInputSchema.safeParse({
+        project_id: c.req.param("projectId"),
+        path: c.req.query("path"),
+        line: Number(c.req.query("line")),
+        character: Number(c.req.query("character")),
+      });
+      if (!parsed.success) validationFailed();
+      const result = await withIde(c, (service, actor) =>
+        service[kind](
+          actor,
+          parsed.data.project_id,
+          parsed.data.path,
+          parsed.data.line,
+          parsed.data.character,
+        ),
+      );
+      return c.json(result);
+    });
+  }
 
   app.get("/:projectId/code/outline", async (c) => {
     const parsed = CodeOutlineInputSchema.safeParse({

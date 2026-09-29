@@ -189,7 +189,9 @@ describe("MCP domain adapters", () => {
     expect(
       listed.tools.map((tool: { name: string }) => tool.name).sort(),
     ).toEqual([
+      "code.definition",
       "code.outline",
+      "code.references",
       "projects.archive",
       "projects.create",
       "projects.inspect",
@@ -379,7 +381,9 @@ describe("MCP domain adapters", () => {
 
     expect([...tools.keys()].sort()).toEqual(
       [
+        "code.definition",
         "code.outline",
+        "code.references",
         "projects.archive",
         "projects.create",
         "projects.inspect",

@@ -1,5 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import {
+  CodeLocationInputSchema,
+  CodeLocationsResultSchema,
   CodeOutlineInputSchema,
   CodeOutlineResultSchema,
   WorkspaceCheckpointInputSchema,
@@ -34,6 +36,29 @@ export function registerIdeMcpTools(
   actor: Principal,
   run: McpToolRunner,
 ) {
+  for (const kind of ["definition", "references"] as const) {
+    registerVibeEasyTool(
+      server,
+      run,
+      {
+        name: `code.${kind}`,
+        description: `Find semantic ${kind === "definition" ? "definitions" : "references"} for a one-based source position. Results contain at most 200 workspace-relative locations; external locations are counted as omitted. A truncated result requires a narrower query. Safe to retry.`,
+        scope: "workspace:read",
+        inputSchema: CodeLocationInputSchema,
+        outputSchema: CodeLocationsResultSchema,
+        consequence: "READ",
+        retry: "safe",
+        bounded: true,
+      },
+      ({ project_id, path, line, character }) =>
+        ide[kind](actor, project_id, path, line, character),
+      {
+        summary: (result) =>
+          `Found ${result.locations.length} location(s)${result.truncated ? " [truncated]" : ""}; ${result.external_omitted} external location(s) omitted.`,
+      },
+    );
+  }
+
   registerVibeEasyTool(
     server,
     run,
