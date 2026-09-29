@@ -139,6 +139,13 @@ Cloudflare Browser Run adapter owns Playwright and provider session APIs.
 Provider coordinates never enter REST/MCP results, PostgreSQL, or telemetry.
 Browser Run sessions may expire during inactivity; `browser.open` checks
 provider liveness and replaces an expired session.
+The browser service also claims a user-scoped browser slot in a SQLite-backed
+Durable Object before provider acquisition. The ledger serializes claims across
+Projects, records the provider session after acquisition, and releases only the
+matching generation after close. At capacity, known sessions are checked for
+expiry; uncertain liveness fails closed. A pending claim abandoned before its
+provider ID is recorded is retained beyond the maximum Browser Run inactivity
+window before it can be reclaimed.
 ProjectCoordinator also owns the connected observer for that session. Its event ring is volatile and bounded; cursor epochs expose reconnection and eviction gaps. The observer normalizes event metadata before retention and has a ten-minute attachment limit. No transient event history is stored in PostgreSQL.
 Browser interaction uses the same authorized Project lease, so open, close, and actions serialize. The Cloudflare runtime owns semantic Playwright locators and the preview-origin request/new-page policy; the service returns only compact product outcomes and canonical errors.
 

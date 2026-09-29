@@ -12,6 +12,7 @@ import type {
   BrowserSessionCoordinator,
   BrowserSessionRecord,
 } from "./coordinator-client.js";
+import type { BrowserQuota, BrowserQuotaEntry } from "./quota.js";
 import type { BrowserRuntime } from "./runtime.js";
 import { BrowserService } from "./service.js";
 
@@ -64,6 +65,29 @@ function setup(
     ensure: vi.fn(async () => ({ preview_url: previewUrl })),
   } as unknown as HeadlessIdeService;
   const live = new Set<string>();
+  const slots = new Map<string, BrowserQuotaEntry>();
+  const quota: BrowserQuota = {
+    claim: vi.fn(async (_userId, id, generation, limit) => {
+      if (slots.size >= limit || slots.has(id)) return false;
+      slots.set(id, { projectId: id, generation, claimedAt: Date.now() });
+      return true;
+    }),
+    publish: vi.fn(async (_userId, id, generation, sessionId) => {
+      const entry = slots.get(id);
+      if (!entry || entry.generation !== generation) return false;
+      slots.set(id, {
+        projectId: entry.projectId,
+        generation: entry.generation,
+        claimedAt: entry.claimedAt,
+        sessionId,
+      });
+      return true;
+    }),
+    release: vi.fn(async (_userId, id, generation) => {
+      if (slots.get(id)?.generation === generation) slots.delete(id);
+    }),
+    entries: vi.fn(async () => [...slots.values()]),
+  };
   let next = 0;
   const runtime: BrowserRuntime = {
     acquire: vi.fn(async () => {
@@ -89,8 +113,19 @@ function setup(
     coordinator,
     "sandbox.vibeeasy.dev",
     observationPolicy,
+    quota,
+    DEFAULT_QUOTA_POLICY.browser,
   );
-  return { service, projects, ide, runtime, live, getRecord: () => record };
+  return {
+    service,
+    projects,
+    ide,
+    runtime,
+    live,
+    quota,
+    slots,
+    getRecord: () => record,
+  };
 }
 
 describe("Project browser session lifecycle", () => {
@@ -205,13 +240,14 @@ describe("Project browser session lifecycle", () => {
   });
 
   it("converges concurrent and repeated open on one guarded session", async () => {
-    const { service, runtime, live, getRecord } = setup();
+    const { service, runtime, live, quota, getRecord } = setup();
     expect(
       await Promise.all(
         Array.from({ length: 4 }, () => service.open(actor, projectId)),
       ),
     ).toEqual(Array.from({ length: 4 }, () => ({ status: "open" })));
     expect(runtime.acquire).toHaveBeenCalledTimes(1);
+    expect(quota.claim).toHaveBeenCalledTimes(1);
     expect(runtime.acquire).toHaveBeenCalledWith(host);
     expect(runtime.openPreview).toHaveBeenCalledWith(
       "provider-1",
@@ -222,6 +258,7 @@ describe("Project browser session lifecycle", () => {
     expect(JSON.stringify(await service.open(actor, projectId))).not.toContain(
       "provider-",
     );
+    expect(quota.claim).toHaveBeenCalledTimes(1);
     expect(getRecord()?.sessionId).toBe("provider-1");
   });
 
@@ -258,6 +295,63 @@ describe("Project browser session lifecycle", () => {
     expect(runtime.close).toHaveBeenCalledWith("provider-1");
     expect(live.size).toBe(0);
     expect(getRecord()).toBeNull();
+  });
+
+  it("denies at the user cap before provider acquire and reconciles a dead slot", async () => {
+    const ready = setup();
+    ready.slots.set("other-1", {
+      projectId: "other-1",
+      generation: "g1",
+      sessionId: "dead-1",
+      claimedAt: Date.now(),
+    });
+    ready.slots.set("other-2", {
+      projectId: "other-2",
+      generation: "g2",
+      sessionId: "live-2",
+      claimedAt: Date.now(),
+    });
+    ready.live.add("live-2");
+    await ready.service.open(actor, projectId);
+    expect(ready.slots.has("other-1")).toBe(false);
+    expect(ready.slots.size).toBe(2);
+    expect(ready.runtime.acquire).toHaveBeenCalledTimes(1);
+
+    const denied = setup();
+    for (const id of ["other-1", "other-2"]) {
+      denied.slots.set(id, {
+        projectId: id,
+        generation: id,
+        sessionId: id,
+        claimedAt: Date.now(),
+      });
+      denied.live.add(id);
+    }
+    await expect(denied.service.open(actor, projectId)).rejects.toMatchObject({
+      code: "browser.quota_exceeded",
+    });
+    expect(denied.runtime.acquire).not.toHaveBeenCalled();
+  });
+
+  it("releases failed acquisition and preserves a provider session when compensation fails", async () => {
+    const failed = setup();
+    vi.mocked(failed.runtime.acquire).mockRejectedValueOnce(
+      new Error("provider acquisition failed"),
+    );
+    await expect(failed.service.open(actor, projectId)).rejects.toThrow(
+      "provider acquisition failed",
+    );
+    expect(failed.slots.size).toBe(0);
+
+    const orphan = setup(true, true);
+    vi.mocked(orphan.runtime.close).mockRejectedValueOnce(
+      new Error("provider close failed"),
+    );
+    await expect(orphan.service.open(actor, projectId)).rejects.toThrow(
+      "Project lease expired",
+    );
+    expect(orphan.slots.size).toBe(1);
+    expect([...orphan.slots.values()][0]?.sessionId).toBe("provider-1");
   });
 
   it("rejects a preview URL outside the canonical project host before acquisition", async () => {

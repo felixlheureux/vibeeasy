@@ -14,6 +14,7 @@ import type { Principal } from "../principal.js";
 import type { ProjectsService } from "../projects/service.js";
 import type { BrowserSessionCoordinator } from "./coordinator-client.js";
 import type { BrowserObservation } from "./observer.js";
+import type { BrowserQuota } from "./quota.js";
 import type { BrowserRuntime } from "./runtime.js";
 
 /** One logical browser session per authorized Project. */
@@ -25,8 +26,43 @@ export class BrowserService {
     private readonly coordinator: BrowserSessionCoordinator,
     private readonly previewBaseHost: string,
     private readonly observationPolicy: QuotaPolicy["observation"],
+    private readonly quota: BrowserQuota,
+    private readonly browserPolicy: QuotaPolicy["browser"],
     private readonly previewHostPrefix: PreviewHostPrefix = "project-",
   ) {}
+
+  private async claim(
+    userId: string,
+    projectId: string,
+    generation: string,
+  ): Promise<void> {
+    if (
+      await this.quota.claim(
+        userId,
+        projectId,
+        generation,
+        this.browserPolicy.maxActiveSessionsPerUser,
+      )
+    )
+      return;
+    // Only a full ledger triggers provider liveness checks. A generation guard
+    // prevents a stale observation from releasing a replacement session.
+    for (const entry of await this.quota.entries(userId)) {
+      if (entry.sessionId && !(await this.runtime.alive(entry.sessionId))) {
+        await this.quota.release(userId, entry.projectId, entry.generation);
+      }
+    }
+    if (
+      await this.quota.claim(
+        userId,
+        projectId,
+        generation,
+        this.browserPolicy.maxActiveSessionsPerUser,
+      )
+    )
+      return;
+    throw new VibeEasyError("browser.quota_exceeded");
+  }
 
   async open(
     principal: Principal,
@@ -80,10 +116,28 @@ export class BrowserService {
       if (old) {
         await this.runtime.close(old.sessionId);
         await lease.clear(old.generation);
+        await this.quota.release(
+          String(principal.userId),
+          project.id,
+          old.generation,
+        );
       }
-      const sessionId = await this.runtime.acquire(preview.hostname);
       const generation = crypto.randomUUID();
+      await this.claim(String(principal.userId), project.id, generation);
+      let sessionId: string | undefined;
       try {
+        sessionId = await this.runtime.acquire(preview.hostname);
+        if (
+          !(await this.quota.publish(
+            String(principal.userId),
+            project.id,
+            generation,
+            sessionId,
+          ))
+        )
+          throw new VibeEasyError("preview.unavailable", {
+            cause: new Error("browser_quota_publication_failed"),
+          });
         await this.runtime.openPreview(sessionId, bootstrapUrl, origin);
         await lease.put({ sessionId, origin, generation });
         if (!(await lease.startObserver(generation)))
@@ -92,8 +146,20 @@ export class BrowserService {
           });
         return { status: "open" };
       } catch (error) {
-        await this.runtime.close(sessionId).catch(() => {});
+        let closed = !sessionId;
+        if (sessionId) {
+          try {
+            await this.runtime.close(sessionId);
+            closed = true;
+          } catch {
+            /* Keep the ledger entry for liveness reconciliation. */
+          }
+        }
         await lease.clear(generation).catch(() => {});
+        if (closed)
+          await this.quota
+            .release(String(principal.userId), project.id, generation)
+            .catch(() => {});
         throw error;
       }
     });
@@ -147,6 +213,11 @@ export class BrowserService {
       if (existing) {
         await this.runtime.close(existing.sessionId);
         await lease.clear(existing.generation);
+        await this.quota.release(
+          String(principal.userId),
+          project.id,
+          existing.generation,
+        );
       }
       return { status: "closed" };
     });

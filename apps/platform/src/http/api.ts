@@ -9,6 +9,7 @@ import { Hono } from "hono";
 import { CloudflareBrowserRuntime } from "../browser/cloudflare-runtime.js";
 import { createBrowserSessionCoordinator } from "../browser/coordinator-client.js";
 import { createBrowserHttp } from "../browser/http.js";
+import { createBrowserQuota } from "../browser/quota.js";
 import { BrowserService } from "../browser/service.js";
 import { getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { normalizeError, restError, VibeEasyError } from "../errors.js";
@@ -190,6 +191,8 @@ export function createApiApp() {
             ),
             previewBaseHost,
             getQuotaPolicy(c.env).observation,
+            createBrowserQuota(c.env.BROWSER_QUOTA),
+            getQuotaPolicy(c.env).browser,
             c.env.PREVIEW_HOST_PREFIX,
           ),
           actor,

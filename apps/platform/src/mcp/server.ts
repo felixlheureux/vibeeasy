@@ -5,6 +5,7 @@ import { createDb } from "@vibeeasy/db";
 import { CloudflareBrowserRuntime } from "../browser/cloudflare-runtime.js";
 import { createBrowserSessionCoordinator } from "../browser/coordinator-client.js";
 import { registerBrowserMcpTools } from "../browser/mcp.js";
+import { createBrowserQuota } from "../browser/quota.js";
 import { BrowserService } from "../browser/service.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { VibeEasyError } from "../errors.js";
@@ -107,6 +108,8 @@ export async function handleMcp(
           ),
           env.PREVIEW_BASE_HOST ?? env.SANDBOX_HOSTNAME ?? "",
           getQuotaPolicy(env).observation,
+          createBrowserQuota(env.BROWSER_QUOTA),
+          getQuotaPolicy(env).browser,
           env.PREVIEW_HOST_PREFIX,
         );
         const run = createMcpToolRunner(scopes, actorTelemetry);

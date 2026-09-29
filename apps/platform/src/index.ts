@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { BrowserQuotaLedger } from "./browser/quota.js";
 import type { Env } from "./env.js";
 import { createApiApp } from "./http/api.js";
 import { classifyRequestHost } from "./routing.js";
@@ -7,7 +8,13 @@ import { ProjectCoordinator } from "./sandbox/coordinator.js";
 import { WorkspaceOperations } from "./sandbox/operations.js";
 import { createPreviewApp } from "./sandbox/preview-app.js";
 
-export { ContainerProxy, ProjectCoordinator, Sandbox, WorkspaceOperations };
+export {
+  BrowserQuotaLedger,
+  ContainerProxy,
+  ProjectCoordinator,
+  Sandbox,
+  WorkspaceOperations,
+};
 
 const api = createApiApp();
 const preview = createPreviewApp();

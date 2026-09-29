@@ -2,6 +2,7 @@ import { DEFAULT_QUOTA_POLICY, DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { describe, expect, it, vi } from "vitest";
 import { CloudflareBrowserRuntime } from "../../src/browser/cloudflare-runtime.js";
 import type { Env } from "../../src/env.js";
+import { getDiagnosticContext } from "../../src/errors.js";
 
 describe("Browser Run adapter", () => {
   const createRuntime = (binding: Env["BROWSER"]) =>
@@ -22,6 +23,21 @@ describe("Browser Run adapter", () => {
       keepAlive: DEFAULT_RUNTIME_CONFIG.browser.sessionIdleTimeoutMs,
       recording: false,
       guardrails: { allowedDomains: ["project-abc.sandbox.vibeeasy.dev"] },
+    });
+  });
+
+  it("maps provider 429 separately and retains bounded retry timing", async () => {
+    const binding = {
+      acquire: vi.fn(async () => {
+        throw { status: 429, headers: new Headers({ "Retry-After": "12" }) };
+      }),
+    } as unknown as Env["BROWSER"];
+    const error = await createRuntime(binding)
+      .acquire("project-abc.sandbox.vibeeasy.dev")
+      .catch((caught) => caught);
+    expect(error).toMatchObject({ code: "provider.rate_limited" });
+    expect(getDiagnosticContext(error)).toMatchObject({
+      retry_after_ms: 12_000,
     });
   });
 

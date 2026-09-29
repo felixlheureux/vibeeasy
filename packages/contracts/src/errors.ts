@@ -275,6 +275,15 @@ export const errors = {
     retry: "inspect_first",
     reporting: "expected",
   },
+  "browser.quota_exceeded": {
+    cause: "forbidden",
+    title: "Browser session limit reached",
+    detail:
+      "Close an open browser session before opening another Project browser.",
+    status: 409,
+    retry: "after_user_action",
+    reporting: "expected",
+  },
   "browser.target_ambiguous": {
     cause: "forbidden",
     title: "Browser target ambiguous",
@@ -403,8 +412,13 @@ export const ProjectQuotaExceededDetailsSchema = z
   })
   .strict();
 
+export const ProviderRateLimitedDetailsSchema = z
+  .object({ retry_after_ms: z.number().int().nonnegative().max(300_000) })
+  .strict();
+
 export const SafeErrorDetailsSchema = z.union([
   ProjectQuotaExceededDetailsSchema,
+  ProviderRateLimitedDetailsSchema,
   ProjectSlugConflictDetailsSchema,
   RequestInvalidIdDetailsSchema,
   RequestValidationFailedDetailsSchema,
@@ -416,6 +430,7 @@ export const SafeErrorDetailsSchema = z.union([
 export type SafeErrorDetailsPayload = z.infer<typeof SafeErrorDetailsSchema>;
 
 export interface ErrorSafeDetailsMap {
+  "provider.rate_limited": z.infer<typeof ProviderRateLimitedDetailsSchema>;
   "project.quota_exceeded": z.infer<typeof ProjectQuotaExceededDetailsSchema>;
   "project.slug_conflict": z.infer<typeof ProjectSlugConflictDetailsSchema>;
   "request.invalid_id": z.infer<typeof RequestInvalidIdDetailsSchema>;

@@ -295,6 +295,12 @@ Browser sessions, semantic runtimes, cursors, and observation state are scoped t
 
 Provider/internal browser session IDs remain server-side. Browser-returned DOM/text/console/network content is untrusted data.
 
+Browser acquisition uses a user-scoped SQLite Durable Object ledger to claim
+capacity atomically across Projects before contacting Browser Run. Project
+coordination still owns the individual logical session and observer. Close and
+replacement release only the matching ledger generation; provider-expired
+sessions are checked and reconciled at capacity.
+
 The ProjectCoordinator owns a connected Browser Run observer for each open Project browser. It attaches after initial preview navigation, retains at most 64 normalized events in memory, and detaches after ten minutes unless a later operation reconnects it. Observer restart, disconnect, and event eviction are visible as gaps in `browser.inspect`; initial navigation is outside the observed window. Inspection reads the existing page and never opens a new browser session.
 
 Opt-in screenshot capture reconnects to the same browser target and returns a bounded JPEG through the browser service. Image bytes are sent through REST image responses or MCP image content, never through structured JSON or telemetry.

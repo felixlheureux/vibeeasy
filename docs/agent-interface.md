@@ -374,8 +374,11 @@ Browser sessions are Project-owned observations of that generated application. P
 Project browser at its canonical preview origin, and returns only an `open`
 status. `browser.close` convergently closes it and returns `closed`. Both use
 explicit `project_id`; no public browser session ID is needed for the one
-session per Project beta contract. The browser is restricted by a Browser Run
-session guardrail to the exact preview hostname.
+session per Project beta contract. A Browser Run session guardrail restricts
+the browser to the exact preview hostname. A user may hold at most the configured number of active
+Project browser sessions. Opening another at the limit returns
+`browser.quota_exceeded` without acquiring a provider session; a provider 429
+is reported separately as `provider.rate_limited`.
 
 `browser.inspect` requires an already open session. It returns the current preview origin, a short title and semantic element list, plus up to 50 cursor-paged console warning/error, page error, request failure, HTTP error, and main-frame navigation events. The observer starts after initial navigation. `next_cursor` advances through retained events; `gap` means history before or during the requested interval may be missing, including after observer restart/disconnect or ring overflow. `truncated` means more retained events remain or older events were evicted. A first call has `gap: true`. The observer detaches after ten minutes, so long idle periods require a new observation window. Event details are deliberately generic and omit raw console text, URLs, headers, bodies, and provider IDs. Page-derived title and element names remain untrusted data.
 

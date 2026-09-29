@@ -43,6 +43,30 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
       });
       return result.sessionId;
     } catch (error) {
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "status" in error &&
+        error.status === 429
+      ) {
+        const headers = "headers" in error ? error.headers : undefined;
+        const raw =
+          headers instanceof Headers ? headers.get("Retry-After") : null;
+        const seconds = raw === null ? NaN : Number(raw);
+        const retryAfterMs =
+          Number.isFinite(seconds) && seconds >= 0
+            ? Math.min(Math.round(seconds * 1000), 300_000)
+            : undefined;
+        throw new VibeEasyError("provider.rate_limited", {
+          cause: browserFailureCause(error, "acquire"),
+          ...(retryAfterMs === undefined
+            ? {}
+            : {
+                diagnostic: { retry_after_ms: retryAfterMs },
+                details: { retry_after_ms: retryAfterMs },
+              }),
+        });
+      }
       throw new VibeEasyError("preview.unavailable", {
         cause: browserFailureCause(error, "acquire"),
       });
@@ -55,12 +79,23 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
       if (!session || session.endTime !== undefined) return false;
       const connection = await connectProjectBrowser(this.browser, handle);
       try {
-        return connection.isConnected();
+        if (!connection.isConnected())
+          throw new Error("browser_connection_unavailable");
+        return true;
       } finally {
         await connection.close().catch(() => {});
       }
-    } catch {
-      return false;
+    } catch (error) {
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "status" in error &&
+        (error.status === 404 || error.status === 410)
+      )
+        return false;
+      throw new VibeEasyError("preview.unavailable", {
+        cause: browserFailureCause(error, "liveness"),
+      });
     }
   }
 

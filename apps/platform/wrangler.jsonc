@@ -28,7 +28,8 @@
   "durable_objects": {
     "bindings": [
       { "name": "Sandbox", "class_name": "Sandbox" },
-      { "name": "PROJECT_COORDINATOR", "class_name": "ProjectCoordinator" }
+      { "name": "PROJECT_COORDINATOR", "class_name": "ProjectCoordinator" },
+      { "name": "BROWSER_QUOTA", "class_name": "BrowserQuotaLedger" }
     ]
   },
   "migrations": [
@@ -39,6 +40,7 @@
       "renamed_classes": [
         { "from": "AppCoordinator", "to": "ProjectCoordinator" }
       ]
-    }
+    },
+    { "tag": "v4", "new_sqlite_classes": ["BrowserQuotaLedger"] }
   ]
 }
