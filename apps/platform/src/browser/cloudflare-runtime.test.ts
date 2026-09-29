@@ -6,6 +6,7 @@ import {
 } from "@vibeeasy/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { serializeDiagnosticError } from "../errors.js";
+import type { Telemetry } from "../observability.js";
 import { CloudflareBrowserRuntime } from "./cloudflare-runtime.js";
 
 const mock = vi.hoisted(() => ({ connect: vi.fn() }));
@@ -16,6 +17,7 @@ const origin = "https://prj-test.sandbox.vibeeasy.dev";
 function setup(
   runtimeConfig = DEFAULT_RUNTIME_CONFIG.browser,
   observationPolicy = DEFAULT_QUOTA_POLICY.observation,
+  telemetry?: Telemetry,
 ) {
   let currentUrl = `${origin}/home`;
   let routeHandler: ((route: unknown) => Promise<void>) | undefined;
@@ -59,7 +61,8 @@ function setup(
     }),
     off: vi.fn(async () => {}),
   };
-  mock.connect.mockResolvedValue({ contexts: () => [context], close });
+  const contexts = [context];
+  mock.connect.mockResolvedValue({ contexts: () => contexts, close });
   const browser = {
     acquire: vi.fn(async () => ({ sessionId: "session" })),
     getSession: vi.fn(async () => ({ sessionId: "session" })),
@@ -69,11 +72,13 @@ function setup(
     browser as never,
     runtimeConfig,
     observationPolicy,
+    telemetry,
   );
   return {
     runtime,
     browser,
     page,
+    contexts,
     locator,
     setCount: (value: number) => {
       count = value;
@@ -117,7 +122,7 @@ describe("guarded browser interaction", () => {
     expect(JSON.stringify(diagnostic)).not.toContain("sensitive page content");
     expect(JSON.stringify(diagnostic)).not.toContain("secret-token");
   });
-  it("opens preview in the persistent default context before detaching", async () => {
+  it("opens preview in the existing context before detaching", async () => {
     const fixture = setup();
     await fixture.runtime.openPreview(
       "session",
@@ -127,6 +132,44 @@ describe("guarded browser interaction", () => {
     expect(fixture.page.goto).toHaveBeenCalledWith(
       `${origin}/s/bootstrap`,
       expect.objectContaining({ waitUntil: "domcontentloaded" }),
+    );
+  });
+  it("reconnects to the persistent context and rejects a missing context", async () => {
+    const fixture = setup();
+    await fixture.runtime.openPreview(
+      "session",
+      `${origin}/s/bootstrap`,
+      origin,
+    );
+    expect(mock.connect).toHaveBeenCalledWith(fixture.browser, {
+      sessionId: "session",
+      persistent: true,
+    });
+    fixture.contexts.pop();
+    await expect(
+      fixture.runtime.openPreview("session", `${origin}/s/bootstrap`, origin),
+    ).rejects.toMatchObject({ code: "preview.unavailable" });
+    expect(fixture.page.goto).toHaveBeenCalledOnce();
+  });
+  it("reports only a safe phase and failure category when preview navigation fails", async () => {
+    const warn = vi.fn();
+    const fixture = setup(
+      DEFAULT_RUNTIME_CONFIG.browser,
+      DEFAULT_QUOTA_POLICY.observation,
+      { warn } as unknown as Telemetry,
+    );
+    fixture.page.goto.mockRejectedValueOnce(
+      new Error("private preview URL and rendered customer data"),
+    );
+    await expect(
+      fixture.runtime.openPreview("session", `${origin}/s/secret`, origin),
+    ).rejects.toMatchObject({ code: "preview.unavailable" });
+    expect(warn).toHaveBeenCalledWith("browser.open_phase_failed", {
+      phase: "navigate",
+      failure_kind: "browser_open_provider_error",
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(
+      "private preview URL",
     );
   });
   it("uses typed idle, action, and screenshot overrides while keeping the guardrail fixed", async () => {

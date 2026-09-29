@@ -3,6 +3,8 @@ import type { QuotaPolicy, RuntimeConfig } from "@vibeeasy/config";
 import type { BrowserAction } from "@vibeeasy/contracts";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
+import type { Telemetry } from "../observability.js";
+import { connectProjectBrowser } from "./connection.js";
 import type { BrowserRuntime } from "./runtime.js";
 
 /** Browser errors can contain page content or input values. Retain only a stable type. */
@@ -29,6 +31,7 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
     private readonly browser: Env["BROWSER"],
     private readonly runtimeConfig: RuntimeConfig["browser"],
     private readonly observationPolicy: QuotaPolicy["observation"],
+    private readonly telemetry?: Telemetry,
   ) {}
 
   async acquire(allowedHostname: string): Promise<string> {
@@ -50,8 +53,7 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
     try {
       const session = await this.browser.getSession(handle);
       if (!session || session.endTime !== undefined) return false;
-      const { connect } = await import("@cloudflare/playwright");
-      const connection = await connect(this.browser, handle);
+      const connection = await connectProjectBrowser(this.browser, handle);
       try {
         return connection.isConnected();
       } finally {
@@ -67,25 +69,38 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
     bootstrapUrl: string,
     origin: string,
   ): Promise<void> {
+    let phase: "connect" | "context" | "page" | "navigate" | "response" =
+      "connect";
     let connection:
       | Awaited<ReturnType<typeof import("@cloudflare/playwright").connect>>
       | undefined;
     try {
-      const { connect } = await import("@cloudflare/playwright");
-      connection = await connect(this.browser, handle);
-      // A page created with browser.newPage() owns a temporary context which
-      // Playwright closes on disconnect. The default CDP context survives the
-      // connection and is visible to the observer and later tool calls.
-      const context = connection.contexts()[0];
-      if (!context || context.pages().length > 1)
+      connection = await connectProjectBrowser(this.browser, handle);
+      phase = "context";
+      // The persistent CDP connection exposes the default context across
+      // requests. A context created with browser.newPage() is temporary.
+      const contexts = connection.contexts();
+      if (contexts.length !== 1)
+        throw new VibeEasyError("preview.unavailable", {
+          cause: new Error("browser_context_invalid"),
+        });
+      phase = "page";
+      const context = contexts[0];
+      if (!context)
+        throw new VibeEasyError("preview.unavailable", {
+          cause: new Error("browser_context_invalid"),
+        });
+      if (context.pages().length > 1)
         throw new VibeEasyError("preview.unavailable", {
           cause: new Error("browser_context_invalid"),
         });
       const page = context.pages()[0] ?? (await context.newPage());
+      phase = "navigate";
       const response = await page.goto(bootstrapUrl, {
         waitUntil: "domcontentloaded",
         timeout: this.runtimeConfig.pageLoadTimeoutMs,
       });
+      phase = "response";
       const finalUrl = new URL(page.url());
       if (!response || response.status() >= 400 || finalUrl.origin !== origin) {
         throw new VibeEasyError("preview.unavailable", {
@@ -93,8 +108,13 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
         });
       }
     } catch (error) {
+      const cause = browserFailureCause(error, "open");
+      this.telemetry?.warn("browser.open_phase_failed", {
+        phase,
+        failure_kind: cause.message,
+      });
       throw new VibeEasyError("preview.unavailable", {
-        cause: browserFailureCause(error, "open"),
+        cause,
       });
     } finally {
       // A connection made with connect() detaches on close; closeSession() destroys it.
@@ -127,10 +147,9 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
     origin: string,
     action: BrowserAction,
   ): Promise<{ status: "applied"; url: string }> {
-    const { connect } = await import("@cloudflare/playwright");
-    let connection: Awaited<ReturnType<typeof connect>>;
+    let connection: Awaited<ReturnType<typeof connectProjectBrowser>>;
     try {
-      connection = await connect(this.browser, handle);
+      connection = await connectProjectBrowser(this.browser, handle);
     } catch (error) {
       throw new VibeEasyError("preview.unavailable", {
         cause: browserFailureCause(error, "connect"),
@@ -254,8 +273,7 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
       | Awaited<ReturnType<typeof import("@cloudflare/playwright").connect>>
       | undefined;
     try {
-      const { connect } = await import("@cloudflare/playwright");
-      connection = await connect(this.browser, handle);
+      connection = await connectProjectBrowser(this.browser, handle);
       const context = connection.contexts()[0];
       const page = context?.pages()[0];
       if (

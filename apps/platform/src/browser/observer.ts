@@ -1,6 +1,7 @@
 import type { BrowserContext, Page, Route } from "@cloudflare/playwright";
 import type { QuotaPolicy, RuntimeConfig } from "@vibeeasy/config";
 import { BROWSER_INSPECT_LIMITS } from "@vibeeasy/contracts";
+import { connectProjectBrowser } from "./connection.js";
 import type { BrowserSessionRecord } from "./coordinator-client.js";
 
 export type BrowserEvent = {
@@ -112,8 +113,7 @@ export class BrowserObserver {
       | Awaited<ReturnType<typeof import("@cloudflare/playwright").connect>>
       | undefined;
     try {
-      const { connect } = await import("@cloudflare/playwright");
-      connection = await connect(browser, record.sessionId);
+      connection = await connectProjectBrowser(browser, record.sessionId);
       phase = "find_page";
       const page = connection.contexts()[0]?.pages()[0];
       if (!page) throw new Error("Browser page missing");

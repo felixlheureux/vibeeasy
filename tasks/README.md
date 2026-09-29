@@ -215,7 +215,7 @@ Parent: [`28-browser-observation.md`](28-browser-observation.md)
 1. [x] [`71-browser-session-and-open-close.md`](71-browser-session-and-open-close.md) — completed
 2. [x] [`72-browser-inspect-and-bounded-events.md`](72-browser-inspect-and-bounded-events.md) — completed
 3. [x] [`73-browser-interaction-policy.md`](73-browser-interaction-policy.md) — completed
-4. [`74-browser-screenshot-and-real-loop-acceptance.md`](74-browser-screenshot-and-real-loop-acceptance.md) — next executable task.
+4. [x] [`74-browser-screenshot-and-real-loop-acceptance.md`](74-browser-screenshot-and-real-loop-acceptance.md) — completed; bounded MCP screenshot and the real Browser Run loop passed on the flat Project preview origin.
 5. [`80-browser-session-quota.md`](80-browser-session-quota.md)
 
 ## Phase G — TypeScript code intelligence

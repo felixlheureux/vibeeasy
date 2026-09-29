@@ -99,6 +99,7 @@ export async function handleMcp(
             env.BROWSER,
             getRuntimeConfig(env).browser,
             getQuotaPolicy(env).observation,
+            actorTelemetry,
           ),
           createBrowserSessionCoordinator(
             env.PROJECT_COORDINATOR,

@@ -47,6 +47,12 @@ describe("real Browser Run product loop", () => {
       expect(preview.hostname).toMatch(
         /^p-[0-9a-hjkmnp-tv-z]{26}\.vibeeasy\.dev$/,
       );
+      const bootstrap = await fetch(preview, { redirect: "manual" });
+      expect(bootstrap.status).toBe(302);
+      expect(bootstrap.headers.get("location")).toBe("/");
+      expect(bootstrap.headers.get("set-cookie")).toMatch(
+        /^__Host-ve_preview=/,
+      );
       const initial = await client.callTool("workspace.read", {
         project_id: projectId,
         path: "src/App.tsx",

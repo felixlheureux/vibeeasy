@@ -182,6 +182,7 @@ export function createApiApp() {
               c.env.BROWSER,
               getRuntimeConfig(c.env).browser,
               getQuotaPolicy(c.env).observation,
+              c.get("telemetry"),
             ),
             createBrowserSessionCoordinator(
               c.env.PROJECT_COORDINATOR,

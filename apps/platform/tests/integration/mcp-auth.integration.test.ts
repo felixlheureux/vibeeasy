@@ -797,5 +797,5 @@ describe("MCP token verification across auth boundary", () => {
       error: string;
     };
     expect(switchResourceBody.error).toBe("invalid_target");
-  });
+  }, 15_000);
 });

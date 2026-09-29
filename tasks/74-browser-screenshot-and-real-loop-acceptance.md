@@ -203,15 +203,15 @@ corepack pnpm check
 
 ## Acceptance criteria
 
-- [ ] Task 140 flat custom-domain preview route is complete before real Browser Run acceptance;
-- [ ] screenshot is opt-in, bounded, and emitted through supported MCP image-content shape without duplication;
-- [ ] screenshot failure/oversize rejection leaves healthy session usable;
-- [ ] sensitive screenshot bytes are never logged/persisted by control-plane telemetry;
-- [ ] real persistent session survives live edits/HMR and interaction in one provider session;
-- [ ] inspect can observe broken and fixed app states;
-- [ ] malicious-looking app content remains untrusted data;
-- [ ] real Browser Run acceptance passes on `p-<payload>.vibeeasy.dev` or is reported accurately;
-- [ ] `corepack pnpm check` is green.
+- [x] Task 140 flat custom-domain preview route is complete before real Browser Run acceptance;
+- [x] screenshot is opt-in, bounded, and emitted through supported MCP image-content shape without duplication;
+- [x] screenshot failure/oversize rejection leaves healthy session usable;
+- [x] sensitive screenshot bytes are never logged/persisted by control-plane telemetry;
+- [x] real persistent session survives live edits/HMR and interaction in one provider session;
+- [x] inspect can observe broken and fixed app states;
+- [x] malicious-looking app content remains untrusted data;
+- [x] real Browser Run acceptance passes on `p-<payload>.vibeeasy.dev` or is reported accurately;
+- [x] `corepack pnpm check` is green.
 
 ## Stop condition
 

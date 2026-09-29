@@ -40,6 +40,13 @@ describe("bounded browser event history", () => {
         origin: "https://preview.example",
         generation: "generation",
       });
+      expect(playwright.connect).toHaveBeenCalledWith(
+        {},
+        {
+          sessionId: "session",
+          persistent: true,
+        },
+      );
       expect(observer.active).toBe(true);
       await vi.advanceTimersByTimeAsync(40);
       expect(observer.active).toBe(false);
