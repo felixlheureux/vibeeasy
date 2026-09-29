@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
-import { normalizeError, restError, VibeEasyError } from "../errors.js";
+import { restError, VibeEasyError } from "../errors.js";
 import type { AppBindings, AppContext } from "../http/context.js";
 import { verifyPreviewToken } from "../ide/preview-token.js";
 import { requestTelemetry } from "../observability.js";
@@ -64,8 +64,8 @@ export function createPreviewApp() {
   });
 
   preview.onError((error, c) => {
-    const normalized = normalizeError(error);
-    return restError(normalized, c.get("telemetry").capture(error));
+    const errorId = c.get("telemetry").capture(error);
+    return restError(error, errorId);
   });
 
   preview.notFound(() => restError(new VibeEasyError("preview.not_found")));

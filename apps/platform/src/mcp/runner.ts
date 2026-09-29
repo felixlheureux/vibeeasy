@@ -1,5 +1,5 @@
 import { createInsufficientScopeError } from "better-auth/oauth2";
-import { mcpToolError, normalizeError } from "../errors.js";
+import { mcpToolError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
 
 type ToolSuccess = {
@@ -109,7 +109,8 @@ export function createMcpToolRunner(
     try {
       return toolResult(await action(), options);
     } catch (error) {
-      return mcpToolError(normalizeError(error), telemetry.capture(error));
+      const errorId = telemetry.capture(error);
+      return mcpToolError(error, errorId);
     }
   };
 }

@@ -3,7 +3,8 @@ import { z } from "zod";
 import {
   getDiagnosticContext,
   normalizeError,
-  serializeDiagnosticError,
+  redactDiagnosticString,
+  VibeEasyError,
 } from "./errors.js";
 
 export type Level = "info" | "warn" | "error";
@@ -313,6 +314,105 @@ export interface TelemetrySink {
   error(value: object): void;
 }
 
+// Console receives a native Error as a separate argument so Workers Logs can
+// retain its exception name and stack. The copy is redacted before it crosses
+// the logging boundary; the original thrown object is never mutated.
+const consoleSink: TelemetrySink = {
+  log: (value) => console.log(value),
+  warn: (value) =>
+    "exception" in value
+      ? console.warn(value, value.exception)
+      : console.warn(value),
+  error: (value) =>
+    "exception" in value
+      ? console.error(value, value.exception)
+      : console.error(value),
+};
+
+// Local log-size safeguards, not public result limits or operator knobs.
+const MAX_PRIVATE_CAUSE_DEPTH = 8;
+const MAX_PRIVATE_EXCEPTION_TEXT = 16_384;
+const MAX_PRIVATE_CONTEXT_VALUE = 512;
+
+function privateException(
+  error: unknown,
+  seen = new Set<unknown>(),
+  depth = 0,
+): Error {
+  if (seen.has(error) || depth >= MAX_PRIVATE_CAUSE_DEPTH)
+    return new Error("[cause chain truncated]");
+  seen.add(error);
+  let message = "Unknown thrown value";
+  let name = "Error";
+  let stack: string | undefined;
+  let cause: unknown;
+  try {
+    if (error instanceof Error) {
+      message = error.message;
+      name = error.name;
+      stack = error.stack;
+      cause = error.cause;
+    } else if (typeof error === "string") {
+      message = error;
+    }
+  } catch {
+    // A hostile getter cannot prevent capture of the remaining evidence.
+  }
+  const safeCause =
+    cause == null ? undefined : privateException(cause, seen, depth + 1);
+  const copy = new Error(
+    redactDiagnosticString(message).slice(0, MAX_PRIVATE_EXCEPTION_TEXT),
+    safeCause ? { cause: safeCause } : undefined,
+  );
+  copy.name = redactDiagnosticString(name).slice(0, 128);
+  if (stack)
+    copy.stack = redactDiagnosticString(stack).slice(
+      0,
+      MAX_PRIVATE_EXCEPTION_TEXT,
+    );
+  return copy;
+}
+
+function diagnosticFields(
+  values: Record<string, unknown> | undefined,
+): Record<string, string | number> {
+  const safe: Record<string, string | number> = {};
+  if (!values) return safe;
+  let keys: string[];
+  try {
+    keys = Object.keys(values);
+  } catch {
+    return safe;
+  }
+  for (const key of keys) {
+    if (
+      !/^[a-z][a-z0-9_]*$/.test(key) ||
+      key === "error_id" ||
+      key === "error_code"
+    )
+      continue;
+    if (
+      /(?:secret|token|password|cookie|authorization|body|source|stdout|stderr|prompt|credential|private_key)/i.test(
+        key,
+      )
+    )
+      continue;
+    try {
+      const value = values[key];
+      if (typeof value === "string")
+        safe[key] = redactDiagnosticString(value).slice(
+          0,
+          MAX_PRIVATE_CONTEXT_VALUE,
+        );
+      else if (typeof value === "number" && Number.isFinite(value))
+        safe[key] = value;
+    } catch {
+      // One bad provider diagnostic cannot discard the exception event.
+    }
+  }
+  return safe;
+}
+
 function sanitizeSafeValues(
   obj: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -351,7 +451,7 @@ export class Telemetry {
   constructor(
     private readonly base: TelemetryBase,
     private readonly context: TelemetryContext = {},
-    private readonly sink: TelemetrySink = console,
+    private readonly sink: TelemetrySink = consoleSink,
     captured?: WeakMap<object, string>,
   ) {
     this.captured = captured ?? new WeakMap();
@@ -528,24 +628,52 @@ export class Telemetry {
     if (previous) return previous;
 
     try {
+      const exception = privateException(error);
       const normalized = normalizeError(error);
-      if (normalized.definition.reporting !== "reportable") return undefined;
+      // Pure domain outcomes have no infrastructure exception to capture.
+      const underlying = error instanceof VibeEasyError ? error.cause : error;
+      if (
+        error instanceof VibeEasyError &&
+        underlying == null &&
+        normalized.definition.reporting === "expected"
+      )
+        return undefined;
 
       const errorId = crypto.randomUUID();
-      const minimal = { error_id: errorId, error_code: normalized.code };
-      const rich = {
-        ...getDiagnosticContext(error),
-        ...serializeDiagnosticError(error),
-        ...minimal,
+      const firstCause =
+        exception.cause instanceof Error ? exception.cause : undefined;
+      const rootCause =
+        firstCause?.cause instanceof Error ? firstCause.cause : undefined;
+      const level: "warn" | "error" =
+        normalized.definition.reporting === "reportable" ? "error" : "warn";
+      const payload = {
+        level,
+        event: "platform.error",
+        ...this.base,
+        ...diagnosticFields(this.context),
+        ...diagnosticFields(
+          getDiagnosticContext(error) as Record<string, unknown> | undefined,
+        ),
+        error_id: errorId,
+        error_code: normalized.code,
+        "exception.type": exception.name,
+        "exception.message": exception.message,
+        ...(exception.stack ? { "exception.stacktrace": exception.stack } : {}),
+        ...(firstCause
+          ? {
+              "exception.cause_type": firstCause.name,
+              "exception.cause_message": firstCause.message,
+            }
+          : {}),
+        ...(rootCause
+          ? {
+              "exception.root_cause_type": rootCause.name,
+              "exception.root_cause_message": rootCause.message,
+            }
+          : {}),
+        exception,
       };
-      const status = this.emitStatus("error", "platform.error", rich, false);
-      if (status === "sink_failed") return undefined;
-      if (
-        status === "rejected" &&
-        this.emitStatus("error", "platform.error", minimal, false) !== "emitted"
-      ) {
-        return undefined;
-      }
+      this.sink[level](payload);
 
       if (key) this.captured.set(key, errorId);
       if (cause) this.captured.set(cause, errorId);
@@ -562,7 +690,7 @@ export function requestTelemetry(
   env: { VIBEEASY_ENVIRONMENT?: string; VIBEEASY_RELEASE?: string } | undefined,
   requestId = newId("request"),
   operationId: string = crypto.randomUUID(),
-  sink: TelemetrySink = console,
+  sink: TelemetrySink = consoleSink,
 ): Telemetry {
   return new Telemetry(
     {

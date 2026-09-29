@@ -12,7 +12,7 @@ import { createBrowserHttp } from "../browser/http.js";
 import { createBrowserQuota } from "../browser/quota.js";
 import { BrowserService } from "../browser/service.js";
 import { getQuotaPolicy, getRuntimeConfig } from "../env.js";
-import { normalizeError, restError, VibeEasyError } from "../errors.js";
+import { enrichError, restError, VibeEasyError } from "../errors.js";
 import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
 import { createIdeHttp } from "../ide/http.js";
 import { createPreviewUrlIssuer } from "../ide/preview-token.js";
@@ -49,9 +49,8 @@ export function createApiApp() {
   });
 
   api.onError((error, c) => {
-    const normalized = normalizeError(error);
     const errorId = c.get("telemetry").capture(error);
-    return restError(normalized, errorId);
+    return restError(error, errorId);
   });
 
   api.notFound((c) => {
@@ -73,12 +72,14 @@ export function createApiApp() {
         contract_version: CONTROL_PLANE_CONTRACT_VERSION,
       });
     } catch (error) {
+      c.get("telemetry").capture(
+        enrichError(error, { provider: "postgresql", phase: "readiness" }),
+      );
       return c.json(
         {
           status: "unhealthy",
           service: "platform",
-          error:
-            error instanceof Error ? error.message : "database unavailable",
+          error: "database unavailable",
         },
         503,
       );

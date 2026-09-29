@@ -229,7 +229,7 @@ describe("error adapters", () => {
     });
   });
 
-  it("redactDiagnosticString redacts credentials, tokens, JWTs, and SQL", () => {
+  it("redactDiagnosticString redacts credentials while preserving useful diagnostics", () => {
     expect(redactDiagnosticString("Authorization: Bearer secret-12345")).toBe(
       "Authorization: [REDACTED]",
     );
@@ -250,8 +250,12 @@ describe("error adapters", () => {
       redactDiagnosticString(
         "query failed: select * from users where password = 'xyz'",
       ),
-    ).toContain("[REDACTED_SQL]");
-    expect(redactDiagnosticString("secret in exception")).toBe("[REDACTED]");
+    ).toContain("select * from users where password =[REDACTED]");
+    expect(redactDiagnosticString("secret in exception")).toBe(
+      "secret in exception",
+    );
+    const sha = "a".repeat(40);
+    expect(redactDiagnosticString(`commit ${sha}`)).toContain(sha);
   });
 
   it("serializeDiagnosticError safely serializes errors, redacting secrets and bounding lengths", () => {

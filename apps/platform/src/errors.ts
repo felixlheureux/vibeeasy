@@ -97,13 +97,25 @@ export function getDiagnosticContext(
 export function enrichError<T>(error: T, context: DiagnosticContext): T {
   if (typeof error !== "object" || error === null) return error;
   try {
-    const parsed = DiagnosticContextSchema.safeParse(context);
-    if (parsed.success) {
-      const existing = getDiagnosticContext(error);
-      const merged = existing ? { ...existing, ...parsed.data } : parsed.data;
-      if (error instanceof VibeEasyError) {
-        error.diagnostic = merged;
+    // Retain each usable operational field independently. A novel provider
+    // value cannot erase every other diagnostic attached to the exception.
+    const filtered: Record<string, string | number> = {};
+    for (const key of Object.keys(context)) {
+      if (!(key in DiagnosticContextSchema.shape)) continue;
+      try {
+        const value = context[key as keyof DiagnosticContext];
+        if (typeof value === "string" && value.length <= 512)
+          filtered[key] = value;
+        if (typeof value === "number" && Number.isFinite(value))
+          filtered[key] = value;
+      } catch {
+        // Skip only the field with an unsafe getter.
       }
+    }
+    if (Object.keys(filtered).length) {
+      const existing = getDiagnosticContext(error);
+      const merged = { ...existing, ...filtered } as DiagnosticContext;
+      if (error instanceof VibeEasyError) error.diagnostic = merged;
       DIAGNOSTIC_MAP.set(error, merged);
     }
   } catch {
@@ -172,20 +184,16 @@ export function redactDiagnosticString(raw: string): string {
     "Authorization: [REDACTED]",
   );
 
-  // SQL queries
+  // Private key blocks and database URI passwords are credentials, even when
+  // they appear inside an otherwise useful provider exception.
   redacted = redacted.replace(
-    /\b(?:select\s+.*?\s+from|insert\s+into|update\s+.*?\s+set|delete\s+from)\b/gi,
-    "[REDACTED_SQL]",
+    /-----BEGIN (?:[A-Z ]* )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z ]* )?PRIVATE KEY-----/g,
+    "[REDACTED_PRIVATE_KEY]",
   );
-
-  // Obvious secret phrases like "secret in exception" or "secret: xyz"
   redacted = redacted.replace(
-    /\bsecret(?:\s+in\s+|\s+is\s+|\s+for\s+|\s+key\s+|\s+token\s+|\s+value\s+|\s*[:=]\s*)?[a-zA-Z0-9_.-]*/gi,
-    "[REDACTED]",
+    /((?:postgres(?:ql)?|https?):\/\/[^\s/:@]+:)[^\s@/]+(@)/gi,
+    "$1[REDACTED]$2",
   );
-
-  // Hex strings of 40+ chars
-  redacted = redacted.replace(/\b[0-9a-fA-F]{40,}\b/g, "[REDACTED_HEX]");
 
   return redacted;
 }

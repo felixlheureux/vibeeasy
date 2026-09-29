@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildDiagnosticReport } from "../../../scripts/diagnose/model.js";
-import { enrichError, normalizeError, VibeEasyError } from "./errors.js";
+import {
+  enrichError,
+  mcpToolError,
+  normalizeError,
+  restError,
+  VibeEasyError,
+} from "./errors.js";
 import { requestTelemetry } from "./observability.js";
 
 function sink() {
@@ -214,7 +220,7 @@ describe("platform observability", () => {
     }
   });
 
-  it("captures a propagated defect once without serializing its cause", async () => {
+  it("captures a propagated defect once with its native exception", async () => {
     const output = sink();
     const telemetry = requestTelemetry(undefined, "req_1", "operation", output);
     const error = new Error("secret in exception");
@@ -228,9 +234,10 @@ describe("platform observability", () => {
     }
     expect(output.warn).toHaveBeenCalledTimes(1);
     expect(output.error).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(output.error.mock.calls)).not.toContain(
-      "secret in exception",
-    );
+    expect(output.error.mock.calls[0]?.[0]).toMatchObject({
+      "exception.message": "secret in exception",
+      exception: expect.any(Error),
+    });
   });
 
   it("span preserves the original application error on failure", async () => {
@@ -413,7 +420,7 @@ describe("platform observability", () => {
     expect(throwingSink.error).toHaveBeenCalledTimes(2);
   });
 
-  it("emits one independently safe fallback if rich diagnostics are invalid", () => {
+  it("omits malformed diagnostic material without losing the exception", () => {
     const output = sink();
     const telemetry = requestTelemetry(
       { VIBEEASY_ENVIRONMENT: "production" },
@@ -502,5 +509,117 @@ describe("platform observability", () => {
       provider: "cloudflare",
     });
     expect(JSON.stringify(record)).not.toContain("credential");
+  });
+
+  it("keeps nested native causes and useful provider text while redacting credentials", () => {
+    const output = sink();
+    const telemetry = requestTelemetry(
+      undefined,
+      "req_nested",
+      "op_nested",
+      output,
+    );
+    const sha = "a".repeat(40);
+    const root = new TypeError(
+      `SELECT * FROM projects at /workspace/project; commit ${sha}; Authorization: Bearer credential123`,
+    );
+    const provider = new Error("GitHub request req/odd-value failed", {
+      cause: root,
+    });
+    const wrapped = new VibeEasyError("source.unavailable", {
+      cause: provider,
+    });
+    enrichError(wrapped, {
+      provider: "github new/value",
+      phase: "source.read",
+    });
+
+    const id = telemetry.capture(wrapped);
+    const record = output.error.mock.calls[0]?.[0];
+    expect(id).toBeDefined();
+    expect(record.provider).toBe("github new/value");
+    expect(record["exception.root_cause_type"]).toBe("TypeError");
+    expect(record["exception.root_cause_message"]).toContain(sha);
+    expect(record["exception.root_cause_message"]).toContain(
+      "SELECT * FROM projects",
+    );
+    expect(record["exception.root_cause_message"]).not.toContain(
+      "credential123",
+    );
+    expect(record.exception.cause.cause).toBeInstanceOf(Error);
+    expect(record.exception.cause.cause.stack).toContain("/workspace/project");
+    expect(JSON.stringify(record)).not.toContain("credential123");
+  });
+
+  it("keeps an exception when a diagnostic getter fails", () => {
+    const output = sink();
+    const telemetry = requestTelemetry(undefined, "req_odd", "op_odd", output);
+    const error = new Error("real provider failure");
+    const context = {
+      provider: "cloudflare",
+      get phase(): string {
+        throw new Error("bad diagnostic getter");
+      },
+    };
+    enrichError(error, context);
+    expect(telemetry.capture(error)).toBeDefined();
+    expect(output.error.mock.calls[0]?.[0]).toMatchObject({
+      provider: "cloudflare",
+      "exception.message": "real provider failure",
+    });
+  });
+
+  it("captures a handled provider failure at WARN despite expected public reporting", () => {
+    const output = sink();
+    const telemetry = requestTelemetry(
+      undefined,
+      "req_handled",
+      "op_handled",
+      output,
+    );
+    const error = new VibeEasyError("provider.rate_limited", {
+      cause: new Error("upstream rate limit"),
+    });
+    const id = telemetry.capture(error);
+    expect(id).toBeDefined();
+    expect(output.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        level: "warn",
+        error_code: "provider.rate_limited",
+        "exception.cause_message": "upstream rate limit",
+      }),
+    );
+    expect(output.error).not.toHaveBeenCalled();
+  });
+
+  it("keeps private provider evidence out of REST and MCP responses", async () => {
+    const output = sink();
+    const telemetry = requestTelemetry(
+      undefined,
+      "req_public",
+      "op_public",
+      output,
+    );
+    const error = new VibeEasyError("workspace.unavailable", {
+      cause: new Error(
+        "Sandbox failed at /workspace/project; token=private-value",
+      ),
+    });
+    const id = telemetry.capture(error);
+    expect(id).toBeDefined();
+    expect(
+      output.error.mock.calls[0]?.[0]["exception.cause_message"],
+    ).toContain("/workspace/project");
+    const rest = await restError(error, id).text();
+    const mcp = JSON.stringify(mcpToolError(error, id));
+    for (const publicBody of [rest, mcp]) {
+      expect(publicBody).toContain("workspace.unavailable");
+      expect(publicBody).not.toContain("Sandbox failed");
+      expect(publicBody).not.toContain("/workspace/project");
+      expect(publicBody).not.toContain("private-value");
+    }
+    expect(JSON.stringify(output.error.mock.calls)).not.toContain(
+      "private-value",
+    );
   });
 });
