@@ -41,6 +41,15 @@ let initialized;
 let activeTsserverPath;
 let unavailable;
 let chain = Promise.resolve();
+const SAFE_FAILURES = new Set([
+  "project_load_timeout", "project_not_ready", "tsserver_request_failed",
+  "tsserver_reload_timeout", "tsserver_project_info_timeout", "tsserver_other_timeout",
+  "semantic_request_timeout", "language_server_initialize_timeout", "typescript_version_timeout",
+  "language_server_stopped", "language_server_request_failed",
+  "semantic_sync_failed", "workspace_typescript_changed",
+  "workspace_typescript_version_mismatch", "stale_source_generation",
+]);
+const failureCategory = (error) => SAFE_FAILURES.has(error?.message) ? error.message : "other";
 
 async function currentVersionMatches() {
   try {
@@ -111,12 +120,12 @@ function parseFrames(chunk) {
   }
 }
 
-async function withTimeout(promise, ms) {
+async function withTimeout(promise, ms, category = "project_load_timeout") {
   let timer;
   try {
     return await Promise.race([
       promise,
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("project_load_timeout")), ms); }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(category)), ms); }),
     ]);
   } finally { clearTimeout(timer); }
 }
@@ -145,9 +154,9 @@ async function start() {
       disableAutomaticTypingAcquisition: true,
       tsserver: { path: tsserverPath, logVerbosity: "off", trace: "off", useSyntaxServer: "never" },
     },
-  }), READY_TIMEOUT_MS);
+  }), READY_TIMEOUT_MS, "language_server_initialize_timeout");
   send({ jsonrpc: "2.0", method: "initialized", params: {} });
-  await withTimeout(selectedVersionReady, READY_TIMEOUT_MS);
+  await withTimeout(selectedVersionReady, READY_TIMEOUT_MS, "typescript_version_timeout");
   // The notification is sent during initialization; only explicit local selection is accepted.
   if (selectedVersion?.source !== "user-setting" || selectedVersion.version !== packageJson.version) {
     throw new Error("workspace_typescript_version_mismatch");
@@ -181,13 +190,13 @@ async function query(kind, inputPath, line, character, sourceGeneration) {
         textDocument: { uri }, position: { line: line - 1, character: character - 1 },
         ...(kind === "references" ? { context: { includeDeclaration: true } } : {}),
       },
-    ), READY_TIMEOUT_MS);
+    ), READY_TIMEOUT_MS, "semantic_request_timeout");
     return kind === "outline" ? normalizeSymbols(raw, relativePath, uri, {
       maxSymbols: MAX_SYMBOLS, maxNameLength: MAX_NAME_LENGTH, maxDepth: MAX_OUTLINE_DEPTH,
       maxTextBytes: MAX_OUTLINE_TEXT_BYTES, kinds: SYMBOL_KINDS,
     }) : await withTimeout(normalizeLocations(raw, ROOT, MAX_LOCATIONS), READY_TIMEOUT_MS);
   } catch (error) {
-    if (error?.message === "project_load_timeout") {
+    if (typeof error?.message === "string" && error.message.endsWith("_timeout")) {
       fail(error);
       languageServer?.kill();
     }
@@ -201,7 +210,7 @@ async function query(kind, inputPath, line, character, sourceGeneration) {
 async function tsserver(command, args, config = {}, deadline = Date.now() + READY_TIMEOUT_MS) {
   const result = await withTimeout(request("workspace/executeCommand", {
     command: "typescript.tsserverRequest", arguments: [command, args, config],
-  }), Math.max(1, deadline - Date.now()));
+  }), Math.max(1, deadline - Date.now()), command === "reloadProjects" ? "tsserver_reload_timeout" : command === "projectInfo" ? "tsserver_project_info_timeout" : "tsserver_other_timeout");
   if (config.expectsResult === false) return undefined;
   if (!result || typeof result !== "object" || result.type !== "response" || result.success !== true)
     throw new Error("tsserver_request_failed");
@@ -271,7 +280,7 @@ createServer(async (req, res) => {
   });
   req.on("end", () => {
     chain = chain.catch(() => {}).then(async () => {
-      if (unavailable) return reply(503, { error: "semantic_unavailable" });
+      if (unavailable) return reply(503, { error: "semantic_unavailable", category: failureCategory(unavailable) });
       try {
         const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
         return reply(200, req.url === "/diagnostics"
@@ -283,7 +292,7 @@ createServer(async (req, res) => {
           fail(new Error("semantic_sync_failed")); languageServer?.kill();
         }
         return reply(["invalid_path", "unsupported_path", "file_too_large", "invalid_position", "invalid_diagnostics_input"].includes(code) ? 400 : 503,
-          { error: ["invalid_path", "unsupported_path", "file_too_large", "invalid_position"].includes(code) ? code : "semantic_unavailable" });
+          { error: ["invalid_path", "unsupported_path", "file_too_large", "invalid_position"].includes(code) ? code : "semantic_unavailable", category: failureCategory(error) });
       }
     });
   });

@@ -36,6 +36,23 @@ const MAX_SEMANTIC_RESPONSE_BYTES =
     MAX_CODE_LOCATIONS * 2048,
     MAX_CODE_DIAGNOSTICS * (MAX_CODE_DIAGNOSTIC_MESSAGE * 4 + 512),
   ) + 4096;
+const SAFE_SEMANTIC_FAILURES = new Set([
+  "project_load_timeout",
+  "project_not_ready",
+  "tsserver_request_failed",
+  "tsserver_reload_timeout",
+  "tsserver_project_info_timeout",
+  "tsserver_other_timeout",
+  "semantic_request_timeout",
+  "language_server_initialize_timeout",
+  "typescript_version_timeout",
+  "language_server_stopped",
+  "language_server_request_failed",
+  "semantic_sync_failed",
+  "workspace_typescript_changed",
+  "workspace_typescript_version_mismatch",
+  "stale_source_generation",
+]);
 
 async function boundedJson(response: Response): Promise<unknown> {
   const length = Number(response.headers.get("content-length"));
@@ -67,6 +84,25 @@ async function boundedJson(response: Response): Promise<unknown> {
     offset += chunk.byteLength;
   }
   return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+async function semanticQueryFailure(response: Response): Promise<Error> {
+  let category = "unknown";
+  try {
+    const payload = await boundedJson(response);
+    if (
+      payload &&
+      typeof payload === "object" &&
+      "category" in payload &&
+      typeof payload.category === "string" &&
+      SAFE_SEMANTIC_FAILURES.has(payload.category)
+    ) {
+      category = payload.category;
+    }
+  } catch {
+    // Provider response is untrusted and may not contain bounded JSON.
+  }
+  return new Error(`semantic_query_${category}`);
 }
 
 /** One semantic sidecar per physical Project Sandbox generation. */
@@ -186,8 +222,41 @@ export class CloudflareCodeIntelligenceRuntime
       if (!(await this.healthy(sandbox, generation)))
         throw new Error("semantic_sidecar_unready");
     } catch (error) {
+      let startupCategory = "unknown";
+      if (
+        error instanceof Error &&
+        error.name === "ProcessExitedBeforeReadyError"
+      ) {
+        try {
+          const output = await handle.output({
+            encoding: "utf8",
+            maxBytes: 4096,
+            timeout: 1000,
+          });
+          const stderr = output.stderr;
+          startupCategory = /ERR_MODULE_NOT_FOUND|Cannot find module/.test(
+            stderr,
+          )
+            ? "module_missing"
+            : /EADDRINUSE/.test(stderr)
+              ? "port_in_use"
+              : /ENOMEM|out of memory/i.test(stderr)
+                ? "memory"
+                : /SyntaxError/.test(stderr)
+                  ? "syntax"
+                  : stderr.trim()
+                    ? "other_stderr"
+                    : "no_stderr";
+        } catch {
+          startupCategory = "output_unavailable";
+        }
+      }
       await handle.kill().catch(() => {});
-      throw new VibeEasyError("workspace.unavailable", { cause: error });
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error(`semantic_sidecar_startup_${startupCategory}`, {
+          cause: error,
+        }),
+      });
     }
   }
 
@@ -218,7 +287,7 @@ export class CloudflareCodeIntelligenceRuntime
       });
       if (response.status === 400)
         throw new VibeEasyError("request.validation_failed");
-      if (!response.ok) throw new Error("semantic_query_unavailable");
+      if (!response.ok) throw await semanticQueryFailure(response);
       const payload = await boundedJson(response);
       const parsed = CodeOutlineResultSchema.safeParse(payload);
       if (
@@ -259,7 +328,7 @@ export class CloudflareCodeIntelligenceRuntime
         source_generation: sourceGeneration,
         limit: Math.min(limit, this.observationPolicy.maxCodeDiagnostics),
       });
-      if (!response.ok) throw new Error("semantic_diagnostics_unavailable");
+      if (!response.ok) throw await semanticQueryFailure(response);
       const parsed = CodeDiagnosticsResultSchema.safeParse(
         await boundedJson(response),
       );
@@ -359,7 +428,7 @@ export class CloudflareCodeIntelligenceRuntime
       });
       if (response.status === 400)
         throw new VibeEasyError("request.validation_failed");
-      if (!response.ok) throw new Error("semantic_query_unavailable");
+      if (!response.ok) throw await semanticQueryFailure(response);
       const parsed = CodeLocationsResultSchema.safeParse(
         await boundedJson(response),
       );

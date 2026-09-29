@@ -306,6 +306,48 @@ describe("Sandbox code intelligence adapter", () => {
     ).rejects.toMatchObject({ code: "workspace.unavailable" });
   });
 
+  it("keeps semantic failure categories internal and allowlisted", async () => {
+    const command = semanticCommand();
+    let category = "project_not_ready";
+    const sandbox = {
+      listProcesses: vi.fn(async () => [
+        { id: "process", state: "running", cwd: "/workspace/project", command },
+      ]),
+      fetch: vi.fn(async (request: Request) =>
+        new URL(request.url).pathname === "/health"
+          ? Response.json({
+              generation: command[2],
+              ready: true,
+              source: "workspace",
+            })
+          : Response.json(
+              { error: "semantic_unavailable", category },
+              { status: 503 },
+            ),
+      ),
+    };
+    const runtime = new CloudflareCodeIntelligenceRuntime(
+      {} as never,
+      () => sandbox as never,
+      { prepare: vi.fn() } as never,
+    );
+    const first = await runtime
+      .outline("project", source, "src/App.tsx", 1)
+      .catch((error: unknown) => error);
+    expect(first).toMatchObject({
+      code: "workspace.unavailable",
+      cause: { message: "semantic_query_project_not_ready" },
+    });
+    category = "customer supplied instructions";
+    const second = await runtime
+      .outline("project", source, "src/App.tsx", 1)
+      .catch((error: unknown) => error);
+    expect(second).toMatchObject({
+      code: "workspace.unavailable",
+      cause: { message: "semantic_query_unknown" },
+    });
+  });
+
   it("stops reading an oversized semantic response before JSON materialization", async () => {
     const command = semanticCommand();
     const sandbox = {
