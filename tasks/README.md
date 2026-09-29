@@ -230,6 +230,25 @@ Parent: [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.m
 5. [x] [`83-browser-code-result-bounds.md`](83-browser-code-result-bounds.md) — Browser and Code observation consume central result policy during buffering/normalization; repository check passed.
 6. [`146-code-intelligence-cloud-acceptance.md`](146-code-intelligence-cloud-acceptance.md) — small final real-cloud proof for semantic synchronization, bounded/truncated code results, Browser overflow/gap semantics, and provider/path isolation.
 
+## Observability simplification gate — execute before Phase H
+
+Parent: [`147-private-observability-simplification.md`](147-private-observability-simplification.md) — do not assign directly.
+
+The public error contract remains strict, but private operator diagnostics must preserve the original useful exception/stack/cause instead of applying public-response sanitization to Workers Logs.
+
+Execute:
+
+1. [`148-public-error-private-diagnostic-separation.md`](148-public-error-private-diagnostic-separation.md) — establish the separate native-exception private diagnostic path while preserving REST/MCP safety.
+2. [`149-observability-callsite-migration-and-regression.md`](149-observability-callsite-migration-and-regression.md) — migrate Platform/provider callsites and tests, remove obsolete suppressive machinery, and prove private fidelity + public privacy together.
+
+Required order:
+
+```text
+148 → 149 → Phase H (84)
+```
+
+This gate intentionally lands before D1/R2 checkpoint work so Phase H does not extend the current over-sanitized telemetry model.
+
 ## Phase H — Recoverable local D1 development state
 
 Parent: [`36-development-d1-preview-state.md`](36-development-d1-preview-state.md)
