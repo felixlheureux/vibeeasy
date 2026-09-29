@@ -313,3 +313,5 @@ Docs impact: Updated `docs/agent-interface.md`, `docs/architecture.md`, `docs/co
 Deviations from task: Workspace scope uses bounded Git-indexed per-file synchronous tsserver requests rather than `geterrForProject`, whose asynchronous events do not bind diagnostics to a source generation. It does not offer a cursor across changing source.
 
 Follow-ups intentionally not done: Real Cloudflare Sandbox acceptance after deployment, broader browser/code result bounds in Task 83, and completion/hover/rename remain outside this task.
+
+Task 145 supersedes the original full-lease diagnostic read model above: diagnostics now shares the project-info generation barrier with all semantic reads, and service leases only capture and recheck the generation.

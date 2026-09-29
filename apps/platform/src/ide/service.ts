@@ -74,8 +74,8 @@ export class HeadlessIdeService {
         cause: new Error("semantic_runtime_missing"),
       });
     }
-    return this.serialized(projectId, () =>
-      codeIntelligence.outline(projectId, source, path),
+    return this.semanticRead(projectId, (generation) =>
+      codeIntelligence.outline(projectId, source, path, generation),
     );
   }
 
@@ -94,21 +94,9 @@ export class HeadlessIdeService {
       throw new VibeEasyError("workspace.unavailable", {
         cause: new Error("semantic_runtime_missing"),
       });
-    return this.serialized(projectId, async (lease) => {
-      const generation = await lease.current();
-      const result = await codeIntelligence.diagnostics(
-        projectId,
-        source,
-        scope,
-        generation,
-        limit,
-      );
-      if ((await lease.current()) !== generation)
-        throw new VibeEasyError("workspace.unavailable", {
-          cause: new Error("source_generation_changed_during_diagnostics"),
-        });
-      return result;
-    });
+    return this.semanticRead(projectId, (generation) =>
+      codeIntelligence.diagnostics(projectId, source, scope, generation, limit),
+    );
   }
 
   async definition(
@@ -162,9 +150,36 @@ export class HeadlessIdeService {
       throw new VibeEasyError("workspace.unavailable", {
         cause: new Error("semantic_runtime_missing"),
       });
-    return this.serialized(projectId, () =>
-      codeIntelligence[kind](projectId, source, path, line, character),
+    return this.semanticRead(projectId, (generation) =>
+      codeIntelligence[kind](
+        projectId,
+        source,
+        path,
+        line,
+        character,
+        generation,
+      ),
     );
+  }
+
+  private async semanticRead<T>(
+    projectId: string,
+    query: (generation: number) => Promise<T>,
+  ): Promise<T> {
+    // The first lease waits for any source mutation to settle. Provider work runs
+    // outside the lease; a second lease fences its result against later mutations.
+    const generation = await this.serialized(projectId, (lease) =>
+      lease.current(),
+    );
+    const result = await query(generation);
+    const current = await this.serialized(projectId, (lease) =>
+      lease.current(),
+    );
+    if (current !== generation)
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("source_generation_changed_during_semantic_read"),
+      });
+    return result;
   }
 
   private async authorizedProject(

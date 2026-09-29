@@ -181,6 +181,47 @@ describe("HeadlessIdeService editFile", () => {
     expect(getSourceGeneration()).toBe(2);
   });
 
+  it("passes one current generation to every semantic read", async () => {
+    const locations = { locations: [], truncated: false, external_omitted: 0 };
+    const outline = { path: "index.ts", symbols: [], truncated: false };
+    const codeIntelligence = {
+      outline: vi.fn(async (..._args: unknown[]) => outline),
+      definition: vi.fn(async (..._args: unknown[]) => locations),
+      references: vi.fn(async (..._args: unknown[]) => locations),
+      diagnostics: vi.fn(
+        async (
+          _id: string,
+          _source: unknown,
+          scope: string,
+          generation: number,
+        ) => ({
+          scope,
+          source_generation: generation,
+          diagnostics: [],
+          scanned_files: 0,
+          truncated: false,
+        }),
+      ),
+    };
+    const { service } = createMockService(
+      "export const value = 1;",
+      codeIntelligence,
+    );
+    await service.editFile(actor, projectId, {
+      path: "index.ts",
+      old_text: "= 1",
+      new_text: "= 2",
+    });
+    await service.outline(actor, projectId, "index.ts");
+    await service.definition(actor, projectId, "index.ts", 1, 14);
+    await service.references(actor, projectId, "index.ts", 1, 14);
+    await service.diagnostics(actor, projectId);
+    expect(codeIntelligence.outline.mock.calls[0]?.[3]).toBe(1);
+    expect(codeIntelligence.definition.mock.calls[0]?.[5]).toBe(1);
+    expect(codeIntelligence.references.mock.calls[0]?.[5]).toBe(1);
+    expect(codeIntelligence.diagnostics.mock.calls[0]?.[3]).toBe(1);
+  });
+
   it("rejects a diagnostic result if its source generation changes before return", async () => {
     let entered!: () => void;
     let release!: () => void;

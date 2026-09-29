@@ -334,3 +334,5 @@ Docs impact: Updated active architecture, agent-interface, code-architecture, co
 Deviations from task: The preview Sandbox SDK has no process stdin, so a minimal HTTP bridge inside the Sandbox owns the stdio language-server session.
 
 Follow-ups intentionally not done: definitions/references and diagnostics remain Tasks 76–77.
+
+Task 145 supersedes the original progress-only readiness and full-lease wording above: all semantic reads now use a project-info generation barrier and short leases around provider work.

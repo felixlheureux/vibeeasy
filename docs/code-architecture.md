@@ -133,7 +133,7 @@ DeploymentBuilder
 
 Composition/provider code may consume `Env` to construct those capabilities.
 
-The IDE's `CodeIntelligenceRuntime` is separate from `WorkspaceRuntime`. It exposes bounded semantic operations such as outline and diagnostics, never raw LSP methods or process handles. The Sandbox adapter owns the pinned language-server bridge, Project-local TypeScript selection, process-generation checks, exact-content diagnostic synchronization, and provider-result normalization. The Project coordinator owns the monotonic source generation under its mutation lease; the service passes it through the narrow runtime port. REST and MCP call the same authorized IDE service operation.
+The IDE's `CodeIntelligenceRuntime` is separate from `WorkspaceRuntime`. It exposes bounded semantic operations such as outline and diagnostics, never raw LSP methods or process handles. The Sandbox adapter owns the pinned language-server bridge, Project-local TypeScript selection, process-generation checks, shared generation synchronization, and provider-result normalization. The Project coordinator owns the monotonic source generation under its mutation lease; the service captures and rechecks it through short leases around provider work and passes it through the narrow runtime port. REST and MCP call the same authorized IDE service operation.
 
 The `browser/` domain's `BrowserService` owns one logical session per authorized Project. It uses
 the ProjectCoordinator lease for open/close and stores the short-lived provider

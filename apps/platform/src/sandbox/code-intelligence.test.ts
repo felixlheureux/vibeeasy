@@ -1,8 +1,10 @@
+import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@cloudflare/sandbox", () => ({ getSandbox: vi.fn() }));
 
 import { CloudflareCodeIntelligenceRuntime } from "./code-intelligence.js";
+import { WorkspaceManager } from "./workspace.js";
 
 const source = {
   repository_full_name: "owner/project",
@@ -140,7 +142,7 @@ describe("Sandbox code intelligence adapter", () => {
       { prepare: vi.fn() } as never,
     );
     await expect(
-      runtime.references("project", source, "src/App.tsx", 2, 3),
+      runtime.references("project", source, "src/App.tsx", 2, 3, 1),
     ).rejects.toMatchObject({ code: "workspace.unavailable" });
     const query = sandbox.fetch.mock.calls[1]?.[0];
     expect(query).toBeDefined();
@@ -150,6 +152,7 @@ describe("Sandbox code intelligence adapter", () => {
       path: "src/App.tsx",
       line: 2,
       character: 3,
+      source_generation: 1,
     });
   });
 
@@ -194,10 +197,10 @@ describe("Sandbox code intelligence adapter", () => {
       () => sandbox as never,
       workspace as never,
     );
-    expect(await runtime.outline("project", source, "src/App.tsx")).toEqual(
+    expect(await runtime.outline("project", source, "src/App.tsx", 1)).toEqual(
       result,
     );
-    expect(await runtime.outline("project", source, "src/App.tsx")).toEqual(
+    expect(await runtime.outline("project", source, "src/App.tsx", 1)).toEqual(
       result,
     );
     expect(sandbox.exec).toHaveBeenCalledTimes(1);
@@ -206,8 +209,59 @@ describe("Sandbox code intelligence adapter", () => {
       dependencies: true,
     });
     command = undefined; // physical Sandbox was replaced
-    await runtime.outline("project", source, "src/App.tsx");
+    await runtime.outline("project", source, "src/App.tsx", 1);
     expect(sandbox.exec).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses the resolved runtime policy for sidecar readiness and workspace preparation", async () => {
+    const config = structuredClone(DEFAULT_RUNTIME_CONFIG);
+    config.workspace.semanticReadyTimeoutMs = 1234;
+    const prepare = vi
+      .spyOn(WorkspaceManager.prototype, "prepare")
+      .mockResolvedValue({
+        warm: true,
+        container_ready_ms: 0,
+        git_policy_ms: 0,
+        git_hydrate_ms: 0,
+        dependency_install_ms: 0,
+      });
+    let command: string[] = [];
+    const waitForPort = vi.fn().mockResolvedValue(undefined);
+    const sandbox = {
+      listProcesses: vi.fn(async () => []),
+      exec: vi.fn(async (argv: string[]) => {
+        command = argv;
+        return { waitForPort, kill: vi.fn() };
+      }),
+      fetch: vi.fn(async (request: Request) =>
+        Response.json(
+          new URL(request.url).pathname === "/health"
+            ? { generation: command[2], ready: true, source: "workspace" }
+            : result,
+        ),
+      ),
+    };
+    try {
+      const runtime = new CloudflareCodeIntelligenceRuntime(
+        {} as never,
+        () => sandbox as never,
+        undefined,
+        config,
+      );
+      await runtime.outline("project", source, "src/App.tsx", 2);
+      expect(command[4]).toBe("1234");
+      expect(waitForPort).toHaveBeenCalledWith(
+        5174,
+        expect.objectContaining({ timeout: 1234 }),
+      );
+      expect(prepare).toHaveBeenCalled();
+      expect(
+        (runtime as unknown as { workspace: { runtimeConfig: unknown } })
+          .workspace.runtimeConfig,
+      ).toBe(config);
+    } finally {
+      prepare.mockRestore();
+    }
   });
 
   it("rejects provider output that changes the selected path", async () => {
@@ -234,7 +288,7 @@ describe("Sandbox code intelligence adapter", () => {
       { prepare: vi.fn() } as never,
     );
     await expect(
-      runtime.outline("project", source, "src/App.tsx"),
+      runtime.outline("project", source, "src/App.tsx", 1),
     ).rejects.toMatchObject({ code: "workspace.unavailable" });
   });
 
@@ -262,7 +316,7 @@ describe("Sandbox code intelligence adapter", () => {
       { prepare: vi.fn() } as never,
     );
     await expect(
-      runtime.outline("project", source, "src/App.tsx"),
+      runtime.outline("project", source, "src/App.tsx", 1),
     ).rejects.toMatchObject({ code: "workspace.unavailable" });
   });
 });

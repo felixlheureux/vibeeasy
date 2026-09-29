@@ -23,6 +23,7 @@ RUN npm install --prefix /opt/vibeeasy-code-intelligence --no-audit --no-fund --
 COPY apps/platform/semantic/outline-server.mjs /opt/vibeeasy-code-intelligence/outline-server.mjs
 COPY apps/platform/semantic/locations.mjs /opt/vibeeasy-code-intelligence/locations.mjs
 COPY apps/platform/semantic/diagnostics.mjs /opt/vibeeasy-code-intelligence/diagnostics.mjs
+COPY apps/platform/semantic/synchronization.mjs /opt/vibeeasy-code-intelligence/synchronization.mjs
 
 # Setup default workspace directory
 WORKDIR /workspace

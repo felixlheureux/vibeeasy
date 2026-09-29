@@ -339,13 +339,13 @@ Update Task 29/75–77 completion evidence if the hardening changes or supersede
 
 # Acceptance criteria
 
-- [ ] all four existing code.* semantic reads synchronize against the requested Project source generation;
-- [ ] reload/project readiness cannot race `synchronizedSourceGeneration`;
-- [ ] stale in-flight semantic results are rejected after a concurrent source mutation;
-- [ ] semantic provider work no longer relies on holding the Project mutation lease for its full duration;
-- [ ] resolved RuntimeConfig is used by the semantic runtime;
-- [ ] existing provider-neutral contracts, path containment, bounds, and pinned tool/version policy remain intact;
-- [ ] focused race/regression tests, pinned-image smoke, and `corepack pnpm check` are green.
+- [x] all four existing code.* semantic reads synchronize against the requested Project source generation;
+- [x] reload/project readiness cannot race `synchronizedSourceGeneration`;
+- [x] stale in-flight semantic results are rejected after a concurrent source mutation;
+- [x] semantic provider work no longer relies on holding the Project mutation lease for its full duration;
+- [x] resolved RuntimeConfig is used by the semantic runtime;
+- [x] existing provider-neutral contracts, path containment, bounds, and pinned tool/version policy remain intact;
+- [x] focused race/regression tests, pinned-image smoke, and `corepack pnpm check` are green.
 
 # Stop condition
 
@@ -383,3 +383,27 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+
+## Completion evidence (2026-09-29)
+
+Implemented: All four semantic reads carry the IDE-owned source generation. One sidecar synchronizer reloads disk-backed projects and waits for a `projectInfo` response after opening the target file. The service captures and rechecks generation under short Project leases around provider work. REST and MCP inject the resolved runtime policy into the semantic adapter and its WorkspaceManager.
+
+Engineering evidence:
+- Shared semantic synchronization barrier: `synchronization.mjs` advances only after the project-info response, rejects older generations, and is used by outline, definition, references, and diagnostics.
+- Delayed reload/readiness race proof: the synchronizer test holds project-info pending after reload completes and verifies generation remains unsynchronized until the response. A failed barrier also leaves generation unchanged.
+- Short generation fence/concurrent edit proof: the service regression holds an in-flight diagnostic provider call while `workspace.edit` completes, then rejects the old result. All four operations pass the current generation in the service test.
+- RuntimeConfig propagation: adapter test verifies the override reaches the bridge argv, port wait, and WorkspaceManager; REST/MCP pass their resolved config.
+
+Research: Inspected [TypeScript 5.9.3 project service reload](https://raw.githubusercontent.com/microsoft/TypeScript/v5.9.3/src/server/editorServices.ts) and [tsserver command handling](https://raw.githubusercontent.com/microsoft/TypeScript/v5.9.3/src/server/session.ts): `reloadProjects` rebuilds open-file projects synchronously but has no response body; `projectInfo` updates a dirty project and returns a response. Inspected [typescript-language-server 6.0.1 release notes](https://github.com/typescript-language-server/typescript-language-server/blob/master/CHANGELOG.md) and its [tsserver-request command source](https://raw.githubusercontent.com/typescript-language-server/typescript-language-server/master/src/commands/tsserverRequests.ts) for the pinned command path. Implementation uses the subsequent project-info response, not progress-event timing.
+
+Tests: Platform unit 266/266, runtime 21/21, integration 98/98; `corepack pnpm check:architecture` and full `corepack pnpm check` passed.
+
+Failure/recovery evidence: A pending or failed project-info barrier cannot mark a generation synchronized. Older requests return unavailable. A concurrent mutation during provider work advances the coordinator generation and causes the final fence to reject the result. Sidecar process loss maps to workspace unavailability and a new physical process reconstructs from current disk.
+
+Provider/cloud/AX evidence: Rebuilt the pinned Sandbox image and queried its bridge against the canonical starter. An immediate imported-file edit moved definition and reference locations to the new line; a `tsconfig.json` edit was followed immediately by outline; an older generation returned HTTP 503 after synchronization; a restarted bridge returned the current definition. Rebuilt the final image with the extracted synchronizer and repeated the current-generation definition query. No real Cloudflare Sandbox deployment was run. Repository AX tests passed within `pnpm check`.
+
+Docs impact: Updated architecture, agent-interface, code-architecture, and configuration docs for short generation fencing and the project-info barrier.
+
+Deviations from task: The bridge uses a project-info request/response barrier instead of binding readiness to progress notifications, since the pinned TypeScript reload and project-info handlers provide stronger sequencing.
+
+Follow-ups intentionally not done: Task 83 result bounds and Task 146 deployed cloud acceptance remain separate.

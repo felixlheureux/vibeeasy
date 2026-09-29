@@ -18,6 +18,7 @@ export interface CodeIntelligenceRuntime {
     projectId: string,
     source: WorkspaceSource,
     path: string,
+    sourceGeneration: number,
   ): Promise<CodeOutlineResult>;
   definition(
     projectId: string,
@@ -25,6 +26,7 @@ export interface CodeIntelligenceRuntime {
     path: string,
     line: number,
     character: number,
+    sourceGeneration: number,
   ): Promise<CodeLocationsResult>;
   references(
     projectId: string,
@@ -32,5 +34,6 @@ export interface CodeIntelligenceRuntime {
     path: string,
     line: number,
     character: number,
+    sourceGeneration: number,
   ): Promise<CodeLocationsResult>;
 }

@@ -146,7 +146,12 @@ export function createApiApp() {
             c.get("telemetry"),
             getQuotaPolicy(c.env),
             getRuntimeConfig(c.env),
-            new CloudflareCodeIntelligenceRuntime(c.env),
+            new CloudflareCodeIntelligenceRuntime(
+              c.env,
+              undefined,
+              undefined,
+              getRuntimeConfig(c.env),
+            ),
           ),
           actor,
         ),

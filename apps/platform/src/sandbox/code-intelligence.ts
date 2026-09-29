@@ -1,4 +1,4 @@
-import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
+import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import {
   type CodeDiagnosticsResult,
   CodeDiagnosticsResultSchema,
@@ -68,14 +68,21 @@ async function boundedJson(response: Response): Promise<unknown> {
 export class CloudflareCodeIntelligenceRuntime
   implements CodeIntelligenceRuntime
 {
+  private readonly workspace: WorkspaceManager;
   constructor(
     private readonly env: Env,
     private readonly sandboxForProject: (
       env: Env,
       projectId: string,
     ) => SandboxInstance = getSandboxInstance,
-    private readonly workspace = new WorkspaceManager(),
-  ) {}
+    workspace?: WorkspaceManager,
+    private readonly runtimeConfig: Pick<
+      RuntimeConfig,
+      "workspace" | "operations"
+    > = DEFAULT_RUNTIME_CONFIG,
+  ) {
+    this.workspace = workspace ?? new WorkspaceManager(runtimeConfig);
+  }
 
   private async call(
     sandbox: SandboxInstance,
@@ -148,7 +155,7 @@ export class CloudflareCodeIntelligenceRuntime
         SEMANTIC_SCRIPT,
         generation,
         String(SEMANTIC_PORT),
-        String(DEFAULT_RUNTIME_CONFIG.workspace.semanticReadyTimeoutMs),
+        String(this.runtimeConfig.workspace.semanticReadyTimeoutMs),
         String(MAX_OUTLINE_SYMBOLS),
         String(MAX_OUTLINE_NAME_LENGTH),
         String(MAX_FILE_BYTES),
@@ -161,7 +168,7 @@ export class CloudflareCodeIntelligenceRuntime
     );
     try {
       await handle.waitForPort(SEMANTIC_PORT, {
-        timeout: DEFAULT_RUNTIME_CONFIG.workspace.semanticReadyTimeoutMs,
+        timeout: this.runtimeConfig.workspace.semanticReadyTimeoutMs,
         mode: "http",
         status: { min: 200, max: 499 },
       });
@@ -177,13 +184,16 @@ export class CloudflareCodeIntelligenceRuntime
     projectId: string,
     source: WorkspaceSource,
     path: string,
+    sourceGeneration: number,
   ): Promise<CodeOutlineResult> {
     // Path validation happens before provider access; realpath confinement is repeated inside the container.
     const resolved = resolveWorkspacePath(path);
     if (
       path.startsWith("/") ||
       !resolved.startsWith(`${PROJECT_DIR}/`) ||
-      !/\.(tsx?|jsx?)$/.test(resolved)
+      !/\.(tsx?|jsx?)$/.test(resolved) ||
+      !Number.isSafeInteger(sourceGeneration) ||
+      sourceGeneration < 0
     ) {
       throw new VibeEasyError("request.validation_failed");
     }
@@ -191,7 +201,10 @@ export class CloudflareCodeIntelligenceRuntime
     try {
       await this.workspace.prepare(sandbox, source, { dependencies: true });
       await this.ready(sandbox);
-      const response = await this.call(sandbox, "/outline", { path });
+      const response = await this.call(sandbox, "/outline", {
+        path,
+        source_generation: sourceGeneration,
+      });
       if (response.status === 400)
         throw new VibeEasyError("request.validation_failed");
       if (!response.ok) throw new Error("semantic_query_unavailable");
@@ -269,6 +282,7 @@ export class CloudflareCodeIntelligenceRuntime
     path: string,
     line: number,
     character: number,
+    sourceGeneration: number,
   ): Promise<CodeLocationsResult> {
     return this.locations(
       "definition",
@@ -277,6 +291,7 @@ export class CloudflareCodeIntelligenceRuntime
       path,
       line,
       character,
+      sourceGeneration,
     );
   }
 
@@ -286,6 +301,7 @@ export class CloudflareCodeIntelligenceRuntime
     path: string,
     line: number,
     character: number,
+    sourceGeneration: number,
   ): Promise<CodeLocationsResult> {
     return this.locations(
       "references",
@@ -294,6 +310,7 @@ export class CloudflareCodeIntelligenceRuntime
       path,
       line,
       character,
+      sourceGeneration,
     );
   }
 
@@ -304,6 +321,7 @@ export class CloudflareCodeIntelligenceRuntime
     path: string,
     line: number,
     character: number,
+    sourceGeneration: number,
   ): Promise<CodeLocationsResult> {
     const resolved = resolveWorkspacePath(path);
     if (
@@ -313,7 +331,9 @@ export class CloudflareCodeIntelligenceRuntime
       !Number.isSafeInteger(line) ||
       line < 1 ||
       !Number.isSafeInteger(character) ||
-      character < 1
+      character < 1 ||
+      !Number.isSafeInteger(sourceGeneration) ||
+      sourceGeneration < 0
     )
       throw new VibeEasyError("request.validation_failed");
     const sandbox = this.sandboxForProject(this.env, projectId);
@@ -324,6 +344,7 @@ export class CloudflareCodeIntelligenceRuntime
         path,
         line,
         character,
+        source_generation: sourceGeneration,
       });
       if (response.status === 400)
         throw new VibeEasyError("request.validation_failed");

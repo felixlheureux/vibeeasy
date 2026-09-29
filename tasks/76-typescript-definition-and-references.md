@@ -290,3 +290,5 @@ Docs impact: updated `docs/agent-interface.md`, `docs/architecture.md`, and `doc
 Deviations from task: no continuation cursor was added, per the task's one-call beta default.
 
 Follow-ups intentionally not done: diagnostics and edit synchronization remain Task 77; stronger project-size limits remain Task 83.
+
+Task 145 supersedes the original leased-progress-barrier wording above: definition and references now synchronize the Project generation through a project-info response and use short service generation fences.

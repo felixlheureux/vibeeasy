@@ -93,7 +93,12 @@ export async function handleMcp(
           actorTelemetry,
           getQuotaPolicy(env),
           getRuntimeConfig(env),
-          new CloudflareCodeIntelligenceRuntime(env),
+          new CloudflareCodeIntelligenceRuntime(
+            env,
+            undefined,
+            undefined,
+            getRuntimeConfig(env),
+          ),
         );
         const browser = new BrowserService(
           projects,
