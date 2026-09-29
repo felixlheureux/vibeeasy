@@ -235,7 +235,7 @@ export function createPreviewApp() {
     const url = new URL(c.req.raw.url);
     return proxyPreview(
       c,
-      claims.projectId,
+      projectPreview?.projectInternalId ?? claims.projectId,
       token,
       `${url.pathname}${url.search}`,
       false,

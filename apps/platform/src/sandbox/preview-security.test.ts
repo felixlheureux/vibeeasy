@@ -3,6 +3,7 @@ import {
   buildPreviewHost,
   formatProjectId,
   newUuidV7,
+  parseProjectId,
 } from "@vibeeasy/contracts";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -398,6 +399,11 @@ describe("per-project preview origin authorization and cookie isolation (Task 68
         env as never,
       );
       expect(appRes.status).toBe(200);
+      expect(getSandbox).toHaveBeenCalledWith(
+        undefined,
+        parseProjectId(projectA),
+        expect.any(Object),
+      );
 
       // Verify proxy received the request, stripped platform credentials, and kept application cookie
       const proxied = sandbox.fetch.mock.lastCall?.[0] as Request;

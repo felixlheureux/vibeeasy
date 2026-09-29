@@ -39,9 +39,3 @@ variable "enable_preview_routing" {
   default     = false
   description = "Enable wildcard DNS and Workers route for per-project preview origins"
 }
-
-variable "certificate_mode" {
-  type        = string
-  default     = "none"
-  description = "Certificate coverage mode: advanced_pack, total_tls, or none"
-}

@@ -111,8 +111,8 @@ Inside those scopes, do **not** repeat `vibeeasy` in each child name.
 Good:
 
 ```text
-api-dev.vibeeasy.workers.dev
-sandbox-dev.vibeeasy.workers.dev
+api-dev.vibeeasy.dev
+p-<project-payload>.vibeeasy.dev
 control-db-dev
 apps-prd
 project-<token> under github.com/vibeeasy/
@@ -121,8 +121,8 @@ project-<token> under github.com/vibeeasy/
 Avoid:
 
 ```text
-vibeeasy-api-dev.vibeeasy.workers.dev
-vibeeasy-sandbox-dev.vibeeasy.workers.dev
+vibeeasy-api-dev.vibeeasy.dev
+vibeeasy-p-<project-payload>.vibeeasy.dev
 vibeeasy-control-db-dev
 vibeeasy-apps-prd
 ```
@@ -160,7 +160,7 @@ Then name it accordingly.
 Examples:
 
 - API Worker is environment-scoped → `api-dev`, `api-prd`.
-- Sandbox/preview ingress Worker is environment-scoped → `sandbox-dev`, `sandbox-prd`.
+- The legacy Sandbox ingress Worker is environment-scoped → `sandbox-dev`; canonical development Project previews now route through `api-dev` on first-level `p-*` hosts.
 - Control-plane Neon project is environment-scoped → `control-db-dev`, `control-db-prd`.
 - Managed GitHub source repository is **Project-scoped across environments** because `vibeeasy/dev` and `main` coexist in one repo → no environment suffix.
 - A generated application/User Worker nested inside `apps-prd` does not repeat `prd`.
@@ -185,7 +185,7 @@ The role should describe the externally meaningful service/resource responsibili
 | Logical resource | Role | Target names |
 | --- | --- | --- |
 | Public platform/API Worker | `api` | `api-dev`, `api-prd` |
-| Sandbox/preview Worker/service | `sandbox` | `sandbox-dev`, `sandbox-prd` |
+| Legacy Sandbox ingress Worker/service | `sandbox` | `sandbox-dev`; non-canonical `workers.dev` fallback |
 | Workers for Platforms dispatch Worker | `dispatch` | `dispatch-prd` when enabled; `dispatch-dev` only if later explicitly needed |
 | Workers for Platforms **application/User-Worker** dispatch namespace | `apps` | `apps-prd`; dev/stg only if later explicitly justified |
 | Control-plane Neon project | `control-db` | `control-db-dev`, `control-db-prd` |
@@ -194,7 +194,7 @@ The role should describe the externally meaningful service/resource responsibili
 
 `apps-prd` is intentionally legitimate application terminology: the namespace contains deployed user applications/User Workers. It is **not** the old VibeEasy Project-domain `apps` table/API vocabulary.
 
-Current Cloudflare `workers.dev` examples therefore read naturally:
+Cloudflare Worker script names remain distinct from public owned-domain hostnames. The old `workers.dev` names below are non-canonical fallback coordinates, not Project preview URLs:
 
 ```text
 api-dev.vibeeasy.workers.dev

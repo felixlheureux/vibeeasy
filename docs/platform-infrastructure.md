@@ -13,8 +13,7 @@ control-plane Neon PostgreSQL project
 Cloudflare Hyperdrive connection
 Workers for Platforms dispatch namespace
 development Auth, API, and preview-base Worker Custom Domains
-development preview wildcard DNS and Worker route (*.sandbox-dev.vibeeasy.dev)
-preview certificate pack (ACM 2nd-level wildcard coverage)
+development preview wildcard DNS and Worker route (*.vibeeasy.dev)
 long-lived environment DNS/R2/platform resources when explicitly added
 ```
 
@@ -22,12 +21,14 @@ OpenTofu does not provision a workspace backup bucket for beta. The Platform Wor
 
 ### Development ingress and preview wildcard routing
 
-Stable per-Project preview origins (`project-<payload>.sandbox-dev.vibeeasy.dev`) require long-lived wildcard routing at Cloudflare's edge:
+Stable per-Project preview origins (`p-<payload>.vibeeasy.dev`) require long-lived wildcard routing at Cloudflare's edge:
 
-- **Authoritative owner**: The development OpenTofu root owns three exact Worker Custom Domains (`auth-dev`, `api-dev`, `sandbox-dev`), wildcard DNS and the wildcard Worker route. Wrangler does not declare routes.
-- **DNS**: Custom Domains own their exact DNS and certificates. The proxied `*.sandbox-dev` A record points to `192.0.2.0` as a dummy origin for the wildcard Worker route.
-- **Route scope**: `*.sandbox-dev.vibeeasy.dev/*` reaches only Project preview subhosts and maps to `api-dev`.
-- **TLS**: Universal SSL does not cover the deeper Project wildcard. OpenTofu provisions an Advanced Certificate Manager pack that includes `*.sandbox-dev.vibeeasy.dev`.
+- **Authoritative owner**: The development OpenTofu root owns three exact Worker Custom Domains (`auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and the `vibeeasy.dev` preview base), wildcard DNS, the wildcard Worker route, and reserved-host exclusions. Wrangler does not declare routes.
+- **DNS**: Custom Domains own their exact DNS and certificates. The proxied `*.vibeeasy.dev` A record points to `192.0.2.0` as a dummy origin for the wildcard Worker route.
+- **Route scope**: `*.vibeeasy.dev/*` maps to `api-dev`; exact no-script routes keep auth, API, apps, and reserved service names out of preview routing. The Platform Worker accepts only canonical `p-` Project hosts.
+- **TLS**: Universal SSL covers first-level `p-*` hosts. Development previews require no Advanced Certificate Manager pack or Total TLS resource.
+
+The apex is dedicated to the Sandbox preview base for this closed-beta development environment. Hosting a separate website there requires a later domain/routing decision.
 
 Worker code and Workflow implementations deploy through pnpm/Wrangler/CI. OpenTofu provisions their long-lived dependencies; runtime product code must never invoke `tofu apply` to create a Project.
 
@@ -54,7 +55,7 @@ Current deployable application directories include:
 
 - `apps/auth` — Better Auth identity/session/OAuth authorization server, connected to PostgreSQL through Hyperdrive.
 - `apps/platform` — platform resource server/control plane: Projects, REST/MCP, GitHub App, headless IDE, Sandbox/provider adapters, deployments.
-- `apps/preview` — development preview ingress/routing application.
+- `apps/preview` — non-canonical legacy `workers.dev` ingress application; canonical development preview hosts route to `apps/platform`.
 - `apps/dispatch` — production hostname router to Workers-for-Platforms User Workers.
 
 The monorepo directory name `apps/` is legitimate application terminology: these are executable/deployable software applications, not VibeEasy Project resources.

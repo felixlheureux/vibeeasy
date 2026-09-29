@@ -177,7 +177,16 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     source: "git",
     owner: "platform",
     destinations: ["platform_var"],
-    description: "Hostname for Sandbox preview routing",
+    description:
+      "Canonical Project preview base hostname (Sandbox SDK hostname at its boundary)",
+  },
+  {
+    key: "PREVIEW_HOST_PREFIX",
+    kind: "public_config",
+    source: "git",
+    owner: "platform",
+    destinations: ["platform_var"],
+    description: "Canonical environment-specific Project preview host prefix",
   },
   {
     key: "SANDBOX_SLEEP_AFTER",

@@ -1,5 +1,9 @@
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
-import { buildPreviewHost, formatProjectId, type PreviewHostPrefix } from "@vibeeasy/contracts";
+import {
+  buildPreviewHost,
+  formatProjectId,
+  type PreviewHostPrefix,
+} from "@vibeeasy/contracts";
 
 // Utility functions for Base64URL encoding/decoding
 function base64UrlEncode(bytes: Uint8Array): string {
@@ -263,7 +267,10 @@ export function createPreviewUrlIssuer(options: {
       if (!secret) {
         throw new Error("SANDBOX_ACCESS_SECRET is not configured");
       }
-      const token = await createPreviewToken(projectId, secret, {
+      const publicProjectId = options.previewBaseHost
+        ? formatProjectId(projectId)
+        : projectId;
+      const token = await createPreviewToken(publicProjectId, secret, {
         purpose: "preview",
         ttlSeconds:
           (options.timing ?? DEFAULT_RUNTIME_CONFIG.preview).tokenTtlMs / 1000,
@@ -271,7 +278,7 @@ export function createPreviewUrlIssuer(options: {
 
       if (options.previewBaseHost) {
         const host = buildPreviewHost(
-          formatProjectId(projectId),
+          publicProjectId,
           options.previewBaseHost,
           options.previewHostPrefix,
         );

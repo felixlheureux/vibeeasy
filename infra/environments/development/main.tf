@@ -33,7 +33,6 @@ module "cloudflare_platform" {
   platform_hostname      = var.platform_hostname
   preview_base_hostname  = var.preview_base_hostname
   apps_hostname          = var.apps_hostname
-  certificate_mode       = var.certificate_mode
   database_host          = module.neon.database_host
   database_name          = module.neon.database_name
   database_user          = module.neon.database_user

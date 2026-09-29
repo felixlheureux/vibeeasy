@@ -38,14 +38,27 @@ describe("platform host routing and trust boundary (Task 67)", () => {
       VIBEEASY_ENVIRONMENT: "development",
     } as never;
     const host = `p-${payload}.vibeeasy.dev`;
-    expect(classifyRequestHost(new URL(`https://${host}/`), env).kind).toBe("preview_project");
+    expect(classifyRequestHost(new URL(`https://${host}/`), env).kind).toBe(
+      "preview_project",
+    );
+    expect(
+      classifyRequestHost(new URL("https://api-dev.vibeeasy.dev/"), env),
+    ).toEqual({ kind: "control_plane" });
+    expect(
+      classifyRequestHost(new URL("https://vibeeasy.dev/s/token"), env),
+    ).toEqual({ kind: "unknown" });
     for (const bad of [
       `project-${payload}.vibeeasy.dev`,
       `p-${payload}.sandbox-dev.vibeeasy.dev`,
+      "sandbox-dev.vibeeasy.dev",
+      "random.vibeeasy.dev",
       "auth-dev.vibeeasy.dev",
       "apps.vibeeasy.dev",
+      `p-${payload}.vibeeasy.dev.`,
     ]) {
-      expect(classifyRequestHost(new URL(`https://${bad}/`), env).kind).not.toBe("preview_project");
+      expect(
+        classifyRequestHost(new URL(`https://${bad}/`), env).kind,
+      ).not.toBe("preview_project");
     }
   });
 

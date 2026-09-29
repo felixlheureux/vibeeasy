@@ -111,10 +111,10 @@ describe("signed Sandbox preview tokens", () => {
 
     const token = url.pathname.slice("/s/".length);
     const verified = await verifyPreviewToken(token, secret, {
-      expectedProjectId: internalProjectId,
+      expectedProjectId: projectId,
       expectedPurpose: "preview",
     });
-    expect(verified?.projectId).toBe(internalProjectId);
+    expect(verified?.projectId).toBe(projectId);
   });
 
   it("uses the configured preview TTL when issuing URLs", async () => {

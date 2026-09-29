@@ -66,6 +66,16 @@ resource "cloudflare_workers_custom_domain" "platform" {
   service    = local.platform_script_name
 }
 
+# Sandbox exposePort() uses the zone apex as its preview base. This keeps
+# generated Project preview hosts at one label beneath the zone.
+resource "cloudflare_workers_custom_domain" "preview_base" {
+  count      = var.enable_preview_routing && var.environment == "development" ? 1 : 0
+  account_id = var.account_id
+  zone_id    = var.zone_id
+  hostname   = var.preview_base_hostname
+  service    = local.platform_script_name
+}
+
 # Broad route accepts only canonical Project preview hosts in the Worker.
 resource "cloudflare_workers_route" "preview_wildcard" {
   count   = var.enable_preview_routing && var.zone_id != null && var.domain != null ? 1 : 0
@@ -74,51 +84,20 @@ resource "cloudflare_workers_route" "preview_wildcard" {
   script  = local.platform_script_name
 }
 
-# These exact routes take precedence over the preview wildcard.
-resource "cloudflare_workers_route" "auth_exact" {
-  count   = var.enable_preview_routing && var.environment == "development" ? 1 : 0
-  zone_id = var.zone_id
-  pattern = "${var.auth_hostname}/*"
-  script  = "auth-dev"
-}
-
-resource "cloudflare_workers_route" "platform_exact" {
-  count   = var.enable_preview_routing && var.environment == "development" ? 1 : 0
-  zone_id = var.zone_id
-  pattern = "${var.platform_hostname}/*"
-  script  = local.platform_script_name
-}
-
-# A route without a script excludes reserved hosts from the broad preview route.
+# A no-script route prevents the wildcard Worker route from intercepting exact
+# Custom Domains and other reserved service hosts.
 resource "cloudflare_workers_route" "preview_reserved" {
   for_each = var.enable_preview_routing && var.environment == "development" ? toset([
+    var.auth_hostname,
+    var.platform_hostname,
     var.apps_hostname,
     "auth.${var.domain}",
     "api.${var.domain}",
     "www.${var.domain}",
     "sandbox.${var.domain}",
+    "sandbox-dev.${var.domain}",
   ]) : toset([])
   zone_id = var.zone_id
   pattern = "${each.value}/*"
   script  = null
-}
-
-
-# Advanced Certificate Manager pack covering the 2nd-level wildcard
-resource "cloudflare_certificate_pack" "preview_wildcard" {
-  count                 = var.enable_preview_routing && var.zone_id != null && var.domain != null && var.certificate_mode == "advanced_pack" ? 1 : 0
-  zone_id               = var.zone_id
-  type                  = "advanced"
-  hosts                 = [var.domain, "*.${var.preview_subdomain}.${var.domain}", "${var.preview_subdomain}.${var.domain}"]
-  validation_method     = "txt"
-  validity_days         = 90
-  certificate_authority = var.certificate_authority
-}
-
-# Total TLS alternative if total_tls mode is chosen
-resource "cloudflare_total_tls" "preview" {
-  count                 = var.enable_preview_routing && var.zone_id != null && var.certificate_mode == "total_tls" ? 1 : 0
-  zone_id               = var.zone_id
-  enabled               = true
-  certificate_authority = var.certificate_authority
 }

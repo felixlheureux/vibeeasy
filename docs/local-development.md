@@ -164,7 +164,7 @@ Preview authorization/routing state itself is Project-scoped.
 
 `browser.screenshot` requires an already open Browser Run session. It captures a bounded viewport and returns a JPEG without storing an artifact. Real browser-loop acceptance is in `tests/cloud/browser-loop.cloud.test.ts` and runs only through the explicit cloud test command with its normal non-production preflight; ordinary `pnpm check` does not call Browser Run.
 
-The canonical development origins are `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and Project preview hosts beneath `sandbox-dev.vibeeasy.dev`. The development OpenTofu root owns exact Worker Custom Domains, the Project preview wildcard DNS and Worker route, and explicit wildcard certificate coverage. Provider IDs are loaded from Doppler `platform/dev_ops` during infrastructure and Worker deployment.
+The canonical development origins are `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and `p-<Project payload>.vibeeasy.dev`. The `vibeeasy.dev` apex is the Sandbox preview base. The development OpenTofu root owns exact Worker Custom Domains, first-level wildcard DNS and Worker routing, and explicit reserved-host exclusions. Universal SSL covers the preview hosts; development needs no deeper wildcard certificate pack. Provider IDs are loaded from Doppler `platform/dev_ops` during infrastructure and Worker deployment.
 
 `apps/platform/src/browser/` owns the browser service, transport adapters, and
 Cloudflare Browser Run adapter. `apps/platform` has a `BROWSER` binding.

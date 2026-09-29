@@ -27,7 +27,15 @@ export class PreviewBrowser {
     this.browser ??= await chromium.launch();
     this.context = await this.browser.newContext();
     const page = await this.context.newPage();
-    await page.goto(previewUrl, { waitUntil: "networkidle", timeout: 120_000 });
+    const response = await page.goto(previewUrl, {
+      waitUntil: "networkidle",
+      timeout: 120_000,
+    });
+    if (response?.status() !== 200) {
+      throw new Error(
+        `Preview navigation failed: HTTP ${response?.status() ?? "no response"} at ${new URL(page.url()).origin}`,
+      );
+    }
     await expect
       .poll(() => page.locator("#e2e-marker").textContent(), {
         timeout: 60_000,

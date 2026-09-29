@@ -40,6 +40,8 @@ Do **not** create an environment variable merely because a value is named. Confi
 
 ## Canonical configuration model
 
+The development Project preview hostname is derived from git-owned environment coordinates: `SANDBOX_HOSTNAME` is the preview base (`vibeeasy.dev`) and `PREVIEW_HOST_PREFIX` is `p-`. Both are projected into the Platform Worker by generated Wrangler configuration and recorded in `CONFIG_CONTRACT`; neither is an ambient deployment override. At the narrow Sandbox boundary the base may still be called a Sandbox hostname. The `vibeeasy.dev` apex is reserved for this preview base.
+
 After Task 118, `@vibeeasy/config` owns these categories:
 
 ```text

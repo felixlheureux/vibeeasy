@@ -30,7 +30,7 @@ REST + MCP resource server
 
 preview request
         ↓
-apps/preview
+apps/platform (canonical Project preview host)
         ↓
 Project development application
 
@@ -43,7 +43,7 @@ Workers for Platforms dispatch namespace
 Project production application/User Worker
 ```
 
-`apps/auth` owns identity, sessions, OAuth authorization, consent, and JWKS. `apps/platform` is the core OAuth resource server and control plane. `apps/preview` owns preview ingress. `apps/dispatch` is the deliberately tiny production router.
+`apps/auth` owns identity, sessions, OAuth authorization, consent, and JWKS. `apps/platform` is the core OAuth resource server and control plane and handles canonical Project preview ingress. `apps/preview` remains a non-canonical legacy ingress Worker on `workers.dev`; no development Project URL depends on it. `apps/dispatch` is the deliberately tiny production router.
 
 Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may live natively in Cloudflare/GitHub, but VibeEasy persists the ownership/identity needed to authorize, resume, and reconcile it.
 
@@ -266,7 +266,7 @@ Project identity
 → Project Sandbox generated application
 ```
 
-Host identity and signed authorization must agree. Unknown hosts fail closed.
+Host identity and signed authorization must agree. Host-based preview tokens bind to the canonical public Project ID in the hostname; the preview runtime resolves that identity to the internal Project ID before accessing Sandbox compute. Unknown hosts fail closed.
 
 Preview bootstrap converts a signed, project-scoped, purpose-scoped preview token into a host-only, HttpOnly, SameSite=Lax control cookie (`__Host-ve_preview` on HTTPS) with no `Domain` attribute. Token-bearing bootstrap responses issue a 302 redirect with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, stripping the token from ordinary browser location and history.
 

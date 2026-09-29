@@ -66,12 +66,6 @@ variable "apps_hostname" {
   default = null
 }
 
-variable "preview_subdomain" {
-  type        = string
-  default     = "sandbox"
-  description = "Subdomain prefix for preview origins (e.g., sandbox)"
-}
-
 variable "platform_script_name" {
   type        = string
   default     = null
@@ -82,24 +76,4 @@ variable "preview_origin_ip" {
   type        = string
   default     = "192.0.2.0"
   description = "Proxied placeholder IPv4 address for preview DNS records (RFC 5737 TEST-NET-1)"
-}
-
-variable "certificate_mode" {
-  type        = string
-  default     = "advanced_pack"
-  description = "Certificate coverage mode for second-level wildcard: 'advanced_pack', 'total_tls', or 'none'"
-  validation {
-    condition     = contains(["advanced_pack", "total_tls", "none"], var.certificate_mode)
-    error_message = "certificate_mode must be one of: advanced_pack, total_tls, none"
-  }
-}
-
-variable "certificate_authority" {
-  type        = string
-  default     = "lets_encrypt"
-  description = "Certificate authority for wildcard certificate: 'lets_encrypt', 'google', or 'ssl_com'"
-  validation {
-    condition     = contains(["lets_encrypt", "google", "ssl_com"], var.certificate_authority)
-    error_message = "certificate_authority must be one of: lets_encrypt, google, ssl_com"
-  }
 }

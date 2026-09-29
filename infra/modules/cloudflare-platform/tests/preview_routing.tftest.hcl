@@ -13,7 +13,6 @@ variables {
   platform_hostname     = "api-dev.vibeeasy.dev"
   preview_base_hostname = "vibeeasy.dev"
   apps_hostname         = "apps.vibeeasy.dev"
-  certificate_mode      = "none"
 }
 
 run "disabled_by_default" {
@@ -43,13 +42,13 @@ run "first_level_universal_ssl_preview" {
   }
 
   assert {
-    condition     = cloudflare_workers_route.auth_exact[0].pattern == "auth-dev.vibeeasy.dev/*" && cloudflare_workers_route.auth_exact[0].script == "auth-dev"
-    error_message = "Exact auth route must beat the preview wildcard"
+    condition     = cloudflare_workers_route.preview_reserved["auth-dev.vibeeasy.dev"].script == null
+    error_message = "Auth Custom Domain must bypass the preview wildcard"
   }
 
   assert {
-    condition     = cloudflare_workers_route.platform_exact[0].pattern == "api-dev.vibeeasy.dev/*" && cloudflare_workers_route.platform_exact[0].script == "api-dev"
-    error_message = "Exact API route must beat the preview wildcard"
+    condition     = cloudflare_workers_route.preview_reserved["api-dev.vibeeasy.dev"].script == null
+    error_message = "API Custom Domain must bypass the preview wildcard"
   }
 
   assert {
@@ -58,13 +57,13 @@ run "first_level_universal_ssl_preview" {
   }
 
   assert {
-    condition     = length(cloudflare_certificate_pack.preview_wildcard) == 0 && length(cloudflare_total_tls.preview) == 0
-    error_message = "First-level Project preview hosts must use Universal SSL without ACM"
+    condition     = cloudflare_workers_route.preview_reserved["sandbox-dev.vibeeasy.dev"].script == null && cloudflare_workers_route.preview_reserved["www.vibeeasy.dev"].script == null
+    error_message = "Reserved sibling hosts must bypass preview routing"
   }
 
   assert {
-    condition     = length(cloudflare_workers_custom_domain.auth) == 1 && length(cloudflare_workers_custom_domain.platform) == 1
-    error_message = "Auth and API exact Custom Domains must remain"
+    condition     = cloudflare_workers_custom_domain.auth[0].hostname == "auth-dev.vibeeasy.dev" && cloudflare_workers_custom_domain.platform[0].hostname == "api-dev.vibeeasy.dev" && cloudflare_workers_custom_domain.preview_base[0].hostname == "vibeeasy.dev"
+    error_message = "Auth, API, and preview apex must use exact Custom Domains"
   }
 
   assert {

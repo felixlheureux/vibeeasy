@@ -17,6 +17,17 @@ function stringField(value: Record<string, unknown>, field: string): string {
   return result;
 }
 
+function assertFlatDevelopmentPreview(url: string): URL {
+  const parsed = new URL(url);
+  expect(parsed.protocol).toBe("https:");
+  expect(parsed.hostname).toMatch(/^p-[0-9a-hjkmnp-tv-z]{26}\.vibeeasy\.dev$/);
+  expect(parsed.hostname.split(".")).toHaveLength(3);
+  expect(parsed.hostname).not.toContain("sandbox-dev");
+  expect(parsed.hostname).not.toContain("workers.dev");
+  expect(parsed.pathname).toMatch(/^\/s\/[^/]+/);
+  return parsed;
+}
+
 describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
   it("proves bootstrapped preview origin serves HTTP/SPA/assets and preserves live Vite HMR without reload or cross-project leakage", async () => {
     await CloudAcceptanceWorld.run(config, async (world) => {
@@ -59,7 +70,14 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
         workspace: { status: "ready" },
       });
       const previewUrlA = stringField(ensuredA, "preview_url");
-      expect(previewUrlA).toMatch(/^https:\/\/[^/]+\/s\//);
+      const previewOriginA = assertFlatDevelopmentPreview(previewUrlA).origin;
+      const bootstrapA = await fetch(previewUrlA, { redirect: "manual" });
+      expect(bootstrapA.status).toBe(302);
+      expect(bootstrapA.headers.get("location")).toBe("/");
+      expect(bootstrapA.headers.get("set-cookie")).toMatch(
+        /^__Host-ve_preview=/,
+      );
+      expect(bootstrapA.headers.get("set-cookie")).not.toMatch(/;\s*Domain=/i);
 
       // =======================================================================
       // Milestone 1 — HTTP/SPA/assets acceptance
@@ -70,7 +88,7 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
 
       // Verify canonical URL/origin after redirects
       const pageOrigin = new URL(pageA.url()).origin;
-      expect(pageOrigin).toBe(new URL(previewUrlA).origin);
+      expect(pageOrigin).toBe(previewOriginA);
 
       // Verify /@vite/client returns valid Vite client script
       const viteClientUrl = new URL("/@vite/client", pageA.url()).toString();
@@ -126,6 +144,14 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
         });
       });
 
+      // Register the observer before a deliberate reload so the initial Vite
+      // connection is visible. Count only navigations after this setup reload.
+      await pageA.reload({ waitUntil: "networkidle" });
+      await expect
+        .poll(() => webSockets.length, { timeout: 15_000 })
+        .toBeGreaterThan(0);
+      fullNavigations = 0;
+
       // Place an in-memory JS sentinel that a full navigation/reload would destroy
       const sentinelValue = `sentinel_${crypto.randomUUID()}`;
       await pageA.evaluate((val) => {
@@ -151,12 +177,32 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
       const initialSource = stringField(initialRead, "content");
       const hmrMarker = `VIBEEASY_HMR_${crypto.randomUUID()}`;
       const updatedSource = initialSource.replace(initialMarker, hmrMarker);
+      expect(updatedSource).not.toBe(initialSource);
 
       await client.callTool("workspace.write", {
         project_id: projectIdA,
         path: "src/App.tsx",
         content: updatedSource,
       });
+      const updatedRead = await client.callTool("workspace.read", {
+        project_id: projectIdA,
+        path: "src/App.tsx",
+      });
+      expect(stringField(updatedRead, "content")).toBe(updatedSource);
+      await expect
+        .poll(
+          async () => {
+            const response = await pageA.request.get(
+              new URL("/src/App.tsx", pageA.url()).toString(),
+            );
+            return (
+              response.status() === 200 &&
+              (await response.text()).includes(hmrMarker)
+            );
+          },
+          { timeout: 30_000 },
+        )
+        .toBe(true);
 
       // Wait on the actual rendered DOM condition, not a fixed sleep
       await expect
@@ -214,9 +260,11 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
         workspace: { status: "ready" },
       });
       const previewUrlB = stringField(ensuredB, "preview_url");
+      const previewOriginB = assertFlatDevelopmentPreview(previewUrlB).origin;
 
       // Verify Project A and Project B have distinct preview URLs
       expect(previewUrlA).not.toBe(previewUrlB);
+      expect(previewOriginA).not.toBe(previewOriginB);
 
       // Clean up Project B
       await githubB.delete();

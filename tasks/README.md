@@ -140,9 +140,11 @@ Parent: [`27-per-project-preview-origins.md`](27-per-project-preview-origins.md)
 2. [x] [`68-preview-bootstrap-cookie-isolation.md`](68-preview-bootstrap-cookie-isolation.md) — completed
 3. [x] [`69-preview-wildcard-routing-infrastructure.md`](69-preview-wildcard-routing-infrastructure.md) — completed
 4. [x] [`70-preview-http-hmr-cloud-acceptance.md`](70-preview-http-hmr-cloud-acceptance.md) — completed
-5. [`140-development-preview-custom-domain-routing.md`](140-development-preview-custom-domain-routing.md) — move the complete development/test public ingress onto the owned `vibeeasy.dev` zone: `auth-dev.vibeeasy.dev` → `auth-dev`, `api-dev.vibeeasy.dev` → `api-dev`, `sandbox-dev.vibeeasy.dev` + `*.sandbox-dev.vibeeasy.dev` → `api-dev` Sandbox/preview routing; migrate OAuth/MCP/config coordinates and prove real HTTPS/auth/API/preview/HMR behavior. Execute after the in-progress Task 138 acceptance.
+5. [`141-cold-project-workspace-ensure-reliability.md`](141-cold-project-workspace-ensure-reliability.md) — diagnose and fix intermittent cold `workspace.ensure` failures that block preview acceptance.
+6. [`142-project-preview-hmr-delivery.md`](142-project-preview-hmr-delivery.md) — make live source edits update the open `p-<payload>.vibeeasy.dev` page through HMR after ensure succeeds.
+7. [`140-development-preview-custom-domain-routing.md`](140-development-preview-custom-domain-routing.md) — finish the in-progress development ingress migration and final real HTTPS/auth/API/preview acceptance using Tasks 141–142's runtime evidence.
 
-Parent 27 is complete only after Task 140 proves the canonical owned-zone preview route. Historical Task-70 evidence under the temporary `workers.dev` setup does not replace this final provider proof.
+Parent 27 is complete only after Tasks 141 and 142 resolve their distinct runtime failures and Task 140 proves the canonical owned-zone preview route. Historical Task-70 evidence under the temporary `workers.dev` setup does not replace this final provider proof.
 
 ## Phase E — Quota foundation + current workspace bounds
 
@@ -196,10 +198,10 @@ Required order:
 Current continuation across the two gates:
 
 ```text
-138 → 140 → 74
+138 → 141 → 142 → finish 140 → 74
 ```
 
-Finish the Git-recovery acceptance first, then establish the canonical development public ingress under `vibeeasy.dev`, then resume Browser Run acceptance.
+Git-recovery acceptance is complete. The Task-140 ingress migration is in progress; fix cold ensure, then HMR, then finish its owned-zone acceptance before Browser Run acceptance.
 
 **Hard gate:** closed beta must not depend on workspace filesystem snapshots, R2 backup restore, FUSE behavior, cold-start p50/p95 targets, or snapshot publication. GitHub `vibeeasy/dev` is the durable development-source truth; a cold Sandbox reconstructs from Git and installs dependencies.
 
@@ -212,7 +214,7 @@ Parent: [`28-browser-observation.md`](28-browser-observation.md)
 1. [x] [`71-browser-session-and-open-close.md`](71-browser-session-and-open-close.md) — completed
 2. [x] [`72-browser-inspect-and-bounded-events.md`](72-browser-inspect-and-bounded-events.md) — completed
 3. [x] [`73-browser-interaction-policy.md`](73-browser-interaction-policy.md) — completed
-4. [`74-browser-screenshot-and-real-loop-acceptance.md`](74-browser-screenshot-and-real-loop-acceptance.md) — real-provider milestone blocked until Task 140 proves the owned-zone auth/API and `*.sandbox-dev.vibeeasy.dev` HTTPS route.
+4. [`74-browser-screenshot-and-real-loop-acceptance.md`](74-browser-screenshot-and-real-loop-acceptance.md) — real-provider milestone blocked until Task 140 proves the owned-zone auth/API and first-level `p-*.vibeeasy.dev` HTTPS route.
 5. [`80-browser-session-quota.md`](80-browser-session-quota.md)
 
 ## Phase G — TypeScript code intelligence

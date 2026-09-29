@@ -43,22 +43,8 @@ export function isControlPlaneHost(hostname: string, env?: Env): boolean {
     }
   }
 
-  // 4. Paired API host from SANDBOX_HOSTNAME or PREVIEW_BASE_HOST
-  const previewBase = env?.PREVIEW_BASE_HOST ?? env?.SANDBOX_HOSTNAME;
-  if (previewBase) {
-    const canonicalBase = previewBase.toLowerCase();
-    if (canonicalBase.startsWith("sandbox.")) {
-      const apiHost = `api.${canonicalBase.slice("sandbox.".length)}`;
-      if (normalized === apiHost) return true;
-    } else if (canonicalBase.startsWith("sandbox-dev.")) {
-      const apiHost = `api-dev.${canonicalBase.slice("sandbox-dev.".length)}`;
-      if (normalized === apiHost) return true;
-    }
-  }
-
-  // 5. Localhost, loopback, and canonical test host only in non-production environments
-  const isProduction = env?.VIBEEASY_ENVIRONMENT === "production";
-  if (!isProduction) {
+  // Localhost, loopback, and canonical test host only in local environments.
+  if (!env?.VIBEEASY_ENVIRONMENT || env.VIBEEASY_ENVIRONMENT === "local") {
     if (
       normalized === "localhost" ||
       normalized === "127.0.0.1" ||
@@ -96,10 +82,13 @@ export function classifyRequestHost(url: URL, env?: Env): HostClassification {
     }
   }
 
-  // Check for legacy/transitional shared preview host
+  // The development apex is the Sandbox preview base, not a shared Project
+  // preview origin. Only local and production retain the older /s/ gateway.
   if (
     env?.SANDBOX_HOSTNAME &&
-    normalized === env.SANDBOX_HOSTNAME.toLowerCase()
+    normalized === env.SANDBOX_HOSTNAME.toLowerCase() &&
+    env.VIBEEASY_ENVIRONMENT !== "development" &&
+    env.VIBEEASY_ENVIRONMENT !== "test"
   ) {
     return { kind: "preview_shared" };
   }

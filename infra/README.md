@@ -6,6 +6,8 @@ OpenTofu provisions the long-lived platform foundation only. Customer and app re
 
 - `modules/neon-postgres`: one control-plane Neon project.
 - `modules/cloudflare-platform`: Hyperdrive, dispatch namespace, and preview routing infrastructure.
+
+The development ingress uses exact Custom Domains for `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and the `vibeeasy.dev` Sandbox preview base. A proxied `*.vibeeasy.dev` record and Worker route serve first-level `p-<Project payload>.vibeeasy.dev` previews. Exact no-script routes keep reserved service hosts out of the preview route. Universal SSL covers first-level preview hosts, so development requires no Advanced Certificate Manager pack or Total TLS resource. The apex is dedicated to the Sandbox preview base during closed beta; another apex website would need a new routing/domain decision.
 - `environments/{development,production}`: independent roots and state.
 
 ## Before applying

@@ -8,7 +8,7 @@
 
 The branch has already moved the development runtime toward the free first-level Universal SSL design, but the repository still contains stale nested-preview assumptions, legacy routing/config semantics, obsolete Advanced Certificate Manager infrastructure, and insufficient real-cloud acceptance.
 
-This task remains the single owner of that cleanup and validation. Do not create a separate follow-up merely to finish the migration.
+The infrastructure and routing migration is implemented and deployed, and the post-apply OpenTofu plan was empty. Auth/API HTTPS and metadata, flat preview bootstrap/cookie, and fail-closed routing were observed live. Final real-cloud preview/HMR acceptance is blocked by two distinct runtime failures: intermittent cold `workspace.ensure` errors (Task 141) and a source edit that did not update the persistent page through HMR after a successful ensure (Task 142). Complete 141, then 142, then return here for final validation and closure. This task still owns the ingress migration and its final acceptance.
 
 ## One dominant outcome
 
