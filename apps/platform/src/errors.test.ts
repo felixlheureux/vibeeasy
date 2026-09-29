@@ -1,7 +1,6 @@
 import { ProblemDetailsSchema, PublicErrorSchema } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 import {
-  DiagnosticContextSchema,
   enrichError,
   getDiagnosticContext,
   mcpToolError,
@@ -9,7 +8,6 @@ import {
   publicError,
   redactDiagnosticString,
   restError,
-  serializeDiagnosticError,
   VibeEasyError,
 } from "./errors.js";
 
@@ -169,32 +167,16 @@ describe("error adapters", () => {
     ).toThrow();
   });
 
-  it("DiagnosticContextSchema enforces strict allowlisting", () => {
-    const valid = DiagnosticContextSchema.parse({
-      phase: "workspace_ensure",
-      project_id: "prj_123",
-      workspace_id: "wrk_123",
-      deployment_id: "dep_123",
-      provider: "cloudflare",
-      provider_operation: "sandbox.ensure",
-      provider_request_id: "req_sandbox_1",
-      attempt: 2,
+  it("enrichError omits unknown fields without losing useful context", () => {
+    const error = new Error("provider failed");
+    enrichError(error, {
+      provider: "cloudflare new/value",
+      request_body: "customer source",
+      auth_token: "secret-token",
+    } as never);
+    expect(getDiagnosticContext(error)).toEqual({
+      provider: "cloudflare new/value",
     });
-    expect(valid.provider).toBe("cloudflare");
-    expect(valid.attempt).toBe(2);
-
-    expect(() =>
-      DiagnosticContextSchema.parse({
-        provider: "cloudflare",
-        request_body: "unauthorized payload",
-      }),
-    ).toThrow();
-
-    expect(() =>
-      DiagnosticContextSchema.parse({
-        auth_token: "secret-token",
-      }),
-    ).toThrow();
   });
 
   it("enrichError preserves error identity, merges fields, and resolves via cause", () => {
@@ -256,109 +238,6 @@ describe("error adapters", () => {
     );
     const sha = "a".repeat(40);
     expect(redactDiagnosticString(`commit ${sha}`)).toContain(sha);
-  });
-
-  it("serializeDiagnosticError safely serializes errors, redacting secrets and bounding lengths", () => {
-    const error = new Error(
-      "Failed to authenticate with Bearer super-secret-token",
-    );
-    const serialized = serializeDiagnosticError(error);
-
-    expect(serialized["exception.type"]).toBe("Error");
-    expect(serialized["exception.message"]).toBe(
-      "Failed to authenticate with Bearer [REDACTED]",
-    );
-    expect(serialized["exception.message"]).not.toContain("super-secret-token");
-    expect(serialized["exception.stacktrace"]).toBeDefined();
-    expect(serialized["exception.stacktrace"]).not.toContain(
-      "super-secret-token",
-    );
-  });
-
-  it("serializeDiagnosticError does not traverse arbitrary provider response properties", () => {
-    const providerError = new Error("Provider rejected request");
-    (providerError as unknown as Record<string, unknown>).response = {
-      status: 500,
-      body: "secret internal prompt and tokens",
-      headers: { authorization: "Bearer secret-leaked" },
-    };
-    (providerError as unknown as Record<string, unknown>).config = {
-      url: "https://internal.service",
-      headers: { cookie: "session=sensitive-cookie" },
-    };
-
-    const serialized = serializeDiagnosticError(providerError);
-    const json = JSON.stringify(serialized);
-
-    expect(json).not.toContain("secret internal prompt");
-    expect(json).not.toContain("secret-leaked");
-    expect(json).not.toContain("sensitive-cookie");
-    expect(serialized["exception.type"]).toBe("Error");
-    expect(serialized["exception.message"]).toBe("Provider rejected request");
-  });
-
-  it("serializeDiagnosticError handles nested causes up to maxDepth and detects circular causes", () => {
-    const root = new Error("root postgres connection timeout");
-    const middle = new Error("repository checkout failed", { cause: root });
-    const top = new Error("workspace ensure failed", { cause: middle });
-
-    const serialized = serializeDiagnosticError(top);
-    expect(serialized["exception.type"]).toBe("Error");
-    expect(serialized["exception.message"]).toBe("workspace ensure failed");
-    expect(serialized["exception.cause_type"]).toBe("Error");
-    expect(serialized["exception.cause_message"]).toBe(
-      "repository checkout failed",
-    );
-    expect(serialized["exception.root_cause_type"]).toBe("Error");
-    expect(serialized["exception.root_cause_message"]).toBe(
-      "root postgres connection timeout",
-    );
-
-    // Circular cause
-    const circularA = new Error("error A");
-    const circularB = new Error("error B", { cause: circularA });
-    circularA.cause = circularB;
-
-    expect(() => serializeDiagnosticError(circularA)).not.toThrow();
-    const circularSerialized = serializeDiagnosticError(circularA);
-    expect(circularSerialized["exception.type"]).toBe("Error");
-    expect(circularSerialized["exception.cause_type"]).toBe("Error");
-  });
-
-  it("serializeDiagnosticError handles non-Error throws and hostile getters safely", () => {
-    expect(serializeDiagnosticError("string failure")).toEqual({
-      "exception.type": "string",
-      "exception.message": "string failure",
-    });
-
-    expect(serializeDiagnosticError(500)).toEqual({
-      "exception.type": "number",
-      "exception.message": "500",
-    });
-
-    expect(serializeDiagnosticError(null)).toEqual({
-      "exception.type": "UnknownError",
-    });
-
-    // Hostile object with throwing getters
-    const hostile = {
-      get name(): string {
-        throw new Error("hostile name");
-      },
-      get message(): string {
-        throw new Error("hostile message");
-      },
-      get stack(): string {
-        throw new Error("hostile stack");
-      },
-      get cause(): unknown {
-        throw new Error("hostile cause");
-      },
-    };
-
-    expect(() => serializeDiagnosticError(hostile)).not.toThrow();
-    const result = serializeDiagnosticError(hostile);
-    expect(result["exception.type"]).toBe("Error");
   });
 
   it("publicError, restError, and mcpToolError never leak diagnostic context or stack trace", async () => {

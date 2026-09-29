@@ -187,13 +187,13 @@ private observability preserves original exceptions with targeted secret protect
 
 ## Acceptance criteria
 
-- [ ] shared Platform callsites use the simplified private diagnostic path;
-- [ ] representative provider/runtime causes and stacks survive privately;
-- [ ] public error contracts/retry semantics remain stable;
-- [ ] targeted credential/privacy protections remain proven;
-- [ ] obsolete suppressive telemetry/error machinery has no live callers and is removed;
-- [ ] cloud failure diagnostics still preserve evidence before cleanup;
-- [ ] full deterministic repository gate passes.
+- [x] shared Platform callsites use the simplified private diagnostic path;
+- [x] representative provider/runtime causes and stacks survive privately;
+- [x] public error contracts/retry semantics remain stable;
+- [x] targeted credential/privacy protections remain proven;
+- [x] obsolete suppressive telemetry/error machinery has no live callers and is removed;
+- [x] cloud failure diagnostics still preserve evidence before cleanup;
+- [x] full deterministic repository gate passes.
 
 ## Stop condition
 

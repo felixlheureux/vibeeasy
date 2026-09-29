@@ -102,7 +102,7 @@ Public resources contain only deliberately exposed contract fields.
 
 This separation is the provider/internal-data leak firewall.
 
-Diagnostic context follows the same boundary: provider adapters attach small operational fields and preserve the original error as `cause` when applying a semantic wrapper. The canonical error catalog declares whether each code requires, permits, or forbids a cause. `VibeEasyError` enforces that policy at compile time and at runtime. The response boundary captures the original exception once, independently of public error normalization. The private log keeps a redacted native Error and cause chain; it never spreads arbitrary provider objects or credentials. Capture IDs are cached only after the diagnostic occurrence is accepted for emission.
+Diagnostic context follows the same boundary: provider adapters attach small operational fields and preserve the original error as `cause` when applying a semantic wrapper. Browser Run errors are a narrow exception because messages can contain page text or input values; that adapter retains a safe provider type, category, and stack frames. The canonical error catalog declares whether each code requires, permits, or forbids a cause. `VibeEasyError` enforces that policy at compile time and at runtime. The response boundary captures the exception before public error normalization. The private log keeps a redacted native Error and cause chain; it never spreads arbitrary provider objects or credentials. Capture IDs are cached only after the diagnostic occurrence is accepted for emission.
 
 ## 4. Principal is neutral cross-cutting context
 

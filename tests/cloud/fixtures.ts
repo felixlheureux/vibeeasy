@@ -430,6 +430,10 @@ export async function cleanupCloudResources(
 
   // If the test failed, capture and log actionable diagnostics BEFORE teardown
   if (primary !== undefined) {
+    const customSecrets = [
+      ...(options?.customSecrets ?? []),
+      ...extractCustomSecrets(resources),
+    ];
     try {
       diagnostics = await captureFailureDiagnostics(
         resources,
@@ -444,8 +448,8 @@ export async function cleanupCloudResources(
       logger(
         `[DIAGNOSTICS_FAILURE] Failed to capture diagnostics: ${
           diagnosticError instanceof Error
-            ? diagnosticError.message
-            : String(diagnosticError)
+            ? redactSecrets(diagnosticError.message, customSecrets)
+            : redactSecrets(String(diagnosticError), customSecrets)
         }`,
       );
     }

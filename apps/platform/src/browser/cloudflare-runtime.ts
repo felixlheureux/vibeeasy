@@ -7,7 +7,7 @@ import type { Telemetry } from "../observability.js";
 import { connectProjectBrowser } from "./connection.js";
 import type { BrowserRuntime } from "./runtime.js";
 
-/** Browser errors can contain page content or input values. Retain only a stable type. */
+/** Browser messages can contain page/input text. Keep type and stack frames only. */
 function browserFailureCause(error: unknown, operation: string): Error {
   if (
     error instanceof VibeEasyError &&
@@ -22,7 +22,22 @@ function browserFailureCause(error: unknown, operation: string): Error {
       : error instanceof Error && error.name === "TimeoutError"
         ? "timeout"
         : "provider_error";
-  return new Error(`browser_${operation}_${type}`);
+  const safe = new Error(`browser_${operation}_${type}`);
+  if (error instanceof Error) {
+    if (/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/.test(error.name))
+      safe.name = error.name;
+    // Playwright may include page text and selector values before its frames.
+    // Frame-only retention gives operators a call site without those payloads.
+    const frames = error.stack
+      ?.split("\n")
+      .filter((line) =>
+        /^\s+at [A-Za-z0-9_.$<> /():-]{1,500}:\d+:\d+\)?$/.test(line),
+      )
+      .slice(0, 20);
+    if (frames?.length)
+      safe.stack = `${safe.name}: ${safe.message}\n${frames.join("\n")}`;
+  }
+  return safe;
 }
 
 /** Browser Run IDs and Playwright objects stay inside this adapter. */

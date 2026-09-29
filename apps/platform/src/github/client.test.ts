@@ -196,8 +196,11 @@ describe("managed GitHub repository", () => {
   });
 
   it("enriches failures with GitHub provider diagnostic context without logging", async () => {
+    const providerError = Object.assign(new Error("GitHub API unavailable"), {
+      response: { headers: { "x-github-request-id": "ABC1:DEF2" } },
+    });
     const request = vi.fn(async () => {
-      throw new Error("GitHub API unavailable");
+      throw providerError;
     });
     const { client } = clientWith(request);
     let caught: unknown;
@@ -206,13 +209,14 @@ describe("managed GitHub repository", () => {
     } catch (err) {
       caught = err;
     }
-    expect(caught).toBeDefined();
+    expect(caught).toBe(providerError);
     const diagnostic = getDiagnosticContext(caught);
     expect(diagnostic).toMatchObject({
       provider: "github",
       provider_operation: "github.ensure_repository",
       phase: "repository_provisioning",
       project_id: projectId,
+      provider_request_id: "ABC1:DEF2",
     });
   });
 

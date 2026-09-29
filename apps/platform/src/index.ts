@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { BrowserQuotaLedger } from "./browser/quota.js";
 import type { Env } from "./env.js";
+import { restError } from "./errors.js";
 import { createApiApp } from "./http/api.js";
+import { requestTelemetry } from "./observability.js";
 import { classifyRequestHost } from "./routing.js";
 import { ContainerProxy, Sandbox } from "./sandbox/container.js";
 import { ProjectCoordinator } from "./sandbox/coordinator.js";
@@ -21,7 +23,7 @@ const preview = createPreviewApp();
 
 const app = new Hono<{ Bindings: Env }>();
 
-app.all("*", (c) => {
+app.all("*", async (c) => {
   let url: URL;
   try {
     url = new URL(c.req.raw.url);
@@ -32,25 +34,23 @@ app.all("*", (c) => {
     });
   }
 
-  const classification = classifyRequestHost(url, c.env);
-
   try {
+    const classification = classifyRequestHost(url, c.env);
     switch (classification.kind) {
       case "control_plane":
-        return api.fetch(c.req.raw, c.env);
+        return await api.fetch(c.req.raw, c.env);
 
       case "preview_project": {
         const envWithProject = {
           ...c.env,
           PROJECT_PREVIEW: classification.project,
         };
-        return preview.fetch(c.req.raw, envWithProject);
+        return await preview.fetch(c.req.raw, envWithProject);
       }
 
       case "preview_shared":
-        return preview.fetch(c.req.raw, c.env);
+        return await preview.fetch(c.req.raw, c.env);
 
-      case "unknown":
       default:
         return new Response("Not Found", {
           status: 404,
@@ -58,8 +58,8 @@ app.all("*", (c) => {
         });
     }
   } catch (err) {
-    console.error("Platform worker routing error:", err);
-    throw err;
+    const errorId = requestTelemetry(c.env).capture(err);
+    return restError(err, errorId);
   }
 });
 

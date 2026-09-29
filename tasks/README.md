@@ -241,7 +241,7 @@ The public error contract remains strict, but private operator diagnostics must 
 Execute:
 
 1. [x] [`148-public-error-private-diagnostic-separation.md`](148-public-error-private-diagnostic-separation.md) — establish the separate native-exception private diagnostic path while preserving REST/MCP safety.
-2. [`149-observability-callsite-migration-and-regression.md`](149-observability-callsite-migration-and-regression.md) — migrate Platform/provider callsites and tests, remove obsolete suppressive machinery, and prove private fidelity + public privacy together.
+2. [x] [`149-observability-callsite-migration-and-regression.md`](149-observability-callsite-migration-and-regression.md) — migrate Platform/provider callsites and tests, remove obsolete suppressive machinery, and prove private fidelity + public privacy together.
 
 Required order:
 

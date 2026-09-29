@@ -8,88 +8,68 @@ import {
   type PublicError,
   PublicErrorSchema,
 } from "@vibeeasy/contracts";
-import { z } from "zod";
 
-export const DiagnosticContextSchema = z
-  .object({
-    phase: z
-      .string()
-      .max(128)
-      .regex(/^[a-zA-Z0-9_.:-]+$/)
-      .optional(),
-    project_id: z
-      .string()
-      .max(128)
-      .regex(/^[a-zA-Z0-9_.:-]+$/)
-      .optional(),
-    workspace_id: z
-      .string()
-      .max(128)
-      .regex(/^[a-zA-Z0-9_.:-]+$/)
-      .optional(),
-    deployment_id: z
-      .string()
-      .max(128)
-      .regex(/^[a-zA-Z0-9_.:-]+$/)
-      .optional(),
-    provider: z
-      .string()
-      .max(128)
-      .regex(/^[a-zA-Z0-9_.:-]+$/)
-      .optional(),
-    provider_operation: z
-      .string()
-      .max(128)
-      .regex(/^[a-zA-Z0-9_.:-]+$/)
-      .optional(),
-    provider_request_id: z
-      .string()
-      .max(128)
-      .regex(/^[a-zA-Z0-9_.:-]+$/)
-      .optional(),
-    attempt: z.number().int().positive().optional(),
-    provider_failure_kind: z
-      .enum(["not_started", "outcome_unknown", "stale_runtime", "other"])
-      .optional(),
-    sandbox_reason: z
-      .enum([
-        "container_starting",
-        "container_unhealthy",
-        "container_replaced",
-        "rpc_upgrade_failed",
-      ])
-      .optional(),
-    retry_after_ms: z.number().int().nonnegative().max(300_000).optional(),
-    remaining_ms: z.number().int().nonnegative().optional(),
-    phase_duration_ms: z.number().int().nonnegative().optional(),
-  })
-  .strict();
-
-export type DiagnosticContext = z.infer<typeof DiagnosticContextSchema>;
-
-export interface SerializedDiagnosticException {
-  "exception.type": string;
-  "exception.message"?: string;
-  "exception.stacktrace"?: string;
-  "exception.cause_type"?: string;
-  "exception.cause_message"?: string;
-  "exception.root_cause_type"?: string;
-  "exception.root_cause_message"?: string;
+export interface DiagnosticContext {
+  phase?: string;
+  project_id?: string;
+  workspace_id?: string;
+  deployment_id?: string;
+  provider?: string;
+  provider_operation?: string;
+  provider_request_id?: string;
+  attempt?: number;
+  provider_failure_kind?: string;
+  sandbox_reason?: string;
+  retry_after_ms?: number;
+  remaining_ms?: number;
+  phase_duration_ms?: number;
 }
+
+const DIAGNOSTIC_CONTEXT_KEYS = new Set<keyof DiagnosticContext>([
+  "phase",
+  "project_id",
+  "workspace_id",
+  "deployment_id",
+  "provider",
+  "provider_operation",
+  "provider_request_id",
+  "attempt",
+  "provider_failure_kind",
+  "sandbox_reason",
+  "retry_after_ms",
+  "remaining_ms",
+  "phase_duration_ms",
+]);
+const DIAGNOSTIC_NUMBER_KEYS = new Set<keyof DiagnosticContext>([
+  "attempt",
+  "retry_after_ms",
+  "remaining_ms",
+  "phase_duration_ms",
+]);
 
 const DIAGNOSTIC_MAP = new WeakMap<object, DiagnosticContext>();
 
 export function getDiagnosticContext(
   error: unknown,
 ): DiagnosticContext | undefined {
-  if (typeof error !== "object" || error === null) return undefined;
-  const direct =
-    error instanceof VibeEasyError && error.diagnostic
-      ? error.diagnostic
-      : DIAGNOSTIC_MAP.get(error);
-  if (direct) return direct;
-  if ("cause" in error && error.cause) {
-    return getDiagnosticContext(error.cause);
+  const seen = new Set<object>();
+  let current = error;
+  while (
+    typeof current === "object" &&
+    current !== null &&
+    !seen.has(current)
+  ) {
+    seen.add(current);
+    try {
+      const direct =
+        current instanceof VibeEasyError && current.diagnostic
+          ? current.diagnostic
+          : DIAGNOSTIC_MAP.get(current);
+      if (direct) return direct;
+      current = "cause" in current ? current.cause : undefined;
+    } catch {
+      return undefined;
+    }
   }
   return undefined;
 }
@@ -101,13 +81,16 @@ export function enrichError<T>(error: T, context: DiagnosticContext): T {
     // value cannot erase every other diagnostic attached to the exception.
     const filtered: Record<string, string | number> = {};
     for (const key of Object.keys(context)) {
-      if (!(key in DiagnosticContextSchema.shape)) continue;
+      if (!DIAGNOSTIC_CONTEXT_KEYS.has(key as keyof DiagnosticContext))
+        continue;
       try {
         const value = context[key as keyof DiagnosticContext];
-        if (typeof value === "string" && value.length <= 512)
+        if (DIAGNOSTIC_NUMBER_KEYS.has(key as keyof DiagnosticContext)) {
+          if (typeof value === "number" && Number.isFinite(value))
+            filtered[key] = value;
+        } else if (typeof value === "string" && value.length <= 512) {
           filtered[key] = value;
-        if (typeof value === "number" && Number.isFinite(value))
-          filtered[key] = value;
+        }
       } catch {
         // Skip only the field with an unsafe getter.
       }
@@ -123,10 +106,6 @@ export function enrichError<T>(error: T, context: DiagnosticContext): T {
   }
   return error;
 }
-
-const MAX_MESSAGE_LENGTH = 512;
-const MAX_STACK_LENGTH = 4096;
-const MAX_CAUSE_DEPTH = 3;
 
 /**
  * Redact sensitive tokens, authorization credentials, and obvious secrets.
@@ -196,169 +175,6 @@ export function redactDiagnosticString(raw: string): string {
   );
 
   return redacted;
-}
-
-function safeBoundedString(str: string, maxLength: number): string {
-  const redacted = redactDiagnosticString(str.trim());
-  if (redacted.length <= maxLength) return redacted;
-  return `${redacted.slice(0, maxLength - 16)}... [truncated]`;
-}
-
-function safeExceptionType(val: unknown): string {
-  if (typeof val === "object" && val !== null) {
-    try {
-      const name = (val as { name?: unknown }).name;
-      if (
-        typeof name === "string" &&
-        name.length <= 128 &&
-        /^[a-zA-Z0-9_.-]+$/.test(name)
-      ) {
-        return name;
-      }
-      const constructorName = val.constructor?.name;
-      if (
-        typeof constructorName === "string" &&
-        constructorName.length <= 128 &&
-        /^[a-zA-Z0-9_.-]+$/.test(constructorName)
-      ) {
-        return constructorName;
-      }
-    } catch {
-      // In case getters throw
-    }
-    return "Error";
-  }
-  if (typeof val === "string") return "string";
-  if (typeof val === "number") return "number";
-  if (typeof val === "boolean") return "boolean";
-  return "UnknownError";
-}
-
-function safeStacktrace(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null) return undefined;
-  try {
-    const rawStack = (error as { stack?: unknown }).stack;
-    if (typeof rawStack !== "string" || !rawStack.trim()) return undefined;
-    return safeBoundedString(rawStack, MAX_STACK_LENGTH);
-  } catch {
-    return undefined;
-  }
-}
-
-interface CauseInfo {
-  type: string;
-  message?: string;
-}
-
-function traverseCauses(
-  error: unknown,
-  maxDepth = MAX_CAUSE_DEPTH,
-): CauseInfo[] {
-  const causes: CauseInfo[] = [];
-  if (typeof error !== "object" || error === null) return causes;
-
-  const seen = new Set<unknown>([error]);
-  let current: unknown;
-  try {
-    current = (error as { cause?: unknown }).cause;
-  } catch {
-    return causes;
-  }
-
-  while (
-    current !== undefined &&
-    current !== null &&
-    causes.length < maxDepth
-  ) {
-    if (seen.has(current)) {
-      break;
-    }
-    seen.add(current);
-
-    const type = safeExceptionType(current);
-    let message: string | undefined;
-    if (typeof current === "object" && current !== null) {
-      try {
-        const rawMsg = (current as { message?: unknown }).message;
-        if (typeof rawMsg === "string") {
-          message = safeBoundedString(rawMsg, MAX_MESSAGE_LENGTH);
-        }
-      } catch {
-        // Getter threw
-      }
-    } else if (typeof current === "string") {
-      message = safeBoundedString(current, MAX_MESSAGE_LENGTH);
-    }
-
-    causes.push({ type, message });
-
-    if (typeof current === "object" && current !== null) {
-      try {
-        current = (current as { cause?: unknown }).cause;
-      } catch {
-        break;
-      }
-    } else {
-      break;
-    }
-  }
-
-  return causes;
-}
-
-export function serializeDiagnosticError(
-  error: unknown,
-): SerializedDiagnosticException {
-  try {
-    const type = safeExceptionType(error);
-    let message: string | undefined;
-
-    if (typeof error === "object" && error !== null) {
-      try {
-        const rawMsg = (error as { message?: unknown }).message;
-        if (typeof rawMsg === "string") {
-          message = safeBoundedString(rawMsg, MAX_MESSAGE_LENGTH);
-        }
-      } catch {
-        // Getter threw
-      }
-    } else if (typeof error === "string") {
-      message = safeBoundedString(error, MAX_MESSAGE_LENGTH);
-    } else if (typeof error === "number" || typeof error === "boolean") {
-      message = String(error);
-    }
-
-    const stacktrace = safeStacktrace(error);
-    const causes = traverseCauses(error);
-
-    const result: SerializedDiagnosticException = {
-      "exception.type": type,
-    };
-    if (message) {
-      result["exception.message"] = message;
-    }
-    if (stacktrace) {
-      result["exception.stacktrace"] = stacktrace;
-    }
-    if (causes[0]) {
-      result["exception.cause_type"] = causes[0].type;
-      if (causes[0].message) {
-        result["exception.cause_message"] = causes[0].message;
-      }
-    }
-    if (causes[1]) {
-      result["exception.root_cause_type"] = causes[1].type;
-      if (causes[1].message) {
-        result["exception.root_cause_message"] = causes[1].message;
-      }
-    }
-
-    return result;
-  } catch {
-    return {
-      "exception.type": "UnknownError",
-    };
-  }
 }
 
 export type SafeDetailsFor<C extends ErrorCode> =

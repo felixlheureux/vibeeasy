@@ -569,6 +569,24 @@ describe("platform observability", () => {
     });
   });
 
+  it("captures circular cause chains without losing the error event", () => {
+    const output = sink();
+    const telemetry = requestTelemetry(
+      undefined,
+      "req_cycle",
+      "op_cycle",
+      output,
+    );
+    const first = new Error("first failure");
+    const second = new Error("second failure", { cause: first });
+    first.cause = second;
+    expect(telemetry.capture(first)).toBeDefined();
+    expect(output.error.mock.calls[0]?.[0]).toMatchObject({
+      "exception.message": "first failure",
+      "exception.cause_message": "second failure",
+    });
+  });
+
   it("captures a handled provider failure at WARN despite expected public reporting", () => {
     const output = sink();
     const telemetry = requestTelemetry(

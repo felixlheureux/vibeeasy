@@ -2,6 +2,8 @@
 
 **Priority:** P0 — execute before Phase H
 
+**Status:** Completed through Tasks 148–149. The deterministic repository gate passed. Real-cloud failure injection was not run because this workspace has no cloud test configuration.
+
 > **Parent plan — do not assign directly.**
 >
 > The current error/telemetry system correctly protects public responses, but private operator diagnostics have accumulated too much public-safety shaping: strict event validation, aggressive message redaction, bounded custom exception serialization, reporting-based capture suppression, and multiple fallback layers can hide the original failure. This refactor affects the whole Platform codebase and test suite, so it is split into focused executable children.

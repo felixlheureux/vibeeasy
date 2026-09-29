@@ -5,7 +5,7 @@ import {
   resolveRuntimeConfig,
 } from "@vibeeasy/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { serializeDiagnosticError } from "../errors.js";
+import type { VibeEasyError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
 import { CloudflareBrowserRuntime } from "./cloudflare-runtime.js";
 
@@ -108,19 +108,25 @@ beforeEach(() => mock.connect.mockReset());
 describe("guarded browser interaction", () => {
   it("keeps a safe Browser Run failure category through a semantic wrapper", async () => {
     const fixture = setup();
-    fixture.browser.acquire.mockRejectedValueOnce(
-      new TypeError("sensitive page content Bearer secret-token"),
+    const providerError = new TypeError(
+      "sensitive page content Bearer secret-token",
     );
+    providerError.stack =
+      "TypeError: sensitive page content Bearer secret-token\n    at acquire (/srv/browser.js:42:7)\nprivate rendered body";
+    fixture.browser.acquire.mockRejectedValueOnce(providerError);
     const error = await fixture.runtime
       .acquire("allowed.example")
       .catch((e: unknown) => e);
     expect(error).toMatchObject({ code: "preview.unavailable" });
-    const diagnostic = serializeDiagnosticError(error);
-    expect(diagnostic["exception.cause_message"]).toBe(
-      "browser_acquire_type_error",
-    );
-    expect(JSON.stringify(diagnostic)).not.toContain("sensitive page content");
-    expect(JSON.stringify(diagnostic)).not.toContain("secret-token");
+    const safeCause = (error as VibeEasyError).cause as Error;
+    expect(safeCause).toMatchObject({
+      name: "TypeError",
+      message: "browser_acquire_type_error",
+      stack: expect.stringContaining("/srv/browser.js:42:7"),
+    });
+    expect(safeCause.stack).not.toContain("sensitive page content");
+    expect(safeCause.stack).not.toContain("secret-token");
+    expect(safeCause.stack).not.toContain("rendered body");
   });
   it("opens preview in the existing context before detaching", async () => {
     const fixture = setup();

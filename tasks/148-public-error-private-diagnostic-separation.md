@@ -179,12 +179,12 @@ corepack pnpm check
 
 ## Acceptance criteria
 
-- [ ] private capture preserves useful original exception identity/message/stack/cause;
-- [ ] public REST/MCP error safety is unchanged;
-- [ ] targeted credential redaction remains;
-- [ ] broad diagnostic destruction/redaction is removed from the private path;
-- [ ] novel diagnostic values cannot silently discard the whole error event;
-- [ ] focused tests and full deterministic gate pass.
+- [x] private capture preserves useful original exception identity/message/stack/cause;
+- [x] public REST/MCP error safety is unchanged;
+- [x] targeted credential redaction remains;
+- [x] broad diagnostic destruction/redaction is removed from the private path;
+- [x] novel diagnostic values cannot silently discard the whole error event;
+- [x] focused tests and full deterministic gate pass.
 
 ## Stop condition
 

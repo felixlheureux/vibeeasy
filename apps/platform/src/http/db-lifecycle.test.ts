@@ -133,15 +133,31 @@ describe("Database client request lifecycle and ownership invariants (platform)"
       return {
         $client: { end: endSpy },
         execute: vi.fn(async () => {
-          throw new Error("DB fatal error");
+          throw new Error(
+            "DB fatal error postgres://user:db-password@localhost/main",
+          );
         }),
       } as never;
     });
 
     const app = createApiApp();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const response = await app.request("/ready", {}, dummyEnv);
 
     expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({
+      error: "database unavailable",
+    });
+    expect(logged).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "postgresql",
+        phase: "readiness",
+        "exception.message": expect.stringContaining("DB fatal error"),
+      }),
+      expect.any(Error),
+    );
+    expect(JSON.stringify(logged.mock.calls)).not.toContain("db-password");
+    logged.mockRestore();
     expect(endSpy).toHaveBeenCalledTimes(1);
     expect(closed).toBe(true);
 

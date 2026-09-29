@@ -4,6 +4,8 @@
 
 **Status:** Completed 2026-09-29. The first pass fixed capture/diagnose transport integrity; the reopened pass added catalog-enforced cause policy and migrated operational wrappers.
 
+**Current private diagnostic policy:** Tasks 147–149 supersede this task's strict private serializer, rich-event rejection fallback, and reporting-based exception suppression. Public safe error contracts and cause policy remain. Active behavior is documented in `docs/architecture.md` and `docs/code-architecture.md`.
+
 ## Task-size gate
 
 One dominant outcome:

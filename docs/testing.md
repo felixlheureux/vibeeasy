@@ -392,6 +392,7 @@ for Project resources.
 If a cloud test fails, capture safe bounded diagnostics **before** destructive teardown where the ephemeral resource contains needed evidence.
 
 Redact secrets/tokens/cookies/DB credentials/source/customer data according to observability policy.
+Regression tests for failures assert both sides: public REST/MCP responses remain safe, while private diagnostics retain useful exception type, stack/cause, phase, and correlation. For Browser Run, assert that page/input text is absent while safe provider type and stack frames remain. A diagnostic capture failure must not change the product response.
 
 Then guarantee teardown in `finally`/equivalent cleanup paths. Cleanup failure is reported separately and never silently ignored.
 

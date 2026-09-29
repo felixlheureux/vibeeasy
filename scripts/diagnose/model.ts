@@ -67,15 +67,6 @@ export function redactDiagnosticString(raw: string): string {
     "Authorization: [REDACTED]",
   );
 
-  // SQL queries
-  redacted = redacted.replace(
-    /\b(?:select\s+.*?\s+from|insert\s+into|update\s+.*?\s+set|delete\s+from)\b/gi,
-    "[REDACTED_SQL]",
-  );
-
-  // Hex strings of 40+ chars
-  redacted = redacted.replace(/\b[0-9a-fA-F]{40,}\b/g, "[REDACTED_HEX]");
-
   return redacted;
 }
 

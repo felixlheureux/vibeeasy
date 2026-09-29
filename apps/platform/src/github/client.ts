@@ -97,6 +97,22 @@ function validSha(value: string): string {
   return value;
 }
 
+function githubRequestId(error: unknown): string | undefined {
+  try {
+    const headers = (
+      error as { response?: { headers?: Record<string, unknown> } }
+    )?.response?.headers;
+    const value = headers?.["x-github-request-id"];
+    return typeof value === "string" &&
+      value.length <= 128 &&
+      /^[A-Za-z0-9:-]+$/.test(value)
+      ? value
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export class GitHubClient {
   constructor(
     private readonly request: Requester,
@@ -238,6 +254,7 @@ export class GitHubClient {
         provider_operation: "github.ensure_repository",
         phase: "repository_provisioning",
         project_id: projectId,
+        provider_request_id: githubRequestId(error),
       });
     }
   }
@@ -263,6 +280,7 @@ export class GitHubClient {
         provider: "github",
         provider_operation: "github.installation_token",
         phase: "github_auth",
+        provider_request_id: githubRequestId(error),
       });
     }
   }

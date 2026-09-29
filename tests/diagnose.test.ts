@@ -107,6 +107,10 @@ describe("Task 52 — Agent/Human Diagnostic CLI", () => {
       expect(redacted).not.toContain("super_secret");
       expect(redacted).not.toContain("secret123");
       expect(redacted).toContain("[REDACTED]");
+      const sha = "a".repeat(40);
+      expect(redactDiagnosticString(`SELECT * FROM projects at ${sha}`)).toBe(
+        `SELECT * FROM projects at ${sha}`,
+      );
     });
 
     it("normalizes events and drops unknown unsafe fields", () => {
