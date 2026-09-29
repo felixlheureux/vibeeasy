@@ -19,6 +19,13 @@ This task is an **acceptance task**, not the owner of unrelated runtime reliabil
 
 If the cloud run fails before reaching the acceptance assertions because an owning prerequisite is broken, stop, capture evidence, fix that prerequisite in its owning task/path, then rerun Task 146.
 
+Known prerequisite repairs are now explicit:
+
+```text
+150 → semantic project-load readiness correctness
+151 → generated-app port-readiness failure classification/evidence
+```
+
 ## Goal
 
 Prove that the deployed VibeEasy path preserves:
@@ -39,6 +46,8 @@ Run after:
 ```text
 Task 145 — semantic generation synchronization hardening
 Task 83  — Browser/code result bounds
+Task 150 — TypeScript project-load readiness barrier
+Task 151 — dev-server readiness failure evidence
 ```
 
 Deterministic unit/runtime/integration tests remain authoritative for:
