@@ -1,723 +1,840 @@
-# Task 140 — Development Custom-Domain Ingress and Sandbox Preview Routing
+# Task 140 — Development Custom-Domain Ingress and Flat Preview Routing
 
 **Priority:** P0
 
-## Task-size gate
+## Status
 
-One dominant outcome:
+**Implementation in progress — do not mark complete yet.**
 
-> Move the complete deployed development/test public ingress off canonical `*.workers.dev` URLs and onto the owned `vibeeasy.dev` zone, while preserving separate auth, API, and per-Project Sandbox preview origins and proving the real HTTPS/OAuth/MCP/preview/HMR paths.
+The branch has already moved the development runtime toward the free first-level Universal SSL design, but the repository still contains stale nested-preview assumptions, legacy routing/config semantics, obsolete Advanced Certificate Manager infrastructure, and insufficient real-cloud acceptance.
 
-This task owns the **development/test public hostname cutover** for the existing deployed Workers plus the Sandbox preview wildcard.
+This task remains the single owner of that cleanup and validation. Do not create a separate follow-up merely to finish the migration.
 
-It does **not** own workspace persistence, production domains, generated-app deployment routing, browser screenshot semantics, or a redesign of the auth/API services.
+## One dominant outcome
 
-## Why this task exists
-
-The current development environment still mixes provider-owned `workers.dev` hostnames with the intended owned zone:
-
-```text
-authUrl         = https://auth-dev.vibeeasy.workers.dev
-platformUrl     = https://api-dev.vibeeasy.workers.dev
-sandboxHostname = sandbox-dev.vibeeasy.workers.dev
-appsDomain      = apps.vibeeasy.dev
-```
-
-That is incomplete for the closed-beta environment.
-
-Development/test public services must use the owned `vibeeasy.dev` zone consistently:
+Move the complete deployed development/test public ingress onto the owned `vibeeasy.dev` zone and prove the final flat preview architecture end-to-end:
 
 ```text
 auth-dev.vibeeasy.dev
+  → auth-dev Worker
+
 api-dev.vibeeasy.dev
-sandbox-dev.vibeeasy.dev
+  → api-dev Worker
+
+vibeeasy.dev
+  → api-dev Worker only as the Sandbox `exposePort()` preview base/origin required to generate first-level preview hosts
+
+p-<project-payload>.vibeeasy.dev
+  → api-dev Worker wildcard preview route
+  → exact Project Sandbox preview
+
+apps.vibeeasy.dev
+  → generated-app domain
+  → unchanged
+```
+
+The final development Project preview shape is:
+
+```text
+p-<project-payload>.vibeeasy.dev
+```
+
+Not:
+
+```text
 *.sandbox-dev.vibeeasy.dev
+*.sandbox-dev.vibeeasy.workers.dev
+project-<payload>.sandbox-dev.vibeeasy.dev
 ```
 
-The Sandbox wildcard has an additional provider requirement: nested `*.workers.dev` preview hosts are not a supported public wildcard origin, and deeper preview hostnames require explicit TLS coverage.
+## Why the architecture changed
 
-Real cloud acceptance already proved the old preview shape can fail TLS:
+The earlier Task-140 design used:
 
 ```text
-project-<payload>.sandbox-dev.vibeeasy.workers.dev
-→ ERR_SSL_VERSION_OR_CIPHER_MISMATCH
+<project>.sandbox-dev.vibeeasy.dev
 ```
 
-This is an edge/routing problem, not a Git/Sandbox reconstruction problem.
+That is a deeper subdomain. On a normal full Cloudflare zone, Universal SSL covers the apex and first-level subdomains only, so that design requires explicit deeper wildcard certificate coverage such as Advanced Certificate Manager.
 
-## Cloudflare behavior to re-check before implementation
+Cloudflare's Sandbox guidance explicitly recommends running the preview base on the zone apex when you want generated `exposePort()` URLs to stay first-level and be covered by Universal SSL.
 
-Use current official Cloudflare documentation and the pinned Cloudflare provider/Wrangler versions immediately before coding.
-
-Authoritative references:
+Current official references to re-check before final implementation/acceptance:
 
 ```text
-https://developers.cloudflare.com/workers/configuration/routing/
-https://developers.cloudflare.com/workers/configuration/routing/custom-domains/
-https://developers.cloudflare.com/workers/configuration/routing/routes/
 https://developers.cloudflare.com/sandbox/guides/preview-urls-custom-domain/
 https://developers.cloudflare.com/sandbox/concepts/preview-urls/
-https://developers.cloudflare.com/ssl/edge-certificates/advanced-certificate-manager/
+https://developers.cloudflare.com/workers/configuration/routing/
+https://developers.cloudflare.com/workers/configuration/routing/routes/
+https://developers.cloudflare.com/workers/configuration/routing/custom-domains/
+https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/
 https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/
 ```
 
-Current documented model to verify:
+Verified provider model when this task was revised:
 
 ```text
-exact hostname where a Worker is the origin
-→ Worker Custom Domain
-→ Cloudflare owns the DNS record + exact-host certificate lifecycle
-
-wildcard Sandbox preview hostname
-→ wildcard proxied DNS + Worker route
-→ explicit certificate coverage when hostname depth exceeds Universal SSL coverage
+- `.workers.dev` does not support the wildcard Sandbox preview model.
+- Sandbox preview URLs need wildcard DNS + Worker routing.
+- Universal SSL on a full zone covers `vibeeasy.dev` + `*.vibeeasy.dev` but not deeper names such as `*.sandbox-dev.vibeeasy.dev`.
+- Cloudflare specifically documents using the apex preview base to keep Sandbox preview hosts at the first level.
+- Worker Custom Domains are appropriate where the Worker itself is the exact hostname origin.
+- Custom Domains do not support arbitrary wildcard matching.
+- Worker Routes are evaluated before a Custom Domain on the same request path.
+- More-specific Worker routes win over a broader wildcard route.
+- A Worker route with no script can be used to negate/exclude a more-general route.
 ```
 
-Do not model `auth-dev.vibeeasy.dev` or `api-dev.vibeeasy.dev` as fake-origin Worker routes when the Worker itself is the origin unless current Cloudflare/provider evidence requires it.
+## Locked development/test coordinates
 
-## Locked development hostname architecture
-
-Canonical development/test public hostnames:
-
-```text
-auth-dev.vibeeasy.dev
-  → Worker service: auth-dev
-
-api-dev.vibeeasy.dev
-  → Worker service: api-dev
-
-sandbox-dev.vibeeasy.dev
-  → Worker service: api-dev
-  → exact Sandbox/preview gateway hostname
-
-<project-host>.sandbox-dev.vibeeasy.dev
-  → Worker service: api-dev
-  → per-Project preview origin
-
-apps.vibeeasy.dev
-  → generated-app deployment domain
-  → unchanged by this task
-```
-
-Canonical configuration after cutover:
+After completion:
 
 ```text
 development.authUrl         = https://auth-dev.vibeeasy.dev
 development.platformUrl     = https://api-dev.vibeeasy.dev
-development.sandboxHostname = sandbox-dev.vibeeasy.dev
+development preview base    = vibeeasy.dev
+development preview prefix  = p-
+development.appsDomain      = apps.vibeeasy.dev
 
 test.authUrl                = https://auth-dev.vibeeasy.dev
 test.platformUrl            = https://api-dev.vibeeasy.dev
-test.sandboxHostname        = sandbox-dev.vibeeasy.dev
+test preview base           = vibeeasy.dev
+test preview prefix         = p-
+test.appsDomain             = apps.vibeeasy.dev
 ```
 
-Service names remain:
+Derived coordinates must be:
 
 ```text
-authServiceName     = auth-dev
-platformServiceName = api-dev
+MCP resource = https://api-dev.vibeeasy.dev/mcp
+auth issuer  = https://auth-dev.vibeeasy.dev/api/auth
+auth JWKS    = https://auth-dev.vibeeasy.dev/api/auth/jwks
 ```
 
-Do not rename Workers merely because their canonical public hostnames change.
-
-Reserved production/future hostnames remain outside this task:
+Service names stay:
 
 ```text
-auth.vibeeasy.com
-api.vibeeasy.com
-sandbox.vibeeasy.com
-sandbox.vibeeasy.dev   # reserved; do not consume for development
+auth-dev
+api-dev
 ```
 
-## Why these are separate hosts
+Production host grammar remains unchanged by this task.
 
-Do not collapse development ingress onto one hostname.
+## Important architectural trade-off
 
-The architecture intentionally preserves distinct security/origin boundaries:
+The free first-level preview design consumes the `vibeeasy.dev` apex as the Sandbox preview base for the Platform Worker.
+
+That is acceptable for the current closed-beta development environment, but it means the apex cannot simultaneously become an unrelated marketing/site origin without another routing/domain decision.
+
+Do not hide this fact in infrastructure comments. Document it explicitly.
+
+If VibeEasy later needs a separate website at `vibeeasy.dev`, choose intentionally between:
+
+```text
+- paid/deeper wildcard preview hostname;
+- a separate preview domain/zone;
+- another provider-supported preview hostname design.
+```
+
+That future decision is not part of Task 140.
+
+# Implementation review — remaining work
+
+The current branch is **not complete** until every section below is resolved.
+
+## 1. Remove every stale nested-domain assumption
+
+Search the branch, not only changed files, for at least:
+
+```text
+sandbox-dev.vibeeasy.dev
+*.sandbox-dev.vibeeasy.dev
+sandbox-dev.vibeeasy.workers.dev
+*.sandbox-dev
+preview_subdomain
+advanced_pack
+certificate_mode
+certificate_authority
+2nd-level wildcard
+second-level wildcard
+project-<payload>.sandbox-dev
+```
+
+Classify each result:
+
+```text
+runtime behavior
+unit/integration test
+automation/smoke script
+OpenTofu resource/variable/test/output
+configuration contract
+documentation
+task/release-gate prose
+historical migration/comment that should remain historical
+```
+
+Update or remove every live assumption.
+
+Known stale locations at review time include at least:
+
+```text
+tasks/140-development-preview-custom-domain-routing.md
+tasks/27-per-project-preview-origins.md
+tasks/74-browser-screenshot-and-real-loop-acceptance.md
+tasks/README.md
+docs/local-development.md
+docs/platform-infrastructure.md
+infra/README.md
+apps/platform/scripts/preview-routing-smoke.ts
+infra/modules/cloudflare-platform/main.tf
+infra/modules/cloudflare-platform/variables.tf
+infra/modules/cloudflare-platform/tests/preview_routing.tftest.hcl
+```
+
+Do not close Task 140 while task/docs/tests still describe the abandoned paid nested-domain architecture.
+
+## 2. Fix the preview routing smoke script
+
+`apps/platform/scripts/preview-routing-smoke.ts` is currently stale. At review time it still:
+
+```text
+- defaults to sandbox.vibeeasy.dev;
+- generates `project-<payload>.<baseHost>`;
+- calls parsePreviewHost without the development `p-` prefix;
+- describes a second-level wildcard TLS certificate;
+- tests the old wildcard-depth model.
+```
+
+Rewrite it around the canonical development contract:
+
+```text
+preview base = vibeeasy.dev
+prefix       = p-
+canonical    = p-<payload>.vibeeasy.dev
+TLS          = Universal SSL first-level coverage
+```
+
+The smoke must fail, not merely print a warning, when a required cloud-enabled DNS/TLS/route probe fails.
+
+When cloud probing is explicitly disabled, report SKIPPED accurately and do not count it as acceptance.
+
+Negative host probes must include at least:
+
+```text
+project-<payload>.vibeeasy.dev
+p-<payload>.sandbox-dev.vibeeasy.dev
+sandbox-dev.vibeeasy.dev
+random.vibeeasy.dev
+apps.vibeeasy.dev
+auth-dev.vibeeasy.dev
+api-dev.vibeeasy.dev
+malformed p- payload
+trailing-dot host
+wrong base domain
+```
+
+## 3. Clean up routing/runtime legacy assumptions
+
+Audit:
+
+```text
+apps/platform/src/routing.ts
+apps/platform/src/routing.test.ts
+apps/platform/src/sandbox/preview-app.ts
+apps/platform/src/ide/** preview URL construction
+apps/platform/src/env.ts
+```
+
+Known review findings:
+
+### `routing.ts`
+
+At review time it still derives control-plane hosts from legacy prefixes:
+
+```text
+sandbox.*     → api.*
+sandbox-dev.* → api-dev.*
+```
+
+That derivation is no longer the authoritative development model because the development preview base is now `vibeeasy.dev`.
+
+Prefer canonical `PLATFORM_URL` / typed configuration over hostname guessing. Remove legacy inference unless a currently exercised local/production contract actually requires it and has a focused test proving why.
+
+### `preview_shared`
+
+The current host classifier treats `SANDBOX_HOSTNAME` itself as a `preview_shared` host. In development `SANDBOX_HOSTNAME` currently resolves to `vibeeasy.dev`, so the zone apex becomes the legacy shared-preview route.
+
+Do not leave that accidental.
+
+Determine from the pinned Sandbox SDK and current `exposePort()` path whether the apex request must be routed through the preview application at runtime.
+
+Then either:
+
+```text
+A. keep an explicitly named/documented apex Sandbox gateway classification with focused tests;
+```
+
+or:
+
+```text
+B. remove the legacy `preview_shared` behavior if it is no longer needed.
+```
+
+Do not keep the word "legacy" around a path that is now required by the new architecture.
+
+### Runtime naming
+
+`sandboxHostname = "vibeeasy.dev"` works mechanically but is semantically confusing because it is now the **preview base domain**, not a `sandbox-dev` service hostname.
+
+Preferred cleanup while Task 140 already owns the hostname migration:
+
+```text
+EnvironmentConfig.previewBaseHostname
+Worker env PREVIEW_BASE_HOSTNAME (or one existing canonical equivalent)
+```
+
+Keep provider-specific naming only at the narrow SDK boundary if the Sandbox SDK itself calls the option `hostname`/sandbox hostname.
+
+If the rename is judged too invasive for the remaining Task-140 diff, document the semantics explicitly and create one small follow-up before final API audit. Do not leave ambiguous documentation.
+
+## 4. Fix configuration ownership for `PREVIEW_HOST_PREFIX`
+
+The branch currently introduces:
+
+```text
+PREVIEW_HOST_PREFIX
+```
+
+as Worker runtime configuration, but at review time it is not owned by `CONFIG_CONTRACT`.
+
+That violates the repository's configuration-ownership rules.
+
+Choose one authoritative design:
+
+```text
+preferred:
+preview prefix is a typed environment/config invariant and the generated Worker config projects it deterministically;
+
+or:
+if it can be derived from an existing immutable environment contract, do not expose a freely mutable runtime variable at all.
+```
+
+If the Worker environment variable remains, add it to the canonical config contract, generated-config tests, config scan, docs, and allowed projections.
+
+Do not allow an arbitrary ambient env var to silently change trusted preview-host grammar.
+
+## 5. Reconcile the wildcard Worker route with exact Custom Domains
+
+The current branch creates a broad route:
+
+```text
+*.vibeeasy.dev/* → api-dev
+```
+
+while also creating exact Custom Domains for service hosts.
+
+Cloudflare documents that Worker Routes run before a matching Custom Domain. Therefore exact script routes such as:
+
+```text
+auth-dev.vibeeasy.dev/* → auth-dev
+api-dev.vibeeasy.dev/*  → api-dev
+```
+
+may make the exact Custom Domain path redundant and change the intended request chain.
+
+Do not leave both mechanisms merely because tests can make them pass.
+
+Research and choose one coherent final ownership model.
+
+Preferred model to validate against the pinned provider:
+
+```text
+Custom Domain auth-dev.vibeeasy.dev → auth-dev
+Custom Domain api-dev.vibeeasy.dev  → api-dev
+Custom Domain vibeeasy.dev          → api-dev (Sandbox preview base)
+
+wildcard proxied DNS *.vibeeasy.dev
+wildcard Worker Route *.vibeeasy.dev/* → api-dev
+
+more-specific no-script route exclusions for exact non-preview hosts that would otherwise be captured by the wildcard, where required by Cloudflare matching semantics
+```
+
+At minimum reserve/exclude all first-level names that must never dispatch as Project previews, including:
 
 ```text
 auth-dev.vibeeasy.dev
-→ Better Auth / OAuth issuer and auth pages
-
 api-dev.vibeeasy.dev
-→ REST/MCP/control-plane API
-
-*.sandbox-dev.vibeeasy.dev
-→ isolated per-Project browser/preview origins
+apps.vibeeasy.dev
+www.vibeeasy.dev
+sandbox.vibeeasy.dev
+sandbox-dev.vibeeasy.dev
+production/future reserved service hosts already modeled by the repo
 ```
 
-This keeps OAuth issuer identity, API resource identity, cookies, CORS, CSP, preview token binding, and Project-origin isolation explicit.
+Do not route all first-level VibeEasy services through `api-dev` and rely solely on application code to sort them out.
 
-## Provider ownership model
+After implementation, prove with real requests which Worker receives `auth-dev`, `api-dev`, apex, one valid `p-*` preview, and one reserved sibling host.
 
-### Exact Worker-owned domains
+## 6. Remove obsolete ACM / nested-preview infrastructure from code
 
-Prefer Cloudflare Worker Custom Domains for:
+The free architecture must not retain dormant paid-certificate machinery as if it were still part of the development design.
+
+At review time the reusable Cloudflare module still contains legacy resources/variables equivalent to:
 
 ```text
-auth-dev.vibeeasy.dev    → auth-dev
-api-dev.vibeeasy.dev     → api-dev
-sandbox-dev.vibeeasy.dev → api-dev
+cloudflare_certificate_pack.preview_wildcard
+cloudflare_total_tls.preview
+preview_subdomain
+certificate_mode
+certificate_authority
 ```
 
-With the current Cloudflare Terraform/OpenTofu provider this is expected to use the existing provider resource equivalent of:
+and comments referring to `*.sandbox.<domain>` / second-level wildcard coverage.
 
-```hcl
-resource "cloudflare_workers_custom_domain" "auth_dev" {
-  account_id = var.account_id
-  zone_id    = var.zone_id
-  hostname   = "auth-dev.vibeeasy.dev"
-  service    = "auth-dev"
-}
-```
+Remove Task-140-only obsolete resources, variables, outputs, tests, and comments if no other environment currently owns them.
 
-and analogous resources for `api-dev` and `sandbox-dev`.
-
-Re-check the pinned provider schema before implementation; do not copy this example blindly if the exact schema changed.
-
-Do **not** separately create conflicting A/CNAME records for exact Custom Domain hosts when Cloudflare manages those records as part of the Custom Domain resource.
-
-### Sandbox Project wildcard
-
-Custom Domains do not provide wildcard Worker matching for arbitrary Project preview hostnames.
-
-Keep the narrow wildcard infrastructure for:
+Do not leave:
 
 ```text
-*.sandbox-dev.vibeeasy.dev
+certificate_mode = "none"
 ```
 
-Expected resources:
+as a permanent switch whose only purpose is disabling architecture we decided not to use.
+
+If a certificate abstraction is genuinely shared with an active production design, prove that with current references and keep only the reusable portion under an accurate name.
+
+Universal SSL itself is provider-managed and should not require a Task-140 certificate-pack resource.
+
+## 7. Reconcile/destroy provider resources from the abandoned nested-domain attempt
+
+Before final apply, inventory **both OpenTofu state and the Cloudflare account** for resources created during the previous `sandbox-dev.vibeeasy.dev` implementation attempt.
+
+Check at least:
 
 ```text
-proxied wildcard DNS:
-  *.sandbox-dev.vibeeasy.dev
-
-Worker route:
-  *.sandbox-dev.vibeeasy.dev/* → api-dev
-
-TLS:
-  Active certificate explicitly covering *.sandbox-dev.vibeeasy.dev
+Custom Domain sandbox-dev.vibeeasy.dev
+DNS sandbox-dev.vibeeasy.dev
+DNS *.sandbox-dev.vibeeasy.dev
+Worker Route sandbox-dev.vibeeasy.dev/*
+Worker Route *.sandbox-dev.vibeeasy.dev/*
+Advanced Certificate Manager certificate packs/SAN requests
+Total TLS resource/settings created specifically for the abandoned design
+any stale Worker domain mapping created manually during debugging
 ```
 
-Because this wildcard is deeper than `*.vibeeasy.dev`, Universal SSL alone is not sufficient for the Project hostname family. Preserve the explicit Advanced Certificate Manager path unless current verified provider behavior supports an equally deterministic managed mechanism and the human intentionally changes the design.
-
-The existing RFC 5737 placeholder origin IP may remain for the wildcard proxied DNS record if current Cloudflare guidance/provider behavior still supports it.
-
-## Human/environment prerequisite
-
-Before apply, verify:
+For every stale resource:
 
 ```text
-vibeeasy.dev zone status = Active
-zone belongs to the same Cloudflare account as development auth-dev/api-dev
-exact Zone ID is known
-DNS authority/nameservers are active
-Cloudflare token used by OpenTofu can manage the required Worker domains/DNS/routes/certificate resources
-Advanced Certificate Manager is available if advanced_pack remains selected
+state-owned
+→ remove through the reviewed OpenTofu diff/apply
+
+provider resource exists but state ownership is missing
+→ inspect/import/reconcile intentionally before deletion where required
+
+manual/unmanaged experiment
+→ document and remove it explicitly
 ```
 
-**STOP AND ASK THE HUMAN** if zone/account ownership cannot be established or the required certificate entitlement is unavailable.
+Do not delete unrelated zone resources.
 
-Do not guess Zone IDs, silently switch accounts, or manually move DNS authority.
-
-## Configuration ownership
-
-The public hostnames are environment coordinates and must have one canonical owner in `@vibeeasy/config`.
-
-Update `packages/config/src/environments.ts` so development/test use:
+Required final evidence:
 
 ```text
-authUrl         = https://auth-dev.vibeeasy.dev
-platformUrl     = https://api-dev.vibeeasy.dev
-sandboxHostname = sandbox-dev.vibeeasy.dev
+- no active/pending `sandbox-dev.vibeeasy.dev` preview resource remains unless explicitly reserved with no routing side effect;
+- no Advanced Certificate Manager resource/subscription is required by development previews;
+- no Task-140 Total TLS resource remains;
+- final OpenTofu plan after reconciliation is empty.
 ```
 
-Derived coordinates must then naturally become:
+If account subscription billing cannot be changed through OpenTofu, report the exact manual billing/product cleanup required; do not claim it was removed automatically.
+
+## 8. Update deterministic tests to the flat host contract
+
+Existing tests must not merely avoid failing; they must explicitly prove the new architecture.
+
+### Contract/parser tests
+
+Prove:
 
 ```text
-MCP resource     = https://api-dev.vibeeasy.dev/mcp
-auth issuer      = https://auth-dev.vibeeasy.dev/api/auth
-auth JWKS        = https://auth-dev.vibeeasy.dev/api/auth/jwks
+p-<valid-payload>.vibeeasy.dev → valid Project preview
+project-<payload>.vibeeasy.dev → rejected in development
+p-<payload>.sandbox-dev.vibeeasy.dev → rejected
+random.vibeeasy.dev → rejected
+malformed p-* → rejected
+auth-dev/api-dev/apps → not Project previews
+production project-*.sandbox.vibeeasy.com grammar unchanged
 ```
 
-Do not hard-code duplicate URLs in deploy scripts or tests.
+### Routing tests
 
-The zone ID is a provider coordinate, not a secret. Give it typed/configured ownership and project it to OpenTofu through the existing sanitized infrastructure environment path.
+Use a canonical **development** test env for the new host grammar instead of relying primarily on local `sandbox.vibeeasy.dev` fixtures.
 
-At minimum the infrastructure config needs deterministic ownership of equivalents of:
+Keep separate focused local/production tests where behavior intentionally differs.
+
+Remove comments/tests whose only purpose was the old nested `sandbox-dev` model.
+
+### Config tests
+
+Prove development/test exact coordinates:
 
 ```text
-cloudflare zone ID
-zone domain = vibeeasy.dev
-auth development hostname = auth-dev.vibeeasy.dev
-platform development hostname = api-dev.vibeeasy.dev
-sandbox base hostname = sandbox-dev.vibeeasy.dev
-preview wildcard routing enabled = true
+auth-dev.vibeeasy.dev
+api-dev.vibeeasy.dev
+vibeeasy.dev
+p-
+apps.vibeeasy.dev
 ```
 
-Prefer deriving hostnames from canonical environment coordinates where safe rather than storing multiple inconsistent copies.
+and derived OAuth/MCP URLs.
 
-Do not allow arbitrary ambient `TF_VAR_*` passthrough.
+### OpenTofu tests
 
-## Wrangler/deployer ownership
+Update module tests to prove the **final provider ownership**, including wildcard route exclusions and absence of nested/ACM resources.
 
-Audit both generated deploy configs:
+Do not keep a test that asserts a resource exists merely because the current implementation created it.
+
+## 9. Strengthen real-cloud preview acceptance
+
+At review time `tests/cloud/preview-hmr.cloud.test.ts` only loosely checks that the returned preview URL is HTTPS and contains `/s/`.
+
+Add explicit hostname assertions before Browser Run:
 
 ```text
-apps/auth/scripts/wrangler-config.ts
-apps/platform/scripts/wrangler-config.ts
-scripts/deploy-platform.ts
+hostname starts with p-
+hostname ends exactly with .vibeeasy.dev
+hostname has exactly one label before vibeeasy.dev
+hostname does not contain sandbox-dev
+hostname does not end in workers.dev
+second Project gets a distinct first-level p-* origin
 ```
 
-The generated Worker configuration must receive the new canonical environment URLs through `@vibeeasy/config`.
-
-Do not create a second source of truth by hard-coding the new domains in generated Wrangler JSON.
-
-### workers.dev after cutover
-
-The canonical development surface after this task is `vibeeasy.dev`, not `vibeeasy.workers.dev`.
-
-After the custom-domain acceptance is green, disable `workers_dev` for `auth-dev` and `api-dev` **unless** a currently supported repository workflow has a documented reason to keep it.
-
-If `workers_dev` remains enabled temporarily, it must be treated as non-canonical and no product/config/test URL may depend on it.
-
-Do not declare the task complete while `ENVIRONMENTS.development` or `ENVIRONMENTS.test` still references `workers.dev`.
-
-## Existing implementation to reuse
-
-The repository already has the Sandbox wildcard building blocks in:
+Then prove:
 
 ```text
-infra/modules/cloudflare-platform
+real TLS handshake succeeds through Universal SSL
+bootstrap token establishes the host-only preview cookie
+clean redirect remains on the same p-* origin
+HTML/assets/SPA load
+Vite HMR WebSocket reconnect/update works on that origin
+cross-Project origin isolation remains intact
+malformed/sibling hosts fail closed
 ```
 
-Current resources include:
+Do not use Task 74 Browser Run as a substitute for Task-140 HTTP/HMR acceptance. Task 74 starts only after this edge contract is green.
+
+## 10. Prove auth + API cutover, not only preview routing
+
+Task 140 owns all development ingress.
+
+Real acceptance must include:
 
 ```text
-preview wildcard DNS
-preview base DNS
-preview wildcard Worker route
-preview base Worker route
-Advanced Certificate Manager certificate pack
-optional Total TLS mode
+https://auth-dev.vibeeasy.dev
+https://api-dev.vibeeasy.dev
+https://p-<project>.vibeeasy.dev
 ```
 
-Refactor this module narrowly rather than creating parallel infrastructure.
-
-Preferred final shape, subject to pinned-provider verification:
+Prove auth:
 
 ```text
-cloudflare_workers_custom_domain
-  auth-dev.vibeeasy.dev    → auth-dev
-  api-dev.vibeeasy.dev     → api-dev
-  sandbox-dev.vibeeasy.dev → api-dev
-
-cloudflare_dns_record
-  *.sandbox-dev.vibeeasy.dev
-
-cloudflare_workers_route
-  *.sandbox-dev.vibeeasy.dev/* → api-dev
-
-cloudflare_certificate_pack
-  includes *.sandbox-dev.vibeeasy.dev
+valid HTTPS
+Better Auth/OAuth endpoints reachable
+issuer/JWKS use auth-dev.vibeeasy.dev
+redirect flow never returns to auth-dev.vibeeasy.workers.dev
+cookie/origin behavior remains correct
 ```
 
-If converting `sandbox-dev.vibeeasy.dev` from the existing fake-origin base DNS+route to a Custom Domain, remove the superseded base DNS/route resources cleanly. Do not leave two owners for the same hostname.
-
-## Scope
-
-Expected to change:
+Prove API/MCP:
 
 ```text
-packages/config/src/environments.ts
-packages/config/src/load-node.ts when infrastructure projection requires it
-packages/config tests
-infra/environments/development/main.tf
-infra/environments/development/variables.tf
-infra/modules/cloudflare-platform/main.tf
-infra/modules/cloudflare-platform/variables.tf
-infra/modules/cloudflare-platform/tests/**
-apps/auth/scripts/wrangler-config.ts if workers_dev/canonical route generation needs adjustment
-apps/platform/scripts/wrangler-config.ts if workers_dev/canonical route generation needs adjustment
-relevant deploy/config tests
+valid HTTPS
+health/API reachable
+MCP resource = https://api-dev.vibeeasy.dev/mcp
+protected-resource/auth metadata points to owned domains
+no canonical metadata/reference returns api-dev.vibeeasy.workers.dev
+```
+
+Do not close Task 140 based solely on a working Project preview.
+
+## 11. Remove `workers.dev` as canonical dependency
+
+After owned-domain acceptance is green:
+
+```text
+ENVIRONMENTS.development/test must contain no canonical workers.dev URL
+cloud tests must contain no required workers.dev origin
+OAuth/MCP metadata must contain no workers.dev URL
+Task/docs must not instruct humans/agents to use workers.dev
+```
+
+Disable `workers_dev` for `auth-dev` and `api-dev` if no current repository workflow requires it.
+
+If it remains temporarily enabled as a provider fallback, document it as **non-canonical**, prove nothing depends on it, and do not surface it in product responses.
+
+## 12. Documentation/task cleanup is part of acceptance
+
+Update at least:
+
+```text
+tasks/140-development-preview-custom-domain-routing.md
+tasks/27-per-project-preview-origins.md
+tasks/74-browser-screenshot-and-real-loop-acceptance.md
+tasks/README.md
 docs/configuration.md
 docs/platform-infrastructure.md
 docs/local-development.md
-tests/cloud auth/API/preview acceptance
+infra/README.md
 ```
 
-May change:
-
-```text
-apps/platform/src/ide/preview-token.ts
-preview-host contract/helpers
-OAuth/CORS origin allowlists or exact-host assertions
-```
-
-**only if** they currently encode the old provider-owned hostname.
-
-Do not change:
-
-```text
-workspace Git hydration/checkpoint semantics
-Task-135 persistence simplification
-Sandbox backup/restore
-Browser screenshot/session public APIs
-production hostnames
-generated-app deployment domain apps.vibeeasy.dev
-service names auth-dev/api-dev
-```
-
-## Implementation playbook
-
-### Milestone 1 — Canonical environment coordinates + deterministic contracts
-
-1. Re-check Cloudflare Custom Domain, Worker route, Sandbox preview, TLS, provider, and Wrangler behavior.
-2. Verify `vibeeasy.dev` zone/account ownership.
-3. Change development/test environment coordinates to:
+Final docs must describe:
 
 ```text
 auth-dev.vibeeasy.dev
 api-dev.vibeeasy.dev
-sandbox-dev.vibeeasy.dev
+vibeeasy.dev as Sandbox preview base
+p-<payload>.vibeeasy.dev previews
+Universal SSL first-level coverage
+broad wildcard route + explicit reserved-service behavior
+no Advanced Certificate Manager requirement for development
 ```
 
-4. Confirm all derived auth/MCP URLs now use those hosts.
-5. Add/update typed infrastructure projection for zone/hostname coordinates.
-6. Audit generated Wrangler/deployer behavior and remove canonical `workers.dev` dependence.
-7. Add deterministic tests proving:
-   - development/test auth URL = `https://auth-dev.vibeeasy.dev`;
-   - development/test platform URL = `https://api-dev.vibeeasy.dev`;
-   - development/test sandbox hostname = `sandbox-dev.vibeeasy.dev`;
-   - derived MCP/issuer/JWKS URLs use those hosts;
-   - `apps.vibeeasy.dev` is unchanged;
-   - production coordinates are unchanged;
-   - reserved `sandbox.vibeeasy.dev` is not selected;
-   - arbitrary ambient `TF_VAR_*` values cannot override canonical coordinates.
+## 13. Remove unrelated diff noise
 
-Focused validation:
+Review the branch for changes not necessary to Task 140.
 
-```bash
-corepack pnpm config:scan
-corepack pnpm check:architecture
-```
-
-### Milestone 2 — Apply exact Custom Domains + Sandbox wildcard
-
-Update/reuse the Cloudflare module so the plan owns exactly the intended resources.
-
-Expected development resources:
+Known example at review time:
 
 ```text
-Custom Domain auth-dev.vibeeasy.dev    → auth-dev
-Custom Domain api-dev.vibeeasy.dev     → api-dev
-Custom Domain sandbox-dev.vibeeasy.dev → api-dev
-
-proxied wildcard DNS *.sandbox-dev.vibeeasy.dev
-wildcard route *.sandbox-dev.vibeeasy.dev/* → api-dev
-Active certificate coverage for *.sandbox-dev.vibeeasy.dev
+packages/config/src/policy.ts
 ```
 
-Run:
+contains substantial quote/style-only churn unrelated to ingress migration.
 
-```bash
-corepack pnpm infra:plan development
+Revert formatting-only or unrelated changes unless they are required by the final implementation and can be explained in the completion report.
+
+Also review:
+
+```text
+infra/modules/cloudflare-platform/.terraform.lock.hcl
 ```
 
-Review before apply.
+A reusable module-local provider lock file is not automatically desirable when environment roots already own lock files. Keep it only if the repository's module-test workflow intentionally requires it and document why; otherwise remove it.
 
-The plan must not unexpectedly replace unrelated Neon, Hyperdrive, dispatch namespace, production-domain, or generated-app resources.
+# Infrastructure target
+
+Subject to final pinned-provider verification, the intended final development shape is:
+
+```text
+Cloudflare zone: vibeeasy.dev
+
+exact Worker origins:
+  auth-dev.vibeeasy.dev → auth-dev
+  api-dev.vibeeasy.dev  → api-dev
+  vibeeasy.dev          → api-dev preview base
+
+wildcard preview ingress:
+  DNS *.vibeeasy.dev → proxied Cloudflare placeholder
+  Route *.vibeeasy.dev/* → api-dev
+
+specific service/reserved exclusions:
+  modeled explicitly so broad wildcard preview routing cannot steal non-preview names
+
+TLS:
+  Universal SSL only for Task-140 development preview routing
+  no deeper preview wildcard
+  no Task-140 Advanced Certificate Manager dependency
+```
+
+Do not create per-Project DNS records, Workers, or certificates.
+
+# Validation ladder
+
+Do not skip stages and do not call SKIPPED a pass.
+
+## Stage 1 — deterministic repository checks
+
+Run focused tests for:
+
+```text
+preview contract/parser
+platform routing
+preview token/cookie binding
+config environment coordinates
+config projections
+Wrangler generation
+OpenTofu module tests
+cloud-test config generation
+```
 
 Then:
 
 ```bash
-corepack pnpm infra:apply development
+corepack pnpm check
 ```
 
-Do not manually create dashboard-only resources to get around an incomplete OpenTofu plan.
+## Stage 2 — OpenTofu static validation
 
-Provider evidence required after apply:
+Run the repository-standard equivalents of:
 
 ```text
-auth-dev custom domain active and mapped to auth-dev
-api-dev custom domain active and mapped to api-dev
-sandbox-dev exact domain active and mapped to api-dev
-wildcard DNS proxied
-wildcard Worker route present
-wildcard certificate status Active
-wildcard certificate covers *.sandbox-dev.vibeeasy.dev
+tofu fmt -check
+tofu init -backend=false
+tofu validate
+tofu test
 ```
 
-### Milestone 3 — Deploy and prove the complete public ingress
+for the changed development/module roots.
 
-Deploy canonical development Workers through the repository deployer.
+## Stage 3 — provider/state reconciliation
 
-At minimum deploy both services whose public origins changed:
+Before apply:
+
+```text
+inspect current state
+inspect current Cloudflare DNS/Worker domains/routes/cert resources
+identify stale nested-domain resources
+review plan
+```
+
+Apply only the reviewed development ingress changes.
+
+Then run a second plan.
+
+Required result:
+
+```text
+No changes.
+```
+
+## Stage 4 — DNS/TLS/provider proof
+
+Prove with real provider state and HTTPS requests:
+
+```text
+auth-dev.vibeeasy.dev → valid cert + auth-dev
+api-dev.vibeeasy.dev → valid cert + api-dev
+vibeeasy.dev → intended preview-base Worker ownership
+one real p-<payload>.vibeeasy.dev → valid Universal SSL + api-dev preview route
+reserved sibling host → does not dispatch as Project preview
+```
+
+Record certificate issuer/SAN only as evidence; do not depend on a specific Universal SSL CA.
+
+## Stage 5 — auth/API product proof
+
+Run current deployed auth/MCP boundary acceptance on the owned domains.
+
+## Stage 6 — Project preview/HMR product proof
+
+Run the canonical preview/HMR cloud test with explicit flat-host assertions.
+
+## Stage 7 — final cleanup audit
+
+Search again for stale live references:
+
+```text
+sandbox-dev.vibeeasy.dev
+sandbox-dev.vibeeasy.workers.dev
+*.sandbox-dev
+advanced_pack
+2nd-level wildcard
+```
+
+Any remaining occurrence must be either:
+
+```text
+historical evidence intentionally labeled historical
+or
+an active supported production/local path with a documented reason.
+```
+
+Then rerun:
 
 ```bash
-corepack pnpm deploy:development
+corepack pnpm check
 ```
 
-Use the current canonical equivalent if the deploy CLI changed.
-
-Do not deploy only `api-dev` and then claim the auth-domain migration passed.
-
-Required real-cloud proof:
-
-#### Auth origin
-
-```text
-https://auth-dev.vibeeasy.dev
-→ valid HTTPS
-→ Better Auth/OAuth endpoints reachable
-→ issuer/JWKS metadata uses auth-dev.vibeeasy.dev
-→ no redirect back to auth-dev.vibeeasy.workers.dev
-```
-
-#### API/MCP origin
-
-```text
-https://api-dev.vibeeasy.dev
-→ valid HTTPS
-→ health/API path reachable
-→ protected MCP resource resolves at https://api-dev.vibeeasy.dev/mcp
-→ auth challenge/resource metadata references canonical auth/API origins
-→ no redirect/dependency on api-dev.vibeeasy.workers.dev
-```
-
-#### Sandbox Project preview origin
-
-```text
-projects.create → workspace.ensure
-→ preview hostname ends with .sandbox-dev.vibeeasy.dev
-→ HTTPS handshake succeeds
-→ signed bootstrap/token flow reaches the Project preview
-→ cleaned browser URL remains on the same Project origin
-→ `/`, Vite client/assets and SPA route work
-→ HMR WebSocket uses the same Project origin
-→ malformed/sibling hosts fail closed
-```
-
-Use existing cloud acceptance suites; do not replace product-level proof with only provider API inspection.
-
-Expected focused preview suite:
-
-```bash
-corepack pnpm test:cloud tests/cloud/preview-hmr.cloud.test.ts
-```
-
-Also run the existing auth-boundary/MCP cloud acceptance that exercises real deployed auth/API origins.
-
-After Task 140 passes, Task 74 may resume Browser Run acceptance against the final canonical Project origin.
-
-## OAuth/auth-specific audit
-
-Because the auth origin changes, explicitly inspect and test:
-
-```text
-Better Auth base URL
-OAuth issuer URL
-JWKS URL
-protected-resource metadata
-redirect URIs
-CIMD/DCR metadata
-cookie Domain/SameSite/Secure behavior
-CORS exact-origin handling
-any host allowlists
-cloud-test bootstrap URLs
-```
-
-Do not loosen origin validation to make the new domain work.
-
-Replace exact old hostname coordinates with the new canonical values at the owning config layer.
-
-## TLS model
-
-Exact Custom Domains:
-
-```text
-Cloudflare-managed exact-host DNS + certificate lifecycle
-```
-
-Project wildcard:
-
-```text
-*.sandbox-dev.vibeeasy.dev
-```
-
-requires explicit deeper-wildcard coverage.
-
-Default/locked wildcard choice for this task:
-
-```text
-Advanced Certificate Manager advanced certificate pack
-```
-
-Reason:
-
-```text
-- repository already models it;
-- explicit wildcard SAN ownership is deterministic;
-- *.sandbox-dev.vibeeasy.dev is deeper than Universal SSL wildcard coverage;
-- it avoids changing preview hostname architecture again.
-```
-
-Do not switch certificate modes silently.
-
-## Bad fixes explicitly prohibited
+# Prohibited shortcuts
 
 Do not:
 
 ```text
-- migrate only sandbox-dev while leaving canonical auth/API URLs on workers.dev;
-- put auth and API behind sandbox-dev.vibeeasy.dev;
-- collapse auth/API/preview onto one hostname;
-- route all *.vibeeasy.dev traffic to api-dev;
-- create per-Project DNS records/certificates;
-- create per-Project Workers;
-- use a shared Project preview hostname that removes origin isolation;
-- keep development ENVIRONMENTS.authUrl/platformUrl on workers.dev after acceptance;
-- hard-code new domains separately in Wrangler, tests, and source code;
-- create exact Worker-origin hostnames as fake upstream routes when Custom Domains are supported;
-- create both a Custom Domain and a conflicting separately managed DNS record for the same exact hostname;
-- bypass signed preview token/cookie bootstrap;
-- weaken OAuth redirect/origin validation;
-- disable TLS verification;
-- accept HTTP instead of HTTPS;
-- manually create unmanaged dashboard resources while OpenTofu remains unaware;
-- guess the Zone ID;
-- consume sandbox.vibeeasy.dev for development;
-- change apps.vibeeasy.dev in this task;
+- pay for/require Advanced Certificate Manager merely to preserve the abandoned nested dev hostname;
+- retain dormant ACM/Total-TLS Task-140 resources behind `certificate_mode = none`;
+- leave stale nested-domain docs/tests because the runtime happens to use p-* now;
+- route auth-dev/apps/reserved service names through the preview app accidentally;
+- rely only on application fail-closed parsing when Cloudflare routing can express a safer service exclusion;
+- weaken host/parser/token/cookie validation to support the broad wildcard;
+- accept any arbitrary first-level *.vibeeasy.dev hostname as a Project preview;
+- manually create/delete provider resources without reconciling OpenTofu ownership;
+- count a successful apply as proof before the second plan is empty;
+- claim Universal SSL passed without hitting a real p-* hostname;
+- keep workers.dev as the canonical auth/API origin;
 - change production domains in this task;
-- count an OpenTofu apply as acceptance before certificates/domains are active.
+- change apps.vibeeasy.dev in this task;
+- touch workspace Git/checkpoint semantics;
+- add a new snapshot/cold-start optimization.
 ```
 
-## Failure classification
+# Acceptance criteria
 
-Classify before editing code:
-
-```text
-auth-dev/api-dev DNS or Custom Domain inactive
-→ exact Worker Custom Domain/OpenTofu/provider ownership
-
-sandbox wildcard does not resolve
-→ wildcard DNS/OpenTofu ownership
-
-preview TLS ERR_SSL_VERSION_OR_CIPHER_MISMATCH
-→ deeper wildcard certificate coverage/status
-
-404/host rejected after valid preview TLS
-→ wildcard Worker route or canonical preview host parsing
-
-OAuth redirect points to workers.dev
-→ environment/derived auth URL drift
-
-401/403 auth bootstrap loop
-→ issuer/JWKS/cookie/redirect exact-origin configuration
-
-MCP metadata points to workers.dev
-→ platform/auth derived coordinate drift
-
-HTTP/assets work but HMR fails
-→ Worker WebSocket proxy / Vite HMR configuration
-
-only Browser Run fails while public Chromium route works
-→ Task 74 / Browser Run provider path
-```
-
-Do not cross these boundaries without evidence.
-
-## Tests
-
-Deterministic:
-
-```bash
-corepack pnpm config:scan
-corepack pnpm check:architecture
-corepack pnpm check
-```
-
-Infrastructure:
-
-```bash
-corepack pnpm infra:plan development
-corepack pnpm infra:apply development
-```
-
-Deploy:
-
-```bash
-corepack pnpm deploy:development
-```
-
-Real cloud must include all three public boundaries:
-
-```text
-auth-dev.vibeeasy.dev
-api-dev.vibeeasy.dev
-<project>.sandbox-dev.vibeeasy.dev
-```
-
-At minimum run:
-
-```bash
-corepack pnpm test:cloud tests/cloud/auth-boundary.cloud.test.ts
-corepack pnpm test:cloud tests/cloud/preview-hmr.cloud.test.ts
-```
-
-Use the current canonical MCP/golden cloud suite as necessary to prove `api-dev.vibeeasy.dev/mcp` and OAuth metadata end-to-end.
-
-## Acceptance criteria
-
-- [ ] development/test `authUrl` is exactly `https://auth-dev.vibeeasy.dev`;
-- [ ] development/test `platformUrl` is exactly `https://api-dev.vibeeasy.dev`;
-- [ ] development/test `sandboxHostname` is exactly `sandbox-dev.vibeeasy.dev`;
-- [ ] development/test derived MCP, auth issuer, and JWKS URLs use the owned `vibeeasy.dev` origins;
-- [ ] `apps.vibeeasy.dev` is unchanged;
-- [ ] production hostname configuration is unchanged;
-- [ ] exact Worker Custom Domain ownership exists for `auth-dev`, `api-dev`, and `sandbox-dev`;
-- [ ] OpenTofu owns the wildcard Sandbox DNS + Worker route;
-- [ ] an Active certificate covers `*.sandbox-dev.vibeeasy.dev`;
-- [ ] real auth HTTPS/OAuth metadata works on `auth-dev.vibeeasy.dev`;
-- [ ] real API/MCP HTTPS works on `api-dev.vibeeasy.dev`;
-- [ ] no canonical auth/API metadata redirects or points back to `workers.dev`;
-- [ ] a real generated Project preview uses `.sandbox-dev.vibeeasy.dev` and completes TLS successfully;
-- [ ] signed preview bootstrap/cookie flow remains fail-closed and origin-isolated;
-- [ ] HTTP/assets/SPA/HMR acceptance passes on the custom Project domain;
-- [ ] malformed/sibling preview hosts fail closed;
-- [ ] no conflicting dual DNS/Custom-Domain ownership exists;
-- [ ] no canonical product/config/test path depends on development `workers.dev` URLs;
+- [ ] development/test auth URL is `https://auth-dev.vibeeasy.dev`;
+- [ ] development/test API URL is `https://api-dev.vibeeasy.dev`;
+- [ ] development/test preview base is the first-level Universal-SSL design on `vibeeasy.dev`;
+- [ ] canonical Project preview is exactly `p-<payload>.vibeeasy.dev`;
+- [ ] production preview grammar remains unchanged;
+- [ ] old nested `sandbox-dev` development preview hosts are rejected and no longer documented as canonical;
+- [ ] `PREVIEW_HOST_PREFIX` has canonical typed/config ownership or has been eliminated as an independently mutable runtime variable;
+- [ ] legacy `sandbox-dev` hostname derivation/shared-preview logic is removed or explicitly justified by current runtime behavior;
+- [ ] broad wildcard routing cannot steal auth/API/apps/reserved service hostnames;
+- [ ] exact Custom Domain vs Worker Route ownership is intentional and covered by tests;
+- [ ] obsolete Task-140 ACM/Total-TLS/nested-preview IaC is removed;
+- [ ] all stale provider resources from the abandoned nested-domain attempt are reconciled/removed;
+- [ ] final OpenTofu plan is empty after apply;
+- [ ] no development Advanced Certificate Manager dependency remains;
+- [ ] real HTTPS works for auth-dev, api-dev, and a real p-* Project preview;
+- [ ] OAuth issuer/JWKS and MCP metadata use only owned canonical domains;
+- [ ] preview bootstrap/cookie/project-origin isolation remains fail-closed;
+- [ ] real HTML/assets/SPA/HMR passes on p-*.vibeeasy.dev;
+- [ ] malformed and reserved sibling hosts fail closed;
+- [ ] no canonical development/test path depends on workers.dev;
+- [ ] stale task/docs/test/smoke assumptions are removed;
+- [ ] unrelated formatting/noise is removed from the PR;
 - [ ] `corepack pnpm check` is green;
-- [ ] no workspace-persistence code changes are introduced.
+- [ ] required real-cloud suites pass, not skip.
 
-## Completion report
+# Completion report
 
 Report exactly:
 
 ```text
-Cloudflare research revalidated:
-Zone/account proof:
-Canonical auth hostname:
-Canonical API hostname:
-Canonical Sandbox hostname:
-Typed config changes:
-Derived OAuth/MCP coordinates:
-Custom Domain resources:
-Sandbox wildcard DNS/route:
-Certificate type + wildcard SAN + Active evidence:
-workers.dev final state:
-OpenTofu plan summary:
-Applied infrastructure:
-Auth deployment + HTTPS/OAuth proof:
-API deployment + HTTPS/MCP proof:
-Real Project preview hostname:
-Preview HTTPS/bootstrap proof:
+Cloudflare docs/provider behavior revalidated:
+Final hostname architecture:
+Apex preview-base trade-off documented:
+Canonical config ownership:
+PREVIEW_HOST_PREFIX decision:
+Routing/runtime legacy cleanup:
+Exact Custom Domain ownership:
+Wildcard route + reserved-host behavior:
+Obsolete ACM/nested-IaC removed:
+Old provider resources discovered:
+Old provider resources removed/reconciled:
+OpenTofu first plan summary:
+OpenTofu post-apply empty plan evidence:
+Auth HTTPS/OAuth proof:
+API HTTPS/MCP proof:
+Real p-* preview hostname:
+Universal SSL proof:
+Preview bootstrap/cookie proof:
 HTTP/assets/HMR proof:
-Fail-closed host proof:
+Fail-closed sibling/old-host proof:
+workers.dev final state:
 Deterministic tests:
 Cloud tests:
-Human prerequisites encountered:
+Docs/tasks updated:
+Unrelated diff removed:
+Human/manual provider cleanup required:
 Deviations:
 Follow-up unblocked:
 ```
