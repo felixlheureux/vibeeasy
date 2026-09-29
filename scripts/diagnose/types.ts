@@ -17,6 +17,11 @@ export interface DiagnosticEvent {
   provider?: string;
   provider_operation?: string;
   provider_request_id?: string;
+  provider_failure_kind?: string;
+  sandbox_reason?: string;
+  retry_after_ms?: number;
+  remaining_ms?: number;
+  phase_duration_ms?: number;
   operation_id?: string;
   error_id?: string;
   project_id?: string;
@@ -42,6 +47,11 @@ export interface DiagnosticErrorSummary {
   provider?: string;
   provider_operation?: string;
   provider_request_id?: string;
+  provider_failure_kind?: string;
+  sandbox_reason?: string;
+  retry_after_ms?: number;
+  remaining_ms?: number;
+  phase_duration_ms?: number;
   attempt?: number;
   exception_type?: string;
   exception_message?: string;

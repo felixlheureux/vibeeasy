@@ -235,6 +235,32 @@ export function normalizeEvent(raw: unknown): DiagnosticEvent | null {
   const provider_request_id = safeStr(
     r.provider_request_id ?? r.providerRequestId,
   );
+  const provider_failure_kind = [
+    "not_started",
+    "outcome_unknown",
+    "stale_runtime",
+    "other",
+  ].includes(String(r.provider_failure_kind))
+    ? String(r.provider_failure_kind)
+    : undefined;
+  const sandbox_reason = [
+    "container_starting",
+    "container_unhealthy",
+    "container_replaced",
+    "rpc_upgrade_failed",
+  ].includes(String(r.sandbox_reason))
+    ? String(r.sandbox_reason)
+    : undefined;
+  const safeMilliseconds = (value: unknown, max?: number) =>
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= 0 &&
+    (max === undefined || value <= max)
+      ? value
+      : undefined;
+  const retry_after_ms = safeMilliseconds(r.retry_after_ms, 300_000);
+  const remaining_ms = safeMilliseconds(r.remaining_ms);
+  const phase_duration_ms = safeMilliseconds(r.phase_duration_ms);
   const operation_id = safeStr(r.operation_id ?? r.operationId);
   const error_id = safeStr(r.error_id ?? r.errorId);
   const project_id = safeStr(r.project_id ?? r.projectId);
@@ -294,6 +320,11 @@ export function normalizeEvent(raw: unknown): DiagnosticEvent | null {
     provider,
     provider_operation,
     provider_request_id,
+    provider_failure_kind,
+    sandbox_reason,
+    retry_after_ms,
+    remaining_ms,
+    phase_duration_ms,
     operation_id,
     error_id,
     project_id,
@@ -390,6 +421,11 @@ export function buildDiagnosticReport(
       provider: targetErrorItem.event.provider,
       provider_operation: targetErrorItem.event.provider_operation,
       provider_request_id: targetErrorItem.event.provider_request_id,
+      provider_failure_kind: targetErrorItem.event.provider_failure_kind,
+      sandbox_reason: targetErrorItem.event.sandbox_reason,
+      retry_after_ms: targetErrorItem.event.retry_after_ms,
+      remaining_ms: targetErrorItem.event.remaining_ms,
+      phase_duration_ms: targetErrorItem.event.phase_duration_ms,
       attempt: targetErrorItem.event.attempt,
       exception_type: targetErrorItem.event.exception_type,
       exception_message: targetErrorItem.event.exception_message,
@@ -436,6 +472,11 @@ export function buildDiagnosticReport(
               provider: item.event.provider,
               provider_operation: item.event.provider_operation,
               provider_request_id: item.event.provider_request_id,
+              provider_failure_kind: item.event.provider_failure_kind,
+              sandbox_reason: item.event.sandbox_reason,
+              retry_after_ms: item.event.retry_after_ms,
+              remaining_ms: item.event.remaining_ms,
+              phase_duration_ms: item.event.phase_duration_ms,
               attempt: item.event.attempt,
               exception_type: item.event.exception_type,
               exception_message: item.event.exception_message,

@@ -1,7 +1,6 @@
 import type { ISandbox, ProcessStatus } from "@cloudflare/sandbox";
 import { ProcessWaitTimeoutError } from "@cloudflare/sandbox/errors";
 import { DEFAULT_QUOTA_POLICY, DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
-import {} from "@vibeeasy/contracts";
 import type { IOperationDeadline } from "./deadlines.js";
 
 export const PROJECT_DIR = "/workspace/project";
@@ -152,14 +151,14 @@ export async function startDevServer(
       status: { min: 200, max: 499 },
     });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
     try {
       await proc.kill();
     } catch {
       // ignore
     }
     throw new Error(
-      `Dev server failed to become ready on port ${DEV_SERVER_PORT}: ${msg}`,
+      `Dev server failed to become ready on port ${DEV_SERVER_PORT}`,
+      { cause: err },
     );
   }
 

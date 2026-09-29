@@ -78,8 +78,7 @@ export function createPreviewApp() {
     }
 
     const url = new URL(c.req.raw.url);
-    const queryToken =
-      url.searchParams.get("ve_token") ?? url.searchParams.get("token");
+    const queryToken = url.searchParams.get("ve_token");
 
     if (queryToken && !url.pathname.startsWith("/s/")) {
       const secret = c.env.SANDBOX_ACCESS_SECRET;
@@ -95,7 +94,6 @@ export function createPreviewApp() {
       }
 
       url.searchParams.delete("ve_token");
-      url.searchParams.delete("token");
       const remainingSearch = url.searchParams.toString();
       const cleanTarget =
         `${url.pathname}${remainingSearch ? `?${remainingSearch}` : ""}` || "/";

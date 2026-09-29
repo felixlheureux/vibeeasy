@@ -135,12 +135,30 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
       });
 
       // Track WebSocket connections to prove HMR uses a genuine WebSocket upgrade
-      const webSockets: { url: string; open: boolean }[] = [];
+      const webSockets: {
+        url: string;
+        open: boolean;
+        updates: number;
+        error: boolean;
+      }[] = [];
       pageA.on("websocket", (ws) => {
-        const entry = { url: ws.url(), open: true };
+        const entry = { url: ws.url(), open: true, updates: 0, error: false };
         webSockets.push(entry);
         ws.on("close", () => {
           entry.open = false;
+        });
+        ws.on("socketerror", () => {
+          entry.error = true;
+        });
+        ws.on("framereceived", ({ payload }) => {
+          if (typeof payload !== "string" || payload.length > 65_536) return;
+          try {
+            if ((JSON.parse(payload) as { type?: unknown }).type === "update") {
+              entry.updates++;
+            }
+          } catch {
+            // Non-JSON application frames are untrusted and irrelevant to Vite HMR.
+          }
         });
       });
 
@@ -150,6 +168,20 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
       await expect
         .poll(() => webSockets.length, { timeout: 15_000 })
         .toBeGreaterThan(0);
+      const expectedSocketOrigin = pageOrigin.replace(/^http/, "ws");
+      const hmrSockets = webSockets.filter((ws) => {
+        const url = new URL(ws.url);
+        return url.origin === expectedSocketOrigin;
+      });
+      expect(hmrSockets).toHaveLength(1);
+      expect(
+        webSockets.map((ws) => ({
+          origin: new URL(ws.url).origin,
+          open: ws.open,
+          error: ws.error,
+        })),
+      ).toEqual([{ origin: expectedSocketOrigin, open: true, error: false }]);
+      expect(hmrSockets[0]?.open).toBe(true);
       fullNavigations = 0;
 
       // Place an in-memory JS sentinel that a full navigation/reload would destroy
@@ -210,6 +242,8 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
           timeout: 60_000,
         })
         .toBe(hmrMarker);
+      expect(hmrSockets[0]?.open).toBe(true);
+      expect(hmrSockets[0]?.updates).toBeGreaterThan(0);
 
       // PROOF 1: In-memory JS sentinel survived the update
       const survivingSentinel = await pageA.evaluate(
@@ -222,18 +256,8 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
       // PROOF 2: Navigation count did not increment (zero full page reloads)
       expect(fullNavigations).toBe(0);
 
-      // PROOF 3: HMR WebSocket connected to the preview host
-      if (webSockets.length > 0) {
-        const hmrWs = webSockets.find((ws) => {
-          try {
-            const wsUrl = new URL(ws.url);
-            return wsUrl.origin === pageOrigin.replace(/^http/, "ws");
-          } catch {
-            return false;
-          }
-        });
-        expect(hmrWs ?? webSockets[0]).toBeDefined();
-      }
+      // PROOF 3: Vite updates traversed the same-origin socket, without a
+      // direct connection to localhost, workers.dev, or another Project.
 
       // =======================================================================
       // Milestone 3 — Cross-project isolation + diagnostics

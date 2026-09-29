@@ -36,6 +36,10 @@ function createMockSandbox(responseBody = "OK", responseHeaders?: Headers) {
       headers.set("content-type", "text/html");
       return new Response(responseBody, { status: 200, headers });
     }),
+    wsConnect: vi.fn(
+      async (_request: Request, _port: number) =>
+        new Response(null, { status: 503 }),
+    ),
   };
 }
 
@@ -171,6 +175,91 @@ describe("preview proxy security", () => {
     );
     expect(response.status).toBe(503);
     expect(sandbox.fetch).not.toHaveBeenCalled();
+    expect(sandbox.wsConnect).not.toHaveBeenCalled();
+  });
+
+  it("routes an upgrade once through wsConnect with a sanitized Vite handshake", async () => {
+    const sandbox = createMockSandbox();
+    const request = new Request("https://p-project.vibeeasy.dev/?token=app", {
+      headers: {
+        Upgrade: "websocket",
+        Connection: "Upgrade",
+        Origin: "https://p-project.vibeeasy.dev",
+        "Sec-WebSocket-Protocol": "vite-hmr",
+        "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+        "Sec-WebSocket-Version": "13",
+        Authorization: "Bearer platform-secret",
+        Cookie: "__Host-ve_preview=secret; better-auth.session=secret; app=ok",
+        "x-vibeeasy-internal": "secret",
+        "x-forwarded-host": "attacker.example",
+        "cf-connecting-ip": "1.2.3.4",
+      },
+    });
+    const response = await handler.handleProxyRequest(
+      sandbox,
+      readyState,
+      request,
+      "/?token=app",
+    );
+    expect(response.status).toBe(503);
+    expect(sandbox.fetch).not.toHaveBeenCalled();
+    expect(sandbox.wsConnect).toHaveBeenCalledTimes(1);
+    const [proxied, port] = sandbox.wsConnect.mock.calls[0] as [
+      Request,
+      number,
+    ];
+    expect(port).toBe(5173);
+    expect(proxied.url).toBe("http://localhost:5173/?token=app");
+    expect(proxied.headers.get("Upgrade")).toBe("websocket");
+    expect(proxied.headers.get("Connection")).toBe("Upgrade");
+    expect(proxied.headers.get("Origin")).toBe(
+      "https://p-project.vibeeasy.dev",
+    );
+    expect(proxied.headers.get("Sec-WebSocket-Protocol")).toBe("vite-hmr");
+    expect(proxied.headers.get("Sec-WebSocket-Key")).toBe(
+      "dGhlIHNhbXBsZSBub25jZQ==",
+    );
+    expect(proxied.headers.get("Authorization")).toBeNull();
+    expect(proxied.headers.get("Cookie")).toBe("app=ok");
+    expect(proxied.headers.get("x-vibeeasy-internal")).toBeNull();
+    expect(proxied.headers.get("x-forwarded-host")).toBe(
+      "p-project.vibeeasy.dev",
+    );
+    expect(proxied.headers.get("cf-connecting-ip")).toBeNull();
+  });
+
+  it("does not retry a failed WebSocket upgrade", async () => {
+    const sandbox = createMockSandbox();
+    sandbox.wsConnect.mockRejectedValueOnce(new Error("provider detail"));
+    const response = await handler.handleProxyRequest(
+      sandbox,
+      readyState,
+      new Request("https://p-project.vibeeasy.dev/", {
+        headers: { Upgrade: "websocket", Connection: "Upgrade" },
+      }),
+      "/",
+    );
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("provider detail");
+    expect(sandbox.wsConnect).toHaveBeenCalledTimes(1);
+    expect(sandbox.fetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps bounded HTTP GET retry on the fetch path", async () => {
+    const sandbox = createMockSandbox();
+    sandbox.fetch
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response("ready", { status: 200 }));
+    const response = await handler.handleProxyRequest(
+      sandbox,
+      readyState,
+      new Request("https://p-project.vibeeasy.dev/src/App.tsx"),
+      "/src/App.tsx",
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("ready");
+    expect(sandbox.fetch).toHaveBeenCalledTimes(2);
+    expect(sandbox.wsConnect).not.toHaveBeenCalled();
   });
 });
 
@@ -289,11 +378,12 @@ describe("host-based routing", () => {
         },
         env as never,
       );
-      const upgradeRequest = sandbox.fetch.mock.lastCall?.[0];
+      const upgradeRequest = sandbox.wsConnect.mock.lastCall?.[0];
       expect(upgradeRequest).toBeDefined();
       expect((upgradeRequest as Request).headers.get("Upgrade")).toBe(
         "websocket",
       );
+      expect(sandbox.wsConnect).toHaveBeenCalledTimes(1);
       expect(inspect).toHaveBeenCalledTimes(paths.length + 2);
     } finally {
       inspect.mockRestore();
@@ -433,18 +523,65 @@ describe("per-project preview origin authorization and cookie isolation (Task 68
     expect(res.status).toBe(404);
     expect(getSandbox).not.toHaveBeenCalled();
 
-    // Cookie attempt
+    // Cookie attempt, including an HMR upgrade
     const cookieRes = await app.request(
       `https://${hostB}/`,
       {
         headers: {
           Cookie: `__Host-ve_preview=${tokenA}`,
+          Upgrade: "websocket",
+          Connection: "Upgrade",
         },
       },
       env as never,
     );
     expect(cookieRes.status).toBe(404);
     expect(getSandbox).not.toHaveBeenCalled();
+  });
+
+  it("treats Vite's token query as application data after Project cookie authorization", async () => {
+    const sandbox = createMockSandbox();
+    vi.mocked(getSandbox).mockReturnValue(sandbox as never);
+    const inspect = vi
+      .spyOn(WorkspaceManager.prototype, "inspect")
+      .mockResolvedValue(readyState);
+    try {
+      const tokenA = await createPreviewToken(
+        projectA,
+        env.SANDBOX_ACCESS_SECRET,
+      );
+      const missingCookie = await app.request(
+        `https://${hostA}/?token=vite-hmr-token`,
+        { headers: { Upgrade: "websocket", Connection: "Upgrade" } },
+        env as never,
+      );
+      expect(missingCookie.status).toBe(404);
+      expect(sandbox.wsConnect).not.toHaveBeenCalled();
+      const response = await app.request(
+        `https://${hostA}/?token=vite-hmr-token`,
+        {
+          headers: {
+            Cookie: `__Host-ve_preview=${tokenA}`,
+            Upgrade: "websocket",
+            Connection: "Upgrade",
+            "Sec-WebSocket-Protocol": "vite-hmr",
+          },
+        },
+        env as never,
+      );
+      expect(response.status).toBe(503); // Mock upstream declines the upgrade.
+      expect(sandbox.wsConnect).toHaveBeenCalledTimes(1);
+      const [request, port] = sandbox.wsConnect.mock.calls[0] as [
+        Request,
+        number,
+      ];
+      expect(request.url).toBe("http://localhost:5173/?token=vite-hmr-token");
+      expect(request.headers.get("Cookie")).toBeNull();
+      expect(port).toBe(5173);
+    } finally {
+      inspect.mockRestore();
+      vi.mocked(getSandbox).mockReset();
+    }
   });
 
   it("tampered, expired, or wrong-purpose tokens fail before sandbox lookup", async () => {

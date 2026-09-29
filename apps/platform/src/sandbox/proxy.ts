@@ -3,6 +3,7 @@ import type { WorkspaceStatusResult } from "./workspace.js";
 
 export interface FetchableSandbox {
   fetch: (request: Request) => Promise<Response>;
+  wsConnect: (request: Request, port: number) => Promise<Response>;
 }
 
 /**
@@ -163,6 +164,28 @@ export class SandboxProxyHandler {
       url.protocol.replace(":", ""),
     );
 
+    // An upgrade is a single connection attempt, even though its HTTP method is
+    // GET. The Sandbox SDK's authenticated port route handles the handshake.
+    if (request.headers.get("upgrade")?.toLowerCase() === "websocket") {
+      try {
+        const upstreamReq = new Request(upstreamUrl, {
+          method: "GET",
+          headers,
+        });
+        const res = await sandbox.wsConnect(upstreamReq, targetPort);
+        if (res.status !== 101 || !res.webSocket) {
+          return restError(new VibeEasyError("preview.unavailable"));
+        }
+        return new Response(null, {
+          status: 101,
+          headers: sanitizeResponseHeaders(res.headers),
+          webSocket: res.webSocket,
+        });
+      } catch {
+        return restError(new VibeEasyError("preview.unavailable"));
+      }
+    }
+
     const upstreamInit: RequestInit = {
       method: request.method,
       headers,
@@ -185,13 +208,6 @@ export class SandboxProxyHandler {
         }
         // Sanitize response headers before returning
         const responseHeaders = sanitizeResponseHeaders(res.headers);
-        if (res.status === 101 && res.webSocket) {
-          return new Response(null, {
-            status: 101,
-            headers: responseHeaders,
-            webSocket: res.webSocket,
-          });
-        }
         return new Response(res.body, {
           status: res.status,
           headers: responseHeaders,

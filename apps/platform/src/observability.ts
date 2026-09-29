@@ -7,6 +7,7 @@ import {
 } from "./errors.js";
 
 export type Level = "info" | "warn" | "error";
+type EmitStatus = "emitted" | "rejected" | "sink_failed";
 
 export const OutcomeSchema = z.enum(["succeeded", "failed", "unknown"]);
 export type Outcome = z.infer<typeof OutcomeSchema>;
@@ -418,24 +419,33 @@ export class Telemetry {
     ...args: EventFieldsArg<E>
   ): void {
     const rawFields = args[0] as Record<string, unknown> | undefined;
+    this.emitStatus(level, event, rawFields, !this.isProduction);
+  }
+
+  private emitStatus(
+    level: Level,
+    event: TelemetryEventName,
+    rawFields: Record<string, unknown> | undefined,
+    strict: boolean,
+  ): EmitStatus {
     const schema = (telemetryEvents as Record<string, z.ZodTypeAny>)[event];
     if (!schema) {
-      if (!this.isProduction) {
+      if (strict) {
         throw new Error(`Unknown telemetry event: ${String(event)}`);
       }
       this.emitViolation("unknown_event", String(event));
-      return;
+      return "rejected";
     }
 
     const parseResult = schema.safeParse(rawFields ?? {});
     if (!parseResult.success) {
-      if (!this.isProduction) {
+      if (strict) {
         throw new Error(
           `Invalid telemetry payload for event '${String(event)}': ${parseResult.error.message}`,
         );
       }
       this.emitViolation("invalid_payload", String(event));
-      return;
+      return "rejected";
     }
 
     const payload = {
@@ -448,11 +458,10 @@ export class Telemetry {
 
     try {
       this.sink[level === "info" ? "log" : level](payload);
+      return "emitted";
     } catch (err) {
-      if (this.isProduction) {
-        return;
-      }
-      throw err;
+      if (strict) throw err;
+      return "sink_failed";
     }
   }
 
@@ -490,51 +499,53 @@ export class Telemetry {
   }
 
   /** Call only at the response/protocol boundary. Nested layers enrich, then rethrow. */
-  capture(error: unknown): string {
+  capture(error: unknown): string | undefined {
     const key = typeof error === "object" && error !== null ? error : null;
     let previous = key && this.captured.get(key);
-    if (
-      !previous &&
-      key &&
-      "cause" in key &&
-      typeof key.cause === "object" &&
-      key.cause !== null
-    ) {
-      previous = this.captured.get(key.cause);
-    }
-    if (previous) return previous;
-
-    const errorId = crypto.randomUUID();
-    if (key) {
-      this.captured.set(key, errorId);
+    let cause: object | undefined;
+    try {
       if (
+        key &&
         "cause" in key &&
         typeof key.cause === "object" &&
         key.cause !== null
       ) {
-        this.captured.set(key.cause, errorId);
+        cause = key.cause;
+        previous ??= this.captured.get(cause);
       }
+    } catch {
+      // Hostile error getters cannot prevent diagnostic capture.
     }
+    if (previous) return previous;
 
     try {
       const normalized = normalizeError(error);
-      if (key && normalized !== key) {
-        this.captured.set(normalized, errorId);
+      if (normalized.definition.reporting !== "reportable") return undefined;
+
+      const errorId = crypto.randomUUID();
+      const minimal = { error_id: errorId, error_code: normalized.code };
+      const rich = {
+        ...getDiagnosticContext(error),
+        ...serializeDiagnosticError(error),
+        ...minimal,
+      };
+      const status = this.emitStatus("error", "platform.error", rich, false);
+      if (status === "sink_failed") return undefined;
+      if (
+        status === "rejected" &&
+        this.emitStatus("error", "platform.error", minimal, false) !== "emitted"
+      ) {
+        return undefined;
       }
-      if (normalized.definition.reporting === "reportable") {
-        const diagnostic = getDiagnosticContext(error);
-        const exceptionDiag = serializeDiagnosticError(error);
-        this.emit("error", "platform.error", {
-          error_id: errorId,
-          error_code: normalized.code,
-          ...diagnostic,
-          ...exceptionDiag,
-        });
-      }
+
+      if (key) this.captured.set(key, errorId);
+      if (cause) this.captured.set(cause, errorId);
+      if (normalized !== key) this.captured.set(normalized, errorId);
+      return errorId;
     } catch {
-      // In production and unexpected failure, telemetry error emission must never replace the error
+      // Telemetry failure never replaces the product error or creates a dangling ID.
+      return undefined;
     }
-    return errorId;
   }
 }
 

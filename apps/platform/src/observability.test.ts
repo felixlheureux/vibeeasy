@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { buildDiagnosticReport } from "../../../scripts/diagnose/model.js";
 import { enrichError, normalizeError, VibeEasyError } from "./errors.js";
 import { requestTelemetry } from "./observability.js";
 
@@ -331,7 +332,7 @@ describe("platform observability", () => {
     );
   });
 
-  it("does not emit platform.error for expected/domain errors but returns error_id", () => {
+  it("does not give expected/domain errors an ID without an occurrence", () => {
     const output = sink();
     const telemetry = requestTelemetry(
       undefined,
@@ -343,7 +344,7 @@ describe("platform observability", () => {
     const expectedErr = new VibeEasyError("auth.required");
     const errorId = telemetry.capture(expectedErr);
 
-    expect(errorId).toBeDefined();
+    expect(errorId).toBeUndefined();
     // expected error must not emit defect event platform.error
     expect(output.error).not.toHaveBeenCalled();
   });
@@ -381,7 +382,7 @@ describe("platform observability", () => {
     });
   });
 
-  it("preserves errorId and does not throw in production if sink throws during capture", () => {
+  it("returns no ID and permits retry if the sink fails", () => {
     const throwingSink = {
       log: vi.fn(),
       warn: vi.fn(),
@@ -402,6 +403,98 @@ describe("platform observability", () => {
       returnedId = prodTelemetry.capture(error);
     }).not.toThrow();
 
-    expect(returnedId).toBeDefined();
+    expect(returnedId).toBeUndefined();
+    throwingSink.error.mockImplementation(() => {});
+    const retryId = prodTelemetry.capture(error);
+    expect(retryId).toBeDefined();
+    expect(prodTelemetry.capture(error)).toBe(retryId);
+    expect(throwingSink.error).toHaveBeenCalledTimes(2);
+  });
+
+  it("emits one independently safe fallback if rich diagnostics are invalid", () => {
+    const output = sink();
+    const telemetry = requestTelemetry(
+      { VIBEEASY_ENVIRONMENT: "production" },
+      "req_fallback",
+      "op_fallback",
+      output,
+    );
+    const error = new VibeEasyError("workspace.unavailable");
+    error.diagnostic = { provider: "bad provider token=secret" } as never;
+    const id = telemetry.capture(error);
+    expect(id).toBeDefined();
+    expect(output.error).toHaveBeenCalledTimes(1);
+    const event = output.error.mock.calls[0]?.[0];
+    expect(event).toMatchObject({
+      event: "platform.error",
+      error_id: id,
+      error_code: "workspace.unavailable",
+      operation_id: "op_fallback",
+    });
+    expect(JSON.stringify(event)).not.toContain("bad provider token=secret");
+    expect(
+      buildDiagnosticReport({ kind: "error_id", value: id as string }, [event])
+        .found,
+    ).toBe(true);
+    expect(telemetry.capture(error)).toBe(id);
+    expect(output.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("never lets diagnostic context replace the generated ID or canonical code", () => {
+    const output = sink();
+    const telemetry = requestTelemetry(
+      undefined,
+      "req_authority",
+      "op_authority",
+      output,
+    );
+    const error = new VibeEasyError("workspace.unavailable");
+    error.diagnostic = {
+      provider: "cloudflare",
+      error_id: "forged_id",
+      error_code: "internal.unexpected",
+    } as never;
+    const id = telemetry.capture(error);
+    expect(id).toBeDefined();
+    expect(output.error.mock.calls[0]?.[0]).toMatchObject({
+      error_id: id,
+      error_code: "workspace.unavailable",
+    });
+    expect(JSON.stringify(output.error.mock.calls[0]?.[0])).not.toContain(
+      "forged_id",
+    );
+  });
+
+  it("retains a bounded provider cause through a semantic wrapper", () => {
+    const output = sink();
+    const telemetry = requestTelemetry(
+      undefined,
+      "req_cause",
+      "op_cause",
+      output,
+    );
+    const provider = Object.assign(
+      new Error("Container unavailable token=credential"),
+      {
+        name: "ContainerUnavailableError",
+        credential: "must never appear",
+      },
+    );
+    const wrapped = new VibeEasyError("workspace.unavailable", {
+      cause: provider,
+    });
+    enrichError(wrapped, {
+      provider: "cloudflare",
+      provider_operation: "sandbox.ensure",
+    });
+    const id = telemetry.capture(wrapped);
+    expect(id).toBeDefined();
+    const record = output.error.mock.calls[0]?.[0];
+    expect(record).toMatchObject({
+      "exception.type": "VibeEasyError",
+      "exception.cause_type": "ContainerUnavailableError",
+      provider: "cloudflare",
+    });
+    expect(JSON.stringify(record)).not.toContain("credential");
   });
 });

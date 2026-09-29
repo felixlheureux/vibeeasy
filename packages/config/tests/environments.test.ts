@@ -20,7 +20,6 @@ describe("committed environments configuration", () => {
       expect(derived.mcpResourceUrl).toBe(`${config.platformUrl}/mcp`);
       expect(derived.authIssuerUrl).toBe(`${config.authUrl}/api/auth`);
       expect(derived.authJwksUrl).toBe(`${config.authUrl}/api/auth/jwks`);
-
     }
   });
 

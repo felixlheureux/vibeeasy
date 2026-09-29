@@ -31,7 +31,8 @@
       "evals/**",
       "tests/cloud/**",
       "vitest.cloud.config.ts",
-      "tsconfig.cloud.json"
+      "tsconfig.cloud.json",
+      "!!**/.pnpm-store"
     ]
   },
   "formatter": {

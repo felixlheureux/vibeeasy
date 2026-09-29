@@ -285,7 +285,9 @@ reserved VibeEasy preview-control cookies
 
 Generated applications cannot overwrite or delete reserved preview-control cookies (`__Host-ve_preview`, `ve_preview`, `ve_sandbox_token`), but ordinary application cookies remain isolated and intact for that project origin.
 
-The preview origin is intentionally separate from Auth/API origins. The preview/application framework owns HMR semantics; VibeEasy proxies HTTP/WebSocket traffic correctly without implementing HMR itself.
+The preview origin is intentionally separate from Auth/API origins. The preview/application framework owns HMR semantics; VibeEasy forwards ordinary HTTP through the Sandbox fetch path and authenticated WebSocket upgrades through the Sandbox WebSocket port connection. An upgrade is attempted once, never replayed by HTTP GET retry logic. Both transports enforce the same Project-bound preview authorization and strip platform credentials before generated application code sees the request.
+
+Query bootstrap uses only `ve_token`. Application query parameters, including Vite's `token` WebSocket handshake parameter, pass through after the Project preview cookie is authorized.
 
 ## Browser and code-intelligence ownership
 
@@ -415,6 +417,8 @@ Do not use `app_id` for Project correlation.
 Customer/generated-application logs, browser data, workspace command output, source, prompts, secrets, request bodies, auth material, and provider payload dumps do not belong in generic platform telemetry.
 
 Errors are enriched through lower boundaries and captured/reportable once at the top-level owning boundary. Logs/traces/Sentry/OTel are diagnostics, never business truth.
+
+Public `error_id` is optional and appears only after the typed `platform.error` occurrence is accepted by the telemetry sink. Reportable errors get one bounded diagnostic occurrence; expected/domain errors without an occurrence policy get no ID. If rich diagnostic validation fails, capture may emit a minimal safe occurrence with the same ID and error code. If the sink fails, the original product error remains unchanged and no ID is returned. Sink acceptance is an emission guarantee, not synchronous Cloudflare Observability query durability. `pnpm diagnose` preserves allowlisted provider failure categories, retry and phase timing, and bounded cause identity from that occurrence.
 
 ## Infrastructure ownership
 

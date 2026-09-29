@@ -94,6 +94,21 @@ export function renderPlainReport(
     }
   }
 
+  if (report.error?.provider_failure_kind) {
+    lines.push(
+      `Failure: ${report.error.provider_failure_kind}${report.error.sandbox_reason ? ` (${report.error.sandbox_reason})` : ""}`,
+    );
+  }
+  if (report.error?.attempt !== undefined)
+    lines.push(`Attempt: ${report.error.attempt}`);
+  if (report.error?.retry_after_ms !== undefined)
+    lines.push(`Retry after: ${report.error.retry_after_ms}ms`);
+  if (report.error?.remaining_ms !== undefined)
+    lines.push(`Remaining budget: ${report.error.remaining_ms}ms`);
+  if (report.error?.phase) lines.push(`Phase: ${report.error.phase}`);
+  if (report.error?.phase_duration_ms !== undefined)
+    lines.push(`Phase duration: ${report.error.phase_duration_ms}ms`);
+
   if (report.error?.exception_type || report.error?.exception_message) {
     lines.push("");
     lines.push("Exception:");

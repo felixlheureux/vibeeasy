@@ -140,9 +140,9 @@ Parent: [`27-per-project-preview-origins.md`](27-per-project-preview-origins.md)
 2. [x] [`68-preview-bootstrap-cookie-isolation.md`](68-preview-bootstrap-cookie-isolation.md) — completed
 3. [x] [`69-preview-wildcard-routing-infrastructure.md`](69-preview-wildcard-routing-infrastructure.md) — completed
 4. [x] [`70-preview-http-hmr-cloud-acceptance.md`](70-preview-http-hmr-cloud-acceptance.md) — completed
-5. [x] [`141-cold-project-workspace-ensure-reliability.md`](141-cold-project-workspace-ensure-reliability.md) — completed for now by human direction; retry and unknown-outcome handling, safe diagnostics, and repeated cold recovery proof landed. An intermittent unclassified re-ensure failure remains observed and requires follow-up if it recurs.
-6. [`142-project-preview-hmr-delivery.md`](142-project-preview-hmr-delivery.md) — make live source edits update the open `p-<payload>.vibeeasy.dev` page through HMR after ensure succeeds.
-7. [`143-diagnostic-evidence-integrity.md`](143-diagnostic-evidence-integrity.md) — make returned diagnostic IDs evidence-backed and preserve typed provider/cause context through `pnpm diagnose` before final Task-140 closure.
+5. [x] [`141-cold-project-workspace-ensure-reliability.md`](141-cold-project-workspace-ensure-reliability.md) — completed for now by human direction; retry and unknown-outcome handling, safe diagnostics, and repeated cold recovery proof landed. An intermittent unclassified re-ensure failure remains observed and requires follow-up if it recurs. Completed.
+6. [x] [`142-project-preview-hmr-delivery.md`](142-project-preview-hmr-delivery.md) — implementation and real-cloud HMR acceptance passed; the repository-wide `pnpm check` gate is green.
+7. [x] [`143-diagnostic-evidence-integrity.md`](143-diagnostic-evidence-integrity.md) — returned diagnostic IDs are evidence-backed and typed provider/cause context survives through `pnpm diagnose`.
 8. [`140-development-preview-custom-domain-routing.md`](140-development-preview-custom-domain-routing.md) — finish the in-progress development ingress migration and final real HTTPS/auth/API/preview acceptance using Tasks 141–143's runtime evidence.
 
 Parent 27 is complete only after Task 142 resolves HMR, Task 143 makes failure evidence reliable, and Task 140 proves the canonical owned-zone preview route. Historical Task-70 evidence under the temporary `workers.dev` setup does not replace this final provider proof.
@@ -199,10 +199,10 @@ Required order:
 Current continuation across the two gates:
 
 ```text
-138 → 141 (completed for now) → 142 → 143 → finish 140 → 74
+138 → 141 (completed for now) → 142 (completed) → 143 (completed) → finish 140 → 74
 ```
 
-Git-recovery acceptance is complete. Task 142 is currently implementing HMR. After it, fix project-wide diagnostic evidence integrity in Task 143, then finish Task 140's owned-zone acceptance before Browser Run acceptance. If cold ensure fails again, use Task-141 phase diagnostics rather than blocking on natural reproduction.
+Git-recovery, HMR, and diagnostic-evidence acceptance are complete. Finish Task 140's owned-zone acceptance before Browser Run acceptance. If cold ensure fails again, use Task-141 phase diagnostics rather than blocking on natural reproduction.
 
 **Hard gate:** closed beta must not depend on workspace filesystem snapshots, R2 backup restore, FUSE behavior, cold-start p50/p95 targets, or snapshot publication. GitHub `vibeeasy/dev` is the durable development-source truth; a cold Sandbox reconstructs from Git and installs dependencies.
 

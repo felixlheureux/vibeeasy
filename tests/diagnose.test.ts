@@ -692,6 +692,59 @@ describe("Task 52 — Agent/Human Diagnostic CLI", () => {
       expect(rendered).toContain("Caused by: HttpTimeoutError");
     });
 
+    it("retains Sandbox failure categories and timing in plain and JSON reports", () => {
+      const lookup: DiagnosticLookup = {
+        kind: "error_id",
+        value: "err_ensure",
+      };
+      const raw = {
+        event: "platform.error",
+        error_id: "err_ensure",
+        error_code: "workspace.unavailable",
+        operation_id: "op_ensure",
+        provider: "cloudflare",
+        provider_operation: "sandbox.ensure",
+        provider_failure_kind: "not_started",
+        sandbox_reason: "container_starting",
+        retry_after_ms: 250,
+        remaining_ms: 0,
+        phase: "workspace_ensure.container_admission",
+        phase_duration_ms: 30_000,
+        attempt: 4,
+        "exception.type": "VibeEasyError",
+        "exception.cause_type": "ContainerUnavailableError",
+        "exception.cause_message": "Container starting",
+        secret: "must never appear",
+      };
+      const result = buildDiagnosticReport(lookup, [raw]);
+      expect(result.report?.error).toMatchObject({
+        provider_failure_kind: "not_started",
+        sandbox_reason: "container_starting",
+        retry_after_ms: 250,
+        remaining_ms: 0,
+        phase_duration_ms: 30_000,
+      });
+      expect(result.report?.events[0]).toMatchObject({
+        provider_failure_kind: "not_started",
+        sandbox_reason: "container_starting",
+        retry_after_ms: 250,
+        remaining_ms: 0,
+        phase_duration_ms: 30_000,
+      });
+      const plain = renderPlainReport(result);
+      expect(plain).toContain("Failure: not_started (container_starting)");
+      expect(plain).toContain("Attempt: 4");
+      expect(plain).toContain("Retry after: 250ms");
+      expect(plain).toContain("Remaining budget: 0ms");
+      expect(plain).toContain("Phase: workspace_ensure.container_admission");
+      expect(plain).toContain("Phase duration: 30000ms");
+      expect(plain).toContain("Caused by: ContainerUnavailableError");
+      expect(JSON.stringify(result)).not.toContain("must never appear");
+      const json = JSON.parse(renderJsonReport(result));
+      expect(json.report.error.provider_failure_kind).toBe("not_started");
+      expect(json.report.events[0].phase_duration_ms).toBe(30_000);
+    });
+
     it("renders truthful not-found message in plain format", () => {
       const lookup: DiagnosticLookup = {
         kind: "error_id",
@@ -799,7 +852,10 @@ describe("Task 52 — Agent/Human Diagnostic CLI", () => {
     it("returns error code 1 when CLOUDFLARE_API_TOKEN is missing without --file", async () => {
       let errOutput = "";
       const exitCode = await runCli(["err_123"], {
-        env: { CLOUDFLARE_API_TOKEN: "" },
+        env: {
+          CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+          CLOUDFLARE_API_TOKEN: "",
+        },
         stderr: (msg) => {
           errOutput += msg;
         },

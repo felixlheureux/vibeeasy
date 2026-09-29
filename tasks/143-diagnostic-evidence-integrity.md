@@ -187,16 +187,16 @@ No rare real-cloud provider failure is required to pass this task.
 
 ## Acceptance criteria
 
-- [ ] No public `error_id` is returned unless a safe diagnostic occurrence was accepted for emission.
-- [ ] Telemetry validation/sink failure remains non-throwing and produces no dangling correlation ID.
-- [ ] Same successfully captured error produces exactly one occurrence and reusable ID.
-- [ ] Expected/domain failures without occurrence policy do not receive meaningless IDs.
-- [ ] Rich diagnostic rejection has one minimal safe fallback path when possible.
-- [ ] Task-141 provider fields survive telemetry → diagnose model → plain/JSON output.
-- [ ] Provider cause identity survives semantic wrapping within explicit bounds/redaction.
-- [ ] No arbitrary provider/error object serialization is introduced.
-- [ ] Small directly related evidence-loss catch sites are corrected or split into focused follow-ups.
-- [ ] Focused tests, architecture checks, and `corepack pnpm check` pass.
+- [x] No public `error_id` is returned unless a safe diagnostic occurrence was accepted for emission.
+- [x] Telemetry validation/sink failure remains non-throwing and produces no dangling correlation ID.
+- [x] Same successfully captured error produces exactly one occurrence and reusable ID.
+- [x] Expected/domain failures without occurrence policy do not receive meaningless IDs.
+- [x] Rich diagnostic rejection has one minimal safe fallback path when possible.
+- [x] Task-141 provider fields survive telemetry → diagnose model → plain/JSON output.
+- [x] Provider cause identity survives semantic wrapping within explicit bounds/redaction.
+- [x] No arbitrary provider/error object serialization is introduced.
+- [x] Small directly related evidence-loss catch sites are corrected or split into focused follow-ups.
+- [x] Focused tests, architecture checks, and `corepack pnpm check` pass.
 
 ## Stop condition
 

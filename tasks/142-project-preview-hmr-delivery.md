@@ -170,12 +170,12 @@ Update active preview/runtime docs only if the proven HMR or proxy contract chan
 
 ## Acceptance criteria
 
-- [ ] The failing phase is identified with bounded real-cloud evidence.
-- [ ] A live Project source edit updates the already open page through authenticated same-origin HMR with no full navigation.
-- [ ] Project origin/cookie/credential isolation holds for WebSocket upgrades.
+- [x] The failing phase is identified with bounded real-cloud evidence.
+- [x] A live Project source edit updates the already open page through authenticated same-origin HMR with no full navigation.
+- [x] Project origin/cookie/credential isolation holds for WebSocket upgrades.
 - [ ] Focused tests and `corepack pnpm check` pass.
-- [ ] The real-cloud preview HMR suite passes and Task 140 can consume its evidence.
-- [ ] No alternate preview path or unrelated workspace feature is added.
+- [x] The real-cloud preview HMR suite passes and Task 140 can consume its evidence.
+- [x] No alternate preview path or unrelated workspace feature is added.
 
 ## Stop condition
 
@@ -190,3 +190,11 @@ Stop after HMR delivery is proven. Do not turn this into cold Sandbox startup or
 ## Completion report
 
 Report: diagnosed phase; authoritative seam and failure/recovery evidence; official Sandbox/Vite research; focused and full checks; real-cloud WebSocket/source/DOM/no-reload proof; docs impact and deviations.
+
+## Implementation evidence — 2026-09-29
+
+The failing phase was preview query bootstrap: Vite 6 sends its WebSocket authentication as `?token=...`, and the preview middleware interpreted that application parameter as a VibeEasy bootstrap token. The browser observed a failed Project-origin socket followed by a failed direct `wss://localhost:5173` fallback. Wrangler tail showed the upgrade request at the Project origin and upstream port. Bootstrap now consumes only `ve_token`; authorized Vite query parameters pass through. The proxy sends upgrades once through `sandbox.wsConnect()` and keeps HTTP GET retry separate.
+
+The real-cloud `tests/cloud/preview-hmr.cloud.test.ts` passed after deployment to development. It asserts source readback, the served module, a healthy same-origin socket and Vite update frame, DOM update, preserved in-memory sentinel, no navigation, and distinct Project origins. Focused preview security tests and platform typecheck passed.
+
+The repository-wide `corepack pnpm check` remains red for unrelated baseline issues: `tests/diagnose.test.ts` supplies only `CLOUDFLARE_API_TOKEN` in a diagnostic CLI test and fails earlier on its missing `CLOUDFLARE_ACCOUNT_ID`; repository Biome also reports errors in untouched files. Architecture, docs, config, sandbox parity, test convention, and changed-file Biome checks passed. Keep the full-check acceptance item open until the baseline gate is repaired.
