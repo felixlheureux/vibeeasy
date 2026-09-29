@@ -2,6 +2,8 @@
 
 **Priority:** P0
 
+**Status:** REOPENED 2026-09-29. The first pass fixed capture/diagnose transport integrity, but Browser Run attach failures proved that upstream adapters can still erase provider causes before capture. The remaining work is an application-wide, schema-enforced cause-preservation contract.
+
 ## Task-size gate
 
 One dominant outcome:
@@ -27,6 +29,201 @@ Do not reproduce rare cloud failures merely to compensate for a lossy diagnostic
 ## Required context
 
 Read `AGENTS.md`, `docs/code-architecture.md`, `docs/testing.md`, Tasks 50–52 and 141, `apps/platform/src/errors.ts`, `apps/platform/src/observability.ts`, `apps/platform/src/mcp/runner.ts`, `apps/platform/src/http/api.ts`, and `scripts/diagnose/**`.
+
+
+## Reopened finding — VibeEasyError must enforce cause policy
+
+The remaining defect is upstream of telemetry: callers can still write:
+
+```ts
+catch {
+  throw new VibeEasyError("preview.unavailable");
+}
+```
+
+Once that happens, no observability or diagnose code can recover the provider exception. This is currently present in Browser Run/runtime paths and is the same class of defect that made Task 141 difficult to diagnose.
+
+This must not remain a convention.
+
+### Required catalog-level policy
+
+Add an explicit cause policy to the canonical error catalog, conceptually:
+
+```ts
+export const CausePolicySchema = z.enum(["required", "optional", "forbidden"]);
+
+export const errors = {
+  "request.validation_failed": {
+    cause: "optional",
+    // existing public semantics...
+  },
+  "project.not_found": {
+    cause: "forbidden",
+    // existing public semantics...
+  },
+  "preview.unavailable": {
+    cause: "required",
+    // existing public semantics...
+  },
+  "workspace.unavailable": {
+    cause: "required",
+  },
+  "workspace.outcome_unknown": {
+    cause: "required",
+  },
+  "auth.unavailable": {
+    cause: "required",
+  },
+  "browser.outcome_unknown": {
+    cause: "required",
+  },
+  "deployment.failed": {
+    cause: "required",
+  },
+  "internal.unexpected": {
+    cause: "required",
+  },
+} as const;
+```
+
+The exact policy for every code must be reviewed from actual semantics; do not mechanically mark all `reportable` errors as required. The distinction is whether the error code represents a failure being semantically wrapped versus a first-class domain condition.
+
+### Compile-time constructor enforcement
+
+`VibeEasyError` options must be derived from the selected code's catalog policy.
+
+Conceptually:
+
+```ts
+type CausePolicy<C extends ErrorCode> = (typeof errors)[C]["cause"];
+
+type ErrorOptions<C extends ErrorCode> =
+  CausePolicy<C> extends "required"
+    ? { cause: unknown; details?: SafeDetailsFor<C>; diagnostic?: DiagnosticContext }
+    : CausePolicy<C> extends "forbidden"
+      ? { cause?: never; details?: SafeDetailsFor<C>; diagnostic?: DiagnosticContext }
+      : { cause?: unknown; details?: SafeDetailsFor<C>; diagnostic?: DiagnosticContext };
+
+constructor<C extends ErrorCode>(
+  code: C,
+  ...args: CausePolicy<C> extends "required"
+    ? [options: ErrorOptions<C>]
+    : [options?: ErrorOptions<C>]
+)
+```
+
+The implementation can use an equivalent generic/factory shape if TypeScript constructor inference becomes awkward, but the call-site guarantee is mandatory:
+
+```text
+new VibeEasyError("preview.unavailable")
+→ compile error
+
+new VibeEasyError("preview.unavailable", { cause: error })
+→ valid
+
+new VibeEasyError("project.not_found")
+→ valid
+```
+
+### Runtime/schema enforcement
+
+Compile-time enforcement is not sufficient because errors can be constructed through casts, JS, or dynamic code. Validate the policy at runtime inside the constructor/factory:
+
+```text
+required + missing cause
+→ fail loudly in test/development
+→ in production preserve the original failure path without leaking data and emit the smallest safe invariant violation possible
+
+forbidden + cause supplied
+→ fail deterministic tests; do not silently accept an architecture smell
+```
+
+Do not let runtime policy validation recursively produce another `VibeEasyError`.
+
+### Operational codes should not be dual-purpose
+
+If one public code is currently used both as:
+
+```text
+A. a wrapper around an underlying provider/runtime failure
+B. a causeless domain condition
+```
+
+resolve that ambiguity deliberately.
+
+Preferred order:
+
+1. If B is really an internal invariant failure, keep the public semantic code and provide a stable internal cause, e.g. `new Error("browser_page_missing")`.
+2. If B is a genuine distinct domain condition, use/create the correct domain code instead of weakening the cause policy.
+3. Do not mark an operational wrapper `cause: optional` merely because existing call sites lost the cause.
+
+Stable synthetic internal causes must be low-cardinality identifiers/messages, not page content, URLs with tokens, source, provider response bodies, or user input.
+
+### Initial cause-required candidates
+
+Review and strongly prefer `required` for:
+
+```text
+workspace.unavailable
+workspace.outcome_unknown
+auth.unavailable
+source.unavailable
+preview.unavailable
+browser.outcome_unknown
+deployment.failed
+provider.rate_limited
+internal.unexpected
+```
+
+`execution.outcome_unknown` should also require a cause whenever VibeEasy itself constructs it from a timeout/interrupted operation. If there is a legitimate direct domain construction, split or model that explicitly rather than weakening the invariant.
+
+### App-wide migration
+
+After the schema is in place, TypeScript should identify the real migration surface automatically.
+
+Audit both `apps/platform` and `apps/auth`; fix every cause-required construction.
+
+Provider/runtime boundary pattern:
+
+```ts
+try {
+  return await providerCall();
+} catch (error) {
+  throw new VibeEasyError("preview.unavailable", {
+    cause: error,
+    diagnostic: {
+      provider: "cloudflare",
+      phase: "browser.attach",
+    },
+  });
+}
+```
+
+Where the raw provider error may contain unsafe page/source/user content, **do not simply discard it**. Preserve a safe cause identity instead:
+
+```text
+provider error
+→ extract safe categorical classification/type at adapter boundary
+→ optionally wrap with a stable internal cause
+→ typed DiagnosticContext
+→ VibeEasyError with required cause
+```
+
+The rule is not 'always retain raw provider message'. The rule is 'never erase causality'.
+
+### Architecture regression
+
+Add an automated architecture/type regression so this cannot drift again.
+
+Required proof:
+
+- Type-level tests (`tsd`, `expectTypeOf`, or repository-consistent compile fixtures) show cause-required codes cannot be constructed without `cause`.
+- Cause-forbidden domain codes reject `cause`.
+- `normalizeError(unknown)` still creates `internal.unexpected` with the original unknown error as cause.
+- Provider adapters wrap failures with causes or typed safe surrogate causes.
+- No broad lint regex is the sole enforcement; the constructor/catalog type system is authoritative.
+
+An AST/architecture check may additionally flag `catch { throw new VibeEasyError(...) }` at volatile boundaries, but it is defense-in-depth, not the primary enforcement mechanism.
 
 ## Locked invariants
 
@@ -195,12 +392,17 @@ No rare real-cloud provider failure is required to pass this task.
 - [x] Task-141 provider fields survive telemetry → diagnose model → plain/JSON output.
 - [x] Provider cause identity survives semantic wrapping within explicit bounds/redaction.
 - [x] No arbitrary provider/error object serialization is introduced.
-- [x] Small directly related evidence-loss catch sites are corrected or split into focused follow-ups.
+- [ ] Canonical error definitions declare a reviewed cause policy and `VibeEasyError` enforces it at compile time and runtime.
+- [ ] Cause-required operational errors cannot be constructed without preserving a real or safe surrogate cause.
+- [ ] Cause-forbidden domain errors cannot accidentally accumulate provider causes.
+- [ ] `apps/platform` and `apps/auth` cause-required call sites are migrated; Browser Run attach/open/screenshot/provider paths no longer use causeless wrappers.
+- [ ] Type/architecture regression proves causeless operational wrappers cannot be reintroduced.
+- [ ] Small directly related evidence-loss catch sites are corrected or split into focused follow-ups.
 - [x] Focused tests, architecture checks, and `corepack pnpm check` pass.
 
 ## Stop condition
 
-Stop when diagnostic occurrence IDs are truthful and typed error causality survives end-to-end. Do not expand into Sentry, OTel exporters, alerting, customer runtime logs, or a logging-framework migration.
+Stop when diagnostic occurrence IDs are truthful, `VibeEasyError` makes cause preservation an enforced catalog/type invariant, and typed error causality survives end-to-end across current platform/auth provider boundaries. Do not expand into Sentry, OTel exporters, alerting, customer runtime logs, or a logging-framework migration.
 
 ## Completion report
 
