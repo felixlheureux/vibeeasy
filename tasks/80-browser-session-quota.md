@@ -193,13 +193,13 @@ corepack pnpm check
 
 # Acceptance criteria
 
-- [ ] active browser sessions are bounded by a real cross-request concurrency invariant;
-- [ ] healthy same-project reuse does not consume duplicate capacity;
-- [ ] expired/failed/orphan provider sessions reconcile capacity correctly;
-- [ ] product-quota denial performs no provider acquire;
-- [ ] provider 429 remains separately actionable/backoff-aware;
-- [ ] no arbitrary healthy-session eviction is introduced;
-- [ ] `corepack pnpm check` is green.
+- [x] active browser sessions are bounded by a real cross-request concurrency invariant;
+- [x] healthy same-project reuse does not consume duplicate capacity;
+- [x] expired/failed/orphan provider sessions reconcile capacity correctly;
+- [x] product-quota denial performs no provider acquire;
+- [x] provider 429 remains separately actionable/backoff-aware;
+- [x] no arbitrary healthy-session eviction is introduced;
+- [x] `corepack pnpm check` is green.
 
 # Stop condition
 

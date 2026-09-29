@@ -216,7 +216,7 @@ Parent: [`28-browser-observation.md`](28-browser-observation.md)
 2. [x] [`72-browser-inspect-and-bounded-events.md`](72-browser-inspect-and-bounded-events.md) — completed
 3. [x] [`73-browser-interaction-policy.md`](73-browser-interaction-policy.md) — completed
 4. [x] [`74-browser-screenshot-and-real-loop-acceptance.md`](74-browser-screenshot-and-real-loop-acceptance.md) — completed; bounded MCP screenshot and the real Browser Run loop passed on the flat Project preview origin.
-5. [`80-browser-session-quota.md`](80-browser-session-quota.md)
+5. [x] [`80-browser-session-quota.md`](80-browser-session-quota.md) — user-scoped durable claims, provider-expiry reconciliation, acquisition compensation, and canonical quota/rate errors; completed.
 
 ## Phase G — TypeScript code intelligence
 
