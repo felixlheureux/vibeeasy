@@ -69,7 +69,7 @@ Production preview naming is not changed implicitly by this development correcti
 2. [x] [`68-preview-bootstrap-cookie-isolation.md`](68-preview-bootstrap-cookie-isolation.md) — host/token binding + token-free host-scoped control cookie flow.
 3. [x] [`69-preview-wildcard-routing-infrastructure.md`](69-preview-wildcard-routing-infrastructure.md) — declarative wildcard DNS/Worker Route infrastructure foundation.
 4. [x] [`70-preview-http-hmr-cloud-acceptance.md`](70-preview-http-hmr-cloud-acceptance.md) — HTTP/SPA/assets/HMR/cross-project behavior implementation and earlier provider evidence.
-5. [`140-development-preview-custom-domain-routing.md`](140-development-preview-custom-domain-routing.md) — finish the owned-domain cutover to `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and flat `p-<payload>.vibeeasy.dev` Project origins; remove obsolete nested-domain/ACM assumptions and resources; rerun real HTTPS/OAuth/MCP/preview/HMR acceptance.
+5. [x] [`140-development-preview-custom-domain-routing.md`](140-development-preview-custom-domain-routing.md) — owned-domain cutover and real HTTPS/OAuth/MCP/preview/HMR acceptance completed.
 
 ## Why Task 140 reopens the environment gate
 

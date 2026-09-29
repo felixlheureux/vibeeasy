@@ -1,4 +1,3 @@
-import { getEnvironmentConfig } from "@vibeeasy/config";
 import { describe, expect, it } from "vitest";
 import { parseId } from "../../packages/contracts/src/index.js";
 import { cloudTestConfig } from "./config.js";
@@ -12,18 +11,6 @@ const runId = createRunId();
 
 describe("real Browser Run product loop", () => {
   it("observes HMR, interaction, failure, recovery, and screenshot in one session", async () => {
-    // The configured workers.dev Worker hostname has no TLS endpoint for an extra
-    // Project label. Browser Run must visit the canonical HTTPS origin, so fail
-    // before creating fixtures until preview routing supports that origin.
-    if (
-      getEnvironmentConfig(config.environment).sandboxHostname.endsWith(
-        ".workers.dev",
-      )
-    ) {
-      throw new Error(
-        "CONFIGURATION: Project preview HTTPS origins are unavailable under the current workers.dev ingress; provision a supported Project-scoped workers.dev routing model before running the real Browser Run loop",
-      );
-    }
     await CloudAcceptanceWorld.run(config, async (world) => {
       const oauth = await CloudOAuthFlow.create(
         config.authUrl,

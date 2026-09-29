@@ -19,11 +19,11 @@ Make screenshots available as bounded opt-in visual context and prove a real per
 
 ## Why now / dependency
 
-Depends on Tasks 71–73 and now also on **Task 140** for the final development public preview origin.
+Depends on Tasks 71–73 and **completed Task 140** for the final development public preview origin.
 
 Task 74 must not attempt to repair DNS/TLS/routing itself.
 
-## Current blocker resolved into Task 140
+## Preview ingress dependency resolved by Task 140
 
 The old development mapping produced nested `workers.dev` Project hosts and failed public TLS negotiation. An intermediate `*.sandbox-dev.vibeeasy.dev` design would require deeper wildcard certificate coverage.
 
@@ -42,7 +42,7 @@ auth-dev.vibeeasy.dev
 api-dev.vibeeasy.dev
 ```
 
-Do not resume the real-provider Browser Run milestone until Task 140 proves the flat custom-domain preview path over real HTTPS/HMR and completes old nested-domain infrastructure cleanup.
+Task 140 proved the flat custom-domain preview path over real HTTPS/HMR and completed old nested-domain infrastructure cleanup. The real-provider Browser Run milestone can proceed.
 
 ## Required context
 

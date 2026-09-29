@@ -26,7 +26,7 @@ Stable per-Project preview origins (`p-<payload>.vibeeasy.dev`) require long-liv
 - **Authoritative owner**: The development OpenTofu root owns three exact Worker Custom Domains (`auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and the `vibeeasy.dev` preview base), wildcard DNS, the wildcard Worker route, and reserved-host exclusions. Wrangler does not declare routes.
 - **DNS**: Custom Domains own their exact DNS and certificates. The proxied `*.vibeeasy.dev` A record points to `192.0.2.0` as a dummy origin for the wildcard Worker route.
 - **Route scope**: `*.vibeeasy.dev/*` maps to `api-dev`; exact no-script routes keep auth, API, apps, and reserved service names out of preview routing. The Platform Worker accepts only canonical `p-` Project hosts.
-- **TLS**: Universal SSL covers first-level `p-*` hosts. Development previews require no Advanced Certificate Manager pack or Total TLS resource.
+- **TLS**: Universal SSL covers first-level `p-*` hosts. Development previews require no Advanced Certificate Manager deeper-wildcard pack or Total TLS resource. Cloudflare separately generates certificates for exact Worker Custom Domains; these are provider-managed exact-domain resources.
 
 The apex is dedicated to the Sandbox preview base for this closed-beta development environment. Hosting a separate website there requires a later domain/routing decision.
 

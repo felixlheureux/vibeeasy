@@ -24,6 +24,35 @@ describe("real-cloud auth and platform worker boundary", () => {
       expect(authReadyData.service).toBe("auth");
       expect(authReadyData.contract_version).toBe(config.contractVersion);
 
+      const authMetadataResponse = await fetch(
+        new URL("/.well-known/oauth-authorization-server", config.authUrl),
+      );
+      expect(authMetadataResponse.status).toBe(200);
+      const authMetadata = (await authMetadataResponse.json()) as {
+        issuer: string;
+        authorization_endpoint: string;
+        token_endpoint: string;
+        jwks_uri: string;
+      };
+      expect(authMetadata.issuer).toBe(
+        new URL("/api/auth", config.authUrl).toString(),
+      );
+      expect(authMetadata.authorization_endpoint).toBe(
+        new URL("/api/auth/oauth2/authorize", config.authUrl).toString(),
+      );
+      expect(authMetadata.token_endpoint).toBe(
+        new URL("/api/auth/oauth2/token", config.authUrl).toString(),
+      );
+      expect(authMetadata.jwks_uri).toBe(
+        new URL("/api/auth/jwks", config.authUrl).toString(),
+      );
+      expect(JSON.stringify(authMetadata)).not.toContain("workers.dev");
+      const jwks = await fetch(authMetadata.jwks_uri);
+      expect(jwks.status).toBe(200);
+      expect(
+        ((await jwks.json()) as { keys: unknown[] }).keys.length,
+      ).toBeGreaterThan(0);
+
       const platformHealth = await fetch(
         new URL("/health", config.platformUrl),
       );
@@ -67,6 +96,7 @@ describe("real-cloud auth and platform worker boundary", () => {
       expect(metadata.authorization_servers).toContain(
         new URL("/api/auth", config.authUrl).toString(),
       );
+      expect(JSON.stringify(metadata)).not.toContain("workers.dev");
       expect(metadata.scopes_supported).toContain("workspace:read");
 
       // 3. Unauthenticated request to /mcp challenges with WWW-Authenticate header

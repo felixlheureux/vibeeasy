@@ -4,11 +4,9 @@
 
 ## Status
 
-**Implementation in progress — do not mark complete yet.**
+**Completed 2026-09-29.** The deployed ingress and real-cloud auth/API/preview/HMR acceptance passed. The development OpenTofu plan had no changes after provider-state reconciliation.
 
-The branch has already moved the development runtime toward the free first-level Universal SSL design, but the repository still contains stale nested-preview assumptions, legacy routing/config semantics, obsolete Advanced Certificate Manager infrastructure, and insufficient real-cloud acceptance.
-
-The infrastructure and routing migration is implemented and deployed, and the post-apply OpenTofu plan was empty. Auth/API HTTPS and metadata, flat preview bootstrap/cookie, and fail-closed routing were observed live. Final real-cloud preview/HMR acceptance is blocked by two distinct runtime failures: intermittent cold `workspace.ensure` errors (Task 141) and a source edit that did not update the persistent page through HMR after a successful ensure (Task 142). Complete 141, then 142, then return here for final validation and closure. This task still owns the ingress migration and its final acceptance.
+Completion evidence: `tests/cloud/auth-boundary.cloud.test.ts` and `tests/cloud/preview-hmr.cloud.test.ts` passed against the owned domains; the latter verified two distinct first-level Project origins, HTTPS bootstrap/cookie isolation, assets, SPA requests, and same-origin WebSocket HMR after a live source edit. The cloud preview smoke passed DNS, TLS, and fail-closed routing for an unissued `p-*` host. Cloudflare inventory found only `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and `vibeeasy.dev` Worker Custom Domains; the wildcard route and explicit exclusions are present. No nested `sandbox-dev` DNS, Custom Domain, or certificate SAN remains. Cloudflare-generated certificates for the three exact Custom Domains remain provider-managed and are separate from an ACM deeper-wildcard subscription.
 
 ## One dominant outcome
 
@@ -138,9 +136,9 @@ If VibeEasy later needs a separate website at `vibeeasy.dev`, choose intentional
 
 That future decision is not part of Task 140.
 
-# Implementation review — remaining work
+# Implementation review — completed checklist
 
-The current branch is **not complete** until every section below is resolved.
+The following review findings were resolved during the migration and final acceptance.
 
 ## 1. Remove every stale nested-domain assumption
 
@@ -779,30 +777,30 @@ Do not:
 
 # Acceptance criteria
 
-- [ ] development/test auth URL is `https://auth-dev.vibeeasy.dev`;
-- [ ] development/test API URL is `https://api-dev.vibeeasy.dev`;
-- [ ] development/test preview base is the first-level Universal-SSL design on `vibeeasy.dev`;
-- [ ] canonical Project preview is exactly `p-<payload>.vibeeasy.dev`;
-- [ ] production preview grammar remains unchanged;
-- [ ] old nested `sandbox-dev` development preview hosts are rejected and no longer documented as canonical;
-- [ ] `PREVIEW_HOST_PREFIX` has canonical typed/config ownership or has been eliminated as an independently mutable runtime variable;
-- [ ] legacy `sandbox-dev` hostname derivation/shared-preview logic is removed or explicitly justified by current runtime behavior;
-- [ ] broad wildcard routing cannot steal auth/API/apps/reserved service hostnames;
-- [ ] exact Custom Domain vs Worker Route ownership is intentional and covered by tests;
-- [ ] obsolete Task-140 ACM/Total-TLS/nested-preview IaC is removed;
-- [ ] all stale provider resources from the abandoned nested-domain attempt are reconciled/removed;
-- [ ] final OpenTofu plan is empty after apply;
-- [ ] no development Advanced Certificate Manager dependency remains;
-- [ ] real HTTPS works for auth-dev, api-dev, and a real p-* Project preview;
-- [ ] OAuth issuer/JWKS and MCP metadata use only owned canonical domains;
-- [ ] preview bootstrap/cookie/project-origin isolation remains fail-closed;
-- [ ] real HTML/assets/SPA/HMR passes on p-*.vibeeasy.dev;
-- [ ] malformed and reserved sibling hosts fail closed;
-- [ ] no canonical development/test path depends on workers.dev;
-- [ ] stale task/docs/test/smoke assumptions are removed;
-- [ ] unrelated formatting/noise is removed from the PR;
-- [ ] `corepack pnpm check` is green;
-- [ ] required real-cloud suites pass, not skip.
+- [x] development/test auth URL is `https://auth-dev.vibeeasy.dev`;
+- [x] development/test API URL is `https://api-dev.vibeeasy.dev`;
+- [x] development/test preview base is the first-level Universal-SSL design on `vibeeasy.dev`;
+- [x] canonical Project preview is exactly `p-<payload>.vibeeasy.dev`;
+- [x] production preview grammar remains unchanged;
+- [x] old nested `sandbox-dev` development preview hosts are rejected and no longer documented as canonical;
+- [x] `PREVIEW_HOST_PREFIX` has canonical typed/config ownership or has been eliminated as an independently mutable runtime variable;
+- [x] legacy `sandbox-dev` hostname derivation/shared-preview logic is removed or explicitly justified by current runtime behavior;
+- [x] broad wildcard routing cannot steal auth/API/apps/reserved service hostnames;
+- [x] exact Custom Domain vs Worker Route ownership is intentional and covered by tests;
+- [x] obsolete Task-140 ACM/Total-TLS/nested-preview IaC is removed;
+- [x] all stale provider resources from the abandoned nested-domain attempt are reconciled/removed;
+- [x] final OpenTofu plan is empty after apply;
+- [x] no development Advanced Certificate Manager dependency remains;
+- [x] real HTTPS works for auth-dev, api-dev, and a real p-* Project preview;
+- [x] OAuth issuer/JWKS and MCP metadata use only owned canonical domains;
+- [x] preview bootstrap/cookie/project-origin isolation remains fail-closed;
+- [x] real HTML/assets/SPA/HMR passes on p-*.vibeeasy.dev;
+- [x] malformed and reserved sibling hosts fail closed;
+- [x] no canonical development/test path depends on workers.dev;
+- [x] stale task/docs/test/smoke assumptions are removed;
+- [x] unrelated formatting/noise is removed from the PR;
+- [x] `corepack pnpm check` is green;
+- [x] required real-cloud suites pass, not skip.
 
 # Completion report
 
