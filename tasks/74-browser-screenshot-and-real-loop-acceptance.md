@@ -19,25 +19,30 @@ Make screenshots available as bounded opt-in visual context and prove a real per
 
 ## Why now / dependency
 
-Depends on Tasks 71–73 and now also on **Task 140** for the development public preview origin.
+Depends on Tasks 71–73 and now also on **Task 140** for the final development public preview origin.
 
 Task 74 must not attempt to repair DNS/TLS/routing itself.
 
 ## Current blocker resolved into Task 140
 
-The existing development mapping produces nested `workers.dev` Project hosts and fails public TLS negotiation. This is a separately owned edge-routing problem, not a Browser Run/session problem.
+The old development mapping produced nested `workers.dev` Project hosts and failed public TLS negotiation. An intermediate `*.sandbox-dev.vibeeasy.dev` design would require deeper wildcard certificate coverage.
 
-Canonical development preview architecture is now locked by Task 140:
+Task 140 now owns the final free first-level Universal SSL architecture:
 
 ```text
-base:    sandbox-dev.vibeeasy.dev
-Project: <project-host>.sandbox-dev.vibeeasy.dev
-TLS:     explicit coverage for *.sandbox-dev.vibeeasy.dev
+preview base: vibeeasy.dev
+Project:      p-<public-project-id-payload>.vibeeasy.dev
+TLS:          normal Universal SSL coverage for *.vibeeasy.dev
 ```
 
-`sandbox.vibeeasy.dev` remains reserved and is not used for development.
+Separate development service origins remain:
 
-Do not resume the real-provider Browser Run milestone until Task 140 proves the custom-domain preview path over real HTTPS/HMR.
+```text
+auth-dev.vibeeasy.dev
+api-dev.vibeeasy.dev
+```
+
+Do not resume the real-provider Browser Run milestone until Task 140 proves the flat custom-domain preview path over real HTTPS/HMR and completes old nested-domain infrastructure cleanup.
 
 ## Required context
 
@@ -97,7 +102,7 @@ current Browser Run screenshot API/types
 - screenshot bytes are not logged, persisted in PostgreSQL, or included in canonical error details;
 - screenshot provider failure does not close an otherwise healthy logical browser session;
 - normal CI does not depend on real Browser Run; provider acceptance is explicit;
-- public Browser Run acceptance uses the Task-140 custom-domain Project origin, never nested `workers.dev` preview hosts.
+- public Browser Run acceptance uses Task-140 flat first-level Project origins, never nested workers.dev or sandbox-dev preview hosts.
 ```
 
 ## Scope
@@ -137,7 +142,7 @@ Focused tests prove result shape, byte/dimension bounds, redaction, and that cap
 Exercise only public/product paths:
 
 ```text
-ensure real preview on <project>.sandbox-dev.vibeeasy.dev
+ensure real preview on p-<payload>.vibeeasy.dev
 → browser.open
 → inspect healthy page
 → workspace.edit source / observe HMR
@@ -166,7 +171,7 @@ Capture bounded provider/browser diagnostics before cleanup.
 - treating successful screenshot as proof session persistence works;
 - closing/recreating session after screenshot and hiding that lifecycle bug;
 - disabling TLS verification;
-- falling back to nested `workers.dev` Project preview hosts when Task 140 is incomplete.
+- falling back to nested workers.dev or sandbox-dev Project preview hosts when Task 140 is incomplete.
 ```
 
 ## Failure classification
@@ -198,14 +203,14 @@ corepack pnpm check
 
 ## Acceptance criteria
 
-- [ ] Task 140 custom-domain preview route is complete before real Browser Run acceptance;
+- [ ] Task 140 flat custom-domain preview route is complete before real Browser Run acceptance;
 - [ ] screenshot is opt-in, bounded, and emitted through supported MCP image-content shape without duplication;
 - [ ] screenshot failure/oversize rejection leaves healthy session usable;
 - [ ] sensitive screenshot bytes are never logged/persisted by control-plane telemetry;
 - [ ] real persistent session survives live edits/HMR and interaction in one provider session;
 - [ ] inspect can observe broken and fixed app states;
 - [ ] malicious-looking app content remains untrusted data;
-- [ ] real Browser Run acceptance passes on `*.sandbox-dev.vibeeasy.dev` or is reported accurately;
+- [ ] real Browser Run acceptance passes on `p-<payload>.vibeeasy.dev` or is reported accurately;
 - [ ] `corepack pnpm check` is green.
 
 ## Stop condition
