@@ -55,7 +55,9 @@ git status
 
 Preserve the fast-forward/no-force/remote-verification invariants. The current method combines local commit preparation + remote publication; this task may split it behind a narrow internal Git checkpoint port so the exact **local target SHA is known before the irreversible remote push**.
 
-Current `HeadlessIdeService.checkpoint` already holds the `ProjectCoordinator` mutation lease. Preserve one Project lease across quiesce → local source prepare → DB snapshot staging → remote source publication → durable metadata finalization → dev-server recovery.
+Current `HeadlessIdeService.checkpoint` already holds the `ProjectCoordinator` mutation lease and calls the current combined `WorkspaceRuntime.checkpoint` path. Preserve `HeadlessIdeService` as the authoritative application orchestration boundary and preserve one Project lease across quiesce → local source prepare → DB snapshot staging → remote source publication → durable metadata finalization → dev-server recovery.
+
+Do not move R2/PostgreSQL checkpoint semantics into `GitManager` or the generated application. Split the existing runtime checkpoint seam only as far as necessary to expose provider-neutral workspace operations (quiesce/resume, prepare exact local source, publish exact prepared source, local-D1 export). If that makes `WorkspaceRuntime` materially incoherent, introduce one narrow IDE-owned checkpoint runtime capability rather than turning `WorkspaceRuntime` into a Git+D1+R2 transaction API.
 
 ## Core coherence model — locked
 
@@ -114,6 +116,7 @@ Equivalent ordering is allowed only if it preserves the same safety properties a
 
 ```text
 - exact internal checkpoint metadata schema/table vs extending Task-85 metadata plus Project pointer;
+- exact narrow application/runtime split that keeps `HeadlessIdeService` in charge of cross-resource semantics without unnecessarily replacing the otherwise-correct `WorkspaceRuntime` abstraction;
 - exact internal Git split (`prepareLocalCheckpoint` / `publishPreparedCheckpoint` or equivalent);
 - how the staged row records an operation generation/id to reject stale finalization;
 - exact canonical error mapping for staged/incomplete checkpoint;
@@ -184,7 +187,7 @@ Checkpoint can stop the generated-application dev server, prepare an exact local
 
 ### Implementation direction
 
-Split the current `GitManager.checkpoint()` only as much as needed:
+Keep cross-resource orchestration in the IDE/application layer. Split the current Sandbox Git checkpoint implementation only as much as needed:
 
 ```text
 prepareLocalCheckpoint()
@@ -199,7 +202,7 @@ publishPreparedCheckpoint(expectedSha)
   → fetch/verify remote exact SHA
 ```
 
-Do not expose these phases publicly. Before DB export, stop the canonical dev server using existing exact process identity and verify it is absent. Keep Project lease held.
+Do not expose these phases publicly and do not let Git helpers know about R2/PostgreSQL snapshot state. Before DB export, stop the canonical dev server using existing exact process identity and verify it is absent. Keep the Project lease held.
 
 ### Validate before continuing
 
@@ -245,6 +248,8 @@ Repeated unchanged checkpoint is harmless/convergent; DB-only state change can c
 - choose "latest snapshot for SHA" by timestamp at restore time;
 - delete previous ready snapshot before new pair finalizes;
 - hold PostgreSQL transaction open across R2/Git/Sandbox network operations;
+- put R2/checkpoint-metadata behavior inside `GitManager` or generated application code;
+- invent a generic saga/transaction framework for this one staged checkpoint protocol;
 - blind retry Git push/R2 upload after unknown outcome without inspecting exact durable state;
 - restart dev server and allow DB writes between snapshot staging and source/pointer finalization.
 ```

@@ -17,6 +17,7 @@ Give each Project's development preview the canonical `DB` binding through suppo
 - ordinary development/preview/checkpoint provisions zero real Cloudflare D1 databases;
 - local D1 uses current supported Cloudflare/Wrangler local binding/persistence/migration/export/import mechanisms (`--local`/supported persist root as verified), never private Miniflare/.wrangler file-layout copying;
 - each Project owns isolated development DB/runtime state rooted from the canonical Project workspace model; generated application code does not own provider credentials/IDs;
+- GitHub `vibeeasy/dev` remains the only durable development **source** truth for beta; Phase H adds durability for local D1 state only and must not recreate the removed generic workspace/template filesystem snapshot subsystem;
 - committed migrations converge before a Project workspace is reported ready;
 - checkpoint is the explicit durability boundary for supported Project source + development DB state;
 - durable DB snapshot is a logical SQL export, not a copied SQLite/Miniflare file;
@@ -24,9 +25,10 @@ Give each Project's development preview the canonical `DB` binding through suppo
 - snapshot bytes stream through bounded platform-owned transfer to private object storage where practical; do not buffer arbitrary SQL into Worker memory;
 - immutable snapshot object identity uses application-computed checksum/size/content identity; provider ETag semantics are not assumed to be canonical content hashes;
 - source + DB are not one distributed transaction; checkpoint uses an explicit staged/finalized protocol and truthful partial/unknown-outcome reconciliation;
-- preferred coherence ordering is conceptually: prepare exact local Git commit → quiesce/export/upload snapshot tied to that SHA → push/verify the exact SHA remotely → atomically finalize Postgres checkpoint pointer to that source+snapshot pair;
+- preferred coherence ordering is conceptually: acquire the existing Project lease → quiesce generated-application DB writers → prepare exact local Git commit → export/upload/verify snapshot tied to that SHA → persist staged checkpoint metadata → push/verify the exact SHA remotely → atomically finalize the Postgres checkpoint pointer to that source+snapshot pair;
 - no older known-good checkpoint/snapshot pointer is replaced until the new exact source + snapshot durability is proven;
 - snapshot storage is private platform-owned infrastructure and never a customer-facing R2 capability;
+- any R2 bucket/binding introduced here is dedicated to development-DB snapshots and is distinct from the deleted workspace-backup bucket/config from Tasks 135–138; do not revive `BACKUP_BUCKET`, workspace snapshot tables, template publication, or source-tree restore paths;
 - snapshot data/credentials never enter logs/public errors/customer code;
 - restored snapshot must match the exact durable Project source revision and pass checksum/size integrity before import;
 - corrupt/missing expected snapshot fails safely rather than silently resetting user data;
