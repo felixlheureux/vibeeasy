@@ -46,6 +46,86 @@ Reuse the existing `HeadlessIdeService` → `WorkspaceRuntime` path and Sandbox 
 
 Classify each answer as documented guarantee, pinned implementation behavior, observed cloud behavior, or assumption before coding. Any new hostname/timeout/runtime setting must use the canonical config owner in `docs/configuration.md`.
 
+
+## Reviewed recommendations — 2026-09-29
+
+### Cloudflare/Vite model to implement against
+
+Pinned relevant stack: Vite resolves to 6.4.3, @cloudflare/vite-plugin is ^1.57.0, and Sandbox package/image are both 0.13.0-next.751.1. Keep the matched Sandbox package/image line while diagnosing this blocker.
+
+Cloudflare documents two WebSocket patterns:
+
+- exposePort() + proxyToSandbox() for SDK-managed public preview URL hostnames.
+- sandbox.wsConnect(request, port) when a Worker has custom routing/authentication logic and needs to connect an incoming WebSocket to a Sandbox service.
+
+VibeEasy intentionally owns the stable public origin p-<project-payload>.vibeeasy.dev plus Project-bound signed bootstrap/cookie authorization. Therefore the preferred fit is to keep VibeEasy's Worker-fronted authentication/routing and use wsConnect() only for the authenticated WebSocket transport. Do not replace the public origin with an SDK tokenized hostname or a tunnel.
+
+Vite 6 expects a reverse proxy in front of the dev server to proxy the HMR WebSocket. Do not start by hard-coding server.hmr host/protocol/clientPort. First prove what URL the browser actually dials.
+
+### Current-code diagnosis
+
+apps/platform/src/sandbox/proxy.ts currently sends ordinary HTTP and WebSocket upgrades through the same sandbox.fetch() path. It also defines retryability from HTTP method alone, so an HMR WebSocket upgrade (which is a GET) is treated as retryable and can be replayed. That is a concrete transport bug regardless of whether it is the only HMR failure.
+
+The current proxy should be split by transport after VibeEasy authorization has already succeeded:
+
+- ordinary HTTP -> existing sanitized sandbox.fetch(http://localhost:5173/...) path with its bounded GET/HEAD retry policy.
+- WebSocket upgrade -> one sanitized sandbox.wsConnect(request, 5173) call, no replay/retry of the upgrade.
+
+A historical Cloudflare Sandbox issue reported a Vite HMR bridge failure on Sandbox 0.10.0; Cloudflare reported it fixed in 0.11.0. The current pinned line is newer. Do not add a workaround for that historical defect unless real-cloud evidence reproduces it on 0.13.0-next.751.1.
+
+### Recommended proxy implementation
+
+Detect Upgrade: websocket before the ordinary HTTP retry loop. The request must already have passed canonical p-<payload>.vibeeasy.dev host classification, valid Project-bound preview authorization, host/project identity agreement, and workspace-ready checks.
+
+Use a dedicated WebSocket request sanitizer. Strip Authorization, Better Auth/VibeEasy platform cookies, preview-control cookies before forwarding to generated application code, Cloudflare/internal identity headers, caller-provided x-vibeeasy-* and x-forwarded-* values. Preserve the WebSocket handshake fields required by the browser/Vite, including Upgrade, Connection, Origin, Sec-WebSocket-Key, Sec-WebSocket-Version, and Sec-WebSocket-Protocol (Vite uses the vite-hmr subprotocol).
+
+Do not rewrite Origin to localhost. Preserve the external browser origin. If trusted forwarding headers are needed by generated application code, recreate them only from server-trusted values after stripping caller copies.
+
+Call sandbox.wsConnect() exactly once for the upgrade and return the resulting 101/WebSocket response. A failed upgrade maps to preview.unavailable with bounded internal diagnostics; it must not trigger a second WebSocket attempt.
+
+Keep response-cookie protection for generated application responses. Do not allow generated code to overwrite VibeEasy's host-only preview-control cookie.
+
+### Vite configuration recommendation
+
+Do not add server.hmr host/protocol/clientPort unless browser evidence proves Vite is targeting the wrong origin. With a functioning same-origin reverse proxy, the desired socket is wss://p-<same-project>.vibeeasy.dev on the page origin.
+
+Also review the starter's server.allowedHosts: true. Vite documents the fully permissive setting as a DNS-rebinding risk. Prefer the narrowest host policy that works with VibeEasy's proxy. If the upstream request reaching Vite uses Host localhost:5173, localhost is sufficient for the internal hop; if the external Host is intentionally preserved, allow only the owned .vibeeasy.dev host family needed by the platform. Do not enable permissive CORS as a workaround.
+
+### Diagnostic decision tree
+
+After workspace.write, isolate the failing phase in this order:
+
+A. workspace.read still returns old bytes -> source-write bug.
+B. workspace.read returns new bytes but GET /src/App.tsx remains stale -> Vite filesystem observation or wrong dev-process generation.
+C. served module is fresh but no HMR WebSocket exists -> browser client/upgrade routing bug.
+D. HMR WebSocket opens then closes before the edit -> proxy/SDK bridge or authorization bug.
+E. WebSocket stays open and module is fresh but no update frame is emitted -> Vite watcher/update-generation bug.
+F. update frame reaches the client but DOM does not change -> React Fast Refresh/module-boundary or test-fixture behavior.
+
+Do not change the file-write implementation until this ladder proves that file notification is the failing seam. Cloudflare's Sandbox file APIs do not document a requirement for synthetic touch commands, polling watchers, or browser reload after writeFile().
+
+### Focused regression tests
+
+Add tests proving:
+
+- ordinary GET still uses sandbox.fetch and retains the bounded HTTP retry behavior.
+- WebSocket upgrade calls wsConnect exactly once with target port 5173 and never enters the HTTP retry loop.
+- WebSocket sanitization strips platform credentials/control cookies while preserving Origin and Sec-WebSocket-Protocol.
+- wsConnect failure produces canonical preview.unavailable and no second upgrade attempt.
+- invalid or cross-Project preview authorization is rejected before wsConnect is invoked.
+
+### Real-cloud HMR proof
+
+Strengthen tests/cloud/preview-hmr.cloud.test.ts so the HMR socket itself is identified and validated, rather than accepting any WebSocket observed by Playwright. Assert that the socket origin is wss://p-<same-project>.vibeeasy.dev, it is open before the source edit, it remains usable through the edit, and received Vite update/frame evidence is captured when the browser API exposes it.
+
+Fail the test if Vite falls back to localhost, workers.dev, another Project origin, or a Sandbox-internal hostname. Vite documents a direct-HMR fallback when reverse proxy WebSocket support fails; that fallback is not acceptable proof for VibeEasy.
+
+The final proof remains: source readback matches desired bytes; served /src/App.tsx contains the marker; same-origin HMR WebSocket is healthy; no full navigation occurs; the in-memory sentinel survives; the DOM shows the new marker; Project isolation remains intact.
+
+### Do not switch to tunnels
+
+Cloudflare recommends tunnels for some public Sandbox URL use cases, but a tunnel URL would change VibeEasy's stable Project origin and bypass the current host/token/cookie ingress model. Task 142 is not authorization to replace p-<payload>.vibeeasy.dev with trycloudflare.com or named-tunnel URLs.
+
 ## Engineering proof obligations
 
 - Source readback after `workspace.write` matches the desired bytes and the live Vite module serves those bytes.
