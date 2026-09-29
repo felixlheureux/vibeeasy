@@ -36,9 +36,10 @@ Add a small provider-neutral code-intelligence surface with a single TypeScript 
 1. [`75-typescript-semantic-runtime-and-outline.md`](75-typescript-semantic-runtime-and-outline.md) — IDE-owned provider-neutral code-intelligence runtime boundary + one pinned TypeScript implementation + project-load readiness + bounded outline.
 2. [`76-typescript-definition-and-references.md`](76-typescript-definition-and-references.md) — bounded semantic definition/reference lookup after project readiness, with explicit external-location policy.
 3. [`77-typescript-diagnostics-and-edit-synchronization.md`](77-typescript-diagnostics-and-edit-synchronization.md) — diagnostics scopes + explicit post-edit synchronization/freshness mechanism that does not assume unversioned push diagnostics are current.
+4. [`145-code-intelligence-generation-synchronization-hardening.md`](145-code-intelligence-generation-synchronization-hardening.md) — Phase-G completion hardening: generation synchronization for all semantic reads, race-free reload readiness, short generation fencing, and resolved runtime-config propagation.
 
 ## Parent completion condition
 
-Task 29 is complete when Tasks 75–77 are complete and the TypeScript semantic layer is bounded, project-ready before completeness claims, post-edit fresh or explicitly stale, recoverable, and clearly complementary to Unix tools.
+Task 29 is complete when Tasks 75–77 **and Task 145** are complete and the TypeScript semantic layer is bounded, project-ready before completeness claims, generation-synchronized for every semantic read, post-edit fresh or explicitly stale, recoverable, and clearly complementary to Unix tools.
 
 Do not implement this parent directly.
