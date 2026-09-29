@@ -18,6 +18,10 @@ RUN cd /tmp/starter \
     && corepack pnpm fetch --store-dir /pnpm/store \
     && rm -rf /tmp/starter
 
+# The semantic adapter is immutable image tooling; generated projects supply tsserver.
+RUN npm install --prefix /opt/vibeeasy-code-intelligence --no-audit --no-fund --save-exact typescript-language-server@6.0.1
+COPY apps/platform/semantic/outline-server.mjs /opt/vibeeasy-code-intelligence/outline-server.mjs
+
 # Setup default workspace directory
 WORKDIR /workspace
 RUN mkdir -p /workspace/project

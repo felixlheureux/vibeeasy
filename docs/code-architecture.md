@@ -122,6 +122,7 @@ Prefer capabilities such as:
 
 ```text
 WorkspaceRuntime
+CodeIntelligenceRuntime
 ProjectCoordinator capability
 RepositoryProvisioner
 PreviewUrlIssuer
@@ -131,6 +132,8 @@ DeploymentBuilder
 ```
 
 Composition/provider code may consume `Env` to construct those capabilities.
+
+The IDE's `CodeIntelligenceRuntime` is separate from `WorkspaceRuntime`. It exposes bounded semantic operations such as outline, never raw LSP methods or process handles. The Sandbox adapter owns the pinned language-server bridge, Project-local TypeScript selection, process-generation checks, and provider-result normalization. REST and MCP call the same authorized IDE service operation.
 
 The `browser/` domain's `BrowserService` owns one logical session per authorized Project. It uses
 the ProjectCoordinator lease for open/close and stores the short-lived provider

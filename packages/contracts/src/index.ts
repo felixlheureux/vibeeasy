@@ -15,6 +15,13 @@ export {
   BrowserScreenshotInputSchema,
   BrowserScreenshotResultSchema,
 } from "./browser.js";
+export {
+  CodeOutlineInputSchema,
+  type CodeOutlineResult,
+  CodeOutlineResultSchema,
+  MAX_OUTLINE_NAME_LENGTH,
+  MAX_OUTLINE_SYMBOLS,
+} from "./code.js";
 export { isSourceSha, type SourceRevision } from "./deployments.js";
 export {
   type CausePolicy,

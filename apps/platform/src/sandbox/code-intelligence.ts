@@ -1,0 +1,189 @@
+import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
+import {
+  type CodeOutlineResult,
+  CodeOutlineResultSchema,
+  MAX_FILE_BYTES,
+  MAX_OUTLINE_NAME_LENGTH,
+  MAX_OUTLINE_SYMBOLS,
+} from "@vibeeasy/contracts";
+import type { Env } from "../env.js";
+import { VibeEasyError } from "../errors.js";
+import type { CodeIntelligenceRuntime } from "../ide/code-intelligence.js";
+import type { WorkspaceSource } from "../ide/runtime.js";
+import { resolveWorkspacePath } from "./files.js";
+import { PROJECT_DIR } from "./processes.js";
+import { getSandboxInstance, type SandboxInstance } from "./runtime.js";
+import { WorkspaceManager } from "./workspace.js";
+
+const SEMANTIC_SCRIPT = "/opt/vibeeasy-code-intelligence/outline-server.mjs";
+const SEMANTIC_PORT = 5174;
+const MAX_SEMANTIC_RESPONSE_BYTES =
+  MAX_OUTLINE_SYMBOLS * (MAX_OUTLINE_NAME_LENGTH * 8 + 256) + 4096;
+
+async function boundedJson(response: Response): Promise<unknown> {
+  const length = Number(response.headers.get("content-length"));
+  if (Number.isFinite(length) && length > MAX_SEMANTIC_RESPONSE_BYTES) {
+    throw new Error("semantic_response_too_large");
+  }
+  if (!response.body) throw new Error("semantic_response_missing");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_SEMANTIC_RESPONSE_BYTES) {
+        throw new Error("semantic_response_too_large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+/** One semantic sidecar per physical Project Sandbox generation. */
+export class CloudflareCodeIntelligenceRuntime
+  implements CodeIntelligenceRuntime
+{
+  constructor(
+    private readonly env: Env,
+    private readonly sandboxForProject: (
+      env: Env,
+      projectId: string,
+    ) => SandboxInstance = getSandboxInstance,
+    private readonly workspace = new WorkspaceManager(),
+  ) {}
+
+  private async call(
+    sandbox: SandboxInstance,
+    pathname: string,
+    path?: string,
+  ): Promise<Response> {
+    return sandbox.fetch(
+      new Request(`http://localhost:${SEMANTIC_PORT}${pathname}`, {
+        method: path === undefined ? "GET" : "POST",
+        headers: {
+          "content-type": "application/json",
+          "cf-container-target-port": String(SEMANTIC_PORT),
+          "x-vibeeasy-sandbox-port": String(SEMANTIC_PORT),
+        },
+        body: path === undefined ? undefined : JSON.stringify({ path }),
+      }),
+    );
+  }
+
+  private async existing(sandbox: SandboxInstance) {
+    const processes = await sandbox.listProcesses();
+    return processes.find(
+      (process) =>
+        process.state === "running" &&
+        process.cwd === PROJECT_DIR &&
+        process.command?.[0] === "node" &&
+        process.command?.[1] === SEMANTIC_SCRIPT &&
+        typeof process.command?.[2] === "string",
+    );
+  }
+
+  private async healthy(
+    sandbox: SandboxInstance,
+    generation: string,
+  ): Promise<boolean> {
+    try {
+      const response = await this.call(sandbox, "/health");
+      if (!response.ok) return false;
+      const payload = await boundedJson(response);
+      return (
+        typeof payload === "object" &&
+        payload !== null &&
+        (payload as Record<string, unknown>).generation === generation &&
+        (payload as Record<string, unknown>).ready === true &&
+        (payload as Record<string, unknown>).source === "workspace"
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  private async ready(sandbox: SandboxInstance): Promise<void> {
+    const process = await this.existing(sandbox);
+    if (process && (await this.healthy(sandbox, process.command[2] as string)))
+      return;
+    if (process) {
+      await (await sandbox.getProcess(process.id))?.kill().catch(() => {});
+    }
+    const generation = crypto.randomUUID();
+    const handle = await sandbox.exec(
+      [
+        "node",
+        SEMANTIC_SCRIPT,
+        generation,
+        String(SEMANTIC_PORT),
+        String(DEFAULT_RUNTIME_CONFIG.workspace.semanticReadyTimeoutMs),
+        String(MAX_OUTLINE_SYMBOLS),
+        String(MAX_OUTLINE_NAME_LENGTH),
+        String(MAX_FILE_BYTES),
+      ],
+      { cwd: PROJECT_DIR },
+    );
+    try {
+      await handle.waitForPort(SEMANTIC_PORT, {
+        timeout: DEFAULT_RUNTIME_CONFIG.workspace.semanticReadyTimeoutMs,
+        mode: "http",
+        status: { min: 200, max: 499 },
+      });
+      if (!(await this.healthy(sandbox, generation)))
+        throw new Error("semantic_sidecar_unready");
+    } catch (error) {
+      await handle.kill().catch(() => {});
+      throw new VibeEasyError("workspace.unavailable", { cause: error });
+    }
+  }
+
+  async outline(
+    projectId: string,
+    source: WorkspaceSource,
+    path: string,
+  ): Promise<CodeOutlineResult> {
+    // Path validation happens before provider access; realpath confinement is repeated inside the container.
+    const resolved = resolveWorkspacePath(path);
+    if (
+      path.startsWith("/") ||
+      !resolved.startsWith(`${PROJECT_DIR}/`) ||
+      !/\.(tsx?|jsx?)$/.test(resolved)
+    ) {
+      throw new VibeEasyError("request.validation_failed");
+    }
+    const sandbox = this.sandboxForProject(this.env, projectId);
+    try {
+      await this.workspace.prepare(sandbox, source, { dependencies: true });
+      await this.ready(sandbox);
+      const response = await this.call(sandbox, "/outline", path);
+      if (response.status === 400)
+        throw new VibeEasyError("request.validation_failed");
+      if (!response.ok) throw new Error("semantic_query_unavailable");
+      const payload = await boundedJson(response);
+      const parsed = CodeOutlineResultSchema.safeParse(payload);
+      if (
+        !parsed.success ||
+        parsed.data.path !== resolved.slice(PROJECT_DIR.length + 1)
+      ) {
+        throw new Error("semantic_result_invalid");
+      }
+      return parsed.data;
+    } catch (error) {
+      if (error instanceof VibeEasyError) throw error;
+      throw new VibeEasyError("workspace.unavailable", { cause: error });
+    }
+  }
+}

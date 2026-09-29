@@ -223,7 +223,7 @@ Parent: [`28-browser-observation.md`](28-browser-observation.md)
 
 Parent: [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.md)
 
-1. [`75-typescript-semantic-runtime-and-outline.md`](75-typescript-semantic-runtime-and-outline.md)
+1. [x] [`75-typescript-semantic-runtime-and-outline.md`](75-typescript-semantic-runtime-and-outline.md) — pinned Sandbox TypeScript bridge and bounded `code.outline` implemented; local image smoke and repository gate passed.
 2. [`76-typescript-definition-and-references.md`](76-typescript-definition-and-references.md)
 3. [`77-typescript-diagnostics-and-edit-synchronization.md`](77-typescript-diagnostics-and-edit-synchronization.md)
 4. [`83-browser-code-result-bounds.md`](83-browser-code-result-bounds.md)

@@ -194,6 +194,23 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     ],
   },
   {
+    name: "code.outline",
+    description:
+      "List bounded semantic symbols in a TypeScript or JavaScript source file. The workspace may be hydrated internally. Safe to retry.",
+    scope: "workspace:read",
+    consequence: "READ",
+    retry: "safe",
+    bounded: true,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["project_id", "path"],
+    outputSchemaKeys: ["path", "symbols", "truncated"],
+  },
+  {
     name: "workspace.status",
     description:
       "Inspect the development workspace without waking compute. Safe to retry.",

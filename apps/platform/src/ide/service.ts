@@ -22,6 +22,7 @@ import type {
   AuthorizedProject,
   ProjectsService,
 } from "../projects/service.js";
+import type { CodeIntelligenceRuntime } from "./code-intelligence.js";
 import { planExactEdit } from "./exact-edit.js";
 import type {
   WorkspaceRuntime,
@@ -54,7 +55,24 @@ export class HeadlessIdeService {
       RuntimeConfig,
       "workspace" | "operations"
     > = DEFAULT_RUNTIME_CONFIG,
+    private readonly codeIntelligence?: CodeIntelligenceRuntime,
   ) {}
+
+  async outline(principal: Principal, projectPublicId: string, path: string) {
+    const { projectId, source } = await this.authorizedWorkspace(
+      principal,
+      projectPublicId,
+    );
+    const codeIntelligence = this.codeIntelligence;
+    if (!codeIntelligence) {
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("semantic_runtime_missing"),
+      });
+    }
+    return this.serialized(projectId, () =>
+      codeIntelligence.outline(projectId, source, path),
+    );
+  }
 
   private async authorizedProject(
     principal: Principal,

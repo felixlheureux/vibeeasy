@@ -54,6 +54,34 @@ function passthroughRunner(calls: string[]): McpToolRunner {
 }
 
 describe("MCP domain adapters", () => {
+  it("routes code.outline through the IDE service with read scope and bounded output schema", async () => {
+    const { server, tools } = fakeServer();
+    const scopes: string[] = [];
+    const actor = { userId: "user-1" };
+    const outline = vi.fn().mockResolvedValue({
+      path: "src/App.tsx",
+      symbols: [],
+      truncated: false,
+    });
+    registerIdeMcpTools(
+      server,
+      { outline } as never,
+      actor,
+      passthroughRunner(scopes),
+    );
+    const tool = tools.get("code.outline");
+    expect(tool?.config.outputSchema).toBeDefined();
+    const result = await tool?.handler({
+      project_id: "prj_1",
+      path: "src/App.tsx",
+    } as never);
+    expect(outline).toHaveBeenCalledWith(actor, "prj_1", "src/App.tsx");
+    expect(scopes).toEqual(["workspace:read"]);
+    expect(result).toMatchObject({
+      structuredContent: { path: "src/App.tsx", truncated: false },
+    });
+  });
+
   it("exposes the complete tool surface with outputSchema through the MCP HTTP handler", async () => {
     const sampleProject = {
       id: "prj_1",
@@ -161,6 +189,7 @@ describe("MCP domain adapters", () => {
     expect(
       listed.tools.map((tool: { name: string }) => tool.name).sort(),
     ).toEqual([
+      "code.outline",
       "projects.archive",
       "projects.create",
       "projects.inspect",
@@ -350,6 +379,7 @@ describe("MCP domain adapters", () => {
 
     expect([...tools.keys()].sort()).toEqual(
       [
+        "code.outline",
         "projects.archive",
         "projects.create",
         "projects.inspect",

@@ -198,6 +198,8 @@ liveness reconciliation; unknown acquisition outcomes retain capacity.
 
 `RuntimeConfig.workspace` owns command, Git clone/operation, dependency install, and dev-server readiness timing. `RuntimeConfig.operations` owns the overall operation deadline and minimum headroom. `RuntimeConfig.coordinator` owns lease duration, heartbeat extension and client interval, waiter lifetime, and retry interval for both workspace and browser clients using the same ProjectCoordinator. `RuntimeConfig.preview` owns signed preview-token lifetime. These are sibling groups with explicit units; browser-session timing remains in `browser`, separate from Project workspace timing. The coordinator schema requires at least two heartbeat intervals within the lease and extension durations, and rejects retry intervals that reach waiter expiry. These committed defaults have no new environment-variable projection.
 
+`RuntimeConfig.workspace.semanticReadyTimeoutMs` bounds language-server initialization and the first project-load progress barrier. The image bridge receives this value at launch; public symbol count/name/file limits remain in `@vibeeasy/contracts` and are passed to the bridge as launch arguments.
+
 Do not duplicate defaults in several constructors/modules/tests. Tests should import/build the canonical typed config or intentionally supply explicit overrides.
 
 ## Provider limits versus VibeEasy policy

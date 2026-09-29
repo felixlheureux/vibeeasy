@@ -151,6 +151,8 @@ argv = pnpm dev --host 0.0.0.0 --port 5173
 
 The executable is still correctly called the generated/preview application. The directory/root is Project terminology because it identifies the owning VibeEasy resource.
 
+The Sandbox image also bakes `typescript-language-server` 6.0.1 under `/opt/vibeeasy-code-intelligence`. `code.outline` starts its local bridge on port 5174 on first use and requires the Project checkout's installed `typescript` package. The bridge uses that checkout's `tsserver.js`, checks the reported version/source, and waits for TypeScript project-load progress. Missing or mismatched TypeScript makes semantic queries unavailable until the Project dependencies or image are repaired. No per-request package download or global TypeScript fallback occurs.
+
 Managed GitHub repositories use Project naming (`project-<Project token>`), and `vibeeasy/dev` remains the durable development branch.
 
 ## Preview Worker

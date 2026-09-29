@@ -1,5 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import {
+  CodeOutlineInputSchema,
+  CodeOutlineResultSchema,
   WorkspaceCheckpointInputSchema,
   WorkspaceCheckpointResultSchema,
   WorkspaceEditInputSchema,
@@ -32,6 +34,27 @@ export function registerIdeMcpTools(
   actor: Principal,
   run: McpToolRunner,
 ) {
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      name: "code.outline",
+      description:
+        "List bounded semantic symbols in a TypeScript or JavaScript source file. The workspace may be hydrated internally. Safe to retry.",
+      scope: "workspace:read",
+      inputSchema: CodeOutlineInputSchema,
+      outputSchema: CodeOutlineResultSchema,
+      consequence: "READ",
+      retry: "safe",
+      bounded: true,
+    },
+    ({ project_id, path }) => ide.outline(actor, project_id, path),
+    {
+      summary: (result) =>
+        `Found ${result.symbols.length} symbol(s)${result.truncated ? " [truncated]" : ""}.`,
+    },
+  );
+
   registerVibeEasyTool(
     server,
     run,

@@ -20,6 +20,7 @@ import { HeadlessIdeService } from "../ide/service.js";
 import { handleMcp } from "../mcp/server.js";
 import { requestTelemetry } from "../observability.js";
 import { createProjectsHttp } from "../projects/http.js";
+import { CloudflareCodeIntelligenceRuntime } from "../sandbox/code-intelligence.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 import { type AppBindings, withActor } from "./context.js";
 import { createSessionFacade } from "./session-facade.js";
@@ -145,6 +146,7 @@ export function createApiApp() {
             c.get("telemetry"),
             getQuotaPolicy(c.env),
             getRuntimeConfig(c.env),
+            new CloudflareCodeIntelligenceRuntime(c.env),
           ),
           actor,
         ),

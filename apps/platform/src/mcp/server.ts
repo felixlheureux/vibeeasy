@@ -18,6 +18,7 @@ import type { Telemetry } from "../observability.js";
 import type { Principal } from "../principal.js";
 import { registerProjectsMcpTools } from "../projects/mcp.js";
 import { ProjectsService } from "../projects/service.js";
+import { CloudflareCodeIntelligenceRuntime } from "../sandbox/code-intelligence.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 import { MCP_SERVER_INSTRUCTIONS } from "./instructions.js";
 import { createMcpToolRunner } from "./runner.js";
@@ -92,6 +93,7 @@ export async function handleMcp(
           actorTelemetry,
           getQuotaPolicy(env),
           getRuntimeConfig(env),
+          new CloudflareCodeIntelligenceRuntime(env),
         );
         const browser = new BrowserService(
           projects,

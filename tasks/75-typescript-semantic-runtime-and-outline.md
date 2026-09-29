@@ -272,13 +272,13 @@ Update architecture/local-development/Sandbox-image docs for semantic runtime ow
 
 # Acceptance criteria
 
-- [ ] warm disposable TypeScript semantic runtime exists behind an IDE-owned port;
-- [ ] semantic tool/version selection is deterministic and cannot silently use an unrelated global TypeScript;
-- [ ] project readiness is event/protocol-driven rather than sleep-driven;
-- [ ] `code.outline` returns bounded semantic symbols without source bodies/provider internals;
-- [ ] all source paths are rooted under `/workspace/project` and public paths are workspace-relative;
-- [ ] runtime recovers after process/physical-workspace loss;
-- [ ] focused tests and `corepack pnpm check` are green.
+- [x] warm disposable TypeScript semantic runtime exists behind an IDE-owned port;
+- [x] semantic tool/version selection is deterministic and cannot silently use an unrelated global TypeScript;
+- [x] project readiness is event/protocol-driven rather than sleep-driven;
+- [x] `code.outline` returns bounded semantic symbols without source bodies/provider internals;
+- [x] all source paths are rooted under `/workspace/project` and public paths are workspace-relative;
+- [x] runtime recovers after process/physical-workspace loss;
+- [x] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
 
@@ -311,3 +311,26 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+
+## Completion evidence (2026-09-29)
+
+Implemented: Separate IDE `CodeIntelligenceRuntime`, pinned Sandbox bridge, and REST/MCP `code.outline` with canonical bounded symbols.
+
+Engineering evidence:
+- Semantic engine/adapter + pinned version: Docker image installs `typescript-language-server` 6.0.1 on Node 24.21.0; server runs inside the Project Sandbox.
+- TypeScript version-selection proof: bridge resolves the Project-local `tsserver.js`, passes it explicitly, and accepts only the matching `$/typescriptVersion` source/version. Local image reported TypeScript 5.9.3 from the canonical starter.
+- Project-readiness/restart proof: bridge waits for the language server's project-loading progress; adapter checks generation and health before reuse and restarts an absent/unhealthy process. Unit tests cover warm reuse and physical-generation loss.
+
+Research: Revalidated upstream 6.0.1 release/Node floor, explicit `tsserver.path`, `$/typescriptVersion`, and project-loading progress against official TypeScript language-server sources and the pinned Cloudflare Sandbox preview process API.
+
+Tests: `corepack pnpm check` passed. Built the actual Sandbox image and queried its bridge against the canonical starter; repeated outline returned symbols, a 300-symbol file truncated at 200, and an outside-workspace symlink returned HTTP 400. Real Cloudflare Sandbox smoke was not run because `.env.cloud` is absent.
+
+Failure/recovery evidence: Unit adapter tests cover process reuse, replacement, invalid provider path, and bounded response capture; local image smoke covers version selection, first-query readiness, truncation, and symlink rejection.
+
+Provider/cloud/AX evidence: Local Docker image smoke passed; deterministic AX/MCP contract regression passed in `corepack pnpm check`. Real cloud acceptance remains unrun without cloud configuration.
+
+Docs impact: Updated active architecture, agent-interface, code-architecture, configuration, and local-development docs.
+
+Deviations from task: The preview Sandbox SDK has no process stdin, so a minimal HTTP bridge inside the Sandbox owns the stdio language-server session.
+
+Follow-ups intentionally not done: definitions/references and diagnostics remain Tasks 76–77.

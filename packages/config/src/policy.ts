@@ -64,6 +64,7 @@ export const RuntimeConfigSchema = z
     workspace: z.object({
       commandTimeoutMs: positive,
       devServerReadyTimeoutMs: positive,
+      semanticReadyTimeoutMs: positive,
       pnpmInstallTimeoutMs: positive,
       gitOperationTimeoutMs: positive,
       gitCloneTimeoutMs: positive,
@@ -197,6 +198,7 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
   workspace: Object.freeze({
     commandTimeoutMs: 60_000,
     devServerReadyTimeoutMs: 60_000,
+    semanticReadyTimeoutMs: 30_000,
     pnpmInstallTimeoutMs: 90_000,
     gitOperationTimeoutMs: 30_000,
     gitCloneTimeoutMs: 25_000,

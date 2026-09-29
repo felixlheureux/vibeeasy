@@ -390,6 +390,8 @@ is reported separately as `provider.rate_limited`.
 
 TypeScript semantic runtime state belongs to the current **Project workspace generation** rooted at `/workspace/project`.
 
+`code.outline` takes `project_id` and a workspace-relative `.ts`, `.tsx`, `.js`, or `.jsx` path. It is a read with safe retry semantics and may hydrate a cold workspace. Its result contains up to 200 named symbols with a kind, optional container, one-based range, and truthful `truncated` marker. Source bodies, comments, LSP fields, process IDs, and absolute paths are absent. Symbol names are untrusted source data.
+
 Public semantic locations are workspace-relative. Absolute provider/LSP/node_modules/runtime paths are filtered or represented through safe omission metadata rather than leaked.
 
 Semantic results must wait for actual project/runtime readiness where required and must not use arbitrary sleeps as correctness.
