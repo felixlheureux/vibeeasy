@@ -108,7 +108,7 @@ export async function handleMcp(
           ),
           env.PREVIEW_BASE_HOST ?? env.SANDBOX_HOSTNAME ?? "",
           getQuotaPolicy(env).observation,
-          createBrowserQuota(env.BROWSER_QUOTA),
+          createBrowserQuota(env.BROWSER_QUOTA, getRuntimeConfig(env)),
           getQuotaPolicy(env).browser,
           env.PREVIEW_HOST_PREFIX,
         );

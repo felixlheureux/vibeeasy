@@ -144,8 +144,13 @@ Durable Object before provider acquisition. The ledger serializes claims across
 Projects, records the provider session after acquisition, and releases only the
 matching generation after close. At capacity, known sessions are checked for
 expiry; uncertain liveness fails closed. A pending claim abandoned before its
-provider ID is recorded is retained beyond the maximum Browser Run inactivity
-window before it can be reclaimed.
+provider acquisition starts is retained for the configured operation budget plus
+Browser Run inactivity window. Once acquisition begins, an unpublished claim
+cannot be reclaimed by age because its provider outcome may be unknown. An
+uncertain acquire rejection retains capacity; a definite rate-limit rejection
+releases its claim. This private SQLite state is ephemeral distributed coordination, not a second
+VibeEasy business database; PostgreSQL remains authoritative for durable
+Project and deployment state.
 ProjectCoordinator also owns the connected observer for that session. Its event ring is volatile and bounded; cursor epochs expose reconnection and eviction gaps. The observer normalizes event metadata before retention and has a ten-minute attachment limit. No transient event history is stored in PostgreSQL.
 Browser interaction uses the same authorized Project lease, so open, close, and actions serialize. The Cloudflare runtime owns semantic Playwright locators and the preview-origin request/new-page policy; the service returns only compact product outcomes and canonical errors.
 

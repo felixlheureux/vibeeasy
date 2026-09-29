@@ -6,7 +6,6 @@ export const QuotaPolicySchema = z
   .object({
     projects: z.object({ maxProjectsPerWorkspace: positive }),
     browser: z.object({
-      maxActiveSessionsPerProject: positive,
       maxActiveSessionsPerUser: positive,
     }),
     deployments: z.object({
@@ -33,16 +32,6 @@ export const QuotaPolicySchema = z
     snapshots: z.object({ maxSnapshotBytes: positive }),
   })
   .superRefine((policy, ctx) => {
-    if (
-      policy.browser.maxActiveSessionsPerProject >
-      policy.browser.maxActiveSessionsPerUser
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["browser", "maxActiveSessionsPerProject"],
-        message: `maxActiveSessionsPerProject (${policy.browser.maxActiveSessionsPerProject}) cannot exceed maxActiveSessionsPerUser (${policy.browser.maxActiveSessionsPerUser})`,
-      });
-    }
     if (
       policy.deployments.maxQueuedDeploymentsPerProject >
       policy.deployments.maxQueuedDeploymentsPerUser
@@ -170,7 +159,6 @@ export type RuntimeConfigOverrides = {
 export const DEFAULT_QUOTA_POLICY: QuotaPolicy = Object.freeze({
   projects: Object.freeze({ maxProjectsPerWorkspace: 5 }),
   browser: Object.freeze({
-    maxActiveSessionsPerProject: 1,
     maxActiveSessionsPerUser: 2,
   }),
   deployments: Object.freeze({
@@ -299,11 +287,6 @@ export const POLICY_ENV_KEYS = {
     "projects",
     "maxProjectsPerWorkspace",
   ],
-  VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT: [
-    "quota",
-    "browser",
-    "maxActiveSessionsPerProject",
-  ],
   VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER: [
     "quota",
     "browser",
@@ -383,9 +366,12 @@ export function resolvePolicyFromEnv(
   runtimeOverrides: RuntimeConfigOverrides = {},
 ): { quota: QuotaPolicy; runtime: RuntimeConfig } {
   for (const key of Object.keys(rawEnv)) {
-    if (key.startsWith("BETA_QUOTA_"))
+    if (
+      key.startsWith("BETA_QUOTA_") ||
+      key === "VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT"
+    )
       throw new Error(
-        `Obsolete configuration variable ${key}; use VIBEEASY_QUOTA_*`,
+        `Obsolete configuration variable ${key}; one browser session per Project is fixed`,
       );
   }
   const quota = structuredClone(quotaOverrides) as Record<

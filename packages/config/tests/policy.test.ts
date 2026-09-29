@@ -14,7 +14,6 @@ describe("typed policy ownership", () => {
   it("keeps original resource and runtime defaults under separate owners", () => {
     expect(DEFAULT_QUOTA_POLICY.projects.maxProjectsPerWorkspace).toBe(5);
     expect(DEFAULT_QUOTA_POLICY.browser).toEqual({
-      maxActiveSessionsPerProject: 1,
       maxActiveSessionsPerUser: 2,
     });
     expect(DEFAULT_QUOTA_POLICY.workspace).toEqual({
@@ -83,9 +82,6 @@ describe("typed policy ownership", () => {
     }
     expect(parsePositiveInteger(" 42 ", "limit")).toBe(42);
     expect(() =>
-      resolveQuotaPolicy({ browser: { maxActiveSessionsPerProject: 3 } }),
-    ).toThrow(/cannot exceed/);
-    expect(() =>
       resolveQuotaPolicy({
         deployments: { maxQueuedDeploymentsPerProject: 6 },
       }),
@@ -146,5 +142,10 @@ describe("typed policy ownership", () => {
     expect(() =>
       resolvePolicyFromEnv({ BETA_QUOTA_MAX_PROJECTS_PER_WORKSPACE: "8" }),
     ).toThrow(/Obsolete/);
+    expect(() =>
+      resolvePolicyFromEnv({
+        VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT: "2",
+      }),
+    ).toThrow(/one browser session per Project is fixed/);
   });
 });

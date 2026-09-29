@@ -5,6 +5,7 @@ import {
   newUuidV7,
 } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
+import { VibeEasyError } from "../errors.js";
 import type { HeadlessIdeService } from "../ide/service.js";
 import type { Principal } from "../principal.js";
 import type { ProjectsService } from "../projects/service.js";
@@ -72,6 +73,10 @@ function setup(
       slots.set(id, { projectId: id, generation, claimedAt: Date.now() });
       return true;
     }),
+    beginAcquire: vi.fn(
+      async (_userId, id, generation) =>
+        slots.get(id)?.generation === generation,
+    ),
     publish: vi.fn(async (_userId, id, generation, sessionId) => {
       const entry = slots.get(id);
       if (!entry || entry.generation !== generation) return false;
@@ -333,16 +338,63 @@ describe("Project browser session lifecycle", () => {
     expect(denied.runtime.acquire).not.toHaveBeenCalled();
   });
 
-  it("releases failed acquisition and preserves a provider session when compensation fails", async () => {
-    const failed = setup();
-    vi.mocked(failed.runtime.acquire).mockRejectedValueOnce(
-      new Error("provider acquisition failed"),
-    );
-    await expect(failed.service.open(actor, projectId)).rejects.toThrow(
-      "provider acquisition failed",
-    );
-    expect(failed.slots.size).toBe(0);
+  it("does not contact Browser Run when the claim expires before acquisition starts", async () => {
+    const ready = setup();
+    vi.mocked(ready.quota.beginAcquire).mockResolvedValueOnce(false);
+    await expect(ready.service.open(actor, projectId)).rejects.toMatchObject({
+      code: "preview.unavailable",
+    });
+    expect(ready.runtime.acquire).not.toHaveBeenCalled();
+    expect(ready.slots.size).toBe(0);
+  });
 
+  it("keeps capacity when provider liveness is unknown", async () => {
+    const ready = setup();
+    for (const id of ["other-1", "other-2"]) {
+      ready.slots.set(id, {
+        projectId: id,
+        generation: id,
+        sessionId: id,
+        claimedAt: Date.now(),
+      });
+    }
+    vi.mocked(ready.runtime.alive).mockRejectedValueOnce(
+      new Error("provider liveness unknown"),
+    );
+    await expect(ready.service.open(actor, projectId)).rejects.toThrow(
+      "provider liveness unknown",
+    );
+    expect(ready.slots.size).toBe(2);
+    expect(ready.quota.release).not.toHaveBeenCalled();
+    expect(ready.runtime.acquire).not.toHaveBeenCalled();
+  });
+
+  it("releases definite acquire rejection and retains unknown acquisition ownership", async () => {
+    const rejected = setup();
+    vi.mocked(rejected.runtime.acquire).mockRejectedValueOnce(
+      new VibeEasyError("provider.rate_limited", {
+        cause: new Error("browser_acquire_rate_limited"),
+      }),
+    );
+    await expect(rejected.service.open(actor, projectId)).rejects.toMatchObject(
+      {
+        code: "provider.rate_limited",
+      },
+    );
+    expect(rejected.slots.size).toBe(0);
+
+    const unknown = setup();
+    vi.mocked(unknown.runtime.acquire).mockRejectedValueOnce(
+      new Error("provider acquisition outcome unknown"),
+    );
+    await expect(unknown.service.open(actor, projectId)).rejects.toThrow(
+      "provider acquisition outcome unknown",
+    );
+    expect(unknown.slots.size).toBe(1);
+    expect(unknown.quota.release).not.toHaveBeenCalled();
+  });
+
+  it("retains ownership when a newly acquired provider session cannot be closed", async () => {
     const orphan = setup(true, true);
     vi.mocked(orphan.runtime.close).mockRejectedValueOnce(
       new Error("provider close failed"),

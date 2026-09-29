@@ -333,8 +333,11 @@ Preserve and prove:
 
 ```text
 claim succeeds
-provider acquire fails
+provider acquire is definitively rejected (for example, 429)
 → release exact pending generation
+
+provider acquire outcome is unknown
+→ retain exact generation until reconciliation proves no live session
 
 provider acquire succeeds
 quota publish fails
@@ -472,17 +475,17 @@ Do not:
 
 ## Acceptance criteria
 
-- [ ] user-scoped SQLite BrowserQuotaLedger remains the quota owner;
-- [ ] pending-claim expiry derives from canonical browser lifecycle timing plus explicit bounded grace;
-- [ ] no fixed provider maximum is duplicated as quota correctness logic;
-- [ ] quota scope is locked as one logical session/Project + configured sessions/User;
-- [ ] per-Project session multiplicity is no longer a misleading tunable number;
-- [ ] claim cleanup/count/insert runs in an explicit synchronous SQLite storage transaction;
-- [ ] definitely-dead vs unknown provider liveness remains fail-closed;
-- [ ] acquisition/publication/close compensation remains generation-fenced;
-- [ ] PostgreSQL remains uninvolved in ephemeral browser quota accounting;
-- [ ] focused config/runtime/service tests pass;
-- [ ] `corepack pnpm check` is green.
+- [x] user-scoped SQLite BrowserQuotaLedger remains the quota owner;
+- [x] pending-claim expiry derives from canonical browser lifecycle timing plus explicit bounded grace;
+- [x] no fixed provider maximum is duplicated as quota correctness logic;
+- [x] quota scope is locked as one logical session/Project + configured sessions/User;
+- [x] per-Project session multiplicity is no longer a misleading tunable number;
+- [x] claim cleanup/count/insert runs in an explicit synchronous SQLite storage transaction;
+- [x] definitely-dead vs unknown provider liveness remains fail-closed;
+- [x] acquisition/publication/close compensation remains generation-fenced;
+- [x] PostgreSQL remains uninvolved in ephemeral browser quota accounting;
+- [x] focused config/runtime/service tests pass;
+- [x] `corepack pnpm check` is green.
 
 ## Stop condition
 

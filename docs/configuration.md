@@ -185,12 +185,16 @@ If a provider has a lower hard ceiling, enforce the provider ceiling separately 
 
 For browser observation, `QuotaPolicy.observation` owns the screenshot byte cap, retained event count, DOM scan count, and DOM summary byte cap. `RuntimeConfig.browser` owns Browser Run inactivity keep-alive, page load, action, screenshot, and observer attachment timeouts. Browser Run's documented keep-alive range is validated in the runtime schema. Public viewport, event page size, text lengths, and result shape remain in `@vibeeasy/contracts`; origin confinement, single-page containment, and disabled recording remain fixed security behavior.
 
-`QuotaPolicy.browser` owns the per-Project and per-user active session limits.
-The beta service has one logical browser per Project; its user-scoped Durable
-Object ledger atomically enforces the user limit before provider acquisition.
-An abandoned acquisition claim has a fixed 20-minute safety grace period,
-longer than Browser Run's maximum ten-minute inactivity timeout. This is a
-correctness bound rather than an operator setting.
+`QuotaPolicy.browser` owns the per-user active session limit. One logical browser
+session per Project is fixed by the ProjectCoordinator lifecycle, not an operator
+setting. The user-scoped SQLite Durable Object ledger atomically enforces the
+cross-Project user limit before provider acquisition. A claim that has not yet
+begun provider acquisition is retained for
+`RuntimeConfig.operations.defaultOperationTimeoutMs` plus
+`RuntimeConfig.browser.sessionIdleTimeoutMs`. Once acquisition begins, neither
+that claim nor a published session is reclaimed by age: a provider session may
+exist and time alone cannot prove it dead. Published sessions use provider
+liveness reconciliation; unknown acquisition outcomes retain capacity.
 
 `RuntimeConfig.workspace` owns command, Git clone/operation, dependency install, and dev-server readiness timing. `RuntimeConfig.operations` owns the overall operation deadline and minimum headroom. `RuntimeConfig.coordinator` owns lease duration, heartbeat extension and client interval, waiter lifetime, and retry interval for both workspace and browser clients using the same ProjectCoordinator. `RuntimeConfig.preview` owns signed preview-token lifetime. These are sibling groups with explicit units; browser-session timing remains in `browser`, separate from Project workspace timing. The coordinator schema requires at least two heartbeat intervals within the lease and extension durations, and rejects retry intervals that reach waiter expiry. These committed defaults have no new environment-variable projection.
 

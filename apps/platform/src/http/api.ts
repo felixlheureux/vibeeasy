@@ -191,7 +191,7 @@ export function createApiApp() {
             ),
             previewBaseHost,
             getQuotaPolicy(c.env).observation,
-            createBrowserQuota(c.env.BROWSER_QUOTA),
+            createBrowserQuota(c.env.BROWSER_QUOTA, getRuntimeConfig(c.env)),
             getQuotaPolicy(c.env).browser,
             c.env.PREVIEW_HOST_PREFIX,
           ),

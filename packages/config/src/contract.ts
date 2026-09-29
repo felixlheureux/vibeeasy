@@ -264,14 +264,6 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     description: "Maximum retained projects per ownership workspace",
   },
   {
-    key: "VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT",
-    kind: "public_config",
-    source: "git",
-    owner: "platform",
-    destinations: ["platform_var"],
-    description: "Maximum concurrent active browser sessions per project",
-  },
-  {
     key: "VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER",
     kind: "public_config",
     source: "git",

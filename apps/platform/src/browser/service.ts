@@ -125,7 +125,19 @@ export class BrowserService {
       const generation = crypto.randomUUID();
       await this.claim(String(principal.userId), project.id, generation);
       let sessionId: string | undefined;
+      let acquireStarted = false;
       try {
+        if (
+          !(await this.quota.beginAcquire(
+            String(principal.userId),
+            project.id,
+            generation,
+          ))
+        )
+          throw new VibeEasyError("preview.unavailable", {
+            cause: new Error("browser_quota_claim_expired"),
+          });
+        acquireStarted = true;
         sessionId = await this.runtime.acquire(preview.hostname);
         if (
           !(await this.quota.publish(
@@ -146,7 +158,13 @@ export class BrowserService {
           });
         return { status: "open" };
       } catch (error) {
-        let closed = !sessionId;
+        // A transport/provider error after acquire started does not prove that
+        // no session was created. Only an explicit rate-limit rejection does.
+        let closed =
+          !sessionId &&
+          (!acquireStarted ||
+            (error instanceof VibeEasyError &&
+              error.code === "provider.rate_limited"));
         if (sessionId) {
           try {
             await this.runtime.close(sessionId);

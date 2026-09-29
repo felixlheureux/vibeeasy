@@ -47,7 +47,7 @@ Provider/account limits are **external ceilings and rate limits**, not VibeEasy 
 ```text
 Browser Run Paid default: 200 concurrent browsers/account, 3 new browser instances/sec;
 Browser Run Free: 3 concurrent, 1 new instance/20 sec;
-Browser inactivity timeout defaults to 60s and keep_alive can extend it to 10 minutes;
+Browser inactivity timeout defaults to 60s; the current Browser binding API documents `keepAlive` up to 20 minutes while the general limits page still describes ten minutes;
 Workers Paid HTTP CPU defaults and account limits are much larger/different than the small closed-beta product policy VibeEasy should enforce.
 ```
 
