@@ -151,6 +151,7 @@ export function createApiApp() {
               undefined,
               undefined,
               getRuntimeConfig(c.env),
+              getQuotaPolicy(c.env).observation,
             ),
           ),
           actor,

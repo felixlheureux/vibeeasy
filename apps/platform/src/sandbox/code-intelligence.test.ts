@@ -1,10 +1,36 @@
-import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
+import { DEFAULT_QUOTA_POLICY, DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
+import {
+  MAX_CODE_DIAGNOSTIC_FILES,
+  MAX_CODE_DIAGNOSTIC_MESSAGE,
+  MAX_FILE_BYTES,
+  MAX_OUTLINE_NAME_LENGTH,
+} from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@cloudflare/sandbox", () => ({ getSandbox: vi.fn() }));
 
 import { CloudflareCodeIntelligenceRuntime } from "./code-intelligence.js";
 import { WorkspaceManager } from "./workspace.js";
+
+const semanticCommand = () => [
+  "node",
+  "/opt/vibeeasy-code-intelligence/outline-server.mjs",
+  crypto.randomUUID(),
+  ...[
+    5174,
+    DEFAULT_RUNTIME_CONFIG.workspace.semanticReadyTimeoutMs,
+    200,
+    MAX_OUTLINE_NAME_LENGTH,
+    MAX_FILE_BYTES,
+    DEFAULT_QUOTA_POLICY.observation.maxCodeReferences,
+    DEFAULT_QUOTA_POLICY.observation.maxCodeDiagnostics,
+    MAX_CODE_DIAGNOSTIC_MESSAGE,
+    MAX_CODE_DIAGNOSTIC_FILES,
+    DEFAULT_QUOTA_POLICY.observation.maxCodeOutlineDepth,
+    DEFAULT_QUOTA_POLICY.observation.maxCodeOutlineTextBytes,
+    DEFAULT_QUOTA_POLICY.observation.maxCodeDiagnosticTextBytes,
+  ].map(String),
+];
 
 const source = {
   repository_full_name: "owner/project",
@@ -29,11 +55,7 @@ const result = {
 
 describe("Sandbox code intelligence adapter", () => {
   it("accepts only current-generation bounded diagnostics with confined paths", async () => {
-    const command = [
-      "node",
-      "/opt/vibeeasy-code-intelligence/outline-server.mjs",
-      crypto.randomUUID(),
-    ];
+    const command = semanticCommand();
     let payload: unknown = {
       scope: "changed",
       source_generation: 3,
@@ -77,7 +99,7 @@ describe("Sandbox code intelligence adapter", () => {
     expect(await query?.json()).toEqual({
       scope: "changed",
       source_generation: 3,
-      limit: 200,
+      limit: 100,
     });
     payload = { ...(payload as object), source_generation: 2 };
     await expect(
@@ -105,11 +127,7 @@ describe("Sandbox code intelligence adapter", () => {
   });
 
   it("sends a one-based semantic query and refuses an escaped provider location", async () => {
-    const command = [
-      "node",
-      "/opt/vibeeasy-code-intelligence/outline-server.mjs",
-      crypto.randomUUID(),
-    ];
+    const command = semanticCommand();
     const sandbox = {
       listProcesses: vi.fn(async () => [
         { id: "process", state: "running", cwd: "/workspace/project", command },
@@ -265,11 +283,7 @@ describe("Sandbox code intelligence adapter", () => {
   });
 
   it("rejects provider output that changes the selected path", async () => {
-    const command = [
-      "node",
-      "/opt/vibeeasy-code-intelligence/outline-server.mjs",
-      crypto.randomUUID(),
-    ];
+    const command = semanticCommand();
     const sandbox = {
       listProcesses: vi.fn(async () => [
         { id: "process", state: "running", cwd: "/workspace/project", command },
@@ -293,11 +307,7 @@ describe("Sandbox code intelligence adapter", () => {
   });
 
   it("stops reading an oversized semantic response before JSON materialization", async () => {
-    const command = [
-      "node",
-      "/opt/vibeeasy-code-intelligence/outline-server.mjs",
-      crypto.randomUUID(),
-    ];
+    const command = semanticCommand();
     const sandbox = {
       listProcesses: vi.fn(async () => [
         { id: "process", state: "running", cwd: "/workspace/project", command },

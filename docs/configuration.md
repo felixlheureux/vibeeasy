@@ -183,7 +183,7 @@ BrowserService / BrowserRuntime
 
 If a provider has a lower hard ceiling, enforce the provider ceiling separately and validate that VibeEasy config cannot exceed it where appropriate.
 
-For browser observation, `QuotaPolicy.observation` owns the screenshot byte cap, retained event count, DOM scan count, and DOM summary byte cap. `RuntimeConfig.browser` owns Browser Run inactivity keep-alive, page load, action, screenshot, and observer attachment timeouts. Browser Run's documented keep-alive range is validated in the runtime schema. Public viewport, event page size, text lengths, and result shape remain in `@vibeeasy/contracts`; origin confinement, single-page containment, and disabled recording remain fixed security behavior.
+For browser and code observation, `QuotaPolicy.observation` owns the screenshot byte cap, event retention and category counts, DOM scan and summary byte caps, code outline count/depth/text byte caps, reference count, and diagnostic count/text byte caps. Runtime producers apply the lower of policy and public contract maxima. `RuntimeConfig.browser` owns Browser Run inactivity keep-alive, page load, action, screenshot, and observer attachment timeouts. Browser Run's documented keep-alive range is validated in the runtime schema. Public viewport, event page size, individual text lengths, and result shape remain in `@vibeeasy/contracts`; origin confinement, single-page containment, and disabled recording remain fixed security behavior.
 
 `QuotaPolicy.browser` owns the per-user active session limit. One logical browser
 session per Project is fixed by the ProjectCoordinator lifecycle, not an operator

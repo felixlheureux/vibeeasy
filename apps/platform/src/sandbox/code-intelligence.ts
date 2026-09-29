@@ -1,4 +1,9 @@
-import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
+import {
+  DEFAULT_QUOTA_POLICY,
+  DEFAULT_RUNTIME_CONFIG,
+  type QuotaPolicy,
+  type RuntimeConfig,
+} from "@vibeeasy/config";
 import {
   type CodeDiagnosticsResult,
   CodeDiagnosticsResultSchema,
@@ -80,6 +85,7 @@ export class CloudflareCodeIntelligenceRuntime
       RuntimeConfig,
       "workspace" | "operations"
     > = DEFAULT_RUNTIME_CONFIG,
+    private readonly observationPolicy: QuotaPolicy["observation"] = DEFAULT_QUOTA_POLICY.observation,
   ) {
     this.workspace = workspace ?? new WorkspaceManager(runtimeConfig);
   }
@@ -142,28 +148,33 @@ export class CloudflareCodeIntelligenceRuntime
   }
 
   private async ready(sandbox: SandboxInstance): Promise<void> {
+    const settings = [
+      SEMANTIC_PORT,
+      this.runtimeConfig.workspace.semanticReadyTimeoutMs,
+      Math.min(MAX_OUTLINE_SYMBOLS, this.observationPolicy.maxCodeOutlineItems),
+      MAX_OUTLINE_NAME_LENGTH,
+      MAX_FILE_BYTES,
+      Math.min(MAX_CODE_LOCATIONS, this.observationPolicy.maxCodeReferences),
+      Math.min(MAX_CODE_DIAGNOSTICS, this.observationPolicy.maxCodeDiagnostics),
+      MAX_CODE_DIAGNOSTIC_MESSAGE,
+      MAX_CODE_DIAGNOSTIC_FILES,
+      this.observationPolicy.maxCodeOutlineDepth,
+      this.observationPolicy.maxCodeOutlineTextBytes,
+      this.observationPolicy.maxCodeDiagnosticTextBytes,
+    ].map(String);
     const process = await this.existing(sandbox);
-    if (process && (await this.healthy(sandbox, process.command[2] as string)))
+    if (
+      process &&
+      process.command.slice(3).join("\0") === settings.join("\0") &&
+      (await this.healthy(sandbox, process.command[2] as string))
+    )
       return;
     if (process) {
       await (await sandbox.getProcess(process.id))?.kill().catch(() => {});
     }
     const generation = crypto.randomUUID();
     const handle = await sandbox.exec(
-      [
-        "node",
-        SEMANTIC_SCRIPT,
-        generation,
-        String(SEMANTIC_PORT),
-        String(this.runtimeConfig.workspace.semanticReadyTimeoutMs),
-        String(MAX_OUTLINE_SYMBOLS),
-        String(MAX_OUTLINE_NAME_LENGTH),
-        String(MAX_FILE_BYTES),
-        String(MAX_CODE_LOCATIONS),
-        String(MAX_CODE_DIAGNOSTICS),
-        String(MAX_CODE_DIAGNOSTIC_MESSAGE),
-        String(MAX_CODE_DIAGNOSTIC_FILES),
-      ],
+      ["node", SEMANTIC_SCRIPT, generation, ...settings],
       { cwd: PROJECT_DIR },
     );
     try {
@@ -246,7 +257,7 @@ export class CloudflareCodeIntelligenceRuntime
       const response = await this.call(sandbox, "/diagnostics", {
         scope,
         source_generation: sourceGeneration,
-        limit,
+        limit: Math.min(limit, this.observationPolicy.maxCodeDiagnostics),
       });
       if (!response.ok) throw new Error("semantic_diagnostics_unavailable");
       const parsed = CodeDiagnosticsResultSchema.safeParse(

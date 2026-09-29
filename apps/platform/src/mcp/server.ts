@@ -98,6 +98,7 @@ export async function handleMcp(
             undefined,
             undefined,
             getRuntimeConfig(env),
+            getQuotaPolicy(env).observation,
           ),
         );
         const browser = new BrowserService(

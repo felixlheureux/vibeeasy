@@ -227,7 +227,7 @@ Parent: [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.m
 2. [x] [`76-typescript-definition-and-references.md`](76-typescript-definition-and-references.md) — bounded semantic definition/references with external-location omission; local pinned-image smoke and repository gate passed.
 3. [x] [`77-typescript-diagnostics-and-edit-synchronization.md`](77-typescript-diagnostics-and-edit-synchronization.md) — source-generation-fenced, bounded `code.diagnostics`; local pinned-image edit/fix/config smoke and repository gate passed.
 4. [x] [`145-code-intelligence-generation-synchronization-hardening.md`](145-code-intelligence-generation-synchronization-hardening.md) — completed; all four reads use the shared generation barrier, short lease fence, and resolved runtime config. Local pinned-image smoke and repository gate passed.
-5. [`83-browser-code-result-bounds.md`](83-browser-code-result-bounds.md)
+5. [x] [`83-browser-code-result-bounds.md`](83-browser-code-result-bounds.md) — Browser and Code observation consume central result policy during buffering/normalization; repository check passed.
 6. [`146-code-intelligence-cloud-acceptance.md`](146-code-intelligence-cloud-acceptance.md) — small final real-cloud proof for semantic synchronization, bounded/truncated code results, Browser overflow/gap semantics, and provider/path isolation.
 
 ## Phase H — Recoverable local D1 development state

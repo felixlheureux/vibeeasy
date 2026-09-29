@@ -54,7 +54,7 @@ export class HeadlessIdeService {
     private readonly telemetry?: Telemetry,
     private readonly quotaPolicy: Pick<
       QuotaPolicy,
-      "workspace"
+      "workspace" | "observation"
     > = DEFAULT_QUOTA_POLICY,
     private readonly runtimeConfig: Pick<
       RuntimeConfig,
@@ -95,7 +95,13 @@ export class HeadlessIdeService {
         cause: new Error("semantic_runtime_missing"),
       });
     return this.semanticRead(projectId, (generation) =>
-      codeIntelligence.diagnostics(projectId, source, scope, generation, limit),
+      codeIntelligence.diagnostics(
+        projectId,
+        source,
+        scope,
+        generation,
+        Math.min(limit, this.quotaPolicy.observation.maxCodeDiagnostics),
+      ),
     );
   }
 

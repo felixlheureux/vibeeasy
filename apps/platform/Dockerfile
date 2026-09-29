@@ -21,6 +21,7 @@ RUN cd /tmp/starter \
 # The semantic adapter is immutable image tooling; generated projects supply tsserver.
 RUN npm install --prefix /opt/vibeeasy-code-intelligence --no-audit --no-fund --save-exact typescript-language-server@6.0.1
 COPY apps/platform/semantic/outline-server.mjs /opt/vibeeasy-code-intelligence/outline-server.mjs
+COPY apps/platform/semantic/outline.mjs /opt/vibeeasy-code-intelligence/outline.mjs
 COPY apps/platform/semantic/locations.mjs /opt/vibeeasy-code-intelligence/locations.mjs
 COPY apps/platform/semantic/diagnostics.mjs /opt/vibeeasy-code-intelligence/diagnostics.mjs
 COPY apps/platform/semantic/synchronization.mjs /opt/vibeeasy-code-intelligence/synchronization.mjs

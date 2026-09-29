@@ -26,8 +26,10 @@ export const QuotaPolicySchema = z
       maxBrowserScannedElements: positive,
       maxCodeOutlineDepth: positive,
       maxCodeOutlineItems: positive,
+      maxCodeOutlineTextBytes: positive,
       maxCodeReferences: positive,
       maxCodeDiagnostics: positive,
+      maxCodeDiagnosticTextBytes: positive,
     }),
     snapshots: z.object({ maxSnapshotBytes: positive }),
   })
@@ -180,8 +182,10 @@ export const DEFAULT_QUOTA_POLICY: QuotaPolicy = Object.freeze({
     maxBrowserScannedElements: 300,
     maxCodeOutlineDepth: 5,
     maxCodeOutlineItems: 500,
+    maxCodeOutlineTextBytes: 64 * 1024,
     maxCodeReferences: 100,
     maxCodeDiagnostics: 100,
+    maxCodeDiagnosticTextBytes: 64 * 1024,
   }),
   snapshots: Object.freeze({ maxSnapshotBytes: 10 * 1024 * 1024 }),
 });

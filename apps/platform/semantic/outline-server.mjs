@@ -4,6 +4,7 @@ import { readFile, realpath, stat } from "node:fs/promises";
 import { resolve, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { normalizeLocations } from "./locations.mjs";
+import { normalizeSymbols } from "./outline.mjs";
 import { discoverDiagnosticFiles, normalizeTsDiagnostics, readDiagnosticSource } from "./diagnostics.mjs";
 import { createSourceSynchronizer } from "./synchronization.mjs";
 
@@ -17,13 +18,16 @@ const MAX_LOCATIONS = Number(process.argv[8]);
 const MAX_DIAGNOSTICS = Number(process.argv[9]);
 const MAX_DIAGNOSTIC_MESSAGE = Number(process.argv[10]);
 const MAX_DIAGNOSTIC_FILES = Number(process.argv[11]);
+const MAX_OUTLINE_DEPTH = Number(process.argv[12]);
+const MAX_OUTLINE_TEXT_BYTES = Number(process.argv[13]);
+const MAX_DIAGNOSTIC_TEXT_BYTES = Number(process.argv[14]);
 const MAX_FRAME_BYTES = 8 * 1024 * 1024;
 const SYMBOL_KINDS = ["file", "module", "namespace", "package", "class", "method", "property", "field", "constructor", "enum", "interface", "function", "variable", "constant", "string", "number", "boolean", "array", "object", "key", "null", "enum_member", "struct", "event", "operator", "type_parameter"];
 const SERVER = "/opt/vibeeasy-code-intelligence/node_modules/typescript-language-server/lib/cli.mjs";
 const generation = process.argv[2];
 
 if (!generation || !/^[a-f0-9-]{36}$/.test(generation) ||
-    ![PORT, READY_TIMEOUT_MS, MAX_SYMBOLS, MAX_NAME_LENGTH, MAX_FILE_BYTES, MAX_LOCATIONS, MAX_DIAGNOSTICS, MAX_DIAGNOSTIC_MESSAGE, MAX_DIAGNOSTIC_FILES]
+    ![PORT, READY_TIMEOUT_MS, MAX_SYMBOLS, MAX_NAME_LENGTH, MAX_FILE_BYTES, MAX_LOCATIONS, MAX_DIAGNOSTICS, MAX_DIAGNOSTIC_MESSAGE, MAX_DIAGNOSTIC_FILES, MAX_OUTLINE_DEPTH, MAX_OUTLINE_TEXT_BYTES, MAX_DIAGNOSTIC_TEXT_BYTES]
       .every((value) => Number.isSafeInteger(value) && value > 0)) process.exit(2);
 
 const pending = new Map();
@@ -151,30 +155,6 @@ async function start() {
   initialized = { version: packageJson.version, source: "workspace" };
 }
 
-function normalizeSymbols(nodes, path) {
-  const symbols = [];
-  const stack = Array.isArray(nodes) ? [{ nodes, index: 0, container: null }] : [];
-  let truncated = false;
-  while (stack.length) {
-    if (symbols.length >= MAX_SYMBOLS) { truncated = true; break; }
-    const frame = stack[stack.length - 1];
-    if (frame.index >= frame.nodes.length) { stack.pop(); continue; }
-    const node = frame.nodes[frame.index++];
-    const container = frame.container;
-    if (!node || typeof node.name !== "string" || !Number.isInteger(node.kind)) continue;
-    if (node.location?.uri && node.location.uri !== pathToFileURL(resolve(ROOT, path)).href) throw new Error("outside_workspace_symbol");
-    const range = node.range ?? node.location?.range;
-    if (!range?.start || !range?.end) continue;
-    const name = node.name.slice(0, MAX_NAME_LENGTH);
-    const position = (p) => ({ line: p.line + 1, character: p.character + 1 });
-    symbols.push({ name, kind: SYMBOL_KINDS[node.kind - 1] ?? "other", container, range: { start: position(range.start), end: position(range.end) } });
-    if (Array.isArray(node.children)) {
-      stack.push({ nodes: node.children, index: 0, container: name });
-    }
-  }
-  return { path, symbols, truncated };
-}
-
 async function query(kind, inputPath, line, character, sourceGeneration) {
   if (!await currentVersionMatches()) throw new Error("workspace_typescript_changed");
   if (typeof inputPath !== "string" || !inputPath || inputPath.startsWith("/") || inputPath.includes("\\") || inputPath.includes("\0")) throw new Error("invalid_path");
@@ -202,7 +182,10 @@ async function query(kind, inputPath, line, character, sourceGeneration) {
         ...(kind === "references" ? { context: { includeDeclaration: true } } : {}),
       },
     ), READY_TIMEOUT_MS);
-    return kind === "outline" ? normalizeSymbols(raw, relativePath) : await withTimeout(normalizeLocations(raw, ROOT, MAX_LOCATIONS), READY_TIMEOUT_MS);
+    return kind === "outline" ? normalizeSymbols(raw, relativePath, uri, {
+      maxSymbols: MAX_SYMBOLS, maxNameLength: MAX_NAME_LENGTH, maxDepth: MAX_OUTLINE_DEPTH,
+      maxTextBytes: MAX_OUTLINE_TEXT_BYTES, kinds: SYMBOL_KINDS,
+    }) : await withTimeout(normalizeLocations(raw, ROOT, MAX_LOCATIONS), READY_TIMEOUT_MS);
   } catch (error) {
     if (error?.message === "project_load_timeout") {
       fail(error);
@@ -255,7 +238,8 @@ async function diagnostics(scope, sourceGeneration, limit) {
       const bodies = [];
       for (const command of ["syntacticDiagnosticsSync", "semanticDiagnosticsSync", "suggestionDiagnosticsSync"])
         bodies.push(await tsserver(command, { file: actual, includeLinePosition: true }, {}, deadline));
-      const normalized = normalizeTsDiagnostics(path, bodies, limit - result.diagnostics.length, MAX_DIAGNOSTIC_MESSAGE);
+      const usedTextBytes = result.diagnostics.reduce((total, item) => total + Buffer.byteLength(item.message), 0);
+      const normalized = normalizeTsDiagnostics(path, bodies, limit - result.diagnostics.length, MAX_DIAGNOSTIC_MESSAGE, MAX_DIAGNOSTIC_TEXT_BYTES - usedTextBytes);
       result.diagnostics.push(...normalized.diagnostics);
       result.scanned_files++;
       if (normalized.truncated || (result.diagnostics.length >= limit && index < files.length - 1)) { result.truncated = true; break; }

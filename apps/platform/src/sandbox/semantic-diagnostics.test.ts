@@ -59,6 +59,19 @@ describe("semantic diagnostic normalization", () => {
     ).toBe("Cannot find [path]");
   });
 
+  it("counts UTF-8 message bytes before retaining diagnostics", () => {
+    const item = {
+      code: 1,
+      category: "error",
+      message: "ééé",
+      startLocation: { line: 1, offset: 1 },
+      endLocation: { line: 1, offset: 2 },
+    };
+    expect(
+      normalizeTsDiagnostics("src/a.ts", [[item, item]], 2, 20, 7),
+    ).toMatchObject({ diagnostics: [{ message: "ééé" }], truncated: true });
+  });
+
   it("uses Git changes and expands a changed project config to workspace source", async () => {
     const root = await mkdtemp(join(tmpdir(), "vibe-diagnostics-"));
     try {

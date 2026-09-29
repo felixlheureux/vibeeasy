@@ -44,7 +44,7 @@ function messageText(value, maxLength) {
   const stack = [value];
   while (stack.length && result.length < maxLength) {
     const part = stack.pop();
-    if (typeof part === "string") result += `${result ? " " : ""}${part}`;
+    if (typeof part === "string") result += `${result ? " " : ""}${part.slice(0, maxLength - result.length)}`;
     else if (part && typeof part === "object") {
       if (Array.isArray(part.next)) for (let i = part.next.length - 1; i >= 0; i--) stack.push(part.next[i]);
       if (typeof part.message === "string") stack.push(part.message);
@@ -54,9 +54,10 @@ function messageText(value, maxLength) {
   return result.replace(/\/(?:[^\s'"`:,;()[\]{}<>]+\/)*[^\s'"`:,;()[\]{}<>]+/g, "[path]").slice(0, maxLength);
 }
 
-export function normalizeTsDiagnostics(path, bodies, maxCount, maxMessage) {
+export function normalizeTsDiagnostics(path, bodies, maxCount, maxMessage, maxTextBytes = Number.MAX_SAFE_INTEGER) {
   const diagnostics = [];
   let truncated = false;
+  let textBytes = 0;
   for (const body of bodies) {
     if (!Array.isArray(body)) throw new Error("diagnostic_response_invalid");
     for (const item of body) {
@@ -67,6 +68,9 @@ export function normalizeTsDiagnostics(path, bodies, maxCount, maxMessage) {
           !Number.isSafeInteger(start.line) || !Number.isSafeInteger(start.offset) ||
           !Number.isSafeInteger(end.line) || !Number.isSafeInteger(end.offset)) continue;
       const message = messageText(item.message, maxMessage);
+      const cost = Buffer.byteLength(message);
+      if (textBytes + cost > maxTextBytes) { truncated = true; break; }
+      textBytes += cost;
       diagnostics.push({ path, range: {
         start: { line: start.line, character: start.offset },
         end: { line: end.line, character: end.offset },

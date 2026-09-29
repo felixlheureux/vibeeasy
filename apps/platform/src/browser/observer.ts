@@ -96,7 +96,11 @@ export class BrowserObserver {
     private readonly runtimeConfig: RuntimeConfig["browser"],
   ) {
     this.events = new BoundedBrowserEvents(
-      observationPolicy.maxBrowserRetainedEvents,
+      Math.min(
+        observationPolicy.maxBrowserRetainedEvents,
+        observationPolicy.maxBrowserConsoleEvents,
+        observationPolicy.maxBrowserNetworkEvents,
+      ),
     );
   }
 
@@ -219,7 +223,16 @@ export class BrowserObserver {
         const node = walker.currentNode;
         const role = node.getAttribute("role") || tags[node.tagName];
         if (!role || node.closest("script,style,template,[hidden]")) continue;
-        const name = (node.getAttribute("aria-label") || node.getAttribute("placeholder") || node.textContent || "").trim().slice(0, nameLimit);
+        let rawName = node.getAttribute("aria-label") || node.getAttribute("placeholder") || "";
+        if (!rawName) {
+          const textWalker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+          let textVisited = 0;
+          while (rawName.length < nameLimit && textVisited < scanLimit && textWalker.nextNode()) {
+            textVisited++;
+            rawName += (textWalker.currentNode.textContent || "").slice(0, nameLimit - rawName.length);
+          }
+        }
+        const name = rawName.trim().slice(0, nameLimit);
         if (name) {
           const safeRole = role.slice(0, roleLimit);
           const cost = encoder.encode(JSON.stringify({ role: safeRole, name })).length + (elements.length ? 1 : 0);
@@ -234,7 +247,9 @@ export class BrowserObserver {
       return { elements, elements_truncated: byteLimitReached || scanned >= scanLimit || elements.length >= elementLimit };
     })()`);
     const [rawTitle, rawUrl] = await Promise.all([
-      page.title(),
+      page.evaluate<string>(
+        `(document.title || "").slice(0, ${BROWSER_INSPECT_LIMITS.maxTitleLength})`,
+      ),
       Promise.resolve(page.url()),
     ]);
     let url = "";
@@ -248,7 +263,15 @@ export class BrowserObserver {
       title: rawTitle.slice(0, BROWSER_INSPECT_LIMITS.maxTitleLength),
       elements: summary.elements,
       elements_truncated: summary.elements_truncated,
-      ...this.events.read(cursor, maxEvents),
+      ...this.events.read(
+        cursor,
+        Math.min(
+          maxEvents,
+          BROWSER_INSPECT_LIMITS.maxEvents,
+          this.observationPolicy.maxBrowserConsoleEvents,
+          this.observationPolicy.maxBrowserNetworkEvents,
+        ),
+      ),
     };
   }
 

@@ -192,12 +192,12 @@ Update `docs/agent-interface.md` only for durable default/max/cursor semantics t
 
 # Acceptance criteria
 
-- [ ] Browser inspect/events obey Task-78 bounds during buffering/normalization;
-- [ ] Code outline/references/diagnostics obey Task-78 bounds during normalization;
-- [ ] truncation/gap/continuation semantics remain explicit and Project-generation-safe;
-- [ ] callers cannot request beyond hard product limits;
-- [ ] REST/MCP adapters cannot bypass application-level bounds;
-- [ ] `corepack pnpm check` is green.
+- [x] Browser inspect/events obey Task-78 bounds during buffering/normalization;
+- [x] Code outline/references/diagnostics obey Task-78 bounds during normalization;
+- [x] truncation/gap/continuation semantics remain explicit and Project-generation-safe;
+- [x] callers cannot request beyond hard product limits;
+- [x] REST/MCP adapters cannot bypass application-level bounds;
+- [x] `corepack pnpm check` is green.
 
 # Stop condition
 

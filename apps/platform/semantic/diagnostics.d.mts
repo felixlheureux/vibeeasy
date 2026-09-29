@@ -2,7 +2,7 @@ export function discoverDiagnosticFiles(root: string, scope: "changed" | "worksp
   files: { path: string; actual: string }[];
   truncated: boolean;
 }>;
-export function normalizeTsDiagnostics(path: string, bodies: unknown[], maxCount: number, maxMessage: number): {
+export function normalizeTsDiagnostics(path: string, bodies: unknown[], maxCount: number, maxMessage: number, maxTextBytes?: number): {
   diagnostics: {
     path: string;
     range: { start: { line: number; character: number }; end: { line: number; character: number } };

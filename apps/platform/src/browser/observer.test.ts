@@ -6,6 +6,55 @@ const playwright = vi.hoisted(() => ({ connect: vi.fn() }));
 vi.mock("@cloudflare/playwright", () => ({ connect: playwright.connect }));
 
 describe("bounded browser event history", () => {
+  it("applies observation policy while retaining and paging events", async () => {
+    const handlers = new Map<string, (...args: never[]) => void>();
+    const page = {
+      url: () => "https://preview.example/",
+      context: () => context,
+      on: vi.fn((kind: string, handler: (...args: never[]) => void) => {
+        handlers.set(kind, handler);
+      }),
+      evaluate: vi.fn(async (script: string) =>
+        script.includes("document.title")
+          ? "title"
+          : { elements: [], elements_truncated: false },
+      ),
+    };
+    const context = {
+      pages: () => [page],
+      route: vi.fn(async () => {}),
+      unroute: vi.fn(async () => {}),
+      on: vi.fn(),
+      off: vi.fn(),
+    };
+    playwright.connect.mockResolvedValue({
+      contexts: () => [context],
+      close: vi.fn(async () => {}),
+      on: vi.fn(),
+      isConnected: () => true,
+    });
+    const observer = new BrowserObserver(
+      "generation",
+      { ...DEFAULT_QUOTA_POLICY.observation, maxBrowserConsoleEvents: 1 },
+      resolveRuntimeConfig().browser,
+    );
+    await observer.attach({} as never, {
+      sessionId: "session",
+      origin: "https://preview.example",
+      generation: "generation",
+    });
+    try {
+      handlers.get("console")?.({ type: () => "warning" } as never);
+      handlers.get("console")?.({ type: () => "error" } as never);
+      const result = await observer.inspect(undefined, 50);
+      expect(result.events).toHaveLength(1);
+      expect(result.events[0]?.sequence).toBe(2);
+      expect(result.gap).toBe(true);
+      expect(result.truncated).toBe(true);
+    } finally {
+      await observer.close();
+    }
+  });
   it("detaches an observer after the injected attachment duration", async () => {
     vi.useFakeTimers();
     try {
