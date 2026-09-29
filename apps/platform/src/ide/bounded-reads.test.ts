@@ -71,8 +71,11 @@ describe("HeadlessIdeService bounded reads", () => {
     const coordinator = {
       withProjectLease: async <T>(
         _projectId: string,
-        action: () => Promise<T>,
-      ) => action(),
+        action: (lease: {
+          current(): Promise<number>;
+          advance(): Promise<number>;
+        }) => Promise<T>,
+      ) => action({ current: async () => 0, advance: async () => 0 }),
     };
     const previewIssuer = {
       issuePreviewUrl: async (_projectId: string) =>

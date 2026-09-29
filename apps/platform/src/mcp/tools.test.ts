@@ -54,6 +54,38 @@ function passthroughRunner(calls: string[]): McpToolRunner {
 }
 
 describe("MCP domain adapters", () => {
+  it("routes bounded diagnostics as a read and returns generation/truncation metadata", async () => {
+    const { server, tools } = fakeServer();
+    const scopes: string[] = [];
+    const actor = { userId: "user-1" };
+    const diagnostics = vi.fn().mockResolvedValue({
+      scope: "changed",
+      source_generation: 7,
+      diagnostics: [],
+      scanned_files: 100,
+      truncated: true,
+    });
+    registerIdeMcpTools(
+      server,
+      { diagnostics } as never,
+      actor,
+      passthroughRunner(scopes),
+    );
+    const tool = tools.get("code.diagnostics");
+    expect(tool?.config.annotations?.readOnlyHint).toBe(true);
+    expect(tool?.config.outputSchema).toBeDefined();
+    const result = await tool?.handler({
+      project_id: "prj_1",
+      scope: "changed",
+      limit: 25,
+    } as never);
+    expect(diagnostics).toHaveBeenCalledWith(actor, "prj_1", "changed", 25);
+    expect(scopes).toEqual(["workspace:read"]);
+    expect(result).toMatchObject({
+      structuredContent: { source_generation: 7, truncated: true },
+    });
+  });
+
   it("routes code.outline through the IDE service with read scope and bounded output schema", async () => {
     const { server, tools } = fakeServer();
     const scopes: string[] = [];
@@ -190,6 +222,7 @@ describe("MCP domain adapters", () => {
       listed.tools.map((tool: { name: string }) => tool.name).sort(),
     ).toEqual([
       "code.definition",
+      "code.diagnostics",
       "code.outline",
       "code.references",
       "projects.archive",
@@ -382,6 +415,7 @@ describe("MCP domain adapters", () => {
     expect([...tools.keys()].sort()).toEqual(
       [
         "code.definition",
+        "code.diagnostics",
         "code.outline",
         "code.references",
         "projects.archive",

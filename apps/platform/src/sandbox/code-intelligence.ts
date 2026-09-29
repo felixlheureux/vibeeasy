@@ -1,9 +1,14 @@
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import {
+  type CodeDiagnosticsResult,
+  CodeDiagnosticsResultSchema,
   type CodeLocationsResult,
   CodeLocationsResultSchema,
   type CodeOutlineResult,
   CodeOutlineResultSchema,
+  MAX_CODE_DIAGNOSTIC_FILES,
+  MAX_CODE_DIAGNOSTIC_MESSAGE,
+  MAX_CODE_DIAGNOSTICS,
   MAX_CODE_LOCATIONS,
   MAX_FILE_BYTES,
   MAX_OUTLINE_NAME_LENGTH,
@@ -24,6 +29,7 @@ const MAX_SEMANTIC_RESPONSE_BYTES =
   Math.max(
     MAX_OUTLINE_SYMBOLS * (MAX_OUTLINE_NAME_LENGTH * 8 + 256),
     MAX_CODE_LOCATIONS * 2048,
+    MAX_CODE_DIAGNOSTICS * (MAX_CODE_DIAGNOSTIC_MESSAGE * 4 + 512),
   ) + 4096;
 
 async function boundedJson(response: Response): Promise<unknown> {
@@ -74,7 +80,14 @@ export class CloudflareCodeIntelligenceRuntime
   private async call(
     sandbox: SandboxInstance,
     pathname: string,
-    input?: { path: string; line?: number; character?: number },
+    input?: {
+      path?: string;
+      line?: number;
+      character?: number;
+      scope?: "changed" | "workspace";
+      source_generation?: number;
+      limit?: number;
+    },
   ): Promise<Response> {
     return sandbox.fetch(
       new Request(`http://localhost:${SEMANTIC_PORT}${pathname}`, {
@@ -140,6 +153,9 @@ export class CloudflareCodeIntelligenceRuntime
         String(MAX_OUTLINE_NAME_LENGTH),
         String(MAX_FILE_BYTES),
         String(MAX_CODE_LOCATIONS),
+        String(MAX_CODE_DIAGNOSTICS),
+        String(MAX_CODE_DIAGNOSTIC_MESSAGE),
+        String(MAX_CODE_DIAGNOSTIC_FILES),
       ],
       { cwd: PROJECT_DIR },
     );
@@ -187,6 +203,59 @@ export class CloudflareCodeIntelligenceRuntime
       ) {
         throw new Error("semantic_result_invalid");
       }
+      return parsed.data;
+    } catch (error) {
+      if (error instanceof VibeEasyError) throw error;
+      throw new VibeEasyError("workspace.unavailable", { cause: error });
+    }
+  }
+
+  async diagnostics(
+    projectId: string,
+    source: WorkspaceSource,
+    scope: "changed" | "workspace",
+    sourceGeneration: number,
+    limit: number,
+  ): Promise<CodeDiagnosticsResult> {
+    if (
+      (scope !== "changed" && scope !== "workspace") ||
+      !Number.isSafeInteger(sourceGeneration) ||
+      sourceGeneration < 0 ||
+      !Number.isSafeInteger(limit) ||
+      limit < 1 ||
+      limit > MAX_CODE_DIAGNOSTICS
+    )
+      throw new VibeEasyError("request.validation_failed");
+    const sandbox = this.sandboxForProject(this.env, projectId);
+    try {
+      await this.workspace.prepare(sandbox, source, { dependencies: true });
+      await this.ready(sandbox);
+      const response = await this.call(sandbox, "/diagnostics", {
+        scope,
+        source_generation: sourceGeneration,
+        limit,
+      });
+      if (!response.ok) throw new Error("semantic_diagnostics_unavailable");
+      const parsed = CodeDiagnosticsResultSchema.safeParse(
+        await boundedJson(response),
+      );
+      if (
+        !parsed.success ||
+        parsed.data.scope !== scope ||
+        parsed.data.source_generation !== sourceGeneration ||
+        parsed.data.diagnostics.some((item) => {
+          try {
+            return (
+              item.path.startsWith("/") ||
+              item.path.split("/").includes("node_modules") ||
+              resolveWorkspacePath(item.path) !== `${PROJECT_DIR}/${item.path}`
+            );
+          } catch {
+            return true;
+          }
+        })
+      )
+        throw new Error("semantic_diagnostics_invalid");
       return parsed.data;
     } catch (error) {
       if (error instanceof VibeEasyError) throw error;

@@ -85,3 +85,41 @@ export const CodeLocationsResultSchema = z
   })
   .strict();
 export type CodeLocationsResult = z.infer<typeof CodeLocationsResultSchema>;
+
+export const MAX_CODE_DIAGNOSTICS = 200;
+export const MAX_CODE_DIAGNOSTIC_MESSAGE = 400;
+export const MAX_CODE_DIAGNOSTIC_FILES = 100;
+export const CodeDiagnosticsInputSchema = z
+  .object({
+    project_id: ProjectIdSchema,
+    scope: z.enum(["changed", "workspace"]).default("changed"),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_CODE_DIAGNOSTICS)
+      .default(MAX_CODE_DIAGNOSTICS),
+  })
+  .strict();
+export const CodeDiagnosticsResultSchema = z
+  .object({
+    scope: z.enum(["changed", "workspace"]),
+    source_generation: z.number().int().min(0),
+    diagnostics: z
+      .array(
+        z
+          .object({
+            path: z.string().min(1).max(1024),
+            range: RangeSchema,
+            severity: z.enum(["error", "warning", "suggestion"]),
+            code: z.number().int().min(0),
+            message: z.string().max(MAX_CODE_DIAGNOSTIC_MESSAGE),
+          })
+          .strict(),
+      )
+      .max(MAX_CODE_DIAGNOSTICS),
+    scanned_files: z.number().int().min(0).max(MAX_CODE_DIAGNOSTIC_FILES),
+    truncated: z.boolean(),
+  })
+  .strict();
+export type CodeDiagnosticsResult = z.infer<typeof CodeDiagnosticsResultSchema>;

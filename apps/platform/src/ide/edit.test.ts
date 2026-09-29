@@ -7,7 +7,10 @@ describe("HeadlessIdeService editFile", () => {
   const actor = { userId: "usr_01933f7b687e7c59a29d54188078f111" };
   const projectId = "prj_01m39z16jyecrtbqaa3803s7gj";
 
-  function createMockService(initialContent: string | Uint8Array) {
+  function createMockService(
+    initialContent: string | Uint8Array,
+    codeIntelligence?: unknown,
+  ) {
     let currentBytes =
       typeof initialContent === "string"
         ? new TextEncoder().encode(initialContent)
@@ -77,13 +80,23 @@ describe("HeadlessIdeService editFile", () => {
     };
 
     const leaseAcquisitions: string[] = [];
+    let sourceGeneration = 0;
     const coordinator = {
       withProjectLease: vi
         .fn()
         .mockImplementation(
-          async (leaseProjectId: string, action: () => Promise<unknown>) => {
+          async (
+            leaseProjectId: string,
+            action: (lease: {
+              current(): Promise<number>;
+              advance(): Promise<number>;
+            }) => Promise<unknown>,
+          ) => {
             leaseAcquisitions.push(leaseProjectId);
-            return action();
+            return action({
+              current: async () => sourceGeneration,
+              advance: async () => ++sourceGeneration,
+            });
           },
         ),
     };
@@ -100,6 +113,10 @@ describe("HeadlessIdeService editFile", () => {
       mockRuntime as never,
       coordinator,
       previewIssuer,
+      undefined,
+      undefined,
+      undefined,
+      codeIntelligence as never,
     );
 
     return {
@@ -107,6 +124,7 @@ describe("HeadlessIdeService editFile", () => {
       mockRuntime,
       writtenFiles,
       leaseAcquisitions,
+      getSourceGeneration: () => sourceGeneration,
       getWrittenText: () => {
         const last = writtenFiles[writtenFiles.length - 1];
         return last ? new TextDecoder().decode(last.bytes) : null;
@@ -117,6 +135,87 @@ describe("HeadlessIdeService editFile", () => {
       },
     };
   }
+
+  it("passes the acknowledged source generation to immediate diagnostics after edit and fix", async () => {
+    const observed: number[] = [];
+    const codeIntelligence = {
+      diagnostics: vi.fn(
+        async (
+          _id: string,
+          _source: unknown,
+          scope: string,
+          generation: number,
+        ) => {
+          observed.push(generation);
+          return {
+            scope,
+            source_generation: generation,
+            diagnostics: [],
+            scanned_files: 1,
+            truncated: false,
+          };
+        },
+      ),
+    };
+    const { service, getSourceGeneration } = createMockService(
+      "const value: number = 1;",
+      codeIntelligence,
+    );
+    await service.editFile(actor, projectId, {
+      path: "index.ts",
+      old_text: "= 1",
+      new_text: '= "wrong"',
+    });
+    expect(
+      (await service.diagnostics(actor, projectId)).source_generation,
+    ).toBe(1);
+    await service.editFile(actor, projectId, {
+      path: "index.ts",
+      old_text: '= "wrong"',
+      new_text: "= 2",
+    });
+    expect(
+      (await service.diagnostics(actor, projectId)).source_generation,
+    ).toBe(2);
+    expect(observed).toEqual([1, 2]);
+    expect(getSourceGeneration()).toBe(2);
+  });
+
+  it("rejects a diagnostic result if its source generation changes before return", async () => {
+    let entered!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const codeIntelligence = {
+      diagnostics: async () => {
+        entered();
+        await hold;
+        return {
+          scope: "changed",
+          source_generation: 0,
+          diagnostics: [],
+          scanned_files: 1,
+          truncated: false,
+        };
+      },
+    };
+    const { service } = createMockService("const value = 1;", codeIntelligence);
+    const pending = service.diagnostics(actor, projectId);
+    await started;
+    await service.editFile(actor, projectId, {
+      path: "index.ts",
+      old_text: "= 1",
+      new_text: "= 2",
+    });
+    release();
+    await expect(pending).rejects.toMatchObject({
+      code: "workspace.unavailable",
+    });
+  });
 
   // 1. unique one-line replacement
   it("performs unique one-line replacement", async () => {

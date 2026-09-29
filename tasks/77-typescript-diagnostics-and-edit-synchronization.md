@@ -251,13 +251,13 @@ Update code-intelligence docs with exact freshness/source-generation, changed/wo
 
 # Acceptance criteria
 
-- [ ] diagnostics after acknowledged edits are tied to a proven current Project source generation or fail explicitly as stale/unavailable;
-- [ ] freshness does not rely on unversioned push-event timing or arbitrary sleeps;
-- [ ] changed/workspace scopes are bounded and truthful;
-- [ ] project-structure edits and semantic-process restarts re-establish readiness before complete results;
-- [ ] diagnostic paths/messages are normalized, bounded, and safe;
-- [ ] tool remains advisory and does not replace authoritative builds/tests;
-- [ ] focused tests and `corepack pnpm check` are green.
+- [x] diagnostics after acknowledged edits are tied to a proven current Project source generation or fail explicitly as stale/unavailable;
+- [x] freshness does not rely on unversioned push-event timing or arbitrary sleeps;
+- [x] changed/workspace scopes are bounded and truthful;
+- [x] project-structure edits and semantic-process restarts re-establish readiness before complete results;
+- [x] diagnostic paths/messages are normalized, bounded, and safe;
+- [x] tool remains advisory and does not replace authoritative builds/tests;
+- [x] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
 
@@ -290,3 +290,26 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+
+## Completion evidence (2026-09-29)
+
+Implemented: `code.diagnostics` reads changed or workspace TypeScript-family files through the existing IDE service and Sandbox semantic bridge. It returns bounded one-based diagnostics, the Project source generation, scanned-file count, and truthful truncation. Project/package config changes expand changed-file discovery to workspace source files.
+
+Engineering evidence:
+- Source-generation/freshness mechanism: ProjectCoordinator persists a monotonic generation and fences reads/advances by the active Project lease token. Write/edit/exec reserve a generation before possible mutation. Diagnostics read and recheck it under the lease. The bridge reloads project state on generation changes, opens exact current file content, waits for project readiness, and requests synchronous tsserver diagnostics after a project-info barrier. Failed barriers return workspace unavailability.
+- No-sleep stale-result regression proof: a local pinned-image TypeScript 5.9.3 smoke immediately returned TS2322 after an edit and no old error immediately after its fix. A changed `tsconfig.json` changed an implicit-any suggestion to TS7006 under strict mode. An older source-generation request returned HTTP 503. Service tests cover edit/fix generations and a concurrent-generation change.
+- Workspace diagnostic bound/deadline model: Git discovers changed or indexed files with a bounded process buffer. At most 100 source files and 200 diagnostics are inspected; caller `limit` can lower the diagnostic count. The semantic operation shares the configured deadline, diagnostic messages cap at 400 characters and redact absolute paths, and the Worker bounds response bytes before JSON parsing. Truncation has no continuation cursor.
+
+Research: Checked the pinned `typescript-language-server` 6.0.1 source/docs/changelog, its open unversioned-diagnostics issue, TypeScript tsserver protocol, and pinned Sandbox preview process behavior. `typescript.tsserverRequest` returned structured synchronous diagnostics with `startLocation`/`endLocation` in the local image; `publishDiagnostics` did not provide a reliable version proof.
+
+Tests: `corepack pnpm check` passed, including 262 Platform unit tests, 21 runtime tests, 98 Platform integration tests, 130 root tests, AX contract checks, docs, architecture, lint, configuration scan, and Sandbox parity.
+
+Failure/recovery evidence: Workerd test proves source generation survives coordinator eviction and rejects an old token. Adapter tests reject mismatched generations and escaped paths; bridge rejects stale generations and makes failed semantic state unhealthy for process reconstruction. A failed or unknown write/exec may conservatively advance generation before provider work, so an acknowledged change cannot remain on an older generation.
+
+Provider/cloud/AX evidence: Local pinned Sandbox image smoke passed for edit, fix, config reload, and stale-generation rejection. MCP integration and deterministic AX tests passed. Real Cloudflare Sandbox acceptance was not run because this change was not deployed to a cloud fixture.
+
+Docs impact: Updated `docs/agent-interface.md`, `docs/architecture.md`, `docs/code-architecture.md`, and `docs/configuration.md` for scope, freshness, trust, bounds, and config ownership.
+
+Deviations from task: Workspace scope uses bounded Git-indexed per-file synchronous tsserver requests rather than `geterrForProject`, whose asynchronous events do not bind diagnostics to a source generation. It does not offer a cursor across changing source.
+
+Follow-ups intentionally not done: Real Cloudflare Sandbox acceptance after deployment, broader browser/code result bounds in Task 83, and completion/hover/rename remain outside this task.

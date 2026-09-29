@@ -50,6 +50,7 @@ afterAll(async () => {
 
 function coordinatorBinding() {
   const states = new Map<string, LeaseState>();
+  const sourceGenerations = new Map<string, number>();
   const acquire = vi.fn(async (projectId: string, ticket: string) => {
     const current = states.get(projectId) ?? {
       active: null,
@@ -82,6 +83,16 @@ function coordinatorBinding() {
       acquire: (ticket: string) => acquire(projectId, ticket),
       heartbeat: vi.fn(async () => true),
       release: (token: string) => release(projectId, token),
+      sourceGeneration: async (token: string) =>
+        states.get(projectId)?.active?.token === token
+          ? (sourceGenerations.get(projectId) ?? 0)
+          : null,
+      advanceSourceGeneration: async (token: string) => {
+        if (states.get(projectId)?.active?.token !== token) return null;
+        const next = (sourceGenerations.get(projectId) ?? 0) + 1;
+        sourceGenerations.set(projectId, next);
+        return next;
+      },
     }),
   } as unknown as Env["PROJECT_COORDINATOR"];
   return { binding, acquire, release };

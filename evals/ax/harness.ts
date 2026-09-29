@@ -141,11 +141,19 @@ export class AxHarness {
       }),
     };
 
+    let sourceGeneration = 0;
     const coordinator = {
       withProjectLease: async (
         _projectId: string,
-        action: () => Promise<unknown>,
-      ) => action(),
+        action: (lease: {
+          current(): Promise<number>;
+          advance(): Promise<number>;
+        }) => Promise<unknown>,
+      ) =>
+        action({
+          current: async () => sourceGeneration,
+          advance: async () => ++sourceGeneration,
+        }),
     };
 
     const previewIssuer = {

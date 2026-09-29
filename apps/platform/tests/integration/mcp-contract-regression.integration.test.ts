@@ -72,6 +72,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
 
   let token: string;
   let env: never;
+  let sourceGeneration = 0;
 
   beforeAll(async () => {
     // 1. Seed PostgreSQL test fixtures
@@ -182,6 +183,8 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
             expiresAt: Date.now() + 60_000,
           }),
           release: async () => true,
+          sourceGeneration: async () => sourceGeneration,
+          advanceSourceGeneration: async () => ++sourceGeneration,
         }),
       },
       AUTH: {
@@ -321,7 +324,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       const manifest = getPublicContractManifest();
 
       expect(toolList.tools.length).toBe(manifest.length);
-      expect(toolList.tools.length).toBe(25);
+      expect(toolList.tools.length).toBe(26);
 
       // Verify contract guard against remote tools
       const guardResult = verifyOperatingContract({ tools: toolList.tools });

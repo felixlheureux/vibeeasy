@@ -47,6 +47,7 @@ export const EXPECTED_BOUNDED_TOOLS = [
   "browser.open",
   "browser.screenshot",
   "code.definition",
+  "code.diagnostics",
   "code.outline",
   "code.references",
   "projects.list",
@@ -62,7 +63,7 @@ export const MAX_INSTRUCTION_BYTES = 2048;
 export const MIN_INSTRUCTION_BYTES = 500;
 export const MAX_MANIFEST_CHARACTERS = 5250;
 export const MAX_MANIFEST_TOKENS = 1320;
-export const EXPECTED_TOOL_COUNT = 25;
+export const EXPECTED_TOOL_COUNT = 26;
 
 export interface RemoteToolSummary {
   readonly name: string;

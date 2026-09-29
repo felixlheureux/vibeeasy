@@ -225,7 +225,7 @@ Parent: [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.m
 
 1. [x] [`75-typescript-semantic-runtime-and-outline.md`](75-typescript-semantic-runtime-and-outline.md) — pinned Sandbox TypeScript bridge and bounded `code.outline` implemented; local image smoke and repository gate passed.
 2. [x] [`76-typescript-definition-and-references.md`](76-typescript-definition-and-references.md) — bounded semantic definition/references with external-location omission; local pinned-image smoke and repository gate passed.
-3. [`77-typescript-diagnostics-and-edit-synchronization.md`](77-typescript-diagnostics-and-edit-synchronization.md)
+3. [x] [`77-typescript-diagnostics-and-edit-synchronization.md`](77-typescript-diagnostics-and-edit-synchronization.md) — source-generation-fenced, bounded `code.diagnostics`; local pinned-image edit/fix/config smoke and repository gate passed.
 4. [`83-browser-code-result-bounds.md`](83-browser-code-result-bounds.md)
 
 ## Phase H — Recoverable local D1 development state

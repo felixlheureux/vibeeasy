@@ -7,6 +7,7 @@ import {
 import {
   DEFAULT_READ_LINES,
   formatWorkspaceId,
+  MAX_CODE_DIAGNOSTICS,
   MAX_FILE_BYTES,
   type WorkspaceEditResult,
   type WorkspaceLogsResult,
@@ -23,6 +24,7 @@ import type {
   ProjectsService,
 } from "../projects/service.js";
 import type { CodeIntelligenceRuntime } from "./code-intelligence.js";
+import type { SourceGenerationLease } from "./coordinator-client.js";
 import { planExactEdit } from "./exact-edit.js";
 import type {
   WorkspaceRuntime,
@@ -31,7 +33,10 @@ import type {
 } from "./runtime.js";
 
 export interface WorkspaceCoordinator {
-  withProjectLease<T>(projectId: string, action: () => Promise<T>): Promise<T>;
+  withProjectLease<T>(
+    projectId: string,
+    action: (lease: SourceGenerationLease) => Promise<T>,
+  ): Promise<T>;
 }
 
 export interface PreviewUrlIssuer {
@@ -72,6 +77,38 @@ export class HeadlessIdeService {
     return this.serialized(projectId, () =>
       codeIntelligence.outline(projectId, source, path),
     );
+  }
+
+  async diagnostics(
+    principal: Principal,
+    projectPublicId: string,
+    scope: "changed" | "workspace" = "changed",
+    limit = MAX_CODE_DIAGNOSTICS,
+  ) {
+    const { projectId, source } = await this.authorizedWorkspace(
+      principal,
+      projectPublicId,
+    );
+    const codeIntelligence = this.codeIntelligence;
+    if (!codeIntelligence)
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("semantic_runtime_missing"),
+      });
+    return this.serialized(projectId, async (lease) => {
+      const generation = await lease.current();
+      const result = await codeIntelligence.diagnostics(
+        projectId,
+        source,
+        scope,
+        generation,
+        limit,
+      );
+      if ((await lease.current()) !== generation)
+        throw new VibeEasyError("workspace.unavailable", {
+          cause: new Error("source_generation_changed_during_diagnostics"),
+        });
+      return result;
+    });
   }
 
   async definition(
@@ -172,7 +209,7 @@ export class HeadlessIdeService {
 
   private serialized<T>(
     projectId: string,
-    action: () => Promise<T>,
+    action: (lease: SourceGenerationLease) => Promise<T>,
   ): Promise<T> {
     return this.coordinator.withProjectLease(projectId, action);
   }
@@ -285,8 +322,10 @@ export class HeadlessIdeService {
       principal,
       projectPublicId,
     );
-    return this.serialized(projectId, async () => {
+    return this.serialized(projectId, async (lease) => {
       const started = Date.now();
+      // Reserve a generation before the command can mutate source or lose its outcome.
+      await lease.advance();
       const result = await this.runtime.exec(projectId, source, argv, {
         deadlineMs:
           started + this.runtimeConfig.operations.defaultOperationTimeoutMs,
@@ -421,9 +460,10 @@ export class HeadlessIdeService {
       principal,
       projectPublicId,
     );
-    await this.serialized(projectId, () =>
-      this.runtime.writeFile(projectId, source, path, bytes),
-    );
+    await this.serialized(projectId, async (lease) => {
+      await lease.advance();
+      await this.runtime.writeFile(projectId, source, path, bytes);
+    });
   }
 
   async editFile(
@@ -448,7 +488,7 @@ export class HeadlessIdeService {
       principal,
       projectPublicId,
     );
-    return this.serialized(projectId, async () => {
+    return this.serialized(projectId, async (lease) => {
       const bytes = await this.runtime.readFile(projectId, source, input.path);
       if (bytes.byteLength > MAX_FILE_BYTES) {
         throw new VibeEasyError("request.validation_failed");
@@ -513,6 +553,7 @@ export class HeadlessIdeService {
             finalBytes = encoded;
           }
 
+          await lease.advance();
           await this.runtime.writeFile(
             projectId,
             source,

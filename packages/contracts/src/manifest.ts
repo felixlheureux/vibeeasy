@@ -194,6 +194,29 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     ],
   },
   {
+    name: "code.diagnostics",
+    description:
+      "Bounded TypeScript diagnostics. Advisory; use workspace.exec for builds/tests.",
+    scope: "workspace:read",
+    consequence: "READ",
+    retry: "safe",
+    bounded: true,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["project_id", "scope", "limit"],
+    outputSchemaKeys: [
+      "scope",
+      "source_generation",
+      "diagnostics",
+      "scanned_files",
+      "truncated",
+    ],
+  },
+  {
     name: "code.definition",
     description:
       "Find semantic definitions for a one-based source position. Results contain at most 200 workspace-relative locations; external locations are counted as omitted. A truncated result requires a narrower query. Safe to retry.",

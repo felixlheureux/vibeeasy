@@ -202,6 +202,8 @@ liveness reconciliation; unknown acquisition outcomes retain capacity.
 
 The same semantic timeout also bounds definition and reference requests. `@vibeeasy/contracts` owns their public 200-location result cap; the bridge receives it at launch. A result past that cap is marked truncated rather than presented as a complete set.
 
+The semantic timeout also bounds each diagnostics operation. Public diagnostic count (200), message length (400 characters), and scanned source file count (100) belong to `@vibeeasy/contracts`; the bridge receives these bounds at launch. The source generation and freshness barrier are correctness invariants, not operator settings.
+
 Do not duplicate defaults in several constructors/modules/tests. Tests should import/build the canonical typed config or intentionally supply explicit overrides.
 
 ## Provider limits versus VibeEasy policy

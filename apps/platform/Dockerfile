@@ -22,6 +22,7 @@ RUN cd /tmp/starter \
 RUN npm install --prefix /opt/vibeeasy-code-intelligence --no-audit --no-fund --save-exact typescript-language-server@6.0.1
 COPY apps/platform/semantic/outline-server.mjs /opt/vibeeasy-code-intelligence/outline-server.mjs
 COPY apps/platform/semantic/locations.mjs /opt/vibeeasy-code-intelligence/locations.mjs
+COPY apps/platform/semantic/diagnostics.mjs /opt/vibeeasy-code-intelligence/diagnostics.mjs
 
 # Setup default workspace directory
 WORKDIR /workspace

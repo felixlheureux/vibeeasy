@@ -16,12 +16,18 @@ export {
   BrowserScreenshotResultSchema,
 } from "./browser.js";
 export {
+  CodeDiagnosticsInputSchema,
+  type CodeDiagnosticsResult,
+  CodeDiagnosticsResultSchema,
   CodeLocationInputSchema,
   type CodeLocationsResult,
   CodeLocationsResultSchema,
   CodeOutlineInputSchema,
   type CodeOutlineResult,
   CodeOutlineResultSchema,
+  MAX_CODE_DIAGNOSTIC_FILES,
+  MAX_CODE_DIAGNOSTIC_MESSAGE,
+  MAX_CODE_DIAGNOSTICS,
   MAX_CODE_LOCATIONS,
   MAX_OUTLINE_NAME_LENGTH,
   MAX_OUTLINE_SYMBOLS,

@@ -17,10 +17,39 @@ import { getSandboxInstance } from "./runtime.js";
 
 const STATE_KEY = "lease-queue";
 const BROWSER_KEY = "browser-session";
+const SOURCE_GENERATION_KEY = "source-generation";
 
 /** One instance per internal project UUID. Call only after project authorization. */
 export class ProjectCoordinator extends DurableObject<Env> {
   private browserObserver?: BrowserObserver;
+
+  async sourceGeneration(token: string): Promise<number | null> {
+    return this.ctx.storage.transaction(async (tx) => {
+      const state = await tx.get<LeaseState>(STATE_KEY);
+      if (
+        state?.active?.token !== token ||
+        state.active.expiresAt <= Date.now()
+      )
+        return null;
+      return (await tx.get<number>(SOURCE_GENERATION_KEY)) ?? 0;
+    });
+  }
+
+  async advanceSourceGeneration(token: string): Promise<number | null> {
+    return this.ctx.storage.transaction(async (tx) => {
+      const state = await tx.get<LeaseState>(STATE_KEY);
+      if (
+        state?.active?.token !== token ||
+        state.active.expiresAt <= Date.now()
+      )
+        return null;
+      const next = ((await tx.get<number>(SOURCE_GENERATION_KEY)) ?? 0) + 1;
+      if (!Number.isSafeInteger(next))
+        throw new Error("source_generation_exhausted");
+      await tx.put(SOURCE_GENERATION_KEY, next);
+      return next;
+    });
+  }
 
   async startBrowserObserver(
     token: string,

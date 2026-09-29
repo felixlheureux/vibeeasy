@@ -1,11 +1,12 @@
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import type { Env } from "../env.js";
+import { VibeEasyError } from "../errors.js";
 
 /** Hold one project's lease until the complete Sandbox operation has settled. */
 export async function withProjectLease<T>(
   coordinator: Env["PROJECT_COORDINATOR"],
   projectId: string,
-  action: () => Promise<T>,
+  action: (lease: SourceGenerationLease) => Promise<T>,
   timing: RuntimeConfig["coordinator"] = DEFAULT_RUNTIME_CONFIG.coordinator,
 ): Promise<T> {
   const stub = coordinator.get(coordinator.idFromName(projectId));
@@ -22,11 +23,28 @@ export async function withProjectLease<T>(
   }, timing.clientHeartbeatIntervalMs);
 
   try {
-    return await action();
+    const requireGeneration = (generation: number | null): number => {
+      if (generation === null)
+        throw new VibeEasyError("workspace.unavailable", {
+          cause: new Error("project_lease_expired"),
+        });
+      return generation;
+    };
+    return await action({
+      current: async () =>
+        requireGeneration(await stub.sourceGeneration(lease.token)),
+      advance: async () =>
+        requireGeneration(await stub.advanceSourceGeneration(lease.token)),
+    });
   } finally {
     clearInterval(heartbeatInterval);
     await stub.release(lease.token).catch(() => {});
   }
+}
+
+export interface SourceGenerationLease {
+  current(): Promise<number>;
+  advance(): Promise<number>;
 }
 
 export function createWorkspaceCoordinator(
@@ -36,10 +54,15 @@ export function createWorkspaceCoordinator(
   return {
     withProjectLease: <T>(
       projectId: string,
-      action: () => Promise<T>,
+      action: (lease: SourceGenerationLease) => Promise<T>,
     ): Promise<T> => {
       if (!coordinatorNamespace) {
-        return action();
+        const unavailable = async (): Promise<number> => {
+          throw new VibeEasyError("workspace.unavailable", {
+            cause: new Error("project_coordinator_missing"),
+          });
+        };
+        return action({ current: unavailable, advance: unavailable });
       }
       return withProjectLease(coordinatorNamespace, projectId, action, timing);
     },

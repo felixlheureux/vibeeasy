@@ -4,6 +4,7 @@ import { readFile, realpath, stat } from "node:fs/promises";
 import { resolve, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { normalizeLocations } from "./locations.mjs";
+import { discoverDiagnosticFiles, normalizeTsDiagnostics, readDiagnosticSource } from "./diagnostics.mjs";
 
 const ROOT = "/workspace/project";
 const PORT = Number(process.argv[3]);
@@ -12,13 +13,16 @@ const MAX_SYMBOLS = Number(process.argv[5]);
 const MAX_NAME_LENGTH = Number(process.argv[6]);
 const MAX_FILE_BYTES = Number(process.argv[7]);
 const MAX_LOCATIONS = Number(process.argv[8]);
+const MAX_DIAGNOSTICS = Number(process.argv[9]);
+const MAX_DIAGNOSTIC_MESSAGE = Number(process.argv[10]);
+const MAX_DIAGNOSTIC_FILES = Number(process.argv[11]);
 const MAX_FRAME_BYTES = 8 * 1024 * 1024;
 const SYMBOL_KINDS = ["file", "module", "namespace", "package", "class", "method", "property", "field", "constructor", "enum", "interface", "function", "variable", "constant", "string", "number", "boolean", "array", "object", "key", "null", "enum_member", "struct", "event", "operator", "type_parameter"];
 const SERVER = "/opt/vibeeasy-code-intelligence/node_modules/typescript-language-server/lib/cli.mjs";
 const generation = process.argv[2];
 
 if (!generation || !/^[a-f0-9-]{36}$/.test(generation) ||
-    ![PORT, READY_TIMEOUT_MS, MAX_SYMBOLS, MAX_NAME_LENGTH, MAX_FILE_BYTES, MAX_LOCATIONS]
+    ![PORT, READY_TIMEOUT_MS, MAX_SYMBOLS, MAX_NAME_LENGTH, MAX_FILE_BYTES, MAX_LOCATIONS, MAX_DIAGNOSTICS, MAX_DIAGNOSTIC_MESSAGE, MAX_DIAGNOSTIC_FILES]
       .every((value) => Number.isSafeInteger(value) && value > 0)) process.exit(2);
 
 const pending = new Map();
@@ -39,6 +43,7 @@ let initialized;
 let activeTsserverPath;
 let unavailable;
 let chain = Promise.resolve();
+let synchronizedSourceGeneration = -1;
 
 async function currentVersionMatches() {
   try {
@@ -244,6 +249,60 @@ async function query(kind, inputPath, line, character) {
   }
 }
 
+async function tsserver(command, args, config = {}, deadline = Date.now() + READY_TIMEOUT_MS) {
+  const result = await withTimeout(request("workspace/executeCommand", {
+    command: "typescript.tsserverRequest", arguments: [command, args, config],
+  }), Math.max(1, deadline - Date.now()));
+  if (config.expectsResult === false) return undefined;
+  if (!result || typeof result !== "object" || result.type !== "response" || result.success !== true)
+    throw new Error("tsserver_request_failed");
+  return result.body;
+}
+
+async function diagnostics(scope, sourceGeneration, limit) {
+  if (!await currentVersionMatches()) throw new Error("workspace_typescript_changed");
+  if (!["changed", "workspace"].includes(scope) || !Number.isSafeInteger(sourceGeneration) || sourceGeneration < 0 ||
+      !Number.isSafeInteger(limit) || limit < 1 || limit > MAX_DIAGNOSTICS)
+    throw new Error("invalid_diagnostics_input");
+  if (sourceGeneration < synchronizedSourceGeneration) throw new Error("stale_source_generation");
+  const deadline = Date.now() + READY_TIMEOUT_MS;
+  const { files, truncated: filesTruncated } = await discoverDiagnosticFiles(ROOT, scope, MAX_DIAGNOSTIC_FILES, deadline);
+  if (sourceGeneration > synchronizedSourceGeneration) {
+    // Reload disk-backed project/config state after a leased source mutation.
+    await tsserver("reloadProjects", {}, { expectsResult: false }, deadline);
+    synchronizedSourceGeneration = sourceGeneration;
+  }
+  const result = { scope, source_generation: sourceGeneration, diagnostics: [], scanned_files: 0, truncated: filesTruncated };
+  for (const [index, { path, actual }] of files.entries()) {
+    if (Date.now() >= deadline) throw new Error("diagnostic_deadline");
+    const content = await readDiagnosticSource(actual, MAX_FILE_BYTES);
+    if (content === null) { result.truncated = true; continue; }
+    const uri = pathToFileURL(actual).href;
+    if (!projectReadyOnce) resetProjectBarrier();
+    send({ jsonrpc: "2.0", method: "textDocument/didOpen", params: { textDocument: {
+      uri, languageId: path.endsWith("tsx") ? "typescriptreact" : path.endsWith("jsx") ? "javascriptreact" : path.endsWith("ts") ? "typescript" : "javascript",
+      version: sourceGeneration + 1, text: content,
+    } } });
+    try {
+      if (!projectReadyOnce || projectLoading) await withTimeout(projectReady, Math.max(1, deadline - Date.now()));
+      if (!projectReadyOnce || projectLoading) throw new Error("project_not_ready");
+      // A request/response after didOpen proves tsserver has consumed the exact content.
+      await tsserver("projectInfo", { file: actual, needFileNameList: false }, {}, deadline);
+      const bodies = [];
+      for (const command of ["syntacticDiagnosticsSync", "semanticDiagnosticsSync", "suggestionDiagnosticsSync"])
+        bodies.push(await tsserver(command, { file: actual, includeLinePosition: true }, {}, deadline));
+      const normalized = normalizeTsDiagnostics(path, bodies, limit - result.diagnostics.length, MAX_DIAGNOSTIC_MESSAGE);
+      result.diagnostics.push(...normalized.diagnostics);
+      result.scanned_files++;
+      if (normalized.truncated || (result.diagnostics.length >= limit && index < files.length - 1)) { result.truncated = true; break; }
+    } finally {
+      send({ jsonrpc: "2.0", method: "textDocument/didClose", params: { textDocument: { uri } } });
+    }
+  }
+  if (sourceGeneration !== synchronizedSourceGeneration) throw new Error("stale_source_generation");
+  return result;
+}
+
 
 try { await start(); } catch (error) { fail(error); }
 
@@ -253,7 +312,7 @@ createServer(async (req, res) => {
     res.end(JSON.stringify(value));
   };
   if (req.method === "GET" && req.url === "/health") return reply(200, { generation, ready: !unavailable && await currentVersionMatches(), ...initialized });
-  if (req.method !== "POST" || !["/outline", "/definition", "/references"].includes(req.url)) return reply(404, { error: "not_found" });
+  if (req.method !== "POST" || !["/outline", "/definition", "/references", "/diagnostics"].includes(req.url)) return reply(404, { error: "not_found" });
   let bytes = 0;
   const chunks = [];
   req.on("data", (chunk) => {
@@ -266,10 +325,13 @@ createServer(async (req, res) => {
       if (unavailable) return reply(503, { error: "semantic_unavailable" });
       try {
         const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-        return reply(200, await query(req.url.slice(1), body.path, body.line, body.character));
+        return reply(200, req.url === "/diagnostics"
+          ? await diagnostics(body.scope, body.source_generation, body.limit)
+          : await query(req.url.slice(1), body.path, body.line, body.character));
       } catch (error) {
         const code = error?.message;
-        return reply(["invalid_path", "unsupported_path", "file_too_large", "invalid_position"].includes(code) ? 400 : 503,
+        if (req.url === "/diagnostics") { fail(new Error("diagnostic_sync_failed")); languageServer?.kill(); }
+        return reply(["invalid_path", "unsupported_path", "file_too_large", "invalid_position", "invalid_diagnostics_input"].includes(code) ? 400 : 503,
           { error: ["invalid_path", "unsupported_path", "file_too_large", "invalid_position"].includes(code) ? code : "semantic_unavailable" });
       }
     });

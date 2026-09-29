@@ -1,5 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import {
+  CodeDiagnosticsInputSchema,
+  CodeDiagnosticsResultSchema,
   CodeLocationInputSchema,
   CodeLocationsResultSchema,
   CodeOutlineInputSchema,
@@ -36,6 +38,28 @@ export function registerIdeMcpTools(
   actor: Principal,
   run: McpToolRunner,
 ) {
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      name: "code.diagnostics",
+      description:
+        "Bounded TypeScript diagnostics. Advisory; use workspace.exec for builds/tests.",
+      scope: "workspace:read",
+      inputSchema: CodeDiagnosticsInputSchema,
+      outputSchema: CodeDiagnosticsResultSchema,
+      consequence: "READ",
+      retry: "safe",
+      bounded: true,
+    },
+    ({ project_id, scope, limit }) =>
+      ide.diagnostics(actor, project_id, scope, limit),
+    {
+      summary: (result) =>
+        `${result.diagnostics.length} diagnostic(s) in ${result.scanned_files} file(s)${result.truncated ? " [truncated]" : ""}.`,
+    },
+  );
+
   for (const kind of ["definition", "references"] as const) {
     registerVibeEasyTool(
       server,

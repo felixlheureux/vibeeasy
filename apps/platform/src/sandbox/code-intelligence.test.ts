@@ -26,6 +26,82 @@ const result = {
 };
 
 describe("Sandbox code intelligence adapter", () => {
+  it("accepts only current-generation bounded diagnostics with confined paths", async () => {
+    const command = [
+      "node",
+      "/opt/vibeeasy-code-intelligence/outline-server.mjs",
+      crypto.randomUUID(),
+    ];
+    let payload: unknown = {
+      scope: "changed",
+      source_generation: 3,
+      scanned_files: 1,
+      truncated: false,
+      diagnostics: [
+        {
+          path: "src/index.ts",
+          range: {
+            start: { line: 1, character: 1 },
+            end: { line: 1, character: 4 },
+          },
+          severity: "error",
+          code: 2322,
+          message: "wrong type",
+        },
+      ],
+    };
+    const sandbox = {
+      listProcesses: vi.fn(async () => [
+        { id: "process", state: "running", cwd: "/workspace/project", command },
+      ]),
+      fetch: vi.fn(async (request: Request) =>
+        Response.json(
+          new URL(request.url).pathname === "/health"
+            ? { generation: command[2], ready: true, source: "workspace" }
+            : payload,
+        ),
+      ),
+    };
+    const runtime = new CloudflareCodeIntelligenceRuntime(
+      {} as never,
+      () => sandbox as never,
+      { prepare: vi.fn() } as never,
+    );
+    expect(
+      (await runtime.diagnostics("project", source, "changed", 3, 200))
+        .diagnostics,
+    ).toHaveLength(1);
+    const query = sandbox.fetch.mock.calls[1]?.[0];
+    expect(await query?.json()).toEqual({
+      scope: "changed",
+      source_generation: 3,
+      limit: 200,
+    });
+    payload = { ...(payload as object), source_generation: 2 };
+    await expect(
+      runtime.diagnostics("project", source, "changed", 3, 200),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    payload = {
+      ...(payload as object),
+      source_generation: 3,
+      diagnostics: [
+        {
+          path: "../outside.ts",
+          range: {
+            start: { line: 1, character: 1 },
+            end: { line: 1, character: 4 },
+          },
+          severity: "error",
+          code: 2322,
+          message: "wrong type",
+        },
+      ],
+    };
+    await expect(
+      runtime.diagnostics("project", source, "changed", 3, 200),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+  });
+
   it("sends a one-based semantic query and refuses an escaped provider location", async () => {
     const command = [
       "node",

@@ -7,6 +7,24 @@ const coordinator = (id: string) =>
   env.PROJECT_COORDINATOR.get(env.PROJECT_COORDINATOR.idFromName(id));
 
 describe("ProjectCoordinator binding", () => {
+  it("persists source generations across eviction and fences stale lease tokens", async () => {
+    const id = ticket();
+    const stub = coordinator(id);
+    const first = await stub.acquire(ticket());
+    if (first.status !== "acquired") throw new Error("lease missing");
+    expect(await stub.sourceGeneration(first.token)).toBe(0);
+    expect(await stub.advanceSourceGeneration(first.token)).toBe(1);
+    expect(await stub.release(first.token)).toBe(true);
+    expect(await stub.advanceSourceGeneration(first.token)).toBeNull();
+    await evictDurableObject(stub);
+    const reloaded = coordinator(id);
+    const next = await reloaded.acquire(ticket());
+    if (next.status !== "acquired") throw new Error("next lease missing");
+    expect(await reloaded.sourceGeneration(next.token)).toBe(1);
+    expect(await reloaded.advanceSourceGeneration(next.token)).toBe(2);
+    await reloaded.release(next.token);
+  });
+
   it("fences browser session publication and clears only the matching generation", async () => {
     const stub = coordinator(ticket());
     const first = await stub.acquire(ticket());
