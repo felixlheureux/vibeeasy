@@ -1,13 +1,13 @@
-# Task 75 — TypeScript Semantic Runtime and Outline
+# Task 75 — TypeScript Code-Intelligence Runtime and Outline
 
 **Priority:** P0
 
 ## Task-size gate — must pass before implementation
 
-One outcome: establish the IDE-owned TypeScript semantic runtime and expose bounded `code.outline` as the first semantic capability.
+One outcome: establish the IDE-owned provider-neutral code-intelligence runtime boundary with one TypeScript implementation and expose bounded `code.outline` as the first semantic capability.
 
 ```text
-- IDE semantic runtime port + pinned TypeScript semantic process + outline tool
+- IDE code-intelligence runtime port + pinned TypeScript semantic process + outline tool
 - <=3 milestones
 - one runtime/project-readiness failure model
 - no references/diagnostics implementation
@@ -15,7 +15,7 @@ One outcome: establish the IDE-owned TypeScript semantic runtime and expose boun
 
 ## Goal
 
-Make one warm, disposable TypeScript semantic runtime available per live Project workspace and expose bounded workspace-relative symbol outlines without source bodies or provider/LSP internals.
+Make one warm, disposable TypeScript implementation available behind a provider-neutral IDE code-intelligence runtime port per live Project workspace and expose bounded workspace-relative symbol outlines without source bodies or provider/LSP internals.
 
 ## Why now / dependency
 
@@ -46,9 +46,12 @@ There is no semantic runtime yet. Reuse current architecture:
 
 ```text
 HeadlessIdeService/application semantics
-→ narrow IDE-owned semantic runtime port
-→ Project Sandbox provider adapter/process
+→ narrow IDE-owned `CodeIntelligenceRuntime`-style port with provider-neutral VibeEasy types
+→ single TypeScript implementation in the Sandbox adapter
+→ pinned `typescript-language-server` process using the Project-local TypeScript semantic engine
 → tool installed/pinned in the Sandbox image or immutable runtime toolchain
+
+`WorkspaceRuntime` remains the physical development-workspace/files/process capability. Do not add TypeScript/LSP methods to it and do not make the code-intelligence port a raw generic `request(method, params)` escape hatch.
 ```
 
 Do not run a language server inside the control-plane Worker and do not call LSP/tsserver directly from MCP handlers.
@@ -60,7 +63,7 @@ Current TypeScript ecosystem behavior relevant to VibeEasy:
 ```text
 - `tsserver` remains TypeScript's canonical editor/IDE semantic server;
 - `typescript-language-server` is an LSP adapter over tsserver, not an independent semantic engine;
-- current `typescript-language-server` v6 requires Node >=22.22.2 (VibeEasy image/runtime must be checked, not assumed);
+- current pinned adapter choice for this task is `typescript-language-server` **6.0.1**; its package requires Node >=22.22.2 and the current Sandbox image is Node 24.21.0;
 - language-server configuration can explicitly select `tsserver.path` and reports the chosen TypeScript version/source through `$/typescriptVersion`;
 - silent fallback to an unrelated global TypeScript version is a known current failure mode and must not define VibeEasy semantics;
 - project loading is asynchronous; the server exposes progress derived from TypeScript project-loading events rather than requiring arbitrary sleeps;
@@ -77,15 +80,18 @@ https://github.com/typescript-language-server/typescript-language-server/blob/ma
 pinned package/source/types chosen for implementation
 ```
 
-The implementing agent must decide **direct tsserver protocol vs typescript-language-server LSP adapter** from current code/requirements, not memory. Prefer the smallest standard layer that gives reliable project readiness + outline/definition/references/diagnostics for Tasks 75–77 without creating a custom language-server framework.
+Use pinned `typescript-language-server` 6.0.1 as the adapter over the Project-local TypeScript/tsserver engine. Keep LSP/tsserver details adapter-internal. If revalidation shows 6.0.1 is no longer usable with the pinned VibeEasy runtime, preserve the product invariants and document the narrow version/mechanism deviation rather than switching architecture casually.
 
 ## Locked decisions / invariants
 
 ```text
-- TypeScript-only beta support;
-- semantic runtime belongs to Headless IDE domain;
+- beta support covers the TypeScript language-service family (`.ts`, `.tsx`, `.js`, `.jsx`, plus relevant `tsconfig.json` / `jsconfig.json` project files);
+- public `code.*` contracts are provider/language-neutral and infer support from the target path/workspace; do not add a caller-supplied `language` field;
+- code-intelligence runtime belongs to the Headless IDE domain but is a separate narrow capability from `WorkspaceRuntime`;
+- there is one TypeScript implementation only; do not add a generic language registry/plugin/factory framework;
 - MCP/REST/application services never expose LSP/tsserver/provider protocol objects;
-- use TypeScript's standard semantic engine (`tsserver`), directly or through one pinned standard LSP adapter;
+- use pinned `typescript-language-server` 6.0.1 over TypeScript's standard semantic engine (`tsserver`);
+- the adapter must explicitly select the Project-local TypeScript/tsserver installation when supported and verify the selected source/version; an unrelated bundled/global fallback is not accepted as equivalent semantics;
 - no runtime `npx ...@latest` / global unpinned tool install;
 - one semantic process/session is reused while the physical Project workspace generation lives;
 - semantic process/version identity is bound to the current Project workspace generation and rebuilt after physical Sandbox replacement;
@@ -102,9 +108,8 @@ The implementing agent must decide **direct tsserver protocol vs typescript-lang
 ## Implementation decisions still open
 
 ```text
-- direct tsserver protocol vs pinned `typescript-language-server` adapter after research;
-- exact pinned semantic-tool version and how it is baked into the Sandbox image/toolchain;
-- exact Project-workspace TypeScript selection and explicit fallback/unsupported policy;
+- exact packaging/baking mechanism for pinned `typescript-language-server` 6.0.1 in the Sandbox image/toolchain;
+- exact Project-workspace TypeScript selection path and canonical unsupported/unavailable outcome when workspace TypeScript cannot be used;
 - exact process/session ownership inside WorkspaceRuntime/Sandbox adapter;
 - exact project-ready barrier/events used;
 - exact outline symbol kinds/ranges and result bounds.
@@ -138,12 +143,11 @@ workspace.edit semantics
 Before coding answer:
 
 ```text
-1. Which current standard layer (direct tsserver vs language-server v6) gives the smallest reliable implementation for all planned semantic tools?
-2. What exact Node/tool versions are supported by the actual Sandbox image?
-3. How is the generated-application-local TypeScript version selected explicitly and how is fallback/unsupported state detected?
-4. What project-loading/progress signal proves the relevant configured project is ready before complete results are claimed?
-5. Which request (`navtree` or LSP documentSymbol) gives a stable outline for one file without opening every workspace file manually?
-6. How is process shutdown/restart detected and correlated to the current physical Project workspace generation?
+1. Does pinned `typescript-language-server` 6.0.1 remain compatible with the actual Node 24.21.0 Sandbox image and chosen Project-local TypeScript versions?
+2. How is the generated-application-local TypeScript/tsserver path selected explicitly, and how is bundled/global fallback or unsupported workspace TypeScript detected?
+3. What project-loading/progress signal proves the relevant configured project is ready before complete results are claimed?
+4. Does LSP `textDocument/documentSymbol` give the stable outline needed for one file without opening every workspace file manually?
+5. How is server shutdown/restart detected and correlated to the current physical Project workspace generation?
 ```
 
 Record the chosen tool/version/mechanism in the task completion evidence.
@@ -154,7 +158,9 @@ Prove:
 
 ```text
 - semantic process runs inside the Project's Sandbox/runtime boundary, not the platform Worker;
-- exact semantic tool and TypeScript versions are deterministic/pinned or deliberately selected from the workspace;
+- `WorkspaceRuntime` remains free of TypeScript/LSP-specific methods; semantic behavior goes through the separate IDE-owned code-intelligence port;
+- public schemas/results contain VibeEasy concepts such as source position/range, symbol, location, diagnostic, readiness/truncation metadata — not LSP request/response types;
+- exact semantic adapter version is pinned and the TypeScript engine is deliberately selected from the workspace;
 - server reports/uses the expected Project-workspace TypeScript source/version; wrong/global fallback is detected;
 - first outline request waits for project readiness using protocol events/progress, not an arbitrary sleep;
 - two outline calls reuse one healthy semantic runtime/process;
@@ -171,7 +177,7 @@ Prove:
 
 ### Deliverable
 
-One IDE-owned semantic runtime port starts/reuses a deterministic TypeScript semantic process in `/workspace/project`, selects the intended TypeScript version, observes project readiness, and recovers after process/workspace-generation loss.
+One IDE-owned provider-neutral code-intelligence runtime port starts/reuses the pinned TypeScript semantic process in `/workspace/project`, selects the intended Project-local TypeScript version, observes project readiness, and recovers after process/workspace-generation loss.
 
 ### Implementation direction
 
@@ -218,7 +224,7 @@ Actual service/MCP tests prove authorization, provider-neutral output, bounds/tr
 - implement outline using regex/AST parsing and call it semantic code intelligence;
 - expose file:// URIs, absolute paths, tsserver project names, process IDs, or provider protocol payloads;
 - recursively materialize an unbounded symbol tree before truncation;
-- reintroduce `/workspace/project` or `PROJECT_DIR` for Project source.
+- introduce an alternate Project source root or duplicate source-root constant instead of the canonical `/workspace/project` / `PROJECT_DIR`.
 ```
 
 # Failure / recovery cases to implement
@@ -281,7 +287,7 @@ Stop when the semantic runtime and outline are stable; do not add references/dia
 # Non-goals
 
 ```text
-- No multi-language framework.
+- No multi-language framework, language registry, plugin loader, adapter factory, or generic raw LSP request API.
 - No references/diagnostics yet.
 - No completion/hover/rename.
 - No custom TypeScript parser/indexer.

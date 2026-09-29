@@ -8,13 +8,15 @@
 
 ## Goal
 
-Add a small TypeScript-only semantic layer that augments Unix tooling with context-efficient symbol/diagnostic operations while being explicit about project-load readiness and post-edit freshness.
+Add a small provider-neutral code-intelligence surface with a single TypeScript implementation that augments Unix tooling with context-efficient symbol/diagnostic operations while being explicit about project-load readiness and post-edit freshness.
 
 ## Locked product invariants
 
 ```text
-- TypeScript-only beta support;
-- semantic runtime belongs to Headless IDE domain;
+- beta support is implemented only for the TypeScript language-service family (`.ts`, `.tsx`, `.js`, `.jsx`, plus relevant `tsconfig.json` / `jsconfig.json` project files);
+- public `code.*` contracts are language/provider-neutral and do not require a caller-supplied language selector;
+- code-intelligence runtime belongs to the Headless IDE domain and is a separate narrow capability from the physical `WorkspaceRuntime`;
+- there is one TypeScript implementation in beta; do not add a language registry/plugin/factory framework;
 - use a pinned standard TypeScript/tsserver/language-server path rather than custom semantic analysis;
 - provider/LSP details stay behind a narrow runtime port;
 - semantic state is warm but disposable/reconstructable;
@@ -26,12 +28,12 @@ Add a small TypeScript-only semantic layer that augments Unix tooling with conte
 - acknowledged source edits synchronize semantic state through an explicit barrier;
 - current language-server `publishDiagnostics` arrival without a trustworthy document version is not by itself proof the diagnostics describe the newest edit;
 - post-edit diagnostics must use a request/response or equivalent freshness mechanism tied to synchronized current semantic state, or report staleness/failure truthfully;
-- no multi-language framework, completion, hover, rename, or AST database in beta.
+- no multi-language framework, language registry, completion, hover, rename, or AST database in beta.
 ```
 
 ## Executable child tasks
 
-1. [`75-typescript-semantic-runtime-and-outline.md`](75-typescript-semantic-runtime-and-outline.md) — pinned warm semantic runtime + project-load readiness + bounded outline.
+1. [`75-typescript-semantic-runtime-and-outline.md`](75-typescript-semantic-runtime-and-outline.md) — IDE-owned provider-neutral code-intelligence runtime boundary + one pinned TypeScript implementation + project-load readiness + bounded outline.
 2. [`76-typescript-definition-and-references.md`](76-typescript-definition-and-references.md) — bounded semantic definition/reference lookup after project readiness, with explicit external-location policy.
 3. [`77-typescript-diagnostics-and-edit-synchronization.md`](77-typescript-diagnostics-and-edit-synchronization.md) — diagnostics scopes + explicit post-edit synchronization/freshness mechanism that does not assume unversioned push diagnostics are current.
 

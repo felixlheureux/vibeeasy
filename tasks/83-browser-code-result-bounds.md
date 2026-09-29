@@ -49,7 +49,7 @@ actual Browser/Code application-service result builders after Tasks 72/75–77
 - truncation is never silent;
 - cursors/continuations are used only when stable ordering + query/generation identity make them truthful;
 - browser event cursors preserve Task-72 gap/truncation semantics;
-- Code reference/diagnostic continuation preserves Task-76/77 Project/query/workspace-generation binding;
+- Code reference/diagnostic continuation, **if those tools actually expose continuation**, preserves Task-76/77 Project/query/workspace-generation binding; truncation-only beta results must not grow a cursor mechanism just for this task;
 - a max result option from a caller may request **less** than policy max, never more;
 - source/DOM/console/diagnostic/symbol strings remain untrusted data;
 - no provider/internal identifiers are added as cursor/debug helpers;
@@ -93,7 +93,7 @@ Prove:
 - browser noisy-event/page-summary processing stops/bounds work before unbounded output is materialized;
 - stale browser cursor still preserves Task-72 gap semantics under tighter Task-78 limits;
 - outline traversal stops at count/depth/text budgets rather than constructing the whole provider tree first;
-- reference continuation remains bound to Project/query/semantic generation and pages cannot collectively expose a different mutable snapshot silently;
+- if references expose continuation, it remains bound to Project/query/semantic generation and pages cannot collectively expose a different mutable snapshot silently; otherwise explicit truncation remains truthful without inventing pagination;
 - diagnostic normalization bounds count + individual message + total text budget before MCP serialization;
 - provider results exceeding bounds do not cause Worker memory growth proportional to the full public payload where avoidable;
 - both REST/MCP see identical bounded application results;
@@ -124,7 +124,7 @@ Outline/references/diagnostics consume central count/text/depth/deadline-related
 
 ### Implementation direction
 
-Apply count/text budgets during provider normalization. Preserve Project/query/generation identifiers privately for continuation validation. Never create a single giant source excerpt/result only to drop it later.
+Apply count/text budgets during provider normalization. Preserve Project/query/generation identifiers privately only where continuation already exists and requires validation. Never create continuation state merely for symmetry, and never create a single giant source excerpt/result only to drop it later.
 
 ### Validate before continuing
 

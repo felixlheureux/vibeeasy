@@ -70,7 +70,8 @@ Task-75 pinned adapter/version
 
 ```text
 - diagnostics are READ observations, not mutations;
-- an acknowledged VibeEasy edit/write establishes a Project source generation/version that semantic queries must not silently precede;
+- an acknowledged VibeEasy source mutation advances a monotonic IDE-owned Project source generation that semantic queries must not silently precede;
+- file hashes/document versions may support adapter synchronization, but they do not replace the Project source generation as the global freshness/coordination concept;
 - do not use arrival time of `publishDiagnostics`, a fixed sleep, or "the last diagnostic event we saw" as proof of source freshness when the protocol cannot bind it to the current document version;
 - mutation→semantic synchronization is explicit: either update an open semantic document with the exact new content/version or notify/reload the semantic engine from disk and wait for a definitive barrier before requesting diagnostics;
 - changed-file diagnostics should be cheap by default when feasible;
@@ -86,7 +87,7 @@ Task-75 pinned adapter/version
 ## Implementation decisions still open
 
 ```text
-- exact source-generation token: Project/workspace mutation generation, file hash/version, or another deterministic current-state identifier;
+- exact storage/location for a monotonic IDE-owned Project source generation; the coordination model itself is locked to a monotonic source generation rather than using file hashes as the primary global freshness token;
 - exact sync mechanism for files not persistently open in Task-75 runtime;
 - exact request/response diagnostic command (`semanticDiagnosticsSync` etc.) versus a proven version-bound push mechanism if upstream has changed;
 - exact workspace-scope implementation (`geterrForProject`, bounded per-file requests, or another current TypeScript-native mechanism);
@@ -158,7 +159,7 @@ The semantic runtime can synchronize a known current Project source generation a
 
 ### Implementation direction
 
-Prefer a narrow optional semantic invalidation/synchronization capability owned by the IDE domain rather than coupling `workspace.edit` directly to a provider/LSP implementation. For open documents, maintain monotonic document versions and exact content changes. For disk-observed files, use supported watched-file/reload semantics plus project-ready barrier. If Task-75 intentionally closes documents after queries, preserve that model rather than inventing two competing sync paths.
+Use a narrow code-intelligence invalidation/synchronization capability owned by the IDE domain rather than coupling `workspace.edit` directly to a provider/LSP implementation. A successful VibeEasy source mutation advances the Project source generation. For open documents, maintain monotonic provider document versions and exact content changes. For disk-observed files, use supported watched-file/reload semantics plus project-ready barrier. If Task-75 intentionally closes documents after queries, preserve that model rather than inventing two competing sync paths.
 
 ### Validate before continuing
 
@@ -174,7 +175,7 @@ Changed/workspace scopes compute TypeScript-native diagnostics from the synchron
 
 ### Implementation direction
 
-For changed scope, query only relevant TS/TSX/JS/JSX/config files according to the chosen contract. For workspace scope, use the semantic engine's project operation with a deadline rather than spawning one request per arbitrary filesystem entry unless research proves that is the correct supported mechanism. Normalize messages recursively but cap total message bytes/diagnostic count.
+For changed scope, query only files in the supported TypeScript language-service family (`.ts`, `.tsx`, `.js`, `.jsx`, and relevant project config files) according to the chosen contract. For workspace scope, use the semantic engine's project operation with a deadline rather than spawning one request per arbitrary filesystem entry unless research proves that is the correct supported mechanism. Normalize messages recursively but cap total message bytes/diagnostic count.
 
 ### Validate before continuing
 

@@ -87,7 +87,7 @@ Task-75 chosen adapter's pinned types/source
 ```text
 - exact 1-based/0-based wire convention, consistent with existing VibeEasy source ranges (provider conversions stay adapter-internal);
 - exact response metadata for omitted external locations (`external_omitted` count/boolean or equivalent);
-- exact cursor implementation for references: bounded cached snapshot/generation cursor versus a one-call bounded result with truncation/continuation token;
+- whether beta needs continuation at all after measuring the bounded result contract; default to one-call bounded results with explicit `truncated` metadata unless real AX evidence requires server-side continuation;
 - exact provider request deadline/default/max public result count.
 ```
 
@@ -135,8 +135,8 @@ Prove:
 - textual false positives in comments/strings/unrelated identifiers are excluded;
 - all returned locations are verified descendants of `/workspace/project` before relativization;
 - dependency/lib locations never leak `/workspace/project/node_modules`, TypeScript installation paths, file:// URIs, or host/container paths;
-- large reference results are bounded in public output and any continuation token is bound to Project + semantic/workspace generation + query identity;
-- stale/mismatched continuation cannot return a different query/session's data;
+- large reference results are bounded in public output; beta may return an explicit `truncated` result without continuation because tsserver computes the semantic set atomically anyway;
+- if continuation is introduced from real need, its token is bound to Project + semantic/workspace generation + query identity and stale/mismatched continuation cannot return a different query/session's data;
 - provider timeout/process restart returns a canonical unavailable/retry classification instead of partial references mislabeled as complete.
 ```
 
@@ -166,7 +166,7 @@ Fixtures cover local symbol, import alias, re-export/barrel, merged declarations
 
 ### Implementation direction
 
-Use the provider's semantic References operation only. Set a bounded request deadline/cancellation. Normalize/filter as locations are processed. If provider returns the whole set atomically, make the public result bounded and describe provider-computation cost honestly; do not claim DB-style pagination at the semantic engine. If caching a full normalized snapshot for continuation, cap memory/TTL and bind cursor to Project/workspace generation/query.
+Use the provider's semantic References operation only. Set a bounded request deadline/cancellation. Normalize/filter as locations are processed. If the provider returns the whole set atomically, make the public result bounded and describe provider-computation cost honestly; do not claim DB-style pagination at the semantic engine. Prefer `{ locations, truncated, external_omitted }` for beta. Add cached continuation only if concrete AX/product evidence shows the configured bound is insufficient.
 
 ### Validate before continuing
 
@@ -182,7 +182,7 @@ Fixtures include many references, comments/string false positives, external decl
 - reintroducing `/workspace/project` as an alias/root;
 - exposing node_modules/lib/file:// paths because "they are useful";
 - collecting a huge provider response and returning all of it;
-- cursor = plain array offset with no Project/query/generation binding when cached state can change;
+- speculative server-side pagination/cache machinery solely for symmetry; if a continuation cursor is later added, it cannot be a plain mutable array offset without Project/query/generation binding;
 - treating provider timeout/partial response as a complete empty result.
 ```
 
