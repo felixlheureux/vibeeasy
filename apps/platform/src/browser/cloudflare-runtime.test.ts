@@ -5,6 +5,7 @@ import {
   resolveRuntimeConfig,
 } from "@vibeeasy/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { serializeDiagnosticError } from "../errors.js";
 import { CloudflareBrowserRuntime } from "./cloudflare-runtime.js";
 
 const mock = vi.hoisted(() => ({ connect: vi.fn() }));
@@ -40,6 +41,7 @@ function setup(
     screenshot: vi.fn(async () => Buffer.from([1, 2, 3])),
     goto: vi.fn(async (url: string) => {
       currentUrl = url;
+      return { status: () => 200 };
     }),
     getByRole: vi.fn(() => locator),
     getByLabel: vi.fn(() => locator),
@@ -99,6 +101,34 @@ function setup(
 beforeEach(() => mock.connect.mockReset());
 
 describe("guarded browser interaction", () => {
+  it("keeps a safe Browser Run failure category through a semantic wrapper", async () => {
+    const fixture = setup();
+    fixture.browser.acquire.mockRejectedValueOnce(
+      new TypeError("sensitive page content Bearer secret-token"),
+    );
+    const error = await fixture.runtime
+      .acquire("allowed.example")
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: "preview.unavailable" });
+    const diagnostic = serializeDiagnosticError(error);
+    expect(diagnostic["exception.cause_message"]).toBe(
+      "browser_acquire_type_error",
+    );
+    expect(JSON.stringify(diagnostic)).not.toContain("sensitive page content");
+    expect(JSON.stringify(diagnostic)).not.toContain("secret-token");
+  });
+  it("opens preview in the persistent default context before detaching", async () => {
+    const fixture = setup();
+    await fixture.runtime.openPreview(
+      "session",
+      `${origin}/s/bootstrap`,
+      origin,
+    );
+    expect(fixture.page.goto).toHaveBeenCalledWith(
+      `${origin}/s/bootstrap`,
+      expect.objectContaining({ waitUntil: "domcontentloaded" }),
+    );
+  });
   it("uses typed idle, action, and screenshot overrides while keeping the guardrail fixed", async () => {
     const runtimeConfig = resolveRuntimeConfig({
       browser: {

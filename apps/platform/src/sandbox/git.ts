@@ -47,7 +47,9 @@ export class GitManager {
       `${PROJECT_DIR}/.git`,
     ]);
     if (checkGit.timed_out) {
-      throw new VibeEasyError("workspace.outcome_unknown");
+      throw new VibeEasyError("workspace.outcome_unknown", {
+        cause: new Error("git_command_timed_out"),
+      });
     }
 
     if (checkGit.exit_code !== 0) {
@@ -68,7 +70,9 @@ export class GitManager {
         timeoutMs: this.timing.gitCloneTimeoutMs,
       });
       if (cloneRes.timed_out) {
-        throw new VibeEasyError("workspace.outcome_unknown");
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: new Error("git_command_timed_out"),
+        });
       }
       if (cloneRes.exit_code !== 0) {
         throw new Error(`Git clone failed with code ${cloneRes.exit_code}`);
@@ -80,7 +84,9 @@ export class GitManager {
         { cwd: PROJECT_DIR },
       );
       if (branchRes.timed_out) {
-        throw new VibeEasyError("workspace.outcome_unknown");
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: new Error("git_command_timed_out"),
+        });
       }
       const currentBranch = branchRes.stdout.trim();
       if (currentBranch !== spec.branch) {
@@ -90,7 +96,9 @@ export class GitManager {
           { cwd: PROJECT_DIR },
         );
         if (checkoutRes.timed_out) {
-          throw new VibeEasyError("workspace.outcome_unknown");
+          throw new VibeEasyError("workspace.outcome_unknown", {
+            cause: new Error("git_command_timed_out"),
+          });
         }
         if (checkoutRes.exit_code !== 0) {
           throw new Error(

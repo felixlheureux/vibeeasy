@@ -27,6 +27,15 @@ export type BrowserObservation = {
   truncated: boolean;
 };
 
+export class BrowserObserverAttachError extends Error {
+  constructor(
+    readonly phase: string,
+    cause: unknown,
+  ) {
+    super("Browser observer attachment failed", { cause });
+  }
+}
+
 export class BoundedBrowserEvents {
   readonly epoch = crypto.randomUUID();
   private sequence = 0;
@@ -98,9 +107,14 @@ export class BrowserObserver {
     browser: Parameters<typeof import("@cloudflare/playwright").connect>[0],
     record: BrowserSessionRecord,
   ) {
-    const { connect } = await import("@cloudflare/playwright");
-    const connection = await connect(browser, record.sessionId);
+    let phase = "connect";
+    let connection:
+      | Awaited<ReturnType<typeof import("@cloudflare/playwright").connect>>
+      | undefined;
     try {
+      const { connect } = await import("@cloudflare/playwright");
+      connection = await connect(browser, record.sessionId);
+      phase = "find_page";
       const page = connection.contexts()[0]?.pages()[0];
       if (!page) throw new Error("Browser page missing");
       const context = page.context();
@@ -122,7 +136,9 @@ export class BrowserObserver {
       this.pageHandler = (newPage) => {
         void newPage.close().catch(() => {});
       };
+      phase = "install_route";
       await context.route("**/*", this.routeHandler);
+      phase = "attach_listeners";
       context.on("page", this.pageHandler);
       this.context = context;
       this.connection = connection;
@@ -171,8 +187,8 @@ export class BrowserObserver {
         void this.close();
       }, this.runtimeConfig.observerAttachmentTimeoutMs);
     } catch (error) {
-      await connection.close().catch(() => {});
-      throw error;
+      await connection?.close().catch(() => {});
+      throw new BrowserObserverAttachError(phase, error);
     }
   }
 

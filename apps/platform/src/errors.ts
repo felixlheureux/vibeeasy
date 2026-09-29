@@ -356,6 +356,20 @@ export function serializeDiagnosticError(
 export type SafeDetailsFor<C extends ErrorCode> =
   C extends keyof ErrorSafeDetailsMap ? ErrorSafeDetailsMap[C] : undefined;
 
+type ErrorOptions<C extends ErrorCode> = {
+  details?: SafeDetailsFor<C>;
+  diagnostic?: DiagnosticContext;
+} & ((typeof errors)[C]["cause"] extends "required"
+  ? { cause: unknown }
+  : (typeof errors)[C]["cause"] extends "forbidden"
+    ? { cause?: never }
+    : { cause?: unknown });
+
+type ConstructorArgs<C extends ErrorCode> =
+  (typeof errors)[C]["cause"] extends "required"
+    ? [options: ErrorOptions<C>]
+    : [options?: ErrorOptions<C>];
+
 export class VibeEasyError<C extends ErrorCode = ErrorCode> extends Error {
   readonly definition: ErrorDefinition;
   readonly safeDetails?: SafeDetailsFor<C>;
@@ -367,12 +381,16 @@ export class VibeEasyError<C extends ErrorCode = ErrorCode> extends Error {
 
   constructor(
     readonly code: C,
-    options?: {
-      cause?: unknown;
-      details?: SafeDetailsFor<C>;
-      diagnostic?: DiagnosticContext;
-    },
+    ...[options]: ConstructorArgs<C>
   ) {
+    const policy = errors[code].cause;
+    const supplied = options !== undefined && "cause" in options;
+    if (policy === "required" && (!supplied || options.cause == null)) {
+      throw new Error("error_cause_required");
+    }
+    if (policy === "forbidden" && supplied) {
+      throw new Error("error_cause_forbidden");
+    }
     super(errors[code].detail, options ? { cause: options.cause } : undefined);
     this.name = "VibeEasyError";
     this.definition = errors[code];
@@ -392,9 +410,13 @@ export function normalizeError(error: unknown): VibeEasyError {
     typeof (error as { code: unknown }).code === "string" &&
     (error as { code: string }).code in errors
   ) {
-    return new VibeEasyError((error as { code: ErrorCode }).code, {
-      cause: error,
-    });
+    const code = (error as { code: ErrorCode }).code;
+    // Foreign coded errors retain their public semantics, while the catalog
+    // decides whether their original identity belongs in the cause chain.
+    return new VibeEasyError(
+      code,
+      errors[code].cause === "forbidden" ? undefined : { cause: error },
+    );
   }
   // Provider details remain internal; only a known transient condition is normalized.
   if (

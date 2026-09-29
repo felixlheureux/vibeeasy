@@ -144,7 +144,11 @@ export class SandboxProxyHandler {
     targetPort = 5173,
   ): Promise<Response> {
     if (state.status !== "ready") {
-      return restError(new VibeEasyError("preview.unavailable"));
+      return restError(
+        new VibeEasyError("preview.unavailable", {
+          cause: new Error("workspace_not_ready"),
+        }),
+      );
     }
 
     const url = new URL(request.url);
@@ -174,15 +178,27 @@ export class SandboxProxyHandler {
         });
         const res = await sandbox.wsConnect(upstreamReq, targetPort);
         if (res.status !== 101 || !res.webSocket) {
-          return restError(new VibeEasyError("preview.unavailable"));
+          return restError(
+            new VibeEasyError("preview.unavailable", {
+              cause: new Error("websocket_upgrade_rejected"),
+            }),
+          );
         }
         return new Response(null, {
           status: 101,
           headers: sanitizeResponseHeaders(res.headers),
           webSocket: res.webSocket,
         });
-      } catch {
-        return restError(new VibeEasyError("preview.unavailable"));
+      } catch (error) {
+        return restError(
+          new VibeEasyError("preview.unavailable", {
+            cause: new Error(
+              error instanceof TypeError
+                ? "proxy_type_error"
+                : "proxy_provider_error",
+            ),
+          }),
+        );
       }
     }
 
@@ -212,14 +228,26 @@ export class SandboxProxyHandler {
           status: res.status,
           headers: responseHeaders,
         });
-      } catch {
+      } catch (error) {
         if (canRetry && attempt < maxAttempts) {
           await new Promise((r) => setTimeout(r, 100 * attempt));
           continue;
         }
-        return restError(new VibeEasyError("preview.unavailable"));
+        return restError(
+          new VibeEasyError("preview.unavailable", {
+            cause: new Error(
+              error instanceof TypeError
+                ? "proxy_type_error"
+                : "proxy_provider_error",
+            ),
+          }),
+        );
       }
     }
-    return restError(new VibeEasyError("preview.unavailable"));
+    return restError(
+      new VibeEasyError("preview.unavailable", {
+        cause: new Error("proxy_retry_exhausted"),
+      }),
+    );
   }
 }

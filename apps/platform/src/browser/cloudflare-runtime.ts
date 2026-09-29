@@ -5,6 +5,24 @@ import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import type { BrowserRuntime } from "./runtime.js";
 
+/** Browser errors can contain page content or input values. Retain only a stable type. */
+function browserFailureCause(error: unknown, operation: string): Error {
+  if (
+    error instanceof VibeEasyError &&
+    error.cause instanceof Error &&
+    /^browser_[a-z_]+$/.test(error.cause.message)
+  ) {
+    return error.cause;
+  }
+  const type =
+    error instanceof TypeError
+      ? "type_error"
+      : error instanceof Error && error.name === "TimeoutError"
+        ? "timeout"
+        : "provider_error";
+  return new Error(`browser_${operation}_${type}`);
+}
+
 /** Browser Run IDs and Playwright objects stay inside this adapter. */
 export class CloudflareBrowserRuntime implements BrowserRuntime {
   constructor(
@@ -21,8 +39,10 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
         guardrails: { allowedDomains: [allowedHostname] },
       });
       return result.sessionId;
-    } catch {
-      throw new VibeEasyError("preview.unavailable");
+    } catch (error) {
+      throw new VibeEasyError("preview.unavailable", {
+        cause: browserFailureCause(error, "acquire"),
+      });
     }
   }
 
@@ -53,17 +73,29 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
     try {
       const { connect } = await import("@cloudflare/playwright");
       connection = await connect(this.browser, handle);
-      const page = await connection.newPage();
+      // A page created with browser.newPage() owns a temporary context which
+      // Playwright closes on disconnect. The default CDP context survives the
+      // connection and is visible to the observer and later tool calls.
+      const context = connection.contexts()[0];
+      if (!context || context.pages().length > 1)
+        throw new VibeEasyError("preview.unavailable", {
+          cause: new Error("browser_context_invalid"),
+        });
+      const page = context.pages()[0] ?? (await context.newPage());
       const response = await page.goto(bootstrapUrl, {
         waitUntil: "domcontentloaded",
         timeout: this.runtimeConfig.pageLoadTimeoutMs,
       });
       const finalUrl = new URL(page.url());
       if (!response || response.status() >= 400 || finalUrl.origin !== origin) {
-        throw new VibeEasyError("preview.unavailable");
+        throw new VibeEasyError("preview.unavailable", {
+          cause: new Error("browser_preview_response_invalid"),
+        });
       }
-    } catch {
-      throw new VibeEasyError("preview.unavailable");
+    } catch (error) {
+      throw new VibeEasyError("preview.unavailable", {
+        cause: browserFailureCause(error, "open"),
+      });
     } finally {
       // A connection made with connect() detaches on close; closeSession() destroys it.
       await connection?.close().catch(() => {});
@@ -84,7 +116,9 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
         (error.status === 404 || error.status === 410)
       )
         return;
-      throw new VibeEasyError("preview.unavailable");
+      throw new VibeEasyError("preview.unavailable", {
+        cause: browserFailureCause(error, "close"),
+      });
     }
   }
 
@@ -97,8 +131,10 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
     let connection: Awaited<ReturnType<typeof connect>>;
     try {
       connection = await connect(this.browser, handle);
-    } catch {
-      throw new VibeEasyError("preview.unavailable");
+    } catch (error) {
+      throw new VibeEasyError("preview.unavailable", {
+        cause: browserFailureCause(error, "connect"),
+      });
     }
     const context = connection.contexts()[0];
     const page = context?.pages()[0];
@@ -124,7 +160,10 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
       }
     };
     try {
-      if (!context || !page) throw new VibeEasyError("preview.unavailable");
+      if (!context || !page)
+        throw new VibeEasyError("preview.unavailable", {
+          cause: new Error("browser_page_missing"),
+        });
       if (context.pages().length !== 1 || !allowed(page.url())) {
         await this.close(handle).catch(() => {});
         throw new VibeEasyError("browser.navigation_blocked");
@@ -190,6 +229,12 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
       // error can contain the fill value or page text, so never retain it.
       throw new VibeEasyError(
         actionStarted ? "browser.outcome_unknown" : "preview.unavailable",
+        {
+          cause: browserFailureCause(
+            error,
+            actionStarted ? "interact" : "prepare",
+          ),
+        },
       );
     } finally {
       if (context) {
@@ -218,7 +263,9 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
         context.pages().length !== 1 ||
         new URL(page.url()).origin !== origin
       )
-        throw new VibeEasyError("preview.unavailable");
+        throw new VibeEasyError("preview.unavailable", {
+          cause: new Error("browser_screenshot_page_invalid"),
+        });
       await page.setViewportSize(size);
       const bytes = await page.screenshot({
         type: "jpeg",
@@ -228,11 +275,15 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
         timeout: this.runtimeConfig.screenshotTimeoutMs,
       });
       if (bytes.byteLength > this.observationPolicy.maxBrowserScreenshotBytes)
-        throw new VibeEasyError("preview.unavailable");
+        throw new VibeEasyError("preview.unavailable", {
+          cause: new Error("browser_screenshot_too_large"),
+        });
       return bytes;
-    } catch {
+    } catch (error) {
       // Capture errors may contain page text or URLs. The logical session remains intact.
-      throw new VibeEasyError("preview.unavailable");
+      throw new VibeEasyError("preview.unavailable", {
+        cause: browserFailureCause(error, "screenshot"),
+      });
     } finally {
       await connection?.close().catch(() => {});
     }

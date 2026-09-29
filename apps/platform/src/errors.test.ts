@@ -14,6 +14,30 @@ import {
 } from "./errors.js";
 
 describe("error adapters", () => {
+  it("enforces catalog cause policy at type and runtime boundaries", () => {
+    const compileOnly = () => {
+      // @ts-expect-error Operational wrappers require an explicit cause.
+      new VibeEasyError("preview.unavailable");
+      // @ts-expect-error Domain conditions cannot carry provider causes.
+      new VibeEasyError("project.not_found", { cause: new Error() });
+    };
+    expect(compileOnly).toBeTypeOf("function");
+
+    expect(
+      () => new VibeEasyError("preview.unavailable", {} as { cause: unknown }),
+    ).toThrow("error_cause_required");
+    expect(
+      () =>
+        new VibeEasyError("project.not_found", {
+          cause: new Error(),
+        } as never),
+    ).toThrow("error_cause_forbidden");
+
+    const root = new Error("provider_failed");
+    const wrapped = normalizeError(root);
+    expect(wrapped.code).toBe("internal.unexpected");
+    expect(wrapped.cause).toBe(root);
+  });
   it("preserves code, retry, and next_action across REST and MCP", async () => {
     const error = new VibeEasyError("project.provisioning");
     const rest = (await restError(
@@ -75,7 +99,9 @@ describe("error adapters", () => {
 
   it("distinguishes unknown execution outcome from known failure and provides recovery action", async () => {
     const unknown = normalizeError(
-      new VibeEasyError("execution.outcome_unknown"),
+      new VibeEasyError("execution.outcome_unknown", {
+        cause: new Error("command_timeout"),
+      }),
     );
     const failed = normalizeError(new VibeEasyError("execution.failed"));
 
@@ -95,9 +121,7 @@ describe("error adapters", () => {
   });
 
   it("exposes typed safe error details while keeping cause internal", async () => {
-    const internalCause = new Error("internal postgres unique violation 23505");
     const error = new VibeEasyError("project.slug_conflict", {
-      cause: internalCause,
       details: { slug: "duplicate-app" },
     });
     const rest = (await restError(error).json()) as {

@@ -17,6 +17,8 @@ export {
 } from "./browser.js";
 export { isSourceSha, type SourceRevision } from "./deployments.js";
 export {
+  type CausePolicy,
+  CausePolicySchema,
   EditContextAmbiguousDetailsSchema,
   EditContextNotFoundDetailsSchema,
   type ErrorCode,

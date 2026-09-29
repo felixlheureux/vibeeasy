@@ -13,6 +13,10 @@ export type Retry = z.infer<typeof RetrySchema>;
 export const ReportingSchema = z.enum(["expected", "reportable"]);
 export type Reporting = z.infer<typeof ReportingSchema>;
 
+/** Whether constructing this semantic error must retain an underlying failure. */
+export const CausePolicySchema = z.enum(["required", "optional", "forbidden"]);
+export type CausePolicy = z.infer<typeof CausePolicySchema>;
+
 export const NextActionSchema = z.enum([
   "authenticate",
   "reauthorize",
@@ -27,6 +31,7 @@ export type NextAction = z.infer<typeof NextActionSchema>;
 
 export const errors = {
   "auth.required": {
+    cause: "forbidden",
     title: "Authentication required",
     detail: "Sign in is required.",
     status: 401,
@@ -35,6 +40,7 @@ export const errors = {
     next_action: "authenticate",
   },
   "auth.insufficient_scope": {
+    cause: "forbidden",
     title: "Insufficient permission",
     detail: "Authorize the required access and try again.",
     status: 403,
@@ -43,6 +49,7 @@ export const errors = {
     next_action: "reauthorize",
   },
   "request.invalid_id": {
+    cause: "optional",
     title: "Invalid ID",
     detail: "The resource ID is invalid.",
     status: 400,
@@ -51,6 +58,7 @@ export const errors = {
     next_action: "correct_request",
   },
   "request.validation_failed": {
+    cause: "optional",
     title: "Invalid request",
     detail: "Check the request fields and try again.",
     status: 400,
@@ -59,6 +67,7 @@ export const errors = {
     next_action: "correct_request",
   },
   "request.not_found": {
+    cause: "forbidden",
     title: "Route not found",
     detail: "The requested route does not exist.",
     status: 404,
@@ -66,6 +75,7 @@ export const errors = {
     reporting: "expected",
   },
   "request.idempotency_conflict": {
+    cause: "forbidden",
     title: "Idempotency conflict",
     detail: "This idempotency key was used for another request.",
     status: 409,
@@ -73,6 +83,7 @@ export const errors = {
     reporting: "expected",
   },
   "project.not_found": {
+    cause: "forbidden",
     title: "Project not found",
     detail: "Project not found.",
     status: 404,
@@ -80,6 +91,7 @@ export const errors = {
     reporting: "expected",
   },
   "project.slug_conflict": {
+    cause: "forbidden",
     title: "Project name in use",
     detail: "A project with this name already exists.",
     status: 409,
@@ -88,6 +100,7 @@ export const errors = {
     next_action: "choose_different_name",
   },
   "project.quota_exceeded": {
+    cause: "forbidden",
     title: "Project limit reached",
     detail:
       "The workspace has reached its project limit. Use an existing project; archiving does not free capacity.",
@@ -97,6 +110,7 @@ export const errors = {
     next_action: "use_existing_project",
   },
   "project.archived": {
+    cause: "forbidden",
     title: "Project is archived",
     detail:
       "This project is archived and must be reopened before performing this action.",
@@ -105,6 +119,7 @@ export const errors = {
     reporting: "expected",
   },
   "project.provisioning": {
+    cause: "forbidden",
     title: "Project source not ready",
     detail: "Project source is not ready yet.",
     status: 409,
@@ -113,6 +128,7 @@ export const errors = {
     next_action: "retry_with_backoff",
   },
   "workspace.not_found": {
+    cause: "forbidden",
     title: "Workspace not found",
     detail: "Workspace not found.",
     status: 404,
@@ -120,6 +136,7 @@ export const errors = {
     reporting: "expected",
   },
   "workspace.corrupt_state": {
+    cause: "forbidden",
     title: "Workspace corrupt state",
     detail: "Multiple personal workspaces detected for user.",
     status: 500,
@@ -127,6 +144,7 @@ export const errors = {
     reporting: "reportable",
   },
   "admission.not_found": {
+    cause: "forbidden",
     title: "Admission required",
     detail: "Closed-beta admission is required.",
     status: 403,
@@ -135,6 +153,7 @@ export const errors = {
     next_action: "authenticate",
   },
   "admission.revoked": {
+    cause: "forbidden",
     title: "Admission revoked",
     detail: "Closed-beta admission has been revoked.",
     status: 403,
@@ -142,6 +161,7 @@ export const errors = {
     reporting: "expected",
   },
   "admission.expired": {
+    cause: "forbidden",
     title: "Admission expired",
     detail: "Closed-beta admission has expired.",
     status: 403,
@@ -149,6 +169,7 @@ export const errors = {
     reporting: "expected",
   },
   "admission.already_consumed": {
+    cause: "forbidden",
     title: "Admission already used",
     detail: "Closed-beta admission has already been claimed.",
     status: 403,
@@ -156,6 +177,7 @@ export const errors = {
     reporting: "expected",
   },
   "workspace.unavailable": {
+    cause: "required",
     title: "Workspace unavailable",
     detail: "The workspace is temporarily unavailable.",
     status: 503,
@@ -164,6 +186,7 @@ export const errors = {
     next_action: "retry_with_backoff",
   },
   "workspace.outcome_unknown": {
+    cause: "required",
     title: "Workspace outcome unknown",
     detail:
       "Workspace preparation may have completed. Inspect workspace state before retrying.",
@@ -173,6 +196,7 @@ export const errors = {
     next_action: "inspect_workspace_before_retry",
   },
   "auth.unavailable": {
+    cause: "required",
     title: "Authentication unavailable",
     detail: "The authentication service is temporarily unavailable.",
     status: 503,
@@ -181,6 +205,7 @@ export const errors = {
     next_action: "retry_with_backoff",
   },
   "execution.failed": {
+    cause: "forbidden",
     title: "Command failed",
     detail: "The command did not complete successfully.",
     status: 422,
@@ -188,6 +213,7 @@ export const errors = {
     reporting: "expected",
   },
   "execution.outcome_unknown": {
+    cause: "required",
     title: "Command outcome unknown",
     detail:
       "The command may have run. Inspect workspace state before retrying side-effectful work.",
@@ -197,6 +223,7 @@ export const errors = {
     next_action: "inspect_workspace_before_retry",
   },
   "edit.context_not_found": {
+    cause: "forbidden",
     title: "Edit context not found",
     detail: "The expected text was not found in the file.",
     status: 409,
@@ -205,6 +232,7 @@ export const errors = {
     next_action: "inspect_source_before_retry",
   },
   "edit.context_ambiguous": {
+    cause: "forbidden",
     title: "Edit context ambiguous",
     detail: "The expected text matched multiple locations.",
     status: 409,
@@ -213,6 +241,7 @@ export const errors = {
     next_action: "inspect_source_before_retry",
   },
   "source.unavailable": {
+    cause: "required",
     title: "Source unavailable",
     detail: "App source is temporarily unavailable.",
     status: 503,
@@ -221,6 +250,7 @@ export const errors = {
     next_action: "retry_with_backoff",
   },
   "preview.unavailable": {
+    cause: "required",
     title: "Preview unavailable",
     detail: "The preview is temporarily unavailable.",
     status: 503,
@@ -229,6 +259,7 @@ export const errors = {
     next_action: "retry_with_backoff",
   },
   "preview.not_found": {
+    cause: "forbidden",
     title: "Preview not found",
     detail: "Preview not found.",
     status: 404,
@@ -236,6 +267,7 @@ export const errors = {
     reporting: "expected",
   },
   "browser.target_not_found": {
+    cause: "forbidden",
     title: "Browser target not found",
     detail:
       "No element matched the target. Inspect the page before trying again.",
@@ -244,6 +276,7 @@ export const errors = {
     reporting: "expected",
   },
   "browser.target_ambiguous": {
+    cause: "forbidden",
     title: "Browser target ambiguous",
     detail: "More than one element matched the target. Choose a unique target.",
     status: 409,
@@ -251,6 +284,7 @@ export const errors = {
     reporting: "expected",
   },
   "browser.navigation_blocked": {
+    cause: "forbidden",
     title: "Browser navigation blocked",
     detail: "The page attempted to leave the authorized preview origin.",
     status: 403,
@@ -258,6 +292,7 @@ export const errors = {
     reporting: "expected",
   },
   "browser.outcome_unknown": {
+    cause: "required",
     title: "Browser interaction outcome unknown",
     detail:
       "The interaction may have changed the page. Inspect it before trying again.",
@@ -266,6 +301,7 @@ export const errors = {
     reporting: "expected",
   },
   "deployment.failed": {
+    cause: "required",
     title: "Deployment failed",
     detail: "The deployment could not be completed.",
     status: 500,
@@ -273,6 +309,7 @@ export const errors = {
     reporting: "reportable",
   },
   "provider.rate_limited": {
+    cause: "required",
     title: "Temporarily limited",
     detail: "The service is temporarily busy. Try again later.",
     status: 503,
@@ -281,6 +318,7 @@ export const errors = {
     next_action: "retry_with_backoff",
   },
   "internal.unexpected": {
+    cause: "required",
     title: "Unexpected error",
     detail: "An internal error occurred.",
     status: 500,
@@ -295,6 +333,7 @@ export const errors = {
     status: number;
     retry: Retry;
     reporting: Reporting;
+    cause: CausePolicy;
     next_action?: NextAction;
   }
 >;
@@ -311,6 +350,7 @@ export const ErrorDefinitionSchema = z.object({
   status: z.number().int().min(400).max(599),
   retry: RetrySchema,
   reporting: ReportingSchema,
+  cause: CausePolicySchema,
   next_action: NextActionSchema.optional(),
 });
 export type ErrorDefinition = z.infer<typeof ErrorDefinitionSchema>;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CausePolicySchema,
   ErrorCodeSchema,
   ErrorDefinitionSchema,
   errors,
@@ -31,6 +32,21 @@ describe("public error registry and schemas", () => {
       expect(ErrorCodeSchema.safeParse(code).success).toBe(true);
       expect(ErrorDefinitionSchema.safeParse(definition).success).toBe(true);
     }
+  });
+
+  it("requires an explicit cause policy for every error", () => {
+    for (const definition of Object.values(errors)) {
+      expect(CausePolicySchema.safeParse(definition.cause).success).toBe(true);
+    }
+    expect(
+      ErrorDefinitionSchema.safeParse({
+        title: "Missing cause policy",
+        detail: "Missing cause policy",
+        status: 500,
+        retry: "never",
+        reporting: "reportable",
+      }).success,
+    ).toBe(false);
   });
 
   it("accepts all registered ErrorCodes and rejects invalid error codes", () => {

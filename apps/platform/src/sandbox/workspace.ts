@@ -261,7 +261,9 @@ export class WorkspaceManager {
         `${PROJECT_DIR}/package.json`,
       ]);
       if (pkgCheck.timed_out) {
-        throw new VibeEasyError("workspace.outcome_unknown");
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: new Error("workspace_command_timed_out"),
+        });
       }
       if (pkgCheck.exit_code === 0) {
         const nmCheck = await runCommand(sandbox, [
@@ -270,7 +272,9 @@ export class WorkspaceManager {
           `${PROJECT_DIR}/node_modules`,
         ]);
         if (nmCheck.timed_out) {
-          throw new VibeEasyError("workspace.outcome_unknown");
+          throw new VibeEasyError("workspace.outcome_unknown", {
+            cause: new Error("workspace_command_timed_out"),
+          });
         }
         if (nmCheck.exit_code !== 0 || !fingerprintMatch) {
           options.deadline?.ensureHeadroom(5_000);
@@ -294,7 +298,9 @@ export class WorkspaceManager {
             { cwd: PROJECT_DIR, timeoutMs: installTimeoutMs },
           );
           if (installRes.timed_out) {
-            throw new VibeEasyError("workspace.outcome_unknown");
+            throw new VibeEasyError("workspace.outcome_unknown", {
+              cause: new Error("workspace_command_timed_out"),
+            });
           }
           if (installRes.exit_code !== 0) {
             throw new Error(

@@ -309,7 +309,9 @@ describe("platform observability", () => {
       "op_ensure",
       output,
     );
-    const error = new VibeEasyError("workspace.unavailable");
+    const error = new VibeEasyError("workspace.unavailable", {
+      cause: new Error("test_provider_failure"),
+    });
     enrichError(error, {
       provider: "cloudflare",
       provider_operation: "sandbox.ensure",
@@ -419,7 +421,9 @@ describe("platform observability", () => {
       "op_fallback",
       output,
     );
-    const error = new VibeEasyError("workspace.unavailable");
+    const error = new VibeEasyError("workspace.unavailable", {
+      cause: new Error("test_provider_failure"),
+    });
     error.diagnostic = { provider: "bad provider token=secret" } as never;
     const id = telemetry.capture(error);
     expect(id).toBeDefined();
@@ -448,7 +452,9 @@ describe("platform observability", () => {
       "op_authority",
       output,
     );
-    const error = new VibeEasyError("workspace.unavailable");
+    const error = new VibeEasyError("workspace.unavailable", {
+      cause: new Error("test_provider_failure"),
+    });
     error.diagnostic = {
       provider: "cloudflare",
       error_id: "forged_id",

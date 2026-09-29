@@ -2,7 +2,7 @@
 
 **Priority:** P0
 
-**Status:** REOPENED 2026-09-29. The first pass fixed capture/diagnose transport integrity, but Browser Run attach failures proved that upstream adapters can still erase provider causes before capture. The remaining work is an application-wide, schema-enforced cause-preservation contract.
+**Status:** Completed 2026-09-29. The first pass fixed capture/diagnose transport integrity; the reopened pass added catalog-enforced cause policy and migrated operational wrappers.
 
 ## Task-size gate
 
@@ -392,12 +392,12 @@ No rare real-cloud provider failure is required to pass this task.
 - [x] Task-141 provider fields survive telemetry → diagnose model → plain/JSON output.
 - [x] Provider cause identity survives semantic wrapping within explicit bounds/redaction.
 - [x] No arbitrary provider/error object serialization is introduced.
-- [ ] Canonical error definitions declare a reviewed cause policy and `VibeEasyError` enforces it at compile time and runtime.
-- [ ] Cause-required operational errors cannot be constructed without preserving a real or safe surrogate cause.
-- [ ] Cause-forbidden domain errors cannot accidentally accumulate provider causes.
-- [ ] `apps/platform` and `apps/auth` cause-required call sites are migrated; Browser Run attach/open/screenshot/provider paths no longer use causeless wrappers.
-- [ ] Type/architecture regression proves causeless operational wrappers cannot be reintroduced.
-- [ ] Small directly related evidence-loss catch sites are corrected or split into focused follow-ups.
+- [x] Canonical error definitions declare a reviewed cause policy and `VibeEasyError` enforces it at compile time and runtime.
+- [x] Cause-required operational errors cannot be constructed without preserving a real or safe surrogate cause.
+- [x] Cause-forbidden domain errors cannot accidentally accumulate provider causes.
+- [x] `apps/platform` and `apps/auth` cause-required call sites are migrated; Browser Run attach/open/screenshot/provider paths no longer use causeless wrappers.
+- [x] Type/architecture regression proves causeless operational wrappers cannot be reintroduced.
+- [x] Small directly related evidence-loss catch sites are corrected or split into focused follow-ups.
 - [x] Focused tests, architecture checks, and `corepack pnpm check` pass.
 
 ## Stop condition

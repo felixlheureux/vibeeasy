@@ -167,7 +167,10 @@ export class DeploymentService {
         ),
       )
       .returning();
-    if (!deployment) throw new VibeEasyError("deployment.failed");
+    if (!deployment)
+      throw new VibeEasyError("deployment.failed", {
+        cause: new Error("deployment_not_queued"),
+      });
     let activationStarted = false;
     try {
       const [repository] = await this.db

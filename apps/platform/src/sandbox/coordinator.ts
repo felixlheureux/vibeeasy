@@ -1,6 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import type { BrowserSessionRecord } from "../browser/coordinator-client.js";
-import { BrowserObserver } from "../browser/observer.js";
+import {
+  BrowserObserver,
+  BrowserObserverAttachError,
+} from "../browser/observer.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import {
   type AcquireResult,
@@ -46,7 +49,14 @@ export class ProjectCoordinator extends DurableObject<Env> {
         return false;
       }
       return true;
-    } catch {
+    } catch (error) {
+      // Only the fixed attachment phase is diagnostic; provider/page errors may
+      // contain URLs or application data and must not reach Worker logs.
+      console.warn({
+        event: "browser.observer_attach_failed",
+        phase:
+          error instanceof BrowserObserverAttachError ? error.phase : "unknown",
+      });
       this.browserObserver = undefined;
       return false;
     }

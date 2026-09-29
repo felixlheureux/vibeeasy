@@ -142,10 +142,10 @@ Parent: [`27-per-project-preview-origins.md`](27-per-project-preview-origins.md)
 4. [x] [`70-preview-http-hmr-cloud-acceptance.md`](70-preview-http-hmr-cloud-acceptance.md) — completed
 5. [x] [`141-cold-project-workspace-ensure-reliability.md`](141-cold-project-workspace-ensure-reliability.md) — completed for now by human direction; retry and unknown-outcome handling, safe diagnostics, and repeated cold recovery proof landed. An intermittent unclassified re-ensure failure remains observed and requires follow-up if it recurs. Completed.
 6. [x] [`142-project-preview-hmr-delivery.md`](142-project-preview-hmr-delivery.md) — implementation and real-cloud HMR acceptance passed; the repository-wide `pnpm check` gate is green.
-7. [`143-diagnostic-evidence-integrity.md`](143-diagnostic-evidence-integrity.md) — REOPENED: enforce cause policy in the canonical error schema and make `VibeEasyError` reject causeless operational/provider wrappers across the app.
+7. [x] [`143-diagnostic-evidence-integrity.md`](143-diagnostic-evidence-integrity.md) — canonical cause policy is enforced at type and runtime boundaries; operational/provider wrappers retain real or safe categorical causes. completed.
 8. [x] [`140-development-preview-custom-domain-routing.md`](140-development-preview-custom-domain-routing.md) — owned-zone ingress and real HTTPS/auth/API/preview/HMR acceptance completed.
 
-Parent 27 ingress/HMR work is complete, but Task 143 is reopened as a cross-cutting diagnostic-causality gate after Browser Run attach failures exposed causeless provider wrappers.
+Parent 27 ingress/HMR work and Task 143's diagnostic causality gate are complete.
 
 ## Phase E — Quota foundation + current workspace bounds
 
@@ -199,10 +199,10 @@ Required order:
 Current continuation across the two gates:
 
 ```text
-138 → 141 (completed for now) → 142 (completed) → 140 (completed) → 143 (reopened) → 74
+138 → 141 (completed for now) → 142 (completed) → 140 (completed) → 143 (completed) → 74
 ```
 
-Git-recovery, HMR, and owned-zone acceptance are complete. Task 143 is reopened before Browser Run acceptance because provider/runtime causes can still be erased by causeless `VibeEasyError` wrappers. If cold ensure fails again, use Task-141 phase diagnostics rather than blocking on natural reproduction.
+Git-recovery, HMR, owned-zone acceptance, and the Task 143 diagnostic causality gate are complete. If cold ensure fails again, use Task-141 phase diagnostics rather than blocking on natural reproduction.
 
 **Hard gate:** closed beta must not depend on workspace filesystem snapshots, R2 backup restore, FUSE behavior, cold-start p50/p95 targets, or snapshot publication. GitHub `vibeeasy/dev` is the durable development-source truth; a cold Sandbox reconstructs from Git and installs dependencies.
 
@@ -215,7 +215,7 @@ Parent: [`28-browser-observation.md`](28-browser-observation.md)
 1. [x] [`71-browser-session-and-open-close.md`](71-browser-session-and-open-close.md) — completed
 2. [x] [`72-browser-inspect-and-bounded-events.md`](72-browser-inspect-and-bounded-events.md) — completed
 3. [x] [`73-browser-interaction-policy.md`](73-browser-interaction-policy.md) — completed
-4. [`74-browser-screenshot-and-real-loop-acceptance.md`](74-browser-screenshot-and-real-loop-acceptance.md) — blocked on reopened Task 143 so Browser Run/provider failures preserve diagnosable cause information instead of collapsing to generic preview errors.
+4. [`74-browser-screenshot-and-real-loop-acceptance.md`](74-browser-screenshot-and-real-loop-acceptance.md) — next executable task.
 5. [`80-browser-session-quota.md`](80-browser-session-quota.md)
 
 ## Phase G — TypeScript code intelligence

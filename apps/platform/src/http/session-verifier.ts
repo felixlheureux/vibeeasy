@@ -52,6 +52,7 @@ export class BetterAuthSessionVerifier implements SessionVerifier {
     }
     if (!response.ok) {
       throw new VibeEasyError("auth.unavailable", {
+        cause: new Error("session_verification_failed"),
         diagnostic: {
           provider: "better_auth",
           provider_operation: "session.get_session",

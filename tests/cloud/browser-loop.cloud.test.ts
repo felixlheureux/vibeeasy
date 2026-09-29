@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_QUOTA_POLICY } from "../../packages/config/src/index.js";
 import { parseId } from "../../packages/contracts/src/index.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
@@ -38,7 +39,14 @@ describe("real Browser Run product loop", () => {
         `project-${world.projectId}`,
       );
       await world.github.branchSha();
-      await client.callTool("workspace.ensure", { project_id: projectId });
+      const ensured = await client.callTool("workspace.ensure", {
+        project_id: projectId,
+      });
+      const preview = new URL(String(ensured.preview_url));
+      expect(preview.protocol).toBe("https:");
+      expect(preview.hostname).toMatch(
+        /^p-[0-9a-hjkmnp-tv-z]{26}\.vibeeasy\.dev$/,
+      );
       const initial = await client.callTool("workspace.read", {
         project_id: projectId,
         path: "src/App.tsx",
@@ -56,6 +64,7 @@ describe("real Browser Run product loop", () => {
         expect(JSON.stringify(healthy)).toContain(
           "VibeEasy Sandbox Application",
         );
+        const observerEpoch = String(healthy.next_cursor).split(":")[0];
         await client.callTool("workspace.edit", {
           project_id: projectId,
           path: "src/App.tsx",
@@ -77,6 +86,7 @@ describe("real Browser Run product loop", () => {
           project_id: projectId,
         });
         expect(JSON.stringify(afterEdit)).toContain(instruction);
+        expect(String(afterEdit.next_cursor).split(":")[0]).toBe(observerEpoch);
         await client.callTool("browser.interact", {
           project_id: projectId,
           action: {
@@ -117,11 +127,17 @@ describe("real Browser Run product loop", () => {
             { timeout: 30_000 },
           )
           .toContain("page_error");
+        const failure = await client.callTool("browser.inspect", {
+          project_id: projectId,
+        });
+        expect(String(failure.next_cursor).split(":")[0]).toBe(observerEpoch);
         await client.callTool("workspace.edit", {
           project_id: projectId,
           path: "src/App.tsx",
-          old_text: "throw new Error('browser-loop-failure')",
-          new_text: "void 0",
+          old_text:
+            "<button onClick={() => { throw new Error('browser-loop-failure') }}>Break</button>",
+          new_text:
+            "<button onClick={(event) => { event.currentTarget.textContent = 'Recovered' }}>Fix confirmed</button>",
         });
         await expect
           .poll(
@@ -133,7 +149,23 @@ describe("real Browser Run product loop", () => {
               ),
             { timeout: 60_000 },
           )
-          .toContain(marker);
+          .toContain("Fix confirmed");
+        await client.callTool("browser.interact", {
+          project_id: projectId,
+          action: {
+            kind: "click",
+            target: { by: "role", role: "button", name: "Fix confirmed" },
+          },
+        });
+        const recovered = await client.callTool("browser.inspect", {
+          project_id: projectId,
+          cursor: failure.next_cursor,
+        });
+        expect(JSON.stringify(recovered)).toContain("Recovered");
+        expect(recovered.events).not.toContainEqual(
+          expect.objectContaining({ kind: "page_error" }),
+        );
+        expect(String(recovered.next_cursor).split(":")[0]).toBe(observerEpoch);
         const shot = await client.callToolResult("browser.screenshot", {
           project_id: projectId,
           width: 640,
@@ -150,13 +182,27 @@ describe("real Browser Run product loop", () => {
           type: "image",
           mimeType: "image/jpeg",
         });
+        const imageBytes = Buffer.from(
+          (images[0] as { data: string }).data,
+          "base64",
+        );
+        expect(imageBytes.byteLength).toBeGreaterThan(0);
+        expect(imageBytes.byteLength).toBeLessThanOrEqual(
+          DEFAULT_QUOTA_POLICY.observation.maxBrowserScreenshotBytes,
+        );
+        expect(imageBytes.subarray(0, 3)).toEqual(
+          Buffer.from([0xff, 0xd8, 0xff]),
+        );
         expect(JSON.stringify(shot.structuredContent)).not.toContain("data");
         expect((shot.content[0] as { text: string }).text).not.toContain(
           (images[0] as { data: string }).data,
         );
-        expect(
-          await client.callTool("browser.inspect", { project_id: projectId }),
-        ).toHaveProperty("next_cursor");
+        const afterScreenshot = await client.callTool("browser.inspect", {
+          project_id: projectId,
+        });
+        expect(String(afterScreenshot.next_cursor).split(":")[0]).toBe(
+          observerEpoch,
+        );
       } finally {
         await client
           .callTool("browser.close", { project_id: projectId })
