@@ -228,7 +228,9 @@ Parent: [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.m
 3. [x] [`77-typescript-diagnostics-and-edit-synchronization.md`](77-typescript-diagnostics-and-edit-synchronization.md) — source-generation-fenced, bounded `code.diagnostics`; local pinned-image edit/fix/config smoke and repository gate passed.
 4. [x] [`145-code-intelligence-generation-synchronization-hardening.md`](145-code-intelligence-generation-synchronization-hardening.md) — completed; all four reads use the shared generation barrier, short lease fence, and resolved runtime config. Local pinned-image smoke and repository gate passed.
 5. [x] [`83-browser-code-result-bounds.md`](83-browser-code-result-bounds.md) — Browser and Code observation consume central result policy during buffering/normalization; repository check passed.
-6. [`146-code-intelligence-cloud-acceptance.md`](146-code-intelligence-cloud-acceptance.md) — small final real-cloud proof for semantic synchronization, bounded/truncated code results, Browser overflow/gap semantics, and provider/path isolation.
+6. [`150-typescript-project-load-readiness-barrier.md`](150-typescript-project-load-readiness-barrier.md) — repair the remaining real-cloud TypeScript project-load completeness barrier with a race-safe loading lifecycle signal.
+7. [`151-dev-server-readiness-failure-evidence.md`](151-dev-server-readiness-failure-evidence.md) — preserve/classify port-5173 startup failures before process cleanup so acceptance is not blocked by opaque internal errors.
+8. [`146-code-intelligence-cloud-acceptance.md`](146-code-intelligence-cloud-acceptance.md) — final focused real-cloud proof for semantic synchronization, bounded/truncated code results, Browser overflow/gap semantics, and provider/path isolation.
 
 ## Observability simplification gate — execute before Phase H
 
