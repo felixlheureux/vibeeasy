@@ -47,6 +47,90 @@ Reuse the existing `HeadlessIdeService` → `WorkspaceRuntime` → Sandbox adapt
 
 Record each answer as documented guarantee, pinned implementation behavior, observed provider behavior, or assumption before coding.
 
+
+## Reviewed recommendations — 2026-09-29
+
+### Cloudflare model to implement against
+
+This repository is already correctly pinned to the same Sandbox 1.0-preview release for both the Worker package and the container image: @cloudflare/sandbox 0.13.0-next.751.1 and docker.io/cloudflare/sandbox:0.13.0-next.751.1. Keep that exact pairing while fixing this blocker; do not upgrade, downgrade, or switch API generations as the first fix.
+
+For @cloudflare/sandbox@next, use the 1.0-preview lifecycle/error documentation as authoritative where it differs from stable docs. The relevant provider contract is:
+
+- getSandbox() resolves logical Sandbox identity and returns immediately; it does not itself start the physical container.
+- The first operation that needs compute can throw ContainerUnavailableError while the container is starting or being replaced.
+- ContainerUnavailableError means that operation did not run in the container. It is safe to back off, honor context.retryAfterMs when provided, and retry the complete convergent unit.
+- OperationInterruptedError and RPCTransportError are different: the call may already have changed state, so do not blindly repeat side-effectful work. Inspect/reconcile first.
+- The same Sandbox ID may later point at a different physical container. Files, processes, and process handles are generation-local.
+
+Re-check before implementation: Cloudflare Sandbox 1.0-preview lifecycle, errors/recovery, error API, sandbox options, and deployment troubleshooting.
+
+### Current-code diagnosis
+
+The current implementation already has the right basic retry boundary in apps/platform/src/sandbox/errors.ts: retryPreparation() retries only the classified not_started case and honors retryAfterMs. Preserve that narrow behavior instead of introducing generic retry middleware.
+
+The merge-blocking gaps are:
+
+1. A final ContainerUnavailableError currently escapes CloudflareWorkspaceRuntime.ensure() as an unknown provider exception and is normalized publicly as internal.unexpected / inspect_first. That is the wrong product classification for work Cloudflare says never started. Exhausted bounded cold-start admission should become workspace.unavailable / retry_with_backoff.
+2. retryPreparation() is not aware of the one enclosing OperationDeadline. It can sleep and begin another attempt when too little total budget remains. Retry admission must account for retryAfterMs plus minimum useful headroom and must never reset the operation deadline.
+3. getSandboxInstance() configures sleepAfter but leaves Cloudflare containerTimeouts implicit. The provider documents a default instance acquisition timeout. If the reproduced failures are container_starting near that boundary, give the provider startup timeout canonical RuntimeConfig ownership and pass it through getSandbox(); do not inflate unrelated pnpm, Git, dev-server, or total-operation timeouts.
+4. ensure() does not reconcile outcome_unknown errors. OperationInterruptedError/RPCTransportError must not immediately cause another full ensure. Perform the narrowest observational inspection available first. If the workspace is already ready, converge to that ready state; otherwise return a canonical inspect-first/outcome-unknown failure.
+5. Current provider diagnostics are too coarse. Record bounded phase and attempt metadata at the Cloudflare adapter boundary so a future failure distinguishes container admission, Git policy, Git hydration, dependency install, and dev-server readiness.
+
+Cloudflare Instance:none is not a root cause by itself. Under the current lifecycle model a logical Sandbox can exist while no physical container is running.
+
+### Recommended code shape
+
+Keep the existing path: HeadlessIdeService -> ProjectCoordinator lease -> CloudflareWorkspaceRuntime.ensure -> WorkspaceManager.ensure. Do not add a cold-start service or alternate workspace path.
+
+Evolve the narrow retry helper so it accepts the existing OperationDeadline (or an equivalent remaining-budget callback). For ContainerUnavailableError only: read retryAfterMs, verify that wait + minimum headroom fits in the remaining budget, wait, and retry the full WorkspaceManager.ensure unit. If the budget is insufficient or bounded attempts are exhausted, stop and map to workspace.unavailable. Do not reset the deadline between attempts.
+
+At the Cloudflare adapter boundary classify final outcomes explicitly:
+
+- not_started exhausted -> VibeEasyError workspace.unavailable, 503/backoff.
+- outcome_unknown -> inspect current logical workspace state before any repeat. If already ready, return the inspected ready state. If not ready, return an explicit inspect-first/outcome-unknown error; do not convert it to internal.unexpected.
+- stale_runtime -> re-resolve current-generation state/handles before restarting work.
+- other -> preserve existing error normalization/reporting.
+
+If execution.outcome_unknown remains too command-specific for workspace preparation, add one narrowly named workspace outcome-unknown error rather than broadening or misusing the command error.
+
+### Container timeout recommendation
+
+Cloudflare exposes containerTimeouts on getSandbox(), including instanceGetTimeoutMS and portReadyTimeoutMS. Do not change them speculatively. First correlate the real error reason and elapsed time. If repeated failures are container_starting at approximately the provider default instance acquisition boundary, add canonical RuntimeConfig sandbox timing ownership and project only those values into getSandbox(). A larger instance timeout such as 60 seconds is reasonable only when the measured provider evidence supports it. Keep the overall operation deadline finite.
+
+Do not increase defaultOperationTimeoutMs merely to make the cloud test green, and do not reuse pnpmInstallTimeoutMs or devServerReadyTimeoutMs as container provisioning settings.
+
+### Convergence and partial-work safety
+
+Cloudflare recommends retrying the full unit only when ContainerUnavailableError proves the work was not admitted. Preserve that distinction.
+
+If diagnostics instead show an interrupted Git clone or dependency install, inspect that phase before retrying. In particular, do not assume '.git exists' means hydration is complete after an interrupted clone. Only discard partial local state when it is proven to be an unprepared cold generation whose durable truth is GitHub; never delete a prepared tree that could contain user edits.
+
+Do not reintroduce filesystem snapshots, R2 restore, or a second persistence model.
+
+### Diagnostics to add
+
+For each cold ensure attempt retain bounded internal evidence for: logical operation ID, attempt number, phase, warm/cold generation classification, Cloudflare error class/code, ContainerUnavailable reason, retryable flag, retryAfterMs when present, phase duration, remaining operation budget, and final classification.
+
+Never emit repository contents, stdout/stderr payloads, access tokens, GitHub credentials, provider instance IDs, or arbitrary provider response bodies.
+
+### Focused regression tests
+
+Add deterministic tests that prove:
+
+- ContainerUnavailableError with retryAfterMs waits exactly the provider hint and retries while the deadline permits.
+- ContainerUnavailableError with insufficient remaining budget performs no extra attempt and becomes workspace.unavailable.
+- Bounded retry exhaustion never becomes internal.unexpected.
+- OperationInterruptedError and RPCTransportError are not blindly retried.
+- outcome_unknown plus observational state already ready converges to ready without repeating hydration/install.
+- outcome_unknown plus not-ready state returns explicit inspect-first/outcome-unknown semantics.
+- concurrent ensures remain serialized through the existing ProjectCoordinator lease.
+
+### Real-cloud closeout
+
+Because the reported failure is intermittent, one successful request is not sufficient evidence. After the focused fix: deploy the exact matched Sandbox package/image; create a fresh Project; run cold workspace.ensure; destroy only physical Sandbox compute; ensure again from Git durable state; repeat the fresh/cold path at least three times; capture bounded phase/error evidence for any failure; clean up only resources created by the test.
+
+This is a correctness/reliability proof, not a cold-start benchmark. Do not add p50/p95 release gates here.
+
 ## Engineering proof obligations
 
 - A cold Project reaches the existing Git hydration and ready application path through MCP.
