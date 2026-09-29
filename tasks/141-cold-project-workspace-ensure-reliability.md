@@ -2,6 +2,8 @@
 
 **Priority:** P0
 
+**Status:** Completed for now at human direction on 2026-09-29. Local failure/retry coverage and a three-reset real-cloud cold recovery run passed. An intermittent re-ensure `internal.unexpected` was reproduced before the final timeout classification change; its exact provider cause was not confirmed. Reopen if this failure recurs. The separate checkpoint Git fetch timeout observed during acceptance belongs to checkpoint recovery, not this ensure task.
+
 ## Task-size gate
 
 One outcome: a newly created Project can complete `workspace.ensure` through the existing Git-backed Sandbox path, or return a diagnosable, correctly classified failure. Keep the change within the IDE service, Sandbox runtime/workspace boundary, and focused tests. This task does not own preview HMR.

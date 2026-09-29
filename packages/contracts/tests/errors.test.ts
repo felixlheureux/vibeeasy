@@ -78,6 +78,19 @@ describe("public error registry and schemas", () => {
     expect(outcomeUnknown.status).toBe(504);
   });
 
+  it("distinguishes cold workspace admission from an unknown ensure outcome", () => {
+    expect(errors["workspace.unavailable"]).toMatchObject({
+      status: 503,
+      retry: "backoff",
+      next_action: "retry_with_backoff",
+    });
+    expect(errors["workspace.outcome_unknown"]).toMatchObject({
+      status: 504,
+      retry: "inspect_first",
+      next_action: "inspect_workspace_before_retry",
+    });
+  });
+
   it("validates PublicErrorSchema for valid envelopes and rejects unknown fields", () => {
     const validPublicError = {
       code: "project.slug_conflict",

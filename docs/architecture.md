@@ -226,6 +226,8 @@ A checkpoint commits, pushes, and verifies the remote `vibeeasy/dev` revision. A
 
 Workspace operations that require source recover cold/recreated compute transparently rather than forcing callers to call a separate preparation primitive first.
 
+Cold `workspace.ensure` retries only Sandbox operations the provider confirms never started, within the original operation deadline. If the retry budget ends before admission, it returns `workspace.unavailable` with backoff guidance. If an admitted call loses its outcome, the runtime observes the current process state before returning readiness or `workspace.outcome_unknown` with inspect-first guidance; it does not repeat Git hydration or dependency installation blindly.
+
 ### ProjectCoordinator
 
 Each Project uses a `ProjectCoordinator` Durable Object keyed from trusted Project identity.

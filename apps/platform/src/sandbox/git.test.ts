@@ -2,6 +2,26 @@ import { describe, expect, it, vi } from "vitest";
 import { GitManager } from "./git.js";
 
 describe("GitManager checkpoint ancestry and remote durability", () => {
+  it("treats a timed-out cold clone as an unknown hydration outcome", async () => {
+    const sandbox = {
+      mkdir: vi.fn(async () => {}),
+      exec: vi.fn(async (argv: string[]) => ({
+        output: async () =>
+          argv[0] === "test"
+            ? { exitCode: 1, stdout: "", stderr: "" }
+            : { exitCode: -1, stdout: "", stderr: "", timedOut: true },
+      })),
+    };
+    await expect(
+      new GitManager().hydrateWorkspace(sandbox as never, {
+        repository_full_name: "owner/repo",
+        repository_id: 1,
+        branch: "vibeeasy/dev",
+      }),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(sandbox.exec).toHaveBeenCalledTimes(2);
+  });
+
   it("pushes when remote is an ancestor and verifies remote durability", async () => {
     const git = new GitManager();
     const executedCommands: string[][] = [];

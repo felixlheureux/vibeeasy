@@ -134,6 +134,8 @@ browser.inspect      → bounded browser evidence
 production.deploy    → public deployment identity/state
 ```
 
+Cold `workspace.ensure` may return `workspace.unavailable` when compute has not admitted work after bounded backoff. An interrupted or disconnected preparation that cannot be observed ready returns `workspace.outcome_unknown`; inspect workspace state before another ensure request.
+
 Use summaries, counts, workspace-relative locations, cursors, bounded snippets, and stable public IDs rather than provider metadata/full histories/giant source or DOM payloads.
 
 ## 6. Structured results are authoritative

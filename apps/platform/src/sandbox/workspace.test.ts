@@ -168,6 +168,36 @@ describe("prepared Project workspace invariant", () => {
     );
   });
 
+  it("does not mark a generation prepared after a timed-out dependency install", async () => {
+    const runtime = sandbox();
+    runtime.readFile = vi.fn(async (path: string) => {
+      if (path.endsWith(".vibeeasy-prepared.json"))
+        return { content: "not-json" };
+      if (path.endsWith("package.json")) return { content: "{}" };
+      throw new Error("File not found");
+    });
+    vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
+    runtime.exec = vi.fn(async (argv: string[]) => ({
+      output: async () => ({
+        exitCode:
+          argv[0] === "pnpm"
+            ? -1
+            : argv[0] === "test" && argv[1] === "-d"
+              ? 1
+              : 0,
+        stdout: "",
+        stderr: "",
+        timedOut: argv[0] === "pnpm",
+      }),
+    })) as never;
+    await expect(
+      new WorkspaceManager().prepare(runtime as never, spec, {
+        dependencies: true,
+      }),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(runtime.writeFile).not.toHaveBeenCalled();
+  });
+
   it("rehydrates when the prepared marker belongs to another repository", async () => {
     const runtime = sandbox({
       schema_version: PREPARED_STATE_SCHEMA_VERSION,

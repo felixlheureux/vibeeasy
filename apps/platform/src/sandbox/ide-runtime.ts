@@ -4,7 +4,11 @@ import { getRuntimeConfig } from "../env.js";
 import { enrichError, VibeEasyError } from "../errors.js";
 import type { WorkspaceRuntime, WorkspaceSource } from "../ide/runtime.js";
 import { OperationDeadline } from "./deadlines.js";
-import { classifySandboxFailure, retryPreparation } from "./errors.js";
+import {
+  classifySandboxFailure,
+  containerUnavailableReason,
+  retryPreparation,
+} from "./errors.js";
 import {
   listWorkspaceFiles,
   readWorkspaceFile,
@@ -12,7 +16,7 @@ import {
 } from "./files.js";
 import { getDevServerLogs, runCommand } from "./processes.js";
 import { getSandboxInstance, type SandboxInstance } from "./runtime.js";
-import { WorkspaceManager } from "./workspace.js";
+import { type EnsurePhase, WorkspaceManager } from "./workspace.js";
 
 /** Cloudflare implementation of the IDE-owned workspace capabilities. */
 export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
@@ -49,18 +53,86 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
   }
 
   async ensure(projectId: string, source: WorkspaceSource) {
-    const sandbox = this.sandbox(projectId);
     const deadline = this.deadline();
+    let sandbox: SandboxInstance | undefined;
+    let phase: EnsurePhase = "container_admission";
+    let attempt = 1;
+    let phaseStarted = Date.now();
     try {
-      return await retryPreparation(() =>
-        this.workspace.ensure(sandbox, source, { deadline }),
+      sandbox = this.sandbox(projectId);
+      const currentSandbox = sandbox;
+      return await retryPreparation(
+        () =>
+          this.workspace.ensure(currentSandbox, source, {
+            deadline,
+            onPhase: (current) => {
+              phase = current;
+              phaseStarted = Date.now();
+            },
+          }),
+        {
+          hasTimeFor: (ms) => deadline.hasTimeFor(ms),
+          minHeadroomMs: this.runtimeConfig.operations.minOperationHeadroomMs,
+          onAttempt: (current) => {
+            attempt = current;
+            phase = "container_admission";
+            phaseStarted = Date.now();
+          },
+        },
       );
     } catch (error) {
-      throw enrichError(error, {
+      const failure = classifySandboxFailure(error);
+      const outcomeUnknown =
+        failure.kind === "outcome_unknown" ||
+        (error instanceof VibeEasyError &&
+          (error.code === "execution.outcome_unknown" ||
+            error.code === "workspace.outcome_unknown"));
+      let targetError: unknown = error;
+      if (failure.kind === "not_started") {
+        targetError = new VibeEasyError("workspace.unavailable", {
+          cause: error,
+        });
+      } else if (outcomeUnknown) {
+        // Process lookup is observational and does not wake stopped compute.
+        // Never repeat hydration or install after an admitted call loses contact.
+        if (sandbox) {
+          try {
+            const observed = await this.workspace.inspect(
+              sandbox,
+              source.branch,
+            );
+            if (observed.status === "ready") return observed;
+          } catch {
+            // Inspection itself may be unavailable; preserve the original outcome.
+          }
+        }
+        targetError = new VibeEasyError("workspace.outcome_unknown", {
+          cause: error,
+        });
+      }
+      throw enrichError(targetError, {
         provider: "cloudflare",
         provider_operation: "sandbox.ensure",
-        phase: "workspace_ensure",
+        phase: `workspace_ensure.${phase}`,
         project_id: projectId,
+        attempt,
+        provider_failure_kind: outcomeUnknown
+          ? "outcome_unknown"
+          : failure.kind,
+        sandbox_reason:
+          failure.kind === "not_started"
+            ? containerUnavailableReason(error)
+            : undefined,
+        retry_after_ms:
+          failure.kind === "not_started" &&
+          Number.isInteger(failure.retryAfterMs) &&
+          failure.retryAfterMs !== undefined &&
+          failure.retryAfterMs >= 0 &&
+          failure.retryAfterMs <= 300_000
+            ? failure.retryAfterMs
+            : undefined,
+        remaining_ms: Math.max(0, deadline.deadlineMs - Date.now()),
+        phase_duration_ms: Math.max(0, Date.now() - phaseStarted),
       });
     }
   }

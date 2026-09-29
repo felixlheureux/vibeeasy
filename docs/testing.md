@@ -23,6 +23,8 @@ Template activation and Project template selection use PostgreSQL integration te
 
 Workspace unit tests cover cold Git hydration, frozen dependency installation, warm prepared-marker reuse, and stale-marker rehydration. Task 138 owns real-cloud proof after physical Sandbox destruction.
 
+Sandbox adapter tests also cover provider admission backoff within one deadline and observational reconciliation after interrupted or disconnected ensure calls. These local tests prove VibeEasy's handling of the provider error contract; they do not replace the fresh-Project cloud reliability run in Task 141.
+
 The former snapshot cold-start suite is superseded by Task 138. Real-cloud acceptance must destroy physical compute and prove reconstruction from the checkpointed Git branch. The `@next` [Sandbox lifecycle](https://developers.cloudflare.com/sandbox/1-0-preview/lifecycle/) preserves the sandbox ID across physical replacement while local files and process handles disappear.
 
 ## 1. Test tiers

@@ -1,6 +1,7 @@
 import type { ISandbox } from "@cloudflare/sandbox";
 import { FileNotFoundError } from "@cloudflare/sandbox/errors";
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
+import { VibeEasyError } from "../errors.js";
 import { OperationDeadline } from "./deadlines.js";
 import {
   type CheckpointResult,
@@ -35,6 +36,13 @@ export interface WorkspaceStatusResult {
   dev_process_port: number | null;
   timings_ms?: WorkspaceTimings;
 }
+
+export type EnsurePhase =
+  | "container_admission"
+  | "git_policy"
+  | "git_hydration"
+  | "dependency_install"
+  | "dev_server_readiness";
 
 export const PREPARED_STATE_SCHEMA_VERSION = 1;
 export const RUNTIME_COMPATIBILITY_VERSION = 1;
@@ -184,7 +192,11 @@ export class WorkspaceManager {
   async prepare(
     sandbox: ISandbox,
     spec: WorkspaceSpec,
-    options: { dependencies?: boolean; deadline?: OperationDeadline } = {},
+    options: {
+      dependencies?: boolean;
+      deadline?: OperationDeadline;
+      onPhase?: (phase: EnsurePhase) => void;
+    } = {},
   ): Promise<{
     warm: boolean;
     container_ready_ms: number;
@@ -193,6 +205,7 @@ export class WorkspaceManager {
     dependency_install_ms: number;
   }> {
     const admissionStarted = Date.now();
+    options.onPhase?.("container_admission");
     await sandbox.mkdir("/workspace", { recursive: true });
     const containerReadyMs = Date.now() - admissionStarted;
     const prepared = await this.preparedState(sandbox, spec);
@@ -225,6 +238,7 @@ export class WorkspaceManager {
     if (!prepared) {
       options.deadline?.ensureHeadroom(2_000);
       const policyStarted = Date.now();
+      options.onPhase?.("git_policy");
       await this.configureGitAccess(
         sandbox,
         spec.repository_full_name,
@@ -234,6 +248,7 @@ export class WorkspaceManager {
 
       options.deadline?.ensureHeadroom(2_000);
       const hydrateStarted = Date.now();
+      options.onPhase?.("git_hydration");
       await this.git.hydrateWorkspace(sandbox, spec);
       gitHydrateMs = Date.now() - hydrateStarted;
     }
@@ -245,12 +260,18 @@ export class WorkspaceManager {
         "-f",
         `${PROJECT_DIR}/package.json`,
       ]);
+      if (pkgCheck.timed_out) {
+        throw new VibeEasyError("workspace.outcome_unknown");
+      }
       if (pkgCheck.exit_code === 0) {
         const nmCheck = await runCommand(sandbox, [
           "test",
           "-d",
           `${PROJECT_DIR}/node_modules`,
         ]);
+        if (nmCheck.timed_out) {
+          throw new VibeEasyError("workspace.outcome_unknown");
+        }
         if (nmCheck.exit_code !== 0 || !fingerprintMatch) {
           options.deadline?.ensureHeadroom(5_000);
           const installTimeoutMs = options.deadline
@@ -259,6 +280,7 @@ export class WorkspaceManager {
               )
             : this.runtimeConfig.workspace.pnpmInstallTimeoutMs;
           const installStarted = Date.now();
+          options.onPhase?.("dependency_install");
           const installRes = await runCommand(
             sandbox,
             [
@@ -271,9 +293,12 @@ export class WorkspaceManager {
             ],
             { cwd: PROJECT_DIR, timeoutMs: installTimeoutMs },
           );
+          if (installRes.timed_out) {
+            throw new VibeEasyError("workspace.outcome_unknown");
+          }
           if (installRes.exit_code !== 0) {
             throw new Error(
-              `pnpm install failed with exit code ${installRes.exit_code}: ${installRes.stderr || installRes.stdout}`,
+              `pnpm install failed with exit code ${installRes.exit_code}`,
             );
           }
           dependencyInstallMs = Date.now() - installStarted;
@@ -314,7 +339,10 @@ export class WorkspaceManager {
   async ensure(
     sandbox: ISandbox,
     spec: WorkspaceSpec,
-    options: { deadline?: OperationDeadline } = {},
+    options: {
+      deadline?: OperationDeadline;
+      onPhase?: (phase: EnsurePhase) => void;
+    } = {},
   ): Promise<WorkspaceStatusResult> {
     const deadline =
       options.deadline ??
@@ -327,9 +355,11 @@ export class WorkspaceManager {
     const preparation = await this.prepare(sandbox, spec, {
       dependencies: true,
       deadline,
+      onPhase: options.onPhase,
     });
 
     const tDevStart = Date.now();
+    options.onPhase?.("dev_server_readiness");
     const devProc = await findDevServerProcess(sandbox);
     let devServerReadyMs = 0;
     let devProcessId: string | null = null;

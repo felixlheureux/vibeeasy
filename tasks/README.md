@@ -140,11 +140,11 @@ Parent: [`27-per-project-preview-origins.md`](27-per-project-preview-origins.md)
 2. [x] [`68-preview-bootstrap-cookie-isolation.md`](68-preview-bootstrap-cookie-isolation.md) — completed
 3. [x] [`69-preview-wildcard-routing-infrastructure.md`](69-preview-wildcard-routing-infrastructure.md) — completed
 4. [x] [`70-preview-http-hmr-cloud-acceptance.md`](70-preview-http-hmr-cloud-acceptance.md) — completed
-5. [`141-cold-project-workspace-ensure-reliability.md`](141-cold-project-workspace-ensure-reliability.md) — diagnose and fix intermittent cold `workspace.ensure` failures that block preview acceptance.
+5. [x] [`141-cold-project-workspace-ensure-reliability.md`](141-cold-project-workspace-ensure-reliability.md) — completed for now by human direction; retry and unknown-outcome handling, safe diagnostics, and repeated cold recovery proof landed. An intermittent unclassified re-ensure failure remains observed and requires follow-up if it recurs.
 6. [`142-project-preview-hmr-delivery.md`](142-project-preview-hmr-delivery.md) — make live source edits update the open `p-<payload>.vibeeasy.dev` page through HMR after ensure succeeds.
 7. [`140-development-preview-custom-domain-routing.md`](140-development-preview-custom-domain-routing.md) — finish the in-progress development ingress migration and final real HTTPS/auth/API/preview acceptance using Tasks 141–142's runtime evidence.
 
-Parent 27 is complete only after Tasks 141 and 142 resolve their distinct runtime failures and Task 140 proves the canonical owned-zone preview route. Historical Task-70 evidence under the temporary `workers.dev` setup does not replace this final provider proof.
+Parent 27 is complete only after Task 142 resolves HMR and Task 140 proves the canonical owned-zone preview route. Historical Task-70 evidence under the temporary `workers.dev` setup does not replace this final provider proof.
 
 ## Phase E — Quota foundation + current workspace bounds
 
@@ -198,10 +198,10 @@ Required order:
 Current continuation across the two gates:
 
 ```text
-138 → 141 → 142 → finish 140 → 74
+138 → 141 (completed for now) → 142 → finish 140 → 74
 ```
 
-Git-recovery acceptance is complete. The Task-140 ingress migration is in progress; fix cold ensure, then HMR, then finish its owned-zone acceptance before Browser Run acceptance.
+Git-recovery acceptance is complete. The Task-140 ingress migration is in progress; continue with HMR, then finish its owned-zone acceptance before Browser Run acceptance. If cold ensure fails again, use Task-141 phase diagnostics to identify the remaining provider cause.
 
 **Hard gate:** closed beta must not depend on workspace filesystem snapshots, R2 backup restore, FUSE behavior, cold-start p50/p95 targets, or snapshot publication. GitHub `vibeeasy/dev` is the durable development-source truth; a cold Sandbox reconstructs from Git and installs dependencies.
 

@@ -48,6 +48,20 @@ export const DiagnosticContextSchema = z
       .regex(/^[a-zA-Z0-9_.:-]+$/)
       .optional(),
     attempt: z.number().int().positive().optional(),
+    provider_failure_kind: z
+      .enum(["not_started", "outcome_unknown", "stale_runtime", "other"])
+      .optional(),
+    sandbox_reason: z
+      .enum([
+        "container_starting",
+        "container_unhealthy",
+        "container_replaced",
+        "rpc_upgrade_failed",
+      ])
+      .optional(),
+    retry_after_ms: z.number().int().nonnegative().max(300_000).optional(),
+    remaining_ms: z.number().int().nonnegative().optional(),
+    phase_duration_ms: z.number().int().nonnegative().optional(),
   })
   .strict();
 

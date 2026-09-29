@@ -7,6 +7,100 @@ import { CloudflareWorkspaceRuntime } from "./ide-runtime.js";
 import { CloudflareWorkspaceComputeControl } from "./runtime.js";
 
 describe("Cloudflare workspace compute control", () => {
+  const source = {
+    repository_full_name: "owner/repo",
+    repository_id: 1,
+    branch: "vibeeasy/dev",
+  };
+
+  it("classifies exhausted cold admission as unavailable", async () => {
+    const unavailable = Object.assign(new Error("cold"), {
+      name: "ContainerUnavailableError",
+      context: {
+        reason: "container_starting",
+        retryable: true,
+        retryAfterMs: 0,
+      },
+    });
+    const workspace = {
+      inspect: vi.fn(),
+      ensure: vi.fn(async () => {
+        throw unavailable;
+      }),
+      checkpoint: vi.fn(),
+      prepare: vi.fn(),
+    };
+    const runtime = new CloudflareWorkspaceRuntime(
+      {} as never,
+      (() => ({})) as never,
+      workspace as never,
+    );
+    let caught: unknown;
+    try {
+      await runtime.ensure("project", source);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toMatchObject({ code: "workspace.unavailable" });
+    expect(getDiagnosticContext(caught)).toMatchObject({
+      phase: "workspace_ensure.container_admission",
+      attempt: 4,
+      provider_failure_kind: "not_started",
+      sandbox_reason: "container_starting",
+      retry_after_ms: 0,
+    });
+    expect(workspace.ensure).toHaveBeenCalledTimes(4);
+    expect(workspace.inspect).not.toHaveBeenCalled();
+  });
+
+  it.each(["OperationInterruptedError", "RPCTransportError"])(
+    "inspects after %s without repeating preparation",
+    async (name) => {
+      const workspace = {
+        inspect: vi.fn(async () => ({
+          status: "ready",
+          branch: source.branch,
+        })),
+        ensure: vi.fn(async () => {
+          throw Object.assign(new Error("lost"), { name });
+        }),
+        checkpoint: vi.fn(),
+        prepare: vi.fn(),
+      };
+      const runtime = new CloudflareWorkspaceRuntime(
+        {} as never,
+        (() => ({})) as never,
+        workspace as never,
+      );
+      await expect(runtime.ensure("project", source)).resolves.toMatchObject({
+        status: "ready",
+      });
+      expect(workspace.ensure).toHaveBeenCalledOnce();
+      expect(workspace.inspect).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("returns inspect-first when uncertain work is not observed ready", async () => {
+    const workspace = {
+      inspect: vi.fn(async () => ({ status: "cold" })),
+      ensure: vi.fn(async () => {
+        throw Object.assign(new Error("lost"), { name: "RPCTransportError" });
+      }),
+      checkpoint: vi.fn(),
+      prepare: vi.fn(),
+    };
+    const runtime = new CloudflareWorkspaceRuntime(
+      {} as never,
+      (() => ({})) as never,
+      workspace as never,
+    );
+    await expect(runtime.ensure("project", source)).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+    });
+    expect(workspace.ensure).toHaveBeenCalledOnce();
+    expect(workspace.inspect).toHaveBeenCalledOnce();
+  });
+
   it("uses remaining policy deadline after preparation for remote exec and local wait", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
@@ -196,8 +290,9 @@ describe("Cloudflare workspace compute control", () => {
     expect(diagnostic).toMatchObject({
       provider: "cloudflare",
       provider_operation: "sandbox.ensure",
-      phase: "workspace_ensure",
+      phase: "workspace_ensure.container_admission",
       project_id: "prj_cf_1",
+      attempt: 1,
     });
   });
 });

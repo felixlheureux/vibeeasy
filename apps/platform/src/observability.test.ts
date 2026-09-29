@@ -300,6 +300,37 @@ describe("platform observability", () => {
     });
   });
 
+  it("emits bounded Sandbox ensure diagnostics without dropping the defect event", () => {
+    const output = sink();
+    const telemetry = requestTelemetry(
+      { VIBEEASY_ENVIRONMENT: "development" },
+      "req_ensure",
+      "op_ensure",
+      output,
+    );
+    const error = new VibeEasyError("workspace.unavailable");
+    enrichError(error, {
+      provider: "cloudflare",
+      provider_operation: "sandbox.ensure",
+      phase: "workspace_ensure.container_admission",
+      attempt: 4,
+      provider_failure_kind: "not_started",
+      sandbox_reason: "container_starting",
+      retry_after_ms: 250,
+      remaining_ms: 0,
+      phase_duration_ms: 30_000,
+    });
+    telemetry.capture(error);
+    expect(output.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "platform.error",
+        provider_failure_kind: "not_started",
+        sandbox_reason: "container_starting",
+        phase: "workspace_ensure.container_admission",
+      }),
+    );
+  });
+
   it("does not emit platform.error for expected/domain errors but returns error_id", () => {
     const output = sink();
     const telemetry = requestTelemetry(

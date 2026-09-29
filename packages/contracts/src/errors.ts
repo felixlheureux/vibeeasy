@@ -163,6 +163,15 @@ export const errors = {
     reporting: "reportable",
     next_action: "retry_with_backoff",
   },
+  "workspace.outcome_unknown": {
+    title: "Workspace outcome unknown",
+    detail:
+      "Workspace preparation may have completed. Inspect workspace state before retrying.",
+    status: 504,
+    retry: "inspect_first",
+    reporting: "reportable",
+    next_action: "inspect_workspace_before_retry",
+  },
   "auth.unavailable": {
     title: "Authentication unavailable",
     detail: "The authentication service is temporarily unavailable.",

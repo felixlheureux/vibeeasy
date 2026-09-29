@@ -1,5 +1,6 @@
 import type { ISandbox } from "@cloudflare/sandbox";
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
+import { VibeEasyError } from "../errors.js";
 import { PROJECT_DIR, runCommand } from "./processes.js";
 
 export interface CheckpointResult {
@@ -45,6 +46,9 @@ export class GitManager {
       "-d",
       `${PROJECT_DIR}/.git`,
     ]);
+    if (checkGit.timed_out) {
+      throw new VibeEasyError("workspace.outcome_unknown");
+    }
 
     if (checkGit.exit_code !== 0) {
       const cloneArgs: [string, ...string[]] = [
@@ -63,10 +67,11 @@ export class GitManager {
       const cloneRes = await runCommand(sandbox, cloneArgs, {
         timeoutMs: this.timing.gitCloneTimeoutMs,
       });
+      if (cloneRes.timed_out) {
+        throw new VibeEasyError("workspace.outcome_unknown");
+      }
       if (cloneRes.exit_code !== 0) {
-        throw new Error(
-          `Git clone failed with code ${cloneRes.exit_code}: ${cloneRes.stderr || cloneRes.stdout}`,
-        );
+        throw new Error(`Git clone failed with code ${cloneRes.exit_code}`);
       }
     } else {
       const branchRes = await runCommand(
@@ -74,6 +79,9 @@ export class GitManager {
         ["git", "branch", "--show-current"],
         { cwd: PROJECT_DIR },
       );
+      if (branchRes.timed_out) {
+        throw new VibeEasyError("workspace.outcome_unknown");
+      }
       const currentBranch = branchRes.stdout.trim();
       if (currentBranch !== spec.branch) {
         const checkoutRes = await runCommand(
@@ -81,9 +89,12 @@ export class GitManager {
           ["git", "checkout", spec.branch],
           { cwd: PROJECT_DIR },
         );
+        if (checkoutRes.timed_out) {
+          throw new VibeEasyError("workspace.outcome_unknown");
+        }
         if (checkoutRes.exit_code !== 0) {
           throw new Error(
-            `Git checkout failed with code ${checkoutRes.exit_code}: ${checkoutRes.stderr || checkoutRes.stdout}`,
+            `Git checkout failed with code ${checkoutRes.exit_code}`,
           );
         }
       }
