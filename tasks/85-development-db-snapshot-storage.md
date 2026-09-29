@@ -37,6 +37,7 @@ docs/external-dependency-research.md
 current DB schema/migration conventions
 current Sandbox transport/config + file APIs
 current R2/platform bindings/config, if any
+Tasks 135–138 / Task 137 cleanup decisions removing the old generic workspace-backup R2 subsystem
 ```
 
 ## Current upstream research — revalidate before implementation
@@ -80,7 +81,8 @@ Do **not** read/copy private Miniflare SQLite files and do not put R2 credential
 - prefer content-addressed/immutable object keys containing Project identity + snapshot checksum or an immutable snapshot UUID/checksum, never a mutable "latest.sql" object as the only durable copy;
 - object keys/provider bucket details stay internal;
 - snapshot object lives in private platform-owned R2;
-- generated application/Sandbox never receives long-lived R2 credentials; platform Worker streams file bytes using its binding;
+- this is a **development-D1 snapshot** capability, not a workspace filesystem backup capability: do not reuse/reintroduce `BACKUP_BUCKET`, `project_workspace_snapshots`, template publication, prepared-source snapshots, or source-tree restore semantics removed by Tasks 135–138;
+- generated application/Sandbox never receives long-lived R2 credentials; the Platform Worker uses a dedicated R2 binding and streams file bytes across the existing Sandbox RPC boundary;
 - use streaming transfer when supported; do not buffer the entire snapshot in the 128 MiB Worker just to upload/download it;
 - Task-78 size/time bounds are checked before/during transfer using export file size + streaming/deadline controls;
 - customer SQL/data never enters telemetry, error messages, logs, or public results;
@@ -98,7 +100,8 @@ Do **not** read/copy private Miniflare SQLite files and do not put R2 credential
 - content-addressed key shape;
 - deterministic compression (none or gzip) and whether checksum covers uncompressed logical SQL or stored compressed bytes; choose one and version it;
 - whether SHA-256 is calculated inside Sandbox during export and independently/stream-verified by platform, or via one bounded platform stream transform;
-- exact RPC transport prerequisite/migration if current repo has not enabled it yet;
+- exact RPC streaming prerequisite for the pinned `@cloudflare/sandbox` release and whether current `SandboxInstance` already uses the required transport;
+- exact dedicated development-DB snapshot bucket/binding/config names, owned through the existing OpenTofu/config pipeline without reviving removed workspace-backup credentials;
 - exact temporary file location and cleanup.
 ```
 
@@ -112,7 +115,7 @@ narrow snapshot/object-store application port + R2 adapter
 Sandbox/local-D1 export artifact helper
 streaming Sandbox→R2 transfer helper
 focused integrity/unknown-outcome integration tests
-platform R2 binding/config/IaC if internal bucket is newly introduced
+dedicated development-DB snapshot R2 binding/config/OpenTofu resource if not already present; this must remain separate from the removed generic workspace-backup bucket
 ```
 
 ### Do not change in this task
@@ -130,9 +133,9 @@ customer-facing R2 capability
 Before coding verify against pinned dependencies:
 
 ```text
-1. Does pinned Wrangler support `d1 export <binding> --local --output=...` with the Task-84 explicit Project-scoped persistence root/config exactly as intended?
-2. Is current Sandbox transport RPC-enabled and does pinned `readFile(...,{encoding:"none"})` return a stream + exact size? If not, is enabling RPC a small supported prerequisite or a separate task?
-3. What R2 checksum option/result is available for SHA-256 and how does `head()` expose it for reconciliation?
+1. Does pinned Wrangler 4.136.0 support local logical export against the exact Task-84 explicit persist root/config as intended?
+2. Does the pinned `@cloudflare/sandbox` runtime path already satisfy the RPC requirement for `readFile(...,{ encoding: "none" })` / streaming writes, returning a `ReadableStream` plus exact size? If not, split any repo-wide transport migration rather than hiding it here.
+3. What R2 Worker-binding SHA-256 option/result is available and how do `put()` / `head()` / `get()` expose the checksum for reconciliation?
 4. Does R2 `put` with a stream require FixedLengthStream/content length for this binding/version, and how can Task-78 size bounds be enforced before/during transfer?
 5. What errors represent definitive precondition failure vs unknown network/provider outcome?
 ```
@@ -167,7 +170,7 @@ PostgreSQL models Project-owned snapshot identity/state/integrity while one narr
 
 ### Implementation direction
 
-Keep R2 types in the adapter. Application service receives product-level methods such as put-if-absent/head/get/delete-owned. Prefer content-addressed keys so same snapshot retry is naturally convergent. Do not use one mutable object key as the authoritative latest pointer; Postgres metadata chooses the ready snapshot.
+Keep R2 types in the adapter. Application code receives a narrow development-snapshot store capability such as put-if-absent/head/get-owned; do not create a generic object-storage framework. The new bucket/binding is long-lived platform infrastructure, but snapshot object identity/ownership is Project application state. Prefer content-addressed keys so same snapshot retry is naturally convergent. Do not use one mutable object key as the authoritative latest pointer; Postgres metadata chooses the ready snapshot.
 
 ### Validate before continuing
 
@@ -213,6 +216,7 @@ Corrupt/missing/wrong-size object fails before Task-87 import seam receives it.
 - mark ready immediately after calling `put()` without integrity verification;
 - retry unknown R2 writes by overwriting/deleting blindly;
 - place R2 API credentials inside Sandbox/generated application;
+- reuse the removed workspace-backup bucket/binding/schema merely because both features use R2;
 - log export SQL or include it in thrown provider errors.
 ```
 

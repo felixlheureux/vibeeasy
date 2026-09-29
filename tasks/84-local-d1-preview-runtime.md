@@ -36,7 +36,7 @@ canonical starter Worker/Vite/Cloudflare config
 workspace prepare/ensure + prepared-state fingerprint code
 apps/platform/src/sandbox/processes.ts (`PROJECT_DIR`)
 Sandbox image/tool versions
-pinned Wrangler 4.134 / Cloudflare Vite plugin versions
+current canonical starter toolchain: Wrangler `4.136.0`, `@cloudflare/vite-plugin` `1.57.0`, Node `24.x` (revalidate exact lockfile/image versions before coding)
 ```
 
 ## Current upstream research — revalidate before implementation
@@ -46,7 +46,7 @@ Current Cloudflare local-development contract:
 ```text
 - D1 has fully featured local simulation through Wrangler/Miniflare and the Cloudflare Vite plugin;
 - local bindings are simulated by default; remote binding access is opt-in;
-- local D1 state persists across dev runs by default and `--persist-to=<dir>` provides an explicit persistence root;
+- local D1 state persists across dev runs by default; Wrangler supports `--persist-to=<dir>` and the Cloudflare Vite plugin supports `persistState: { path }` for an explicit persistence root;
 - `wrangler d1 execute <binding-or-name> --local --persist-to=<dir>` targets that local database;
 - `wrangler d1 migrations list/apply <binding-or-name> --local --persist-to=<dir>` is the supported local migration path;
 - `wrangler d1 export <binding-or-name> --local --output=<file>` is a supported logical export path for later snapshot work;
@@ -68,7 +68,7 @@ pinned Wrangler/Vite plugin source/types where config behavior is ambiguous
 
 Inspect the canonical starter `DB` binding, the exact `vite`/Wrangler command used by the dev server, Project workspace prepare fingerprint, and current migration folder convention.
 
-The product must use one explicit **Project-scoped** persistence root owned by the physical Project workspace/runtime, conceptually under VibeEasy runtime state rather than source-controlled application files. The canonical source root is `/workspace/project`; runtime-only DB persistence may live outside that source root but must be deterministically associated with the same Project workspace generation. Do not depend on Cloudflare's default `.wrangler/state/v3/...` location or discover SQLite filenames by globbing.
+The product must use one explicit **Project-scoped** persistence root owned by the physical Project workspace/runtime, conceptually under VibeEasy runtime state rather than source-controlled application files. The current supported shape is to pass the same absolute runtime path to the Vite plugin through `cloudflare({ persistState: { path } })` and to every platform-managed Wrangler local-data command through `--persist-to`. The canonical source root is `/workspace/project`; runtime-only DB persistence may live outside that source root but must be deterministically associated with the same Project workspace generation. Do not depend on Cloudflare's default `.wrangler/state/v3/...` location or discover SQLite filenames by globbing.
 
 ## Locked decisions / invariants
 
@@ -92,7 +92,8 @@ The product must use one explicit **Project-scoped** persistence root owned by t
 
 ```text
 - exact Project-scoped persistence-root path inside Sandbox runtime-owned state;
-- exact starter config shape needed so Vite dev and Wrangler CLI agree on the local binding without a real D1 ID;
+- exact way the runtime-owned absolute persist path is injected into the canonical starter/Vite config without hard-coding a host-specific path in generated source;
+- whether the placeholder `database_id` currently present in the starter remains required by Wrangler config validation for local-only use, and how tests prove it can never trigger remote access;
 - exact committed migrations directory/name convention from app standard;
 - exact safe migration diagnostic fields;
 - exact prepared fingerprint inputs (wrangler/vite config, migrations, package/lockfile/tool version where relevant).
@@ -125,8 +126,8 @@ private Miniflare implementation files
 Before coding verify against the exact pinned toolchain:
 
 ```text
-1. What starter config lets `vite` expose a local simulated `DB` binding while requiring no real remote D1 resource for VibeEasy development?
-2. How is the identical Project-scoped persistence root supplied to the Vite/Cloudflare dev server and every `wrangler d1 ... --local` command?
+1. With pinned Wrangler 4.136.0 + Cloudflare Vite plugin 1.57.0, what exact canonical config keeps the `DB` binding local-only while requiring no provisioned D1 resource?
+2. How is one runtime-owned absolute Project persist root supplied through Vite `persistState.path` and every `wrangler d1 ... --local --persist-to=...` command?
 3. Does `wrangler d1 migrations apply DB --local --persist-to=...` reliably target the binding in the generated application config under the pinned version?
 4. What files/config changes cause local runtime or migrations to need re-prepare/restart?
 5. How can a test prove no remote binding/control-plane call occurred rather than merely observing local success?
@@ -161,7 +162,7 @@ The canonical starter runs with a local simulated `DB` using one VibeEasy-owned 
 
 ### Implementation direction
 
-Use supported Wrangler/Vite configuration. Make the persistence root an explicit runtime composition value reused by dev-server command + Wrangler local commands. Keep Project source under `/workspace/project`. Do not locate Miniflare's generated SQLite file yourself.
+Use supported Wrangler/Vite configuration. Make the persistence root an explicit runtime composition value reused by the Cloudflare Vite plugin's `persistState.path` and every Wrangler local command. Prefer runtime/config injection over committing a Sandbox-specific absolute path into the generated Project. Keep Project source under `/workspace/project`. Do not locate Miniflare's generated SQLite file yourself.
 
 ### Validate before continuing
 
@@ -198,6 +199,7 @@ Focused runtime tests prove migration/config changes invalidate preparation and 
 ```text
 - real/preview remote D1 database for ordinary development;
 - `wrangler d1 ...` without explicit `--local` in platform-managed dev setup;
+- letting Vite use its default `.wrangler/state` while platform Wrangler commands use a different `--persist-to` root;
 - copy/glob `.wrangler/state/v3/d1/*.sqlite` as the application contract;
 - per-request migration application inside generated Worker code;
 - dev-only database branch in generated application source;

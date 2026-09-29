@@ -65,7 +65,7 @@ Tasks 47–48 cloud runtime-authority rules
 ```text
 - restore source of truth is the finalized Postgres current-development-checkpoint pointer for one Project from Task 86, not "latest R2 object" or timestamp scanning;
 - each checkpoint points to exact Project source SHA + exact ready snapshot ID/checksum;
-- hydrate/fetch remote `vibeeasy/dev`, resolve exact remote SHA, then reconcile it against checkpoint metadata before starting the generated-application dev server;
+- GitHub `vibeeasy/dev` remains the durable development **source** truth: hydrate/fetch it normally, resolve the exact remote SHA, then reconcile that source revision against checkpoint metadata before starting the generated-application dev server;
 - if a Task-86 staged checkpoint targets the exact durable remote SHA and its immutable snapshot verifies, restore path may invoke the same narrow reconciliation/finalization helper to recover from "Git push succeeded, Postgres finalization failed";
 - if durable Git remote SHA and finalized/reconcilable checkpoint state disagree, fail with an explicit checkpoint-incomplete/mismatch error rather than silently restoring an old snapshot or resetting DB;
 - legacy/no-snapshot initialization is allowed only when durable metadata says no checkpointed DB is expected for that Project (for fresh beta Projects this may simply mean no current checkpoint record exists and no staged/incomplete record conflicts);
@@ -86,6 +86,7 @@ Tasks 47–48 cloud runtime-authority rules
 - exact canonical error codes for incomplete checkpoint, missing/corrupt snapshot, import failure;
 - exact fresh local persistence-root reset strategy after a failed import (new generation directory vs deleting/recreating the whole VibeEasy-owned root, without depending on internal Miniflare filenames);
 - exact narrow Task-86 checkpoint-reconciliation helper reused by ensure;
+- exact provider-neutral `DevelopmentDbRestoreSpec`/equivalent passed from the application layer to the Sandbox restore seam after authorization + checkpoint lookup; do not overload `WorkspaceSource` with generic filesystem snapshot/template-backup state;
 - provider-side D1 list/filter mechanism for cloud fixture ownership/assertion.
 ```
 
@@ -95,7 +96,8 @@ Tasks 47–48 cloud runtime-authority rules
 
 ```text
 Project workspace prepare/ensure hydration phases
-checkpoint metadata reconciliation lookup
+checkpoint metadata reconciliation lookup in the application layer
+narrow provider-neutral development-DB restore input/capability
 Task-85 download → Sandbox temp file stream + local D1 import
 prepared-state marker/fingerprint only as needed to represent restored DB generation
 focused restore/integrity/retry tests
@@ -142,7 +144,7 @@ Project workspace ensure can map hydrated remote source → one finalized/reconc
 
 ### Implementation direction
 
-Add an explicit restore phase after Git hydration/dependencies needed for Wrangler tooling but before starting Vite/dev server. Resolve checkpoint metadata from PostgreSQL through a narrow application/runtime input rather than giving Sandbox DB access. Stream snapshot to a runtime-owned temp path outside `/workspace/project`, verify, import with `--local --persist-to`, then apply pending migrations.
+Add an explicit restore phase after Git hydration/dependencies needed for Wrangler tooling but before starting Vite/dev server. Resolve checkpoint metadata in the IDE/application layer and pass only the exact provider-neutral restore specification needed by the Sandbox runtime; never give Sandbox direct PostgreSQL access. Keep normal Git hydration independent from DB snapshot selection so this does not recreate the removed Task-121 workspace snapshot/bootstrap architecture. Stream snapshot to a runtime-owned temp path outside `/workspace/project`, verify, import with `--local --persist-to`, then apply pending migrations.
 
 ### Validate before continuing
 
@@ -203,7 +205,8 @@ Cloud acceptance passes in isolated destructive-test-enabled environment; unavai
 - start Vite/dev server before snapshot import/migrations complete;
 - create a remote D1 preview DB to simplify recovery testing;
 - use Wrangler container-list state as proof of physical replacement;
-- direct provider/R2 fixture operations to simulate the product restore path.
+- direct provider/R2 fixture operations to simulate the product restore path;
+- reintroduce `WorkspaceSource.template_snapshot`, `WorkspaceSource.project_snapshot`, workspace-backup tables, or any generic source-tree snapshot restore path removed by Tasks 135–138.
 ```
 
 # Failure / recovery cases to implement
