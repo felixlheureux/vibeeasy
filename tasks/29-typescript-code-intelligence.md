@@ -37,9 +37,11 @@ Add a small provider-neutral code-intelligence surface with a single TypeScript 
 2. [`76-typescript-definition-and-references.md`](76-typescript-definition-and-references.md) — bounded semantic definition/reference lookup after project readiness, with explicit external-location policy.
 3. [`77-typescript-diagnostics-and-edit-synchronization.md`](77-typescript-diagnostics-and-edit-synchronization.md) — diagnostics scopes + explicit post-edit synchronization/freshness mechanism that does not assume unversioned push diagnostics are current.
 4. [`145-code-intelligence-generation-synchronization-hardening.md`](145-code-intelligence-generation-synchronization-hardening.md) — Phase-G completion hardening: generation synchronization for all semantic reads, race-free reload readiness, short generation fencing, and resolved runtime-config propagation.
+5. [`83-browser-code-result-bounds.md`](83-browser-code-result-bounds.md) — central Browser/code result bounds.
+6. [`146-code-intelligence-cloud-acceptance.md`](146-code-intelligence-cloud-acceptance.md) — focused deployed-path acceptance for synchronization, truncation/bounds, and Browser gap semantics.
 
 ## Parent completion condition
 
-Task 29 is complete when Tasks 75–77 **and Task 145** are complete and the TypeScript semantic layer is bounded, project-ready before completeness claims, generation-synchronized for every semantic read, post-edit fresh or explicitly stale, recoverable, and clearly complementary to Unix tools.
+Task 29 is complete when Tasks 75–77, Task 145, Task 83, and Task 146 are complete and the TypeScript semantic layer is bounded, project-ready before completeness claims, generation-synchronized for every semantic read, post-edit fresh or explicitly stale, recoverable, and proven through the deployed cloud path.
 
 Do not implement this parent directly.

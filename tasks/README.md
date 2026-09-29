@@ -228,6 +228,7 @@ Parent: [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.m
 3. [x] [`77-typescript-diagnostics-and-edit-synchronization.md`](77-typescript-diagnostics-and-edit-synchronization.md) — source-generation-fenced, bounded `code.diagnostics`; local pinned-image edit/fix/config smoke and repository gate passed.
 4. [`145-code-intelligence-generation-synchronization-hardening.md`](145-code-intelligence-generation-synchronization-hardening.md) — harden all semantic reads with one generation synchronization barrier, race-free project reload readiness, short generation fencing, and resolved runtime-config propagation. **Required before Parent 29 is complete.**
 5. [`83-browser-code-result-bounds.md`](83-browser-code-result-bounds.md)
+6. [`146-code-intelligence-cloud-acceptance.md`](146-code-intelligence-cloud-acceptance.md) — small final real-cloud proof for semantic synchronization, bounded/truncated code results, Browser overflow/gap semantics, and provider/path isolation.
 
 ## Phase H — Recoverable local D1 development state
 
