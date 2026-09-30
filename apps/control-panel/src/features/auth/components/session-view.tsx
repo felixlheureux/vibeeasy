@@ -21,7 +21,10 @@ function SignInForm({ loginFailed }: { loginFailed: boolean }) {
   const navigating = useRef(false);
   const form = useForm({
     defaultValues: { email: "", password: "" },
-    validators: { onSubmit: ControlPanelSignInSchema },
+    validators: {
+      onChange: ControlPanelSignInSchema,
+      onSubmit: ControlPanelSignInSchema,
+    },
     onSubmit: ({ value }) => {
       if (navigating.current || !formElement.current) return;
       // Parse at the transport boundary: Standard Schema validation does not
