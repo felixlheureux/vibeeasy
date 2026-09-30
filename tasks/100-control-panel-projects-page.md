@@ -19,7 +19,7 @@ Let an authenticated user find recent projects, search by name, create a project
 
 ## Why now / dependency
 
-Depends on Tasks 61–62 and Task 99.
+Depends on Tasks 61–62 and Task 99. Task 157 owns the beginner zero-Project onboarding and AI-first start-another-Project journey that sits on top of this page's authoritative Projects state.
 
 ## Required context
 
@@ -66,7 +66,9 @@ Do not create a generic frontend SDK package.
 - server responses/errors are runtime-validated or handled fail-closed before becoming UI state;
 - search request races cannot render stale results over newer query input;
 - logout/user change clears user-scoped project cache/state;
-- archived state/filter appears only if the final Task-61/63 public contract supports it.
+- archived state/filter appears only if the final Task-61/63 public contract supports it;
+- a successful empty list must remain distinguishable from loading/error so Task 157 can safely use it as the onboarding trigger;
+- the primary novice Start a Project affordance is owned by Task 157 and teaches the AI-first flow; a direct create form, if retained, is secondary/advanced rather than the default beginner experience.
 ```
 
 ## Implementation decisions still open
@@ -148,18 +150,18 @@ Use server cursor. Search may debounce to reduce requests, but correctness comes
 Tests cover:
 
 ```text
-empty list
+successful empty list distinct from loading/error
 multiple pages/equal timestamps via server cursor
 rapid A→AB→ABC search where old response arrives last
 401/session expiry delegated to shell
 malformed/unexpected response fails safely
 ```
 
-## Milestone 2 — convergent create UX
+## Milestone 2 — convergent create capability / advanced UI path
 
 ### Deliverable
 
-Create form sends `{ name }`, consumes canonical Task-62 result/error, and refreshes authoritative project state.
+If the control panel exposes a direct create capability, it sends `{ name }`, consumes canonical Task-62 result/error, and refreshes authoritative project state. This is not the primary novice onboarding path; Task 157 owns the AI-first start flow.
 
 ### Implementation direction
 

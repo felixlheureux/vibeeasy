@@ -36,6 +36,12 @@ Provide the minimum human oversight surface needed to authenticate, find/open Pr
 - normal users see safe product errors/recovery actions through a closed mapping of canonical error/next_action values, never raw stack/provider payloads or arbitrary executable recovery instructions;
 - auth/user switch clears user-scoped cache/error/recovery state;
 - control panel is human oversight, not browser IDE/terminal/Monaco or AI chat;
+- zero-Project state is intentional beginner onboarding, not a blank list;
+- primary first/new-Project path teaches the user to connect an AI assistant and ask it to build; do not front-load framework/database/runtime choices;
+- technical MCP/OAuth/runtime details use progressive disclosure and are not required knowledge for the beginner path;
+- Getting started / How to use VibeEasy remains discoverable after Projects exist;
+- client connection/completion status is shown only when authoritative evidence exists;
+- client-specific ChatGPT/Claude/Gemini setup instructions are revalidated against current official documentation rather than fossilized UI paths;
 - no team/org administration for beta.
 ```
 
@@ -75,12 +81,13 @@ Do not introduce SSR/full-stack framework machinery merely for routing/auth conv
 
 1. [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md) — minimal production-shaped shell + secure Auth Worker human session → platform REST identity path without broad-domain cookies/JS token storage.
 2. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md) — typed/race-safe recent list/search/create/open Projects with server-state authority and lost-response recovery.
-3. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md) — authoritative development/production summary + ephemeral canonical preview-open capability.
-4. [`102-control-panel-deployments.md`](102-control-panel-deployments.md) — bounded keyset history/status + non-auto-retried deploy action + cancellable polling.
-5. [`103-control-panel-lifecycle-and-recovery.md`](103-control-panel-lifecycle-and-recovery.md) — server-confirmed lifecycle + closed canonical recovery mapping + deployed beta-like smoke.
+3. [`157-beginner-first-project-onboarding-and-persistent-help.md`](157-beginner-first-project-onboarding-and-persistent-help.md) — zero-Project beginner journey, client-specific AI connection guidance, AI-first new-Project flow, and persistent Getting started help.
+4. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md) — authoritative development/production summary + ephemeral canonical preview-open capability.
+5. [`102-control-panel-deployments.md`](102-control-panel-deployments.md) — bounded keyset history/status + non-auto-retried deploy action + cancellable polling.
+6. [`103-control-panel-lifecycle-and-recovery.md`](103-control-panel-lifecycle-and-recovery.md) — server-confirmed lifecycle + closed canonical recovery mapping + deployed beta-like smoke.
 
 ## Parent completion condition
 
-Task 33 is complete when Tasks 99–103 are complete and the deployed control-panel smoke proves the minimum human oversight loop without introducing a second business/auth implementation, broad preview-visible auth credential, or client-side product state machine.
+Task 33 is complete when Tasks 99–103 and Task 157 are complete and the deployed control-panel smoke proves the minimum human oversight loop without introducing a second business/auth implementation, broad preview-visible auth credential, or client-side product state machine.
 
 Do not implement this parent directly.

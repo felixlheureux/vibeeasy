@@ -287,7 +287,8 @@ Before Production D1 / production deployment, execute:
 
 1. [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md)
 2. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md)
-3. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md)
+3. [`157-beginner-first-project-onboarding-and-persistent-help.md`](157-beginner-first-project-onboarding-and-persistent-help.md)
+4. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md)
 
 Then exercise the real development loop with actual LLM clients against live Projects, preview, Browser/code tools, and development D1. Use that evidence to refine the development experience before adding production deployment as another compatibility surface.
 
@@ -295,7 +296,7 @@ Required sequence:
 
 ~~~text
 Phase H
-→ 99 → 100 → 101
+→ 99 → 100 → 157 → 101
 → real LLM development-loop testing
 → Production D1
 → Production deployment

@@ -689,6 +689,32 @@ color not the only state signal
 
 shadcn/Radix helps but does not replace application accessibility. Automated axe checks are useful, not complete proof.
 
+## Beginner onboarding and help
+
+The control panel is designed for users who may not know what MCP, OAuth, Workers, Sandboxes, bindings, or repositories are.
+
+For an authenticated user with a successfully loaded zero-Project list:
+
+~~~text
+the empty state is the onboarding surface
+→ choose an AI assistant
+→ connect VibeEasy using client-specific guidance
+→ give the AI a simple build prompt
+→ wait for the authoritative Project to appear
+~~~
+
+Do not present a blank Projects grid/table as the primary zero-state.
+
+Use progressive disclosure: beginner-facing copy names goals/actions first; technical MCP/OAuth endpoint details appear only where the selected client requires them or under an Advanced disclosure.
+
+Once Projects exist, Project content becomes primary, but a persistent Getting started / Connect an AI assistant / How VibeEasy works route or navigation item remains available.
+
+Client-specific setup instructions are product content with a typed single source of truth. They must be revalidated against current official ChatGPT/Claude/Gemini documentation because those UIs and availability rules change. Never derive a Connected state merely from choosing a guide or copying a URL.
+
+The primary novice New Project flow is AI-first: open/connect the user's AI assistant and ask it to build. Do not ask novice users to choose framework, database, region, repository, runtime, or provider infrastructure. A direct dashboard create form may exist only as a secondary/advanced capability if product needs justify it.
+
+Project existence always comes from TanStack Query/server truth; onboarding must not create optimistic local Project cards.
+
 ## Async UX
 
 Every server-driven surface needs explicit initial-loading, refreshing, empty, success, recoverable-error, and terminal/permission-error states.

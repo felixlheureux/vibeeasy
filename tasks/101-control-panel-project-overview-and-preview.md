@@ -19,7 +19,7 @@ Let an authenticated user understand one project's current development/productio
 
 ## Why now / dependency
 
-Depends on Tasks 70, 96, 99, and 100.
+Depends on Tasks 70, 96, 99, and 100. The real-LLM development-loop gate also requires Task 157 so users have a complete beginner onboarding/help path before product testing.
 
 ## Required context
 
@@ -53,6 +53,7 @@ Preview bootstrap URLs are security-sensitive short-lived navigation capabilitie
 - failed-deployment copy says prior production remains live only when the public resource/current pointer proves that fact;
 - live preview uses the exact Task-68/70 canonical per-app preview origin/bootstrap mechanism;
 - no separate dashboard-only preview environment;
+- persistent Getting started / How to use VibeEasy navigation from Task 157 remains available from the project experience without displacing the Project overview;
 - no embedded iframe is required for beta; new-tab preview is the default to keep generated app origin isolated;
 - signed preview bootstrap URL/token is short-lived, fetched on demand, never stored in localStorage/cache persistence/analytics/telemetry, and not rendered as reusable text;
 - preview window is opened with opener isolation (`noopener` or equivalent) so generated app cannot control the control-panel window;
