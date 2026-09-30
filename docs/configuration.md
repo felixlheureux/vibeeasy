@@ -204,6 +204,8 @@ The same semantic timeout also bounds definition and reference requests. `@vibee
 
 The semantic timeout also bounds each diagnostics operation. Public diagnostic count (200), message length (400 characters), and scanned source file count (100) belong to `@vibeeasy/contracts`; the bridge receives these bounds at launch. The source generation and freshness barrier are correctness invariants, not operator settings.
 
+Dev-server readiness failure capture uses small fixed byte and observation-time caps in the Sandbox process adapter. These bound best-effort private evidence collection before cleanup; they do not change the configured generated-application readiness timeout or become deploy-time tuning knobs.
+
 Do not duplicate defaults in several constructors/modules/tests. Tests should import/build the canonical typed config or intentionally supply explicit overrides.
 
 ## Provider limits versus VibeEasy policy

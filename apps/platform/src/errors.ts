@@ -23,6 +23,13 @@ export interface DiagnosticContext {
   retry_after_ms?: number;
   remaining_ms?: number;
   phase_duration_ms?: number;
+  process_state?: string;
+  startup_status_inspection?: string;
+  startup_output_inspection?: string;
+  startup_output_truncated?: string;
+  startup_cleanup?: string;
+  startup_output_category?: string;
+  startup_output_bytes?: number;
 }
 
 const DIAGNOSTIC_CONTEXT_KEYS = new Set<keyof DiagnosticContext>([
@@ -39,12 +46,20 @@ const DIAGNOSTIC_CONTEXT_KEYS = new Set<keyof DiagnosticContext>([
   "retry_after_ms",
   "remaining_ms",
   "phase_duration_ms",
+  "process_state",
+  "startup_status_inspection",
+  "startup_output_inspection",
+  "startup_output_truncated",
+  "startup_cleanup",
+  "startup_output_category",
+  "startup_output_bytes",
 ]);
 const DIAGNOSTIC_NUMBER_KEYS = new Set<keyof DiagnosticContext>([
   "attempt",
   "retry_after_ms",
   "remaining_ms",
   "phase_duration_ms",
+  "startup_output_bytes",
 ]);
 
 const DIAGNOSTIC_MAP = new WeakMap<object, DiagnosticContext>();

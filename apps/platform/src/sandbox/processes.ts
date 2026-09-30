@@ -1,6 +1,12 @@
 import type { ISandbox, ProcessStatus } from "@cloudflare/sandbox";
-import { ProcessWaitTimeoutError } from "@cloudflare/sandbox/errors";
+import {
+  ProcessAbortedError,
+  ProcessExitedBeforeReadyError,
+  ProcessReadyTimeoutError,
+  ProcessWaitTimeoutError,
+} from "@cloudflare/sandbox/errors";
 import { DEFAULT_QUOTA_POLICY, DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
+import { VibeEasyError } from "../errors.js";
 import type { IOperationDeadline } from "./deadlines.js";
 
 export const PROJECT_DIR = "/workspace/project";
@@ -16,6 +22,40 @@ export const DEV_SERVER_PORT = 5173;
 export const DEV_SERVER_READY_TIMEOUT_MS =
   DEFAULT_RUNTIME_CONFIG.workspace.devServerReadyTimeoutMs;
 export const MAX_OUTPUT_BYTES = DEFAULT_QUOTA_POLICY.workspace.maxOutputBytes; // 1 MB bounded output
+const STARTUP_EVIDENCE_BYTES = 4096;
+const STARTUP_EVIDENCE_TIMEOUT_MS = 1000;
+
+export interface DevServerStartupEvidence {
+  failure:
+    | "early_exit"
+    | "readiness_timeout"
+    | "wait_aborted"
+    | "provider_wait_failure";
+  processState: ProcessStatus["state"] | "unknown";
+  exitCode?: number;
+  stdout: string;
+  stderr: string;
+  outputTruncated: boolean;
+  outputCategory:
+    | "module_missing"
+    | "port_in_use"
+    | "memory"
+    | "syntax"
+    | "other_output"
+    | "no_output";
+  outputBytes: number;
+  statusInspection: "ok" | "failed";
+  outputInspection: "ok" | "failed";
+  cleanup: "ok" | "failed";
+  durationMs: number;
+}
+
+// Raw generated-application output is private, ephemeral data. It must not be
+// attached to public error details or structured telemetry.
+const startupEvidence = new WeakMap<Error, DevServerStartupEvidence>();
+export function getDevServerStartupEvidence(error: Error) {
+  return startupEvidence.get(error);
+}
 
 export interface ExecResult {
   exit_code: number;
@@ -143,6 +183,7 @@ export async function startDevServer(
   });
 
   const readyTimeout = options?.timeoutMs ?? DEV_SERVER_READY_TIMEOUT_MS;
+  const started = Date.now();
 
   try {
     await proc.waitForPort(DEV_SERVER_PORT, {
@@ -151,15 +192,129 @@ export async function startDevServer(
       status: { min: 200, max: 499 },
     });
   } catch (err: unknown) {
+    const failure =
+      err instanceof ProcessExitedBeforeReadyError
+        ? "early_exit"
+        : err instanceof ProcessReadyTimeoutError
+          ? "readiness_timeout"
+          : err instanceof ProcessAbortedError
+            ? "wait_aborted"
+            : "provider_wait_failure";
+    const evidence: DevServerStartupEvidence = {
+      failure,
+      processState: "unknown",
+      stdout: "",
+      stderr: "",
+      outputTruncated: false,
+      outputCategory: "no_output",
+      outputBytes: 0,
+      statusInspection: "failed",
+      outputInspection: "failed",
+      cleanup: "ok",
+      durationMs: Math.max(0, Date.now() - started),
+    };
+    try {
+      const status = await proc.status();
+      evidence.processState = status.state;
+      evidence.statusInspection = "ok";
+      if (status.state === "exited") evidence.exitCode = status.exit.code;
+    } catch {
+      // Status is observational; its failure cannot replace readiness failure.
+    }
+    const stdout: Uint8Array[] = [];
+    const stderr: Uint8Array[] = [];
+    let retained = 0;
+    try {
+      const stream = await proc.logs({
+        replay: true,
+        follow: false,
+        signal: AbortSignal.timeout(STARTUP_EVIDENCE_TIMEOUT_MS),
+      });
+      const reader = stream.getReader();
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value.type === "truncated") evidence.outputTruncated = true;
+          if (value.type !== "stdout" && value.type !== "stderr") continue;
+          const kept = value.data.subarray(
+            0,
+            Math.max(0, STARTUP_EVIDENCE_BYTES - retained),
+          );
+          if (kept.length)
+            (value.type === "stdout" ? stdout : stderr).push(kept);
+          retained += kept.length;
+          if (
+            kept.length < value.data.length ||
+            retained === STARTUP_EVIDENCE_BYTES
+          ) {
+            evidence.outputTruncated = true;
+            break;
+          }
+        }
+      } finally {
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
+      evidence.outputInspection = "ok";
+    } catch {
+      // Log retrieval is best effort and bounded independently of readiness.
+    }
+    const join = (chunks: Uint8Array[]) => {
+      const bytes = new Uint8Array(
+        chunks.reduce((n, chunk) => n + chunk.length, 0),
+      );
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.length;
+      }
+      return decodeOutput(bytes);
+    };
+    evidence.stdout = join(stdout);
+    evidence.stderr = join(stderr);
+    evidence.outputBytes = retained;
+    const sample = `${evidence.stdout}\n${evidence.stderr}`;
+    evidence.outputCategory = /ERR_MODULE_NOT_FOUND|Cannot find module/.test(
+      sample,
+    )
+      ? "module_missing"
+      : /EADDRINUSE/.test(sample)
+        ? "port_in_use"
+        : /ENOMEM|out of memory/i.test(sample)
+          ? "memory"
+          : /SyntaxError/.test(sample)
+            ? "syntax"
+            : retained > 0
+              ? "other_output"
+              : "no_output";
     try {
       await proc.kill();
     } catch {
-      // ignore
+      evidence.cleanup = "failed";
     }
-    throw new Error(
-      `Dev server failed to become ready on port ${DEV_SERVER_PORT}`,
-      { cause: err },
+    const known =
+      failure === "early_exit" ||
+      (failure === "readiness_timeout" && evidence.processState !== "unknown");
+    const error = new VibeEasyError(
+      known ? "workspace.unavailable" : "workspace.outcome_unknown",
+      {
+        cause: err,
+        diagnostic: {
+          provider_failure_kind: failure,
+          process_state: evidence.processState,
+          startup_status_inspection: evidence.statusInspection,
+          startup_output_inspection: evidence.outputInspection,
+          startup_output_truncated: evidence.outputTruncated ? "yes" : "no",
+          startup_cleanup: evidence.cleanup,
+          startup_output_category: evidence.outputCategory,
+          startup_output_bytes: evidence.outputBytes,
+          phase_duration_ms: evidence.durationMs,
+        },
+      },
     );
+    startupEvidence.set(error, evidence);
+    throw error;
   }
 
   return { processId: proc.id, port: DEV_SERVER_PORT };
