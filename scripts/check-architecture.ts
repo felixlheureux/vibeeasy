@@ -1,13 +1,18 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as ts from "typescript";
 
 const defaultRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
  * Recursively find all files in dir matching a filter.
  */
-function findFiles(dir: string, filter: (path: string) => boolean = () => true, fileList: string[] = []): string[] {
+function findFiles(
+  dir: string,
+  filter: (path: string) => boolean = () => true,
+  fileList: string[] = [],
+): string[] {
   if (!existsSync(dir)) return fileList;
   const entries = readdirSync(dir, { withFileTypes: true });
   for (const entry of entries) {
@@ -34,8 +39,9 @@ function extractImportSources(content: string): string[] {
   const sources: string[] = [];
   const regex =
     /(?:import|export)\s+(?:[\s\S]*?from\s+)?['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
-  let match;
-  while ((match = regex.exec(content)) !== null) {
+  for (;;) {
+    const match = regex.exec(content);
+    if (!match) break;
     const src = match[1] ?? match[2];
     if (src) sources.push(src);
   }
@@ -43,7 +49,43 @@ function extractImportSources(content: string): string[] {
 }
 
 function isSourceFile(path: string) {
-  return (path.endsWith(".ts") || path.endsWith(".js")) && !path.includes(".test.");
+  return (
+    (path.endsWith(".ts") || path.endsWith(".js")) && !path.includes(".test.")
+  );
+}
+
+function staticImports(path: string, content: string): string[] {
+  const source = ts.createSourceFile(
+    path,
+    content,
+    ts.ScriptTarget.Latest,
+    true,
+    path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const imports: string[] = [];
+  function visit(node: ts.Node) {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    )
+      imports.push(node.moduleSpecifier.text);
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword
+    ) {
+      const argument = node.arguments[0];
+      if (
+        node.arguments.length === 1 &&
+        argument &&
+        ts.isStringLiteral(argument)
+      )
+        imports.push(argument.text);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  return imports;
 }
 
 /**
@@ -67,6 +109,130 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
   const platformSrc = join(rootDir, "apps/platform/src");
   const contractsSrc = join(rootDir, "packages/contracts/src");
   const dbSchemaSrc = join(rootDir, "packages/db/src/schema");
+  const panelDir = join(rootDir, "apps/control-panel");
+  const panelSrc = join(panelDir, "src");
+
+  if (existsSync(panelSrc)) {
+    const browserFiles = findFiles(
+      panelSrc,
+      (path) => /\.tsx?$/.test(path) && !/\/worker(?:\.test)?\.ts$/.test(path),
+    );
+    details.checkedFilesCount += browserFiles.length;
+    for (const file of browserFiles) {
+      const relPath = relative(rootDir, file);
+      for (const imp of staticImports(file, readFileSync(file, "utf8"))) {
+        const target = imp.startsWith("@/")
+          ? resolve(panelSrc, imp.slice(2))
+          : imp.startsWith(".")
+            ? resolve(dirname(file), imp)
+            : null;
+        if (target && !target.startsWith(`${panelSrc}/`))
+          errors.push(
+            `Control-panel browser import escapes src in ${relPath}: "${imp}"`,
+          );
+        if (target && /\/worker(?:\.test)?$/.test(target))
+          errors.push(
+            `Control-panel browser import reaches Worker in ${relPath}: "${imp}"`,
+          );
+        if (
+          /^(node:|@cloudflare\/|@vibeeasy\/db(?:\/|$)|@vibeeasy\/auth(?:\/|$)|drizzle-orm(?:\/|$)|better-auth(?:\/|$)|wrangler(?:\/|$))/.test(
+            imp,
+          ) ||
+          /^@vibeeasy\/[^/]+\/src\//.test(imp) ||
+          imp.includes("/packages/") ||
+          imp.includes("/apps/")
+        )
+          errors.push(
+            `Forbidden control-panel browser dependency in ${relPath}: "${imp}"`,
+          );
+      }
+    }
+    const packagePath = join(panelDir, "package.json");
+    const componentsPath = join(panelDir, "components.json");
+    const browserTsPath = join(panelDir, "tsconfig.json");
+    const workerTsPath = join(panelDir, "tsconfig.worker.json");
+    const toolingTsPath = join(panelDir, "tsconfig.tooling.json");
+    if (
+      !existsSync(packagePath) ||
+      !existsSync(componentsPath) ||
+      !existsSync(browserTsPath) ||
+      !existsSync(workerTsPath) ||
+      !existsSync(toolingTsPath)
+    ) {
+      errors.push(
+        "Control-panel foundation requires package.json, components.json, and separate browser/Worker/tooling tsconfigs",
+      );
+    } else {
+      const pkg = JSON.parse(readFileSync(packagePath, "utf8"));
+      const components = JSON.parse(readFileSync(componentsPath, "utf8"));
+      const browserTs = JSON.parse(readFileSync(browserTsPath, "utf8"));
+      const workerTs = JSON.parse(readFileSync(workerTsPath, "utf8"));
+      const toolingTs = JSON.parse(readFileSync(toolingTsPath, "utf8"));
+      for (const dep of [
+        "@tanstack/react-router",
+        "@tanstack/react-form",
+        "@tanstack/react-query",
+        "@tanstack/router-plugin",
+        "zustand",
+        "date-fns",
+        "react-error-boundary",
+        "tailwindcss",
+        "@tailwindcss/vite",
+        "lucide-react",
+        "sonner",
+        "@testing-library/react",
+        "@testing-library/user-event",
+        "msw",
+        "jsdom",
+      ]) {
+        if (!pkg.dependencies?.[dep] && !pkg.devDependencies?.[dep])
+          errors.push(`Control-panel missing required dependency ${dep}`);
+      }
+      if (
+        components.aliases?.ui !== "@/components/ui" ||
+        components.aliases?.utils !== "@/lib/utils" ||
+        !components.style?.includes("nova")
+      )
+        errors.push(
+          "Control-panel components.json must use the generated b0/Nova aliases and style",
+        );
+      const weakensStrictness = [browserTs, workerTs, toolingTs].some(
+        (config) =>
+          [
+            "strict",
+            "noUncheckedIndexedAccess",
+            "exactOptionalPropertyTypes",
+            "verbatimModuleSyntax",
+          ].some((option) => config.compilerOptions?.[option] === false),
+      );
+      if (
+        browserTs.extends !== "../../tsconfig.base.json" ||
+        workerTs.extends !== browserTs.extends ||
+        toolingTs.extends !== browserTs.extends ||
+        weakensStrictness ||
+        browserTs.compilerOptions?.paths?.["@/*"]?.[0] !== "./src/*" ||
+        !browserTs.exclude?.includes("src/worker.ts") ||
+        !workerTs.compilerOptions?.types?.includes(
+          "@cloudflare/workers-types",
+        ) ||
+        !toolingTs.compilerOptions?.types?.includes("node")
+      )
+        errors.push(
+          "Control-panel TypeScript must inherit root strictness and isolate browser, Worker, and tooling types",
+        );
+      const viteConfig = readFileSync(join(panelDir, "vite.config.ts"), "utf8");
+      const viteImports = staticImports("vite.config.ts", viteConfig);
+      if (
+        !viteImports.includes("@tanstack/router-plugin/vite") ||
+        !viteImports.includes("@tailwindcss/vite") ||
+        !pkg.scripts?.build?.includes("vite build") ||
+        !existsSync(join(panelSrc, "routeTree.gen.ts"))
+      )
+        errors.push(
+          "Control-panel must configure file-route generation, Tailwind Vite, and production build",
+        );
+    }
+  }
 
   const legacyAppsDomain = join(platformSrc, "apps");
   if (existsSync(legacyAppsDomain)) {
@@ -129,7 +295,10 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
         if (!isAuthImport && imp.startsWith(".")) {
           const resolved = resolve(dirname(file), imp);
           const relFromRoot = relative(rootDir, resolved);
-          if (relFromRoot.startsWith("apps/auth") || relFromRoot.startsWith("apps/auth/")) {
+          if (
+            relFromRoot.startsWith("apps/auth") ||
+            relFromRoot.startsWith("apps/auth/")
+          ) {
             isAuthImport = true;
           }
         }
@@ -158,7 +327,9 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
           }
         }
 
-        const isSandboxAdapter = relPath.startsWith("apps/platform/src/sandbox/");
+        const isSandboxAdapter = relPath.startsWith(
+          "apps/platform/src/sandbox/",
+        );
         if (!isSandboxAdapter && imp.startsWith("@cloudflare/sandbox")) {
           errors.push(
             `Module ${relPath} must not import @cloudflare/sandbox directly; only apps/platform/src/sandbox/ may consume it: imports "${imp}"`,
@@ -258,6 +429,7 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
     "No legacy apps/platform/src/apps/ directory",
     "Project-owned active code uses Project/project_id vocabulary",
     "Canonical Project source root is /workspace/project via PROJECT_DIR",
+    "Control-panel browser imports and frontend foundation are structurally checked",
   ];
 
   return {

@@ -80,6 +80,7 @@ Use the repository's current Auth Worker dev script (currently exposed through r
 ## Control panel
 
 Run `corepack pnpm dev:dashboard` after the local Auth and Platform Workers are available. Vite serves the SPA at `http://localhost:5173`; its Worker binds to the local Platform service and serves `/api/identity`, `/api/sign-in`, and `/api/sign-out` on that same origin. The dashboard needs no browser-visible Auth or Platform base URL. `corepack pnpm --filter @vibeeasy/control-panel build` creates the Worker and static asset output.
+The control-panel package also runs `typecheck` across separate browser, Worker, and tooling configs and `test` across Node Worker and jsdom UI projects. The root `corepack pnpm check` includes its production build. TanStack Router regenerates the committed `src/routeTree.gen.ts` during Vite builds; change route files, not the generated tree.
 
 The deployed beta origin is always `https://dash.vibeeasy.dev`, currently bound to development Auth/Platform infrastructure. Its session cookie is host scoped and HttpOnly; preview hosts do not receive it.
 

@@ -18,6 +18,7 @@
       "apps/platform/tsconfig.json",
       "apps/platform/wrangler.jsonc",
       "apps/control-panel/src/**",
+      "!!apps/control-panel/src/routeTree.gen.ts",
       "apps/control-panel/scripts/**",
       "apps/control-panel/vite.config.ts",
       "apps/control-panel/vitest.config.ts",
@@ -31,10 +32,12 @@
       "apps/dispatch/tsconfig.json",
       "apps/dispatch/wrangler.jsonc",
       "scripts/sync-starter.ts",
+      "scripts/check-architecture.ts",
       "scripts/deploy-platform.ts",
       "scripts/diagnose.ts",
       "scripts/diagnose/**",
       "tests/diagnose.test.ts",
+      "tests/architecture.test.ts",
       "tests/ax.test.ts",
       "tests/starter-live-d1.ts",
       "evals/**",
@@ -47,5 +50,6 @@
   "formatter": {
     "indentStyle": "space",
     "indentWidth": 2
-  }
+  },
+  "css": { "parser": { "tailwindDirectives": true } }
 }

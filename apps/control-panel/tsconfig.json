@@ -1,4 +1,5 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
@@ -6,14 +7,9 @@
     "jsx": "react-jsx",
     "lib": ["ES2022", "DOM"],
     "types": ["vite/client"],
-    "strict": true,
-    "skipLibCheck": true,
+    "paths": { "@/*": ["./src/*"] },
     "noEmit": true
   },
-  "include": [
-    "src/**/*.ts",
-    "src/**/*.tsx",
-    "vite.config.ts",
-    "worker-configuration.d.ts"
-  ]
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["src/worker.ts", "src/worker.test.ts", "src/**/*.test.tsx"]
 }

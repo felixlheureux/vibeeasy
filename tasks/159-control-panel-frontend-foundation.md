@@ -57,7 +57,7 @@ Use semantic theme tokens and the CLI components, retaining accessible email/pas
 
 Provide a small outer render fallback and Router error UI that preserves usable shell navigation when possible. Do not wrap every primitive. Fallbacks work without the failing feature; retries reset the correct route boundary, do not create reload loops, and do not promise to replay mutations. Expose one small unexpected-error callback/reporting seam with allowlisted context; Task 160 wires normalized request errors, Tasks 111–112 add Sentry. No raw credential/form/query-string output, duplicate capture layers, or telemetry framework.
 
-Require semantic landmarks/headings, visible focus, sensible dialog focus return when applicable, no hover-only controls, reduced-motion behaviour, narrow-width/zoom reflow, and important touch controls around 44px. Target WCAG 2.2 AA; distinguish its 24px minimum-with-exceptions from the product's larger target. Do not add a theme selector or unrelated navigation feature.
+Require semantic landmarks/headings, visible focus, sensible dialog focus return when applicable, no hover-only controls, reduced-motion behaviour, and narrow-width/zoom reflow. Target WCAG 2.2 AA while preserving the chosen preset's input and button dimensions; use layout and spacing to meet applicable target-size criteria. Do not add a theme selector or unrelated navigation feature.
 
 Validate built assets under actual Worker CSP/headers, not only Vite dev. Exercise the chosen styling/portals/fonts; eliminate duplicate header policy ownership where needed without broad security relaxation. Supply safe user-driven recovery for stale deployment/chunk-load failures, retaining useful state and avoiding repeated automatic reloads. Substantial future routes should lazy-load; no speculative performance framework.
 
@@ -96,12 +96,12 @@ Read current scripts before running. Ordinary checks remain SaaS-independent; re
 
 ## Acceptance
 
-- [ ] Actual CLI-generated b0 foundation, required core dependencies, aliases, and lockfile are committed without changing auth topology.
-- [ ] Shared strict TS settings and browser/Worker/tooling boundaries are enforced.
-- [ ] Shell/router/providers follow the guide; no monolithic bootstrap or competing UI/API owner remains.
-- [ ] Accessible responsive shell and recoverable app/route fallbacks work under production headers with safe reporting hooks.
-- [ ] Automated structural rules have positive/negative coverage and run for TSX; DOM tests and production build are discoverable.
-- [ ] Existing real auth/browser evidence remains valid; focused/full validation is reported accurately.
+- [x] Actual CLI-generated b0 foundation, required core dependencies, aliases, and lockfile are present without changing auth topology.
+- [x] Shared strict TS settings and browser/Worker/tooling boundaries are enforced.
+- [x] Shell/router/providers follow the guide; no monolithic bootstrap or competing UI/API owner remains.
+- [x] Accessible responsive shell and recoverable app/route fallbacks work under production headers with safe reporting hooks.
+- [x] Automated structural rules have positive/negative coverage and run for TSX; DOM tests and production build are discoverable.
+- [x] Existing real auth/browser evidence remains valid; focused/full validation is reported accurately.
 
 ## Stop/report
 

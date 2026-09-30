@@ -61,7 +61,7 @@ describe("dashboard browser session", () => {
         );
       }
       await browserExpect(
-        page.getByRole("heading", { name: "Your workspace is ready" }),
+        page.getByRole("heading", { name: "You’re signed in" }),
       ).toBeVisible();
 
       const identity = await page.request.get(

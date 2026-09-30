@@ -17,7 +17,7 @@
     "cloud:preflight:run": "node --import tsx tests/cloud/preflight.ts",
     "test:starter": "vitest run --config vitest.starter.config.ts",
     "test:starter:live-d1": "node --import tsx tests/starter-live-d1.ts",
-    "check": "corepack pnpm typecheck && corepack pnpm test && corepack pnpm test:starter:live-d1 && corepack pnpm test:conventions && corepack pnpm check:architecture && corepack pnpm lint && corepack pnpm docs:check && corepack pnpm config:scan && corepack pnpm sandbox:check",
+    "check": "corepack pnpm typecheck && corepack pnpm test && corepack pnpm --filter @vibeeasy/control-panel build && corepack pnpm test:starter:live-d1 && corepack pnpm test:conventions && corepack pnpm check:architecture && corepack pnpm lint && corepack pnpm docs:check && corepack pnpm config:scan && corepack pnpm sandbox:check",
     "check:architecture": "node --import tsx scripts/check-architecture.ts",
     "lint": "biome check .",
     "format": "biome format --write .",

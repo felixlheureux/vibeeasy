@@ -1,0 +1,50 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createRouter, RouterProvider } from "@tanstack/react-router";
+import { useState } from "react";
+import { ErrorBoundary } from "react-error-boundary";
+import { Button } from "@/components/ui/button";
+import { reportUnexpectedError } from "@/lib/errors/report";
+import { routeTree } from "@/routeTree.gen";
+
+function makeRouter() {
+  return createRouter({ routeTree });
+}
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: ReturnType<typeof makeRouter>;
+  }
+}
+
+export function App() {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, gcTime: 0 } },
+      }),
+  );
+  const [router] = useState(makeRouter);
+  return (
+    <ErrorBoundary
+      onError={(error) => reportUnexpectedError(error, { boundary: "app" })}
+      fallbackRender={({ resetErrorBoundary }) => (
+        <main className="mx-auto max-w-lg space-y-4 p-6">
+          <h1 className="text-2xl font-semibold">
+            The control panel could not render
+          </h1>
+          <p>Try again, or reload the page if the application was updated.</p>
+          <Button type="button" onClick={resetErrorBoundary}>
+            Try again
+          </Button>
+          <a href="/" className="inline-flex items-center px-3 underline">
+            Reload control panel
+          </a>
+        </main>
+      )}
+    >
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ErrorBoundary>
+  );
+}

@@ -1,4 +1,10 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -140,9 +146,9 @@ describe("architecture and boundary enforcement", () => {
 
       const result = checkArchitecture({ rootDir: tempDir });
       expect(result.ok).toBe(false);
-      expect(result.errors.some((e: string) => e.includes("AppCoordinator"))).toBe(
-        true,
-      );
+      expect(
+        result.errors.some((e: string) => e.includes("AppCoordinator")),
+      ).toBe(true);
       expect(result.errors.some((e: string) => e.includes("AppsService"))).toBe(
         true,
       );
@@ -158,7 +164,9 @@ describe("architecture and boundary enforcement", () => {
 
       const result = checkArchitecture({ rootDir: tempDir });
       expect(result.ok).toBe(false);
-      expect(result.errors.some((e: string) => e.includes("APP_DIR"))).toBe(true);
+      expect(result.errors.some((e: string) => e.includes("APP_DIR"))).toBe(
+        true,
+      );
       expect(
         result.errors.some((e: string) => e.includes("/workspace/app")),
       ).toBe(true);
@@ -174,7 +182,67 @@ describe("architecture and boundary enforcement", () => {
 
       const result = checkArchitecture({ rootDir: tempDir });
       expect(result.ok).toBe(false);
-      expect(result.errors.some((e: string) => e.includes("app_id"))).toBe(true);
+      expect(result.errors.some((e: string) => e.includes("app_id"))).toBe(
+        true,
+      );
+    });
+
+    function panelFixture() {
+      const panel = join(tempDir, "apps/control-panel");
+      mkdirSync(join(panel, "src/routes"), { recursive: true });
+      const repoPanel = join(process.cwd(), "apps/control-panel");
+      for (const file of [
+        "package.json",
+        "components.json",
+        "tsconfig.json",
+        "tsconfig.worker.json",
+        "tsconfig.tooling.json",
+        "vite.config.ts",
+      ])
+        copyFileSync(join(repoPanel, file), join(panel, file));
+      writeFileSync(
+        join(panel, "src/routeTree.gen.ts"),
+        "export const routeTree = {};\n",
+      );
+      return panel;
+    }
+
+    it("accepts browser TSX using the local alias and package public export", () => {
+      const panel = panelFixture();
+      writeFileSync(
+        join(panel, "src/routes/index.tsx"),
+        'import { Button } from "@/components/ui/button";\nimport { ProjectPublicIdSchema } from "@vibeeasy/contracts";\nexport const view = <Button />;\n',
+      );
+      expect(checkArchitecture({ rootDir: tempDir }).ok).toBe(true);
+    });
+
+    it("rejects aliased Worker imports and deep package source imports in TSX", () => {
+      const panel = panelFixture();
+      writeFileSync(
+        join(panel, "src/routes/index.tsx"),
+        'import { handleControlPanel } from "@/worker";\nimport { x } from "@vibeeasy/contracts/src/auth";\nexport const view = <div />;\n',
+      );
+      const result = checkArchitecture({ rootDir: tempDir });
+      expect(
+        result.errors.some((error) => error.includes("reaches Worker")),
+      ).toBe(true);
+      expect(
+        result.errors.some((error) =>
+          error.includes("Forbidden control-panel browser dependency"),
+        ),
+      ).toBe(true);
+    });
+
+    it("rejects a missing generated foundation dependency", () => {
+      const panel = panelFixture();
+      const pkg = JSON.parse(readFileSync(join(panel, "package.json"), "utf8"));
+      delete pkg.dependencies["@tanstack/react-form"];
+      writeFileSync(join(panel, "package.json"), JSON.stringify(pkg));
+      expect(
+        checkArchitecture({ rootDir: tempDir }).errors.some((error) =>
+          error.includes("@tanstack/react-form"),
+        ),
+      ).toBe(true);
     });
   });
 });

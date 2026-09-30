@@ -1,0 +1,99 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { App } from "./app";
+
+const server = setupServer();
+beforeAll(() => {
+  window.scrollTo = () => {};
+  server.listen({ onUnhandledRequest: "error" });
+});
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+  window.history.replaceState({}, "", "/");
+});
+afterAll(() => server.close());
+
+describe("control panel shell", () => {
+  it("shows a sign-in form with native POST semantics after verified 401", async () => {
+    server.use(
+      http.get("/api/identity", () =>
+        HttpResponse.json({ authenticated: false }, { status: 401 }),
+      ),
+    );
+    window.history.replaceState({}, "", "/?login=failed");
+    render(<App />);
+    expect(
+      await screen.findByRole("heading", { name: "Sign in" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("Sign in failed");
+    const form = screen
+      .getByRole("button", { name: "Sign in" })
+      .closest("form");
+    expect(form?.getAttribute("method")).toBe("post");
+    expect(form?.getAttribute("action")).toBe("/api/sign-in");
+    expect(screen.getByLabelText("Email").getAttribute("autocomplete")).toBe(
+      "username",
+    );
+    expect(screen.getByLabelText("Password").getAttribute("autocomplete")).toBe(
+      "current-password",
+    );
+  });
+
+  it("keeps an outage distinct from unauthenticated state and recovers on request", async () => {
+    let requests = 0;
+    server.use(
+      http.get("/api/identity", () => {
+        requests += 1;
+        return requests === 1
+          ? HttpResponse.json({ error: "unavailable" }, { status: 503 })
+          : HttpResponse.json({ authenticated: true });
+      }),
+    );
+    render(<App />);
+    expect(
+      await screen.findByRole("heading", { name: "Connection unavailable" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(
+      await screen.findByRole("heading", { name: "You’re signed in" }),
+    ).toBeTruthy();
+    expect(requests).toBe(2);
+  });
+
+  it("rejects malformed identity response through the schema boundary", async () => {
+    server.use(
+      http.get("/api/identity", () =>
+        HttpResponse.json({ authenticated: "yes" }),
+      ),
+    );
+    render(<App />);
+    expect(
+      await screen.findByRole("heading", { name: "Connection unavailable" }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("heading", { name: "You’re signed in" }),
+    ).toBeNull();
+  });
+
+  it("keeps navigation available after an invalid deep-link search value", async () => {
+    server.use(
+      http.get("/api/identity", () =>
+        HttpResponse.json({ authenticated: true }),
+      ),
+    );
+    window.history.replaceState({}, "", "/?login=unexpected");
+    render(<App />);
+    expect(
+      await screen.findByRole("heading", { name: "This page could not load" }),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole("link", { name: "Control panel" }));
+    expect(
+      await screen.findByRole("heading", { name: "You’re signed in" }),
+    ).toBeTruthy();
+  });
+});
