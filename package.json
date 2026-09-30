@@ -33,6 +33,7 @@
     "dev:dashboard": "corepack pnpm --filter @vibeeasy/control-panel dev",
     "dev:dashboard:cloud": "node --import tsx scripts/dashboard-dev.ts cloud",
     "dev:local": "node --import tsx scripts/dashboard-dev.ts local",
+    "test:dashboard:local": "node --import tsx tests/local/control-panel-smoke.ts",
     "starter:sync": "node --import tsx scripts/sync-starter.ts",
     "infra": "node --import tsx scripts/infra.ts",
     "infra:init": "node --import tsx scripts/infra.ts init",

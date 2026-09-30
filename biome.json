@@ -43,6 +43,7 @@
       "tests/starter-live-d1.ts",
       "evals/**",
       "tests/cloud/**",
+      "tests/local/**",
       "vitest.cloud.config.ts",
       "tsconfig.cloud.json",
       "!!**/.pnpm-store"
