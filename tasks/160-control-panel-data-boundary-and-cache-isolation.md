@@ -1,12 +1,12 @@
 # Task 160 — Control Panel Data Boundary and Cache Isolation
 
-**Priority:** P0 — after Task 159, before Task 100
+**Priority:** P0 — after Tasks 159 and 161, before Task 100
 
 ## Task-size and engineering gates
 
 One outcome: establish a reusable typed browser data boundary whose private cache and recovery behaviour cannot leak across authenticated lifetimes. Apply `TEMPLATE.md` and `docs/task-authoring.md`. Scope is the existing identity read as the reference slice, common HTTP/Query ownership, and its regression proof. No Projects page, auth rewrite, generic SDK, or workflow engine. Three tightly coupled milestones maximum.
 
-Task 159 supplies structure/UI/tooling/render fallbacks. Task 100 must consume this path, not rebuild it. Read `AGENTS.md`, the scoped control-panel contract, `docs/control-panel-frontend.md`, `docs/testing.md`, `docs/configuration.md`, and `docs/agent-interface.md`.
+Task 159 supplies structure/UI/tooling/render fallbacks. [Task 161](161-control-panel-local-and-cloud-development.md) runs immediately afterward and owns explicit local/cloud-backed startup, target selection and auth/read smoke. Reuse that completed setup; do not rebuild launchers or deployment profiles here. Task 100 must consume this path, not rebuild it. Read `AGENTS.md`, the scoped control-panel contract, `docs/control-panel-frontend.md`, `docs/testing.md`, `docs/configuration.md`, and `docs/agent-interface.md`.
 
 ## Starting map and current gap
 
