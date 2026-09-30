@@ -283,11 +283,11 @@ Tasks 85–87 enforce Task-78 snapshot size/export/import/transfer bounds. Retai
 
 Frontend architecture: [`../docs/control-panel-frontend.md`](../docs/control-panel-frontend.md). Local agent rules: [`../apps/control-panel/AGENTS.md`](../apps/control-panel/AGENTS.md). Test evidence: [`../docs/testing.md#control-panel-tests`](../docs/testing.md#control-panel-tests).
 
-**Before Task 100, finish Task 159's scoped post-review follow-through, then Tasks 161 → 160.** Preserve Task 159's landed tooling/routes/UI and reported original test evidence. Its new pending acceptance closes preset fidelity at usages/global CSS and actual TanStack Form sign-in validation, not another foundation rewrite. Task 99's auth boundary stays completed; do not fold startup or data-boundary work into this correction or Task 100.
+**Task 159 is completed. Continue with Task 161, then Task 160 before Task 100.** Task 161 owns developer startup and the subsequent preset-fidelity/TanStack Form corrections. Preserve Task 159's completed file, implementation and historical test evidence; do not reopen it or append new acceptance to it. Do not fold startup or data-boundary work into Task 100.
 
 1. [x] [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md) — deployed at `dash.vibeeasy.dev`; same-origin Auth/Platform session handoff and real-browser cookie isolation/sign-out acceptance passed.
-2. [x] [`159-control-panel-frontend-foundation.md`](159-control-panel-frontend-foundation.md) — original foundation landed; CLI-generated UI, required tooling, strict runtime boundaries, shell/fallbacks and structural checks. Full repository check and focused deployed auth/browser smoke were reported passing. **Pending:** its post-review preset/Form acceptance; original completion is not proof of that delta.
-3. [ ] [`161-control-panel-local-and-cloud-development.md`](161-control-panel-local-and-cloud-development.md) — explicit local dashboard→cloud development and local control-plane commands, fixed ports, safe configuration selection, readiness/shutdown and real auth/read proof.
+2. [x] [`159-control-panel-frontend-foundation.md`](159-control-panel-frontend-foundation.md) — completed; CLI-generated UI (subsequently changed to `b1VlIttI`/Luma), required tooling, shared strict TS/runtime boundaries, reference shell/fallbacks, and executable structural checks. Full repository check and focused deployed auth/browser smoke passed at task completion.
+3. [ ] [`161-control-panel-local-and-cloud-development.md`](161-control-panel-local-and-cloud-development.md) — explicit local/cloud-backed startup, fixed ports and safe lifecycle/configuration, plus preset-fidelity and actual TanStack Form sign-in corrections with shared auth/read proof.
 4. [ ] [`160-control-panel-data-boundary-and-cache-isolation.md`](160-control-panel-data-boundary-and-cache-isolation.md) — shared validated HTTP/contracts/config, typed scoped Query options, verified identity/cache lifetime, safe errors and actual backend/browser evidence; reuse Task 161 startup.
 5. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md) — consume the foundation; no alternative client/cache/UI conventions.
 6. [`158-conversational-project-workflow-and-continuity.md`](158-conversational-project-workflow-and-continuity.md) — shared MCP conversation, adaptive Project selection/app questions, and checkpointed `PROJECT.md` continuity without a required skill.
@@ -302,15 +302,15 @@ Required sequence:
 
 ~~~text
 Phase H
-→ 99 (completed) → 159 (landed; preset/Form follow-through pending)
-→ 161 → 160 → 100 → 158 → 157 → 101
+→ 99 (completed) → 159 (completed)
+→ 161 (startup + preset/Form corrections) → 160 → 100 → 158 → 157 → 101
 → Task-35 development-only real-LLM/cross-assistant/mobile acceptance
 → Production D1
 → Production deployment
 → 102 → 103
 ~~~
 
-Tasks 159–161 leave auth topology and Project D1/process work unchanged. Task 161 owns developer launcher processes and local/cloud target configuration only; `docs/local-development.md` will own verified setup instructions. Task 158 extends the existing MCP operating contract; Task 157 owns dashboard connection guidance rather than a second conversational workflow. Tasks 102–103 remain after production primitives because they surface deployment/lifecycle state. Task 112 later integrates browser Sentry through the foundation's single reporting seam; Task 111 remains server-side.
+Tasks 159–161 leave auth topology and Project D1/process work unchanged. Task 161 owns developer launcher processes/local-cloud target configuration and the subsequent preset/Form sign-in corrections; `docs/local-development.md` owns setup and the frontend guide owns durable UI/Form rules. Task 159 remains completed. Task 158 extends the existing MCP operating contract; Task 157 owns dashboard connection guidance rather than a second conversational workflow. Tasks 102–103 remain after production primitives because they surface deployment/lifecycle state. Task 112 later integrates browser Sentry through the foundation's single reporting seam; Task 111 remains server-side.
 
 ## Phase I — Production D1
 

@@ -1,20 +1,20 @@
 # Task 161 — Control Panel Local and Cloud-Backed Development
 
-**Priority:** P0 — immediately after Task 159, before Task 160 and Task 100
+**Priority:** P0 — immediately after completed Task 159, before Task 160 and Task 100
 
 ## Task-size and engineering gates
 
-One outcome: make developer startup select an explicit, safe backend topology through a small canonical command/configuration path. Apply `TEMPLATE.md` and `docs/task-authoring.md`. Boundaries are startup/config generation, process lifecycle, and auth/read proof; maximum three milestones. This is not a frontend rewrite, infrastructure project, or complete offline provider simulator.
+One outcome: make the existing dashboard usable through explicit, safe developer topologies and a preset-faithful, validated sign-in flow. Apply `TEMPLATE.md` and `docs/task-authoring.md`. Maximum three milestones. By explicit user direction, this task also owns the subsequent preset-fidelity and TanStack Form corrections previously appended to Task 159. These are bounded corrections to the existing auth/read slice, not a frontend rewrite, infrastructure project or complete offline provider simulator.
 
-Task 159 is already being implemented. Do not edit, resize, or interrupt it. Inspect its completed scripts/config before this task begins and preserve newer correct work. Task 160 remains the owner of HTTP error semantics, browser-safe data configuration, and authenticated cache isolation; Task 100 remains Projects UI.
+**Task 159 is completed. Do not reopen it, change its completed checklist, or require another Task-159 follow-through.** Preserve its landed implementation and historical test evidence. All new work below is accepted and reported under Task 161. Task 160 remains the owner of HTTP error semantics, browser-safe data configuration and authenticated cache isolation; Task 100 remains Projects UI.
 
 ## Goal and placement
 
-A developer can deliberately choose local dashboard code against deployed development services or a local control plane, see where data and writes go, and start/stop the owned processes without accidental environment switching.
+A developer can deliberately choose local dashboard code against deployed development services or a local control plane, see where data and writes go, and start/stop owned processes. Both modes use the same preset-faithful sign-in form with TanStack Form validation and unchanged secure auth transport.
 
 ```text
-159 (finish current frontend foundation)
-→ 161 (this startup/configuration contract)
+159 (completed; unchanged)
+→ 161 (startup plus preset/Form corrections)
 → 160 (data boundary and cache isolation)
 → 100 (Projects page)
 ```
@@ -23,9 +23,11 @@ A developer can deliberately choose local dashboard code against deployed develo
 
 Read `AGENTS.md`, `apps/control-panel/AGENTS.md`, `docs/local-development.md`, `docs/control-panel-frontend.md`, `docs/configuration.md`, `docs/testing.md`, `docs/external-dependency-research.md`, and Tasks 99, 159 and 160.
 
-Inspect root/app `package.json` scripts, `apps/control-panel/vite.config.ts`, the three applications' Wrangler configs/generators, `apps/control-panel/src/worker.ts`, Platform session facade/identity routes, `packages/config` environment/load-node/contract owners, `docker/docker-compose.yml`, existing DB migration/admission tooling, and dashboard browser fixtures. Reuse those owners; do not create a parallel dotenv/config system.
+Inspect root/app `package.json` scripts, `apps/control-panel/vite.config.ts`, the three applications' Wrangler configs/generators, `apps/control-panel/src/worker.ts`, Platform session facade/identity routes, `packages/config` environment/load-node/contract owners, `docker/docker-compose.yml`, existing DB migration/admission tooling, and dashboard browser fixtures. Also inspect `components.json`, generated primitives, `src/style.css`, `src/features/auth/components/session-view.tsx`, shared auth input schemas and the actual form tests. Reuse those owners; do not create parallel dotenv/config/form systems.
 
 At review commit `f34cd60`, `dev:dashboard`, `dev:api` and `dev:auth` are independent local commands. The dashboard assumes localhost:5173, Platform localhost:8787 and Auth localhost:8788, but listening ports are not consistently enforced. Selecting `VIBEEASY_ENVIRONMENT=development` in Vite picks deployment-generated config, not a verified hybrid profile. Config generators also share outputs that typecheck/deploy can overwrite. Treat this as a starting diagnosis, not permission to replace Task 159's newer implementation.
+
+The foundation landed in `d3539e2`; commits through `6fe6070` selected `b1VlIttI`/Luma and aligned docs/config/checks. At that review point, sign-in still used uncontrolled native inputs with `required`/email validation, without `useForm` or Form fields; package installation and form-attribute tests did not prove adoption. `style.css` also added a global `:focus-visible` rule. Inspect latest source before correcting anything. Do not restore the old Nova preset or relabel the completed foundation as unfinished.
 
 ## Locked command and topology contract
 
@@ -67,8 +69,11 @@ Official starting points:
 - https://developers.cloudflare.com/workers/development-testing/multi-workers/
 - https://developers.cloudflare.com/workers/wrangler/configuration/
 - https://developers.cloudflare.com/workers/vite-plugin/
+- https://tanstack.com/form/latest/docs/framework/react/guides/validation
+- https://tanstack.com/form/latest/docs/framework/react/guides/submission-handling
+- https://ui.shadcn.com/docs/forms/tanstack-form
 
-The current Cloudflare local-development guide documents per-binding remote connections, local Worker execution, and remote writes affecting the selected resource. This establishes the mechanism, not that VibeEasy's hybrid auth flow already passes. Revalidate supported URLs/options, record pinned versions, guarantees versus observed behaviour, required permissions and consequences. No blanket dependency upgrade.
+The current Cloudflare local-development guide documents per-binding remote connections, local Worker execution, and remote writes affecting the selected resource. This establishes the mechanism, not that VibeEasy's hybrid auth flow already passes. Revalidate supported URLs/options, record pinned versions, guarantees versus observed behaviour, required permissions and consequences. For Form, verify supported Standard Schema validators, field subscriptions, submission/error lifecycle and transformation semantics. Upstream example styles/rules do not override the project's preset or shared schemas. No blanket dependency upgrade.
 
 ## Implementation playbook
 
@@ -92,30 +97,56 @@ Ctrl+C, child exit and partial-start failure must shut down only children/resour
 
 **Gate:** start/stop and injected startup failure/port conflict behave predictably on supported macOS/Linux environments; document any platform limitation rather than claiming untested support.
 
-### Milestone 3 — Auth/read proof and concise operator documentation
+### Milestone 3 — Preset/Form corrections, auth/read proof and documentation
 
-Reuse the current browser/auth fixture to prove each selected mode through local built/Vite UI → actual dashboard Worker → intended Platform → intended Auth/database: unauthenticated read, sign-in, authorized identity read, sign-out, and cookie/origin isolation. Include HMR without backend redeployment and safe switching between local/cloud-backed sessions. Task 160 later strengthens identity/cache payloads; do not wait for or implement those changes here.
+#### Preset fidelity
+
+Apply the frontend guide's hard appearance rule at generated source, theme, usages and global selectors against the recorded Luma CLI output. Review the global focus override; preserve accessible focus through supported behaviour rather than a competing blanket style. Restore accidental overrides only, preserving auth/handlers/semantics. Existing variants, layout-only width/placement and Skeleton geometry remain valid; a blanket className ban is not the rule. Any further appearance/preset change requires the user's explicit scoped request, not agent preference, polish or an unverified accessibility rationale. Report genuine conflicts instead of silently redesigning or removing accessibility protection.
+
+#### Actual TanStack Form sign-in
+
+Use the existing sign-in form as the small reference implementation. The former native-auth-form exception is transport-only; it does not exempt input validation or state ownership.
+
+1. Extract a form component as needed so `useForm` remains unconditional. Form owns values, touched/errors and submit lifecycle with typed defaults and narrow field/subscription APIs. Remove mirrored React/store form state; no new form framework.
+2. Reuse a shared sign-in Zod input schema, adding only the existing accepted request shape to `@vibeeasy/contracts` if missing and using it at the existing transport boundary. Auth remains authoritative. Do not impose signup password policy, normalize passwords, copy backend SDK code, or duplicate regex/limits.
+3. Use pinned supported Standard Schema validators directly. Wire Field value/change/blur/name/id/autocomplete and associated preset FieldError/aria-invalid/data-invalid output. Always validate submission; show correction/blur feedback without initial untouched errors. `canSubmit` alone is not evidence untouched data is valid. Native constraints may supplement but must not replace Form or bypass inline feedback. Do not invent field errors absent from the server contract.
+4. Click and Enter use one `form.handleSubmit` path. Only its validated success callback hands data to the existing same-origin native POST. Preserve cookie/redirect/CSRF/encoding semantics. Prevent recursive events, pre-validation sends, duplicate sends while navigating, and disabling named inputs before serialization. Derive state from Form; allow at most a narrow native-navigation handoff guard where necessary, not another state machine or auth API stack.
+5. Parse shared schema output at the submission/API boundary when transformations matter; Form validation alone does not provide transformed values. Passwords stay in transient form memory, never Query data/mutation history, storage, URLs, logs or telemetry. Clear secrets on failed auth/teardown; retain useful non-secret input where native navigation permits without persistent credential storage. Safe supported field errors belong in Form metadata, general errors in the summary. Background refetch must not reset dirty input.
+
+Fieldless sign-out and Router-owned search/filter navigation do not need artificial Form state. Later product forms await existing feature mutation promises and reuse this pattern; Task 160 still owns cross-account cache/identity redesign.
+
+#### Focused proof and real topology
+
+Prove invalid input shows associated errors and sends no POST; correction yields one valid click or Enter submission; pending repetition cannot duplicate it; safe auth failure clears secrets. Include autofill-compatible event wiring and transformation behaviour only where relevant. Package/import presence and method/action attributes are insufficient. Retain real server-side rejection proof and never record real passwords in artifacts.
+
+Extend existing conformance checks for explicit consumer/global appearance override patterns, with valid/invalid examples and review of the remaining diff. No new screenshot system, CSS-class snapshots, refreshed baseline as approval, or speculative form interpreter. Preserve narrow generated lint exceptions and functional accessibility fixes; rerun lint after regeneration instead of exempting raw CLI output.
+
+Reuse the current browser/auth fixture to prove each selected mode through local built/Vite UI → actual dashboard Worker → intended Platform → intended Auth/database: unauthenticated read, the corrected sign-in form, authorized identity read, sign-out and cookie/origin isolation. Include HMR without backend redeployment, safe switching between local/cloud-backed sessions and the existing deployed auth journey. Task 160 later strengthens identity/cache payloads; do not wait for or implement those changes here.
 
 The hybrid smoke uses an owned non-production user and deployed development infrastructure. The local smoke uses real local backend/auth/database; neither is satisfied by mocking every `/api/*` response. If a provider-only local operation needs an unavailable capability, record it outside the proven auth/read subset. Do not create Projects just for readiness or add public test-only controls.
 
-Tests cover wrong/production target, missing remote authorization, unreachable binding, conflicting port, stale generated config, inherited cloud configuration during ordinary checks, local DB URL rejection, and interrupted startup cleanup. Use small configuration/process tests plus the existing browser fixture, not another E2E framework. Capture safe diagnostics before owned fixture cleanup; never delete shared development data by naming heuristics.
+Tests cover wrong/production target, missing remote authorization, unreachable binding, conflicting port, stale generated config, inherited cloud configuration during ordinary checks, local DB URL rejection, and interrupted startup cleanup. Use small config/process/Form tests plus existing browser fixtures, not another E2E framework. Keep HTTP-fixture evidence distinct from backend proof. Capture safe diagnostics before owned cleanup; never delete shared development data by naming heuristics.
 
-Update `docs/local-development.md` as the single setup owner: a short mode/command/data-location table, prerequisites, exact local setup/admission/migration steps, cloud developer authorization versus user sign-in, safe origin/mode switching, supported provider limitations, readiness/stop behaviour and troubleshooting. Link from the frontend guide rather than duplicating setup. Align root/app script descriptions and queue/parent/scoped-agent sequence references; do not present new commands as implemented until verified.
+Update `docs/local-development.md` as the single setup owner: short mode/command/data-location table, prerequisites, exact local setup/admission/migration steps, developer authorization versus user sign-in, safe origin/mode switching, provider limitations, readiness/stop behaviour and troubleshooting. Keep durable preset/Form rules in `docs/control-panel-frontend.md` and link rather than duplicate them. Align root/app scripts and queue/parent/scoped-agent references; do not present new commands or corrections as implemented until verified. Task 159's completed record stays unchanged.
 
 ## Verification and acceptance
 
-Run focused config/launcher tests, affected package typechecks/builds, existing configuration/architecture scans and `corepack pnpm check`. Run the two browser smokes explicitly with their documented prerequisites. Ordinary checks stay SaaS-independent even in a shell previously used for cloud development. No silent passing skip for an unconfigured external proof.
+Run focused config/launcher/Form/conformance tests, affected package typechecks/builds, existing configuration/architecture scans and `corepack pnpm check`. Run the real browser smokes explicitly with their prerequisites. Ordinary checks stay SaaS-independent even in a shell previously used for cloud development. Missing external proof is blocked, not a passing skip. Earlier Task-159 evidence is historical, not proof of this task's delta.
 
-- [ ] Explicit `dev:dashboard:cloud` and `dev:local` commands implement the documented topologies; existing aliases remain local-only.
+- [ ] Task 159 remains completed and unchanged; all new startup, preset and Form work is recorded under Task 161.
+- [ ] Explicit `dev:dashboard:cloud` and `dev:local` commands implement documented topologies; existing aliases remain local-only.
 - [ ] Typed profile/listener/origin/binding configuration rejects production, mixed targets and unwanted inherited cloud/test state without clobbering active/generated deployment inputs.
 - [ ] Secrets, same-origin auth and mode-specific session/data isolation are preserved; no browser credential workaround or auth rewrite.
-- [ ] Fixed ports, bounded readiness, owned-child shutdown and partial-start failure are proven without automatic destructive setup.
-- [ ] Real local and cloud-backed auth/read/browser flows pass with targets and substitutions recorded; missing proof remains blocked, not passed.
-- [ ] Local-versus-cloud data/provider limitations and setup commands have one concise documentation owner.
-- [ ] Focused/full checks, explicit external evidence, cleanup and supported platform results are reported accurately.
+- [ ] Fixed ports, bounded readiness, owned-child shutdown and partial-start failure are proven without destructive setup.
+- [ ] Current Luma preset/config/provenance is preserved at source and usages; any further visual exception has the user's explicit scoped request. Global focus/other overrides are reviewed without losing accessible behaviour.
+- [ ] Actual sign-in uses TanStack Form/shared schema/preset field errors: invalid input sends nothing and valid click/Enter submits once through unchanged secure transport.
+- [ ] Pending/failed submission, secrets, field associations and native-navigation handoff have focused proof and real browser/backend coverage.
+- [ ] Real local and cloud-backed auth/read flows and the existing auth regression pass with targets/substitutions recorded; missing proof remains blocked.
+- [ ] Setup and durable UI/Form conventions each have one concise documentation owner; no duplicate framework or weakened conformance check.
+- [ ] Focused/full checks, external evidence, cleanup and supported platform results are reported accurately.
 
 ## Stop and completion report
 
-Stop after reliable startup/configuration and its auth/read proof. No Task-159 expansion, Task-160 cache redesign, Projects UI, production deployment, provider simulator, new secret manager, generic process framework, or Project D1/shutdown work.
+Stop after startup/configuration, the specified preset/Form corrections and their shared auth/read proof. Do not reopen Task 159, pre-implement Task 160's cache redesign, add Projects UI, deploy production, simulate providers, add a secret manager/generic process or form framework, or change Project D1/shutdown.
 
-Report command/config owners, chosen ports/schemes/hosts, target and credential validation, generated-file isolation, readiness/shutdown evidence, browser/backend components actually exercised, local/provider limitations, exact checks, external blockers, cleanup and docs impact. Preserve the current Task 159 implementation while adding this task to the queue.
+Report command/config owners, ports/schemes/hosts, target/credential validation, generated-file isolation, readiness/shutdown evidence, preset/CLI provenance and scoped visual exceptions, restored overrides, actual Form/schema/submit owners, browser/backend components exercised, provider limitations, exact checks, external blockers, cleanup and docs impact. Task 159's implementation and completion history remain intact.

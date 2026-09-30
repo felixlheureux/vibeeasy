@@ -1,6 +1,6 @@
 # Task 100 — Control Panel Projects Page
 
-**Priority:** P0 — blocked by Task 159 follow-through, Task 161 and Task 160
+**Priority:** P0 — blocked by Task 161 and Task 160; Task 159 is completed
 
 ## Task-size and engineering gates
 
@@ -8,13 +8,13 @@ One outcome: let an authenticated user discover and open authoritative Projects 
 
 ## Dependencies and required context
 
-Tasks 61–62 and 99 are foundations. Finish the scoped follow-through in [159 — frontend foundation](159-control-panel-frontend-foundation.md), then [161 — developer startup](161-control-panel-local-and-cloud-development.md) and [160 — data boundary/cache isolation](160-control-panel-data-boundary-and-cache-isolation.md) before implementation. Preserve Task 159's landed work. Task 158 supplies the conversational playbook; Task 157 owns full beginner onboarding and the primary AI-first new-Project journey.
+Tasks 61–62, 99 and 159 are completed foundations. Complete [161 — developer startup and preset/Form corrections](161-control-panel-local-and-cloud-development.md), then [160 — data boundary/cache isolation](160-control-panel-data-boundary-and-cache-isolation.md) before implementation. Do not reopen Task 159. Task 158 supplies the conversational playbook; Task 157 owns full beginner onboarding and the primary AI-first new-Project journey.
 
 Read `AGENTS.md`, `apps/control-panel/AGENTS.md`, `docs/control-panel-frontend.md`, `docs/testing.md#control-panel-tests`, `docs/configuration.md`, `docs/agent-interface.md`, Tasks 61–62, and the current public Projects schemas/routes. Do not copy old AppsService/app_id names or speculative paths from historical tasks.
 
 ## Starting map and authoritative path
 
-Inspect the completed Tasks 159–160 reference slice, current `packages/contracts` Project input/result/error exports, `apps/platform/src/projects/http.ts`, `ProjectsService`, the dashboard adapter, and existing real auth/browser fixtures.
+Inspect the completed Tasks 159–161 reference slice, current `packages/contracts` Project input/result/error exports, `apps/platform/src/projects/http.ts`, `ProjectsService`, the dashboard adapter, and existing real auth/browser fixtures.
 
 ```text
 Projects route/components
@@ -104,7 +104,7 @@ corepack pnpm check
 
 No real SaaS credentials/network in ordinary deterministic checks. Missing external configuration is not a pass. Record the actual browser/backend components exercised, substitutions, cleanup, and CI execution status.
 
-- [ ] Task 159 follow-through and Tasks 161/160 are complete; this feature reuses their enforced boundaries without ad hoc replacements or unrequested per-usage styling.
+- [ ] Tasks 161/160 are complete after completed Task 159; this feature reuses their enforced boundaries without ad hoc replacements or unrequested per-usage styling.
 - [ ] Recent list/search is bounded, cursor-driven, abortable, race-safe and correctly represented in URL/navigation state.
 - [ ] Loading/empty/search-empty/error/refresh/partial-page/unknown states are truthful and accessible on narrow screens.
 - [ ] Any direct create uses real TanStack Form/shared validation, existing convergence and inspect-first recovery without duplicate sends, optimistic duplicates or unsupported identity/idempotency fields.

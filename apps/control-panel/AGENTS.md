@@ -2,7 +2,7 @@
 
 Read the root [AGENTS.md](../../AGENTS.md), [frontend architecture](../../docs/control-panel-frontend.md), [testing rules](../../docs/testing.md#control-panel-tests), and the selected task before editing. These links own the detail; do not maintain another architecture here.
 
-Task 99's auth work and Task 159's landed foundation are preserved. Finish Task 159's scoped preset/form follow-through, then Tasks 161 → 160 before Task 100; requirements are not evidence that the shell already conforms.
+Tasks 99 and 159 are completed and must not be reopened. Task 161 owns developer startup plus the subsequent preset-fidelity and TanStack Form corrections; finish it, then Task 160 before Task 100. Requirements are not evidence that the corrections already work.
 
 - Use the required core stack and current `b1VlIttI`/Luma shadcn preset. Initialize/add primitives with the CLI in this package; commit configuration/source/lockfile. Do not restore the superseded b0/Nova preset, invent a replacement, hand-build competing primitives or regenerate indiscriminately.
 - **No unrequested component restyling, including individual usages.** Select existing supported variants/sizes/states; preserve preset colours, typography, internal spacing, dimensions, borders, focus/error states and effects. No appearance overrides through `className`, `style`, `cn`, wrappers, ancestor/global CSS, custom variants or token edits. Layout-only placement/width and documented placeholder geometry are not permission to change a control's design. Only an explicit user request authorizes a visual change, limited to its requested scope. Report genuine preset/accessibility conflicts instead of self-approving a redesign or ignoring accessibility.

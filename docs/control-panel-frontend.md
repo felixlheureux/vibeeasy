@@ -2,7 +2,7 @@
 
 This document owns the control panel's required frontend conventions. Read it with [testing.md](testing.md), [configuration.md](configuration.md), and [code-architecture.md](code-architecture.md). Implementation runbooks belong in tasks, not duplicated here.
 
-**Adoption status:** Task 99 delivered the authenticated shell and deployed auth smoke. [Task 159](../tasks/159-control-panel-frontend-foundation.md) established the CLI-generated UI, file routes, isolated TypeScript configs, shell fallbacks, and structural/UI tests. The UI now uses the `b1VlIttI`/Luma preset. Its scoped post-review acceptance still requires actual sign-in Form integration and preset fidelity at usages/global styles; do not redo the completed foundation or restore the superseded Nova preset. [Task 161](../tasks/161-control-panel-local-and-cloud-development.md) owns developer startup, then [Task 160](../tasks/160-control-panel-data-boundary-and-cache-isolation.md) owns canonical HTTP errors, browser-safe shared configuration, query keys, and authenticated cache lifetime before Task 100.
+**Adoption status:** Tasks 99 and 159 are completed. Task 159 established the CLI-generated UI, file routes, isolated TypeScript configs, shell fallbacks, and structural/UI tests. The UI now uses the `b1VlIttI`/Luma preset. [Task 161](../tasks/161-control-panel-local-and-cloud-development.md) owns developer startup and the subsequent sign-in Form integration/preset-fidelity corrections; do not reopen Task 159 or restore the superseded Nova preset. [Task 160](../tasks/160-control-panel-data-boundary-and-cache-isolation.md) then owns canonical HTTP errors, browser-safe shared configuration, query keys, and authenticated cache lifetime before Task 100.
 
 ## Product and trust boundary
 
@@ -176,16 +176,15 @@ Test built assets under actual Worker headers/CSP, including fonts, portals, sty
 
 Task 159 gates enforce control-panel `.ts`/`.tsx` and test discovery, browser/server import separation, package exports, shared TS strictness, required dependency/CLI config, and hook/accessibility lint. Task 160 extends the same checks for scoped keys/options and centralized browser fetch/env access. Use positive and negative fixtures; avoid brittle source-string tests and broad generated/test directory suppression. CI tests committed outputs, not regeneration from `@latest`.
 
-The Task-159 follow-through must check preset fidelity at generated source, theme/global CSS and usages; pristine primitives do not prove absence of consumer overrides. Extend existing import/AST-aware tooling for explicit override patterns and review the remaining diff, without a new screenshot framework or blanket rejection of layout classes. Visual exceptions require the user's scoped request, never a refreshed baseline alone. Prove actual Form use through invalid input/no request, inline correction, one valid click-or-Enter submission, pending duplicate prevention and safe server failure/reset. Package installation and form attributes alone are insufficient evidence.
+Task 161 must check preset fidelity at generated source, theme/global CSS and usages; pristine primitives do not prove absence of consumer overrides. Extend existing import/AST-aware tooling for explicit override patterns and review the remaining diff, without a new screenshot framework or blanket rejection of layout classes. Visual exceptions require the user's scoped request, never a refreshed baseline alone. Prove actual Form use through invalid input/no request, inline correction, one valid click-or-Enter submission, pending duplicate prevention and safe server failure/reset. Package installation and form attributes alone are insufficient evidence.
 
 Root commands must actually include the new deterministic tests/checks and production build validation. Keep remote cloud checks explicit. Record the real CI trigger status; manual-only CI is not automatic protection and its repair remains separately owned.
 
 ## Sequence and references
 
 ```text
-99 (completed auth)
-→ 159 (landed foundation + scoped preset/form follow-through)
-→ 161 (developer startup) → 160 (data/errors/cache isolation)
+99 (completed auth) → 159 (completed foundation)
+→ 161 (developer startup + preset/Form corrections) → 160 (data/errors/cache isolation)
 → 100 → 158 → 157 → 101
 → Task-35 development-only cross-assistant/mobile acceptance
 → production D1/deployment → 102 → 103
