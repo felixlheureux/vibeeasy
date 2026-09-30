@@ -1,9 +1,13 @@
+import { useForm } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
+import { ControlPanelSignInSchema } from "@vibeeasy/contracts";
+import { useRef } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Field,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
@@ -11,6 +15,127 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SessionRequired } from "../api";
 import { identityQuery } from "../queries";
+
+function SignInForm({ loginFailed }: { loginFailed: boolean }) {
+  const formElement = useRef<HTMLFormElement>(null);
+  const navigating = useRef(false);
+  const form = useForm({
+    defaultValues: { email: "", password: "" },
+    validators: { onSubmit: ControlPanelSignInSchema },
+    onSubmit: ({ value }) => {
+      if (navigating.current || !formElement.current) return;
+      // Parse at the transport boundary: Standard Schema validation does not
+      // promise to return transformed values to the form callback.
+      const credentials = ControlPanelSignInSchema.parse(value);
+      navigating.current = true;
+      const nativeForm = formElement.current;
+      (nativeForm.elements.namedItem("email") as HTMLInputElement).value =
+        credentials.email;
+      (nativeForm.elements.namedItem("password") as HTMLInputElement).value =
+        credentials.password;
+      HTMLFormElement.prototype.submit.call(nativeForm);
+    },
+  });
+
+  return (
+    <>
+      {loginFailed && (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>
+            Sign in failed. Check your email and password.
+          </AlertDescription>
+        </Alert>
+      )}
+      <form
+        ref={formElement}
+        method="post"
+        action="/api/sign-in"
+        className="space-y-5"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!navigating.current) void form.handleSubmit();
+        }}
+      >
+        <FieldGroup>
+          <form.Field
+            name="email"
+            validators={{
+              onBlur: ControlPanelSignInSchema.shape.email,
+              onChange: ControlPanelSignInSchema.shape.email,
+            }}
+          >
+            {(field) => {
+              const invalid =
+                field.state.meta.isTouched &&
+                field.state.meta.errors.length > 0;
+              return (
+                <Field data-invalid={invalid}>
+                  <FieldLabel htmlFor="email">Email</FieldLabel>
+                  <Input
+                    id="email"
+                    name={field.name}
+                    type="email"
+                    autoComplete="username"
+                    value={field.state.value}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    onBlur={field.handleBlur}
+                    aria-invalid={invalid}
+                    aria-describedby={invalid ? "email-error" : undefined}
+                  />
+                  {invalid && (
+                    <FieldError id="email-error" errors={field.state.meta.errors} />
+                  )}
+                </Field>
+              );
+            }}
+          </form.Field>
+          <form.Field
+            name="password"
+            validators={{
+              onBlur: ControlPanelSignInSchema.shape.password,
+              onChange: ControlPanelSignInSchema.shape.password,
+            }}
+          >
+            {(field) => {
+              const invalid =
+                field.state.meta.isTouched &&
+                field.state.meta.errors.length > 0;
+              return (
+                <Field data-invalid={invalid}>
+                  <FieldLabel htmlFor="password">Password</FieldLabel>
+                  <Input
+                    id="password"
+                    name={field.name}
+                    type="password"
+                    autoComplete="current-password"
+                    value={field.state.value}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    onBlur={field.handleBlur}
+                    aria-invalid={invalid}
+                    aria-describedby={invalid ? "password-error" : undefined}
+                  />
+                  <FieldDescription>
+                    Your password stays in the secure sign-in form.
+                  </FieldDescription>
+                  {invalid && (
+                    <FieldError
+                      id="password-error"
+                      errors={field.state.meta.errors}
+                    />
+                  )}
+                </Field>
+              );
+            }}
+          </form.Field>
+        </FieldGroup>
+        <Button type="submit" className="w-full">
+          Sign in
+        </Button>
+      </form>
+    </>
+  );
+}
 
 export function SessionView({ loginFailed }: { loginFailed: boolean }) {
   const identity = useQuery(identityQuery);
@@ -43,43 +168,7 @@ export function SessionView({ loginFailed }: { loginFailed: boolean }) {
         <p className="text-muted-foreground">
           Sign in to continue to your control panel.
         </p>
-        {loginFailed && (
-          <Alert variant="destructive" role="alert">
-            <AlertDescription>
-              Sign in failed. Check your email and password.
-            </AlertDescription>
-          </Alert>
-        )}
-        <form method="post" action="/api/sign-in" className="space-y-5">
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="email">Email</FieldLabel>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="username"
-                required
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="password">Password</FieldLabel>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-              />
-              <FieldDescription>
-                Your password stays in the secure sign-in form.
-              </FieldDescription>
-            </Field>
-          </FieldGroup>
-          <Button type="submit" className="w-full">
-            Sign in
-          </Button>
-        </form>
+        <SignInForm loginFailed={loginFailed} />
       </>
     );
   return (

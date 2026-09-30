@@ -2,6 +2,7 @@ export {
   type AgentScope,
   agentScopes,
   ControlPanelIdentitySchema,
+  ControlPanelSignInSchema,
 } from "./auth.js";
 export {
   BROWSER_INSPECT_LIMITS,

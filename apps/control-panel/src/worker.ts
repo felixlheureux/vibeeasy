@@ -1,3 +1,5 @@
+import { ControlPanelSignInSchema } from "@vibeeasy/contracts";
+
 const noStore = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
@@ -111,16 +113,18 @@ export async function handleControlPanel(
     if (!originMatches(request, dashboard))
       return new Response("Forbidden", { status: 403, headers: noStore });
     const form = await formBody(request);
-    const email = form?.get("email");
-    const password = form?.get("password");
-    if (!email || !password)
+    const credentials = ControlPanelSignInSchema.safeParse({
+      email: form?.get("email"),
+      password: form?.get("password"),
+    });
+    if (!credentials.success)
       return Response.redirect(new URL("/?login=failed", dashboard), 303);
     try {
       const result = await env.PLATFORM.fetch(
         upstreamRequest(env, "/session/sign-in", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify(credentials.data),
         }),
       );
       if (!result.ok)

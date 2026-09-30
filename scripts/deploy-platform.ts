@@ -198,7 +198,7 @@ if (env === "development" && !platformOnly) {
 
   console.log("\n=== Deploying Control Panel (apps/control-panel) ===");
   for (const [command, args] of [
-    [process.execPath, ["--import", "tsx", "scripts/wrangler-config.ts"]],
+    [process.execPath, ["--import", "tsx", "scripts/wrangler-config.ts", "deploy"]],
     ["corepack", ["pnpm", "build"]],
     [
       "corepack",
@@ -215,7 +215,11 @@ if (env === "development" && !platformOnly) {
     const result = spawnSync(command, args, {
       cwd: "apps/control-panel",
       stdio: "inherit",
-      env: { ...wranglerDeployEnv, VIBEEASY_ENVIRONMENT: "development" },
+      env: {
+        ...wranglerDeployEnv,
+        VIBEEASY_ENVIRONMENT: "development",
+        VIBEEASY_DASHBOARD_CONFIG: "deploy",
+      },
     });
     if (result.status !== 0) process.exit(result.status ?? 1);
   }

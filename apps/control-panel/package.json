@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:cloud": "node --import tsx scripts/wrangler-config.ts cloud && vite",
     "build": "vite build",
     "types": "wrangler types --config wrangler.jsonc --strict-vars=false",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.tooling.json",

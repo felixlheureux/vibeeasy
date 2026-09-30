@@ -1,21 +1,42 @@
 import { fileURLToPath, URL } from "node:url";
 import { cloudflare } from "@cloudflare/vite-plugin";
+import {
+  assertDashboardDevelopmentSelection,
+  dashboardDevelopmentProfile,
+} from "@vibeeasy/config";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-export default defineConfig({
+export default defineConfig(({ command }) => {
+  const configSelection = process.env.VIBEEASY_DASHBOARD_CONFIG;
+  if (command === "serve" && configSelection === "deploy")
+    throw new Error("Deployment dashboard configuration cannot be served locally");
+  const selected =
+    command === "serve"
+      ? dashboardDevelopmentProfile(
+          assertDashboardDevelopmentSelection(configSelection ?? "local", process.env),
+        )
+      : undefined;
+  if (command === "build" && configSelection && configSelection !== "deploy")
+    throw new Error("Dashboard builds use base or explicit deployment configuration");
+  return {
+  ...(selected
+    ? { server: { host: selected.host, port: selected.port, strictPort: true } }
+    : {}),
   plugins: [
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     tailwindcss(),
     react(),
     cloudflare({
-      configPath:
-        process.env.VIBEEASY_ENVIRONMENT === "development"
-          ? "./wrangler.generated.jsonc"
+      configPath: configSelection === "deploy"
+        ? "./wrangler.generated.jsonc"
+        : configSelection === "cloud"
+          ? "./wrangler.cloud-local.jsonc"
           : "./wrangler.jsonc",
     }),
   ],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+};
 });

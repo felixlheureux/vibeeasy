@@ -1,31 +1,43 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getEnvironmentConfig } from "@vibeeasy/config";
+import {
+  assertDashboardDevelopmentSelection,
+  dashboardDevelopmentProfile,
+  getEnvironmentConfig,
+} from "@vibeeasy/config";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const environment = process.env.VIBEEASY_ENVIRONMENT;
-if (environment !== "development")
-  throw new Error(
-    "The dashboard currently deploys only against development infrastructure",
-  );
-const upstream = getEnvironmentConfig(environment);
+const mode = process.argv[2];
+if (mode !== "cloud" && mode !== "deploy")
+  throw new Error("Expected cloud or deploy dashboard configuration");
+if (mode === "cloud")
+  assertDashboardDevelopmentSelection("cloud", process.env);
+if (mode === "deploy" && process.env.VIBEEASY_ENVIRONMENT !== "development")
+  throw new Error("Dashboard deployment targets development only");
+const upstream = getEnvironmentConfig("development");
 const config = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
-config.name = "dash-dev";
+config.name = mode === "deploy" ? "dash-dev" : "vibeeasy-control-panel";
 config.workers_dev = false;
 config.vars = {
-  DASHBOARD_URL: upstream.dashboardUrl,
+  DASHBOARD_URL: mode === "deploy"
+    ? upstream.dashboardUrl
+    : dashboardDevelopmentProfile("cloud").dashboardUrl,
   PLATFORM_URL: upstream.platformUrl,
 };
 config.services = [
-  { binding: "PLATFORM", service: upstream.platformServiceName },
+  {
+    binding: "PLATFORM",
+    service: upstream.platformServiceName,
+    ...(mode === "cloud" ? { remote: true } : {}),
+  },
 ];
 config.observability = {
   enabled: true,
   logs: { enabled: true, invocation_logs: true, head_sampling_rate: 1 },
 };
 writeFileSync(
-  join(root, "wrangler.generated.jsonc"),
+  join(root, mode === "cloud" ? "wrangler.cloud-local.jsonc" : "wrangler.generated.jsonc"),
   `${JSON.stringify(config, null, 2)}\n`,
   { mode: 0o600 },
 );
