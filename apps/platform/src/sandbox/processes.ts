@@ -373,7 +373,7 @@ export async function getDevServerLogs(
       };
     }
 
-    const stream = await proc.logs({ replay: true });
+    const stream = await proc.logs({ replay: true, follow: false });
     const reader = stream.getReader();
     const stdoutChunks: Uint8Array[] = [];
     const stderrChunks: Uint8Array[] = [];
@@ -462,18 +462,44 @@ export async function quiesceDevServer(
 ): Promise<boolean> {
   const running = await findDevServerProcess(sandbox);
   if (!running) return false;
-  const process = await sandbox.getProcess(running.id);
-  if (process) {
-    // Stop the whole supervised pnpm/Vite process before its parent can exit
-    // and leave a DB-writing descendant behind. The preview SDK does not
-    // escalate SIGTERM automatically.
-    await process.kill(9);
-    try {
-      await process.waitForExit({ timeout: Math.min(timeoutMs, 5_000) });
-    } catch (error) {
-      if (!(error instanceof ProcessWaitTimeoutError)) throw error;
-      // A local wait timeout is not exit evidence; inspect runtime state below.
-    }
+  // The SDK handle tracks the pnpm parent, while Vite and workerd share its
+  // Linux process group. Signalling only the parent can leave the old workerd
+  // serving a stale D1 view after migrations have changed the backing file.
+  // The command checks that pnpm leads its own group before signalling it.
+  const stopGroup = `
+(async () => {
+const fs = require("node:fs");
+const pid = Number(process.argv[1]);
+const stat = fs.readFileSync('/proc/' + pid + '/stat', 'utf8');
+const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+if (Number(fields[2]) !== pid) process.exit(2);
+const alive = () => {
+  try { process.kill(-pid, 0); return true; }
+  catch (error) { if (error.code === 'ESRCH') return false; throw error; }
+};
+process.kill(-pid, 'SIGTERM');
+const pause = () => new Promise(resolve => setTimeout(resolve, 50));
+const termDeadline = Date.now() + 5000;
+while (alive() && Date.now() < termDeadline) await pause();
+if (alive()) process.kill(-pid, 'SIGKILL');
+const killDeadline = Date.now() + 5000;
+while (alive() && Date.now() < killDeadline) await pause();
+if (alive()) process.exit(3);
+})().catch(() => process.exit(4));
+`;
+  const stopped = await runCommand(
+    sandbox,
+    ["node", "-e", stopGroup, String(running.pid)],
+    {
+      cwd: PROJECT_DIR,
+      timeoutMs: Math.min(timeoutMs, 12_000),
+      maxOutputBytes: 1_024,
+    },
+  );
+  if (stopped.timed_out || stopped.exit_code !== 0) {
+    throw new VibeEasyError("workspace.unavailable", {
+      cause: new Error("checkpoint_dev_process_group_still_running"),
+    });
   }
   if (await findDevServerProcess(sandbox)) {
     throw new VibeEasyError("workspace.unavailable", {

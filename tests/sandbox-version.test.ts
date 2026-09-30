@@ -14,6 +14,30 @@ describe("sandbox version parity and container bootstrap compatibility", () => {
     expect(result.details.rootPnpmVersion).toBe("12.5.1");
   });
 
+  it("rejects an image that copies the Sandbox server without its process reaper", () => {
+    const result = checkSandboxVersionParity({
+      platformPkgJson: {
+        dependencies: { "@cloudflare/sandbox": "0.13.0-next.751.1" },
+      },
+      rootPkgJson: {
+        packageManager: "pnpm@12.5.1",
+        engines: { node: "24.x" },
+      },
+      dockerfileContent: `FROM node:24.21.0-bookworm-slim
+RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
+COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
+COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
+COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/sandbox /sandbox
+ENTRYPOINT ["/sandbox"]
+`,
+      skipFileExistenceChecks: true,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.errors).toContainEqual(expect.stringContaining("install tini"));
+    expect(result.errors).toContainEqual(expect.stringContaining("under tini"));
+  });
+
   it("fails when @cloudflare/sandbox versions diverge between package.json and Dockerfile", () => {
     const result = checkSandboxVersionParity({
       platformPkgJson: {

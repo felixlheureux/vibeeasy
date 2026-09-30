@@ -76,11 +76,12 @@ describe("real-cloud Project development DB recovery", () => {
           const endpoint = async (method: "GET" | "POST", body?: object) => {
             const argv = [
               "curl",
-              "--fail",
               "--silent",
               "--show-error",
               "--max-time",
               "10",
+              "--write-out",
+              "\\n%{http_code}",
               "-X",
               method,
             ];
@@ -92,7 +93,27 @@ describe("real-cloud Project development DB recovery", () => {
                 JSON.stringify(body),
               );
             argv.push("http://127.0.0.1:5173/api/recovery");
-            return JSON.parse(await exec(argv)) as {
+            const output = await exec(argv);
+            const separator = output.lastIndexOf("\n");
+            const status = output.slice(separator + 1);
+            if (status !== "200") {
+              let devLogs = "";
+              try {
+                const logs = await client.callTool("workspace.logs", {
+                  project_id: projectId,
+                });
+                devLogs =
+                  typeof logs.stderr === "string"
+                    ? logs.stderr.slice(-1_200)
+                    : "";
+              } catch {
+                // Preserve the HTTP failure if log observation is unavailable.
+              }
+              throw new Error(
+                `PRODUCT: recovery endpoint returned HTTP ${status}: ${output.slice(0, Math.min(separator, 512))}; dev stderr: ${devLogs}`,
+              );
+            }
+            return JSON.parse(output.slice(0, separator)) as {
               values: Array<{ text: string; n: number }>;
             };
           };
@@ -102,6 +123,15 @@ describe("real-cloud Project development DB recovery", () => {
             project_id: projectId,
           });
           expect(first).toMatchObject({ workspace: { status: "ready" } });
+          expect(
+            await exec([
+              "curl",
+              "--silent",
+              "--show-error",
+              "--fail-with-body",
+              "http://127.0.0.1:5173/api/database",
+            ]),
+          ).toContain('"status":"ok"');
           const originalApp = await read("src/App.tsx");
           const originalServer = await read("src/server/index.ts");
           const markerA = `RESTORED_${runId}`;
@@ -132,7 +162,39 @@ export default app;`,
             ),
           );
           phase = "migrate and write through env.DB";
+          console.log(
+            "CLOUD_D1_PROCESS_BEFORE",
+            (await exec(["ps", "-eo", "pid,ppid,pgid,sid,comm,args"]))
+              .split("\n")
+              .filter((line) => /vite|pnpm/.test(line))
+              .join("\n"),
+          );
           await client.callTool("workspace.ensure", { project_id: projectId });
+          expect(await read("migrations/0001_recovery.sql")).toContain(
+            "CREATE TABLE recovery",
+          );
+          expect(
+            await exec([
+              "pnpm",
+              "exec",
+              "wrangler",
+              "d1",
+              "execute",
+              "DB",
+              "--local",
+              "--persist-to=/workspace/.vibeeasy/d1",
+              "--command=SELECT name FROM sqlite_master WHERE name='recovery'",
+            ]),
+          ).toContain("recovery");
+          console.log(
+            "CLOUD_D1_PROCESS_DIAGNOSTIC",
+            await exec([
+              "node",
+              "-e",
+              'const fs=require("node:fs");for(const pid of fs.readdirSync("/proc").filter(x=>/^\\d+$/.test(x))){try{const cmd=fs.readFileSync("/proc/"+pid+"/cmdline","utf8").replaceAll("\\0"," ");if(!/(?:vite|pnpm)/.test(cmd))continue;const env=fs.readFileSync("/proc/"+pid+"/environ","utf8").split("\\0").find(x=>x.startsWith("VIBEEASY_D1_PERSIST_PATH="));console.log(pid,cmd.slice(0,160),env??"no D1 path")}catch{}}',
+            ]),
+          );
+          expect((await endpoint("GET")).values).toEqual([]);
           await endpoint("POST", { text: markerA, n: Number.MAX_SAFE_INTEGER });
           await endpoint("POST", {
             text: `${markerA}_negative`,

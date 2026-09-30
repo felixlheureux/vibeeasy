@@ -155,6 +155,8 @@ The executable is still correctly called the generated/preview application. The 
 
 The Sandbox image also bakes `typescript-language-server` 6.0.1 under `/opt/vibeeasy-code-intelligence`. `code.outline` starts its local bridge on port 5174 on first use and requires the Project checkout's installed `typescript` package. The bridge uses that checkout's `tsserver.js`, checks the reported version/source, and waits for TypeScript project-load progress. Missing or mismatched TypeScript makes semantic queries unavailable until the Project dependencies or image are repaired. No per-request package download or global TypeScript fallback occurs.
 
+The custom Sandbox image runs the pinned Cloudflare container server beneath Tini with subreaper support. This preserves the process reaping chain used by the upstream Sandbox image; a bare `/sandbox` entrypoint can leave supervised development processes unable to report completion after their parent exits. `pnpm sandbox:check` validates the image bootstrap contract.
+
 Managed GitHub repositories use Project naming (`project-<Project token>`), and `vibeeasy/dev` remains the durable development branch.
 
 ## Preview Worker

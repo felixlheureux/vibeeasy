@@ -25,6 +25,7 @@ type CheckOptions = {
  * 3. Root package.json engines.node and Dockerfile base image
  * 4. Root package.json packageManager and Dockerfile pnpm activation
  * 5. Starter template lockfile prefetch inputs
+ * 6. Tini subreaper bootstrap for supervised process completion
  */
 export function checkSandboxVersionParity(options: CheckOptions = {}) {
   const rootDir = options.rootDir ?? defaultRoot;
@@ -104,6 +105,13 @@ export function checkSandboxVersionParity(options: CheckOptions = {}) {
           "Host SDK and container-server binary must have exact version parity.",
       );
     }
+  }
+
+  if (!/^\s+tini\s*\\\s*$/m.test(dockerfileContent)) {
+    errors.push("apps/platform/Dockerfile must install tini for Sandbox process reaping");
+  }
+  if (!/^ENTRYPOINT\s+\["\/usr\/bin\/tini",\s*"-s",\s*"--",\s*"\/sandbox"\]\s*$/m.test(dockerfileContent)) {
+    errors.push("apps/platform/Dockerfile must run /sandbox under tini with subreaper support");
   }
 
   // 3. Check Node base image policy
@@ -221,6 +229,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   console.log(`  ✅ Sandbox SDK & Container Server: ${result.details.hostSandboxVersion}`);
   console.log(`  ✅ Node Base Image: node:${result.details.nodeImageTag}`);
   console.log(`  ✅ Corepack pnpm: ${result.details.dockerPnpmVersion}`);
+  console.log("  ✅ Tini subreaper entrypoint verified.");
   console.log("  ✅ Starter prefetch lockfile inputs verified.");
   console.log("\n✅ All Sandbox version parity & reproducibility checks passed.\n");
   process.exit(0);

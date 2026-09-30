@@ -177,6 +177,7 @@ describe("bounded dev-server logs", () => {
       value: { type: "stdout", data: encoder.encode("😀long") },
     });
     const reader = { read, cancel, releaseLock: vi.fn() };
+    const logs = vi.fn(async () => ({ getReader: () => reader }));
     const sandbox = {
       listProcesses: async () => [
         {
@@ -187,7 +188,7 @@ describe("bounded dev-server logs", () => {
         },
       ],
       getProcess: async () => ({
-        logs: async () => ({ getReader: () => reader }),
+        logs,
       }),
     };
     const result = await getDevServerLogs(sandbox as never, 5);
@@ -198,6 +199,7 @@ describe("bounded dev-server logs", () => {
     });
     expect(read).toHaveBeenCalledOnce();
     expect(cancel).toHaveBeenCalledOnce();
+    expect(logs).toHaveBeenCalledWith({ replay: true, follow: false });
   });
 
   it("does not copy a provider failure message into a public log result", async () => {

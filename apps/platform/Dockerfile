@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     git \
     procps \
+    tini \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
@@ -34,4 +35,4 @@ RUN mkdir -p /workspace/project
 EXPOSE 5173 3000
 
 COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/sandbox /sandbox
-ENTRYPOINT ["/sandbox"]
+ENTRYPOINT ["/usr/bin/tini", "-s", "--", "/sandbox"]
