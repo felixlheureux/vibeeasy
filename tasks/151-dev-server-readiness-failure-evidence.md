@@ -244,15 +244,17 @@ corepack pnpm check
 
 ## Acceptance criteria
 
-- [ ] readiness failures preserve the original pinned-SDK cause;
-- [ ] early exit and readiness timeout are distinguishable;
-- [ ] bounded process evidence is captured before cleanup where available;
-- [ ] understood readiness failures no longer collapse to generic internal.unexpected;
-- [ ] public responses remain free of startup output/provider internals;
-- [ ] successful workspace.ensure behavior is unchanged;
-- [ ] deterministic tests pass;
-- [ ] focused cloud ensure succeeds or returns newly classified actionable evidence;
-- [ ] timeout stays unchanged unless measured evidence justifies a separate change.
+- [x] readiness failures preserve the original pinned-SDK cause;
+- [x] early exit and readiness timeout are distinguishable;
+- [x] bounded process evidence is captured before cleanup where available;
+- [x] understood readiness failures no longer collapse to generic internal.unexpected;
+- [x] public responses remain free of startup output/provider internals;
+- [x] successful workspace.ensure behavior is unchanged;
+- [x] deterministic tests pass;
+- [x] focused cloud ensure succeeds or returns newly classified actionable evidence;
+- [x] timeout stays unchanged unless measured evidence justifies a separate change.
+
+Completed on 2026-09-29 in development release `11c3b7c`. Pinned Sandbox SDK `0.13.0-next.751.1` and its matching container image were retained. SDK readiness exceptions remain the causes of canonical workspace errors; process status and at most 4096 bytes of startup output are inspected before cleanup. Structured telemetry records only process state, safe output category/byte count, inspection status, and cleanup status. The 60-second dev-server readiness timeout did not change. `corepack pnpm check` passed. The focused real-cloud cold ensure passed on the deployed release with one fresh Project and three physical Sandbox resets; an error-filtered `wrangler tail api-dev` emitted no error events during the run. No failure occurred in that cloud smoke, so failure classification is proven by focused deterministic tests rather than a live failure.
 
 ## Stop condition
 
