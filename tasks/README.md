@@ -275,7 +275,7 @@ Parent: [`36-development-d1-preview-state.md`](36-development-d1-preview-state.m
 4. [x] [`154-local-d1-runtime-coherence-and-restart.md`](154-local-d1-runtime-coherence-and-restart.md) — completed; runtime-affecting changes quiesce before migration, fresh Vite env.DB sees migrated schema and retained rows, and the repository gate passed.
 5. [x] [`155-development-d1-snapshot-portability-contract.md`](155-development-d1-snapshot-portability-contract.md) — completed; virtual tables block checkpoint snapshots, supported D1 data round-trips through pinned Wrangler, and the beta portability limits are documented.
 6. [x] [`156-development-checkpoint-durability-hardening.md`](156-development-checkpoint-durability-hardening.md) — completed; exact final remote Git observation, one checkpoint deadline, R2 cause retention, snapshot schema cleanup, and restart recovery passed the repository gate.
-7. [`87-development-db-restore-and-cloud-acceptance.md`](87-development-db-restore-and-cloud-acceptance.md)
+7. [x] [`87-development-db-restore-and-cloud-acceptance.md`](87-development-db-restore-and-cloud-acceptance.md) — completed; exact-SHA snapshot restore, clean local D1 import/migration, physical Sandbox replacement, and generated application `env.DB` recovery passed the focused real-cloud test with Worker tail and fixture cleanup. The repository check passed.
 
 Tasks 85–87 enforce Task-78 snapshot size/export/import/transfer bounds. Retained-count/age cleanup is Task 106.
 

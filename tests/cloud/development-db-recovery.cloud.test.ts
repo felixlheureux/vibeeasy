@@ -123,6 +123,9 @@ describe("real-cloud Project development DB recovery", () => {
             project_id: projectId,
           });
           expect(first).toMatchObject({ workspace: { status: "ready" } });
+          expect(await read("vite.config.ts")).toContain(
+            "VIBEEASY_D1_PERSIST_PATH",
+          );
           expect(
             await exec([
               "curl",
@@ -153,10 +156,6 @@ app.get("/api/recovery", async (c) => {
   const result = await c.env.DB.prepare("SELECT text, n FROM recovery ORDER BY id").all();
   return c.json({ values: result.results });
 });
-app.get("/api/recovery-schema", async (c) => {
-  const result = await c.env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all();
-  return c.json({ tables: result.results });
-});
 app.post("/api/recovery", async (c) => {
   const body = await c.req.json<{ text: string; n: number }>();
   await c.env.DB.prepare("INSERT INTO recovery (text, n) VALUES (?, ?)").bind(body.text, body.n).run();
@@ -166,13 +165,6 @@ export default app;`,
             ),
           );
           phase = "migrate and write through env.DB";
-          console.log(
-            "CLOUD_D1_PROCESS_BEFORE",
-            (await exec(["ps", "-eo", "pid,ppid,pgid,sid,comm,args"]))
-              .split("\n")
-              .filter((line) => /vite|pnpm/.test(line))
-              .join("\n"),
-          );
           await client.callTool("workspace.ensure", { project_id: projectId });
           expect(await read("migrations/0001_recovery.sql")).toContain(
             "CREATE TABLE recovery",
@@ -190,35 +182,6 @@ export default app;`,
               "--command=SELECT name FROM sqlite_master WHERE name='recovery'",
             ]),
           ).toContain("recovery");
-          console.log(
-            "CLOUD_D1_PROCESS_DIAGNOSTIC",
-            await exec([
-              "node",
-              "-e",
-              'const fs=require("node:fs");for(const pid of fs.readdirSync("/proc").filter(x=>/^\\d+$/.test(x))){try{const cmd=fs.readFileSync("/proc/"+pid+"/cmdline","utf8").replaceAll("\\0"," ");if(!/(?:vite|pnpm)/.test(cmd))continue;const env=fs.readFileSync("/proc/"+pid+"/environ","utf8").split("\\0").find(x=>x.startsWith("VIBEEASY_D1_PERSIST_PATH="));console.log(pid,cmd.slice(0,160),env??"no D1 path")}catch{}}',
-            ]),
-          );
-          console.log(
-            "CLOUD_D1_FILES",
-            await exec([
-              "find",
-              "/workspace/.vibeeasy/d1",
-              "-maxdepth",
-              "8",
-              "-type",
-              "f",
-            ]),
-          );
-          console.log(
-            "CLOUD_D1_SCHEMA",
-            await exec([
-              "curl",
-              "--silent",
-              "--show-error",
-              "--fail-with-body",
-              "http://127.0.0.1:5173/api/recovery-schema",
-            ]),
-          );
           expect((await endpoint("GET")).values).toEqual([]);
           await endpoint("POST", { text: markerA, n: Number.MAX_SAFE_INTEGER });
           await endpoint("POST", {

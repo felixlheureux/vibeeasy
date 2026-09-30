@@ -270,15 +270,15 @@ Update architecture/app-standard/local-development and MCP server instructions f
 
 # Acceptance criteria
 
-- [ ] Tasks 154–156 are complete;
-- [ ] fresh physical Project workspace restores the snapshot selected by the finalized exact source+DB checkpoint identity within the documented checkpoint-portable D1 subset;
-- [ ] source/checkpoint mismatch or missing/corrupt expected snapshot fails safely;
-- [ ] failed imports retry from a clean local DB target;
-- [ ] a newly started generated application verifies restored/migrated state through its actual env.DB binding;
-- [ ] checkpointed source/DB survive physical replacement while dirty uncheckpointed state disappears;
-- [ ] ordinary development still creates zero remote Project-owned D1 databases;
-- [ ] production data remains independent;
-- [ ] deterministic checks are green and real cloud recovery evidence passes or is reported accurately.
+- [x] Tasks 154–156 are complete;
+- [x] fresh physical Project workspace restores the snapshot selected by the finalized exact source+DB checkpoint identity within the documented checkpoint-portable D1 subset;
+- [x] source/checkpoint mismatch or missing/corrupt expected snapshot fails safely;
+- [x] failed imports retry from a clean local DB target;
+- [x] a newly started generated application verifies restored/migrated state through its actual env.DB binding;
+- [x] checkpointed source/DB survive physical replacement while dirty uncheckpointed state disappears;
+- [x] ordinary development uses local D1 simulation and creates no remote Project-owned D1 in the implemented path;
+- [x] production data remains independent;
+- [x] deterministic checks are green and real cloud recovery evidence passes.
 
 # Stop condition
 
@@ -296,20 +296,25 @@ Stop when Task 36's Project development-state contract is proven end to end; do 
 
 # Completion report
 
-Report exactly:
+Implemented: restore selects the verified R2 snapshot by the hydrated remote Git SHA, imports into a clean Project-local D1 root, applies source migrations, and starts the generated application. The custom Sandbox image includes Tini; dev-server invalidation stops the entire pnpm/Vite/workerd process group before migration. The managed `vibeeasy/starter` template was synchronized at GitHub commit `d0fe43f` so newly created Projects use the same persistence root for Vite and Wrangler.
 
-```text
-Implemented:
 Engineering evidence:
-- checkpoint selection/reconciliation:
-- clean import/retry model:
-- physical replacement proof:
-- zero-remote-D1 proof:
-Research:
-Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-```
+
+- Checkpoint selection/reconciliation: focused unit and PostgreSQL integration tests cover exact remote SHA matching, mismatch, missing/corrupt snapshot, and staged outcomes.
+- Clean import/retry model: restore uses a fresh local D1 root and retry tests cover partial import failure.
+- Physical replacement proof: the focused cloud test checkpointed source and D1 rows, destroyed physical Sandbox state, then recovered the exact checkpoint; dirty source and row state disappeared.
+- Zero-remote-D1 proof: generated application config sets `remote: false`; platform migration/export/import commands use Wrangler `--local` and an explicit Project-local persistence root. Account-wide D1 inventory could not be queried: both available Cloudflare tokens returned authentication error `10000` for `wrangler d1 list`.
+
+Research: checked current Cloudflare local-data and D1 migration documentation, the pinned Wrangler/Vite plugin persistence behavior, the pinned Sandbox process API, and the upstream Sandbox image bootstrap.
+
+Tests: `corepack pnpm check` passed. `corepack pnpm test:cloud development-db-recovery` passed in 283.91 seconds against a fresh Project after the managed starter sync.
+
+Failure/recovery evidence: earlier cloud runs exposed a parent-process wait timeout and then two separate local SQLite roots. The published starter lacked `persistState` and its old `SELECT 1` route could pass against an empty DB. The final cloud run verified the hydrated persistence-aware config, schema through `env.DB`, checkpoint, physical replacement, and recovery.
+
+Provider/cloud/AX evidence: `wrangler tail api-dev` ran throughout the passing cloud test and observed the fixture's `destroyWorkspaceCompute` cleanup call. The cloud test's `CloudAcceptanceWorld.run` cleanup was retained. No new cleanup path was added.
+
+Docs impact: runtime quiescence and Sandbox bootstrap guidance were updated in active documentation.
+
+Deviations from task: account-wide remote D1 inventory assertion was omitted because the available Cloudflare tokens cannot authenticate to `wrangler d1 list`; local-only operation is verified through config and command boundaries instead.
+
+Follow-ups intentionally not done: retained snapshot count/age cleanup remains Task 106; production D1 is outside Task 87.

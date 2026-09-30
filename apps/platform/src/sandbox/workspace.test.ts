@@ -391,16 +391,11 @@ describe("prepared Project workspace invariant", () => {
       local_d1_fingerprint: "a".repeat(64),
     });
     runtime.listProcesses = vi.fn(async () => (live ? [running] : [])) as never;
-    const getProcess = vi.fn(async () => ({
-      kill: async () => {
-        events.push("kill");
-        live = false;
-      },
-      waitForExit: async () => {
-        events.push("exit");
-      },
-    }));
     const exec = vi.fn(async (argv: string[]) => {
+      if (argv[0] === "node" && argv[2]?.includes("process.kill(-pid")) {
+        events.push("stop group");
+        live = false;
+      }
       if (argv.includes("migrations")) events.push("migrate");
       if (argv[0] === "pnpm" && argv[1] === "dev") {
         events.push("start");
@@ -413,16 +408,19 @@ describe("prepared Project workspace invariant", () => {
       return {
         output: async () => ({
           exitCode: 0,
-          stdout: argv[0] === "node" ? "b".repeat(64) : "",
+          stdout:
+            argv[0] === "node" && !argv[2]?.includes("process.kill(-pid")
+              ? "b".repeat(64)
+              : "",
           stderr: "",
         }),
       };
     });
-    const target = { ...runtime, getProcess, exec };
+    const target = { ...runtime, exec };
     vi.spyOn(GitManager.prototype, "getHeadSha").mockResolvedValue("sha");
     const result = await new WorkspaceManager().ensure(target as never, spec);
     expect(result.dev_process_id).toBe("new-dev");
-    expect(events).toEqual(["kill", "exit", "migrate", "start"]);
+    expect(events).toEqual(["stop group", "migrate", "start"]);
   });
 
   it.each(["quiesce", "migration", "marker"] as const)(
@@ -449,21 +447,23 @@ describe("prepared Project workspace invariant", () => {
       runtime.listProcesses = vi.fn(async () =>
         live ? [running] : [],
       ) as never;
-      const exec = vi.fn(async (argv: string[]) => ({
-        output: async () => ({
-          exitCode:
-            argv.includes("migrations") && failure === "migration" ? 1 : 0,
-          stdout: argv[0] === "node" ? "b".repeat(64) : "",
-          stderr: "",
-        }),
-      }));
-      const getProcess = vi.fn(async () => ({
-        kill: async () => {
-          if (failure !== "quiesce") live = false;
-        },
-        waitForExit: async () => {},
-      }));
-      const target = { ...runtime, exec, getProcess };
+      const exec = vi.fn(async (argv: string[]) => {
+        const stoppingGroup =
+          argv[0] === "node" && argv[2]?.includes("process.kill(-pid");
+        if (stoppingGroup && failure !== "quiesce") live = false;
+        return {
+          output: async () => ({
+            exitCode:
+              (stoppingGroup && failure === "quiesce") ||
+              (argv.includes("migrations") && failure === "migration")
+                ? 1
+                : 0,
+            stdout: argv[0] === "node" && !stoppingGroup ? "b".repeat(64) : "",
+            stderr: "",
+          }),
+        };
+      });
+      const target = { ...runtime, exec };
       if (failure === "marker") {
         target.writeFile.mockRejectedValueOnce(
           new Error("marker write failed"),
