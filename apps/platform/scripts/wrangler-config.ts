@@ -36,6 +36,12 @@ const derived = getDerivedCoordinates(envConfig);
 
 const base = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
 base.hyperdrive = [{ binding: "HYPERDRIVE", id }];
+base.r2_buckets = [
+  {
+    binding: "DEVELOPMENT_DB_SNAPSHOTS",
+    bucket_name: `snapshots-${targetEnvironment === "production" ? "prd" : targetEnvironment === "development" ? "dev" : "local"}`,
+  },
+];
 const release =
   mode === "local"
     ? "local"

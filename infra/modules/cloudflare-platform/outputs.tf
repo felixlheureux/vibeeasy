@@ -6,6 +6,10 @@ output "hyperdrive_id" {
   value = cloudflare_hyperdrive_config.control_plane_db.id
 }
 
+output "development_db_snapshot_bucket_name" {
+  value = cloudflare_r2_bucket.development_db_snapshots.name
+}
+
 output "preview_wildcard_hostname" {
   description = "Wildcard hostname pattern for per-project preview routing"
   value       = var.enable_preview_routing && var.domain != null ? "*.${var.domain}" : null

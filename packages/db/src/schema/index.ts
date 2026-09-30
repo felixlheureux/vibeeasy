@@ -1,6 +1,7 @@
 export * from "./admission.js";
 export * from "./auth.js";
 export * from "./deployments.js";
+export * from "./development-db-snapshots.js";
 export * from "./idempotency.js";
 export * from "./projects.js";
 export * from "./repositories.js";

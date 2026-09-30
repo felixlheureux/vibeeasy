@@ -46,6 +46,7 @@ Current supported Cloudflare paths:
 
 ```text
 - `wrangler d1 export <binding-or-name> --local --output=<file>` exports local D1 logically as SQL;
+- pinned Wrangler 4.136.0 and current 4.143.0 do not accept `--persist-to` on `d1 export`; export resolves its default persistence path from the Wrangler config location. The runtime-only compatibility config must prove that this default resolves to Task-84's explicit local D1 root. Do not change that canonical root merely to fit Wrangler's export CLI.
 - local D1 import can use `wrangler d1 execute ... --local --file=<sql>`;
 - raw Miniflare/SQLite files are not the supported D1 import/export contract;
 - Sandbox SDK base `readFile(path, {encoding:"none"})` returns a ReadableStream under RPC transport and is the current large/binary-file direction;
@@ -134,6 +135,7 @@ Before coding verify against pinned dependencies:
 
 ```text
 1. Does pinned Wrangler 4.136.0 support local logical export against the exact Task-84 explicit persist root/config as intended?
+   Prove this with execute using `--persist-to`, export through the runtime-only config/default-path adapter, import/export round-trip, and Project A/B isolation.
 2. Does the pinned `@cloudflare/sandbox` runtime path already satisfy the RPC requirement for `readFile(...,{ encoding: "none" })` / streaming writes, returning a `ReadableStream` plus exact size? If not, split any repo-wide transport migration rather than hiding it here.
 3. What R2 Worker-binding SHA-256 option/result is available and how do `put()` / `head()` / `get()` expose the checksum for reconciliation?
 4. Does R2 `put` with a stream require FixedLengthStream/content length for this binding/version, and how can Task-78 size bounds be enforced before/during transfer?
@@ -262,13 +264,13 @@ Update architecture/platform-infrastructure/local-development docs for private P
 
 # Acceptance criteria
 
-- [ ] logical SQL is the durable local-D1 snapshot format;
-- [ ] snapshot objects are immutable/private and owned by one Project, identified by VibeEasy-owned SHA-256 integrity metadata;
-- [ ] transfer is streamed/bounded rather than whole-object buffered;
-- [ ] unknown R2 outcomes are reconciled safely;
-- [ ] `ready` requires verified object integrity;
-- [ ] customer DB contents/credentials never leak;
-- [ ] focused tests and `corepack pnpm check` are green.
+- [x] logical SQL is the durable local-D1 snapshot format;
+- [x] snapshot objects are immutable/private and owned by one Project, identified by VibeEasy-owned SHA-256 integrity metadata;
+- [x] transfer is streamed/bounded rather than whole-object buffered;
+- [x] unknown R2 outcomes are reconciled safely;
+- [x] `ready` requires verified object integrity;
+- [x] customer DB contents/credentials never leak;
+- [x] focused tests and `corepack pnpm check` are green.
 
 # Stop condition
 

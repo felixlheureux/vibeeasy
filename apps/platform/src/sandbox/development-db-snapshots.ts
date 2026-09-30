@@ -1,0 +1,223 @@
+import type { ISandbox } from "@cloudflare/sandbox";
+import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
+import { boundedSnapshotStream } from "../development-db-snapshots/stream.js";
+import type {
+  DevelopmentDbSnapshotRuntime,
+  SqlArtifact,
+} from "../development-db-snapshots/types.js";
+import { VibeEasyError } from "../errors.js";
+import { localD1Fingerprint } from "./local-d1.js";
+import { LOCAL_D1_PERSIST_PATH, PROJECT_DIR, runCommand } from "./processes.js";
+
+const SNAPSHOT_TEMP_ROOT = "/workspace/.vibeeasy/snapshot-transfer";
+const CREATE_EXPORT_CONTEXT = `
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = process.argv[1];
+  const root = process.argv[2];
+  fs.mkdirSync(dir, { recursive: false, mode: 0o700 });
+  fs.mkdirSync(path.join(dir, '.wrangler'), { mode: 0o700 });
+  fs.copyFileSync('/workspace/project/wrangler.jsonc', path.join(dir, 'wrangler.jsonc'));
+  fs.symlinkSync(root, path.join(dir, '.wrangler', 'state'), 'dir');
+`;
+const INSPECT_SQL = `
+  const fs = require('node:fs');
+  const crypto = require('node:crypto');
+  const file = process.argv[1];
+  const max = Number(process.argv[2]);
+  const stat = fs.lstatSync(file);
+  if (!stat.isFile() || stat.size < 1 || stat.size > max) throw Error('snapshot_size_invalid');
+  const hash = crypto.createHash('sha256');
+  const input = fs.createReadStream(file);
+  input.on('data', chunk => hash.update(chunk));
+  input.on('error', () => process.exit(1));
+  input.on('end', () => process.stdout.write(JSON.stringify({ sizeBytes: stat.size, sha256: hash.digest('hex') })));
+`;
+const CLEANUP_CONTEXT = `
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = process.argv[1];
+  if (path.dirname(dir) !== '/workspace/.vibeeasy/snapshot-transfer' ||
+      !/^[0-9a-f-]{36}$/.test(path.basename(dir))) process.exit(1);
+  fs.rmSync(dir, { recursive: true, force: true });
+`;
+
+function failure(
+  code: "workspace.unavailable" | "workspace.outcome_unknown",
+  phase: string,
+): VibeEasyError {
+  return new VibeEasyError(code, { cause: new Error(phase) });
+}
+
+/** Uses the Project Sandbox only through its RPC file stream; R2 stays in the Worker. */
+export class SandboxDevelopmentDbSnapshotRuntime
+  implements DevelopmentDbSnapshotRuntime
+{
+  constructor(
+    private readonly sandboxForProject: (projectId: string) => ISandbox,
+    private readonly config: Pick<
+      RuntimeConfig,
+      "snapshots"
+    > = DEFAULT_RUNTIME_CONFIG,
+  ) {}
+
+  private async context(sandbox: ISandbox): Promise<string> {
+    const dir = `${SNAPSHOT_TEMP_ROOT}/${crypto.randomUUID()}`;
+    await sandbox.mkdir(SNAPSHOT_TEMP_ROOT, { recursive: true });
+    const result = await runCommand(
+      sandbox,
+      ["node", "-e", CREATE_EXPORT_CONTEXT, dir, LOCAL_D1_PERSIST_PATH],
+      {
+        cwd: PROJECT_DIR,
+        timeoutMs: this.config.snapshots.snapshotExportTimeoutMs,
+        maxOutputBytes: 128,
+      },
+    );
+    if (result.exit_code !== 0 || result.timed_out) {
+      await this.cleanup(sandbox, dir);
+      throw failure(
+        result.timed_out
+          ? "workspace.outcome_unknown"
+          : "workspace.unavailable",
+        "snapshot_context_failed",
+      );
+    }
+    return dir;
+  }
+
+  private async cleanup(sandbox: ISandbox, dir: string): Promise<void> {
+    await runCommand(sandbox, ["node", "-e", CLEANUP_CONTEXT, dir], {
+      cwd: PROJECT_DIR,
+      timeoutMs: 5_000,
+      maxOutputBytes: 128,
+    }).catch(() => {});
+  }
+
+  private async inspect(sandbox: ISandbox, path: string, maxBytes: number) {
+    const result = await runCommand(
+      sandbox,
+      ["node", "-e", INSPECT_SQL, path, String(maxBytes)],
+      {
+        cwd: PROJECT_DIR,
+        timeoutMs: this.config.snapshots.snapshotExportTimeoutMs,
+        maxOutputBytes: 256,
+      },
+    );
+    if (result.timed_out || result.exit_code !== 0 || result.truncated)
+      throw failure(
+        result.timed_out
+          ? "workspace.outcome_unknown"
+          : "workspace.unavailable",
+        "snapshot_inspection_failed",
+      );
+    const info: unknown = JSON.parse(result.stdout);
+    if (
+      typeof info !== "object" ||
+      info === null ||
+      !("sizeBytes" in info) ||
+      !("sha256" in info) ||
+      typeof info.sizeBytes !== "number" ||
+      !Number.isSafeInteger(info.sizeBytes) ||
+      info.sizeBytes < 1 ||
+      info.sizeBytes > maxBytes ||
+      typeof info.sha256 !== "string" ||
+      !/^[a-f0-9]{64}$/.test(info.sha256)
+    )
+      throw failure("workspace.unavailable", "snapshot_inspection_invalid");
+    return { sizeBytes: info.sizeBytes, sha256: info.sha256 };
+  }
+
+  async exportSql(projectId: string, maxBytes: number): Promise<SqlArtifact> {
+    const sandbox = this.sandboxForProject(projectId);
+    const fingerprint = await localD1Fingerprint(sandbox);
+    if (!fingerprint)
+      throw failure("workspace.unavailable", "local_d1_not_configured");
+    const dir = await this.context(sandbox);
+    const path = `${dir}/snapshot.sql`;
+    try {
+      const result = await runCommand(
+        sandbox,
+        [
+          "pnpm",
+          "exec",
+          "wrangler",
+          "d1",
+          "export",
+          "DB",
+          "--local",
+          `--config=${dir}/wrangler.jsonc`,
+          `--output=${path}`,
+        ],
+        {
+          cwd: PROJECT_DIR,
+          env: { CI: "true", CLOUDFLARE_SEND_METRICS: "false" },
+          timeoutMs: this.config.snapshots.snapshotExportTimeoutMs,
+          maxOutputBytes: 256,
+        },
+      );
+      if (result.timed_out || result.exit_code !== 0)
+        throw failure(
+          result.timed_out
+            ? "workspace.outcome_unknown"
+            : "workspace.unavailable",
+          "snapshot_export_failed",
+        );
+      const expected = await this.inspect(sandbox, path, maxBytes);
+      const file = await sandbox.readFile(path, { encoding: "none" });
+      if (file.size !== expected.sizeBytes) {
+        await file.content.cancel();
+        throw failure("workspace.unavailable", "snapshot_export_size_changed");
+      }
+      return {
+        ...expected,
+        stream: file.content,
+        cleanup: () => this.cleanup(sandbox, dir),
+      };
+    } catch (error) {
+      await this.cleanup(sandbox, dir);
+      if (error instanceof VibeEasyError) throw error;
+      throw failure("workspace.unavailable", "snapshot_export_runtime_failed");
+    }
+  }
+
+  async stageVerifiedSql(
+    projectId: string,
+    stream: ReadableStream<Uint8Array>,
+    sizeBytes: number,
+    sha256: string,
+    maxBytes: number,
+  ) {
+    if (sizeBytes < 1 || sizeBytes > maxBytes)
+      throw failure("workspace.unavailable", "snapshot_restore_size_invalid");
+    const sandbox = this.sandboxForProject(projectId);
+    const dir = await this.context(sandbox);
+    const path = `${dir}/restore.sql`;
+    const bounded = boundedSnapshotStream(
+      stream,
+      sizeBytes,
+      maxBytes,
+      this.config.snapshots.snapshotTransferTimeoutMs,
+    );
+    try {
+      const written = await sandbox.writeFile(path, bounded.stream);
+      if (!written.success)
+        throw failure(
+          "workspace.unavailable",
+          "snapshot_restore_write_incomplete",
+        );
+      const actual = await this.inspect(sandbox, path, maxBytes);
+      if (actual.sizeBytes !== sizeBytes || actual.sha256 !== sha256)
+        throw failure(
+          "workspace.unavailable",
+          "snapshot_restore_integrity_mismatch",
+        );
+      return { path, cleanup: () => this.cleanup(sandbox, dir) };
+    } catch (error) {
+      await this.cleanup(sandbox, dir);
+      if (error instanceof VibeEasyError) throw error;
+      throw failure("workspace.unavailable", "snapshot_restore_runtime_failed");
+    } finally {
+      bounded.dispose();
+    }
+  }
+}

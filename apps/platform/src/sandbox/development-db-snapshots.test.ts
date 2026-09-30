@@ -1,0 +1,88 @@
+import { describe, expect, it, vi } from "vitest";
+import { SandboxDevelopmentDbSnapshotRuntime } from "./development-db-snapshots.js";
+import { LOCAL_D1_PERSIST_PATH } from "./processes.js";
+
+const sha256 = "a".repeat(64);
+
+function sandbox(inspectExitCode = 0) {
+  const calls: string[][] = [];
+  const runtime = {
+    mkdir: vi.fn(async () => {}),
+    readFile: vi.fn(async () => ({
+      size: 12,
+      content: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("SELECT 1;\n  "));
+          controller.close();
+        },
+      }),
+    })),
+    exec: vi.fn(async (argv: string[]) => {
+      calls.push(argv);
+      const script = argv[2] ?? "";
+      let stdout = "";
+      let exitCode = 0;
+      if (script.includes("hash.update(name)")) stdout = sha256;
+      if (script.includes("snapshot_size_invalid")) {
+        stdout = JSON.stringify({ sizeBytes: 12, sha256 });
+        exitCode = inspectExitCode;
+      }
+      return {
+        output: async () => ({
+          exitCode,
+          stdout,
+          stderr: "secret SQL",
+          timedOut: false,
+        }),
+      };
+    }),
+  };
+  return { runtime, calls };
+}
+
+describe("Sandbox development D1 snapshot export", () => {
+  it("uses the canonical local D1 root through a runtime-only config and streams SQL", async () => {
+    const { runtime, calls } = sandbox();
+    const provider = new SandboxDevelopmentDbSnapshotRuntime(
+      () => runtime as never,
+    );
+    const artifact = await provider.exportSql("project-internal-id", 100);
+    expect(artifact).toMatchObject({ sizeBytes: 12, sha256 });
+    expect(artifact.stream).toBeInstanceOf(ReadableStream);
+    expect(
+      calls.some(
+        (argv) =>
+          argv[0] === "node" &&
+          argv[2]?.includes("fs.symlinkSync(root") &&
+          argv.at(-1) === LOCAL_D1_PERSIST_PATH,
+      ),
+    ).toBe(true);
+    expect(
+      calls.some(
+        (argv) =>
+          argv[0] === "pnpm" &&
+          argv.includes("export") &&
+          argv.includes("--local") &&
+          argv.some((arg) =>
+            arg.startsWith("--config=/workspace/.vibeeasy/snapshot-transfer/"),
+          ),
+      ),
+    ).toBe(true);
+    await artifact.cleanup();
+    expect(calls.some((argv) => argv[2]?.includes("fs.rmSync(dir"))).toBe(true);
+  });
+
+  it("cleans the temporary artifact and omits SQL from a failed inspection", async () => {
+    const { runtime, calls } = sandbox(1);
+    const provider = new SandboxDevelopmentDbSnapshotRuntime(
+      () => runtime as never,
+    );
+    const error = await provider
+      .exportSql("project-internal-id", 100)
+      .catch((value: unknown) => value);
+    expect(error).toMatchObject({ code: "workspace.unavailable" });
+    expect(JSON.stringify(error)).not.toContain("secret SQL");
+    expect(runtime.readFile).not.toHaveBeenCalled();
+    expect(calls.some((argv) => argv[2]?.includes("fs.rmSync(dir"))).toBe(true);
+  });
+});

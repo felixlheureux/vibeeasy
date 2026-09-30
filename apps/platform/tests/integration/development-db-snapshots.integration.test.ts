@@ -1,0 +1,179 @@
+import { createHash } from "node:crypto";
+import { newUuidV7 } from "@vibeeasy/contracts";
+import { createDb, schema } from "@vibeeasy/db";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { DevelopmentDbSnapshotService } from "../../src/development-db-snapshots/service.js";
+import type {
+  DevelopmentDbSnapshotRuntime,
+  DevelopmentDbSnapshotStore,
+  SnapshotObject,
+} from "../../src/development-db-snapshots/types.js";
+
+const sql =
+  "CREATE TABLE private_note (body TEXT); INSERT INTO private_note VALUES ('sensitive customer value');";
+const bytes = new TextEncoder().encode(sql);
+const sha256 = createHash("sha256").update(bytes).digest("hex");
+const stream = () =>
+  new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(bytes);
+      controller.close();
+    },
+  });
+
+describe("development DB snapshot durable transitions", () => {
+  const db = createDb({
+    HYPERDRIVE: { connectionString: inject("databaseUrl") },
+  });
+  const workspaceId = newUuidV7();
+  const projectA = newUuidV7();
+  const projectB = newUuidV7();
+  const objects = new Map<string, { info: SnapshotObject; data: Uint8Array }>();
+  let failBeforeCommit = false;
+  let failAfterCommit = false;
+  let failFinalization = false;
+  const runtime: DevelopmentDbSnapshotRuntime = {
+    async exportSql() {
+      return {
+        sizeBytes: bytes.length,
+        sha256,
+        stream: stream(),
+        async cleanup() {},
+      };
+    },
+    async stageVerifiedSql(_projectId, input, size, hash) {
+      const data = new Uint8Array(await new Response(input).arrayBuffer());
+      if (
+        data.length !== size ||
+        createHash("sha256").update(data).digest("hex") !== hash
+      )
+        throw new Error("snapshot_restore_integrity_mismatch");
+      return { path: "/private/verified.sql", async cleanup() {} };
+    },
+  };
+  const store: DevelopmentDbSnapshotStore = {
+    async head(key) {
+      return objects.get(key)?.info ?? null;
+    },
+    async putIfAbsent(key, input, expected) {
+      if (failBeforeCommit) throw new Error(`provider failed: ${sql}`);
+      const data = new Uint8Array(await new Response(input).arrayBuffer());
+      if (
+        data.length !== expected.sizeBytes ||
+        createHash("sha256").update(data).digest("hex") !== expected.sha256
+      )
+        throw new Error("checksum rejected");
+      if (!objects.has(key)) objects.set(key, { info: expected, data });
+      if (failFinalization) {
+        await db
+          .delete(schema.developmentDbSnapshots)
+          .where(eq(schema.developmentDbSnapshots.projectId, projectB));
+      }
+      if (failAfterCommit) throw new Error(`provider response lost: ${sql}`);
+    },
+    async get(key) {
+      const object = objects.get(key);
+      return object
+        ? {
+            object: object.info,
+            stream: new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(object.data);
+                controller.close();
+              },
+            }),
+          }
+        : null;
+    },
+  };
+  const service = new DevelopmentDbSnapshotService(db, runtime, store);
+
+  beforeAll(async () => {
+    await db.insert(schema.workspaces).values({
+      id: workspaceId,
+      name: "Snapshot tests",
+      slug: `snapshot-${workspaceId}`,
+    });
+    await db.insert(schema.projects).values([
+      { id: projectA, workspaceId, name: "Project A", slug: "snapshot-a" },
+      { id: projectB, workspaceId, name: "Project B", slug: "snapshot-b" },
+    ]);
+  });
+  afterAll(async () => {
+    await db
+      .delete(schema.workspaces)
+      .where(eq(schema.workspaces.id, workspaceId));
+    await db.$client.end();
+  });
+
+  it("keeps a failed upload staged, then reconciles an upload with a lost response", async () => {
+    failBeforeCommit = true;
+    const failure = await service
+      .create(projectA)
+      .catch((error: unknown) => error);
+    expect(failure).toMatchObject({ code: "workspace.unavailable" });
+    expect(JSON.stringify(failure)).not.toContain("sensitive customer value");
+    const [staged] = await db
+      .select()
+      .from(schema.developmentDbSnapshots)
+      .where(eq(schema.developmentDbSnapshots.projectId, projectA));
+    expect(staged?.status).toBe("staging");
+
+    failBeforeCommit = false;
+    failAfterCommit = true;
+    const ready = await service.create(projectA);
+    expect(ready.status).toBe("ready");
+    expect(ready.id).toBe(staged?.id);
+    expect(objects.size).toBe(1);
+    expect((await service.create(projectA)).id).toBe(ready.id);
+    failAfterCommit = false;
+  });
+
+  it("scopes reads to Project ownership and blocks missing, wrong-size, and corrupt objects", async () => {
+    const [ready] = await db
+      .select()
+      .from(schema.developmentDbSnapshots)
+      .where(eq(schema.developmentDbSnapshots.projectId, projectA));
+    if (!ready) throw new Error("missing fixture");
+    await expect(
+      service.stageForImport(projectB, ready.id),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    const object = objects.get(ready.objectKey);
+    if (!object) throw new Error("missing object fixture");
+    objects.delete(ready.objectKey);
+    await expect(
+      service.stageForImport(projectA, ready.id),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    objects.set(ready.objectKey, {
+      ...object,
+      info: { ...object.info, sizeBytes: 1 },
+    });
+    await expect(
+      service.stageForImport(projectA, ready.id),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    objects.set(ready.objectKey, {
+      ...object,
+      data: new TextEncoder().encode("corrupt"),
+    });
+    await expect(service.stageForImport(projectA, ready.id)).rejects.toThrow(
+      "snapshot_restore_integrity_mismatch",
+    );
+    objects.set(ready.objectKey, object);
+    await expect(
+      service.stageForImport(projectA, ready.id),
+    ).resolves.toMatchObject({ path: "/private/verified.sql" });
+  });
+
+  it("retains an orphaned object after metadata finalization fails, then recovers it", async () => {
+    failFinalization = true;
+    await expect(service.create(projectB)).rejects.toMatchObject({
+      code: "workspace.unavailable",
+    });
+    expect(objects.size).toBe(2);
+    failFinalization = false;
+    const ready = await service.create(projectB);
+    expect(ready.status).toBe("ready");
+    expect(objects.size).toBe(2);
+  });
+});

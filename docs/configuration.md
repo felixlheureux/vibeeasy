@@ -8,7 +8,7 @@ The objective is not to make every number configurable. The objective is to prev
 
 Project template source repositories are versioned PostgreSQL catalog metadata. They are not Worker environment coordinates; the former `GITHUB_STARTER_TEMPLATE` variable was removed when template selection became durable.
 
-The beta Platform Worker requires no workspace backup bucket binding or R2 backup credentials. OpenTofu no longer provisions a workspace backup bucket; a future backup feature must establish its own infrastructure and credential contract.
+The beta Platform Worker has no workspace backup bucket binding or R2 backup credentials. OpenTofu instead provisions the dedicated private development-DB snapshot bucket (`snapshots-dev`/`snapshots-prd`), projected as `DEVELOPMENT_DB_SNAPSHOTS` only into the Platform Worker. Local development uses `snapshots-local` through Wrangler's local R2 binding. The Sandbox and generated application receive no R2 credentials.
 
 ## Central rule
 
@@ -112,6 +112,8 @@ snapshot export/import/transfer timing
 ```
 
 A runtime value does not automatically need a Worker variable. Prefer a typed committed default when all environments should use the same value.
+
+`QuotaPolicy.snapshots.maxSnapshotBytes` bounds logical development-D1 SQL artifacts. `RuntimeConfig.snapshots` owns export, import, and transfer deadlines. SQL format version and SHA-256 content identity are fixed correctness invariants; the bucket name is an environment coordinate following `docs/resource-naming.md`.
 
 Promote a runtime value to `EnvironmentConfig` / `CONFIG_CONTRACT` only when there is a real operational reason to vary it by environment/deployment without a code release.
 

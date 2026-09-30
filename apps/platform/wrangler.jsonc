@@ -4,6 +4,9 @@
   "compatibility_date": "2026-09-21",
   "compatibility_flags": ["nodejs_compat"],
   "browser": { "binding": "BROWSER" },
+  "r2_buckets": [
+    { "binding": "DEVELOPMENT_DB_SNAPSHOTS", "bucket_name": "snapshots-local" }
+  ],
   "containers": [
     {
       "class_name": "Sandbox",

@@ -31,6 +31,15 @@ resource "cloudflare_hyperdrive_config" "control_plane_db" {
   }
 }
 
+resource "cloudflare_r2_bucket" "development_db_snapshots" {
+  account_id = var.account_id
+  name       = "snapshots-${var.environment == "production" ? "prd" : "dev"}"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 locals {
   platform_script_name = coalesce(
     var.platform_script_name,

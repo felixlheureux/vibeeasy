@@ -328,6 +328,8 @@ Development database state belongs to the Project's development workspace.
 
 Preview uses local D1 simulation through the canonical generated-application `DB` binding. Development mode does not provision real remote D1 merely to support preview.
 
+Development DB snapshots use a versioned logical SQL export from local D1. The Platform Worker streams bytes across the Sandbox RPC file boundary into a private R2 object keyed by Project and SHA-256. PostgreSQL owns immutable size/checksum/format metadata and a `staging`/`ready` state; `ready` requires R2 checksum and size verification. A staged row or orphaned object remains reconcilable after an unknown upload or metadata failure. A download is streamed into a Sandbox temporary file and independently hashed before an import caller can use it. The current checkpoint and ensure flows do not yet invoke this capability.
+
 Checkpointing eventually pairs exact durable source with the corresponding development DB snapshot. GitHub, local D1, R2, and PostgreSQL do not form one distributed transaction, so checkpoint flow must use explicit staging/quiescence/finalization/reconciliation rather than claiming atomicity it does not have.
 
 The durable current Project checkpoint pointer is VibeEasy/PostgreSQL state; immutable snapshot objects are provider resources tied to exact Project/source identity.

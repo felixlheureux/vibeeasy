@@ -6,6 +6,10 @@ output "hyperdrive_id" {
   value = module.cloudflare_platform.hyperdrive_id
 }
 
+output "development_db_snapshot_bucket_name" {
+  value = module.cloudflare_platform.development_db_snapshot_bucket_name
+}
+
 output "dispatch_namespace" {
   value = module.cloudflare_platform.dispatch_namespace
 }
