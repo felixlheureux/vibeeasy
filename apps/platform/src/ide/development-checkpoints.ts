@@ -1,0 +1,145 @@
+import { newUuidV7 } from "@vibeeasy/contracts";
+import { type Database, schema } from "@vibeeasy/db";
+import { and, desc, eq } from "drizzle-orm";
+import { VibeEasyError } from "../errors.js";
+
+type Checkpoint = typeof schema.developmentCheckpoints.$inferSelect;
+
+function conflict(reason: string): VibeEasyError {
+  return new VibeEasyError("workspace.outcome_unknown", {
+    cause: new Error(reason),
+  });
+}
+
+/** PostgreSQL side of the Project source + development DB staged protocol. */
+export class DevelopmentCheckpointLedger {
+  constructor(private readonly db: Database) {}
+
+  async stage(
+    projectId: string,
+    sourceSha: string,
+    snapshotId: string,
+  ): Promise<Checkpoint> {
+    if (!/^[a-f0-9]{40}$/.test(sourceSha))
+      throw conflict("checkpoint_source_sha_invalid");
+    return this.db.transaction(async (tx) => {
+      const [project] = await tx
+        .select()
+        .from(schema.projects)
+        .where(eq(schema.projects.id, projectId))
+        .for("update")
+        .limit(1);
+      if (!project) throw conflict("checkpoint_project_missing");
+      const [snapshot] = await tx
+        .select({ status: schema.developmentDbSnapshots.status })
+        .from(schema.developmentDbSnapshots)
+        .where(
+          and(
+            eq(schema.developmentDbSnapshots.projectId, projectId),
+            eq(schema.developmentDbSnapshots.id, snapshotId),
+          ),
+        )
+        .limit(1);
+      if (snapshot?.status !== "ready")
+        throw conflict("checkpoint_snapshot_not_ready");
+      if (project.currentDevelopmentCheckpointId) {
+        const [current] = await tx
+          .select()
+          .from(schema.developmentCheckpoints)
+          .where(
+            eq(
+              schema.developmentCheckpoints.id,
+              project.currentDevelopmentCheckpointId,
+            ),
+          )
+          .limit(1);
+        if (
+          current?.status === "ready" &&
+          current.sourceSha === sourceSha &&
+          current.snapshotId === snapshotId
+        )
+          return current;
+      }
+      const [latest] = await tx
+        .select()
+        .from(schema.developmentCheckpoints)
+        .where(eq(schema.developmentCheckpoints.projectId, projectId))
+        .orderBy(desc(schema.developmentCheckpoints.sequence))
+        .limit(1);
+      if (
+        latest?.status === "staged" &&
+        latest.sequence === project.developmentCheckpointSequence &&
+        latest.sourceSha === sourceSha &&
+        latest.snapshotId === snapshotId
+      )
+        return latest;
+      const sequence = project.developmentCheckpointSequence + 1;
+      await tx
+        .update(schema.projects)
+        .set({ developmentCheckpointSequence: sequence })
+        .where(eq(schema.projects.id, projectId));
+      const [staged] = await tx
+        .insert(schema.developmentCheckpoints)
+        .values({ id: newUuidV7(), projectId, snapshotId, sourceSha, sequence })
+        .returning();
+      if (!staged) throw conflict("checkpoint_stage_missing");
+      return staged;
+    });
+  }
+
+  async finalize(projectId: string, checkpointId: string): Promise<Checkpoint> {
+    return this.db.transaction(async (tx) => {
+      const [project] = await tx
+        .select()
+        .from(schema.projects)
+        .where(eq(schema.projects.id, projectId))
+        .for("update")
+        .limit(1);
+      const [checkpoint] = await tx
+        .select()
+        .from(schema.developmentCheckpoints)
+        .where(
+          and(
+            eq(schema.developmentCheckpoints.id, checkpointId),
+            eq(schema.developmentCheckpoints.projectId, projectId),
+          ),
+        )
+        .limit(1);
+      if (
+        !project ||
+        !checkpoint ||
+        checkpoint.sequence !== project.developmentCheckpointSequence
+      )
+        throw conflict("checkpoint_stale_finalization");
+      if (checkpoint.status === "ready") {
+        if (project.currentDevelopmentCheckpointId !== checkpoint.id)
+          throw conflict("checkpoint_ready_pointer_mismatch");
+        return checkpoint;
+      }
+      const [ready] = await tx
+        .update(schema.developmentCheckpoints)
+        .set({ status: "ready", readyAt: new Date() })
+        .where(
+          and(
+            eq(schema.developmentCheckpoints.id, checkpointId),
+            eq(schema.developmentCheckpoints.status, "staged"),
+          ),
+        )
+        .returning();
+      if (!ready) throw conflict("checkpoint_finalization_lost");
+      await tx
+        .update(schema.projects)
+        .set({ currentDevelopmentCheckpointId: checkpointId })
+        .where(
+          and(
+            eq(schema.projects.id, projectId),
+            eq(
+              schema.projects.developmentCheckpointSequence,
+              checkpoint.sequence,
+            ),
+          ),
+        );
+      return ready;
+    });
+  }
+}

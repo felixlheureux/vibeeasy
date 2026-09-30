@@ -382,10 +382,10 @@ export class GitManager {
     return null;
   }
 
-  async checkpoint(
+  async prepareLocalCheckpoint(
     sandbox: ISandbox,
     message?: string | undefined,
-  ): Promise<CheckpointResult> {
+  ): Promise<string> {
     const branch = "vibeeasy/dev";
 
     const branchRes = await runCommand(
@@ -450,6 +450,17 @@ export class GitManager {
     if (!localHeadSha) {
       throw new Error("Failed to resolve HEAD commit SHA after checkpoint");
     }
+    return localHeadSha;
+  }
+
+  async publishPreparedCheckpoint(
+    sandbox: ISandbox,
+    expectedSha: string,
+  ): Promise<CheckpointResult> {
+    const branch = "vibeeasy/dev";
+    const localHeadSha = await this.getHeadSha(sandbox);
+    if (localHeadSha !== expectedSha || !/^[0-9a-f]{40}$/.test(expectedSha))
+      throw new Error("Prepared checkpoint HEAD changed before publication");
 
     const fetchRes = await runCommand(
       sandbox,
@@ -484,7 +495,7 @@ export class GitManager {
 
       const pushRes = await runCommand(
         sandbox,
-        ["git", "push", "origin", `HEAD:${branch}`],
+        ["git", "push", "origin", `${expectedSha}:refs/heads/${branch}`],
         { cwd: PROJECT_DIR, timeoutMs: this.timing.gitOperationTimeoutMs },
       );
       if (pushRes.exit_code !== 0) {

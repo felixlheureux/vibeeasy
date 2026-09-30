@@ -454,3 +454,23 @@ export async function stopDevServer(sandbox: ISandbox): Promise<void> {
     }
   }
 }
+
+/** A checkpoint must fail closed if the canonical DB-writing server survives kill. */
+export async function quiesceDevServer(
+  sandbox: ISandbox,
+  timeoutMs = DEV_SERVER_READY_TIMEOUT_MS,
+): Promise<boolean> {
+  const running = await findDevServerProcess(sandbox);
+  if (!running) return false;
+  const process = await sandbox.getProcess(running.id);
+  if (process) {
+    await process.kill();
+    await process.waitForExit({ timeout: timeoutMs });
+  }
+  if (await findDevServerProcess(sandbox)) {
+    throw new VibeEasyError("workspace.unavailable", {
+      cause: new Error("checkpoint_dev_server_still_running"),
+    });
+  }
+  return true;
+}

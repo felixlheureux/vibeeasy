@@ -32,11 +32,16 @@ export interface WorkspaceComputeControl {
 export interface WorkspaceRuntime {
   inspect(projectId: string): Promise<WorkspaceState>;
   ensure(projectId: string, source: WorkspaceSource): Promise<WorkspaceState>;
-  checkpoint(
+  prepareLocalCheckpoint(
     projectId: string,
     source: WorkspaceSource,
     message?: string,
+  ): Promise<{ commitSha: string; wasRunning: boolean }>;
+  publishPreparedCheckpoint(
+    projectId: string,
+    sha: string,
   ): Promise<{ commit_sha: string; branch: string }>;
+  resumeAfterCheckpoint(projectId: string, wasRunning: boolean): Promise<void>;
   exec(
     projectId: string,
     source: WorkspaceSource,

@@ -28,7 +28,12 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     ) => SandboxInstance = getSandboxInstance,
     private readonly workspace: Pick<
       WorkspaceManager,
-      "inspect" | "ensure" | "checkpoint" | "prepare"
+      | "inspect"
+      | "ensure"
+      | "prepare"
+      | "prepareLocalCheckpoint"
+      | "publishPreparedCheckpoint"
+      | "resumeAfterCheckpoint"
     > = new WorkspaceManager(getRuntimeConfig(env)),
     private readonly runtimeConfig: Pick<
       RuntimeConfig,
@@ -137,32 +142,33 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     }
   }
 
-  async checkpoint(
+  async prepareLocalCheckpoint(
     projectId: string,
     source: WorkspaceSource,
     message?: string,
   ) {
     const sandbox = this.sandbox(projectId);
     const deadline = this.deadline();
-    try {
-      await retryPreparation(() =>
-        this.workspace.prepare(sandbox, source, { deadline }),
-      );
-      return await this.workspace.checkpoint(sandbox, message);
-    } catch (error) {
-      const targetError =
-        classifySandboxFailure(error).kind === "outcome_unknown"
-          ? new VibeEasyError("execution.outcome_unknown", {
-              cause: error,
-            })
-          : error;
-      throw enrichError(targetError, {
-        provider: "cloudflare",
-        provider_operation: "sandbox.checkpoint",
-        phase: "workspace_checkpoint",
-        project_id: projectId,
-      });
-    }
+    return this.workspace.prepareLocalCheckpoint(
+      sandbox,
+      source,
+      message,
+      deadline,
+    );
+  }
+
+  publishPreparedCheckpoint(projectId: string, sha: string) {
+    return this.workspace.publishPreparedCheckpoint(
+      this.sandbox(projectId),
+      sha,
+    );
+  }
+
+  resumeAfterCheckpoint(projectId: string, wasRunning: boolean) {
+    return this.workspace.resumeAfterCheckpoint(
+      this.sandbox(projectId),
+      wasRunning,
+    );
   }
 
   async exec(

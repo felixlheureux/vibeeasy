@@ -21,6 +21,7 @@ import { handleMcp } from "../mcp/server.js";
 import { requestTelemetry } from "../observability.js";
 import { createProjectsHttp } from "../projects/http.js";
 import { CloudflareCodeIntelligenceRuntime } from "../sandbox/code-intelligence.js";
+import { createDevelopmentDbSnapshotService } from "../sandbox/development-db-snapshot-service.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 import { type AppBindings, withActor } from "./context.js";
 import { createSessionFacade } from "./session-facade.js";
@@ -154,6 +155,7 @@ export function createApiApp() {
               getRuntimeConfig(c.env),
               getQuotaPolicy(c.env).observation,
             ),
+            createDevelopmentDbSnapshotService(db, c.env),
           ),
           actor,
         ),

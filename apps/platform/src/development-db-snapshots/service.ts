@@ -154,6 +154,14 @@ export class DevelopmentDbSnapshotService {
     }
   }
 
+  async verify(projectId: string, snapshotId: string): Promise<void> {
+    const row = await this.row(projectId, snapshotId);
+    if (row?.status !== "ready" || row.formatVersion !== FORMAT_VERSION)
+      throw unavailable("snapshot_not_ready");
+    if (!sameObject(await this.store.head(row.objectKey), expectedObject(row)))
+      throw unavailable("snapshot_object_unverified");
+  }
+
   async stageForImport(projectId: string, snapshotId: string) {
     const row = await this.row(projectId, snapshotId);
     if (row?.status !== "ready") throw unavailable("snapshot_not_ready");

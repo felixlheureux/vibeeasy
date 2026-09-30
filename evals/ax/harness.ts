@@ -171,6 +171,19 @@ export class AxHarness {
       runtime,
       coordinator,
       previewIssuer,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        create: async () => ({ id: "01933f7b-687e-7c59-a29d-54188078f333" }),
+        verify: async () => {},
+      },
+      {
+        stage: async (_projectId, sourceSha) =>
+          ({ id: "01933f7b-687e-7c59-a29d-54188078f444", sourceSha }) as never,
+        finalize: async () => ({}) as never,
+      },
     );
 
     const runner = createMcpToolRunner(

@@ -71,6 +71,11 @@ function normalizePath(p: string): string {
 
 export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
   private files = new Map<string, Uint8Array>();
+  private preparedCheckpoint: {
+    message?: string;
+    sha: string;
+    branch: string;
+  } | null = null;
   public checkpoints: { message?: string; sha: string; timestamp: number }[] =
     [];
   public commandsRun: string[][] = [];
@@ -81,6 +86,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
 
   reset(initialFiles: Record<string, string> = DEFAULT_FIXTURE_FILES): void {
     this.files.clear();
+    this.preparedCheckpoint = null;
     this.checkpoints = [];
     this.commandsRun = [];
     const encoder = new TextEncoder();
@@ -123,18 +129,32 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
     return this.inspect(_projectId);
   }
 
-  async checkpoint(
+  async prepareLocalCheckpoint(
     _projectId: string,
     source: WorkspaceSource,
     message?: string,
-  ): Promise<{ commit_sha: string; branch: string }> {
-    const sha = `sha_${Date.now().toString(16).slice(-8)}`;
-    this.checkpoints.push({ message, sha, timestamp: Date.now() });
+  ): Promise<{ commitSha: string; wasRunning: boolean }> {
+    const sha = "a".repeat(40);
+    this.preparedCheckpoint = { message, sha, branch: source.branch };
+    return { commitSha: sha, wasRunning: true };
+  }
+
+  async publishPreparedCheckpoint(_projectId: string, sha: string) {
+    const prepared = this.preparedCheckpoint;
+    if (!prepared || prepared.sha !== sha)
+      throw new Error("fixture_checkpoint_not_prepared");
+    this.checkpoints.push({
+      message: prepared.message,
+      sha,
+      timestamp: Date.now(),
+    });
     return {
       commit_sha: sha,
-      branch: source.branch,
+      branch: prepared.branch,
     };
   }
+
+  async resumeAfterCheckpoint(): Promise<void> {}
 
   async exec(
     _projectId: string,

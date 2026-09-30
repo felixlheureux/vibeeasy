@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   foreignKey,
   index,
   pgTable,
@@ -9,6 +10,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { deployments } from "./deployments.js";
+import { developmentCheckpoints } from "./development-checkpoints.js";
 import { projectTemplateVersions } from "./templates.js";
 import { workspaces } from "./workspaces.js";
 
@@ -26,6 +28,12 @@ export const projects = pgTable(
       .default("01995b6f-0000-7000-8000-000000000001")
       .references(() => projectTemplateVersions.id),
     activeDeploymentId: uuid("active_deployment_id"),
+    currentDevelopmentCheckpointId: uuid("current_development_checkpoint_id"),
+    developmentCheckpointSequence: bigint("development_checkpoint_sequence", {
+      mode: "number",
+    })
+      .notNull()
+      .default(0),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -46,6 +54,14 @@ export const projects = pgTable(
       name: "projects_active_deployment_same_project_fk",
       columns: [table.id, table.activeDeploymentId],
       foreignColumns: [deployments.projectId, deployments.id],
+    }),
+    foreignKey({
+      name: "projects_current_checkpoint_same_project_fk",
+      columns: [table.id, table.currentDevelopmentCheckpointId],
+      foreignColumns: [
+        developmentCheckpoints.projectId,
+        developmentCheckpoints.id,
+      ],
     }),
     index("projects_workspace_active_activity_idx")
       .on(table.workspaceId, table.lastActivityAt.desc(), table.id.desc())

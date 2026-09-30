@@ -25,6 +25,7 @@ import type {
 } from "../projects/service.js";
 import type { CodeIntelligenceRuntime } from "./code-intelligence.js";
 import type { SourceGenerationLease } from "./coordinator-client.js";
+import { DevelopmentCheckpointLedger } from "./development-checkpoints.js";
 import { planExactEdit } from "./exact-edit.js";
 import type {
   WorkspaceRuntime,
@@ -41,6 +42,11 @@ export interface WorkspaceCoordinator {
 
 export interface PreviewUrlIssuer {
   issuePreviewUrl(projectId: string): Promise<string>;
+}
+
+export interface CheckpointSnapshotCapability {
+  create(projectId: string): Promise<{ id: string }>;
+  verify(projectId: string, snapshotId: string): Promise<void>;
 }
 
 /** Authoritative application service for development workspace operations. */
@@ -61,6 +67,11 @@ export class HeadlessIdeService {
       "workspace" | "operations"
     > = DEFAULT_RUNTIME_CONFIG,
     private readonly codeIntelligence?: CodeIntelligenceRuntime,
+    private readonly checkpointSnapshots?: CheckpointSnapshotCapability,
+    private readonly checkpointLedger: Pick<
+      DevelopmentCheckpointLedger,
+      "stage" | "finalize"
+    > = new DevelopmentCheckpointLedger(db),
   ) {}
 
   async outline(principal: Principal, projectPublicId: string, path: string) {
@@ -311,9 +322,74 @@ export class HeadlessIdeService {
       projectPublicId,
     );
     const action = () =>
-      this.serialized(projectId, () =>
-        this.runtime.checkpoint(projectId, source, message),
-      );
+      this.serialized(projectId, async (lease) => {
+        if (!this.checkpointSnapshots)
+          throw new VibeEasyError("workspace.unavailable", {
+            cause: new Error("checkpoint_snapshot_capability_missing"),
+          });
+        await lease.advance();
+        const prepared = await this.runtime.prepareLocalCheckpoint(
+          projectId,
+          source,
+          message,
+        );
+        let failure: unknown;
+        let result: { commit_sha: string; branch: string } | undefined;
+        try {
+          const snapshot = await this.checkpointSnapshots.create(projectId);
+          await this.checkpointSnapshots.verify(projectId, snapshot.id);
+          const staged = await this.checkpointLedger.stage(
+            projectId,
+            prepared.commitSha,
+            snapshot.id,
+          );
+          try {
+            result = await this.runtime.publishPreparedCheckpoint(
+              projectId,
+              staged.sourceSha,
+            );
+          } catch (error) {
+            throw error instanceof VibeEasyError
+              ? error
+              : new VibeEasyError("workspace.outcome_unknown", {
+                  cause: error,
+                });
+          }
+          if (result.commit_sha !== staged.sourceSha)
+            throw new VibeEasyError("workspace.outcome_unknown", {
+              cause: new Error("checkpoint_remote_sha_mismatch"),
+            });
+          await this.checkpointSnapshots.verify(projectId, snapshot.id);
+          try {
+            await this.checkpointLedger.finalize(projectId, staged.id);
+          } catch (error) {
+            throw error instanceof VibeEasyError
+              ? error
+              : new VibeEasyError("workspace.outcome_unknown", {
+                  cause: error,
+                });
+          }
+        } catch (error) {
+          failure = error;
+        }
+        try {
+          await this.runtime.resumeAfterCheckpoint(
+            projectId,
+            prepared.wasRunning,
+          );
+        } catch (error) {
+          if (!failure)
+            failure = new VibeEasyError("workspace.unavailable", {
+              cause: error,
+            });
+        }
+        if (failure) throw failure;
+        if (!result)
+          throw new VibeEasyError("workspace.outcome_unknown", {
+            cause: new Error("checkpoint_result_missing"),
+          });
+        return result;
+      });
     const telemetry = this.telemetry?.child({
       project_id: projectPublicId,
       workspace_id: formatWorkspaceId(workspaceId),

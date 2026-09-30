@@ -225,6 +225,8 @@ result/error never echoes source text unnecessarily
 
 Project source is rooted at `/workspace/project` via `PROJECT_DIR`.
 
+`workspace.checkpoint` succeeds after the Project's exact source revision and quiesced development DB snapshot are verified durable and their pair is current in PostgreSQL. An incomplete publication remains an inspect-first/unknown outcome. The ordinary result does not expose snapshot storage or GitHub identifiers.
+
 Filesystem atomicity/path/symlink/unknown-write production guarantees are finalized by Task 114; the public edit semantics remain exact regardless of underlying implementation.
 
 ## 10. Deterministic server-side correctness

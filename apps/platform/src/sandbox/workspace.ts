@@ -3,16 +3,14 @@ import { FileNotFoundError } from "@cloudflare/sandbox/errors";
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import { VibeEasyError } from "../errors.js";
 import { OperationDeadline } from "./deadlines.js";
-import {
-  type CheckpointResult,
-  GitManager,
-  type WorkspaceSpec,
-} from "./git.js";
+import { retryPreparation } from "./errors.js";
+import { GitManager, type WorkspaceSpec } from "./git.js";
 import { applyLocalD1Migrations, localD1Fingerprint } from "./local-d1.js";
 import {
   DEV_SERVER_PORT,
   findDevServerProcess,
   PROJECT_DIR,
+  quiesceDevServer,
   runCommand,
   startDevServer,
 } from "./processes.js";
@@ -485,13 +483,36 @@ export class WorkspaceManager {
     };
   }
 
-  /**
-   * Checkpoints working tree to vibeeasy/dev.
-   */
-  async checkpoint(
+  async prepareLocalCheckpoint(
     sandbox: ISandbox,
-    message?: string | undefined,
-  ): Promise<CheckpointResult> {
-    return this.git.checkpoint(sandbox, message);
+    source: WorkspaceSpec,
+    message?: string,
+    deadline?: OperationDeadline,
+  ) {
+    const wasRunning = await quiesceDevServer(
+      sandbox,
+      this.runtimeConfig.workspace.devServerReadyTimeoutMs,
+    );
+    try {
+      await retryPreparation(() =>
+        this.prepare(sandbox, source, { dependencies: true, deadline }),
+      );
+      const commitSha = await this.git.prepareLocalCheckpoint(sandbox, message);
+      return { commitSha, wasRunning };
+    } catch (error) {
+      await this.resumeAfterCheckpoint(sandbox, wasRunning).catch(() => {});
+      throw error;
+    }
+  }
+
+  publishPreparedCheckpoint(sandbox: ISandbox, sha: string) {
+    return this.git.publishPreparedCheckpoint(sandbox, sha);
+  }
+
+  async resumeAfterCheckpoint(sandbox: ISandbox, wasRunning: boolean) {
+    if (wasRunning)
+      await startDevServer(sandbox, {
+        timeoutMs: this.runtimeConfig.workspace.devServerReadyTimeoutMs,
+      });
   }
 }

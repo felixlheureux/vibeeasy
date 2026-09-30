@@ -358,7 +358,7 @@ describe("GitManager checkpoint ancestry and remote durability", () => {
         return {
           output: async () => ({
             exitCode: 0,
-            stdout: "local_head_sha_12345\n",
+            stdout: `${"a".repeat(40)}\n`,
             stderr: "",
           }),
         };
@@ -372,20 +372,22 @@ describe("GitManager checkpoint ancestry and remote durability", () => {
       if (cmdStr === "git rev-parse FETCH_HEAD") {
         // First fetch gives old remote, second fetch (durability verify) gives new local HEAD
         const sha =
-          fetchCount === 1 ? "remote_sha_00000\n" : "local_head_sha_12345\n";
+          fetchCount === 1 ? `${"b".repeat(40)}\n` : `${"a".repeat(40)}\n`;
         return {
           output: async () => ({ exitCode: 0, stdout: sha, stderr: "" }),
         };
       }
       if (
         cmdStr ===
-        "git merge-base --is-ancestor remote_sha_00000 local_head_sha_12345"
+        `git merge-base --is-ancestor ${"b".repeat(40)} ${"a".repeat(40)}`
       ) {
         return {
           output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
         };
       }
-      if (cmdStr === "git push origin HEAD:vibeeasy/dev") {
+      if (
+        cmdStr === `git push origin ${"a".repeat(40)}:refs/heads/vibeeasy/dev`
+      ) {
         return {
           output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
         };
@@ -393,8 +395,12 @@ describe("GitManager checkpoint ancestry and remote durability", () => {
       return { output: async () => ({ exitCode: 0, stdout: "", stderr: "" }) };
     });
 
-    const res = await git.checkpoint(mockSandbox as never);
-    expect(res.commit_sha).toBe("local_head_sha_12345");
+    const preparedSha = await git.prepareLocalCheckpoint(mockSandbox as never);
+    const res = await git.publishPreparedCheckpoint(
+      mockSandbox as never,
+      preparedSha,
+    );
+    expect(res.commit_sha).toBe("a".repeat(40));
     expect(res.branch).toBe("vibeeasy/dev");
 
     // Must have checked ancestry and pushed
@@ -429,7 +435,7 @@ describe("GitManager checkpoint ancestry and remote durability", () => {
           return {
             output: async () => ({
               exitCode: 0,
-              stdout: "local_head_sha\n",
+              stdout: `${"a".repeat(40)}\n`,
               stderr: "",
             }),
           };
@@ -443,7 +449,7 @@ describe("GitManager checkpoint ancestry and remote durability", () => {
           return {
             output: async () => ({
               exitCode: 0,
-              stdout: "diverged_remote_sha\n",
+              stdout: `${"b".repeat(40)}\n`,
               stderr: "",
             }),
           };
@@ -460,7 +466,10 @@ describe("GitManager checkpoint ancestry and remote durability", () => {
       }),
     };
 
-    await expect(git.checkpoint(mockSandbox as never)).rejects.toThrow(
+    const preparedSha = await git.prepareLocalCheckpoint(mockSandbox as never);
+    await expect(
+      git.publishPreparedCheckpoint(mockSandbox as never, preparedSha),
+    ).rejects.toThrow(
       "Checkpoint conflict: remote vibeeasy/dev branch has diverged",
     );
   });

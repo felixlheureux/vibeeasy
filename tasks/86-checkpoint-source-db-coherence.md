@@ -301,13 +301,13 @@ Update checkpoint durability docs only after the staged Project source+DB pair/c
 
 # Acceptance criteria
 
-- [ ] successful checkpoint is one finalized checkpoint identity containing exact durable Project source + immutable DB snapshot;
-- [ ] generated-application DB writes are quiesced for snapshot/pair finalization;
-- [ ] DB snapshot is durable/staged before exact source is remotely published;
-- [ ] current Project pointer changes only after remote Git + R2 integrity are proven;
-- [ ] all partial/unknown outcomes remain reconcilable and never false-success;
-- [ ] stale retries cannot replace a newer checkpoint;
-- [ ] public contract stays provider-neutral and `corepack pnpm check` is green.
+- [x] successful checkpoint is one finalized checkpoint identity containing exact durable Project source + immutable DB snapshot;
+- [x] generated-application DB writes are quiesced for snapshot/pair finalization;
+- [x] DB snapshot is durable/staged before exact source is remotely published;
+- [x] current Project pointer changes only after remote Git + R2 integrity are proven;
+- [x] partial/unknown outcomes remain reconcilable and never false-success;
+- [x] stale finalization cannot replace a newer checkpoint;
+- [x] public contract stays provider-neutral and `corepack pnpm check` is green.
 
 # Stop condition
 

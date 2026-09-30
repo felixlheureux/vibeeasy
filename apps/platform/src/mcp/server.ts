@@ -19,6 +19,7 @@ import type { Principal } from "../principal.js";
 import { registerProjectsMcpTools } from "../projects/mcp.js";
 import { ProjectsService } from "../projects/service.js";
 import { CloudflareCodeIntelligenceRuntime } from "../sandbox/code-intelligence.js";
+import { createDevelopmentDbSnapshotService } from "../sandbox/development-db-snapshot-service.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 import { MCP_SERVER_INSTRUCTIONS } from "./instructions.js";
 import { createMcpToolRunner } from "./runner.js";
@@ -100,6 +101,7 @@ export async function handleMcp(
             getRuntimeConfig(env),
             getQuotaPolicy(env).observation,
           ),
+          createDevelopmentDbSnapshotService(db, env),
         );
         const browser = new BrowserService(
           projects,

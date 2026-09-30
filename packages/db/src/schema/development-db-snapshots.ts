@@ -44,6 +44,10 @@ export const developmentDbSnapshots = pgTable(
       table.sha256,
       table.formatVersion,
     ),
+    unique("development_db_snapshots_project_id_unique").on(
+      table.projectId,
+      table.id,
+    ),
     index("development_db_snapshots_project_status_idx").on(
       table.projectId,
       table.status,

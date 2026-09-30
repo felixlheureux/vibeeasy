@@ -122,6 +122,7 @@ async function createTestServices(options?: {
   const actorId = `test-${newUuidV7()}`;
   const actor = { userId: actorId };
   const testFullName = `vibeeasy/project-${testProjectId}`;
+  const snapshotId = newUuidV7();
   fixtureIds.push({ workspaceId, actorId });
   await db.insert(schema.user).values({
     id: actorId,
@@ -143,6 +144,16 @@ async function createTestServices(options?: {
     workspaceId,
     name: "Sandbox test project",
     slug: "sandbox-test-project",
+  });
+  await db.insert(schema.developmentDbSnapshots).values({
+    id: snapshotId,
+    projectId: testProjectId,
+    objectKey: `development-db/v1/${testProjectId}/${"b".repeat(64)}.sql`,
+    sha256: "b".repeat(64),
+    sizeBytes: 10,
+    formatVersion: 1,
+    status: "ready",
+    readyAt: new Date(),
   });
   if (!options?.omitRepository) {
     await db.insert(schema.repositories).values({
@@ -198,10 +209,15 @@ async function createTestServices(options?: {
       dev_process_pid: 1,
       dev_process_port: 5173,
     })),
-    checkpoint: vi.fn(async () => ({
+    prepareLocalCheckpoint: vi.fn(async () => ({
+      commitSha: "a".repeat(40),
+      wasRunning: false,
+    })),
+    publishPreparedCheckpoint: vi.fn(async () => ({
       commit_sha: "a".repeat(40),
       branch: "vibeeasy/dev",
     })),
+    resumeAfterCheckpoint: vi.fn(async () => {}),
     prepare: vi.fn(async () => ({
       warm: false,
       container_ready_ms: 0,
@@ -211,7 +227,12 @@ async function createTestServices(options?: {
     })),
   } satisfies Pick<
     WorkspaceManager,
-    "inspect" | "ensure" | "checkpoint" | "prepare"
+    | "inspect"
+    | "ensure"
+    | "prepare"
+    | "prepareLocalCheckpoint"
+    | "publishPreparedCheckpoint"
+    | "resumeAfterCheckpoint"
   >;
 
   const projectPublicId = formatProjectId(testProjectId);
@@ -234,6 +255,8 @@ async function createTestServices(options?: {
     options?.telemetry,
     options?.quotaPolicy,
     options?.runtimeConfig,
+    undefined,
+    { create: async () => ({ id: snapshotId }), verify: async () => {} },
   );
 
   return {
@@ -328,11 +351,13 @@ describe("sandbox hydration semantics", () => {
     } = await createTestServices();
     const entered = deferred();
     const finish = deferred();
-    vi.mocked(workspace.checkpoint).mockImplementationOnce(async () => {
-      entered.resolve();
-      await finish.promise;
-      return { commit_sha: "a".repeat(40), branch: "vibeeasy/dev" };
-    });
+    vi.mocked(workspace.publishPreparedCheckpoint).mockImplementationOnce(
+      async () => {
+        entered.resolve();
+        await finish.promise;
+        return { commit_sha: "a".repeat(40), branch: "vibeeasy/dev" };
+      },
+    );
     const checkpoint = service.checkpoint(actor, projectPublicId);
     await entered.promise;
     const exec = service.exec(actor, projectPublicId, ["echo", "hello"]);
@@ -433,22 +458,35 @@ describe("sandbox hydration semantics", () => {
           service.checkpoint(actor, projectPublicId, "test checkpoint"),
       };
       await actions[operation]();
-      expect(workspace.prepare).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          repository_full_name: testFullName,
-          branch: "vibeeasy/dev",
-          repository_id: testRepoNumber,
-        }),
-        expect.anything(),
-      );
+      if (operation === "checkpoint") {
+        expect(workspace.prepareLocalCheckpoint).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            repository_full_name: testFullName,
+            branch: "vibeeasy/dev",
+            repository_id: testRepoNumber,
+          }),
+          "test checkpoint",
+          expect.anything(),
+        );
+      } else {
+        expect(workspace.prepare).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            repository_full_name: testFullName,
+            branch: "vibeeasy/dev",
+            repository_id: testRepoNumber,
+          }),
+          expect.anything(),
+        );
+      }
       if (operation === "readFile")
         expect(mockSandbox.readFile).toHaveBeenCalled();
       if (operation === "writeFile")
         expect(mockSandbox.writeFile).toHaveBeenCalled();
       if (operation === "exec") expect(mockSandbox.exec).toHaveBeenCalled();
       if (operation === "checkpoint")
-        expect(workspace.checkpoint).toHaveBeenCalled();
+        expect(workspace.prepareLocalCheckpoint).toHaveBeenCalled();
     },
   );
 
