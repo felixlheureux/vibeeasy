@@ -287,23 +287,26 @@ Before Production D1 / production deployment, execute:
 
 1. [x] [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md) — deployed at `dash.vibeeasy.dev`; same-origin Auth/Platform session handoff and real-browser cookie isolation/sign-out acceptance passed.
 2. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md)
-3. [`157-beginner-first-project-onboarding-and-persistent-help.md`](157-beginner-first-project-onboarding-and-persistent-help.md)
-4. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md)
+3. [`158-conversational-project-workflow-and-continuity.md`](158-conversational-project-workflow-and-continuity.md) — shared MCP conversation, adaptive Project selection/app questions, and checkpointed `PROJECT.md` continuity without a required skill.
+4. [`157-beginner-first-project-onboarding-and-persistent-help.md`](157-beginner-first-project-onboarding-and-persistent-help.md) — consume Task 158's playbook for the dashboard entry prompt; retain client-specific connection/help ownership here.
+5. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md)
 
 Then exercise the real development loop with actual LLM clients against live Projects, preview, Browser/code tools, and development D1. Use that evidence to refine the development experience before adding production deployment as another compatibility surface.
+
+Run the development-only subset of [`35-closed-beta-product-golden-e2e.md`](35-closed-beta-product-golden-e2e.md), including Task 158's external handoff scenarios: at least two distinct hosted assistant products, a fresh chat with no transferred history, and an actual mobile surface continuing the same Project through its brief/source and remote read/write/checkpoint tools. No required skill, local terminal, desktop bridge, or hidden system prompt. Record per-client/surface capabilities and blocked/unsupported/not-tested results honestly. This early gate does not claim Task 35's full production/release acceptance is complete.
 
 Required sequence:
 
 ~~~text
 Phase H
-→ 99 → 100 → 157 → 101
-→ real LLM development-loop testing
+→ 99 → 100 → 158 → 157 → 101
+→ Task-35 development-only real-LLM/cross-assistant/mobile acceptance
 → Production D1
 → Production deployment
 → 102 → 103
 ~~~
 
-Tasks 102–103 remain after production primitives because they surface deployment/lifecycle state.
+Task 99's in-flight scope is unchanged. Task 158 extends the existing MCP operating contract; Task 157 owns dashboard connection guidance rather than a second conversational workflow. Tasks 102–103 remain after production primitives because they surface deployment/lifecycle state.
 
 ## Phase I — Production D1
 
