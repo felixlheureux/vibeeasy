@@ -235,7 +235,7 @@ Parent: [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.m
 
 ## Diagnostics infrastructure prerequisite
 
-1. [x] [`152-workers-observability-diagnostics-enablement.md`](152-workers-observability-diagnostics-enablement.md) — development Workers Logs and invocation logging use 100% sampling; operator token permission and remote `pnpm diagnose` query were proven. completed.
+1. [x] [`152-workers-observability-diagnostics-enablement.md`](152-workers-observability-diagnostics-enablement.md) — development Workers Logs, invocation logging and 100% sampling; operator token permission and remote `pnpm diagnose` query were proven. completed.
 
 Operator prerequisite:
 
@@ -283,10 +283,10 @@ Tasks 85–87 enforce Task-78 snapshot size/export/import/transfer bounds. Retai
 
 Frontend architecture: [`../docs/control-panel-frontend.md`](../docs/control-panel-frontend.md). Local agent rules: [`../apps/control-panel/AGENTS.md`](../apps/control-panel/AGENTS.md). Test evidence: [`../docs/testing.md#control-panel-tests`](../docs/testing.md#control-panel-tests).
 
-**Before Task 100, complete Tasks 159 → 161 → 160 in that order.** Task 99's working auth boundary stays completed; it does not establish stack/structure/query/cache conformance. Do not fold startup or data-boundary work into Task 100.
+**Before Task 100, finish Task 159's scoped post-review follow-through, then Tasks 161 → 160.** Preserve Task 159's landed tooling/routes/UI and reported original test evidence. Its new pending acceptance closes preset fidelity at usages/global CSS and actual TanStack Form sign-in validation, not another foundation rewrite. Task 99's auth boundary stays completed; do not fold startup or data-boundary work into this correction or Task 100.
 
 1. [x] [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md) — deployed at `dash.vibeeasy.dev`; same-origin Auth/Platform session handoff and real-browser cookie isolation/sign-out acceptance passed.
-2. [x] [`159-control-panel-frontend-foundation.md`](159-control-panel-frontend-foundation.md) — completed; CLI-generated UI (subsequently changed to `b1VlIttI`/Luma), required tooling, shared strict TS/runtime boundaries, reference shell/fallbacks, and executable structural checks. Full repository check and focused deployed auth/browser smoke passed at task completion.
+2. [x] [`159-control-panel-frontend-foundation.md`](159-control-panel-frontend-foundation.md) — original foundation landed; CLI-generated UI, required tooling, strict runtime boundaries, shell/fallbacks and structural checks. Full repository check and focused deployed auth/browser smoke were reported passing. **Pending:** its post-review preset/Form acceptance; original completion is not proof of that delta.
 3. [ ] [`161-control-panel-local-and-cloud-development.md`](161-control-panel-local-and-cloud-development.md) — explicit local dashboard→cloud development and local control-plane commands, fixed ports, safe configuration selection, readiness/shutdown and real auth/read proof.
 4. [ ] [`160-control-panel-data-boundary-and-cache-isolation.md`](160-control-panel-data-boundary-and-cache-isolation.md) — shared validated HTTP/contracts/config, typed scoped Query options, verified identity/cache lifetime, safe errors and actual backend/browser evidence; reuse Task 161 startup.
 5. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md) — consume the foundation; no alternative client/cache/UI conventions.
@@ -302,7 +302,8 @@ Required sequence:
 
 ~~~text
 Phase H
-→ 99 (completed) → 159 (completed) → 161 → 160 → 100 → 158 → 157 → 101
+→ 99 (completed) → 159 (landed; preset/Form follow-through pending)
+→ 161 → 160 → 100 → 158 → 157 → 101
 → Task-35 development-only real-LLM/cross-assistant/mobile acceptance
 → Production D1
 → Production deployment
@@ -352,7 +353,7 @@ Tasks 159–161, 99–101 and 157–158 follow the post-Phase-H development-loop
 
 ## Phase L — Maintenance and reconciliation
 
-Parent: [`34-maintenance-and-reconciliation.md`](34-maintenance-and-reconciliation.md) — do not assign directly.
+Parent: [`34-maintenance-and-reconciliation.md`](34-maintenance-and-reconciliation.md)
 
 1. [`104-maintenance-resource-ownership-foundation.md`](104-maintenance-resource-ownership-foundation.md)
 2. [`105-ephemeral-resource-cleanup-workflow.md`](105-ephemeral-resource-cleanup-workflow.md)

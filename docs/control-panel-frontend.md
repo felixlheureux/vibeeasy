@@ -2,7 +2,7 @@
 
 This document owns the control panel's required frontend conventions. Read it with [testing.md](testing.md), [configuration.md](configuration.md), and [code-architecture.md](code-architecture.md). Implementation runbooks belong in tasks, not duplicated here.
 
-**Adoption status:** Task 99 delivered the authenticated shell and deployed auth smoke. [Task 159](../tasks/159-control-panel-frontend-foundation.md) established the CLI-generated UI, file routes, isolated TypeScript configs, shell fallbacks, and structural/UI tests. The UI now uses the `b1VlIttI`/Luma preset. [Task 160](../tasks/160-control-panel-data-boundary-and-cache-isolation.md) still owns canonical HTTP errors, browser-safe shared configuration, query keys, and authenticated cache lifetime before Task 100.
+**Adoption status:** Task 99 delivered the authenticated shell and deployed auth smoke. [Task 159](../tasks/159-control-panel-frontend-foundation.md) established the CLI-generated UI, file routes, isolated TypeScript configs, shell fallbacks, and structural/UI tests. The UI now uses the `b1VlIttI`/Luma preset. Its scoped post-review acceptance still requires actual sign-in Form integration and preset fidelity at usages/global styles; do not redo the completed foundation or restore the superseded Nova preset. [Task 161](../tasks/161-control-panel-local-and-cloud-development.md) owns developer startup, then [Task 160](../tasks/160-control-panel-data-boundary-and-cache-isolation.md) owns canonical HTTP errors, browser-safe shared configuration, query keys, and authenticated cache lifetime before Task 100.
 
 ## Product and trust boundary
 
@@ -25,7 +25,7 @@ The dashboard adapter owns assets, auth handoff, and explicit API route/method m
 | Runtime/build | `react`, `react-dom`, `typescript`, `vite`, `@vitejs/plugin-react`, `@cloudflare/vite-plugin` |
 | Routing | `@tanstack/react-router`, `@tanstack/router-plugin`; file-based typed routes |
 | Server state | `@tanstack/react-query` |
-| Interactive forms | `@tanstack/react-form` with shadcn Field primitives |
+| Input-submission forms, including sign-in | `@tanstack/react-form`, shared Zod validators and shadcn Field primitives |
 | Validation | `zod`, `@vibeeasy/contracts` |
 | Shared configuration | Browser-safe exports from `@vibeeasy/config`; Node/operator entry points stay outside the browser graph |
 | Shared UI-only state | `zustand`; use only when state genuinely spans components |
@@ -35,11 +35,11 @@ The dashboard adapter owns assets, auth handoff, and explicit API route/method m
 | Focused UI tests | Vitest, Testing Library React/DOM/user-event, `@testing-library/jest-dom`, MSW, an explicitly configured DOM environment |
 | Browser journeys | Existing Playwright ownership; do not install a competing browser test framework |
 
-The core stack must be installed/configured by the foundation tasks, not silently omitted or replaced. Installing Zustand does not require an empty store; installing Form does not require a demo form. Use the repository package manager/version policy, direct dependency declarations, compatible peers, and committed lockfile. Record versions researched during adoption. Do not upgrade the whole monorepo incidentally.
+The core stack must be installed/configured by the foundation tasks, not silently omitted or replaced. Installing Zustand does not require an empty store; Form must own real input-submission forms, not a demo or unused import. Use the repository package manager/version policy, direct dependency declarations, compatible peers, and committed lockfile. Record versions researched during adoption. Do not upgrade the whole monorepo incidentally.
 
 Approved **on-demand**, not day-one: Query devtools (development-only), TanStack Table for genuinely rich tables, TanStack Virtual for measured large lists, `next-themes` for a real theme preference, `cmdk`/`vaul` when selected primitives need them, `react-resizable-panels`, `@dnd-kit/core`/sortable, `react-dropzone`, `recharts`, `react-markdown`/`remark-gfm`, `shiki`, and `motion` when an actual feature justifies them. Markdown remains untrusted; arbitrary HTML is off. Prefer CSS transitions first. Accessibility tooling such as `@axe-core/playwright` is allowed; coverage tooling follows existing root ownership.
 
-`better-auth/react` is conditional on the existing auth topology, not required to replace native secure form POSTs. Sentry adoption belongs to Tasks 111–112 after capture/privacy/source-map policy. No browser analytics SDK by default.
+`better-auth/react` is conditional on the existing auth topology, not required to replace native secure form POSTs. Native auth POST remains a transport option after Form validation, never an exemption from it. Sentry adoption belongs to Tasks 111–112 after capture/privacy/source-map policy. No browser analytics SDK by default.
 
 No competing state/router/form/request stack: Axios, Redux, React Router, React Hook Form, Formik, SWR, MobX, generic XState, tRPC/GraphQL client, CSS-in-JS, Next.js/Remix/TanStack Start, DI/container/repository frameworks, generated SDK frameworks, or query-key-factory dependency without a reviewed concrete need. Storybook, Monaco, and CodeMirror are not MVP dependencies.
 
@@ -57,11 +57,15 @@ Use the official CLI to inspect/resolve `b1VlIttI`; do not guess its base librar
 
 Add further primitives through the CLI when needed: Dialog, AlertDialog, Sheet, DropdownMenu, Tabs, Tooltip, Badge, Command, Sidebar, Breadcrumb, Separator, Table, and others. Accept the preset's selected primitive dependencies rather than mixing competing bases. One canonical generated `cn` utility; match its alias to `components.json`.
 
-Generated primitives live in `src/components/ui/`. Compose them for product components; do not handwrite competing Buttons/Dialogs/Inputs or wrap every primitive in a renamed `App*` layer. Generated source may be changed deliberately for accessibility or product needs; review regeneration diffs and preserve local fixes.
+Generated primitives live in `src/components/ui/`. Compose them for product components; do not handwrite competing Buttons/Dialogs/Inputs or wrap every primitive in a renamed `App*` layer.
+
+**Hard rule: no component restyling without the user's explicit request, including individual usages.** Preserve preset colours, typography, borders/radii, internal spacing, control dimensions, icons/effects and hover/focus/disabled/error states. Select existing supported variants/sizes/states instead. `className`, `style`, `cn`, semantic-token utilities, wrappers, ancestor/descendant/global CSS, custom variants and token edits are not loopholes. A request authorizes only its stated local or global scope; record the request and narrow deviation. Agent preference, generic polish or a claimed accessibility/product need is not approval.
+
+Normal page layout remains allowed: surrounding grid/flex containers, external spacing, placement/available width and documented placeholder geometry. It must not indirectly alter control appearance. For example, `variant="outline" size="sm"` selects existing choices and `w-full` can place a control within a layout; `h-12 rounded-full px-8`, a custom error border, or `[&_button]:rounded-full` redesigns it. Skeleton placeholder dimensions do not justify overriding Button/Input heights. Formatting/import compatibility fixes with no visual/behavioural effect are separate. Review all remaining styling diffs against the recorded CLI/preset output; do not redefine the baseline to legitimize drift.
 
 The committed `src/routeTree.gen.ts` is generated by the TanStack Router Vite plugin from `src/routes/`. Keep it for typechecking from a clean checkout; edit route files and regenerate through the build, never edit the tree by hand. shadcn CLI 4.21.0 decoded `b1VlIttI` as Luma, neutral tokens, Lucide icons, and Inter; the existing Base UI primitives remain selected in `components.json`. The generated Field and Label have narrow Biome suppressions where their caller-provided association or layout role is not visible to the lint rule.
 
-Use semantic theme tokens for colour, typography, spacing, radii, and overlay layering. Product screens use `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, and the selected theme equivalents, not independent hex palettes or arbitrary z-index escalation. Standard Tailwind spacing utilities are not forbidden magic values. Keep fonts/assets compatible with production CSP and avoid unapproved external loading.
+Use semantic theme tokens for surrounding page surfaces/text and layout, not to override a preset component. Standard Tailwind layout utilities are not forbidden magic values. Keep fonts/assets compatible with production CSP without substituting preset visual choices. Resolve accessibility using supported semantics/props/layout first; report a genuine unresolved preset/accessibility conflict for user direction rather than silently redesigning controls or removing accessibility protection.
 
 ## Structure and package boundaries
 
@@ -80,7 +84,7 @@ src/
   main.tsx             bootstrap only
 ```
 
-**One API-operation owner:** `features/<feature>/api.ts` owns REST paths/request building and selects shared response schemas. `lib/api/client.ts` owns transport and executes validation. Do not also create `lib/api/projects.ts` or duplicate validation/fetch logic in screens.
+**One API-operation owner:** `features/<feature>/api.ts` owns REST paths/request building and selects shared response schemas. `lib/api/client.ts` owns fetch transport and executes validation. Do not also create `lib/api/projects.ts` or duplicate validation/fetch logic in screens. Validated native auth POSTs retain the existing same-origin transport boundary.
 
 Dependency direction: route/screen → feature query/mutation → feature API → common transport. Feature components own presentation/local interactions; query modules own options; mutation modules own invalidation and recovery. Shared UI/lib modules do not import feature internals. No frontend controllers, use-cases, view-model frameworks, service locators, or speculative empty modules.
 
@@ -93,12 +97,24 @@ Import public package exports, not `packages/*/src` paths or sibling application
 | Identity and product/server data | TanStack Query, validated server truth |
 | Project selection, search/filter, meaningful pagination, shareable tabs | TanStack Router URL/search state |
 | Form values/validation/submission | TanStack Form |
-| Component-local interactions | React state |
+| Component-local non-form interactions | React state |
 | Shared non-route UI preferences | Zustand |
 
 No query-data copies in Zustand, effect-based fetch waterfalls, manual URL parsing in screens, or hidden current Project. Route/search inputs use shared schemas where semantic contracts exist; UI-only search schemas stay local. Use typed links/navigation and stable public Project IDs. Back/forward, refresh, deep links, not-found, and safe internal post-login return navigation must work. Router preloads reuse Query options rather than maintaining a second product cache.
 
-Interactive forms reuse shared input schemas and canonical server field errors; do not duplicate limits. Preserve useful input on recoverable failure, label fields, show inline errors, and prevent duplicate submits as a UX guard, not an idempotency guarantee. Avoid errors on untouched fields; choose sensible touched/blur/submit feedback. Task-99 native auth POST is an explicit exception and keeps secrets out of Query/store persistence. Password fields are cleared on auth teardown.
+### Form contract
+
+All input-submission forms, including sign-in, create and rename, use TanStack Form for values, field metadata, validation and submit lifecycle. No parallel React/Zustand values/errors/pending mirrors, custom form engine, HTML-only validation or unused library import. Fieldless actions such as sign-out and Router-owned search/filter navigation do not require an artificial form engine. An extracted sign-in component keeps `useForm` unconditional and scoped to the form.
+
+Shared Zod input schemas own semantic rules. Pass them directly to the pinned Form validators API through supported Standard Schema integration, without a resolver package or duplicated regex/limits. Compose UI-only fields locally from shared schemas. Missing shared input contracts belong at the existing transport boundary, not in a browser import of the backend SDK. Sign-in validates the accepted credential shape, not signup password policy; never trim or transform passwords.
+
+Wire `form.Field` value/change/blur, stable names/IDs and autocomplete to generated Field/Label/Input/Description/Error primitives. Use associated `aria-invalid`/`data-invalid` states and the preset's own error visuals. Validate on submit, show useful blur/correction feedback without initial untouched errors, and focus/identify invalid fields accessibly. Native constraints may supplement but cannot replace Form or bypass the agreed inline-error UX; `canSubmit` alone is not proof untouched values are valid. Map supported safe server field errors into Form metadata and non-field errors into an inline summary; do not parse messages or invent field detail absent from the contract.
+
+Click and Enter use one semantic submit path through `form.handleSubmit`. Await the feature mutation promise where applicable and derive pending state from supported Form/Query subscriptions, not copied booleans. Prevent duplicate sends while pending; server convergence remains authoritative and unknown outcomes require inspection, not replay. Keep useful non-secret input after recoverable errors where the transport permits, clear passwords on failed auth/teardown, and discard scoped form state on account changes. Background refetch must not reset dirty forms.
+
+Form schema validation does not supply transformed output: explicitly parse at submission/API serialization when conversion is part of the contract. Only the successful validated sign-in callback may hand data to the existing same-origin native POST. Preserve field encoding, cookies, redirects and CSRF checks; prevent recursive submit events, pre-validation sends, a duplicate-send window during navigation, or disabling fields before their values are serialized. Use at most a narrow native-navigation handoff guard if required, not another form state machine or auth fetch stack. Passwords remain transient form data, never Query caches/mutation history, storage, URLs, logs or telemetry. Backend validation/authentication remains mandatory.
+
+Use narrow supported field/subscription APIs and the real sign-in form as the reference. Do not introduce a schema-driven form renderer or wrappers around every primitive. Further abstraction requires demonstrated repetition.
 
 ## HTTP, contracts, and configuration
 
@@ -113,7 +129,7 @@ One semantic value has one owner:
 | Public IDs, input limits, response/error contracts | `@vibeeasy/contracts` |
 | Deployment coordinates, approved frontend timing/freshness defaults | Typed browser-safe configuration boundary in `@vibeeasy/config` |
 | Query identity/invalidation prefixes | Frontend key factories |
-| Visual tokens | Committed theme |
+| Visual tokens | Committed preset; changes require an explicit user request |
 | Local wording and trivial implementation details | Owning feature/module |
 
 No scattered debounce/poll/retry/stale/retention numbers. Classify defaults through [configuration.md](configuration.md); not every named value needs an environment variable. Keep query keys out of the backend contracts package. Read `import.meta.env` only at the public configuration seam; no secrets in `VITE_*`. Browser exports must not transitively include `load-node`, filesystem/process/Doppler tooling, or provider secrets. Prefer server bindings so the browser needs no upstream environment coordinates.
@@ -146,7 +162,7 @@ Tasks 111–112 connect that seam to Sentry with capture-once policy and restric
 
 Every data surface distinguishes initial loading, success, true empty, search-no-match, background refresh, initial failure, permission/terminal failure, and unknown mutation outcome. Keep useful data during a same-scope background refresh; never show onboarding for a failed request. Use stable layout/skeletons, one obvious primary action, concise outcome-oriented copy, and inline recovery. Sonner supplements transient confirmation, not essential errors or next steps. Authentication alone is not workspace readiness; preview, saved checkpoint, and production publication remain distinct.
 
-Target WCAG 2.2 AA: semantic links/buttons/headings/landmarks, labels/descriptions, visible focus, keyboard navigation, dialog focus return, non-colour status cues, and useful loading/error announcements. Support narrow-screen reflow and zoom, reduced motion, and focus not hidden by sticky/overlay UI. No hover-only action or pointer-only interaction. Use the chosen shadcn preset's control sizing; meet applicable target-size criteria through layout and spacing without overriding generated component dimensions. Automated axe checks supplement keyboard/browser review.
+Target WCAG 2.2 AA: semantic links/buttons/headings/landmarks, labels/descriptions, visible focus, keyboard navigation, dialog focus return, non-colour status cues, and useful loading/error announcements. Support narrow-screen reflow and zoom, reduced motion, and focus not hidden by sticky/overlay UI. No hover-only action or pointer-only interaction. Use the chosen shadcn preset's control sizing; meet applicable target-size criteria through layout and spacing without overriding generated component dimensions. Report a genuine unresolved conflict for user direction rather than self-authorizing a visual override. Automated axe checks supplement keyboard/browser review.
 
 Project content is primary once Projects exist. A successfully empty account shows Task-157 onboarding: choose assistant → connect → describe app → observe authoritative Project. Search-empty is separate. Persistent Getting started remains available. Default creation is AI-first; any direct form is advanced. Task 158 owns the shared conversational playbook. Client guide content has one typed owner with current official sources; selection/copying does not prove a connection.
 
@@ -160,18 +176,21 @@ Test built assets under actual Worker headers/CSP, including fonts, portals, sty
 
 Task 159 gates enforce control-panel `.ts`/`.tsx` and test discovery, browser/server import separation, package exports, shared TS strictness, required dependency/CLI config, and hook/accessibility lint. Task 160 extends the same checks for scoped keys/options and centralized browser fetch/env access. Use positive and negative fixtures; avoid brittle source-string tests and broad generated/test directory suppression. CI tests committed outputs, not regeneration from `@latest`.
 
+The Task-159 follow-through must check preset fidelity at generated source, theme/global CSS and usages; pristine primitives do not prove absence of consumer overrides. Extend existing import/AST-aware tooling for explicit override patterns and review the remaining diff, without a new screenshot framework or blanket rejection of layout classes. Visual exceptions require the user's scoped request, never a refreshed baseline alone. Prove actual Form use through invalid input/no request, inline correction, one valid click-or-Enter submission, pending duplicate prevention and safe server failure/reset. Package installation and form attributes alone are insufficient evidence.
+
 Root commands must actually include the new deterministic tests/checks and production build validation. Keep remote cloud checks explicit. Record the real CI trigger status; manual-only CI is not automatic protection and its repair remains separately owned.
 
 ## Sequence and references
 
 ```text
 99 (completed auth)
-→ 159 (UI/tooling/structure) → 160 (data/errors/cache isolation)
+→ 159 (landed foundation + scoped preset/form follow-through)
+→ 161 (developer startup) → 160 (data/errors/cache isolation)
 → 100 → 158 → 157 → 101
 → Task-35 development-only cross-assistant/mobile acceptance
 → production D1/deployment → 102 → 103
 ```
 
-Before changes, identify the state/contract owner, reuse the existing library, and explain any exception. Do not reopen D1/process/auth topology to implement frontend conventions.
+Before changes, identify the state/contract owner, reuse the existing library, and explain any exception. Visual exceptions require an explicit user request. Do not reopen D1/process/auth topology to implement frontend conventions. [local-development.md](local-development.md) owns verified startup instructions.
 
-Official starting points, revalidate pinned behaviour during implementation: [shadcn CLI](https://ui.shadcn.com/docs/cli), [TanStack Form integration](https://ui.shadcn.com/docs/forms/tanstack-form), [Query options](https://tanstack.com/query/latest/docs/framework/react/guides/query-options), [Query cancellation](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation), [Router data loading](https://tanstack.com/router/latest/docs/framework/react/guide/external-data-loading), [Playwright practices](https://playwright.dev/docs/best-practices), and [WCAG 2.2](https://www.w3.org/TR/WCAG22/).
+Official starting points, revalidate pinned behaviour during implementation: [shadcn CLI](https://ui.shadcn.com/docs/cli), [TanStack Form integration](https://ui.shadcn.com/docs/forms/tanstack-form), [Form validation](https://tanstack.com/form/latest/docs/framework/react/guides/validation), [Form submission](https://tanstack.com/form/latest/docs/framework/react/guides/submission-handling), [Query options](https://tanstack.com/query/latest/docs/framework/react/guides/query-options), [Query cancellation](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation), [Router data loading](https://tanstack.com/router/latest/docs/framework/react/guide/external-data-loading), [Playwright practices](https://playwright.dev/docs/best-practices), and [WCAG 2.2](https://www.w3.org/TR/WCAG22/).

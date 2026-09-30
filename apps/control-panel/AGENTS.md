@@ -2,17 +2,19 @@
 
 Read the root [AGENTS.md](../../AGENTS.md), [frontend architecture](../../docs/control-panel-frontend.md), [testing rules](../../docs/testing.md#control-panel-tests), and the selected task before editing. These links own the detail; do not maintain another architecture here.
 
-Task 99's auth work is preserved. Finish Tasks 159 and 160 before Task 100; requirements are not evidence that the shell already conforms.
+Task 99's auth work and Task 159's landed foundation are preserved. Finish Task 159's scoped preset/form follow-through, then Tasks 161 → 160 before Task 100; requirements are not evidence that the shell already conforms.
 
-- Use the required core stack and `b1VlIttI` shadcn preset. Initialize/add primitives with the CLI in this package; commit configuration/source/lockfile. No competing hand-built primitives or blanket regeneration.
-- `main.tsx` is bootstrap. Routes compose features. Feature API modules select shared schemas; `lib/api/client.ts` is the only browser transport owner.
+- Use the required core stack and current `b1VlIttI`/Luma shadcn preset. Initialize/add primitives with the CLI in this package; commit configuration/source/lockfile. Do not restore the superseded b0/Nova preset, invent a replacement, hand-build competing primitives or regenerate indiscriminately.
+- **No unrequested component restyling, including individual usages.** Select existing supported variants/sizes/states; preserve preset colours, typography, internal spacing, dimensions, borders, focus/error states and effects. No appearance overrides through `className`, `style`, `cn`, wrappers, ancestor/global CSS, custom variants or token edits. Layout-only placement/width and documented placeholder geometry are not permission to change a control's design. Only an explicit user request authorizes a visual change, limited to its requested scope. Report genuine preset/accessibility conflicts instead of self-approving a redesign or ignoring accessibility.
+- **TanStack Form is mandatory for input-submission forms, including sign-in.** It owns values, field metadata, validation and submission; shared Zod input schemas own semantic rules. Generated Field/Input/Button components render the preset states. Native auth POST is a transport choice, not a validation exemption. No hand-rolled form mirrors, HTML-only validation, copied regex/limits, unused Form import or competing form library. Fieldless actions and Router-owned search/filter navigation do not need an artificial form engine.
+- `main.tsx` is bootstrap. Routes compose features. Feature API modules select shared schemas; `lib/api/client.ts` is the browser fetch transport owner. Validated native auth POSTs preserve the existing same-origin transport boundary.
 - Import contracts/config through browser-safe package exports. No sibling backend/provider/DB/Node implementation in the browser graph; preserve shared TS strictness and separate runtime types.
 - Centralize typed query keys; reuse feature Query options for screens/preload/invalidation. No scattered fetches, environment reads, polling values, or network casts.
-- Query owns server state, Router owns shareable navigation, Form owns interactive forms, React owns local state, Zustand owns genuinely shared UI-only state.
-- Preserve same-origin HttpOnly auth and Platform authorization. Isolate private cache by verified identity; clear/cancel/fence on account transitions. No token or private-cache persistence.
+- Query owns server state/mutations, Router owns shareable navigation, Form owns editable form state/lifecycle, React owns local non-form state, Zustand owns genuinely shared UI-only state.
+- Preserve same-origin HttpOnly auth and Platform authorization. Isolate private cache by verified identity; clear/cancel/fence on account transitions. No token/private-cache persistence or credential logging; passwords remain transient form data, never Query data or mutation history.
 - Use safe canonical error mapping, route/app fallbacks, and one unexpected-error reporting seam. No blind mutation retry or claim that client cancellation undoes backend work.
-- Use semantic theme tokens, accessible mobile interactions, truthful loading/empty/error states, and on-demand isolated preview links.
-- Test user behaviour and the real backend boundary, not unchanged UI primitives or internal implementation strings. MSW is failure-fixture evidence, not proof of backend integration.
-- Extend the existing checks for these rules. Do not weaken tests/lint or silently omit a required dependency. Record any justified exception and external test limitation.
+- Retain accessible mobile interactions, truthful loading/empty/error states, and on-demand isolated preview links without redesigning preset components.
+- Test user behaviour and the real backend boundary, not unchanged UI primitives or internal implementation strings. Prove invalid form data sends no request and valid click/Enter submission sends once; MSW is failure-fixture evidence, not backend integration proof.
+- Extend existing checks for these rules. Do not weaken tests/lint or silently omit a required dependency. Record justified exceptions and external limitations; visual exceptions require the user's request, not agent self-approval.
 
-Do not change the auth topology, D1/process lifecycle, or add a generic SDK/workflow/design-system package during frontend work.
+Do not change the auth topology, Project D1/process lifecycle, or add a generic SDK/workflow/design-system/form framework during frontend work.

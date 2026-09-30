@@ -1,6 +1,6 @@
 # Task 100 — Control Panel Projects Page
 
-**Priority:** P0 — blocked by Tasks 159 and 160
+**Priority:** P0 — blocked by Task 159 follow-through, Task 161 and Task 160
 
 ## Task-size and engineering gates
 
@@ -8,7 +8,7 @@ One outcome: let an authenticated user discover and open authoritative Projects 
 
 ## Dependencies and required context
 
-Tasks 61–62 and 99 are foundations. Complete [159 — frontend foundation](159-control-panel-frontend-foundation.md) and [160 — data boundary/cache isolation](160-control-panel-data-boundary-and-cache-isolation.md) before implementation. Task 158 supplies the conversational playbook; Task 157 owns full beginner onboarding and the primary AI-first new-Project journey.
+Tasks 61–62 and 99 are foundations. Finish the scoped follow-through in [159 — frontend foundation](159-control-panel-frontend-foundation.md), then [161 — developer startup](161-control-panel-local-and-cloud-development.md) and [160 — data boundary/cache isolation](160-control-panel-data-boundary-and-cache-isolation.md) before implementation. Preserve Task 159's landed work. Task 158 supplies the conversational playbook; Task 157 owns full beginner onboarding and the primary AI-first new-Project journey.
 
 Read `AGENTS.md`, `apps/control-panel/AGENTS.md`, `docs/control-panel-frontend.md`, `docs/testing.md#control-panel-tests`, `docs/configuration.md`, `docs/agent-interface.md`, Tasks 61–62, and the current public Projects schemas/routes. Do not copy old AppsService/app_id names or speculative paths from historical tasks.
 
@@ -38,7 +38,8 @@ Reuse typed key factories, validated transport, auth scope, error recovery, publ
 - Use server cursors and bounded results; no OFFSET math, catalog-wide client sorting/filtering, or invented pagination. Expose archived filtering only when the current public contract supports it.
 - Successful create returns server truth; unknown/timeout/disconnected responses trigger bounded authoritative inspection before another mutation. No automatic repeated POST, fake optimistic Project, guessed success, or client cancellation-as-rollback claim.
 - Account transitions use Task-160 teardown and verified scope. Late old-account responses/callbacks cannot populate the next account, including route preload and mutation toasts.
-- Add needed shadcn primitives through the CLI using committed `b1VlIttI`/Luma configuration. Use semantic tokens and existing shell patterns; no hand-built duplicate controls, new library stack, or speculative rich-table dependency.
+- Add shadcn primitives through the CLI using the approved preset recorded by Task 159. Preserve appearance at every usage: supported variants/sizes/states and layout-only composition, not custom className/style/wrapper/global-CSS overrides, custom variants or token changes. Only an explicit scoped user request authorizes a visual change. No hand-built duplicate controls, new stack, or speculative rich-table dependency.
+- Input-submission forms must use TanStack Form plus shared Zod validators and generated Field errors, not native-only validation, copied regex/limits or parallel React/store form state. Router remains the owner of search/filter navigation; fieldless actions need no artificial form engine.
 
 ## UI contract
 
@@ -60,11 +61,11 @@ Render recent Projects and literal name/slug search with server cursors. Put mea
 
 ### Milestone 2 — Advanced convergent creation, only if exposed
 
-When a direct dashboard create surface is retained, submit natural name intent through the existing public create contract. Do not duplicate slug/name/capacity/business validation or manufacture an idempotency key. Disable repeated submission while pending as a UX guard only.
+When a direct dashboard create surface is retained, submit natural name intent through the existing public create contract. Do not duplicate slug/name/capacity/business validation or manufacture an idempotency key. TanStack Form owns values, field metadata, validation and submission; one validated handleSubmit path awaits the feature mutation. Derive pending state from supported subscriptions rather than copied flags. Validate on submit, show associated preset FieldError feedback, and block invalid/duplicate pending click or Enter submissions. Parse canonical schema output when transformations affect serialization. Disabled controls remain a UX guard only.
 
-Use authoritative results and scoped invalidation after success. On unknown outcome, inspect using the existing Project discovery/recovery semantics; do not automatically choose a similarly named Project or issue a second create. Keep validation/conflict/archived-conflict and auth errors distinct and safe. Do not let a response from an expired auth scope trigger navigation or a toast in the next account.
+Use authoritative results and scoped invalidation after success. On unknown outcome, inspect using the existing Project discovery/recovery semantics; do not automatically choose a similarly named Project or issue a second create. Keep validation/conflict/archived-conflict and auth errors distinct and safe. Do not let a response from an expired auth scope trigger navigation or a toast in the next account. Map supported safe field errors into Form metadata and general errors into a summary; do not reset dirty input on background refetch.
 
-**Gate:** prove success and response-loss recovery without a fake card, extra POST, unsupported fields, or lost useful input. If no direct create surface is exposed, report this milestone as intentionally not applicable and preserve the AI-first affordance; do not invent a create UI solely to satisfy a test.
+**Gate:** prove invalid input sends no request, corrected valid click/Enter submits once, and response-loss recovery creates no fake card, extra POST or unsupported fields and preserves useful input. If no direct create surface is exposed, report this milestone as intentionally not applicable and preserve the AI-first affordance; do not invent a create UI solely to satisfy a test.
 
 ### Milestone 3 — Stable Project route and backend-backed proof
 
@@ -81,7 +82,7 @@ Use the existing frontend and backend fixtures. Do not reproduce backend paginat
 | List/search/paginate/open, reload/back, assistant-created Project observed | One coherent Playwright journey using real client→BFF→Platform/Auth/database; fixture setup through normal public product operations where practical |
 | User A logout → user B login, private state absent | Reuse/extend Task-160 real account-switch journey; do not duplicate it needlessly |
 | Old search response, malformed/non-JSON response, empty versus failure, partial-page retry | Focused Testing Library/Query/MSW scenarios with controlled responses, real schemas and API client |
-| Optional create response loss and conflict recovery | Focused deterministic failure test; one real create in the main journey when UI exposes it |
+| Optional create validation, pending duplicate prevention, response loss and conflict recovery | Focused deterministic Form/HTTP failure tests; one real create in the main journey when UI exposes it |
 | Accessibility and production compatibility | Keyboard/label/role assertions, narrow viewport, actual built assets and Worker headers; axe supplements manual/browser checks |
 
 All-mocked /api traffic is frontend-fixture evidence, not backend integration. Local real-backend tests may fake a narrow external GitHub/Cloudflare provider boundary; state the substitution. Reuse explicit deployed fixtures when topology/provider truth requires cloud access. No new provider infrastructure or public test-only endpoint.
@@ -103,16 +104,16 @@ corepack pnpm check
 
 No real SaaS credentials/network in ordinary deterministic checks. Missing external configuration is not a pass. Record the actual browser/backend components exercised, substitutions, cleanup, and CI execution status.
 
-- [ ] Tasks 159–160 are complete and this feature reuses their enforced boundaries without ad hoc replacements.
+- [ ] Task 159 follow-through and Tasks 161/160 are complete; this feature reuses their enforced boundaries without ad hoc replacements or unrequested per-usage styling.
 - [ ] Recent list/search is bounded, cursor-driven, abortable, race-safe and correctly represented in URL/navigation state.
 - [ ] Loading/empty/search-empty/error/refresh/partial-page/unknown states are truthful and accessible on narrow screens.
-- [ ] Any direct create uses existing convergence and inspect-first recovery without optimistic duplicates or unsupported identity/idempotency fields.
+- [ ] Any direct create uses real TanStack Form/shared validation, existing convergence and inspect-first recovery without duplicate sends, optimistic duplicates or unsupported identity/idempotency fields.
 - [ ] Routes use stable public Project IDs and never leak internal/provider identity or lose selection on rename/reload/back.
 - [ ] Shared response validation, safe canonical errors, auth-scope isolation and late-response handling remain authoritative.
 - [ ] Focused checks plus actual backend-backed browser evidence pass or the external blocker is explicitly reported; mocked responses are not called backend proof.
 
 ## Stop and report
 
-Stop at safe discovery/create/open. No overview/deployment/settings, generic frontend SDK, new auth/query infrastructure, provider calls, D1/process changes, or full onboarding implementation.
+Stop at safe discovery/create/open. No overview/deployment/settings, generic frontend SDK, new auth/query/form infrastructure, provider calls, D1/process changes, or full onboarding implementation.
 
-Update durable docs only where the implemented contract actually changes. Report paths, reused owners, state/race/recovery and account-isolation evidence, frontend versus real-backend test boundaries, accessibility/build/CSP results, exact checks, cleanup, deviations and intentionally omitted direct-create UI if applicable.
+Update durable docs only where the implemented contract actually changes. Report paths, reused owners, real Form/schema/submit ownership, preset fidelity or user-requested scoped exceptions, state/race/recovery and account-isolation evidence, frontend versus real-backend test boundaries, accessibility/build/CSP results, exact checks, cleanup, deviations and intentionally omitted direct-create UI if applicable.
