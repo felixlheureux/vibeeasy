@@ -232,6 +232,19 @@ Parent: [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.m
 7. [x] [`151-dev-server-readiness-failure-evidence.md`](151-dev-server-readiness-failure-evidence.md) — classified port-5173 startup failures, bounded private evidence before cleanup, and focused real-cloud cold ensure passed on development release `11c3b7c`.
 8. [`146-code-intelligence-cloud-acceptance.md`](146-code-intelligence-cloud-acceptance.md) — final focused real-cloud proof for semantic synchronization, bounded/truncated code results, Browser overflow/gap semantics, and provider/path isolation.
 
+## Diagnostics infrastructure prerequisite
+
+1. [`152-workers-observability-diagnostics-enablement.md`](152-workers-observability-diagnostics-enablement.md) — explicitly enable Platform Worker Workers Logs in development, use 100% development sampling, and prove `pnpm diagnose` can query real structured telemetry.
+
+Operator prerequisite:
+
+```text
+CLOUDFLARE_API_TOKEN
+→ Account → Workers Observability → Write
+```
+
+This token is operator tooling only; never add it to Worker runtime bindings.
+
 ## Observability simplification gate — execute before Phase H
 
 Parent: [`147-private-observability-simplification.md`](147-private-observability-simplification.md) — do not assign directly.
