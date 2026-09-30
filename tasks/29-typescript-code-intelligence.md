@@ -40,10 +40,11 @@ Add a small provider-neutral code-intelligence surface with a single TypeScript 
 5. [`83-browser-code-result-bounds.md`](83-browser-code-result-bounds.md) — central Browser/code result bounds.
 6. [`150-typescript-project-load-readiness-barrier.md`](150-typescript-project-load-readiness-barrier.md) — real-cloud follow-up: prove project-load completion with a race-safe readiness barrier before semantic generation advances.
 7. [`151-dev-server-readiness-failure-evidence.md`](151-dev-server-readiness-failure-evidence.md) — real-cloud prerequisite: preserve/classify generated-app readiness failures instead of collapsing them to opaque internal errors.
-8. [`146-code-intelligence-cloud-acceptance.md`](146-code-intelligence-cloud-acceptance.md) — focused deployed-path acceptance for synchronization, truncation/bounds, and Browser gap semantics.
+8. [`153-git-workspace-hydration-timeout-and-recovery.md`](153-git-workspace-hydration-timeout-and-recovery.md) — real-cloud prerequisite: exact Git command diagnostics, enclosing deadline integration, interrupted-clone recovery, and repeated cold hydration proof.
+9. [`146-code-intelligence-cloud-acceptance.md`](146-code-intelligence-cloud-acceptance.md) — focused deployed-path acceptance for synchronization, truncation/bounds, and Browser gap semantics.
 
 ## Parent completion condition
 
-Task 29 is complete when Tasks 75–77, Task 145, Task 83, Tasks 150–151, and Task 146 are complete and the TypeScript semantic layer is bounded, project-ready before completeness claims, generation-synchronized for every semantic read, post-edit fresh or explicitly stale, recoverable, and proven through the deployed cloud path.
+Task 29 is complete when Tasks 75–77, Task 145, Task 83, Tasks 150–151, Task 153, and Task 146 are complete and the TypeScript semantic layer is bounded, project-ready before completeness claims, generation-synchronized for every semantic read, post-edit fresh or explicitly stale, recoverable, and proven through the deployed cloud path.
 
 Do not implement this parent directly.

@@ -24,6 +24,7 @@ Known prerequisite repairs are now explicit:
 ```text
 150 → semantic project-load readiness correctness
 151 → generated-app port-readiness failure classification/evidence
+153 → exact Git hydration timeout/recovery and deadline correctness
 ```
 
 ## Goal
@@ -48,6 +49,7 @@ Task 145 — semantic generation synchronization hardening
 Task 83  — Browser/code result bounds
 Task 150 — TypeScript project-load readiness barrier
 Task 151 — dev-server readiness failure evidence
+Task 153 — Git workspace hydration timeout and recovery
 ```
 
 Deterministic unit/runtime/integration tests remain authoritative for:
