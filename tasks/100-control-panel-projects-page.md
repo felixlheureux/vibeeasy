@@ -38,7 +38,7 @@ Reuse typed key factories, validated transport, auth scope, error recovery, publ
 - Use server cursors and bounded results; no OFFSET math, catalog-wide client sorting/filtering, or invented pagination. Expose archived filtering only when the current public contract supports it.
 - Successful create returns server truth; unknown/timeout/disconnected responses trigger bounded authoritative inspection before another mutation. No automatic repeated POST, fake optimistic Project, guessed success, or client cancellation-as-rollback claim.
 - Account transitions use Task-160 teardown and verified scope. Late old-account responses/callbacks cannot populate the next account, including route preload and mutation toasts.
-- Add needed shadcn primitives through the CLI using committed b0 configuration. Use semantic tokens and existing shell patterns; no hand-built duplicate controls, new library stack, or speculative rich-table dependency.
+- Add needed shadcn primitives through the CLI using committed `b1VlIttI`/Luma configuration. Use semantic tokens and existing shell patterns; no hand-built duplicate controls, new library stack, or speculative rich-table dependency.
 
 ## UI contract
 

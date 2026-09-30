@@ -4,7 +4,7 @@ Read the root [AGENTS.md](../../AGENTS.md), [frontend architecture](../../docs/c
 
 Task 99's auth work is preserved. Finish Tasks 159 and 160 before Task 100; requirements are not evidence that the shell already conforms.
 
-- Use the required core stack and `b0` shadcn preset. Initialize/add primitives with the CLI in this package; commit configuration/source/lockfile. No competing hand-built primitives or blanket regeneration.
+- Use the required core stack and `b1VlIttI` shadcn preset. Initialize/add primitives with the CLI in this package; commit configuration/source/lockfile. No competing hand-built primitives or blanket regeneration.
 - `main.tsx` is bootstrap. Routes compose features. Feature API modules select shared schemas; `lib/api/client.ts` is the only browser transport owner.
 - Import contracts/config through browser-safe package exports. No sibling backend/provider/DB/Node implementation in the browser graph; preserve shared TS strictness and separate runtime types.
 - Centralize typed query keys; reuse feature Query options for screens/preload/invalidation. No scattered fetches, environment reads, polling values, or network casts.

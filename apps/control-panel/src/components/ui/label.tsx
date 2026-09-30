@@ -3,6 +3,7 @@ import { cn } from "cn"
 
 function Label({ className, ...props }: React.ComponentProps<"label">) {
   return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: Callers supply htmlFor through forwarded props.
     <label
       data-slot="label"
       className={cn(

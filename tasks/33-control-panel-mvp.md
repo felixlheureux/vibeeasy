@@ -25,7 +25,7 @@ Provide minimum human oversight to authenticate, find/open Projects, inspect dev
 
 ## Frontend implementation contract
 
-[docs/control-panel-frontend.md](../docs/control-panel-frontend.md) owns required stack, CLI-generated b0 UI, state/feature/package/config ownership, query keys/options, error boundaries, accessibility and enforceable rules. [docs/testing.md](../docs/testing.md#control-panel-tests) owns minimal behavioural tests and real backend/browser evidence. Do not maintain a competing dependency list or folder convention in this parent.
+[docs/control-panel-frontend.md](../docs/control-panel-frontend.md) owns required stack, CLI-generated `b1VlIttI`/Luma UI, state/feature/package/config ownership, query keys/options, error boundaries, accessibility and enforceable rules. [docs/testing.md](../docs/testing.md#control-panel-tests) owns minimal behavioural tests and real backend/browser evidence. Do not maintain a competing dependency list or folder convention in this parent.
 
 Task 99's deployed auth proof remains completed. It is not evidence that the shell already implements the full frontend guide. Tasks 159–160 close that gap before product UI grows; do not resize Task 99 or weaken its cookie/Platform boundaries.
 

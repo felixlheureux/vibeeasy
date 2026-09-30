@@ -27,7 +27,7 @@ At review commit `8ae0743`, main.tsx combines identity fetch/UI, inline Query se
 
 ## Narrow upstream research
 
-Inspect pinned package versions and current official compatibility before installing. Check the shadcn CLI's `b0` resolution, current Vite/Tailwind integration, TanStack Router plugin/file-route generation, React error-boundary/reset behaviour, and the selected primitives under the production CSP.
+Inspect pinned package versions and current official compatibility before installing. Check the shadcn CLI's `b1VlIttI` resolution, current Vite/Tailwind integration, TanStack Router plugin/file-route generation, React error-boundary/reset behaviour, and the selected primitives under the production CSP.
 
 Sources: https://ui.shadcn.com/docs/cli ; https://ui.shadcn.com/docs/forms/tanstack-form ; https://tanstack.com/router/latest/docs/framework/react/installation/with-vite ; https://react.dev/reference/react/Component ; https://playwright.dev/docs/best-practices . Use the current official route when docs move. Record package/CLI versions, resolved preset, guarantees versus observations, and any necessary exception. Do not silently select another preset/library when a command fails.
 
@@ -37,7 +37,7 @@ In the existing application directory run:
 
 ```bash
 cd apps/control-panel
-pnpm dlx shadcn@latest init --preset b0 --template vite
+pnpm dlx shadcn@latest init --preset b1VlIttI --template vite
 pnpm dlx shadcn@latest add button input field card alert skeleton sonner
 ```
 
@@ -96,7 +96,7 @@ Read current scripts before running. Ordinary checks remain SaaS-independent; re
 
 ## Acceptance
 
-- [x] Actual CLI-generated b0 foundation, required core dependencies, aliases, and lockfile are present without changing auth topology.
+- [x] Actual CLI-generated foundation (now `b1VlIttI`/Luma), required core dependencies, aliases, and lockfile are present without changing auth topology.
 - [x] Shared strict TS settings and browser/Worker/tooling boundaries are enforced.
 - [x] Shell/router/providers follow the guide; no monolithic bootstrap or competing UI/API owner remains.
 - [x] Accessible responsive shell and recoverable app/route fallbacks work under production headers with safe reporting hooks.
