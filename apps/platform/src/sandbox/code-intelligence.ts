@@ -22,7 +22,7 @@ import {
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import type { CodeIntelligenceRuntime } from "../ide/code-intelligence.js";
-import type { WorkspaceSource } from "../ide/runtime.js";
+import type { DevelopmentDbRecovery, WorkspaceSource } from "../ide/runtime.js";
 import { resolveWorkspacePath } from "./files.js";
 import { PROJECT_DIR } from "./processes.js";
 import { getSandboxInstance, type SandboxInstance } from "./runtime.js";
@@ -122,8 +122,17 @@ export class CloudflareCodeIntelligenceRuntime
       "workspace" | "operations"
     > = DEFAULT_RUNTIME_CONFIG,
     private readonly observationPolicy: QuotaPolicy["observation"] = DEFAULT_QUOTA_POLICY.observation,
+    private readonly developmentDbRecovery?: DevelopmentDbRecovery,
   ) {
     this.workspace = workspace ?? new WorkspaceManager(runtimeConfig);
+  }
+
+  private restore(projectId: string) {
+    return this.developmentDbRecovery
+      ? (remoteSha: string) =>
+          this.developmentDbRecovery?.restore(projectId, remoteSha) ??
+          Promise.resolve()
+      : undefined;
   }
 
   private async call(
@@ -279,7 +288,10 @@ export class CloudflareCodeIntelligenceRuntime
     }
     const sandbox = this.sandboxForProject(this.env, projectId);
     try {
-      await this.workspace.prepare(sandbox, source, { dependencies: true });
+      await this.workspace.prepare(sandbox, source, {
+        dependencies: true,
+        restoreDevelopmentDb: this.restore(projectId),
+      });
       await this.ready(sandbox);
       const response = await this.call(sandbox, "/outline", {
         path,
@@ -321,7 +333,10 @@ export class CloudflareCodeIntelligenceRuntime
       throw new VibeEasyError("request.validation_failed");
     const sandbox = this.sandboxForProject(this.env, projectId);
     try {
-      await this.workspace.prepare(sandbox, source, { dependencies: true });
+      await this.workspace.prepare(sandbox, source, {
+        dependencies: true,
+        restoreDevelopmentDb: this.restore(projectId),
+      });
       await this.ready(sandbox);
       const response = await this.call(sandbox, "/diagnostics", {
         scope,
@@ -418,7 +433,10 @@ export class CloudflareCodeIntelligenceRuntime
       throw new VibeEasyError("request.validation_failed");
     const sandbox = this.sandboxForProject(this.env, projectId);
     try {
-      await this.workspace.prepare(sandbox, source, { dependencies: true });
+      await this.workspace.prepare(sandbox, source, {
+        dependencies: true,
+        restoreDevelopmentDb: this.restore(projectId),
+      });
       await this.ready(sandbox);
       const response = await this.call(sandbox, `/${kind}`, {
         path,

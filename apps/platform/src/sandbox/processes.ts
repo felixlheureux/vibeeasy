@@ -464,8 +464,16 @@ export async function quiesceDevServer(
   if (!running) return false;
   const process = await sandbox.getProcess(running.id);
   if (process) {
-    await process.kill();
-    await process.waitForExit({ timeout: timeoutMs });
+    // Stop the whole supervised pnpm/Vite process before its parent can exit
+    // and leave a DB-writing descendant behind. The preview SDK does not
+    // escalate SIGTERM automatically.
+    await process.kill(9);
+    try {
+      await process.waitForExit({ timeout: Math.min(timeoutMs, 5_000) });
+    } catch (error) {
+      if (!(error instanceof ProcessWaitTimeoutError)) throw error;
+      // A local wait timeout is not exit evidence; inspect runtime state below.
+    }
   }
   if (await findDevServerProcess(sandbox)) {
     throw new VibeEasyError("workspace.unavailable", {

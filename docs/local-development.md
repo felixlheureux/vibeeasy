@@ -226,6 +226,9 @@ destroy physical Sandbox
 recover Project workspace
 verify checkpointed source
 verify uncheckpointed source did not survive destruction
+verify checkpointed local D1 rows through the fresh application's env.DB binding
+verify uncheckpointed D1 rows did not survive destruction
+assert no remote Project D1 was provisioned
 ```
 
 Privileged test helpers may bootstrap/assert/cleanup provider truth, but must never make the normal product request succeed in place of the product.

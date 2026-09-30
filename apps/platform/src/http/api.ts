@@ -21,7 +21,10 @@ import { handleMcp } from "../mcp/server.js";
 import { requestTelemetry } from "../observability.js";
 import { createProjectsHttp } from "../projects/http.js";
 import { CloudflareCodeIntelligenceRuntime } from "../sandbox/code-intelligence.js";
-import { createDevelopmentDbSnapshotService } from "../sandbox/development-db-snapshot-service.js";
+import {
+  createDevelopmentDbRecovery,
+  createDevelopmentDbSnapshotService,
+} from "../sandbox/development-db-snapshot-service.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 import { type AppBindings, withActor } from "./context.js";
 import { createSessionFacade } from "./session-facade.js";
@@ -133,7 +136,13 @@ export function createApiApp() {
           new HeadlessIdeService(
             db,
             projects,
-            new CloudflareWorkspaceRuntime(c.env),
+            new CloudflareWorkspaceRuntime(
+              c.env,
+              undefined,
+              undefined,
+              undefined,
+              createDevelopmentDbRecovery(db, c.env),
+            ),
             createWorkspaceCoordinator(
               c.env.PROJECT_COORDINATOR,
               getRuntimeConfig(c.env).coordinator,
@@ -154,6 +163,7 @@ export function createApiApp() {
               undefined,
               getRuntimeConfig(c.env),
               getQuotaPolicy(c.env).observation,
+              createDevelopmentDbRecovery(db, c.env),
             ),
             createDevelopmentDbSnapshotService(db, c.env),
           ),
@@ -171,7 +181,13 @@ export function createApiApp() {
         const ide = new HeadlessIdeService(
           db,
           projects,
-          new CloudflareWorkspaceRuntime(c.env),
+          new CloudflareWorkspaceRuntime(
+            c.env,
+            undefined,
+            undefined,
+            undefined,
+            createDevelopmentDbRecovery(db, c.env),
+          ),
           createWorkspaceCoordinator(
             c.env.PROJECT_COORDINATOR,
             getRuntimeConfig(c.env).coordinator,

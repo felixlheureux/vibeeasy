@@ -2,7 +2,11 @@ import type { RuntimeConfig } from "@vibeeasy/config";
 import type { Env } from "../env.js";
 import { getRuntimeConfig } from "../env.js";
 import { enrichError, VibeEasyError } from "../errors.js";
-import type { WorkspaceRuntime, WorkspaceSource } from "../ide/runtime.js";
+import type {
+  DevelopmentDbRecovery,
+  WorkspaceRuntime,
+  WorkspaceSource,
+} from "../ide/runtime.js";
 import { type IOperationDeadline, OperationDeadline } from "./deadlines.js";
 import {
   classifySandboxFailure,
@@ -39,7 +43,16 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
       RuntimeConfig,
       "workspace" | "operations"
     > = getRuntimeConfig(env),
+    private readonly developmentDbRecovery?: DevelopmentDbRecovery,
   ) {}
+
+  private restore(projectId: string) {
+    return this.developmentDbRecovery
+      ? (remoteSha: string, deadline?: IOperationDeadline) =>
+          this.developmentDbRecovery?.restore(projectId, remoteSha, deadline) ??
+          Promise.resolve()
+      : undefined;
+  }
 
   private deadline(): OperationDeadline {
     return new OperationDeadline(
@@ -70,6 +83,7 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
         () =>
           this.workspace.ensure(currentSandbox, source, {
             deadline,
+            restoreDevelopmentDb: this.restore(projectId),
             onPhase: (current) => {
               phase = current;
               phaseStarted = Date.now();
@@ -100,7 +114,7 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
       } else if (outcomeUnknown) {
         // Process lookup is observational and does not wake stopped compute.
         // Never repeat hydration or install after an admitted call loses contact.
-        if (sandbox) {
+        if (sandbox && (phase as EnsurePhase) !== "development_db_restore") {
           try {
             const observed = await this.workspace.inspect(
               sandbox,
@@ -154,6 +168,7 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
       source,
       message,
       deadline,
+      this.restore(projectId),
     );
   }
 
@@ -201,7 +216,10 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
       : this.deadline();
     try {
       await retryPreparation(() =>
-        this.workspace.prepare(sandbox, source, { deadline }),
+        this.workspace.prepare(sandbox, source, {
+          deadline,
+          restoreDevelopmentDb: this.restore(projectId),
+        }),
       );
       const headroomMs =
         limits?.headroomMs ??
@@ -237,7 +255,10 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     const sandbox = this.sandbox(projectId);
     const deadline = this.deadline();
     await retryPreparation(() =>
-      this.workspace.prepare(sandbox, source, { deadline }),
+      this.workspace.prepare(sandbox, source, {
+        deadline,
+        restoreDevelopmentDb: this.restore(projectId),
+      }),
     );
     return readWorkspaceFile(sandbox, path);
   }
@@ -251,7 +272,10 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     const sandbox = this.sandbox(projectId);
     const deadline = this.deadline();
     await retryPreparation(() =>
-      this.workspace.prepare(sandbox, source, { deadline }),
+      this.workspace.prepare(sandbox, source, {
+        deadline,
+        restoreDevelopmentDb: this.restore(projectId),
+      }),
     );
     await writeWorkspaceFile(sandbox, path, bytes);
   }
@@ -260,7 +284,10 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     const sandbox = this.sandbox(projectId);
     const deadline = this.deadline();
     await retryPreparation(() =>
-      this.workspace.prepare(sandbox, source, { deadline }),
+      this.workspace.prepare(sandbox, source, {
+        deadline,
+        restoreDevelopmentDb: this.restore(projectId),
+      }),
     );
     return listWorkspaceFiles(sandbox, path);
   }

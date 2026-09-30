@@ -229,6 +229,8 @@ Project source is rooted at `/workspace/project` via `PROJECT_DIR`.
 
 `workspace.checkpoint` succeeds after the Project's exact source revision and quiesced development DB snapshot are verified durable and their pair is current in PostgreSQL. An incomplete publication remains an inspect-first/unknown outcome. The ordinary result does not expose snapshot storage or GitHub identifiers.
 
+On a fresh physical workspace generation, source recovery observes the durable `vibeeasy/dev` revision and restores only its matching current development DB checkpoint before migrations and preview readiness. A source/checkpoint mismatch or missing/corrupt expected snapshot fails readiness with inspection guidance; it never silently starts with an empty DB. Uncheckpointed source and local DB changes can disappear after physical replacement. This contract covers the [checkpoint-portable D1 subset](app-standard.md#checkpoint-portable-development-d1-subset), not production data.
+
 If the checkpoint pair is already durable but the development server fails to restart, `workspace.checkpoint_runtime_unavailable` reports that the save succeeded and gives `ensure_workspace` as the next action. Call `workspace.ensure` to recover preview readiness; repeating checkpoint is not required.
 
 Filesystem atomicity/path/symlink/unknown-write production guarantees are finalized by Task 114; the public edit semantics remain exact regardless of underlying implementation.

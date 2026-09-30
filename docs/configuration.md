@@ -211,6 +211,7 @@ The same semantic timeout also bounds definition and reference requests. `@vibee
 The semantic timeout also bounds each diagnostics operation. Public diagnostic count (200), message length (400 characters), and scanned source file count (100) belong to `@vibeeasy/contracts`; the bridge receives these bounds at launch. The source generation and freshness barrier are correctness invariants, not operator settings.
 
 Dev-server readiness failure capture uses small fixed byte and observation-time caps in the Sandbox process adapter. These bound best-effort private evidence collection before cleanup; they do not change the configured generated-application readiness timeout or become deploy-time tuning knobs.
+Dev-server quiescence sends SIGKILL to the supervised pnpm/Vite process before its parent can exit and leave a DB-writing descendant behind. It waits up to five seconds within the configured dev-server timeout, then inspects runtime state; local D1 migration or checkpoint export proceeds only when the canonical process is gone.
 The Git outbound handler's short, bounded retry of a 404 on read-only smart-HTTP upload-pack requests is a local recovery detail for newly generated repository propagation. It does not alter the configured Git process or enclosing workspace operation deadlines.
 
 Do not duplicate defaults in several constructors/modules/tests. Tests should import/build the canonical typed config or intentionally supply explicit overrides.

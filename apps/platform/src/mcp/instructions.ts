@@ -21,7 +21,7 @@ export const MCP_SERVER_INSTRUCTIONS = `VibeEasy is a remote application develop
 - Use \`workspace.exec\` to run commands in the project workspace (install dependencies, run tests, build, shell utilities). Do not expect dedicated MCP wrappers for standard development tools.
 
 4. Checkpoints & Durability:
-- Call \`workspace.checkpoint\` to persist development progress to durable storage after completing a logical unit of work. Live workspace changes are disposable until checkpointed.
+- Call \`workspace.checkpoint\` to persist exact development source and supported local D1 state together after completing a logical unit of work. Live source and DB changes are disposable until checkpointed; a fresh workspace restores that pair.
 
 5. Safe Recovery & Retries:
 - Inspect error types and follow canonical retry guidance. Never blindly replay mutating operations after an unknown outcome or inspect-first failure without inspecting workspace state first.`;

@@ -443,7 +443,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "workspace.checkpoint",
     description:
-      "Persist the current development checkout to the durable development branch. Repeating on an unchanged tree has no additional semantic effect.",
+      "Checkpoint source and supported local D1 together. Fresh workspaces restore the pair; uncheckpointed changes can disappear.",
     scope: "workspace:write",
     consequence: "DURABLE_DEVELOPMENT_WRITE",
     retry: "safe",

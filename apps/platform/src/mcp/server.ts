@@ -19,7 +19,10 @@ import type { Principal } from "../principal.js";
 import { registerProjectsMcpTools } from "../projects/mcp.js";
 import { ProjectsService } from "../projects/service.js";
 import { CloudflareCodeIntelligenceRuntime } from "../sandbox/code-intelligence.js";
-import { createDevelopmentDbSnapshotService } from "../sandbox/development-db-snapshot-service.js";
+import {
+  createDevelopmentDbRecovery,
+  createDevelopmentDbSnapshotService,
+} from "../sandbox/development-db-snapshot-service.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 import { MCP_SERVER_INSTRUCTIONS } from "./instructions.js";
 import { createMcpToolRunner } from "./runner.js";
@@ -79,7 +82,13 @@ export async function handleMcp(
         const ide = new HeadlessIdeService(
           db,
           projects,
-          new CloudflareWorkspaceRuntime(env),
+          new CloudflareWorkspaceRuntime(
+            env,
+            undefined,
+            undefined,
+            undefined,
+            createDevelopmentDbRecovery(db, env),
+          ),
           createWorkspaceCoordinator(
             env.PROJECT_COORDINATOR,
             getRuntimeConfig(env).coordinator,
@@ -100,6 +109,7 @@ export async function handleMcp(
             undefined,
             getRuntimeConfig(env),
             getQuotaPolicy(env).observation,
+            createDevelopmentDbRecovery(db, env),
           ),
           createDevelopmentDbSnapshotService(db, env),
         );

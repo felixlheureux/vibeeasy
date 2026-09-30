@@ -41,6 +41,7 @@ export type EnsurePhase =
   | "git_policy"
   | "git_hydration"
   | "dependency_install"
+  | "development_db_restore"
   | "local_d1_migration"
   | "dev_server_readiness";
 
@@ -207,6 +208,10 @@ export class WorkspaceManager {
       dependencies?: boolean;
       deadline?: IOperationDeadline;
       onPhase?: (phase: EnsurePhase) => void;
+      restoreDevelopmentDb?: (
+        remoteSha: string,
+        deadline?: IOperationDeadline,
+      ) => Promise<void>;
     } = {},
   ): Promise<{
     warm: boolean;
@@ -221,7 +226,9 @@ export class WorkspaceManager {
     await sandbox.mkdir("/workspace", { recursive: true });
     const containerReadyMs = Date.now() - admissionStarted;
     const prepared = await this.preparedState(sandbox, spec);
-    const needsDependencies = options.dependencies === true;
+    const needsDependencies =
+      options.dependencies === true ||
+      (!prepared && Boolean(options.restoreDevelopmentDb));
 
     let currentFingerprint: string | undefined;
     let fingerprintMatch = false;
@@ -331,6 +338,16 @@ export class WorkspaceManager {
       }
     }
 
+    if (!prepared && options.restoreDevelopmentDb) {
+      options.onPhase?.("development_db_restore");
+      const remoteSha = await this.git.getHydratedRemoteSha(
+        sandbox,
+        spec.branch,
+        options.deadline,
+      );
+      await options.restoreDevelopmentDb(remoteSha, options.deadline);
+    }
+
     const finalFingerprint =
       currentFingerprint ??
       (needsDependencies
@@ -341,6 +358,7 @@ export class WorkspaceManager {
     if (needsDependencies) {
       d1Fingerprint = await localD1Fingerprint(sandbox, options.deadline);
       if (prepared?.localD1Fingerprint !== (d1Fingerprint ?? undefined)) {
+        options.onPhase?.("local_d1_migration");
         if (!devServerRestartRequired) {
           await quiesceDevServer(
             sandbox,
@@ -349,7 +367,6 @@ export class WorkspaceManager {
         }
         devServerRestartRequired = true;
         if (d1Fingerprint) {
-          options.onPhase?.("local_d1_migration");
           await applyLocalD1Migrations(sandbox, options.deadline);
         }
       }
@@ -401,6 +418,10 @@ export class WorkspaceManager {
     options: {
       deadline?: IOperationDeadline;
       onPhase?: (phase: EnsurePhase) => void;
+      restoreDevelopmentDb?: (
+        remoteSha: string,
+        deadline?: IOperationDeadline,
+      ) => Promise<void>;
     } = {},
   ): Promise<WorkspaceStatusResult> {
     const deadline =
@@ -415,6 +436,7 @@ export class WorkspaceManager {
       dependencies: true,
       deadline,
       onPhase: options.onPhase,
+      restoreDevelopmentDb: options.restoreDevelopmentDb,
     });
 
     const tDevStart = Date.now();
@@ -514,6 +536,10 @@ export class WorkspaceManager {
     source: WorkspaceSpec,
     message?: string,
     deadline?: IOperationDeadline,
+    restoreDevelopmentDb?: (
+      remoteSha: string,
+      deadline?: IOperationDeadline,
+    ) => Promise<void>,
   ) {
     deadline?.ensureHeadroom();
     const wasRunning = await quiesceDevServer(
@@ -525,7 +551,11 @@ export class WorkspaceManager {
     // A failed preparation may leave local D1 partially migrated. Keep the
     // server stopped until a later ensure converges it.
     await retryPreparation(() =>
-      this.prepare(sandbox, source, { dependencies: true, deadline }),
+      this.prepare(sandbox, source, {
+        dependencies: true,
+        deadline,
+        restoreDevelopmentDb,
+      }),
     );
     deadline?.ensureHeadroom();
     const commitSha = await this.git.prepareLocalCheckpoint(

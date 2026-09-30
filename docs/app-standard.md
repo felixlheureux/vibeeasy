@@ -104,9 +104,12 @@ changing dependencies or local D1 state, ensure stops the canonical dev server
 and waits for it to exit. It starts a fresh server after successful preparation;
 an unchanged fingerprint keeps the healthy server running. Failed preparation
 leaves the workspace unavailable until a later ensure converges it. Ordinary
-development does not provision or contact a remote D1 database. Physical
-Sandbox replacement may lose local DB rows until Task 87 adds checkpoint
-restore to fresh compute.
+development does not provision or contact a remote D1 database. A checkpoint
+persists the exact source revision with a verified logical D1 snapshot. After
+physical Sandbox replacement, cold preparation restores that pair before
+migrations and the dev server start. Local source and DB changes made after
+the checkpoint are disposable. An expected snapshot that is missing or corrupt
+blocks readiness; it never becomes an empty database silently.
 
 ### Checkpoint-portable development D1 subset
 

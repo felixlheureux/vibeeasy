@@ -468,4 +468,66 @@ describe("Git checkpoint persistence boundary", () => {
       status: "ready",
     });
   });
+
+  it("allows empty initialization only when no checkpoint metadata exists", async () => {
+    const ledger = new DevelopmentCheckpointLedger(db);
+    const verify = vi.fn(async () => {});
+    await expect(
+      ledger.resolveForRestore(projectId, sha, verify),
+    ).resolves.toBeNull();
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("selects the current ready checkpoint only for the exact durable Git SHA", async () => {
+    const ledger = new DevelopmentCheckpointLedger(db);
+    const staged = await ledger.stage(projectId, sha, snapshotId);
+    await ledger.finalize(projectId, staged.id);
+    const verify = vi.fn(async () => {});
+    await expect(
+      ledger.resolveForRestore(projectId, sha, verify),
+    ).resolves.toMatchObject({
+      id: staged.id,
+      snapshotId,
+    });
+    expect(verify).toHaveBeenCalledWith(snapshotId);
+    await expect(
+      ledger.resolveForRestore(projectId, "c".repeat(40), verify),
+    ).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+    });
+  });
+
+  it("reconciles a staged pair only after its snapshot verifies", async () => {
+    const ledger = new DevelopmentCheckpointLedger(db);
+    const staged = await ledger.stage(projectId, sha, snapshotId);
+    await expect(
+      ledger.resolveForRestore(projectId, sha, async () => {
+        throw new Error("missing R2 object");
+      }),
+    ).rejects.toThrow("missing R2 object");
+    const [before] = await db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId));
+    expect(before?.currentDevelopmentCheckpointId).toBeNull();
+    const resolved = await ledger.resolveForRestore(
+      projectId,
+      sha,
+      async () => {},
+    );
+    expect(resolved).toMatchObject({ id: staged.id, status: "ready" });
+    const [after] = await db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId));
+    expect(after?.currentDevelopmentCheckpointId).toBe(staged.id);
+  });
+
+  it("blocks an incomplete staged source mismatch instead of using an empty DB", async () => {
+    const ledger = new DevelopmentCheckpointLedger(db);
+    await ledger.stage(projectId, sha, snapshotId);
+    await expect(
+      ledger.resolveForRestore(projectId, "d".repeat(40), async () => {}),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+  });
 });

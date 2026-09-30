@@ -15,6 +15,55 @@ function conflict(reason: string): VibeEasyError {
 export class DevelopmentCheckpointLedger {
   constructor(private readonly db: Database) {}
 
+  /** Select only the checkpoint associated with the observed durable Git head. */
+  async resolveForRestore(
+    projectId: string,
+    remoteSha: string,
+    verifySnapshot: (snapshotId: string) => Promise<void>,
+  ): Promise<Checkpoint | null> {
+    if (!/^[a-f0-9]{40}$/.test(remoteSha))
+      throw conflict("checkpoint_remote_sha_invalid");
+    const [project] = await this.db
+      .select({
+        currentId: schema.projects.currentDevelopmentCheckpointId,
+        sequence: schema.projects.developmentCheckpointSequence,
+      })
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId))
+      .limit(1);
+    if (!project) throw conflict("checkpoint_project_missing");
+    const [latest] = await this.db
+      .select()
+      .from(schema.developmentCheckpoints)
+      .where(eq(schema.developmentCheckpoints.projectId, projectId))
+      .orderBy(desc(schema.developmentCheckpoints.sequence))
+      .limit(1);
+    if (latest && latest.sequence !== project.sequence)
+      throw conflict("checkpoint_sequence_mismatch");
+    if (latest?.status === "staged" && latest.sourceSha === remoteSha) {
+      await verifySnapshot(latest.snapshotId);
+      return this.finalize(projectId, latest.id);
+    }
+    if (!project.currentId) {
+      if (latest) throw conflict("checkpoint_incomplete");
+      return null;
+    }
+    const [current] = await this.db
+      .select()
+      .from(schema.developmentCheckpoints)
+      .where(
+        and(
+          eq(schema.developmentCheckpoints.id, project.currentId),
+          eq(schema.developmentCheckpoints.projectId, projectId),
+        ),
+      )
+      .limit(1);
+    if (current?.status !== "ready" || current.sourceSha !== remoteSha)
+      throw conflict("checkpoint_source_mismatch");
+    await verifySnapshot(current.snapshotId);
+    return current;
+  }
+
   async stage(
     projectId: string,
     sourceSha: string,

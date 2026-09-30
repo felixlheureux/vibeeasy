@@ -103,6 +103,48 @@ describe("prepared Project workspace invariant", () => {
     expect(runtime.writeFile).toHaveBeenCalledOnce();
   });
 
+  it("selects DB recovery after remote Git observation and before marking a fresh generation prepared", async () => {
+    const runtime = sandbox();
+    const sha = "a".repeat(40);
+    vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
+    vi.spyOn(GitManager.prototype, "getHydratedRemoteSha").mockResolvedValue(
+      sha,
+    );
+    const restore = vi.fn(async (observed: string) => {
+      expect(observed).toBe(sha);
+      expect(runtime.writeFile).not.toHaveBeenCalled();
+    });
+    await new WorkspaceManager().prepare(runtime as never, spec, {
+      restoreDevelopmentDb: restore,
+    });
+    expect(restore).toHaveBeenCalledOnce();
+    expect(runtime.writeFile).toHaveBeenCalledOnce();
+  });
+
+  it("leaves a failed restore unprepared so the next attempt can start from a clean DB", async () => {
+    const runtime = sandbox();
+    vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
+    vi.spyOn(GitManager.prototype, "getHydratedRemoteSha").mockResolvedValue(
+      "a".repeat(40),
+    );
+    const restore = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("import failed"))
+      .mockResolvedValueOnce(undefined);
+    const manager = new WorkspaceManager();
+    await expect(
+      manager.prepare(runtime as never, spec, {
+        restoreDevelopmentDb: restore,
+      }),
+    ).rejects.toThrow("import failed");
+    expect(runtime.writeFile).not.toHaveBeenCalled();
+    await manager.prepare(runtime as never, spec, {
+      restoreDevelopmentDb: restore,
+    });
+    expect(restore).toHaveBeenCalledTimes(2);
+    expect(runtime.writeFile).toHaveBeenCalledOnce();
+  });
+
   it("re-runs dependency install if fingerprint mismatches even when warm", async () => {
     const runtime = sandbox({
       schema_version: PREPARED_STATE_SCHEMA_VERSION,

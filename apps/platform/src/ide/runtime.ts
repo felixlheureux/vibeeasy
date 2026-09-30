@@ -1,5 +1,12 @@
 /** Capabilities the headless IDE needs from its development workspace runtime. */
 import type { IOperationDeadline } from "./operation-deadline.js";
+export interface DevelopmentDbRecovery {
+  restore(
+    projectId: string,
+    remoteSha: string,
+    deadline?: IOperationDeadline,
+  ): Promise<void>;
+}
 export interface WorkspaceSource {
   repository_full_name: string;
   branch: string;

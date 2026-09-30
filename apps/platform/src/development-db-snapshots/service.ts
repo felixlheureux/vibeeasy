@@ -201,7 +201,12 @@ export class DevelopmentDbSnapshotService {
       throw unavailable("snapshot_object_unverified");
   }
 
-  async stageForImport(projectId: string, snapshotId: string) {
+  async stageForImport(
+    projectId: string,
+    snapshotId: string,
+    deadline?: IOperationDeadline,
+  ) {
+    deadline?.ensureHeadroom();
     const row = await this.row(projectId, snapshotId);
     if (row?.status !== "ready") throw unavailable("snapshot_not_ready");
     const expected = expectedObject(row);
@@ -223,6 +228,7 @@ export class DevelopmentDbSnapshotService {
       expected.sizeBytes,
       expected.sha256,
       this.quota.snapshots.maxSnapshotBytes,
+      deadline,
     );
   }
 }

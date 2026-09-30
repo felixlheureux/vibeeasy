@@ -19,6 +19,7 @@ export interface DevelopmentDbSnapshotRuntime {
     sizeBytes: number,
     sha256: string,
     maxBytes: number,
+    deadline?: IOperationDeadline,
   ): Promise<{ path: string; cleanup(): Promise<void> }>;
 }
 

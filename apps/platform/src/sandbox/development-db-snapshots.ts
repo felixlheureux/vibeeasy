@@ -285,17 +285,19 @@ export class SandboxDevelopmentDbSnapshotRuntime
     sizeBytes: number,
     sha256: string,
     maxBytes: number,
+    deadline?: IOperationDeadline,
   ) {
     if (sizeBytes < 1 || sizeBytes > maxBytes)
       throw failure("workspace.unavailable", "snapshot_restore_size_invalid");
     const sandbox = this.sandboxForProject(projectId);
-    const dir = await this.context(sandbox);
+    const dir = await this.context(sandbox, deadline);
     const path = `${dir}/restore.sql`;
     const bounded = boundedSnapshotStream(
       stream,
       sizeBytes,
       maxBytes,
-      this.config.snapshots.snapshotTransferTimeoutMs,
+      deadline?.remainingMs(this.config.snapshots.snapshotTransferTimeoutMs) ??
+        this.config.snapshots.snapshotTransferTimeoutMs,
     );
     try {
       const written = await sandbox.writeFile(path, bounded.stream);
@@ -304,7 +306,7 @@ export class SandboxDevelopmentDbSnapshotRuntime
           "workspace.unavailable",
           "snapshot_restore_write_incomplete",
         );
-      const actual = await this.inspect(sandbox, path, maxBytes);
+      const actual = await this.inspect(sandbox, path, maxBytes, deadline);
       if (actual.sizeBytes !== sizeBytes || actual.sha256 !== sha256)
         throw failure(
           "workspace.unavailable",

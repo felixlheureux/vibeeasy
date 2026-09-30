@@ -397,6 +397,46 @@ export class GitManager {
     return null;
   }
 
+  /** Freshly observe the managed remote branch before selecting a DB checkpoint. */
+  async getHydratedRemoteSha(
+    sandbox: ISandbox,
+    branch: string,
+    deadline?: IOperationDeadline,
+  ): Promise<string> {
+    const command = async (argv: [string, ...string[]]) => {
+      deadline?.ensureHeadroom(GIT_COMMAND_HEADROOM_MS + 1);
+      const result = await runCommand(sandbox, argv, {
+        cwd: PROJECT_DIR,
+        timeoutMs: Math.min(
+          this.timing.gitOperationTimeoutMs,
+          deadline
+            ? deadline.remainingMs() - GIT_COMMAND_HEADROOM_MS
+            : this.timing.gitOperationTimeoutMs,
+        ),
+        deadline,
+        maxOutputBytes: 256,
+      });
+      if (result.timed_out || result.exit_code !== 0 || result.truncated)
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: new Error("checkpoint_remote_observation_failed"),
+        });
+      return result.stdout.trim();
+    };
+    await command(["git", "fetch", "origin", branch]);
+    const remoteSha = await command([
+      "git",
+      "rev-parse",
+      "--verify",
+      "FETCH_HEAD^{commit}",
+    ]);
+    const headSha = await this.getHeadSha(sandbox, deadline);
+    if (!/^[a-f0-9]{40}$/.test(remoteSha) || headSha !== remoteSha)
+      throw new VibeEasyError("workspace.outcome_unknown", {
+        cause: new Error("checkpoint_hydrated_source_mismatch"),
+      });
+    return remoteSha;
+  }
+
   async prepareLocalCheckpoint(
     sandbox: ISandbox,
     message?: string | undefined,
