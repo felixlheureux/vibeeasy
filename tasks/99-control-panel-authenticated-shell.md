@@ -32,6 +32,7 @@ tasks/46-separate-auth-worker.md
 tasks/56-auth-worker-beta-admission-lifecycle.md
 docs/architecture.md
 docs/code-architecture.md
+docs/control-panel-frontend.md
 docs/testing.md
 docs/external-dependency-research.md
 apps/auth/**
@@ -95,7 +96,8 @@ https://developers.cloudflare.com/workers/static-assets/
 - exact frontend app/deployment unit name/path;
 - exact Task-46-supported secure browser identity handoff;
 - whether a narrow same-origin BFF/proxy seam is required to preserve HttpOnly session credentials without broad cookie domain;
-- exact lightweight routing/data-fetch dependencies after inspecting current repo; add only what Tasks 99–103 need.
+- exact Task-99 auth/BFF topology within the frontend architecture contract;
+- exact package versions after revalidating `docs/control-panel-frontend.md`; use its core stack and approved optional dependency choices rather than selecting competing libraries.
 ```
 
 ## Scope

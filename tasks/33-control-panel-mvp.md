@@ -39,7 +39,27 @@ Provide the minimum human oversight surface needed to authenticate, find/open Pr
 
 ## Frontend implementation direction
 
-If no frontend package exists when Task 99 starts, the default researched beta choice is a small React + TypeScript + Vite application on the current Cloudflare Vite/Static Assets path. Do not introduce a large SSR/full-stack framework merely for routing/auth convenience without a concrete requirement the simple SPA cannot meet.
+The authoritative frontend architecture is [`../docs/control-panel-frontend.md`](../docs/control-panel-frontend.md).
+
+The beta control panel is a React + TypeScript + Vite SPA on the current Cloudflare Vite/Static Assets path.
+
+Canonical core stack:
+
+~~~text
+React + Vite + TypeScript
+TanStack Router
+TanStack Query
+TanStack Form
+Zod + @vibeeasy/contracts
+Zustand for client-only UI state
+Tailwind + shadcn/ui
+Lucide + Sonner
+date-fns
+react-error-boundary
+Vitest + Testing Library + MSW + Playwright
+~~~
+
+Do not introduce SSR/full-stack framework machinery merely for routing/auth convenience. The frontend architecture doc also owns the approved optional dependency catalog so later agents can add an established package when a real feature requires it instead of inventing a competing library.
 
 ## Executable child tasks
 

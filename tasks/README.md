@@ -276,6 +276,31 @@ Parent: [`36-development-d1-preview-state.md`](36-development-d1-preview-state.m
 
 Tasks 85–87 enforce Task-78 snapshot size/export/import/transfer bounds. Retained-count/age cleanup is Task 106.
 
+## Control-panel development-loop gate — execute after Phase H, before production
+
+Frontend architecture: [`../docs/control-panel-frontend.md`](../docs/control-panel-frontend.md).
+
+Before Production D1 / production deployment, execute:
+
+1. [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md)
+2. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md)
+3. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md)
+
+Then exercise the real development loop with actual LLM clients against live Projects, preview, Browser/code tools, and development D1. Use that evidence to refine the development experience before adding production deployment as another compatibility surface.
+
+Required sequence:
+
+~~~text
+Phase H
+→ 99 → 100 → 101
+→ real LLM development-loop testing
+→ Production D1
+→ Production deployment
+→ 102 → 103
+~~~
+
+Tasks 102–103 remain after production primitives because they surface deployment/lifecycle state.
+
 ## Phase I — Production D1
 
 Parent: [`31-production-d1-and-migrations.md`](31-production-d1-and-migrations.md)
@@ -310,9 +335,8 @@ Workflow state = orchestration evidence
 
 Parent: [`33-control-panel-mvp.md`](33-control-panel-mvp.md) — do not assign directly.
 
-1. [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md)
-2. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md)
-3. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md)
+Tasks 99–101 are intentionally pulled forward by the post-Phase-H development-loop gate above. After Production D1/deployment primitives exist, finish:
+
 4. [`102-control-panel-deployments.md`](102-control-panel-deployments.md)
 5. [`103-control-panel-lifecycle-and-recovery.md`](103-control-panel-lifecycle-and-recovery.md)
 
