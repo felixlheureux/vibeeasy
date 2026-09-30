@@ -210,6 +210,7 @@ export class WorkspaceManager {
     } = {},
   ): Promise<{
     warm: boolean;
+    devServerRestartRequired: boolean;
     container_ready_ms: number;
     git_policy_ms: number;
     git_hydrate_ms: number;
@@ -234,6 +235,7 @@ export class WorkspaceManager {
     if (prepared && !needsDependencies) {
       return {
         warm: true,
+        devServerRestartRequired: false,
         container_ready_ms: containerReadyMs,
         git_policy_ms: 0,
         git_hydrate_ms: 0,
@@ -261,6 +263,7 @@ export class WorkspaceManager {
       gitHydrateMs = Date.now() - hydrateStarted;
     }
 
+    let devServerRestartRequired = false;
     let dependencyInstallMs = 0;
     if (needsDependencies && (!prepared?.dependencies || !fingerprintMatch)) {
       const pkgCheck = await runCommand(sandbox, [
@@ -285,6 +288,13 @@ export class WorkspaceManager {
           });
         }
         if (nmCheck.exit_code !== 0 || !fingerprintMatch) {
+          // An install can replace modules used by the live Vite/workerd process.
+          // Stop that exact process before changing its runtime inputs.
+          await quiesceDevServer(
+            sandbox,
+            this.runtimeConfig.workspace.devServerReadyTimeoutMs,
+          );
+          devServerRestartRequired = true;
           options.deadline?.ensureHeadroom(5_000);
           const installTimeoutMs = options.deadline
             ? options.deadline.remainingMs(
@@ -330,9 +340,18 @@ export class WorkspaceManager {
     let d1Fingerprint: string | null = null;
     if (needsDependencies) {
       d1Fingerprint = await localD1Fingerprint(sandbox, options.deadline);
-      if (d1Fingerprint && prepared?.localD1Fingerprint !== d1Fingerprint) {
-        options.onPhase?.("local_d1_migration");
-        await applyLocalD1Migrations(sandbox, options.deadline);
+      if (prepared?.localD1Fingerprint !== (d1Fingerprint ?? undefined)) {
+        if (!devServerRestartRequired) {
+          await quiesceDevServer(
+            sandbox,
+            this.runtimeConfig.workspace.devServerReadyTimeoutMs,
+          );
+        }
+        devServerRestartRequired = true;
+        if (d1Fingerprint) {
+          options.onPhase?.("local_d1_migration");
+          await applyLocalD1Migrations(sandbox, options.deadline);
+        }
       }
     }
 
@@ -343,6 +362,7 @@ export class WorkspaceManager {
     ) {
       return {
         warm: true,
+        devServerRestartRequired,
         container_ready_ms: containerReadyMs,
         git_policy_ms: gitPolicyMs,
         git_hydrate_ms: gitHydrateMs,
@@ -359,6 +379,7 @@ export class WorkspaceManager {
     );
     return {
       warm: Boolean(prepared),
+      devServerRestartRequired,
       container_ready_ms: containerReadyMs,
       git_policy_ms: gitPolicyMs,
       git_hydrate_ms: gitHydrateMs,
@@ -418,6 +439,11 @@ export class WorkspaceManager {
       devProcessPid = running ? running.pid : null;
       devProcessPort = launch.port;
     } else {
+      if (preparation.devServerRestartRequired) {
+        throw new VibeEasyError("workspace.unavailable", {
+          cause: new Error("dev_server_survived_runtime_invalidation"),
+        });
+      }
       devServerReadyMs = Date.now() - tDevStart;
       devProcessId = devProc.id;
       devProcessPid = devProc.pid;
@@ -493,16 +519,13 @@ export class WorkspaceManager {
       sandbox,
       this.runtimeConfig.workspace.devServerReadyTimeoutMs,
     );
-    try {
-      await retryPreparation(() =>
-        this.prepare(sandbox, source, { dependencies: true, deadline }),
-      );
-      const commitSha = await this.git.prepareLocalCheckpoint(sandbox, message);
-      return { commitSha, wasRunning };
-    } catch (error) {
-      await this.resumeAfterCheckpoint(sandbox, wasRunning).catch(() => {});
-      throw error;
-    }
+    // A failed preparation may leave local D1 partially migrated. Keep the
+    // server stopped until a later ensure converges it.
+    await retryPreparation(() =>
+      this.prepare(sandbox, source, { dependencies: true, deadline }),
+    );
+    const commitSha = await this.git.prepareLocalCheckpoint(sandbox, message);
+    return { commitSha, wasRunning };
   }
 
   publishPreparedCheckpoint(sandbox: ISandbox, sha: string) {

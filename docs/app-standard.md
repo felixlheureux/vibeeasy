@@ -99,10 +99,14 @@ Vite plugin uses that path for local state. The path is outside the Git source
 checkout. Workspace ensure applies committed SQL migrations through
 `wrangler d1 migrations apply DB --local --persist-to=/workspace/.vibeeasy/d1`
 before reporting ready. A config or migration change causes ensure to check
-and apply pending migrations again without clearing existing rows. Ordinary
+and apply pending migrations again without clearing existing rows. Before
+changing dependencies or local D1 state, ensure stops the canonical dev server
+and waits for it to exit. It starts a fresh server after successful preparation;
+an unchanged fingerprint keeps the healthy server running. Failed preparation
+leaves the workspace unavailable until a later ensure converges it. Ordinary
 development does not provision or contact a remote D1 database. Physical
-Sandbox replacement may lose local DB rows until checkpoint/restore support
-is added in Tasks 85–87.
+Sandbox replacement may lose local DB rows until Task 87 adds checkpoint
+restore to fresh compute.
 
 ## Source and deployment expectations
 

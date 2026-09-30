@@ -12,6 +12,7 @@
     "scripts/cloud-preflight.ts",
     "scripts/cloud-test.ts",
     "scripts/deploy-platform.ts",
-    "scripts/infra.ts"
+    "scripts/infra.ts",
+    "tests/starter-live-d1.ts"
   ]
 }

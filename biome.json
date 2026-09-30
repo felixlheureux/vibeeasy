@@ -28,6 +28,7 @@
       "scripts/diagnose/**",
       "tests/diagnose.test.ts",
       "tests/ax.test.ts",
+      "tests/starter-live-d1.ts",
       "evals/**",
       "tests/cloud/**",
       "vitest.cloud.config.ts",

@@ -238,6 +238,7 @@ describe("Sandbox code intelligence adapter", () => {
       .spyOn(WorkspaceManager.prototype, "prepare")
       .mockResolvedValue({
         warm: true,
+        devServerRestartRequired: false,
         container_ready_ms: 0,
         git_policy_ms: 0,
         git_hydrate_ms: 0,

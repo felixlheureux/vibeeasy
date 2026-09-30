@@ -1,6 +1,7 @@
 import { resolveRuntimeConfig } from "@vibeeasy/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GitManager, type WorkspaceSpec } from "./git.js";
+import { DEV_SERVER_ARGV, PROJECT_DIR } from "./processes.js";
 import {
   PREPARED_STATE_SCHEMA_VERSION,
   RUNTIME_COMPATIBILITY_VERSION,
@@ -27,6 +28,7 @@ function sandbox(marker?: object) {
     }),
     writeFile: vi.fn(async () => {}),
     setOutboundByHost: vi.fn(async () => {}),
+    listProcesses: vi.fn(async () => []),
     exec: vi.fn(async () => ({
       exitCode: 1,
       output: async () => ({ exitCode: 1, stdout: "", stderr: "" }),
@@ -55,9 +57,38 @@ describe("prepared Project workspace invariant", () => {
       { dependencies: true },
     );
     expect(result.warm).toBe(true);
+    expect(result.devServerRestartRequired).toBe(false);
     expect(runtime.setOutboundByHost).not.toHaveBeenCalled();
     expect(hydrate).not.toHaveBeenCalled();
     expect(runtime.writeFile).not.toHaveBeenCalled();
+  });
+
+  it("reuses the canonical running process when runtime fingerprints are unchanged", async () => {
+    const runtime = sandbox({
+      schema_version: PREPARED_STATE_SCHEMA_VERSION,
+      runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+      repository: spec.repository_full_name,
+      repository_id: spec.repository_id,
+      branch: spec.branch,
+      dependencies: true,
+      dependency_fingerprint: EMPTY_FINGERPRINT,
+    });
+    runtime.listProcesses = vi.fn(async () => [
+      {
+        id: "existing-dev",
+        pid: 7,
+        state: "running",
+        cwd: PROJECT_DIR,
+        command: [...DEV_SERVER_ARGV],
+      },
+    ]) as never;
+    vi.spyOn(GitManager.prototype, "getHeadSha").mockResolvedValue("sha");
+    const result = await new WorkspaceManager().ensure(runtime as never, spec);
+    expect(result.dev_process_id).toBe("existing-dev");
+    expect(runtime.exec).not.toHaveBeenCalledWith(
+      [...DEV_SERVER_ARGV],
+      expect.anything(),
+    );
   });
 
   it("rehydrates and marks a fresh physical generation", async () => {
@@ -124,6 +155,7 @@ describe("prepared Project workspace invariant", () => {
       { dependencies: true },
     );
     expect(result.warm).toBe(true);
+    expect(result.devServerRestartRequired).toBe(true);
     expect(result.git_hydrate_ms).toBe(0);
     expect(hydrate).not.toHaveBeenCalled();
     expect(runtime.exec).toHaveBeenCalledWith(
@@ -167,6 +199,7 @@ describe("prepared Project workspace invariant", () => {
       },
     );
     expect(result.warm).toBe(false);
+    expect(result.devServerRestartRequired).toBe(true);
     expect(hydrate).toHaveBeenCalledOnce();
     expect(runtime.exec).toHaveBeenCalledWith(
       [
@@ -278,6 +311,7 @@ describe("prepared Project workspace invariant", () => {
       },
     );
     expect(result.warm).toBe(true);
+    expect(result.devServerRestartRequired).toBe(true);
     const commands = runtime.exec.mock.calls as unknown as [string[]][];
     expect(
       commands.some(([argv]) => argv[0] === "pnpm" && argv[1] === "install"),
@@ -293,4 +327,121 @@ describe("prepared Project workspace invariant", () => {
       expect.anything(),
     );
   });
+
+  it("quiesces the canonical server before changed D1 migrations and starts a fresh one", async () => {
+    const events: string[] = [];
+    const running = {
+      id: "old-dev",
+      pid: 9,
+      state: "running",
+      cwd: PROJECT_DIR,
+      command: [...DEV_SERVER_ARGV],
+    };
+    let live = true;
+    const runtime = sandbox({
+      schema_version: PREPARED_STATE_SCHEMA_VERSION,
+      runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+      repository: spec.repository_full_name,
+      repository_id: spec.repository_id,
+      branch: spec.branch,
+      dependencies: true,
+      dependency_fingerprint: EMPTY_FINGERPRINT,
+      local_d1_fingerprint: "a".repeat(64),
+    });
+    runtime.listProcesses = vi.fn(async () => (live ? [running] : [])) as never;
+    const getProcess = vi.fn(async () => ({
+      kill: async () => {
+        events.push("kill");
+        live = false;
+      },
+      waitForExit: async () => {
+        events.push("exit");
+      },
+    }));
+    const exec = vi.fn(async (argv: string[]) => {
+      if (argv.includes("migrations")) events.push("migrate");
+      if (argv[0] === "pnpm" && argv[1] === "dev") {
+        events.push("start");
+        return {
+          id: "new-dev",
+          waitForPort: async () => {},
+          output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
+        };
+      }
+      return {
+        output: async () => ({
+          exitCode: 0,
+          stdout: argv[0] === "node" ? "b".repeat(64) : "",
+          stderr: "",
+        }),
+      };
+    });
+    const target = { ...runtime, getProcess, exec };
+    vi.spyOn(GitManager.prototype, "getHeadSha").mockResolvedValue("sha");
+    const result = await new WorkspaceManager().ensure(target as never, spec);
+    expect(result.dev_process_id).toBe("new-dev");
+    expect(events).toEqual(["kill", "exit", "migrate", "start"]);
+  });
+
+  it.each(["quiesce", "migration", "marker"] as const)(
+    "does not publish readiness or restart after %s failure",
+    async (failure) => {
+      const running = {
+        id: "old-dev",
+        pid: 9,
+        state: "running",
+        cwd: PROJECT_DIR,
+        command: [...DEV_SERVER_ARGV],
+      };
+      let live = true;
+      const runtime = sandbox({
+        schema_version: PREPARED_STATE_SCHEMA_VERSION,
+        runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+        repository: spec.repository_full_name,
+        repository_id: spec.repository_id,
+        branch: spec.branch,
+        dependencies: true,
+        dependency_fingerprint: EMPTY_FINGERPRINT,
+        local_d1_fingerprint: "a".repeat(64),
+      });
+      runtime.listProcesses = vi.fn(async () =>
+        live ? [running] : [],
+      ) as never;
+      const exec = vi.fn(async (argv: string[]) => ({
+        output: async () => ({
+          exitCode:
+            argv.includes("migrations") && failure === "migration" ? 1 : 0,
+          stdout: argv[0] === "node" ? "b".repeat(64) : "",
+          stderr: "",
+        }),
+      }));
+      const getProcess = vi.fn(async () => ({
+        kill: async () => {
+          if (failure !== "quiesce") live = false;
+        },
+        waitForExit: async () => {},
+      }));
+      const target = { ...runtime, exec, getProcess };
+      if (failure === "marker") {
+        target.writeFile.mockRejectedValueOnce(
+          new Error("marker write failed"),
+        );
+      }
+      await expect(
+        new WorkspaceManager().ensure(target as never, spec),
+      ).rejects.toThrow();
+      const commands = exec.mock.calls.map(([argv]) => argv);
+      expect(
+        commands.some((argv) => argv[0] === "pnpm" && argv[1] === "dev"),
+      ).toBe(false);
+      if (failure === "marker") {
+        expect(runtime.writeFile).toHaveBeenCalledOnce();
+      } else {
+        expect(runtime.writeFile).not.toHaveBeenCalled();
+      }
+      expect(commands.some((argv) => argv.includes("migrations"))).toBe(
+        failure !== "quiesce",
+      );
+    },
+  );
 });
