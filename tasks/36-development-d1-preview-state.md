@@ -42,10 +42,13 @@ Give each Project's development preview the canonical `DB` binding through suppo
 1. [`84-local-d1-preview-runtime.md`](84-local-d1-preview-runtime.md) — supported local `DB` binding/persistence root and ensure-time migration convergence with zero remote D1.
 2. [`85-development-db-snapshot-storage.md`](85-development-db-snapshot-storage.md) — logical SQL export, bounded streamed private object storage, immutable checksum/metadata, and exact import/retrieval primitive.
 3. [`86-checkpoint-source-db-coherence.md`](86-checkpoint-source-db-coherence.md) — quiesce/stage/finalize source + matching DB snapshot against one exact Git SHA with partial/unknown-outcome recovery.
-4. [`87-development-db-restore-and-cloud-acceptance.md`](87-development-db-restore-and-cloud-acceptance.md) — fresh-Sandbox exact source+snapshot restore + dirty-state loss + real zero-production-D1 acceptance + final MCP durability guidance.
+4. [`154-local-d1-runtime-coherence-and-restart.md`](154-local-d1-runtime-coherence-and-restart.md) — harden migration/runtime coherence before restore relies on local D1 state.
+5. [`155-development-d1-snapshot-portability-contract.md`](155-development-d1-snapshot-portability-contract.md) — define/enforce the beta logical-snapshot portability subset and Cloudflare export limitations.
+6. [`156-development-checkpoint-durability-hardening.md`](156-development-checkpoint-durability-hardening.md) — close remaining checkpoint publication/deadline/reconciliation/schema/restart gaps.
+7. [`87-development-db-restore-and-cloud-acceptance.md`](87-development-db-restore-and-cloud-acceptance.md) — fresh-Sandbox exact source+supported-snapshot restore + dirty-state loss + real zero-production-D1 acceptance + final MCP durability guidance.
 
 ## Parent completion condition
 
-Task 36 is complete when Tasks 84–87 are complete and real physical Sandbox recreation restores the **same finalized exact Project source SHA + matching logical DB snapshot**, dirty/uncheckpointed state disappears as documented, and provider assertions prove zero real Project-owned D1 resource exists before production deployment.
+Task 36 is complete when Tasks 84–86, Tasks 154–156, and Task 87 are complete and real physical Sandbox recreation restores the **same finalized exact Project source SHA + matching logical DB snapshot within the documented beta checkpoint-portable D1 subset**, dirty/uncheckpointed state disappears as documented, and provider assertions prove zero real Project-owned D1 resource exists before production deployment.
 
 Do not implement this parent directly.

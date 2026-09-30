@@ -19,7 +19,7 @@ Make a fresh physical Sandbox hydrate the exact durable Project source revision 
 
 ## Why now / dependency
 
-Depends on Tasks 84–86. Tasks 88+ can then rely on a proven separation between recoverable Project-local development data and production D1 lifecycle.
+Depends on Tasks 84–86 **and the required hardening Tasks 154–156**. Tasks 88+ can then rely on a proven separation between recoverable Project-local development data and production D1 lifecycle.
 
 ## Required context
 
@@ -30,6 +30,9 @@ tasks/36-development-d1-preview-state.md
 tasks/84-local-d1-preview-runtime.md
 tasks/85-development-db-snapshot-storage.md
 tasks/86-checkpoint-source-db-coherence.md
+tasks/154-local-d1-runtime-coherence-and-restart.md
+tasks/155-development-d1-snapshot-portability-contract.md
+tasks/156-development-checkpoint-durability-hardening.md
 tasks/TEMPLATE.md engineering-quality gate
 docs/testing.md
 docs/external-dependency-research.md
@@ -44,6 +47,9 @@ Current supported mechanisms:
 
 ```text
 - Task-84 local D1 is created from supported local simulation + explicit persist root;
+- Task 154 guarantees runtime-affecting migration/config changes quiesce the old dev runtime and start a fresh runtime that sees the migrated env.DB state;
+- Task 155 defines the beta checkpoint-portable D1 subset and the Cloudflare logical-export limitations; Task 87 proves recovery only within that supported subset;
+- Task 156 guarantees fail-closed exact remote Git verification, one checkpoint deadline, provider-cause preservation, one canonical source↔snapshot association, and explicit post-finalization runtime-recovery semantics;
 - local SQL import is supported with `wrangler d1 execute <binding> --local --persist-to=<root> --file=<snapshot.sql>`;
 - raw SQLite import is not the D1 product contract; logical SQL is;
 - Task-85 R2/Sandbox RPC streaming can move snapshot artifacts without exposing R2 credentials to the container;
@@ -65,14 +71,17 @@ Tasks 47–48 cloud runtime-authority rules
 ```text
 - restore source of truth is the finalized Postgres current-development-checkpoint pointer for one Project from Task 86, not "latest R2 object" or timestamp scanning;
 - each checkpoint points to exact Project source SHA + exact ready snapshot ID/checksum;
+- "exact DB restore" means semantic restoration within the Task-155 documented checkpoint-portable D1 subset; do not claim unrestricted SQLite/virtual-table/unsafe-integer equivalence;
 - GitHub `vibeeasy/dev` remains the durable development **source** truth: hydrate/fetch it normally, resolve the exact remote SHA, then reconcile that source revision against checkpoint metadata before starting the generated-application dev server;
 - if a Task-86 staged checkpoint targets the exact durable remote SHA and its immutable snapshot verifies, restore path may invoke the same narrow reconciliation/finalization helper to recover from "Git push succeeded, Postgres finalization failed";
 - if durable Git remote SHA and finalized/reconcilable checkpoint state disagree, fail with an explicit checkpoint-incomplete/mismatch error rather than silently restoring an old snapshot or resetting DB;
 - legacy/no-snapshot initialization is allowed only when durable metadata says no checkpointed DB is expected for that Project (for fresh beta Projects this may simply mean no current checkpoint record exists and no staged/incomplete record conflicts);
 - a ready expected snapshot missing/corrupt is a hard recoverable error; never silently create empty DB and lose user data;
 - snapshot checksum/size/format version is verified before import;
+- restore refuses snapshot/data shapes outside the Task-155 supported portability contract;
 - import target must be known-empty for that physical restore generation; retry after partial import must reset/replace the entire VibeEasy-owned Project-local persistence root, not replay INSERT SQL into unknown partial state;
-- after import, apply migrations from the **same hydrated source revision** using Task-84 supported migration path, then start dev server;
+- after import, apply migrations from the **same hydrated source revision** using the Task-154 quiesced/runtime-coherent path, then start a **fresh** dev server;
+- after fresh dev-server startup, verify restored state through the generated application's actual `env.DB` binding, not only through Wrangler CLI;
 - migration/import/restore complete before Project workspace is reported ready;
 - uncheckpointed source/DB state is intentionally ephemeral and may disappear after physical destruction;
 - restore never provisions, writes to, or copies data into production D1;
@@ -83,7 +92,7 @@ Tasks 47–48 cloud runtime-authority rules
 ## Implementation decisions still open
 
 ```text
-- exact canonical error codes for incomplete checkpoint, missing/corrupt snapshot, import failure;
+- exact canonical error codes for incomplete checkpoint, unsupported snapshot portability, missing/corrupt snapshot, import failure;
 - exact fresh local persistence-root reset strategy after a failed import (new generation directory vs deleting/recreating the whole VibeEasy-owned root, without depending on internal Miniflare filenames);
 - exact narrow Task-86 checkpoint-reconciliation helper reused by ensure;
 - exact provider-neutral `DevelopmentDbRestoreSpec`/equivalent passed from the application layer to the Sandbox restore seam after authorization + checkpoint lookup; do not overload `WorkspaceSource` with generic filesystem snapshot/template-backup state;
@@ -121,13 +130,16 @@ Prove:
 ```text
 - fresh runtime hydrates the exact remote `vibeeasy/dev` SHA under `/workspace/project` and never chooses a snapshot before that SHA is known;
 - current ready checkpoint source SHA == hydrated remote SHA before snapshot import;
+- remote Git durability is trusted only because Task 156 requires a valid exact remote SHA observation before checkpoint finalization;
 - staged Task-86 "remote push succeeded, finalization lost" state can be reconciled safely or blocks restore explicitly;
 - current pointer mismatch with remote source never falls back to empty DB/old snapshot silently;
 - ready snapshot is streamed/downloaded, size/checksum/format verified, then imported into a known-empty local DB root;
 - failed/partial import retry starts from a clean local DB target and cannot duplicate rows from half-imported SQL;
 - migrations are applied after snapshot import and before dev server readiness;
+- a fresh dev runtime reads the restored/migrated state correctly through env.DB;
 - same fresh restore repeated/concurrent through ensure converges under existing `ProjectCoordinator`/prepared-state semantics;
 - checkpointed row/source returns after physical runtime replacement;
+- representative supported data round-trips semantically, including safe-integer boundary cases from Task 155;
 - a DB row + source edit made after the checkpoint and not checkpointed disappear after replacement;
 - provider fixture proves no new remote D1 database was created by Project create/preview/checkpoint/destroy/restore;
 - no SQL/object key/provider D1 inventory appears in product-visible output/telemetry;
@@ -202,7 +214,8 @@ Cloud acceptance passes in isolated destructive-test-enabled environment; unavai
 - silently initialize empty DB when an expected ready snapshot is missing/corrupt;
 - replay import SQL into a partially imported local DB after failure;
 - copy raw SQLite/Miniflare files;
-- start Vite/dev server before snapshot import/migrations complete;
+- start or reuse Vite/dev server before snapshot import/migrations complete;
+- validate restore only with Wrangler CLI and skip an actual env.DB application read;
 - create a remote D1 preview DB to simplify recovery testing;
 - use Wrangler container-list state as proof of physical replacement;
 - direct provider/R2 fixture operations to simulate the product restore path;
@@ -227,6 +240,8 @@ provider-side accidental remote D1 provisioning
 
 ```text
 fresh Project/no checkpoint initializes empty local D1 + migrations
+supported logical-snapshot subset round-trips through restore
+unsupported virtual-table/portability case fails explicitly
 exact current checkpoint restore
 staged finalization reconciliation
 source/checkpoint mismatch fails
@@ -255,9 +270,11 @@ Update architecture/app-standard/local-development and MCP server instructions f
 
 # Acceptance criteria
 
-- [ ] fresh physical Project workspace restores the snapshot selected by the finalized exact source+DB checkpoint identity;
+- [ ] Tasks 154–156 are complete;
+- [ ] fresh physical Project workspace restores the snapshot selected by the finalized exact source+DB checkpoint identity within the documented checkpoint-portable D1 subset;
 - [ ] source/checkpoint mismatch or missing/corrupt expected snapshot fails safely;
 - [ ] failed imports retry from a clean local DB target;
+- [ ] a newly started generated application verifies restored/migrated state through its actual env.DB binding;
 - [ ] checkpointed source/DB survive physical replacement while dirty uncheckpointed state disappears;
 - [ ] ordinary development still creates zero remote Project-owned D1 databases;
 - [ ] production data remains independent;
@@ -273,6 +290,7 @@ Stop when Task 36's Project development-state contract is proven end to end; do 
 - No production D1.
 - No automatic dev→prod data copy.
 - No snapshot cleanup scheduler.
+- No unsupported virtual-table/unsafe-integer portability expansion beyond Task 155's beta contract.
 - No remote D1 preview database.
 ```
 

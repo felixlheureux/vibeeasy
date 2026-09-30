@@ -272,7 +272,10 @@ Parent: [`36-development-d1-preview-state.md`](36-development-d1-preview-state.m
 1. [x] [`84-local-d1-preview-runtime.md`](84-local-d1-preview-runtime.md) — completed; explicit Project-local D1 persistence, ensure-time migrations, local preview/runtime proof, and repository gate passed.
 2. [x] [`85-development-db-snapshot-storage.md`](85-development-db-snapshot-storage.md) — logical SQL export, immutable SHA-256 R2 storage, PostgreSQL metadata, verified retrieval, and development bucket/migration/Worker rollout completed.
 3. [x] [`86-checkpoint-source-db-coherence.md`](86-checkpoint-source-db-coherence.md) — quiesced local D1 export, staged exact source/snapshot pair, verified Git publication, atomic current-pointer finalization, and partial-outcome retry tests completed.
-4. [`87-development-db-restore-and-cloud-acceptance.md`](87-development-db-restore-and-cloud-acceptance.md)
+4. [`154-local-d1-runtime-coherence-and-restart.md`](154-local-d1-runtime-coherence-and-restart.md) — quiesce/restart around runtime-affecting local D1 changes and prove the fresh application env.DB sees migrated schema.
+5. [`155-development-d1-snapshot-portability-contract.md`](155-development-d1-snapshot-portability-contract.md) — make Wrangler logical-export limitations explicit/enforced so recovery claims are truthful for the supported beta D1 subset.
+6. [`156-development-checkpoint-durability-hardening.md`](156-development-checkpoint-durability-hardening.md) — fail-closed remote Git verification, one checkpoint deadline, provider-cause retention, snapshot schema cleanup, and restart recovery semantics.
+7. [`87-development-db-restore-and-cloud-acceptance.md`](87-development-db-restore-and-cloud-acceptance.md)
 
 Tasks 85–87 enforce Task-78 snapshot size/export/import/transfer bounds. Retained-count/age cleanup is Task 106.
 
