@@ -231,7 +231,7 @@ Parent: [`29-typescript-code-intelligence.md`](29-typescript-code-intelligence.m
 6. [x] [`150-typescript-project-load-readiness-barrier.md`](150-typescript-project-load-readiness-barrier.md) — generation synchronization now waits for an armed TypeScript project-load start/finish cycle; pinned-image and deployed MCP semantic proof passed. completed.
 7. [x] [`151-dev-server-readiness-failure-evidence.md`](151-dev-server-readiness-failure-evidence.md) — classified port-5173 startup failures, bounded private evidence before cleanup, and focused real-cloud cold ensure passed on development release `11c3b7c`.
 8. [x] [`153-git-workspace-hydration-timeout-and-recovery.md`](153-git-workspace-hydration-timeout-and-recovery.md) — deadline-aware Git hydration, safe staged-clone recovery, and one full cloud run across three fresh Projects and nine physical resets passed; completed by human direction.
-9. [`146-code-intelligence-cloud-acceptance.md`](146-code-intelligence-cloud-acceptance.md) — final focused real-cloud proof for semantic synchronization, bounded/truncated code results, Browser overflow/gap semantics, and provider/path isolation.
+9. [x] [`146-code-intelligence-cloud-acceptance.md`](146-code-intelligence-cloud-acceptance.md) — focused semantic and full real-cloud suites passed; semantic freshness, bounded/truncated results, Browser overflow/gap semantics, and provider/path isolation are proven.
 
 ## Diagnostics infrastructure prerequisite
 

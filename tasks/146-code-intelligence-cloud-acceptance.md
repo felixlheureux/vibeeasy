@@ -139,11 +139,33 @@ Do not duplicate those tests into `golden.cloud.test.ts`.
 
 ---
 
-# Current blocking evidence — 2026-09-29
+# Completion evidence — 2026-09-29
 
-Task 146 is **not complete**.
+Task 146 cloud acceptance is complete. The focused semantic test and canonical cloud suite both passed against the deployed test environment. No product or acceptance-test code needed to change.
 
-## Final cloud run
+```text
+corepack pnpm test:cloud tests/cloud/code-intelligence.cloud.test.ts
+  preflight passed; 1 test file, 1 test passed; 92.81 s
+
+corepack pnpm test:cloud
+  preflight passed; 7 test files, 7 tests passed; 993.79 s
+
+deployed releases
+  auth: fec29f9cd8e82843932f39df6e9f76dc4c696422
+  platform: 925319636cea36cc2690c7c5b33d23294128c9d9
+  contract version: 1
+
+wrangler tail api-dev --status error
+  connected for both runs; no failed Platform Worker invocations observed
+```
+
+The focused test exercised all four `code.*` tools, immediate cross-file freshness, outline/reference/diagnostic bounds and truncation, and public path isolation. The canonical suite also exercised the Browser retained-event overflow and stale-cursor gap assertions. Cloud fixtures completed without reported cleanup failures.
+
+The local `corepack pnpm check` run reached Testcontainers but could not access a container runtime inside the filesystem sandbox. An elevated rerun was rejected. Typechecking completed before that failure; lint, docs, architecture, configuration scan, and Sandbox parity checks passed separately. No timeout was changed.
+
+## Earlier blocking evidence (resolved)
+
+## Prior failed cloud run
 
 Observed:
 
@@ -801,17 +823,17 @@ unavailable/skipped proof
 
 # Acceptance criteria
 
-- [ ] cloud preflight passes;
-- [ ] workspace.ensure reaches a ready generated application for the test Project;
-- [ ] all four existing semantic tools succeed through the deployed real Sandbox path;
-- [ ] immediate cross-file edit → definition/references proves current-generation synchronization without sleeps;
-- [ ] outline/references/diagnostics each demonstrate one real bounded+truncated case;
-- [ ] semantic public output contains no absolute/provider paths;
-- [ ] Browser overflow preserves configured bounds and stale-cursor gap semantics;
-- [ ] existing cloud cleanup/diagnostic behavior remains intact;
-- [ ] no timeout was increased merely to mask an unclassified readiness failure;
-- [ ] incidental cleanup-script target IDs are absent from the Phase-G acceptance diff;
-- [ ] canonical cloud suite passes.
+- [x] cloud preflight passes;
+- [x] workspace.ensure reaches a ready generated application for the test Project;
+- [x] all four existing semantic tools succeed through the deployed real Sandbox path;
+- [x] immediate cross-file edit → definition/references proves current-generation synchronization without sleeps;
+- [x] outline/references/diagnostics each demonstrate one real bounded+truncated case;
+- [x] semantic public output contains no absolute/provider paths;
+- [x] Browser overflow preserves configured bounds and stale-cursor gap semantics;
+- [x] existing cloud cleanup/diagnostic behavior remains intact;
+- [x] no timeout was increased merely to mask an unclassified readiness failure;
+- [x] incidental cleanup-script target IDs are absent from the Phase-G acceptance diff;
+- [x] canonical cloud suite passes.
 
 ---
 
