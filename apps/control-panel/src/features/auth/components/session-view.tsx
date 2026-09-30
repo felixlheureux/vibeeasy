@@ -64,6 +64,7 @@ function SignInForm({ loginFailed }: { loginFailed: boolean }) {
           <form.Field
             name="email"
             validators={{
+              onBlur: ControlPanelSignInSchema.shape.email,
               onChange: ControlPanelSignInSchema.shape.email,
             }}
           >
@@ -81,6 +82,18 @@ function SignInForm({ loginFailed }: { loginFailed: boolean }) {
                     autoComplete="username"
                     value={field.state.value}
                     onChange={(event) => field.handleChange(event.target.value)}
+                    onBlur={(event) => {
+                      const target = event.relatedTarget;
+                      // Submission marks fields touched; blur validation here can
+                      // replace the button between pointer-down and click.
+                      if (
+                        target instanceof HTMLButtonElement &&
+                        target.type === "submit" &&
+                        target.form === formElement.current
+                      )
+                        return;
+                      field.handleBlur();
+                    }}
                     aria-invalid={invalid}
                     aria-describedby={invalid ? "email-error" : undefined}
                   />
@@ -97,6 +110,7 @@ function SignInForm({ loginFailed }: { loginFailed: boolean }) {
           <form.Field
             name="password"
             validators={{
+              onBlur: ControlPanelSignInSchema.shape.password,
               onChange: ControlPanelSignInSchema.shape.password,
             }}
           >
@@ -114,6 +128,18 @@ function SignInForm({ loginFailed }: { loginFailed: boolean }) {
                     autoComplete="current-password"
                     value={field.state.value}
                     onChange={(event) => field.handleChange(event.target.value)}
+                    onBlur={(event) => {
+                      const target = event.relatedTarget;
+                      // Keep the submit click intact while still validating
+                      // ordinary field-to-field and field-to-page blur.
+                      if (
+                        target instanceof HTMLButtonElement &&
+                        target.type === "submit" &&
+                        target.form === formElement.current
+                      )
+                        return;
+                      field.handleBlur();
+                    }}
                     aria-invalid={invalid}
                     aria-describedby={invalid ? "password-error" : undefined}
                   />
