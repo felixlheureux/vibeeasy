@@ -42,7 +42,7 @@ function localDatabaseUrl(value: string | undefined): string {
     parsed.pathname !== `/${LOCAL_POSTGRES.database}`
   )
     throw new Error(
-      "DATABASE_URL must target the local vibeeasy_dev PostgreSQL database on port 5432",
+      "DATABASE_URL must target the local vibeeasy-postgres PostgreSQL database on port 5432",
     );
   return value;
 }

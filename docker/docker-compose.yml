@@ -8,11 +8,11 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: vibeeasy_dev
+      POSTGRES_DB: vibeeasy-postgres
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d vibeeasy_dev"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vibeeasy-postgres"]
       interval: 3s
       timeout: 3s
       retries: 5

@@ -58,7 +58,7 @@ For local Worker development:
 
 ```bash
 docker compose -f docker/docker-compose.yml up -d postgres
-DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy_dev corepack pnpm db:migrate
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy-postgres corepack pnpm db:migrate
 ```
 
 Integration tests create their own PostgreSQL Testcontainer and apply committed Drizzle migrations. They do not require a manually managed test database URL.
@@ -81,11 +81,11 @@ Use the repository's current Auth Worker dev script (currently exposed through r
 
 | Command | Dashboard | Backend and data |
 | --- | --- | --- |
-| `corepack pnpm dev:local` | `http://127.0.0.1:5173` | Local Platform `localhost:8787`, Auth `localhost:8788`, and local `vibeeasy_dev` PostgreSQL |
+| `corepack pnpm dev:local` | `http://127.0.0.1:5173` | Local Platform `localhost:8787`, Auth `localhost:8788`, and local `vibeeasy-postgres` PostgreSQL |
 | `corepack pnpm dev:dashboard:cloud` | `http://localhost:5173` | Remote service binding to deployed development `api-dev`; shared development Auth, database and providers |
 | `corepack pnpm dev:dashboard`, `dev:api`, `dev:auth` | Individual local processes | Use when debugging one local application; the aliases never select cloud |
 
-`dev:local` requires local PostgreSQL on port 5432, the migrated local `vibeeasy_dev` database, `DATABASE_URL` for that database, and ignored `apps/auth/.dev.vars` / `apps/platform/.dev.vars` with the locally required Worker secrets. Prepare it explicitly with the `docker compose` and `db:migrate` commands above. Create an admitted local user with the existing `pnpm admission` tooling; startup never creates a user or migrates a database. The launcher checks that the selected listeners are free, starts only its own child processes, waits for the Auth/Platform/dashboard identity endpoints, and stops its children on Ctrl+C or startup failure. An unauthenticated response establishes reachability, not an authorized user session. Provider-backed Project operations still require their own GitHub, Sandbox and Browser Run configuration.
+`dev:local` requires local PostgreSQL on port 5432, the migrated local `vibeeasy-postgres` database, `DATABASE_URL` for that database, and ignored `apps/auth/.dev.vars` / `apps/platform/.dev.vars` with the locally required Worker secrets. Prepare it explicitly with the `docker compose` and `db:migrate` commands above. Create an admitted local user with the existing `pnpm admission` tooling; startup never creates a user or migrates a database. The launcher checks that the selected listeners are free, starts only its own child processes, waits for the Auth/Platform/dashboard identity endpoints, and stops its children on Ctrl+C or startup failure. An unauthenticated response establishes reachability, not an authorized user session. Provider-backed Project operations still require their own GitHub, Sandbox and Browser Run configuration.
 
 `dev:dashboard:cloud` requires `CLOUDFLARE_ACCOUNT_ID` for the development account and a `CLOUDFLARE_API_TOKEN` authorized to use the deployed Worker through a remote service binding. This is a Cloudflare developer credential, separate from the product user's sign-in. The dashboard Worker runs locally and only its Platform binding is remote; browser requests remain same-origin. Backend edits require a separate deployment to affect `api-dev`. Cloud writes modify shared development data and may incur provider costs. No local Auth secret, database URL, or Platform provider token is needed by this command.
 

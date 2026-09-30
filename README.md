@@ -57,7 +57,7 @@ For local Worker development, start PostgreSQL and apply migrations:
 
 ```bash
 docker compose -f docker/docker-compose.yml up -d postgres
-DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy_dev corepack pnpm db:migrate
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy-postgres corepack pnpm db:migrate
 ```
 
 Tests create their own database container.

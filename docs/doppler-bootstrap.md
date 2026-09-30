@@ -71,7 +71,7 @@ UPPER_SNAKE_CASE
 # 2. Local personal config: `dev_personal`
 
 Doppler personal config inheriting from `dev`. Use for local developer overrides:
-- `DATABASE_URL`: local PostgreSQL URL (e.g. `postgres://postgres:postgres@127.0.0.1:5432/vibeeasy_dev`).
+- `DATABASE_URL`: local PostgreSQL URL (e.g. `postgres://postgres:postgres@127.0.0.1:5432/vibeeasy-postgres`).
 - `BETTER_AUTH_SECRET`: optional separate local secret.
 - `SANDBOX_ACCESS_SECRET`: optional separate local secret.
 

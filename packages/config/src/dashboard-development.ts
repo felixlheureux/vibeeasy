@@ -5,7 +5,7 @@ export type DashboardDevelopmentProfile = "local" | "cloud";
 export const LOCAL_POSTGRES = {
   hostnames: ["localhost", "127.0.0.1", "[::1]"],
   port: 5432,
-  database: "vibeeasy_dev",
+  database: "vibeeasy-postgres",
 } as const;
 
 /** Developer-facing origins and bindings. Deployment coordinates remain separate. */
