@@ -208,7 +208,7 @@ unless there is a real cross-suite ownership case.
 
 ## 4. File naming
 
-Use `.test.ts` consistently.
+Use `.test.ts` consistently; JSX-based UI tests use `.test.tsx` under the explicit DOM test configuration described in [Control-panel tests](#control-panel-tests).
 
 Tier suffixes:
 
@@ -441,7 +441,7 @@ Before production deployment is considered complete, real acceptance proves the 
 exact durable Project source selection
 clean exact-SHA build
 production resource/migration behavior
-immutable WfP candidate publication
+immutable deployment-specific WfP candidate publication
 health exact candidate
 atomic projects.active_deployment_id cutover
 production dispatch to the selected application candidate
@@ -501,3 +501,29 @@ Package-local deterministic tiers should remain explicit (`test:unit`, `test:int
 Real provider/cloud suites remain explicit and outside ordinary checks.
 
 When test architecture, fixture policy, runtime tiering, cloud acceptance behavior, or commands change, update this document in the same change.
+
+## Control-panel tests
+
+**Adoption:** Tasks 159–160 establish these runners and checks before Task 100. This section defines required evidence, not a claim that the current shell already supplies it. [Frontend architecture](control-panel-frontend.md) owns implementation/UI conventions.
+
+Minimize redundant tests, not fidelity. Each test proves a distinct observable behaviour at the lowest useful boundary. No tests for unchanged shadcn primitives, hook internals, CSS class strings, huge DOM snapshots, or coverage percentages introduced just to reward boilerplate. Do not weaken existing meaningful checks or reproduce backend business rules in mocks.
+
+| Boundary | Purpose |
+| --- | --- |
+| Type/architecture checks | Shared strictness, exports/browser separation, required CLI/dependency setup, transport/config/query ownership; valid and invalid fixtures, including TSX/aliases |
+| Vitest + Testing Library + MSW | Focused rendered failure states, malformed responses, cancellation/races, forms and recovery; real Router/Query/client/shared schemas, HTTP interception only |
+| Playwright + actual backend | A few coherent journeys through built browser UI → BFF → Platform → Auth/database; deployed smoke for real topology/provider guarantees |
+
+Use `.test.tsx` for JSX-based UI cases in a separately configured DOM environment; pure tests stay `.test.ts`, with existing tier suffixes for integration/runtime/cloud cases. Declare exact runner globs, provider setup and cleanup under the owning app/tier. Root commands must discover the new tests and structural checks; production build validation and the browser command must be explicit. Reuse the existing Playwright/cloud runner rather than adding a parallel E2E framework.
+
+Create fresh QueryClient/router/provider state per case, cancel outstanding work, reset MSW handlers and fail on unexpected application requests. Do not mock Query, Router, schema validation or the API helper that the test claims to exercise. Use real shared schemas for fixtures; include invalid payloads deliberately to prove boundary rejection.
+
+For Projects, begin with one sign-in/list/search/paginate/open/reload/back journey and one account-isolation journey. Exercise direct creation in the first journey only if that UI exists; otherwise use normal public product operations to create the fixture and prove the dashboard observes it. A user A logout → user B login journey must show no A data. Controlled delayed-response tests additionally prove old reads/mutation callbacks cannot affect the new scope. Reuse these journeys across tasks rather than duplicating login/cookie proofs on every page.
+
+Keep focused failure coverage for successful-empty versus error/search-empty, rapid search with old response last, malformed/non-JSON data, auth expiry versus outage/permission error, lost creation response without another POST, partial-page retry, and boundary reset. Verify UI behaviour and observable effects, not exact hook calls or incidental wording. Test request count only when it proves absence of duplicate side effects.
+
+All-mocked `/api/*` responses are **frontend fixture evidence**, not backend integration. The real journey uses the real transport, BFF routes, Platform service/auth and database. A local fixture may replace a narrow external-provider boundary, but must document that substitution; it may not replace Platform business logic or mint fake product success. Use existing test users/contexts and ownership-scoped cleanup. No new public test-only endpoints. Ordinary checks remain independent of external SaaS; explicit deployed tests fail preflight when required configuration is missing.
+
+Use roles/labels, user-event, web-first assertions and controlled deferred responses rather than sleeps or blanket retries. Test semantic navigation, keyboard focus, labelled inputs/dialogs, narrow viewport/zoom and built assets under actual Worker CSP/headers. Axe supplements, not replaces, keyboard/browser review. Browser credentials/traces/screenshots are sensitive and must not enter public artifacts. State which browser engine and viewport were exercised; viewport emulation alone is not native-mobile compatibility proof.
+
+Record commands, actual frontend/backend components used, substitutions, passed/failed/blocked evidence, fixture cleanup and CI trigger coverage. A manually runnable test or manual-only workflow is not automatic push/PR enforcement; track CI repair separately without claiming it completed.

@@ -2,92 +2,48 @@
 
 **Priority:** P0
 
-> **Parent plan — do not assign directly.**
->
-> The original Task 33 combined auth/session integration, Project discovery/create, Project overview, live preview, deployment history/action, lifecycle settings, error/recovery UX, and deployed smoke acceptance. Those are separate executable UI slices.
+> **Parent plan — do not assign directly.** Its child tasks are independently reviewable UI/foundation slices. The execution queue in [README.md](README.md) is authoritative.
 
 ## Goal
 
-Provide the minimum human oversight surface needed to authenticate, find/open Projects, understand development/production state, open preview, deploy, and perform safe lifecycle/recovery actions during closed beta.
+Provide minimum human oversight to authenticate, find/open Projects, inspect development/production state, open preview, and perform safe deployment/lifecycle/recovery actions during closed beta.
 
 ## Locked product invariants
 
-```text
-- Auth Worker remains the Better Auth human identity/session owner;
-- platform Worker/application services remain product authorization/business-logic owner;
-- no second auth/session system;
-- control panel consumes the final researched Task-46/99 human identity boundary; browser convenience may not weaken auth topology;
-- `dash.vibeeasy.dev` is the single canonical deployed human control-panel origin; do not create a separate dev-dashboard hostname for environment selection;
-- until production infrastructure is ready, `dash.vibeeasy.dev` intentionally connects to development Auth/Platform services through explicit server-side configuration; later cutover preserves the hostname and swaps the upstream environment;
-- do not solve cross-origin auth by broadening the human session cookie to `.vibeeasy.dev` or another parent scope that includes untrusted generated preview hosts;
-- long-lived session/bearer credentials are not stored in localStorage/sessionStorage/IndexedDB merely to make API calls easier;
-- platform independently verifies product requests server-side; frontend session state is not authorization;
-- trusted Origins/CORS/cookie scope are explicit and minimal;
-- if the control panel needs a narrow same-origin BFF/handoff to preserve HttpOnly host-scoped credentials, it remains an adapter rather than a second product service and the browser cannot forge its internal assertion;
-- no provider credentials/provider IDs/internal runtime IDs are exposed to browser UI;
-- UI does not duplicate Projects/Workspace/Deployment business rules or product state machines;
-- server responses/errors are consumed through canonical runtime-validated public contracts;
-- list/history/search pagination uses server cursor/keyset semantics; UI does not recreate OFFSET pagination;
-- unknown mutation responses trigger authoritative refetch/recovery, never automatic duplicate POST loops;
-- live preview uses the same canonical per-Project origin/bootstrap path as agents;
-- tokenized preview bootstrap capability is fetched on demand, never persisted in browser storage/query persistence/analytics, and the generated application opens isolated from the control-panel window;
-- provider-neutral deployment state + `current`/active product fields drive UI; latest timestamp is not production truth;
-- UI polling/refetch loops are bounded/cancellable and stop on navigation/logout/terminal state;
-- normal users see safe product errors/recovery actions through a closed mapping of canonical error/next_action values, never raw stack/provider payloads or arbitrary executable recovery instructions;
-- auth/user switch clears user-scoped cache/error/recovery state;
-- control panel is human oversight, not browser IDE/terminal/Monaco or AI chat;
-- zero-Project state is intentional beginner onboarding, not a blank list;
-- primary first/new-Project path teaches the user to connect an AI assistant and ask it to build; do not front-load framework/database/runtime choices;
-- technical MCP/OAuth/runtime details use progressive disclosure and are not required knowledge for the beginner path;
-- Getting started / How to use VibeEasy remains discoverable after Projects exist;
-- client connection/completion status is shown only when authoritative evidence exists;
-- client-specific ChatGPT/Claude/Gemini setup instructions are revalidated against current official documentation rather than fossilized UI paths;
-- no team/org administration for beta.
-```
+- Auth Worker remains the Better Auth identity/session owner; Platform independently authorizes product requests and owns business semantics. No second auth, user/session database, frontend business state machine, or provider access from UI/BFF.
+- `dash.vibeeasy.dev` is the only deployed human control-panel origin. It currently reaches development Auth/Platform through server-side configuration; production cutover preserves the hostname. No separate dev dashboard or browser environment selector.
+- Same-origin adapter/handoff preserves host-scoped HttpOnly credentials and explicit origin/CSRF checks. Never broaden cookies to `.vibeeasy.dev`, put long-lived credentials in browser storage, or trust browser-supplied internal identity assertions. Preview origins never receive dashboard/Auth credentials.
+- Browser UI consumes runtime-validated shared public contracts and canonical safe errors/recovery actions. No provider credentials/IDs/internal runtime coordinates, raw stacks, message-substring policy, or arbitrary executable recovery instructions.
+- List/search/history use bounded server cursor semantics. Stable public Project IDs own routes. No hidden current Project or browser-created identity/idempotency machinery.
+- Unknown mutations require authoritative inspection before retry. No fake optimistic Project, repeated unknown POST, cancellation-as-rollback claim, or locally invented success.
+- Verified auth lifetime scopes private caches. Account transitions cancel/discard/fence old data, callbacks, forms and route state. Query retention is not authorization or account isolation.
+- Preview capabilities are requested on demand from Platform, never reconstructed, persisted, prefetched as ordinary metadata, or sent to analytics. Generated applications open isolated from the dashboard.
+- Active/current Platform state determines production truth, not latest timestamps or Workflow/provider diagnostics. Refresh/polling is bounded and cancellable; assistants can change Projects outside the dashboard.
+- The panel is human oversight, not an IDE, terminal, embedded LLM chat, or team/org administration product.
+- Successful zero-Project state is beginner onboarding, not an error fallback or blank grid. Primary first/new-Project flow is AI-first; infrastructure/framework/database questions stay out of it. Technical connection details use progressive disclosure.
+- Getting started remains discoverable after Projects exist. Client guide content has one maintained owner and current official evidence. Selecting/copying a guide does not prove connection.
 
-## Frontend implementation direction
+## Frontend implementation contract
 
-The authoritative frontend architecture is [`../docs/control-panel-frontend.md`](../docs/control-panel-frontend.md).
+[docs/control-panel-frontend.md](../docs/control-panel-frontend.md) owns required stack, CLI-generated b0 UI, state/feature/package/config ownership, query keys/options, error boundaries, accessibility and enforceable rules. [docs/testing.md](../docs/testing.md#control-panel-tests) owns minimal behavioural tests and real backend/browser evidence. Do not maintain a competing dependency list or folder convention in this parent.
 
-Canonical human-facing origin:
-
-```text
-https://dash.vibeeasy.dev
-```
-
-There is no separate development dashboard. For the current pre-production/beta stage, the canonical dashboard connects to development Auth/Platform infrastructure. Production cutover later changes its upstream bindings/configuration while preserving the same dashboard URL.
-
-The beta control panel is a React + TypeScript + Vite SPA on the current Cloudflare Vite/Static Assets path.
-
-Canonical core stack:
-
-~~~text
-React + Vite + TypeScript
-TanStack Router
-TanStack Query
-TanStack Form
-Zod + @vibeeasy/contracts
-Zustand for client-only UI state
-Tailwind + shadcn/ui
-Lucide + Sonner
-date-fns
-react-error-boundary
-Vitest + Testing Library + MSW + Playwright
-~~~
-
-Do not introduce SSR/full-stack framework machinery merely for routing/auth convenience. The frontend architecture doc also owns the approved optional dependency catalog so later agents can add an established package when a real feature requires it instead of inventing a competing library.
+Task 99's deployed auth proof remains completed. It is not evidence that the shell already implements the full frontend guide. Tasks 159–160 close that gap before product UI grows; do not resize Task 99 or weaken its cookie/Platform boundaries.
 
 ## Executable child tasks
 
-1. [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md) — minimal production-shaped shell + secure Auth Worker human session → platform REST identity path without broad-domain cookies/JS token storage.
-2. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md) — typed/race-safe recent list/search/create/open Projects with server-state authority and lost-response recovery.
-3. [`157-beginner-first-project-onboarding-and-persistent-help.md`](157-beginner-first-project-onboarding-and-persistent-help.md) — zero-Project beginner journey, client-specific AI connection guidance, AI-first new-Project flow, and persistent Getting started help.
-4. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md) — authoritative development/production summary + ephemeral canonical preview-open capability.
-5. [`102-control-panel-deployments.md`](102-control-panel-deployments.md) — bounded keyset history/status + non-auto-retried deploy action + cancellable polling.
-6. [`103-control-panel-lifecycle-and-recovery.md`](103-control-panel-lifecycle-and-recovery.md) — server-confirmed lifecycle + closed canonical recovery mapping + deployed beta-like smoke.
+1. [99 — Authenticated shell](99-control-panel-authenticated-shell.md) — completed secure human auth/session foundation.
+2. [159 — Frontend foundation](159-control-panel-frontend-foundation.md) — actual shadcn CLI preset, required tooling, strict runtime type boundaries, reference shell/fallbacks and conformance checks.
+3. [160 — Data boundary and cache isolation](160-control-panel-data-boundary-and-cache-isolation.md) — validated shared transport, browser-safe config, typed scoped Query ownership and verified identity-lifetime recovery.
+4. [100 — Projects page](100-control-panel-projects-page.md) — authoritative recent list/search, optional advanced create and stable open routes; consume the foundation rather than reinvent it.
+5. [157 — Beginner onboarding and persistent help](157-beginner-first-project-onboarding-and-persistent-help.md) — client-specific connection guidance and AI-first start flow, using [Task 158's conversational playbook](158-conversational-project-workflow-and-continuity.md).
+6. [101 — Project overview and preview](101-control-panel-project-overview-and-preview.md) — truthful development/production summary and fresh canonical preview capability.
+7. [102 — Deployments](102-control-panel-deployments.md) — bounded history/status and safe action/recovery after production primitives exist.
+8. [103 — Lifecycle and recovery](103-control-panel-lifecycle-and-recovery.md) — server-confirmed lifecycle and canonical recovery with deployed smoke.
+
+Task 158 remains an MCP operating-contract task, not a second dashboard workflow engine. Execute it before Task 157. After 101, run Task 35's development-only cross-assistant/mobile gate before production work. Tasks 102–103 remain after production primitives. Tasks 111–112 later own server/browser Sentry adoption, reusing the foundation's single reporting seam.
 
 ## Parent completion condition
 
-Task 33 is complete when Tasks 99–103 and Task 157 are complete and the deployed control-panel smoke proves the minimum human oversight loop without introducing a second business/auth implementation, broad preview-visible auth credential, or client-side product state machine.
+Complete Tasks 99–103, 159–160 and 157, plus the required related Task-158/deployed development-loop evidence. The control-panel smoke must prove human oversight through the real backend without a second business/auth implementation, private cache leakage, preview-visible credential, or dependence on mocked API fixtures.
 
-Do not implement this parent directly.
+Do not implement this parent directly or fold future production/observability work into the foundation tasks.

@@ -281,15 +281,17 @@ Tasks 85–87 enforce Task-78 snapshot size/export/import/transfer bounds. Retai
 
 ## Control-panel development-loop gate — execute after Phase H, before production
 
-Frontend architecture: [`../docs/control-panel-frontend.md`](../docs/control-panel-frontend.md).
+Frontend architecture: [`../docs/control-panel-frontend.md`](../docs/control-panel-frontend.md). Local agent rules: [`../apps/control-panel/AGENTS.md`](../apps/control-panel/AGENTS.md). Test evidence: [`../docs/testing.md#control-panel-tests`](../docs/testing.md#control-panel-tests).
 
-Before Production D1 / production deployment, execute:
+**Before Task 100, complete both frontend hardening tasks.** Task 99's working auth boundary stays completed; it does not establish stack/structure/query/cache conformance. Do not start product pages on the ad hoc shell or fold both foundation tasks into Task 100.
 
 1. [x] [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md) — deployed at `dash.vibeeasy.dev`; same-origin Auth/Platform session handoff and real-browser cookie isolation/sign-out acceptance passed.
-2. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md)
-3. [`158-conversational-project-workflow-and-continuity.md`](158-conversational-project-workflow-and-continuity.md) — shared MCP conversation, adaptive Project selection/app questions, and checkpointed `PROJECT.md` continuity without a required skill.
-4. [`157-beginner-first-project-onboarding-and-persistent-help.md`](157-beginner-first-project-onboarding-and-persistent-help.md) — consume Task 158's playbook for the dashboard entry prompt; retain client-specific connection/help ownership here.
-5. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md)
+2. [ ] [`159-control-panel-frontend-foundation.md`](159-control-panel-frontend-foundation.md) — CLI-generated b0 UI, required tooling, shared strict TS/runtime boundaries, reference shell/fallbacks and executable structural checks.
+3. [ ] [`160-control-panel-data-boundary-and-cache-isolation.md`](160-control-panel-data-boundary-and-cache-isolation.md) — shared validated HTTP/contracts/config, typed scoped Query options, verified identity/cache lifetime, safe errors and actual backend/browser evidence.
+4. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md) — consume the foundation; no alternative client/cache/UI conventions.
+5. [`158-conversational-project-workflow-and-continuity.md`](158-conversational-project-workflow-and-continuity.md) — shared MCP conversation, adaptive Project selection/app questions, and checkpointed `PROJECT.md` continuity without a required skill.
+6. [`157-beginner-first-project-onboarding-and-persistent-help.md`](157-beginner-first-project-onboarding-and-persistent-help.md) — consume Task 158's playbook for the dashboard entry prompt; retain client-specific connection/help ownership here.
+7. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md)
 
 Then exercise the real development loop with actual LLM clients against live Projects, preview, Browser/code tools, and development D1. Use that evidence to refine the development experience before adding production deployment as another compatibility surface.
 
@@ -299,14 +301,14 @@ Required sequence:
 
 ~~~text
 Phase H
-→ 99 → 100 → 158 → 157 → 101
+→ 99 (completed) → 159 → 160 → 100 → 158 → 157 → 101
 → Task-35 development-only real-LLM/cross-assistant/mobile acceptance
 → Production D1
 → Production deployment
 → 102 → 103
 ~~~
 
-Task 99's in-flight scope is unchanged. Task 158 extends the existing MCP operating contract; Task 157 owns dashboard connection guidance rather than a second conversational workflow. Tasks 102–103 remain after production primitives because they surface deployment/lifecycle state.
+Tasks 159–160 leave auth topology and D1/process work unchanged. Task 158 extends the existing MCP operating contract; Task 157 owns dashboard connection guidance rather than a second conversational workflow. Tasks 102–103 remain after production primitives because they surface deployment/lifecycle state. Task 112 later integrates browser Sentry through the foundation's single reporting seam; Task 111 remains server-side.
 
 ## Phase I — Production D1
 
@@ -342,7 +344,7 @@ Workflow state = orchestration evidence
 
 Parent: [`33-control-panel-mvp.md`](33-control-panel-mvp.md) — do not assign directly.
 
-Tasks 99–101 are intentionally pulled forward by the post-Phase-H development-loop gate above. After Production D1/deployment primitives exist, finish:
+Tasks 159–160, 99–101 and 157–158 follow the post-Phase-H development-loop gate above. After Production D1/deployment primitives exist, finish:
 
 4. [`102-control-panel-deployments.md`](102-control-panel-deployments.md)
 5. [`103-control-panel-lifecycle-and-recovery.md`](103-control-panel-lifecycle-and-recovery.md)

@@ -1,263 +1,118 @@
 # Task 100 — Control Panel Projects Page
 
-**Priority:** P0
+**Priority:** P0 — blocked by Tasks 159 and 160
 
-## Task-size gate — must pass before implementation
+## Task-size and engineering gates
 
-One outcome: add the minimal Projects list/search/create/open surface to the authenticated Task-99 control panel using Task-61/62 public REST semantics as the only business authority.
+One outcome: let an authenticated user discover and open authoritative Projects through the existing Platform REST contract, with safe optional advanced creation. Apply `TEMPLATE.md` and `docs/task-authoring.md`. Maximum three milestones; one list/search/create recovery model. No overview, deployment, settings, or frontend-foundation redesign.
 
-```text
-- frontend projects page + typed platform REST client/cache
-- <=3 milestones
-- one async data/create recovery model
-- no overview/deployment/settings UI
-```
+## Dependencies and required context
 
-## Goal
+Tasks 61–62 and 99 are foundations. Complete [159 — frontend foundation](159-control-panel-frontend-foundation.md) and [160 — data boundary/cache isolation](160-control-panel-data-boundary-and-cache-isolation.md) before implementation. Task 158 supplies the conversational playbook; Task 157 owns full beginner onboarding and the primary AI-first new-Project journey.
 
-Let an authenticated user find recent projects, search by name, create a project, and open it without duplicating AppsService rules, leaking internal identifiers, or creating client-only state that can diverge from durable project truth.
+Read `AGENTS.md`, `apps/control-panel/AGENTS.md`, `docs/control-panel-frontend.md`, `docs/testing.md#control-panel-tests`, `docs/configuration.md`, `docs/agent-interface.md`, Tasks 61–62, and the current public Projects schemas/routes. Do not copy old AppsService/app_id names or speculative paths from historical tasks.
 
-## Why now / dependency
+## Starting map and authoritative path
 
-Depends on Tasks 61–62 and Task 99. Task 157 owns the beginner zero-Project onboarding and AI-first start-another-Project journey that sits on top of this page's authoritative Projects state.
-
-## Required context
-
-Read:
+Inspect the completed Tasks 159–160 reference slice, current `packages/contracts` Project input/result/error exports, `apps/platform/src/projects/http.ts`, `ProjectsService`, the dashboard adapter, and existing real auth/browser fixtures.
 
 ```text
-tasks/TEMPLATE.md engineering-quality gate
-tasks/33-control-panel-mvp.md
-tasks/61-project-list-search-and-activity.md
-tasks/62-convergent-project-create-recovery.md
-tasks/99-control-panel-authenticated-shell.md
-packages/contracts/src/apps.ts or current app schemas
-current control-panel REST/data-client conventions after Task 99
-current platform Apps HTTP endpoints
+Projects route/components
+→ features/projects/queries.ts or mutations.ts
+→ features/projects/api.ts
+→ lib/api/client.ts
+→ explicit same-origin dashboard adapter
+→ Platform REST → existing ProjectsService
 ```
 
-## Current implementation / starting map
+Reuse typed key factories, validated transport, auth scope, error recovery, public config, Router, Form, and generated UI components. Their mechanisms are settled, not open choices. Do not rebuild them inside this task or add a second API directory under lib.
 
-Reuse the Task-99 authenticated request/session boundary and whatever small server-state/query abstraction Task 99 established. Do not scatter direct `fetch()`/auth/error parsing across components.
+## Locked rules
 
-If no request/cache abstraction exists yet, add one narrow control-panel platform client that:
+- Platform owns authorization, list/search ordering, cursor semantics, lifecycle, limits, and create convergence. Browser filtering/disabled controls never substitute for those guarantees.
+- Import canonical schemas/types/public Project IDs through `@vibeeasy/contracts` exports. Validate every product response before it becomes Query data. No frontend DTO/validation-limit copies or network casts.
+- Ordinary input contains no user_id, workspace_id, repository/provider identity, or invented idempotency key. The stable route selector is public `project_id`, not name/slug or hidden current-Project state.
+- Domain API operations belong in `features/projects/api.ts`; queryOptions/infiniteQueryOptions and mutations reuse Task-160 keys, defaults, cancellation, and error policy. No inline key tuples, fetch, import.meta.env, or duplicated timing constants in screens/loaders.
+- All result-changing filters and verified auth scope participate in query identity. Infinite-query cursors use pageParam; finite pages use their appropriate page identity. Never share incompatible finite/infinite cache shapes. Filter changes reset pagination.
+- Search correctness comes from keyed requests and AbortSignal propagation, not debounce timing. Use one validated URL/search state, typed navigation and shared query options for preload/render. Do not add a manual request-generation engine.
+- Use server cursors and bounded results; no OFFSET math, catalog-wide client sorting/filtering, or invented pagination. Expose archived filtering only when the current public contract supports it.
+- Successful create returns server truth; unknown/timeout/disconnected responses trigger bounded authoritative inspection before another mutation. No automatic repeated POST, fake optimistic Project, guessed success, or client cancellation-as-rollback claim.
+- Account transitions use Task-160 teardown and verified scope. Late old-account responses/callbacks cannot populate the next account, including route preload and mutation toasts.
+- Add needed shadcn primitives through the CLI using committed b0 configuration. Use semantic tokens and existing shell patterns; no hand-built duplicate controls, new library stack, or speculative rich-table dependency.
 
-```text
-- sends credentials only through the Task-99 supported mechanism;
-- parses canonical success/error envelopes;
-- validates public response payloads with shared @vibeeasy/contracts Zod schemas where practical;
-- maps 401/403/auth-unavailable into the shell's central session/error handling;
-- supports AbortSignal for stale requests.
-```
+## UI contract
 
-Do not create a generic frontend SDK package.
+Distinguish initial loading, loaded data, a genuinely empty account, search-no-match, background refresh, initial failure, permission/not-found, partial-page failure, and unknown creation outcome. Keep same-scope data during background refresh; never show onboarding because a request failed. Retry pagination without discarding already loaded pages or silently duplicating rows.
 
-## Locked decisions / invariants
+A successfully empty account exposes a clear beginner start/help surface compatible with Task 157, not a blank grid or a mandatory technical create form. Do not claim Task-157 connection guidance is implemented here or ship dead links. Once Projects exist, the list is primary. Any direct create form is secondary/advanced, uses TanStack Form + shadcn Field + shared schemas, and preserves useful input on recoverable errors. A successful non-empty search is not proof that the entire account has only those Projects.
 
-```text
-- platform REST/Application services own project authorization/business semantics;
-- ordinary UI list/search/create inputs contain no workspace_id/user_id/repository/provider identity;
-- public project_id is the only stable route selector after project selection;
-- list/search remain bounded/keyset-paginated according to Task 61;
-- no hidden "current project" session state;
-- create sends natural name intent only and relies on Task-62 convergence;
-- client does not manufacture idempotency keys;
-- create response loss/timeout does not lead to blind repeated POST loops or optimistic duplicate cards;
-- server responses/errors are runtime-validated or handled fail-closed before becoming UI state;
-- search request races cannot render stale results over newer query input;
-- logout/user change clears user-scoped project cache/state;
-- archived state/filter appears only if the final Task-61/63 public contract supports it;
-- a successful empty list must remain distinguishable from loading/error so Task 157 can safely use it as the onboarding trigger;
-- the primary novice Start a Project affordance is owned by Task 157 and teaches the AI-first flow; a direct create form, if retained, is secondary/advanced rather than the default beginner experience.
-```
+Project cards use accessible links for navigation and separate labelled action buttons without nested interactive controls. Test long/Unicode names, truncation with an accessible full name, narrow-screen layout, keyboard focus, and back/forward navigation. Dates use the agreed date-fns formatting owner. Avoid decorative charts, toast-only recovery, hover-only actions, and misleading readiness/published labels.
 
-## Implementation decisions still open
+## Implementation playbook
 
-```text
-- exact Task-99 data-fetch/cache mechanism;
-- search debounce interval and UX, provided network requests are abortable/race-safe;
-- exact cursor UX (load more/infinite list) using server cursor rather than client offsets.
-```
+### Milestone 1 — Bounded recent list/search
 
-## Scope
+Add feature API/query modules selecting current canonical schemas and reusing the Task-160 client. Add only explicit BFF route/method mappings needed to expose existing REST capabilities; preserve status/error semantics and independently verified Platform identity. No direct service/provider/database calls in the BFF.
 
-### Expected to change
+Render recent Projects and literal name/slug search with server cursors. Put meaningful search/filter state in validated Router state. Pick load-more or finite pagination based on the existing contract; document refresh/back/deep-link behaviour. Read debounce/freshness defaults from the canonical owner, never invent ad hoc numbers.
 
-```text
-control-panel project route/page/components
-narrow authenticated platform REST client/query hooks
-focused frontend/component/request-race tests
-```
+**Gate:** prove true empty versus error, supported pagination, rapid search A→AB→ABC with an older response finishing last, aborted reads, safe malformed-response handling, and central auth recovery.
 
-### May change if required
+### Milestone 2 — Advanced convergent creation, only if exposed
 
-```text
-small missing REST adapter/mapping only when the service contract already exists and is genuinely not exposed
-```
+When a direct dashboard create surface is retained, submit natural name intent through the existing public create contract. Do not duplicate slug/name/capacity/business validation or manufacture an idempotency key. Disable repeated submission while pending as a UX guard only.
 
-### Do not change in this task
+Use authoritative results and scoped invalidation after success. On unknown outcome, inspect using the existing Project discovery/recovery semantics; do not automatically choose a similarly named Project or issue a second create. Keep validation/conflict/archived-conflict and auth errors distinct and safe. Do not let a response from an expired auth scope trigger navigation or a toast in the next account.
 
-```text
-AppsService/create/search business rules
-project overview
-deployment/settings behavior
-new idempotency framework
-provider APIs
-```
+**Gate:** prove success and response-loss recovery without a fake card, extra POST, unsupported fields, or lost useful input. If no direct create surface is exposed, report this milestone as intentionally not applicable and preserve the AI-first affordance; do not invent a create UI solely to satisfy a test.
 
-# Engineering proof obligations
+### Milestone 3 — Stable Project route and backend-backed proof
 
-Prove:
+Open a Project by public ID with typed navigation. Refresh/back/deep links preserve selection; a rename does not change route identity. Validate malformed selectors before product requests and render canonical inaccessible/not-found state. Task 101 owns the full overview; this task provides only a valid minimal selected-Project destination.
 
-```text
-- only authorized REST data is rendered; frontend filtering is never the authorization boundary;
-- search responses are associated with the current query/request generation and stale responses are ignored/aborted;
-- pagination uses server cursor and cannot duplicate/skip due to client OFFSET math;
-- create timeout/lost response leads to bounded server-state refresh/recovery, not duplicate optimistic project creation;
-- same canonical create conflict/archived-conflict error is shown whether REST response is immediate or recovered;
-- public response parse failure becomes safe UI error instead of trusting malformed data;
-- app cards/routes render no workspace/internal/provider IDs;
-- cache is cleared/re-keyed when authenticated principal changes.
-```
+Retain focus/reconnect/manual refresh so changes made by an assistant appear without dashboard mutations. Any waiting-state polling is feature-justified, bounded, cancellable, and uses canonical defaults. No tokenized preview capability prefetch; preview UX is Task 101.
 
-## Prohibited shortcuts for this task
+## Tests: few, behavioural, high-fidelity
 
-```text
-- direct DB/provider calls from frontend;
-- client-generated workspace_id/repository/idempotency key;
-- optimistic project card before durable create success when lost-response semantics are unresolved;
-- OFFSET-based client pagination;
-- `setTimeout` race hacks instead of abort/request identity;
-- trusting TypeScript casts for network JSON without the established runtime schema path;
-- per-component ad hoc 401/session handling;
-- storing project lists across logout without user-scoped invalidation.
-```
+Use the existing frontend and backend fixtures. Do not reproduce backend pagination/convergence business tests in mocks or add tests for pristine shadcn primitives.
 
-# Implementation playbook
+| Evidence | Required boundary |
+| --- | --- |
+| List/search/paginate/open, reload/back, assistant-created Project observed | One coherent Playwright journey using real client→BFF→Platform/Auth/database; fixture setup through normal public product operations where practical |
+| User A logout → user B login, private state absent | Reuse/extend Task-160 real account-switch journey; do not duplicate it needlessly |
+| Old search response, malformed/non-JSON response, empty versus failure, partial-page retry | Focused Testing Library/Query/MSW scenarios with controlled responses, real schemas and API client |
+| Optional create response loss and conflict recovery | Focused deterministic failure test; one real create in the main journey when UI exposes it |
+| Accessibility and production compatibility | Keyboard/label/role assertions, narrow viewport, actual built assets and Worker headers; axe supplements manual/browser checks |
 
-## Milestone 1 — bounded recent list/search with race-safe data loading
+All-mocked /api traffic is frontend-fixture evidence, not backend integration. Local real-backend tests may fake a narrow external GitHub/Cloudflare provider boundary; state the substitution. Reuse explicit deployed fixtures when topology/provider truth requires cloud access. No new provider infrastructure or public test-only endpoint.
 
-### Deliverable
+Each test must make its boundary and unique proof clear. Avoid giant DOM snapshots, CSS-string/hook-internal assertions, arbitrary sleeps, blanket retries, and coverage-count targets. Use fresh caches/browser contexts, user-visible locators, observable conditions, owned fixtures, and protected diagnostic artifacts. Unexpected HTTP requests fail loudly in fixture-based tests.
 
-Projects page renders recent projects and lexical search from Task-61 REST responses using shared typed schemas/client conventions.
+## Verification and acceptance
 
-### Implementation direction
-
-Use server cursor. Search may debounce to reduce requests, but correctness comes from abort/request-key semantics, not timing. Render explicit loading/empty/error/partial pagination states.
-
-### Validate before continuing
-
-Tests cover:
-
-```text
-successful empty list distinct from loading/error
-multiple pages/equal timestamps via server cursor
-rapid A→AB→ABC search where old response arrives last
-401/session expiry delegated to shell
-malformed/unexpected response fails safely
-```
-
-## Milestone 2 — convergent create capability / advanced UI path
-
-### Deliverable
-
-If the control panel exposes a direct create capability, it sends `{ name }`, consumes canonical Task-62 result/error, and refreshes authoritative project state. This is not the primary novice onboarding path; Task 157 owns the AI-first start flow.
-
-### Implementation direction
-
-Disable/serialize the same form submission while one request is in flight as a UX guard, but do not treat that as correctness. If transport outcome is unknown, use Task-62 recovery/discovery semantics to refresh/reconcile before offering another create attempt.
-
-### Validate before continuing
-
-Network-failure/lost-response fixture proves UI does not invent a duplicate project/idempotency token.
-
-## Milestone 3 — stable open/select route
-
-### Deliverable
-
-Clicking/opening a project navigates to a route keyed only by public `project_id`; browser reload/deep-link preserves selection without hidden session state.
-
-### Validate before continuing
-
-Rename does not invalidate route identity and no internal identifier appears in URL.
-
-# Failure / recovery cases to implement
-
-```text
-list/search unavailable
-stale search response race
-invalid cursor/server result
-empty results
-create validation/conflict/archived conflict
-create response outcome unknown
-expired session/principal change
-```
-
-# Tests
-
-Required focused coverage:
-
-```text
-list/search/create/open
-server cursor pagination
-stale request cancellation/ignore
-lost-response create reconciliation UX
-no workspace/idempotency/provider fields sent/rendered
-runtime response validation
-cache isolation across user/session change
-```
-
-# Verification ladder
+Run actual current focused commands, then:
 
 ```bash
-# control-panel typecheck/unit/component tests
+corepack pnpm --filter @vibeeasy/control-panel typecheck
+corepack pnpm --filter @vibeeasy/control-panel test
+corepack pnpm --filter @vibeeasy/control-panel build
+corepack pnpm check:architecture
 corepack pnpm check
-# configured deployed projects-page browser smoke
+# separately: configured real Projects/account-switch browser journeys
 ```
 
-# Documentation impact
+No real SaaS credentials/network in ordinary deterministic checks. Missing external configuration is not a pass. Record the actual browser/backend components exercised, substitutions, cleanup, and CI execution status.
 
-No durable architecture change expected unless a new public REST route is required. Update control-panel developer docs only for established data-client conventions if they become reusable across Tasks 101–103.
+- [ ] Tasks 159–160 are complete and this feature reuses their enforced boundaries without ad hoc replacements.
+- [ ] Recent list/search is bounded, cursor-driven, abortable, race-safe and correctly represented in URL/navigation state.
+- [ ] Loading/empty/search-empty/error/refresh/partial-page/unknown states are truthful and accessible on narrow screens.
+- [ ] Any direct create uses existing convergence and inspect-first recovery without optimistic duplicates or unsupported identity/idempotency fields.
+- [ ] Routes use stable public Project IDs and never leak internal/provider identity or lose selection on rename/reload/back.
+- [ ] Shared response validation, safe canonical errors, auth-scope isolation and late-response handling remain authoritative.
+- [ ] Focused checks plus actual backend-backed browser evidence pass or the external blocker is explicitly reported; mocked responses are not called backend proof.
 
-# Acceptance criteria
+## Stop and report
 
-- [ ] recent list/search is bounded, cursor-driven, and race-safe;
-- [ ] create uses natural name intent and Task-62 server-owned convergence;
-- [ ] unknown create outcome cannot create an optimistic duplicate;
-- [ ] open route uses stable public project_id only;
-- [ ] network responses/errors follow canonical typed runtime contracts;
-- [ ] auth/user cache isolation is correct;
-- [ ] no business/provider/internal logic is duplicated into UI;
-- [ ] `corepack pnpm check` is green.
+Stop at safe discovery/create/open. No overview/deployment/settings, generic frontend SDK, new auth/query infrastructure, provider calls, D1/process changes, or full onboarding implementation.
 
-# Stop condition
-
-Stop when project discovery/create/open works as a safe projection of platform state. Do not build overview/deployment/settings UI.
-
-# Non-goals
-
-```text
-- No project overview.
-- No deployments/settings.
-- No IDE/chat.
-- No generic frontend SDK framework.
-```
-
-# Completion report
-
-Report exactly:
-
-```text
-Implemented:
-Engineering evidence:
-- server-state authority:
-- request race/recovery handling:
-- public/internal data boundary:
-Research:
-Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-```
+Update durable docs only where the implemented contract actually changes. Report paths, reused owners, state/race/recovery and account-isolation evidence, frontend versus real-backend test boundaries, accessibility/build/CSP results, exact checks, cleanup, deviations and intentionally omitted direct-create UI if applicable.
