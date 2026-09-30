@@ -77,6 +77,12 @@ The Auth Worker owns `BETTER_AUTH_SECRET` and human/OAuth identity behavior.
 
 Use the repository's current Auth Worker dev script (currently exposed through root/package scripts) rather than inventing a second startup path.
 
+## Control panel
+
+Run `corepack pnpm dev:dashboard` after the local Auth and Platform Workers are available. Vite serves the SPA at `http://localhost:5173`; its Worker binds to the local Platform service and serves `/api/identity`, `/api/sign-in`, and `/api/sign-out` on that same origin. The dashboard needs no browser-visible Auth or Platform base URL. `corepack pnpm --filter @vibeeasy/control-panel build` creates the Worker and static asset output.
+
+The deployed beta origin is always `https://dash.vibeeasy.dev`, currently bound to development Auth/Platform infrastructure. Its session cookie is host scoped and HttpOnly; preview hosts do not receive it.
+
 Worker binding/runtime types are generated from the current Wrangler configuration and committed as the corresponding `worker-configuration.d.ts`.
 
 ## Platform Worker

@@ -160,6 +160,7 @@ Then name it accordingly.
 Examples:
 
 - API Worker is environment-scoped → `api-dev`, `api-prd`.
+- The dashboard Worker currently targets development upstreams → `dash-dev`; its human URL remains `dash.vibeeasy.dev` at production cutover.
 - The legacy Sandbox ingress Worker is environment-scoped → `sandbox-dev`; canonical development Project previews now route through `api-dev` on first-level `p-*` hosts.
 - Control-plane Neon project is environment-scoped → `control-db-dev`, `control-db-prd`.
 - Managed GitHub source repository is **Project-scoped across environments** because `vibeeasy/dev` and `main` coexist in one repo → no environment suffix.
@@ -185,6 +186,7 @@ The role should describe the externally meaningful service/resource responsibili
 | Logical resource | Role | Target names |
 | --- | --- | --- |
 | Public platform/API Worker | `api` | `api-dev`, `api-prd` |
+| Human control-panel Worker | `dash` | `dash-dev` while bound to development upstreams |
 | Legacy Sandbox ingress Worker/service | `sandbox` | `sandbox-dev`; non-canonical `workers.dev` fallback |
 | Workers for Platforms dispatch Worker | `dispatch` | `dispatch-prd` when enabled; `dispatch-dev` only if later explicitly needed |
 | Workers for Platforms **application/User-Worker** dispatch namespace | `apps` | `apps-prd`; dev/stg only if later explicitly justified |

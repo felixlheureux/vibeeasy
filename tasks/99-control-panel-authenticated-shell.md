@@ -280,16 +280,16 @@ explicit cookie scope/isolation
 
 # Acceptance criteria
 
-- [ ] minimal production-shaped control-panel shell exists at `https://dash.vibeeasy.dev`;
-- [ ] no separate development dashboard hostname/deployment surface is introduced;
-- [ ] current dashboard deployment reaches development Auth/Platform infrastructure through explicit server-side configuration/bindings;
-- [ ] Auth Worker remains sole human identity/session owner;
-- [ ] platform independently verifies the authenticated principal for product REST;
-- [ ] session credentials remain HttpOnly/secure and are not broadly scoped to preview origins;
-- [ ] expired/revoked/logout behavior invalidates access/cache safely;
-- [ ] no second auth system/provider credentials are introduced;
-- [ ] focused tests and `corepack pnpm check` are green;
-- [ ] deployed auth smoke passes or is reported accurately.
+- [x] minimal production-shaped control-panel shell exists at `https://dash.vibeeasy.dev`;
+- [x] no separate development dashboard hostname/deployment surface is introduced;
+- [x] current dashboard deployment reaches development Auth/Platform infrastructure through explicit server-side configuration/bindings;
+- [x] Auth Worker remains sole human identity/session owner;
+- [x] platform independently verifies the authenticated principal for product REST;
+- [x] session credentials remain HttpOnly/secure and are not broadly scoped to preview origins;
+- [x] expired/revoked/logout behavior invalidates access/cache safely;
+- [x] no second auth system/provider credentials are introduced;
+- [x] focused tests and `corepack pnpm check` are green;
+- [x] deployed auth smoke passes or is reported accurately.
 
 # Stop condition
 
@@ -322,3 +322,11 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+
+## Completion evidence — 2026-09-30
+
+The dashboard SPA and Worker are deployed at `dash.vibeeasy.dev`; the Worker binds to `api-dev`, which verifies dashboard session requests through the Auth Worker. OpenTofu added the exact dashboard Custom Domain and wildcard-route exclusion (2 added, 0 changed/destroyed). The focused real-cloud Playwright flow signed in a temporary admitted user, verified server-side identity, observed a Secure/HttpOnly cookie confined to the dashboard host, rejected preview-origin sign-out, and verified logout. Temporary user/admission fixtures were cleaned by the cloud test world.
+
+Cloudflare's Vite plugin emitted the static-asset/Worker bundle with SPA fallback. Better Auth's server-side sign-in accepted the canonical Auth Origin from the Platform facade. Chromium sent `Origin: null` for the initial form POST under `Referrer-Policy: no-referrer`; the dashboard now uses `same-origin` referrer policy so a same-origin form carries a verifiable Origin without sending a referrer to preview or other origins. The initial browser failure was fixed and the same live test passed.
+
+`corepack pnpm check` passed with pre-existing Biome warnings. `tofu test` passed (2 tests); the development OpenTofu plan and apply had exactly the two additions above. The dashboard Worker dry run, deployment, Platform deployment, and focused cloud browser test passed.

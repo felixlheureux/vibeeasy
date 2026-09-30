@@ -52,6 +52,11 @@ run "first_level_universal_ssl_preview" {
   }
 
   assert {
+    condition     = cloudflare_workers_route.preview_reserved["dash.vibeeasy.dev"].script == null && cloudflare_workers_custom_domain.dashboard[0].service == "dash-dev"
+    error_message = "Dashboard Custom Domain must bypass preview routing and target the dashboard Worker"
+  }
+
+  assert {
     condition     = cloudflare_workers_route.preview_reserved["apps.vibeeasy.dev"].script == null
     error_message = "The application domain must bypass preview routing"
   }

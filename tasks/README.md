@@ -285,7 +285,7 @@ Frontend architecture: [`../docs/control-panel-frontend.md`](../docs/control-pan
 
 Before Production D1 / production deployment, execute:
 
-1. [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md)
+1. [x] [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md) — deployed at `dash.vibeeasy.dev`; same-origin Auth/Platform session handoff and real-browser cookie isolation/sign-out acceptance passed.
 2. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md)
 3. [`157-beginner-first-project-onboarding-and-persistent-help.md`](157-beginner-first-project-onboarding-and-persistent-help.md)
 4. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md)

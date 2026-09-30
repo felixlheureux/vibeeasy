@@ -17,6 +17,7 @@ export type ConfigSource =
 export type ConfigOwner =
   | "auth"
   | "platform"
+  | "dashboard"
   | "local_db"
   | "infra"
   | "deploy"
@@ -28,6 +29,7 @@ export type ConfigDestination =
   | "auth_var"
   | "platform_secret"
   | "platform_var"
+  | "dashboard_var"
   | "dispatch_var"
   | "wrangler_binding"
   | "tofu_env"
@@ -168,8 +170,16 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     kind: "public_config",
     source: "git",
     owner: "platform",
-    destinations: ["platform_var", "cloud_test_config"],
+    destinations: ["platform_var", "dashboard_var", "cloud_test_config"],
     description: "Canonical public origin for the Platform Worker",
+  },
+  {
+    key: "DASHBOARD_URL",
+    kind: "public_config",
+    source: "git",
+    owner: "dashboard",
+    destinations: ["dashboard_var"],
+    description: "Canonical single human control-panel origin",
   },
   {
     key: "SANDBOX_HOSTNAME",

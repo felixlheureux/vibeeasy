@@ -1,4 +1,8 @@
-export { type AgentScope, agentScopes } from "./auth.js";
+export {
+  type AgentScope,
+  agentScopes,
+  ControlPanelIdentitySchema,
+} from "./auth.js";
 export {
   BROWSER_INSPECT_LIMITS,
   type BrowserAction,

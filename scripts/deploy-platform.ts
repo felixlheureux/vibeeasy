@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import {
-  type EnvironmentName,
   buildAuthSecretProjection,
   buildPlatformSecretProjection,
   buildWranglerDeployEnv,
+  type EnvironmentName,
   ensureDopplerEnvironment,
   getSanitizedBaseEnv,
 } from "@vibeeasy/config";
@@ -58,7 +58,12 @@ const wranglerDeployEnv = buildWranglerDeployEnv(process.env);
 const baseChildEnv = getSanitizedBaseEnv(process.env);
 
 // 3. Deploy helper with exact secret projection
-function deployWorker({ name, appDir, maxAttempts = 1, secretsToPush }: {
+function deployWorker({
+  name,
+  appDir,
+  maxAttempts = 1,
+  secretsToPush,
+}: {
   name: string;
   appDir: string;
   maxAttempts?: number;
@@ -77,7 +82,8 @@ function deployWorker({ name, appDir, maxAttempts = 1, secretsToPush }: {
         VIBEEASY_HYPERDRIVE_ID: hyperdriveId,
         VIBEEASY_ENVIRONMENT: env,
         GITHUB_APP_ID: process.env.GITHUB_APP_ID ?? "",
-        GITHUB_APP_INSTALLATION_ID: process.env.GITHUB_APP_INSTALLATION_ID ?? "",
+        GITHUB_APP_INSTALLATION_ID:
+          process.env.GITHUB_APP_INSTALLATION_ID ?? "",
         CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
       },
     },
@@ -119,7 +125,7 @@ function deployWorker({ name, appDir, maxAttempts = 1, secretsToPush }: {
   }
 
   console.log(`Deploying ${name} to Cloudflare...`);
-  let deployResult;
+  let deployResult: ReturnType<typeof spawnSync> | undefined;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     if (attempt > 1) {
       console.log(
@@ -136,7 +142,9 @@ function deployWorker({ name, appDir, maxAttempts = 1, secretsToPush }: {
     );
     if (deployResult.status === 0) break;
     if (attempt < maxAttempts) {
-      console.log("Deploy attempt failed, waiting 5 seconds before retrying...");
+      console.log(
+        "Deploy attempt failed, waiting 5 seconds before retrying...",
+      );
       spawnSync("sleep", ["5"]);
     }
   }
@@ -186,6 +194,30 @@ if (env === "development" && !platformOnly) {
   if (previewResult.status !== 0) {
     console.error("Failed to deploy preview ingress Worker");
     process.exit(previewResult.status ?? 1);
+  }
+
+  console.log("\n=== Deploying Control Panel (apps/control-panel) ===");
+  for (const [command, args] of [
+    [process.execPath, ["--import", "tsx", "scripts/wrangler-config.ts"]],
+    ["corepack", ["pnpm", "build"]],
+    [
+      "corepack",
+      [
+        "pnpm",
+        "exec",
+        "wrangler",
+        "deploy",
+        "--config",
+        "dist/dash_dev/wrangler.json",
+      ],
+    ],
+  ] as const) {
+    const result = spawnSync(command, args, {
+      cwd: "apps/control-panel",
+      stdio: "inherit",
+      env: { ...wranglerDeployEnv, VIBEEASY_ENVIRONMENT: "development" },
+    });
+    if (result.status !== 0) process.exit(result.status ?? 1);
   }
 }
 

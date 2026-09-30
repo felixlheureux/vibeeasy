@@ -18,14 +18,23 @@ function copySetCookieHeaders(source: Response, target: Headers): void {
   }
 }
 
+function browserOriginAllowed(request: Request): boolean {
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== new URL(request.url).origin) return false;
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+  return !fetchSite || fetchSite === "same-origin" || fetchSite === "none";
+}
+
 export function createSessionFacade() {
   const session = new Hono<AppBindings>();
 
   session.post("/sign-in", async (c) => {
+    if (!browserOriginAllowed(c.req.raw)) return c.text("Forbidden", 403);
     const authUrl = c.env.BETTER_AUTH_URL ?? "http://localhost:8788";
     const body = await c.req.text();
     const headers = new Headers();
     headers.set("content-type", "application/json");
+    headers.set("origin", new URL(authUrl).origin);
     const userAgent = c.req.header("user-agent");
     if (userAgent) headers.set("user-agent", userAgent);
 
@@ -54,9 +63,11 @@ export function createSessionFacade() {
   });
 
   session.post("/sign-out", async (c) => {
+    if (!browserOriginAllowed(c.req.raw)) return c.text("Forbidden", 403);
     const authUrl = c.env.BETTER_AUTH_URL ?? "http://localhost:8788";
     const headers = new Headers();
     headers.set("content-type", "application/json");
+    headers.set("origin", new URL(authUrl).origin);
     const cookie = c.req.header("cookie");
     if (cookie) headers.set("cookie", cookie);
     const authorization = c.req.header("authorization");

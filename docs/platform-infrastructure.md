@@ -12,7 +12,7 @@ OpenTofu owns resources such as:
 control-plane Neon PostgreSQL project
 Cloudflare Hyperdrive connection
 Workers for Platforms dispatch namespace
-development Auth, API, and preview-base Worker Custom Domains
+development Auth, API, dashboard, and preview-base Worker Custom Domains
 development preview wildcard DNS and Worker route (*.vibeeasy.dev)
 long-lived environment DNS/R2/platform resources when explicitly added
 ```
@@ -23,7 +23,7 @@ OpenTofu does not provision a workspace backup bucket for beta. GitHub remains d
 
 Stable per-Project preview origins (`p-<payload>.vibeeasy.dev`) require long-lived wildcard routing at Cloudflare's edge:
 
-- **Authoritative owner**: The development OpenTofu root owns three exact Worker Custom Domains (`auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and the `vibeeasy.dev` preview base), wildcard DNS, the wildcard Worker route, and reserved-host exclusions. Wrangler does not declare routes.
+- **Authoritative owner**: The development OpenTofu root owns four exact Worker Custom Domains (`auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, `dash.vibeeasy.dev`, and the `vibeeasy.dev` preview base), wildcard DNS, the wildcard Worker route, and reserved-host exclusions. Wrangler does not declare routes.
 - **DNS**: Custom Domains own their exact DNS and certificates. The proxied `*.vibeeasy.dev` A record points to `192.0.2.0` as a dummy origin for the wildcard Worker route.
 - **Route scope**: `*.vibeeasy.dev/*` maps to `api-dev`; exact no-script routes keep auth, API, apps, and reserved service names out of preview routing. The Platform Worker accepts only canonical `p-` Project hosts.
 - **TLS**: Universal SSL covers first-level `p-*` hosts. Development previews require no Advanced Certificate Manager deeper-wildcard pack or Total TLS resource. Cloudflare separately generates certificates for exact Worker Custom Domains; these are provider-managed exact-domain resources.
@@ -55,6 +55,7 @@ Current deployable application directories include:
 
 - `apps/auth` — Better Auth identity/session/OAuth authorization server, connected to PostgreSQL through Hyperdrive.
 - `apps/platform` — platform resource server/control plane: Projects, REST/MCP, GitHub App, headless IDE, Sandbox/provider adapters, deployments.
+- `apps/control-panel` — human SPA and same-origin session adapter. `dash.vibeeasy.dev` currently binds to development Platform through a service binding; its public origin stays fixed at production cutover.
 - `apps/preview` — non-canonical legacy `workers.dev` ingress application; canonical development preview hosts route to `apps/platform`.
 - `apps/dispatch` — production hostname router to Workers-for-Platforms User Workers.
 

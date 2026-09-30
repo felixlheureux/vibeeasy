@@ -6,6 +6,8 @@ The objective is not to make every number configurable. The objective is to prev
 
 `@vibeeasy/config` is the typed owner of environment coordinates, the projection inventory, resource quotas, and runtime tuning. Public hostnames are committed; provider IDs (`GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `NEON_REGION_ID`) come from the selected Doppler config and are validated before projection. The package contains no public wire schemas or provider implementations.
 
+`DASHBOARD_URL` is the single human origin (`dash.vibeeasy.dev`) in deployed environments. Dashboard Wrangler generation projects it and the selected Platform URL as server-side Worker variables. The current deployment selects development upstreams; later cutover selects production upstreams without changing `DASHBOARD_URL`.
+
 Project template source repositories are versioned PostgreSQL catalog metadata. They are not Worker environment coordinates; the former `GITHUB_STARTER_TEMPLATE` variable was removed when template selection became durable.
 
 The beta Platform Worker has no workspace backup bucket binding or R2 backup credentials. OpenTofu instead provisions the dedicated private development-DB snapshot bucket (`snapshots-dev`/`snapshots-prd`), projected as `DEVELOPMENT_DB_SNAPSHOTS` only into the Platform Worker. Local development uses `snapshots-local` through Wrangler's local R2 binding. The Sandbox and generated application receive no R2 credentials.

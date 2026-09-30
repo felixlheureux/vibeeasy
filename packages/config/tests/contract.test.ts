@@ -26,6 +26,7 @@ describe("configuration contract", () => {
       expect([
         "auth",
         "platform",
+        "dashboard",
         "local_db",
         "infra",
         "deploy",

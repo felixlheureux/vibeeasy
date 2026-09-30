@@ -30,6 +30,7 @@
     "auth:generate": "corepack pnpm --filter @vibeeasy/auth exec auth generate --config ./auth-schema.config.ts --adapter drizzle --dialect postgresql --output ../../packages/db/src/schema/auth.ts --yes && biome check --write packages/db/src/schema/auth.ts",
     "dev:api": "corepack pnpm --filter @vibeeasy/platform dev",
     "dev:auth": "corepack pnpm --filter @vibeeasy/auth dev",
+    "dev:dashboard": "corepack pnpm --filter @vibeeasy/control-panel dev",
     "starter:sync": "node --import tsx scripts/sync-starter.ts",
     "infra": "node --import tsx scripts/infra.ts",
     "infra:init": "node --import tsx scripts/infra.ts init",

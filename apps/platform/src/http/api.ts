@@ -27,6 +27,7 @@ import {
 } from "../sandbox/development-db-snapshot-service.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 import { type AppBindings, withActor } from "./context.js";
+import { createControlPanelIdentity } from "./control-panel-identity.js";
 import { createSessionFacade } from "./session-facade.js";
 
 export function createApiApp() {
@@ -127,6 +128,7 @@ export function createApiApp() {
   });
 
   api.route("/session", createSessionFacade());
+  api.route("/v1/control-panel", createControlPanelIdentity());
   api.route("/v1/projects", createProjectsHttp());
   api.route(
     "/v1/projects",

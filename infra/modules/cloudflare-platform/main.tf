@@ -75,6 +75,14 @@ resource "cloudflare_workers_custom_domain" "platform" {
   service    = local.platform_script_name
 }
 
+resource "cloudflare_workers_custom_domain" "dashboard" {
+  count      = var.enable_preview_routing && var.environment == "development" ? 1 : 0
+  account_id = var.account_id
+  zone_id    = var.zone_id
+  hostname   = "dash.${var.domain}"
+  service    = "dash-dev"
+}
+
 # Sandbox exposePort() uses the zone apex as its preview base. This keeps
 # generated Project preview hosts at one label beneath the zone.
 resource "cloudflare_workers_custom_domain" "preview_base" {
@@ -99,6 +107,7 @@ resource "cloudflare_workers_route" "preview_reserved" {
   for_each = var.enable_preview_routing && var.environment == "development" ? toset([
     var.auth_hostname,
     var.platform_hostname,
+    "dash.${var.domain}",
     var.apps_hostname,
     "auth.${var.domain}",
     "api.${var.domain}",

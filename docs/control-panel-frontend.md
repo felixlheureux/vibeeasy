@@ -20,29 +20,31 @@ The guiding rule is:
 
 Current deployed topology:
 
-~~~text
+```text
 https://dash.vibeeasy.dev
   ↓
 React control-panel SPA / narrow same-origin adapter
   ↓
 development Auth + Platform infrastructure
-~~~
+```
 
 Future production cutover:
 
-~~~text
+```text
 https://dash.vibeeasy.dev
   ↓
 same control-panel deployment/origin
   ↓
 production Auth + Platform infrastructure
-~~~
+```
 
 Environment selection is deployment/server configuration, not a user-visible alternate dashboard hostname.
 
+Task 99's current boundary is `apps/control-panel`: Vite builds the React SPA and a small Worker. Its `/api/sign-in` and `/api/sign-out` form endpoints call the existing Platform session facade, which calls Auth. The dashboard accepts only host-scoped HttpOnly cookies and rejects cross-origin mutations. `/api/identity` calls Platform over a service binding; Platform verifies the cookie with Auth on every read and returns a minimal authenticated marker. The browser never handles a session token. The current single dashboard deployment binds to `api-dev`; switching upstreams later is a server-side config change. New product routes should reuse this boundary and Platform's existing application services.
+
 General application boundary:
 
-~~~text
+```text
 React SPA
   ↓
 small typed frontend API client
@@ -52,13 +54,13 @@ same-origin control-panel adapter/BFF if Task 99 auth topology requires it
 Platform REST
   ↓
 existing application services/domain
-~~~
+```
 
 The frontend does not own Project lifecycle, workspace readiness, deployment state machines, retry semantics, provider reconciliation, authorization, or public error semantics.
 
 ## Rendering model
 
-~~~text
+```text
 React
 Vite
 TypeScript
@@ -67,7 +69,7 @@ client-side routing
 no SSR
 no React Server Components
 no full-stack frontend framework
-~~~
+```
 
 Do not introduce Next.js, Remix, TanStack Start, or another SSR/full-stack framework unless a concrete requirement cannot be met cleanly by the SPA.
 
@@ -75,47 +77,51 @@ Do not introduce Next.js, Remix, TanStack Start, or another SSR/full-stack frame
 
 ### Runtime/build
 
-~~~text
+```text
 react
 react-dom
 typescript
 vite
 @vitejs/plugin-react
 @cloudflare/vite-plugin
-~~~
+```
+
+Use this preset
+
+pnpm dlx shadcn@latest init --preset b0 --template vite
 
 Use repository-canonical package manager, TypeScript, formatting/linting, Cloudflare deployment conventions, and version policy. Revalidate supported versions before initial installation.
 
 ### Routing
 
-~~~text
+```text
 @tanstack/react-router
 @tanstack/router-plugin
-~~~
+```
 
 TanStack Router owns route and URL/search-param state.
 
 Examples:
 
-~~~text
+```text
 /projects
 /projects?search=fire
 /projects/:projectId
 /projects/:projectId?tab=development
 /settings
-~~~
+```
 
 Anything that should survive refresh, be bookmarkable/shareable, or participate in back/forward navigation belongs in the URL instead of Zustand.
 
 ### Server state
 
-~~~text
+```text
 @tanstack/react-query
-~~~
+```
 
 TanStack Query owns:
 
-~~~text
+```text
 Project data
 workspace status
 preview capability metadata
@@ -123,67 +129,67 @@ deployment/history data
 polling/refetch lifecycle
 mutation pending/error state
 cache invalidation
-~~~
+```
 
 Do not copy query data into Zustand.
 
 Potential development-only dependency:
 
-~~~text
+```text
 @tanstack/react-query-devtools
-~~~
+```
 
 Do not enable it in production by default.
 
 ### Forms
 
-~~~text
+```text
 @tanstack/react-form
-~~~
+```
 
 TanStack Form owns form values, validation lifecycle, submission state, and field-level errors.
 
 ### Validation/contracts
 
-~~~text
+```text
 zod
 @vibeeasy/contracts
-~~~
+```
 
 Every Platform response used as product state should be validated at the frontend API boundary.
 
 Preferred flow:
 
-~~~text
+```text
 fetch
 → HTTP check
 → JSON parse
 → @vibeeasy/contracts Zod schema
 → TanStack Query
 → React
-~~~
+```
 
 Do not cast unvalidated JSON to product types.
 
 ### Client-only UI state
 
-~~~text
+```text
 zustand
-~~~
+```
 
 Good Zustand state:
 
-~~~text
+```text
 sidebar collapsed
 command palette open
 temporary UI preferences
 non-route panel visibility
 small client-only interaction state
-~~~
+```
 
 Do not put these in Zustand:
 
-~~~text
+```text
 projects
 current authenticated principal
 workspace status
@@ -191,33 +197,33 @@ deployment state
 server errors
 route/search params
 form values
-~~~
+```
 
 Canonical ownership:
 
-~~~text
+```text
 server data        → TanStack Query
 route/filter state → TanStack Router
 form state         → TanStack Form
 validation         → Zod / @vibeeasy/contracts
 component-local    → React state
 small global UI    → Zustand
-~~~
+```
 
 ### UI/styling
 
-~~~text
+```text
 tailwindcss
 shadcn/ui
 lucide-react
 sonner
-~~~
+```
 
 shadcn components live directly under src/components/ui/. Do not wrap every primitive in another VibeEasy abstraction.
 
 Likely first primitives:
 
-~~~text
+```text
 Button
 Card
 Input
@@ -237,27 +243,27 @@ Breadcrumb
 Separator
 Table
 Form primitives
-~~~
+```
 
 shadcn-generated components may bring:
 
-~~~text
+```text
 class-variance-authority
 clsx
 tailwind-merge
 radix-ui / @radix-ui/* selected by generated components
 tw-animate-css or current shadcn/Tailwind animation dependency
 cmdk for Command
-~~~
+```
 
 These are implementation dependencies of selected primitives, not separate architecture layers.
 
 ### Small utilities
 
-~~~text
+```text
 date-fns
 react-error-boundary
-~~~
+```
 
 date-fns owns human date/time formatting. react-error-boundary contains local rendering failures; it does not replace API error handling.
 
@@ -265,31 +271,31 @@ date-fns owns human date/time formatting. react-error-boundary contains local re
 
 Potential runtime dependency:
 
-~~~text
+```text
 better-auth/react
-~~~
+```
 
 Use it only according to the final Task-99 browser identity topology.
 
 Durable invariant:
 
-~~~text
+```text
 Auth Worker owns identity/session
 Platform owns product authorization
 long-lived credentials remain HttpOnly
 no session/access token in localStorage/sessionStorage/IndexedDB
 preview origins never receive control-panel/auth credentials
-~~~
+```
 
 If direct browser→Platform auth is awkward because control/auth/platform use separate origins, prefer a narrow same-origin control-panel Worker/BFF:
 
-~~~text
+```text
 browser
 → control-panel origin
 → /api/*
 → server-side authenticated adapter
 → Platform
-~~~
+```
 
 That adapter may own static assets, auth handoff, and API proxying. It must not become a second product service.
 
@@ -297,7 +303,7 @@ That adapter may own static assets, auth handoff, and API proxying. It must not 
 
 Use native fetch. Do not add Axios merely for convenience.
 
-~~~text
+```text
 src/lib/api/
   client.ts
   errors.ts
@@ -305,7 +311,7 @@ src/lib/api/
   workspace.ts
   preview.ts
   deployments.ts
-~~~
+```
 
 client.ts owns credentials/origin policy, AbortSignal propagation, HTTP handling, canonical error parsing, and common response validation. Domain files own REST calls and contract parsing.
 
@@ -317,7 +323,7 @@ The frontend consumes canonical VibeEasy public errors, never raw provider failu
 
 Conceptual normalized shape:
 
-~~~text
+```text
 ApiError
   code
   title
@@ -326,11 +332,11 @@ ApiError
   nextAction?
   errorId?
   operationId?
-~~~
+```
 
 UI behavior follows closed semantics:
 
-~~~text
+```text
 retry=safe
   → retry may be offered
 
@@ -345,7 +351,7 @@ next_action=authenticate
 
 next_action=reauthorize
   → auth recovery
-~~~
+```
 
 Never branch on error-message substrings. Unknown mutation outcome invalidates/refetches authoritative state rather than blindly replaying the mutation.
 
@@ -353,23 +359,23 @@ Never branch on error-message substrings. Unknown mutation outcome invalidates/r
 
 Keep typed query keys centralized without another dependency:
 
-~~~text
+```text
 src/lib/query/keys.ts
-~~~
+```
 
 Conceptual keys:
 
-~~~text
+```text
 projectKeys.all
 projectKeys.list(filters)
 projectKeys.detail(projectId)
 workspaceKeys.status(projectId)
 deploymentKeys.list(projectId, cursor)
-~~~
+```
 
 Mutation rules:
 
-~~~text
+```text
 create Project
   server response authoritative
   no optimistic fake Project
@@ -382,7 +388,7 @@ unknown/outcome_unknown
 
 logout/user switch
   cancel requests and clear user-scoped query cache
-~~~
+```
 
 Do not add a query-key-factory library unless the real key surface becomes difficult to maintain.
 
@@ -394,7 +400,7 @@ Use URL state for Project selection, search/filter, meaningful pagination cursor
 
 ## Code structure
 
-~~~text
+```text
 apps/control-panel/
 ├── src/
 │   ├── app/
@@ -431,13 +437,13 @@ apps/control-panel/
 ├── vite.config.ts
 ├── tsconfig.json
 └── package.json
-~~~
+```
 
 Do not reproduce backend ceremony such as controllers, repositories, use-cases, view-models, DI containers, or interfaces around every helper.
 
 Feature example:
 
-~~~text
+```text
 src/features/projects/
 ├── api.ts
 ├── queries.ts
@@ -446,7 +452,7 @@ src/features/projects/
 │   ├── project-card.tsx
 │   └── create-project-dialog.tsx
 └── project-error.ts
-~~~
+```
 
 api.ts owns REST + schema parsing; queries.ts owns Query options/hooks; mutations.ts owns mutations/invalidation/recovery; components own presentation/local interaction.
 
@@ -454,11 +460,11 @@ api.ts owns REST + schema parsing; queries.ts owns Query options/hooks; mutation
 
 Create one validated module:
 
-~~~text
+```text
 src/lib/env.ts
-~~~
+```
 
-Do not read import.meta.env throughout components. Validate public build-time config once with Zod. Never put secrets in VITE_* variables.
+Do not read import.meta.env throughout components. Validate public build-time config once with Zod. Never put secrets in VITE\_\* variables.
 
 A same-origin BFF should reduce frontend origin/config needs.
 
@@ -466,18 +472,18 @@ The browser should not need to know a separate "dev dashboard" origin. Public fr
 
 ## Testing stack
 
-~~~text
+```text
 vitest
 @testing-library/react
 @testing-library/dom
 @testing-library/user-event
 msw
 playwright
-~~~
+```
 
 Responsibilities:
 
-~~~text
+```text
 Vitest + Testing Library
   components
   hooks
@@ -500,15 +506,15 @@ Playwright
   navigation
   preview-open UX
   cross-origin/cookie isolation
-~~~
+```
 
 Potential testing additions:
 
-~~~text
+```text
 @axe-core/playwright
 vitest-axe or axe-core
 @vitest/coverage-v8 if not already root-owned
-~~~
+```
 
 Do not introduce Cypress alongside Playwright.
 
@@ -518,91 +524,91 @@ These are approved candidates so future agents have a default choice when a real
 
 ### Tables
 
-~~~text
+```text
 @tanstack/react-table
-~~~
+```
 
 Use for deployment/history/admin tables when sorting, column state, or richer row composition is real. Not for short lists.
 
 ### Virtualization
 
-~~~text
+```text
 @tanstack/react-virtual
-~~~
+```
 
 Use only when actual list sizes justify it.
 
 ### Themes
 
-~~~text
+```text
 next-themes
-~~~
+```
 
 Use if user-selectable light/dark/system theme becomes a product feature.
 
 ### Command palette
 
-~~~text
+```text
 cmdk
-~~~
+```
 
 Usually arrives via shadcn Command. Use for a real global command/project switcher.
 
 ### Drawer/mobile sheet
 
-~~~text
+```text
 vaul
-~~~
+```
 
 Use if the chosen shadcn Drawer implementation requires it.
 
 ### Resizable panels
 
-~~~text
+```text
 react-resizable-panels
-~~~
+```
 
 Potential later use for preview/log split view. Do not turn the control panel into an IDE.
 
 ### Drag/drop
 
-~~~text
+```text
 @dnd-kit/core
 @dnd-kit/sortable
-~~~
+```
 
 Only for a real reorder/drag interaction.
 
 ### Upload
 
-~~~text
+```text
 react-dropzone
-~~~
+```
 
 Only for a deliberate file-upload feature.
 
 ### Charts
 
-~~~text
+```text
 recharts
-~~~
+```
 
 Use only when Task 112 or later observability features require real charts. No decorative dashboard charts.
 
 ### Markdown
 
-~~~text
+```text
 react-markdown
 remark-gfm
-~~~
+```
 
 Potential later use for LLM output/documentation. Treat Markdown as untrusted and do not enable arbitrary HTML by default.
 
 ### Read-only code highlighting
 
-~~~text
+```text
 shiki
-~~~
+```
 
 Use when a real feature requires code snippets. Do not add Monaco for MVP.
 
@@ -610,11 +616,11 @@ Use when a real feature requires code snippets. Do not add Monaco for MVP.
 
 Explicitly deferred:
 
-~~~text
+```text
 monaco-editor
 @monaco-editor/react
 CodeMirror
-~~~
+```
 
 Only if the product deliberately becomes a browser IDE.
 
@@ -624,9 +630,9 @@ Prefer CSS/Tailwind transitions first.
 
 Potential:
 
-~~~text
+```text
 motion
-~~~
+```
 
 Only when animation materially improves UX.
 
@@ -640,9 +646,9 @@ Task 111 owns this.
 
 Potential later:
 
-~~~text
+```text
 @sentry/react
-~~~
+```
 
 Do not install before client capture/privacy/source-map policy is defined.
 
@@ -650,7 +656,7 @@ Do not install before client capture/privacy/source-map policy is defined.
 
 Do not add without a concrete requirement:
 
-~~~text
+```text
 axios
 redux / @reduxjs/toolkit
 react-router
@@ -669,7 +675,7 @@ TanStack Start
 frontend DI container
 generic generated SDK framework
 query-key factory library
-~~~
+```
 
 Storybook is not an MVP dependency. Reconsider only if the component surface grows enough to justify an isolated component workflow.
 
@@ -677,7 +683,7 @@ Storybook is not an MVP dependency. Reconsider only if the component surface gro
 
 Required:
 
-~~~text
+```text
 semantic HTML
 keyboard navigation
 visible focus
@@ -685,7 +691,7 @@ proper labels/descriptions
 dialog focus management
 loading/error announcements where useful
 color not the only state signal
-~~~
+```
 
 shadcn/Radix helps but does not replace application accessibility. Automated axe checks are useful, not complete proof.
 
@@ -695,13 +701,13 @@ The control panel is designed for users who may not know what MCP, OAuth, Worker
 
 For an authenticated user with a successfully loaded zero-Project list:
 
-~~~text
+```text
 the empty state is the onboarding surface
 → choose an AI assistant
 → connect VibeEasy using client-specific guidance
 → give the AI a simple build prompt
 → wait for the authoritative Project to appear
-~~~
+```
 
 Do not present a blank Projects grid/table as the primary zero-state.
 
@@ -729,12 +735,12 @@ Use Sonner only for transient confirmation. Important recovery information belon
 
 On logout, session expiry, or user change:
 
-~~~text
+```text
 cancel user-scoped requests
 clear user-scoped TanStack Query cache
 clear auth-sensitive Zustand state
 return to authoritative auth state
-~~~
+```
 
 User B must never observe User A's cached Project data in the same browser.
 
@@ -750,14 +756,14 @@ The frontend never reconstructs provider preview URLs itself.
 
 Never expose to browser code:
 
-~~~text
+```text
 GitHub App credentials
 Cloudflare API tokens
 Doppler secrets
 internal provider IDs
 server-only auth assertions
 Better Auth signing/session secrets
-~~~
+```
 
 Frontend checks are UX only. Platform authorization remains authoritative.
 
@@ -765,7 +771,7 @@ Frontend checks are UX only. Platform authorization remains authoritative.
 
 Locked beta direction:
 
-~~~text
+```text
 Human URL:
   dash.vibeeasy.dev
 
@@ -774,15 +780,15 @@ Current upstream:
 
 Later upstream:
   production Auth/Platform infrastructure
-~~~
+```
 
 Do not introduce:
 
-~~~text
+```text
 dev-dash.vibeeasy.dev
 dashboard-dev.vibeeasy.dev
 separate environment-specific human dashboard URLs
-~~~
+```
 
 Local frontend development may of course use localhost. The restriction is about deployed human-facing environment topology.
 
@@ -792,7 +798,7 @@ The control-panel Worker/BFF/static-assets deployment should keep the environmen
 
 After development D1 and the development-facing control panel are usable, test the real development loop with actual LLM clients before locking production deployment.
 
-~~~text
+```text
 finish Phase G reliability
 → Phase H: development D1/local preview state
 → Control Panel Tasks 99–101
@@ -806,7 +812,7 @@ finish Phase G reliability
 → Control Panel Tasks 102–103
    deployment UI
    lifecycle/recovery
-~~~
+```
 
 The development loop is the highest-risk product unknown. Real LLM use may expose changes needed in checkpointing, preview, D1, Browser observation, semantic tools, recovery, and agent-interface UX. Production deployment should not become another compatibility surface before this loop has meaningful evidence.
 
@@ -816,7 +822,7 @@ This changes sequencing, not production correctness requirements.
 
 Before adding a package or state abstraction, ask:
 
-~~~text
+```text
 Is this server state, URL state, form state, component state, or global UI state?
 Does an already chosen library own this concern?
 Does the package remove real complexity or just add another abstraction?
@@ -825,6 +831,6 @@ Will it introduce a second source of truth?
 Does it affect auth/security/privacy?
 Does it belong in the initial bundle or can it wait?
 Does @vibeeasy/contracts already define the data/error semantics?
-~~~
+```
 
 Prefer an approved optional dependency when its feature appears over inventing a custom replacement.

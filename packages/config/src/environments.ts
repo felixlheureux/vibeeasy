@@ -4,6 +4,7 @@ export interface EnvironmentConfig {
   readonly environment: EnvironmentName;
   readonly authUrl: string;
   readonly platformUrl: string;
+  readonly dashboardUrl: string;
   readonly authServiceName: string;
   readonly platformServiceName: string;
   readonly sandboxHostname: string;
@@ -27,6 +28,7 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     environment: "local",
     authUrl: "http://localhost:8788",
     platformUrl: "http://localhost:8787",
+    dashboardUrl: "http://localhost:5173",
     authServiceName: "vibeeasy-auth",
     platformServiceName: "vibeeasy-platform",
     sandboxHostname: "sandbox.vibeeasy.dev",
@@ -40,6 +42,7 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     environment: "development",
     authUrl: "https://auth-dev.vibeeasy.dev",
     platformUrl: "https://api-dev.vibeeasy.dev",
+    dashboardUrl: "https://dash.vibeeasy.dev",
     authServiceName: "auth-dev",
     platformServiceName: "api-dev",
     sandboxHostname: "vibeeasy.dev",
@@ -53,6 +56,7 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     environment: "production",
     authUrl: "https://auth.vibeeasy.com",
     platformUrl: "https://api.vibeeasy.com",
+    dashboardUrl: "https://dash.vibeeasy.dev",
     authServiceName: "vibeeasy-auth",
     platformServiceName: "vibeeasy-platform",
     sandboxHostname: "sandbox.vibeeasy.com",
@@ -66,6 +70,7 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     environment: "test",
     authUrl: "https://auth-dev.vibeeasy.dev",
     platformUrl: "https://api-dev.vibeeasy.dev",
+    dashboardUrl: "https://dash.vibeeasy.dev",
     authServiceName: "auth-dev",
     platformServiceName: "api-dev",
     sandboxHostname: "vibeeasy.dev",

@@ -1,0 +1,196 @@
+const noStore = {
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+};
+const maxFormBytes = 8192;
+
+type ControlPanelRuntime = Pick<Env, "DASHBOARD_URL" | "PLATFORM_URL"> & {
+  PLATFORM: { fetch(request: Request): Promise<Response> };
+  ASSETS: { fetch(request: Request): Promise<Response> };
+};
+
+function originMatches(request: Request, dashboard: URL): boolean {
+  return (
+    request.headers.get("Origin") === dashboard.origin &&
+    request.headers.get("Sec-Fetch-Site") !== "cross-site"
+  );
+}
+
+async function formBody(request: Request): Promise<URLSearchParams | null> {
+  if (
+    !request.headers
+      .get("content-type")
+      ?.startsWith("application/x-www-form-urlencoded")
+  )
+    return null;
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxFormBytes) {
+      await reader.cancel();
+      return null;
+    }
+    parts.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const part of parts) {
+    bytes.set(part, offset);
+    offset += part.byteLength;
+  }
+  return new URLSearchParams(new TextDecoder().decode(bytes));
+}
+
+function copyHostOnlyCookies(
+  source: Response,
+  secure: boolean,
+): Headers | null {
+  const headers = new Headers(noStore);
+  const cookies = source.headers.getSetCookie();
+  for (const cookie of cookies) {
+    if (
+      /;\s*domain=/i.test(cookie) ||
+      !/;\s*httponly(?:;|$)/i.test(cookie) ||
+      !/;\s*path=\/(?:;|$)/i.test(cookie) ||
+      (secure && !/;\s*secure(?:;|$)/i.test(cookie))
+    )
+      return null;
+    headers.append("Set-Cookie", cookie);
+  }
+  return headers;
+}
+
+function upstreamRequest(
+  env: ControlPanelRuntime,
+  path: string,
+  init: RequestInit,
+): Request {
+  return new Request(new URL(path, env.PLATFORM_URL), init);
+}
+
+export async function handleControlPanel(
+  request: Request,
+  env: ControlPanelRuntime,
+): Promise<Response> {
+  const dashboard = new URL(env.DASHBOARD_URL);
+  const incoming = new URL(request.url);
+  if (incoming.origin !== dashboard.origin)
+    return new Response("Not Found", { status: 404 });
+  if (incoming.pathname === "/api/identity" && request.method === "GET") {
+    const headers = new Headers();
+    const cookie = request.headers.get("Cookie");
+    if (cookie) headers.set("Cookie", cookie);
+    try {
+      const result = await env.PLATFORM.fetch(
+        upstreamRequest(env, "/v1/control-panel/identity", { headers }),
+      );
+      if (result.status === 200)
+        return Response.json({ authenticated: true }, { headers: noStore });
+      if (result.status === 401 || result.status === 403)
+        return Response.json(
+          { authenticated: false },
+          { status: 401, headers: noStore },
+        );
+      return Response.json(
+        { error: "Identity service unavailable" },
+        { status: 503, headers: noStore },
+      );
+    } catch {
+      return Response.json(
+        { error: "Identity service unavailable" },
+        { status: 503, headers: noStore },
+      );
+    }
+  }
+  if (incoming.pathname === "/api/sign-in" && request.method === "POST") {
+    if (!originMatches(request, dashboard))
+      return new Response("Forbidden", { status: 403, headers: noStore });
+    const form = await formBody(request);
+    const email = form?.get("email");
+    const password = form?.get("password");
+    if (!email || !password)
+      return Response.redirect(new URL("/?login=failed", dashboard), 303);
+    try {
+      const result = await env.PLATFORM.fetch(
+        upstreamRequest(env, "/session/sign-in", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        }),
+      );
+      if (!result.ok)
+        return Response.redirect(new URL("/?login=failed", dashboard), 303);
+      const headers = copyHostOnlyCookies(
+        result,
+        dashboard.protocol === "https:",
+      );
+      if (!headers?.has("Set-Cookie"))
+        return new Response("Sign-in unavailable", {
+          status: 503,
+          headers: noStore,
+        });
+      headers.set("Location", dashboard.pathname || "/");
+      return new Response(null, { status: 303, headers });
+    } catch {
+      return new Response("Sign-in unavailable", {
+        status: 503,
+        headers: noStore,
+      });
+    }
+  }
+  if (incoming.pathname === "/api/sign-out" && request.method === "POST") {
+    if (!originMatches(request, dashboard))
+      return new Response("Forbidden", { status: 403, headers: noStore });
+    const headers = new Headers({ "Content-Type": "application/json" });
+    const cookie = request.headers.get("Cookie");
+    if (cookie) headers.set("Cookie", cookie);
+    try {
+      const result = await env.PLATFORM.fetch(
+        upstreamRequest(env, "/session/sign-out", {
+          method: "POST",
+          headers,
+          body: "{}",
+        }),
+      );
+      if (!result.ok)
+        return new Response("Sign-out unavailable", {
+          status: 503,
+          headers: noStore,
+        });
+      const responseHeaders = copyHostOnlyCookies(
+        result,
+        dashboard.protocol === "https:",
+      );
+      if (!responseHeaders)
+        return new Response("Sign-out unavailable", {
+          status: 503,
+          headers: noStore,
+        });
+      responseHeaders.set("Location", dashboard.pathname || "/");
+      return new Response(null, { status: 303, headers: responseHeaders });
+    } catch {
+      return new Response("Sign-out unavailable", {
+        status: 503,
+        headers: noStore,
+      });
+    }
+  }
+  if (incoming.pathname.startsWith("/api/"))
+    return new Response("Not Found", { status: 404, headers: noStore });
+  const asset = await env.ASSETS.fetch(request);
+  const headers = new Headers(asset.headers);
+  headers.set(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  );
+  headers.set("Referrer-Policy", "same-origin");
+  headers.set("X-Content-Type-Options", "nosniff");
+  return new Response(asset.body, { status: asset.status, headers });
+}
+
+export default { fetch: handleControlPanel };

@@ -1,0 +1,129 @@
+import { describe, expect, it, vi } from "vitest";
+import { handleControlPanel } from "./worker.js";
+
+const dashboard = "https://dash.vibeeasy.dev";
+const cookie =
+  "better-auth.session_token=opaque; Path=/; HttpOnly; Secure; SameSite=Lax";
+
+function environment(
+  handler: (request: Request) => Response | Promise<Response>,
+) {
+  const fetch = vi.fn(async (request: Request) => handler(request));
+  return {
+    env: {
+      DASHBOARD_URL: dashboard,
+      PLATFORM_URL: "https://api-dev.vibeeasy.dev",
+      PLATFORM: { fetch },
+      ASSETS: { fetch: vi.fn(async () => new Response("<html></html>")) },
+    },
+    fetch,
+  };
+}
+
+function post(path: string, origin = dashboard) {
+  return new Request(`${dashboard}${path}`, {
+    method: "POST",
+    headers: {
+      Origin: origin,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: "email=person%40example.com&password=secret",
+  });
+}
+
+describe("dashboard session boundary", () => {
+  it("rejects preview-origin posts before contacting Platform", async () => {
+    const { env, fetch } = environment(
+      () => new Response(null, { status: 200 }),
+    );
+    expect(
+      (
+        await handleControlPanel(
+          post("/api/sign-in", "https://p-example.vibeeasy.dev"),
+          env,
+        )
+      ).status,
+    ).toBe(403);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("sets only host-scoped HttpOnly cookies and does not return sign-in tokens", async () => {
+    const { env, fetch } = environment(
+      () =>
+        new Response(JSON.stringify({ token: "secret" }), {
+          headers: { "Set-Cookie": cookie },
+        }),
+    );
+    const result = await handleControlPanel(post("/api/sign-in"), env);
+    expect(result.status).toBe(303);
+    expect(result.headers.get("Set-Cookie")).toBe(cookie);
+    expect(await result.text()).toBe("");
+    const forwarded = fetch.mock.calls[0]?.[0];
+    expect(forwarded?.url).toBe("https://api-dev.vibeeasy.dev/session/sign-in");
+  });
+
+  it("rejects broad or browser-readable cookies", async () => {
+    for (const badCookie of [
+      `${cookie}; Domain=.vibeeasy.dev`,
+      "better-auth.session_token=opaque; Path=/; Secure",
+      "better-auth.session_token=opaque; Path=/; HttpOnly",
+    ]) {
+      const { env } = environment(
+        () => new Response(null, { headers: { "Set-Cookie": badCookie } }),
+      );
+      expect((await handleControlPanel(post("/api/sign-in"), env)).status).toBe(
+        503,
+      );
+    }
+  });
+
+  it("requires fresh Platform authorization for every identity read", async () => {
+    const { env, fetch } = environment((request) =>
+      request.headers.get("Cookie") === "valid"
+        ? new Response(null, { status: 200 })
+        : new Response(null, { status: 401 }),
+    );
+    const anonymous = await handleControlPanel(
+      new Request(`${dashboard}/api/identity`),
+      env,
+    );
+    expect(anonymous.status).toBe(401);
+    const authenticated = await handleControlPanel(
+      new Request(`${dashboard}/api/identity`, {
+        headers: { Cookie: "valid" },
+      }),
+      env,
+    );
+    expect(authenticated.status).toBe(200);
+    const revoked = await handleControlPanel(
+      new Request(`${dashboard}/api/identity`, {
+        headers: { Cookie: "expired" },
+      }),
+      env,
+    );
+    expect(revoked.status).toBe(401);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(revoked.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("does not convert failed sign-out into a logged-out state", async () => {
+    const { env } = environment(() => new Response(null, { status: 503 }));
+    expect((await handleControlPanel(post("/api/sign-out"), env)).status).toBe(
+      503,
+    );
+  });
+
+  it("reports an unavailable identity service without authenticating", async () => {
+    const { env } = environment(() => {
+      throw new Error("service unavailable");
+    });
+    const result = await handleControlPanel(
+      new Request(`${dashboard}/api/identity`, {
+        headers: { Cookie: "valid" },
+      }),
+      env,
+    );
+    expect(result.status).toBe(503);
+    expect(result.headers.get("Cache-Control")).toBe("no-store");
+  });
+});
