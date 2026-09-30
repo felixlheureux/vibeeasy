@@ -2,6 +2,8 @@
 
 **Priority:** P0 — required before Task 87
 
+**Status:** Completed. The full PostgreSQL integration suite, Cloudflare runtime suite, and repository gate passed. Real-cloud checkpoint acceptance remains with Task 87.
+
 ## Task-size gate — must pass before implementation
 
 One outcome: close the remaining Task-86 durability/recovery gaps before restore consumes development checkpoints as authoritative state.
@@ -259,14 +261,14 @@ Update architecture/configuration docs if checkpoint deadline ownership or recov
 
 ## Acceptance criteria
 
-- [ ] checkpoint publication cannot succeed without a valid exact remote SHA observation;
-- [ ] one absolute deadline governs the complete checkpoint operation;
-- [ ] provider causes survive privately through failed reconciliation;
-- [ ] snapshot metadata has no redundant source association;
-- [ ] durable checkpoint remains current across restart failure;
-- [ ] recovery guidance after restart failure is explicit and non-destructive;
-- [ ] staged/current fencing remains correct;
-- [ ] deterministic repository gate is green.
+- [x] checkpoint publication cannot succeed without a valid exact remote SHA observation;
+- [x] one absolute deadline governs the complete checkpoint operation;
+- [x] provider causes survive privately through failed reconciliation;
+- [x] snapshot metadata has no redundant source association;
+- [x] durable checkpoint remains current across restart failure;
+- [x] recovery guidance after restart failure is explicit and non-destructive;
+- [x] staged/current fencing remains correct;
+- [x] deterministic repository gate is green.
 
 ## Stop condition
 

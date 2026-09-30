@@ -27,6 +27,7 @@ describe("Git checkpoint persistence boundary", () => {
     verify: vi.fn(async () => {}),
   };
   const runtime = {
+    ensure: vi.fn(async () => ({ status: "ready" as const })),
     prepareLocalCheckpoint: vi.fn(async () => ({
       commitSha: sha,
       wasRunning: true,
@@ -45,6 +46,7 @@ describe("Git checkpoint persistence boundary", () => {
         publicId: projectPublicId,
         workspaceId,
       }),
+      touchActivity: async () => {},
     } as never,
     runtime as never,
     {
@@ -107,10 +109,12 @@ describe("Git checkpoint persistence boundary", () => {
       projectId,
       expect.objectContaining({ branch: "vibeeasy/dev" }),
       undefined,
+      expect.objectContaining({ deadlineMs: expect.any(Number) }),
     );
     expect(runtime.publishPreparedCheckpoint).toHaveBeenCalledWith(
       projectId,
       sha,
+      expect.objectContaining({ deadlineMs: expect.any(Number) }),
     );
     const [project] = await db
       .select()
@@ -130,6 +134,22 @@ describe("Git checkpoint persistence boundary", () => {
       snapshotId,
       status: "ready",
     });
+    await expect(
+      service.ensure({ userId: "test" } as never, projectPublicId),
+    ).resolves.toMatchObject({ workspace: { status: "ready" } });
+    const [afterEnsure] = await db
+      .select({ current: schema.projects.currentDevelopmentCheckpointId })
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId));
+    expect(afterEnsure?.current).toBe(checkpoint?.id);
+    await expect(
+      service.checkpoint({ userId: "test" } as never, projectPublicId),
+    ).resolves.toMatchObject({ commit_sha: sha });
+    const rows = await db
+      .select()
+      .from(schema.developmentCheckpoints)
+      .where(eq(schema.developmentCheckpoints.projectId, projectId));
+    expect(rows).toHaveLength(1);
   });
 
   it("stages a verified snapshot before Git publication under the checkpoint sequence", async () => {
@@ -155,13 +175,42 @@ describe("Git checkpoint persistence boundary", () => {
     expect(events).toEqual(["quiesce_and_prepare", "snapshot", "publish"]);
   });
 
+  it("does not stage or publish when the shared checkpoint budget expires after export", async () => {
+    const realNow = Date.now.bind(Date);
+    let advanceMs = 0;
+    const clock = vi
+      .spyOn(Date, "now")
+      .mockImplementation(() => realNow() + advanceMs);
+    snapshots.create.mockImplementationOnce(async () => {
+      advanceMs = 301_000;
+      return { id: snapshotId };
+    });
+    try {
+      await expect(
+        service.checkpoint({ userId: "test" } as never, projectPublicId),
+      ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+      expect(runtime.publishPreparedCheckpoint).not.toHaveBeenCalled();
+      const rows = await db
+        .select()
+        .from(schema.developmentCheckpoints)
+        .where(eq(schema.developmentCheckpoints.projectId, projectId));
+      expect(rows).toHaveLength(0);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("does not publish source when snapshot export or verification fails", async () => {
     snapshots.create.mockRejectedValueOnce(new Error("export_failed"));
     await expect(
       service.checkpoint({ userId: "test" } as never, projectPublicId),
     ).rejects.toThrow("export_failed");
     expect(runtime.publishPreparedCheckpoint).not.toHaveBeenCalled();
-    expect(runtime.resumeAfterCheckpoint).toHaveBeenCalledWith(projectId, true);
+    expect(runtime.resumeAfterCheckpoint).toHaveBeenCalledWith(
+      projectId,
+      true,
+      expect.objectContaining({ deadlineMs: expect.any(Number) }),
+    );
     const rows = await db
       .select()
       .from(schema.developmentCheckpoints)
@@ -397,7 +446,9 @@ describe("Git checkpoint persistence boundary", () => {
     );
     await expect(
       service.checkpoint({ userId: "test" } as never, projectPublicId),
-    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    ).rejects.toMatchObject({
+      code: "workspace.checkpoint_runtime_unavailable",
+    });
     const [project] = await db
       .select()
       .from(schema.projects)

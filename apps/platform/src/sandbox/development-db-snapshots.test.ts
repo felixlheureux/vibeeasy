@@ -4,7 +4,7 @@ import { LOCAL_D1_PERSIST_PATH } from "./processes.js";
 
 const sha256 = "a".repeat(64);
 
-function sandbox(inspectExitCode = 0) {
+function sandbox(inspectExitCode = 0, virtualTable = false) {
   const calls: string[][] = [];
   const runtime = {
     mkdir: vi.fn(async () => {}),
@@ -23,6 +23,11 @@ function sandbox(inspectExitCode = 0) {
       let stdout = "";
       let exitCode = 0;
       if (script.includes("hash.update(name)")) stdout = sha256;
+      if (argv.includes("execute") && argv.includes("--json")) {
+        stdout = JSON.stringify([
+          { results: virtualTable ? [{ unsupported: 1 }] : [] },
+        ]);
+      }
       if (script.includes("snapshot_size_invalid")) {
         stdout = JSON.stringify({ sizeBytes: 12, sha256 });
         exitCode = inspectExitCode;
@@ -84,5 +89,22 @@ describe("Sandbox development D1 snapshot export", () => {
     expect(JSON.stringify(error)).not.toContain("secret SQL");
     expect(runtime.readFile).not.toHaveBeenCalled();
     expect(calls.some((argv) => argv[2]?.includes("fs.rmSync(dir"))).toBe(true);
+  });
+
+  it("rejects virtual tables before export without exposing schema SQL", async () => {
+    const { runtime, calls } = sandbox(0, true);
+    const provider = new SandboxDevelopmentDbSnapshotRuntime(
+      () => runtime as never,
+    );
+    const error = await provider
+      .exportSql("project-internal-id", 100)
+      .catch((value: unknown) => value);
+    expect(error).toMatchObject({ code: "workspace.snapshot_unsupported" });
+    expect((error as Error).cause).toMatchObject({
+      message: "snapshot_virtual_tables_unsupported",
+    });
+    expect(calls.some((argv) => argv.includes("export"))).toBe(false);
+    expect(runtime.readFile).not.toHaveBeenCalled();
+    expect(JSON.stringify(error)).not.toContain("secret SQL");
   });
 });

@@ -44,18 +44,38 @@ function project(name: string) {
 }
 
 function run(args: string[]) {
-  execFileSync(wrangler, args, {
+  return execFileSync(wrangler, args, {
     cwd: root,
     env: { ...process.env, CI: "true", CLOUDFLARE_SEND_METRICS: "false" },
     timeout: 30_000,
     stdio: "pipe",
-  });
+  }).toString();
+}
+
+function query(configPath: string, sql: string): Record<string, unknown>[] {
+  const output = run([
+    "d1",
+    "execute",
+    "DB",
+    "--local",
+    `--config=${configPath}`,
+    "--json",
+    `--command=${sql}`,
+  ]);
+  const parsed: unknown = JSON.parse(output);
+  if (!Array.isArray(parsed) || !Array.isArray(parsed[0]?.results))
+    throw new Error("Unexpected pinned Wrangler JSON result");
+  return parsed[0].results;
 }
 
 describe("pinned Wrangler local D1 export compatibility", () => {
   it("exports the explicit state, round-trips SQL, and isolates Projects", () => {
     const a = project("a");
     const b = project("b");
+    const starterMigration = resolve(
+      import.meta.dirname,
+      "../../../../templates/starter/migrations/0000_right_captain_britain.sql",
+    );
     run([
       "d1",
       "execute",
@@ -63,7 +83,16 @@ describe("pinned Wrangler local D1 export compatibility", () => {
       "--local",
       `--persist-to=${a.state}`,
       `--config=${a.configPath}`,
-      "--command=CREATE TABLE notes (body TEXT); INSERT INTO notes VALUES ('project-a-marker');",
+      `--file=${starterMigration}`,
+    ]);
+    run([
+      "d1",
+      "execute",
+      "DB",
+      "--local",
+      `--persist-to=${a.state}`,
+      `--config=${a.configPath}`,
+      "--command=INSERT INTO notes (text) VALUES ('project-a-marker');",
     ]);
 
     const aSql = join(a.dir, "snapshot.sql");
@@ -107,5 +136,80 @@ describe("pinned Wrangler local D1 export compatibility", () => {
       `--output=${after}`,
     ]);
     expect(readFileSync(after, "utf8")).toContain("project-a-marker");
+    expect(query(b.configPath, "SELECT text FROM notes")).toEqual([
+      { text: "project-a-marker" },
+    ]);
+  }, 120_000);
+
+  it("round-trips supported schema, text, NULL, and safe INTEGER boundaries", () => {
+    const source = project("supported-source");
+    const target = project("supported-target");
+    run([
+      "d1",
+      "execute",
+      "DB",
+      "--local",
+      `--config=${source.configPath}`,
+      "--command=CREATE TABLE values_fixture (id INTEGER PRIMARY KEY, value TEXT); CREATE INDEX values_fixture_value_idx ON values_fixture(value); CREATE TABLE audit (id INTEGER); CREATE TRIGGER values_fixture_insert AFTER INSERT ON values_fixture BEGIN INSERT INTO audit VALUES (new.id); END; INSERT INTO values_fixture VALUES (-9007199254740991, 'negative boundary'); INSERT INTO values_fixture VALUES (9007199254740991, NULL);",
+    ]);
+    const sql = join(source.dir, "supported.sql");
+    run([
+      "d1",
+      "export",
+      "DB",
+      "--local",
+      `--config=${source.configPath}`,
+      `--output=${sql}`,
+    ]);
+    run([
+      "d1",
+      "execute",
+      "DB",
+      "--local",
+      `--config=${target.configPath}`,
+      `--file=${sql}`,
+    ]);
+    expect(
+      query(
+        target.configPath,
+        "SELECT id, value FROM values_fixture ORDER BY id",
+      ),
+    ).toEqual([
+      { id: -Number.MAX_SAFE_INTEGER, value: "negative boundary" },
+      { id: Number.MAX_SAFE_INTEGER, value: null },
+    ]);
+    expect(
+      query(
+        target.configPath,
+        "SELECT type, name FROM sqlite_schema WHERE name IN ('values_fixture_value_idx', 'values_fixture_insert') ORDER BY name",
+      ),
+    ).toEqual([
+      { type: "trigger", name: "values_fixture_insert" },
+      { type: "index", name: "values_fixture_value_idx" },
+    ]);
+    expect(
+      query(target.configPath, "SELECT id FROM audit ORDER BY id"),
+    ).toEqual([
+      { id: -Number.MAX_SAFE_INTEGER },
+      { id: Number.MAX_SAFE_INTEGER },
+    ]);
+  }, 120_000);
+
+  it("detects an FTS virtual table using only a boolean schema query", () => {
+    const source = project("virtual-source");
+    run([
+      "d1",
+      "execute",
+      "DB",
+      "--local",
+      `--config=${source.configPath}`,
+      "--command=CREATE VIRTUAL TABLE search USING fts5(body);",
+    ]);
+    expect(
+      query(
+        source.configPath,
+        "SELECT 1 AS unsupported FROM pragma_table_list WHERE type = 'virtual' LIMIT 1",
+      ),
+    ).toEqual([{ unsupported: 1 }]);
   }, 120_000);
 });

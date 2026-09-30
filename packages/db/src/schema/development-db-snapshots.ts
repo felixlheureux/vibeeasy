@@ -32,7 +32,6 @@ export const developmentDbSnapshots = pgTable(
     sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
     formatVersion: integer("format_version").notNull(),
     status: developmentDbSnapshotStatus("status").notNull().default("staging"),
-    sourceSha: text("source_sha"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

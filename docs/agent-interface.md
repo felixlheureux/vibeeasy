@@ -136,6 +136,8 @@ production.deploy    → public deployment identity/state
 
 Cold `workspace.ensure` may return `workspace.unavailable` when compute has not admitted work after bounded backoff or when the generated application's dev server definitely exits or fails readiness while its process state is observable. An interrupted or disconnected preparation, including dev-server readiness with unknown process state, returns `workspace.outcome_unknown`; inspect workspace state before another ensure request. Startup output remains private and never appears in public error details.
 
+`workspace.checkpoint` returns `workspace.snapshot_unsupported` when the local development D1 database contains a virtual table, including FTS5. The agent should change the schema before retrying; the beta checkpoint recovery contract is limited to the [checkpoint-portable D1 subset](app-standard.md#checkpoint-portable-development-d1-subset).
+
 Use summaries, counts, workspace-relative locations, cursors, bounded snippets, and stable public IDs rather than provider metadata/full histories/giant source or DOM payloads.
 
 ## 6. Structured results are authoritative
@@ -226,6 +228,8 @@ result/error never echoes source text unnecessarily
 Project source is rooted at `/workspace/project` via `PROJECT_DIR`.
 
 `workspace.checkpoint` succeeds after the Project's exact source revision and quiesced development DB snapshot are verified durable and their pair is current in PostgreSQL. An incomplete publication remains an inspect-first/unknown outcome. The ordinary result does not expose snapshot storage or GitHub identifiers.
+
+If the checkpoint pair is already durable but the development server fails to restart, `workspace.checkpoint_runtime_unavailable` reports that the save succeeded and gives `ensure_workspace` as the next action. Call `workspace.ensure` to recover preview readiness; repeating checkpoint is not required.
 
 Filesystem atomicity/path/symlink/unknown-write production guarantees are finalized by Task 114; the public edit semantics remain exact regardless of underlying implementation.
 

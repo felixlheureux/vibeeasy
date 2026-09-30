@@ -16,7 +16,11 @@ it("applies the full committed migration chain to fresh PostgreSQL 18", async ()
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(8);
+    expect(migrations.rows[0]?.count).toBe(9);
+    const snapshotSourceColumn = await db.execute(
+      sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'development_db_snapshots' and column_name = 'source_sha'`,
+    );
+    expect(snapshotSourceColumn.rows).toHaveLength(0);
     const tables = await db.execute(
       sql`select to_regclass('public.workspaces') as workspaces, to_regclass('public.projects') as projects, to_regclass('public.project_workspace_snapshots') as project_workspace_snapshots, to_regclass('public.project_template_publications') as project_template_publications, to_regclass('public.apps') as apps, to_regclass('public.deployments') as deployments, to_regclass('public.beta_admissions') as beta_admissions, to_regclass('public.rate_limit') as rate_limit, to_regclass('public.projects_workspace_active_activity_idx') as active_index`,
     );

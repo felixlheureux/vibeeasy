@@ -229,12 +229,12 @@ MCP/operator guidance only if users/agents need to know the portability restrict
 
 ## Acceptance criteria
 
-- [ ] beta checkpoint-portable D1 subset is explicit;
-- [ ] virtual-table/FTS checkpoint snapshots fail safely;
-- [ ] logical export checksum is not misrepresented as unrestricted DB equivalence;
-- [ ] large-integer precision limitation is documented;
-- [ ] supported subset round-trips semantically through pinned Wrangler;
-- [ ] deterministic repository gate is green.
+- [x] beta checkpoint-portable D1 subset is explicit;
+- [x] virtual-table/FTS checkpoint snapshots fail safely;
+- [x] logical export checksum is not misrepresented as unrestricted DB equivalence;
+- [x] large-integer precision limitation is documented;
+- [x] supported subset round-trips semantically through pinned Wrangler;
+- [x] deterministic repository gate is green.
 
 ## Stop condition
 

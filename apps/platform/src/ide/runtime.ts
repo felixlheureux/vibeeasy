@@ -1,4 +1,5 @@
 /** Capabilities the headless IDE needs from its development workspace runtime. */
+import type { IOperationDeadline } from "./operation-deadline.js";
 export interface WorkspaceSource {
   repository_full_name: string;
   branch: string;
@@ -36,12 +37,18 @@ export interface WorkspaceRuntime {
     projectId: string,
     source: WorkspaceSource,
     message?: string,
+    deadline?: IOperationDeadline,
   ): Promise<{ commitSha: string; wasRunning: boolean }>;
   publishPreparedCheckpoint(
     projectId: string,
     sha: string,
+    deadline?: IOperationDeadline,
   ): Promise<{ commit_sha: string; branch: string }>;
-  resumeAfterCheckpoint(projectId: string, wasRunning: boolean): Promise<void>;
+  resumeAfterCheckpoint(
+    projectId: string,
+    wasRunning: boolean,
+    deadline?: IOperationDeadline,
+  ): Promise<void>;
   exec(
     projectId: string,
     source: WorkspaceSource,

@@ -86,6 +86,7 @@ export const RuntimeConfigSchema = z
     }),
     operations: z.object({
       defaultOperationTimeoutMs: positive,
+      checkpointTimeoutMs: positive,
       minOperationHeadroomMs: positive,
     }),
   })
@@ -107,6 +108,16 @@ export const RuntimeConfigSchema = z
         code: "custom",
         path: ["operations", "minOperationHeadroomMs"],
         message: `minOperationHeadroomMs (${config.operations.minOperationHeadroomMs}) must be strictly less than defaultOperationTimeoutMs (${config.operations.defaultOperationTimeoutMs})`,
+      });
+    }
+    if (
+      config.operations.minOperationHeadroomMs >=
+      config.operations.checkpointTimeoutMs
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["operations", "checkpointTimeoutMs"],
+        message: "checkpointTimeoutMs must exceed minOperationHeadroomMs",
       });
     }
     if (
@@ -222,6 +233,7 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
   }),
   operations: Object.freeze({
     defaultOperationTimeoutMs: 120_000,
+    checkpointTimeoutMs: 300_000,
     minOperationHeadroomMs: 1_000,
   }),
 });

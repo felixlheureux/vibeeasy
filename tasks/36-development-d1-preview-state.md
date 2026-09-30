@@ -21,6 +21,7 @@ Give each Project's development preview the canonical `DB` binding through suppo
 - committed migrations converge before a Project workspace is reported ready;
 - checkpoint is the explicit durability boundary for supported Project source + development DB state;
 - durable DB snapshot is a logical SQL export, not a copied SQLite/Miniflare file;
+- checkpoint recovery is exact only within the documented beta checkpoint-portable D1 subset: virtual tables/FTS are rejected before snapshot creation, and exact integer round-trip outside JavaScript's safe range is not promised;
 - a coherent DB snapshot requires the local DB to be quiesced/stably snapshotted; an actively mutating generated-application DB cannot be called "the DB at checkpoint" without a real consistency boundary;
 - snapshot bytes stream through bounded platform-owned transfer to private object storage where practical; do not buffer arbitrary SQL into Worker memory;
 - immutable snapshot object identity uses application-computed checksum/size/content identity; provider ETag semantics are not assumed to be canonical content hashes;

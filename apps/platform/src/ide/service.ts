@@ -27,6 +27,10 @@ import type { CodeIntelligenceRuntime } from "./code-intelligence.js";
 import type { SourceGenerationLease } from "./coordinator-client.js";
 import { DevelopmentCheckpointLedger } from "./development-checkpoints.js";
 import { planExactEdit } from "./exact-edit.js";
+import {
+  type IOperationDeadline,
+  OperationDeadline,
+} from "./operation-deadline.js";
 import type {
   WorkspaceRuntime,
   WorkspaceSource,
@@ -45,8 +49,15 @@ export interface PreviewUrlIssuer {
 }
 
 export interface CheckpointSnapshotCapability {
-  create(projectId: string): Promise<{ id: string }>;
-  verify(projectId: string, snapshotId: string): Promise<void>;
+  create(
+    projectId: string,
+    deadline?: IOperationDeadline,
+  ): Promise<{ id: string }>;
+  verify(
+    projectId: string,
+    snapshotId: string,
+    deadline?: IOperationDeadline,
+  ): Promise<void>;
 }
 
 /** Authoritative application service for development workspace operations. */
@@ -321,8 +332,14 @@ export class HeadlessIdeService {
       principal,
       projectPublicId,
     );
+    const deadline = new OperationDeadline(
+      this.runtimeConfig.operations.checkpointTimeoutMs,
+      Date.now(),
+      this.runtimeConfig.operations,
+    );
     const action = () =>
       this.serialized(projectId, async (lease) => {
+        deadline.ensureHeadroom();
         if (!this.checkpointSnapshots)
           throw new VibeEasyError("workspace.unavailable", {
             cause: new Error("checkpoint_snapshot_capability_missing"),
@@ -332,21 +349,35 @@ export class HeadlessIdeService {
           projectId,
           source,
           message,
+          deadline,
         );
         let failure: unknown;
         let result: { commit_sha: string; branch: string } | undefined;
+        let finalized = false;
         try {
-          const snapshot = await this.checkpointSnapshots.create(projectId);
-          await this.checkpointSnapshots.verify(projectId, snapshot.id);
+          deadline.ensureHeadroom();
+          const snapshot = await this.checkpointSnapshots.create(
+            projectId,
+            deadline,
+          );
+          deadline.ensureHeadroom();
+          await this.checkpointSnapshots.verify(
+            projectId,
+            snapshot.id,
+            deadline,
+          );
+          deadline.ensureHeadroom();
           const staged = await this.checkpointLedger.stage(
             projectId,
             prepared.commitSha,
             snapshot.id,
           );
           try {
+            deadline.ensureHeadroom();
             result = await this.runtime.publishPreparedCheckpoint(
               projectId,
               staged.sourceSha,
+              deadline,
             );
           } catch (error) {
             throw error instanceof VibeEasyError
@@ -359,9 +390,16 @@ export class HeadlessIdeService {
             throw new VibeEasyError("workspace.outcome_unknown", {
               cause: new Error("checkpoint_remote_sha_mismatch"),
             });
-          await this.checkpointSnapshots.verify(projectId, snapshot.id);
+          deadline.ensureHeadroom();
+          await this.checkpointSnapshots.verify(
+            projectId,
+            snapshot.id,
+            deadline,
+          );
           try {
+            deadline.ensureHeadroom();
             await this.checkpointLedger.finalize(projectId, staged.id);
+            finalized = true;
           } catch (error) {
             throw error instanceof VibeEasyError
               ? error
@@ -376,12 +414,16 @@ export class HeadlessIdeService {
           await this.runtime.resumeAfterCheckpoint(
             projectId,
             prepared.wasRunning,
+            deadline,
           );
         } catch (error) {
           if (!failure)
-            failure = new VibeEasyError("workspace.unavailable", {
-              cause: error,
-            });
+            failure = new VibeEasyError(
+              finalized
+                ? "workspace.checkpoint_runtime_unavailable"
+                : "workspace.unavailable",
+              { cause: error },
+            );
         }
         if (failure) throw failure;
         if (!result)
@@ -401,11 +443,16 @@ export class HeadlessIdeService {
       telemetry?.info("checkpoint.completed");
       return result;
     } catch (error) {
+      const mapped =
+        error instanceof VibeEasyError &&
+        error.code === "execution.outcome_unknown"
+          ? new VibeEasyError("workspace.outcome_unknown", { cause: error })
+          : error;
       telemetry?.warn("checkpoint.failed", {
         error_code:
-          error instanceof VibeEasyError ? error.code : "internal.unexpected",
+          mapped instanceof VibeEasyError ? mapped.code : "internal.unexpected",
       });
-      throw error;
+      throw mapped;
     }
   }
 

@@ -372,11 +372,26 @@ export class GitManager {
     ]);
   }
 
-  async getHeadSha(sandbox: ISandbox): Promise<string | null> {
+  async getHeadSha(
+    sandbox: ISandbox,
+    deadline?: IOperationDeadline,
+  ): Promise<string | null> {
+    deadline?.ensureHeadroom(GIT_COMMAND_HEADROOM_MS + 1);
     const res = await runCommand(sandbox, ["git", "rev-parse", "HEAD"], {
       cwd: PROJECT_DIR,
+      timeoutMs: Math.min(
+        this.timing.gitOperationTimeoutMs,
+        deadline
+          ? deadline.remainingMs() - GIT_COMMAND_HEADROOM_MS
+          : this.timing.gitOperationTimeoutMs,
+      ),
+      deadline,
     });
-    if (res.exit_code === 0 && res.stdout.trim().length > 0) {
+    if (
+      res.exit_code === 0 &&
+      !res.timed_out &&
+      /^[0-9a-f]{40}$/.test(res.stdout.trim())
+    ) {
       return res.stdout.trim();
     }
     return null;
@@ -385,14 +400,27 @@ export class GitManager {
   async prepareLocalCheckpoint(
     sandbox: ISandbox,
     message?: string | undefined,
+    deadline?: IOperationDeadline,
   ): Promise<string> {
     const branch = "vibeeasy/dev";
+    const command = (
+      argv: [string, ...string[]],
+      timeoutMs = this.timing.gitOperationTimeoutMs,
+    ) => {
+      deadline?.ensureHeadroom(GIT_COMMAND_HEADROOM_MS + 1);
+      return runCommand(sandbox, argv, {
+        cwd: PROJECT_DIR,
+        timeoutMs: Math.min(
+          timeoutMs,
+          deadline
+            ? deadline.remainingMs() - GIT_COMMAND_HEADROOM_MS
+            : timeoutMs,
+        ),
+        deadline,
+      });
+    };
 
-    const branchRes = await runCommand(
-      sandbox,
-      ["git", "branch", "--show-current"],
-      { cwd: PROJECT_DIR },
-    );
+    const branchRes = await command(["git", "branch", "--show-current"]);
     const currentBranch = branchRes.stdout.trim();
     if (currentBranch !== branch) {
       throw new Error(
@@ -400,22 +428,16 @@ export class GitManager {
       );
     }
 
-    const statusRes = await runCommand(
-      sandbox,
-      ["git", "status", "--porcelain"],
-      { cwd: PROJECT_DIR },
-    );
-    if (statusRes.exit_code !== 0) {
+    const statusRes = await command(["git", "status", "--porcelain"]);
+    if (statusRes.exit_code !== 0 || statusRes.timed_out) {
       throw new Error(
         `Git status failed with code ${statusRes.exit_code}: ${statusRes.stderr}`,
       );
     }
 
     if (statusRes.stdout.trim().length > 0) {
-      const addRes = await runCommand(sandbox, ["git", "add", "-A"], {
-        cwd: PROJECT_DIR,
-      });
-      if (addRes.exit_code !== 0) {
+      const addRes = await command(["git", "add", "-A"]);
+      if (addRes.exit_code !== 0 || addRes.timed_out) {
         throw new Error(
           `Git add failed with code ${addRes.exit_code}: ${addRes.stderr}`,
         );
@@ -425,28 +447,24 @@ export class GitManager {
         message && message.trim().length > 0
           ? message.trim()
           : "Workspace checkpoint";
-      const commitRes = await runCommand(
-        sandbox,
-        [
-          "git",
-          "-c",
-          "user.name=VibeEasy Agent",
-          "-c",
-          "user.email=agent@vibeeasy.dev",
-          "commit",
-          "-m",
-          commitMsg,
-        ],
-        { cwd: PROJECT_DIR },
-      );
-      if (commitRes.exit_code !== 0) {
+      const commitRes = await command([
+        "git",
+        "-c",
+        "user.name=VibeEasy Agent",
+        "-c",
+        "user.email=agent@vibeeasy.dev",
+        "commit",
+        "-m",
+        commitMsg,
+      ]);
+      if (commitRes.exit_code !== 0 || commitRes.timed_out) {
         throw new Error(
           `Git commit failed with code ${commitRes.exit_code}: ${commitRes.stderr}`,
         );
       }
     }
 
-    const localHeadSha = await this.getHeadSha(sandbox);
+    const localHeadSha = await this.getHeadSha(sandbox, deadline);
     if (!localHeadSha) {
       throw new Error("Failed to resolve HEAD commit SHA after checkpoint");
     }
@@ -456,78 +474,95 @@ export class GitManager {
   async publishPreparedCheckpoint(
     sandbox: ISandbox,
     expectedSha: string,
+    deadline?: IOperationDeadline,
   ): Promise<CheckpointResult> {
     const branch = "vibeeasy/dev";
-    const localHeadSha = await this.getHeadSha(sandbox);
+    const command = (argv: [string, ...string[]]) => {
+      deadline?.ensureHeadroom(GIT_COMMAND_HEADROOM_MS + 1);
+      return runCommand(sandbox, argv, {
+        cwd: PROJECT_DIR,
+        timeoutMs: Math.min(
+          this.timing.gitOperationTimeoutMs,
+          deadline
+            ? deadline.remainingMs() - GIT_COMMAND_HEADROOM_MS
+            : this.timing.gitOperationTimeoutMs,
+        ),
+        deadline,
+      });
+    };
+    const localHeadSha = await this.getHeadSha(sandbox, deadline);
     if (localHeadSha !== expectedSha || !/^[0-9a-f]{40}$/.test(expectedSha))
       throw new Error("Prepared checkpoint HEAD changed before publication");
 
-    const fetchRes = await runCommand(
-      sandbox,
-      ["git", "fetch", "origin", branch],
-      { cwd: PROJECT_DIR, timeoutMs: this.timing.gitOperationTimeoutMs },
-    );
-    if (fetchRes.exit_code !== 0) {
+    const fetchRes = await command(["git", "fetch", "origin", branch]);
+    if (fetchRes.exit_code !== 0 || fetchRes.timed_out) {
       throw new Error(
         `Git fetch failed with code ${fetchRes.exit_code}: ${fetchRes.stderr || fetchRes.stdout}`,
       );
     }
 
-    const remoteRefRes = await runCommand(
-      sandbox,
-      ["git", "rev-parse", "FETCH_HEAD"],
-      { cwd: PROJECT_DIR },
-    );
+    const remoteRefRes = await command(["git", "rev-parse", "FETCH_HEAD"]);
     const remoteSha =
-      remoteRefRes.exit_code === 0 ? remoteRefRes.stdout.trim() : null;
+      remoteRefRes.exit_code === 0 && !remoteRefRes.timed_out
+        ? remoteRefRes.stdout.trim()
+        : null;
+    if (!remoteSha || !/^[0-9a-f]{40}$/.test(remoteSha))
+      throw new Error("Remote checkpoint SHA could not be resolved");
 
-    if (remoteSha && remoteSha !== localHeadSha) {
-      const ancestorCheck = await runCommand(
-        sandbox,
-        ["git", "merge-base", "--is-ancestor", remoteSha, localHeadSha],
-        { cwd: PROJECT_DIR },
-      );
+    let pushFailure: unknown;
+    if (remoteSha !== localHeadSha) {
+      const ancestorCheck = await command([
+        "git",
+        "merge-base",
+        "--is-ancestor",
+        remoteSha,
+        localHeadSha,
+      ]);
       if (ancestorCheck.exit_code !== 0) {
         throw new Error(
           "Checkpoint conflict: remote vibeeasy/dev branch has diverged from local branch. Fast-forward push not possible.",
         );
       }
 
-      const pushRes = await runCommand(
-        sandbox,
-        ["git", "push", "origin", `${expectedSha}:refs/heads/${branch}`],
-        { cwd: PROJECT_DIR, timeoutMs: this.timing.gitOperationTimeoutMs },
-      );
-      if (pushRes.exit_code !== 0) {
-        throw new Error(
-          `Git push failed with code ${pushRes.exit_code}: ${pushRes.stderr || pushRes.stdout}`,
+      // A lost push response is reconciled by the final remote observation.
+      try {
+        deadline?.ensureHeadroom(
+          this.timing.gitOperationTimeoutMs + GIT_COMMAND_HEADROOM_MS,
         );
-      }
-
-      const verifyFetch = await runCommand(
-        sandbox,
-        ["git", "fetch", "origin", branch],
-        { cwd: PROJECT_DIR, timeoutMs: this.timing.gitOperationTimeoutMs },
-      );
-      if (verifyFetch.exit_code !== 0) {
-        throw new Error(
-          `Git remote verification fetch failed: ${verifyFetch.stderr || verifyFetch.stdout}`,
-        );
-      }
-
-      const verifyShaRes = await runCommand(
-        sandbox,
-        ["git", "rev-parse", "FETCH_HEAD"],
-        { cwd: PROJECT_DIR },
-      );
-      const verifiedRemoteSha =
-        verifyShaRes.exit_code === 0 ? verifyShaRes.stdout.trim() : null;
-      if (verifiedRemoteSha !== localHeadSha) {
-        throw new Error(
-          `Remote durability verification failed: expected ${localHeadSha}, got ${verifiedRemoteSha}`,
-        );
+        const push = await command([
+          "git",
+          "push",
+          "origin",
+          `${expectedSha}:refs/heads/${branch}`,
+        ]);
+        if (push.exit_code !== 0 || push.timed_out)
+          pushFailure = new Error(
+            `Git push failed with code ${push.exit_code}: ${push.stderr || push.stdout}`,
+          );
+      } catch (error) {
+        pushFailure = error;
       }
     }
+
+    const verifyFetch = await command(["git", "fetch", "origin", branch]);
+    if (verifyFetch.exit_code !== 0 || verifyFetch.timed_out)
+      throw new Error(
+        `Git remote verification fetch failed: ${verifyFetch.stderr || verifyFetch.stdout}`,
+        pushFailure ? { cause: pushFailure } : undefined,
+      );
+    const verifyShaRes = await command(["git", "rev-parse", "FETCH_HEAD"]);
+    const verifiedRemoteSha =
+      verifyShaRes.exit_code === 0 && !verifyShaRes.timed_out
+        ? verifyShaRes.stdout.trim()
+        : null;
+    if (
+      verifiedRemoteSha !== expectedSha ||
+      !/^[0-9a-f]{40}$/.test(verifiedRemoteSha ?? "")
+    )
+      throw new Error(
+        `Remote durability verification failed: expected ${expectedSha}, got ${verifiedRemoteSha}`,
+        pushFailure ? { cause: pushFailure } : undefined,
+      );
 
     return { commit_sha: localHeadSha, branch };
   }

@@ -108,6 +108,24 @@ development does not provision or contact a remote D1 database. Physical
 Sandbox replacement may lose local DB rows until Task 87 adds checkpoint
 restore to fresh compute.
 
+### Checkpoint-portable development D1 subset
+
+Development DB checkpoints store a Wrangler logical SQL export. The beta
+recovery contract covers ordinary D1 tables, indexes, and triggers with values
+that round-trip through Wrangler export and local SQL import. INTEGER values
+within JavaScript's safe integer range (−9,007,199,254,740,991 through
+9,007,199,254,740,991) are supported. Store larger exact identifiers as TEXT.
+
+Virtual tables, including FTS5, are not checkpoint-portable. A checkpoint
+rejects a local DB containing one before publishing a recoverable snapshot;
+ordinary local application use of the feature is unaffected. Cloudflare also
+warns that export can lose precision for large numeric values. The beta
+checkpoint path does not scan customer rows for unsafe integers, so exact
+recovery of numbers outside the safe integer range is not guaranteed. The
+snapshot SHA-256 verifies the exported SQL bytes, not semantic equivalence to
+an arbitrary original SQLite database. See [Cloudflare's D1 import/export
+limitations](https://developers.cloudflare.com/d1/best-practices/import-export-data/).
+
 ## Source and deployment expectations
 
 The customer source repository remains the durable application source. Development uses the `vibeeasy/dev` checkout in the Sandbox. Production will build/deploy an exact commit from `main`; production must never depend on mutable state from the interactive Sandbox.

@@ -26,6 +26,7 @@ export const NextActionSchema = z.enum([
   "retry_with_backoff",
   "inspect_workspace_before_retry",
   "inspect_source_before_retry",
+  "ensure_workspace",
 ]);
 export type NextAction = z.infer<typeof NextActionSchema>;
 
@@ -184,6 +185,25 @@ export const errors = {
     retry: "backoff",
     reporting: "reportable",
     next_action: "retry_with_backoff",
+  },
+  "workspace.checkpoint_runtime_unavailable": {
+    cause: "required",
+    title: "Checkpoint saved; workspace unavailable",
+    detail:
+      "The checkpoint is durable, but the development server could not restart. Ensure the workspace to recover preview readiness.",
+    status: 503,
+    retry: "after_user_action",
+    reporting: "reportable",
+    next_action: "ensure_workspace",
+  },
+  "workspace.snapshot_unsupported": {
+    cause: "required",
+    title: "Development database snapshot unsupported",
+    detail:
+      "The development database contains a virtual table. Remove virtual tables before checkpointing this Project.",
+    status: 409,
+    retry: "after_user_action",
+    reporting: "expected",
   },
   "workspace.outcome_unknown": {
     cause: "required",

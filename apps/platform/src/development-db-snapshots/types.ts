@@ -1,4 +1,5 @@
 /** Internal-only snapshot contract. SQL and object keys never cross a public adapter. */
+import type { IOperationDeadline } from "../ide/operation-deadline.js";
 export interface SqlArtifact {
   readonly sizeBytes: number;
   readonly sha256: string;
@@ -7,7 +8,11 @@ export interface SqlArtifact {
 }
 
 export interface DevelopmentDbSnapshotRuntime {
-  exportSql(projectId: string, maxBytes: number): Promise<SqlArtifact>;
+  exportSql(
+    projectId: string,
+    maxBytes: number,
+    deadline?: IOperationDeadline,
+  ): Promise<SqlArtifact>;
   stageVerifiedSql(
     projectId: string,
     stream: ReadableStream<Uint8Array>,

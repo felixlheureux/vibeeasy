@@ -8,6 +8,7 @@ import { newUuidV7 } from "@vibeeasy/contracts";
 import { type Database, schema } from "@vibeeasy/db";
 import { and, eq } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
+import type { IOperationDeadline } from "../ide/operation-deadline.js";
 import { sameObject } from "./r2-store.js";
 import type {
   DevelopmentDbSnapshotRuntime,
@@ -16,6 +17,7 @@ import type {
 } from "./types.js";
 
 const FORMAT_VERSION = 1;
+const SNAPSHOT_RECONCILIATION_HEADROOM_MS = 5_000;
 type Snapshot = typeof schema.developmentDbSnapshots.$inferSelect;
 
 function unavailable(reason: string): VibeEasyError {
@@ -65,10 +67,15 @@ export class DevelopmentDbSnapshotService {
     return row;
   }
 
-  async create(projectId: string): Promise<Snapshot> {
+  async create(
+    projectId: string,
+    deadline?: IOperationDeadline,
+  ): Promise<Snapshot> {
+    deadline?.ensureHeadroom();
     const artifact = await this.runtime.exportSql(
       projectId,
       this.quota.snapshots.maxSnapshotBytes,
+      deadline,
     );
     try {
       const expected: SnapshotObject = {
@@ -83,6 +90,7 @@ export class DevelopmentDbSnapshotService {
       )
         throw unavailable("snapshot_export_invalid");
       const key = `development-db/v1/${projectId}/${artifact.sha256}.sql`;
+      deadline?.ensureHeadroom();
       const [inserted] = await this.db
         .insert(schema.developmentDbSnapshots)
         .values({
@@ -114,26 +122,51 @@ export class DevelopmentDbSnapshotService {
         throw unavailable("snapshot_metadata_conflict");
 
       // Unknown put outcomes are inspected at the immutable expected key.
+      deadline?.ensureHeadroom();
       let actual = await this.store.head(key);
       if (!actual) {
+        let uploadFailure: unknown;
         try {
+          deadline?.ensureHeadroom(SNAPSHOT_RECONCILIATION_HEADROOM_MS + 1);
           await this.store.putIfAbsent(
             key,
             artifact.stream,
             expected,
             this.quota.snapshots.maxSnapshotBytes,
-            this.config.snapshots.snapshotTransferTimeoutMs,
+            Math.min(
+              this.config.snapshots.snapshotTransferTimeoutMs,
+              deadline
+                ? deadline.remainingMs() - SNAPSHOT_RECONCILIATION_HEADROOM_MS
+                : Number.POSITIVE_INFINITY,
+            ),
           );
-        } catch {
+        } catch (error) {
+          uploadFailure = error;
           // R2 may have committed before the response was lost. HEAD decides.
         }
-        actual = await this.store.head(key);
+        try {
+          actual = await this.store.head(key);
+        } catch (error) {
+          throw new VibeEasyError("workspace.outcome_unknown", {
+            cause: uploadFailure
+              ? new AggregateError(
+                  [uploadFailure, error],
+                  "snapshot_upload_reconciliation_failed",
+                )
+              : error,
+          });
+        }
+        if (!sameObject(actual, expected) && uploadFailure)
+          throw new VibeEasyError("workspace.outcome_unknown", {
+            cause: uploadFailure,
+          });
       } else {
         await artifact.stream.cancel();
       }
       if (!sameObject(actual, expected))
         throw unavailable("snapshot_object_unverified");
 
+      deadline?.ensureHeadroom();
       const [ready] = await this.db
         .update(schema.developmentDbSnapshots)
         .set({
@@ -154,10 +187,16 @@ export class DevelopmentDbSnapshotService {
     }
   }
 
-  async verify(projectId: string, snapshotId: string): Promise<void> {
+  async verify(
+    projectId: string,
+    snapshotId: string,
+    deadline?: IOperationDeadline,
+  ): Promise<void> {
+    deadline?.ensureHeadroom();
     const row = await this.row(projectId, snapshotId);
     if (row?.status !== "ready" || row.formatVersion !== FORMAT_VERSION)
       throw unavailable("snapshot_not_ready");
+    deadline?.ensureHeadroom();
     if (!sameObject(await this.store.head(row.objectKey), expectedObject(row)))
       throw unavailable("snapshot_object_unverified");
   }

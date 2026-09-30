@@ -78,6 +78,7 @@ describe("public error registry and schemas", () => {
       true,
     );
     expect(NextActionSchema.safeParse("retry_with_backoff").success).toBe(true);
+    expect(NextActionSchema.safeParse("ensure_workspace").success).toBe(true);
     expect(
       NextActionSchema.safeParse("inspect_workspace_before_retry").success,
     ).toBe(true);

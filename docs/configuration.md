@@ -202,6 +202,8 @@ liveness reconciliation; unknown acquisition outcomes retain capacity.
 
 The Platform Wrangler deployment generator owns development Workers Logs settings: observability and invocation logs are enabled with full development log sampling. The operator's `CLOUDFLARE_API_TOKEN` for `pnpm diagnose` requires account-level Workers Observability Write; it is not projected into Worker runtime configuration.
 
+`RuntimeConfig.operations.checkpointTimeoutMs` owns one absolute 300-second budget across checkpoint quiescence, source preparation, DB export/transfer, PostgreSQL staging, Git publication/verification, finalization, and runtime restart. Each provider phase retains its smaller ceiling within that budget. Expiry after an ambiguous external side effect requires inspection rather than automatic replay.
+
 `RuntimeConfig.workspace.semanticReadyTimeoutMs` bounds language-server initialization, project-load progress, and project-info synchronization. The resolved runtime config reaches workspace preparation and the image bridge at launch; public symbol count/name/file limits remain in `@vibeeasy/contracts` and are passed to the bridge as launch arguments.
 
 The same semantic timeout also bounds definition and reference requests. `@vibeeasy/contracts` owns their public 200-location result cap; the bridge receives it at launch. A result past that cap is marked truncated rather than presented as a complete set.

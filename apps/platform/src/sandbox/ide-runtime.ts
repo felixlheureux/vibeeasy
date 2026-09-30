@@ -3,7 +3,7 @@ import type { Env } from "../env.js";
 import { getRuntimeConfig } from "../env.js";
 import { enrichError, VibeEasyError } from "../errors.js";
 import type { WorkspaceRuntime, WorkspaceSource } from "../ide/runtime.js";
-import { OperationDeadline } from "./deadlines.js";
+import { type IOperationDeadline, OperationDeadline } from "./deadlines.js";
 import {
   classifySandboxFailure,
   containerUnavailableReason,
@@ -146,9 +146,9 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     projectId: string,
     source: WorkspaceSource,
     message?: string,
+    deadline?: IOperationDeadline,
   ) {
     const sandbox = this.sandbox(projectId);
-    const deadline = this.deadline();
     return this.workspace.prepareLocalCheckpoint(
       sandbox,
       source,
@@ -157,17 +157,27 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     );
   }
 
-  publishPreparedCheckpoint(projectId: string, sha: string) {
+  publishPreparedCheckpoint(
+    projectId: string,
+    sha: string,
+    deadline?: IOperationDeadline,
+  ) {
     return this.workspace.publishPreparedCheckpoint(
       this.sandbox(projectId),
       sha,
+      deadline,
     );
   }
 
-  resumeAfterCheckpoint(projectId: string, wasRunning: boolean) {
+  resumeAfterCheckpoint(
+    projectId: string,
+    wasRunning: boolean,
+    deadline?: IOperationDeadline,
+  ) {
     return this.workspace.resumeAfterCheckpoint(
       this.sandbox(projectId),
       wasRunning,
+      deadline,
     );
   }
 

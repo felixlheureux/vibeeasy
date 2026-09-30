@@ -4,7 +4,7 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome: restore the exact finalized Task-86 Project development checkpoint after physical Sandbox recreation and prove the source+DB durability contract in the real cloud.
+One outcome: restore the exact finalized Task-86 Project development checkpoint within the Task-155 portable D1 subset after physical Sandbox recreation and prove the source+DB durability contract in the real cloud.
 
 ```text
 - workspace hydrate/restore path + explicit Sandbox/R2/provider acceptance

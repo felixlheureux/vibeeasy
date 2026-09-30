@@ -60,6 +60,7 @@ describe("typed policy ownership", () => {
     });
     expect(DEFAULT_RUNTIME_CONFIG.operations).toEqual({
       defaultOperationTimeoutMs: 120_000,
+      checkpointTimeoutMs: 300_000,
       minOperationHeadroomMs: 1_000,
     });
     expect(Object.isFrozen(DEFAULT_QUOTA_POLICY)).toBe(true);

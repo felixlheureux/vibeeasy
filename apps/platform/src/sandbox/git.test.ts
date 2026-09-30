@@ -4,6 +4,108 @@ import { OperationDeadline } from "./deadlines.js";
 import { GitManager } from "./git.js";
 
 describe("GitManager checkpoint ancestry and remote durability", () => {
+  it.each([
+    ["unreadable", 1, `${"a".repeat(40)}\n`],
+    ["malformed", 0, "not-a-sha\n"],
+  ])(
+    "rejects %s FETCH_HEAD after a successful fetch",
+    async (_case, exitCode, stdout) => {
+      const commands: string[] = [];
+      const sandbox = {
+        exec: vi.fn(async (argv: string[]) => {
+          const command = argv.join(" ");
+          commands.push(command);
+          return {
+            output: async () => ({
+              exitCode: command === "git rev-parse FETCH_HEAD" ? exitCode : 0,
+              stdout:
+                command === "git rev-parse HEAD"
+                  ? `${"a".repeat(40)}\n`
+                  : command === "git rev-parse FETCH_HEAD"
+                    ? stdout
+                    : "",
+              stderr: "",
+            }),
+          };
+        }),
+      };
+      await expect(
+        new GitManager().publishPreparedCheckpoint(
+          sandbox as never,
+          "a".repeat(40),
+        ),
+      ).rejects.toThrow("Remote checkpoint SHA could not be resolved");
+      expect(commands.some((command) => command.startsWith("git push"))).toBe(
+        false,
+      );
+    },
+  );
+
+  it("observes an exact remote SHA even when the first fetch already matched", async () => {
+    let fetches = 0;
+    const sandbox = {
+      exec: vi.fn(async (argv: string[]) => {
+        const command = argv.join(" ");
+        if (command === "git fetch origin vibeeasy/dev") fetches++;
+        return {
+          output: async () => ({
+            exitCode: 0,
+            stdout: command.startsWith("git rev-parse")
+              ? `${"a".repeat(40)}\n`
+              : "",
+            stderr: "",
+          }),
+        };
+      }),
+    };
+    await expect(
+      new GitManager().publishPreparedCheckpoint(
+        sandbox as never,
+        "a".repeat(40),
+      ),
+    ).resolves.toMatchObject({ commit_sha: "a".repeat(40) });
+    expect(fetches).toBe(2);
+  });
+
+  it.each([true, false])(
+    "reconciles a lost push response only when final remote observation is exact: %s",
+    async (remoteCommitted) => {
+      let fetches = 0;
+      const sandbox = {
+        exec: vi.fn(async (argv: string[]) => {
+          const command = argv.join(" ");
+          if (command === "git fetch origin vibeeasy/dev") fetches++;
+          if (command.startsWith("git push"))
+            throw new Error("push response lost");
+          return {
+            output: async () => ({
+              exitCode: 0,
+              stdout:
+                command === "git rev-parse HEAD"
+                  ? `${"a".repeat(40)}\n`
+                  : command === "git rev-parse FETCH_HEAD"
+                    ? `${(fetches === 1 || !remoteCommitted ? "b" : "a").repeat(40)}\n`
+                    : "",
+              stderr: "",
+            }),
+          };
+        }),
+      };
+      const publication = new GitManager().publishPreparedCheckpoint(
+        sandbox as never,
+        "a".repeat(40),
+      );
+      if (remoteCommitted)
+        await expect(publication).resolves.toMatchObject({
+          commit_sha: "a".repeat(40),
+        });
+      else
+        await expect(publication).rejects.toThrow(
+          "Remote durability verification failed",
+        );
+      expect(fetches).toBe(2);
+    },
+  );
   it("treats a timed-out cold clone as an unknown hydration outcome", async () => {
     const commands: string[][] = [];
     const sandbox = {

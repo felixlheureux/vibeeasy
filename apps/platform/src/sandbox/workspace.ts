@@ -2,7 +2,7 @@ import type { ISandbox } from "@cloudflare/sandbox";
 import { FileNotFoundError } from "@cloudflare/sandbox/errors";
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import { VibeEasyError } from "../errors.js";
-import { OperationDeadline } from "./deadlines.js";
+import { type IOperationDeadline, OperationDeadline } from "./deadlines.js";
 import { retryPreparation } from "./errors.js";
 import { GitManager, type WorkspaceSpec } from "./git.js";
 import { applyLocalD1Migrations, localD1Fingerprint } from "./local-d1.js";
@@ -205,7 +205,7 @@ export class WorkspaceManager {
     spec: WorkspaceSpec,
     options: {
       dependencies?: boolean;
-      deadline?: OperationDeadline;
+      deadline?: IOperationDeadline;
       onPhase?: (phase: EnsurePhase) => void;
     } = {},
   ): Promise<{
@@ -399,7 +399,7 @@ export class WorkspaceManager {
     sandbox: ISandbox,
     spec: WorkspaceSpec,
     options: {
-      deadline?: OperationDeadline;
+      deadline?: IOperationDeadline;
       onPhase?: (phase: EnsurePhase) => void;
     } = {},
   ): Promise<WorkspaceStatusResult> {
@@ -513,29 +513,48 @@ export class WorkspaceManager {
     sandbox: ISandbox,
     source: WorkspaceSpec,
     message?: string,
-    deadline?: OperationDeadline,
+    deadline?: IOperationDeadline,
   ) {
+    deadline?.ensureHeadroom();
     const wasRunning = await quiesceDevServer(
       sandbox,
-      this.runtimeConfig.workspace.devServerReadyTimeoutMs,
+      deadline?.remainingMs(
+        this.runtimeConfig.workspace.devServerReadyTimeoutMs,
+      ) ?? this.runtimeConfig.workspace.devServerReadyTimeoutMs,
     );
     // A failed preparation may leave local D1 partially migrated. Keep the
     // server stopped until a later ensure converges it.
     await retryPreparation(() =>
       this.prepare(sandbox, source, { dependencies: true, deadline }),
     );
-    const commitSha = await this.git.prepareLocalCheckpoint(sandbox, message);
+    deadline?.ensureHeadroom();
+    const commitSha = await this.git.prepareLocalCheckpoint(
+      sandbox,
+      message,
+      deadline,
+    );
     return { commitSha, wasRunning };
   }
 
-  publishPreparedCheckpoint(sandbox: ISandbox, sha: string) {
-    return this.git.publishPreparedCheckpoint(sandbox, sha);
+  publishPreparedCheckpoint(
+    sandbox: ISandbox,
+    sha: string,
+    deadline?: IOperationDeadline,
+  ) {
+    return this.git.publishPreparedCheckpoint(sandbox, sha, deadline);
   }
 
-  async resumeAfterCheckpoint(sandbox: ISandbox, wasRunning: boolean) {
+  async resumeAfterCheckpoint(
+    sandbox: ISandbox,
+    wasRunning: boolean,
+    deadline?: IOperationDeadline,
+  ) {
     if (wasRunning)
       await startDevServer(sandbox, {
-        timeoutMs: this.runtimeConfig.workspace.devServerReadyTimeoutMs,
+        timeoutMs:
+          deadline?.remainingMs(
+            this.runtimeConfig.workspace.devServerReadyTimeoutMs,
+          ) ?? this.runtimeConfig.workspace.devServerReadyTimeoutMs,
       });
   }
 }

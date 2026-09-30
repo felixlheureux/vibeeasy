@@ -6,10 +6,14 @@ import type {
   SqlArtifact,
 } from "../development-db-snapshots/types.js";
 import { VibeEasyError } from "../errors.js";
+import type { IOperationDeadline } from "./deadlines.js";
 import { localD1Fingerprint } from "./local-d1.js";
 import { LOCAL_D1_PERSIST_PATH, PROJECT_DIR, runCommand } from "./processes.js";
 
 const SNAPSHOT_TEMP_ROOT = "/workspace/.vibeeasy/snapshot-transfer";
+// Query only a boolean: schema SQL and customer data must never leave the runtime.
+const VIRTUAL_TABLE_QUERY =
+  "SELECT 1 AS unsupported FROM pragma_table_list WHERE type = 'virtual' LIMIT 1";
 const CREATE_EXPORT_CONTEXT = `
   const fs = require('node:fs');
   const path = require('node:path');
@@ -61,7 +65,11 @@ export class SandboxDevelopmentDbSnapshotRuntime
     > = DEFAULT_RUNTIME_CONFIG,
   ) {}
 
-  private async context(sandbox: ISandbox): Promise<string> {
+  private async context(
+    sandbox: ISandbox,
+    deadline?: IOperationDeadline,
+  ): Promise<string> {
+    deadline?.ensureHeadroom();
     const dir = `${SNAPSHOT_TEMP_ROOT}/${crypto.randomUUID()}`;
     await sandbox.mkdir(SNAPSHOT_TEMP_ROOT, { recursive: true });
     const result = await runCommand(
@@ -69,7 +77,11 @@ export class SandboxDevelopmentDbSnapshotRuntime
       ["node", "-e", CREATE_EXPORT_CONTEXT, dir, LOCAL_D1_PERSIST_PATH],
       {
         cwd: PROJECT_DIR,
-        timeoutMs: this.config.snapshots.snapshotExportTimeoutMs,
+        timeoutMs:
+          deadline?.remainingMs(
+            this.config.snapshots.snapshotExportTimeoutMs,
+          ) ?? this.config.snapshots.snapshotExportTimeoutMs,
+        deadline,
         maxOutputBytes: 128,
       },
     );
@@ -93,13 +105,23 @@ export class SandboxDevelopmentDbSnapshotRuntime
     }).catch(() => {});
   }
 
-  private async inspect(sandbox: ISandbox, path: string, maxBytes: number) {
+  private async inspect(
+    sandbox: ISandbox,
+    path: string,
+    maxBytes: number,
+    deadline?: IOperationDeadline,
+  ) {
+    deadline?.ensureHeadroom();
     const result = await runCommand(
       sandbox,
       ["node", "-e", INSPECT_SQL, path, String(maxBytes)],
       {
         cwd: PROJECT_DIR,
-        timeoutMs: this.config.snapshots.snapshotExportTimeoutMs,
+        timeoutMs:
+          deadline?.remainingMs(
+            this.config.snapshots.snapshotExportTimeoutMs,
+          ) ?? this.config.snapshots.snapshotExportTimeoutMs,
+        deadline,
         maxOutputBytes: 256,
       },
     );
@@ -127,14 +149,86 @@ export class SandboxDevelopmentDbSnapshotRuntime
     return { sizeBytes: info.sizeBytes, sha256: info.sha256 };
   }
 
-  async exportSql(projectId: string, maxBytes: number): Promise<SqlArtifact> {
+  async exportSql(
+    projectId: string,
+    maxBytes: number,
+    deadline?: IOperationDeadline,
+  ): Promise<SqlArtifact> {
+    deadline?.ensureHeadroom();
     const sandbox = this.sandboxForProject(projectId);
-    const fingerprint = await localD1Fingerprint(sandbox);
+    const fingerprint = await localD1Fingerprint(sandbox, deadline);
     if (!fingerprint)
       throw failure("workspace.unavailable", "local_d1_not_configured");
-    const dir = await this.context(sandbox);
+    const dir = await this.context(sandbox, deadline);
     const path = `${dir}/snapshot.sql`;
     try {
+      deadline?.ensureHeadroom();
+      const portability = await runCommand(
+        sandbox,
+        [
+          "pnpm",
+          "exec",
+          "wrangler",
+          "d1",
+          "execute",
+          "DB",
+          "--local",
+          `--config=${dir}/wrangler.jsonc`,
+          "--json",
+          `--command=${VIRTUAL_TABLE_QUERY}`,
+        ],
+        {
+          cwd: PROJECT_DIR,
+          env: { CI: "true", CLOUDFLARE_SEND_METRICS: "false" },
+          timeoutMs:
+            deadline?.remainingMs(
+              this.config.snapshots.snapshotExportTimeoutMs,
+            ) ?? this.config.snapshots.snapshotExportTimeoutMs,
+          deadline,
+          maxOutputBytes: 1024,
+        },
+      );
+      if (
+        portability.timed_out ||
+        portability.exit_code !== 0 ||
+        portability.truncated
+      )
+        throw failure(
+          portability.timed_out
+            ? "workspace.outcome_unknown"
+            : "workspace.unavailable",
+          "snapshot_portability_check_failed",
+        );
+      let rows: unknown;
+      try {
+        rows = JSON.parse(portability.stdout);
+      } catch {
+        throw failure(
+          "workspace.unavailable",
+          "snapshot_portability_check_invalid",
+        );
+      }
+      if (
+        !Array.isArray(rows) ||
+        rows.length !== 1 ||
+        !Array.isArray(rows[0]?.results) ||
+        rows[0].results.length > 1
+      )
+        throw failure(
+          "workspace.unavailable",
+          "snapshot_portability_check_invalid",
+        );
+      if (rows[0].results.length === 1) {
+        if (rows[0].results[0]?.unsupported !== 1)
+          throw failure(
+            "workspace.unavailable",
+            "snapshot_portability_check_invalid",
+          );
+        throw new VibeEasyError("workspace.snapshot_unsupported", {
+          cause: new Error("snapshot_virtual_tables_unsupported"),
+        });
+      }
+      deadline?.ensureHeadroom();
       const result = await runCommand(
         sandbox,
         [
@@ -151,7 +245,11 @@ export class SandboxDevelopmentDbSnapshotRuntime
         {
           cwd: PROJECT_DIR,
           env: { CI: "true", CLOUDFLARE_SEND_METRICS: "false" },
-          timeoutMs: this.config.snapshots.snapshotExportTimeoutMs,
+          timeoutMs:
+            deadline?.remainingMs(
+              this.config.snapshots.snapshotExportTimeoutMs,
+            ) ?? this.config.snapshots.snapshotExportTimeoutMs,
+          deadline,
           maxOutputBytes: 256,
         },
       );
@@ -162,7 +260,8 @@ export class SandboxDevelopmentDbSnapshotRuntime
             : "workspace.unavailable",
           "snapshot_export_failed",
         );
-      const expected = await this.inspect(sandbox, path, maxBytes);
+      const expected = await this.inspect(sandbox, path, maxBytes, deadline);
+      deadline?.ensureHeadroom();
       const file = await sandbox.readFile(path, { encoding: "none" });
       if (file.size !== expected.sizeBytes) {
         await file.content.cancel();

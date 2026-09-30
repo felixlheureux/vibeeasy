@@ -9,6 +9,7 @@ import type {
   DevelopmentDbSnapshotStore,
   SnapshotObject,
 } from "../../src/development-db-snapshots/types.js";
+import { VibeEasyError } from "../../src/errors.js";
 
 const sql =
   "CREATE TABLE private_note (body TEXT); INSERT INTO private_note VALUES ('sensitive customer value');";
@@ -29,12 +30,18 @@ describe("development DB snapshot durable transitions", () => {
   const workspaceId = newUuidV7();
   const projectA = newUuidV7();
   const projectB = newUuidV7();
+  const projectUnsupported = newUuidV7();
   const objects = new Map<string, { info: SnapshotObject; data: Uint8Array }>();
   let failBeforeCommit = false;
   let failAfterCommit = false;
   let failFinalization = false;
+  let unsupported = false;
   const runtime: DevelopmentDbSnapshotRuntime = {
     async exportSql() {
+      if (unsupported)
+        throw new VibeEasyError("workspace.snapshot_unsupported", {
+          cause: new Error("snapshot_virtual_tables_unsupported"),
+        });
       return {
         sizeBytes: bytes.length,
         sha256,
@@ -98,6 +105,12 @@ describe("development DB snapshot durable transitions", () => {
     await db.insert(schema.projects).values([
       { id: projectA, workspaceId, name: "Project A", slug: "snapshot-a" },
       { id: projectB, workspaceId, name: "Project B", slug: "snapshot-b" },
+      {
+        id: projectUnsupported,
+        workspaceId,
+        name: "Unsupported",
+        slug: "snapshot-unsupported",
+      },
     ]);
   });
   afterAll(async () => {
@@ -112,7 +125,10 @@ describe("development DB snapshot durable transitions", () => {
     const failure = await service
       .create(projectA)
       .catch((error: unknown) => error);
-    expect(failure).toMatchObject({ code: "workspace.unavailable" });
+    expect(failure).toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(failure.cause).toMatchObject({
+      message: expect.stringContaining("provider failed"),
+    });
     expect(JSON.stringify(failure)).not.toContain("sensitive customer value");
     const [staged] = await db
       .select()
@@ -128,6 +144,25 @@ describe("development DB snapshot durable transitions", () => {
     expect(objects.size).toBe(1);
     expect((await service.create(projectA)).id).toBe(ready.id);
     failAfterCommit = false;
+  });
+
+  it("does not create snapshot metadata for an unsupported local D1 shape", async () => {
+    unsupported = true;
+    try {
+      await expect(service.create(projectUnsupported)).rejects.toMatchObject({
+        code: "workspace.snapshot_unsupported",
+      });
+      expect(
+        await db
+          .select()
+          .from(schema.developmentDbSnapshots)
+          .where(
+            eq(schema.developmentDbSnapshots.projectId, projectUnsupported),
+          ),
+      ).toEqual([]);
+    } finally {
+      unsupported = false;
+    }
   });
 
   it("scopes reads to Project ownership and blocks missing, wrong-size, and corrupt objects", async () => {
