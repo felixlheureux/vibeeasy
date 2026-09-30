@@ -57,9 +57,15 @@ try {
       timeout: 10_000,
     });
   } catch {
-    const status = (await page.request.get(new URL("/api/identity", dashboardUrl).toString())).status();
-    const errors = await page.locator('[data-slot="field-error"]').allTextContents();
-    throw new Error(`Local sign-in did not establish a session: requests=${signInRequests.length}, identity=${status}, errors=${errors.join(";")}`);
+    const status = (
+      await page.request.get(new URL("/api/identity", dashboardUrl).toString())
+    ).status();
+    const errors = await page
+      .locator('[data-slot="field-error"]')
+      .allTextContents();
+    throw new Error(
+      `Local sign-in did not establish a session: requests=${signInRequests.length}, identity=${status}, errors=${errors.join(";")}`,
+    );
   }
   if (signInRequests.length !== 1)
     throw new Error(

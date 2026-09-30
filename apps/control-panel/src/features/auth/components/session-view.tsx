@@ -64,7 +64,6 @@ function SignInForm({ loginFailed }: { loginFailed: boolean }) {
           <form.Field
             name="email"
             validators={{
-              onBlur: ControlPanelSignInSchema.shape.email,
               onChange: ControlPanelSignInSchema.shape.email,
             }}
           >
@@ -82,7 +81,6 @@ function SignInForm({ loginFailed }: { loginFailed: boolean }) {
                     autoComplete="username"
                     value={field.state.value}
                     onChange={(event) => field.handleChange(event.target.value)}
-                    onBlur={field.handleBlur}
                     aria-invalid={invalid}
                     aria-describedby={invalid ? "email-error" : undefined}
                   />
@@ -99,7 +97,6 @@ function SignInForm({ loginFailed }: { loginFailed: boolean }) {
           <form.Field
             name="password"
             validators={{
-              onBlur: ControlPanelSignInSchema.shape.password,
               onChange: ControlPanelSignInSchema.shape.password,
             }}
           >
@@ -117,7 +114,6 @@ function SignInForm({ loginFailed }: { loginFailed: boolean }) {
                     autoComplete="current-password"
                     value={field.state.value}
                     onChange={(event) => field.handleChange(event.target.value)}
-                    onBlur={field.handleBlur}
                     aria-invalid={invalid}
                     aria-describedby={invalid ? "password-error" : undefined}
                   />
