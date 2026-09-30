@@ -40,6 +40,7 @@ coverage.html
 # Local logs
 *.log
 .dev-logs/
+scripts/.diagnose-bundle.mjs
 
 # Local preview and package-manager state
 .data/

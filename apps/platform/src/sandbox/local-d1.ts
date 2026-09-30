@@ -20,7 +20,7 @@ const configText = fs.readFileSync(configPath, 'utf8');
   const parsed = ts.parseConfigFileTextToJson(configPath, configText);
   if (parsed.error || !parsed.config || !Array.isArray(parsed.config.d1_databases)) throw Error('invalid_d1_config');
   const bindings = parsed.config.d1_databases.filter((entry) => entry.binding === 'DB');
-  if (bindings.length !== 1 || parsed.config.d1_databases.some((entry) => entry.remote === true)) throw Error('unsafe_d1_binding');
+  if (parsed.config.d1_databases.length !== 1 || bindings.length !== 1 || parsed.config.d1_databases.some((entry) => entry.remote === true)) throw Error('unsafe_d1_binding');
   if (bindings[0].migrations_dir !== 'migrations') throw Error('unsupported_migrations_dir');
   const hash = crypto.createHash('sha256');
   for (const name of ['wrangler.jsonc', 'vite.config.ts']) {

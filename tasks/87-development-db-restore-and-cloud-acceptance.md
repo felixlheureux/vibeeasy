@@ -307,7 +307,7 @@ Engineering evidence:
 
 Research: checked current Cloudflare local-data and D1 migration documentation, the pinned Wrangler/Vite plugin persistence behavior, the pinned Sandbox process API, and the upstream Sandbox image bootstrap.
 
-Tests: `corepack pnpm check` passed. `corepack pnpm test:cloud development-db-recovery` passed in 283.91 seconds against a fresh Project after the managed starter sync.
+Tests: `corepack pnpm check` includes the live starter D1 restart regression. A focused executable negative test confirms a second local D1 binding blocks checkpoint export before creating an export context. `corepack pnpm test:cloud development-db-recovery` passed in 283.91 seconds against a fresh Project after the managed starter sync.
 
 Failure/recovery evidence: earlier cloud runs exposed a parent-process wait timeout and then two separate local SQLite roots. The published starter lacked `persistState` and its old `SELECT 1` route could pass against an empty DB. The final cloud run verified the hydrated persistence-aware config, schema through `env.DB`, checkpoint, physical replacement, and recovery.
 
@@ -317,4 +317,4 @@ Docs impact: runtime quiescence and Sandbox bootstrap guidance were updated in a
 
 Deviations from task: account-wide remote D1 inventory assertion was omitted because the available Cloudflare tokens cannot authenticate to `wrangler d1 list`; local-only operation is verified through config and command boundaries instead.
 
-Follow-ups intentionally not done: retained snapshot count/age cleanup remains Task 106; production D1 is outside Task 87.
+Follow-ups intentionally not done: the older cold-clone timeout/zombie process-group workaround in `apps/platform/src/sandbox/git.ts` remains for a separate review; the account-wide provider D1 inventory assertion remains absent until a token authorized for `wrangler d1 list` is available. Retained snapshot count/age cleanup remains Task 106; production D1 is outside Task 87.

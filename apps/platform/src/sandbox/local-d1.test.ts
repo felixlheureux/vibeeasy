@@ -1,8 +1,15 @@
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vitest";
+import { SandboxDevelopmentDbSnapshotRuntime } from "./development-db-snapshots.js";
 import { applyLocalD1Migrations, localD1Fingerprint } from "./local-d1.js";
 import { LOCAL_D1_PERSIST_PATH } from "./processes.js";
 
 const fingerprint = "a".repeat(64);
+const execFileAsync = promisify(execFile);
 
 function sandbox(exitCode = 0, stdout = fingerprint, timedOut = false) {
   return {
@@ -34,6 +41,82 @@ describe("Project local D1 preparation", () => {
     expect(script).toContain("entry.binding === 'DB'");
     expect(script).toContain("entry.remote === true");
     expect(script).toContain("hash.update(name).update(fs.readFileSync(file))");
+  });
+
+  it("rejects a second local D1 binding before checkpoint export starts", async () => {
+    const checkout = await mkdtemp(join(tmpdir(), "vibeeasy-single-d1-"));
+    const configPath = join(checkout, "wrangler.jsonc");
+    const binding = {
+      binding: "DB",
+      remote: false,
+      migrations_dir: "migrations",
+    };
+    const runtime = {
+      mkdir: vi.fn(async () => {}),
+      exec: vi.fn(async (argv: string[]) => ({
+        output: async () => {
+          if (argv[0] === "test") {
+            return { exitCode: 0, stdout: "", stderr: "" };
+          }
+          try {
+            const result = await execFileAsync(argv[0] ?? "", argv.slice(1), {
+              cwd: checkout,
+            });
+            return { exitCode: 0, ...result };
+          } catch (error) {
+            const failure = error as {
+              code?: number;
+              stdout?: string;
+              stderr?: string;
+            };
+            return {
+              exitCode: failure.code ?? 1,
+              stdout: failure.stdout ?? "",
+              stderr: failure.stderr ?? "",
+            };
+          }
+        },
+      })),
+    };
+    try {
+      await mkdir(join(checkout, "migrations"));
+      await writeFile(
+        join(checkout, "migrations/0000_initial.sql"),
+        "CREATE TABLE notes (id INTEGER PRIMARY KEY);\n",
+      );
+      await writeFile(join(checkout, "vite.config.ts"), "export default {};\n");
+      await symlink(
+        resolve(
+          import.meta.dirname,
+          "../../../../templates/starter/node_modules",
+        ),
+        join(checkout, "node_modules"),
+        "dir",
+      );
+      await writeFile(configPath, JSON.stringify({ d1_databases: [binding] }));
+      await expect(localD1Fingerprint(runtime as never)).resolves.toMatch(
+        /^[a-f0-9]{64}$/,
+      );
+
+      await writeFile(
+        configPath,
+        JSON.stringify({
+          d1_databases: [binding, { ...binding, binding: "OTHER" }],
+        }),
+      );
+      const snapshots = new SandboxDevelopmentDbSnapshotRuntime(
+        () => runtime as never,
+      );
+      await expect(snapshots.exportSql("project", 1024)).rejects.toMatchObject({
+        code: "workspace.unavailable",
+        cause: expect.objectContaining({
+          message: "local_d1_config_invalid",
+        }),
+      });
+      expect(runtime.mkdir).not.toHaveBeenCalled();
+    } finally {
+      await rm(checkout, { recursive: true, force: true });
+    }
   });
 
   it("applies only local migrations against the same explicit persistence root", async () => {
