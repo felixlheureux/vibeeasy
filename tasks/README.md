@@ -13,7 +13,7 @@ For every executable task:
 1. Read [`../AGENTS.md`](../AGENTS.md).
 2. Read the [`documentation contract`](../docs/README.md).
 3. Read the selected task completely.
-4. Apply the **Task-size gate** and **Engineering-quality gate** in [`TEMPLATE.md`](TEMPLATE.md).
+4. Apply the **Task-size gate**, **Engineering-quality gate**, and applicable rule → owner → proof mapping in [`TEMPLATE.md`](TEMPLATE.md).
 5. Identify the current authoritative path before coding: public schema/adapter → application service/domain → durable coordination/state → narrow provider/runtime port → provider implementation → canonical result/error.
 6. Identify an existing repository pattern to reuse. Do not create a parallel path because it is shorter.
 7. Define applicable race/retry/unknown-outcome/trust/bounds proof obligations before implementing the happy path.
@@ -283,16 +283,17 @@ Tasks 85–87 enforce Task-78 snapshot size/export/import/transfer bounds. Retai
 
 Frontend architecture: [`../docs/control-panel-frontend.md`](../docs/control-panel-frontend.md). Local agent rules: [`../apps/control-panel/AGENTS.md`](../apps/control-panel/AGENTS.md). Test evidence: [`../docs/testing.md#control-panel-tests`](../docs/testing.md#control-panel-tests).
 
-**Task 159 is completed. Continue with Task 161, then Task 160 before Task 100.** Task 161 owns developer startup and the subsequent preset-fidelity/TanStack Form corrections. Preserve Task 159's completed file, implementation and historical test evidence; do not reopen it or append new acceptance to it. Do not fold startup or data-boundary work into Task 100.
+**Task 159 is completed; Task 161 retains its in-progress scope. Finish 161, then 162 → 160 before Task 100.** Task 161 owns developer startup and the subsequent preset-fidelity/TanStack Form corrections. Task 162 closes only remaining sign-in shared-contract gaps after that work; reuse anything 161 already proves. Preserve both task files and their completion/scope history. Do not fold new work into Task 159, Task 161 or Task 100.
 
 1. [x] [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md) — deployed at `dash.vibeeasy.dev`; same-origin Auth/Platform session handoff and real-browser cookie isolation/sign-out acceptance passed.
 2. [x] [`159-control-panel-frontend-foundation.md`](159-control-panel-frontend-foundation.md) — completed; CLI-generated UI (subsequently changed to `b1VlIttI`/Luma), required tooling, shared strict TS/runtime boundaries, reference shell/fallbacks, and executable structural checks. Full repository check and focused deployed auth/browser smoke passed at task completion.
 3. [ ] [`161-control-panel-local-and-cloud-development.md`](161-control-panel-local-and-cloud-development.md) — explicit local/cloud-backed startup, fixed ports and safe lifecycle/configuration, plus preset-fidelity and actual TanStack Form sign-in corrections with shared auth/read proof.
-4. [ ] [`160-control-panel-data-boundary-and-cache-isolation.md`](160-control-panel-data-boundary-and-cache-isolation.md) — shared validated HTTP/contracts/config, typed scoped Query options, verified identity/cache lifetime, safe errors and actual backend/browser evidence; reuse Task 161 startup.
-5. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md) — consume the foundation; no alternative client/cache/UI conventions.
-6. [`158-conversational-project-workflow-and-continuity.md`](158-conversational-project-workflow-and-continuity.md) — shared MCP conversation, adaptive Project selection/app questions, and checkpointed `PROJECT.md` continuity without a required skill.
-7. [`157-beginner-first-project-onboarding-and-persistent-help.md`](157-beginner-first-project-onboarding-and-persistent-help.md) — consume Task 158's playbook for the dashboard entry prompt; retain client-specific connection/help ownership here.
-8. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md)
+4. [ ] [`162-control-panel-shared-contract-conformance.md`](162-control-panel-shared-contract-conformance.md) — schema-derived sign-in types, actual shared validators at independently reachable input boundaries, preserved facade compatibility and focused conformance proof; implement only gaps remaining after 161.
+5. [ ] [`160-control-panel-data-boundary-and-cache-isolation.md`](160-control-panel-data-boundary-and-cache-isolation.md) — shared validated HTTP/contracts/config, typed scoped Query options, verified identity/cache lifetime, safe errors and actual backend/browser evidence; reuse Task 161 startup and Task 162's shared-contract conformance.
+6. [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md) — consume the foundation; no alternative client/cache/UI conventions.
+7. [`158-conversational-project-workflow-and-continuity.md`](158-conversational-project-workflow-and-continuity.md) — shared MCP conversation, adaptive Project selection/app questions, and checkpointed `PROJECT.md` continuity without a required skill.
+8. [`157-beginner-first-project-onboarding-and-persistent-help.md`](157-beginner-first-project-onboarding-and-persistent-help.md) — consume Task 158's playbook for the dashboard entry prompt; retain client-specific connection/help ownership here.
+9. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md)
 
 Then exercise the real development loop with actual LLM clients against live Projects, preview, Browser/code tools, and development D1. Use that evidence to refine the development experience before adding production deployment as another compatibility surface.
 
@@ -303,14 +304,14 @@ Required sequence:
 ~~~text
 Phase H
 → 99 (completed) → 159 (completed)
-→ 161 (startup + preset/Form corrections) → 160 → 100 → 158 → 157 → 101
+→ 161 (startup + preset/Form corrections) → 162 (shared contracts) → 160 → 100 → 158 → 157 → 101
 → Task-35 development-only real-LLM/cross-assistant/mobile acceptance
 → Production D1
 → Production deployment
 → 102 → 103
 ~~~
 
-Tasks 159–161 leave auth topology and Project D1/process work unchanged. Task 161 owns developer launcher processes/local-cloud target configuration and the subsequent preset/Form sign-in corrections; `docs/local-development.md` owns setup and the frontend guide owns durable UI/Form rules. Task 159 remains completed. Task 158 extends the existing MCP operating contract; Task 157 owns dashboard connection guidance rather than a second conversational workflow. Tasks 102–103 remain after production primitives because they surface deployment/lifecycle state. Task 112 later integrates browser Sentry through the foundation's single reporting seam; Task 111 remains server-side.
+Tasks 159–162 leave auth topology and Project D1/process work unchanged. Task 161 owns developer launcher processes/local-cloud target configuration and the subsequent preset/Form sign-in corrections; `docs/local-development.md` owns setup and the frontend guide owns durable UI/Form rules. Task 162 owns remaining sign-in contract conformance only; `docs/code-architecture.md` owns the shared schema/type rule and the template maps applicable rules to owners/proof. Task 159 remains completed and Task 161's scope is unchanged. Task 158 extends the existing MCP operating contract; Task 157 owns dashboard connection guidance rather than a second conversational workflow. Tasks 102–103 remain after production primitives because they surface deployment/lifecycle state. Task 112 later integrates browser Sentry through the foundation's single reporting seam; Task 111 remains server-side.
 
 ## Phase I — Production D1
 
@@ -346,7 +347,7 @@ Workflow state = orchestration evidence
 
 Parent: [`33-control-panel-mvp.md`](33-control-panel-mvp.md) — do not assign directly.
 
-Tasks 159–161, 99–101 and 157–158 follow the post-Phase-H development-loop gate above. After Production D1/deployment primitives exist, finish:
+Tasks 159–162, 99–101 and 157–158 follow the post-Phase-H development-loop gate above. After Production D1/deployment primitives exist, finish:
 
 4. [`102-control-panel-deployments.md`](102-control-panel-deployments.md)
 5. [`103-control-panel-lifecycle-and-recovery.md`](103-control-panel-lifecycle-and-recovery.md)

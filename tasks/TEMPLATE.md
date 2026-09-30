@@ -36,7 +36,7 @@ Do not make an oversized task acceptable by adding more milestones or prose. Use
 
 See `docs/task-authoring.md` for the authoritative sizing rules and the narrow unsplittable-migration exception.
 
-Do not resize an already in-flight task; apply this gate before the next task begins.
+Do not resize an already in-flight task; apply this gate before the next task begins. Record predecessor status and place new requirements in a new follow-up unless the user explicitly directs otherwise. Do not reopen completed tasks, change their checked acceptance, or absorb work into another agent's active task. Re-read the branch before committing and preserve concurrent changes.
 
 ---
 
@@ -68,8 +68,8 @@ If the task can be implemented by changing an existing authoritative path, do th
 Identify at least one existing repository pattern to reuse when one exists, for example:
 
 ```text
-AppsService authorization + narrow RepositoryProvisioner
-HeadlessIdeService + WorkspaceRuntime + WorkspaceCoordinator
+ProjectsService authorization + narrow RepositoryProvisioner
+HeadlessIdeService + WorkspaceRuntime + ProjectCoordinator
 DeploymentService + ProductionSource / DeploymentBuilder / ProductionPublisher
 registerVibeEasyTool + canonical @vibeeasy/contracts schemas
 VibeEasyError + typed safe details + next_action
@@ -154,6 +154,24 @@ Do not leave a meaningful product/runtime value as an unexplained duplicate lite
 
 Do not make every named constant an environment variable. Deploy-time overrideability requires a real environment/operational need.
 
+## G. Applicable contract/frontend/developer rules
+
+Before assignment, evaluate the rows below. In the actual task, retain only applicable rows as **rule → exact existing owner/export → observable proof**, with a short reason for material exclusions. Link to the owners instead of copying this whole table. This is not permission to add every library/test type to a backend-only task or to resize completed/in-flight work.
+
+| When applicable | Required decision and proof |
+| --- | --- |
+| Public input/output or shared types | [Contracts](../docs/code-architecture.md#8-canonical-public-schemas-live-in-contracts): one schema per semantic operation in `@vibeeasy/contracts`, schema-derived types, actual client/server consumers and independent server validation. Name transport decoding, parsed-output/serialization and compatibility behavior; no DTO/schema copies or DB/provider-derived public types. |
+| Input-submission form | [Form](../docs/control-panel-frontend.md#form-contract): TanStack Form actually owns values/metadata/validation/submission using shared Zod; generated Field errors. Native auth POST is transport-only. Prove invalid/no request and valid/single click-or-Enter submission, not installation/import presence. No parallel form state; fieldless actions and Router navigation are distinct. |
+| UI/preset components | [Preset](../docs/control-panel-frontend.md#shadcn-and-design-system-ownership): use the approved committed preset and CLI, existing variants/sizes/states, no unrequested source/usage/global-CSS/token restyling. Name any explicit user-requested visual scope. Layout is allowed; no ad hoc control redesign or wrappers hiding it. |
+| Browser server/URL/UI state | [Query/navigation](../docs/control-panel-frontend.md#queries-mutations-and-authenticated-cache-lifetime): reuse feature API/query options, centralized typed scoped keys, cancellation, bounded reads/refetch and inspect-first mutations. Query/Router/Form/React/Zustand have separate owners. Prove relevant stale-result/account-switch behavior; no magic keys or timings. |
+| Dependencies/types/configuration | [Frontend boundaries](../docs/control-panel-frontend.md#structure-and-package-boundaries) and [configuration](../docs/configuration.md): required versus on-demand packages, public browser-safe exports, shared strict TS with isolated runtimes, one fetch/env/config owner. No deep source imports, Node/backend bundle leakage, incidental upgrades or competing stack. |
+| Errors/auth/recovery/telemetry | [Recovery](../docs/control-panel-frontend.md#errors-recovery-and-eventual-sentry): expected safe errors versus render/route faults; appropriate boundaries and one reporting seam. Preserve HttpOnly same-origin auth, private-cache teardown and secret exclusions. Sentry is later integration, not another framework or prerequisite for fallback; cancellation is not rollback. |
+| Data UI/accessibility | [UI](../docs/control-panel-frontend.md#ui-accessibility-and-preview): truthful loading/empty/search-empty/error/unknown states, inline recovery, keyboard/labels/focus and narrow-screen behavior with preset fidelity. No fake readiness/cards, toast-only failures or persisted preview capability. Verify built assets/CSP when affected. |
+| Local/cloud startup or deployment | [Developer workflow](../docs/local-development.md): name command, execution location, data target and prerequisites; explicit profiles, fixed ports, readiness/owned cleanup, no silent fallback/destructive setup/production target. Shared source is not synchronized deployment; identify skew/rollout evidence. |
+| Any changed behavior/check | [Testing](../docs/testing.md#control-panel-tests): lowest-cost meaningful proof, exact runner/discovery and actual CI triggers. A few real backend-backed journeys, targeted HTTP fixtures for failures; mocks are not integration proof. No generated-primitive tests, giant DOM/CSS snapshots, sleeps or coverage-driven boilerplate. Existing checks need positive/negative examples, not a new enforcement framework. |
+
+A task cannot self-approve departure from a user-locked preset/library/contract rule by calling it polish, accessibility work, a native-form exception or a faster implementation. Preserve the invariant and report a genuine conflict. If a required behavior already exists, reuse its evidence and implement only the remaining gap.
+
 ---
 
 # Prohibited shortcut implementations
@@ -183,7 +201,7 @@ Unless the task explicitly proves one is correct, do **not** satisfy a task by u
 - weakening/removing an existing test solely to make a new implementation pass.
 ```
 
-If the simplest correct implementation genuinely looks like one of these patterns, the task must explain why it is safe in this specific boundary.
+If the simplest correct implementation genuinely looks like one of these patterns, the task must explain why it is safe in this specific boundary. This exception does not authorize overriding an explicit user constraint.
 
 ---
 
@@ -205,7 +223,7 @@ Make all existing structured MCP tools advertise canonical output schemas and re
 
 Explain why this task exists now and what it blocks/unblocks.
 
-Do not repeat project history unless it changes implementation decisions.
+Do not repeat project history unless it changes implementation decisions. State which prior tasks are completed/in progress and must remain untouched; schedule new acceptance in this task, not retroactively in theirs.
 
 ## Required context
 
@@ -256,7 +274,7 @@ These are already decided and should not be re-litigated during implementation:
 - ...
 ```
 
-If current upstream behavior invalidates a listed mechanism, preserve the underlying product invariant and use the current supported mechanism.
+Include the applicable owner/proof map from gate G, not another complete architecture or dependency catalog. If current upstream behavior invalidates a listed mechanism, preserve the underlying product invariant and use the current supported mechanism.
 
 ## Implementation decisions still open
 
@@ -296,6 +314,7 @@ This task includes:
 ```text
 - unrelated domain/behavior
 - stable public contract not owned by this task
+- completed task records and another agent's in-flight scope
 ```
 
 If scope naturally divides into several independently shippable groups, stop and split the task before implementation.
@@ -367,6 +386,8 @@ Cleanup
 Observability
 - important failure/outcome can be diagnosed using existing typed telemetry/correlation without dumping secrets/customer source.
 ```
+
+For applicable gate-G items, also prove actual shared-schema consumers and server rejection, Form submission, preset fidelity, cache/race handling, build/runtime boundaries or startup targets. Combine related cases with existing journeys; do not create a test per checklist sentence.
 
 If a proof obligation is not relevant, do not invent code/tests for it. If it is relevant and cannot be proven in this task, either split the task or state the explicit external acceptance task that owns the proof.
 
@@ -504,7 +525,7 @@ Use the real dependency only when that dependency's behavior is what the test mu
 
 Follow `docs/testing.md` for tier/folder/secrets/network conventions.
 
-Do not mock internal business logic and then claim the business invariant was proven.
+Do not mock internal business logic and then claim the business invariant was proven. For UI/backend work, name the real browser→BFF→Platform/Auth/database journey and any narrow external substitution; all-mocked API traffic is fixture evidence only. Shared-schema tests must execute boundary validation, not only assert imports. Reuse meaningful tests; no unchanged primitive tests, huge snapshots or new coverage targets to manufacture evidence. Ensure the runner discovers added TSX tests and state actual CI triggers.
 
 # Verification ladder
 
@@ -545,7 +566,7 @@ Update only docs whose durable implemented contract changes:
 - docs/...
 ```
 
-If no active doc changes, completion report must state why.
+If no active doc changes, completion report must state why. Keep one authoritative owner per rule and links elsewhere; do not rewrite completed/in-flight tasks to absorb new requirements.
 
 # Acceptance criteria
 
@@ -555,12 +576,13 @@ The task is complete only when the small set of statements proving this single o
 - [ ] relevant concurrency/retry/failure proof obligations are covered;
 - [ ] no provider/internal identity or untrusted data crosses a public/trust boundary unintentionally;
 - [ ] meaningful new product/runtime values use the canonical configuration/contract/security/local owner instead of unexplained duplicate hard-coded literals;
+- [ ] applicable gate-G rules have named owners and observable evidence, not package/import presence or self-approved exceptions;
 - [ ] focused validation is green;
 - [ ] `corepack pnpm check` is green unless explicitly exempted;
 - [ ] required provider/cloud/AX evidence passed or is reported accurately as unavailable/failed;
 - [ ] docs impact is handled;
 - [ ] obsolete path/duplicate implementation owned by this task is removed;
-- [ ] no unrelated cleanup is included.
+- [ ] no unrelated cleanup or completed/in-flight task expansion is included.
 
 **Sizing alarm:** if you need more than roughly 8 independent behavioral acceptance criteria, reconsider whether this is several tasks disguised as one checklist.
 
@@ -593,6 +615,7 @@ Engineering evidence:
 - authoritative path reused:
 - invariants/atomicity/concurrency model:
 - config/constant ownership:
+- applicable contract/frontend/developer rules and proof:
 - shortcuts explicitly avoided:
 Research:
 Tests:

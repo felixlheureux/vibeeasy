@@ -44,6 +44,8 @@ Use an **acceptance/audit task** when one broad final outcome must be validated 
 
 Never disguise an epic as an executable task by adding more milestones.
 
+Completed tasks retain their completion record; in-flight tasks retain their agreed scope. Unless the user explicitly directs otherwise, new requirements belong in a new task after the active one, not appended acceptance that silently reopens a finished task. Record current branch/predecessor status, preserve concurrent pushes and refresh before committing. A task-template update governs future assignment; it does not automatically expand work already underway.
+
 # 2. Hard task-size contract
 
 A normal executable task should satisfy all of these:
@@ -109,8 +111,8 @@ If an existing authoritative path owns the behavior, extend that path. Do not cr
 Typical VibeEasy patterns to reuse when applicable:
 
 ```text
-AppsService authorization + narrow RepositoryProvisioner
-HeadlessIdeService + WorkspaceRuntime + WorkspaceCoordinator
+ProjectsService authorization + narrow RepositoryProvisioner
+HeadlessIdeService + WorkspaceRuntime + ProjectCoordinator
 DeploymentService + narrow production/provider ports
 registerVibeEasyTool + canonical @vibeeasy/contracts schemas
 VibeEasyError + typed safe details + next_action
@@ -202,6 +204,18 @@ Tasks should explicitly prevent two opposite shortcuts:
 
 One semantic knob has one authoritative owner. If a task discovers an existing owner, migrate/reuse it rather than introducing another default. If a provider hard limit differs from VibeEasy policy, keep those concepts separate and validate their relationship when necessary.
 
+## F. Turn applicable shared-contract/frontend rules into proof
+
+Use the applicability table in [TEMPLATE.md](../tasks/TEMPLATE.md#g-applicable-contractfrontenddeveloper-rules). For each relevant concern, name **rule → existing owner/export/path → observable proof**. Link to the durable rule; omit unrelated rows rather than pasting the whole frontend architecture into every task.
+
+A public-contract change must identify one schema in `@vibeeasy/contracts`, schema-derived types, each actual consumer and independently validated server boundary, transport decoding/serialization and compatibility impact. Distinguish public structure from UI-only fields/state and backend business rules. Shared-source imports do not prove runtime enforcement or synchronized deployed versions. [Code architecture](code-architecture.md#8-canonical-public-schemas-live-in-contracts) owns the detailed rule.
+
+For control-panel work, evaluate preset/CLI fidelity including usage/global overrides; actual TanStack Form/shared-schema use; Query/Router/Form/React/Zustand ownership; scoped key factories and cancellation/retry; package exports/shared TS/browser-safe config; safe errors/render boundaries and one eventual Sentry seam; truthful accessible/mobile states; and explicit local/cloud startup targets when affected. The [frontend guide](control-panel-frontend.md) and [local-development guide](local-development.md) own these decisions. A task may not reopen them with “where practical,” “any cache library,” native-form exemptions or an agent-approved styling exception.
+
+Evidence must match the claim: invalid input/no request and valid/single submission for Form; direct invalid server requests for server validation; real browser/BFF/Platform/Auth/database behavior for backend integration. HTTP fixtures cover failure UX but are not backend proof. Keep test count small through coherent journeys and focused cases, not third-party primitive tests, hook/CSS snapshots or new coverage quotas. Reuse the [testing rules](testing.md#control-panel-tests), exact runners and existing enforcement tools; report actual CI triggers and blocked cloud evidence.
+
+Installing a dependency, importing a schema, or adding a check that merely searches for an import is not adoption. Require working behavior and a narrow regression guard where useful. Do not build generic enforcement/form/SDK frameworks to satisfy this preflight. Preserve completed/in-flight work and current correct patterns; a missing rule applies through a bounded follow-up, not an unrequested rewrite.
+
 # 4. Prohibited shortcut patterns
 
 Unless the task explicitly proves one safe, do not satisfy a task with:
@@ -229,7 +243,7 @@ TODO placeholder for a required correctness criterion
 weakening/removing existing tests only to make a new implementation pass
 ```
 
-When one of these is genuinely correct for a specific boundary, the task must explain why.
+When one of these is genuinely correct for a specific boundary, the task must explain why. This does not permit self-approval of an exception to a direct user constraint.
 
 # 5. A task must answer the core questions
 
@@ -243,6 +257,8 @@ What existing repository pattern should be reused?
 What is the state/race/retry model?
 What trust boundary matters?
 What config/constant ownership applies to meaningful operational values?
+Which shared-contract/frontend/developer rules apply, and what owner/proof covers them?
+Which completed/in-flight tasks and concurrent changes must remain untouched?
 What external facts must be revalidated?
 What implementation path should the agent follow?
 What is explicitly forbidden/out of scope?
@@ -366,10 +382,12 @@ Do not accumulate failures across milestones. Fix the focused gate before contin
 Good:
 
 ```text
-ordinary apps.create has no workspace_id input
+ordinary projects.create has no workspace_id input
 lost-response retry does not create a second repository
 provider IDs are absent from public result
 browser screenshot byte limit has one canonical QuotaPolicy owner
+invalid input is rejected by the server even when the shared frontend validator is bypassed
+Form rejects invalid submission and sends one valid click/Enter request
 corepack pnpm check is green
 ```
 
@@ -380,6 +398,7 @@ refactor service
 improve retries
 clean schemas
 move magic numbers
+install Form / import shared schema without proving use
 ```
 
 Acceptance criteria define **what done means**, not the implementation steps.
@@ -410,7 +429,7 @@ They must include a failure-routing rule:
 ```text
 capture evidence
 → identify owning boundary
-→ create/reopen smallest executable task
+→ create the smallest executable follow-up (reopen a completed task only by explicit user direction)
 → land/verify fix
 → rerun focused audit/acceptance
 ```
@@ -429,6 +448,7 @@ Engineering evidence:
 - authoritative path reused:
 - invariants/atomicity/concurrency model:
 - config/constant ownership:
+- applicable contract/frontend/developer rules and proof:
 - shortcuts explicitly avoided:
 Research:
 Tests:
@@ -445,7 +465,7 @@ For external dependencies, “researched current docs” is not sufficient; name
 
 Do not paste entire repository documents into every task.
 
-Use `Required context` links and include only task-specific constraints/research questions/proofs.
+Use `Required context` links and include only task-specific constraints/research questions/proofs. The template's applicability table is an authoring checklist, not a mandatory full table in every task; retain only the relevant owner/proof entries.
 
 A task should be detailed because its single outcome is subtle, not because several tasks were combined.
 
@@ -493,4 +513,4 @@ Verification
 Acceptance / stop condition
 ```
 
-Before assigning any newly authored task, run both the **task-size gate** and **engineering-quality gate** from the template, including configuration/constant ownership classification when the task introduces meaningful operational values.
+Before assigning any newly authored task, run the **task-size gate**, **engineering-quality gate** and applicable rule/owner/proof mapping from the template. Include configuration/constant classification and shared-contract/frontend/developer evidence only where relevant. Preserve completed/in-flight task scope and avoid adding implementation solely to populate a checklist.

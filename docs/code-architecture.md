@@ -191,23 +191,39 @@ Public Project parsing/formatting goes through the canonical `prj_...` implement
 
 ## 8. Canonical public schemas live in contracts
 
-When REST/MCP/control panel/tests share one semantic public concept, define it once in `packages/contracts`.
+**One semantic public request/result has one Zod schema in `packages/contracts` and schema-derived TypeScript types.** Frontend, BFF, REST/MCP adapters and boundary tests use the same public exports. Separate operations may have different schemas; separate consumers of the same operation must not maintain copies.
 
-Examples:
+```ts
+import { z } from "zod";
 
-```text
-ProjectResource / ProjectSummary
-Project IDs
-workspace inputs/results
-safe text slices/pages/cursors
-deployment resources
-canonical errors/retry guidance
-public enums
+export const ControlPanelSignInSchema = z.object({
+  email: z.email(),
+  password: z.string().min(1, "Enter your password"),
+});
+export type ControlPanelSignInInput = z.infer<typeof ControlPanelSignInSchema>;
 ```
 
-Transport framing may differ; semantic meaning must not.
+`z.infer` describes parsed output. Use `z.input`/`z.output` when transforms/defaults make pre/post-parse shapes different. Export useful named boundary types; do not handwrite matching interfaces, derive public DTOs from DB rows/hooks/route implementations/provider SDKs, or create unused aliases for ceremony.
 
-Do not build a generic DTO/codegen framework.
+| Shared public contract | Remains with its owner |
+| --- | --- |
+| Request/response schemas, inferred types, public IDs/enums, semantic field rules and wire bounds | UI-only fields, form state, feedback timing, display models and translation |
+| Safe public errors and recovery metadata | Credential verification, authorization, uniqueness, quota/capacity and DB/provider-dependent business rules |
+| Reusable fields with genuinely identical meaning | Database records, authorized internal contexts, provider payloads and secrets |
+
+Client validation provides feedback, not trust. Each independently reachable server input validates its untrusted request before service calls/side effects, even when the browser/BFF already checked it. Decode transport framing, apply the canonical schema, and use parsed data. Preserve content-type/body limits, origin/CSRF checks and authorization. Reusing validation at trust boundaries is intentional; copying its definition is not. Do not reparse already-validated values in every internal helper.
+
+Map safe public response fields deliberately and prove shared output-schema conformance at the owning boundary/tests. Browser transport validates received JSON before caching. Neither HTTP 200 nor a TypeScript cast proves validity; no parse-failure-to-empty or fabricated authenticated-success fallback. Validation errors use the existing safe error envelope, not raw issues or payloads containing credentials/customer input.
+
+Contracts remain deterministic and browser-safe: no React/Form/Query state, Node/Worker globals, environment reads, DB/provider/auth-server imports, network calls or business-service refinements. Use public package exports, not `packages/*/src` deep imports. Keep SDK-owned protocol validation with the SDK; name a deliberate VibeEasy subset rather than cloning an upstream protocol or silently narrowing a broader endpoint.
+
+Separate schemas by operation, not frontend/backend. Compose identical field rules; UI-only additions stay local and do not leak into requests. Accepted formats, bounds, normalization/defaults, unknown-key handling and serialization are contract decisions. Preserve established input acceptance or explicitly coordinate changes. Never impose signup password policy on sign-in or normalize passwords. Safe default messages may live in schemas; presentation/localization stays in UI, and behavior uses structured codes/paths rather than message text.
+
+TanStack Form consumes shared Zod validators through Standard Schema. Validation does not replace submitted values with transformed output; parse explicitly at serialization when conversion applies. See the [form contract](control-panel-frontend.md#form-contract). No resolver, separate validation package, generic DTO/codegen SDK or form framework solely to share schemas.
+
+Use a small valid/invalid corpus, direct server requests bypassing client validation, relevant parsed-output/serialization cases and actual producer/consumer integration. Import/schema-identity checks alone are not proof. Shared source does not synchronize deployed versions; check compatibility under section 19. [Testing rules](testing.md#control-panel-tests) distinguish HTTP fixtures from backend proof.
+
+Official references: [Zod parsing/inference](https://zod.dev/basics), [Form validation](https://tanstack.com/form/latest/docs/framework/react/guides/validation), [Form submission](https://tanstack.com/form/latest/docs/framework/react/guides/submission-handling). Verify pinned behavior before migration.
 
 ## 9. Agent-tool definitions structurally declare behavior
 
@@ -307,7 +323,7 @@ Cancellation means “stop future work where safely possible,” not rollback.
 
 Unknown external outcomes may require `reconciling` rather than fabricated failure/cancellation.
 
-Do not force one generic long-running-operation state machine across unrelated domains.
+Do not force one generic long-running operation state machine across unrelated domains.
 
 ## 15. Project coordination and filesystem ownership
 
@@ -370,7 +386,7 @@ Before external beta, intentional breaking cleanup is possible. Once clients dep
 
 Additive changes are preferred. Breaking changes include changing field meaning, retry/outcome semantics, edit matching, removing/renaming tools/fields, or silently changing Project selection behavior.
 
-During beta, breaking changes still require coordinated tests/docs/AX evidence.
+During beta, breaking changes still require coordinated tests/docs/AX evidence. Shared schemas do not deploy all consumers together: check new-client/old-server and old-client/new-server behavior where relevant, including cloud-backed local development and existing browser tabs. Validation tightening, unknown-key handling, defaults and coercion change accepted data; they are not harmless type cleanup. Keep rollout compatible or explicitly coordinate it, never hide skew with weaker casts or duplicate schemas.
 
 Do not build version-framework machinery before real need exists.
 
