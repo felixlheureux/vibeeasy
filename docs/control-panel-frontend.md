@@ -4,11 +4,43 @@ This document owns the durable frontend architecture for the VibeEasy human cont
 
 The control panel is a client-rendered SPA, not a second backend and not a browser IDE. It exists to let a human authenticate, find/open Projects, inspect development state, open preview, recover from failures, and later observe/manage production deployments.
 
+The single canonical deployed human-facing origin is:
+
+```text
+https://dash.vibeeasy.dev
+```
+
+Do **not** create a separate development dashboard hostname. During the current pre-production phase, `dash.vibeeasy.dev` deliberately connects to development Auth/Platform infrastructure. When production infrastructure is ready, cut over the upstream bindings/configuration behind this same origin rather than changing the dashboard URL.
+
 The guiding rule is:
 
 > Use one obvious library for each frontend responsibility, keep server truth on the server, keep navigation state in the URL, and make the browser a thin typed client of VibeEasy's existing product contracts.
 
 ## Product boundary
+
+Current deployed topology:
+
+~~~text
+https://dash.vibeeasy.dev
+  ↓
+React control-panel SPA / narrow same-origin adapter
+  ↓
+development Auth + Platform infrastructure
+~~~
+
+Future production cutover:
+
+~~~text
+https://dash.vibeeasy.dev
+  ↓
+same control-panel deployment/origin
+  ↓
+production Auth + Platform infrastructure
+~~~
+
+Environment selection is deployment/server configuration, not a user-visible alternate dashboard hostname.
+
+General application boundary:
 
 ~~~text
 React SPA
@@ -430,6 +462,8 @@ Do not read import.meta.env throughout components. Validate public build-time co
 
 A same-origin BFF should reduce frontend origin/config needs.
 
+The browser should not need to know a separate "dev dashboard" origin. Public frontend configuration may identify the canonical auth/API route only where the chosen Task-99 topology requires it; prefer server-side bindings/proxying so moving `dash.vibeeasy.dev` from development to production upstreams does not require changing navigation URLs or teaching users a new dashboard domain.
+
 ## Testing stack
 
 ~~~text
@@ -700,6 +734,33 @@ Better Auth signing/session secrets
 ~~~
 
 Frontend checks are UX only. Platform authorization remains authoritative.
+
+## Dashboard environment topology
+
+Locked beta direction:
+
+~~~text
+Human URL:
+  dash.vibeeasy.dev
+
+Current upstream:
+  development Auth/Platform infrastructure
+
+Later upstream:
+  production Auth/Platform infrastructure
+~~~
+
+Do not introduce:
+
+~~~text
+dev-dash.vibeeasy.dev
+dashboard-dev.vibeeasy.dev
+separate environment-specific human dashboard URLs
+~~~
+
+Local frontend development may of course use localhost. The restriction is about deployed human-facing environment topology.
+
+The control-panel Worker/BFF/static-assets deployment should keep the environment boundary on the server side where practical. That makes production cutover an infrastructure/configuration operation rather than a frontend routing/domain migration.
 
 ## Real-LLM development milestone and roadmap
 

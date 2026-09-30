@@ -15,7 +15,15 @@ One outcome: create the minimal human control-panel shell and authenticate it th
 
 ## Goal
 
-Make a beta user sign in through the dedicated Auth Worker and reach a small authenticated control-panel shell whose platform REST calls resolve the same trustworthy VibeEasy principal, while keeping auth/session secrets away from untrusted preview origins and browser storage.
+Make a beta user sign in through the dedicated Auth Worker and reach the canonical control panel at:
+
+```text
+https://dash.vibeeasy.dev
+```
+
+whose platform REST calls resolve the same trustworthy VibeEasy principal, while keeping auth/session secrets away from untrusted preview origins and browser storage.
+
+There is intentionally **no separate development dashboard hostname**. During the current pre-production phase, `dash.vibeeasy.dev` is the stable human-facing control-panel origin and connects to the **development** Auth/Platform infrastructure behind it. Later production cutover changes the upstream environment/configuration, not the user-facing dashboard URL.
 
 ## Why now / dependency
 
@@ -94,6 +102,8 @@ https://developers.cloudflare.com/workers/static-assets/
 
 ```text
 - exact frontend app/deployment unit name/path;
+- canonical deployed human control-panel origin is locked to `https://dash.vibeeasy.dev`; do not create a separate dev/staging dashboard hostname for the current beta workflow;
+- current deployed dashboard upstream is the development Auth/Platform infrastructure until production cutover; environment routing belongs in server-side deployment/configuration, not in a different public dashboard hostname;
 - exact Task-46-supported secure browser identity handoff;
 - whether a narrow same-origin BFF/proxy seam is required to preserve HttpOnly session credentials without broad cookie domain;
 - exact Task-99 auth/BFF topology within the frontend architecture contract;
@@ -173,6 +183,8 @@ Prove:
 ### Deliverable
 
 A small frontend package builds/deploys using the current Cloudflare static-assets path with routes for unauthenticated/authenticated/error shell states.
+
+The deployed beta shell is served from `https://dash.vibeeasy.dev`. It may currently proxy/bind to development Auth/Platform services, but that environment choice is not encoded into a second dashboard hostname.
 
 ### Implementation direction
 
@@ -259,7 +271,8 @@ corepack pnpm check
 Update architecture/local-development/platform-infrastructure docs for:
 
 ```text
-control-panel deployment/origin
+control-panel deployment/origin (`dash.vibeeasy.dev` is canonical; no separate dev dashboard)
+current dashboard → development Auth/Platform upstream mapping and later production cutover model
 human browser auth handoff
 CORS/trusted origins
 explicit cookie scope/isolation
@@ -267,7 +280,9 @@ explicit cookie scope/isolation
 
 # Acceptance criteria
 
-- [ ] minimal production-shaped control-panel shell exists;
+- [ ] minimal production-shaped control-panel shell exists at `https://dash.vibeeasy.dev`;
+- [ ] no separate development dashboard hostname/deployment surface is introduced;
+- [ ] current dashboard deployment reaches development Auth/Platform infrastructure through explicit server-side configuration/bindings;
 - [ ] Auth Worker remains sole human identity/session owner;
 - [ ] platform independently verifies the authenticated principal for product REST;
 - [ ] session credentials remain HttpOnly/secure and are not broadly scoped to preview origins;

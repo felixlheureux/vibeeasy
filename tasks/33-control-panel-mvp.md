@@ -17,6 +17,8 @@ Provide the minimum human oversight surface needed to authenticate, find/open Pr
 - platform Worker/application services remain product authorization/business-logic owner;
 - no second auth/session system;
 - control panel consumes the final researched Task-46/99 human identity boundary; browser convenience may not weaken auth topology;
+- `dash.vibeeasy.dev` is the single canonical deployed human control-panel origin; do not create a separate dev-dashboard hostname for environment selection;
+- until production infrastructure is ready, `dash.vibeeasy.dev` intentionally connects to development Auth/Platform services through explicit server-side configuration; later cutover preserves the hostname and swaps the upstream environment;
 - do not solve cross-origin auth by broadening the human session cookie to `.vibeeasy.dev` or another parent scope that includes untrusted generated preview hosts;
 - long-lived session/bearer credentials are not stored in localStorage/sessionStorage/IndexedDB merely to make API calls easier;
 - platform independently verifies product requests server-side; frontend session state is not authorization;
@@ -40,6 +42,14 @@ Provide the minimum human oversight surface needed to authenticate, find/open Pr
 ## Frontend implementation direction
 
 The authoritative frontend architecture is [`../docs/control-panel-frontend.md`](../docs/control-panel-frontend.md).
+
+Canonical human-facing origin:
+
+```text
+https://dash.vibeeasy.dev
+```
+
+There is no separate development dashboard. For the current pre-production/beta stage, the canonical dashboard connects to development Auth/Platform infrastructure. Production cutover later changes its upstream bindings/configuration while preserving the same dashboard URL.
 
 The beta control panel is a React + TypeScript + Vite SPA on the current Cloudflare Vite/Static Assets path.
 
