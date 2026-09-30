@@ -8,6 +8,7 @@ import {
   GitManager,
   type WorkspaceSpec,
 } from "./git.js";
+import { applyLocalD1Migrations, localD1Fingerprint } from "./local-d1.js";
 import {
   DEV_SERVER_PORT,
   findDevServerProcess,
@@ -42,6 +43,7 @@ export type EnsurePhase =
   | "git_policy"
   | "git_hydration"
   | "dependency_install"
+  | "local_d1_migration"
   | "dev_server_readiness";
 
 export const PREPARED_STATE_SCHEMA_VERSION = 1;
@@ -121,7 +123,11 @@ export class WorkspaceManager {
   private async preparedState(
     sandbox: ISandbox,
     spec: WorkspaceSpec,
-  ): Promise<{ dependencies: boolean; fingerprint?: string } | null> {
+  ): Promise<{
+    dependencies: boolean;
+    fingerprint?: string;
+    localD1Fingerprint?: string;
+  } | null> {
     try {
       const result = await sandbox.readFile(WorkspaceManager.preparedMarker, {
         encoding: "utf8",
@@ -134,6 +140,7 @@ export class WorkspaceManager {
         branch?: unknown;
         dependencies?: unknown;
         dependency_fingerprint?: unknown;
+        local_d1_fingerprint?: unknown;
       };
       if (
         parsed.schema_version !== PREPARED_STATE_SCHEMA_VERSION ||
@@ -150,6 +157,10 @@ export class WorkspaceManager {
         fingerprint:
           typeof parsed.dependency_fingerprint === "string"
             ? parsed.dependency_fingerprint
+            : undefined,
+        localD1Fingerprint:
+          typeof parsed.local_d1_fingerprint === "string"
+            ? parsed.local_d1_fingerprint
             : undefined,
       };
     } catch (error) {
@@ -172,6 +183,7 @@ export class WorkspaceManager {
     spec: WorkspaceSpec,
     dependencies: boolean,
     dependencyFingerprint?: string,
+    localD1Fingerprint?: string,
   ): Promise<void> {
     await sandbox.writeFile(
       WorkspaceManager.preparedMarker,
@@ -183,6 +195,7 @@ export class WorkspaceManager {
         branch: spec.branch,
         dependencies,
         dependency_fingerprint: dependencyFingerprint ?? "",
+        local_d1_fingerprint: localD1Fingerprint ?? "",
       }),
       { encoding: "utf8" },
     );
@@ -220,10 +233,7 @@ export class WorkspaceManager {
         prepared?.fingerprint === currentFingerprint;
     }
 
-    if (
-      prepared &&
-      (!needsDependencies || (prepared.dependencies && fingerprintMatch))
-    ) {
+    if (prepared && !needsDependencies) {
       return {
         warm: true,
         container_ready_ms: containerReadyMs,
@@ -319,11 +329,35 @@ export class WorkspaceManager {
         ? await computeDependencyFingerprint(sandbox)
         : prepared?.fingerprint);
 
+    let d1Fingerprint: string | null = null;
+    if (needsDependencies) {
+      d1Fingerprint = await localD1Fingerprint(sandbox, options.deadline);
+      if (d1Fingerprint && prepared?.localD1Fingerprint !== d1Fingerprint) {
+        options.onPhase?.("local_d1_migration");
+        await applyLocalD1Migrations(sandbox, options.deadline);
+      }
+    }
+
+    if (
+      prepared?.dependencies &&
+      fingerprintMatch &&
+      prepared.localD1Fingerprint === (d1Fingerprint ?? undefined)
+    ) {
+      return {
+        warm: true,
+        container_ready_ms: containerReadyMs,
+        git_policy_ms: gitPolicyMs,
+        git_hydrate_ms: gitHydrateMs,
+        dependency_install_ms: dependencyInstallMs,
+      };
+    }
+
     await this.writePreparedState(
       sandbox,
       spec,
       needsDependencies || prepared?.dependencies === true,
       finalFingerprint,
+      d1Fingerprint ?? undefined,
     );
     return {
       warm: Boolean(prepared),

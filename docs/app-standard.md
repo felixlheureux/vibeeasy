@@ -93,6 +93,17 @@ DB
 
 Drizzle initializes against `c.env.DB`. D1 migrations live under `migrations/`.
 
+Development uses Cloudflare's local D1 simulation. VibeEasy passes
+`VIBEEASY_D1_PERSIST_PATH=/workspace/.vibeeasy/d1` to the dev server, and the
+Vite plugin uses that path for local state. The path is outside the Git source
+checkout. Workspace ensure applies committed SQL migrations through
+`wrangler d1 migrations apply DB --local --persist-to=/workspace/.vibeeasy/d1`
+before reporting ready. A config or migration change causes ensure to check
+and apply pending migrations again without clearing existing rows. Ordinary
+development does not provision or contact a remote D1 database. Physical
+Sandbox replacement may lose local DB rows until checkpoint/restore support
+is added in Tasks 85–87.
+
 ## Source and deployment expectations
 
 The customer source repository remains the durable application source. Development uses the `vibeeasy/dev` checkout in the Sandbox. Production will build/deploy an exact commit from `main`; production must never depend on mutable state from the interactive Sandbox.

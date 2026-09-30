@@ -3,7 +3,14 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [react(), cloudflare()],
+  plugins: [
+    react(),
+    cloudflare({
+      persistState: process.env.VIBEEASY_D1_PERSIST_PATH
+        ? { path: process.env.VIBEEASY_D1_PERSIST_PATH }
+        : true,
+    }),
+  ],
   server: {
     host: "0.0.0.0",
     port: 5173,

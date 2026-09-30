@@ -10,6 +10,7 @@ import { VibeEasyError } from "../errors.js";
 import type { IOperationDeadline } from "./deadlines.js";
 
 export const PROJECT_DIR = "/workspace/project";
+export const LOCAL_D1_PERSIST_PATH = "/workspace/.vibeeasy/d1";
 export const DEV_SERVER_ARGV = [
   "pnpm",
   "dev",
@@ -196,7 +197,11 @@ export async function startDevServer(
 ): Promise<{ processId: string; port: number }> {
   const proc = await sandbox.exec([...DEV_SERVER_ARGV], {
     cwd: PROJECT_DIR,
-    env: { NODE_ENV: "development", PORT: String(DEV_SERVER_PORT) },
+    env: {
+      NODE_ENV: "development",
+      PORT: String(DEV_SERVER_PORT),
+      VIBEEASY_D1_PERSIST_PATH: LOCAL_D1_PERSIST_PATH,
+    },
   });
 
   const readyTimeout = options?.timeoutMs ?? DEV_SERVER_READY_TIMEOUT_MS;

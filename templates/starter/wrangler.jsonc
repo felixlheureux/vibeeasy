@@ -6,6 +6,7 @@
     "binding": "DB",
     "database_name": "vibeeasy-local",
     "database_id": "00000000-0000-0000-0000-000000000000",
+    "remote": false,
     "migrations_dir": "migrations"
   }],
   "assets": {

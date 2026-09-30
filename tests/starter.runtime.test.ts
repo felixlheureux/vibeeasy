@@ -12,10 +12,13 @@ beforeAll(async () => {
 });
 
 it("serves the canonical starter API with migrated local D1", async () => {
+  await env.DB.prepare("INSERT INTO notes (text) VALUES (?)")
+    .bind("runtime proof")
+    .run();
   for (const [path, expected] of [
     ["/health", { status: "ok" }],
     ["/api/hello", { message: "Hello from VibeEasy" }],
-    ["/api/database", { status: "ok" }],
+    ["/api/database", { status: "ok", count: 1 }],
   ] as const) {
     const response = await exports.default.fetch(
       new Request(`https://starter.test${path}`),

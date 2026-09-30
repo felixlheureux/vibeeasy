@@ -29,7 +29,7 @@ function sandbox(marker?: object) {
     setOutboundByHost: vi.fn(async () => {}),
     exec: vi.fn(async () => ({
       exitCode: 1,
-      output: async () => ({ stdout: "", stderr: "" }),
+      output: async () => ({ exitCode: 1, stdout: "", stderr: "" }),
     })),
   };
 }
@@ -84,6 +84,15 @@ describe("prepared Project workspace invariant", () => {
     });
     const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
     runtime.exec = vi.fn(async (argv: string[]) => {
+      if (
+        argv[0] === "test" &&
+        argv[1] === "-f" &&
+        argv[2]?.endsWith("wrangler.jsonc")
+      ) {
+        return {
+          output: async () => ({ exitCode: 1, stdout: "", stderr: "" }),
+        };
+      }
       if (argv[0] === "test" && argv[1] === "-f") {
         return {
           output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
@@ -141,7 +150,11 @@ describe("prepared Project workspace invariant", () => {
       .mockResolvedValue();
     runtime.exec = vi.fn(async (argv: string[]) => ({
       output: async () => ({
-        exitCode: argv[0] === "test" && argv[1] === "-d" ? 1 : 0,
+        exitCode:
+          argv[0] === "test" &&
+          (argv[1] === "-d" || argv[2]?.endsWith("wrangler.jsonc"))
+            ? 1
+            : 0,
         stdout: "",
         stderr: "",
       }),
@@ -214,5 +227,70 @@ describe("prepared Project workspace invariant", () => {
     const result = await new WorkspaceManager().prepare(runtime as never, spec);
     expect(result.warm).toBe(false);
     expect(hydrate).toHaveBeenCalledOnce();
+  });
+
+  it("applies a changed migration before replacing the prepared marker", async () => {
+    const runtime = sandbox({
+      schema_version: PREPARED_STATE_SCHEMA_VERSION,
+      runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+      repository: spec.repository_full_name,
+      repository_id: spec.repository_id,
+      branch: spec.branch,
+      dependencies: true,
+      dependency_fingerprint: EMPTY_FINGERPRINT,
+      local_d1_fingerprint: "a".repeat(64),
+    });
+    runtime.readFile = vi.fn(async (path: string) => {
+      if (path.endsWith("wrangler.jsonc")) return { content: "{}" };
+      if (path.endsWith(".vibeeasy-prepared.json")) {
+        return {
+          content: JSON.stringify({
+            schema_version: PREPARED_STATE_SCHEMA_VERSION,
+            runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+            repository: spec.repository_full_name,
+            repository_id: spec.repository_id,
+            branch: spec.branch,
+            dependencies: true,
+            dependency_fingerprint: EMPTY_FINGERPRINT,
+            local_d1_fingerprint: "a".repeat(64),
+          }),
+        };
+      }
+      throw new Error("File not found");
+    });
+    runtime.exec = vi.fn(async (argv: string[]) => ({
+      output: async () => ({
+        exitCode:
+          argv[0] === "test" && argv[2]?.endsWith("wrangler.jsonc")
+            ? 0
+            : argv[0] === "test"
+              ? 1
+              : 0,
+        stdout: argv[0] === "node" ? "b".repeat(64) : "",
+        stderr: "",
+      }),
+    })) as never;
+    const result = await new WorkspaceManager().prepare(
+      runtime as never,
+      spec,
+      {
+        dependencies: true,
+      },
+    );
+    expect(result.warm).toBe(true);
+    const commands = runtime.exec.mock.calls as unknown as [string[]][];
+    expect(
+      commands.some(([argv]) => argv[0] === "pnpm" && argv[1] === "install"),
+    ).toBe(false);
+    expect(
+      commands.some(
+        ([argv]) => argv.includes("migrations") && argv.includes("--local"),
+      ),
+    ).toBe(true);
+    expect(runtime.writeFile).toHaveBeenCalledWith(
+      expect.stringContaining(".vibeeasy-prepared.json"),
+      expect.stringContaining("b".repeat(64)),
+      expect.anything(),
+    );
   });
 });

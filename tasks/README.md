@@ -269,7 +269,7 @@ This gate intentionally lands before D1/R2 checkpoint work so Phase H does not e
 
 Parent: [`36-development-d1-preview-state.md`](36-development-d1-preview-state.md)
 
-1. [`84-local-d1-preview-runtime.md`](84-local-d1-preview-runtime.md)
+1. [x] [`84-local-d1-preview-runtime.md`](84-local-d1-preview-runtime.md) — completed; explicit Project-local D1 persistence, ensure-time migrations, local preview/runtime proof, and repository gate passed.
 2. [`85-development-db-snapshot-storage.md`](85-development-db-snapshot-storage.md)
 3. [`86-checkpoint-source-db-coherence.md`](86-checkpoint-source-db-coherence.md)
 4. [`87-development-db-restore-and-cloud-acceptance.md`](87-development-db-restore-and-cloud-acceptance.md)
