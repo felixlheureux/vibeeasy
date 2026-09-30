@@ -1,46 +1,127 @@
 import { describe, expect, it, vi } from "vitest";
-import { createSourceSynchronizer } from "../../semantic/synchronization.mjs";
+import {
+  createProjectLoadTracker,
+  createSourceSynchronizer,
+} from "../../semantic/synchronization.mjs";
 
-describe("semantic source synchronization", () => {
-  it("waits for a project-info response after reload, even when progress starts later", async () => {
-    let answer!: (value: unknown) => void;
-    const response = new Promise<unknown>((resolve) => {
-      answer = resolve;
-    });
-    const reload = vi.fn(async () => undefined);
-    const projectInfo = vi.fn(() => response);
-    const synchronizer = createSourceSynchronizer(reload, projectInfo);
-    let completed = false;
-    const pending = synchronizer
-      .ensure(4, "/workspace/project/src/B.ts", 1000)
-      .then(() => {
-        completed = true;
-      });
-    await vi.waitFor(() => expect(projectInfo).toHaveBeenCalledOnce());
-    expect(completed).toBe(false);
-    expect(synchronizer.currentGeneration()).toBe(-1);
-    answer({
-      configFileName: "/workspace/project/tsconfig.json",
-      languageServiceDisabled: false,
-    });
+const begin = (token: string) => ({
+  token,
+  value: { kind: "begin", title: "Initializing JS/TS language features…" },
+});
+const end = (token: string) => ({ token, value: { kind: "end" } });
+const deadline = () => Date.now() + 1_000;
+
+describe("semantic project-load synchronization", () => {
+  it("arms before open and waits past reload response for the matching finish", async () => {
+    const loads = createProjectLoadTracker();
+    const steps: string[] = [];
+    const sync = createSourceSynchronizer(
+      async () => {
+        steps.push("reload");
+      },
+      async () => {
+        steps.push("projectInfo");
+        return { configFileName: "/workspace/project/tsconfig.json" };
+      },
+      loads,
+    );
+    const pending = sync.ensure(
+      1,
+      "index.ts",
+      () => {
+        steps.push("open");
+      },
+      deadline(),
+    );
+    await vi.waitFor(() => expect(steps).toEqual(["open", "reload"]));
+    expect(sync.currentGeneration()).toBe(-1);
+    loads.progress(begin("cycle-1"));
+    loads.progress(end("old-cycle"));
+    expect(sync.currentGeneration()).toBe(-1);
+    loads.progress(end("cycle-1"));
     await pending;
-    expect(synchronizer.currentGeneration()).toBe(4);
-    expect(reload).toHaveBeenCalledOnce();
+    expect(steps).toEqual(["open", "reload", "projectInfo"]);
+    expect(sync.currentGeneration()).toBe(1);
+
+    const changedConfig = sync.ensure(
+      2,
+      "index.ts",
+      () => {
+        steps.push("open-after-config");
+      },
+      deadline(),
+    );
+    expect(sync.currentGeneration()).toBe(1);
+    loads.progress(begin("cycle-2"));
+    loads.progress(end("cycle-2"));
+    await changedConfig;
+    expect(sync.currentGeneration()).toBe(2);
+    expect(steps).toEqual([
+      "open",
+      "reload",
+      "projectInfo",
+      "open-after-config",
+      "reload",
+      "projectInfo",
+    ]);
     await expect(
-      synchronizer.ensure(3, "/workspace/project/src/B.ts", 1000),
+      sync.ensure(1, "index.ts", () => {}, deadline()),
     ).rejects.toThrow("stale_source_generation");
   });
 
-  it("does not advance the generation on a failed readiness barrier", async () => {
-    const synchronizer = createSourceSynchronizer(
-      async () => undefined,
+  it("ignores a cycle already active before the attempt and reuses a synchronized generation", async () => {
+    const loads = createProjectLoadTracker();
+    loads.progress(begin("old"));
+    let reloads = 0;
+    const sync = createSourceSynchronizer(
       async () => {
-        throw new Error("project_load_timeout");
+        reloads++;
       },
+      async () => ({ configFileName: "tsconfig.json" }),
+      loads,
     );
-    await expect(
-      synchronizer.ensure(2, "/workspace/project/src/B.ts", 1000),
-    ).rejects.toThrow("project_load_timeout");
-    expect(synchronizer.currentGeneration()).toBe(-1);
+    const pending = sync.ensure(2, "index.ts", () => {}, deadline());
+    loads.progress(end("old"));
+    expect(sync.currentGeneration()).toBe(-1);
+    loads.progress(begin("new"));
+    loads.progress(end("new"));
+    await pending;
+    await sync.ensure(2, "other.ts", () => {}, deadline());
+    expect(reloads).toBe(1);
+  });
+
+  it("does not advance generation on missing load cycle, failed project info, or process death", async () => {
+    vi.useFakeTimers();
+    try {
+      const loads = createProjectLoadTracker();
+      const sync = createSourceSynchronizer(
+        async () => {},
+        async () => ({ configFileName: "tsconfig.json" }),
+        loads,
+      );
+      const timeout = sync.ensure(1, "index.ts", () => {}, deadline());
+      const assertion = expect(timeout).rejects.toThrow("project_load_timeout");
+      await vi.advanceTimersByTimeAsync(1_001);
+      await assertion;
+      expect(sync.currentGeneration()).toBe(-1);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    const loads = createProjectLoadTracker();
+    const sync = createSourceSynchronizer(
+      async () => {},
+      async () => ({ languageServiceDisabled: true }),
+      loads,
+    );
+    const failed = sync.ensure(1, "index.ts", () => {}, deadline());
+    loads.progress(begin("first"));
+    loads.progress(end("first"));
+    await expect(failed).rejects.toThrow("project_not_ready");
+    expect(sync.currentGeneration()).toBe(-1);
+    const stopped = sync.ensure(2, "index.ts", () => {}, deadline());
+    loads.fail(new Error("language_server_stopped"));
+    await expect(stopped).rejects.toThrow("language_server_stopped");
+    expect(sync.currentGeneration()).toBe(-1);
   });
 });

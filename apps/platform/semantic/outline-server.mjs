@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { normalizeLocations } from "./locations.mjs";
 import { normalizeSymbols } from "./outline.mjs";
 import { discoverDiagnosticFiles, normalizeTsDiagnostics, readDiagnosticSource } from "./diagnostics.mjs";
-import { createSourceSynchronizer } from "./synchronization.mjs";
+import { createProjectLoadTracker, createSourceSynchronizer } from "./synchronization.mjs";
 
 const ROOT = "/workspace/project";
 const PORT = Number(process.argv[3]);
@@ -31,6 +31,7 @@ if (!generation || !/^[a-f0-9-]{36}$/.test(generation) ||
       .every((value) => Number.isSafeInteger(value) && value > 0)) process.exit(2);
 
 const pending = new Map();
+const projectLoads = createProjectLoadTracker();
 let nextId = 1;
 let buffer = Buffer.alloc(0);
 let selectedVersion;
@@ -63,6 +64,7 @@ async function currentVersionMatches() {
 
 function fail(error) {
   unavailable = error;
+  projectLoads.fail(error);
   for (const { reject } of pending.values()) reject(error);
   pending.clear();
 }
@@ -102,6 +104,7 @@ function receive(message) {
     selectedVersion = message.params;
     selectedVersionResolve();
   }
+  if (message.method === "$/progress") projectLoads.progress(message.params);
 }
 
 function parseFrames(chunk) {
@@ -178,12 +181,10 @@ async function query(kind, inputPath, line, character, sourceGeneration) {
   if (contents.length > MAX_FILE_BYTES) throw new Error("file_too_large");
   const uri = pathToFileURL(actual).href;
   if (!Number.isSafeInteger(sourceGeneration) || sourceGeneration < 0) throw new Error("invalid_source_generation");
-  send({ jsonrpc: "2.0", method: "textDocument/didOpen", params: {
-    textDocument: { uri, languageId: relativePath.endsWith("x") ? (relativePath.endsWith("tsx") ? "typescriptreact" : "javascriptreact") : (relativePath.endsWith("ts") ? "typescript" : "javascript"), version: 1, text: contents.toString("utf8") },
-  } });
   try {
-    // The project-info response after didOpen proves this file's project is ready.
-    await sourceSynchronizer.ensure(sourceGeneration, actual, Date.now() + READY_TIMEOUT_MS);
+    await sourceSynchronizer.ensure(sourceGeneration, actual, () => send({ jsonrpc: "2.0", method: "textDocument/didOpen", params: {
+      textDocument: { uri, languageId: relativePath.endsWith("x") ? (relativePath.endsWith("tsx") ? "typescriptreact" : "javascriptreact") : (relativePath.endsWith("ts") ? "typescript" : "javascript"), version: 1, text: contents.toString("utf8") },
+    } }), Date.now() + READY_TIMEOUT_MS);
     const raw = await withTimeout(request(
       kind === "outline" ? "textDocument/documentSymbol" : kind === "definition" ? "textDocument/definition" : "textDocument/references",
       kind === "outline" ? { textDocument: { uri } } : {
@@ -220,6 +221,7 @@ async function tsserver(command, args, config = {}, deadline = Date.now() + READ
 const sourceSynchronizer = createSourceSynchronizer(
   (deadline) => tsserver("reloadProjects", {}, { expectsResult: false }, deadline),
   (file, deadline) => tsserver("projectInfo", { file, needFileNameList: false }, {}, deadline),
+  projectLoads,
 );
 
 async function diagnostics(scope, sourceGeneration, limit) {
@@ -237,12 +239,11 @@ async function diagnostics(scope, sourceGeneration, limit) {
     const content = await readDiagnosticSource(actual, MAX_FILE_BYTES);
     if (content === null) { result.truncated = true; continue; }
     const uri = pathToFileURL(actual).href;
-    send({ jsonrpc: "2.0", method: "textDocument/didOpen", params: { textDocument: {
-      uri, languageId: path.endsWith("tsx") ? "typescriptreact" : path.endsWith("jsx") ? "javascriptreact" : path.endsWith("ts") ? "typescript" : "javascript",
-      version: sourceGeneration + 1, text: content,
-    } } });
     try {
-      await sourceSynchronizer.ensure(sourceGeneration, actual, deadline);
+      await sourceSynchronizer.ensure(sourceGeneration, actual, () => send({ jsonrpc: "2.0", method: "textDocument/didOpen", params: { textDocument: {
+        uri, languageId: path.endsWith("tsx") ? "typescriptreact" : path.endsWith("jsx") ? "javascriptreact" : path.endsWith("ts") ? "typescript" : "javascript",
+        version: sourceGeneration + 1, text: content,
+      } } }), deadline);
       // Each opened file gets its own request/response content barrier.
       const bodies = [];
       for (const command of ["syntacticDiagnosticsSync", "semanticDiagnosticsSync", "suggestionDiagnosticsSync"])

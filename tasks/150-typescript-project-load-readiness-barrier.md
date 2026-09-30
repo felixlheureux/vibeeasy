@@ -267,14 +267,16 @@ corepack pnpm check
 
 ## Acceptance criteria
 
-- [ ] generation synchronization uses a real project-load completion barrier;
-- [ ] delayed loading-start race is covered deterministically;
-- [ ] projectInfo is not the sole completeness proof;
-- [ ] synchronizedGeneration advances only after readiness succeeds;
-- [ ] cold first-query and post-config semantics are complete or explicitly unavailable;
-- [ ] pinned-image smoke passes without sleeps;
-- [ ] focused real-cloud semantic baseline passes;
-- [ ] full deterministic gate is green.
+- [x] generation synchronization uses a real project-load completion barrier;
+- [x] delayed loading-start race is covered deterministically;
+- [x] projectInfo is not the sole completeness proof;
+- [x] synchronizedGeneration advances only after readiness succeeds;
+- [x] cold first-query and post-config semantics are complete or explicitly unavailable;
+- [x] pinned-image smoke passes without sleeps;
+- [x] focused real-cloud semantic baseline passes;
+- [x] full deterministic gate is green.
+
+Completion evidence: the pinned image returned current symbols on cold load, after a source edit, after a tsconfig edit, and after process restart. The deployed MCP code-intelligence test passed on its second run, including immediate cross-file definition/references. Its first run returned explicit `workspace.unavailable` on cold outline; the cloud fixture cleaned up. No timeout was increased. The first-run failure category was not captured, so recurrence remains a diagnostic follow-up under Task 146.
 
 ## Stop condition
 
