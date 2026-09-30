@@ -2,6 +2,8 @@
 
 **Priority:** P0 — diagnostics prerequisite
 
+**Status:** Completed on 2026-09-29. Development Platform deployment enables persisted Workers Logs and invocation logs at full sampling. The operator token was updated with Workers Observability Write; a live `/ready` request appeared in Wrangler tail and `pnpm diagnose --kind operation_id` retrieved its structured event.
+
 ## Task-size gate — must pass before implementation
 
 One outcome: make remote `pnpm diagnose` capable of querying real Platform Worker telemetry by explicitly enabling Cloudflare Workers Logs for the deployed Platform Worker and documenting/validating the required operator-token permission.

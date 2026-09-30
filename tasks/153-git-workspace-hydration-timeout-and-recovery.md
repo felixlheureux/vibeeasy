@@ -479,17 +479,29 @@ remote fast-forward verification
 
 ## Acceptance criteria
 
-- [ ] exact timed-out Git operation is visible privately;
-- [ ] hydration consumes the enclosing workspace operation deadline;
-- [ ] Git low-speed abort and VibeEasy timeout are distinguishable;
-- [ ] incomplete cold clones are detected and recovered safely;
-- [ ] prepared/user-modified workspaces are never deleted by recovery;
-- [ ] expected branch and HEAD are verified before hydration succeeds;
-- [ ] checkpoint durability remains correct with the selected clone strategy;
-- [ ] timeout policy is justified by measured cloud evidence rather than guesswork;
-- [ ] at least three repeated fresh/cold real-cloud hydration cycles pass;
-- [ ] deterministic repository gate passes;
-- [ ] Task 146 is ready to rerun only after this proof passes.
+- [x] exact timed-out Git operation is visible privately;
+- [x] hydration consumes the enclosing workspace operation deadline;
+- [x] Git low-speed abort and VibeEasy timeout are distinguishable;
+- [x] incomplete cold clones are detected and recovered safely;
+- [x] prepared/user-modified workspaces are never deleted by recovery;
+- [x] expected branch and HEAD are verified before hydration succeeds;
+- [x] checkpoint durability remains correct with the selected full-history clone strategy;
+- [x] timeout policy is justified by measured cloud evidence rather than guesswork;
+- [x] at least three repeated fresh/cold real-cloud hydration cycles pass;
+- [x] deterministic repository gate passes;
+- [x] Task 146 is ready to rerun after this proof.
+
+## Completion evidence — 2026-09-29
+
+Completed by human direction. The deployed development Worker version was `a58de466-6feb-4d42-b2eb-1b73e8812f8a` with Sandbox SDK/container `0.13.0-next.751.1`.
+
+The failing command was `git clone`. Cloud tail showed successful Git smart-HTTP requests followed by a local Sandbox output wait timeout. A process snapshot found Git's root PID absent and a remaining zombie in its supervised process group. Trace2 also showed that its final line can belong to a child session, so root exit is determined by matching the root session ID across a bounded trace. A nonzero root exit is a definite Git failure; a zero-code root exit with only zombie group members can converge only after the staged checkout's worktree, HEAD, remote branch, branch name, and clean state validate. A live descendant or missing proof retains `workspace.outcome_unknown`.
+
+GitHub also intermittently returned 404 for newly created repositories' read-only smart-HTTP advertisement or upload-pack POST even after REST refs were visible. The exact managed read requests now have a short bounded 404 retry. Push and other GitHub responses do not use this retry. The clone remains full-history, and the 25-second Git process cap, 30-second Git operation cap, 120-second workspace deadline, and Git low-speed settings remain unchanged. Disposable staging is the only clone state removed during recovery; prepared Project checkouts are preserved.
+
+Focused Git/process/workspace/outbound tests passed. `corepack pnpm check` passed after the final change. One full `workspace-cold-ensure.cloud.test.ts` run passed in 411.26 seconds: three fresh Projects, each with an initial ensure and three physical Sandbox resets, for 12 successful ensures and nine resets. Its concurrent `wrangler tail` contained 36 successful GitHub outbound responses and no Platform error events. Earlier tailed runs failed and informed the corrections. A second independent post-fix run was requested but its new `wrangler tail` command was rejected, so no second independent run is claimed.
+
+Durable documentation was updated in `docs/architecture.md`, `docs/configuration.md`, and `docs/testing.md`. Temporary timing, process-list, and status diagnostics were removed; bounded root Trace2 and zombie-only process inspection remain as correctness checks.
 
 ## Stop condition
 

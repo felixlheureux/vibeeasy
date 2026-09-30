@@ -49,6 +49,18 @@ describe("bounded process execution", () => {
     expect(result).toMatchObject({ stdout: "done", timed_out: false });
   });
 
+  it("caps the local wait near the remote process ceiling when the operation has more time", async () => {
+    const handle = { output: vi.fn(async () => output("done")) };
+    const sandbox = { exec: vi.fn(async () => handle) };
+    await runCommand(sandbox as never, ["git", "clone"], {
+      timeoutMs: 25_000,
+      deadline: new OperationDeadline(120_000),
+    });
+    expect(handle.output).toHaveBeenCalledWith(
+      expect.objectContaining({ timeout: 30_000 }),
+    );
+  });
+
   it("keeps remote timeouts and late completions unknown", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(10_000);

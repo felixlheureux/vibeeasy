@@ -37,6 +37,7 @@ describe("Sandbox outbound Git policy", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -129,5 +130,51 @@ describe("Sandbox outbound Git policy", () => {
     expect(await response.text()).toBe("GitHub redirect refused");
     expect(outboundFetch).toHaveBeenCalledTimes(1);
     expect(outboundFetch.mock.calls[0]?.[0].redirect).toBe("manual");
+  });
+
+  it("retries only a 404 on the read-only Git advertisement", async () => {
+    vi.useFakeTimers();
+    const cancel = vi.fn();
+    outboundFetch
+      .mockResolvedValueOnce(
+        new Response(new ReadableStream({ cancel }), { status: 404 }),
+      )
+      .mockResolvedValueOnce(new Response("ok", { status: 200 }));
+    const result = authenticatedGithubHandler(
+      new Request(requestPath),
+      env,
+      context({ allowedRepository: repository, repositoryId }),
+    );
+    await vi.advanceTimersByTimeAsync(500);
+    expect((await result).status).toBe(200);
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(outboundFetch).toHaveBeenCalledTimes(2);
+    expect(outboundFetch.mock.calls[1]?.[0].url).toBe(requestPath);
+
+    outboundFetch
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response("ok", { status: 200 }));
+    const uploadPack = authenticatedGithubHandler(
+      new Request(`https://github.com/${repository}.git/git-upload-pack`, {
+        method: "POST",
+        body: new Uint8Array([1, 2, 3]),
+      }),
+      env,
+      context({ allowedRepository: repository, repositoryId }),
+    );
+    await vi.advanceTimersByTimeAsync(500);
+    expect((await uploadPack).status).toBe(200);
+    expect(outboundFetch).toHaveBeenCalledTimes(4);
+
+    outboundFetch.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    const push = await authenticatedGithubHandler(
+      new Request(`https://github.com/${repository}.git/git-receive-pack`, {
+        method: "POST",
+      }),
+      env,
+      context({ allowedRepository: repository, repositoryId }),
+    );
+    expect(push.status).toBe(404);
+    expect(outboundFetch).toHaveBeenCalledTimes(5);
   });
 });

@@ -85,6 +85,9 @@ export async function runCommand(
     timeoutMs?: number | undefined;
     deadline?: IOperationDeadline | undefined;
     maxOutputBytes?: number | undefined;
+    onRunningProcessProbe?:
+      | { afterMs: number; inspect: (pid: number) => Promise<void> }
+      | undefined;
   },
 ): Promise<ExecResult> {
   const processTimeout =
@@ -104,10 +107,22 @@ export async function runCommand(
 
   const proc = await sandbox.exec(argv, execOpts);
 
+  let probeTimer: ReturnType<typeof setTimeout> | undefined;
+  if (options?.onRunningProcessProbe) {
+    const probe = options.onRunningProcessProbe;
+    probeTimer = setTimeout(() => {
+      void probe.inspect(proc.pid).catch(() => {
+        // Best-effort observation must not change process outcome.
+      });
+    }, probe.afterMs);
+  }
   try {
     const out = await proc.output({
       maxBytes: options?.maxOutputBytes ?? MAX_OUTPUT_BYTES,
-      timeout: options?.deadline?.remainingMs() ?? processTimeout + 5_000,
+      timeout: Math.min(
+        options?.deadline?.remainingMs() ?? Number.POSITIVE_INFINITY,
+        processTimeout + 5_000,
+      ),
     });
 
     return {
@@ -133,6 +148,8 @@ export async function runCommand(
       };
     }
     throw err;
+  } finally {
+    if (probeTimer) clearTimeout(probeTimer);
   }
 }
 

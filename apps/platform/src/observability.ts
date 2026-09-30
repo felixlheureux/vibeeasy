@@ -176,6 +176,13 @@ export const telemetryEvents = {
         .regex(/^[a-zA-Z0-9_.-]+$/),
     })
     .strict(),
+  "github.git_outbound_phase": z
+    .object({
+      phase: z.enum(["token_start", "token_acquired", "fetch_complete"]),
+      duration_ms: z.number().nonnegative(),
+      response_status: z.number().int().optional(),
+    })
+    .strict(),
 } as const;
 
 export type TelemetryEventCatalog = typeof telemetryEvents;

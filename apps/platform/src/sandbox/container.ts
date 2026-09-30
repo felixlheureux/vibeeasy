@@ -3,6 +3,11 @@ import type { Env } from "../env.js";
 import { createGitHubClient } from "../github/client.js";
 import { requestTelemetry } from "../observability.js";
 
+// Newly generated repositories can briefly return 404 from Git smart HTTP
+// after their REST refs are visible. Only read-only upload-pack requests are
+// retried; Git commands still own their own outcome and deadline.
+const SMART_HTTP_READ_RETRY_MS = [0, 500, 1_000, 2_000] as const;
+
 /**
  * Dynamic outbound handler for GitHub Git operations.
  * Validates request strictly against the allowed repository smart-HTTP path
@@ -67,7 +72,16 @@ export async function authenticatedGithubHandler(
       });
     }
     const github = createGitHubClient(env);
+    const tokenStarted = Date.now();
+    telemetry.info("github.git_outbound_phase", {
+      phase: "token_start",
+      duration_ms: 0,
+    });
     const token = await github.getScopedInstallationToken(repositoryId);
+    telemetry.info("github.git_outbound_phase", {
+      phase: "token_acquired",
+      duration_ms: Date.now() - tokenStarted,
+    });
     const headers = new Headers(request.headers);
     const basicAuth = btoa(`x-access-token:${token}`);
     headers.set("Authorization", `Basic ${basicAuth}`);
@@ -92,14 +106,35 @@ export async function authenticatedGithubHandler(
       }
     }
 
+    const requestSignal = AbortSignal.timeout(20_000);
     const fetchInit: RequestInit = {
       method: request.method,
       headers,
       redirect: "manual",
-      signal: AbortSignal.timeout(20_000),
+      signal: requestSignal,
     };
     if (bodyBytes && bodyBytes.byteLength > 0) fetchInit.body = bodyBytes;
-    const response = await fetch(new Request(targetURL.toString(), fetchInit));
+    const retryRead =
+      (request.method === "GET" &&
+        path.endsWith("/info/refs") &&
+        url.searchParams.get("service") === "git-upload-pack") ||
+      (request.method === "POST" && path.endsWith("/git-upload-pack"));
+    let response: Response | undefined;
+    for (const [attempt, delayMs] of SMART_HTTP_READ_RETRY_MS.entries()) {
+      if (attempt > 0) {
+        if (!retryRead || response?.status !== 404) break;
+        await response.body?.cancel();
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+      response = await fetch(new Request(targetURL.toString(), fetchInit));
+      if (response.status !== 404 || !retryRead) break;
+    }
+    if (!response) throw new Error("GitHub read request was not sent");
+    telemetry.info("github.git_outbound_phase", {
+      phase: "fetch_complete",
+      duration_ms: Date.now() - tokenStarted,
+      response_status: response.status,
+    });
     // A redirect could send the authorization header to another host or repository.
     if (response.status >= 300 && response.status < 400) {
       return new Response("GitHub redirect refused", { status: 502 });

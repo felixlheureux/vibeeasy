@@ -254,6 +254,7 @@ Do not copy runtime secrets into the cloud harness unless the harness itself gen
 ## Diagnostic CLI
 
 Use the repository's `diagnose` command to correlate safe `error_id` / `operation_id` telemetry when needed.
+Development Platform deployments explicitly enable Workers Logs, invocation logs, and full log sampling. Remote `pnpm diagnose` requires an operator `CLOUDFLARE_API_TOKEN` scoped to the same Cloudflare account as `CLOUDFLARE_ACCOUNT_ID` with **Account → Workers Observability → Write** permission. This token belongs only in operator tooling; it is not a Worker binding.
 
 Diagnostics must remain bounded/redacted and must not expose customer source, prompts, raw command output, request bodies, secrets, auth cookies, or provider credential material.
 

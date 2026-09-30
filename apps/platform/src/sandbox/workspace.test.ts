@@ -68,7 +68,7 @@ describe("prepared Project workspace invariant", () => {
     const result = await new WorkspaceManager().prepare(runtime as never, spec);
     expect(result.warm).toBe(false);
     expect(runtime.setOutboundByHost).toHaveBeenCalledOnce();
-    expect(hydrate).toHaveBeenCalledWith(runtime, spec);
+    expect(hydrate).toHaveBeenCalledWith(runtime, spec, undefined);
     expect(runtime.writeFile).toHaveBeenCalledOnce();
   });
 

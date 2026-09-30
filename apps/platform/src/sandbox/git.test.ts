@@ -1,16 +1,83 @@
 import { describe, expect, it, vi } from "vitest";
+import { getDiagnosticContext } from "../errors.js";
+import { OperationDeadline } from "./deadlines.js";
 import { GitManager } from "./git.js";
 
 describe("GitManager checkpoint ancestry and remote durability", () => {
   it("treats a timed-out cold clone as an unknown hydration outcome", async () => {
+    const commands: string[][] = [];
     const sandbox = {
       mkdir: vi.fn(async () => {}),
-      exec: vi.fn(async (argv: string[]) => ({
-        output: async () =>
-          argv[0] === "test"
-            ? { exitCode: 1, stdout: "", stderr: "" }
-            : { exitCode: -1, stdout: "", stderr: "", timedOut: true },
+      exists: vi.fn(async () => ({ exists: false })),
+      exec: vi.fn(async (argv: string[]) => {
+        commands.push(argv);
+        return {
+          output: async () => ({
+            exitCode: argv[0] === "rm" ? 0 : -1,
+            stdout: "",
+            stderr: "",
+            timedOut: argv[0] !== "rm",
+          }),
+        };
+      }),
+    };
+    const failure = await new GitManager()
+      .hydrateWorkspace(sandbox as never, {
+        repository_full_name: "owner/repo",
+        repository_id: 1,
+        branch: "vibeeasy/dev",
+      })
+      .catch((error: unknown) => error);
+    expect(failure).toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(getDiagnosticContext(failure)).toMatchObject({
+      git_operation: "clone",
+      git_timed_out: "yes",
+      configured_timeout_ms: 25_000,
+      git_exit_code: -1,
+    });
+    expect(commands.some((argv) => argv.includes("clone"))).toBe(true);
+  });
+
+  it("does not launch a command with insufficient operation budget", async () => {
+    const sandbox = {
+      mkdir: vi.fn(async () => {}),
+      exists: vi.fn(async () => ({ exists: false })),
+      exec: vi.fn(),
+    };
+    const deadline = OperationDeadline.fromDeadline(Date.now() + 1000);
+    await expect(
+      new GitManager().hydrateWorkspace(
+        sandbox as never,
+        {
+          repository_full_name: "owner/repo",
+          repository_id: 1,
+          branch: "vibeeasy/dev",
+        },
+        deadline,
+      ),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(sandbox.exec).not.toHaveBeenCalled();
+  });
+
+  it("cleans only the reserved partial clone and refuses a nonempty target", async () => {
+    const commands: string[][] = [];
+    const sandbox = {
+      mkdir: vi.fn(async () => {}),
+      exists: vi.fn(async (path: string) => ({
+        exists:
+          path === "/workspace/.vibeeasy-project-clone" ||
+          path === "/workspace/project",
       })),
+      exec: vi.fn(async (argv: string[]) => {
+        commands.push(argv);
+        return {
+          output: async () => ({
+            exitCode: argv[0] === "rmdir" ? 1 : 0,
+            stdout: "",
+            stderr: "",
+          }),
+        };
+      }),
     };
     await expect(
       new GitManager().hydrateWorkspace(sandbox as never, {
@@ -18,8 +85,165 @@ describe("GitManager checkpoint ancestry and remote durability", () => {
         repository_id: 1,
         branch: "vibeeasy/dev",
       }),
-    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
-    expect(sandbox.exec).toHaveBeenCalledTimes(2);
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    expect(commands[0]).toEqual([
+      "rm",
+      "-rf",
+      "--",
+      "/workspace/.vibeeasy-project-clone",
+    ]);
+    expect(commands[1]).toEqual(["rmdir", "/workspace/project"]);
+    expect(commands).toHaveLength(2);
+  });
+
+  it("validates and promotes a fresh clone before accepting hydration", async () => {
+    const commands: string[][] = [];
+    const sandbox = {
+      mkdir: vi.fn(async () => {}),
+      exists: vi.fn(async () => ({ exists: false })),
+      exec: vi.fn(async (argv: string[]) => {
+        commands.push(argv);
+        const joined = argv.join(" ");
+        const stdout = joined.includes("--show-toplevel")
+          ? commands.some((command) => command[0] === "mv")
+            ? "/workspace/project\n"
+            : "/workspace/.vibeeasy-project-clone\n"
+          : joined.includes("--show-current")
+            ? "vibeeasy/dev\n"
+            : joined.includes("--is-inside-work-tree")
+              ? "true\n"
+              : joined.includes("HEAD^{commit}")
+                ? "abc123\n"
+                : joined.includes("refs/remotes/origin/")
+                  ? "abc123\n"
+                  : "";
+        return { output: async () => ({ exitCode: 0, stdout, stderr: "" }) };
+      }),
+    };
+    await new GitManager().hydrateWorkspace(sandbox as never, {
+      repository_full_name: "owner/repo",
+      repository_id: 1,
+      branch: "vibeeasy/dev",
+    });
+    expect(commands.some((argv) => argv.includes("clone"))).toBe(true);
+    expect(
+      commands.some(
+        (argv) => argv[0] === "mv" && argv.includes("/workspace/project"),
+      ),
+    ).toBe(true);
+    expect(commands.at(-1)).toEqual([
+      "git",
+      "rev-parse",
+      "--verify",
+      "HEAD^{commit}",
+    ]);
+  });
+
+  it.each([
+    { state: "Z", code: 0, accepted: true },
+    { state: "S", code: 0, accepted: false },
+    { state: "Z", code: 1, accepted: false },
+  ])(
+    "converges a timed-out clone only with exit 0 and zombie-only group: %j",
+    async ({ state, code, accepted }) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        let releaseClone: ((value: unknown) => void) | undefined;
+        const commands: string[][] = [];
+        const sandbox = {
+          mkdir: vi.fn(async () => {}),
+          exists: vi.fn(async () => ({ exists: false })),
+          exec: vi.fn(async (argv: string[]) => {
+            commands.push(argv);
+            const joined = argv.join(" ");
+            const stdout =
+              argv[0] === "ps"
+                ? `90 42 ${state}\n`
+                : argv[0] === "cat"
+                  ? `{"sid":"root","event":"version"}\n{"sid":"root","event":"atexit","code":${code}}\n{"sid":"child","event":"atexit","code":0}\n`
+                  : joined.includes("--show-toplevel")
+                    ? commands.some((command) => command[0] === "mv")
+                      ? "/workspace/project\n"
+                      : "/workspace/.vibeeasy-project-clone\n"
+                    : joined.includes("--show-current")
+                      ? "vibeeasy/dev\n"
+                      : joined.includes("--is-inside-work-tree")
+                        ? "true\n"
+                        : joined.includes("rev-parse")
+                          ? "abc123\n"
+                          : "";
+            return {
+              pid: 42,
+              output: () =>
+                argv.includes("clone")
+                  ? new Promise((resolve) => {
+                      releaseClone = resolve;
+                    })
+                  : Promise.resolve({ exitCode: 0, stdout, stderr: "" }),
+            };
+          }),
+        };
+        const hydration = new GitManager().hydrateWorkspace(sandbox as never, {
+          repository_full_name: "owner/repo",
+          repository_id: 1,
+          branch: "vibeeasy/dev",
+        });
+        for (let i = 0; i < 20 && !releaseClone; i++) await Promise.resolve();
+        expect(releaseClone).toBeDefined();
+        await vi.advanceTimersByTimeAsync(18_000);
+        releaseClone?.({
+          exitCode: -1,
+          stdout: "",
+          stderr: "",
+          timedOut: true,
+        });
+        if (accepted) await hydration;
+        else
+          await expect(hydration).rejects.toMatchObject({
+            code:
+              code === 0
+                ? "workspace.outcome_unknown"
+                : "workspace.unavailable",
+          });
+        expect(commands.some((argv) => argv[0] === "ps")).toBe(true);
+        expect(commands.some((argv) => argv[0] === "mv")).toBe(accepted);
+        expect(commands.some((argv) => argv.includes("--porcelain"))).toBe(
+          accepted,
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("distinguishes a Git low-speed abort from a process timeout", async () => {
+    const sandbox = {
+      mkdir: vi.fn(async () => {}),
+      exists: vi.fn(async () => ({ exists: false })),
+      exec: vi.fn(async (argv: string[]) => ({
+        output: async () => ({
+          exitCode: argv[0] === "rm" ? 0 : 128,
+          stdout: "",
+          stderr:
+            argv[0] === "rm"
+              ? ""
+              : "Operation too slow. Less than 1000 bytes/sec transferred",
+        }),
+      })),
+    };
+    const failure = await new GitManager()
+      .hydrateWorkspace(sandbox as never, {
+        repository_full_name: "owner/repo",
+        repository_id: 1,
+        branch: "vibeeasy/dev",
+      })
+      .catch((error: unknown) => error);
+    expect(failure).toMatchObject({ code: "workspace.unavailable" });
+    expect(getDiagnosticContext(failure)).toMatchObject({
+      git_operation: "clone",
+      provider_failure_kind: "git_low_speed_abort",
+      git_timed_out: "no",
+    });
   });
 
   it("pushes when remote is an ancestor and verifies remote durability", async () => {

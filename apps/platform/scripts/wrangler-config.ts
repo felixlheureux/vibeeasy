@@ -52,6 +52,14 @@ if (mode === "deploy") {
   base.workers_dev = targetEnvironment !== "development";
   if (targetEnvironment === "development") {
     base.name = "api-dev";
+    base.observability = {
+      enabled: true,
+      logs: {
+        enabled: true,
+        invocation_logs: true,
+        head_sampling_rate: 1,
+      },
+    };
   }
   base.services = [{ binding: "AUTH", service: envConfig.authServiceName }];
 }

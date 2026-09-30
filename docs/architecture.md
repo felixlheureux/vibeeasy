@@ -118,7 +118,7 @@ Project creation accepts an optional stable template key and defaults to `starte
 
 Template versions contain immutable GitHub source repository metadata. PostgreSQL permits activating a version only for its own template; activation does not require a filesystem snapshot. Project creation records its selected version before GitHub repository generation.
 
-A cold physical Project workspace hydrates the managed `vibeeasy/dev` branch from GitHub into `/workspace/project`, then installs dependencies with a frozen lockfile when needed. The selected template version still determines the generated GitHub repository at Project creation. Sandbox files are ephemeral; GitHub is durable development source truth.
+A cold physical Project workspace hydrates the managed `vibeeasy/dev` branch from GitHub into `/workspace/project`, then installs dependencies with a frozen lockfile when needed. Clone runs in a reserved temporary directory and is promoted only after branch and HEAD validation; a later cold attempt may remove an interrupted temporary clone, but never discards an existing Project checkout. The selected template version still determines the generated GitHub repository at Project creation. Sandbox files are ephemeral; GitHub is durable development source truth.
 
 Generated-application dev-server readiness uses the Sandbox process port probe. If startup fails, the runtime inspects the process and captures a small bounded private output sample before stopping the owned process. Definite early exit and observed readiness timeout return `workspace.unavailable`; an unconfirmed process outcome returns `workspace.outcome_unknown`. Public responses and structured telemetry contain only safe classifications, never startup output.
 
@@ -225,6 +225,9 @@ start generated application dev server if needed
 Physical Sandbox compute is disposable. Uncheckpointed edits are intentionally ephemeral. `workspace.checkpoint` is the durable development boundary.
 
 A checkpoint commits, pushes, and verifies the remote `vibeeasy/dev` revision. A later physical Sandbox generation reconstructs source from that branch. The prepared marker only avoids repeated hydration or dependency installation within the same physical generation.
+
+Cold hydration clones into disposable staging under the Project coordination lease and promotes the checkout only after validating its Git worktree, branch, HEAD, fetched remote branch, and clean state. If the Sandbox completion wait expires after Git's Trace2 root process reports exit code zero, hydration can still accept the clone only when the root PID is gone, every remaining supervised group member is a zombie, and the staged checkout passes those independent checks. A live descendant or missing exit evidence retains an unknown outcome; a nonzero Git exit code is a definite Git failure. Only unprepared disposable staging may be removed during recovery.
+The authenticated outbound handler retries a 404 only for read-only Git `upload-pack` requests on the exact managed repository, including its advertisement and fetch POST. It returns all other GitHub responses unchanged; clone completion still follows the Sandbox process and staged-source checks above.
 
 Workspace operations that require source recover cold/recreated compute transparently rather than forcing callers to call a separate preparation primitive first.
 

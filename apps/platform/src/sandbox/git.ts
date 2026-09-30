@@ -1,7 +1,13 @@
 import type { ISandbox } from "@cloudflare/sandbox";
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import { VibeEasyError } from "../errors.js";
+import type { IOperationDeadline } from "./deadlines.js";
 import { PROJECT_DIR, runCommand } from "./processes.js";
+
+const CLONE_STAGING_DIR = "/workspace/.vibeeasy-project-clone";
+const PREPARED_MARKER = "/workspace/.vibeeasy-prepared.json";
+const CLONE_TRACE = "/workspace/.vibeeasy-clone-trace.jsonl";
+const GIT_COMMAND_HEADROOM_MS = 2_000;
 
 export interface CheckpointResult {
   commit_sha: string;
@@ -28,6 +34,7 @@ export class GitManager {
   async hydrateWorkspace(
     sandbox: ISandbox,
     spec: WorkspaceSpec,
+    deadline?: IOperationDeadline,
   ): Promise<void> {
     if (!spec.repository_full_name || spec.repository_full_name.trim() === "") {
       throw new Error(
@@ -39,20 +46,219 @@ export class GitManager {
     }
 
     const cloneURL = `http://github.com/${spec.repository_full_name}.git`;
-    await sandbox.mkdir(PROJECT_DIR, { recursive: true });
+    await sandbox.mkdir("/workspace", { recursive: true });
+    const command = async (
+      operation: string,
+      argv: [string, ...string[]],
+      capMs = this.timing.gitOperationTimeoutMs,
+      cwd = PROJECT_DIR,
+      env?: Record<string, string>,
+    ) => {
+      const remaining = deadline ? deadline.deadlineMs - Date.now() : undefined;
+      // Leave enough time to report the result and release the Project lease.
+      if (deadline && (remaining ?? 0) <= GIT_COMMAND_HEADROOM_MS) {
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: new Error(`git_${operation}_insufficient_deadline`),
+          diagnostic: {
+            git_operation: operation,
+            remaining_ms: Math.max(0, remaining ?? 0),
+            configured_timeout_ms: 0,
+            git_timed_out: "not_started",
+          },
+        });
+      }
+      const timeoutMs = Math.min(
+        capMs,
+        (remaining ?? capMs) - (deadline ? GIT_COMMAND_HEADROOM_MS : 0),
+      );
+      const started = Date.now();
+      let processGroupOnlyZombies = false;
+      const traceSummary = async () => {
+        if (operation !== "clone") return {};
+        try {
+          const trace = await runCommand(sandbox, ["cat", CLONE_TRACE], {
+            cwd: "/workspace",
+            timeoutMs: 2_000,
+            maxOutputBytes: 65_536,
+          });
+          if (trace.exit_code !== 0 || trace.timed_out || trace.truncated)
+            return {};
+          const events = trace.stdout
+            .split("\n")
+            .filter(Boolean)
+            .map(
+              (line) =>
+                JSON.parse(line) as {
+                  sid?: unknown;
+                  event?: unknown;
+                  code?: unknown;
+                },
+            );
+          const rootSid = events[0]?.sid;
+          if (typeof rootSid !== "string") return {};
+          const exit = events.findLast(
+            (event) => event.sid === rootSid && event.event === "atexit",
+          );
+          return {
+            git_trace_root_exited: exit ? "yes" : "no",
+            git_trace_root_exit_code:
+              typeof exit?.code === "number" && Number.isInteger(exit.code)
+                ? exit.code
+                : undefined,
+          };
+        } catch {
+          return {};
+        }
+      };
+      const inspectProcessGroup = async (pid: number) => {
+        try {
+          const listing = await runCommand(
+            sandbox,
+            ["ps", "-eo", "pid=,pgid=,stat="],
+            {
+              cwd: "/workspace",
+              timeoutMs: 2_000,
+              maxOutputBytes: 16_384,
+            },
+          );
+          if (
+            listing.exit_code === 0 &&
+            !listing.timed_out &&
+            !listing.truncated
+          ) {
+            const rows = listing.stdout
+              .split("\n")
+              .map((line) => line.trim().split(/\s+/, 3))
+              .filter((row) => row.length === 3);
+            const root = rows.find(([entryPid]) => Number(entryPid) === pid);
+            const groupId = root ? Number(root[1]) : pid;
+            const members = rows.filter(([, pgid]) => Number(pgid) === groupId);
+            processGroupOnlyZombies =
+              !root &&
+              members.length > 0 &&
+              members.every(([, , stat]) => stat?.startsWith("Z"));
+          }
+        } catch {
+          processGroupOnlyZombies = false;
+        }
+      };
+      try {
+        const result = await runCommand(sandbox, argv, {
+          cwd,
+          env,
+          timeoutMs,
+          deadline,
+          maxOutputBytes: 4096,
+          onRunningProcessProbe:
+            operation === "clone"
+              ? { afterMs: 18_000, inspect: inspectProcessGroup }
+              : undefined,
+        });
+        if (result.timed_out || result.exit_code !== 0) {
+          const lowSpeed =
+            !result.timed_out &&
+            /operation too slow|less than .* bytes\/sec/i.test(result.stderr);
+          const trace = await traceSummary();
+          const definiteGitFailure =
+            operation === "clone" &&
+            trace.git_trace_root_exited === "yes" &&
+            typeof trace.git_trace_root_exit_code === "number" &&
+            trace.git_trace_root_exit_code !== 0;
+          if (
+            operation === "clone" &&
+            result.timed_out &&
+            trace.git_trace_root_exited === "yes" &&
+            trace.git_trace_root_exit_code === 0 &&
+            processGroupOnlyZombies
+          ) {
+            // The supervised group can retain an unreaped zombie after Git
+            // exits. The caller validates the staged checkout before promotion.
+            return "";
+          }
+          throw new VibeEasyError(
+            result.timed_out && !definiteGitFailure
+              ? "workspace.outcome_unknown"
+              : "workspace.unavailable",
+            {
+              cause: new Error(
+                definiteGitFailure
+                  ? `git_${operation}_exit_${trace.git_trace_root_exit_code}`
+                  : result.timed_out
+                    ? `git_${operation}_process_timeout`
+                    : lowSpeed
+                      ? `git_${operation}_low_speed_abort`
+                      : `git_${operation}_exit_${result.exit_code}`,
+              ),
+              diagnostic: {
+                git_operation: operation,
+                configured_timeout_ms: timeoutMs,
+                remaining_ms: Math.max(0, remaining ?? timeoutMs),
+                phase_duration_ms: Date.now() - started,
+                git_timed_out: result.timed_out ? "yes" : "no",
+                git_exit_code: definiteGitFailure
+                  ? trace.git_trace_root_exit_code
+                  : result.exit_code,
+                ...trace,
+                provider_failure_kind: lowSpeed
+                  ? "git_low_speed_abort"
+                  : definiteGitFailure
+                    ? "git_exit"
+                    : result.timed_out
+                      ? "process_timeout"
+                      : "git_exit",
+              },
+            },
+          );
+        }
+        return result.stdout.trim();
+      } catch (error) {
+        if (error instanceof VibeEasyError) throw error;
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: error,
+          diagnostic: {
+            git_operation: operation,
+            configured_timeout_ms: timeoutMs,
+            remaining_ms: Math.max(0, remaining ?? timeoutMs),
+            phase_duration_ms: Date.now() - started,
+            ...(await traceSummary()),
+            provider_failure_kind: "provider_interrupted",
+          },
+        });
+      }
+    };
 
-    const checkGit = await runCommand(sandbox, [
-      "test",
-      "-d",
-      `${PROJECT_DIR}/.git`,
-    ]);
-    if (checkGit.timed_out) {
-      throw new VibeEasyError("workspace.outcome_unknown", {
-        cause: new Error("git_command_timed_out"),
-      });
-    }
-
-    if (checkGit.exit_code !== 0) {
+    const exists = async (path: string) => (await sandbox.exists(path)).exists;
+    const markerExists = await exists(PREPARED_MARKER);
+    const gitExists = await exists(`${PROJECT_DIR}/.git`);
+    if (!gitExists) {
+      // Only this reserved staging path is disposable. Never erase the actual
+      // Project checkout: it may contain edits even without a prepared marker.
+      if (await exists(CLONE_STAGING_DIR)) {
+        if (markerExists)
+          throw new Error(
+            "Incomplete clone staging exists beside a prepared workspace",
+          );
+        await command(
+          "staging_cleanup",
+          ["rm", "-rf", "--", CLONE_STAGING_DIR],
+          this.timing.gitOperationTimeoutMs,
+          "/workspace",
+        );
+      }
+      if (await exists(PROJECT_DIR)) {
+        await command(
+          "empty_target_check",
+          ["rmdir", PROJECT_DIR],
+          this.timing.gitOperationTimeoutMs,
+          "/workspace",
+        );
+      }
+      await command(
+        "trace_cleanup",
+        ["rm", "-f", "--", CLONE_TRACE],
+        this.timing.gitOperationTimeoutMs,
+        "/workspace",
+      );
       const cloneArgs: [string, ...string[]] = [
         "git",
         "-c",
@@ -63,50 +269,107 @@ export class GitManager {
         "--branch",
         spec.branch,
         cloneURL,
-        PROJECT_DIR,
+        CLONE_STAGING_DIR,
       ];
-
-      const cloneRes = await runCommand(sandbox, cloneArgs, {
-        timeoutMs: this.timing.gitCloneTimeoutMs,
-      });
-      if (cloneRes.timed_out) {
-        throw new VibeEasyError("workspace.outcome_unknown", {
-          cause: new Error("git_command_timed_out"),
-        });
-      }
-      if (cloneRes.exit_code !== 0) {
-        throw new Error(`Git clone failed with code ${cloneRes.exit_code}`);
-      }
-    } else {
-      const branchRes = await runCommand(
-        sandbox,
-        ["git", "branch", "--show-current"],
-        { cwd: PROJECT_DIR },
+      await command(
+        "clone",
+        cloneArgs,
+        this.timing.gitCloneTimeoutMs,
+        "/workspace",
+        { GIT_TRACE2_EVENT: CLONE_TRACE },
       );
-      if (branchRes.timed_out) {
-        throw new VibeEasyError("workspace.outcome_unknown", {
-          cause: new Error("git_command_timed_out"),
-        });
-      }
-      const currentBranch = branchRes.stdout.trim();
+      await command(
+        "trace_cleanup",
+        ["rm", "-f", "--", CLONE_TRACE],
+        this.timing.gitOperationTimeoutMs,
+        "/workspace",
+      );
+      const stagedHead = await command(
+        "staging_head_verify",
+        ["git", "rev-parse", "--verify", "HEAD^{commit}"],
+        this.timing.gitOperationTimeoutMs,
+        CLONE_STAGING_DIR,
+      );
+      const stagedRemoteHead = await command(
+        "staging_remote_verify",
+        [
+          "git",
+          "rev-parse",
+          "--verify",
+          `refs/remotes/origin/${spec.branch}^{commit}`,
+        ],
+        this.timing.gitOperationTimeoutMs,
+        CLONE_STAGING_DIR,
+      );
+      if (stagedHead !== stagedRemoteHead)
+        throw new Error("Cloned HEAD does not match fetched remote branch");
+      const stagedRoot = await command(
+        "staging_root_verify",
+        ["git", "rev-parse", "--show-toplevel"],
+        this.timing.gitOperationTimeoutMs,
+        CLONE_STAGING_DIR,
+      );
+      if (stagedRoot !== CLONE_STAGING_DIR)
+        throw new Error("Cloned checkout has wrong worktree root");
+      const insideWorktree = await command(
+        "staging_worktree_verify",
+        ["git", "rev-parse", "--is-inside-work-tree"],
+        this.timing.gitOperationTimeoutMs,
+        CLONE_STAGING_DIR,
+      );
+      if (insideWorktree !== "true")
+        throw new Error("Cloned checkout is not a Git worktree");
+      const stagedChanges = await command(
+        "staging_clean_verify",
+        ["git", "status", "--porcelain"],
+        this.timing.gitOperationTimeoutMs,
+        CLONE_STAGING_DIR,
+      );
+      if (stagedChanges !== "") throw new Error("Cloned checkout is not clean");
+      const stagedBranch = await command(
+        "staging_branch_check",
+        ["git", "branch", "--show-current"],
+        this.timing.gitOperationTimeoutMs,
+        CLONE_STAGING_DIR,
+      );
+      if (stagedBranch !== spec.branch)
+        throw new Error("Cloned checkout has wrong branch");
+      await command(
+        "promote_clone",
+        ["mv", "-T", "--", CLONE_STAGING_DIR, PROJECT_DIR],
+        this.timing.gitOperationTimeoutMs,
+        "/workspace",
+      );
+    } else {
+      const currentBranch = await command("branch_check", [
+        "git",
+        "branch",
+        "--show-current",
+      ]);
       if (currentBranch !== spec.branch) {
-        const checkoutRes = await runCommand(
-          sandbox,
-          ["git", "checkout", spec.branch],
-          { cwd: PROJECT_DIR },
-        );
-        if (checkoutRes.timed_out) {
-          throw new VibeEasyError("workspace.outcome_unknown", {
-            cause: new Error("git_command_timed_out"),
-          });
-        }
-        if (checkoutRes.exit_code !== 0) {
-          throw new Error(
-            `Git checkout failed with code ${checkoutRes.exit_code}`,
-          );
-        }
+        await command("checkout", ["git", "checkout", spec.branch]);
       }
     }
+    const root = await command("worktree_check", [
+      "git",
+      "rev-parse",
+      "--show-toplevel",
+    ]);
+    if (root !== PROJECT_DIR)
+      throw new Error("Git worktree root does not match Project directory");
+    const branch = await command("branch_verify", [
+      "git",
+      "branch",
+      "--show-current",
+    ]);
+    if (branch !== spec.branch)
+      throw new Error("Git branch does not match Project branch");
+    await command("head_verify", [
+      "git",
+      "rev-parse",
+      "--verify",
+      "HEAD^{commit}",
+    ]);
   }
 
   async getHeadSha(sandbox: ISandbox): Promise<string | null> {

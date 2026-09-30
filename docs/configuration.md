@@ -198,6 +198,8 @@ liveness reconciliation; unknown acquisition outcomes retain capacity.
 
 `RuntimeConfig.workspace` owns command, Git clone/operation, dependency install, and dev-server readiness timing. `RuntimeConfig.operations` owns the overall operation deadline and minimum headroom. `RuntimeConfig.coordinator` owns lease duration, heartbeat extension and client interval, waiter lifetime, and retry interval for both workspace and browser clients using the same ProjectCoordinator. `RuntimeConfig.preview` owns signed preview-token lifetime. These are sibling groups with explicit units; browser-session timing remains in `browser`, separate from Project workspace timing. The coordinator schema requires at least two heartbeat intervals within the lease and extension durations, and rejects retry intervals that reach waiter expiry. These committed defaults have no new environment-variable projection.
 
+The Platform Wrangler deployment generator owns development Workers Logs settings: observability and invocation logs are enabled with full development log sampling. The operator's `CLOUDFLARE_API_TOKEN` for `pnpm diagnose` requires account-level Workers Observability Write; it is not projected into Worker runtime configuration.
+
 `RuntimeConfig.workspace.semanticReadyTimeoutMs` bounds language-server initialization, project-load progress, and project-info synchronization. The resolved runtime config reaches workspace preparation and the image bridge at launch; public symbol count/name/file limits remain in `@vibeeasy/contracts` and are passed to the bridge as launch arguments.
 
 The same semantic timeout also bounds definition and reference requests. `@vibeeasy/contracts` owns their public 200-location result cap; the bridge receives it at launch. A result past that cap is marked truncated rather than presented as a complete set.
@@ -205,6 +207,7 @@ The same semantic timeout also bounds definition and reference requests. `@vibee
 The semantic timeout also bounds each diagnostics operation. Public diagnostic count (200), message length (400 characters), and scanned source file count (100) belong to `@vibeeasy/contracts`; the bridge receives these bounds at launch. The source generation and freshness barrier are correctness invariants, not operator settings.
 
 Dev-server readiness failure capture uses small fixed byte and observation-time caps in the Sandbox process adapter. These bound best-effort private evidence collection before cleanup; they do not change the configured generated-application readiness timeout or become deploy-time tuning knobs.
+The Git outbound handler's short, bounded retry of a 404 on read-only smart-HTTP upload-pack requests is a local recovery detail for newly generated repository propagation. It does not alter the configured Git process or enclosing workspace operation deadlines.
 
 Do not duplicate defaults in several constructors/modules/tests. Tests should import/build the canonical typed config or intentionally supply explicit overrides.
 

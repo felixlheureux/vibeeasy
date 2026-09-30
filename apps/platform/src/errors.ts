@@ -16,6 +16,12 @@ export interface DiagnosticContext {
   deployment_id?: string;
   provider?: string;
   provider_operation?: string;
+  git_operation?: string;
+  configured_timeout_ms?: number;
+  git_exit_code?: number;
+  git_timed_out?: string;
+  git_trace_root_exited?: string;
+  git_trace_root_exit_code?: number;
   provider_request_id?: string;
   attempt?: number;
   provider_failure_kind?: string;
@@ -39,6 +45,12 @@ const DIAGNOSTIC_CONTEXT_KEYS = new Set<keyof DiagnosticContext>([
   "deployment_id",
   "provider",
   "provider_operation",
+  "git_operation",
+  "configured_timeout_ms",
+  "git_exit_code",
+  "git_timed_out",
+  "git_trace_root_exited",
+  "git_trace_root_exit_code",
   "provider_request_id",
   "attempt",
   "provider_failure_kind",
@@ -56,6 +68,9 @@ const DIAGNOSTIC_CONTEXT_KEYS = new Set<keyof DiagnosticContext>([
 ]);
 const DIAGNOSTIC_NUMBER_KEYS = new Set<keyof DiagnosticContext>([
   "attempt",
+  "configured_timeout_ms",
+  "git_exit_code",
+  "git_trace_root_exit_code",
   "retry_after_ms",
   "remaining_ms",
   "phase_duration_ms",

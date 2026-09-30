@@ -249,7 +249,7 @@ export class WorkspaceManager {
       options.deadline?.ensureHeadroom(2_000);
       const hydrateStarted = Date.now();
       options.onPhase?.("git_hydration");
-      await this.git.hydrateWorkspace(sandbox, spec);
+      await this.git.hydrateWorkspace(sandbox, spec, options.deadline);
       gitHydrateMs = Date.now() - hydrateStarted;
     }
 

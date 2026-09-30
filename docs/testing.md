@@ -21,7 +21,8 @@ Central rule:
 
 Template activation and Project template selection use PostgreSQL integration tests. The migration test proves activation no longer depends on a backup publication row.
 
-Workspace unit tests cover cold Git hydration, frozen dependency installation, warm prepared-marker reuse, and stale-marker rehydration. Task 138 owns real-cloud proof after physical Sandbox destruction.
+Workspace unit tests cover cold Git hydration, interrupted temporary-clone cleanup, checkout validation, deadline and Git failure classification, frozen dependency installation, warm prepared-marker reuse, and stale-marker rehydration. Task 138 owns real-cloud proof after physical Sandbox destruction.
+The cold Git tests also distinguish a supervised process group containing only unreaped zombies after a zero-code Git exit from a group with a live descendant or a nonzero Git exit. Real-cloud cold acceptance repeats fresh Project creation and physical Sandbox resets because one successful run does not prove intermittent reliability.
 
 Sandbox adapter tests also cover provider admission backoff within one deadline and observational reconciliation after interrupted or disconnected ensure calls. These local tests prove VibeEasy's handling of the provider error contract; they do not replace the fresh-Project cloud reliability run in Task 141.
 
