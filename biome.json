@@ -34,6 +34,7 @@
       "scripts/sync-starter.ts",
       "scripts/check-architecture.ts",
       "scripts/deploy-platform.ts",
+      "scripts/dashboard-dev.ts",
       "scripts/diagnose.ts",
       "scripts/diagnose/**",
       "tests/diagnose.test.ts",

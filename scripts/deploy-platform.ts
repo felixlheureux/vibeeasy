@@ -198,7 +198,10 @@ if (env === "development" && !platformOnly) {
 
   console.log("\n=== Deploying Control Panel (apps/control-panel) ===");
   for (const [command, args] of [
-    [process.execPath, ["--import", "tsx", "scripts/wrangler-config.ts", "deploy"]],
+    [
+      process.execPath,
+      ["--import", "tsx", "scripts/wrangler-config.ts", "deploy"],
+    ],
     ["corepack", ["pnpm", "build"]],
     [
       "corepack",

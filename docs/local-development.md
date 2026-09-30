@@ -79,7 +79,21 @@ Use the repository's current Auth Worker dev script (currently exposed through r
 
 ## Control panel
 
-Run `corepack pnpm dev:dashboard` after the local Auth and Platform Workers are available. Vite serves the SPA at `http://localhost:5173`; its Worker binds to the local Platform service and serves `/api/identity`, `/api/sign-in`, and `/api/sign-out` on that same origin. The dashboard needs no browser-visible Auth or Platform base URL. `corepack pnpm --filter @vibeeasy/control-panel build` creates the Worker and static asset output.
+| Command | Dashboard | Backend and data |
+| --- | --- | --- |
+| `corepack pnpm dev:local` | `http://127.0.0.1:5173` | Local Platform `localhost:8787`, Auth `localhost:8788`, and local `vibeeasy_dev` PostgreSQL |
+| `corepack pnpm dev:dashboard:cloud` | `http://localhost:5173` | Remote service binding to deployed development `api-dev`; shared development Auth, database and providers |
+| `corepack pnpm dev:dashboard`, `dev:api`, `dev:auth` | Individual local processes | Use when debugging one local application; the aliases never select cloud |
+
+`dev:local` requires local PostgreSQL on port 5432, the migrated local `vibeeasy_dev` database, `DATABASE_URL` for that database, and ignored `apps/auth/.dev.vars` / `apps/platform/.dev.vars` with the locally required Worker secrets. Prepare it explicitly with the `docker compose` and `db:migrate` commands above. Create an admitted local user with the existing `pnpm admission` tooling; startup never creates a user or migrates a database. The launcher checks that the selected listeners are free, starts only its own child processes, waits for the Auth/Platform/dashboard identity endpoints, and stops its children on Ctrl+C or startup failure. An unauthenticated response establishes reachability, not an authorized user session. Provider-backed Project operations still require their own GitHub, Sandbox and Browser Run configuration.
+
+`dev:dashboard:cloud` requires `CLOUDFLARE_ACCOUNT_ID` for the development account and a `CLOUDFLARE_API_TOKEN` authorized to use the deployed Worker through a remote service binding. This is a Cloudflare developer credential, separate from the product user's sign-in. The dashboard Worker runs locally and only its Platform binding is remote; browser requests remain same-origin. Backend edits require a separate deployment to affect `api-dev`. Cloud writes modify shared development data and may incur provider costs. No local Auth secret, database URL, or Platform provider token is needed by this command.
+
+The two loopback hosts keep host-only sessions separate. Use the URL printed for the selected mode; do not replace `localhost` with `127.0.0.1` in cloud mode. The cloud profile uses `localhost` because its deployed Auth session cookie has `Secure`; the HTTP loopback exception is browser dependent, so Safari may require local HTTPS. Sign out before switching modes and use separate browser contexts if testing both at once. Never copy cookies from `dash.vibeeasy.dev` to either local origin.
+
+Both modes use the dashboard Worker's `/api/identity`, `/api/sign-in`, and `/api/sign-out` adapter with origin checks and HttpOnly host-only cookies. Vite uses a fixed port and fails if occupied. Local, cloud-backed, type-generation and deployment Wrangler configs have separate ignored outputs; ordinary `pnpm check` does not select a remote binding. A cloud binding failure appears as an unavailable identity service, not as a local or mocked fallback.
+
+`corepack pnpm --filter @vibeeasy/control-panel build` creates the Worker and static asset output.
 The control-panel package also runs `typecheck` across separate browser, Worker, and tooling configs and `test` across Node Worker and jsdom UI projects. The root `corepack pnpm check` includes its production build. TanStack Router regenerates the committed `src/routeTree.gen.ts` during Vite builds; change route files, not the generated tree.
 
 The deployed beta origin is always `https://dash.vibeeasy.dev`, currently bound to development Auth/Platform infrastructure. Its session cookie is host scoped and HttpOnly; preview hosts do not receive it.

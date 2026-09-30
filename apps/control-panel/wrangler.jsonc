@@ -1,10 +1,10 @@
 {
   "name": "vibeeasy-control-panel",
   "main": "src/worker.ts",
-  "compatibility_date": "2026-09-30",
+  "compatibility_date": "2026-09-28",
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
-    "DASHBOARD_URL": "http://localhost:5173",
+    "DASHBOARD_URL": "http://127.0.0.1:5173",
     "PLATFORM_URL": "http://localhost:8787"
   },
   "services": [{ "binding": "PLATFORM", "service": "vibeeasy-platform" }],

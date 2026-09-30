@@ -84,7 +84,10 @@ function SignInForm({ loginFailed }: { loginFailed: boolean }) {
                     aria-describedby={invalid ? "email-error" : undefined}
                   />
                   {invalid && (
-                    <FieldError id="email-error" errors={field.state.meta.errors} />
+                    <FieldError
+                      id="email-error"
+                      errors={field.state.meta.errors}
+                    />
                   )}
                 </Field>
               );

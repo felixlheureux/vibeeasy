@@ -1,12 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { expect as browserExpect } from "@playwright/test";
-import { getEnvironmentConfig } from "@vibeeasy/config";
+import {
+  dashboardDevelopmentProfile,
+  getEnvironmentConfig,
+} from "@vibeeasy/config";
 import { describe, expect, it } from "vitest";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 
 const config = cloudTestConfig();
-const dashboardUrl = getEnvironmentConfig("development").dashboardUrl;
+const hybridUrl = dashboardDevelopmentProfile("cloud").dashboardUrl;
+const selectedDashboard = process.env.VIBEEASY_DASHBOARD_TEST_URL;
+if (selectedDashboard && selectedDashboard !== hybridUrl)
+  throw new Error(
+    "Dashboard cloud smoke accepts only the configured hybrid loopback URL",
+  );
+const dashboardUrl =
+  selectedDashboard ?? getEnvironmentConfig("development").dashboardUrl;
 
 describe("dashboard browser session", () => {
   it("stays host scoped and Platform verified", async () => {

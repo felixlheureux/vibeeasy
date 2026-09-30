@@ -10,12 +10,12 @@ import {
 const directory = dirname(fileURLToPath(import.meta.url));
 const root = join(directory, "..");
 const mode = process.argv[2];
-if (mode !== "local" && mode !== "deploy")
-  throw new Error("Expected local or deploy mode");
+if (mode !== "local" && mode !== "types" && mode !== "deploy")
+  throw new Error("Expected local, types or deploy mode");
 
-const configuredId = process.env.VIBEEASY_HYPERDRIVE_ID;
+const configuredId = mode === "types" ? undefined : process.env.VIBEEASY_HYPERDRIVE_ID;
 const placeholder = "00000000000000000000000000000000";
-const id = (configuredId ?? (mode === "local" ? placeholder : "")).replace(
+const id = (configuredId ?? (mode !== "deploy" ? placeholder : "")).replace(
   /-/g,
   "",
 );
@@ -27,14 +27,14 @@ if (mode === "deploy" && id === placeholder)
   throw new Error("A real Hyperdrive ID is required for deployment");
 
 const targetEnvironment =
-  mode === "local" ? "local" : (process.env.VIBEEASY_ENVIRONMENT ?? "development");
+  mode !== "deploy" ? "local" : (process.env.VIBEEASY_ENVIRONMENT ?? "development");
 const envConfig = getEnvironmentConfig(targetEnvironment);
 const derived = getDerivedCoordinates(envConfig);
 
 const base = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
 base.hyperdrive = [{ binding: "HYPERDRIVE", id }];
 const release =
-  mode === "local"
+  mode !== "deploy"
     ? "local"
     : (process.env.VIBEEASY_RELEASE ??
       execFileSync("git", ["rev-parse", "HEAD"], {
@@ -59,9 +59,13 @@ base.vars = {
   VIBEEASY_ENVIRONMENT: targetEnvironment,
   VIBEEASY_RELEASE: release,
 };
+if (mode === "local") {
+  const url = new URL(envConfig.authUrl);
+  base.dev = { ip: url.hostname, port: Number(url.port), local_protocol: "http" };
+}
 
 writeFileSync(
-  join(root, "wrangler.generated.jsonc"),
+  join(root, mode === "deploy" ? "wrangler.generated.jsonc" : `wrangler.${mode}.jsonc`),
   `${JSON.stringify(base, null, 2)}\n`,
   { mode: 0o600 },
 );

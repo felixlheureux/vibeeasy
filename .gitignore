@@ -47,7 +47,11 @@ scripts/.diagnose-bundle.mjs
 .wrangler/
 .pnpm-store/
 apps/platform/wrangler.generated.jsonc
+apps/platform/wrangler.local.jsonc
+apps/platform/wrangler.types.jsonc
 apps/auth/wrangler.generated.jsonc
+apps/auth/wrangler.local.jsonc
+apps/auth/wrangler.types.jsonc
 apps/dispatch/wrangler.generated.jsonc
 apps/control-panel/wrangler.generated.jsonc
 apps/control-panel/wrangler.cloud-local.jsonc

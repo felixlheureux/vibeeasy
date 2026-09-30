@@ -6,6 +6,8 @@ The objective is not to make every number configurable. The objective is to prev
 
 `@vibeeasy/config` is the typed owner of environment coordinates, the projection inventory, resource quotas, and runtime tuning. Public hostnames are committed; provider IDs (`GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `NEON_REGION_ID`) come from the selected Doppler config and are validated before projection. The package contains no public wire schemas or provider implementations.
 
+The dashboard's developer profile is separate from deployment environment selection. `dashboardDevelopmentProfile` owns loopback origin/port and the sole allowed local or deployed-development Platform service target. `VIBEEASY_DASHBOARD_CONFIG` selects the Vite input explicitly; the cloud profile requires a development account coordinate and Cloudflare developer token and emits only a remote Platform service binding. Launcher readiness and owned-child shutdown budgets belong to `scripts/dashboard-dev.ts` as local tooling constants. Type generation, local development, cloud-backed development and deployment use separate generated Wrangler outputs so ordinary checks cannot inherit a remote binding.
+
 `DASHBOARD_URL` is the single human origin (`dash.vibeeasy.dev`) in deployed environments. Dashboard Wrangler generation projects it and the selected Platform URL as server-side Worker variables. The current deployment selects development upstreams; later cutover selects production upstreams without changing `DASHBOARD_URL`.
 
 Project template source repositories are versioned PostgreSQL catalog metadata. They are not Worker environment coordinates; the former `GITHUB_STARTER_TEMPLATE` variable was removed when template selection became durable.

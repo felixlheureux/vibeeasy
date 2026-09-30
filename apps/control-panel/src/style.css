@@ -42,10 +42,6 @@
 html {
   min-width: 320px;
 }
-:focus-visible {
-  outline: 3px solid var(--ring);
-  outline-offset: 2px;
-}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

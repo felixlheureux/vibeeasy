@@ -2,7 +2,7 @@
 
 This document owns the control panel's required frontend conventions. Read it with [testing.md](testing.md), [configuration.md](configuration.md), and [code-architecture.md](code-architecture.md). Implementation runbooks belong in tasks, not duplicated here.
 
-**Adoption status:** Tasks 99 and 159 are completed. Task 159 established the CLI-generated UI, file routes, isolated TypeScript configs, shell fallbacks, and structural/UI tests. The UI now uses the `b1VlIttI`/Luma preset. [Task 161](../tasks/161-control-panel-local-and-cloud-development.md) owns developer startup and the subsequent sign-in Form integration/preset-fidelity corrections; do not reopen Task 159 or restore the superseded Nova preset. [Task 160](../tasks/160-control-panel-data-boundary-and-cache-isolation.md) then owns canonical HTTP errors, browser-safe shared configuration, query keys, and authenticated cache lifetime before Task 100.
+**Adoption status:** Tasks 99 and 159 are completed. Task 159 established the CLI-generated UI, file routes, isolated TypeScript configs, shell fallbacks, and structural/UI tests. The UI uses the `b1VlIttI`/Luma preset. [Task 161](../tasks/161-control-panel-local-and-cloud-development.md) owns local/cloud-backed startup and the sign-in Form correction; [local development](local-development.md#control-panel) owns the commands and data targets. [Task 160](../tasks/160-control-panel-data-boundary-and-cache-isolation.md) then owns canonical HTTP errors, browser-safe shared configuration, query keys, and authenticated cache lifetime before Task 100.
 
 ## Product and trust boundary
 

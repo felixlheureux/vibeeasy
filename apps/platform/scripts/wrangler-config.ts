@@ -11,12 +11,13 @@ import {
 const directory = dirname(fileURLToPath(import.meta.url));
 const root = join(directory, "..");
 const mode = process.argv[2];
-if (mode !== "local" && mode !== "deploy")
-  throw new Error("Expected local or deploy mode");
+if (mode !== "local" && mode !== "types" && mode !== "deploy")
+  throw new Error("Expected local, types or deploy mode");
 
-const configuredId = process.env.VIBEEASY_HYPERDRIVE_ID;
+const configuredId =
+  mode === "types" ? undefined : process.env.VIBEEASY_HYPERDRIVE_ID;
 const placeholder = "00000000000000000000000000000000";
-const id = (configuredId ?? (mode === "local" ? placeholder : "")).replace(
+const id = (configuredId ?? (mode !== "deploy" ? placeholder : "")).replace(
   /-/g,
   "",
 );
@@ -28,7 +29,7 @@ if (mode === "deploy" && id === placeholder)
   throw new Error("A real Hyperdrive ID is required for deployment");
 
 const targetEnvironment =
-  mode === "local"
+  mode !== "deploy"
     ? "local"
     : (process.env.VIBEEASY_ENVIRONMENT ?? "development");
 const envConfig = getEnvironmentConfig(targetEnvironment);
@@ -43,7 +44,7 @@ base.r2_buckets = [
   },
 ];
 const release =
-  mode === "local"
+  mode !== "deploy"
     ? "local"
     : (process.env.VIBEEASY_RELEASE ??
       execFileSync("git", ["rev-parse", "HEAD"], {
@@ -78,19 +79,25 @@ base.vars = {
   AUTH_JWKS_URL: derived.authJwksUrl,
   GITHUB_ORGANIZATION: envConfig.githubOrganization,
   GITHUB_APP_ID:
-    mode === "local"
-      ? (process.env.GITHUB_APP_ID ?? "")
+    mode !== "deploy"
+      ? mode === "types"
+        ? ""
+        : (process.env.GITHUB_APP_ID ?? "")
       : requiredCoordinate(process.env, "GITHUB_APP_ID", /^\d+$/),
   GITHUB_APP_INSTALLATION_ID:
-    mode === "local"
-      ? (process.env.GITHUB_APP_INSTALLATION_ID ?? "")
+    mode !== "deploy"
+      ? mode === "types"
+        ? ""
+        : (process.env.GITHUB_APP_INSTALLATION_ID ?? "")
       : requiredCoordinate(process.env, "GITHUB_APP_INSTALLATION_ID", /^\d+$/),
   SANDBOX_SLEEP_AFTER: envConfig.sandboxSleepAfter,
   SANDBOX_HOSTNAME: envConfig.sandboxHostname,
   PREVIEW_HOST_PREFIX: envConfig.previewHostPrefix,
   CLOUDFLARE_ACCOUNT_ID:
-    mode === "local"
-      ? (process.env.CLOUDFLARE_ACCOUNT_ID ?? "")
+    mode !== "deploy"
+      ? mode === "types"
+        ? ""
+        : (process.env.CLOUDFLARE_ACCOUNT_ID ?? "")
       : requiredCoordinate(
           process.env,
           "CLOUDFLARE_ACCOUNT_ID",
@@ -99,6 +106,14 @@ base.vars = {
   VIBEEASY_ENVIRONMENT: targetEnvironment,
   VIBEEASY_RELEASE: release,
 };
+if (mode === "local") {
+  const url = new URL(envConfig.platformUrl);
+  base.dev = {
+    ip: url.hostname,
+    port: Number(url.port),
+    local_protocol: "http",
+  };
+}
 
 const betaQuotaKeys = [
   "VIBEEASY_QUOTA_MAX_PROJECTS_PER_WORKSPACE",
@@ -107,7 +122,7 @@ const betaQuotaKeys = [
   "VIBEEASY_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES",
 ];
 for (const key of betaQuotaKeys) {
-  if (process.env[key] !== undefined) {
+  if (mode !== "types" && process.env[key] !== undefined) {
     const val = process.env[key].trim();
     if (!/^\d+$/.test(val) || Number(val) <= 0) {
       throw new Error(
@@ -119,7 +134,10 @@ for (const key of betaQuotaKeys) {
 }
 
 writeFileSync(
-  join(root, "wrangler.generated.jsonc"),
+  join(
+    root,
+    mode === "deploy" ? "wrangler.generated.jsonc" : `wrangler.${mode}.jsonc`,
+  ),
   `${JSON.stringify(base, null, 2)}\n`,
   { mode: 0o600 },
 );

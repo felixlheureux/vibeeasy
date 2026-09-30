@@ -2,7 +2,15 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { App } from "./app";
 
 const server = setupServer();
@@ -41,6 +49,38 @@ describe("control panel shell", () => {
     expect(screen.getByLabelText("Password").getAttribute("autocomplete")).toBe(
       "current-password",
     );
+  });
+
+  it("blocks invalid credentials and submits one validated native POST after correction", async () => {
+    server.use(
+      http.get("/api/identity", () =>
+        HttpResponse.json({ authenticated: false }, { status: 401 }),
+      ),
+    );
+    const nativeSubmit = vi
+      .spyOn(HTMLFormElement.prototype, "submit")
+      .mockImplementation(() => {});
+    render(<App />);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { name: "Sign in" });
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(nativeSubmit).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText("Email"), "invalid");
+    await user.tab();
+    expect(screen.getByLabelText("Email").getAttribute("aria-invalid")).toBe(
+      "true",
+    );
+    expect(screen.getByText("Invalid email address")).toBeTruthy();
+    await user.clear(screen.getByLabelText("Email"));
+    await user.type(screen.getByLabelText("Email"), "user@example.com");
+    await user.type(
+      screen.getByLabelText("Password"),
+      "temporary-password{Enter}",
+    );
+    expect(nativeSubmit).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(nativeSubmit).toHaveBeenCalledTimes(1);
+    nativeSubmit.mockRestore();
   });
 
   it("keeps an outage distinct from unauthenticated state and recovers on request", async () => {

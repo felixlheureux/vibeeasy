@@ -28,7 +28,7 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     environment: "local",
     authUrl: "http://localhost:8788",
     platformUrl: "http://localhost:8787",
-    dashboardUrl: "http://localhost:5173",
+    dashboardUrl: "http://127.0.0.1:5173",
     authServiceName: "vibeeasy-auth",
     platformServiceName: "vibeeasy-platform",
     sandboxHostname: "sandbox.vibeeasy.dev",
