@@ -1,6 +1,6 @@
 # Task 100 — Control Panel Projects Page
 
-**Priority:** P0 — blocked by Task 161 and Task 160; Task 159 is completed
+**Priority:** P0 — follows completed Tasks 161 and 160; Task 159 remains completed
 
 ## Task-size and engineering gates
 
@@ -104,16 +104,41 @@ corepack pnpm check
 
 No real SaaS credentials/network in ordinary deterministic checks. Missing external configuration is not a pass. Record the actual browser/backend components exercised, substitutions, cleanup, and CI execution status.
 
-- [ ] Tasks 161/160 are complete after completed Task 159; this feature reuses their enforced boundaries without ad hoc replacements or unrequested per-usage styling.
-- [ ] Recent list/search is bounded, cursor-driven, abortable, race-safe and correctly represented in URL/navigation state.
-- [ ] Loading/empty/search-empty/error/refresh/partial-page/unknown states are truthful and accessible on narrow screens.
-- [ ] Any direct create uses real TanStack Form/shared validation, existing convergence and inspect-first recovery without duplicate sends, optimistic duplicates or unsupported identity/idempotency fields.
-- [ ] Routes use stable public Project IDs and never leak internal/provider identity or lose selection on rename/reload/back.
-- [ ] Shared response validation, safe canonical errors, auth-scope isolation and late-response handling remain authoritative.
-- [ ] Focused checks plus actual backend-backed browser evidence pass or the external blocker is explicitly reported; mocked responses are not called backend proof.
+- [x] Tasks 161/160 are complete after completed Task 159; this feature reuses their enforced boundaries without ad hoc replacements or unrequested per-usage styling.
+- [x] Recent list/search is bounded, cursor-driven, abortable, race-safe and correctly represented in URL/navigation state.
+- [x] Loading/empty/search-empty/error/refresh/partial-page/unknown states are truthful and accessible on narrow screens.
+- [x] Any direct create uses real TanStack Form/shared validation, existing convergence and inspect-first recovery without duplicate sends, optimistic duplicates or unsupported identity/idempotency fields.
+- [x] Routes use stable public Project IDs and never leak internal/provider identity or lose selection on rename/reload/back.
+- [x] Shared response validation, safe canonical errors, auth-scope isolation and late-response handling remain authoritative.
+- [x] Focused checks plus actual backend-backed browser evidence pass or the external blocker is explicitly reported; mocked responses are not called backend proof.
 
 ## Stop and report
 
 Stop at safe discovery/create/open. No overview/deployment/settings, generic frontend SDK, new auth/query/form infrastructure, provider calls, D1/process changes, or full onboarding implementation.
 
 Update durable docs only where the implemented contract actually changes. Report paths, reused owners, real Form/schema/submit ownership, preset fidelity or user-requested scoped exceptions, state/race/recovery and account-isolation evidence, frontend versus real-backend test boundaries, accessibility/build/CSP results, exact checks, cleanup, deviations and intentionally omitted direct-create UI if applicable.
+
+
+## Completion evidence — 2026-10-01
+
+Implemented: read-only recent Project discovery/search, archived filtering, cursor load-more, refresh, and a minimal public-ID selection route. Feature API/query modules reuse shared contracts, browser transport, centralized scoped keys and the existing session gate. The BFF maps only GET list/detail operations to Platform REST; ProjectsService and PostgreSQL retain authorization, ordering and pagination ownership. No direct create form is exposed; Milestone 2 is intentionally not applicable. Empty-account guidance uses the connected assistant without pretending full Task-157 connection help exists.
+
+Engineering evidence:
+- Authoritative path: feature → Query options → shared validated client → explicit BFF → Platform ProjectsService. No provider/DB business logic in the BFF.
+- Race/recovery: Query keys include verified account, normalized literal search and archived inclusion; pageParam carries server cursors. AbortSignal reaches fetch; old responses cannot replace the active search. Partial-page failure retains rows and retries the same cursor; repeated IDs caused by changing activity render once. Identity changes cancel/remove private state; product 401 rechecks identity. Permission/404, malformed responses, outage and genuine/search/active-only emptiness remain distinct.
+- Config ownership: existing browser freshness/retention/retry defaults and server page bounds are reused; no operational constants or environment variables added. Dates use date-fns. Router owns search/filter/selection; initial all-Project discovery includes archived rows so empty means empty account. Reload restarts at the first page; browser back preserves URL filters and can reuse scoped cache.
+- Preset fidelity: existing Vega Field/Input/Button/Card/Alert components; layout and text truncation only. No source/theme/control restyling, new primitive, dependency or form engine.
+
+Research: checked pinned Query 5.104.0, Router 1.170.41, date-fns 4.4.0 and Wrangler 4.136.2, plus official [Query infinite queries](https://tanstack.com/query/latest/docs/framework/react/guides/infinite-queries), [Router search parameters](https://tanstack.com/router/latest/docs/framework/react/guide/search-params), [Cloudflare HTTP service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/http/) and [Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/). Consequences: pageParam/getNextPageParam own pagination, next-page loads are disabled during any fetch, search uses validated typed navigation, and BFF responses stream through the existing service binding. No dependency upgrade or new provider behavior is assumed.
+
+Tests: all 29 dashboard Vitest tests passed; control-panel typecheck/build, architecture, docs/config scans and the full `corepack pnpm check` passed. Earlier runs hit sandbox restrictions, a local Auth port collision, and formatting failures; the port was released and failures corrected before the green full gate. A pre-existing formatting error in `scripts/local-dev-logs.ts` required a formatting-only change. The final subsequent local-smoke edit improves owned Workspace cleanup and was verified by running that journey again; it changes no product behavior.
+
+Failure/recovery evidence: rendered real Router/Query/client/MSW cases prove old-search cancellation, malformed JSON/non-JSON rejection, empty versus failure, partial-page retry, stable renamed-ID navigation, account transition and expired-session recovery. Worker tests prove read-only route mapping, cookie-only credential forwarding, no-store responses, canonical upstream error status preservation, and rejection of malformed selectors before Platform access.
+
+Provider/cloud/AX evidence: local Chromium → Vite dashboard/actual BFF → local Platform → local Better Auth → real PostgreSQL passed list/search/paginate/open, keyboard Enter, reload/back, external data refresh and two-account isolation. Viewports: 1280×720 and 375×812, with no horizontal overflow. Read fixtures insert owned DB rows directly rather than calling GitHub provisioning; the external-change fixture is not an actual hosted assistant. No browser API mocking, cloud deployment, provider provisioning, hosted-client AX or native-mobile proof is claimed. The final run removed its owned rows, Workspaces and users/admissions and closed the browser/DB clients. Owned launcher processes were stopped; persistent PostgreSQL data was preserved. Build and existing CSP behavior remain intact; no separate deployed built-asset browser run was executed. The tests are discovered by ordinary check; CI remains workflow_dispatch-only and the browser journey remains explicit/manual.
+
+Docs impact: updated `docs/control-panel-frontend.md` for discovery, read-only adapter mapping, URL/pagination behavior and truthful filtered emptiness; updated task queue and stale scoped queue guidance.
+
+Deviations: omitted optional direct-create UI as permitted; real read fixtures use PostgreSQL setup instead of unavailable local GitHub provisioning; one existing tooling formatting error corrected to satisfy the full gate.
+
+Follow-ups intentionally not done: Task 158 conversational continuity, Task 157 connection/onboarding help, Task 101 overview/preview, deployment/settings, cloud rollout, provider creation acceptance and CI trigger repair.

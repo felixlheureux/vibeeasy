@@ -57,7 +57,9 @@ async function main(argv: string[]): Promise<void> {
   console.log(
     `Mode: ${mode}; dashboard URL: ${dashboardDevelopmentProfile(mode).dashboardUrl}`,
   );
-  console.log(`Selected ${runIsActive(run) ? "active" : "stopped"} local log run: ${run}`);
+  console.log(
+    `Selected ${runIsActive(run) ? "active" : "stopped"} local log run: ${run}`,
+  );
   const files = requested.filter((id) => id !== "db") as ServiceId[];
   if (source !== "all" && !existsSync(resolve(run, `${files[0]}.log`)))
     throw new Error(`${files[0]} has no output in this run`);

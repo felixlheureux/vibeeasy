@@ -4,6 +4,9 @@ import {
   dashboardDevelopmentProfile,
   getEnvironmentConfig,
 } from "@vibeeasy/config";
+import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
+import { createDb, resolveUserWorkspace, schema } from "@vibeeasy/db";
+import { eq } from "drizzle-orm";
 import { PostgresFixture } from "../cloud/providers/postgres.ts";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -20,6 +23,8 @@ const postgres = new PostgresFixture({
   databaseUrl,
   destructiveTestsAllowed: true,
 });
+const db = createDb({ HYPERDRIVE: { connectionString: databaseUrl } });
+const ownedProjectIds: string[] = [];
 const browser = await chromium.launch({ headless: true });
 
 try {
@@ -72,7 +77,7 @@ try {
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   try {
-    await page.getByRole("heading", { name: "You’re signed in" }).waitFor({
+    await page.getByRole("heading", { name: "Projects" }).waitFor({
       state: "visible",
       timeout: 10_000,
     });
@@ -115,6 +120,73 @@ try {
     throw new Error(
       "Local session cookie crossed into the cloud-backed loopback host",
     );
+  await expect(
+    page.getByRole("heading", { name: "Start with your AI assistant" }),
+  ).toBeVisible();
+  // Read-only fixture rows avoid GitHub provisioning; all browser reads still use
+  // the real BFF, ProjectsService, authorization, cursor SQL and PostgreSQL.
+  const fixtureUser = await db.query.user.findFirst({
+    where: eq(schema.user.email, email),
+  });
+  if (!fixtureUser) throw new Error("Local fixture user missing");
+  const workspace = await resolveUserWorkspace(db, fixtureUser.id);
+  if (!workspace) throw new Error("Local fixture Workspace missing");
+  const rows = Array.from({ length: 21 }, (_, index) => {
+    const id = newUuidV7();
+    ownedProjectIds.push(id);
+    return {
+      id,
+      workspaceId: workspace.id,
+      name: `Read fixture ${String(index).padStart(2, "0")} 長い 🦊`,
+      slug: `read-fixture-${id}`,
+    };
+  });
+  const first = rows[0];
+  const last = rows.at(-1);
+  if (!first || !last) throw new Error("Project fixture rows missing");
+  await db.insert(schema.projects).values(rows);
+  await page.getByRole("button", { name: "Refresh Projects" }).click();
+  await expect(page.getByRole("link", { name: last.name })).toBeVisible();
+  await page.getByRole("button", { name: "Load more Projects" }).click();
+  await expect(page.getByRole("link", { name: first.name })).toBeVisible();
+  await page.getByLabel("Search Projects").fill("Read fixture 00");
+  await expect(page.getByRole("link", { name: first.name })).toBeVisible();
+  await expect(page.getByRole("link", { name: last.name })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByLabel("Search Projects")).toHaveValue(
+    "Read fixture 00",
+  );
+  await page.getByRole("link", { name: first.name }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: first.name })).toBeVisible();
+  if (!page.url().includes(formatProjectId(first.id)))
+    throw new Error("Project selection lost public identity");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: first.name })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByLabel("Search Projects")).toHaveValue(
+    "Read fixture 00",
+  );
+  await page.setViewportSize({ width: 375, height: 812 });
+  if (
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    )
+  )
+    throw new Error("Projects overflow narrow viewport");
+  await page.getByLabel("Search Projects").fill("");
+  const assistantRow = {
+    id: newUuidV7(),
+    workspaceId: workspace.id,
+    name: "Assistant added fixture",
+    slug: `assistant-${randomUUID()}`,
+  };
+  ownedProjectIds.push(assistantRow.id);
+  await db.insert(schema.projects).values(assistantRow);
+  await page.getByRole("button", { name: "Refresh Projects" }).click();
+  await expect(
+    page.getByRole("link", { name: assistantRow.name }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   if (
@@ -138,9 +210,13 @@ try {
   await page.getByLabel("Email").fill(secondEmail);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "You’re signed in" }),
+    page.getByRole("heading", { name: "Start with your AI assistant" }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Assistant added fixture" }),
+  ).toHaveCount(0);
   const secondIdentity = await page.request.get(
     new URL("/api/identity", dashboardUrl).toString(),
   );
@@ -152,10 +228,24 @@ try {
     throw new Error("Local account switch reused the previous identity scope");
   await context.close();
   console.log(
-    "Local dashboard auth/read browser smoke passed (Chromium, 1280x720).",
+    "Local dashboard auth/Projects browser smoke passed (Chromium, 1280x720 and 375x812; owned DB read fixtures, no provider provisioning).",
   );
 } finally {
   await browser.close();
+  for (const id of ownedProjectIds)
+    await db.delete(schema.projects).where(eq(schema.projects.id, id));
+  for (const ownedEmail of [email, secondEmail]) {
+    const ownedUser = await db.query.user.findFirst({
+      where: eq(schema.user.email, ownedEmail),
+    });
+    if (!ownedUser) continue;
+    const ownedWorkspace = await resolveUserWorkspace(db, ownedUser.id);
+    if (ownedWorkspace)
+      await db
+        .delete(schema.workspaces)
+        .where(eq(schema.workspaces.id, ownedWorkspace.id));
+  }
+  await db.$client.end();
   try {
     try {
       await postgres.cleanup({ userEmail: secondEmail });

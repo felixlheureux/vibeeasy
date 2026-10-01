@@ -3,6 +3,7 @@ import {
   ControlPanelSignInSchema,
   errors,
   MAX_SIGN_IN_REQUEST_BYTES,
+  parseProjectId,
 } from "@vibeeasy/contracts";
 
 const noStore = {
@@ -13,7 +14,11 @@ const noStore = {
 const MAX_IDENTITY_RESPONSE_BYTES = 2048;
 
 function problem(
-  code: "auth.required" | "auth.insufficient_scope" | "auth.unavailable",
+  code:
+    | "auth.required"
+    | "auth.insufficient_scope"
+    | "auth.unavailable"
+    | "request.validation_failed",
 ): Response {
   const definition = errors[code];
   return Response.json(
@@ -138,6 +143,42 @@ export async function handleControlPanel(
   const incoming = new URL(request.url);
   if (incoming.origin !== dashboard.origin)
     return new Response("Not Found", { status: 404 });
+  const projectMatch = /^\/api\/projects\/([^/]+)$/.exec(incoming.pathname);
+  if (
+    request.method === "GET" &&
+    (incoming.pathname === "/api/projects" || projectMatch)
+  ) {
+    if (projectMatch) {
+      try {
+        parseProjectId(projectMatch[1] ?? "");
+      } catch {
+        return problem("request.validation_failed");
+      }
+    }
+    // Explicit read-only mapping; Platform independently authorizes the session.
+    const headers = new Headers({ Accept: "application/json" });
+    const cookie = request.headers.get("Cookie");
+    if (cookie) headers.set("Cookie", cookie);
+    try {
+      const result = await env.PLATFORM.fetch(
+        upstreamRequest(
+          env,
+          `/v1${incoming.pathname.slice(4)}${incoming.search}`,
+          { headers, signal: request.signal },
+        ),
+      );
+      const responseHeaders = new Headers(noStore);
+      const contentType = result.headers.get("Content-Type");
+      if (contentType) responseHeaders.set("Content-Type", contentType);
+      // Stream bounded Platform results; do not forward cookies, redirects or provider headers.
+      return new Response(result.body, {
+        status: result.status,
+        headers: responseHeaders,
+      });
+    } catch {
+      return problem("auth.unavailable");
+    }
+  }
   if (incoming.pathname === "/api/identity" && request.method === "GET") {
     const headers = new Headers();
     const cookie = request.headers.get("Cookie");

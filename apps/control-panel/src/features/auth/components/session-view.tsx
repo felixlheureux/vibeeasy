@@ -5,7 +5,13 @@ import {
   type ControlPanelSignInInput,
   ControlPanelSignInSchema,
 } from "@vibeeasy/contracts";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -177,7 +183,13 @@ function SignInForm({ loginFailed }: { loginFailed: boolean }) {
   );
 }
 
-export function SessionView({ loginFailed }: { loginFailed: boolean }) {
+export function SessionView({
+  loginFailed,
+  children,
+}: {
+  loginFailed: boolean;
+  children?: ReactNode;
+}) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const identity = useQuery(identityQuery);
@@ -248,10 +260,9 @@ export function SessionView({ loginFailed }: { loginFailed: boolean }) {
             ),
         }}
       >
-        <h1 className="text-2xl font-semibold">You’re signed in</h1>
-        <p className="text-muted-foreground">
-          Your Projects will appear here soon.
-        </p>
+        {children ?? (
+          <h1 className="text-2xl font-semibold">You’re signed in</h1>
+        )}
         <form method="post" action="/api/sign-out">
           <Button type="submit">Sign out</Button>
         </form>

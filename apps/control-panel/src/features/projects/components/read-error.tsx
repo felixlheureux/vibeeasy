@@ -1,0 +1,42 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ApiFailure, HttpFailure } from "@/lib/api/client";
+import { queryKeys } from "@/lib/query/keys";
+
+export function ReadError({
+  error,
+  retry,
+}: {
+  error: unknown;
+  retry: () => void;
+}) {
+  const client = useQueryClient();
+  const status =
+    error instanceof ApiFailure
+      ? error.problem.status
+      : error instanceof HttpFailure
+        ? error.status
+        : undefined;
+  useEffect(() => {
+    if (status === 401)
+      void client.invalidateQueries({ queryKey: queryKeys.identity() });
+  }, [status, client]);
+  return (
+    <div className="space-y-3">
+      <Alert variant="destructive" role="alert">
+        <AlertDescription>
+          {status === 401
+            ? "Your session expired. Sign in again."
+            : status === 403 || status === 404
+              ? "This Project is unavailable or you do not have access."
+              : "Projects could not be loaded. Try again."}
+        </AlertDescription>
+      </Alert>
+      <Button type="button" onClick={retry}>
+        Try again
+      </Button>
+    </div>
+  );
+}

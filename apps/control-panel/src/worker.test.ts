@@ -1,4 +1,4 @@
-import { MAX_SIGN_IN_REQUEST_BYTES } from "@vibeeasy/contracts";
+import { MAX_SIGN_IN_REQUEST_BYTES, newId } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { handleControlPanel } from "./worker.js";
 
@@ -177,5 +177,66 @@ describe("dashboard session boundary", () => {
       malformed.env,
     );
     expect(invalid.status).toBe(503);
+  });
+});
+
+describe("dashboard Projects read adapter", () => {
+  it("forwards explicit reads with only session credentials and preserves canonical errors", async () => {
+    const id = newId("project");
+    const { env, fetch } = environment(() =>
+      Response.json(
+        { code: "project.not_found" },
+        {
+          status: 404,
+          headers: { "Set-Cookie": cookie, "X-Provider": "private" },
+        },
+      ),
+    );
+    const response = await handleControlPanel(
+      new Request(`${dashboard}/api/projects/${id}`, {
+        headers: {
+          Cookie: "session",
+          Authorization: "Bearer unwanted",
+          "X-Actor": "untrusted",
+        },
+      }),
+      env,
+    );
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ code: "project.not_found" });
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.has("Set-Cookie")).toBe(false);
+    expect(response.headers.has("X-Provider")).toBe(false);
+    const forwarded = fetch.mock.calls[0]?.[0];
+    expect(forwarded?.url).toBe(
+      `https://api-dev.vibeeasy.dev/v1/projects/${id}`,
+    );
+    expect(forwarded?.headers.get("Cookie")).toBe("session");
+    expect(forwarded?.headers.has("Authorization")).toBe(false);
+    expect(forwarded?.headers.has("X-Actor")).toBe(false);
+  });
+  it("maps list filters and cursors, rejects malformed selectors and leaves mutations unmapped", async () => {
+    const { env, fetch } = environment(() => Response.json({}));
+    await handleControlPanel(
+      new Request(
+        `${dashboard}/api/projects?q=literal%25&cursor=opaque&include_archived=true`,
+      ),
+      env,
+    );
+    expect(fetch.mock.calls[0]?.[0].url).toBe(
+      "https://api-dev.vibeeasy.dev/v1/projects?q=literal%25&cursor=opaque&include_archived=true",
+    );
+    expect(
+      (
+        await handleControlPanel(
+          new Request(`${dashboard}/api/projects/prj_invalid`),
+          env,
+        )
+      ).status,
+    ).toBe(400);
+    expect((await handleControlPanel(post("/api/projects"), env)).status).toBe(
+      404,
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

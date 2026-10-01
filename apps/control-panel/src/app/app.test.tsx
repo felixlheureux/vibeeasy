@@ -14,7 +14,16 @@ import {
 } from "vitest";
 import { App } from "./app";
 
-const server = setupServer();
+const server = setupServer(
+  http.get("/api/projects", () =>
+    HttpResponse.json({
+      object: "list",
+      data: [],
+      has_more: false,
+      url: "/v1/projects",
+    }),
+  ),
+);
 beforeAll(() => {
   window.scrollTo = () => {};
   server.listen({ onUnhandledRequest: "error" });
@@ -105,7 +114,7 @@ describe("control panel shell", () => {
     expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(
-      await screen.findByRole("heading", { name: "You’re signed in" }),
+      await screen.findByRole("heading", { name: "Projects" }),
     ).toBeTruthy();
     expect(requests).toBe(2);
   });
@@ -120,9 +129,7 @@ describe("control panel shell", () => {
     expect(
       await screen.findByRole("heading", { name: "Connection unavailable" }),
     ).toBeTruthy();
-    expect(
-      screen.queryByRole("heading", { name: "You’re signed in" }),
-    ).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Projects" })).toBeNull();
   });
 
   it("does not treat resource permission failure as sign-out", async () => {
@@ -170,19 +177,17 @@ describe("control panel shell", () => {
     );
     render(<App />);
     expect(
-      await screen.findByRole("heading", { name: "You’re signed in" }),
+      await screen.findByRole("heading", { name: "Projects" }),
     ).toBeTruthy();
     focusManager.setFocused(false);
     focusManager.setFocused(true);
     expect(
       await screen.findByRole("heading", { name: "Checking your session" }),
     ).toBeTruthy();
-    expect(
-      screen.queryByRole("heading", { name: "You’re signed in" }),
-    ).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Projects" })).toBeNull();
     release?.();
     expect(
-      await screen.findByRole("heading", { name: "You’re signed in" }),
+      await screen.findByRole("heading", { name: "Projects" }),
     ).toBeTruthy();
   });
 
@@ -202,7 +207,7 @@ describe("control panel shell", () => {
     ).toBeTruthy();
     await userEvent.click(screen.getByRole("link", { name: "Control panel" }));
     expect(
-      await screen.findByRole("heading", { name: "You’re signed in" }),
+      await screen.findByRole("heading", { name: "Projects" }),
     ).toBeTruthy();
   });
 });
