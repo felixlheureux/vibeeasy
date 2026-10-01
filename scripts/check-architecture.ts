@@ -255,10 +255,10 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
       if (
         components.aliases?.ui !== "@/components/ui" ||
         components.aliases?.utils !== "@/lib/utils" ||
-        components.style !== "base-luma"
+        components.style !== "base-vega"
       )
         errors.push(
-          "Control-panel components.json must use the generated b1VlIttI/Luma aliases and style",
+          "Control-panel components.json must use the generated bIkeymG/Vega aliases and style",
         );
       const weakensStrictness = [browserTs, workerTs, toolingTs].some(
         (config) =>
