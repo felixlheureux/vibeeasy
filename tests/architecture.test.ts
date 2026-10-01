@@ -55,9 +55,19 @@ describe("architecture and boundary enforcement", () => {
       const dir = join(tempDir, "apps/control-panel/src/features/projects");
       mkdirSync(dir, { recursive: true });
       const file = join(dir, "page.tsx");
-      writeFileSync(file, 'import { getJson } from "@/lib/api/client"; export const Page = () => <div />;');
-      expect(checkArchitecture({ rootDir: tempDir }).errors.some((e) => e.includes("browser fetch outside client"))).toBe(false);
-      writeFileSync(file, 'import { load } from "@vibeeasy/config"; export const Page = () => { fetch("/api/projects"); const options = { queryKey: ["projects"] }; return <div>{import.meta.env.VITE_URL}</div> };');
+      writeFileSync(
+        file,
+        'import { getJson } from "@/lib/api/client"; export const Page = () => <div />;',
+      );
+      expect(
+        checkArchitecture({ rootDir: tempDir }).errors.some((e) =>
+          e.includes("browser fetch outside client"),
+        ),
+      ).toBe(false);
+      writeFileSync(
+        file,
+        'import { load } from "@vibeeasy/config"; export const Page = () => { fetch("/api/projects"); const options = { queryKey: ["projects"] }; return <div>{import.meta.env.VITE_URL}</div> };',
+      );
       const errors = checkArchitecture({ rootDir: tempDir }).errors.join("\n");
       expect(errors).toContain("Unsafe control-panel browser config import");
       expect(errors).toContain("browser fetch outside client");

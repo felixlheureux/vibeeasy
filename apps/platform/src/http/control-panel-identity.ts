@@ -9,7 +9,9 @@ export function createControlPanelIdentity() {
     if (!principal?.userId) throw new VibeEasyError("auth.required");
     const digest = await crypto.subtle.digest(
       "SHA-256",
-      new TextEncoder().encode(`vibeeasy-dashboard-account\0${principal.userId}`),
+      new TextEncoder().encode(
+        `vibeeasy-dashboard-account\0${principal.userId}`,
+      ),
     );
     const accountScope = Array.from(new Uint8Array(digest), (byte) =>
       byte.toString(16).padStart(2, "0"),

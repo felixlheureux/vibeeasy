@@ -31,7 +31,10 @@ describe("control-panel identity", () => {
       env,
     );
     expect(authorized.status).toBe(200);
-    const identity = await authorized.json() as { authenticated: boolean; accountScope: string };
+    const identity = (await authorized.json()) as {
+      authenticated: boolean;
+      accountScope: string;
+    };
     expect(identity.authenticated).toBe(true);
     expect(identity.accountScope).toMatch(/^[0-9a-f]{64}$/);
     expect(identity.accountScope).not.toContain("usr_123");

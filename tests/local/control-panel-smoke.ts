@@ -36,15 +36,26 @@ try {
   });
   if (!signup.ok)
     throw new Error(`Local signup failed with HTTP ${signup.status}`);
-  const secondSignup = await fetch(new URL("/api/auth/sign-up/email", authUrl), {
-    method: "POST",
-    headers: { Origin: authUrl, "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "Second local dashboard account", email: secondEmail, password }),
-  });
+  const secondSignup = await fetch(
+    new URL("/api/auth/sign-up/email", authUrl),
+    {
+      method: "POST",
+      headers: { Origin: authUrl, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Second local dashboard account",
+        email: secondEmail,
+        password,
+      }),
+    },
+  );
   if (!secondSignup.ok)
-    throw new Error(`Second local signup failed with HTTP ${secondSignup.status}`);
+    throw new Error(
+      `Second local signup failed with HTTP ${secondSignup.status}`,
+    );
 
-  const context = await browser.newContext();
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 },
+  });
   const page = await context.newPage();
   await page.goto(dashboardUrl);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -85,7 +96,8 @@ try {
   );
   if (identity.status() !== 200)
     throw new Error("Local identity read was not authorized");
-  const firstScope = (await identity.json() as { accountScope: string }).accountScope;
+  const firstScope = ((await identity.json()) as { accountScope: string })
+    .accountScope;
   if (!/^[0-9a-f]{64}$/.test(firstScope))
     throw new Error("Local identity lacks a verified opaque account scope");
   const cookies = await context.cookies(dashboardUrl);
@@ -126,18 +138,30 @@ try {
   await page.getByLabel("Email").fill(secondEmail);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "You’re signed in" })).toBeVisible();
-  const secondIdentity = await page.request.get(new URL("/api/identity", dashboardUrl).toString());
-  if (secondIdentity.status() !== 200 ||
-    (await secondIdentity.json() as { accountScope: string }).accountScope === firstScope)
+  await expect(
+    page.getByRole("heading", { name: "You’re signed in" }),
+  ).toBeVisible();
+  const secondIdentity = await page.request.get(
+    new URL("/api/identity", dashboardUrl).toString(),
+  );
+  if (
+    secondIdentity.status() !== 200 ||
+    ((await secondIdentity.json()) as { accountScope: string }).accountScope ===
+      firstScope
+  )
     throw new Error("Local account switch reused the previous identity scope");
   await context.close();
-  console.log("Local dashboard auth/read browser smoke passed (Chromium).");
+  console.log(
+    "Local dashboard auth/read browser smoke passed (Chromium, 1280x720).",
+  );
 } finally {
   await browser.close();
   try {
-    await postgres.cleanup({ userEmail: secondEmail });
-    await postgres.cleanup({ userEmail: email });
+    try {
+      await postgres.cleanup({ userEmail: secondEmail });
+    } finally {
+      await postgres.cleanup({ userEmail: email });
+    }
   } finally {
     await postgres.close();
   }

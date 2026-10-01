@@ -504,7 +504,7 @@ When test architecture, fixture policy, runtime tiering, cloud acceptance behavi
 
 ## Control-panel tests
 
-**Adoption:** Task 159 established separate Node Worker and jsdom TSX Vitest projects, root discovery, architecture fixtures, and a production build gate. Task 160 still owns data-boundary/cache scenarios before Task 100. [Frontend architecture](control-panel-frontend.md) owns implementation/UI conventions.
+**Adoption:** Task 159 established separate Node Worker and jsdom TSX Vitest projects, root discovery, architecture fixtures, and a production build gate. Task 160 added transport, identity and cache-race fixtures plus a local Chromium two-account journey through the real dashboard Worker, Platform, Auth and PostgreSQL. [Frontend architecture](control-panel-frontend.md) owns implementation/UI conventions.
 
 Minimize redundant tests, not fidelity. Each test proves a distinct observable behaviour at the lowest useful boundary. No tests for unchanged shadcn primitives, hook internals, CSS class strings, huge DOM snapshots, or coverage percentages introduced just to reward boilerplate. Do not weaken existing meaningful checks or reproduce backend business rules in mocks.
 

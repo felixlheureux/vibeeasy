@@ -150,6 +150,8 @@ Before private caching, identity must supply a minimal server-verified public pr
 
 No persistence of authenticated Query caches in localStorage/IndexedDB for MVP. Test A→logout→B and delayed responses, not merely a login screen.
 
+The identity response carries a stable opaque `accountScope` from the server-verified Principal. Feature mutation callbacks use `useAccountScope().isCurrent()` before cache writes or notifications. The guard closes while identity is being rechecked, and cross-tab broadcasts carry only an invalidation signal. The dashboard does not claim instant detection of a server-side account change that produces no browser event.
+
 ## Errors, recovery, and eventual Sentry
 
 Expected API/validation failures stay inline near the owning feature/form. Route loader/render failures use TanStack Router recovery; a small outer `react-error-boundary` fallback protects the app/provider shell. Add local boundaries only for independently recoverable regions. Boundaries do not replace async request/event-handler error handling.
