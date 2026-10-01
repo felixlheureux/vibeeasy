@@ -1,4 +1,5 @@
 import {
+  ControlPanelIdentitySchema,
   ControlPanelSignInSchema,
   MAX_SIGN_IN_REQUEST_BYTES,
 } from "@vibeeasy/contracts";
@@ -93,8 +94,11 @@ export async function handleControlPanel(
       const result = await env.PLATFORM.fetch(
         upstreamRequest(env, "/v1/control-panel/identity", { headers }),
       );
-      if (result.status === 200)
-        return Response.json({ authenticated: true }, { headers: noStore });
+      if (result.status === 200) {
+        const identity = ControlPanelIdentitySchema.safeParse(await result.json());
+        if (!identity.success) throw new Error("Invalid identity response");
+        return Response.json(identity.data, { headers: noStore });
+      }
       if (result.status === 401 || result.status === 403)
         return Response.json(
           { authenticated: false },

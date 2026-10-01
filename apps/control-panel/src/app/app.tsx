@@ -3,6 +3,8 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { Button } from "@/components/ui/button";
+import { ApiFailure, HttpFailure, NetworkFailure } from "@/lib/api/client";
+import { browserConfig } from "@/lib/env";
 import { reportUnexpectedError } from "@/lib/errors/report";
 import { routeTree } from "@/routeTree.gen";
 
@@ -20,7 +22,18 @@ export function App() {
   const [queryClient] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { retry: false, gcTime: 0 } },
+        defaultOptions: {
+          queries: {
+            gcTime: browserConfig.inactiveRetentionMs,
+            staleTime: browserConfig.productStaleMs,
+            retry: (failures, error) =>
+              failures < browserConfig.transientRetryCount &&
+              (error instanceof NetworkFailure ||
+                (error instanceof ApiFailure && (error.problem.retry === "safe" || error.problem.retry === "backoff")) ||
+                (error instanceof HttpFailure && error.status >= 500)),
+          },
+          mutations: { retry: false },
+        },
       }),
   );
   const [router] = useState(makeRouter);

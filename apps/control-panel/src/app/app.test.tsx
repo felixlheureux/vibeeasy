@@ -90,7 +90,7 @@ describe("control panel shell", () => {
         requests += 1;
         return requests === 1
           ? HttpResponse.json({ error: "unavailable" }, { status: 503 })
-          : HttpResponse.json({ authenticated: true });
+          : HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) });
       }),
     );
     render(<App />);
@@ -123,7 +123,7 @@ describe("control panel shell", () => {
   it("keeps navigation available after an invalid deep-link search value", async () => {
     server.use(
       http.get("/api/identity", () =>
-        HttpResponse.json({ authenticated: true }),
+        HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) }),
       ),
     );
     window.history.replaceState({}, "", "/?login=unexpected");

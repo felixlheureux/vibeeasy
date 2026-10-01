@@ -106,7 +106,7 @@ describe("dashboard session boundary", () => {
   it("requires fresh Platform authorization for every identity read", async () => {
     const { env, fetch } = environment((request) =>
       request.headers.get("Cookie") === "valid"
-        ? new Response(null, { status: 200 })
+        ? Response.json({ authenticated: true, accountScope: "a".repeat(64) })
         : new Response(null, { status: 401 }),
     );
     const anonymous = await handleControlPanel(
@@ -121,6 +121,7 @@ describe("dashboard session boundary", () => {
       env,
     );
     expect(authenticated.status).toBe(200);
+    expect(await authenticated.json()).toEqual({ authenticated: true, accountScope: "a".repeat(64) });
     const revoked = await handleControlPanel(
       new Request(`${dashboard}/api/identity`, {
         headers: { Cookie: "expired" },

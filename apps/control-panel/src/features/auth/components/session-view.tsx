@@ -1,10 +1,11 @@
 import { useForm } from "@tanstack/react-form";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import {
   type ControlPanelSignInInput,
   ControlPanelSignInSchema,
 } from "@vibeeasy/contracts";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { queryKeys } from "@/lib/query/keys";
 import { SessionRequired } from "../api";
 import { identityQuery } from "../queries";
 
@@ -172,8 +174,47 @@ function SignInForm({ loginFailed }: { loginFailed: boolean }) {
 }
 
 export function SessionView({ loginFailed }: { loginFailed: boolean }) {
+  const queryClient = useQueryClient();
+  const router = useRouter();
   const identity = useQuery(identityQuery);
-  if (identity.isPending)
+  const [activeScope, setActiveScope] = useState<string | null>(null);
+  const activeScopeRef = useRef<string | null>(null);
+  const channelRef = useRef<BroadcastChannel | null>(null);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel("vibeeasy-dashboard-auth");
+    channelRef.current = channel;
+    channel.onmessage = () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.identity() });
+    };
+    return () => {
+      channelRef.current = null;
+      channel.close();
+    };
+  }, [queryClient]);
+
+  useEffect(() => {
+    const next = identity.isSuccess ? identity.data.accountScope : null;
+    if (!identity.isSuccess && !(identity.error instanceof SessionRequired)) return;
+    if (next === activeScopeRef.current) return;
+    activeScopeRef.current = next;
+    let live = true;
+    // Suspend private rendering before cancelling and discarding old work.
+    setActiveScope(null);
+    void (async () => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.privateRoot() });
+      queryClient.removeQueries({ queryKey: queryKeys.privateRoot() });
+      queryClient.getMutationCache().clear();
+      await router.invalidate();
+      if (live) setActiveScope(next);
+      channelRef.current?.postMessage("changed");
+    })();
+    return () => { live = false; };
+  }, [identity.isSuccess, identity.data, identity.error, queryClient, router]);
+
+  if (identity.isPending || identity.isFetching ||
+    (identity.isSuccess && activeScope !== identity.data.accountScope))
     return (
       <>
         <h1 className="text-2xl font-semibold">Checking your session</h1>
