@@ -12,7 +12,7 @@ The pathless `_dashboard` route mounts the private layout across `/`, `/getting-
 
 `app/dashboard-layout.tsx` supplies route-aware navigation, header/breadcrumb and native POST sign-out to the slot-based presenters in `components/shell/`. Presenters own the official Base Vega dashboard-01 sidebar/inset/header composition and import no feature implementation. The content region supplies one main landmark and skip target. Successful pathname changes close mobile navigation and focus content; data refresh does not steal focus. Child route failures recover inside the content region without resetting every query or removing navigation. Public/session/root fallbacks continue using the independent public frame. See [Task 169](../tasks/169-dashboard-01-adaptation-plan.md) for the adaptation rationale.
 
-The user explicitly requested a white main content canvas and grey sidebar. The generated Sidebar uses the existing card surface for the inset and background surface for the sidebar, surrounding canvas and mobile drawer. Retained dashboard-01 Quick Create, header trigger/separator placement and layout variables are scoped source-based adaptations, not permission to restyle unrelated controls.
+The user requested a white main content canvas and grey sidebar. The shared Sidebar uses the existing card surface for the inset and background surface for the sidebar, surrounding canvas and mobile drawer. Keep this design direction and dashboard-01's sidebar/inset/header arrangement; contextual composition and responsive improvements follow the customization guideline below.
 
 
 Projects use a feature-local read-only Table with Project name/slug, Active or Archived lifecycle, last activity and a secondary Created column. The controlled toolbar navigates validated Router search/archive state; `projectsQuery` and the common client retain scoped cancellable server reads. The footer reports only loaded unique Projects and continues the server cursor. Duplicate IDs retain first-seen order with later authoritative metadata; failed continuation retains rows and offers one cursor retry. The generated Table container owns labelled, keyboard-focusable horizontal scrolling on narrow screens. No local sorting, totals, row actions or per-row workspace/preview requests are implied.
@@ -39,7 +39,7 @@ Task 99's Worker handles `/api/sign-in`, `/api/sign-out`, and `/api/identity` th
 
 The dashboard adapter owns assets, auth handoff, and explicit API route/method mappings only. Read-only `/api/projects` and `/api/projects/<public Project ID>` map to existing Platform REST operations; only session credentials are forwarded, product responses stream with `no-store`, and canonical error statuses are preserved. It must preserve canonical product response/error semantics, validate its transport boundary, and forward only necessary credentials/headers. No arbitrary URL proxy, provider/DB access, alternate Project-create rules, or second auth/business service. Authenticated identity/product responses are not shared-cacheable.
 
-The unauthenticated dashboard uses the requested shadcn login layout with VibeEasy branding. `/signup` offers email and one password field (no name or password confirmation); it validates input but only displays a registration-unavailable message. Apple/Google buttons likewise display placeholder messages, and password-reset/legal links remain placeholders until configured. Existing email/password login retains its validated native same-origin POST. These template-specific visual changes are explicitly requested; generated UI primitives retain the selected preset except for the primary Button colours described below and the requested dashboard surface colours.
+The unauthenticated dashboard uses the requested shadcn login layout with VibeEasy branding. `/signup` offers email and one password field (no name or password confirmation); it validates input but only displays a registration-unavailable message. Apple/Google buttons likewise display placeholder messages, and password-reset/legal links remain placeholders until configured. Existing email/password login retains its validated native same-origin POST. The selected preset, shared primary Button colours and dashboard surface colours form the current design foundation; adapt presentation through the ownership rules below without changing auth capabilities.
 
 ## Required stack and dependency policy
 
@@ -68,29 +68,36 @@ No competing state/router/form/request stack: Axios, Redux, React Router, React 
 
 ## shadcn and design-system ownership
 
-Apply the current preset **inside the existing package**, preserving its Vite/Cloudflare/auth integration:
+**Keep shadcn's design language; allow design judgment; prefer reusable decisions.** The selected `bIkeymG`/Vega preset and canonical primitives are the foundation, not immutable generated output. Components are owned source and may be adapted to product needs.
+
+Use the CLI to add missing primitives inside `apps/control-panel`, reviewing changes to existing source and dependencies:
 
 ```bash
 cd apps/control-panel
-pnpm dlx shadcn@latest apply bIkeymG --yes
-pnpm dlx shadcn@latest add button input field card alert skeleton sonner
+pnpm dlx shadcn@latest add <needed-components>
 ```
 
-Use the official CLI to inspect/resolve `bIkeymG`; do not guess its base library, theme, fonts, or icons. The user supplied a Next.js scaffold command for this preset; `apply` is the supported path for the existing Vite app. Record the CLI version and resolved configuration. Commit `components.json`, aliases, CSS variables, generated components, dependency changes, and lockfile. `@latest` is an explicit authoring action, not something CI runs to regenerate source. Never scaffold a second app/monorepo or use blanket overwrite/`add --all`.
+The existing preset was applied with `pnpm dlx shadcn@latest apply bIkeymG --yes`. Do not rerun preset initialization for ordinary UI work. Inspect the actual CLI/base configuration, keep one canonical `cn` utility and aligned aliases, and commit source/configuration/lockfile changes. CLI generation is a starting point, not an instruction to overwrite working customizations; no second app, blanket overwrite or `add --all`. `@latest` is an explicit authoring action, not CI regeneration.
 
-Add further primitives through the CLI when needed: Dialog, AlertDialog, Sheet, DropdownMenu, Tabs, Tooltip, Badge, Command, Sidebar, Breadcrumb, Separator, Table, and others. Accept the preset's selected primitive dependencies rather than mixing competing bases. One canonical generated `cn` utility; match its alias to `components.json`.
+Use this preference order, without forcing abstractions for trivial adjustments:
 
-Generated primitives live in `src/components/ui/`. Compose them for product components; do not handwrite competing Buttons/Dialogs/Inputs or wrap every primitive in a renamed `App*` layer.
+| Need | Preferred owner |
+| --- | --- |
+| Existing treatment fits | Existing component variants, sizes and composition |
+| Contextual layout or modest presentation | Small local classes/styles in the owning component |
+| Recurring primitive treatment | Named variant in the canonical `components/ui/` component |
+| Repeated product composition/behaviour | Feature component; promote to shared components only when genuinely shared |
+| App-wide visual choice | Semantic theme tokens or shared component defaults, with affected-usage review |
 
-**Hard rule: no component restyling without the user's explicit request, including individual usages.** Preserve preset colours, typography, borders/radii, internal spacing, control dimensions, icons/effects and hover/focus/disabled/error states. Select existing supported variants/sizes/states instead. `className`, `style`, `cn`, semantic-token utilities, wrappers, ancestor/descendant/global CSS, custom variants and token edits are not loopholes. A request authorizes only its stated local or global scope; record the request and narrow deviation. Agent preference, generic polish or a claimed accessibility/product need is not approval.
+Local `className`, `style` and `cn` usage is allowed. A wider dialog, horizontal CardHeader, useful hierarchy or responsive spacing need not become a wrapper or request for approval. Prefer semantic tokens and the existing spacing/type/radius scales. Repeated substantial style recipes should converge on one owner; unrelated elements sharing a utility class do not automatically need an abstraction. Do not create an `AppButton` layer or a new design-system package merely to hide overrides.
 
-The user requested a blue → purple → pink → orange gradient for the main button, with a brighter hover gradient, then requested restoration of the preset foreground colour. The shared Button's `default` variant uses the `--button-brand-gradient` and `--button-brand-gradient-hover` tokens in both themes, with the original `text-primary-foreground`. This exception changes only primary button background colours; other variants and preset sizing, focus, disabled and error states remain intact.
+Edit canonical primitives when that is the appropriate shared owner, preserving their composition APIs and accessible behaviour. Avoid competing hand-built Button/Dialog/Input implementations, per-page restyling of every state, escalating `!important` patches, and broad ancestor/global selectors that unexpectedly affect unrelated controls. Review focus, disabled/error states, contrast, mobile behaviour and representative consumers when changing a shared default or variant.
 
-Normal page layout remains allowed: surrounding grid/flex containers, external spacing, placement/available width and documented placeholder geometry. It must not indirectly alter control appearance. For example, `variant="outline" size="sm"` selects existing choices and `w-full` can place a control within a layout; `h-12 rounded-full px-8`, a custom error border, or `[&_button]:rounded-full` redesigns it. Skeleton placeholder dimensions do not justify overriding Button/Input heights. Formatting/import compatibility fixes with no visual/behavioural effect are separate. Review all remaining styling diffs against the recorded CLI/preset output; do not redefine the baseline to legitimize drift.
+Routine design and accessibility improvements within the task's scope do not require separate approval. Replacing the preset/base library, brand palette/wordmark, or explicitly requested layout does. Preserve the chosen dashboard-01 arrangement and brand direction while adapting official block source to our routes/features/shell; do not import its demo framework, data or directory structure as architecture. This guideline supersedes older blanket no-restyling clauses without reopening completed tasks or expanding in-flight scope.
 
-The committed `src/routeTree.gen.ts` is generated by the TanStack Router Vite plugin from `src/routes/`. Keep it for typechecking from a clean checkout; edit route files and regenerate through the build, never edit the tree by hand. shadcn CLI 4.21.0 decoded `bIkeymG` as Vega, neutral tokens, Lucide icons, and Inter; the existing Base UI primitives remain selected in `components.json`. The generated Field and Label have narrow Biome suppressions where their caller-provided association or layout role is not visible to the lint rule.
+The current primary Button treatment uses shared `--button-brand-gradient` and `--button-brand-gradient-hover` tokens for blue → purple → pink → orange, with the requested `text-primary-foreground`. Keep this decision single-owned rather than repeating gradient classes in usages. The white content/grey sidebar treatment is likewise shared. This guideline changes design freedom, not those existing brand choices.
 
-Use semantic theme tokens for surrounding page surfaces/text and layout, not to override a preset component. Standard Tailwind layout utilities are not forbidden magic values. Keep fonts/assets compatible with production CSP without substituting preset visual choices. Resolve accessibility using supported semantics/props/layout first; report a genuine unresolved preset/accessibility conflict for user direction rather than silently redesigning controls or removing accessibility protection.
+The committed `src/routeTree.gen.ts` is generated by the TanStack Router Vite plugin from `src/routes/`. Keep it for typechecking from a clean checkout; edit route files and regenerate through the build, never edit the tree by hand. shadcn CLI 4.21.0 decoded `bIkeymG` as Vega, neutral tokens, Lucide icons, and Inter; Base UI remains selected in `components.json`. Field and Label have narrow Biome suppressions where caller-provided association or layout roles are not visible to the rule. Source customization does not justify broad lint suppression or incompatible fonts/assets under production CSP.
 
 ## Structure and package boundaries
 
@@ -99,7 +106,7 @@ src/
   app/                 router, QueryClient, providers, top-level fallback
   routes/              typed routes/search schemas, composition, light preload
   features/<feature>/  api.ts, queries.ts, mutations.ts, components/
-  components/ui/       generated shadcn primitives
+  components/ui/       canonical shadcn primitives and reusable variants
   components/shell/    navigation, page layout
   lib/api/             client.ts and normalized errors.ts only
   lib/query/keys.ts    typed key factories
@@ -133,7 +140,7 @@ All input-submission forms, including sign-in, create and rename, use TanStack F
 
 Shared Zod input schemas own semantic rules. Pass them directly to the pinned Form validators API through supported Standard Schema integration, without a resolver package or duplicated regex/limits. Compose UI-only fields locally from shared schemas. Missing shared input contracts belong at the existing transport boundary, not in a browser import of the backend SDK. Sign-in validates the accepted credential shape, not signup password policy; never trim or transform passwords.
 
-Wire `form.Field` value/change/blur, stable names/IDs and autocomplete to generated Field/Label/Input/Description/Error primitives. Use associated `aria-invalid`/`data-invalid` states and the preset's own error visuals. Validate on submit, show useful blur/correction feedback without initial untouched errors, and focus/identify invalid fields accessibly. Native constraints may supplement but cannot replace Form or bypass the agreed inline-error UX; `canSubmit` alone is not proof untouched values are valid. Map supported safe server field errors into Form metadata and non-field errors into an inline summary; do not parse messages or invent field detail absent from the contract.
+Wire `form.Field` value/change/blur, stable names/IDs and autocomplete to canonical Field/Label/Input/Description/Error primitives. Use associated `aria-invalid`/`data-invalid` states and shared error presentation rather than separate per-form styling recipes. Validate on submit, show useful blur/correction feedback without initial untouched errors, and focus/identify invalid fields accessibly. Native constraints may supplement but cannot replace Form or bypass the agreed inline-error UX; `canSubmit` alone is not proof untouched values are valid. Map supported safe server field errors into Form metadata and non-field errors into an inline summary; do not parse messages or invent field detail absent from the contract.
 
 Click and Enter use one semantic submit path through `form.handleSubmit`. Await the feature mutation promise where applicable and derive pending state from supported Form/Query subscriptions, not copied booleans. Prevent duplicate sends while pending; server convergence remains authoritative and unknown outcomes require inspection, not replay. Keep useful non-secret input after recoverable errors where the transport permits, clear passwords on failed auth/teardown, and discard scoped form state on account changes. Background refetch must not reset dirty forms.
 
@@ -154,7 +161,7 @@ One semantic value has one owner:
 | Public IDs, input limits, response/error contracts | `@vibeeasy/contracts` |
 | Deployment coordinates, approved frontend timing/freshness defaults | Typed browser-safe configuration boundary in `@vibeeasy/config` |
 | Query identity/invalidation prefixes | Frontend key factories |
-| Visual tokens | Committed preset; changes require an explicit user request |
+| Visual tokens | Shared theme based on the selected preset; customization follows the design-system guideline |
 | Local wording and trivial implementation details | Owning feature/module |
 
 No scattered debounce/poll/retry/stale/retention numbers. Classify defaults through [configuration.md](configuration.md); not every named value needs an environment variable. Keep query keys out of the backend contracts package. Read `import.meta.env` only at the public configuration seam; no secrets in `VITE_*`. Browser exports must not transitively include `load-node`, filesystem/process/Doppler tooling, or provider secrets. Prefer server bindings so the browser needs no upstream environment coordinates.
@@ -189,7 +196,7 @@ Tasks 111–112 connect that seam to Sentry with capture-once policy and restric
 
 Every data surface distinguishes initial loading, success, true empty, search-no-match, background refresh, initial failure, permission/terminal failure, and unknown mutation outcome. Keep useful data during a same-scope background refresh; never show onboarding for a failed request. Use stable layout/skeletons, one obvious primary action, concise outcome-oriented copy, and inline recovery. Sonner supplements transient confirmation, not essential errors or next steps. Authentication alone is not workspace readiness; preview, saved checkpoint, and production publication remain distinct.
 
-Target WCAG 2.2 AA: semantic links/buttons/headings/landmarks, labels/descriptions, visible focus, keyboard navigation, dialog focus return, non-colour status cues, and useful loading/error announcements. Support narrow-screen reflow and zoom, reduced motion, and focus not hidden by sticky/overlay UI. No hover-only action or pointer-only interaction. Use the chosen shadcn preset's control sizing; meet applicable target-size criteria through layout and spacing without overriding generated component dimensions. Report a genuine unresolved conflict for user direction rather than self-authorizing a visual override. Automated axe checks supplement keyboard/browser review.
+Target WCAG 2.2 AA: semantic links/buttons/headings/landmarks, labels/descriptions, visible focus, keyboard navigation, dialog focus return, non-colour status cues, and useful loading/error announcements. Support narrow-screen reflow and zoom, reduced motion, and focus not hidden by sticky/overlay UI. No hover-only action or pointer-only interaction. Use existing sizing/composition where suitable; improve targets, contrast and responsive behaviour through appropriate local or shared changes when needed. Accessibility fixes do not require approval merely because appearance changes; preserve the design direction and report a genuine unresolved conflict. Automated axe checks supplement keyboard/browser review.
 
 Project content is primary once Projects exist. A successfully empty account shows Task-157 onboarding: choose assistant → connect → describe app → observe authoritative Project. Search-empty is separate. Persistent Getting started remains available. Default creation is AI-first; any direct form is advanced. Task 158 owns the shared conversational playbook. Client guide content has one typed owner with current official sources; selection/copying does not prove a connection.
 
@@ -207,7 +214,9 @@ Test built assets under actual Worker headers/CSP, including fonts, portals, sty
 
 Task 159 gates enforce control-panel `.ts`/`.tsx` and test discovery, browser/server import separation, package exports, shared TS strictness, required dependency/CLI config, and hook/accessibility lint. Task 160 extends the same checks for scoped keys/options and centralized browser fetch/env access. Use positive and negative fixtures; avoid brittle source-string tests and broad generated/test directory suppression. CI tests committed outputs, not regeneration from `@latest`.
 
-Task 161 preserves the selected preset source and keeps Skeleton geometry editable. Prove actual Form use through invalid input/no request, inline correction, one valid click-or-Enter submission, pending duplicate prevention and safe server failure/reset. Package installation and form attributes alone are insufficient evidence.
+Automate objective engineering constraints; review design quality in the rendered application. Styling props, custom variants, token edits and modified CLI components are not violations by themselves. Do not use byte-for-byte preset snapshots or blanket class bans as a substitute for consistency. Check appropriate ownership/reuse and affected desktop/mobile screens, including representative consumers of shared changes. Add focused behaviour/accessibility regression coverage when shared behaviour changes; do not build a new visual-testing framework for ordinary UI work. Report a conflicting legacy guard rather than weakening unrelated security/contract checks.
+
+Prove actual Form use through invalid input/no request, inline correction, one valid click-or-Enter submission, pending duplicate prevention and safe server failure/reset. Package installation and form attributes alone are insufficient evidence.
 
 Root commands must actually include the new deterministic tests/checks and production build validation. Keep remote cloud checks explicit. Record the real CI trigger status; manual-only CI is not automatic protection and its repair remains separately owned.
 
@@ -221,6 +230,6 @@ Root commands must actually include the new deterministic tests/checks and produ
 → production D1/deployment → 102 → 103
 ```
 
-Before changes, identify the state/contract owner, reuse the existing library, and explain any exception. Visual exceptions require an explicit user request. Do not reopen D1/process/auth topology to implement frontend conventions. [local-development.md](local-development.md) owns verified startup instructions.
+Before changes, identify the state/contract owner, reuse the existing library, and review the relevant consumers. Routine UI adaptations follow the customization guideline; changing the chosen preset, brand direction or requested layout needs user direction. Do not reopen D1/process/auth topology to implement frontend conventions. [local-development.md](local-development.md) owns verified startup instructions.
 
 Official starting points, revalidate pinned behaviour during implementation: [shadcn CLI](https://ui.shadcn.com/docs/cli), [TanStack Form integration](https://ui.shadcn.com/docs/forms/tanstack-form), [Form validation](https://tanstack.com/form/latest/docs/framework/react/guides/validation), [Form submission](https://tanstack.com/form/latest/docs/framework/react/guides/submission-handling), [Query options](https://tanstack.com/query/latest/docs/framework/react/guides/query-options), [Query cancellation](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation), [Router data loading](https://tanstack.com/router/latest/docs/framework/react/guide/external-data-loading), [Playwright practices](https://playwright.dev/docs/best-practices), and [WCAG 2.2](https://www.w3.org/TR/WCAG22/).
