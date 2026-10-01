@@ -54,12 +54,14 @@ Use the actual current `package.json` scripts if names change; do not copy stale
 
 ## Local PostgreSQL
 
-For local Worker development:
+For the first local Worker setup, start PostgreSQL and apply migrations explicitly:
 
 ```bash
-docker compose -f docker/docker-compose.yml up -d postgres
+corepack pnpm db:up
 DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy-postgres corepack pnpm db:migrate
 ```
+
+Docker Desktop or Colima must run on a local Unix-socket context. The first `db:up` may download the PostgreSQL image. The helper requires Compose `up --wait`/`--wait-timeout`, rejects remote Docker/Compose overrides, and preserves the existing `docker` Compose project and `postgres_data` volume. It starts only `postgres`, waits for health, and never migrates. Use `corepack pnpm db:status`, `db:logs [--tail N] [--no-follow]`, and `db:stop` to inspect or stop only this local service. Stopping preserves data; avoid `down -v` for routine cleanup.
 
 Integration tests create their own PostgreSQL Testcontainer and apply committed Drizzle migrations. They do not require a manually managed test database URL.
 
@@ -81,11 +83,17 @@ Use the repository's current Auth Worker dev script (currently exposed through r
 
 | Command | Dashboard | Backend and data |
 | --- | --- | --- |
+| `corepack pnpm dev` | `http://127.0.0.1:5173` | Alias for `dev:local` |
 | `corepack pnpm dev:local` | `http://127.0.0.1:5173` | Local Platform `localhost:8787`, Auth `localhost:8788`, and local `vibeeasy-postgres` PostgreSQL |
 | `corepack pnpm dev:dashboard:cloud` | `http://localhost:5173` | Remote service binding to deployed development `api-dev`; shared development Auth, database and providers |
+| `corepack pnpm logs [all\|dashboard\|api\|auth\|db] [--mode local\|cloud]` | Another terminal | Last 40 lines per source, then follow; supports `--tail 1..500`, `--no-follow`, `--plain` |
 | `corepack pnpm dev:dashboard`, `dev:api`, `dev:auth` | Individual local processes | Use when debugging one local application; the aliases never select cloud |
 
-`dev:local` requires local PostgreSQL on port 5432, the migrated local `vibeeasy-postgres` database, `DATABASE_URL` for that database, and ignored `apps/auth/.dev.vars` / `apps/platform/.dev.vars` with the locally required Worker secrets. Prepare it explicitly with the `docker compose` and `db:migrate` commands above. Create an admitted local user with the existing `pnpm admission` tooling; startup never creates a user or migrates a database. The launcher reads the local migration journal, checks that the named database has those migrations, checks that the selected listeners are free, starts only its own child processes, waits for the Auth/Platform/dashboard identity endpoints, and stops its children on Ctrl+C or startup failure. An unauthenticated response establishes reachability, not an authorized user session. Provider-backed Project operations still require their own GitHub, Sandbox and Browser Run configuration.
+The launcher prints the dashboard URL at startup and again when ready. Service labels have distinct colors on a real terminal unless `NO_COLOR` is set; stored logs and redirected output remain plain. The independent log viewer also prints the selected mode and dashboard URL.
+
+`dev:local` uses the fixed local `vibeeasy-postgres` URL by default and requires ignored `apps/auth/.dev.vars` / `apps/platform/.dev.vars` with the locally required Worker secrets. An explicit `DATABASE_URL` must still target that same local database. Prepare migrations explicitly with the commands above. Create an admitted local user with the existing `pnpm admission` tooling; startup never creates a user or migrates a database. Repeat launches check the local database target, listeners and migration journal, ensure the Compose service is healthy, then wait for Auth/Platform/dashboard identity endpoints. The launcher stops only its owned application and DB log-reader processes on Ctrl+C or startup failure; PostgreSQL stays running until `db:stop`. An unauthenticated response establishes reachability, not an authorized user session. Provider-backed Project operations still require their own GitHub, Sandbox and Browser Run configuration.
+
+Launcher output is labelled `[DASH]`, `[API]`, `[AUTH]`, or `[DB]`. `--show api,auth` and `--mute dashboard` filter display only; all launched processes keep running and recording. On a terminal, numbered keys toggle sources, `a` shows all, `m` mutes all, `c` clears the display, `h` shows help, and `q` quits. Redirected output stays plain and needs no keyboard input. Each run stores restricted local files under ignored `.dev-logs/local/` or `.dev-logs/cloud/`; the viewer prints its selected run directory. Files stop recording at 8 MiB per source, lines are capped at 16 KiB, and old completed runs beyond five are rotated. These private developer artifacts may contain third-party process output; review before sharing. `logs db` and `db:logs` use Compose logs, not database files. Cloud mode can view the local dashboard only; use explicit `pnpm diagnose`/Wrangler operator tooling for remote services. Missing DB or application output is reported without starting services.
 
 `dev:dashboard:cloud` requires `CLOUDFLARE_ACCOUNT_ID` for the development account and a `CLOUDFLARE_API_TOKEN` authorized to use the deployed Worker through a remote service binding. This is a Cloudflare developer credential, separate from the product user's sign-in. The dashboard Worker runs locally and only its Platform binding is remote; browser requests remain same-origin. Backend edits require a separate deployment to affect `api-dev`. Cloud writes modify shared development data and may incur provider costs. No local Auth secret, database URL, or Platform provider token is needed by this command.
 

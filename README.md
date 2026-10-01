@@ -56,7 +56,7 @@ corepack pnpm --filter vibeeasy-starter build
 For local Worker development, start PostgreSQL and apply migrations:
 
 ```bash
-docker compose -f docker/docker-compose.yml up -d postgres
+corepack pnpm db:up
 DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy-postgres corepack pnpm db:migrate
 ```
 
@@ -68,4 +68,4 @@ Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to the local Post
 
 Dispatch config requires `VIBEEASY_DISPATCH_NAMESPACE` from OpenTofu and `VIBEEASY_APPS_DOMAIN`. The hostname label is the canonical `prj_...` Project ID; `productionScriptName(projectId)` maps it to the corresponding `project-<token>` Workers-for-Platforms script.
 
-[Local development](docs/local-development.md) has the complete setup details. The current unfinished work is tracked only in the [`tasks/` queue](tasks/README.md); architecture docs intentionally do not duplicate phase/progress status.
+[Local development](docs/local-development.md) has the `pnpm dev`, local PostgreSQL, and log-viewing setup details. The current unfinished work is tracked only in the [`tasks/` queue](tasks/README.md); architecture docs intentionally do not duplicate phase/progress status.
