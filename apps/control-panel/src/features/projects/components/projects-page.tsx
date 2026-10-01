@@ -1,145 +1,110 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { format, isValid } from "date-fns";
+import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { GettingStarted } from "@/features/getting-started/getting-started";
 import { useAccountScope } from "@/lib/query/scope";
 import { projectsQuery } from "../queries";
+import { ProjectsFooter } from "./projects-footer";
+import { ProjectsTable } from "./projects-table";
+import { ProjectsToolbar } from "./projects-toolbar";
 import { ReadError } from "./read-error";
 
-export function ProjectsPage({
-  query,
-  archived,
-  onSearch,
-  onArchived,
-}: {
+type ProjectsPageProps = {
   query: string;
   archived: boolean;
   onSearch: (value: string) => void;
-  onArchived: () => void;
-}) {
+  onArchivedChange: (value: boolean) => void;
+};
+
+export function ProjectsPage(props: ProjectsPageProps) {
   const scope = useAccountScope();
   const result = useInfiniteQuery(
-    projectsQuery(scope.accountScope, query, archived),
+    projectsQuery(scope.accountScope, props.query, props.archived),
   );
-  // Activity can move rows between cursor requests. Render each authoritative ID once.
-  const projects = [
-    ...new Map(
-      result.data?.pages
-        .flatMap((page) => page.data)
-        .map((project) => [project.id, project]),
-    ).values(),
-  ];
+  const projects = useMemo(
+    () => [
+      ...new Map(
+        (result.data?.pages ?? [])
+          .flatMap((page) => page.data)
+          .map((project) => [project.id, project] as const),
+      ).values(),
+    ],
+    [result.data?.pages],
+  );
+  const empty = result.isSuccess && projects.length === 0;
+  const accountEmpty = empty && !props.query.trim() && props.archived;
+
   return (
-    <div className="space-y-5">
-      <h1 className="text-2xl font-semibold">Projects</h1>
-      <Link to="/getting-started" className="inline-block underline">
-        Start a Project
-      </Link>
-      <Field>
-        <FieldLabel htmlFor="project-search">Search Projects</FieldLabel>
-        <Input
-          id="project-search"
-          type="search"
-          value={query}
-          onChange={(event) => onSearch(event.target.value)}
-        />
-      </Field>
-      <div className="flex flex-wrap gap-3">
-        <Button
-          variant="outline"
-          type="button"
-          aria-pressed={archived}
-          onClick={onArchived}
-        >
-          Include archived
-        </Button>
-        <Button
-          variant="outline"
-          type="button"
-          disabled={result.isFetching}
-          onClick={() => void result.refetch()}
-        >
-          Refresh Projects
-        </Button>
+    <section
+      aria-label="Projects"
+      className="flex min-w-0 flex-col gap-4 px-4 lg:px-6"
+    >
+      <ProjectsToolbar
+        query={props.query}
+        archived={props.archived}
+        refreshing={result.isFetching}
+        onSearch={props.onSearch}
+        onArchivedChange={props.onArchivedChange}
+        onRefresh={() => {
+          void result.refetch();
+        }}
+      />
+      <div
+        role="status"
+        aria-live="polite"
+        className="text-sm text-muted-foreground"
+      >
+        {result.isPending
+          ? "Loading Projects…"
+          : result.isFetching
+            ? result.isFetchingNextPage
+              ? "Loading more Projects…"
+              : "Refreshing Projects…"
+            : ""}
       </div>
-      {result.isPending && <p role="status">Loading Projects…</p>}
-      {result.isFetching && !result.isPending && (
-        <p role="status">
-          {result.isFetchingNextPage
-            ? "Loading more Projects…"
-            : "Refreshing Projects…"}
-        </p>
-      )}
+      {projects.length > 0 && <ProjectsTable projects={projects} />}
       {result.isError && (
         <ReadError
           error={result.error}
-          retry={() => {
-            void (result.isFetchNextPageError
-              ? result.fetchNextPage()
-              : result.refetch());
+          retry={
+            result.isFetchNextPageError
+              ? undefined
+              : () => {
+                  void result.refetch();
+                }
+          }
+        />
+      )}
+      {accountEmpty && <GettingStarted welcome />}
+      {empty && props.query.trim() && (
+        <p>
+          No Projects match this search. Clear the search to see other Projects.
+        </p>
+      )}
+      {empty && !props.query.trim() && !props.archived && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p>No active Projects. Earlier work may be archived.</p>
+          <Button
+            variant="outline"
+            size="sm"
+            type="button"
+            onClick={() => props.onArchivedChange(true)}
+          >
+            Include archived Projects
+          </Button>
+        </div>
+      )}
+      {projects.length > 0 && (
+        <ProjectsFooter
+          loadedCount={projects.length}
+          hasMore={result.hasNextPage}
+          fetching={result.isFetching}
+          nextPageFailed={result.isFetchNextPageError}
+          onLoadMore={() => {
+            void result.fetchNextPage();
           }}
         />
       )}
-      {result.isSuccess &&
-        projects.length === 0 &&
-        (query.trim() ? (
-          <p>No Projects match this search.</p>
-        ) : !archived ? (
-          <p>
-            No active Projects. Include archived Projects to find earlier work,
-            or ask your connected AI assistant to start a Project.
-          </p>
-        ) : (
-          <GettingStarted welcome />
-        ))}
-      {projects.length > 0 && (
-        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-          {projects.map((project) => (
-            <Card key={project.id}>
-              <CardHeader>
-                <CardTitle>
-                  <Link
-                    to="/projects/$projectId"
-                    params={{ projectId: project.id }}
-                    className="block truncate"
-                    title={project.name}
-                  >
-                    {project.name}
-                  </Link>
-                </CardTitle>
-                <CardDescription>
-                  {project.archived_at ? "Archived · " : ""}Last activity:{" "}
-                  <time dateTime={project.last_activity_at}>
-                    {isValid(new Date(project.last_activity_at))
-                      ? format(new Date(project.last_activity_at), "PPp")
-                      : "Unavailable"}
-                  </time>
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          ))}
-        </div>
-      )}
-      {result.hasNextPage && (
-        <Button
-          type="button"
-          disabled={result.isFetching}
-          onClick={() => void result.fetchNextPage()}
-        >
-          {result.isFetchNextPageError
-            ? "Retry loading more"
-            : "Load more Projects"}
-        </Button>
-      )}
-    </div>
+    </section>
   );
 }

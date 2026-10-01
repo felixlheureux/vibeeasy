@@ -288,11 +288,42 @@ corepack pnpm test:dashboard:local
 
 Reuse cloud acceptance only for changed deployed behavior; record actual CI triggers, substitutions and blocked prerequisites. No automatic deployment/production mutation. Update implemented table/cursor ownership in the frontend guide, not this whole code listing.
 
-- [ ] Real Projects use the dashboard-01-style table, not cards or a demo model.
-- [ ] Toolbar/table/footer are separate; ProjectSummary, queries/keys/config/client stay authoritative.
-- [ ] Cursor ordering/deduplication/search/account isolation remain correct; no fabricated totals/sorting/status/preview controls.
-- [ ] Empty/loading/error/refresh/continuation states remain truthful, responsive and accessible.
-- [ ] Existing real backend/preview/auth journeys and focused table cases pass or explicit blockers remain recorded.
-- [ ] Only necessary primitives/dependencies and authorized visual adaptation were added; unrelated code/task records remain untouched.
+- [x] Real Projects use the dashboard-01-style table, not cards or a demo model.
+- [x] Toolbar/table/footer are separate; ProjectSummary, queries/keys/config/client stay authoritative.
+- [x] Cursor ordering/deduplication/search/account isolation remain correct; no fabricated totals/sorting/status/preview controls.
+- [x] Empty/loading/error/refresh/continuation states remain truthful, responsive and accessible.
+- [x] Existing real backend/preview/auth journeys and focused table cases pass or explicit blockers remain recorded.
+- [x] Only necessary primitives/dependencies and authorized visual adaptation were added; unrelated code/task records remain untouched.
 
 Stop when table plus Task-170 shell satisfy parent 169. Report provenance, changed owners/removed card code, behavior/visual/CSP evidence and exact checks. No generic table framework, analytics, bulk operations, auth redesign or customer-starter changes.
+
+
+## Implementation evidence — 2026-10-01
+
+**Status:** completed. The initially inherited formatting gate was resolved during the explicitly requested development deployment below; full `pnpm check` is green.
+
+Implemented: replaced the card loop with feature-local `ProjectsToolbar`, `ProjectsTable` and `ProjectsFooter`. Rows consume contracts-exported `ProjectSummary`; `_dashboard.index` preserves validated/inherited search fields and passes explicit archive values. `ProjectsPage` retains account-scoped `projectsQuery`, cancellation, first-seen ID ordering and later duplicate metadata. Only the footer retries failed continuation; ReadError retains primary recovery for other reads. Its optional retry renders no competing action. Table's generated scroll owner gains optional container props for region naming and keyboard focus; generated appearance/density is unchanged. No new dependency, lockfile, API, operational constant, generic table engine or provider boundary was introduced.
+
+Research/provenance: shadcn CLI **4.21.0**, installed **base-vega** / `bIkeymG`; acquired `add dashboard-01 --dry-run`, `--view src/components/data-table.tsx`, and `add table badge --yes`. Resolved table view SHA-256: `9cc372707da3f543be10161bd2064405cac3b8400f546403eb8930d58abab394` (private inspection artifact). Checked official [CLI](https://ui.shadcn.com/docs/cli), [Table](https://ui.shadcn.com/docs/components/base/table), [block](https://ui.shadcn.com/blocks#dashboard-01) and [changelog](https://ui.shadcn.com/docs/changelog). The resolved source's neutral bordered table, muted header and toolbar/footer arrangement were retained with the task's supported columns/controls. Current source uses `cn` and a demo Table v9 engine; the fixed read-only presentation needs only semantic Table, so no demo engine, fake state, charts or DnD were installed.
+
+Engineering/failure evidence: actual Router/Query/client/shared-schema HTTP tests prove cursor retry once, cached-row retention after failure, loaded unique count, duplicate metadata replacement/order, Active/Archived labels, obsolete-search cancellation, filter cursor reset, same-scope refresh focus, safe HTTP/contract errors, distinct empty states and account teardown. Feature rendering additionally proves full long Unicode accessible names and invalid-date fallback without invalid time markup. Existing overview/preview/account-isolation regressions remain in the control-panel suite. Query/server semantics, PostgreSQL truth and preview capabilities keep their existing owners; no writes or new unknown-outcome/reconciliation behavior are added.
+
+Validation:
+
+- Control-panel `typecheck`, `test` (**53 tests**) and `build` passed. Changed implementation/test files pass Biome and `git diff --check`.
+- `check:architecture`, `docs:check`, `config:scan` and `sandbox:check` passed.
+- Full `corepack pnpm check` passed typechecks, all package/root tests, dashboard build, `test:starter:live-d1`, test conventions and architecture; stopped at **two inherited Biome errors** in `apps/control-panel/src/app/dashboard-layout.tsx` (import ordering/formatting). Root lint confirmed those same two errors after removing the temporary browser-review script. Existing warnings were not promoted into passes or suppressed. The shell file and its current presentation edits were preserved.
+- `DATABASE_URL=<canonical local PostgreSQL target> corepack pnpm test:dashboard:local` passed: Chromium, 1280×720 and 375×812, real BFF → Platform/Auth → PostgreSQL. Read fixtures substitute repository provisioning only; browser reads, auth and cursor SQL are real. Extended the existing journey with semantic table/loaded-count assertions, Clear search and keyboard horizontal scrolling; existing search/detail/reload/Back/mobile navigation/two-account behavior passed. Owned fixtures were cleaned.
+- The same journey passed against production-built Worker/assets on isolated loopback port 5190 using the real local Platform service binding. Private desktop/mobile screenshots were inspected against the resolved block. Built CSP remained `script-src 'self'; style-src 'self'`; no style violations. Seven existing Zod eval probes produced script CSP diagnostics, as already recorded by Task 170; no CSP relaxation. Root Wrangler 4.134.0 could not start this compatibility date; the dashboard's pinned 4.136.2 served it successfully. Temporary review scripts and owned servers were removed/stopped; database preserved.
+- Deployed cloud/provider/AX and native-mobile acceptance were **not run**. Real preview-provider creation/opening is not claimed by DB read fixtures; existing preview HTTP/behavioral regressions passed. Task 35 remains the development-only deployed acceptance owner. CI is still `workflow_dispatch` only, not automatic push/PR protection.
+
+Docs impact: updated `docs/control-panel-frontend.md` with implemented table, Router/query, cursor/recovery and scrolling ownership. No auth/API/provider/architecture/config redesign. Deviation: final repository gate is blocked by the preserved shell formatting errors. Follow-ups intentionally not done: shell formatting, CI repair, Tasks 164–168, Task 35 deployed/native-mobile acceptance, production/deployment work, unrelated restyling and unsupported table controls.
+
+
+### Development deployment follow-up — 2026-10-01
+
+After explicit human authorization to deploy the dashboard/backend, applied mechanical Biome import ordering/formatting to the existing dashboard layout, preserving its behavior and visual edits. Full `corepack pnpm check` passed with Docker/local runtime access; prior shell-formatting blocker is resolved. Task 171 is complete; the earlier blocked run remains historical evidence.
+
+`corepack pnpm deploy:development` deployed current working-tree source through the existing Doppler/allowlisted deploy path: Auth `0073c616-8987-4dce-9be5-5b675babd208`, Platform `01a89da0-5f1e-43c5-a1ee-4d22c3527fa6`, preview ingress `2074dfd6-0e1a-42db-b799-bec7f7d651fb`, dashboard `5ad7f862-d9cf-4a96-9215-e7c5f09f5b08`. Auth/Platform `/ready` returned HTTP 200, environment development, contract version 1. Dashboard entry asset matched the current deployment build byte for byte. Release metadata still references the current HEAD; the explicitly requested deployment includes the uncommitted working-tree dashboard changes.
+
+Explicitly requested development owner account was registered through existing admission tooling/domain plus deployed Better Auth signup, using the database coordinate from read-only development infrastructure output. Credentials remain outside the repository. Deployed Chromium verified dashboard login, real authenticated identity/Projects reads, onboarding/current toolbar, secure HttpOnly host-scoped session and logout. This focused deployed auth/dashboard evidence does not replace Task 35 cross-assistant/native-mobile or full real-provider Project acceptance. No production deployment or infrastructure apply was performed. Temporary account/verification scripts were removed.

@@ -6,6 +6,20 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  --button-brand-gradient: linear-gradient(
+    110deg in srgb,
+    #299fff 0%,
+    #9064f5 38%,
+    #f43eb4 70%,
+    #ffae63 100%
+  );
+  --button-brand-gradient-hover: linear-gradient(
+    110deg in srgb,
+    #36a5ff 0%,
+    #996ff7 38%,
+    #f64db9 70%,
+    #ffb771 100%
+  );
   --background: oklch(0.9702 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);

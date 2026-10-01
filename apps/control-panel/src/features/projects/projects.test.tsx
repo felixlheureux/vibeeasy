@@ -1,11 +1,24 @@
 import { focusManager } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { newId } from "@vibeeasy/contracts";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
+import { ProjectsTable } from "./components/projects-table";
 
 const project = {
   id: newId("project"),
@@ -56,7 +69,16 @@ it("preserves loaded pages on a partial failure, retries the cursor, and opens a
       cursorCalls++;
       return cursorCalls === 1
         ? HttpResponse.json({}, { status: 400 })
-        : HttpResponse.json(page([project, second]));
+        : HttpResponse.json(
+            page([
+              {
+                ...project,
+                slug: "updated-slug",
+                archived_at: project.created_at,
+              },
+              second,
+            ]),
+          );
     }),
     http.get(`/api/projects/${project.id}`, () =>
       HttpResponse.json({ ...project, name: "Renamed Project" }),
@@ -67,9 +89,30 @@ it("preserves loaded pages on a partial failure, retries the cursor, and opens a
   await screen.findByRole("link", { name: project.name });
   await user.click(screen.getByRole("button", { name: "Load more Projects" }));
   await screen.findByRole("alert");
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(screen.getByText("1 Project loaded")).toBeTruthy();
   expect(screen.getByRole("link", { name: project.name })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Retry loading more" }));
   await screen.findByRole("link", { name: second.name });
+  expect(cursorCalls).toBe(2);
+  const table = screen.getByRole("table", {
+    name: "Projects ordered by recent activity",
+  });
+  expect(
+    within(table)
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent),
+  ).toEqual(["Project", "Lifecycle", "Last activity", "Created"]);
+  const rows = within(table).getAllByRole("row");
+  expect(rows).toHaveLength(3);
+  if (!rows[1] || !rows[2]) throw new Error("Project rows missing");
+  expect(
+    within(rows[1]).getByRole("link", { name: project.name }),
+  ).toBeTruthy();
+  expect(within(rows[1]).getByText("updated-slug")).toBeTruthy();
+  expect(within(rows[1]).getByText("Archived")).toBeTruthy();
+  expect(within(rows[2]).getByText("Active")).toBeTruthy();
+  expect(screen.getByText("2 Projects loaded")).toBeTruthy();
   expect(screen.getAllByRole("link", { name: project.name })).toHaveLength(1);
   await user.click(screen.getByRole("link", { name: project.name }));
   await screen.findByRole("heading", { name: "Renamed Project" });
@@ -210,7 +253,7 @@ it("distinguishes genuine empty, search-empty and invalid responses without expo
   const user = userEvent.setup();
   await screen.findByRole("heading", { name: "Welcome to VibeEasy" });
   await user.type(screen.getByLabelText("Search Projects"), "missing");
-  await screen.findByText("No Projects match this search.");
+  await screen.findByText(/No Projects match this search/);
   expect(
     screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
   ).toBeNull();
@@ -289,4 +332,98 @@ it("keeps active-only empty distinct from a genuinely empty account and rejects 
   );
   await screen.findByRole("alert");
   expect(screen.queryByRole("link", { name: "invalid" })).toBeNull();
+});
+
+it("renders safe date fallbacks and full Unicode link names in the feature table", async () => {
+  const name = "長い Project 🦊".repeat(15);
+  const root = createRootRoute({
+    component: () => (
+      <ProjectsTable
+        projects={[
+          {
+            ...project,
+            object: "project",
+            name,
+            created_at: "unavailable",
+            last_activity_at: project.last_activity_at,
+          },
+        ]}
+      />
+    ),
+  });
+  const router = createRouter({
+    routeTree: root,
+    history: createMemoryHistory(),
+  });
+  render(<RouterProvider router={router} />);
+  const table = await screen.findByRole("table");
+  expect(within(table).getByRole("link", { name }).textContent).toBe(name);
+  expect(within(table).getByText("Unavailable").closest("time")).toBeNull();
+  expect(table.querySelector("time")?.dateTime).toBe(
+    "2026-10-01T00:00:00.000Z",
+  );
+  const region = screen.getByRole("region", {
+    name: "Projects table",
+    exact: true,
+  });
+  region.focus();
+  expect(document.activeElement).toBe(region);
+});
+
+it("resets cursor continuation on archive changes and keeps focus during a same-scope refresh", async () => {
+  const requests: URL[] = [];
+  let release: (() => void) | undefined;
+  let refresh = false;
+  server.use(
+    http.get("/api/projects", async ({ request }) => {
+      const url = new URL(request.url);
+      requests.push(url);
+      if (refresh)
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      return HttpResponse.json(
+        page(
+          [project],
+          url.searchParams.get("include_archived") === "true" ? "next" : null,
+        ),
+      );
+    }),
+  );
+  render(<App />);
+  const user = userEvent.setup();
+  await screen.findByRole("link", { name: project.name });
+  await user.click(screen.getByRole("button", { name: "Load more Projects" }));
+  await waitFor(() =>
+    expect(
+      requests.some((url) => url.searchParams.get("cursor") === "next"),
+    ).toBe(true),
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Include archived", exact: true }),
+  );
+  await waitFor(() =>
+    expect(requests.at(-1)?.searchParams.get("include_archived")).toBe("false"),
+  );
+  expect(requests.at(-1)?.searchParams.has("cursor")).toBe(false);
+  await screen.findByRole("link", { name: project.name });
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole("button", { name: "Refresh Projects" })
+        .hasAttribute("disabled"),
+    ).toBe(false),
+  );
+  refresh = true;
+  const search = screen.getByLabelText("Search Projects");
+  await user.click(screen.getByRole("button", { name: "Refresh Projects" }));
+  search.focus();
+  await screen.findByText("Refreshing Projects…");
+  expect(screen.getByRole("link", { name: project.name })).toBeTruthy();
+  expect(document.activeElement).toBe(search);
+  release?.();
+  await waitFor(() =>
+    expect(screen.queryByText("Refreshing Projects…")).toBeNull(),
+  );
+  expect(document.activeElement).toBe(search);
 });

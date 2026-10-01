@@ -300,22 +300,7 @@ export function SessionView({
             ),
         }}
       >
-        <ShellPage>
-          <nav aria-label="Dashboard" className="flex flex-wrap gap-4">
-            <Link to="/" className="underline">
-              Projects
-            </Link>
-            <Link to="/getting-started" className="underline">
-              Getting started
-            </Link>
-          </nav>
-          {children ?? (
-            <h1 className="text-2xl font-semibold">You’re signed in</h1>
-          )}
-          <form method="post" action="/api/sign-out">
-            <Button type="submit">Sign out</Button>
-          </form>
-        </ShellPage>
+        {children}
       </AccountScopeProvider>
     );
   if (identity.error instanceof SessionRequired)

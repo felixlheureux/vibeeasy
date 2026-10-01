@@ -64,3 +64,5 @@ apps/control-panel/wrangler.cloud-local.jsonc
 *.tfvars
 *.tfvars.json
 crash.log
+
+vibeeasy-development-account.txt

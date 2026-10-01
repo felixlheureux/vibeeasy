@@ -1,11 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SearchProjectsInputSchema } from "@vibeeasy/contracts";
 import { z } from "zod";
-import { SessionView } from "@/features/auth/components/session-view";
+import { DashboardPageError } from "@/app/dashboard-page-error";
 import { ProjectsPage } from "@/features/projects/components/projects-page";
 
 const searchSchema = z.object({
-  login: z.enum(["failed"]).optional(),
   q: z
     .string()
     .refine(
@@ -17,24 +16,28 @@ const searchSchema = z.object({
   archived: z.boolean().optional(),
 });
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_dashboard/")({
   validateSearch: (search) => searchSchema.parse(search),
+  errorComponent: DashboardPageError,
   component: function Home() {
-    const { login, q = "", archived = true } = Route.useSearch();
+    const { q = "", archived = true } = Route.useSearch();
     const navigate = Route.useNavigate();
     return (
-      <SessionView loginFailed={login === "failed"}>
-        <ProjectsPage
-          query={q}
-          archived={archived}
-          onSearch={(value) =>
-            void navigate({ search: { q: value, archived } })
-          }
-          onArchived={() =>
-            void navigate({ search: { q, archived: !archived } })
-          }
-        />
-      </SessionView>
+      <ProjectsPage
+        query={q}
+        archived={archived}
+        onSearch={(value) =>
+          void navigate({
+            search: (previous) => ({ ...previous, q: value, archived }),
+            replace: true,
+          })
+        }
+        onArchivedChange={(value) =>
+          void navigate({
+            search: (previous) => ({ ...previous, q, archived: value }),
+          })
+        }
+      />
     );
   },
 });

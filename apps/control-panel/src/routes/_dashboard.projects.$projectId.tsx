@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { asProjectId } from "@vibeeasy/contracts";
-import { SessionView } from "@/features/auth/components/session-view";
+import { DashboardPageError } from "@/app/dashboard-page-error";
 import { ProjectSelection } from "@/features/projects/components/project-selection";
 
-export const Route = createFileRoute("/projects/$projectId")({
+export const Route = createFileRoute("/_dashboard/projects/$projectId")({
+  errorComponent: DashboardPageError,
   params: {
     parse: (params) => {
       asProjectId(params.projectId);
@@ -13,9 +14,9 @@ export const Route = createFileRoute("/projects/$projectId")({
   component: function SelectedProject() {
     const { projectId } = Route.useParams();
     return (
-      <SessionView loginFailed={false}>
+      <div className="max-w-3xl px-4 lg:px-6">
         <ProjectSelection projectId={projectId} />
-      </SessionView>
+      </div>
     );
   },
 });

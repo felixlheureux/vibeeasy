@@ -10,8 +10,8 @@ Files marked **Parent Plan**, **Parent Audit**, **Release Gate**, **Parent Resea
 
 Parent: [169 — Dashboard-01 adaptation plan](169-dashboard-01-adaptation-plan.md). After the existing Task-101 implementation, execute these two bounded UI changes before final dashboard/launch-onboarding visual acceptance:
 
-1. [ ] [170 — Persistent authenticated shell](170-dashboard-01-authenticated-shell.md): actual dashboard-01 sidebar/inset/header, existing URLs under one private layout, preserved session isolation.
-2. [ ] [171 — Backend-backed Projects table](171-dashboard-01-projects-table.md): actual ProjectSummary rows, controlled search/archive toolbar and cursor continuation, no demo data or unsupported controls.
+1. [x] [170 — Persistent authenticated shell](170-dashboard-01-authenticated-shell.md): actual dashboard-01 sidebar/inset/header, existing URLs under one private layout, preserved session isolation.
+2. [x] [171 — Backend-backed Projects table](171-dashboard-01-projects-table.md): actual ProjectSummary rows, controlled search/archive toolbar and cursor continuation, no demo data or unsupported controls. Completed: full `pnpm check`, local/backend/built-browser acceptance and explicitly requested development deployment/login verification passed (see Task 171 evidence).
 
 Keep installed `bIkeymG`/Vega and existing contracts/query/preview/auth behavior. These tasks include source-level code and module maps, not a drop-in scaffold. Do not reopen completed tasks. Existing assistant-installation Tasks 164–168 stay separate; their non-UI work may continue, and Task 168's final presentation must use this shell rather than introduce another layout. Preserve all existing blocked-gate notes and complete required development-only Task-35 acceptance afterward.
 

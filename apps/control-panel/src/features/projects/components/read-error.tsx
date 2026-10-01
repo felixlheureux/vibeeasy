@@ -12,7 +12,7 @@ export function ReadError({
   retryLabel = "Try again",
 }: {
   error: unknown;
-  retry: () => void;
+  retry?: (() => void) | undefined;
   resource?: "Projects" | "Development status" | "Preview";
   retryLabel?: string;
 }) {
@@ -38,9 +38,11 @@ export function ReadError({
               : `${resource} could not be loaded. Try again.`}
         </AlertDescription>
       </Alert>
-      <Button type="button" onClick={retry}>
-        {retryLabel}
-      </Button>
+      {retry && (
+        <Button type="button" onClick={retry}>
+          {retryLabel}
+        </Button>
+      )}
     </div>
   );
 }

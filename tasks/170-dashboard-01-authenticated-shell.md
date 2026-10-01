@@ -298,10 +298,29 @@ corepack pnpm test:dashboard:local
 
 Inspect current harness prerequisites; don't stop another developer's services or mask port conflicts. Review actual built CSP/desktop/mobile fidelity. MSW is failure-UX evidence, not real auth proof. Record blocked cloud checks, not a passing skip.
 
-- [ ] Actual dashboard-01 composition uses current Vega/CLI primitives without a new app/theme/private frame.
-- [ ] URLs survive one pathless private layout; shared presenters import no feature implementation.
-- [ ] Existing session/form/cookie/cancellation/fencing and private suspension remain correct; only layout-open state sits above them.
-- [ ] Real navigation/account action, keyboard/mobile behavior and in-content recovery work without placeholders.
-- [ ] Projects/help/preview and real auth/backend regressions pass; exact tests/CSP/visual evidence or blockers are recorded.
+- [x] Actual dashboard-01 composition uses current Vega/CLI primitives without a new app/theme/private frame.
+- [x] URLs survive one pathless private layout; shared presenters import no feature implementation.
+- [x] Existing session/form/cookie/cancellation/fencing and private suspension remain correct; only layout-open state sits above them.
+- [x] Real navigation/account action, keyboard/mobile behavior and in-content recovery work without placeholders.
+- [x] Projects/help/preview and real auth/backend regressions pass; exact tests/CSP/visual evidence or blockers are recorded.
 
 Update only implemented layout/state ownership in docs/control-panel-frontend.md and scoped guidance, linking parent 169 for rationale. Report provenance, moved files, security/presentation boundaries and authorized deltas. Stop before table behavior, signup transport, backend changes, D1/process work or unrelated auth fixes. Keep this diff green before 171.
+
+
+## Completion evidence — 2026-10-01
+
+Implemented one persistent pathless private layout with the existing public URLs. Moved the three child routes to `_dashboard.*` and regenerated the route tree through Vite. SessionView's security effects, private suspension and exact AccountScopeProvider callbacks remain intact; only its successful presentation wrapper was removed. Layout preference is a React boolean above that guard; generated cookie persistence was removed because no cookie is read or needed. Shared presenters receive slots, while the app owns navigation, breadcrumbs, native POST account actions and pathname-driven mobile closure/focus. Child errors retain navigation and retry without resetting all queries. Existing Project cards/overview/preview and guide semantics remain; table work is Task 171.
+
+Research/provenance: shadcn CLI **4.21.0**, installed **base-vega** (`bIkeymG`), acquired via `add dashboard-01 --dry-run` and `--view` plus `add sidebar --yes` with every existing-file overwrite declined. Official registry sources: [dashboard-01](https://ui.shadcn.com/r/styles/base-vega/dashboard-01.json), [Sidebar](https://ui.shadcn.com/r/styles/base-vega/sidebar.json). CLI-resolved app-sidebar view captured on 2026-10-01 has SHA-256 `22367743056a1ddb3b4188bf7e1ec81c1dc43db86efaeba66478307d7e6dfd52` (private inspection artifact). Reviewed resolved Quick Create and header composition against the [CLI](https://ui.shadcn.com/docs/cli), [Sidebar](https://ui.shadcn.com/docs/components/base/sidebar), [changelog](https://ui.shadcn.com/docs/changelog), [pathless Router docs](https://tanstack.com/router/latest/docs/routing/routing-concepts), and pinned Base UI render/Dialog APIs. Base render produces one anchor; SidebarInset is the sole main. The official primitives required no new dependencies or lockfile change. No demo profile/charts/table/DnD were installed.
+
+Authorized deviations: the user requested **white main content and grey sidebar** during implementation; inset uses `bg-card` and sidebar/outer canvas/mobile drawer use `bg-background`. Existing concurrent Button gradient, stylesheet and documentation edits were preserved. Generated hook dependency lists received mechanical lint fixes. Collapsed desktop navigation is inert so its offscreen links cannot receive keyboard focus. Source Quick Create and header Trigger/Separator appearance allowances are scoped to the requested block; no conformance check was weakened. Layout dimensions remain source CSS values, with no operational knob.
+
+Validation:
+
+- `corepack pnpm --filter @vibeeasy/control-panel typecheck`, `test` (**51 tests**, including persistence, same-account refresh, child recovery and parent/child search composition), and `build` passed.
+- `corepack pnpm check:architecture`, `docs:check`, and the full `corepack pnpm check` passed. Initial sandbox checks could not access Docker/local sockets/Wrangler logs; the required checks were rerun with approved access. The final rerun initially hit the known local port-8788 conflict while the owned browser-validation launcher was running; both temporary servers were stopped and the gate rerun with ports free. Existing lint warnings remain warnings, not a waived error.
+- `DATABASE_URL=<existing local PostgreSQL target> corepack pnpm test:dashboard:local` passed with real Chromium → dashboard BFF → Platform/Auth → PostgreSQL. Owned read fixtures substitute only repository provisioning; no product business logic or auth responses were mocked. The journey covers sign-in, pagination/search/reload/detail, observations, help, mobile drawer/escape/focus, persistent collapse, grey/white surfaces, sign-out, failed login and account switch. Fixtures were removed. Temporary browser-validation servers were stopped; PostgreSQL data was preserved.
+- The same journey additionally passed against the isolated **production-built Worker/assets** on loopback port 5190 with the real local Platform service binding, Auth and PostgreSQL. Desktop 1280×720 and narrow 375×812 screenshots were inspected privately. Built CSP remained `script-src 'self'; style-src 'self'`: layout variables, fonts and mobile portals rendered without style violations. Seven caught `script-src` eval probes came from pinned Zod 4.6.5's `allowsEval` check (verified in pinned source and built bundle); interpreted parsing and all real journeys passed. This existing CSP diagnostic remains outside shell scope; no CSP relaxation or unrelated auth change was made.
+- Native-mobile and deployed cloud/provider suites were **not run**; local viewport emulation is not native-mobile proof. Existing preview unit/fixture regressions passed; no new deployed preview-provider proof is claimed. CI remains manual-only as documented, not automatic PR protection.
+
+Docs impact: updated `docs/control-panel-frontend.md` and scoped AGENTS with implemented layout/state/presentation ownership and the explicit surface-colour exception. Preserved completed task records and existing Task-35/assistant-installation blocked-gate notes. Stop before Task 171.

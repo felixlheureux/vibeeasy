@@ -125,6 +125,44 @@ try {
   await expect(
     page.getByRole("heading", { name: "Welcome to VibeEasy" }),
   ).toBeVisible();
+  await expect(page.getByRole("main")).toHaveCount(1);
+  const sidebar = page.locator('[data-slot="sidebar"][data-state]');
+  const mainHandle = await page.getByRole("main").elementHandle();
+  await page.getByRole("link", { name: "Getting started" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Getting started" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  await expect(sidebar).toHaveAttribute("data-state", "collapsed");
+  await expect(page.locator("[data-slot=sidebar-container]")).toHaveAttribute(
+    "inert",
+    "",
+  );
+  await page.getByRole("link", { name: "All Projects" }).click();
+  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  if (!(await mainHandle?.evaluate((element) => element.isConnected)))
+    throw new Error("Private shell remounted across navigation");
+  await expect(sidebar).toHaveAttribute("data-state", "collapsed");
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  await expect(sidebar).toHaveAttribute("data-state", "expanded");
+  const surfaces = await page.evaluate(() => {
+    const main = document.querySelector('[data-slot="sidebar-inset"]');
+    const sidebarSurface = document.querySelector(
+      '[data-slot="sidebar-inner"]',
+    );
+    if (!main || !sidebarSurface) throw new Error("Dashboard surfaces missing");
+    return {
+      main: getComputedStyle(main).backgroundColor,
+      sidebar: getComputedStyle(sidebarSurface).backgroundColor,
+    };
+  });
+  if (
+    surfaces.main === surfaces.sidebar ||
+    !["rgb(255, 255, 255)", "oklch(1 0 0)"].includes(surfaces.main)
+  )
+    throw new Error(
+      "Dashboard must use a white content canvas and distinct grey sidebar",
+    );
   await page.getByRole("button", { name: "Claude", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText("Connection URL", { exact: true })).toBeVisible();
@@ -132,6 +170,20 @@ try {
     page.getByText("http://localhost:8787/mcp", { exact: true }),
   ).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  await expect(page.getByRole("dialog", { name: "Sidebar" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Sidebar" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Toggle Sidebar" }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  await page.getByRole("link", { name: "Getting started" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Getting started" }),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Sidebar" })).toHaveCount(0);
+  await expect(page.locator("#main")).toBeFocused();
   await page.getByRole("button", { name: "Gemini", exact: true }).click();
   await expect(
     page.getByText(/Work and school accounts are unavailable/),
@@ -142,6 +194,7 @@ try {
     )
   )
     throw new Error("Onboarding overflowed the narrow viewport");
+  await page.getByRole("link", { name: "All Projects" }).click();
   await page.setViewportSize({ width: 1280, height: 720 });
   // Read-only fixture rows avoid GitHub provisioning; all browser reads still use
   // the real BFF, ProjectsService, authorization, cursor SQL and PostgreSQL.
@@ -171,6 +224,16 @@ try {
   await db.insert(schema.projects).values(rows);
   await page.getByRole("button", { name: "Refresh Projects" }).click();
   await expect(page.getByRole("link", { name: last.name })).toBeVisible();
+  const projectsTable = page.getByRole("table", {
+    name: "Projects ordered by recent activity",
+  });
+  await expect(projectsTable.getByRole("row")).toHaveCount(21);
+  await expect(
+    page.getByText("20 Projects loaded", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    projectsTable.getByRole("columnheader", { name: "Lifecycle" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Welcome to VibeEasy" }),
   ).toHaveCount(0);
@@ -184,6 +247,10 @@ try {
   await expect(page.getByRole("link", { name: last.name })).toBeVisible();
   await page.getByRole("button", { name: "Load more Projects" }).click();
   await expect(page.getByRole("link", { name: first.name })).toBeVisible();
+  await expect(projectsTable.getByRole("row")).toHaveCount(22);
+  await expect(
+    page.getByText("21 Projects loaded", { exact: true }),
+  ).toBeVisible();
   await page.getByLabel("Search Projects").fill("Read fixture 00");
   await expect(page.getByRole("link", { name: first.name })).toBeVisible();
   await expect(page.getByRole("link", { name: last.name })).toHaveCount(0);
@@ -237,7 +304,21 @@ try {
     )
   )
     throw new Error("Projects overflow narrow viewport");
-  await page.getByLabel("Search Projects").fill("");
+  const scrollRegion = page.getByRole("region", {
+    name: "Projects table",
+    exact: true,
+  });
+  await expect(
+    projectsTable.getByRole("columnheader", { name: "Created", exact: true }),
+  ).toBeHidden();
+  await scrollRegion.focus();
+  await expect(scrollRegion).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(() => scrollRegion.evaluate((element) => element.scrollLeft))
+    .toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Clear search", exact: true }).click();
+  await expect(page.getByLabel("Search Projects")).toHaveValue("");
   const assistantRow = {
     id: newUuidV7(),
     workspaceId: workspace.id,
@@ -250,6 +331,7 @@ try {
   await expect(
     page.getByRole("link", { name: assistantRow.name }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(
     page.getByRole("heading", { name: "Welcome back" }),

@@ -31,6 +31,9 @@ export default defineConfig({
         extends: true,
         test: {
           name: "ui",
+          setupFiles: [
+            fileURLToPath(new URL("./test/setup.ts", import.meta.url)),
+          ],
           include: ["src/**/*.test.tsx"],
           environment: "jsdom",
           environmentOptions: { jsdom: { url: "http://localhost:3000/" } },
