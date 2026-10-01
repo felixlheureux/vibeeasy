@@ -240,3 +240,37 @@ describe("dashboard Projects read adapter", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
+
+it("maps workspace observation and explicit same-origin ensure to Platform without accepting client headers", async () => {
+  const id = newId("project");
+  const { env, fetch } = environment(() => Response.json({}));
+  await handleControlPanel(
+    new Request(`${dashboard}/api/projects/${id}/workspace`),
+    env,
+  );
+  expect(fetch.mock.calls[0]?.[0].url).toBe(
+    `https://api-dev.vibeeasy.dev/v1/projects/${id}/workspace`,
+  );
+  const path = `/api/projects/${id}/workspace/ensure`;
+  expect(
+    (
+      await handleControlPanel(
+        new Request(`${dashboard}${path}`, {
+          method: "POST",
+          headers: { Origin: "https://attacker.invalid" },
+        }),
+        env,
+      )
+    ).status,
+  ).toBe(403);
+  await handleControlPanel(post(path), env);
+  expect(fetch.mock.calls[1]?.[0].method).toBe("POST");
+  expect(fetch.mock.calls[1]?.[0].url).toBe(
+    `https://api-dev.vibeeasy.dev/v1/projects/${id}/workspace/ensure`,
+  );
+  expect(fetch.mock.calls[1]?.[0].headers.get("Idempotency-Key")).toBeTruthy();
+  expect(
+    (await handleControlPanel(new Request(`${dashboard}${path}`), env)).status,
+  ).toBe(404);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});

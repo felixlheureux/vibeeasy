@@ -4,8 +4,11 @@ import {
   ProjectResourceSchema,
   ProjectsListRestResponseSchema,
   SearchProjectsInputSchema,
+  WorkspaceEnsureInputSchema,
+  WorkspaceEnsureResultSchema,
+  WorkspaceStateSchema,
 } from "@vibeeasy/contracts";
-import { getJson } from "@/lib/api/client";
+import { getJson, postJson } from "@/lib/api/client";
 
 export function readProjects(
   query: string,
@@ -36,6 +39,25 @@ export function readProject(projectId: string, signal: AbortSignal) {
   return getJson(
     `/api/projects/${asProjectId(projectId)}`,
     ProjectResourceSchema,
+    signal,
+  );
+}
+
+export function readWorkspace(projectId: string, signal: AbortSignal) {
+  return getJson(
+    `/api/projects/${asProjectId(projectId)}/workspace`,
+    WorkspaceStateSchema,
+    signal,
+  );
+}
+
+// Deliberately outside Query/mutation caches: the result contains a navigation capability.
+export function preparePreview(projectId: string, signal: AbortSignal) {
+  return postJson(
+    `/api/projects/${asProjectId(projectId)}/workspace/ensure`,
+    { project_id: projectId },
+    WorkspaceEnsureInputSchema,
+    WorkspaceEnsureResultSchema,
     signal,
   );
 }

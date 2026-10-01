@@ -5,6 +5,12 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   define: {
+    __VIBEEASY_PREVIEW_BASE_HOST__: JSON.stringify(
+      getEnvironmentConfig("development").sandboxHostname,
+    ),
+    __VIBEEASY_PREVIEW_HOST_PREFIX__: JSON.stringify(
+      getEnvironmentConfig("development").previewHostPrefix,
+    ),
     __VIBEEASY_MCP_RESOURCE_URL__: JSON.stringify(
       getDerivedCoordinates(getEnvironmentConfig("development")).mcpResourceUrl,
     ),

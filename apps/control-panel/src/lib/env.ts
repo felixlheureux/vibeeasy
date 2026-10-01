@@ -7,3 +7,10 @@ export const browserConfig = dashboardQueryPolicy;
 // It is never a browser fetch target or credential.
 declare const __VIBEEASY_MCP_RESOURCE_URL__: string;
 export const assistantConnectionUrl = __VIBEEASY_MCP_RESOURCE_URL__;
+
+declare const __VIBEEASY_PREVIEW_BASE_HOST__: string;
+declare const __VIBEEASY_PREVIEW_HOST_PREFIX__: string;
+export const previewCoordinates = {
+  baseHost: __VIBEEASY_PREVIEW_BASE_HOST__,
+  prefix: __VIBEEASY_PREVIEW_HOST_PREFIX__,
+};

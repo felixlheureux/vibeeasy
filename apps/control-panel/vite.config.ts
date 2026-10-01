@@ -32,6 +32,20 @@ export default defineConfig(({ command }) => {
     );
   return {
     define: {
+      __VIBEEASY_PREVIEW_BASE_HOST__: JSON.stringify(
+        getEnvironmentConfig(
+          configSelection === "deploy" || configSelection === "cloud"
+            ? "development"
+            : "local",
+        ).sandboxHostname,
+      ),
+      __VIBEEASY_PREVIEW_HOST_PREFIX__: JSON.stringify(
+        getEnvironmentConfig(
+          configSelection === "deploy" || configSelection === "cloud"
+            ? "development"
+            : "local",
+        ).previewHostPrefix,
+      ),
       __VIBEEASY_MCP_RESOURCE_URL__: JSON.stringify(
         getDerivedCoordinates(
           getEnvironmentConfig(

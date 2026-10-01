@@ -1,6 +1,10 @@
 import { eq } from "drizzle-orm";
 import { encodeId, newUuidV7 } from "../../../packages/contracts/src/index.js";
-import { createDb, schema } from "../../../packages/db/src/index.js";
+import {
+  createDb,
+  resolveUserWorkspace,
+  schema,
+} from "../../../packages/db/src/index.js";
 import type { CloudTestConfig } from "../config.js";
 
 export class PostgresFixture {
@@ -14,6 +18,19 @@ export class PostgresFixture {
     this.db = createDb({
       HYPERDRIVE: { connectionString: config.databaseUrl },
     });
+  }
+
+  async personalWorkspace(email: string) {
+    const user = await this.db.query.user.findFirst({
+      where: eq(schema.user.email, email),
+    });
+    if (!user) throw new Error("FIXTURE: OAuth user was not persisted");
+    const workspace = await resolveUserWorkspace(this.db, user.id);
+    if (!workspace) throw new Error("FIXTURE: Personal Workspace missing");
+    return {
+      internalId: workspace.id,
+      publicId: `wsp_${encodeId(workspace.id)}`,
+    };
   }
 
   async createPersonalWorkspace(email: string, runId: string) {

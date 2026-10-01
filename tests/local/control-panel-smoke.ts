@@ -151,6 +151,7 @@ try {
   if (!fixtureUser) throw new Error("Local fixture user missing");
   const workspace = await resolveUserWorkspace(db, fixtureUser.id);
   if (!workspace) throw new Error("Local fixture Workspace missing");
+  const fixtureActivity = Date.now();
   const rows = Array.from({ length: 21 }, (_, index) => {
     const id = newUuidV7();
     ownedProjectIds.push(id);
@@ -159,6 +160,9 @@ try {
       workspaceId: workspace.id,
       name: `Read fixture ${String(index).padStart(2, "0")} 長い 🦊`,
       slug: `read-fixture-${id}`,
+      // UUIDs generated within one millisecond have random payload ordering.
+      // Give this pagination fixture distinct authoritative activity timestamps.
+      lastActivityAt: new Date(fixtureActivity + index),
     };
   });
   const first = rows[0];
@@ -190,6 +194,34 @@ try {
   await page.getByRole("link", { name: first.name }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: first.name })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Development", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Production status is unavailable/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Open Preview" }),
+  ).toBeVisible();
+  // These are DB read fixtures with no managed repository: observing them must not provision/wake compute.
+  const workspaceResponse = await page.request.get(
+    new URL(
+      `/api/projects/${formatProjectId(first.id)}/workspace`,
+      dashboardUrl,
+    ).toString(),
+  );
+  if (workspaceResponse.status() !== 200)
+    throw new Error(
+      `Workspace observation failed: ${workspaceResponse.status()}`,
+    );
+  const otherWorkspace = await page.request.get(
+    new URL(
+      `/api/projects/${formatProjectId(newUuidV7())}/workspace`,
+      dashboardUrl,
+    ).toString(),
+  );
+  if (otherWorkspace.status() !== 404)
+    throw new Error("Workspace observation did not authorize the Project");
   if (!page.url().includes(formatProjectId(first.id)))
     throw new Error("Project selection lost public identity");
   await page.reload();

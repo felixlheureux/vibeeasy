@@ -46,7 +46,9 @@ describe("control panel shell", () => {
     render(<App />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("link", { name: "Sign up" }));
-    await screen.findByRole("heading", { name: "Create your account" });
+    await screen.findByRole("heading", {
+      name: "Create your account",
+    });
     expect(window.location.pathname).toBe("/signup");
     expect(screen.queryByLabelText("Full Name")).toBeNull();
     expect(screen.queryByLabelText("Confirm Password")).toBeNull();
@@ -158,7 +160,9 @@ describe("control panel shell", () => {
     );
     render(<App />);
     expect(
-      await screen.findByRole("heading", { name: "Connection unavailable" }),
+      await screen.findByRole("heading", {
+        name: "Connection unavailable",
+      }),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Login" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -176,7 +180,9 @@ describe("control panel shell", () => {
     );
     render(<App />);
     expect(
-      await screen.findByRole("heading", { name: "Connection unavailable" }),
+      await screen.findByRole("heading", {
+        name: "Connection unavailable",
+      }),
     ).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Projects" })).toBeNull();
   });
@@ -203,7 +209,9 @@ describe("control panel shell", () => {
     );
     render(<App />);
     expect(
-      await screen.findByRole("heading", { name: "Access unavailable" }),
+      await screen.findByRole("heading", {
+        name: "Access unavailable",
+      }),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Login" })).toBeNull();
   });
@@ -231,7 +239,9 @@ describe("control panel shell", () => {
     focusManager.setFocused(false);
     focusManager.setFocused(true);
     expect(
-      await screen.findByRole("heading", { name: "Checking your session" }),
+      await screen.findByRole("heading", {
+        name: "Checking your session",
+      }),
     ).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Projects" })).toBeNull();
     release?.();
@@ -252,7 +262,9 @@ describe("control panel shell", () => {
     window.history.replaceState({}, "", "/?login=unexpected");
     render(<App />);
     expect(
-      await screen.findByRole("heading", { name: "This page could not load" }),
+      await screen.findByRole("heading", {
+        name: "This page could not load",
+      }),
     ).toBeTruthy();
     await userEvent.click(screen.getByRole("link", { name: "Control panel" }));
     expect(

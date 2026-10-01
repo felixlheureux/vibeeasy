@@ -143,10 +143,17 @@ export async function handleControlPanel(
   const incoming = new URL(request.url);
   if (incoming.origin !== dashboard.origin)
     return new Response("Not Found", { status: 404 });
-  const projectMatch = /^\/api\/projects\/([^/]+)$/.exec(incoming.pathname);
+  const projectMatch =
+    /^\/api\/projects\/([^/]+)(\/workspace(?:\/ensure)?)?$/.exec(
+      incoming.pathname,
+    );
+  const ensure = projectMatch?.[2] === "/workspace/ensure";
+  if (ensure && request.method === "POST" && !originMatches(request, dashboard))
+    return new Response("Forbidden", { status: 403, headers: noStore });
   if (
-    request.method === "GET" &&
-    (incoming.pathname === "/api/projects" || projectMatch)
+    (request.method === "GET" &&
+      (incoming.pathname === "/api/projects" || (projectMatch && !ensure))) ||
+    (request.method === "POST" && ensure)
   ) {
     if (projectMatch) {
       try {
@@ -155,16 +162,18 @@ export async function handleControlPanel(
         return problem("request.validation_failed");
       }
     }
-    // Explicit read-only mapping; Platform independently authorizes the session.
+    // Explicit mappings; Platform independently authorizes the session.
     const headers = new Headers({ Accept: "application/json" });
     const cookie = request.headers.get("Cookie");
     if (cookie) headers.set("Cookie", cookie);
+    // Existing ensure framing; convergence and Project coordination remain Platform-owned.
+    if (ensure) headers.set("Idempotency-Key", crypto.randomUUID());
     try {
       const result = await env.PLATFORM.fetch(
         upstreamRequest(
           env,
           `/v1${incoming.pathname.slice(4)}${incoming.search}`,
-          { headers, signal: request.signal },
+          { method: ensure ? "POST" : "GET", headers, signal: request.signal },
         ),
       );
       const responseHeaders = new Headers(noStore);

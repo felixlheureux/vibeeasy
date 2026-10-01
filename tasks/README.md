@@ -294,7 +294,7 @@ Frontend architecture: [`../docs/control-panel-frontend.md`](../docs/control-pan
 7. [x] [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md) — bounded scoped list/search, cursor pagination and stable public-ID selection; repository gate and real local backend/browser journey passed.
 8. [x] [`158-conversational-project-workflow-and-continuity.md`](158-conversational-project-workflow-and-continuity.md) — implementation/focused MCP+AX proof ready; full repository gate blocked by occupied local development ports 8788/5173. Shared conversation and source-owned `PROJECT.md` continuity require no skill.
 9. [x] [`157-beginner-first-project-onboarding-and-persistent-help.md`](157-beginner-first-project-onboarding-and-persistent-help.md) — beginner empty-state onboarding, officially reviewed assistant guides, Task-158 entry prompt and persistent help; repository gate and real local backend/browser journey passed.
-10. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md)
+10. [x] [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md) — completed; overview/ephemeral preview, 48 focused tests, real local backend/browser journey, repository gate and deployed `dash.vibeeasy.dev` → real Project workspace/preview smoke passed. Development rollout resolved the old identity-contract skew. Production status is explicitly unavailable until Task 96.
 
 Then exercise the real development loop with actual LLM clients against live Projects, preview, Browser/code tools, and development D1. Use that evidence to refine the development experience before adding production deployment as another compatibility surface.
 

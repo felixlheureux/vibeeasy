@@ -8,9 +8,13 @@ import { queryKeys } from "@/lib/query/keys";
 export function ReadError({
   error,
   retry,
+  resource = "Projects",
+  retryLabel = "Try again",
 }: {
   error: unknown;
   retry: () => void;
+  resource?: "Projects" | "Development status" | "Preview";
+  retryLabel?: string;
 }) {
   const client = useQueryClient();
   const status =
@@ -31,11 +35,11 @@ export function ReadError({
             ? "Your session expired. Sign in again."
             : status === 403 || status === 404
               ? "This Project is unavailable or you do not have access."
-              : "Projects could not be loaded. Try again."}
+              : `${resource} could not be loaded. Try again.`}
         </AlertDescription>
       </Alert>
       <Button type="button" onClick={retry}>
-        Try again
+        {retryLabel}
       </Button>
     </div>
   );

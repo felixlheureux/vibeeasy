@@ -24,6 +24,11 @@ const page = (data: unknown[], cursor: string | null = null) => ({
   url: "/v1/projects",
 });
 const server = setupServer(
+  http.get("/api/projects/:id/workspace", () =>
+    HttpResponse.json({
+      workspace: { workspace_id: "private-workspace", status: "cold" },
+    }),
+  ),
   http.get("/api/identity", () =>
     HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) }),
   ),
