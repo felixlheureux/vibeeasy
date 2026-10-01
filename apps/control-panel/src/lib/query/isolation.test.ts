@@ -2,6 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { discardPrivateState } from "./isolation";
 import { queryKeys } from "./keys";
+import { isCurrentAccountScope } from "./scope";
 
 describe("authenticated query lifetime", () => {
   it("discards a late old-account response before the next scope is used", async () => {
@@ -26,6 +27,12 @@ describe("authenticated query lifetime", () => {
     expect(
       client.getQueryData([...queryKeys.private("account-b"), "example"]),
     ).toBe("B");
+    client.setQueryData(queryKeys.identity(), {
+      authenticated: true,
+      accountScope: "account-b",
+    });
+    expect(isCurrentAccountScope(client, "account-a", "account-a")).toBe(false);
+    expect(isCurrentAccountScope(client, "account-b", "account-b")).toBe(true);
     client.clear();
   });
 });

@@ -5,7 +5,7 @@ import {
   type ControlPanelSignInInput,
   ControlPanelSignInSchema,
 } from "@vibeeasy/contracts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,8 +18,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiFailure } from "@/lib/api/client";
+import { reportUnexpectedError } from "@/lib/errors/report";
 import { discardPrivateState } from "@/lib/query/isolation";
 import { queryKeys } from "@/lib/query/keys";
+import { AccountScopeProvider, isCurrentAccountScope } from "@/lib/query/scope";
 import { SessionRequired } from "../api";
 import { identityQuery } from "../queries";
 
@@ -196,7 +198,7 @@ export function SessionView({ loginFailed }: { loginFailed: boolean }) {
     };
   }, [queryClient]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const next = identity.isSuccess ? identity.data.accountScope : null;
     if (!identity.isSuccess && !(identity.error instanceof SessionRequired))
       return;
@@ -208,10 +210,12 @@ export function SessionView({ loginFailed }: { loginFailed: boolean }) {
     void (async () => {
       await discardPrivateState(queryClient, () => live);
       if (!live) return;
-      await router.invalidate();
+      await router.invalidate().catch(() => undefined);
       if (live) setActiveScope(next);
       channelRef.current?.postMessage("changed");
-    })();
+    })().catch((error: unknown) => {
+      reportUnexpectedError(error, { boundary: "route" });
+    });
     return () => {
       live = false;
     };
@@ -233,7 +237,17 @@ export function SessionView({ loginFailed }: { loginFailed: boolean }) {
     );
   if (identity.isSuccess)
     return (
-      <>
+      <AccountScopeProvider
+        value={{
+          accountScope: identity.data.accountScope,
+          isCurrent: () =>
+            isCurrentAccountScope(
+              queryClient,
+              activeScopeRef.current,
+              identity.data.accountScope,
+            ),
+        }}
+      >
         <h1 className="text-2xl font-semibold">You’re signed in</h1>
         <p className="text-muted-foreground">
           Your Projects will appear here soon.
@@ -241,7 +255,7 @@ export function SessionView({ loginFailed }: { loginFailed: boolean }) {
         <form method="post" action="/api/sign-out">
           <Button type="submit">Sign out</Button>
         </form>
-      </>
+      </AccountScopeProvider>
     );
   if (identity.error instanceof SessionRequired)
     return (
