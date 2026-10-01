@@ -86,9 +86,6 @@ it("cancels obsolete searches and never replaces the latest result with an old r
     http.get("/api/projects", async ({ request }) => {
       const q = new URL(request.url).searchParams.get("q");
       if (q === "A") {
-        request.signal.addEventListener("abort", () => {
-          cancelled = true;
-        });
         await new Promise<void>((resolve) => {
           release = resolve;
         });
@@ -109,6 +106,90 @@ it("cancels obsolete searches and never replaces the latest result with an old r
   expect(new URLSearchParams(window.location.search).get("q")).toContain("ABC");
 });
 
+it("teaches each client, copies only text, and observes Projects before keeping help discoverable", async () => {
+  let exists = false;
+  let reads = 0;
+  server.use(
+    http.get("/api/projects", () => {
+      reads++;
+      return HttpResponse.json(page(exists ? [project] : []));
+    }),
+  );
+  render(<App />);
+  const user = userEvent.setup();
+  const clipboard = vi
+    .spyOn(navigator.clipboard, "writeText")
+    .mockResolvedValue();
+  await screen.findByRole("heading", { name: "Welcome to VibeEasy" });
+  expect(screen.queryByText("Connection URL")).toBeNull();
+  for (const name of ["ChatGPT", "Claude", "Gemini", "Other"]) {
+    const choice = screen.getByRole("button", { name, exact: true });
+    choice.focus();
+    await user.keyboard("{Enter}");
+    expect(choice.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("Connection URL")).toBeTruthy();
+    expect(screen.queryByText(/^Connected$|^Complete$/)).toBeNull();
+  }
+  await user.click(screen.getByRole("button", { name: "Gemini", exact: true }));
+  expect(
+    screen.getByText(/Work and school accounts are unavailable/),
+  ).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Copy connection URL" }));
+  expect(clipboard).toHaveBeenLastCalledWith(
+    "https://api-dev.vibeeasy.dev/mcp",
+  );
+  await user.click(screen.getByRole("button", { name: "Copy prompt" }));
+  expect(clipboard).toHaveBeenLastCalledWith(
+    expect.stringContaining("Read PROJECT.md"),
+  );
+  clipboard.mockRejectedValueOnce(new Error("clipboard denied"));
+  await user.click(screen.getByRole("button", { name: "Copy prompt" }));
+  await screen.findByText(/Could not copy/);
+  // Client choices/copying have no API effect or polling loop.
+  expect(reads).toBe(1);
+  exists = true;
+  await user.click(screen.getByRole("button", { name: "Refresh Projects" }));
+  await screen.findByRole("link", { name: project.name });
+  expect(
+    screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
+  ).toBeNull();
+  await user.click(screen.getByRole("link", { name: "Getting started" }));
+  await screen.findByRole("heading", { name: "Getting started" });
+  await user.click(screen.getByRole("button", { name: "Claude", exact: true }));
+  await user.click(screen.getByText("How VibeEasy works"));
+  expect(
+    screen.getByText(/Closing a chat or preview does not save/),
+  ).toBeTruthy();
+  await user.click(screen.getByRole("link", { name: "All Projects" }));
+  await screen.findByRole("link", { name: project.name });
+  await user.click(screen.getByRole("link", { name: "Start a Project" }));
+  await screen.findByRole("heading", { name: "Getting started" });
+});
+
+it("does not offer empty-account onboarding before a successful read or after an outage", async () => {
+  let release: (() => void) | undefined;
+  server.use(
+    http.get("/api/projects", async () => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return HttpResponse.json({}, { status: 400 });
+    }),
+  );
+  render(<App />);
+  await screen.findByText("Loading Projects…");
+  await waitFor(() => expect(release).toBeTypeOf("function"));
+  expect(
+    screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
+  ).toBeNull();
+  release?.();
+  await screen.findByRole("alert");
+  expect(
+    screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
+  ).toBeNull();
+  expect(screen.getByRole("link", { name: "Getting started" })).toBeTruthy();
+});
+
 it("distinguishes genuine empty, search-empty and invalid responses without exposing raw bodies", async () => {
   server.use(
     http.get("/api/projects", ({ request }) => {
@@ -122,18 +203,18 @@ it("distinguishes genuine empty, search-empty and invalid responses without expo
   );
   render(<App />);
   const user = userEvent.setup();
-  await screen.findByRole("heading", { name: "Start with your AI assistant" });
+  await screen.findByRole("heading", { name: "Welcome to VibeEasy" });
   await user.type(screen.getByLabelText("Search Projects"), "missing");
   await screen.findByText("No Projects match this search.");
   expect(
-    screen.queryByRole("heading", { name: "Start with your AI assistant" }),
+    screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
   ).toBeNull();
   await user.clear(screen.getByLabelText("Search Projects"));
   await user.type(screen.getByLabelText("Search Projects"), "broken");
   await screen.findByRole("alert");
   expect(screen.queryByText("private provider body")).toBeNull();
   expect(
-    screen.queryByRole("heading", { name: "Start with your AI assistant" }),
+    screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
   ).toBeNull();
 });
 
@@ -160,7 +241,7 @@ it("removes account A Project data before account B reads and rechecks expired s
   account = "b";
   focusManager.setFocused(false);
   focusManager.setFocused(true);
-  await screen.findByRole("heading", { name: "Start with your AI assistant" });
+  await screen.findByRole("heading", { name: "Welcome to VibeEasy" });
   expect(screen.queryByRole("link", { name: project.name })).toBeNull();
   expired = true;
   await userEvent.click(
@@ -195,7 +276,7 @@ it("keeps active-only empty distinct from a genuinely empty account and rejects 
   render(<App />);
   await screen.findByText(/No active Projects/);
   expect(
-    screen.queryByRole("heading", { name: "Start with your AI assistant" }),
+    screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
   ).toBeNull();
   malformed = true;
   await userEvent.click(

@@ -5,6 +5,8 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import {
   assertDashboardDevelopmentSelection,
   dashboardDevelopmentProfile,
+  getDerivedCoordinates,
+  getEnvironmentConfig,
 } from "@vibeeasy/config";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -29,6 +31,17 @@ export default defineConfig(({ command }) => {
       "Dashboard builds use base or explicit deployment configuration",
     );
   return {
+    define: {
+      __VIBEEASY_MCP_RESOURCE_URL__: JSON.stringify(
+        getDerivedCoordinates(
+          getEnvironmentConfig(
+            configSelection === "deploy" || configSelection === "cloud"
+              ? "development"
+              : "local",
+          ),
+        ).mcpResourceUrl,
+      ),
+    },
     ...(selected
       ? {
           server: {

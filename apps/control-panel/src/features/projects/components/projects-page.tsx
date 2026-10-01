@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { GettingStarted } from "@/features/getting-started/getting-started";
 import { useAccountScope } from "@/lib/query/scope";
 import { projectsQuery } from "../queries";
 import { ReadError } from "./read-error";
@@ -40,6 +41,9 @@ export function ProjectsPage({
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-semibold">Projects</h1>
+      <Link to="/getting-started" className="inline-block underline">
+        Start a Project
+      </Link>
       <Field>
         <FieldLabel htmlFor="project-search">Search Projects</FieldLabel>
         <Input
@@ -95,42 +99,36 @@ export function ProjectsPage({
             or ask your connected AI assistant to start a Project.
           </p>
         ) : (
-          <div className="space-y-3">
-            <h2 className="text-xl font-semibold">
-              Start with your AI assistant
-            </h2>
-            <p>
-              Tell your connected assistant what you want to build and ask it to
-              create a VibeEasy Project. Return here to open it.
-            </p>
-          </div>
+          <GettingStarted welcome />
         ))}
-      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-        {projects.map((project) => (
-          <Card key={project.id}>
-            <CardHeader>
-              <CardTitle>
-                <Link
-                  to="/projects/$projectId"
-                  params={{ projectId: project.id }}
-                  className="block truncate"
-                  title={project.name}
-                >
-                  {project.name}
-                </Link>
-              </CardTitle>
-              <CardDescription>
-                {project.archived_at ? "Archived · " : ""}Last activity:{" "}
-                <time dateTime={project.last_activity_at}>
-                  {isValid(new Date(project.last_activity_at))
-                    ? format(new Date(project.last_activity_at), "PPp")
-                    : "Unavailable"}
-                </time>
-              </CardDescription>
-            </CardHeader>
-          </Card>
-        ))}
-      </div>
+      {projects.length > 0 && (
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+          {projects.map((project) => (
+            <Card key={project.id}>
+              <CardHeader>
+                <CardTitle>
+                  <Link
+                    to="/projects/$projectId"
+                    params={{ projectId: project.id }}
+                    className="block truncate"
+                    title={project.name}
+                  >
+                    {project.name}
+                  </Link>
+                </CardTitle>
+                <CardDescription>
+                  {project.archived_at ? "Archived · " : ""}Last activity:{" "}
+                  <time dateTime={project.last_activity_at}>
+                    {isValid(new Date(project.last_activity_at))
+                      ? format(new Date(project.last_activity_at), "PPp")
+                      : "Unavailable"}
+                  </time>
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          ))}
+        </div>
+      )}
       {result.hasNextPage && (
         <Button
           type="button"

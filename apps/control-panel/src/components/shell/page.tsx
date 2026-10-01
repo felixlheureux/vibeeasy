@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { Brand } from "@/components/brand";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 export function ShellPage({ children }: { children: ReactNode }) {
@@ -12,7 +13,7 @@ export function ShellPage({ children }: { children: ReactNode }) {
               to="/"
               className="text-sm font-semibold tracking-wide text-foreground underline-offset-4 hover:underline"
             >
-              VibeEasy
+              <Brand />
             </Link>
           </header>
         </CardHeader>

@@ -466,16 +466,16 @@ Do not put volatile client menu paths into broad architecture docs; keep them in
 
 ## Acceptance criteria
 
-- [ ] zero-Project dashboard is a clear beginner onboarding journey rather than an empty list;
-- [ ] onboarding uses plain outcome-oriented language and progressive disclosure;
-- [ ] ChatGPT, Claude, Gemini, and Other client guides are independently maintained and current at implementation time;
-- [ ] connection/completion state is never fabricated;
-- [ ] example prompt makes the first useful action obvious;
-- [ ] new Projects appear from authoritative Platform state only;
-- [ ] Projects become primary after creation while Getting started remains persistent;
-- [ ] starting another Project keeps the AI-first workflow prominent;
-- [ ] accessibility and browser tests cover the journey;
-- [ ] repository gate is green.
+- [x] zero-Project dashboard is a clear beginner onboarding journey rather than an empty list;
+- [x] onboarding uses plain outcome-oriented language and progressive disclosure;
+- [x] ChatGPT, Claude, Gemini, and Other client guides are independently maintained and current at implementation time;
+- [x] connection/completion state is never fabricated;
+- [x] example prompt makes the first useful action obvious;
+- [x] new Projects appear from authoritative Platform state only;
+- [x] Projects become primary after creation while Getting started remains persistent;
+- [x] starting another Project keeps the AI-first workflow prominent;
+- [x] accessibility and browser tests cover the journey;
+- [x] repository gate is green.
 
 ## Stop condition
 
@@ -512,3 +512,32 @@ Docs impact:
 Deviations:
 Follow-ups intentionally not done:
 ~~~
+
+
+## Implementation evidence — 2026-10-01
+
+Implemented: shared typed assistant guides and copy-only Task-158 entry prompt, four-step successful-empty onboarding, authenticated `/getting-started` route, persistent shell navigation, and AI-first Start a Project link. Existing Project cards/search/pagination remain primary after server truth becomes non-empty.
+
+UX research: checked [NN/g empty states](https://www.nngroup.com/articles/empty-state-interface-design/), [progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/) and [GOV.UK task lists](https://design-system.service.gov.uk/components/task-list/) / [multiple tasks](https://design-system.service.gov.uk/patterns/complete-multiple-tasks/). Applied contextual empty-state teaching, ordered steps, optional technical details, and no fabricated progress/completion.
+
+Client-guide research: checked [OpenAI connect/test documentation](https://developers.openai.com/plugins/deploy/connect-chatgpt), [Claude remote connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), [Gemini custom apps](https://support.google.com/gemini/answer/17209137), and [MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports). Current guidance uses ChatGPT Plugins with account-policy-dependent developer mode, Claude Connectors with organization-owner restrictions, and Gemini custom apps with explicit eligibility limits. These are documented capabilities, not observed VibeEasy compatibility. Source/review metadata lives beside each guide. No dependency upgrades; pinned React/Query/Router/preset components are reused.
+
+Engineering: authoritative reads remain `projectsQuery → readProjects → shared browser transport → dashboard Worker → Platform ProjectsService`. PostgreSQL stays Project truth. SessionView discards private rendering/cache on identity changes; guide state is transient React state. Copying is the only new side effect and does not call business APIs. Vite derives the public copy-only connection URL from canonical EnvironmentConfig/getDerivedCoordinates for local versus cloud/deploy; no secret/browser fetch target/new polling interval is introduced. Generated preset controls and native disclosures are composed without restyling. No new form or semantic REST contract is needed.
+
+Zero-Project experience: successful unfiltered empty is distinct from pending, failed, malformed, search-empty and active-only empty reads. No blank card grid appears beside onboarding.
+
+Persistent help experience: Getting started is available in the authenticated shell on list/selected-Project/help routes. Start a Project navigates to guidance without issuing create requests. The shared prompt preserves explicit new/existing intent and explains saved development versus preview/publication.
+
+Connection-status truth: selecting a client or copying text never produces Connected/Complete state. Unsupported account/surface guidance offers other choices. No auth tokens or provider IDs are rendered or stored.
+
+Authoritative Project transition: focused HTTP-fixture proof switches an empty response to a Project on manual refresh; the real local browser journey inserts owned read fixtures into PostgreSQL and observes them through actual BFF/Platform/Auth/ProjectsService queries. No mock backend or GitHub provisioning is used in that local journey. Twenty-one rows exercise multiple-Project appearance/pagination; two accounts prove isolation.
+
+Accessibility evidence: labelled assistant choice group, pressed states, semantic ordered lists/headings, keyboard Enter selection, status announcements, copy failure/manual fallback, native disclosures and help navigation. Chromium verified 1280×720 and 375×812, including no onboarding horizontal overflow. This is viewport evidence, not native-mobile client compatibility.
+
+Tests: `corepack pnpm --filter @vibeeasy/control-panel typecheck` passed; control-panel Vitest passed 33 tests; build passed; `corepack pnpm check` passed including workerd/PostgreSQL integration, starter live D1, architecture, lint, docs, config and Sandbox checks. `DATABASE_URL=<canonical local PostgreSQL URL> corepack pnpm test:dashboard:local` passed. Initial browser startup was denied by the sandbox, then services were unavailable; rerun outside the sandbox after starting the existing local launcher passed. Local fixtures were cleaned in the existing finally block. Root check discovers the TSX tests; current CI remains manual workflow_dispatch, not automatic push/PR enforcement.
+
+Docs impact: updated frontend content/state ownership and configuration projection rules. Task queue updated; no provider, source or production behavior changed.
+
+Deviations: corrected two stale verification defects encountered on the required path: an unused abort listener assigned an undefined variable in the existing cancellation test (the actual captured AbortSignal assertion is preserved), and the browser Login locator needed exact matching to exclude social buttons.
+
+Follow-ups intentionally not done: deployment/deployed dash smoke and actual hosted ChatGPT/Claude/Gemini/fresh-chat/mobile interoperability were not run or claimed. Task 35 owns client interoperability. No direct create form, connection-status API, browser IDE/chat, polling or onboarding persistence was added.

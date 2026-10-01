@@ -71,13 +71,13 @@ try {
     if (new URL(request.url()).pathname === "/api/sign-in")
       signInRequests.push(request.method());
   });
-  await page.getByRole("button", { name: "Login" }).click();
+  await page.getByRole("button", { name: "Login", exact: true }).click();
   await expect(page.getByText("Invalid email address")).toBeVisible();
   if (signInRequests.length !== 0)
     throw new Error("Invalid local sign-in sent a request");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Login" }).click();
+  await page.getByRole("button", { name: "Login", exact: true }).click();
   try {
     await page.getByRole("heading", { name: "Projects" }).waitFor({
       state: "visible",
@@ -123,8 +123,26 @@ try {
       "Local session cookie crossed into the cloud-backed loopback host",
     );
   await expect(
-    page.getByRole("heading", { name: "Start with your AI assistant" }),
+    page.getByRole("heading", { name: "Welcome to VibeEasy" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Claude", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Connection URL", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("http://localhost:8787/mcp", { exact: true }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("button", { name: "Gemini", exact: true }).click();
+  await expect(
+    page.getByText(/Work and school accounts are unavailable/),
+  ).toBeVisible();
+  if (
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    )
+  )
+    throw new Error("Onboarding overflowed the narrow viewport");
+  await page.setViewportSize({ width: 1280, height: 720 });
   // Read-only fixture rows avoid GitHub provisioning; all browser reads still use
   // the real BFF, ProjectsService, authorization, cursor SQL and PostgreSQL.
   const fixtureUser = await db.query.user.findFirst({
@@ -148,6 +166,17 @@ try {
   if (!first || !last) throw new Error("Project fixture rows missing");
   await db.insert(schema.projects).values(rows);
   await page.getByRole("button", { name: "Refresh Projects" }).click();
+  await expect(page.getByRole("link", { name: last.name })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Welcome to VibeEasy" }),
+  ).toHaveCount(0);
+  await page.getByRole("link", { name: "Getting started" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Getting started" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "ChatGPT", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Open ChatGPT" })).toBeVisible();
+  await page.getByRole("link", { name: "All Projects" }).click();
   await expect(page.getByRole("link", { name: last.name })).toBeVisible();
   await page.getByRole("button", { name: "Load more Projects" }).click();
   await expect(page.getByRole("link", { name: first.name })).toBeVisible();
@@ -201,7 +230,7 @@ try {
     throw new Error("Local sign-out did not revoke the session");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("incorrect-local-test-password");
-  await page.getByRole("button", { name: "Login" }).click();
+  await page.getByRole("button", { name: "Login", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Sign in failed");
   if ((await page.getByLabel("Password").inputValue()) !== "")
     throw new Error("Failed local sign-in retained a password in the form");
@@ -213,10 +242,10 @@ try {
     throw new Error("Failed local sign-in established a session");
   await page.getByLabel("Email").fill(secondEmail);
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Login" }).click();
+  await page.getByRole("button", { name: "Login", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Start with your AI assistant" }),
+    page.getByRole("heading", { name: "Welcome to VibeEasy" }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Assistant added fixture" }),

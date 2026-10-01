@@ -1,8 +1,14 @@
 import { fileURLToPath, URL } from "node:url";
+import { getDerivedCoordinates, getEnvironmentConfig } from "@vibeeasy/config";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  define: {
+    __VIBEEASY_MCP_RESOURCE_URL__: JSON.stringify(
+      getDerivedCoordinates(getEnvironmentConfig("development")).mcpResourceUrl,
+    ),
+  },
   plugins: [react()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { GalleryVerticalEnd } from "lucide-react";
 import type { ReactNode } from "react";
+import { Brand } from "@/components/brand";
 import { FieldDescription } from "@/components/ui/field";
 
 export function AuthLayout({ children }: { children: ReactNode }) {
@@ -11,10 +11,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           to="/"
           className="flex items-center gap-2 self-center font-medium"
         >
-          <div className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <GalleryVerticalEnd className="size-4" aria-hidden="true" />
-          </div>
-          VibeEasy
+          <Brand />
         </Link>
         {children}
       </div>
