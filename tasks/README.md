@@ -6,6 +6,15 @@ The closed-beta product/release contract is [`CLOSED_BETA.md`](CLOSED_BETA.md).
 
 Files marked **Parent Plan**, **Parent Audit**, **Release Gate**, **Parent Research/Audit**, or **Acceptance Specification** are not coding-agent feature implementation units. They preserve design, sequencing, research, or release-validation intent. Their linked child tasks are the executable work.
 
+## Dashboard UI adaptation — next control-panel work
+
+Parent: [169 — Dashboard-01 adaptation plan](169-dashboard-01-adaptation-plan.md). After the existing Task-101 implementation, execute these two bounded UI changes before final dashboard/launch-onboarding visual acceptance:
+
+1. [ ] [170 — Persistent authenticated shell](170-dashboard-01-authenticated-shell.md): actual dashboard-01 sidebar/inset/header, existing URLs under one private layout, preserved session isolation.
+2. [ ] [171 — Backend-backed Projects table](171-dashboard-01-projects-table.md): actual ProjectSummary rows, controlled search/archive toolbar and cursor continuation, no demo data or unsupported controls.
+
+Keep installed `bIkeymG`/Vega and existing contracts/query/preview/auth behavior. These tasks include source-level code and module maps, not a drop-in scaffold. Do not reopen completed tasks. Existing assistant-installation Tasks 164–168 stay separate; their non-UI work may continue, and Task 168's final presentation must use this shell rather than introduce another layout. Preserve all existing blocked-gate notes and complete required development-only Task-35 acceptance afterward.
+
 ## Agent start sequence
 
 For every executable task:
@@ -167,7 +176,7 @@ Execute this sequence before starting any currently unfinished task in Phase F o
 2. [x] [`118-config-package-consolidation.md`](118-config-package-consolidation.md) — completed.
 3. [x] [`128-browser-config-policy-consolidation.md`](128-browser-config-policy-consolidation.md) — completed.
 4. [x] [`129-workspace-runtime-config-consolidation.md`](129-workspace-runtime-config-consolidation.md) — workspace/coordinator/preview operational timing uses canonical RuntimeConfig ownership; completed.
-5. [x] [`119-typescript-root-tooling-normalization.md`](119-typescript-root-tooling-normalization.md) — root executable tooling uses TypeScript; completed.
+5. [x] [`119-typescript-root-tooling-normalization.md`](119-typescript-root-tooling-normalization.md) — root executable tooling uses TypeScript and canonical package imports; completed.
 6. [x] [`120-typescript-app-tooling-normalization.md`](120-typescript-app-tooling-normalization.md) — app-local tooling uses TypeScript and canonical package imports; completed.
 
 Required order:
