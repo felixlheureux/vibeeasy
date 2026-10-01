@@ -35,7 +35,8 @@ async function readJson(response: Response): Promise<unknown> {
     throw new ContractFailure();
   try {
     return await response.json();
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
     throw new ContractFailure();
   }
 }
@@ -70,5 +71,6 @@ export async function getJson<T>(
   if (response.status === 204) throw new ContractFailure();
   const parsed = schema.safeParse(await readJson(response));
   if (!parsed.success) throw new ContractFailure();
+  signal?.throwIfAborted();
   return parsed.data;
 }

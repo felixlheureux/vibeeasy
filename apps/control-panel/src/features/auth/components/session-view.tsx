@@ -204,6 +204,7 @@ export function SessionView({ loginFailed }: { loginFailed: boolean }) {
     setActiveScope(null);
     void (async () => {
       await queryClient.cancelQueries({ queryKey: queryKeys.privateRoot() });
+      if (!live) return;
       queryClient.removeQueries({ queryKey: queryKeys.privateRoot() });
       queryClient.getMutationCache().clear();
       await router.invalidate();
