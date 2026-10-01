@@ -37,6 +37,57 @@ afterEach(() => {
 afterAll(() => server.close());
 
 describe("control panel shell", () => {
+  it("links to signup with only email and one password, validates, and shows a placeholder action", async () => {
+    server.use(
+      http.get("/api/identity", () =>
+        HttpResponse.json({ authenticated: false }, { status: 401 }),
+      ),
+    );
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("link", { name: "Sign up" }));
+    await screen.findByRole("heading", { name: "Create your account" });
+    expect(window.location.pathname).toBe("/signup");
+    expect(screen.queryByLabelText("Full Name")).toBeNull();
+    expect(screen.queryByLabelText("Confirm Password")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Create Account" }));
+    expect(screen.queryByRole("status")).toBeNull();
+    await user.type(screen.getByLabelText("Email"), "user@example.com");
+    await user.type(screen.getByLabelText("Password"), "short{Enter}");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByLabelText("Password").getAttribute("aria-invalid")).toBe(
+      "true",
+    );
+    await user.clear(screen.getByLabelText("Password"));
+    await user.type(screen.getByLabelText("Password"), "temporary-password");
+    await user.click(screen.getByRole("button", { name: "Create Account" }));
+    expect((await screen.findByRole("status")).textContent).toContain(
+      "Account registration is not available yet.",
+    );
+    await user.click(screen.getByRole("link", { name: "Sign in" }));
+    await screen.findByRole("heading", { name: "Welcome back" });
+  });
+
+  it("keeps unconfigured social login buttons as placeholder actions", async () => {
+    server.use(
+      http.get("/api/identity", () =>
+        HttpResponse.json({ authenticated: false }, { status: 401 }),
+      ),
+    );
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: "Login with Apple" }),
+    );
+    expect(screen.getByRole("status").textContent).toContain(
+      "Apple login is not available yet.",
+    );
+    await user.click(screen.getByRole("button", { name: "Login with Google" }));
+    expect(screen.getByRole("status").textContent).toContain(
+      "Google login is not available yet.",
+    );
+  });
+
   it("shows a sign-in form with native POST semantics after verified 401", async () => {
     server.use(
       http.get("/api/identity", () =>
@@ -46,12 +97,10 @@ describe("control panel shell", () => {
     window.history.replaceState({}, "", "/?login=failed");
     render(<App />);
     expect(
-      await screen.findByRole("heading", { name: "Sign in" }),
+      await screen.findByRole("heading", { name: "Welcome back" }),
     ).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("Sign in failed");
-    const form = screen
-      .getByRole("button", { name: "Sign in" })
-      .closest("form");
+    const form = screen.getByRole("button", { name: "Login" }).closest("form");
     expect(form?.getAttribute("method")).toBe("post");
     expect(form?.getAttribute("action")).toBe("/api/sign-in");
     expect(screen.getByLabelText("Email").getAttribute("autocomplete")).toBe(
@@ -73,8 +122,8 @@ describe("control panel shell", () => {
       .mockImplementation(() => {});
     render(<App />);
     const user = userEvent.setup();
-    await screen.findByRole("heading", { name: "Sign in" });
-    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByRole("heading", { name: "Welcome back" });
+    await user.click(screen.getByRole("button", { name: "Login" }));
     expect(nativeSubmit).not.toHaveBeenCalled();
     await user.type(screen.getByLabelText("Email"), "invalid");
     await user.tab();
@@ -89,7 +138,7 @@ describe("control panel shell", () => {
       "temporary-password{Enter}",
     );
     expect(nativeSubmit).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await user.click(screen.getByRole("button", { name: "Login" }));
     expect(nativeSubmit).toHaveBeenCalledTimes(1);
     nativeSubmit.mockRestore();
   });
@@ -111,7 +160,7 @@ describe("control panel shell", () => {
     expect(
       await screen.findByRole("heading", { name: "Connection unavailable" }),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Login" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(
       await screen.findByRole("heading", { name: "Projects" }),
@@ -156,7 +205,7 @@ describe("control panel shell", () => {
     expect(
       await screen.findByRole("heading", { name: "Access unavailable" }),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Login" })).toBeNull();
   });
 
   it("suspends the old private view while a focused tab verifies a changed account", async () => {

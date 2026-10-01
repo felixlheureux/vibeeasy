@@ -63,19 +63,21 @@ try {
   });
   const page = await context.newPage();
   await page.goto(dashboardUrl);
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back" }),
+  ).toBeVisible();
   const signInRequests: string[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/api/sign-in")
       signInRequests.push(request.method());
   });
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Login" }).click();
   await expect(page.getByText("Invalid email address")).toBeVisible();
   if (signInRequests.length !== 0)
     throw new Error("Invalid local sign-in sent a request");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Login" }).click();
   try {
     await page.getByRole("heading", { name: "Projects" }).waitFor({
       state: "visible",
@@ -188,7 +190,9 @@ try {
     page.getByRole("link", { name: assistantRow.name }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back" }),
+  ).toBeVisible();
   if (
     (
       await page.request.get(new URL("/api/identity", dashboardUrl).toString())
@@ -197,7 +201,7 @@ try {
     throw new Error("Local sign-out did not revoke the session");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("incorrect-local-test-password");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Login" }).click();
   await expect(page.getByRole("alert")).toContainText("Sign in failed");
   if ((await page.getByLabel("Password").inputValue()) !== "")
     throw new Error("Failed local sign-in retained a password in the form");
@@ -209,7 +213,7 @@ try {
     throw new Error("Failed local sign-in established a session");
   await page.getByLabel("Email").fill(secondEmail);
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Login" }).click();
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Start with your AI assistant" }),

@@ -15,6 +15,11 @@ export const ControlPanelSignInSchema = z.object({
   password: z.string().min(1, "Enter your password"),
 });
 
+/** Dashboard registration form; registration transport is not configured yet. */
+export const ControlPanelSignUpSchema = ControlPanelSignInSchema.extend({
+  password: z.string().min(8, "Must be at least 8 characters long."),
+});
+
 export type ControlPanelSignInInput = z.input<typeof ControlPanelSignInSchema>;
 
 /** The direct Platform facade also accepts Better Auth's supported options. */

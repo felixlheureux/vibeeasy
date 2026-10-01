@@ -4,6 +4,7 @@ export {
   ControlPanelIdentitySchema,
   type ControlPanelSignInInput,
   ControlPanelSignInSchema,
+  ControlPanelSignUpSchema,
   MAX_SIGN_IN_REQUEST_BYTES,
   SessionSignInSchema,
 } from "./auth.js";

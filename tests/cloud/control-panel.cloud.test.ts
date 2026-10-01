@@ -45,7 +45,7 @@ describe("dashboard browser session", () => {
       const page = await world.browser.newPage();
       await page.goto(dashboardUrl);
       await browserExpect(
-        page.getByRole("heading", { name: "Sign in" }),
+        page.getByRole("heading", { name: "Welcome back" }),
       ).toBeVisible();
       await page.getByLabel("Email").fill(email);
       await page.getByLabel("Password").fill(password);
@@ -60,7 +60,7 @@ describe("dashboard browser session", () => {
       const signInResponse = page.waitForResponse(
         (response) => new URL(response.url()).pathname === "/api/sign-in",
       );
-      await page.getByRole("button", { name: "Sign in" }).click();
+      await page.getByRole("button", { name: "Login" }).click();
       const signInStatus = (await signInResponse).status();
       const immediateIdentity = await page.request.get(
         new URL("/api/identity", dashboardUrl).toString(),
@@ -117,7 +117,7 @@ describe("dashboard browser session", () => {
       expect(rejected.status()).toBe(403);
       await page.getByRole("button", { name: "Sign out" }).click();
       await browserExpect(
-        page.getByRole("heading", { name: "Sign in" }),
+        page.getByRole("heading", { name: "Welcome back" }),
       ).toBeVisible();
       expect(
         (

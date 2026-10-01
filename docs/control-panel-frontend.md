@@ -20,6 +20,8 @@ Task 99's Worker handles `/api/sign-in`, `/api/sign-out`, and `/api/identity` th
 
 The dashboard adapter owns assets, auth handoff, and explicit API route/method mappings only. Read-only `/api/projects` and `/api/projects/<public Project ID>` map to existing Platform REST operations; only session credentials are forwarded, product responses stream with `no-store`, and canonical error statuses are preserved. It must preserve canonical product response/error semantics, validate its transport boundary, and forward only necessary credentials/headers. No arbitrary URL proxy, provider/DB access, alternate Project-create rules, or second auth/business service. Authenticated identity/product responses are not shared-cacheable.
 
+The unauthenticated dashboard uses the requested shadcn login layout with VibeEasy branding. `/signup` offers email and one password field (no name or password confirmation); it validates input but only displays a registration-unavailable message. Apple/Google buttons likewise display placeholder messages, and password-reset/legal links remain placeholders until configured. Existing email/password login retains its validated native same-origin POST. These template-specific visual changes are explicitly requested; generated UI primitives retain the selected preset.
+
 ## Required stack and dependency policy
 
 | Responsibility | Required choice |
