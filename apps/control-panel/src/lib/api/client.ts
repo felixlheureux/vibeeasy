@@ -31,7 +31,7 @@ function sameOriginPath(path: string): void {
 }
 
 async function readJson(response: Response): Promise<unknown> {
-  if (!response.headers.get("content-type")?.toLowerCase().includes("application/json"))
+  if (!/^application\/(?:json|problem\+json)(?:\s*;|$)/i.test(response.headers.get("content-type") ?? ""))
     throw new ContractFailure();
   try {
     return await response.json();

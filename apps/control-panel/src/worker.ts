@@ -2,12 +2,54 @@ import {
   ControlPanelIdentitySchema,
   ControlPanelSignInSchema,
   MAX_SIGN_IN_REQUEST_BYTES,
+  errors,
 } from "@vibeeasy/contracts";
 
 const noStore = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
 };
+
+const MAX_IDENTITY_RESPONSE_BYTES = 2048;
+
+function problem(code: "auth.required" | "auth.insufficient_scope" | "auth.unavailable"): Response {
+  const definition = errors[code];
+  return Response.json({
+    type: `https://vibeeasy.dev/problems/${code}`,
+    status: definition.status,
+    code,
+    title: definition.title,
+    detail: definition.detail,
+    retry: definition.retry,
+    ...(definition.next_action ? { next_action: definition.next_action } : {}),
+  }, { status: definition.status, headers: { ...noStore, "Content-Type": "application/problem+json" } });
+}
+
+async function identityBody(response: Response): Promise<unknown> {
+  if (!response.headers.get("content-type")?.startsWith("application/json"))
+    throw new Error("Invalid identity content type");
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("Missing identity body");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_IDENTITY_RESPONSE_BYTES) {
+      await reader.cancel();
+      throw new Error("Identity response too large");
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+}
 
 type ControlPanelRuntime = Pick<Env, "DASHBOARD_URL" | "PLATFORM_URL"> & {
   PLATFORM: { fetch(request: Request): Promise<Response> };
@@ -95,24 +137,15 @@ export async function handleControlPanel(
         upstreamRequest(env, "/v1/control-panel/identity", { headers }),
       );
       if (result.status === 200) {
-        const identity = ControlPanelIdentitySchema.safeParse(await result.json());
+        const identity = ControlPanelIdentitySchema.safeParse(await identityBody(result));
         if (!identity.success) throw new Error("Invalid identity response");
         return Response.json(identity.data, { headers: noStore });
       }
-      if (result.status === 401 || result.status === 403)
-        return Response.json(
-          { authenticated: false },
-          { status: 401, headers: noStore },
-        );
-      return Response.json(
-        { error: "Identity service unavailable" },
-        { status: 503, headers: noStore },
-      );
+      if (result.status === 401) return problem("auth.required");
+      if (result.status === 403) return problem("auth.insufficient_scope");
+      return problem("auth.unavailable");
     } catch {
-      return Response.json(
-        { error: "Identity service unavailable" },
-        { status: 503, headers: noStore },
-      );
+      return problem("auth.unavailable");
     }
   }
   if (incoming.pathname === "/api/sign-in" && request.method === "POST") {

@@ -17,7 +17,9 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ApiFailure } from "@/lib/api/client";
 import { queryKeys } from "@/lib/query/keys";
+import { discardPrivateState } from "@/lib/query/isolation";
 import { SessionRequired } from "../api";
 import { identityQuery } from "../queries";
 
@@ -203,10 +205,8 @@ export function SessionView({ loginFailed }: { loginFailed: boolean }) {
     // Suspend private rendering before cancelling and discarding old work.
     setActiveScope(null);
     void (async () => {
-      await queryClient.cancelQueries({ queryKey: queryKeys.privateRoot() });
+      await discardPrivateState(queryClient, () => live);
       if (!live) return;
-      queryClient.removeQueries({ queryKey: queryKeys.privateRoot() });
-      queryClient.getMutationCache().clear();
       await router.invalidate();
       if (live) setActiveScope(next);
       channelRef.current?.postMessage("changed");
@@ -245,6 +245,15 @@ export function SessionView({ loginFailed }: { loginFailed: boolean }) {
           Sign in to continue to your control panel.
         </p>
         <SignInForm loginFailed={loginFailed} />
+      </>
+    );
+  if (identity.error instanceof ApiFailure && identity.error.problem.status === 403)
+    return (
+      <>
+        <h1 className="text-2xl font-semibold">Access unavailable</h1>
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>Your account needs additional permission to open the control panel.</AlertDescription>
+        </Alert>
       </>
     );
   return (

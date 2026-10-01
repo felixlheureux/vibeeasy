@@ -33,7 +33,7 @@ describe("browser API boundary", () => {
       type: "about:blank", status: 403, code: "auth.insufficient_scope",
       title: "Insufficient permission", detail: "Authorize the required access and try again.",
       retry: "after_user_action", next_action: "reauthorize", error_id: "err-safe",
-    }, { status: 403 })));
+    }, { status: 403, headers: { "content-type": "application/problem+json" } })));
     await expect(getJson("/api/identity", ControlPanelIdentitySchema)).rejects.toMatchObject({
       problem: { code: "auth.insufficient_scope", error_id: "err-safe" },
     });
