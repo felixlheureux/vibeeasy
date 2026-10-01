@@ -9,6 +9,7 @@ import {
   NetworkFailure,
   postJson,
   postNoContent,
+  RequestCancelled,
 } from "./client";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -108,7 +109,7 @@ describe("browser API boundary", () => {
     controller.abort();
     await expect(
       getJson("/api/identity", ControlPanelIdentitySchema, controller.signal),
-    ).rejects.toBeInstanceOf(TypeError);
+    ).rejects.toBeInstanceOf(RequestCancelled);
   });
 
   it("accepts only explicit no-content success and never replays an uncertain POST", async () => {

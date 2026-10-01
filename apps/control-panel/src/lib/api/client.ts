@@ -25,6 +25,12 @@ export class ContractFailure extends Error {
   }
 }
 
+export class RequestCancelled extends Error {
+  constructor() {
+    super("Request cancelled");
+  }
+}
+
 /** A POST may have committed even if the browser did not receive its result. */
 export class MutationOutcomeUnknown extends Error {
   readonly retry = "inspect_first";
@@ -40,7 +46,7 @@ function mutationFailure(error: unknown): never {
     error instanceof NetworkFailure ||
     error instanceof ContractFailure ||
     (error instanceof HttpFailure && error.status >= 500) ||
-    (error instanceof DOMException && error.name === "AbortError")
+    error instanceof RequestCancelled
   )
     throw new MutationOutcomeUnknown();
   throw error;
@@ -62,7 +68,7 @@ async function readJson(response: Response): Promise<unknown> {
     return await response.json();
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError")
-      throw error;
+      throw new RequestCancelled();
     throw new ContractFailure();
   }
 }
@@ -86,12 +92,20 @@ async function exchange(
       signal?.aborted ||
       (error instanceof DOMException && error.name === "AbortError")
     )
-      throw error;
+      throw new RequestCancelled();
     throw new NetworkFailure();
   }
+  if (signal?.aborted) throw new RequestCancelled();
   if (!response.ok) {
     // A malformed error remains a safe HTTP failure; never expose its body.
-    const body = await readJson(response).catch(() => null);
+    let body: unknown;
+    try {
+      body = await readJson(response);
+    } catch (error) {
+      if (error instanceof RequestCancelled || signal?.aborted)
+        throw new RequestCancelled();
+      body = null;
+    }
     const parsed = ProblemDetailsSchema.safeParse(body);
     if (parsed.success && parsed.data.status === response.status)
       throw new ApiFailure(parsed.data);
@@ -105,10 +119,11 @@ async function validatedJson<T>(
   schema: z.ZodType<T>,
   signal?: AbortSignal,
 ): Promise<T> {
+  if (signal?.aborted) throw new RequestCancelled();
   if (response.status === 204) throw new ContractFailure();
   const parsed = schema.safeParse(await readJson(response));
   if (!parsed.success) throw new ContractFailure();
-  signal?.throwIfAborted();
+  if (signal?.aborted) throw new RequestCancelled();
   return parsed.data;
 }
 
@@ -164,6 +179,7 @@ export async function postNoContent<I>(
       signal,
     );
     if (response.status !== 204) throw new ContractFailure();
+    if (signal?.aborted) throw new RequestCancelled();
   } catch (error) {
     mutationFailure(error);
   }

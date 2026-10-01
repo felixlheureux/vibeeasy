@@ -33,6 +33,18 @@ describe("authenticated query lifetime", () => {
     });
     expect(isCurrentAccountScope(client, "account-a", "account-a")).toBe(false);
     expect(isCurrentAccountScope(client, "account-b", "account-b")).toBe(true);
+    let finishCheck: ((value: { accountScope: string }) => void) | undefined;
+    const checking = client.fetchQuery({
+      queryKey: queryKeys.identity(),
+      queryFn: () =>
+        new Promise<{ accountScope: string }>((resolve) => {
+          finishCheck = resolve;
+        }),
+    });
+    expect(isCurrentAccountScope(client, "account-b", "account-b")).toBe(false);
+    finishCheck?.({ accountScope: "account-b" });
+    await checking;
+    expect(isCurrentAccountScope(client, "account-b", "account-b")).toBe(true);
     client.clear();
   });
 });
