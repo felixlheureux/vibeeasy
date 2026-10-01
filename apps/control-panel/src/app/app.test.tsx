@@ -239,7 +239,7 @@ describe("control panel shell", () => {
     focusManager.setFocused(false);
     focusManager.setFocused(true);
     expect(
-      await screen.findByRole("heading", {
+      await screen.findByRole("status", {
         name: "Checking your session",
       }),
     ).toBeTruthy();

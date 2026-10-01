@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { LogoLoader } from "@/components/logo-loader";
 import { ShellPage } from "@/components/shell/page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,6 @@ import {
   FieldSeparator,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ApiFailure } from "@/lib/api/client";
 import { reportUnexpectedError } from "@/lib/errors/report";
 import { discardPrivateState } from "@/lib/query/isolation";
@@ -283,13 +283,9 @@ export function SessionView({
     (identity.isSuccess && activeScope !== identity.data.accountScope)
   )
     return (
-      <ShellPage>
-        <h1 className="text-2xl font-semibold">Checking your session</h1>
-        <p role="status" className="text-muted-foreground">
-          Checking access…
-        </p>
-        <Skeleton className="h-8 w-full" />
-      </ShellPage>
+      <main id="main" className="grid min-h-dvh place-items-center">
+        <LogoLoader label="Checking your session" />
+      </main>
     );
   if (identity.isSuccess)
     return (
