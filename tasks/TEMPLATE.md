@@ -161,16 +161,16 @@ Before assignment, evaluate the rows below. In the actual task, retain only appl
 | When applicable | Required decision and proof |
 | --- | --- |
 | Public input/output or shared types | [Contracts](../docs/code-architecture.md#8-canonical-public-schemas-live-in-contracts): one schema per semantic operation in `@vibeeasy/contracts`, schema-derived types, actual client/server consumers and independent server validation. Name transport decoding, parsed-output/serialization and compatibility behavior; no DTO/schema copies or DB/provider-derived public types. |
-| Input-submission form | [Form](../docs/control-panel-frontend.md#form-contract): TanStack Form actually owns values/metadata/validation/submission using shared Zod; generated Field errors. Native auth POST is transport-only. Prove invalid/no request and valid/single click-or-Enter submission, not installation/import presence. No parallel form state; fieldless actions and Router navigation are distinct. |
-| UI/preset components | [Preset](../docs/control-panel-frontend.md#shadcn-and-design-system-ownership): use the approved committed preset and CLI, existing variants/sizes/states, no unrequested source/usage/global-CSS/token restyling. Name any explicit user-requested visual scope. Layout is allowed; no ad hoc control redesign or wrappers hiding it. |
+| Input-submission form | [Form](../docs/control-panel-frontend.md#form-contract): TanStack Form actually owns values/metadata/validation/submission using shared Zod; canonical Field errors. Native auth POST is transport-only. Prove invalid/no request and valid/single click-or-Enter submission, not installation/import presence. No parallel form state; fieldless actions and Router navigation are distinct. |
+| UI/preset components | [Customization and reuse](../docs/control-panel-frontend.md#shadcn-and-design-system-ownership): use the selected shadcn design foundation and CLI for acquisition; source remains editable. Prefer existing variants/composition, allow small contextual classes/styles, and give repeated treatments a variant/component/token owner. Review affected desktop/mobile screens and shared consumers. Replacing the preset, brand direction, library or requested layout needs user direction; routine design/accessibility improvements do not. No duplicated substantial style recipes or wrappers solely to hide trivial classes. |
 | Browser server/URL/UI state | [Query/navigation](../docs/control-panel-frontend.md#queries-mutations-and-authenticated-cache-lifetime): reuse feature API/query options, centralized typed scoped keys, cancellation, bounded reads/refetch and inspect-first mutations. Query/Router/Form/React/Zustand have separate owners. Prove relevant stale-result/account-switch behavior; no magic keys or timings. |
 | Dependencies/types/configuration | [Frontend boundaries](../docs/control-panel-frontend.md#structure-and-package-boundaries) and [configuration](../docs/configuration.md): required versus on-demand packages, public browser-safe exports, shared strict TS with isolated runtimes, one fetch/env/config owner. No deep source imports, Node/backend bundle leakage, incidental upgrades or competing stack. |
 | Errors/auth/recovery/telemetry | [Recovery](../docs/control-panel-frontend.md#errors-recovery-and-eventual-sentry): expected safe errors versus render/route faults; appropriate boundaries and one reporting seam. Preserve HttpOnly same-origin auth, private-cache teardown and secret exclusions. Sentry is later integration, not another framework or prerequisite for fallback; cancellation is not rollback. |
-| Data UI/accessibility | [UI](../docs/control-panel-frontend.md#ui-accessibility-and-preview): truthful loading/empty/search-empty/error/unknown states, inline recovery, keyboard/labels/focus and narrow-screen behavior with preset fidelity. No fake readiness/cards, toast-only failures or persisted preview capability. Verify built assets/CSP when affected. |
+| Data UI/accessibility | [UI](../docs/control-panel-frontend.md#ui-accessibility-and-preview): truthful loading/empty/search-empty/error/unknown states, inline recovery, keyboard/labels/focus and narrow-screen behavior within the design system. No fake readiness/cards, toast-only failures or persisted preview capability. Verify built assets/CSP when affected. |
 | Local/cloud startup or deployment | [Developer workflow](../docs/local-development.md): name command, execution location, data target and prerequisites; explicit profiles, fixed ports, readiness/owned cleanup, no silent fallback/destructive setup/production target. Shared source is not synchronized deployment; identify skew/rollout evidence. |
-| Any changed behavior/check | [Testing](../docs/testing.md#control-panel-tests): lowest-cost meaningful proof, exact runner/discovery and actual CI triggers. A few real backend-backed journeys, targeted HTTP fixtures for failures; mocks are not integration proof. No generated-primitive tests, giant DOM/CSS snapshots, sleeps or coverage-driven boilerplate. Existing checks need positive/negative examples, not a new enforcement framework. |
+| Any changed behavior/check | [Testing](../docs/testing.md#control-panel-tests): lowest-cost meaningful proof, exact runner/discovery and actual CI triggers. A few real backend-backed journeys, targeted HTTP fixtures for failures; mocks are not integration proof. No unchanged-primitive tests, giant DOM/CSS snapshots, sleeps or coverage-driven boilerplate. Automate objective constraints with positive/negative examples; styling props, variants and edited generated source are not violations by themselves. No new enforcement framework. |
 
-A task cannot self-approve departure from a user-locked preset/library/contract rule by calling it polish, accessibility work, a native-form exception or a faster implementation. Preserve the invariant and report a genuine conflict. If a required behavior already exists, reuse its evidence and implement only the remaining gap.
+Routine UI customization under the current frontend guideline is expected, not an exception requiring approval. Do not replace the chosen design direction, required stack or contracts, or weaken accessibility/security to complete a task. Older blanket no-restyling clauses are superseded by the current customization guideline without reopening completed tasks or expanding active scope. If a required behavior already exists, reuse its evidence and implement only the remaining gap.
 
 ---
 
@@ -283,9 +283,10 @@ These may be chosen by the implementing agent using current code/research:
 ```text
 - exact local helper name
 - exact small file split
+- contextual UI composition, responsive presentation and appropriate local/shared styling ownership within the chosen design direction
 ```
 
-Do not put major product/architecture decisions here unless the task is explicitly a research/design task.
+Do not put major product/architecture decisions here unless the task is explicitly a research/design task. UI examples guide the intended result; individual classes and generated source lines are not immutable unless a specific design detail is explicitly locked.
 
 ## Scope
 
@@ -387,7 +388,7 @@ Observability
 - important failure/outcome can be diagnosed using existing typed telemetry/correlation without dumping secrets/customer source.
 ```
 
-For applicable gate-G items, also prove actual shared-schema consumers and server rejection, Form submission, preset fidelity, cache/race handling, build/runtime boundaries or startup targets. Combine related cases with existing journeys; do not create a test per checklist sentence.
+For applicable gate-G items, also prove actual shared-schema consumers and server rejection, Form submission, coherent UI reuse/rendered review, cache/race handling, build/runtime boundaries or startup targets. Combine related cases with existing journeys; do not create a test per checklist sentence.
 
 If a proof obligation is not relevant, do not invent code/tests for it. If it is relevant and cannot be proven in this task, either split the task or state the explicit external acceptance task that owns the proof.
 
@@ -576,7 +577,7 @@ The task is complete only when the small set of statements proving this single o
 - [ ] relevant concurrency/retry/failure proof obligations are covered;
 - [ ] no provider/internal identity or untrusted data crosses a public/trust boundary unintentionally;
 - [ ] meaningful new product/runtime values use the canonical configuration/contract/security/local owner instead of unexplained duplicate hard-coded literals;
-- [ ] applicable gate-G rules have named owners and observable evidence, not package/import presence or self-approved exceptions;
+- [ ] applicable gate-G rules have named owners and observable evidence; routine UI judgment follows the customization guideline while hard architecture/trust boundaries remain intact;
 - [ ] focused validation is green;
 - [ ] `corepack pnpm check` is green unless explicitly exempted;
 - [ ] required provider/cloud/AX evidence passed or is reported accurately as unavailable/failed;

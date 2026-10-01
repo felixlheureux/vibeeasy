@@ -210,11 +210,13 @@ Use the applicability table in [TEMPLATE.md](../tasks/TEMPLATE.md#g-applicable-c
 
 A public-contract change must identify one schema in `@vibeeasy/contracts`, schema-derived types, each actual consumer and independently validated server boundary, transport decoding/serialization and compatibility impact. Distinguish public structure from UI-only fields/state and backend business rules. Shared-source imports do not prove runtime enforcement or synchronized deployed versions. [Code architecture](code-architecture.md#8-canonical-public-schemas-live-in-contracts) owns the detailed rule.
 
-For control-panel work, evaluate preset/CLI fidelity including usage/global overrides; actual TanStack Form/shared-schema use; Query/Router/Form/React/Zustand ownership; scoped key factories and cancellation/retry; package exports/shared TS/browser-safe config; safe errors/render boundaries and one eventual Sentry seam; truthful accessible/mobile states; and explicit local/cloud startup targets when affected. The [frontend guide](control-panel-frontend.md) and [local-development guide](local-development.md) own these decisions. A task may not reopen them with “where practical,” “any cache library,” native-form exemptions or an agent-approved styling exception.
+For control-panel work, evaluate coherent shadcn customization and reuse; actual TanStack Form/shared-schema use; Query/Router/Form/React/Zustand ownership; scoped key factories and cancellation/retry; package exports/shared TS/browser-safe config; safe errors/render boundaries and one eventual Sentry seam; truthful accessible/mobile states; and explicit local/cloud startup targets when affected. The [frontend guide](control-panel-frontend.md) and [local-development guide](local-development.md) own these decisions. Shared contracts, required libraries and trust boundaries cannot become optional through vague task wording or a native-form exemption.
+
+UI tasks specify the desired experience, retained design direction, component owners and rendered desktop/mobile review—not a ban on classes or editable component source. Existing variants/composition are preferred; local contextual styling is allowed. Recurring treatments belong in meaningful variants, components or theme tokens without speculative wrappers. Routine design/accessibility improvements need no separate approval; replacement of the preset, brand direction, component library or requested layout does. Link to the current customization guideline when historical tasks contain blanket no-restyling language; preserve their records and in-flight scope rather than rewriting history.
 
 Evidence must match the claim: invalid input/no request and valid/single submission for Form; direct invalid server requests for server validation; real browser/BFF/Platform/Auth/database behavior for backend integration. HTTP fixtures cover failure UX but are not backend proof. Keep test count small through coherent journeys and focused cases, not third-party primitive tests, hook/CSS snapshots or new coverage quotas. Reuse the [testing rules](testing.md#control-panel-tests), exact runners and existing enforcement tools; report actual CI triggers and blocked cloud evidence.
 
-Installing a dependency, importing a schema, or adding a check that merely searches for an import is not adoption. Require working behavior and a narrow regression guard where useful. Do not build generic enforcement/form/SDK frameworks to satisfy this preflight. Preserve completed/in-flight work and current correct patterns; a missing rule applies through a bounded follow-up, not an unrequested rewrite.
+Installing a dependency, importing a schema, or adding a check that merely searches for an import is not adoption. Require working behavior and a narrow regression guard where useful. Automate objective engineering constraints; review visual consistency and representative consumers of shared UI changes. Modified generated components, local styling props and new variants are not violations on their own. Do not build generic enforcement/form/SDK frameworks to satisfy this preflight. Preserve completed/in-flight work and current correct patterns; a missing rule applies through a bounded follow-up, not an unrequested rewrite.
 
 # 4. Prohibited shortcut patterns
 
@@ -299,6 +301,8 @@ Illustrative shapes
 ```
 
 If upstream behavior invalidates a mechanism, preserve the invariant and use the current supported mechanism.
+
+For UI, preserve the chosen design system and explicitly requested layout while leaving contextual composition, responsive presentation and appropriate reuse to the implementer. Do not turn every example class, spacing value or generated source line into an immutable acceptance criterion.
 
 # 8. External research must change implementation decisions
 
