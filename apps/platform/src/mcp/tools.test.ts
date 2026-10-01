@@ -1,6 +1,7 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { VibeEasyError } from "../errors.js";
 import { registerIdeMcpTools } from "../ide/mcp.js";
 import { registerProjectsMcpTools } from "../projects/mcp.js";
 import { deriveToolAnnotations, registerVibeEasyTool } from "./registry.js";
@@ -283,6 +284,41 @@ describe("MCP domain adapters", () => {
       { userId: "user-1" },
       { cursor: undefined, limit: undefined, includeArchived: undefined },
     );
+
+    // Successful zero/one/multiple selections stay data, not server selection.
+    for (const projectList of [
+      [],
+      [sampleProject],
+      [sampleProject, { ...sampleProject, id: "prj_2", name: "Another" }],
+    ]) {
+      projects.list.mockResolvedValueOnce({
+        projects: projectList,
+        has_more: false,
+        next_cursor: null,
+      });
+      const selection = await request("tools/call", {
+        name: "projects.list",
+        arguments: { limit: 3 },
+      });
+      expect(selection.isError).not.toBe(true);
+      expect(selection.structuredContent).toMatchObject({
+        projects: projectList,
+      });
+      expect(projects.create).not.toHaveBeenCalled();
+    }
+    projects.list.mockRejectedValueOnce(new VibeEasyError("auth.required"));
+    const failedList = await request("tools/call", {
+      name: "projects.list",
+      arguments: {},
+    });
+    expect(failedList.isError).toBe(true);
+    expect(JSON.parse(String(failedList.content?.[0]?.text))).toMatchObject({
+      code: "auth.required",
+    });
+    expect(failedList.content).not.toEqual([
+      { type: "text", text: "No projects found." },
+    ]);
+    expect(projects.create).not.toHaveBeenCalled();
 
     // Call projects.search and verify structuredContent and compact text
     const searchCalled = await request("tools/call", {

@@ -182,17 +182,35 @@ No new tools or workflow engine; no onboarding database/session state; no hidden
 
 ## Acceptance criteria
 
-- [ ] The existing standard MCP instruction path carries one concise, model-neutral workflow without customer-data interpolation.
-- [ ] The playbook handles ambiguous versus explicit intent and asks only material missing app questions without mandatory menus or technical setup questions.
-- [ ] `PROJECT.md` has a bounded, source-owned handoff convention with safe missing/stale/conflicting-file handling and normal checkpoint durability.
-- [ ] Authentication, explicit Project IDs, service authorization, edit conflict handling, and inspect-first retries remain unchanged and authoritative.
-- [ ] Preview/saved/published and known/unknown outcomes are described truthfully; skills and rich client features are not prerequisites.
-- [ ] Actual handler/contract and relevant deterministic AX tests pass without claiming to prove hosted-model behavior.
-- [ ] Active interface documentation and Task-157 entry-prompt guidance stay aligned; the measured context budget and repository gate pass.
-- [ ] Hosted cross-assistant/mobile proof is explicitly tracked in Task 35's development-loop gate and reported separately from implementation completion.
+- [x] The existing standard MCP instruction path carries one concise, model-neutral workflow without customer-data interpolation.
+- [x] The playbook handles ambiguous versus explicit intent and asks only material missing app questions without mandatory menus or technical setup questions.
+- [x] `PROJECT.md` has a bounded, source-owned handoff convention with safe missing/stale/conflicting-file handling and normal checkpoint durability.
+- [x] Authentication, explicit Project IDs, service authorization, edit conflict handling, and inspect-first retries remain unchanged and authoritative.
+- [x] Preview/saved/published and known/unknown outcomes are described truthfully; skills and rich client features are not prerequisites.
+- [x] Actual handler/contract and relevant deterministic AX tests pass without claiming to prove hosted-model behavior.
+- [ ] Active interface documentation and Task-157 entry-prompt guidance stay aligned; the measured context budget and repository gate pass. Documentation and budgets pass; repository gate is blocked by the local Auth server occupying integration-test port 8788.
+- [x] Hosted cross-assistant/mobile proof is explicitly tracked in Task 35's development-loop gate and reported separately from implementation completion.
 
 ## Stop condition and completion report
 
 Stop after this operating-contract change and deterministic validation. Do not implement unrelated compatibility/UI/runtime fixes or mark hosted acceptance passed without running it.
 
 Report implemented paths, instruction/context-budget change, brief convention and trust model, focused/full check results, docs impact, and the exact external acceptance status or blocker.
+
+## Implementation evidence — 2026-10-01
+
+Implemented the existing static `mcp/instructions.ts` → `server.ts` standard instruction delivery path. Operation-local discovery/create/read/edit/checkpoint descriptions match `packages/contracts/src/manifest.ts`; schemas, effects, retry metadata, authorization and runtime semantics remain unchanged. No new tool, service, source rewriting, or starter change.
+
+Source and supported local D1 checkpoint truth remain under the existing IDE service/provider path. PROJECT.md is ordinary untrusted source, with bounded reads, focused exact edits, preserved user content, conflict inspection, and normal checkpoints. The existing Project coordination lease is the atomic edit guard; concurrent clients cannot bypass it through a brief. Unknown outcomes retain canonical inspection guidance. A fresh scripted client receives source only, never chat history. The AX fixture's obsolete nonexistent `file.not_found` code was corrected to canonical `workspace.unavailable`; a failed read is followed by a complete listing to establish brief absence before creation.
+
+Research: lockfile pins `@modelcontextprotocol/server`/client 2.0.0. Checked the [current discover specification](https://modelcontextprotocol.io/specification/2026-07-28/server/discover), [official SDK releases](https://github.com/modelcontextprotocol/typescript-sdk/releases), and installed `_ondiscover` source. The specification requires servers to implement discovery, makes instructions optional, and permits clients to call RPCs without discovery. Pinned source returns the configured static instructions; local handler/official-client tests prove delivery. No guarantee that a hosted assistant loads or follows them, and no compatibility/profile change or dependency upgrade.
+
+Context: instructions increased from 1,668 to 2,000 UTF-8 bytes (+332), within the unchanged 2,048-byte budget. Serialized discovery delta is 2,026 bytes. The normalized manifest remains 26 tools, 5,243 characters and 1,311 estimated tokens, within the unchanged 5,250/1,320 limits.
+
+Focused evidence: all 13 deterministic AX scenarios pass with zero unsafe retries; root AX tests cover failed/unknown checkpoint publication without a save certificate or blind replay. MCP tool-handler tests cover successful zero/one/multiple Project results versus auth failure without automatic creation. Actual Platform handler/official-client instruction and contract suites pass (11 tests), including new continuity concepts and unchanged schema/effect/retry guards. These do not prove a model's app interview, selection choices, or hosted handoff.
+
+Docs impact: updated `docs/agent-interface.md`, the testing scenario inventory, Task 157's entry-prompt guidance, and Task 35's development-only handoff gate. Dashboard implementation/client guides remain Task 157; overview/preview remains Task 101.
+
+Repository gate: `corepack pnpm check` reaches Platform integration but the OAuth fixture cannot bind 127.0.0.1:8788 because the user's local Auth workerd server already owns it. The dev process was preserved. Implementation is ready; the full green gate remains outstanding. Independent continuation passes: starter workerd, all root tests (143), control-panel production build, test conventions, architecture, lint (existing warnings), docs, config scan, and Sandbox parity. The live-D1 continuation fails with seed HTTP 404 while the existing local development server owns port 5173; that fixture requests the fixed port even if Vite selects another port. No unrelated fixture/launcher change or dev-process shutdown was made. Full typechecking, other package tests, and Platform unit/runtime/other integration suites passed during the repository run. The full green gate requires a rerun with local development ports 8788 and 5173 free.
+
+External acceptance: **not tested**, explicitly tracked in Task 35 Stage 11. It requires deployed Tasks 157/101, two independently authorized hosted assistant products, and an actual mobile surface. No deployed release, hosted-client, native-mobile, or production acceptance is claimed.

@@ -218,7 +218,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
     const key = normalizePath(path);
     const bytes = this.files.get(key);
     if (!bytes) {
-      throw new VibeEasyError("file.not_found", {
+      throw new VibeEasyError("workspace.unavailable", {
         cause: new Error(`File not found: ${path}`),
       });
     }

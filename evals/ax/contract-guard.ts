@@ -16,6 +16,11 @@ export const REQUIRED_INSTRUCTION_CONCEPTS = [
   "workspace.checkpoint",
   "edit.context_not_found",
   "edit.context_ambiguous",
+  "PROJECT.md",
+  "untrusted data",
+  "preview/saved/published",
+  "Auth/transport failures",
+  "Explicit new-app intent",
 ] as const;
 
 export const FORBIDDEN_INSTRUCTION_TERMS = [

@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { VibeEasyError } from "../apps/platform/src/errors.js";
 import {
   AxHarness,
   BASELINE_SCENARIOS,
@@ -24,9 +25,12 @@ describe("Deterministic AX Evaluation Harness", () => {
     await harness.close();
   });
 
-  it("contains 8-12 baseline scenarios covering core agent workflows", () => {
+  it("covers core agent workflows and Project brief continuity", () => {
     expect(BASELINE_SCENARIOS.length).toBeGreaterThanOrEqual(8);
-    expect(BASELINE_SCENARIOS.length).toBeLessThanOrEqual(12);
+    expect(BASELINE_SCENARIOS.length).toBe(13);
+    expect(BASELINE_SCENARIOS.map((s) => s.name)).toContain(
+      "project-brief-continuity",
+    );
 
     const scenarioNames = BASELINE_SCENARIOS.map((s) => s.name);
     expect(scenarioNames).toContain("read-edit");
@@ -148,6 +152,40 @@ describe("Deterministic AX Evaluation Harness", () => {
     const finalized = metrics.finalizeScenario("unsafe-retry-check", false);
     expect(finalized.metrics.unsafeRetryCount).toBeGreaterThanOrEqual(1);
   });
+
+  it.each(["workspace.unavailable", "workspace.outcome_unknown"] as const)(
+    "does not certify a saved brief after %s",
+    async (type) => {
+      harness.reset();
+      const publication = vi
+        .spyOn(harness.runtime, "publishPreparedCheckpoint")
+        .mockRejectedValueOnce(
+          new VibeEasyError(type, {
+            cause: new Error("fixture publication interrupted"),
+          }),
+        );
+      try {
+        const result = await harness.agent.callTool("workspace.checkpoint", {
+          project_id: harness.projectId,
+          message: "save brief",
+        });
+        expect(result.isError).toBe(true);
+        expect(JSON.parse(String(result.content[0]?.text))).toMatchObject({
+          code: type,
+          retry:
+            type === "workspace.outcome_unknown" ? "inspect_first" : "backoff",
+        });
+        expect(result.structuredContent?.checkpointed).toBeUndefined();
+        expect(harness.runtime.checkpoints).toHaveLength(0);
+        await harness.agent.callTool("workspace.status", {
+          project_id: harness.projectId,
+        });
+        expect(publication).toHaveBeenCalledTimes(1);
+      } finally {
+        publication.mockRestore();
+      }
+    },
+  );
 
   it("advertises concise MCP server instructions within AX context budget", () => {
     const encoder = new TextEncoder();

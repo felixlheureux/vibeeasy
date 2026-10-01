@@ -465,6 +465,7 @@ stale edit → inspect → retry
 ambiguous edit recovery
 edit → exec/test
 edit → checkpoint
+Project brief missing/stale edit recovery → checkpoint → fresh-client source read
 whole-file fallback
 avoid unnecessary write
 unknown-outcome recovery

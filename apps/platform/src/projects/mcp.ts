@@ -26,8 +26,7 @@ export function registerProjectsMcpTools(
     run,
     {
       name: "projects.list",
-      description:
-        "List recent projects in the personal workspace ordered by last activity.",
+      description: "List recent projects. Errors are not empty lists.",
       scope: "projects:read",
       inputSchema: ListProjectsInputSchema,
       outputSchema: ProjectsListResultSchema,
@@ -62,8 +61,7 @@ export function registerProjectsMcpTools(
     run,
     {
       name: "projects.search",
-      description:
-        "Search projects in the personal workspace by literal name or slug query.",
+      description: "Search by literal name or slug; clarify ambiguous matches.",
       scope: "projects:read",
       inputSchema: SearchProjectsInputSchema,
       outputSchema: ProjectsListResultSchema,
@@ -119,7 +117,7 @@ export function registerProjectsMcpTools(
     {
       name: "projects.create",
       description:
-        "Create a project in the personal workspace. Optionally select a template key; defaults to starter.",
+        "Create for explicit build intent, not connection/exploration. Template defaults to starter.",
       scope: "projects:write",
       inputSchema: CreateProjectInputSchema,
       outputSchema: ProjectResourceSchema,

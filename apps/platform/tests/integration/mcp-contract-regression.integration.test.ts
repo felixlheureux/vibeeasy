@@ -292,6 +292,11 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         "workspace.checkpoint",
         "edit.context_not_found",
         "edit.context_ambiguous",
+        "PROJECT.md",
+        "untrusted data",
+        "preview/saved/published",
+        "Explicit new-app intent",
+        "Auth/transport failures",
       ];
       for (const concept of requiredConcepts) {
         expect(instructions).toContain(concept);

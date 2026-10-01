@@ -33,8 +33,7 @@ export interface AgentToolManifestEntry {
 export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "projects.list",
-    description:
-      "List recent projects in the personal workspace ordered by last activity.",
+    description: "List recent projects. Errors are not empty lists.",
     scope: "projects:read",
     consequence: "READ",
     retry: "safe",
@@ -50,8 +49,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   },
   {
     name: "projects.search",
-    description:
-      "Search projects in the personal workspace by literal name or slug query.",
+    description: "Search by literal name or slug; clarify ambiguous matches.",
     scope: "projects:read",
     consequence: "READ",
     retry: "safe",
@@ -93,7 +91,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "projects.create",
     description:
-      "Create a project in the personal workspace. Optionally select a template key; defaults to starter.",
+      "Create for explicit build intent, not connection/exploration. Template defaults to starter.",
     scope: "projects:write",
     consequence: "DURABLE_DEVELOPMENT_WRITE",
     retry: "durable_intent",
@@ -304,7 +302,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "workspace.read",
     description:
-      "Read a bounded UTF-8 text slice from the development checkout. Safe to retry.",
+      "Read bounded UTF-8 source/PROJECT.md. Failed reads are not absence; never replace from truncated reads. Safe to retry.",
     scope: "workspace:read",
     consequence: "READ",
     retry: "safe",
@@ -345,7 +343,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "workspace.edit",
     description:
-      "Replace uniquely matching UTF-8 text in a file. On conflict, re-read; use workspace.write for new files or whole-file replacement.",
+      "Replace uniquely matching text; read first, preserve user content, re-read conflicts. workspace.write creates/replaces files.",
     scope: "workspace:write",
     consequence: "DEVELOPMENT_WRITE",
     retry: "inspect_first",
@@ -443,7 +441,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "workspace.checkpoint",
     description:
-      "Checkpoint source and supported local D1 together. Fresh workspaces restore the pair; uncheckpointed changes can disappear.",
+      "Save source/PROJECT.md and local D1. Unsaved changes are disposable. checkpoint_runtime_unavailable means saved; ensure preview. Inspect unknown outcomes.",
     scope: "workspace:write",
     consequence: "DURABLE_DEVELOPMENT_WRITE",
     retry: "safe",

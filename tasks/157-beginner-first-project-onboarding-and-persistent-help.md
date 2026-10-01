@@ -185,6 +185,14 @@ Do not make framework, database, region, repository, runtime, or infrastructure 
 
 If a direct dashboard Project-create form remains for beta/operations, it must be secondary/advanced and must not replace the AI-first path or introduce a second business rule. Platform remains authoritative either way.
 
+## Entry prompt alignment with Task 158
+
+Consume the existing [MCP playbook](../docs/agent-interface.md#conversational-start-save-and-handoff). A plain-text entry prompt can say:
+
+> Help me use VibeEasy. If I have not named a Project or asked for a new app, check my Projects and help me choose whether to continue or start one. Ask only missing questions that matter to the first useful version. Read PROJECT.md and relevant source when continuing; build and verify a useful increment, update the brief, save it, and show the actual preview.
+
+Explicit existing/new requests should preserve that intent instead of forcing the same menu. Do not treat connection as creation intent or dashboard login as assistant authorization. Prompt text is guidance/data, never an executed dashboard action or a guarantee that a host consumes MCP server instructions. Keep preview, saved development, and publication distinct; do not imply chat/app closure saves work.
+
 ## Client-specific guides
 
 Provide small first-party guide definitions/content for at least:

@@ -151,7 +151,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.read",
       description:
-        "Read a bounded UTF-8 text slice from the development checkout. Safe to retry.",
+        "Read bounded UTF-8 source/PROJECT.md. Failed reads are not absence; never replace from truncated reads. Safe to retry.",
       scope: "workspace:read",
       inputSchema: WorkspaceReadInputSchema,
       outputSchema: WorkspaceTextSliceSchema,
@@ -209,7 +209,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.edit",
       description:
-        "Replace uniquely matching UTF-8 text in a file. On conflict, re-read; use workspace.write for new files or whole-file replacement.",
+        "Replace uniquely matching text; read first, preserve user content, re-read conflicts. workspace.write creates/replaces files.",
       scope: "workspace:write",
       inputSchema: WorkspaceEditInputSchema,
       outputSchema: WorkspaceEditResultSchema,
@@ -333,7 +333,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.checkpoint",
       description:
-        "Checkpoint source and supported local D1 together. Fresh workspaces restore the pair; uncheckpointed changes can disappear.",
+        "Save source/PROJECT.md and local D1. Unsaved changes are disposable. checkpoint_runtime_unavailable means saved; ensure preview. Inspect unknown outcomes.",
       scope: "workspace:write",
       inputSchema: WorkspaceCheckpointInputSchema,
       outputSchema: WorkspaceCheckpointResultSchema,

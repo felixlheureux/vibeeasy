@@ -283,7 +283,7 @@ Tasks 85–87 enforce Task-78 snapshot size/export/import/transfer bounds. Retai
 
 Frontend architecture: [`../docs/control-panel-frontend.md`](../docs/control-panel-frontend.md). Local agent rules: [`../apps/control-panel/AGENTS.md`](../apps/control-panel/AGENTS.md). Test evidence: [`../docs/testing.md#control-panel-tests`](../docs/testing.md#control-panel-tests).
 
-**Tasks 159, 161, 162, 160, 163 and 100 are completed. Continue with Task 158.** Task 163 adds local service log viewing and PostgreSQL command helpers over the existing launcher. Preserve completed task files and their scope/history; do not fold this developer-tooling work into Task 100.
+**Tasks 159, 161, 162, 160, 163 and 100 are completed. Task 158 implementation and focused checks are ready; finish its repository gate with local development ports 8788/5173 free before continuing to Task 157.** Task 163 adds local service log viewing and PostgreSQL command helpers over the existing launcher. Preserve completed task files and their scope/history; do not fold this developer-tooling work into Task 100.
 
 1. [x] [`99-control-panel-authenticated-shell.md`](99-control-panel-authenticated-shell.md) — deployed at `dash.vibeeasy.dev`; same-origin Auth/Platform session handoff and real-browser cookie isolation/sign-out acceptance passed.
 2. [x] [`159-control-panel-frontend-foundation.md`](159-control-panel-frontend-foundation.md) — completed; CLI-generated UI (subsequently changed to `b1VlIttI`/Luma, then `bIkeymG`/Vega), required tooling, shared strict TS/runtime boundaries, reference shell/fallbacks, and executable structural checks. Full repository check and focused deployed auth/browser smoke passed at task completion.
@@ -292,7 +292,7 @@ Frontend architecture: [`../docs/control-panel-frontend.md`](../docs/control-pan
 5. [x] [`160-control-panel-data-boundary-and-cache-isolation.md`](160-control-panel-data-boundary-and-cache-isolation.md) — shared validated HTTP/contracts/config, typed scoped Query options, verified identity/cache lifetime, safe errors and actual local backend/browser evidence.
 6. [x] [`163-local-development-logs-and-db-commands.md`](163-local-development-logs-and-db-commands.md) — extend the existing launcher with labelled/filterable output, independent bounded log viewing and local PostgreSQL up/log/status/stop helpers; preserve data and explicit local/cloud selection.
 7. [x] [`100-control-panel-projects-page.md`](100-control-panel-projects-page.md) — bounded scoped list/search, cursor pagination and stable public-ID selection; repository gate and real local backend/browser journey passed.
-8. [`158-conversational-project-workflow-and-continuity.md`](158-conversational-project-workflow-and-continuity.md) — shared MCP conversation, adaptive Project selection/app questions, and checkpointed `PROJECT.md` continuity without a required skill.
+8. [`158-conversational-project-workflow-and-continuity.md`](158-conversational-project-workflow-and-continuity.md) — implementation/focused MCP+AX proof ready; full repository gate blocked by occupied local development ports 8788/5173. Shared conversation and source-owned `PROJECT.md` continuity require no skill.
 9. [`157-beginner-first-project-onboarding-and-persistent-help.md`](157-beginner-first-project-onboarding-and-persistent-help.md) — consume Task 158's playbook for the dashboard entry prompt; retain client-specific connection/help ownership here.
 10. [`101-control-panel-project-overview-and-preview.md`](101-control-panel-project-overview-and-preview.md)
 

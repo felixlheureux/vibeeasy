@@ -304,6 +304,14 @@ ChatGPT/OpenAI hosted client
 
 Record exact date, client product, account/plan, region, protocol/auth behavior, and result. These are manual/external acceptance checks, not local automated model evaluation. Lack of eligible access is a release-gate blocker until tested in an eligible environment; do not create Task 54/local LLM infrastructure.
 
+### Task 158 development-only handoff gate
+
+**Status: not tested.** Run after Tasks 99, 100, 158, 157, and 101 are deployed, before production work. Task 158 deterministic implementation is separate evidence, not hosted acceptance.
+
+Use beginner-facing setup without private coaching, a required skill, a transferred transcript, a local terminal, or a desktop bridge. Exercise ambiguous and explicit existing/new intent, material missing questions, build/verify, PROJECT.md update, successful checkpoint, and actual preview. Independently authorize a different hosted assistant in a fresh chat, rediscover the same Project, read brief/source, change/verify/checkpoint. Continue on an actual supported mobile surface and inspect state after interruption/expiry before replaying any mutation.
+
+Require at least two distinct hosted assistant products and one actual mobile surface. Record tested date, deployed release, product/version, surface/OS, plan/region constraints, protocol/auth, remote read/write/checkpoint/preview results, safe evidence and fixture-owned cleanup. Track tested/blocked/unsupported/not-tested per client and surface. Desktop or mobile-browser evidence is not native-mobile proof; model family alone is not client compatibility. Route defects to owning small tasks. This development-only gate does not complete the broader production release gate.
+
 ## Stage 12 — control panel human smoke
 
 Real browser:

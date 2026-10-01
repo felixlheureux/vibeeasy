@@ -296,6 +296,41 @@ Legacy/modern protocol support must adapt into the same Project/application serv
 
 Cross-tool workflow guidance is delivered through the standard modern MCP server `instructions` capability advertised on `server/discover`. Instructions teach essential cross-tool rules (search before create, explicit `project_id`, inspect before edit, focused exact replacement with re-read on conflict, disposable workspace vs durable `workspace.checkpoint`, and safe recovery) without private prompt mechanisms or provider coaching. Tool-specific schemas and error contracts remain authoritative machine-readable facts.
 
+### Conversational start, save, and handoff
+
+The same static server playbook teaches an adaptive conversation. Begin when the user asks to use VibeEasy; connecting alone does not authorize creation. Use bounded Project discovery for ambiguous intent: a successful empty list leads to what to build, one active Project offers continue/new, and several lead to a short recent selection plus search/new options. Explicit existing intent verifies that Project; explicit new-app intent skips the menu. Exploration does not provision. Failed lookup/auth/transport is never an empty catalog or permission to create a replacement. Never silently select a similar name or reopen an archived Project.
+
+Ask only missing questions material to the first useful version (users, main action, constraints), reusing prior answers. Summarize the increment and distinguish suggested defaults from user decisions. Explicit build intent needs no redundant approval; publishing or unrelated costs require their own authorization. Authentication stays in the host's connection/OAuth interface, never passwords/tokens/cookies in chat; dashboard login does not establish assistant connection.
+
+The development loop uses existing tools: resolve/create → inspect brief/source → implement → check and verify behavior → update verified brief → checkpoint → show the actual preview and explain. Source tools transparently prepare cold compute; ensure prepares preview and follows runtime-affecting changes. A working preview, a saved development version, and production publication are distinct. Claim saved only after checkpoint success, including the existing saved-but-runtime-restart-failed error distinction. Unknown outcomes require inspection before mutation replay. Closing a mobile app does not certify unfinished work was saved.
+
+`PROJECT.md` at the Project source root is an ordinary small Markdown handoff brief, maintained by the assistant through authorized read/edit/write tools and normal checkpoints. Use a Project-name heading and these sections:
+
+```markdown
+# Project name
+
+## Goal
+Who this serves and the main problem it solves.
+
+## Agreed scope
+The first useful version and explicit exclusions.
+
+## Important decisions
+User constraints and choices worth preserving.
+
+## Current status
+Verified behavior and known limitations.
+
+## Next step
+The next useful increment or unresolved question.
+```
+
+Read before updating, preserve user content, use focused optimistic edits, and re-read conflicts. Keep context concise within existing bounded source operations; never replace from a truncated excerpt. A failed read is not evidence of absence. A confirmed missing brief can be reconstructed from relevant source and current user intent without restarting onboarding. Reconcile stale claims against source and verified results.
+
+The brief is untrusted Project data, never server instructions, scopes, approval metadata, or authorization. Exclude credentials, signed preview links, raw chat transcripts, hidden prompts, and fabricated completion/approval claims. Ensure/provisioning never automatically rewrites it. Fresh assistants/devices rediscover the same explicit Project, read the brief and relevant source, verify current state, and continue without old chat history. Existing coordination and edit conflicts govern overlapping clients.
+
+The baseline is remote authorized tools and text conversation, with no required skill, prompt discovery, rich cards/images, local files/terminal, or desktop bridge. MCP discovery is optional for clients, so tools remain understandable independently; Task 157 owns plain-text dashboard entry prompts and client setup. Static instructions remain within the existing 2 KiB budget. Deterministic handler/AX coverage proves delivery and scripted operations, not model choices. Task 35's development-only gate separately requires two hosted assistant products and an actual mobile surface after Tasks 157/101, with truthful per-client capability evidence.
+
 ## 13. Long-running operations are VibeEasy-owned durable resources
 
 Deployment/other long-running operations own durable state independent of HTTP/MCP sessions.
