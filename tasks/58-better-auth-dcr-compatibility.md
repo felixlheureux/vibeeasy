@@ -234,6 +234,8 @@ Stop when DCR is a safe legacy compatibility path. Do not continue into CIMD or 
 
 # Completion report
 
+Compatibility correction (2026-10-01): Gemini Connected Apps was observed requesting `client_secret_post` with authorization-code/refresh-token grants. The registration guard now allows this explicit profile through Better Auth alongside `none`, with mandatory PKCE and existing consent/scope/resource controls. Unsupported/omitted auth methods and anonymous client-credentials grants remain rejected. This is the concrete hosted-client requirement covered by the exception above.
+
 Report exactly:
 
 ```text

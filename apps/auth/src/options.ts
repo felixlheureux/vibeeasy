@@ -15,13 +15,12 @@ export interface AuthOptionsOverrides {
  * Dynamic Client Registration compatibility plugin.
  *
  * MCP 2026-07-28 prefers CIMD over DCR. DCR is provided strictly as a
- * legacy backwards-compatibility fallback for public clients (CLI, desktop,
- * local development tools).
+ * legacy compatibility fallback for public clients and hosted clients such as Gemini.
  *
  * Enforces that unauthenticated dynamic client registration at /oauth2/register
- * is strictly restricted to public authorization-code clients with PKCE
- * (`token_endpoint_auth_method: "none"`). Rejects confidential client profiles
- * or omitted auth methods to prevent unauthenticated client-secret issuance.
+ * accepts explicit "none" or "client_secret_post" profiles with mandatory PKCE.
+ * Better Auth owns secret issuance; registration grants no user authorization.
+ * Unsupported or omitted auth methods remain rejected.
  */
 export function dcrPublicClientEnforcementPlugin() {
   return {
@@ -51,13 +50,16 @@ export function dcrPublicClientEnforcementPlugin() {
       }
 
       if (body && typeof body === "object") {
-        if (body.token_endpoint_auth_method !== "none") {
+        if (
+          body.token_endpoint_auth_method !== "none" &&
+          body.token_endpoint_auth_method !== "client_secret_post"
+        ) {
           return {
             response: new Response(
               JSON.stringify({
                 error: "invalid_client_metadata",
                 error_description:
-                  "Unauthenticated dynamic client registration requires token_endpoint_auth_method 'none'",
+                  "Unauthenticated dynamic client registration requires token_endpoint_auth_method 'none' or 'client_secret_post'",
               }),
               {
                 status: 400,

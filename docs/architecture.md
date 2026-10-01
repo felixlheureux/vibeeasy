@@ -164,6 +164,8 @@ Its same-origin form endpoints forward sign-in/sign-out through the Platform ses
 
 CIMD/DCR behavior follows the current auth tasks and verified runtime capabilities. Security-sensitive metadata fetching remains fail-closed where DNS/IP/TLS pinning cannot be implemented safely.
 
+Anonymous DCR accepts explicit `none` and `client_secret_post` profiles through Better Auth. Gemini Connected Apps was observed requesting `client_secret_post`; Better Auth issues the secret directly to the client, so users enter no credentials. Mandatory PKCE, exact redirects, consent, scope/resource ceilings and rejection of anonymous `client_credentials` grants remain in force.
+
 ## MCP surface
 
 MCP uses the same services as REST. Canonical schemas and public ID/error primitives live in `@vibeeasy/contracts` where shared across transports.

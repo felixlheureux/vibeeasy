@@ -143,7 +143,39 @@ describe("Better Auth DCR Compatibility (apps/auth)", () => {
     expect(rootClient.client_id).toBeTruthy();
   });
 
-  it("rejects unauthenticated confidential client registration attempts", async () => {
+  it("accepts the observed Gemini hosted-client registration profile without granting user access", async () => {
+    const res = await request("/api/auth/oauth2/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_name: "Hosted MCP Client",
+        redirect_uris: ["https://gemini.google.com/test-callback"],
+        token_endpoint_auth_method: "client_secret_post",
+        grant_types: ["authorization_code", "refresh_token"],
+        response_types: ["code"],
+      }),
+    });
+    expect(res.status).toBe(201);
+    const client = (await res.json()) as {
+      client_id: string;
+      client_secret: string;
+      token_endpoint_auth_method: string;
+    };
+    expect(client.client_secret).toBeTruthy();
+    expect(client.token_endpoint_auth_method).toBe("client_secret_post");
+    const [row] = await db
+      .select()
+      .from(schema.oauthClient)
+      .where(eq(schema.oauthClient.clientId, client.client_id));
+    expect(row?.clientSecret).toBeTruthy();
+    expect(row?.clientSecret).not.toBe(client.client_secret);
+    expect(row?.requirePKCE).not.toBe(false);
+    expect(row?.skipConsent).not.toBe(true);
+    expect(row?.userId).toBeNull();
+    expect(row?.clientCredentialsScopes).toEqual([]);
+  });
+
+  it("rejects unsupported unauthenticated client registration profiles", async () => {
     // 1. Explicit confidential auth method
     const basicRes = await request("/api/auth/oauth2/register", {
       method: "POST",
@@ -178,7 +210,7 @@ describe("Better Auth DCR Compatibility (apps/auth)", () => {
       body: JSON.stringify({
         client_name: "Client Credentials Attempt",
         redirect_uris: [callback],
-        token_endpoint_auth_method: "none",
+        token_endpoint_auth_method: "client_secret_post",
         grant_types: ["client_credentials"],
       }),
     });
