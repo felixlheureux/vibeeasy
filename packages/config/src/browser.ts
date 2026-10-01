@@ -1,0 +1,7 @@
+/** Browser-only policy. This entry point has no operator or Node imports. */
+export const dashboardQueryPolicy = {
+  identityStaleMs: 0,
+  productStaleMs: 30_000,
+  inactiveRetentionMs: 5 * 60_000,
+  transientRetryCount: 1,
+} as const;

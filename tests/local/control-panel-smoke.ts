@@ -14,6 +14,7 @@ if (!databaseUrl || new URL(databaseUrl).pathname !== "/vibeeasy-postgres")
 const authUrl = getEnvironmentConfig("local").authUrl;
 const dashboardUrl = dashboardDevelopmentProfile("local").dashboardUrl;
 const email = `local-${randomUUID()}@example.invalid`;
+const secondEmail = `local-${randomUUID()}@example.invalid`;
 const password = `local-${randomUUID()}-${randomUUID()}`;
 const postgres = new PostgresFixture({
   databaseUrl,
@@ -23,6 +24,7 @@ const browser = await chromium.launch({ headless: true });
 
 try {
   await postgres.admitEmail(email);
+  await postgres.admitEmail(secondEmail);
   const signup = await fetch(new URL("/api/auth/sign-up/email", authUrl), {
     method: "POST",
     headers: { Origin: authUrl, "Content-Type": "application/json" },
@@ -34,6 +36,13 @@ try {
   });
   if (!signup.ok)
     throw new Error(`Local signup failed with HTTP ${signup.status}`);
+  const secondSignup = await fetch(new URL("/api/auth/sign-up/email", authUrl), {
+    method: "POST",
+    headers: { Origin: authUrl, "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Second local dashboard account", email: secondEmail, password }),
+  });
+  if (!secondSignup.ok)
+    throw new Error(`Second local signup failed with HTTP ${secondSignup.status}`);
 
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -76,6 +85,9 @@ try {
   );
   if (identity.status() !== 200)
     throw new Error("Local identity read was not authorized");
+  const firstScope = (await identity.json() as { accountScope: string }).accountScope;
+  if (!/^[0-9a-f]{64}$/.test(firstScope))
+    throw new Error("Local identity lacks a verified opaque account scope");
   const cookies = await context.cookies(dashboardUrl);
   if (
     !cookies.some(
@@ -111,11 +123,20 @@ try {
     ).status() !== 401
   )
     throw new Error("Failed local sign-in established a session");
+  await page.getByLabel("Email").fill(secondEmail);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "You’re signed in" })).toBeVisible();
+  const secondIdentity = await page.request.get(new URL("/api/identity", dashboardUrl).toString());
+  if (secondIdentity.status() !== 200 ||
+    (await secondIdentity.json() as { accountScope: string }).accountScope === firstScope)
+    throw new Error("Local account switch reused the previous identity scope");
   await context.close();
   console.log("Local dashboard auth/read browser smoke passed (Chromium).");
 } finally {
   await browser.close();
   try {
+    await postgres.cleanup({ userEmail: secondEmail });
     await postgres.cleanup({ userEmail: email });
   } finally {
     await postgres.close();

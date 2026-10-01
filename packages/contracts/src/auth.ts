@@ -1,14 +1,26 @@
 import { z } from "zod";
 
-/** The browser receives proof of a fresh Platform session check, not session data. */
+/** Maximum encoded request body accepted by either sign-in ingress. */
+export const MAX_SIGN_IN_REQUEST_BYTES = 8192;
+
+/** Stable opaque account scope from a fresh Platform session check. */
 export const ControlPanelIdentitySchema = z.object({
   authenticated: z.literal(true),
+  accountScope: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
 /** Existing email/password request accepted by the session facade. */
 export const ControlPanelSignInSchema = z.object({
   email: z.email(),
   password: z.string().min(1, "Enter your password"),
+});
+
+export type ControlPanelSignInInput = z.input<typeof ControlPanelSignInSchema>;
+
+/** The direct Platform facade also accepts Better Auth's supported options. */
+export const SessionSignInSchema = ControlPanelSignInSchema.extend({
+  rememberMe: z.boolean().optional(),
+  callbackURL: z.string().optional(),
 });
 
 export const agentScopes = [

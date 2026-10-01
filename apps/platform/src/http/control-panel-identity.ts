@@ -7,7 +7,14 @@ export function createControlPanelIdentity() {
   app.get("/identity", async (c) => {
     const principal = await resolvePrincipal(c);
     if (!principal?.userId) throw new VibeEasyError("auth.required");
-    return c.json({ authenticated: true as const }, 200, {
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(`vibeeasy-dashboard-account\0${principal.userId}`),
+    );
+    const accountScope = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    return c.json({ authenticated: true as const, accountScope }, 200, {
       "Cache-Control": "no-store",
     });
   });

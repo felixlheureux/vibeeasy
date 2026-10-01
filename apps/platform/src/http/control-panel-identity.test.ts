@@ -31,7 +31,10 @@ describe("control-panel identity", () => {
       env,
     );
     expect(authorized.status).toBe(200);
-    expect(await authorized.json()).toEqual({ authenticated: true });
+    const identity = await authorized.json() as { authenticated: boolean; accountScope: string };
+    expect(identity.authenticated).toBe(true);
+    expect(identity.accountScope).toMatch(/^[0-9a-f]{64}$/);
+    expect(identity.accountScope).not.toContain("usr_123");
     expect(authorized.headers.get("Cache-Control")).toBe("no-store");
     const expired = await app.request(
       "/identity",

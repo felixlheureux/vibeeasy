@@ -51,6 +51,20 @@ describe("architecture and boundary enforcement", () => {
       ).toBe(true);
     });
 
+    it("checks browser transport, config and query ownership in TSX", () => {
+      const dir = join(tempDir, "apps/control-panel/src/features/projects");
+      mkdirSync(dir, { recursive: true });
+      const file = join(dir, "page.tsx");
+      writeFileSync(file, 'import { getJson } from "@/lib/api/client"; export const Page = () => <div />;');
+      expect(checkArchitecture({ rootDir: tempDir }).errors.some((e) => e.includes("browser fetch outside client"))).toBe(false);
+      writeFileSync(file, 'import { load } from "@vibeeasy/config"; export const Page = () => { fetch("/api/projects"); const options = { queryKey: ["projects"] }; return <div>{import.meta.env.VITE_URL}</div> };');
+      const errors = checkArchitecture({ rootDir: tempDir }).errors.join("\n");
+      expect(errors).toContain("Unsafe control-panel browser config import");
+      expect(errors).toContain("browser fetch outside client");
+      expect(errors).toContain("ad hoc query key");
+      expect(errors).toContain("import.meta.env outside config seam");
+    });
+
     it("detects better-auth import in product domain (projects)", () => {
       const dir = join(tempDir, "apps/platform/src/projects");
       mkdirSync(dir, { recursive: true });

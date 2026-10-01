@@ -1,8 +1,8 @@
 import {
   ControlPanelIdentitySchema,
   ControlPanelSignInSchema,
-  MAX_SIGN_IN_REQUEST_BYTES,
   errors,
+  MAX_SIGN_IN_REQUEST_BYTES,
 } from "@vibeeasy/contracts";
 
 const noStore = {
@@ -12,17 +12,27 @@ const noStore = {
 
 const MAX_IDENTITY_RESPONSE_BYTES = 2048;
 
-function problem(code: "auth.required" | "auth.insufficient_scope" | "auth.unavailable"): Response {
+function problem(
+  code: "auth.required" | "auth.insufficient_scope" | "auth.unavailable",
+): Response {
   const definition = errors[code];
-  return Response.json({
-    type: `https://vibeeasy.dev/problems/${code}`,
-    status: definition.status,
-    code,
-    title: definition.title,
-    detail: definition.detail,
-    retry: definition.retry,
-    ...(definition.next_action ? { next_action: definition.next_action } : {}),
-  }, { status: definition.status, headers: { ...noStore, "Content-Type": "application/problem+json" } });
+  return Response.json(
+    {
+      type: `https://vibeeasy.dev/problems/${code}`,
+      status: definition.status,
+      code,
+      title: definition.title,
+      detail: definition.detail,
+      retry: definition.retry,
+      ...(definition.next_action
+        ? { next_action: definition.next_action }
+        : {}),
+    },
+    {
+      status: definition.status,
+      headers: { ...noStore, "Content-Type": "application/problem+json" },
+    },
+  );
 }
 
 async function identityBody(response: Response): Promise<unknown> {
@@ -137,7 +147,9 @@ export async function handleControlPanel(
         upstreamRequest(env, "/v1/control-panel/identity", { headers }),
       );
       if (result.status === 200) {
-        const identity = ControlPanelIdentitySchema.safeParse(await identityBody(result));
+        const identity = ControlPanelIdentitySchema.safeParse(
+          await identityBody(result),
+        );
         if (!identity.success) throw new Error("Invalid identity response");
         return Response.json(identity.data, { headers: noStore });
       }

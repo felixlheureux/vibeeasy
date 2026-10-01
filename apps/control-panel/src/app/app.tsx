@@ -29,7 +29,9 @@ export function App() {
             retry: (failures, error) =>
               failures < browserConfig.transientRetryCount &&
               (error instanceof NetworkFailure ||
-                (error instanceof ApiFailure && (error.problem.retry === "safe" || error.problem.retry === "backoff")) ||
+                (error instanceof ApiFailure &&
+                  (error.problem.retry === "safe" ||
+                    error.problem.retry === "backoff")) ||
                 (error instanceof HttpFailure && error.status >= 500)),
           },
           mutations: { retry: false },

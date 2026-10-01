@@ -1,3 +1,8 @@
+import {
+  ControlPanelSignInSchema,
+  MAX_SIGN_IN_REQUEST_BYTES,
+  SessionSignInSchema,
+} from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { createSessionFacade } from "./session-facade.js";
 
@@ -63,6 +68,78 @@ describe("session facade unit logic", () => {
     expect((firstCall[0] as Request).headers.get("Origin")).toBe(
       "https://auth.vibeeasy.dev",
     );
+    expect(await (firstCall[0] as Request).json()).toEqual({
+      email: "user@example.com",
+      password: "password123",
+    });
+  });
+
+  it("rejects malformed or invalid direct sign-in requests before Auth", async () => {
+    const fetch = vi.fn();
+    const app = createSessionFacade();
+    const valid = { email: "user@example.com", password: " pass word " };
+    const cases: Array<{ body: string; contentType?: string }> = [
+      { body: "{" },
+      { body: JSON.stringify({ ...valid, email: "not-an-email" }) },
+      { body: JSON.stringify({ ...valid, password: "" }) },
+      { body: JSON.stringify({ ...valid, password: 1 }) },
+      { body: JSON.stringify({ password: valid.password }) },
+      { body: JSON.stringify({ ...valid, rememberMe: "false" }) },
+      { body: JSON.stringify(valid), contentType: "text/plain" },
+      {
+        body: JSON.stringify({
+          ...valid,
+          padding: "x".repeat(MAX_SIGN_IN_REQUEST_BYTES),
+        }),
+      },
+    ];
+    for (const { body, contentType = "application/json" } of cases) {
+      const response = await app.request(
+        "/sign-in",
+        { method: "POST", headers: { "Content-Type": contentType }, body },
+        { AUTH: { fetch } },
+      );
+      expect(response.status).toBe(400);
+      expect(await response.text()).not.toContain(valid.password);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("preserves facade options and credential bytes while omitting unsupported fields", async () => {
+    const fetch = vi.fn(
+      async (_request: Request) =>
+        new Response("bad credentials", { status: 401 }),
+    );
+    const app = createSessionFacade();
+    const body = {
+      email: "user@example.com",
+      password: " pass word ",
+      rememberMe: false,
+      callbackURL: "/after-sign-in",
+      ignored: "value",
+    };
+    expect(SessionSignInSchema.safeParse(body).success).toBe(true);
+    expect(ControlPanelSignInSchema.safeParse(body).success).toBe(true);
+    const response = await app.request(
+      "/sign-in",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      { AUTH: { fetch } },
+    );
+    expect(response.status).toBe(401);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const forwarded = fetch.mock.calls[0]?.[0];
+    expect(forwarded).toBeDefined();
+    if (!forwarded) throw new Error("Expected Auth request");
+    expect(await forwarded.json()).toEqual({
+      email: body.email,
+      password: body.password,
+      rememberMe: false,
+      callbackURL: body.callbackURL,
+    });
   });
 
   it("forwards sign-out request and propagates Set-Cookie cleanup", async () => {

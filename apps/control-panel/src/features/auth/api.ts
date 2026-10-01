@@ -13,8 +13,10 @@ export async function readIdentity(signal?: AbortSignal) {
     if (!identity.authenticated) throw new SessionRequired();
     return identity;
   } catch (error) {
-    if ((error instanceof HttpFailure && error.status === 401) ||
-      (error instanceof ApiFailure && error.problem.code === "auth.required"))
+    if (
+      (error instanceof HttpFailure && error.status === 401) ||
+      (error instanceof ApiFailure && error.problem.code === "auth.required")
+    )
       throw new SessionRequired();
     throw error;
   }

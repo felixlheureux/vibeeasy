@@ -10,6 +10,8 @@ The dashboard's developer profile is separate from deployment environment select
 
 `DASHBOARD_URL` is the single human origin (`dash.vibeeasy.dev`) in deployed environments. Dashboard Wrangler generation projects it and the selected Platform URL as server-side Worker variables. The current deployment selects development upstreams; later cutover selects production upstreams without changing `DASHBOARD_URL`.
 
+The browser imports only `@vibeeasy/config/browser`. Its committed dashboard query policy uses zero identity freshness so each mount/focus can verify the session, 30-second product freshness, five-minute inactive retention, and at most one transient read retry. These are typed product defaults, not browser environment variables. The browser has no upstream origin coordinate or secret-bearing `VITE_*` input; dashboard routing uses same-origin `/api/` and Worker bindings.
+
 Project template source repositories are versioned PostgreSQL catalog metadata. They are not Worker environment coordinates; the former `GITHUB_STARTER_TEMPLATE` variable was removed when template selection became durable.
 
 The beta Platform Worker has no workspace backup bucket binding or R2 backup credentials. OpenTofu instead provisions the dedicated private development-DB snapshot bucket (`snapshots-dev`/`snapshots-prd`), projected as `DEVELOPMENT_DB_SNAPSHOTS` only into the Platform Worker. Local development uses `snapshots-local` through Wrangler's local R2 binding. The Sandbox and generated application receive no R2 credentials.

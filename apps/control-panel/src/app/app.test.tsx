@@ -1,3 +1,4 @@
+import { focusManager } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
@@ -20,6 +21,7 @@ beforeAll(() => {
 });
 afterEach(() => {
   cleanup();
+  focusManager.setFocused(undefined);
   server.resetHandlers();
   window.history.replaceState({}, "", "/");
 });
@@ -90,7 +92,10 @@ describe("control panel shell", () => {
         requests += 1;
         return requests === 1
           ? HttpResponse.json({ error: "unavailable" }, { status: 503 })
-          : HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) });
+          : HttpResponse.json({
+              authenticated: true,
+              accountScope: "a".repeat(64),
+            });
       }),
     );
     render(<App />);
@@ -120,10 +125,74 @@ describe("control panel shell", () => {
     ).toBeNull();
   });
 
+  it("does not treat resource permission failure as sign-out", async () => {
+    server.use(
+      http.get("/api/identity", () =>
+        HttpResponse.json(
+          {
+            type: "https://vibeeasy.dev/problems/auth.insufficient_scope",
+            status: 403,
+            code: "auth.insufficient_scope",
+            title: "Insufficient permission",
+            detail: "Authorize the required access and try again.",
+            retry: "after_user_action",
+            next_action: "reauthorize",
+          },
+          {
+            status: 403,
+            headers: { "content-type": "application/problem+json" },
+          },
+        ),
+      ),
+    );
+    render(<App />);
+    expect(
+      await screen.findByRole("heading", { name: "Access unavailable" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+  });
+
+  it("suspends the old private view while a focused tab verifies a changed account", async () => {
+    let requests = 0;
+    let release: (() => void) | undefined;
+    server.use(
+      http.get("/api/identity", async () => {
+        requests += 1;
+        if (requests > 1)
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        return HttpResponse.json({
+          authenticated: true,
+          accountScope: (requests === 1 ? "a" : "b").repeat(64),
+        });
+      }),
+    );
+    render(<App />);
+    expect(
+      await screen.findByRole("heading", { name: "You’re signed in" }),
+    ).toBeTruthy();
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    expect(
+      await screen.findByRole("heading", { name: "Checking your session" }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("heading", { name: "You’re signed in" }),
+    ).toBeNull();
+    release?.();
+    expect(
+      await screen.findByRole("heading", { name: "You’re signed in" }),
+    ).toBeTruthy();
+  });
+
   it("keeps navigation available after an invalid deep-link search value", async () => {
     server.use(
       http.get("/api/identity", () =>
-        HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) }),
+        HttpResponse.json({
+          authenticated: true,
+          accountScope: "a".repeat(64),
+        }),
       ),
     );
     window.history.replaceState({}, "", "/?login=unexpected");

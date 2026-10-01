@@ -18,8 +18,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiFailure } from "@/lib/api/client";
-import { queryKeys } from "@/lib/query/keys";
 import { discardPrivateState } from "@/lib/query/isolation";
+import { queryKeys } from "@/lib/query/keys";
 import { SessionRequired } from "../api";
 import { identityQuery } from "../queries";
 
@@ -198,7 +198,8 @@ export function SessionView({ loginFailed }: { loginFailed: boolean }) {
 
   useEffect(() => {
     const next = identity.isSuccess ? identity.data.accountScope : null;
-    if (!identity.isSuccess && !(identity.error instanceof SessionRequired)) return;
+    if (!identity.isSuccess && !(identity.error instanceof SessionRequired))
+      return;
     if (next === activeScopeRef.current) return;
     activeScopeRef.current = next;
     let live = true;
@@ -211,11 +212,16 @@ export function SessionView({ loginFailed }: { loginFailed: boolean }) {
       if (live) setActiveScope(next);
       channelRef.current?.postMessage("changed");
     })();
-    return () => { live = false; };
+    return () => {
+      live = false;
+    };
   }, [identity.isSuccess, identity.data, identity.error, queryClient, router]);
 
-  if (identity.isPending || identity.isFetching ||
-    (identity.isSuccess && activeScope !== identity.data.accountScope))
+  if (
+    identity.isPending ||
+    identity.isFetching ||
+    (identity.isSuccess && activeScope !== identity.data.accountScope)
+  )
     return (
       <>
         <h1 className="text-2xl font-semibold">Checking your session</h1>
@@ -247,12 +253,17 @@ export function SessionView({ loginFailed }: { loginFailed: boolean }) {
         <SignInForm loginFailed={loginFailed} />
       </>
     );
-  if (identity.error instanceof ApiFailure && identity.error.problem.status === 403)
+  if (
+    identity.error instanceof ApiFailure &&
+    identity.error.problem.status === 403
+  )
     return (
       <>
         <h1 className="text-2xl font-semibold">Access unavailable</h1>
         <Alert variant="destructive" role="alert">
-          <AlertDescription>Your account needs additional permission to open the control panel.</AlertDescription>
+          <AlertDescription>
+            Your account needs additional permission to open the control panel.
+          </AlertDescription>
         </Alert>
       </>
     );

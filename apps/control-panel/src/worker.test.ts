@@ -121,7 +121,10 @@ describe("dashboard session boundary", () => {
       env,
     );
     expect(authenticated.status).toBe(200);
-    expect(await authenticated.json()).toEqual({ authenticated: true, accountScope: "a".repeat(64) });
+    expect(await authenticated.json()).toEqual({
+      authenticated: true,
+      accountScope: "a".repeat(64),
+    });
     const revoked = await handleControlPanel(
       new Request(`${dashboard}/api/identity`, {
         headers: { Cookie: "expired" },
@@ -156,11 +159,23 @@ describe("dashboard session boundary", () => {
 
   it("keeps identity permission failure distinct and rejects malformed success", async () => {
     const denied = environment(() => new Response(null, { status: 403 }));
-    const forbidden = await handleControlPanel(new Request(`${dashboard}/api/identity`, { headers: { Cookie: "valid" } }), denied.env);
+    const forbidden = await handleControlPanel(
+      new Request(`${dashboard}/api/identity`, {
+        headers: { Cookie: "valid" },
+      }),
+      denied.env,
+    );
     expect(forbidden.status).toBe(403);
-    expect((await forbidden.json() as { code: string }).code).toBe("auth.insufficient_scope");
+    expect(((await forbidden.json()) as { code: string }).code).toBe(
+      "auth.insufficient_scope",
+    );
     const malformed = environment(() => Response.json({ authenticated: true }));
-    const invalid = await handleControlPanel(new Request(`${dashboard}/api/identity`, { headers: { Cookie: "valid" } }), malformed.env);
+    const invalid = await handleControlPanel(
+      new Request(`${dashboard}/api/identity`, {
+        headers: { Cookie: "valid" },
+      }),
+      malformed.env,
+    );
     expect(invalid.status).toBe(503);
   });
 });

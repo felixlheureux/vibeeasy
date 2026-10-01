@@ -120,7 +120,8 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
     details.checkedFilesCount += browserFiles.length;
     for (const file of browserFiles) {
       const relPath = relative(rootDir, file);
-      for (const imp of staticImports(file, readFileSync(file, "utf8"))) {
+      const content = readFileSync(file, "utf8");
+      for (const imp of staticImports(file, content)) {
         const target = imp.startsWith("@/")
           ? resolve(panelSrc, imp.slice(2))
           : imp.startsWith(".")
@@ -145,6 +146,25 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
           errors.push(
             `Forbidden control-panel browser dependency in ${relPath}: "${imp}"`,
           );
+        if (imp === "@vibeeasy/config" || (imp.startsWith("@vibeeasy/config/") && imp !== "@vibeeasy/config/browser"))
+          errors.push(`Unsafe control-panel browser config import in ${relPath}: "${imp}"`);
+      }
+      if (!/\.test\.[jt]sx?$/.test(file) && !file.endsWith("/routeTree.gen.ts")) {
+        const source = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+        function visit(node: ts.Node): void {
+          if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+            if (node.expression.text === "fetch" && !file.endsWith("/lib/api/client.ts"))
+              errors.push(`Control-panel browser fetch outside client in ${relPath}`);
+            if ((node.expression.text === "queryOptions" || node.expression.text === "infiniteQueryOptions") && !/\/features\/[^/]+\/queries\.ts$/.test(file))
+              errors.push(`Control-panel query options outside feature in ${relPath}`);
+          }
+          if (ts.isPropertyAccessExpression(node) && node.name.text === "env" && ts.isMetaProperty(node.expression) && node.expression.keywordToken === ts.SyntaxKind.ImportKeyword && !file.endsWith("/lib/env.ts"))
+            errors.push(`Control-panel import.meta.env outside config seam in ${relPath}`);
+          if (ts.isPropertyAssignment(node) && node.name.getText(source) === "queryKey" && !/\/features\/[^/]+\/queries\.ts$/.test(file) && !(ts.isCallExpression(node.initializer) && ts.isPropertyAccessExpression(node.initializer.expression) && ts.isIdentifier(node.initializer.expression.expression) && node.initializer.expression.expression.text === "queryKeys"))
+            errors.push(`Control-panel ad hoc query key in ${relPath}`);
+          ts.forEachChild(node, visit);
+        }
+        visit(source);
       }
     }
     const packagePath = join(panelDir, "package.json");
@@ -429,7 +449,7 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
     "No legacy apps/platform/src/apps/ directory",
     "Project-owned active code uses Project/project_id vocabulary",
     "Canonical Project source root is /workspace/project via PROJECT_DIR",
-    "Control-panel browser imports and frontend foundation are structurally checked",
+    "Control-panel browser imports, transport, config and query ownership are structurally checked",
   ];
 
   return {
