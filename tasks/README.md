@@ -371,3 +371,14 @@ Parent: [`34-maintenance-and-reconciliation.md`](34-maintenance-and-reconciliati
 3. [`112-control-panel-observability-and-privacy.md`](112-control-panel-observability-and-privacy.md)
 4. [`113-beta-observability-alerts-and-runbook.md`](113-beta-observability-alerts-and-runbook.md)
 5. [`35-closed-beta-product-golden-e2e.md`](35-closed-beta-product-golden-e2e.md)
+
+## Launch assistant installation gate
+
+Parent: [164 — Launch assistant integrations and installation](164-launch-assistant-integrations-and-installation.md). ChatGPT, Gemini and Claude are all required at launch. Replace avoidable manual developer setup with verified host-native distribution; retain honest host eligibility and consent requirements.
+
+1. [ ] [165 — ChatGPT installable plugin package](165-chatgpt-installable-plugin-package.md).
+2. [ ] [166 — Claude launch installation](166-claude-launch-installation.md).
+3. [ ] [167 — Gemini launch installation](167-gemini-launch-installation.md).
+4. [ ] [168 — Launch assistant onboarding](168-launch-assistant-onboarding.md), after verified host installation paths exist.
+
+Completed Tasks 157–158 remain closed. Preparation/submission is not publication or observed interoperability. Task 164 stays pending until all three production installation/development journeys pass; reuse Task 35 for broader acceptance. This launch requirement does not interrupt unrelated in-flight development work.
