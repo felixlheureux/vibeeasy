@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { connect } from "node:net";
 import { resolve } from "node:path";
 import {
@@ -9,9 +9,10 @@ import {
   getSanitizedBaseEnv,
   LOCAL_POSTGRES,
 } from "@vibeeasy/config";
+import { createDatabaseClient } from "@vibeeasy/db";
 
 // Tooling-only bounds. A failed process or unreachable endpoint stops startup.
-const STARTUP_DEADLINE_MS = 30_000;
+const STARTUP_DEADLINE_MS = 60_000;
 const READY_POLL_MS = 250;
 const SHUTDOWN_GRACE_MS = 5_000;
 const root = resolve(import.meta.dirname, "..");
@@ -68,21 +69,33 @@ async function assertPortFree(url: string): Promise<void> {
 }
 
 async function assertDatabaseAvailable(url: string): Promise<void> {
-  const target = new URL(url);
-  await new Promise<void>((ok, fail) => {
-    const socket = connect(Number(target.port), target.hostname);
-    socket.once("connect", () => {
-      socket.destroy();
-      ok();
-    });
-    socket.once("error", () =>
-      fail(
-        new Error(
-          "Local PostgreSQL is unavailable; start docker compose postgres and migrate explicitly",
-        ),
-      ),
-    );
+  const journal = JSON.parse(
+    readFileSync(
+      resolve(root, "packages/db/migrations/meta/_journal.json"),
+      "utf8",
+    ),
+  ) as { entries: { when: number }[] };
+  const client = createDatabaseClient({
+    connectionString: url,
+    connectionTimeoutMillis: 3_000,
+    query_timeout: 3_000,
   });
+  try {
+    const result = await client.query<{ created_at: string }>(
+      "SELECT created_at FROM drizzle.__drizzle_migrations ORDER BY created_at",
+    );
+    if (
+      JSON.stringify(result.rows.map((row) => String(row.created_at))) !==
+      JSON.stringify(journal.entries.map((entry) => String(entry.when)))
+    )
+      throw new Error("migration sequence mismatch");
+  } catch {
+    throw new Error(
+      "Local vibeeasy-postgres is unavailable or migrations are incomplete; inspect the database and run pnpm db:migrate explicitly",
+    );
+  } finally {
+    await client.end().catch(() => {});
+  }
 }
 
 function start(

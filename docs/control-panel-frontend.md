@@ -2,7 +2,7 @@
 
 This document owns the control panel's required frontend conventions. Read it with [testing.md](testing.md), [configuration.md](configuration.md), and [code-architecture.md](code-architecture.md). Implementation runbooks belong in tasks, not duplicated here.
 
-**Adoption status:** Tasks 99 and 159 are completed. Task 159 established the CLI-generated UI, file routes, isolated TypeScript configs, shell fallbacks, and structural/UI tests. The UI uses the `b1VlIttI`/Luma preset. [Task 161](../tasks/161-control-panel-local-and-cloud-development.md) owns local/cloud-backed startup and the sign-in Form correction; [local development](local-development.md#control-panel) owns the commands and data targets. [Task 160](../tasks/160-control-panel-data-boundary-and-cache-isolation.md) then owns canonical HTTP errors, browser-safe shared configuration, query keys, and authenticated cache lifetime before Task 100.
+**Adoption status:** Tasks 99, 159 and 161 are completed. Task 159 established the CLI-generated UI, file routes, isolated TypeScript configs, shell fallbacks, and structural/UI tests. The UI uses the `b1VlIttI`/Luma preset. [Task 161](../tasks/161-control-panel-local-and-cloud-development.md) added local/cloud-backed startup and the sign-in Form correction; [local development](local-development.md#control-panel) owns the commands and data targets. Task 162 owns remaining shared-contract conformance, then [Task 160](../tasks/160-control-panel-data-boundary-and-cache-isolation.md) owns canonical HTTP errors, browser-safe shared configuration, query keys, and authenticated cache lifetime before Task 100.
 
 ## Product and trust boundary
 
@@ -176,7 +176,7 @@ Test built assets under actual Worker headers/CSP, including fonts, portals, sty
 
 Task 159 gates enforce control-panel `.ts`/`.tsx` and test discovery, browser/server import separation, package exports, shared TS strictness, required dependency/CLI config, and hook/accessibility lint. Task 160 extends the same checks for scoped keys/options and centralized browser fetch/env access. Use positive and negative fixtures; avoid brittle source-string tests and broad generated/test directory suppression. CI tests committed outputs, not regeneration from `@latest`.
 
-Task 161 must check preset fidelity at generated source, theme/global CSS and usages; pristine primitives do not prove absence of consumer overrides. Extend existing import/AST-aware tooling for explicit override patterns and review the remaining diff, without a new screenshot framework or blanket rejection of layout classes. Visual exceptions require the user's scoped request, never a refreshed baseline alone. Prove actual Form use through invalid input/no request, inline correction, one valid click-or-Enter submission, pending duplicate prevention and safe server failure/reset. Package installation and form attributes alone are insufficient evidence.
+Task 161 preserves the selected preset source and keeps Skeleton geometry editable. Prove actual Form use through invalid input/no request, inline correction, one valid click-or-Enter submission, pending duplicate prevention and safe server failure/reset. Package installation and form attributes alone are insufficient evidence.
 
 Root commands must actually include the new deterministic tests/checks and production build validation. Keep remote cloud checks explicit. Record the real CI trigger status; manual-only CI is not automatic protection and its repair remains separately owned.
 

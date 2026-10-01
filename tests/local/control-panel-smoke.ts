@@ -99,6 +99,18 @@ try {
     ).status() !== 401
   )
     throw new Error("Local sign-out did not revoke the session");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("incorrect-local-test-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert")).toContainText("Sign in failed");
+  if ((await page.getByLabel("Password").inputValue()) !== "")
+    throw new Error("Failed local sign-in retained a password in the form");
+  if (
+    (
+      await page.request.get(new URL("/api/identity", dashboardUrl).toString())
+    ).status() !== 401
+  )
+    throw new Error("Failed local sign-in established a session");
   await context.close();
   console.log("Local dashboard auth/read browser smoke passed (Chromium).");
 } finally {

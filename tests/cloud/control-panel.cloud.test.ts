@@ -91,6 +91,16 @@ describe("dashboard browser session", () => {
       expect(await page.evaluate(() => document.cookie)).not.toContain(
         "better-auth",
       );
+      if (new URL(dashboardUrl).hostname === "localhost") {
+        const localModeCookies = await page
+          .context()
+          .cookies("http://127.0.0.1:5173");
+        expect(
+          localModeCookies.some((cookie) =>
+            cookie.name.includes("better-auth"),
+          ),
+        ).toBe(false);
+      }
       const previewCookies = await page
         .context()
         .cookies("https://p-example.vibeeasy.dev");

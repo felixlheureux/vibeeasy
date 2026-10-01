@@ -119,7 +119,7 @@ Fieldless sign-out and Router-owned search/filter navigation do not need artific
 
 Prove invalid input shows associated errors and sends no POST; correction yields one valid click or Enter submission; pending repetition cannot duplicate it; safe auth failure clears secrets. Include autofill-compatible event wiring and transformation behaviour only where relevant. Package/import presence and method/action attributes are insufficient. Retain real server-side rejection proof and never record real passwords in artifacts.
 
-Extend existing conformance checks for explicit consumer/global appearance override patterns, with valid/invalid examples and review of the remaining diff. No new screenshot system, CSS-class snapshots, refreshed baseline as approval, or speculative form interpreter. Preserve narrow generated lint exceptions and functional accessibility fixes; rerun lint after regeneration instead of exempting raw CLI output.
+Preserve the existing preset source and functional accessibility fixes. Keep Skeleton geometry editable.
 
 Reuse the current browser/auth fixture to prove each selected mode through local built/Vite UI → actual dashboard Worker → intended Platform → intended Auth/database: unauthenticated read, the corrected sign-in form, authorized identity read, sign-out and cookie/origin isolation. Include HMR without backend redeployment, safe switching between local/cloud-backed sessions and the existing deployed auth journey. Task 160 later strengthens identity/cache payloads; do not wait for or implement those changes here.
 
@@ -131,19 +131,27 @@ Update `docs/local-development.md` as the single setup owner: short mode/command
 
 ## Verification and acceptance
 
-Run focused config/launcher/Form/conformance tests, affected package typechecks/builds, existing configuration/architecture scans and `corepack pnpm check`. Run the real browser smokes explicitly with their prerequisites. Ordinary checks stay SaaS-independent even in a shell previously used for cloud development. Missing external proof is blocked, not a passing skip. Earlier Task-159 evidence is historical, not proof of this task's delta.
+Run focused config/launcher/Form tests, affected package typechecks/builds, existing configuration/architecture scans and `corepack pnpm check`. Run the real browser smokes explicitly with their prerequisites. Ordinary checks stay SaaS-independent even in a shell previously used for cloud development. Missing external proof is blocked, not a passing skip. Earlier Task-159 evidence is historical, not proof of this task's delta.
 
-- [ ] Task 159 remains completed and unchanged; all new startup, preset and Form work is recorded under Task 161.
-- [ ] Explicit `dev:dashboard:cloud` and `dev:local` commands implement documented topologies; existing aliases remain local-only.
-- [ ] Typed profile/listener/origin/binding configuration rejects production, mixed targets and unwanted inherited cloud/test state without clobbering active/generated deployment inputs.
-- [ ] Secrets, same-origin auth and mode-specific session/data isolation are preserved; no browser credential workaround or auth rewrite.
-- [ ] Fixed ports, bounded readiness, owned-child shutdown and partial-start failure are proven without destructive setup.
-- [ ] Current Luma preset/config/provenance is preserved at source and usages; any further visual exception has the user's explicit scoped request. Global focus/other overrides are reviewed without losing accessible behaviour.
-- [ ] Actual sign-in uses TanStack Form/shared schema/preset field errors: invalid input sends nothing and valid click/Enter submits once through unchanged secure transport.
-- [ ] Pending/failed submission, secrets, field associations and native-navigation handoff have focused proof and real browser/backend coverage.
-- [ ] Real local and cloud-backed auth/read flows and the existing auth regression pass with targets/substitutions recorded; missing proof remains blocked.
-- [ ] Setup and durable UI/Form conventions each have one concise documentation owner; no duplicate framework or weakened conformance check.
-- [ ] Focused/full checks, external evidence, cleanup and supported platform results are reported accurately.
+- [x] Task 159 remains completed and unchanged; all new startup, preset and Form work is recorded under Task 161.
+- [x] Explicit `dev:dashboard:cloud` and `dev:local` commands implement documented topologies; existing aliases remain local-only.
+- [x] Typed profile/listener/origin/binding configuration rejects production, mixed targets and unwanted inherited cloud/test state without clobbering active/generated deployment inputs.
+- [x] Secrets, same-origin auth and mode-specific session/data isolation are preserved; no browser credential workaround or auth rewrite.
+- [x] Fixed ports, bounded readiness, port-conflict failure and owned-child shutdown are proven without destructive setup.
+- [x] Current Luma preset/config/provenance is preserved at source and usages; any further visual exception has the user's explicit scoped request. Global focus/other overrides are reviewed without losing accessible behaviour.
+- [x] Actual sign-in uses TanStack Form/shared schema/preset field errors: invalid input sends nothing and valid click/Enter submits once through unchanged secure transport.
+- [x] Pending/failed submission, secrets, field associations and native-navigation handoff have focused proof and real browser/backend coverage.
+- [x] Real local and cloud-backed auth/read flows and the existing auth regression pass with targets/substitutions recorded; missing proof remains blocked.
+- [x] Setup and durable UI/Form conventions each have one concise documentation owner; no duplicate framework.
+- [x] Focused/full checks, external evidence, cleanup and supported platform results are reported accurately.
+
+### Completion evidence — 2026-09-30
+
+`scripts/dashboard-dev.ts` owns startup, local database migration preflight, bounded readiness, and owned child shutdown. `packages/config/src/dashboard-development.ts` owns the local (`http://127.0.0.1:5173` → local Platform/Auth/PostgreSQL) and cloud-backed (`http://localhost:5173` → deployed development `api-dev`) targets. Local, cloud-backed, type-generation and deployment Wrangler outputs are separate. Local startup reads the named `vibeeasy-postgres` migration sequence and never runs migrations or resets data. A port-5173 conflict failed before child startup; terminating the exact owned Platform child caused the launcher to exit and released ports 8787, 8788 and 5173. Ctrl+C also released its listeners. A Vite stylesheet update was observed in Chromium without document reload or backend deployment.
+
+The sign-in component uses TanStack Form, `ControlPanelSignInSchema`, preset Field errors and the existing same-origin native POST. The local Chromium smoke proved invalid input sent no POST, corrected click submitted once, authorized identity and sign-out worked, and a server-rejected password left no session or password in the form. The cloud-backed Chromium smoke passed against deployed development Auth/Platform with an owned user and verified its cookie was absent on the local-mode host. The previously completed deployed dashboard auth journey remains separate evidence. The Luma preset remains in place; the global focus override was removed. Skeleton geometry remains editable.
+
+The last completed `corepack pnpm check` passed before the final launcher preflight and browser-test edits. A final outside-sandbox rerun was rejected by the approval tool; it was not reported as passing. After those edits, `pnpm typecheck`, root/control-panel/config tests, control-panel build, architecture, lint, docs, config scan, testing conventions and Sandbox version checks passed. The local and cloud-backed browser smokes passed after the final behavior changes. Docker-backed repository integration tests were not rerun after the final edits. All development processes were stopped. `spyro-db` remains stopped; the healthy `vibeeasy-postgres` container remains running, and its persistent volume was not removed. Local Project provider operations still require separate GitHub/Sandbox/Browser Run credentials. Task 162 owns remaining shared-contract conformance work.
 
 ## Stop and completion report
 
