@@ -1,6 +1,9 @@
 import { useForm } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
-import { ControlPanelSignInSchema } from "@vibeeasy/contracts";
+import {
+  type ControlPanelSignInInput,
+  ControlPanelSignInSchema,
+} from "@vibeeasy/contracts";
 import { useRef } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -20,7 +23,10 @@ function SignInForm({ loginFailed }: { loginFailed: boolean }) {
   const formElement = useRef<HTMLFormElement>(null);
   const navigating = useRef(false);
   const form = useForm({
-    defaultValues: { email: "", password: "" },
+    defaultValues: {
+      email: "",
+      password: "",
+    } satisfies ControlPanelSignInInput,
     validators: {
       onChange: ControlPanelSignInSchema,
       onSubmit: ControlPanelSignInSchema,

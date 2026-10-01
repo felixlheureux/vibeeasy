@@ -1,10 +1,12 @@
-import { ControlPanelSignInSchema } from "@vibeeasy/contracts";
+import {
+  ControlPanelSignInSchema,
+  MAX_SIGN_IN_REQUEST_BYTES,
+} from "@vibeeasy/contracts";
 
 const noStore = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
 };
-const maxFormBytes = 8192;
 
 type ControlPanelRuntime = Pick<Env, "DASHBOARD_URL" | "PLATFORM_URL"> & {
   PLATFORM: { fetch(request: Request): Promise<Response> };
@@ -33,7 +35,7 @@ async function formBody(request: Request): Promise<URLSearchParams | null> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > maxFormBytes) {
+    if (size > MAX_SIGN_IN_REQUEST_BYTES) {
       await reader.cancel();
       return null;
     }

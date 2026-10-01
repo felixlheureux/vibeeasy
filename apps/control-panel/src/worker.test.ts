@@ -1,3 +1,4 @@
+import { MAX_SIGN_IN_REQUEST_BYTES } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { handleControlPanel } from "./worker.js";
 
@@ -60,6 +61,31 @@ describe("dashboard session boundary", () => {
     expect(await result.text()).toBe("");
     const forwarded = fetch.mock.calls[0]?.[0];
     expect(forwarded?.url).toBe("https://api-dev.vibeeasy.dev/session/sign-in");
+    expect(await forwarded?.json()).toEqual({
+      email: "person@example.com",
+      password: "secret",
+    });
+  });
+
+  it("does not forward invalid or malformed sign-in forms", async () => {
+    const { env, fetch } = environment(() => new Response(null));
+    for (const body of [
+      "email=bad&password=secret",
+      "email=person%40example.com&password=",
+      "email=person%40example.com",
+      `email=person%40example.com&password=secret&padding=${"x".repeat(MAX_SIGN_IN_REQUEST_BYTES)}`,
+    ]) {
+      const request = new Request(`${dashboard}/api/sign-in`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body,
+      });
+      expect((await handleControlPanel(request, env)).status).toBe(303);
+    }
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("rejects broad or browser-readable cookies", async () => {
