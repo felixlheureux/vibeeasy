@@ -8,7 +8,7 @@ import {
   CardTitle,
 } from "./card";
 import { Field, FieldDescription, FieldGroup, FieldSeparator } from "./field";
-import { SocialLogin } from "./social-login";
+import { type AuthProvider, SocialLogin } from "./social-login";
 
 /** Credential presentation only; consumers own forms, state and navigation. */
 export function AuthCredentialsLayout({
@@ -72,10 +72,10 @@ export function AuthCredentialsFields({
   submit,
   switchLink,
 }: {
-  onProvider?: ((provider: "Apple" | "Google") => void) | undefined;
+  onProvider?: ((provider: AuthProvider) => void) | undefined;
   signup?: boolean;
   authenticated?: boolean;
-  provider?: "Apple" | "Google" | undefined;
+  provider?: AuthProvider | undefined;
   children?: ReactNode;
   submit: ReactNode;
   switchLink?: ReactNode;

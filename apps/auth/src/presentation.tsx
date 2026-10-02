@@ -14,6 +14,7 @@ import {
 } from "@vibeeasy/ui/card";
 import { Field, FieldDescription, FieldLabel } from "@vibeeasy/ui/field";
 import { Input } from "@vibeeasy/ui/input";
+import type { AuthProvider } from "@vibeeasy/ui/social-login";
 import { renderToStaticMarkup } from "react-dom/server";
 
 export function authFrame(body: string): string {
@@ -37,7 +38,7 @@ export interface CredentialPresentation {
   query?: string;
   authenticated?: boolean;
   error?: boolean;
-  provider?: "Apple" | "Google";
+  provider?: AuthProvider;
 }
 
 export function credentialMarkup({

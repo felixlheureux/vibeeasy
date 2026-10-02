@@ -9,6 +9,7 @@ import {
   AuthCredentialsFields,
   AuthCredentialsLayout,
 } from "@vibeeasy/ui/auth-credentials";
+import type { AuthProvider } from "@vibeeasy/ui/social-login";
 import { useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,7 @@ export function CredentialsForm({ signup = false }: { signup?: boolean }) {
   const [failure, setFailure] = useState<"credentials" | "unknown" | null>(
     null,
   );
-  const [provider, setProvider] = useState<"Apple" | "Google" | undefined>();
+  const [provider, setProvider] = useState<AuthProvider | undefined>();
   const schema = signup ? ControlPanelSignUpSchema : ControlPanelSignInSchema;
   const inspect = async () => {
     await inspectSessionChange(client);

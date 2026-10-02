@@ -58,6 +58,23 @@ describe("control panel shell", () => {
     await screen.findByRole("heading", { name: "Welcome back" });
     expect(screen.getByLabelText("Email")).toBeTruthy();
     expect(screen.getByLabelText("Password")).toBeTruthy();
+    const providers = screen.getAllByRole("button", {
+      name: /^Login with (Apple|Google)$/,
+    });
+    expect(providers.map((button) => button.textContent)).toEqual([
+      "Login with Apple",
+      "Login with Google",
+    ]);
+    for (const button of providers) {
+      expect(button.getAttribute("type")).toBe("button");
+      expect(button.querySelector("svg")?.getAttribute("aria-hidden")).toBe(
+        "true",
+      );
+      await userEvent.click(button);
+      expect(screen.getByRole("status").textContent).toBe(
+        `${button.getAttribute("value")} login is not available yet.`,
+      );
+    }
     expect(window.location.pathname).toBe("/getting-started");
     expect(screen.queryByRole("heading", { name: "Projects" })).toBeNull();
   });

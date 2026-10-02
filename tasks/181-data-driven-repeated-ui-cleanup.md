@@ -438,18 +438,18 @@ For provider controls specifically, if still present after Task 180:
 
 # Acceptance criteria
 
-- [ ] post-Task-180 frontend source was re-audited before editing;
-- [ ] only genuinely homogeneous repeated UI was converted;
-- [ ] obvious provider-button duplication is data-driven if an equivalent repeated provider UI still exists;
-- [ ] other clear same-shape collections found by the audit are normalized where doing so improves clarity;
-- [ ] unique/special UI remains explicit rather than being forced through config flags;
-- [ ] typed readonly definitions have stable semantic IDs/keys;
-- [ ] duplicate literal unions/catalogs are removed where the canonical data can safely derive them;
-- [ ] no generic renderer/schema/template framework was added;
-- [ ] no auth/backend/router/query behavior changed;
-- [ ] accessibility and rendered behavior are preserved;
-- [ ] focused typecheck/tests/build/architecture/docs checks pass;
-- [ ] completion report lists both converted candidates and intentionally explicit cases.
+- [x] post-Task-180 frontend source was re-audited before editing;
+- [x] only genuinely homogeneous repeated UI was converted;
+- [x] obvious provider-button duplication is data-driven if an equivalent repeated provider UI still exists;
+- [x] other clear same-shape collections found by the audit are normalized where doing so improves clarity;
+- [x] unique/special UI remains explicit rather than being forced through config flags;
+- [x] typed readonly definitions have stable semantic IDs/keys;
+- [x] duplicate literal unions/catalogs are removed where the canonical data can safely derive them;
+- [x] no generic renderer/schema/template framework was added;
+- [x] no auth/backend/router/query behavior changed;
+- [x] accessibility and rendered behavior are preserved;
+- [x] focused typecheck/tests/build/architecture/docs checks pass;
+- [x] completion report lists both converted candidates and intentionally explicit cases.
 
 ---
 
@@ -476,3 +476,24 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+
+
+## Implementation completion evidence — 2026-10-02
+
+Post-180 branch reviewed: Clean working tree at `446de78` (`180-spa-dashboard-auth-and-handoff-removal`), with the latest ten commits and current shared UI, dashboard app/shell/features and Auth presentation reviewed. The predecessor's recorded default parallel-check limitation remains owned by Task 175; its serial diagnostic was green. Task-size and engineering-quality gates passed for this presentation-only change.
+
+Converted: `packages/ui/src/social-login.tsx` — equivalent Apple/Google controls now render from one readonly typed provider catalog with icon component references. Their shared button composition has one owner; adding another presentation provider no longer requires copying button JSX.
+
+Reviewed but left explicit: Dashboard navigation has separate primary/help slots, each with a single ordinary link, plus unique Quick Create and sign-out actions. Combining them would encode layout/slot exceptions rather than simplify a homogeneous collection. Projects toolbar controls have different conditional visibility, toggle semantics, handlers and disabled state. Project overview development/production sections have different data/state ownership. Auth email/password fields and consent approve/deny controls have distinct validation/accessibility or consequence/variant treatment. Getting-started assistant choices/steps and Project rows are already data-driven; no further clear homogeneous collection needed conversion.
+
+Type/source-of-truth improvements: Exported `AuthProvider` derives from the provider catalog and replaces independently handwritten presentation unions in shared credential fields, dashboard transient provider state and Auth SSR presentation. The Auth request boundary's explicit runtime check remains its security validation, not a second presentation catalog. No new package, framework, backend semantics or dependency change.
+
+Behavior/accessibility preserved: Apple precedes Google; original SVG paths, decorative `aria-hidden`, labels, outline variant, name/value, native submit versus SPA button behavior, `formNoValidate` and unavailable-provider status remain unchanged. Semantic provider IDs are React keys. Existing credential form/session/Router/Query ownership is preserved; no durable state, provider effects, atomicity, race/retry model, operational bounds or cleanup behavior changed. Extended the existing sign-in journey to check provider order, both button types, decorative SVG accessibility and both unavailable statuses; unexpected HTTP requests remain errors in the existing fixture. Native SSR semantics were reviewed in the shared composition and existing Auth page tests passed. No new visual layout was introduced; no new desktop/mobile browser or cloud run was performed.
+
+Tests: UI, dashboard and Auth typechecks passed, including Auth generated UI/types freshness checks. Dashboard suite passed (6 files, 62 tests), including the final provider assertions; Auth unit suite passed (3 files, 12 tests). Dashboard production build, architecture, docs, lint, test conventions, configuration scan, Sandbox parity and `git diff --check` passed. Lint retains 32 existing warnings. Initial sandboxed full `corepack pnpm check` stopped at unavailable Docker/Testcontainers; retried outside the sandbox. Default full check then failed at `projects.test.tsx:89`, “preserves loaded pages on a partial failure, retries the cursor, and opens a stable Project route,” waiting for the `長い Project 🦊` link (61 dashboard tests passed, one failed). This matches the predecessor's recorded Projects async-wait limitation under workspace concurrency; assertions/timeouts/scheduling were not changed. Full typecheck passed; suites interrupted by recursive-run failure and later full-check stages are not claimed as passes. No serial diagnostic was substituted for the default gate.
+
+Docs impact: None for active architecture docs — internal presentation refactor only; existing data-driven UI rule, public contracts, auth/state/trust boundaries, configuration, testing architecture and design remain unchanged. Updated this task's completion evidence and queue status.
+
+Deviations from task: The prerequisite/default-green wording is interpreted with the queue's explicit known Task-175 limitation and Task-180 completion evidence. Required focused verification is green; default full check remains failing as recorded above. No material external behavior changed, so external research/provider verification was not applicable.
+
+Follow-ups intentionally not done: Task 175 parallel-check reliability, subsequent MCP tasks, auth provider implementation, navigation/layout redesign, dependency upgrades, hosted acceptance and deployment.
