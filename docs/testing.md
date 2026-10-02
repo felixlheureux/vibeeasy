@@ -355,6 +355,8 @@ Provider eventual consistency may use bounded condition polling when the provide
 
 `corepack pnpm test:dashboard:local` exercises the real built React dashboard through the dashboard Worker, Platform facade/identity and Auth/database. It proves SPA credential validation, login/signup/logout without document navigation, host-only HttpOnly cookies, safe credential errors and account/cache isolation at desktop/mobile viewports. It also loses login/logout acknowledgements after real backend commits and proves identity inspection without duplicate mutations, including cross-tab logout. Owned PostgreSQL Project read fixtures avoid provider provisioning; browser reads still use real authorization and business services. No credentials or browser traces are reported. The separate OAuth browser runner retains Auth-native MCP/OAuth continuity. Ordinary Worker/UI tests prove bounded validation, unsafe-cookie rejection, duplicate submit prevention, unknown-outcome inspection, background verification stability and delayed-account fencing.
 
+`corepack pnpm test:cloud tests/cloud/control-panel.cloud.test.ts` verifies the deployed dashboard's real SPA signup, logout and login journey with an owned admitted user and personal Workspace. It checks 204 credential responses, the canonical authenticated identity contract, absence of document navigation, HttpOnly/Secure session cookies, preview-origin isolation, cross-origin sign-out rejection and final session revocation. The fixture owns database cleanup; cloud preflight and browser prerequisites must pass explicitly.
+
 Playwright is a capability, not a separate architecture tier.
 
 Use it when browser-visible behavior is the invariant:

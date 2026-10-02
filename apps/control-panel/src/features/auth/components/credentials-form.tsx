@@ -6,20 +6,16 @@ import {
   ControlPanelSignUpSchema,
 } from "@vibeeasy/contracts";
 import {
+  AuthCredentialField,
   AuthCredentialsFields,
   AuthCredentialsLayout,
+  authCredentialFieldNames,
 } from "@vibeeasy/ui/auth-credentials";
 import type { AuthProvider } from "@vibeeasy/ui/social-login";
 import { useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { FieldError } from "@/components/ui/field";
 import { MutationOutcomeUnknown } from "@/lib/api/client";
 import { SessionRequired, signIn, signUp } from "../api";
 import { inspectSessionChange } from "../session-change";
@@ -123,7 +119,7 @@ export function CredentialsForm({ signup = false }: { signup?: boolean }) {
             </form.Subscribe>
           }
         >
-          {(["email", "password"] as const).map((name) => (
+          {authCredentialFieldNames.map((name) => (
             <form.Field
               key={name}
               name={name}
@@ -134,47 +130,25 @@ export function CredentialsForm({ signup = false }: { signup?: boolean }) {
                   field.state.meta.isTouched &&
                   field.state.meta.errors.length > 0;
                 return (
-                  <Field data-invalid={invalid}>
-                    <FieldLabel htmlFor={name}>
-                      {name === "email" ? "Email" : "Password"}
-                    </FieldLabel>
-                    <Input
-                      id={name}
-                      name={name}
-                      type={name === "email" ? "email" : "password"}
-                      autoComplete={
-                        name === "email"
-                          ? "username"
-                          : signup
-                            ? "new-password"
-                            : "current-password"
-                      }
-                      value={field.state.value}
-                      onChange={(event) =>
-                        field.handleChange(event.target.value)
-                      }
-                      onBlur={field.handleBlur}
-                      aria-invalid={invalid}
-                      aria-describedby={
-                        invalid
-                          ? `${name}-error`
-                          : signup && name === "password"
-                            ? "password-description"
-                            : undefined
-                      }
-                    />
-                    {signup && name === "password" && (
-                      <FieldDescription id="password-description">
-                        Must be at least 8 characters long.
-                      </FieldDescription>
-                    )}
-                    {invalid && (
-                      <FieldError
-                        id={`${name}-error`}
-                        errors={field.state.meta.errors}
-                      />
-                    )}
-                  </Field>
+                  <AuthCredentialField
+                    name={name}
+                    signup={signup}
+                    invalid={invalid}
+                    inputProps={{
+                      value: field.state.value,
+                      onChange: (event) =>
+                        field.handleChange(event.target.value),
+                      onBlur: field.handleBlur,
+                    }}
+                    error={
+                      invalid && (
+                        <FieldError
+                          id={`${name}-error`}
+                          errors={field.state.meta.errors}
+                        />
+                      )
+                    }
+                  />
                 );
               }}
             </form.Field>

@@ -347,6 +347,13 @@ it.each([false, true])(
       name: signup ? "Create Account" : "Login",
       exact: true,
     });
+    expect(screen.getByLabelText("Email").getAttribute("placeholder")).toBe(
+      "m@example.com",
+    );
+    if (!signup)
+      expect(
+        screen.getByRole("link", { name: "Forgot your password?" }),
+      ).toBeTruthy();
     await user.click(submit);
     expect(requests).toBe(0);
     expect(screen.getByLabelText("Email").getAttribute("aria-invalid")).toBe(

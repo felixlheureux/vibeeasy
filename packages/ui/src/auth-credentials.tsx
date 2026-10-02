@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { AuthLayout } from "./auth-layout";
 import {
   Card,
@@ -7,8 +7,79 @@ import {
   CardHeader,
   CardTitle,
 } from "./card";
-import { Field, FieldDescription, FieldGroup, FieldSeparator } from "./field";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldSeparator,
+} from "./field";
+import { Input } from "./input";
 import { type AuthProvider, SocialLogin } from "./social-login";
+
+export const authCredentialFieldNames = ["email", "password"] as const;
+
+/** Native Auth and SPA consumers bind behavior to the same credential fields. */
+export function AuthCredentialField({
+  name,
+  signup = false,
+  invalid = false,
+  error,
+  inputProps,
+}: {
+  name: (typeof authCredentialFieldNames)[number];
+  signup?: boolean;
+  invalid?: boolean;
+  error?: ReactNode;
+  inputProps?: Pick<
+    ComponentProps<typeof Input>,
+    "value" | "onChange" | "onBlur" | "disabled"
+  >;
+}) {
+  const password = name === "password";
+  return (
+    <Field data-invalid={invalid}>
+      <div className="flex items-center">
+        <FieldLabel htmlFor={name}>
+          {password ? "Password" : "Email"}
+        </FieldLabel>
+        {password && !signup && (
+          <a
+            href="#forgot-password"
+            className="ml-auto text-sm underline-offset-4 hover:underline"
+          >
+            Forgot your password?
+          </a>
+        )}
+      </div>
+      <Input
+        {...inputProps}
+        id={name}
+        name={name}
+        type={password ? "password" : "email"}
+        required
+        placeholder={password ? undefined : "m@example.com"}
+        autoComplete={
+          password ? (signup ? "new-password" : "current-password") : "username"
+        }
+        aria-invalid={invalid}
+        aria-describedby={
+          invalid
+            ? `${name}-error`
+            : signup && password
+              ? "password-description"
+              : undefined
+        }
+      />
+      {signup && password && (
+        <FieldDescription id="password-description">
+          Must be at least 8 characters long.
+        </FieldDescription>
+      )}
+      {error}
+    </Field>
+  );
+}
 
 /** Credential presentation only; consumers own forms, state and navigation. */
 export function AuthCredentialsLayout({

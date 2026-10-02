@@ -4,6 +4,7 @@ import {
   dashboardDevelopmentProfile,
   getEnvironmentConfig,
 } from "@vibeeasy/config";
+import { ControlPanelIdentitySchema } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
@@ -23,27 +24,44 @@ describe("dashboard browser session", () => {
     await CloudAcceptanceWorld.run(config, async (world) => {
       const email = `${createRunId()}-${randomUUID()}@example.invalid`;
       const password = `cloud-${randomUUID()}-${randomUUID()}`;
-      await world.postgres.admitEmail(email);
       world.userEmail = email;
-      const signup = await fetch(
-        new URL("/api/auth/sign-up/email", config.authUrl),
-        {
-          method: "POST",
-          headers: {
-            Origin: config.authUrl,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            name: "Dashboard acceptance",
-            email,
-            password,
-          }),
-        },
-      );
-      expect(signup.status).toBe(200);
+      await world.postgres.admitEmail(email);
 
       const page = await world.browser.newPage();
       await page.goto(dashboardUrl);
+      let documents = 0;
+      page.on("request", (request) => {
+        if (
+          request.isNavigationRequest() &&
+          request.frame() === page.mainFrame()
+        )
+          documents++;
+      });
+      await browserExpect(
+        page.getByRole("heading", { name: "Welcome back" }),
+      ).toBeVisible();
+      await page.getByRole("link", { name: "Sign up", exact: true }).click();
+      await browserExpect(
+        page.getByRole("heading", { name: "Create your account" }),
+      ).toBeVisible();
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password").fill(password);
+      const [signupResponse] = await Promise.all([
+        page.waitForResponse(
+          (response) => new URL(response.url()).pathname === "/api/sign-up",
+        ),
+        page
+          .getByRole("button", { name: "Create Account", exact: true })
+          .click(),
+      ]);
+      expect(signupResponse.status()).toBe(204);
+      await browserExpect(
+        page.getByRole("heading", { name: "Projects", exact: true }),
+      ).toBeVisible();
+      world.workspaceId = (
+        await world.postgres.personalWorkspace(email)
+      ).internalId;
+      await page.getByRole("button", { name: "Sign out" }).click();
       await browserExpect(
         page.getByRole("heading", { name: "Welcome back" }),
       ).toBeVisible();
@@ -57,28 +75,34 @@ describe("dashboard browser session", () => {
           signInSite = request.headers()["sec-fetch-site"] ?? "missing";
         }
       });
-      const signInResponse = page.waitForResponse(
-        (response) => new URL(response.url()).pathname === "/api/sign-in",
-      );
-      await page.getByRole("button", { name: "Login" }).click();
-      const signInStatus = (await signInResponse).status();
+      const [signInResponse] = await Promise.all([
+        page.waitForResponse(
+          (response) => new URL(response.url()).pathname === "/api/sign-in",
+        ),
+        page.getByRole("button", { name: "Login", exact: true }).click(),
+      ]);
+      const signInStatus = signInResponse.status();
       const immediateIdentity = await page.request.get(
         new URL("/api/identity", dashboardUrl).toString(),
       );
-      if (signInStatus !== 303 || immediateIdentity.status() !== 200) {
+      if (signInStatus !== 204 || immediateIdentity.status() !== 200) {
         throw new Error(
           `Dashboard sign-in did not establish a Platform session: sign-in=${signInStatus}, identity=${immediateIdentity.status()}, path=${new URL(page.url()).pathname}, origin=${signInOrigin}, site=${signInSite}`,
         );
       }
       await browserExpect(
-        page.getByRole("heading", { name: "You’re signed in" }),
+        page.getByRole("heading", { name: "Projects", exact: true }),
       ).toBeVisible();
+      expect(documents).toBe(0);
+      expect(new URL(page.url()).origin).toBe(new URL(dashboardUrl).origin);
 
       const identity = await page.request.get(
         new URL("/api/identity", dashboardUrl).toString(),
       );
       expect(identity.status()).toBe(200);
-      expect(await identity.json()).toEqual({ authenticated: true });
+      expect(
+        ControlPanelIdentitySchema.parse(await identity.json()).authenticated,
+      ).toBe(true);
       const cookies = await page.context().cookies(dashboardUrl);
       expect(
         cookies.some(
@@ -126,6 +150,7 @@ describe("dashboard browser session", () => {
           )
         ).status(),
       ).toBe(401);
+      expect(documents).toBe(0);
       await page.close();
     });
   });

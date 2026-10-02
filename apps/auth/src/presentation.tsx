@@ -1,7 +1,9 @@
 import { Alert, AlertDescription } from "@vibeeasy/ui/alert";
 import {
+  AuthCredentialField,
   AuthCredentialsFields,
   AuthCredentialsLayout,
+  authCredentialFieldNames,
 } from "@vibeeasy/ui/auth-credentials";
 import { AuthLayout } from "@vibeeasy/ui/auth-layout";
 import { Button } from "@vibeeasy/ui/button";
@@ -12,8 +14,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@vibeeasy/ui/card";
-import { Field, FieldDescription, FieldLabel } from "@vibeeasy/ui/field";
-import { Input } from "@vibeeasy/ui/input";
 import type { AuthProvider } from "@vibeeasy/ui/social-login";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -84,47 +84,10 @@ export function credentialMarkup({
             </a>
           }
         >
-          {!authenticated && (
-            <>
-              <Field>
-                <FieldLabel htmlFor="email">Email</FieldLabel>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  required
-                  autoComplete="username"
-                  placeholder="m@example.com"
-                />
-              </Field>
-              <Field>
-                <div className="flex items-center">
-                  <FieldLabel htmlFor="password">Password</FieldLabel>
-                  {!signup && (
-                    <a
-                      href="#forgot-password"
-                      className="ml-auto text-sm underline-offset-4 hover:underline"
-                    >
-                      Forgot your password?
-                    </a>
-                  )}
-                </div>
-                <Input
-                  id="password"
-                  name="password"
-                  type="password"
-                  required
-                  autoComplete={signup ? "new-password" : "current-password"}
-                  aria-describedby={signup ? "password-description" : undefined}
-                />
-                {signup && (
-                  <FieldDescription id="password-description">
-                    Must be at least 8 characters long.
-                  </FieldDescription>
-                )}
-              </Field>
-            </>
-          )}
+          {!authenticated &&
+            authCredentialFieldNames.map((name) => (
+              <AuthCredentialField key={name} name={name} signup={signup} />
+            ))}
         </AuthCredentialsFields>
       </form>
     </AuthCredentialsLayout>,
