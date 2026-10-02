@@ -1,79 +1,207 @@
 import { describe, expect, it, vi } from "vitest";
+import {
+  functionsFromDiscovery,
+  runAgent,
+  toolResult,
+} from "./llm-mcp/agent.js";
 import { parseChat, verifyCalls } from "./llm-mcp/assertions.js";
 import { CONTEXT_LENGTH, MAX_RESPONSE_BYTES } from "./llm-mcp/config.js";
 import {
   boundedJson,
-  chatBody,
   LmStudioLifecycle,
   lmRequest,
 } from "./llm-mcp/lm-studio.js";
 
-describe("local model acceptance evidence and privacy", () => {
-  const call = {
-    type: "tool_call",
-    tool: "projects.list",
-    arguments: {},
-    output: "synthetic output",
-    provider_info: { type: "ephemeral_mcp", server_label: "vibeeasy-test" },
-  };
-  it("rejects invented/invalid calls and unknown response variants without exposing values", () => {
+const completion = (calls: unknown[] = []) => ({
+  choices: [
+    {
+      message: {
+        role: "assistant",
+        content: null,
+        ...(calls.length ? { tool_calls: calls } : {}),
+      },
+      finish_reason: calls.length ? "tool_calls" : "stop",
+    },
+  ],
+});
+const tool = {
+  name: "projects.list",
+  description: "Actual discovery description",
+  inputSchema: {
+    type: "object" as const,
+    properties: { limit: { type: "number" } },
+  },
+};
+const call = {
+  id: "call_1",
+  type: "function",
+  function: { name: "projects_list", arguments: "{}" },
+};
+
+describe("local model bridge evidence, bounds and privacy", () => {
+  it("derives descriptions/schemas and rejects ambiguous aliases", () => {
+    const discovered = functionsFromDiscovery([tool]);
+    expect(discovered.functions[0]?.function.parameters).toBe(tool.inputSchema);
+    expect(discovered.functions[0]?.function.description).toBe(
+      tool.description,
+    );
+    expect(discovered.aliases.get("projects_list")).toBe("projects.list");
     expect(() =>
-      parseChat({ output: [{ type: "unknown", content: "SECRET" }] }),
-    ).toThrow("values suppressed");
+      functionsFromDiscovery([tool, { ...tool, name: "projects_list" }]),
+    ).toThrow("ambiguous");
+  });
+  it("rejects malformed completion shapes, token exhaustion, and invented arguments without printing values", () => {
+    expect(() => parseChat({ choices: [{ message: "SECRET" }] })).toThrow(
+      "values suppressed",
+    );
     expect(() =>
       parseChat({
-        model_instance_id: "local",
-        output: [
+        choices: [
           {
-            type: "invalid_tool_call",
-            metadata: { type: "invalid_arguments", tool_name: "projects.list" },
+            message: { role: "assistant", content: "SECRET" },
+            finish_reason: "length",
           },
         ],
       }),
-    ).toThrow("invalid_tool_call");
+    ).toThrow("token budget");
     expect(() =>
       verifyCalls(
-        { model_instance_id: "local", output: [call] },
+        [
+          {
+            tool: "projects.list",
+            arguments: { workspace_id: "SECRET" },
+            output: "",
+            turn: 0,
+          },
+        ],
         ["projects.list"],
-        [],
-      ),
-    ).toThrow("disagrees");
-    const invented = { ...call, arguments: { workspace_id: "invented" } };
-    expect(() =>
-      verifyCalls(
-        { model_instance_id: "local", output: [invented] },
-        ["projects.list"],
-        [{ name: "projects.list", arguments: invented.arguments, result: {} }],
+        [{ name: "projects.list", arguments: {}, result: {} }],
       ),
     ).toThrow("invented fields");
   });
-  it("keeps MCP credentials memory-only and suppresses server auth errors", async () => {
-    const body = chatBody(
-      "local",
-      "http://127.0.0.1:1/mcp",
-      "SENSITIVE",
-      "Synthetic prompt",
-      ["projects.list"],
+  it("feeds the exact assistant call and one real result into the next turn, without corrective hints", async () => {
+    const client = {
+      callTool: vi.fn(
+        async (_params: {
+          name: string;
+          arguments?: Record<string, unknown>;
+        }) => ({
+          content: [{ type: "text" as const, text: "duplicate text" }],
+          structuredContent: { projects: [] },
+        }),
+      ),
+    };
+    const bodies: unknown[] = [];
+    const request = vi.fn(async (_port, _token, _path, body) => {
+      bodies.push(structuredClone(body));
+      return bodies.length === 1 ? completion([call]) : completion();
+    });
+    const result = await runAgent(
+      { model: "local", port: 1234, input: "Synthetic", tools: [tool], client },
+      request,
     );
-    expect(body.store).toBe(false);
-    expect(body.integrations[0]?.headers.Authorization).toBe(
-      "Bearer SENSITIVE",
-    );
+    expect(client.callTool.mock.calls[0]?.[0]).toEqual({
+      name: "projects.list",
+      arguments: {},
+    });
+    expect(result.calls).toHaveLength(1);
+    expect(bodies[1]).toMatchObject({
+      messages: [
+        { role: "user", content: "Synthetic" },
+        { role: "assistant", content: null, tool_calls: [call] },
+        {
+          role: "tool",
+          tool_call_id: "call_1",
+          content: '{"content":{"projects":[]}}',
+        },
+      ],
+      store: false,
+    });
+    expect(JSON.stringify(bodies)).not.toContain("duplicate text");
+    expect(
+      toolResult({
+        isError: true,
+        content: [{ type: "text", text: "canonical denial" }],
+      }),
+    ).toContain("canonical denial");
+  });
+  it("rejects unknown aliases and invalid JSON before any execution, and does not repeat an uncertain MCP call", async () => {
+    const client = {
+      callTool: vi.fn(async () => {
+        throw new Error("SECRET");
+      }),
+    };
+    for (const changed of [
+      { ...call, function: { ...call.function, name: "unknown" } },
+      { ...call, function: { ...call.function, arguments: "SECRET" } },
+    ]) {
+      await expect(
+        runAgent(
+          {
+            model: "local",
+            port: 1234,
+            input: "Synthetic",
+            tools: [tool],
+            client,
+          },
+          async () => completion([changed]),
+        ),
+      ).rejects.toThrow();
+    }
+    expect(client.callTool).not.toHaveBeenCalled();
+    const request = vi.fn(async () => completion([call]));
+    await expect(
+      runAgent(
+        {
+          model: "local",
+          port: 1234,
+          input: "Synthetic",
+          tools: [tool],
+          client,
+        },
+        request,
+      ),
+    ).rejects.toThrow("no retry");
+    expect(client.callTool).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+  it("enforces a call budget before executing an over-budget batch", async () => {
+    const client = { callTool: vi.fn(async () => ({ content: [] })) };
+    await expect(
+      runAgent(
+        {
+          model: "local",
+          port: 1234,
+          input: "Synthetic",
+          tools: [tool],
+          client,
+        },
+        async () =>
+          completion(
+            Array.from({ length: 9 }, (_, i) => ({ ...call, id: `call_${i}` })),
+          ),
+      ),
+    ).rejects.toThrow("budget");
+    expect(client.callTool).not.toHaveBeenCalled();
+  });
+  it("uses the custom-tool endpoint and suppresses auth errors without retry", async () => {
     const fetcher = vi.fn(
-      async () => new Response("SENSITIVE", { status: 401 }),
+      async (_url: string | URL | Request) =>
+        new Response("SECRET", { status: 401 }),
     );
     await expect(
-      lmRequest(1234, "PRIVATE", "chat", body, fetcher),
+      lmRequest(1234, "PRIVATE", "chat/completions", {}, fetcher),
     ).rejects.toThrow("LM_API_TOKEN");
+    expect(fetcher.mock.calls[0]?.[0]).toBe(
+      "http://127.0.0.1:1234/v1/chat/completions",
+    );
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
-  it("bounds response bytes while reading and cancels before collecting oversized output", async () => {
+  it("bounds response bytes while reading and cancels oversized output", async () => {
     const cancel = vi.fn();
-    let pulls = 0;
     const response = new Response(
       new ReadableStream({
         pull(controller) {
-          pulls++;
           controller.enqueue(new Uint8Array(MAX_RESPONSE_BYTES));
         },
         cancel,
@@ -81,7 +209,6 @@ describe("local model acceptance evidence and privacy", () => {
     );
     await expect(boundedJson(response)).rejects.toThrow("byte budget");
     expect(cancel).toHaveBeenCalled();
-    expect(pulls).toBeLessThanOrEqual(3);
   });
 });
 

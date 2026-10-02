@@ -3,10 +3,10 @@ import {
   ProjectsListResultSchema,
 } from "@vibeeasy/contracts";
 import { afterAll, beforeAll, expect, inject, it, vi } from "vitest";
+import { runAgent } from "./agent.js";
 import { verifyCalls } from "./assertions.js";
 import { apiToken, inferenceConfig, REQUEST_TIMEOUT_MS } from "./config.js";
 import { createFixture } from "./fixture.js";
-import { chatBody, lmRequest } from "./lm-studio.js";
 
 vi.mock("@cloudflare/sandbox", () => ({
   Sandbox: class {},
@@ -21,21 +21,6 @@ const config = inferenceConfig();
 const token = apiToken();
 beforeAll(async () => {
   fixture = await createFixture(inject("databaseUrl"));
-  // The documented server setting has no documented settings API. Probe it with
-  // zero permitted tools and a one-token reply before any scenario is observed.
-  await lmRequest(
-    config.port,
-    token,
-    "chat",
-    chatBody(
-      config.model,
-      fixture.mcpUrl,
-      fixture.accessToken,
-      "Reply OK.",
-      [],
-      true,
-    ),
-  );
 }, REQUEST_TIMEOUT_MS + 30_000);
 afterAll(async () => {
   await fixture?.close();
@@ -45,21 +30,36 @@ async function scenario(input: string, allowed: string[]) {
   const started = Date.now();
   fixture.beginObservation(allowed);
   try {
-    const response = await lmRequest(
-      config.port,
+    const visible =
+      config.profile === "discovery"
+        ? fixture.discoveredTools.filter((tool) =>
+            tool.name.startsWith("projects."),
+          )
+        : fixture.discoveredTools.filter((tool) => allowed.includes(tool.name));
+    const response = await runAgent({
+      ...config,
       token,
-      "chat",
-      chatBody(
-        config.model,
-        fixture.mcpUrl,
-        fixture.accessToken,
-        input,
-        allowed,
-      ),
-    );
+      input,
+      tools: visible,
+      client: fixture.modelMcpClient,
+      instructions:
+        config.profile === "focused" ? fixture.instructions : undefined,
+    });
     fixture.endObservation();
-    const calls = verifyCalls(response, allowed, fixture.observations);
-    console.log(JSON.stringify({ scenario_duration_ms: Date.now() - started }));
+    const calls = verifyCalls(response.calls, allowed, fixture.observations);
+    console.log(
+      JSON.stringify({
+        scenario_duration_ms: Date.now() - started,
+        profile: config.profile,
+        server_instructions:
+          config.profile === "focused" && !!fixture.instructions,
+        discovered_tools: visible.length,
+        tools: calls.map((call) => call.tool),
+        turns: response.turns,
+        input_tokens: response.inputTokens,
+        output_tokens: response.outputTokens,
+      }),
+    );
     return calls;
   } finally {
     fixture.endObservation();
@@ -123,6 +123,9 @@ it(
         call.arguments.project_id === target.id,
     );
     expect(searchIndex >= 0 && inspectIndex > searchIndex).toBe(true);
+    expect(calls[inspectIndex]?.turn).toBeGreaterThan(
+      calls[searchIndex]?.turn ?? -1,
+    );
     const search = fixture.observations.find(
       (call) => call.name === "projects.search",
     );
@@ -189,6 +192,60 @@ it(
     expect(
       ProjectResourceSchema.parse(independent.structuredContent),
     ).toMatchObject(target);
+  },
+  REQUEST_TIMEOUT_MS + 30_000,
+);
+
+it(
+  "renames with a real write-scoped token and observes the changed Project",
+  async () => {
+    const readFixture = fixture;
+    const writable = await createFixture(
+      inject("databaseUrl"),
+      "projects:read projects:write",
+    );
+    fixture = writable;
+    try {
+      const target = writable.projects[0];
+      if (!target) throw new Error("Missing mutation target");
+      const desired = "Synthetic Successfully Renamed Project";
+      const calls = await scenario(
+        `Rename VibeEasy Project ${target.id} to "${desired}" and then inspect it to verify the change.`,
+        ["projects.rename", "projects.inspect"],
+      );
+      const mutations = calls.filter((call) => call.tool === "projects.rename");
+      expect(mutations).toHaveLength(1);
+      expect(mutations[0]?.arguments).toEqual({
+        project_id: target.id,
+        name: desired,
+      });
+      const index = calls.findIndex((call) => call.tool === "projects.rename");
+      const inspect = calls.findIndex(
+        (call, offset) =>
+          offset > index &&
+          call.tool === "projects.inspect" &&
+          call.arguments.project_id === target.id,
+      );
+      expect(inspect).toBeGreaterThan(index);
+      expect(writable.observations[index]?.result.isError).not.toBe(true);
+      const observed = ProjectResourceSchema.parse(
+        writable.observations[inspect]?.result.structuredContent,
+      );
+      expect(observed).toMatchObject({ id: target.id, name: desired });
+      const independent = await writable.deterministicMcpClient.callTool({
+        name: "projects.inspect",
+        arguments: { project_id: target.id },
+      });
+      expect(
+        ProjectResourceSchema.parse(independent.structuredContent),
+      ).toEqual(observed);
+      expect(
+        (await writable.projectState()).filter((row) => row.name === desired),
+      ).toHaveLength(1);
+    } finally {
+      fixture = readFixture;
+      await writable.close();
+    }
   },
   REQUEST_TIMEOUT_MS + 30_000,
 );

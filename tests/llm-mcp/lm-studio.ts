@@ -7,7 +7,6 @@ import {
   CONTEXT_LENGTH,
   MAX_RESPONSE_BYTES,
   REQUEST_TIMEOUT_MS,
-  SERVER_LABEL,
   SERVER_PORT,
 } from "./config.js";
 
@@ -69,8 +68,11 @@ export async function lmRequest(
   path: string,
   body?: unknown,
   fetchFn = fetch,
+  signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 ) {
-  const response = await fetchFn(`http://127.0.0.1:${port}/api/v1/${path}`, {
+  const endpoint =
+    path === "chat/completions" ? `/v1/${path}` : `/api/v1/${path}`;
+  const response = await fetchFn(`http://127.0.0.1:${port}${endpoint}`, {
     method: body === undefined ? "GET" : "POST",
     redirect: "error",
     headers: {
@@ -78,7 +80,7 @@ export async function lmRequest(
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal,
   }).catch(() => {
     throw new Error(
       `LM Studio ${path} disconnected or exceeded ${REQUEST_TIMEOUT_MS}ms; no request was retried.`,
@@ -88,8 +90,8 @@ export async function lmRequest(
     await response.body?.cancel();
     throw new Error(
       response.status === 401 || response.status === 403
-        ? "LM Studio requires an API token: provide LM_API_TOKEN; for MCP enable Server Settings > Allow per-request MCPs and grant that token MCP permissions."
-        : `LM Studio ${path} HTTP ${response.status}; enable Server Settings > Allow per-request MCPs for ephemeral MCP. Response suppressed.`,
+        ? "LM Studio requires an API token: provide LM_API_TOKEN."
+        : `LM Studio ${path} HTTP ${response.status}; check installed runtime/model custom-tool support. Response suppressed.`,
     );
   }
   return boundedJson(response);
@@ -315,31 +317,4 @@ export class LmStudioLifecycle {
         `LM Studio owned cleanup requires inspection: ${failures.join(", ")}`,
       );
   }
-}
-
-export function chatBody(
-  model: string,
-  mcpUrl: string,
-  accessToken: string,
-  input: string,
-  allowedTools: string[],
-  preflight = false,
-) {
-  return {
-    model,
-    input,
-    temperature: 0,
-    store: false,
-    stream: false,
-    max_output_tokens: preflight ? 1 : 2048,
-    integrations: [
-      {
-        type: "ephemeral_mcp",
-        server_label: SERVER_LABEL,
-        server_url: mcpUrl,
-        allowed_tools: allowedTools,
-        headers: { Authorization: `Bearer ${accessToken}` },
-      },
-    ],
-  };
 }

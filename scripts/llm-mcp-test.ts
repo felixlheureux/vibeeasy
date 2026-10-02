@@ -43,12 +43,13 @@ try {
     throw new Error("Local LLM acceptance interrupted before fixture startup");
   vitest = await createVitest(
     "test",
-    { config: "vitest.llm-mcp.config.ts", run: true },
+    { config: "vitest.llm-mcp.config.ts", run: true, reporters: ["verbose"] },
     {
       test: {
         env: {
           VIBEEASY_LLM_MODEL_INSTANCE: runtime.model,
           VIBEEASY_LLM_PORT: String(runtime.port),
+          VIBEEASY_LLM_PROFILE: options.profile,
         },
       },
     },

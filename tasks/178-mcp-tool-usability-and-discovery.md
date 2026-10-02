@@ -104,3 +104,9 @@ Update active `docs/agent-interface.md` only for clarified implemented semantics
 - [ ] Focused/AX/full checks and any real-host evidence are recorded separately, including unresolved domain/compatibility gaps.
 
 Stop after discoverability/feedback is coherent. Do not merge tools solely to reduce count, add production features not implemented, or expand into Auth/DB/process lifecycle repairs. Report exact changed metadata/outputs, preserved tool inputs, proof boundaries and residual limitations.
+
+## Task-183 local-model evidence — 2026-10-02
+
+The completed [Task-183 harness](183-headless-local-llm-mcp-agent-acceptance.md) provides a reusable explicit command and real Qwen3 4B evidence. Both focused discovery with actual MCP server instructions and broader discovery exposing all seven `projects.*` tools without server instructions passed list, name → search → inspect, one scope-denied rename with unchanged state, and successful write-scoped rename/observation. No invalid structured calls or repeated denied mutations were observed. Search consumed the returned public ID on a later model turn. Independent official MCP/HTTP/PostgreSQL observations prove state rather than grading final prose.
+
+This is a useful baseline, not proof that every tool is self-explanatory: workspace/browser tools, the complete 26-tool catalog, native LM Studio MCP/OAuth hosting, and alternate models remain outside these runs. Function descriptions/schemas are unchanged actual discovery metadata; reversible dot-to-underscore aliases and client-managed execution are explicit proof-boundary limitations. No tool-usability defect was observed in these four Project scenarios; keep this task open for its wider discovery/feedback work.

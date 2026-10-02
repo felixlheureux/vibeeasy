@@ -8,19 +8,26 @@ export const REQUEST_TIMEOUT_MS = 180_000;
 export const CLI_TIMEOUT_MS = 120_000;
 export const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 export const MAX_TOOL_CALLS = 8;
+export const MAX_TURNS = MAX_TOOL_CALLS + 1;
+export const MAX_CHAT_BYTES = 128 * 1024;
 export const SERVER_PORT = 1234;
-export const SERVER_LABEL = "vibeeasy-test";
 
 export function cliOptions(args: string[]) {
   const { values } = parseArgs({
     args: args.filter((arg) => arg !== "--"),
-    options: { model: { type: "string", default: DEFAULT_MODEL } },
+    options: {
+      model: { type: "string", default: DEFAULT_MODEL },
+      profile: { type: "string", default: "focused" },
+    },
   });
   return {
     model: z
       .string()
       .regex(/^[a-zA-Z0-9][\w./@-]*$/)
       .parse(values.model),
+    profile: z
+      .enum(["focused", "no-instructions", "discovery"])
+      .parse(values.profile),
   };
 }
 
@@ -33,9 +40,11 @@ export function inferenceConfig(env: NodeJS.ProcessEnv = process.env) {
     .object({
       model: z.string().min(1),
       port: z.coerce.number().int().min(1).max(65535),
+      profile: z.enum(["focused", "no-instructions", "discovery"]),
     })
     .parse({
       model: env.VIBEEASY_LLM_MODEL_INSTANCE,
       port: env.VIBEEASY_LLM_PORT,
+      profile: env.VIBEEASY_LLM_PROFILE ?? "focused",
     });
 }

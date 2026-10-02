@@ -96,22 +96,37 @@ It is excluded from ordinary `test`, `check`, and CI. Ordinary checks typecheck
 the harness and run its deterministic parser/lifecycle tests and real local
 Auth/OAuth/MCP fixture integration test without LM Studio.
 
-The model chooses tools through native v1 REST ephemeral MCP with a memory-only,
-real Auth-issued, read-scoped OAuth token. Owned localhost Auth/Platform listeners
-and migrated disposable PostgreSQL isolate the run. Project rows are seeded using
-the existing read-fixture pattern; this does not prove repository provisioning.
-Only the unused Sandbox import boundary is substituted; business services,
-OAuth issuance, signature/resource/scope verification and MCP HTTP are real.
+The model chooses custom functions through LM Studio's documented
+`/v1/chat/completions` API. The official MCP client discovers the real descriptions
+and input schemas and executes the model's structured calls over localhost HTTP
+with real Auth-issued OAuth credentials kept in memory. Transport aliases replace
+`.` with `_`, reject collisions, and map back to exact MCP identities. This
+measures model tool use, not LM Studio native MCP hosting (Task 184). Current
+native ephemeral MCP rejects private addresses; no tunnel, global `mcp.json`,
+credential file or security-setting workaround is used.
 
-LM Studio structured tool records are decision evidence. Assertions compare them
-with actual MCP HTTP calls, validate canonical inputs, and independently inspect
-state with the official MCP client and PostgreSQL. Model prose is not correctness
-proof. The serial scenarios cover recent listing, name-to-public-ID search/inspect,
-and one denied rename with unchanged durable state. Invalid calls, invented fields,
-disallowed tools, repeated denied mutations, unknown response shapes, and missing
-calls fail without semantic retries. A fixture ingress guard bounds each scenario
-to eight calls before execution; inference has a three-minute absolute request
-deadline and responses are bounded while reading to 2 MiB.
+Owned localhost Auth/Platform listeners and migrated disposable PostgreSQL isolate
+the run. Project rows use the established read-fixture seed pattern; provisioning
+is outside this proof. Only the unused Sandbox import boundary is substituted.
+A separate deterministic client and PostgreSQL verify list, name-to-public-ID
+search/inspect, a DB-only rename with a real write-scoped token, and a denied
+rename with unchanged state. Final model prose is never correctness proof.
+
+Function definitions use actual MCP discovery, with no test-only description hints.
+The default `focused` profile includes actual server instructions. The explicit
+`--profile no-instructions` variant omits them. `--profile discovery` exposes the
+broader discovered `projects.*` catalog without instructions; execution remains
+confined to the scenario's safe operations and rejects any other choice before
+provider access. This diagnostic records discovery weaknesses for Task 178.
+
+The serial multi-turn loop appends the exact assistant call message and one
+bounded real result per tool-call ID. It prefers structured content and preserves
+canonical errors. Malformed calls/JSON, unknown aliases, invented fields, missing
+calls, repeated denied mutations, truncated inference and mismatched real HTTP
+calls fail without repair or semantic retries. An eight-call budget is enforced
+before execution, with at most nine inference turns and one three-minute absolute
+scenario deadline. Responses are bounded during reading to 2 MiB; requests/history
+and each model-visible tool result are bounded to 128 KiB.
 
 The local tooling constants belong to `tests/llm-mcp/config.ts`, including an
 8192-token owned load context and 2048 output tokens. Existing loaded instances

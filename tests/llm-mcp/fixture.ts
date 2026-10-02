@@ -145,10 +145,14 @@ async function redirect(response: Response, base: string, pathname: string) {
 }
 
 /** Isolated database is owned by the existing Testcontainers global setup. */
-export async function createFixture(databaseUrl: string) {
+export async function createFixture(
+  databaseUrl: string,
+  scope = "projects:read",
+) {
   const db = createDb(databaseUrl);
   const listeners: Server[] = [];
   let client: Client | undefined;
+  const clients: Client[] = [];
   const email = `llm-mcp-${randomUUID()}@example.invalid`;
   const password = `synthetic-${randomUUID()}-${randomUUID()}`;
   const observations: ObservedCall[] = [];
@@ -171,8 +175,7 @@ export async function createFixture(databaseUrl: string) {
         failures.push(error);
       }
     };
-    const connected = client;
-    if (connected) await cleanup(() => connected.close());
+    for (const connected of clients) await cleanup(() => connected.close());
     for (const server of listeners.reverse()) await cleanup(() => stop(server));
     await cleanup(async () => {
       const user = await db.query.user.findFirst({
@@ -288,7 +291,6 @@ export async function createFixture(databaseUrl: string) {
     if (!cookie)
       throw new Error("PRODUCT fixture signup omitted HttpOnly session");
     const callback = `${auth.origin}/owned-test-callback`;
-    const scope = "projects:read";
     phase = "OAuth registration";
     const registration = await ok(
       await localFetch(`${auth.origin}/api/auth/oauth2/create-client`, {
@@ -413,6 +415,7 @@ export async function createFixture(databaseUrl: string) {
       { name: "vibeeasy-local-llm-state-verifier", version: "1.0.0" },
       { versionNegotiation: { mode: "auto" } },
     );
+    clients.push(client);
     await client.connect(
       new StreamableHTTPClientTransport(new URL(mcpUrl), {
         requestInit: {
@@ -429,11 +432,28 @@ export async function createFixture(databaseUrl: string) {
     });
     if (verified.isError || !verified.structuredContent)
       throw new Error("PRODUCT fixture deterministic MCP preflight failed");
+    const modelMcpClient = new Client(
+      { name: "vibeeasy-local-llm-agent", version: "1.0.0" },
+      { versionNegotiation: { mode: "auto" } },
+    );
+    clients.push(modelMcpClient);
+    await modelMcpClient.connect(
+      new StreamableHTTPClientTransport(new URL(mcpUrl), {
+        requestInit: {
+          headers: { Authorization: `Bearer ${token.access_token}` },
+        },
+        onInsufficientScope: "throw",
+      }),
+    );
+    const discovered = await modelMcpClient.listTools();
     return {
       mcpUrl,
       accessToken: token.access_token,
       projects,
       deterministicMcpClient,
+      modelMcpClient,
+      discoveredTools: discovered.tools,
+      instructions: modelMcpClient.getInstructions(),
       observations,
       beginObservation(allowed: string[]) {
         observations.length = 0;

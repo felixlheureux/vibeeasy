@@ -345,17 +345,31 @@ Use the exact installed model key reported by `lms ls`/the native models API if
 the local download has a different key. The CLI/model APIs are version-sensitive;
 unexpected shapes fail closed instead of guessing. Model acceptance and
 machine-specific durations must be recorded separately from deterministic tests.
-No baseline timings or model success are claimed until an actual run passes.
-Each of three serial scenarios has a three-minute request deadline; model loading
+The Task-183 completion evidence records the actual 4B runs; timings depend on the machine and model.
+Each of four serial scenarios has a three-minute total loop deadline; model loading
 has a two-minute CLI budget. Typical total time depends on CPU/GPU, quantization,
 context and existing model state, and may take several minutes.
 
-Enable **Server Settings → Allow per-request MCPs** before running. The harness
-probes ephemeral MCP with no allowed tools and a one-token output before scenarios;
-it never edits undocumented LM Studio settings or global `mcp.json`. If your
-server requires authentication, supply the documented `LM_API_TOKEN` through your
-local secret environment, with permission to use MCP. Tokens stay in memory and
-are omitted from default diagnostics.
+The harness uses LM Studio's supported `/v1/chat/completions` function-calling API
+and the official MCP client for localhost discovery/execution. It needs no
+per-request MCP setting: native dynamic MCP currently rejects private addresses.
+If the inference server requires authentication, supply `LM_API_TOKEN` through
+local secret environment. VibeEasy OAuth tokens stay only in the MCP client's
+memory and are never passed to LM Studio.
+
+The default profile includes actual MCP server instructions. For Task-178
+comparison without those instructions, run:
+
+```bash
+corepack pnpm test:llm:mcp:local -- --profile no-instructions
+corepack pnpm test:llm:mcp:local -- --profile discovery
+```
+
+The discovery diagnostic exposes the broader discovered Project catalog, while
+execution remains restricted to the scenario's safe provider-free operations.
+Unexpected model choices fail visibly before provider access. Function aliases
+replace dots with underscores reversibly; this profile does not prove native
+MCP-host name handling. No handcrafted sequence prompt or corrective retry is used.
 
 The runner reuses an existing daemon/server and its reported port, contacting only
 `127.0.0.1`. When absent it starts an owned daemon and an explicitly localhost-bound
@@ -379,6 +393,6 @@ and `lms ps` before manually removing the stale lock or cleaning leftover owned
 instances. CLI start failures can have uncertain outcomes; inspect before retrying.
 The harness never stops resources whose acquisition did not return success.
 
-This proves model tool choices against local VibeEasy OAuth/MCP, with seeded
+This proves model tool choices through a client-managed bridge against local VibeEasy OAuth/MCP, with seeded
 Projects and real PostgreSQL state verification. It does not prove LM Studio's
 own browser OAuth host integration (Task 184) or real-provider product acceptance.
