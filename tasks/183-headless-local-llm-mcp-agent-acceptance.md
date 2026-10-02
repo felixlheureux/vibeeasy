@@ -761,3 +761,116 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+
+## Implementation evidence — 2026-10-02 (model acceptance pending)
+
+Implemented: `test:llm:mcp:local`, native REST client, owned CLI lifecycle,
+ephemeral MCP, serial three-scenario suite, safe structured assertions and explicit
+Vitest/TypeScript configuration. Ordinary checks typecheck the harness and test
+its deterministic boundaries; they do not load LM Studio or run model inference.
+The task remains open until actual baseline model acceptance passes.
+
+LM Studio research: official [native v1 overview](https://lmstudio.ai/docs/developer/rest),
+[chat response/request contract](https://lmstudio.ai/docs/developer/rest/chat),
+[ephemeral MCP settings/headers/allowed tools](https://lmstudio.ai/docs/developer/core/mcp),
+[model inventory](https://lmstudio.ai/docs/developer/rest/list),
+[headless lifecycle](https://lmstudio.ai/docs/developer/core/headless),
+[daemon status](https://lmstudio.ai/docs/cli/daemon/daemon-status),
+[daemon up](https://lmstudio.ai/docs/cli/daemon/daemon-up),
+[server status](https://lmstudio.ai/docs/cli/serve/server-status),
+[server start](https://lmstudio.ai/docs/cli/serve/server-start),
+[load/estimate/unload](https://lmstudio.ai/docs/cli/local-models/load),
+[server settings](https://lmstudio.ai/docs/developer/core/server/settings),
+and [API changelog](https://lmstudio.ai/docs/developer/api-changelog) checked.
+The documentation confirms native v1, temporary integrations, `store=false`,
+structured records, per-request MCP opt-in, status JSON, localhost bind, and
+identifier/context/memory-estimate load controls. Implementation consequence:
+native fetch/CLI, no SDK/download/global settings edits, fail-closed local parsers,
+and an empty-allowed-tool integration probe before scenarios. Official
+[4B](https://lmstudio.ai/models/qwen/qwen3-4b-2507) and
+[8B](https://lmstudio.ai/models/qwen/qwen3-8b) model pages were also checked.
+These are documented guarantees/shapes, not observed LM Studio runtime evidence:
+`lms` is absent on PATH and the usual local CLI directory does not exist. There
+is no observed LM Studio/llmster version or actual API/CLI response to record yet.
+
+The real VibeEasy protocol path reuses the repository's browser/Auth/MCP fixtures,
+the official [Better Auth OAuth provider documentation](https://better-auth.com/docs/plugins/oauth-provider),
+and [MCP HTTP transport specification](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports).
+Pinned Better Auth/OAuth-provider 1.7.5 source/types and MCP client 2.0.0 usage
+were inspected. Vitest 4.1.11 API/source and its
+[official API reference](https://vitest.dev/api/advanced/vitest.html) establish
+`createVitest`, cancellation, run results and global teardown; the runner uses
+those APIs so interruption can settle fixture hooks before LM Studio cleanup.
+
+Local model baseline: default `qwen/qwen3-4b-2507`; explicit 8B override.
+Owned loads request 8192 context tokens, GPU offload and a resource estimate;
+existing sufficiently loaded instances retain their configuration. Inference
+allows 2048 output tokens, temperature zero, a three-minute absolute deadline,
+2 MiB producing-side read bound and eight actual fixture tool calls. No semantic
+retries or fallback model. Constants/environment input belong to test-local config.
+
+Harness lifecycle/ownership: exclusive temporary directory lock serializes harness
+runs. Developer-owned daemon/server/model resources are reused. Cleanup reconciles
+only the unique owned model instance, recorded server port and recorded daemon
+PID. CLI errors suppress stdout/stderr. SIGINT/SIGTERM cooperatively cancel the
+run and await its bounded work, fixture hooks and container teardown. Concurrent
+external LM Studio lifecycle changes and SIGKILL cannot be made transactional;
+the documented recovery requires inspection before retry or stale-lock removal.
+
+VibeEasy fixture: owned dynamic-port localhost Auth and Platform listeners, existing
+Testcontainers PostgreSQL 18 setup and committed migrations, unique admitted
+synthetic user and Auth-created ownership Workspace. Established read-fixture
+Project row seeding avoids GitHub/Sandbox provisioning. Only the unused Sandbox
+import boundary is substituted. The ordinary integration suite shares a test DB,
+so Auth uses its established test-only secret to avoid incompatible encrypted JWKS.
+
+OAuth/token path: real signup/session, owned native public OAuth client,
+authorization-code/S256 flow, signed native sign-in/consent continuation,
+state/issuer checks and token exchange with the exact owned `/mcp` resource and
+`projects:read` scope. The official MCP client connects through real localhost HTTP
+and verifies the token before inference. Credentials remain in memory.
+
+Scenarios: recent Project listing; name → public ID search → inspection; one
+scope-denied rename with unchanged PostgreSQL state. The model suite is implemented
+but none of these scenarios has run against a real local model yet.
+
+Structured tool-call evidence: deterministic tests reject invalid/unknown records,
+invented fields, mismatched real call counts and oversized responses. The model
+suite compares parsed records with actual observed HTTP calls and canonical schemas.
+No real model tool records or durations are available.
+
+Independent state evidence: the real PostgreSQL/HTTP integration test passed list,
+unique-name search, public-ID inspect, canonical `projects:write` denial and unchanged
+durable state. Model scenarios additionally compare official SDK observations and
+PostgreSQL state independently of model prose. This is fixture/product proof, not
+model-behavior proof.
+
+Failure/recovery evidence: deterministic lifecycle tests cover developer-owned reuse,
+partial setup cleanup after an absent model, reverse-order/idempotent cleanup,
+changed server/PID preservation, and an uncertain load reconciled by unique instance
+without duplicate loading. Real HTTP rejects calls outside the scenario tool set
+before execution; real fixture cleanup closes listeners and is idempotent. Default
+and 8B commands both failed preflight with the explicit `lms` installation guidance;
+neither downloaded or installed anything. Actual LM Studio settings, memory rejection,
+request cancellation and lifecycle cleanup remain unverified against the runtime.
+
+Machine/model observations: Apple M2, arm64, 16 GiB RAM. LM Studio/llmster/model
+version, quantization, inference stats and scenario durations unavailable.
+
+Tests: focused parser/lifecycle tests passed (8); focused shared PostgreSQL/Auth/MCP
+fixture plus existing OAuth tests passed (3); convention regression passed;
+TypeScript, architecture, docs and whitespace checks passed. Final full repository
+gate result is recorded below after verification.
+
+Docs impact: updated `docs/testing.md` and `docs/local-development.md` for the explicit
+tier, proof boundaries, setup, bounds, ownership and recovery. Queue remains unchecked.
+
+Deviations from task: actual local-model acceptance unavailable, so completion is not
+claimed. Auth HTTP authorization returned a supported JSON redirect rather than a
+Location header; reused the cloud fixture's handling. Full verification also required
+a formatting-only correction to the pre-existing MCP directory fixture; no assertions
+or product behavior changed.
+
+Follow-ups intentionally not done: Task 178 tool-description/feedback changes,
+Task 184 LM Studio browser OAuth host acceptance, full-discovery profile, cloud
+deployment/provider acceptance, GUI automation, model downloads or installation.

@@ -64,7 +64,12 @@
       "apps/auth/src/index.ts",
       "apps/auth/src/options.ts",
       "apps/auth/tests/auth.test.ts",
-      "apps/auth/scripts/build-ui.ts"
+      "apps/auth/scripts/build-ui.ts",
+      "tests/llm-mcp/**",
+      "tests/llm-mcp-harness.test.ts",
+      "scripts/llm-mcp-test.ts",
+      "vitest.llm-mcp.config.ts",
+      "tsconfig.llm-mcp.json"
     ]
   },
   "formatter": {

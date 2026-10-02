@@ -470,14 +470,12 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       const { client, transport } = createConnectedClient(mode);
       const foreignProjectId = newUuidV7();
       try {
-        await db
-          .insert(schema.projects)
-          .values({
-            id: foreignProjectId,
-            workspaceId: foreignWorkspaceId,
-            name: "Private directory fixture",
-            slug: foreignProjectId,
-          });
+        await db.insert(schema.projects).values({
+          id: foreignProjectId,
+          workspaceId: foreignWorkspaceId,
+          name: "Private directory fixture",
+          slug: foreignProjectId,
+        });
         await client.connect(transport);
         const tool = (await client.listTools()).tools.find(
           (tool) => tool.name === "workspace.list",

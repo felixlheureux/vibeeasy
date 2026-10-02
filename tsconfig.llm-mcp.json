@@ -1,0 +1,19 @@
+{
+  "extends": "./apps/platform/tsconfig.oauth-browser.json",
+  "compilerOptions": {
+    "types": [
+      "node",
+      "./apps/platform/worker-configuration.d.ts",
+      "./apps/auth/worker-configuration.d.ts",
+      "./apps/control-panel/worker-configuration.d.ts"
+    ]
+  },
+  "include": [
+    "tests/llm-mcp/**/*.ts",
+    "tests/llm-mcp-harness.test.ts",
+    "scripts/llm-mcp-test.ts",
+    "vitest.llm-mcp.config.ts",
+    "apps/platform/tests/integration/llm-mcp-fixture.integration.test.ts",
+    "apps/platform/tests/integration/support/integration-setup.ts"
+  ]
+}

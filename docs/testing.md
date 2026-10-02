@@ -87,6 +87,40 @@ Use real PostgreSQL through Testcontainers for database-backed integration. Appl
 
 Do not contact real GitHub/Cloudflare/Neon/provider APIs from ordinary integration tests.
 
+### Local LLM agent acceptance (explicit only)
+
+`corepack pnpm test:llm:mcp:local` runs `tests/llm-mcp/*.llm.test.ts`
+through `vitest.llm-mcp.config.ts`. It requires developer-installed LM Studio/llmster
+0.4+, an already-downloaded tool-capable model, and Docker/Testcontainers.
+It is excluded from ordinary `test`, `check`, and CI. Ordinary checks typecheck
+the harness and run its deterministic parser/lifecycle tests and real local
+Auth/OAuth/MCP fixture integration test without LM Studio.
+
+The model chooses tools through native v1 REST ephemeral MCP with a memory-only,
+real Auth-issued, read-scoped OAuth token. Owned localhost Auth/Platform listeners
+and migrated disposable PostgreSQL isolate the run. Project rows are seeded using
+the existing read-fixture pattern; this does not prove repository provisioning.
+Only the unused Sandbox import boundary is substituted; business services,
+OAuth issuance, signature/resource/scope verification and MCP HTTP are real.
+
+LM Studio structured tool records are decision evidence. Assertions compare them
+with actual MCP HTTP calls, validate canonical inputs, and independently inspect
+state with the official MCP client and PostgreSQL. Model prose is not correctness
+proof. The serial scenarios cover recent listing, name-to-public-ID search/inspect,
+and one denied rename with unchanged durable state. Invalid calls, invented fields,
+disallowed tools, repeated denied mutations, unknown response shapes, and missing
+calls fail without semantic retries. A fixture ingress guard bounds each scenario
+to eight calls before execution; inference has a three-minute absolute request
+deadline and responses are bounded while reading to 2 MiB.
+
+The local tooling constants belong to `tests/llm-mcp/config.ts`, including an
+8192-token owned load context and 2048 output tokens. Existing loaded instances
+are reused only when their context is sufficient; their configuration is not
+changed. Safe output reports machine/model/context/quantization when observable,
+tool names, selected inference metrics and durations. It omits credentials,
+arguments, tool output, model prose and hidden reasoning. Missing prerequisites
+fail preflight and are not passes. See [local setup and cleanup](local-development.md#local-llm-mcp-acceptance).
+
 ### Cloudflare runtime
 
 Purpose:

@@ -72,6 +72,14 @@ describe("testing architecture and convention regression check", () => {
       ).toBe(true);
     });
 
+    it("keeps external local LLM acceptance outside ordinary scripts and test locations", () => {
+      writeFileSync(join(tempDir, "package.json"), JSON.stringify({ scripts: { check: "pnpm test:llm:mcp:local" } }));
+      writeFileSync(join(tempDir, "leaked.llm.test.ts"), "export {};\n");
+      const result = checkTestConventions({ rootDir: tempDir });
+      expect(result.errors.some((error) => error.includes("must not execute local LLM"))).toBe(true);
+      expect(result.errors.some((error) => error.includes("outside tests/llm-mcp/"))).toBe(true);
+    });
+
     it("detects raw process.env.VIBEEASY_CLOUD_TEST_* reads outside tests/cloud/config.ts", () => {
       const srcDir = join(tempDir, "apps/platform/src");
       mkdirSync(srcDir, { recursive: true });

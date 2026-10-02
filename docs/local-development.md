@@ -313,3 +313,72 @@ Use the current `eval:ax` scripts to exercise the public MCP path with scripted/
 Real hosted ChatGPT/Claude/Gemini interoperability is a later deployed acceptance concern, not a dependency of normal local development or `pnpm check`.
 
 Auth’s shared React/shadcn presentation uses the original Vega components/theme in `packages/ui`. After editing these components, theme, fonts or brand assets, run `corepack pnpm --filter @vibeeasy/auth ui:build`; `ui:check` is part of Auth typecheck and rejects stale generated assets. No browser React hydration or credential JavaScript is emitted by Auth.
+
+## Local LLM MCP acceptance
+
+This optional tier is separate from ordinary development and `pnpm check`.
+Install [LM Studio/llmster 0.4+](https://lmstudio.ai/docs/developer/core/headless)
+manually, expose `lms` on PATH, and run Docker or another Testcontainers-supported
+runtime.
+
+The official headless installer places `lms` in `~/.lmstudio/bin`. If you install
+with `--no-modify-path`, prepend that directory to PATH for the commands below.
+The Qwen3 4B `Q4_K_M` GGUF download is approximately 2.5 GB; the runtime is an
+additional download. Neither is a repository package dependency.
+
+Download a model explicitly; the harness never downloads models:
+
+```bash
+lms get qwen/qwen3-4b-2507
+corepack pnpm test:llm:mcp:local
+```
+
+The preferred baseline is a quantized Qwen3 4B on a 16 GB Apple Silicon Mac.
+For a stronger local comparison, download the 8B model manually and run:
+
+```bash
+lms get qwen/qwen3-8b
+corepack pnpm test:llm:mcp:local -- --model qwen/qwen3-8b
+```
+
+Use the exact installed model key reported by `lms ls`/the native models API if
+the local download has a different key. The CLI/model APIs are version-sensitive;
+unexpected shapes fail closed instead of guessing. Model acceptance and
+machine-specific durations must be recorded separately from deterministic tests.
+No baseline timings or model success are claimed until an actual run passes.
+Each of three serial scenarios has a three-minute request deadline; model loading
+has a two-minute CLI budget. Typical total time depends on CPU/GPU, quantization,
+context and existing model state, and may take several minutes.
+
+Enable **Server Settings → Allow per-request MCPs** before running. The harness
+probes ephemeral MCP with no allowed tools and a one-token output before scenarios;
+it never edits undocumented LM Studio settings or global `mcp.json`. If your
+server requires authentication, supply the documented `LM_API_TOKEN` through your
+local secret environment, with permission to use MCP. Tokens stay in memory and
+are omitted from default diagnostics.
+
+The runner reuses an existing daemon/server and its reported port, contacting only
+`127.0.0.1`. When absent it starts an owned daemon and an explicitly localhost-bound
+server on port 1234 without CORS. It reuses a sufficient loaded model or loads an
+installed model under a unique harness identifier with an 8192-token context and
+GPU offload. Memory/load failure never silently selects another model. A preloaded
+model with insufficient context fails with manual reconfiguration guidance.
+
+Cleanup unloads only the unique owned model instance, stops only an owned server
+still on its recorded port, and stops only the same owned daemon PID. Owned
+listeners, OAuth client/user/workspace/Project data and the disposable database
+are released on failure and normal completion. SIGINT/SIGTERM cooperatively cancel
+the Vitest run; a bounded in-flight request may finish or time out before fixture
+hooks and database teardown run. SIGKILL cannot run cleanup.
+
+Run one harness at a time and do not change LM Studio lifecycle from another
+client during a run: LM Studio exposes no atomic ownership lease. An exclusive
+temporary `vibeeasy-local-llm-mcp.lock` directory prevents overlapping harnesses.
+After an abrupt process crash, inspect `lms daemon status`, `lms server status`,
+and `lms ps` before manually removing the stale lock or cleaning leftover owned
+instances. CLI start failures can have uncertain outcomes; inspect before retrying.
+The harness never stops resources whose acquisition did not return success.
+
+This proves model tool choices against local VibeEasy OAuth/MCP, with seeded
+Projects and real PostgreSQL state verification. It does not prove LM Studio's
+own browser OAuth host integration (Task 184) or real-provider product acceptance.

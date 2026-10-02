@@ -102,7 +102,20 @@ export function checkTestConventions(options: { rootDir?: string } = {}) {
     if (checkScript.includes("test:cloud") || checkScript.includes(".cloud.test.ts")) {
       errors.push("Root 'check' script must not discover or execute cloud tests");
     }
+    for (const [name, script] of Object.entries(rootPkg.scripts ?? {})) {
+      if (["test", "check"].includes(name) && typeof script === "string" &&
+          (script.includes("test:llm:") || script.includes(".llm.test.ts"))) {
+        errors.push(`Root '${name}' script must not execute local LLM acceptance`);
+      }
+    }
     details.checkedPackages.push("root");
+  }
+
+  const llmTests = findFiles(rootDir, (p) => p.endsWith(".llm.test.ts"));
+  for (const file of llmTests) {
+    if (!relative(rootDir, file).startsWith("tests/llm-mcp/")) {
+      errors.push(`*.llm.test.ts found outside tests/llm-mcp/: ${relative(rootDir, file)}`);
+    }
   }
 
   const platformPkgPath = join(rootDir, "apps/platform/package.json");
