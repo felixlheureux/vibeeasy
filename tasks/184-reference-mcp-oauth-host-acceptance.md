@@ -929,3 +929,15 @@ still fails the full gate. The duplicate superseded task file was already absent
 Follow-ups intentionally not done: upstream patch/publication, Task 185 inference
 migration, hosted Gemini/other hosts, Auth changes, deployments, provider mutations,
 forced token-expiry/refresh, GUI automation or a generalized evaluation framework.
+
+### Upstream follow-up verification — 2026-10-02
+
+Rechecked after the blocker policy update: npm's current published version remains
+**2.9.0**. Official issue [#2517](https://github.com/modelcontextprotocol/inspector/issues/2517)
+is open, assigned to the **2.10.0 milestone**, and shows no linked development PR.
+The [release history](https://github.com/modelcontextprotocol/inspector/releases)
+still identifies 2.9.0 as latest. Current main's CLI source still defines stored
+server state using top-level tokens/clientInformation and performs the legacy-only
+lookup. No fixed supported release was found, so the pin and acceptance assertions
+remain unchanged. No new hosted OAuth run or full repository check was needed;
+this follow-up changes only task evidence. Task 184 remains pending upstream.
