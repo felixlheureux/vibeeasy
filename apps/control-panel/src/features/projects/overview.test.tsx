@@ -27,7 +27,7 @@ const server = setupServer(
   ),
   http.get(`/api/projects/${id}/workspace`, () =>
     HttpResponse.json({
-      workspace: { workspace_id: "hidden-workspace-id", status: "cold" },
+      workspace: { status: "cold" },
     }),
   ),
 );
@@ -57,36 +57,56 @@ function tab() {
   return target;
 }
 
-it("observes without waking, opens an isolated fresh preview, and keeps capability out of UI/storage", async () => {
-  let starts = 0;
-  const target = tab();
-  const store = vi.spyOn(Storage.prototype, "setItem");
-  server.use(
-    http.post(`/api/projects/${id}/workspace/ensure`, () => {
-      starts++;
-      expect(target.opener).toBeNull();
-      return HttpResponse.json({
-        workspace: { workspace_id: "hidden-workspace-id", status: "ready" },
-        preview_url: url,
-      });
-    }),
-  );
-  mount();
-  await screen.findByText(/workspace is asleep/);
-  expect(starts).toBe(0);
-  expect(screen.getByText(/Production status is unavailable/)).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Getting started" })).toBeTruthy();
-  await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
-  await waitFor(() =>
-    expect(target.location.replace).toHaveBeenCalledWith(url),
-  );
-  expect(window.open).toHaveBeenCalledWith("about:blank", "_blank");
-  expect(store).not.toHaveBeenCalled();
-  expect(document.body.textContent).not.toContain("private-signed-capability");
-  expect(document.body.textContent).not.toContain("hidden-workspace-id");
-  await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
-  await waitFor(() => expect(starts).toBe(2));
-});
+it.each(["current", "older"])(
+  "observes and opens a fresh preview with %s server results",
+  async (version) => {
+    let starts = 0;
+    const target = tab();
+    const store = vi.spyOn(Storage.prototype, "setItem");
+    server.use(
+      http.get(`/api/projects/${id}/workspace`, () =>
+        HttpResponse.json({
+          workspace: {
+            status: "cold",
+            ...(version === "older"
+              ? { workspace_id: "hidden-workspace-id" }
+              : {}),
+          },
+        }),
+      ),
+      http.post(`/api/projects/${id}/workspace/ensure`, () => {
+        starts++;
+        expect(target.opener).toBeNull();
+        return HttpResponse.json({
+          workspace: {
+            status: "ready",
+            ...(version === "older"
+              ? { workspace_id: "hidden-workspace-id" }
+              : {}),
+          },
+          preview_url: url,
+        });
+      }),
+    );
+    mount();
+    await screen.findByText(/workspace is asleep/);
+    expect(starts).toBe(0);
+    expect(screen.getByText(/Production status is unavailable/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Getting started" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
+    await waitFor(() =>
+      expect(target.location.replace).toHaveBeenCalledWith(url),
+    );
+    expect(window.open).toHaveBeenCalledWith("about:blank", "_blank");
+    expect(store).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain(
+      "private-signed-capability",
+    );
+    expect(document.body.textContent).not.toContain("hidden-workspace-id");
+    await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
+    await waitFor(() => expect(starts).toBe(2));
+  },
+);
 
 it.each([
   "https://attacker.invalid/s/private",
@@ -101,7 +121,7 @@ it.each([
     server.use(
       http.post(`/api/projects/${id}/workspace/ensure`, () =>
         HttpResponse.json({
-          workspace: { workspace_id: "private", status: "ready" },
+          workspace: { status: "ready" },
           preview_url,
         }),
       ),
@@ -135,7 +155,7 @@ it("discards a late capability on route departure and cancels the browser wait",
         release = resolve;
       });
       return HttpResponse.json({
-        workspace: { workspace_id: "private", status: "ready" },
+        workspace: { status: "ready" },
         preview_url: url,
       });
     }),
@@ -156,7 +176,7 @@ it.each(["ready", "stopped", "future-state"])(
   async (status) => {
     server.use(
       http.get(`/api/projects/${id}/workspace`, () =>
-        HttpResponse.json({ workspace: { workspace_id: "hidden", status } }),
+        HttpResponse.json({ workspace: { status } }),
       ),
     );
     mount();
@@ -178,7 +198,7 @@ it("closes a failed navigation without leaking the capability or losing the Proj
   server.use(
     http.post(`/api/projects/${id}/workspace/ensure`, () =>
       HttpResponse.json({
-        workspace: { workspace_id: "private", status: "ready" },
+        workspace: { status: "ready" },
         preview_url: url,
       }),
     ),

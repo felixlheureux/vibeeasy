@@ -15,7 +15,6 @@ export type WorkspaceStatusInput = z.infer<typeof WorkspaceStatusInputSchema>;
 
 export const WorkspaceStateSchema = z.object({
   workspace: z.object({
-    workspace_id: z.string(),
     status: WorkspaceStatusSchema,
   }),
 });
@@ -28,7 +27,6 @@ export type WorkspaceEnsureInput = z.infer<typeof WorkspaceEnsureInputSchema>;
 
 export const WorkspaceEnsureResultSchema = z.object({
   workspace: z.object({
-    workspace_id: z.string(),
     status: WorkspaceStatusSchema,
   }),
   preview_url: z.string(),

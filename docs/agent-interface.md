@@ -134,6 +134,8 @@ browser.inspect      → bounded browser evidence
 production.deploy    → public deployment identity/state
 ```
 
+`workspace.status` returns `{ "workspace": { "status": "cold" } }` (or `ready`/`stopped`); `workspace.ensure` returns the same state nesting plus a fresh `preview_url`. Both select the development workspace through explicit `project_id`. Ownership Workspace IDs, compute handles and repository/process metadata stay internal. Compatible clients accept and strip extra observation fields from older servers; this differs from strict mutation inputs such as Project creation. Deploy compatible consumers before removing the server field, then reconnect hosts to refresh cached MCP output schemas. Old consumers requiring `workspace_id` cannot parse the simplified response.
+
 Cold `workspace.ensure` may return `workspace.unavailable` when compute has not admitted work after bounded backoff or when the generated application's dev server definitely exits or fails readiness while its process state is observable. An interrupted or disconnected preparation, including dev-server readiness with unknown process state, returns `workspace.outcome_unknown`; inspect workspace state before another ensure request. Startup output remains private and never appears in public error details.
 
 `workspace.checkpoint` returns `workspace.snapshot_unsupported` when the local development D1 database contains a virtual table, including FTS5. The agent should change the schema before retrying; the beta checkpoint recovery contract is limited to the [checkpoint-portable D1 subset](app-standard.md#checkpoint-portable-development-d1-subset).

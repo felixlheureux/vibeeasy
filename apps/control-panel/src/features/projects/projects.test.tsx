@@ -39,7 +39,7 @@ const page = (data: unknown[], cursor: string | null = null) => ({
 const server = setupServer(
   http.get("/api/projects/:id/workspace", () =>
     HttpResponse.json({
-      workspace: { workspace_id: "private-workspace", status: "cold" },
+      workspace: { status: "cold" },
     }),
   ),
   http.get("/api/identity", () =>

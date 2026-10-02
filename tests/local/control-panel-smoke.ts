@@ -274,6 +274,9 @@ try {
     throw new Error(
       `Workspace observation failed: ${workspaceResponse.status()}`,
     );
+  const workspaceState = await workspaceResponse.json();
+  expect(Object.keys(workspaceState)).toEqual(["workspace"]);
+  expect(Object.keys(workspaceState.workspace)).toEqual(["status"]);
   const otherWorkspace = await page.request.get(
     new URL(
       `/api/projects/${formatProjectId(newUuidV7())}/workspace`,

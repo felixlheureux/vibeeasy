@@ -4,6 +4,7 @@ import {
 } from "@modelcontextprotocol/client";
 import {
   agentScopes,
+  buildPreviewHost,
   formatProjectId,
   formatWorkspaceId,
   getPublicContractManifest,
@@ -13,6 +14,8 @@ import {
   PublicErrorSchema,
   parseProjectId,
   WorkspaceEditResultSchema,
+  WorkspaceEnsureResultSchema,
+  WorkspaceStateSchema,
   WorkspaceTextSliceSchema,
 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
@@ -40,7 +43,9 @@ vi.mock("../../src/github/client.js", () => ({
   createGitHubClient: () => provider,
 }));
 
+import { verifyPreviewToken } from "../../src/ide/preview-token.js";
 import app from "../../src/index.js";
+import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
 
 describe("MCP Operating Contract Regression (Task 66)", () => {
   const authBase = "http://localhost:8788";
@@ -225,6 +230,14 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
               : req instanceof URL
                 ? req.toString()
                 : (req as Request).url;
+          if (
+            urlStr === `${authBase}/api/auth/get-session` &&
+            req instanceof Request &&
+            req.headers.get("cookie") ===
+              "better-auth.session_token=task177-fixture"
+          ) {
+            return Response.json({ user: { id: actorId } });
+          }
           if (urlStr === jwksUrl) {
             return new Response(JSON.stringify(jwksResponse), {
               status: 200,
@@ -285,6 +298,164 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
 
     return { client, transport };
   }
+
+  it.each(["modern", "legacy"] as const)(
+    "projects workspace state and preview through REST and %s SDK HTTP without ownership IDs",
+    async (mode) => {
+      const secondId = newUuidV7();
+      const foreignId = newUuidV7();
+      const runtimeState = {
+        status: "cold" as const,
+        branch: "vibeeasy/dev",
+        head_sha: "a".repeat(40),
+        dev_process_id: "private-process",
+        dev_process_pid: 42,
+        dev_process_port: 5173,
+      };
+      // Substitute only the narrow compute boundary; real services, DB authorization,
+      // transport, schema discovery and signed preview issuance remain in this path.
+      const inspect = vi
+        .spyOn(CloudflareWorkspaceRuntime.prototype, "inspect")
+        .mockResolvedValue(runtimeState);
+      const ensure = vi
+        .spyOn(CloudflareWorkspaceRuntime.prototype, "ensure")
+        .mockResolvedValue({ ...runtimeState, status: "ready" });
+      const { client, transport } = createConnectedClient(mode);
+      try {
+        await db.insert(schema.projects).values([
+          {
+            id: secondId,
+            workspaceId,
+            name: "Second observation Project",
+            slug: secondId,
+          },
+          {
+            id: foreignId,
+            workspaceId: foreignWorkspaceId,
+            name: "Foreign observation Project",
+            slug: foreignId,
+          },
+        ]);
+        await db.insert(schema.repositories).values({
+          id: newUuidV7(),
+          projectId: secondId,
+          fullName: `fixture/project-${secondId}`,
+          providerRepositoryNumber: 9999,
+        });
+        await client.connect(transport);
+        const tools = (await client.listTools()).tools;
+        for (const name of ["workspace.status", "workspace.ensure"]) {
+          const tool = tools.find((tool) => tool.name === name);
+          expect(tool).toBeDefined();
+          expect(JSON.stringify(tool?.outputSchema)).not.toMatch(
+            /workspace_id|sandbox_id|dev_process|head_sha/,
+          );
+          expect(tool?.inputSchema.required).toEqual(["project_id"]);
+        }
+        const previews: string[] = [];
+        for (const internalId of [testProjectId, secondId]) {
+          const project_id = formatProjectId(internalId);
+          const status = await client.callTool({
+            name: "workspace.status",
+            arguments: { project_id },
+          });
+          expect(status.isError).toBeFalsy();
+          expect(status.structuredContent).toEqual({
+            workspace: { status: "cold" },
+          });
+          expect(ensure).not.toHaveBeenCalled();
+          expect(inspect).toHaveBeenLastCalledWith(internalId);
+          const rest = await app.request(
+            `${platformBase}/v1/projects/${project_id}/workspace`,
+            {
+              headers: { Cookie: "better-auth.session_token=task177-fixture" },
+            },
+            env,
+          );
+          expect(rest.status).toBe(200);
+          expect(await rest.json()).toEqual(
+            WorkspaceStateSchema.parse(status.structuredContent),
+          );
+        }
+        for (const internalId of [testProjectId, secondId, testProjectId]) {
+          const project_id = formatProjectId(internalId);
+          const result = await client.callTool({
+            name: "workspace.ensure",
+            arguments: { project_id },
+          });
+          expect(result.isError).toBeFalsy();
+          const parsed = WorkspaceEnsureResultSchema.parse(
+            result.structuredContent,
+          );
+          expect(result.structuredContent).toEqual({
+            workspace: { status: "ready" },
+            preview_url: parsed.preview_url,
+          });
+          expect(JSON.stringify(result)).not.toMatch(
+            /workspace_id|sandbox_id|private-process|head_sha/,
+          );
+          expect(ensure).toHaveBeenLastCalledWith(
+            internalId,
+            expect.objectContaining({ branch: "vibeeasy/dev" }),
+          );
+          const url = new URL(parsed.preview_url);
+          expect(url.hostname).toBe(
+            buildPreviewHost(project_id, "sandbox.vibeeasy.dev"),
+          );
+          expect(
+            await verifyPreviewToken(
+              url.pathname.slice(3),
+              "test-preview-secret",
+              { expectedProjectId: project_id },
+            ),
+          ).toMatchObject({ projectId: project_id, purpose: "preview" });
+          previews.push(parsed.preview_url);
+        }
+        expect(new Set(previews).size).toBe(3);
+        const restEnsure = await app.request(
+          `${platformBase}/v1/projects/${projectPublicId}/workspace/ensure`,
+          {
+            method: "POST",
+            headers: {
+              Cookie: "better-auth.session_token=task177-fixture",
+              "Idempotency-Key": "task177-ensure",
+            },
+          },
+          env,
+        );
+        expect(restEnsure.status).toBe(200);
+        const restResult = await restEnsure.json();
+        expect(restResult).toEqual(
+          WorkspaceEnsureResultSchema.parse(restResult),
+        );
+        expect(restResult).toMatchObject({ workspace: { status: "ready" } });
+        const inspectCount = inspect.mock.calls.length;
+        const ensureCount = ensure.mock.calls.length;
+        for (const name of ["workspace.status", "workspace.ensure"]) {
+          const denied = await client.callTool({
+            name,
+            arguments: { project_id: formatProjectId(foreignId) },
+          });
+          expect(denied.isError).toBe(true);
+          const text = denied.content.find((item) => item.type === "text");
+          if (text?.type !== "text")
+            throw new Error("Expected canonical error text");
+          expect(PublicErrorSchema.parse(JSON.parse(text.text))).toMatchObject({
+            code: "workspace.not_found",
+            retry: "never",
+          });
+        }
+        expect(inspect).toHaveBeenCalledTimes(inspectCount);
+        expect(ensure).toHaveBeenCalledTimes(ensureCount);
+      } finally {
+        await client.close().catch(() => {});
+        inspect.mockRestore();
+        ensure.mockRestore();
+        for (const id of [secondId, foreignId])
+          await db.delete(schema.projects).where(eq(schema.projects.id, id));
+      }
+    },
+  );
 
   it("exercises deployed handler path and verifies modern protocol lifecycle", async () => {
     const { client, transport } = createConnectedClient();

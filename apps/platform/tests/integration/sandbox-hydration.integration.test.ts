@@ -278,7 +278,10 @@ describe("sandbox hydration semantics", () => {
     async (operation) => {
       const { service, actor, workspace, projectPublicId } =
         await createTestServices();
-      await service[operation](actor, projectPublicId);
+      const result = await service[operation](actor, projectPublicId);
+      if (operation === "state")
+        expect(result).toEqual({ workspace: { status: "cold" } });
+      expect(workspace.ensure).not.toHaveBeenCalled();
       expect(workspace.prepare).not.toHaveBeenCalled();
     },
   );
@@ -571,16 +574,14 @@ describe("sandbox hydration semantics", () => {
   });
 
   it("ensure() does not call prepare separately (ensure owns preparation)", async () => {
-    const { service, actor, workspace, projectPublicId, workspaceId } =
+    const { service, actor, workspace, projectPublicId } =
       await createTestServices();
     const result = await service.ensure(actor, projectPublicId);
     expect(result.preview_url).toMatch(
       /^https:\/\/sandbox\.vibeeasy\.dev\/s\/[^/]+\/$/,
     );
     expect(result).not.toHaveProperty("sandbox_url");
-    expect(result.workspace.workspace_id).toBe(`wsp_${encodeId(workspaceId)}`);
     expect(result.workspace).toEqual({
-      workspace_id: `wsp_${encodeId(workspaceId)}`,
       status: "ready",
     });
     // ensure calls workspace.ensure() which handles hydration internally

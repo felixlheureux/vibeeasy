@@ -65,7 +65,9 @@ export const projectDiscoveryScenario: AxScenario = {
       );
 
       const success =
-        hasRequiredFiles && statusStructured?.workspace?.status === "ready";
+        hasRequiredFiles &&
+        statusStructured?.workspace?.status === "ready" &&
+        Object.keys(statusStructured.workspace).length === 1;
 
       return metrics.finalizeScenario("project-discovery", success, {
         details: {

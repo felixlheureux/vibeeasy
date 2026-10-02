@@ -30,7 +30,6 @@ describe("HeadlessIdeService bounded reads", () => {
       get: vi.fn().mockResolvedValue({
         id: projectId,
         object: "project",
-        workspace_id: "wsp_01m39z16jyecrtbqaa3803s7gj",
         name: "Test",
         slug: "test",
       }),

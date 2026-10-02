@@ -232,7 +232,7 @@ describe("real-cloud golden development loop", () => {
       expect(restState.status).toBe(200);
       const restBody: unknown = await restState.json();
       expect(restBody).toMatchObject({
-        workspace: { workspace_id: workspace.publicId, status: "ready" },
+        workspace: { status: "ready" },
       });
       expect(providerFieldNames(restBody)).toEqual([]);
 

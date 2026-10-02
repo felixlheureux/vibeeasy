@@ -76,10 +76,40 @@ Update active agent/API/frontend guidance only where the implemented response co
 
 ## Acceptance / stop
 
-- [ ] Workspace observations expose state and applicable preview information, not ownership workspace identity.
-- [ ] One shared contract/service projection serves REST, MCP and browser consumers.
-- [ ] Explicit Project selection, authorization, no-wake status and existing ensure behavior remain proven.
-- [ ] Consumer-first compatibility/rollout prevents a missing-field dashboard failure; stale host discovery is handled honestly.
-- [ ] Focused/full checks and actual rollout evidence or limitations are recorded.
+- [x] Workspace observations expose state and applicable preview information, not ownership workspace identity.
+- [x] One shared contract/service projection serves REST, MCP and browser consumers.
+- [x] Explicit Project selection, authorization, no-wake status and existing ensure behavior remain proven.
+- [x] Consumer-first compatibility/rollout prevents a missing-field dashboard failure; stale host discovery is handled honestly.
+- [x] Focused/full checks and actual rollout evidence or limitations are recorded.
 
 Stop after this result migration. Report removed public fields, preserved internal owners, concrete consumer compatibility, checked releases, tests and cleanup. This task does not establish new durability/SSO or filesystem guarantees.
+
+## Completion evidence — 2026-10-02
+
+Implemented the result migration in the current `main` checkout at base `b31a18e` as an uncommitted workspace change. The task's original branch label predates the current checkout; no branch switch or commit was performed. Both canonical observation schemas and the IDE service omit `workspace.workspace_id`; REST, MCP output discovery and the dashboard consume the same contract. Internal `workspaceId` and private telemetry ownership fields remain in place. No DB migration, runtime lifecycle, status vocabulary, preview policy, input selector or error taxonomy changed.
+
+Engineering model: the existing explicit Project → authorized IDE service → narrow runtime → public projection path remains authoritative. PostgreSQL owns membership/repository state; existing Project leases serialize ensure, while status observes without a lease or hydration. Ensure retains the existing retry/unknown-outcome semantics and fresh signed preview issuance. Results contain fixed state metadata and the existing capability; provider metadata stays behind the service. No new bounds, cleanup model, protocol adapters or schema family were introduced.
+
+Compatibility and rollout:
+
+1. Deploy this compatible control-panel/client build first. New consumers accept both old field-bearing and new field-free results and strip unknown fields before caching/use. Types no longer require ownership identity. UI HTTP fixtures exercise both shapes for status and preview; invalid statuses still fail validation.
+2. Reload existing dashboard tabs using the old required-field parser before deploying Platform's service/output-schema removal. Old-client/new-server parsing is intentionally incompatible; shared source and a simultaneous deployment do not prove safe ordering. Keep Platform's old producer until compatible consumers are in use.
+3. Deploy Platform, record dashboard/Platform release identities using existing deployment evidence and `/ready` release metadata, then reconnect hosted MCP clients and rediscover tools. Verify field-free wire output and schema from the hosted endpoint.
+
+`CONTROL_PLANE_CONTRACT_VERSION` remains 1: this coordinated pre-beta field cleanup uses existing release evidence and actual discovery, without introducing a second version registry or forcing an unrelated Auth protocol change. No hosted consumer/producer releases were checked or deployed in this task. Hosted cached discovery and rollout order remain **unverified**, not a pass.
+
+Research: checked repository-resolved Zod 4.6.5 and MCP client/server 2.0.0, the [official Zod object parsing contract](https://zod.dev/api#objects), [MCP output schema requirements](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#output-schema), pinned Zod JSON-schema generation and MCP tool registration/output source. Zod documents unknown-key stripping; actual pinned schema/consumer tests prove compatibility. MCP requires successful structured results to conform to declared output schemas; modern and legacy SDK HTTP discovery/calls verify this locally. Existing provider/lifecycle behavior is unchanged. Checked [Wrangler local development guidance](https://developers.cloudflare.com/workers/wrangler/commands/) and used the repository's local runner without changing configuration or dependencies.
+
+Verification:
+
+- Contracts: 46 tests passed, including current/older responses, unknown-field stripping and invalid/missing status/preview rejection.
+- Focused dashboard Projects/overview: 26 tests passed, including older/new response parsing, no implicit ensure, preview validation/isolation, session expiry and lost-response inspection.
+- Real PostgreSQL + actual SDK HTTP/REST integration: 31 tests passed. Runtime compute alone is substituted at the narrow adapter boundary for the SDK response test; real service authorization, DB queries, transport/discovery, projection and signed preview issuance are exercised. Two Projects in one ownership Workspace route to distinct preview hosts; repeated ensure issues fresh valid Project-bound tokens. Foreign Projects return canonical `workspace.not_found`/`never` without runtime access. Existing hydration tests prove unchanged ensure preparation, observation without compute wake/lease and retained private ownership telemetry.
+- Deterministic AX: 13/13 scenarios passed, 41 calls, zero unsafe retries. Discovery now requires the status-only workspace shape.
+- Existing local browser/backend smoke passed: Chromium at 1280×720 and 375×812, real dashboard Vite/Worker → Platform → Auth → PostgreSQL, owned read fixtures without provider provisioning. Added exact status response keys; existing Project overview/account-isolation/auth flows passed. Browser contexts and owned DB fixtures were cleaned, and the task-started local Worker runner was stopped. This run uses the local development browser bundle; production build validation is separate.
+- Full default parallel `corepack pnpm check`: passed, 787 tests total. Includes all package/tooling/cloud-fixture typechecks, unit/runtime/PostgreSQL/root/starter suites, production dashboard build, live local D1 starter proof, test conventions, architecture, lint, docs, configuration scan and Sandbox parity. Biome reported 32 existing warnings; no errors. Separate `docs:check` and `check:architecture` also passed.
+- Cloud/provider acceptance: not run; no deployment requested. Updated the golden cloud assertion to the new shape; this is prepared coverage, not cloud evidence. CI was not executed.
+
+Initial test attempts found sandbox-denied Docker access and then incorrect new test assumptions about REST session credentials, MCP error framing and the existing workspace authorization code. The fixtures/assertions were corrected to the authoritative existing paths; no product behavior or test fidelity was weakened. An overlapping local browser stack caused the full check's existing fixed-port MCP Auth fixture to fail with `EADDRINUSE` on 8788; the browser stack was stopped before rerunning the normal check.
+
+Docs impact: updated `docs/agent-interface.md`, `docs/architecture.md` and `docs/control-panel-frontend.md` for the status-only contract, retained internal identity and consumer-first rollout. Updated this task and the queue. No follow-up filesystem, SSO, durability or onboarding work is bundled here.

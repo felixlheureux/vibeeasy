@@ -263,7 +263,6 @@ export class HeadlessIdeService {
     const state = await this.runtime.inspect(project.id);
     return {
       workspace: {
-        workspace_id: formatWorkspaceId(project.workspaceId),
         status: state.status,
       },
     };
@@ -316,7 +315,6 @@ export class HeadlessIdeService {
     await this.projects.touchActivity(projectId, new Date());
     return {
       workspace: {
-        workspace_id: formatWorkspaceId(workspaceId),
         status: state.status,
       },
       preview_url: previewUrl,
