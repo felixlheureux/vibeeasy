@@ -1,4 +1,4 @@
-# Task 174 — Reliable Parallel Check and Dashboard Tests
+# Task 175 — Reliable Parallel Check and Dashboard Tests
 
 **Priority:** P0 — immediately after [173](173-shared-dashboard-and-oauth-auth-ui.md), before unrelated feature work.
 **Working branch:** `fix-gemini-mcp-auth`.
@@ -7,7 +7,7 @@
 
 Make the default parallel `corepack pnpm check` reliable without unnecessarily slowing the suite or weakening what its tests prove.
 
-One verification-reliability outcome, two milestones: reproduce/diagnose, then fix/prove. Follow [TEMPLATE.md](TEMPLATE.md), root/scoped AGENTS and [task authoring](../docs/task-authoring.md). Limit implementation to the demonstrated lifecycle or scheduling owner and focused regression evidence. Split an independently substantial defect instead of introducing a test-runner framework. Preserve Tasks 172/173, their scope/evidence, and concurrent pushes.
+One verification-reliability outcome, two milestones: reproduce/diagnose, then fix/prove. Follow [TEMPLATE.md](TEMPLATE.md), root/scoped AGENTS and [task authoring](../docs/task-authoring.md). Limit implementation to the demonstrated lifecycle or scheduling owner and focused regression evidence. Split an independently substantial defect instead of introducing a test-runner framework. Preserve Tasks 172/173, Task 174's separate Auth session-handoff work, their scope/evidence, and concurrent pushes.
 
 ## Evidence supplied by the user
 
