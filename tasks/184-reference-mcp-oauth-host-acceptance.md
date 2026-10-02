@@ -703,6 +703,121 @@ Deviations from task:
 Follow-ups intentionally not done:
 ```
 
+## Upstream blocker — MCP Inspector #2517
+
+Task 184 is currently **blocked upstream**, not incomplete because of a VibeEasy implementation gap.
+
+Upstream issue:
+
+- https://github.com/modelcontextprotocol/inspector/issues/2517
+- "CLI stored-auth flags (--use-stored-auth, --list-stored-auth, --wait-for-auth) miss tokens stored under byIssuer"
+
+VibeEasy's real development acceptance independently reproduced the same defect on published Inspector 2.9.0:
+
+```text
+fresh Inspector-managed OAuth
+→ success
+
+separate --stored-auth-only tools/list
+→ success
+
+MCP protocol
+→ 2026-07-28
+
+tools discovered
+→ 26
+
+stored-auth-only projects.list
+→ success
+
+--list-stored-auth
+→ zero server URLs
+
+--use-stored-auth
+→ exit 3 / no_stored_token
+```
+
+Source inspection confirms the cause exists in current Inspector main as well:
+
+```text
+shared OAuth storage
+→ issuer-bound credentials under
+  servers[serverUrl].byIssuer[issuer]
+
+native OAuth storage getTokens
+→ issuer-aware
+
+CLI stored-auth helper paths
+→ legacy top-level state.tokens / state.clientInformation only
+```
+
+The required upstream correction is:
+
+```text
+- reuse existing issuer-aware storage semantics;
+- resolve tokens and client information from the same issuer;
+- prefer the active issuer when present;
+- never select an arbitrary issuer;
+- preserve legacy top-level compatibility;
+- refresh with issuer-matched client information/metadata;
+- persist rotated tokens back to the same issuer slot;
+- make list/use/wait paths share the same issuer-aware resolver.
+```
+
+Required upstream regressions:
+
+```text
+[ ] issuer-scoped credentials appear in --list-stored-auth
+[ ] --use-stored-auth reuses issuer-scoped access credentials
+[ ] refresh uses matching issuer-specific client information
+[ ] refresh persists token rotation to the same issuer
+[ ] --wait-for-auth observes newly persisted issuer-scoped credentials
+[ ] legacy top-level credentials still work
+[ ] multiple issuers never cause arbitrary credential selection
+[ ] missing credentials remain explicit
+[ ] refresh failures remain safe/explicit
+```
+
+The existing Inspector CLI tests under:
+
+```text
+clients/cli/__tests__/stored-auth.test.ts
+```
+
+currently cover legacy top-level fixtures and need issuer-scoped cases.
+
+A VibeEasy reproduction comment with these requirements has been added to upstream issue #2517.
+
+### Task-184 policy while blocked
+
+Do **not**:
+
+```text
+edit VibeEasy Auth
+inject bearer tokens
+scrape/read Inspector private OAuth files
+flatten issuer-scoped credentials locally
+patch node_modules in the VibeEasy runner
+vendor a private Inspector fork into VibeEasy
+downgrade acceptance requirements
+mark Task 184 complete
+```
+
+Do:
+
+```text
+- keep the current VibeEasy runner/tests/docs;
+- monitor #2517 / a linked fix PR;
+- when an exact Inspector release containing the fix exists, update the pinned Inspector version only after source/release verification;
+- rerun the same isolated-store fresh-browser-OAuth acceptance;
+- require --list-stored-auth, --use-stored-auth, stored-auth-only tools/list and projects.list all to pass;
+- record actual refresh behavior if exercised.
+```
+
+Task 184 completes only after a fixed supported Inspector release passes the existing gate without VibeEasy-specific workarounds.
+
+---
+
 ## Implementation and acceptance evidence — 2026-10-02
 
 Implemented: `test:mcp:oauth-host` invokes exact Inspector 2.9.0 via Corepack/pnpm
