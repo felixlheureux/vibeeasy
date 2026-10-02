@@ -68,6 +68,8 @@
       "tests/llm-mcp/**",
       "tests/llm-mcp-harness.test.ts",
       "scripts/llm-mcp-test.ts",
+      "scripts/lm-studio-oauth-acceptance.ts",
+      "tests/lm-studio-oauth-host.test.ts",
       "vitest.llm-mcp.config.ts",
       "tsconfig.llm-mcp.json"
     ]

@@ -136,6 +136,33 @@ tool names, selected inference metrics and durations. It omits credentials,
 arguments, tool output, model prose and hidden reasoning. Missing prerequisites
 fail preflight and are not passes. See [local setup and cleanup](local-development.md#local-llm-mcp-acceptance).
 
+### LM Studio OAuth host acceptance (explicit only)
+
+`corepack pnpm test:lmstudio:oauth` verifies the configured native LM Studio
+`mcp/vibeeasy-development` plugin against committed development Auth/MCP
+coordinates. It is excluded from ordinary checks and CI. LM Studio 0.4+, the
+Task-183 model, an LM Studio API token with plugin permissions, and the existing
+cloud-test PostgreSQL credential are prerequisites. Missing prerequisites fail;
+there is no token-injection fallback or passing skip.
+
+The operator confirms a fresh unconnected URL-only integration and completes
+browser sign-in/consent using a dedicated admitted development account with at
+least one active Project. Browser and registration evidence is explicitly
+operator-reported; advertised DCR metadata is not proof LM Studio used DCR.
+No supported isolated-profile or programmable OAuth-status interface was found
+in the official docs. The runner never reads LM Studio config/token stores.
+
+Native chat restricts access to `projects.list`. Bounded structured tool output,
+canonical argument/result schemas, exact plugin identity and nonempty returned
+Project IDs/names are verified against a read-only membership-scoped PostgreSQL
+query. This proves the returned Projects belong to the specified account, not
+page completeness or model prose. Neither account details nor tool output is
+logged. Existing Task-183 request/response/lifecycle bounds and the shared local
+lifecycle lock apply. Only a test-owned API server is restarted for persistence
+proof; developer-owned servers are preserved, and app/daemon restart is not
+claimed. Deterministic parser/challenge and lifecycle tests run in ordinary
+checks without LM Studio or remote access. See [setup](local-development.md#lm-studio-oauth-host-acceptance).
+
 ### Cloudflare runtime
 
 Purpose:

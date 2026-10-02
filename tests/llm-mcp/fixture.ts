@@ -447,6 +447,7 @@ export async function createFixture(
     );
     const discovered = await modelMcpClient.listTools();
     return {
+      acceptanceEmail: email,
       mcpUrl,
       accessToken: token.access_token,
       projects,

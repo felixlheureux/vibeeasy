@@ -44,6 +44,25 @@ const requiredTestSecretKeys = [
 
 let cached: CloudTestConfig | undefined;
 
+/** Read-only host acceptance needs no Cloudflare/GitHub mutation credentials. */
+export function oauthHostDatabaseUrl(
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const value = env.VIBEEASY_CLOUD_TEST_DATABASE_URL;
+  try {
+    if (
+      !value ||
+      !["postgres:", "postgresql:"].includes(new URL(value).protocol)
+    )
+      throw new Error();
+    return value;
+  } catch {
+    throw new Error(
+      "Provide VIBEEASY_CLOUD_TEST_DATABASE_URL for independent development account verification.",
+    );
+  }
+}
+
 function credentialFreeHttpsOrigin(
   value: string,
   varName: string,

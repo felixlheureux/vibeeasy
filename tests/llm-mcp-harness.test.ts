@@ -270,6 +270,21 @@ describe("LM Studio resource ownership", () => {
       cli.mock.calls.some(([args]) => args[1] === "stop" || args[1] === "down"),
     ).toBe(false);
   });
+  it("restarts only an owned server and preserves a developer-owned server", async () => {
+    const developer = lifecycleFixture(true);
+    await developer.lifecycle.start("qwen/test");
+    expect(await developer.lifecycle.restartOwnedServer()).toBe(false);
+    expect(developer.cli.mock.calls.some(([args]) => args[1] === "stop")).toBe(
+      false,
+    );
+    const owned = lifecycleFixture(false);
+    await owned.lifecycle.start("qwen/test");
+    expect(await owned.lifecycle.restartOwnedServer()).toBe(true);
+    await owned.lifecycle.close();
+    expect(
+      owned.cli.mock.calls.filter(([args]) => args[1] === "stop"),
+    ).toHaveLength(2);
+  });
   it("reuses developer state and never unloads/stops it", async () => {
     const { lifecycle, cli } = lifecycleFixture(true);
     await lifecycle.start("qwen/test");

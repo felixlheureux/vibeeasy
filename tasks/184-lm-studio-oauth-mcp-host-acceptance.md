@@ -546,3 +546,106 @@ Compatibility gaps:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+
+
+## Implementation evidence — 2026-10-02; live acceptance pending
+
+Implemented: `test:lmstudio:oauth` invokes the explicit interactive runner at
+`scripts/lm-studio-oauth-acceptance.ts`. `tests/llm-mcp/oauth-host.ts` owns safe
+installation configuration, canonical development discovery checks, native
+plugin evidence and the bounded read-only account oracle. Reuses Task-183
+lifecycle, lock, model/context, request/response bounds and existing cloud-test
+DB credential. Ordinary checks typecheck/lint the runner and execute deterministic
+parser/lifecycle tests. No product Auth/MCP behavior changed.
+
+LM Studio research/version: checked official [remote OAuth](https://lmstudio.ai/docs/integrations/mcp-remote),
+[configured MCP API](https://lmstudio.ai/docs/developer/core/mcp),
+[API authentication](https://lmstudio.ai/docs/developer/core/authentication),
+[deeplink](https://lmstudio.ai/docs/app/mcp/deeplink),
+[native chat](https://lmstudio.ai/docs/developer/rest/chat), and
+[API changelog](https://lmstudio.ai/docs/developer/api-changelog).
+These document URL-only OAuth installation, browser authorization, persistent
+`mcp/<name>` plugin identity, API token/settings, structured tool output,
+`allowed_tools` and `store:false`. No supported isolated profile or programmable
+OAuth connection-status/initiation endpoint was found in these docs; the runner
+uses supported installation and assisted browser consent. DCR/CIMD behavior is
+not inferred from generic OAuth support. Installed CLI reports commit `69d945a`;
+initial daemon/server were stopped; no app bundle was found at the standard
+`/Applications/LM Studio.app` path, so the GUI version remains unverified. Actual app version is requested from About
+for every run rather than equating CLI commit/llmster version with app version.
+Existing pinned MCP 2.0.0, Auth/OAuth 1.7.5 and PostgreSQL client source/config were
+inspected; the runner supplies no VibeEasy OAuth credentials to LM Studio.
+
+Target environment: committed `development` only, through
+`getEnvironmentConfig`/`getDerivedCoordinates`; no environment or MCP URL override.
+Real deployed preflight passed: `/mcp` POST returned 401 with the canonical
+protected-resource metadata challenge; protected-resource and authorization-server
+metadata matched the development resource/issuer and advertised registration.
+All fetches are bounded and reject redirects/unexpected metadata coordinates.
+This is metadata proof, not an LM Studio OAuth-host acceptance pass.
+
+Fresh integration setup: supported URL-only config and install deeplink are
+printed without writing user configuration. Operator must confirm unconnected
+state, use a dedicated admitted account with an active Project, and confirm
+browser callback/tools before inference. Live setup remains pending.
+
+OAuth discovery/registration path: discovery preflight passed; LM Studio's actual
+DCR/CIMD/custom-client choice remains unobserved. Runner separately records
+operator-reported `dcr`, `cimd`, or `unknown`; custom credentials fail for separate
+compatibility investigation. Advertised registration does not certify DCR usage.
+
+Browser authorization evidence: pending; no browser login/consent was performed.
+No UI scripting, private profile/token inspection or signed-URL capture.
+
+Post-auth MCP/tool evidence: implemented exact native configured-plugin and
+`projects.list` call assertions, canonical input/result checks, invalid/malformed
+call rejection, nonempty unique canonical Project IDs and call/page bounds.
+Live native call not executed; final model prose cannot satisfy the assertions.
+
+Independent product-state evidence: real local PostgreSQL integration passed
+against the existing Auth/OAuth/MCP fixture. Returned Project IDs/names must
+belong to the specified account through workspace membership and remain active.
+Wrong account and wrong names fail. Queries use parameters, read-only transaction,
+row/statement/connect bounds and connection cleanup. This verifies returned
+Project ownership/state, not page completeness. Live development-account
+verification is pending; no account/Project/provider resources were created.
+
+Restart/persistence evidence: owned API-server restart support implemented;
+deterministic tests prove developer-owned server preservation and owned restart.
+Live restart/tool proof pending. No app/daemon restart or refresh-lifetime proof
+is claimed; an existing server is explicitly reported as untested for restart.
+
+Secrets/privacy: neither VibeEasy tokens nor LM Studio token stores are read.
+Only `LM_API_TOKEN` authenticates loopback LM Studio API requests. Tool data,
+account email, prose, reasoning, signed URLs, database errors and credentials
+are suppressed from runner reports. Existing externally enabled LM Studio logs
+remain operator-managed, as documented. Schema/provider failures cannot print
+raw values. No credentials or user config artifacts were written.
+
+Tests: focused root parser/lifecycle tests passed (16 tests); focused real
+PostgreSQL fixture passed (one integration test); full default `corepack pnpm
+check` passed, including root/integration/runtime checks, build, local D1,
+conventions, architecture, lint, docs, configuration and Sandbox parity. Changed
+harness typecheck and whitespace checks passed. Initial sandbox Docker/network
+access failed; focused integration, full gate and development metadata preflight
+passed with the required external access. `test:lmstudio:oauth` failed preflight
+with explicit missing `VIBEEASY_CLOUD_TEST_DATABASE_URL` instructions, before
+any lifecycle acquisition or inference. This failure is not a passing skip.
+
+Docs impact: updated `docs/testing.md` and `docs/local-development.md` for opt-in
+native host acceptance, prerequisites/settings, assisted setup, cleanup and proof
+limits. Queue entry remains unchecked until live host acceptance succeeds.
+
+Compatibility gaps: none established; fresh host interoperability is untested.
+A runtime API error is suppressed and instructs normal setup/reauthorization;
+a confirmed product protocol defect must become a separate task.
+
+Deviations from task: persistence automation restarts only a safely owned API
+server, not the GUI/daemon. Freshness/browser/registration evidence is explicitly
+operator-reported because no documented programmable/isolation interface was
+found. Live completion is deferred for missing private acceptance configuration
+and the required fresh human browser step; implementation is ready to run.
+
+Follow-ups intentionally not done: no deployment, auth redesign, bearer injection,
+private-store manipulation, global configuration deletion, GUI automation,
+negative grant revocation, other-host acceptance or production access.

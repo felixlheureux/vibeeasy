@@ -396,3 +396,60 @@ The harness never stops resources whose acquisition did not return success.
 This proves model tool choices through a client-managed bridge against local VibeEasy OAuth/MCP, with seeded
 Projects and real PostgreSQL state verification. It does not prove LM Studio's
 own browser OAuth host integration (Task 184) or real-provider product acceptance.
+
+## LM Studio OAuth host acceptance
+
+Task 184 tests LM Studio's native configured MCP/OAuth host against deployed
+**development**, separately from Task 183's local custom-function bridge.
+LM Studio is optional for ordinary development. No deployment is performed.
+
+Use LM Studio 0.4+ and the already-downloaded Task-183 model. In Developer > Server
+Settings enable **Allow calling servers from mcp.json**, create an LM Studio API
+token with configured-plugin permission, and provide it as `LM_API_TOKEN` through
+your private terminal environment. Also supply the existing
+`VIBEEASY_CLOUD_TEST_DATABASE_URL` development credential for independent,
+read-only account verification. Never paste either credential into chat or
+commit it. The runner intentionally needs no Cloudflare or GitHub credentials.
+
+Run in an interactive terminal:
+
+```bash
+corepack pnpm test:lmstudio:oauth
+# Optional model already installed locally:
+corepack pnpm test:lmstudio:oauth -- --model qwen/qwen3-8b
+```
+
+The runner checks the unauthenticated development MCP challenge and OAuth
+metadata, prints the exact URL-only integration and supported installation
+link, and asks for the app version, dedicated account email and fresh connection
+evidence. The account must be admitted and have an active Project. Start from
+an unconnected `vibeeasy-development` integration; if it exists, remove/revoke
+only that test integration/grant through supported LM Studio/VibeEasy UI before
+reconnecting. Do not delete global configuration or private token files.
+
+Install the printed integration through LM Studio's supported UI/deeplink,
+complete VibeEasy sign-in/consent in the browser and confirm callback completion
+when tools appear. No `Authorization` header or custom OAuth credentials belong
+in this integration. Report `dcr`/`cimd` only when actually observed safely;
+otherwise choose `unknown`. Do not copy signed URLs, codes, cookies or stored
+tokens as evidence. A custom-client requirement is a compatibility investigation,
+not permission to inject credentials.
+
+The runner then calls the persistent plugin with the local model, verifies its
+structured Project result against account membership in PostgreSQL, and repeats
+after restarting only an API server it started. A pre-existing server is reused
+without restart. It unloads only its own unique model instance and stops only
+owned server/daemon resources. Do not change global LM Studio lifecycle from
+another client during either harness run. Failures do not trigger automatic
+request retries or token-store repairs; inspect availability, settings, account
+and ordinary authorization before a fresh run. Output omits account details,
+model prose, reasoning, Project content and credentials. Disable raw LM Studio
+request/body logging while running acceptance; the runner cannot configure
+external application logging. No app/daemon restart or refresh-lifetime guarantee
+is inferred from an API-server restart.
+
+Official mechanisms: [remote OAuth](https://lmstudio.ai/docs/integrations/mcp-remote),
+[configured plugins](https://lmstudio.ai/docs/developer/core/mcp),
+[API authentication](https://lmstudio.ai/docs/developer/core/authentication),
+[install deeplink](https://lmstudio.ai/docs/app/mcp/deeplink), and
+[native chat response](https://lmstudio.ai/docs/developer/rest/chat).
