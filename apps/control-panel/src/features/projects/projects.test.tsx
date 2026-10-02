@@ -18,6 +18,10 @@ import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
+import {
+  assistantGuides,
+  entryPrompt,
+} from "@/features/getting-started/guides";
 import { ProjectsTable } from "./components/projects-table";
 
 const project = {
@@ -223,12 +227,59 @@ it("teaches each client, copies only text, and observes Projects before keeping 
     .spyOn(navigator.clipboard, "writeText")
     .mockResolvedValue();
   await screen.findByRole("heading", { name: "Welcome to VibeEasy" });
+  const sequence = screen.getByRole("list", {
+    name: "Steps to start a Project",
+  });
+  expect(
+    within(sequence)
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent),
+  ).toEqual([
+    "Choose your AI assistant",
+    "Connect VibeEasy",
+    "Tell it what to build",
+    "Your Project appears here",
+  ]);
   expect(screen.queryByText("Connection URL")).toBeNull();
-  for (const name of ["ChatGPT", "Claude", "Gemini", "Other"]) {
-    const choice = screen.getByRole("button", { name, exact: true });
+  for (const guide of assistantGuides) {
+    const choice = screen.getByRole("button", {
+      name: guide.name,
+      exact: true,
+    });
     choice.focus();
     await user.keyboard("{Enter}");
     expect(choice.getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(choice);
+    expect(screen.getByText(guide.intro)).toBeTruthy();
+    for (const other of assistantGuides.filter(
+      (item) => item.id !== guide.id,
+    )) {
+      expect(screen.queryByText(other.intro)).toBeNull();
+      expect(
+        screen
+          .getByRole("button", { name: other.name, exact: true })
+          .getAttribute("aria-pressed"),
+      ).toBe("false");
+    }
+    expect(screen.queryAllByRole("link", { name: /^Open / })).toHaveLength(
+      guide.openUrl ? 1 : 0,
+    );
+    if (guide.openUrl)
+      expect(
+        screen
+          .getByRole("link", { name: `Open ${guide.name}` })
+          .getAttribute("href"),
+      ).toBe(guide.openUrl);
+    const disclosure = screen.getByText(
+      "Advanced details and official setup guide",
+    );
+    expect(disclosure.closest("details")?.open).toBe(false);
+    await user.click(disclosure);
+    expect(
+      screen
+        .getByRole("link", { name: `Official ${guide.name} guide` })
+        .getAttribute("href"),
+    ).toBe(guide.source);
     expect(screen.getByText("Connection URL")).toBeTruthy();
     expect(screen.queryByText(/^Connected$|^Complete$/)).toBeNull();
   }
@@ -240,13 +291,29 @@ it("teaches each client, copies only text, and observes Projects before keeping 
   expect(clipboard).toHaveBeenLastCalledWith(
     "https://api-dev.vibeeasy.dev/mcp",
   );
-  await user.click(screen.getByRole("button", { name: "Copy prompt" }));
-  expect(clipboard).toHaveBeenLastCalledWith(
-    expect.stringContaining("Read PROJECT.md"),
-  );
+  await user.click(screen.getByRole("button", { name: "Copy starter prompt" }));
+  expect(clipboard).toHaveBeenLastCalledWith(entryPrompt);
   clipboard.mockRejectedValueOnce(new Error("clipboard denied"));
-  await user.click(screen.getByRole("button", { name: "Copy prompt" }));
+  await user.click(screen.getByRole("button", { name: "Copy starter prompt" }));
   await screen.findByText(/Could not copy/);
+  await user.click(screen.getByRole("button", { name: "Copy starter prompt" }));
+  expect(screen.queryByText(/Could not copy/)).toBeNull();
+  // A clipboard completion from a replaced guide must not mark its successor.
+  let releaseCopy: (() => void) | undefined;
+  clipboard.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        releaseCopy = resolve;
+      }),
+  );
+  await user.click(screen.getByRole("button", { name: "Copy connection URL" }));
+  await user.click(screen.getByRole("button", { name: "Claude", exact: true }));
+  releaseCopy?.();
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Copy connection URL" }).textContent,
+    ).toBe("Copy"),
+  );
   // Client choices/copying have no API effect or polling loop.
   expect(reads).toBe(1);
   exists = true;
@@ -262,7 +329,7 @@ it("teaches each client, copies only text, and observes Projects before keeping 
   expect(
     screen.getByText(/Closing a chat or preview does not save/),
   ).toBeTruthy();
-  await user.click(screen.getByRole("link", { name: "All Projects" }));
+  await user.click(screen.getByRole("link", { name: "View Projects" }));
   await screen.findByRole("link", { name: project.name });
   await user.click(screen.getByRole("link", { name: "Start a Project" }));
   await screen.findByRole("heading", { name: "Getting started" });

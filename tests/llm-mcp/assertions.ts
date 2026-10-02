@@ -43,16 +43,16 @@ export function parseChat(value: unknown) {
   const parsed = Completion.safeParse(value);
   if (!parsed.success)
     throw new Error(
-      "Malformed LM Studio completion field/type (values suppressed)",
+      "Malformed local inference completion field/type (values suppressed)",
     );
   const choice = parsed.data.choices[0];
-  if (!choice) throw new Error("Missing LM Studio choice");
+  if (!choice) throw new Error("Missing local inference choice");
   const calls = choice.message.tool_calls ?? [];
   if (choice.finish_reason === "length")
     throw new Error("Model output token budget exhausted");
   if ((choice.finish_reason === "tool_calls") !== calls.length > 0)
     throw new Error(
-      "LM Studio finish_reason disagrees with structured tool_calls",
+      "local inference finish_reason disagrees with structured tool_calls",
     );
   return { message: choice.message, calls, usage: parsed.data.usage };
 }

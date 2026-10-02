@@ -5,7 +5,7 @@ import {
 import { afterAll, beforeAll, expect, inject, it, vi } from "vitest";
 import { runAgent } from "./agent.js";
 import { verifyCalls } from "./assertions.js";
-import { apiToken, inferenceConfig, REQUEST_TIMEOUT_MS } from "./config.js";
+import { inferenceConfig, MODEL_ALIAS, REQUEST_TIMEOUT_MS } from "./config.js";
 import { createFixture } from "./fixture.js";
 
 vi.mock("@cloudflare/sandbox", () => ({
@@ -18,7 +18,6 @@ vi.mock("@cloudflare/sandbox", () => ({
 
 let fixture: Awaited<ReturnType<typeof createFixture>>;
 const config = inferenceConfig();
-const token = apiToken();
 beforeAll(async () => {
   fixture = await createFixture(inject("databaseUrl"));
 }, REQUEST_TIMEOUT_MS + 30_000);
@@ -38,7 +37,7 @@ async function scenario(input: string, allowed: string[]) {
         : fixture.discoveredTools.filter((tool) => allowed.includes(tool.name));
     const response = await runAgent({
       ...config,
-      token,
+      model: MODEL_ALIAS,
       input,
       tools: visible,
       client: fixture.modelMcpClient,

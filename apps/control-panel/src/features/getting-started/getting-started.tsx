@@ -1,139 +1,226 @@
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, Check, ChevronDown, ExternalLink } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { assistantConnectionUrl } from "@/lib/env";
+import { CopyBlock } from "./copy-block";
 import { assistantGuides, entryPrompt } from "./guides";
 
-function CopyText({ value, label }: { value: string; label: string }) {
-  const [status, setStatus] = useState("");
+function OnboardingStep({
+  number,
+  title,
+  description,
+  id,
+  children,
+}: {
+  number: number;
+  title: string;
+  description?: string;
+  id?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className="space-y-2">
-      <p className="break-words whitespace-pre-wrap">{value}</p>
-      <Button
-        type="button"
-        variant="outline"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(value);
-            setStatus("Copied. Paste it in your assistant.");
-          } catch {
-            setStatus(
-              "Could not copy. Select the text above and copy it manually.",
-            );
-          }
-        }}
+    <li id={id} className="relative min-w-0 pb-9 pl-11 last:pb-0 sm:pl-14">
+      <span
+        aria-hidden="true"
+        className="absolute top-0 left-0 flex size-8 items-center justify-center rounded-full border bg-background text-sm font-semibold"
       >
-        {label}
-      </Button>
-      <p role="status">{status}</p>
-    </div>
+        {number}
+      </span>
+      <div className="min-w-0 space-y-4">
+        <div className="space-y-1 pt-1">
+          <h3 className="text-base font-semibold tracking-tight">{title}</h3>
+          {description && (
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {description}
+            </p>
+          )}
+        </div>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+function SetupDetails({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group border-t pt-4 text-sm">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-sm py-1 font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 shrink-0 transition-transform group-open:rotate-180"
+        />
+        {title}
+      </summary>
+      <div className="space-y-3 pt-3 leading-relaxed text-muted-foreground">
+        {children}
+      </div>
+    </details>
   );
 }
 
 export function GettingStarted({ welcome = false }: { welcome?: boolean }) {
   const [selected, setSelected] = useState<string | null>(null);
+  const guideId = useId();
   const guide = assistantGuides.find((item) => item.id === selected);
   return (
-    <section aria-label="Getting started" className="space-y-5">
-      <h2 className="text-xl font-semibold">
-        {welcome ? "Welcome to VibeEasy" : "Build with your AI assistant"}
-      </h2>
-      <p>Build your first app with the AI assistant you already use.</p>
-      <ol className="list-decimal space-y-5 pl-5">
-        <li className="space-y-3">
-          <h3 className="font-semibold">Choose your AI assistant</h3>
-          <fieldset className="flex flex-wrap gap-2" aria-label="AI assistant">
+    <section aria-label="Getting started" className="max-w-3xl space-y-8 pb-8">
+      <header className="space-y-3">
+        <p className="text-sm font-medium text-muted-foreground">
+          {welcome ? "Your first Project starts here" : "Start a Project"}
+        </p>
+        <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          {welcome ? "Welcome to VibeEasy" : "Build with your AI assistant"}
+        </h2>
+        <p className="max-w-xl text-base leading-relaxed text-muted-foreground">
+          Build with the AI assistant you already use. Four simple steps, no
+          coding setup required.
+        </p>
+      </header>
+      <ol
+        aria-label="Steps to start a Project"
+        className="relative isolate before:absolute before:top-4 before:bottom-6 before:left-4 before:-z-10 before:border-l"
+      >
+        <OnboardingStep
+          number={1}
+          title="Choose your AI assistant"
+          description="Pick the assistant you want to build with. You can change this anytime."
+        >
+          <fieldset
+            className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
+            aria-label="AI assistant"
+          >
             {assistantGuides.map((item) => (
               <Button
                 key={item.id}
                 type="button"
                 variant="outline"
+                aria-label={item.name}
                 aria-pressed={selected === item.id}
-                aria-controls="assistant-guide"
+                aria-controls={guideId}
+                className="h-auto min-h-16 w-full justify-between gap-3 px-4 py-3 text-left aria-pressed:border-foreground aria-pressed:bg-muted sm:min-h-24 sm:flex-col sm:items-start"
                 onClick={() => setSelected(item.id)}
               >
-                {item.name}
+                <span className="font-semibold">{item.name}</span>
+                <span
+                  aria-hidden="true"
+                  className="flex items-center gap-1 text-xs text-muted-foreground"
+                >
+                  {selected === item.id ? (
+                    <>
+                      <Check className="size-3" /> Selected
+                    </>
+                  ) : (
+                    "Choose"
+                  )}
+                </span>
               </Button>
             ))}
           </fieldset>
-        </li>
-        <li className="space-y-3" id="assistant-guide">
-          <h3 className="font-semibold">Connect VibeEasy</h3>
+        </OnboardingStep>
+        <OnboardingStep number={2} title="Connect VibeEasy" id={guideId}>
           {guide ? (
-            <div key={guide.id} className="space-y-3">
-              <p>{guide.intro}</p>
-              <p>{guide.availability}</p>
-              <ol className="list-decimal space-y-2 pl-5">
+            <div
+              key={guide.id}
+              className="min-w-0 space-y-5 rounded-xl border p-4 sm:p-5"
+            >
+              <div className="space-y-2">
+                <h4 className="font-semibold">Set up {guide.name}</h4>
+                <p className="text-sm leading-relaxed">{guide.intro}</p>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {guide.availability}
+                </p>
+              </div>
+              <ol className="list-decimal space-y-3 pl-5 text-sm leading-relaxed marker:text-muted-foreground">
                 {guide.steps.map((step) => (
-                  <li key={step}>{step}</li>
+                  <li key={step} className="pl-1">
+                    {step}
+                  </li>
                 ))}
               </ol>
-              <h4 className="font-semibold">Connection URL</h4>
-              <CopyText
+              <CopyBlock
                 value={assistantConnectionUrl}
+                title="Connection URL"
                 label="Copy connection URL"
               />
               {guide.openUrl && (
                 <a
-                  className="underline"
+                  className={buttonVariants({ variant: "outline" })}
                   href={guide.openUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                 >
                   Open {guide.name}
+                  <ExternalLink aria-hidden="true" className="size-4" />
                 </a>
               )}
-              <p>
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 Sign in with the same VibeEasy account you use here. Dashboard
                 sign-in alone does not authorize your assistant.
               </p>
-              <details>
-                <summary>Advanced details and official setup guide</summary>
+              <SetupDetails title="Advanced details and official setup guide">
                 <p>
                   VibeEasy uses remote MCP with sign-in and read/write tools. No
                   API key or local terminal is needed for these hosted
                   connections.
                 </p>
                 <a
-                  className="underline"
+                  className="inline-flex items-center gap-1 underline underline-offset-4"
                   href={guide.source}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                 >
-                  Official {guide.name} guide
+                  Official {guide.name} guide{" "}
+                  <ExternalLink aria-hidden="true" className="size-3" />
                 </a>
                 <p>
                   Setup guidance reviewed {guide.reviewedAt}. Setup menus can
                   change; live client compatibility is still being verified.
                 </p>
-              </details>
+              </SetupDetails>
             </div>
           ) : (
-            <p>Choose an assistant above to see its connection steps.</p>
+            <p className="rounded-xl border border-dashed bg-muted/30 p-5 text-sm leading-relaxed text-muted-foreground">
+              Choose an assistant above to see its connection steps.
+            </p>
           )}
-        </li>
-        <li className="space-y-3">
-          <h3 className="font-semibold">Tell it what to build</h3>
-          <p>
-            Once you have enabled VibeEasy in your assistant, paste this prompt:
+        </OnboardingStep>
+        <OnboardingStep
+          number={3}
+          title="Tell it what to build"
+          description="Once you have enabled VibeEasy in your assistant, paste this prompt to get started."
+        >
+          <CopyBlock
+            value={entryPrompt}
+            title="Starter prompt"
+            label="Copy starter prompt"
+          />
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Then describe your idea. Try:{" "}
+            <span className="text-foreground">
+              “Build a new VibeEasy app to track my reading list.”
+            </span>{" "}
+            To continue, name your existing Project.
           </p>
-          <CopyText value={entryPrompt} label="Copy prompt" />
-          <p>
-            To start a new Project, say what you want. Try: “Build a new
-            VibeEasy app to track my reading list.” To continue, name your
-            existing Project.
-          </p>
-        </li>
-        <li className="space-y-3">
-          <h3 className="font-semibold">Your Project appears here</h3>
-          <p>
+        </OnboardingStep>
+        <OnboardingStep number={4} title="Your Project appears here">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             Your assistant creates the Project in VibeEasy. Return to Projects
             to see it; the list refreshes when you return or reconnect. You can
             also choose Refresh Projects.
           </p>
-        </li>
+          <Link to="/" className={buttonVariants({ variant: "default" })}>
+            View Projects <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
+        </OnboardingStep>
       </ol>
-      <details>
-        <summary>How VibeEasy works</summary>
+      <SetupDetails title="How VibeEasy works">
         <p>
           You describe what you want → your AI builds it with VibeEasy →
           VibeEasy runs a live preview → you review it → later, you can publish
@@ -144,7 +231,7 @@ export function GettingStarted({ welcome = false }: { welcome?: boolean }) {
           so you can continue in another chat. Closing a chat or preview does
           not save it. Saving development work does not publish it.
         </p>
-      </details>
+      </SetupDetails>
     </section>
   );
 }

@@ -25,6 +25,8 @@ The authenticated shell keeps Getting started discoverable on every Project page
 
 Project appearance comes only from the existing scoped, cancellable query with normal focus/reconnect/manual refresh. There is no onboarding polling, optimistic Project, localStorage completion flag or client authorization inference.
 
+Present onboarding as one semantic four-step sequence in both entry points. Assistant choices use the typed guide catalog, substantial responsive controls and a visible Selected state with `aria-pressed`; keep only the selected guide prominent. Connection URL and starter prompt have adjacent copy actions with local announced feedback, reset with guide replacement. Keep setup instructions and eligibility visible, technical/source metadata secondary, and an explicit return-to-Projects action. Step numbers describe order, never completion.
+
 ## Product and trust boundary
 
 The control panel is a React/TypeScript/Vite client-rendered SPA on Cloudflare Workers Static Assets with the Cloudflare Vite plugin. No SSR, React Server Components, browser IDE, terminal, or embedded LLM chat.

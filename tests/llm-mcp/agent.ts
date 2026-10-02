@@ -3,11 +3,12 @@ import { z } from "zod";
 import { type ModelCall, parseChat, validateArguments } from "./assertions.js";
 import {
   MAX_CHAT_BYTES,
+  MAX_OUTPUT_TOKENS,
   MAX_TOOL_CALLS,
   MAX_TURNS,
   REQUEST_TIMEOUT_MS,
 } from "./config.js";
-import { lmRequest } from "./lm-studio.js";
+import { inferenceRequest } from "./llama-cpp.js";
 
 type DiscoveredTool = Awaited<ReturnType<Client["listTools"]>>["tools"][number];
 export function functionsFromDiscovery(tools: DiscoveredTool[]) {
@@ -48,13 +49,12 @@ export async function runAgent(
   options: {
     model: string;
     port: number;
-    token?: string;
     input: string;
     tools: DiscoveredTool[];
     client: Pick<Client, "callTool">;
     instructions?: string;
   },
-  request = lmRequest,
+  request = inferenceRequest,
 ) {
   const { aliases, functions } = functionsFromDiscovery(options.tools);
   const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
@@ -75,21 +75,13 @@ export async function runAgent(
       messages,
       tools: functions,
       temperature: 0,
-      max_tokens: 2048,
+      max_tokens: MAX_OUTPUT_TOKENS,
       stream: false,
-      store: false,
     };
     if (Buffer.byteLength(JSON.stringify(body)) > MAX_CHAT_BYTES)
       throw new Error("Model chat/definitions exceeded byte budget");
     const response = parseChat(
-      await request(
-        options.port,
-        options.token,
-        "chat/completions",
-        body,
-        fetch,
-        signal,
-      ),
+      await request(options.port, body, fetch, signal),
     );
     inputTokens += response.usage?.prompt_tokens ?? 0;
     outputTokens += response.usage?.completion_tokens ?? 0;

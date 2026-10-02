@@ -317,86 +317,64 @@ Auth’s shared React/shadcn presentation uses the original Vega components/them
 ## Local LLM MCP acceptance
 
 This optional tier is separate from ordinary development and `pnpm check`.
-Install [LM Studio/llmster 0.4+](https://lmstudio.ai/docs/developer/core/headless)
-manually, expose `lms` on PATH, and run Docker or another Testcontainers-supported
-runtime.
-
-The official headless installer places `lms` in `~/.lmstudio/bin`. If you install
-with `--no-modify-path`, prepend that directory to PATH for the commands below.
-The Qwen3 4B `Q4_K_M` GGUF download is approximately 2.5 GB; the runtime is an
-additional download. Neither is a repository package dependency.
-
-Download a model explicitly; the harness never downloads models:
+Install [llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/docs/install.md)
+manually and run Docker or another Testcontainers-supported runtime. On macOS:
 
 ```bash
-lms get qwen/qwen3-4b-2507
-corepack pnpm test:llm:mcp:local
+brew install llama.cpp
+llama-server --version
 ```
 
-The preferred baseline is a quantized Qwen3 4B on a 16 GB Apple Silicon Mac.
-For a stronger local comparison, download the 8B model manually and run:
+Supply an explicit local **Qwen3 4B Instruct 2507 Q4_K_M GGUF**. Download the
+approximately 2.5 GB weights manually from the
+[model repository](https://huggingface.co/lmstudio-community/Qwen3-4B-Instruct-2507-GGUF/tree/main)
+and keep them outside the source repository (a repository-local path and its
+resolved target must both be explicitly gitignored). The harness never installs
+software or downloads weights and never changes the supplied model file.
 
 ```bash
-lms get qwen/qwen3-8b
-corepack pnpm test:llm:mcp:local -- --model qwen/qwen3-8b
+VIBEEASY_LLM_MODEL_PATH=/absolute/path/Qwen3-4B-Instruct-2507-Q4_K_M.gguf \
+  corepack pnpm test:llm:mcp:local
+
+corepack pnpm test:llm:mcp:local -- --model-path /absolute/path/model.gguf --profile discovery
 ```
 
-Use the exact installed model key reported by `lms ls`/the native models API if
-the local download has a different key. The CLI/model APIs are version-sensitive;
-unexpected shapes fail closed instead of guessing. Model acceptance and
-machine-specific durations must be recorded separately from deterministic tests.
-The Task-183 completion evidence records the actual 4B runs; timings depend on the machine and model.
-Each of four serial scenarios has a three-minute total loop deadline; model loading
-has a two-minute CLI budget. Typical total time depends on CPU/GPU, quantization,
-context and existing model state, and may take several minutes.
+`--model-path` overrides `VIBEEASY_LLM_MODEL_PATH`. Profiles remain `focused`
+(actual MCP server instructions), `no-instructions`, and `discovery` (the broader
+Project catalog without instructions). Discovery execution still rejects tools
+outside the scenario's safe provider-free operations before provider access.
+Final model prose is never correctness evidence.
 
-The harness uses LM Studio's supported `/v1/chat/completions` function-calling API
-and the official MCP client for localhost discovery/execution. It needs no
-per-request MCP setting: native dynamic MCP currently rejects private addresses.
-If the inference server requires authentication, supply `LM_API_TOKEN` through
-local secret environment. VibeEasy OAuth tokens stay only in the MCP client's
-memory and are never passed to LM Studio.
+Each run starts one owned `llama-server` child with `--host 127.0.0.1`, a selected
+free port, `--ctx-size 8192`, `--parallel 1`, `--jinja`, `--n-gpu-layers 99`,
+`--offline`, empty `--cors-origins`, `--no-webui`, and the stable test-only model
+alias. It uses the GGUF's embedded template without overrides. Readiness also
+requires the owned child’s successful-listen log, so another process winning the
+port race cannot supply false readiness. Port collision fails startup; it does
+not attach to an existing server. Readiness polls `/health` until `200 {"status":"ok"}`;
+503 loading is retryable within the two-minute startup budget. A synthetic
+structured tool-call and tool-result probe must pass before real MCP scenarios.
+No raw prose parsing, model fallback or inference retry is permitted.
 
-The default profile includes actual MCP server instructions. For Task-178
-comparison without those instructions, run:
+The bounded agent loop sends structured functions to `/v1/chat/completions`.
+The official MCP client owns real local Auth/OAuth discovery and tool execution
+against isolated PostgreSQL; OAuth credentials never enter inference requests or
+the server environment. Four serial scenarios retain three-minute absolute
+budgets. Missing calls, malformed arguments and uncertain MCP outcomes fail
+without corrective retries. Report machine/runtime/model hash and observed wire
+shape with acceptance results; timings are observations, not an SLA.
 
-```bash
-corepack pnpm test:llm:mcp:local -- --profile no-instructions
-corepack pnpm test:llm:mcp:local -- --profile discovery
-```
+SIGINT/SIGTERM cancels startup/probe and requests Vitest cancellation. In-flight
+scenarios settle within their bounded deadline, then the fixture closes and the
+runner sends SIGTERM to its exact inference child. It waits five seconds before
+SIGKILL escalation and verifies exit. It never scans for or stops other servers.
+SIGKILL cannot run cleanup; inspect orphaned owned resources after a hard crash.
+The runner retains a 16 KiB diagnostic tail and emits only safe failure categories;
+prompts, model output, hidden reasoning and credentials are suppressed.
 
-The discovery diagnostic exposes the broader discovered Project catalog, while
-execution remains restricted to the scenario's safe provider-free operations.
-Unexpected model choices fail visibly before provider access. Function aliases
-replace dots with underscores reversibly; this profile does not prove native
-MCP-host name handling. No handcrafted sequence prompt or corrective retry is used.
-
-The runner reuses an existing daemon/server and its reported port, contacting only
-`127.0.0.1`. When absent it starts an owned daemon and an explicitly localhost-bound
-server on port 1234 without CORS. It reuses a sufficient loaded model or loads an
-installed model under a unique harness identifier with an 8192-token context and
-GPU offload. Memory/load failure never silently selects another model. A preloaded
-model with insufficient context fails with manual reconfiguration guidance.
-
-Cleanup unloads only the unique owned model instance, stops only an owned server
-still on its recorded port, and stops only the same owned daemon PID. Owned
-listeners, OAuth client/user/workspace/Project data and the disposable database
-are released on failure and normal completion. SIGINT/SIGTERM cooperatively cancel
-the Vitest run; a bounded in-flight request may finish or time out before fixture
-hooks and database teardown run. SIGKILL cannot run cleanup.
-
-Run one harness at a time and do not change LM Studio lifecycle from another
-client during a run: LM Studio exposes no atomic ownership lease. An exclusive
-temporary `vibeeasy-local-llm-mcp.lock` directory prevents overlapping harnesses.
-After an abrupt process crash, inspect `lms daemon status`, `lms server status`,
-and `lms ps` before manually removing the stale lock or cleaning leftover owned
-instances. CLI start failures can have uncertain outcomes; inspect before retrying.
-The harness never stops resources whose acquisition did not return success.
-
-This proves model tool choices through a client-managed bridge against local VibeEasy OAuth/MCP, with seeded
-Projects and real PostgreSQL state verification. It does not prove LM Studio's
-reference browser OAuth host integration (Task 184) or real-provider product acceptance.
-
+This tier proves model tool use, canonical OAuth-issued scope enforcement and
+independent MCP/PostgreSQL state. It does not prove hosted OAuth-client
+interoperability, provider provisioning, preview or production deployment.
 
 ## Reference MCP OAuth host acceptance
 

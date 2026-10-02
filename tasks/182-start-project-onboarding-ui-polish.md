@@ -757,25 +757,25 @@ Task 175 is complete on current main, so the default full repository gate is exp
 
 # Acceptance criteria
 
-- [ ] current Start a Project / Getting started UI is visually redesigned rather than merely receiving spacing tweaks;
-- [ ] zero-Project state feels like an intentional first-run product surface;
-- [ ] dedicated Getting started route uses the same polished core experience;
-- [ ] four-step sequence is immediately scannable and semantically ordered;
-- [ ] assistant selection is a substantial responsive choice UI with clear selected state;
-- [ ] only the selected assistant's instructions are prominent;
-- [ ] connection URL and prompt use cohesive copy surfaces with adjacent actions;
-- [ ] copy success/failure remains inline and accessible;
-- [ ] advanced technical/source/review details use progressive disclosure;
-- [ ] final step has an obvious path back to Projects without claiming fake live progress;
-- [ ] no Connected/Complete/progress state is fabricated;
-- [ ] assistantGuides remains the single client-guide content owner;
-- [ ] no new Project-create business path is added;
-- [ ] no auth/MCP/backend contract changes are included;
-- [ ] layout works at desktop/mobile/zoom with no horizontal page overflow;
-- [ ] keyboard/focus/screen-reader semantics remain correct;
-- [ ] current shadcn/Vega design language is preserved;
-- [ ] focused tests, real dashboard browser journey, build and repository gate pass;
-- [ ] completion report records visual/browser evidence and any intentionally deferred capability.
+- [x] current Start a Project / Getting started UI is visually redesigned rather than merely receiving spacing tweaks;
+- [x] zero-Project state feels like an intentional first-run product surface;
+- [x] dedicated Getting started route uses the same polished core experience;
+- [x] four-step sequence is immediately scannable and semantically ordered;
+- [x] assistant selection is a substantial responsive choice UI with clear selected state;
+- [x] only the selected assistant's instructions are prominent;
+- [x] connection URL and prompt use cohesive copy surfaces with adjacent actions;
+- [x] copy success/failure remains inline and accessible;
+- [x] advanced technical/source/review details use progressive disclosure;
+- [x] final step has an obvious path back to Projects without claiming fake live progress;
+- [x] no Connected/Complete/progress state is fabricated;
+- [x] assistantGuides remains the single client-guide content owner;
+- [x] no new Project-create business path is added;
+- [x] no auth/MCP/backend contract changes are included;
+- [x] layout works at desktop/mobile/zoom with no horizontal page overflow;
+- [x] keyboard/focus/screen-reader semantics remain correct;
+- [x] current shadcn/Vega design language is preserved;
+- [x] focused tests, real dashboard browser journey, build and repository gate pass;
+- [x] completion report records visual/browser evidence and any intentionally deferred capability.
 
 ---
 
@@ -833,3 +833,55 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+
+
+## Completion evidence — 2026-10-02
+
+Implemented:
+- Shared welcome/dedicated onboarding redesigned with a semantic four-step rail, assistant choice surfaces, one selected-guide panel, integrated copy blocks, native disclosures and explicit View Projects navigation. Dedicated route has a secondary All Projects back action.
+- Reused GettingStarted → assistantGuides/entryPrompt/browser-safe assistantConnectionUrl; existing Projects Query remains the sole existence authority. No service, API, auth, MCP, persistent-state or guide-content changes.
+
+UX/design rationale:
+- Keep required instructions and eligibility visible; put maintenance/technical details behind disclosure. Quiet numbering describes sequence, never completion. Existing Vega/neutral surfaces and canonical button variants preserve the dashboard design.
+
+Historical investigation:
+- Preserved the task's recorded reachable-history investigation; implemented fresh polish rather than attempting to restore a missing historical diff. No additional branch-history claim is made.
+
+Assistant picker:
+- Choices derive from assistantGuides; desktop uses four columns, intermediate widths two, mobile one. Buttons retain focus during keyboard selection and expose aria-pressed plus visible Selected text/checkmark. Other uses the same composition.
+
+Step/guide presentation:
+- One local OnboardingStep shell with explicit heterogeneous bodies, ordered list semantics and h2/h3/h4 hierarchy. Only the selected guide renders; existing eligibility and official instructions remain unchanged. Guide identity keys its presentation; selection remains component state and disappears with private rendering.
+
+Copy interactions:
+- Feature-local CopyBlock wraps readable/selectable text and an adjacent specifically labelled action. Status is inline and announced; pending copies disable duplicate clicks, denial permits retry/manual copy, and late clipboard results from a removed guide cannot mark its successor. Starter prompt remains exactly entryPrompt; no copied content executes.
+
+Progressive disclosure:
+- Shared feature-local native-details styling for official setup/technical/review information and How VibeEasy works. Keyboard Enter opens/closes the disclosure; external links retain noopener/noreferrer.
+
+Responsive/accessibility evidence:
+- Semantic four-step order, all four keyboard-operable assistant choices, selected/unselected states, retained focus/visible focus ring, specific clipboard labels, selected-only links, disclosures and return navigation verified.
+- Chromium exercised both entry points at 1280×720, 375×812 and 640×360 (200% zoom-equivalent CSS reflow). Every assistant guide fits without page overflow. A temporary synthetic long URL verified wrapping within its value surface and page bounds, then restored the configured URL. This is layout fixture evidence, not a real endpoint or native-mobile interoperability claim.
+
+Browser/visual evidence:
+- Existing local dashboard runner passed twice, including its final long-URL checks, through actual local dashboard Worker/BFF → Platform → Auth → migrated PostgreSQL. Project fixture rows are owned read fixtures; no GitHub/Sandbox/provider provisioning occurs. Actual clipboard writes were verified in Chromium. Existing account isolation, lost-login/logout response inspection and navigation proofs also passed; fixture users, admissions, Workspaces and Projects were cleaned by the runner.
+- Privately inspected presentation-only screenshots at desktop and mobile. Temporary capture instrumentation was removed; no screenshot/trace dependency or visual-regression framework was added. Browser acceptance used the repository's Vite local dashboard profile; the production assets were separately built successfully, not deployed. Owned local development services were stopped after acceptance.
+
+Research:
+- Inspected installed/shared Base UI button composition and pinned frontend setup (Base UI 1.8.0, shadcn 4.21.0 configuration). Checked official shadcn Base UI Button guidance: https://ui.shadcn.com/docs/components/base/button . Reused canonical Button/buttonVariants and native details; no new primitive/dependency or framework behavior adopted.
+- Checked NN/g progressive disclosure: https://www.nngroup.com/articles/progressive-disclosure/ and GOV.UK ordered step navigation: https://design-system.service.gov.uk/patterns/step-by-step-navigation/ . Consequence: preserve ordered actions with required context visible and secondary details disclosed on request.
+
+Tests:
+- Passed: control-panel typecheck; control-panel test (64 tests); production build; real local Chromium dashboard journey; check:architecture; docs:check; focused Biome; git diff --check; full unprefixed/default-parallel corepack pnpm check (exit 0).
+- Initial sandboxed check failed because Docker was inaccessible; escalated retry exposed the local Auth port collision at 8788. Stopped only the owned local launcher, then the unchanged normal parallel gate passed. No timeout/test weakening or serial workaround.
+- Ordinary TSX regression extends the existing Projects journey, including inline copy denial/retry and delayed clipboard completion across guide replacement. Existing loading/error/search-empty/account-switch regressions remain green.
+- CI was not run; .github/workflows/ci.yml remains workflow_dispatch-only. No automatic push/PR enforcement is claimed.
+
+Docs impact:
+- Updated docs/control-panel-frontend.md for shared four-step/selection/copy presentation ownership and docs/testing.md for extended onboarding browser proof. Preserved all pre-existing Task-185 workspace changes, including its documentation and queue completion record.
+
+Deviations from task:
+- No added shadcn primitive was needed. Small feature-local Step/disclosure composition stays in getting-started.tsx; CopyBlock is split for local feedback ownership. Zoom was verified with the permitted constrained-layout equivalent, not browser chrome zoom. No hosted rollout/cloud acceptance performed.
+
+Follow-ups intentionally not done:
+- Task 35 development-only hosted-assistant/mobile acceptance, Tasks 164–168 assistant installation, authoritative connection status, direct dashboard creation, auth/MCP changes and production publishing remain separate. No fake connected/completed state or polling was added.

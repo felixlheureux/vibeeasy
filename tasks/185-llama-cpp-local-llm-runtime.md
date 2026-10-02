@@ -737,26 +737,26 @@ Do not recommend the 4 MB llama macOS app for this automated harness; the CLI/se
 
 # Acceptance criteria
 
-- [ ] active local-LLM harness has no LM Studio/llmster dependency;
-- [ ] `tests/llm-mcp/lm-studio.ts` and LM-Studio-only lifecycle tests are removed;
-- [ ] a narrow llama.cpp runtime adapter owns one `llama-server` child;
-- [ ] macOS setup uses current official `brew install llama.cpp` guidance without automatic installation;
-- [ ] model weights remain an explicit/manual prerequisite and are never auto-downloaded by the test;
-- [ ] model path is supplied explicitly and does not depend on `~/.lmstudio`;
-- [ ] server binds only to `127.0.0.1`;
-- [ ] startup polls documented `/health`, not fixed sleeps;
-- [ ] current llama.cpp version and tool-call/template behavior are recorded;
-- [ ] Qwen3 4B 2507 Q4_K_M remains the baseline unless a separately documented/current runtime incompatibility blocks it;
-- [ ] function definitions still come directly from real MCP discovery;
-- [ ] structured function calls only are accepted; no raw tool-tag/prose recovery is added;
-- [ ] any narrow llama.cpp structured response normalization is isolated, tested and documented;
-- [ ] all four focused Task-183 scenarios pass unchanged in meaning;
-- [ ] Project-tool discovery profile passes;
-- [ ] official MCP client/Auth/PostgreSQL/state-verification behavior remains unchanged;
-- [ ] interrupted/failed runs terminate only the exact owned llama-server child;
-- [ ] active docs/package scripts contain no LM Studio prerequisite/token/settings;
-- [ ] ordinary deterministic repository checks pass with llama.cpp absent;
-- [ ] real-model acceptance passes on the target M2/16 GiB class machine.
+- [x] active local-LLM harness has no LM Studio/llmster dependency;
+- [x] `tests/llm-mcp/lm-studio.ts` and LM-Studio-only lifecycle tests are removed;
+- [x] a narrow llama.cpp runtime adapter owns one `llama-server` child;
+- [x] macOS setup uses current official `brew install llama.cpp` guidance without automatic installation;
+- [x] model weights remain an explicit/manual prerequisite and are never auto-downloaded by the test;
+- [x] model path is supplied explicitly and does not depend on `~/.lmstudio`;
+- [x] server binds only to `127.0.0.1`;
+- [x] startup polls documented `/health`, not fixed sleeps;
+- [x] current llama.cpp version and tool-call/template behavior are recorded;
+- [x] Qwen3 4B 2507 Q4_K_M remains the baseline unless a separately documented/current runtime incompatibility blocks it;
+- [x] function definitions still come directly from real MCP discovery;
+- [x] structured function calls only are accepted; no raw tool-tag/prose recovery is added;
+- [x] any narrow llama.cpp structured response normalization is isolated, tested and documented;
+- [x] all four focused Task-183 scenarios pass unchanged in meaning;
+- [x] Project-tool discovery profile passes;
+- [x] official MCP client/Auth/PostgreSQL/state-verification behavior remains unchanged;
+- [x] interrupted/failed runs terminate only the exact owned llama-server child;
+- [x] active docs/package scripts contain no LM Studio prerequisite/token/settings;
+- [x] ordinary deterministic repository checks pass with llama.cpp absent;
+- [x] real-model acceptance passes on the target M2/16 GiB class machine.
 
 ---
 
@@ -801,3 +801,131 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+
+
+## Implementation evidence — 2026-10-02
+
+Implemented: replaced the active inference adapter/launcher with one owned
+`LlamaCppLifecycle` child, explicit `--model-path`/`VIBEEASY_LLM_MODEL_PATH`,
+loopback health readiness and a synthetic two-turn structured function probe.
+The existing official MCP/Auth/PostgreSQL agent loop and independent scenario
+assertions remain authoritative. No public contracts or application code changed.
+
+llama.cpp research/version: checked official
+[installation](https://github.com/ggml-org/llama.cpp/blob/master/docs/install.md),
+[current function calling](https://github.com/ggml-org/llama.cpp/blob/master/docs/function-calling.md),
+[release history](https://github.com/ggml-org/llama.cpp/releases), and the
+[server documentation at the installed commit](https://github.com/ggml-org/llama.cpp/blob/7fe450e19/tools/server/README.md).
+Installed runtime is Homebrew **0.5.0, build 11146, commit 7fe450e19**, built with
+AppleClang 21 for Darwin arm64. Pinned server HTTP/source inspection confirmed
+health 503 while loading, CORS defaults, and the successful-listen message after
+owned bind/load. Consequently readiness requires both that owned-child message
+and documented `200 {"status":"ok"}`; a foreign listener cannot satisfy startup.
+These source behaviors are pinned implementation evidence, not a promise across
+future llama.cpp releases.
+
+Install footprint/setup: the human installed Homebrew llama.cpp manually;
+reported bottle size 4.6 MB, installed formula 16.2 MB, dependency ggml 4.9 MB.
+Neither installation nor model downloading is performed by the harness.
+
+Model path/GGUF identity: explicitly supplied the previously downloaded
+`Qwen3-4B-Instruct-2507-Q4_K_M.gguf` without moving/mutating it. SHA-256:
+`8cdb57cbb880d313736a9bc4e3d3d2485f145b5e19cf33783746e753e82641fc`.
+Its existing legacy installation location was used temporarily for proof;
+current setup accepts any explicit readable file and has no dependency on that
+location. Repository-local requested paths and real targets must be gitignored.
+
+Server command/template:
+
+```text
+llama-server --model <explicit GGUF> --host 127.0.0.1 --port <chosen free port>
+  --alias vibeeasy-local-qwen --ctx-size 8192 --parallel 1 --jinja
+  --n-gpu-layers 99 --offline --cors-origins '' --no-webui --log-colors off
+```
+
+The embedded GGUF template works without overrides. The bounded startup log did
+not report a named chat handler (`not reported`); no handler name is inferred.
+Actual tool-call probe and product calls prove supported behavior for this model
+and runtime rather than relying on that label.
+
+Lifecycle/readiness: one child handle per lifecycle; repeated/concurrent starts
+fail before acquisition, no global daemon/lock/reuse. Startup deadline 120 seconds,
+health-request ceiling 2 seconds, observation interval 100 ms; SIGTERM shutdown
+budget 5 seconds, followed by bounded SIGKILL/exit verification only for that child.
+A 16 KiB recent log tail is retained during draining; failure output uses categorical
+allowlisted diagnostics and suppresses arbitrary server values. All budgets remain
+local test-tooling policy in `tests/llm-mcp/config.ts`, not product configuration.
+
+Inference wire compatibility: actual `message.tool_calls` contains function name,
+call ID and **JSON-string arguments**. Probe accepts the first call and a subsequent
+tool-result message; no object-field normalization, prose extraction, template
+fallback, model substitution or semantic retry was required. `store:false`, API
+tokens and model-manager fields were removed. Canonical argument validation is
+unchanged.
+
+Agent-loop preservation: real MCP discovery, transport aliases, official
+`callTool`, Auth-issued scopes, isolated real PostgreSQL, independent durable
+state checks, byte/call/turn/deadline budgets and inspect-first uncertain MCP
+outcomes are preserved. Only parser error wording became runtime-neutral.
+
+Focused scenario evidence: all four scenarios passed twice, including the final
+owned-listener/CORS/UI flags. Final durations: list 8.47 s; search/inspect 11.82 s;
+denied rename 6.99 s; successful rename/inspect 12.37 s. Calls/turns respectively
+1/2, 2/3, 1/2, 2/3. State assertions passed independently of final model prose.
+
+Removed runtime code/docs: deleted `tests/llm-mcp/lm-studio.ts`, replaced its
+lifecycle tests, removed API-token/model-instance parsing and global lifecycle
+lock, and updated both active setup/testing documents. Package command already
+pointed at the canonical launcher and needed no change. Historical Task 183 and
+Inspector Task 184 code/docs remain untouched; the pre-existing queue suspension
+edit is preserved.
+
+Failure/recovery evidence: 14 deterministic harness tests pass without real
+inference, covering missing model/CLI, regular-file/repository-ignore checks,
+503-to-ready, malformed/missing structured calls, canonical argument rejection,
+uncertain MCP call without replay, HTTP error without retry, streaming response
+byte cancellation, foreign healthy listener rejection, startup timeout/exit/
+interruption, idempotent cleanup and owned-child SIGKILL escalation. Actual model
+runs returned successfully only after fixture teardown and owned child exit.
+A real OOM or hard parent SIGKILL was not induced; hard-crash cleanup remains
+explicitly unsupported rather than claimed as proven.
+
+Machine/runtime observations: Apple M2, arm64, 16 GiB RAM, context 8192,
+temperature zero, unchanged 2048 scenario-output budget. Final focused startup
+1.04 s; discovery startup 1.45 s. These timings are observations, not an SLA.
+
+Docs impact: updated `docs/testing.md` and `docs/local-development.md` to make
+llama.cpp the sole current local inference prerequisite and describe explicit
+model setup, readiness/ownership, bounds and cleanup. OAuth-host documentation
+remains MCP Inspector only.
+
+Deviations from task: server readiness additionally verifies the pinned owned
+listen message to close the selected-port race. Current llama.cpp defaults CORS
+to `*`, so an empty allowed-origin value and disabled unused web UI make the
+requested server-to-server boundary explicit. No model/runtime workaround.
+
+Follow-ups intentionally not done: upstream Inspector #2517 acceptance, hosted
+agents, provider/cloud product acceptance, model benchmarks, other model choices,
+GUI work, installation automation and production inference.
+
+
+Discovery-profile evidence: all four scenarios passed twice against the seven
+real discovered Project tools, including final flags/readiness. Final durations:
+list 14.04 s; search/inspect 12.35 s; denied rename 6.78 s; successful
+rename/inspect 13.67 s. The denied mutation occurred once and left PostgreSQL
+unchanged; successful mutation was independently inspected. No corrective retry.
+
+Tests: focused TypeScript check and 14 deterministic harness tests passed;
+`test:conventions`, `check:architecture`, `docs:check`, `git diff --check` and
+full default-parallel `corepack pnpm check` passed. The full gate passed twice,
+with the final run covering all implementation/test changes. Missing-binary
+preflight is tested with PATH excluding llama-server; deterministic lifecycle
+fixtures inject only the narrow owned-child/version/fetch capabilities and never
+require actual llama.cpp or weights. The real local Auth/OAuth/MCP/PostgreSQL
+fixture integration test remains in ordinary checks. Final docs/queue changes
+were separately rechecked with docs validation and diff whitespace checks.
+
+Provider/cloud/AX evidence: opt-in real Qwen inference and actual local
+Auth/MCP/PostgreSQL acceptance passed (four focused + four discovery scenarios).
+No cloud deployment, hosted client or external provider acceptance was executed;
+those paths are outside this task and are not reported as passes.

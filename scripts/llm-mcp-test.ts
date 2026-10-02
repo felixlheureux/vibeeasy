@@ -1,36 +1,24 @@
-import { mkdir, rmdir } from "node:fs/promises";
-import { cpus, tmpdir, totalmem } from "node:os";
-import { join } from "node:path";
+import { cpus, totalmem } from "node:os";
 import { createVitest, type Vitest } from "vitest/node";
-import { apiToken, cliOptions } from "../tests/llm-mcp/config.js";
-import { LmStudioLifecycle } from "../tests/llm-mcp/lm-studio.js";
+import { cliOptions } from "../tests/llm-mcp/config.js";
+import { LlamaCppLifecycle } from "../tests/llm-mcp/llama-cpp.js";
 
-// Global LM Studio lifecycle has no atomic acquire operation: serialize owned
-// harness runs and require other clients not to change lifecycle during a run.
-const lock = join(tmpdir(), "vibeeasy-local-llm-mcp.lock");
-const runtime = new LmStudioLifecycle();
-const token = apiToken();
+const runtime = new LlamaCppLifecycle();
+const abort = new AbortController();
 let vitest: Vitest | undefined;
 let interrupted = false;
 function interrupt() {
   interrupted = true;
+  abort.abort();
   // Let bounded in-flight requests settle, run afterAll, then global teardown.
   void vitest?.cancelCurrentRun("keyboard-input");
 }
 process.on("SIGINT", interrupt);
 process.on("SIGTERM", interrupt);
-let locked = false;
 try {
   const options = cliOptions(process.argv.slice(2));
-  try {
-    await mkdir(lock);
-    locked = true;
-  } catch {
-    throw new Error(
-      `Another local LLM harness owns the lifecycle lock: ${lock}. If a prior process crashed, inspect LM Studio before removing that lock.`,
-    );
-  }
-  const observed = await runtime.start(options.model, token);
+  const observed = await runtime.start(options.modelPath, abort.signal);
+  await runtime.probe(abort.signal);
   console.log(
     JSON.stringify({
       ...observed,
@@ -47,7 +35,6 @@ try {
     {
       test: {
         env: {
-          VIBEEASY_LLM_MODEL_INSTANCE: runtime.model,
           VIBEEASY_LLM_PORT: String(runtime.port),
           VIBEEASY_LLM_PROFILE: options.profile,
         },
@@ -80,14 +67,13 @@ try {
     process.exitCode = 1;
   }
   try {
-    if (locked) await runtime.close(token);
+    await runtime.close();
   } catch (error) {
     console.error(
-      error instanceof Error ? error.message : "Owned LM Studio cleanup failed",
+      error instanceof Error ? error.message : "Owned llama.cpp cleanup failed",
     );
     process.exitCode = 1;
   }
-  if (locked) await rmdir(lock);
   process.off("SIGINT", interrupt);
   process.off("SIGTERM", interrupt);
 }

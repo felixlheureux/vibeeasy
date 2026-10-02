@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { chromium, expect } from "@playwright/test";
+import { chromium, expect, type Page } from "@playwright/test";
 import {
   dashboardDevelopmentProfile,
   getEnvironmentConfig,
@@ -26,6 +26,84 @@ const postgres = new PostgresFixture({
 const db = createDb({ HYPERDRIVE: { connectionString: databaseUrl } });
 const ownedProjectIds: string[] = [];
 const browser = await chromium.launch({ headless: true });
+
+// Both onboarding entry points use the same real local dashboard. A 640px
+// CSS viewport exercises the reflow of a 1280px viewport at 200% zoom.
+async function reviewOnboarding(page: Page) {
+  const sequence = page.getByRole("list", { name: "Steps to start a Project" });
+  await expect(sequence.getByRole("heading", { level: 3 })).toHaveCount(4);
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 375, height: 812 },
+    { width: 640, height: 360 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const name of ["ChatGPT", "Claude", "Gemini", "Other"]) {
+      const choice = page.getByRole("button", { name, exact: true });
+      await choice.focus();
+      await page.keyboard.press("Enter");
+      await expect(choice).toHaveAttribute("aria-pressed", "true");
+      await expect(choice).toBeFocused();
+      expect(
+        await choice.evaluate((element) => getComputedStyle(element).boxShadow),
+      ).not.toBe("none");
+      await expect(
+        page.getByRole("heading", { name: `Set up ${name}` }),
+      ).toBeVisible();
+      await expect(page.getByRole("link", { name: /^Open / })).toHaveCount(
+        name === "Other" ? 0 : 1,
+      );
+      const disclosure = page.locator("summary", {
+        hasText: "Advanced details and official setup guide",
+      });
+      await disclosure.focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByRole("link", { name: `Official ${name} guide` }),
+      ).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByRole("link", { name: `Official ${name} guide` }),
+      ).toBeHidden();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+    }
+    await page.getByRole("link", { name: "View Projects" }).focus();
+    await expect(
+      page.getByRole("link", { name: "View Projects" }),
+    ).toBeFocused();
+    // Synthetic long-value stress only: restore the actual configured URL
+    // before clipboard/navigation acceptance continues.
+    const connectionValue = page.getByText("http://localhost:8787/mcp", {
+      exact: true,
+    });
+    const longUrl = `https://example.invalid/${"long-connection-path".repeat(40)}/mcp`;
+    try {
+      await connectionValue.evaluate((element, value) => {
+        element.textContent = value;
+      }, longUrl);
+      const stressedValue = page.getByText(longUrl, { exact: true });
+      expect(
+        await stressedValue.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth,
+        ),
+      ).toBe(true);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+    } finally {
+      await page.getByText(longUrl, { exact: true }).evaluate((element) => {
+        element.textContent = "http://localhost:8787/mcp";
+      });
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+}
 
 try {
   await postgres.admitEmail(email);
@@ -119,6 +197,34 @@ try {
       "Local session cookie crossed into the cloud-backed loopback host",
     );
   await expect(page.getByRole("main")).toHaveCount(1);
+  await expect(
+    page.getByRole("heading", { name: "Welcome to VibeEasy" }),
+  ).toBeVisible();
+  await expect(page.getByText("Connection URL", { exact: true })).toHaveCount(
+    0,
+  );
+  await reviewOnboarding(page);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: dashboardUrl,
+  });
+  await page.getByRole("button", { name: "Copy connection URL" }).click();
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Copied. Paste it in your assistant." }),
+  ).toHaveCount(1);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "http://localhost:8787/mcp",
+  );
+  await page.getByRole("button", { name: "Copy starter prompt" }).click();
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Copied. Paste it in your assistant." }),
+  ).toHaveCount(2);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    "Read PROJECT.md",
+  );
   const sidebar = page.locator('[data-slot="sidebar"][data-state]');
   const mainHandle = await page.getByRole("main").elementHandle();
   await page.getByRole("link", { name: "Getting started" }).click();
@@ -236,7 +342,8 @@ try {
   ).toBeVisible();
   await page.getByRole("button", { name: "ChatGPT", exact: true }).click();
   await expect(page.getByRole("link", { name: "Open ChatGPT" })).toBeVisible();
-  await page.getByRole("link", { name: "All Projects" }).click();
+  await reviewOnboarding(page);
+  await page.getByRole("link", { name: "View Projects" }).click();
   await expect(page.getByRole("link", { name: last.name })).toBeVisible();
   await page.getByRole("button", { name: "Load more Projects" }).click();
   await expect(page.getByRole("link", { name: first.name })).toBeVisible();
@@ -447,7 +554,7 @@ try {
   await deniedContext.close();
   await context.close();
   console.log(
-    "Local dashboard auth/Projects browser smoke passed (Chromium, 1280x720 and 375x812; owned DB read fixtures, no provider provisioning).",
+    "Local dashboard auth/Projects/onboarding browser smoke passed (Chromium, 1280x720, 375x812 and 640x360 zoom-equivalent reflow; owned DB read fixtures, no provider provisioning).",
   );
 } finally {
   await browser.close();

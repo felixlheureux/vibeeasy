@@ -90,20 +90,19 @@ Do not contact real GitHub/Cloudflare/Neon/provider APIs from ordinary integrati
 ### Local LLM agent acceptance (explicit only)
 
 `corepack pnpm test:llm:mcp:local` runs `tests/llm-mcp/*.llm.test.ts`
-through `vitest.llm-mcp.config.ts`. It requires developer-installed LM Studio/llmster
-0.4+, an already-downloaded tool-capable model, and Docker/Testcontainers.
+through `vitest.llm-mcp.config.ts`. It requires developer-installed llama.cpp/llama-server,
+an explicitly supplied Qwen3 4B Instruct 2507 Q4_K_M GGUF, and Docker/Testcontainers.
 It is excluded from ordinary `test`, `check`, and CI. Ordinary checks typecheck
 the harness and run its deterministic parser/lifecycle tests and real local
-Auth/OAuth/MCP fixture integration test without LM Studio.
+Auth/OAuth/MCP fixture integration test without llama.cpp or model weights.
 
-The model chooses custom functions through LM Studio's documented
+The model chooses custom functions through llama.cpp's documented
 `/v1/chat/completions` API. The official MCP client discovers the real descriptions
 and input schemas and executes the model's structured calls over localhost HTTP
 with real Auth-issued OAuth credentials kept in memory. Transport aliases replace
 `.` with `_`, reject collisions, and map back to exact MCP identities. This
-measures model tool use, not LM Studio native MCP hosting (Task 184). Current
-native ephemeral MCP rejects private addresses; no tunnel, global `mcp.json`,
-credential file or security-setting workaround is used.
+measures model tool use. OAuth-host interoperability is a separate MCP Inspector
+acceptance tier.
 
 Owned localhost Auth/Platform listeners and migrated disposable PostgreSQL isolate
 the run. Project rows use the established read-fixture seed pattern; provisioning
@@ -129,12 +128,21 @@ scenario deadline. Responses are bounded during reading to 2 MiB; requests/histo
 and each model-visible tool result are bounded to 128 KiB.
 
 The local tooling constants belong to `tests/llm-mcp/config.ts`, including an
-8192-token owned load context and 2048 output tokens. Existing loaded instances
-are reused only when their context is sufficient; their configuration is not
-changed. Safe output reports machine/model/context/quantization when observable,
-tool names, selected inference metrics and durations. It omits credentials,
-arguments, tool output, model prose and hidden reasoning. Missing prerequisites
-fail preflight and are not passes. See [local setup and cleanup](local-development.md#local-llm-mcp-acceptance).
+8192-token owned load context and 2048 output tokens. Each run owns one
+loopback-only child on a dynamically chosen port; it polls `/health` within a
+two-minute load budget, then proves a synthetic structured call and second-turn
+tool result before starting the product fixture. Logs retain at most 16 KiB while
+draining; failures report safe categories rather than arbitrary server text.
+Cleanup sends SIGTERM to the exact child, waits five seconds, then escalates to
+SIGKILL only for that child and verifies exit. It never reuses or kills a
+developer-owned server. Interrupted startup/probe is cancelled; in-flight Vitest
+scenarios settle within their absolute deadline before teardown. No inference
+retry, daemon, model download or global lifecycle lock exists.
+Safe output reports runtime version, model basename/hash, template handler when
+reported, machine/context, tool names, inference metrics and durations. It omits
+credentials, arguments, tool output, model prose and hidden reasoning. Missing
+prerequisites fail preflight and are not passes. See
+[local setup and cleanup](local-development.md#local-llm-mcp-acceptance).
 
 ### Reference MCP OAuth host acceptance (explicit only)
 
@@ -431,6 +439,8 @@ Provider eventual consistency may use bounded condition polling when the provide
 `corepack pnpm test:auth:browser` runs `apps/platform/tests/integration/oauth-browser.integration.test.ts` with the dedicated local integration config, Playwright Chromium and migrated Testcontainers PostgreSQL. It serves actual Auth HTML on an owned ephemeral localhost listener, submits native forms without injected Origin/Referer, and uses the actual Platform verifier and read service. The only runtime substitution is the unused Sandbox adapter; an owned synthetic HTTPS callback is fulfilled in the browser. This proves navigation/CSP/referrer behavior, not deployed TLS or hosted Gemini interoperability. The test covers sign-in/signup switching, admitted and denied signup, full signup-to-MCP read continuity, error redisplay, long signed state/repeated SDK parameters, approve/deny, returning-user grants, secret/PKCE/redirect/resource/code-reuse failures, scoped reads and eligible refresh. Both modern MCP envelopes and the SDK stateless 2025-era handshake/list/read path use the exchanged token; unauthenticated legacy requests, missing write scope and malformed modern framing remain rejected. It cleans recorded users, personal Workspaces, clients, contexts and listener. Browser binaries and Docker are explicit prerequisites; failures are not skipped. The runner is separate from ordinary checks; ordinary `pnpm check` typechecks this fixture and runs the Auth/DB and Origin/bounds regressions without requiring a hosted account or installed browser. No traces/screenshots or credential/continuation logging are enabled.
 
 `corepack pnpm test:dashboard:local` exercises the real built React dashboard through the dashboard Worker, Platform facade/identity and Auth/database. It proves SPA credential validation, login/signup/logout without document navigation, host-only HttpOnly cookies, safe credential errors and account/cache isolation at desktop/mobile viewports. It also loses login/logout acknowledgements after real backend commits and proves identity inspection without duplicate mutations, including cross-tab logout. Owned PostgreSQL Project read fixtures avoid provider provisioning; browser reads still use real authorization and business services. No credentials or browser traces are reported. The separate OAuth browser runner retains Auth-native MCP/OAuth continuity. Ordinary Worker/UI tests prove bounded validation, unsafe-cookie rejection, duplicate submit prevention, unknown-outcome inspection, background verification stability and delayed-account fencing.
+
+The same local journey reviews both empty-account and dedicated-route onboarding at 1280×720, 375×812 and 640×360 (200% zoom-equivalent reflow). It exercises all assistant choices with keyboard focus, native setup disclosures, actual clipboard writes and return navigation. A temporary synthetic long connection URL checks text wrapping and page overflow, then restores the configured value before clipboard acceptance; it is layout fixture evidence, not another supported connection endpoint. DOM tests cover clipboard failure/retry and delayed feedback after guide replacement. Viewport emulation does not establish native-mobile or hosted-assistant interoperability.
 
 `corepack pnpm test:cloud tests/cloud/control-panel.cloud.test.ts` verifies the deployed dashboard's real SPA signup, logout and login journey with an owned admitted user and personal Workspace. It checks 204 credential responses, the canonical authenticated identity contract, absence of document navigation, HttpOnly/Secure session cookies, preview-origin isolation, cross-origin sign-out rejection and final session revocation. The fixture owns database cleanup; cloud preflight and browser prerequisites must pass explicitly.
 

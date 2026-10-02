@@ -16,7 +16,7 @@ import { eq } from "drizzle-orm";
 import authApp from "../../apps/auth/src/index.js";
 import platformApp from "../../apps/platform/src/index.js";
 import { MAX_RESPONSE_BYTES, MAX_TOOL_CALLS } from "./config.js";
-import { boundedJson, boundedText } from "./lm-studio.js";
+import { boundedJson, boundedText } from "./llama-cpp.js";
 
 export interface ObservedCall {
   name: string;
