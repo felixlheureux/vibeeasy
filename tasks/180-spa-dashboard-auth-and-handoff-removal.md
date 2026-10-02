@@ -417,7 +417,7 @@ Remove that UX without weakening account switching/private-cache isolation.
 
 13. **Remove the dashboard handoff, do not leave a dormant fallback.** No `AuthEntry`, handoff routes, handoff DB model, one-time-token handoff plugin use, handoff browser runner, or unused security constants after migration.
 
-14. **Migration history is forward-only.** Task 174/173 records say development rollout occurred. Do not delete/renumber/rewrite migration `0009_dapper_jimmy_woo.sql` merely because the feature is removed. Add the next migration that drops `dashboard_handoffs`, then remove the live Drizzle schema/export. Preserve migration history required by already-migrated databases.
+14. **Pre-release databases are explicitly disposable for this migration.** The human confirmed VibeEasy has not been deployed for real and authorized resetting the local and shared development databases. Migration `0009_dapper_jimmy_woo.sql` exists only for the now-abandoned dashboard handoff and is currently the last committed control-plane migration. Remove that migration and its matching snapshot/journal entry instead of adding a compensating DROP migration. Reset every persistent non-production database that may have applied it, then replay the cleaned canonical migration history from zero. Do not carry dead pre-release schema history merely to preserve compatibility with disposable data.
 
 15. **No unrelated auth capabilities.** Google/Apple remain whatever current branch truth says they are; password reset, verification, organizations and global logout are not added here.
 
@@ -499,8 +499,9 @@ packages/contracts/src/index.ts
 
 packages/db/src/schema/index.ts
 packages/db/src/schema/dashboard-handoffs.ts        # delete
-packages/db/migrations/<next>.sql                   # DROP TABLE dashboard_handoffs, generated/recorded normally
-packages/db/migrations/meta/**                      # generated migration metadata
+packages/db/migrations/0009_dapper_jimmy_woo.sql  # delete; handoff-only and pre-release
+packages/db/migrations/meta/0009_snapshot.json      # delete
+packages/db/migrations/meta/_journal.json           # remove the 0009 journal entry cleanly
 
 docs/control-panel-frontend.md
 docs/architecture.md
@@ -970,26 +971,107 @@ Update `auth.test.ts` to remove obsolete handoff validation tests and retain cre
 
 Do not remove `ControlPanelSignInSchema`, `ControlPanelSignUpSchema`, `SessionSignInSchema`, identity schema or agent scopes.
 
-### 3. Forward DB cleanup
+### 3. Remove the pre-release handoff migration and reset persistent databases
 
-Because migration 0009 may already be applied in the shared development database:
+The human explicitly confirmed there is no real deployed/customer database state to preserve and authorized destructive reset of local/development databases.
+
+Current branch facts at task authoring:
 
 ```text
-KEEP:
 packages/db/migrations/0009_dapper_jimmy_woo.sql
-its historical migration metadata required by the migration journal
+  is the latest control-plane migration;
+  creates only dashboard_handoffs;
+  has no durable product state worth preserving.
 
-ADD:
-the next normal migration that drops dashboard_handoffs
+packages/db/migrations/meta/0009_snapshot.json
+  exists only because of 0009.
 
-REMOVE FROM LIVE SCHEMA AFTER FORWARD MIGRATION EXISTS:
-packages/db/src/schema/dashboard-handoffs.ts
-schema export from packages/db/src/schema/index.ts
+packages/db/migrations/meta/_journal.json
+  ends with the 0009 entry.
 ```
 
-Use the repository's normal Drizzle migration workflow so snapshot/journal metadata remains consistent. Do not hand-edit migration journal state to pretend 0009 never existed.
+Clean the repository history back to the canonical schema:
 
-The drop migration must be safe for databases that followed the branch's recorded development rollout. If the local migration tool cannot generate a drop after the schema file is removed in one step, follow its normal generate workflow in the correct order and inspect the SQL before committing.
+```text
+DELETE:
+packages/db/migrations/0009_dapper_jimmy_woo.sql
+packages/db/migrations/meta/0009_snapshot.json
+packages/db/src/schema/dashboard-handoffs.ts
+
+EDIT:
+packages/db/migrations/meta/_journal.json
+  remove exactly the 0009 journal record and leave prior ordering intact.
+
+packages/db/src/schema/index.ts
+  remove dashboardHandoffs export/import.
+```
+
+Then run the repository's normal generation command after the live schema is clean:
+
+```bash
+corepack pnpm db:generate
+```
+
+Expected result: no replacement migration for the removed handoff table. If Drizzle generates any migration, inspect it carefully: keep it only if it reflects another legitimate current schema delta already present on the branch. Do not create a new DROP migration for dashboard_handoffs.
+
+#### Reset local PostgreSQL
+
+This is an explicitly authorized destructive reset, unlike routine `db:stop`.
+
+Stop VibeEasy local processes first. Reset the owned local Compose PostgreSQL data volume, recreate the service, then replay the cleaned migrations:
+
+```bash
+corepack pnpm db:stop || true
+docker compose -f docker/docker-compose.yml -p docker down --volumes
+corepack pnpm db:up
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy-postgres corepack pnpm db:migrate
+```
+
+Before running the destructive Compose command, verify the Compose project/service/volume are the repository-owned local resources (`docker`, `vibeeasy-postgres`, `postgres_data`) and no unrelated container/volume is targeted. Do not generalize this into a broad Docker cleanup.
+
+Recreate any required admitted local test user through the existing `pnpm admission` workflow after migration. Do not preserve old local sessions/accounts/projects merely for convenience.
+
+#### Reset the shared Neon development database
+
+Reset the **development** Neon control-plane database used by `auth-dev` / `api-dev`. Do not destroy/recreate the OpenTofu Neon project itself unless infrastructure state specifically requires it; Hyperdrive and long-lived infrastructure should keep their stable provider identity.
+
+Obtain the authoritative development database URL through the existing protected infrastructure/configuration path (OpenTofu/Doppler; never print or commit it). Against that exact development database:
+
+```text
+1. verify it is the VibeEasy development database, never production;
+2. terminate/stop application traffic or accept a short development outage;
+3. drop all application-owned schema contents / recreate the clean public schema using the repository's approved PostgreSQL mechanism;
+4. remove the Drizzle migration journal/state as part of that schema reset;
+5. run the cleaned committed migrations from zero;
+6. recreate only the minimum admitted development account(s) required for testing through existing admission tooling;
+7. redeploy/restart Auth/Platform only if needed for them to observe the clean state;
+8. prove /ready and dashboard/Auth identity paths work against the rebuilt database.
+```
+
+Prefer dropping/recreating schema contents over destroying the Neon project because OpenTofu owns the project/Hyperdrive coordinates and the project has `prevent_destroy = true`. The goal is **database state reset**, not infrastructure churn.
+
+Never run the reset against the production environment. `production.destructiveTestsAllowed=false` remains authoritative even though the product is pre-release. If a separate production Neon database exists, leave it untouched unless the human gives a second explicit environment-specific instruction after its identity is verified.
+
+#### Ephemeral test databases
+
+Testcontainers databases are already disposable and must continue to apply the cleaned committed migrations from an empty database. No persistent reset step is required for them; their passing migration/integration suites prove fresh installability.
+
+#### Reset completion evidence
+
+Record without secrets:
+
+```text
+- local Compose volume identity and reset command;
+- local migration count/latest migration after rebuild;
+- development environment identity (not URL/password);
+- development reset mechanism used;
+- development migration count/latest migration after rebuild;
+- minimal development users/data recreated intentionally;
+- confirmation that dashboard_handoffs does not exist in either persistent database;
+- confirmation that 0009 is absent from the committed migration journal.
+```
+
+Do not retain compatibility code for the discarded database state.
 
 ### 4. Remove handoff-only tests; replace with correct SPA evidence
 
@@ -1119,8 +1201,8 @@ foreign/cross-site mutation
 Auth returns malformed/unsafe cookie
   dashboard adapter fails closed; no cookie projected.
 
-forward DB migration
-  existing database with 0009 applied migrates successfully and dashboard_handoffs is gone.
+database reset
+  clean local PostgreSQL and the verified shared Neon development database replay the edited migration history from zero; dashboard_handoffs and migration 0009 are absent afterward.
 ```
 
 ---
@@ -1233,7 +1315,11 @@ The task is complete only when all applicable statements are observably true:
 - [ ] Platform handoff facade routes are removed;
 - [ ] handoff-specific one-time-token use is removed if no other consumer exists;
 - [ ] handoff-specific contracts/constants/exports are removed;
-- [ ] `dashboard_handoffs` is removed from live schema through a forward migration while migration 0009 history remains valid;
+- [ ] handoff migration `0009_dapper_jimmy_woo.sql`, its snapshot and journal entry are removed because the human explicitly authorized pre-release DB reset;
+- [ ] the repository migration history installs cleanly from zero with no replacement handoff DROP migration;
+- [ ] the repository-owned local PostgreSQL volume is destructively reset and rebuilt from the cleaned migrations;
+- [ ] the verified shared Neon development database is destructively reset at the schema/data level and rebuilt from the cleaned migrations;
+- [ ] no production database/infrastructure is destroyed or reset;
 - [ ] handoff-only tests are deleted/replaced with SPA auth tests rather than retained as dead compatibility baggage;
 - [ ] active code search contains no handoff runtime references except historical migration/task text where intentionally retained;
 - [ ] foreign-origin/cross-site credential mutations fail closed;
@@ -1289,7 +1375,7 @@ Research:
 Tests:
 Real-browser evidence:
 Failure/recovery evidence:
-Database migration evidence:
+Database cleanup/reset evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
