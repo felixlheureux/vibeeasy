@@ -77,6 +77,10 @@ apps/auth/.dev.vars
 
 The Auth Worker owns `BETTER_AUTH_SECRET` and human/OAuth identity behavior.
 
+For native OAuth form regressions, run `corepack pnpm test:auth:browser` with Docker and Playwright Chromium installed. It uses an isolated migrated PostgreSQL container and ephemeral localhost Auth listener; no development provider credentials are used. See [testing.md](testing.md#12-browser-tests) for the fixture boundary and cleanup.
+
+When diagnosing browser OAuth, distinguish native `/sign-in` or `/consent` rejection from SDK admission/credential errors, callback navigation and subsequent Platform authorization. Record only method, query-free route, HTTP status, Origin category, effective referrer policy, CSP violation category and release. `Origin: null` with a native 403 can indicate a stale `no-referrer` interactive page. `form-action` violations after successful consent indicate callback navigation is still part of a form redirect. Do not record signed URLs, credential bodies, cookies or token responses. Fresh hosted acceptance must start a new connection rather than replay an old authorization URL.
+
 Use the repository's current Auth Worker dev script (currently exposed through root/package scripts) rather than inventing a second startup path.
 
 ## Control panel

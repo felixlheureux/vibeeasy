@@ -10,7 +10,7 @@ Files marked **Parent Plan**, **Parent Audit**, **Release Gate**, **Parent Resea
 
 The current `fix-gemini-mcp-auth` branch contains the observed Gemini DCR compatibility correction. Before unrelated feature work:
 
-1. [ ] [172 — Gemini MCP browser OAuth recovery](172-gemini-mcp-browser-oauth-recovery.md) — prove/fix real browser sign-in + consent, close registration-policy bypasses, and complete secret-post PKCE/resource acceptance including a fresh hosted Gemini run.
+1. [ ] [172 — Gemini MCP browser OAuth recovery](172-gemini-mcp-browser-oauth-recovery.md) — development Auth/Platform recovery deployed; local proof passed and operator confirms Gemini connects; hosted Project read and approved-scope evidence remain pending.
 2. [ ] [173 — Canonical Auth UI and unified authentication entry](173-shared-dashboard-and-oauth-auth-ui.md) — after 172, make Auth the sole sign-in/signup UI for dashboard and MCP/OAuth, preserve separate continuation semantics, add MCP signup continuity, and remove the duplicate dashboard credential surface only after safe session-handoff proof.
 
 Task 172 is the blocker. Task 173 is presentation follow-up and must not delay the protocol/browser repair. Do not redirect OAuth to the generic dashboard login, share parent-domain cookies, or merge these tasks into a broader auth redesign.

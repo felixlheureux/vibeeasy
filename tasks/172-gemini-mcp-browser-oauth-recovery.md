@@ -2,6 +2,7 @@
 
 **Priority:** P0 — ASAP, before unrelated feature work and Gemini launch acceptance.
 **Working branch:** `fix-gemini-mcp-auth`.
+**Status:** Development Auth and Platform recovery changes deployed with operator authorization. Browser/Auth/DB/Platform proof passed; the full deterministic gate predates the final SDK compatibility correction, whose focused checks passed. Operator confirms Gemini connects after the compatibility fix. Hosted Project read and approved-scope evidence remain pending. This task is not complete.
 **Next:** [173 — Canonical Auth UI and unified authentication entry](173-shared-dashboard-and-oauth-auth-ui.md). Do not delay the OAuth repair for that migration.
 
 ## Goal and task-size gate
@@ -139,11 +140,11 @@ Update active Auth architecture, troubleshooting and relevant testing guidance o
 
 ## Acceptance
 
-- [ ] The rejecting stage is evidenced and the regression submits actual rendered Auth forms with browser-generated headers.
-- [ ] Sign-in and consent progress with origin-only referrer privacy and unchanged strict Origin/CSRF protection; redirects/CSP and signed-query preservation are tested.
-- [ ] Hosted and public registration profiles preserve SDK security controls; credential-shaped headers cannot bypass method policy.
-- [ ] Secret-post exchange works through real Auth/DB and Platform resource validation, including applicable negative cases.
-- [ ] Existing dashboard login and other supported OAuth clients remain correct; no UI/topology migration was folded in.
+- [x] The rejecting stage is evidenced and the regression submits actual rendered Auth forms with browser-generated headers.
+- [x] Sign-in and consent progress with origin-only referrer privacy and unchanged strict Origin/CSRF protection; redirects/CSP and signed-query preservation are tested.
+- [x] Hosted and public registration profiles preserve SDK security controls; credential-shaped headers cannot bypass method policy.
+- [x] Secret-post exchange works through real Auth/DB and Platform resource validation, including applicable negative cases.
+- [x] Existing dashboard login and other supported OAuth clients remain correct; no UI/topology migration was folded in.
 - [ ] Exact deterministic checks and fresh hosted-Gemini acceptance are recorded; unavailable external proof remains explicitly blocked.
 
 ## Stop and completion report
@@ -161,3 +162,71 @@ Verify pinned behavior during implementation:
 - [MCP authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization): client flow and authorization-server/resource boundaries.
 
 Keep documented browser/SDK guarantees, reported Gemini behavior and assumptions awaiting live evidence distinct.
+
+## Implementation evidence — 2026-10-01
+
+Reviewed base: `41882f6` on `fix-gemini-mcp-auth`; this evidence describes the uncommitted working-tree change. No release was deployed or claimed aligned by this run.
+
+Implemented: native-page `strict-origin` policy; bounded encoded OAuth forms using shared credential validation; SDK-result-only continuation documents for consent and direct returning-user callbacks; uniform public DCR method policy with the SDK-managed creation endpoint preserved.
+
+Engineering evidence:
+
+- Authoritative path reused: Auth pages → `createAuth`/Better Auth 1.7.5 → PostgreSQL grant/client/token state → actual Platform `/mcp` verifier, registry, scope runner and `ProjectsService`. The browser fixture reuses Platform's existing Testcontainers migrations and unused Sandbox-adapter substitution; business/auth/database paths are real.
+- SDK owns signed continuation validation, secret hashing, PKCE, exact redirects, consent and token consumption. No new signer, token verifier, cookie topology or provider-specific bypass. Successful duplicate-code exchange is rejected; negative exchanges use fresh codes because failed validation can consume a code. Unknown exchanges still require inspection/fresh authorization, not automatic code replay.
+- Fixed security policy stays in `pages.ts`: exact Origin and a separate 64 KiB encoded OAuth-form cap before parsing. Shared sign-in validation does not impose signup password rules. Ordinary credential-only limits are unchanged.
+- Browser fixture records only method-stage path, Origin/Referer and status categories. No traces, screenshots, raw headers, signed URLs or credential/token bodies are logged. Anonymous clients and actor resources belong to disposable isolated databases; browser fixture cleanup deletes recorded client IDs, the owned user/personal Workspace, contexts and listener.
+
+Research:
+
+- [Fetch Origin algorithm](https://fetch.spec.whatwg.org/#origin-header) and [strict-origin policy](https://w3c.github.io/webappsec-referrer-policy/#referrer-policy-strict-origin) support the null-Origin diagnosis. Pinned Better Auth/MCP/OAuth Provider resolves to 1.7.5; [registration source](https://github.com/better-auth/better-auth/blob/v1.7.5/packages/oauth-provider/src/register.ts), installed registration/consent/signed-query/token source, [release notes](https://github.com/better-auth/better-auth/releases/tag/v1.7.5), [MCP plugin](https://better-auth.com/docs/plugins/mcp), [OAuth provider](https://better-auth.com/docs/plugins/oauth-provider) and [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) were inspected. Consequences: rely on SDK session/metadata checks, preserve repeated SDK-owned `ba_param` values, request `prompt=consent` only in synthetic cases requiring a fresh prompt, and test returning-user callbacks separately.
+- Standards are documented guarantees; SDK mechanics are pinned implementation behavior. Browser results below are observed local behavior, not a captured production trace or hosted-client guarantee. No dependency upgrade was made.
+- [Hono body-limit documentation](https://hono.dev/docs/middleware/builtin/body-limit) and installed middleware source were checked for the ingress cap: declared lengths are checked before parsing; requests without a length are counted while buffering. [Wrangler types documentation](https://developers.cloudflare.com/workers/wrangler/commands/#types) was checked for the repository's existing type gate. Local `pnpm config get workspace-concurrency` proved the pnpm 12 `pnpm_config_workspace_concurrency` override actually selects one workspace; the legacy npm-prefixed override did not, and that attempted run is not a serial-gate pass.
+
+Tests / failure-recovery evidence:
+
+| Boundary | Observed result |
+| --- | --- |
+| Pre-fix actual Chromium form | `/sign-in` POST sent literal-null Origin; native Auth returned 403. No Origin/Referer injection. |
+| Header-corrected consent before navigation fix | `/consent` returned 303; Chromium reported a `form-action` violation and never reached the external callback. |
+| `corepack pnpm test:auth:browser` | Passed: real rendered login/error redisplay/consent, origin-only referrers, encoded long state/repeated signed names, host-only HttpOnly cookies, approve/deny and returning-user callbacks without CSP violations. Synthetic HTTPS callback is fulfilled locally, not real TLS/Google. |
+| Secret-post Auth/DB → Platform | Passed: correct secret/verifier issues a token accepted by Platform tool listing and an authorized Project read; missing `projects:write` blocks creation. Missing/wrong secret, missing/wrong verifier, wrong redirect/resource and reused code fail. No refresh without `offline_access`; separately approved eligible flow obtains and exchanges refresh. |
+| Auth integration | 4 files / 23 tests passed: both registration aliases reject forged cookie/Bearer method bypasses, SDK privilege/PKCE/scope/resource controls, verified-session public policy, preserved authenticated managed creation, public `none`, tampered signed callback rejection and explicitly enabled DB-backed limiter. |
+| Auth unit | 3 files / 11 tests passed: missing/null/foreign Origin rejection, strict-origin page header and oversized form rejection before Auth access. |
+| Architecture / docs | Focused checks passed. |
+| Full deterministic gate | `pnpm_config_workspace_concurrency=1 corepack pnpm check` passed: all typechecks, unit/DB/runtime/root suites, dashboard build, local live D1, conventions, architecture, lint, docs, configuration scan and Sandbox parity. Default parallel runs repeatedly failed two existing dashboard async waits; the dashboard suite passed alone (6 files / 53 tests) and within the serial gate. Assertions/timeouts and repository scheduling defaults remain unchanged. The initial sandboxed attempt could not access Docker and is not a pass. |
+
+Provider/cloud/AX evidence: unavailable. No eligible hosted Gemini session is exposed to this agent, no old signed URL was replayed, and deployment was not explicitly authorized. Deployed HTTPS behavior, the user's original browser and fresh Gemini consent/callback → MCP initialization/list/read remain pending. Development's general Auth limiter remains disabled; an explicitly enabled PostgreSQL test proves enforcement only when enabled.
+
+Docs impact: updated architecture, configuration, testing and local-development owners with the implemented policy, ingress bound, actual runner/substitutions and safe troubleshooting. Task 58/167 completion history and dashboard behavior remain unchanged.
+
+Deviations from task: the reproduced CSP redirect failure required the allowed SDK-validated continuation-document correction. The Auth browser fixture lives in Platform's existing cross-Auth integration tier to exercise the actual verifier and service; its explicit runner is excluded from ordinary integration selection, while ordinary typechecking covers it. The full gate used pnpm 12's verified `pnpm_config_workspace_concurrency=1` setting to avoid the existing load-sensitive dashboard waits. Biome found one pre-existing formatting error in `apps/control-panel/src/app/app.test.tsx` (confirmed identical to HEAD before formatting); its formatting-only repair was necessary for the gate, and a TypeScript syntax-tree comparison proved no behavior/assertion changes. Existing lint warnings remain warnings, not new errors.
+
+Follow-ups intentionally not done: Task 173's canonical UI/signup/session handoff and validated consent presentation; broader authentication redesign; provider deployment or hosted acceptance without operator authorization/access; independently mergeable stabilization of the existing dashboard waits under concurrent workspace load.
+
+## Authorized development deployment — 2026-10-01
+
+Operator explicitly requested deployment and an Auth tail while testing Gemini. Deployed only `auth-dev` from the tested working tree, using the canonical Auth configuration generator, development OpenTofu Hyperdrive output and sanitized Wrangler operator environment through Doppler `platform/dev_ops`. Existing remote secrets were retained; no secret synchronization, migration, production deployment or other Worker deployment was performed.
+
+Cloudflare Auth version: `cd16f3da-a756-4ac4-b396-0a4e178e9c06`, tag `task172-oauth-recovery`, deployed at 21:23 America/Toronto. The release variable is the working-tree base `41882f6d7fa9ad76545a86583dca5daa6645d0b0`, not an exact committed representation of the uncommitted patch; the Cloudflare version identifies the actual upload. Previous Auth version: `36251037-9fbd-459c-aec2-3db7504f2de8`.
+
+HTTPS `/sign-in` returns 200, `Referrer-Policy: strict-origin` and the retained restrictive CSP. Auth and Platform `/ready` both return 200 with development environment and contract version 1. Platform remains at version `ce5f4db8-f722-4974-868a-19a5e62dcb58`, release `b4f671c4b4143f22333b9d222d85f3f67e838921`; release SHAs differ and no identical-release claim is made. Auth advertises the canonical development Platform MCP resource.
+
+Live Auth tail filters output to timestamp, Worker, method, route without query, response status, outcome and exception count. Hosted requests observed discovery 200, registration 201, authorization 302, sign-in GET 200, sign-in POST 302, consent GET/POST 200, token POST 200 and JWKS GET 200, all with outcome `ok` and zero exceptions. This demonstrates live Auth progression through token exchange; the tail does not establish the approved scopes or Gemini MCP initialization/list/read. Those remain pending; this is not yet a complete hosted acceptance pass.
+
+## Hosted follow-up — MCP compatibility
+
+The operator reported Gemini's generic connection failure after token exchange. A bounded development Workers Observability query established post-token Platform `/mcp` POST 400, with no Worker exception. Public probes also returned GET/HEAD 405 and unauthenticated POST 401. The request body and token were not captured, so the exact Gemini handshake is an inference rather than a logged payload.
+
+Pinned `@modelcontextprotocol/server` 2.0.0 inspection found the Platform handler explicitly selecting `legacy: "reject"`. [Official compatibility documentation](https://github.com/modelcontextprotocol/typescript-sdk/blob/main/docs/serving/legacy-clients.md), [HTTP entry source](https://github.com/modelcontextprotocol/typescript-sdk/blob/main/packages/server/src/server/createMcpHandler.ts) and [release notes](https://github.com/modelcontextprotocol/typescript-sdk/releases) were reviewed. The supported `legacy: "stateless"` option serves 2025-era initialization and subsequent requests from the same factory; malformed modern claims still stay on the modern validation path. No dependency change, bespoke protocol adapter, session store or provider exception is needed.
+
+The actual Auth/DB/browser/Platform fixture reproduced authenticated 2025-06-18 initialize returning 400 before the correction. The one-line Platform change to SDK stateless compatibility then passed initialize, tool listing, actual Project read, unauthenticated 401, missing write-scope denial and malformed modern framing 400, together with the original modern/OAuth tests. Fixture cleanup remains the existing isolated DB/client/user/browser/listener cleanup. No hosted token is replayed or logged.
+
+Validation after the correction: `corepack pnpm test:auth:browser` passed; Platform unit suite 41 files / 318 tests passed; Platform and browser-fixture TypeScript checks, architecture, docs, Biome and diff whitespace checks passed. The earlier full serial deterministic gate predates this one-line transport compatibility change; it is not reported as rerun for this patch. Docs impact: architecture and testing now describe supported stateless legacy clients and both-era regression proof. Fresh hosted acceptance remains pending.
+
+Operator-authorized development Platform deployment uploaded Cloudflare version `77e1b67f-6160-449b-98aa-3f28162a7ee3`, tag `task172-oauth-recovery`, from the working tree based on `41882f6d7fa9ad76545a86583dca5daa6645d0b0`. Canonical Platform configuration generation used OpenTofu development coordinates and retained existing secrets. `--containers-rollout none` preserved existing container versions because the only Platform runtime change is the MCP handler option; no Sandbox image changes were made. Auth remains at `cd16f3da-a756-4ac4-b396-0a4e178e9c06`. Filtered live tails are running for both Workers for the operator's next Gemini attempt.
+
+After deployment both `/ready` endpoints returned 200, development, contract version 1 and the same base release variable. The next live connection produced multiple `/mcp` POST 200 and notification POST 202, with zero exceptions, replacing the prior post-token 400. This is observed protocol progression; the filter intentionally does not capture JSON-RPC bodies, so initialization/list/read method identity and approved scopes still need operator confirmation before full hosted acceptance.
+
+The operator subsequently confirmed Gemini connected successfully ("it worked"), while reporting incorrect application display capitalization. Platform server metadata now supplies the canonical human display title `VibeEasy` alongside the stable machine name `vibeeasy`; the real initialization regression asserts both. This confirmation establishes hosted connection success, but does not yet establish a harmless Project read or approved-scope evidence, so the task remains unchecked.
+
+Display metadata verification: browser/Auth/DB/Platform regression and Platform TypeScript passed. Deployed Platform version `fda3507c-3e1f-4083-9133-3edad26f41d9` supersedes `77e1b67f-6160-449b-98aa-3f28162a7ee3`; Auth and container versions are unchanged. Gemini's existing display may require refreshing or reconnecting to read the new server title; client rendering/caching behavior is not established by local metadata proof.

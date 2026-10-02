@@ -351,6 +351,8 @@ Provider eventual consistency may use bounded condition polling when the provide
 
 ## 12. Browser tests
 
+`corepack pnpm test:auth:browser` runs `apps/platform/tests/integration/oauth-browser.integration.test.ts` with the dedicated local integration config, Playwright Chromium and migrated Testcontainers PostgreSQL. It serves actual Auth HTML on an owned ephemeral localhost listener, submits native forms without injected Origin/Referer, and uses the actual Platform verifier and read service. The only runtime substitution is the unused Sandbox adapter; an owned synthetic HTTPS callback is fulfilled in the browser. This proves navigation/CSP/referrer behavior, not deployed TLS or hosted Gemini interoperability. The test covers error redisplay, long signed state/repeated SDK parameters, approve/deny, returning-user grants, secret/PKCE/redirect/resource/code-reuse failures, scoped reads and eligible refresh. Both modern MCP envelopes and the SDK stateless 2025-era handshake/list/read path use the exchanged token; unauthenticated legacy requests, missing write scope and malformed modern framing remain rejected. It cleans recorded users, personal Workspaces, clients, contexts and listener. Browser binaries and Docker are explicit prerequisites; failures are not skipped. The runner is separate from ordinary checks; ordinary `pnpm check` typechecks this fixture and runs the Auth/DB and Origin/bounds regressions without requiring a hosted account or installed browser. No traces/screenshots or credential/continuation logging are enabled.
+
 Playwright is a capability, not a separate architecture tier.
 
 Use it when browser-visible behavior is the invariant:

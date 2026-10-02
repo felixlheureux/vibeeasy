@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import app from "../src/index.js";
+import { MAX_OAUTH_FORM_BYTES } from "../src/pages.js";
 
 const env = {
   HYPERDRIVE: { connectionString: "postgres://fake:fake@127.0.0.1:5432/fake" },
@@ -18,7 +19,47 @@ describe("Auth Worker routing", () => {
   it("serves sign-in page", async () => {
     const response = await app.request("/sign-in", {}, env);
     expect(response.status).toBe(200);
+    expect(response.headers.get("Referrer-Policy")).toBe("strict-origin");
     expect(await response.text()).toContain("Sign in to VibeEasy");
+  });
+
+  it("rejects absent, null and foreign browser origins before Auth access", async () => {
+    for (const path of ["/sign-in", "/consent"]) {
+      for (const origin of [
+        undefined,
+        "null",
+        "https://sibling.example.invalid",
+      ]) {
+        const response = await app.request(
+          path,
+          {
+            method: "POST",
+            headers: origin === undefined ? {} : { Origin: origin },
+            body: new URLSearchParams({ decision: "approve" }),
+          },
+          env,
+        );
+        expect(response.status).toBe(403);
+      }
+    }
+  });
+
+  it("bounds encoded OAuth form bytes before parsing or provider access", async () => {
+    for (const path of ["/sign-in", "/consent"]) {
+      const response = await app.request(
+        path,
+        {
+          method: "POST",
+          headers: {
+            Origin: "http://localhost:8788",
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: "x".repeat(MAX_OAUTH_FORM_BYTES + 1),
+        },
+        env,
+      );
+      expect(response.status).toBe(413);
+    }
   });
 
   it("does not serve product or MCP routes", async () => {

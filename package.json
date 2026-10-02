@@ -7,7 +7,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "typecheck": "corepack pnpm -r --if-present typecheck && tsc -p tsconfig.cloud.json && tsc -p tsconfig.tooling.json",
+    "typecheck": "corepack pnpm -r --if-present typecheck && tsc -p tsconfig.cloud.json && tsc -p tsconfig.tooling.json && tsc -p apps/platform/tsconfig.oauth-browser.json",
     "test": "corepack pnpm -r --if-present test && corepack pnpm test:starter && corepack pnpm test:root",
     "test:root": "vitest run --config vitest.root.config.ts",
     "test:conventions": "node --import tsx scripts/check-test-conventions.ts",
@@ -40,6 +40,7 @@
     "db:status": "node --import tsx scripts/local-db.ts status",
     "db:stop": "node --import tsx scripts/local-db.ts stop",
     "test:dashboard:local": "node --import tsx tests/local/control-panel-smoke.ts",
+    "test:auth:browser": "corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.oauth-browser.config.ts",
     "starter:sync": "node --import tsx scripts/sync-starter.ts",
     "infra": "node --import tsx scripts/infra.ts",
     "infra:init": "node --import tsx scripts/infra.ts init",

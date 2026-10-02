@@ -142,6 +142,8 @@ If the application/runtime also needs a stricter internal resource bound, that s
 
 ## Security and correctness invariants are not knobs
 
+Auth's native OAuth form ingress owns a fixed 64 KiB encoded-body safety cap in `apps/auth/src/pages.ts`, applied before form parsing. Its signed continuation envelope can exceed the shared 8 KiB credential-only sign-in ingress cap; it preserves long state and repeated SDK parameters without trimming. Credential fields still use the shared sign-in schema, independent of signup password policy. The form Origin check, strict-origin referrer policy and CSP are fixed security behavior, with no environment override.
+
 Keep these fixed unless a deliberate architecture/security task changes them:
 
 ```text

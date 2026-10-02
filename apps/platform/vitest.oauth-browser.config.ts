@@ -1,0 +1,20 @@
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      "cloudflare:workers": fileURLToPath(
+        new URL(
+          "./tests/integration/support/cloudflare-workers.ts",
+          import.meta.url,
+        ).href,
+      ),
+    },
+  },
+  test: {
+    include: ["tests/integration/oauth-browser.integration.test.ts"],
+    globalSetup: ["./tests/integration/support/integration-setup.ts"],
+    fileParallelism: false,
+  },
+});

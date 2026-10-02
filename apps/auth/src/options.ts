@@ -17,7 +17,7 @@ export interface AuthOptionsOverrides {
  * MCP 2026-07-28 prefers CIMD over DCR. DCR is provided strictly as a
  * legacy compatibility fallback for public clients and hosted clients such as Gemini.
  *
- * Enforces that unauthenticated dynamic client registration at /oauth2/register
+ * Enforces that all dynamic client registration at /oauth2/register
  * accepts explicit "none" or "client_secret_post" profiles with mandatory PKCE.
  * Better Auth owns secret issuance; registration grants no user authorization.
  * Unsupported or omitted auth methods remain rejected.
@@ -35,12 +35,8 @@ export function dcrPublicClientEnforcementPlugin() {
         return;
       }
 
-      // Check if this is an unauthenticated registration request (no session cookie, no Bearer auth)
-      const hasSessionCookie = req.headers.get("cookie")?.includes("better-auth");
-      const hasBearer = req.headers.get("authorization")?.startsWith("Bearer ");
-      if (hasSessionCookie || hasBearer) {
-        return;
-      }
+      // Public registration has one explicit profile regardless of headers.
+      // SDK-authenticated managed creation uses /oauth2/create-client instead.
 
       let body: Record<string, unknown> | null = null;
       try {
@@ -59,7 +55,7 @@ export function dcrPublicClientEnforcementPlugin() {
               JSON.stringify({
                 error: "invalid_client_metadata",
                 error_description:
-                  "Unauthenticated dynamic client registration requires token_endpoint_auth_method 'none' or 'client_secret_post'",
+                  "Dynamic client registration requires token_endpoint_auth_method 'none' or 'client_secret_post'",
               }),
               {
                 status: 400,

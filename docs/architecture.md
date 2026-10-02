@@ -164,11 +164,15 @@ Its same-origin form endpoints forward sign-in/sign-out through the Platform ses
 
 CIMD/DCR behavior follows the current auth tasks and verified runtime capabilities. Security-sensitive metadata fetching remains fail-closed where DNS/IP/TLS pinning cannot be implemented safely.
 
-Anonymous DCR accepts explicit `none` and `client_secret_post` profiles through Better Auth. Gemini Connected Apps was observed requesting `client_secret_post`; Better Auth issues the secret directly to the client, so users enter no credentials. Mandatory PKCE, exact redirects, consent, scope/resource ceilings and rejection of anonymous `client_credentials` grants remain in force.
+Public DCR accepts explicit `none` and `client_secret_post` profiles through Better Auth, uniformly on both registration aliases even when credential-shaped headers are present. The separate SDK-authenticated managed-client creation endpoint retains its supported methods. Gemini Connected Apps was observed requesting `client_secret_post`; Better Auth issues the secret directly to the client, so users enter no credentials. Mandatory PKCE, exact redirects, consent, scope/resource ceilings and rejection of anonymous `client_credentials` grants remain in force. Development disables the general Auth limiter; production enables it. Route-specific policy alone does not prove effective rate limiting.
+
+Auth's native sign-in and consent pages use `Referrer-Policy: strict-origin`: browser POSTs retain Origin without disclosing signed paths or queries in Referer. Missing, literal-null and foreign origins remain forbidden. Forms retain `form-action 'self'`. After the SDK validates consent, or sign-in resumes an existing grant directly, an external callback is reached from a no-store continuation document with automatic navigation and a fallback link. Only the SDK's validated result supplies that destination; form/query values never become callback navigation authority. Signed continuation parameters retain multiplicity, and session Set-Cookie headers remain intact. Consent presentation validation and canonical Auth UI/session-handoff migration remain owned by Task 173.
 
 ## MCP surface
 
 MCP uses the same services as REST. Canonical schemas and public ID/error primitives live in `@vibeeasy/contracts` where shared across transports.
+
+The official SDK HTTP handler serves modern per-request envelopes and supported 2025-era `initialize` clients through its stateless compatibility mode. Both use the same authenticated server factory, tool registry and scope runner; protocol compatibility never bypasses token or resource authorization. Each request owns a fresh server instance, with no MCP session persistence. Standalone legacy GET/DELETE session operations return 405.
 
 Project tools use `projects.*`. Workspace/browser/code/deployment tools take `project_id` when the caller must select a Project.
 

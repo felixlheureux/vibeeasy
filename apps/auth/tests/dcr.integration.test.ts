@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { createBetaAdmission, createDb, schema } from "@vibeeasy/db";
 import { newUuidV7 } from "@vibeeasy/contracts";
+import { createBetaAdmission, createDb, schema } from "@vibeeasy/db";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { createAuth } from "../src/auth.js";
@@ -70,10 +70,11 @@ describe("Better Auth DCR Compatibility (apps/auth)", () => {
     expect(discovery.status).toBe(200);
     const body = (await discovery.json()) as Record<string, unknown>;
     expect(body.issuer).toBe(`${base}/api/auth`);
-    expect(body.registration_endpoint).toBe(
-      `${base}/api/auth/oauth2/register`,
-    );
+    expect(body.registration_endpoint).toBe(`${base}/api/auth/oauth2/register`);
     expect(body.code_challenge_methods_supported).toContain("S256");
+    expect(body.token_endpoint_auth_methods_supported).toEqual(
+      expect.arrayContaining(["none", "client_secret_post"]),
+    );
 
     const rootDiscovery = await request(
       "/.well-known/oauth-authorization-server",
@@ -219,6 +220,50 @@ describe("Better Auth DCR Compatibility (apps/auth)", () => {
     expect(credsBody.error).toBe("invalid_client_metadata");
   });
 
+  it("does not broaden public registration policy for credential-shaped headers on either alias", async () => {
+    for (const path of ["/oauth2/register", "/api/auth/oauth2/register"]) {
+      const forgedHeaders: Record<string, string>[] = [
+        { Cookie: "better-auth.session_token=forged" },
+        { Authorization: "Bearer forged" },
+      ];
+      for (const forged of forgedHeaders) {
+        for (const method of [undefined, "client_secret_basic"]) {
+          const response = await request(path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...forged },
+            body: JSON.stringify({
+              redirect_uris: [callback],
+              token_endpoint_auth_method: method,
+            }),
+          });
+          expect(response.status).toBe(400);
+          expect(await response.json()).toMatchObject({
+            error: "invalid_client_metadata",
+          });
+        }
+        for (const restricted of [
+          { skip_consent: true },
+          { require_pkce: false },
+          { grant_types: ["client_credentials"] },
+          { scope: "admin:root_access" },
+          { resources: ["https://attacker.example.invalid/mcp"] },
+        ]) {
+          const response = await request(path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...forged },
+            body: JSON.stringify({
+              redirect_uris: [callback],
+              token_endpoint_auth_method: "client_secret_post",
+              ...restricted,
+            }),
+          });
+          // Depending on metadata, SDK validation precedes or follows initial-token authentication.
+          expect([400, 401]).toContain(response.status);
+        }
+      }
+    }
+  });
+
   it("rejects unsafe redirect URIs and malformed metadata", async () => {
     // 1. Non-loopback HTTP
     const nonLoopback = await request("/api/auth/oauth2/register", {
@@ -341,7 +386,9 @@ describe("Better Auth DCR Compatibility (apps/auth)", () => {
       }),
     });
     expect(unapprovedResource.status).toBe(400);
-    expect((await unapprovedResource.json()) as { error: string }).toMatchObject({
+    expect(
+      (await unapprovedResource.json()) as { error: string },
+    ).toMatchObject({
       error: "invalid_target",
     });
   });
@@ -355,6 +402,37 @@ describe("Better Auth DCR Compatibility (apps/auth)", () => {
     });
     expect(signup.status).toBe(200);
     const userCookie = sessionCookie(signup);
+
+    // Public registration's policy is uniform even with a verified session.
+    const authenticatedRegistration = await request("/oauth2/register", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: userCookie,
+        Origin: base,
+      },
+      body: JSON.stringify({
+        redirect_uris: [callback],
+        token_endpoint_auth_method: "client_secret_basic",
+      }),
+    });
+    expect(authenticatedRegistration.status).toBe(400);
+    // The distinct SDK-managed creation endpoint retains authenticated capabilities.
+    const managed = await request("/api/auth/oauth2/create-client", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: userCookie,
+        Origin: base,
+      },
+      body: JSON.stringify({
+        client_name: "Owned managed client",
+        redirect_uris: [callback],
+        application_type: "native",
+        token_endpoint_auth_method: "client_secret_basic",
+      }),
+    });
+    expect(managed.status).toBe(201);
 
     // 2. Dynamically register public client
     const regRes = await request("/api/auth/oauth2/register", {
@@ -427,7 +505,7 @@ describe("Better Auth DCR Compatibility (apps/auth)", () => {
         decision: "approve",
       }),
     });
-    expect(approved.status).toBe(303);
+    expect(approved.status).toBe(200);
     const redirectUrl = new URL(approved.headers.get("location")!);
     const code = redirectUrl.searchParams.get("code")!;
     expect(code).toBeTruthy();

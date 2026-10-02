@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { createBetaAdmission, createDb, schema } from "@vibeeasy/db";
 import { newUuidV7 } from "@vibeeasy/contracts";
+import { createBetaAdmission, createDb, schema } from "@vibeeasy/db";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import app from "../src/index.js";
@@ -182,12 +182,30 @@ describe("Auth Worker OAuth flow with PostgreSQL", () => {
     expect(html).toContain("Local agent");
     expect(html).toContain("projects:read");
 
+    const tamperedQuery = new URLSearchParams(consentUrl.search);
+    tamperedQuery.set(
+      "redirect_uri",
+      "https://attacker.example.invalid/callback",
+    );
+    const tampered = await submit(
+      "/consent",
+      {
+        oauth_query: tamperedQuery.toString(),
+        decision: "approve",
+      },
+      cookie,
+    );
+    expect(tampered.status).toBe(400);
+    expect(tampered.headers.get("Location")).toBeNull();
+    expect(await tampered.text()).not.toContain('http-equiv="refresh"');
+
     const denied = await submit(
       "/consent",
       { oauth_query: consentUrl.search.slice(1), decision: "deny" },
       cookie,
     );
-    expect(denied.status).toBe(303);
+    expect(denied.status).toBe(200);
+    expect(await denied.clone().text()).toContain('http-equiv="refresh"');
     expect(
       new URL(denied.headers.get("location") ?? "").searchParams.get("error"),
     ).toBe("access_denied");
@@ -212,7 +230,10 @@ describe("Auth Worker OAuth flow with PostgreSQL", () => {
       { oauth_query: secondConsent.search.slice(1), decision: "approve" },
       secondCookie,
     );
-    expect(approved.status).toBe(303);
+    expect(approved.status).toBe(200);
+    expect(approved.headers.get("Content-Security-Policy")).toContain(
+      "form-action 'self'",
+    );
     const code = new URL(
       approved.headers.get("location") ?? "",
     ).searchParams.get("code");

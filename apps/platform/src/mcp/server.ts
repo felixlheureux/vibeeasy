@@ -139,6 +139,7 @@ export async function handleMcp(
             const server = new McpServer(
               {
                 name: "vibeeasy",
+                title: "VibeEasy",
                 version: "0.1.0",
               },
               {
@@ -150,7 +151,7 @@ export async function handleMcp(
             registerBrowserMcpTools(server, browser, actor, run);
             return server;
           },
-          { legacy: "reject" },
+          { legacy: "stateless" },
         );
 
         return await handler.fetch(authorizedRequest);

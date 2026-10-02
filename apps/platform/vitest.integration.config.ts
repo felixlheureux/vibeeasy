@@ -14,6 +14,7 @@ export default defineConfig({
   },
   test: {
     include: ["tests/integration/**/*.integration.test.ts"],
+    exclude: ["tests/integration/oauth-browser.integration.test.ts"],
     globalSetup: ["./tests/integration/support/integration-setup.ts"],
   },
 });

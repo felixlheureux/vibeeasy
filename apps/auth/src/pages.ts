@@ -1,6 +1,7 @@
+import { agentScopes, ControlPanelSignInSchema } from "@vibeeasy/contracts";
 import { createDb } from "@vibeeasy/db";
-import { agentScopes } from "@vibeeasy/contracts";
 import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { createAuth } from "./auth.js";
 import type { Env } from "./env.js";
 
@@ -14,9 +15,14 @@ const pageHeaders = {
   "Cache-Control": "no-store",
   "Content-Security-Policy":
     "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-  "Referrer-Policy": "no-referrer",
+  // Native POSTs need Origin; signed paths/queries must never enter Referer.
+  "Referrer-Policy": "strict-origin",
   "X-Content-Type-Options": "nosniff",
 };
+
+// Signed OAuth envelopes include long state and repeated SDK parameters.
+// Bound encoded bytes before parsing, separately from credential-only ingress.
+export const MAX_OAUTH_FORM_BYTES = 64 * 1024;
 
 function escapeHtml(value: string): string {
   return value.replace(
@@ -32,9 +38,9 @@ function escapeHtml(value: string): string {
   );
 }
 
-function page(title: string, body: string): Response {
+function page(title: string, body: string, continuation?: string): Response {
   return new Response(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} · VibeEasy</title><style>body{font:16px system-ui,sans-serif;max-width:32rem;margin:5rem auto;padding:0 1.25rem;color:#18202a}form{display:grid;gap:1rem}input{font:inherit;padding:.6rem}button{font:inherit;padding:.65rem 1rem;cursor:pointer}fieldset{border:0;padding:0;display:flex;gap:.75rem}ul{line-height:1.8}.error{color:#a51b25}</style></head><body><main>${body}</main></body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${continuation ? `<meta http-equiv="refresh" content="0;url=${escapeHtml(continuation)}">` : ""}<title>${escapeHtml(title)} · VibeEasy</title><style>body{font:16px system-ui,sans-serif;max-width:32rem;margin:5rem auto;padding:0 1.25rem;color:#18202a}form{display:grid;gap:1rem}input{font:inherit;padding:.6rem}button{font:inherit;padding:.65rem 1rem;cursor:pointer}fieldset{border:0;padding:0;display:flex;gap:.75rem}ul{line-height:1.8}.error{color:#a51b25}</style></head><body><main>${body}</main></body></html>`,
     {
       headers: { ...pageHeaders, "Content-Type": "text/html; charset=utf-8" },
     },
@@ -73,7 +79,7 @@ async function dispatchAuth(
           "Content-Type": "application/json",
           Accept: "text/html",
           Cookie: request.headers.get("Cookie") ?? "",
-          Origin: request.headers.get("Origin") ?? url.origin,
+          Origin: request.headers.get("Origin") ?? "",
         },
         body: JSON.stringify(body),
       }),
@@ -83,43 +89,79 @@ async function dispatchAuth(
   }
 }
 
-async function authorizationResponse(response: Response): Promise<Response> {
-  if (response.status >= 300 && response.status < 400) return response;
-  if (!response.ok) return response;
-  const result = (await response.json()) as {
-    redirect_uri?: string;
-    url?: string;
-  };
-  const target = result.redirect_uri ?? result.url;
-  if (!target)
-    return new Response("Authorization could not continue", { status: 502 });
+async function authorizationResponse(
+  response: Response,
+  authOrigin: string,
+  navigateFromDocument = false,
+): Promise<Response> {
+  const redirect = response.status >= 300 && response.status < 400;
+  if (!redirect && !response.ok) return response;
   const headers = new Headers(response.headers);
-  headers.set("Location", target);
+  headers.set("Referrer-Policy", pageHeaders["Referrer-Policy"]);
   headers.set("Cache-Control", "no-store");
+  const result = redirect
+    ? undefined
+    : ((await response.json()) as {
+        redirect_uri?: string;
+        url?: string;
+      });
+  const target = redirect
+    ? headers.get("Location")
+    : (result?.redirect_uri ?? result?.url);
+  if (!target)
+    return new Response("Authorization could not continue", {
+      status: 502,
+      headers: pageHeaders,
+    });
+  headers.delete("Content-Length");
+  headers.set("Location", target);
+  if (
+    navigateFromDocument ||
+    new URL(target, authOrigin).origin !== authOrigin
+  ) {
+    // Only an SDK-validated result can navigate outside Auth, including
+    // sign-in when an existing consent grant makes another prompt unnecessary.
+    // A new document avoids CSP treating the callback as a form redirect.
+    const document = page(
+      "Return to your assistant",
+      `<h1>Return to your assistant</h1><p><a href="${escapeHtml(target)}">Continue</a></p>`,
+      target,
+    );
+    document.headers.forEach((value, key) => headers.set(key, value));
+    return new Response(document.body, { status: 200, headers });
+  }
   headers.delete("Content-Type");
-  return new Response(null, { status: 303, headers });
+  return new Response(null, {
+    status: redirect ? response.status : 303,
+    headers,
+  });
 }
 
 export function createAuthPages() {
   const routes = new Hono<AuthBindings>();
+  const boundedForm = bodyLimit({ maxSize: MAX_OAUTH_FORM_BYTES });
 
   routes.get("/sign-in", (c) => signInPage(oauthQuery(c.req.raw)));
-  routes.post("/sign-in", async (c) => {
+  routes.post("/sign-in", boundedForm, async (c) => {
     if (!sameOrigin(c.req.raw)) return c.text("Forbidden", 403);
     const form = await c.req.formData();
     const query = String(form.get("oauth_query") ?? "");
+    const credentials = ControlPanelSignInSchema.safeParse({
+      email: form.get("email"),
+      password: form.get("password"),
+    });
+    if (!credentials.success) return signInPage(query, true);
     const response = await dispatchAuth(
       c.req.raw,
       "/api/auth/sign-in/email",
       {
-        email: String(form.get("email") ?? ""),
-        password: String(form.get("password") ?? ""),
+        ...credentials.data,
         oauth_query: query,
       },
       c.env,
     );
     if (!response.ok && response.status !== 302) return signInPage(query, true);
-    return authorizationResponse(response);
+    return authorizationResponse(response, new URL(c.req.url).origin);
   });
 
   routes.get("/consent", async (c) => {
@@ -154,7 +196,7 @@ export function createAuthPages() {
     }
   });
 
-  routes.post("/consent", async (c) => {
+  routes.post("/consent", boundedForm, async (c) => {
     if (!sameOrigin(c.req.raw)) return c.text("Forbidden", 403);
     const form = await c.req.formData();
     const decision = form.get("decision");
@@ -169,7 +211,7 @@ export function createAuthPages() {
       },
       c.env,
     );
-    return authorizationResponse(response);
+    return authorizationResponse(response, new URL(c.req.url).origin, true);
   });
 
   return routes;
