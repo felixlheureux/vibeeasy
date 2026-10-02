@@ -289,7 +289,17 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
         restoreDevelopmentDb: this.restore(projectId),
       }),
     );
-    return listWorkspaceFiles(sandbox, path);
+    deadline.ensureHeadroom(
+      this.runtimeConfig.operations.minOperationHeadroomMs + 1,
+    );
+    return listWorkspaceFiles(sandbox, path, {
+      deadline,
+      timeoutMs: Math.min(
+        this.runtimeConfig.workspace.commandTimeoutMs,
+        deadline.remainingMs() -
+          this.runtimeConfig.operations.minOperationHeadroomMs,
+      ),
+    });
   }
 
   logs(projectId: string, maxOutputBytes?: number) {

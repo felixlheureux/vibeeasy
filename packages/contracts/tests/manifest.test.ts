@@ -421,6 +421,7 @@ describe("Public contract manifest and schemas", () => {
       "projects.search",
       "workspace.edit",
       "workspace.exec",
+      "workspace.list",
       "workspace.logs",
       "workspace.processes",
       "workspace.read",

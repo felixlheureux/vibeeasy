@@ -366,11 +366,11 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "workspace.list",
     description:
-      "List files in the development checkout. The workspace may be hydrated internally if required. Safe to retry.",
+      "List children (root default). Project-relative paths. If truncated, narrow or use workspace.exec.",
     scope: "workspace:read",
     consequence: "READ",
     retry: "safe",
-    bounded: false,
+    bounded: true,
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -378,7 +378,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       openWorldHint: false,
     },
     inputSchemaKeys: ["project_id", "path"],
-    outputSchemaKeys: ["files"],
+    outputSchemaKeys: ["files", "truncated"],
   },
   {
     name: "workspace.exec",

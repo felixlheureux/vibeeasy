@@ -5,6 +5,7 @@ import {
   WorkspaceCheckpointInputSchema,
   WorkspaceEditInputSchema,
   WorkspaceExecInputSchema,
+  WorkspaceListInputSchema,
   WorkspaceReadInputSchema,
 } from "@vibeeasy/contracts";
 import { Hono } from "hono";
@@ -18,7 +19,7 @@ function validationFailed(): never {
 }
 
 function filePath(c: AppContext): string {
-  return c.req.query("path")?.trim() || validationFailed();
+  return c.req.query("path") || validationFailed();
 }
 
 async function boundedBody(request: Request): Promise<Uint8Array> {
@@ -217,10 +218,15 @@ export function createIdeHttp(
   });
 
   app.get("/:projectId/workspace/files/list", async (c) => {
+    const parsed = WorkspaceListInputSchema.safeParse({
+      project_id: c.req.param("projectId"),
+      path: c.req.query("path"),
+    });
+    if (!parsed.success) validationFailed();
     const files = await withIde(c, (service, actor) =>
-      service.listFiles(actor, c.req.param("projectId"), c.req.query("path")),
+      service.listFiles(actor, parsed.data.project_id, parsed.data.path),
     );
-    return c.json({ files });
+    return c.json(files);
   });
 
   app.get("/:projectId/workspace/logs", async (c) => {

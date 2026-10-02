@@ -242,19 +242,18 @@ export function registerIdeMcpTools(
     {
       name: "workspace.list",
       description:
-        "List files in the development checkout. The workspace may be hydrated internally if required. Safe to retry.",
+        "List children (root default). Project-relative paths. If truncated, narrow or use workspace.exec.",
       scope: "workspace:read",
       inputSchema: WorkspaceListInputSchema,
       outputSchema: WorkspaceListResultSchema,
       consequence: "READ",
       retry: "safe",
-      bounded: false,
+      bounded: true,
     },
-    async ({ project_id, path }) => ({
-      files: await ide.listFiles(actor, project_id, path),
-    }),
+    async ({ project_id, path }) => ide.listFiles(actor, project_id, path),
     {
-      summary: (result) => `Listed ${result.files.length} file(s)`,
+      summary: (result) =>
+        `Listed ${result.files.length} entries${result.truncated ? "; truncated: list a child directory or use bounded workspace.exec inspection" : "; complete"}`,
     },
   );
 

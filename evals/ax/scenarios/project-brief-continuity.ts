@@ -34,6 +34,7 @@ export const projectBriefContinuityScenario: AxScenario = {
         | undefined;
       if (
         listed.isError ||
+        listed.structuredContent?.truncated !== false ||
         !files ||
         files.some((file) => file.path === "PROJECT.md")
       )

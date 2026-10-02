@@ -1,4 +1,5 @@
 /** Capabilities the headless IDE needs from its development workspace runtime. */
+import type { WorkspaceListResult } from "@vibeeasy/contracts";
 import type { IOperationDeadline } from "./operation-deadline.js";
 export interface DevelopmentDbRecovery {
   restore(
@@ -88,7 +89,7 @@ export interface WorkspaceRuntime {
     projectId: string,
     source: WorkspaceSource,
     path?: string,
-  ): Promise<Array<{ path: string; is_dir: boolean; size: number }>>;
+  ): Promise<WorkspaceListResult>;
   logs(
     projectId: string,
     maxOutputBytes?: number,

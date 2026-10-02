@@ -1,13 +1,21 @@
 import type { ISandbox } from "@cloudflare/sandbox";
+import {
+  MAX_LIST_BYTES,
+  MAX_LIST_ENTRIES,
+  type WorkspaceListResult,
+  WorkspaceListResultSchema,
+} from "@vibeeasy/contracts";
 import { VibeEasyError } from "../errors.js";
-import { PROJECT_DIR } from "./processes.js";
+import type { IOperationDeadline } from "./deadlines.js";
+import { LIST_DIRECTORY_SCRIPT } from "./directory-list-script.js";
+import { PROJECT_DIR, runCommand } from "./processes.js";
 
 export function resolveWorkspacePath(relativePath: string): string {
   if (relativePath.includes("\0")) {
     throw new VibeEasyError("request.validation_failed");
   }
 
-  const clean = relativePath.trim().replace(/^\/+/, "");
+  const clean = relativePath.replace(/^\/+/, "");
   const segments = clean.split("/").filter((s) => s !== "" && s !== ".");
   const resolved: string[] = [];
   for (const seg of segments) {
@@ -23,12 +31,6 @@ export function resolveWorkspacePath(relativePath: string): string {
 
   const sub = resolved.join("/");
   return sub ? `${PROJECT_DIR}/${sub}` : PROJECT_DIR;
-}
-
-export interface WorkspaceFileEntry {
-  path: string;
-  is_dir: boolean;
-  size: number;
 }
 
 export async function readWorkspaceFile(
@@ -106,14 +108,37 @@ export async function writeWorkspaceFile(
 export async function listWorkspaceFiles(
   sandbox: ISandbox,
   relativePath: string = "",
-): Promise<WorkspaceFileEntry[]> {
-  const fullPath = relativePath
-    ? resolveWorkspacePath(relativePath)
-    : PROJECT_DIR;
-  const result = await sandbox.listFiles(fullPath, { recursive: true });
-  return (result.files || []).map((f) => ({
-    path: f.relativePath,
-    is_dir: f.type === "directory",
-    size: f.size || 0,
-  }));
+  options?: { timeoutMs: number; deadline: IOperationDeadline },
+): Promise<WorkspaceListResult> {
+  const fullPath = resolveWorkspacePath(relativePath);
+  const path =
+    fullPath === PROJECT_DIR ? "" : fullPath.slice(PROJECT_DIR.length + 1);
+  const result = await runCommand(
+    sandbox,
+    [
+      "node",
+      "-e",
+      LIST_DIRECTORY_SCRIPT,
+      PROJECT_DIR,
+      path,
+      String(MAX_LIST_ENTRIES),
+      String(MAX_LIST_BYTES),
+    ],
+    { ...options, maxOutputBytes: MAX_LIST_BYTES },
+  );
+  if (result.exit_code === 2 && !result.timed_out) {
+    throw new VibeEasyError("request.validation_failed");
+  }
+  if (result.exit_code !== 0 || result.timed_out || result.truncated) {
+    throw new VibeEasyError("workspace.unavailable", {
+      cause: new Error(
+        `directory_listing_failed:${result.exit_code}:${result.timed_out}`,
+      ),
+    });
+  }
+  try {
+    return WorkspaceListResultSchema.parse(JSON.parse(result.stdout));
+  } catch (cause) {
+    throw new VibeEasyError("workspace.unavailable", { cause });
+  }
 }

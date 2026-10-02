@@ -176,10 +176,13 @@ async function createTestServices(options?: {
     readFile: vi.fn(async () => ({ content: btoa("hello") })),
     writeFile: vi.fn(async () => {}),
     mkdir: vi.fn(async () => {}),
-    exec: vi.fn(async () => ({
+    exec: vi.fn(async (argv: string[]) => ({
       output: vi.fn(async () => ({
         exitCode: 0,
-        stdout: "",
+        stdout:
+          argv[0] === "node" && argv[1] === "-e"
+            ? JSON.stringify({ files: [], truncated: false })
+            : "",
         stderr: "",
         timedOut: options?.commandTimedOut ?? false,
         truncated: false,

@@ -41,6 +41,12 @@ export const projectDiscoveryScenario: AxScenario = {
         });
       }
 
+      const nested = await agent.callTool("workspace.list", {
+        project_id: projectId,
+        path: "src",
+      });
+      if (nested.isError) throw new Error("Nested listing failed");
+
       // 4. Check workspace status without waking compute
       const statusResult = await agent.callTool("workspace.status", {
         project_id: projectId,
@@ -61,7 +67,12 @@ export const projectDiscoveryScenario: AxScenario = {
 
       const hasRequiredFiles = Boolean(
         filesStructured?.files?.some((f) => f.path === "package.json") &&
-          filesStructured?.files?.some((f) => f.path === "src/index.ts"),
+          filesStructured?.files?.some((f) => f.path === "src") &&
+          (
+            nested.structuredContent?.files as
+              | Array<{ path: string }>
+              | undefined
+          )?.some((f) => f.path === "src/index.ts"),
       );
 
       const success =

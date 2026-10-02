@@ -284,3 +284,5 @@ Would changing this value later require hunting through unrelated modules?
 ```
 
 When the last answer is yes, the ownership is probably wrong.
+
+Directory-list entry and UTF-8 JSON byte budgets are public wire guarantees (`MAX_LIST_ENTRIES`, `MAX_LIST_BYTES` in `@vibeeasy/contracts`), with 200 entries and 32 KiB chosen for a compact navigation view. They are not environment variables. Listing reuses the existing workspace command lifetime and operation deadline, including preparation and cleanup headroom.

@@ -235,26 +235,25 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
     this.files.set(key, bytes);
   }
 
-  async listFiles(
-    _projectId: string,
-    _source: WorkspaceSource,
-    path?: string,
-  ): Promise<Array<{ path: string; is_dir: boolean; size: number }>> {
-    const prefix = path ? normalizePath(path) : "";
-    const results: Array<{ path: string; is_dir: boolean; size: number }> = [];
-
+  async listFiles(_projectId: string, _source: WorkspaceSource, path?: string) {
+    const prefix = path ? `${normalizePath(path)}/` : "";
+    const entries = new Map<
+      string,
+      { path: string; is_dir: boolean; size: number }
+    >();
     for (const [filePath, bytes] of this.files.entries()) {
-      if (!prefix || filePath.startsWith(prefix)) {
-        results.push({
-          path: filePath,
-          is_dir: false,
-          size: bytes.byteLength,
-        });
-      }
+      if (!filePath.startsWith(prefix)) continue;
+      const rest = filePath.slice(prefix.length);
+      const child = rest.split("/")[0];
+      if (!child) continue;
+      const is_dir = rest.includes("/");
+      entries.set(prefix + child, {
+        path: prefix + child,
+        is_dir,
+        size: is_dir ? 0 : bytes.byteLength,
+      });
     }
-
-    results.sort((a, b) => a.path.localeCompare(b.path));
-    return results;
+    return { files: [...entries.values()], truncated: false };
   }
 
   async logs(_appId: string): Promise<{

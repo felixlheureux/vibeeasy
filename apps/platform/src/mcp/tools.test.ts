@@ -412,9 +412,10 @@ describe("MCP domain adapters", () => {
         replacements: 1,
         changed: true,
       }),
-      listFiles: vi
-        .fn()
-        .mockResolvedValue([{ path: "src", is_dir: true, size: 0 }]),
+      listFiles: vi.fn().mockResolvedValue({
+        files: [{ path: "src", is_dir: true, size: 0 }],
+        truncated: false,
+      }),
       exec: vi.fn().mockResolvedValue({
         exit_code: 0,
         stdout: "ok",

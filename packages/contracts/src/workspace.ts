@@ -3,6 +3,10 @@ import { ProjectIdSchema } from "./projects.js";
 
 export const DEFAULT_READ_LINES = 500;
 export const MAX_READ_LINES = 2000;
+// Public wire budgets for one shallow directory view, including JSON overhead.
+export const MAX_LIST_ENTRIES = 200;
+export const MAX_LIST_BYTES = 32 * 1024;
+
 export const MAX_FILE_BYTES = 1024 * 1024; // 1 MB
 
 export const WorkspaceStatusSchema = z.enum(["ready", "cold", "stopped"]);
@@ -107,9 +111,17 @@ export const WorkspaceListInputSchema = z.object({
 });
 export type WorkspaceListInput = z.infer<typeof WorkspaceListInputSchema>;
 
-export const WorkspaceListResultSchema = z.object({
-  files: z.array(WorkspaceFileInfoSchema),
-});
+export const WorkspaceListResultSchema = z
+  .object({
+    files: z.array(WorkspaceFileInfoSchema).max(MAX_LIST_ENTRIES),
+    truncated: z.boolean(),
+  })
+  .refine(
+    (value) =>
+      new TextEncoder().encode(JSON.stringify(value)).byteLength <=
+      MAX_LIST_BYTES,
+    "Directory listing exceeds byte budget",
+  );
 export type WorkspaceListResult = z.infer<typeof WorkspaceListResultSchema>;
 
 export const WorkspaceExecInputSchema = z

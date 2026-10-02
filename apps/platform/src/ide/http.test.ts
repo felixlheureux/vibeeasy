@@ -1,3 +1,4 @@
+import { formatProjectId } from "@vibeeasy/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -35,7 +36,8 @@ vi.mock("./service.js", () => ({
 
 import app from "../index.js";
 
-const path = "/v1/projects/prj_test/workspace";
+const projectId = formatProjectId("019a1234-5678-7000-8000-000000000001");
+const path = `/v1/projects/${projectId}/workspace`;
 const request = (suffix: string, init?: RequestInit) => {
   const headers = new Headers(init?.headers);
   if (!headers.has("Cookie")) {
@@ -73,9 +75,10 @@ describe("workspace REST surface", () => {
       branch: "vibeeasy/dev",
     });
     mocks.readFile.mockResolvedValue(new TextEncoder().encode("hello"));
-    mocks.listFiles.mockResolvedValue([
-      { path: "a.txt", is_dir: false, size: 5 },
-    ]);
+    mocks.listFiles.mockResolvedValue({
+      files: [{ path: "a.txt", is_dir: false, size: 5 }],
+      truncated: false,
+    });
     mocks.logs.mockResolvedValue({
       stdout: "log",
       stderr: "",
@@ -131,7 +134,7 @@ describe("workspace REST surface", () => {
       body: JSON.stringify({ argv: ["echo", "ok"] }),
     });
     expect(exec.status).toBe(200);
-    expect(mocks.exec).toHaveBeenCalledWith({ userId: "user-1" }, "prj_test", [
+    expect(mocks.exec).toHaveBeenCalledWith({ userId: "user-1" }, projectId, [
       "echo",
       "ok",
     ]);
@@ -145,7 +148,7 @@ describe("workspace REST surface", () => {
     expect(checkpoint.status).toBe(200);
     expect(mocks.checkpoint).toHaveBeenCalledWith(
       { userId: "user-1" },
-      "prj_test",
+      projectId,
       "save",
     );
     expect(await checkpoint.json()).toEqual({ checkpointed: true });
@@ -154,17 +157,18 @@ describe("workspace REST surface", () => {
     expect(await file.text()).toBe("hello");
     expect(mocks.readFile).toHaveBeenCalledWith(
       { userId: "user-1" },
-      "prj_test",
+      projectId,
       "a.txt",
     );
 
     const listing = await request("/files/list?path=src");
     expect(await listing.json()).toEqual({
       files: [{ path: "a.txt", is_dir: false, size: 5 }],
+      truncated: false,
     });
     expect(mocks.listFiles).toHaveBeenCalledWith(
       { userId: "user-1" },
-      "prj_test",
+      projectId,
       "src",
     );
 
@@ -216,7 +220,7 @@ describe("workspace REST surface", () => {
     expect(valid.status).toBe(204);
     expect(mocks.writeFile).toHaveBeenCalledWith(
       { userId: "user-1" },
-      "prj_test",
+      projectId,
       "a.txt",
       new TextEncoder().encode("hello"),
     );
@@ -263,7 +267,7 @@ describe("workspace REST surface", () => {
     });
     expect(mocks.editFile).toHaveBeenCalledWith(
       { userId: "user-1" },
-      "prj_test",
+      projectId,
       {
         path: "src/index.ts",
         old_text: "const a = 1;",
@@ -272,4 +276,16 @@ describe("workspace REST surface", () => {
       },
     );
   });
+});
+
+it("preserves listing truncation and root omission through REST", async () => {
+  mocks.listFiles.mockResolvedValueOnce({ files: [], truncated: true });
+  const response = await request("/files/list");
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ files: [], truncated: true });
+  expect(mocks.listFiles).toHaveBeenLastCalledWith(
+    { userId: "user-1" },
+    projectId,
+    undefined,
+  );
 });

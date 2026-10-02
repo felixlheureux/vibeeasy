@@ -15,6 +15,7 @@ import {
   parseProjectId,
   WorkspaceEditResultSchema,
   WorkspaceEnsureResultSchema,
+  WorkspaceListResultSchema,
   WorkspaceStateSchema,
   WorkspaceTextSliceSchema,
 } from "@vibeeasy/contracts";
@@ -453,6 +454,89 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         ensure.mockRestore();
         for (const id of [secondId, foreignId])
           await db.delete(schema.projects).where(eq(schema.projects.id, id));
+      }
+    },
+  );
+
+  it.each(["modern", "legacy"] as const)(
+    "shares shallow directory results through REST and %s MCP HTTP",
+    async (mode) => {
+      const listing = vi
+        .spyOn(CloudflareWorkspaceRuntime.prototype, "listFiles")
+        .mockResolvedValue({
+          files: [{ path: "src/index.ts", is_dir: false, size: 42 }],
+          truncated: true,
+        });
+      const { client, transport } = createConnectedClient(mode);
+      const foreignProjectId = newUuidV7();
+      try {
+        await db
+          .insert(schema.projects)
+          .values({
+            id: foreignProjectId,
+            workspaceId: foreignWorkspaceId,
+            name: "Private directory fixture",
+            slug: foreignProjectId,
+          });
+        await client.connect(transport);
+        const tool = (await client.listTools()).tools.find(
+          (tool) => tool.name === "workspace.list",
+        );
+        expect(tool?.inputSchema.required).toEqual(["project_id"]);
+        for (const path of [undefined, "src"]) {
+          const result = await client.callTool({
+            name: "workspace.list",
+            arguments: {
+              project_id: projectPublicId,
+              ...(path === undefined ? {} : { path }),
+            },
+          });
+          expect(result.isError).toBeFalsy();
+          const parsed = WorkspaceListResultSchema.parse(
+            result.structuredContent,
+          );
+          expect(parsed.truncated).toBe(true);
+          expect(listing).toHaveBeenLastCalledWith(
+            testProjectId,
+            expect.anything(),
+            path,
+          );
+          expect(JSON.stringify(result.content)).toContain("truncated");
+          expect(JSON.stringify(result.content)).not.toContain("src/index.ts");
+          const rest = await app.request(
+            `${platformBase}/v1/projects/${projectPublicId}/workspace/files/list${path === undefined ? "" : "?path=src"}`,
+            {
+              headers: { Cookie: "better-auth.session_token=task177-fixture" },
+            },
+            env,
+          );
+          expect(rest.status).toBe(200);
+          expect(await rest.json()).toEqual(parsed);
+        }
+        const count = listing.mock.calls.length;
+        const denied = await client.callTool({
+          name: "workspace.list",
+          arguments: { project_id: formatProjectId(foreignProjectId) },
+        });
+        expect(denied.isError).toBe(true);
+        const deniedRest = await app.request(
+          `${platformBase}/v1/projects/${formatProjectId(foreignProjectId)}/workspace/files/list`,
+          { headers: { Cookie: "better-auth.session_token=task177-fixture" } },
+          env,
+        );
+        expect(deniedRest.status).toBe(404);
+        expect(listing).toHaveBeenCalledTimes(count);
+        const read = await client.callTool({
+          name: "workspace.read",
+          arguments: { project_id: projectPublicId, path: "src/index.ts" },
+        });
+        expect(read.isError).toBeFalsy();
+      } finally {
+        await client.close();
+        listing.mockRestore();
+        await db
+          .delete(schema.projects)
+          .where(eq(schema.projects.id, foreignProjectId));
       }
     },
   );

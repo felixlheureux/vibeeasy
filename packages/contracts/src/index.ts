@@ -164,6 +164,8 @@ export { CONTROL_PLANE_CONTRACT_VERSION } from "./version.js";
 export {
   DEFAULT_READ_LINES,
   MAX_FILE_BYTES,
+  MAX_LIST_BYTES,
+  MAX_LIST_ENTRIES,
   MAX_READ_LINES,
   type WorkspaceCheckpointInput,
   WorkspaceCheckpointInputSchema,

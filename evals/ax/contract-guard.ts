@@ -59,6 +59,7 @@ export const EXPECTED_BOUNDED_TOOLS = [
   "projects.search",
   "workspace.edit",
   "workspace.exec",
+  "workspace.list",
   "workspace.logs",
   "workspace.processes",
   "workspace.read",
