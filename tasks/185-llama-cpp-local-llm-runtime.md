@@ -67,6 +67,45 @@ real VibeEasy MCP/Auth/PostgreSQL fixture
 
 Task 184 separately uses MCP Inspector for OAuth-host interoperability. No LM Studio role remains after Task 185.
 
+## Current branch ownership split after the Task-184 merge conflict
+
+The branch previously merged a stale LM Studio OAuth-host implementation from commit `48af248...`.
+
+**Task 184 owns removing all LM Studio code/docs that were introduced only for OAuth-host acceptance.**
+
+Task 185 starts only after that distinction is clean.
+
+After Task 184, the LM Studio references that are still expected to exist are only the **completed Task-183 local-inference implementation**:
+
+```text
+tests/llm-mcp/lm-studio.ts
+scripts/llm-mcp-test.ts
+tests/llm-mcp/agent.ts inference request dependency
+tests/llm-mcp/config.ts LM Studio model/server settings
+Task-183 lifecycle tests in tests/llm-mcp-harness.test.ts
+package.json test:llm:mcp:local
+docs/testing.md local-LLM section
+docs/local-development.md local-LLM section
+historical tasks/183-headless-local-llm-mcp-agent-acceptance.md
+```
+
+Task 185 then replaces/removes those **active Task-183 runtime dependencies** with llama.cpp.
+
+Do not re-delete or rewrite Inspector Task-184 code, OAuth-host docs, or `test:mcp:oauth-host` while performing this migration.
+
+At completion the ownership should be unambiguous:
+
+```text
+OAuth host acceptance
+→ MCP Inspector only
+
+Local LLM inference
+→ llama.cpp only
+
+Historical evidence
+→ Task 183 may still mention LM Studio
+```
+
 ---
 
 # Required context
