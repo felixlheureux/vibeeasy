@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import { StrictMode } from "react";
 import {
   afterAll,
   afterEach,
@@ -30,6 +31,7 @@ beforeAll(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.clearAllMocks();
   focusManager.setFocused(undefined);
   server.resetHandlers();
   window.history.replaceState({}, "", "/");
@@ -37,112 +39,52 @@ afterEach(() => {
 afterAll(() => server.close());
 
 describe("control panel shell", () => {
-  it("links to signup with only email and one password, validates, and shows a placeholder action", async () => {
+  it("starts canonical Auth entry without collecting credentials and keeps the deep link", async () => {
     server.use(
       http.get("/api/identity", () =>
         HttpResponse.json({ authenticated: false }, { status: 401 }),
       ),
     );
-    render(<App />);
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole("link", { name: "Sign up" }));
-    await screen.findByRole("heading", {
-      name: "Create your account",
-    });
-    expect(window.location.pathname).toBe("/signup");
-    expect(screen.queryByLabelText("Full Name")).toBeNull();
-    expect(screen.queryByLabelText("Confirm Password")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Create Account" }));
-    expect(screen.queryByRole("status")).toBeNull();
-    await user.type(screen.getByLabelText("Email"), "user@example.com");
-    await user.type(screen.getByLabelText("Password"), "short{Enter}");
-    expect(screen.queryByRole("status")).toBeNull();
-    expect(screen.getByLabelText("Password").getAttribute("aria-invalid")).toBe(
-      "true",
+    window.history.replaceState({}, "", "/getting-started?assistant=gemini");
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
     );
-    await user.clear(screen.getByLabelText("Password"));
-    await user.type(screen.getByLabelText("Password"), "temporary-password");
-    await user.click(screen.getByRole("button", { name: "Create Account" }));
-    expect((await screen.findByRole("status")).textContent).toContain(
-      "Account registration is not available yet.",
+    await screen.findByRole("status", { name: "Opening sign in" });
+    const form = document.querySelector("form");
+    await waitFor(() =>
+      expect(HTMLFormElement.prototype.submit).toHaveBeenCalledTimes(1),
     );
-    await user.click(screen.getByRole("link", { name: "Sign in" }));
-    await screen.findByRole("heading", { name: "Welcome back" });
-  });
-
-  it("keeps unconfigured social login buttons as placeholder actions", async () => {
-    server.use(
-      http.get("/api/identity", () =>
-        HttpResponse.json({ authenticated: false }, { status: 401 }),
-      ),
-    );
-    render(<App />);
-    const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole("button", { name: "Login with Apple" }),
-    );
-    expect(screen.getByRole("status").textContent).toContain(
-      "Apple login is not available yet.",
-    );
-    await user.click(screen.getByRole("button", { name: "Login with Google" }));
-    expect(screen.getByRole("status").textContent).toContain(
-      "Google login is not available yet.",
-    );
-  });
-
-  it("shows a sign-in form with native POST semantics after verified 401", async () => {
-    server.use(
-      http.get("/api/identity", () =>
-        HttpResponse.json({ authenticated: false }, { status: 401 }),
-      ),
-    );
-    window.history.replaceState({}, "", "/?login=failed");
-    render(<App />);
-    expect(
-      await screen.findByRole("heading", { name: "Welcome back" }),
-    ).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toContain("Sign in failed");
-    const form = screen.getByRole("button", { name: "Login" }).closest("form");
+    expect(screen.queryByRole("button")).toBeNull();
     expect(form?.getAttribute("method")).toBe("post");
-    expect(form?.getAttribute("action")).toBe("/api/sign-in");
-    expect(screen.getByLabelText("Email").getAttribute("autocomplete")).toBe(
-      "username",
-    );
-    expect(screen.getByLabelText("Password").getAttribute("autocomplete")).toBe(
-      "current-password",
-    );
+    expect(form?.getAttribute("action")).toBe("/api/auth/start");
+    expect(
+      form?.querySelector<HTMLInputElement>('[name="returnPath"]')?.value,
+    ).toBe("/getting-started?assistant=gemini");
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Projects" })).toBeNull();
   });
 
-  it("blocks invalid credentials and submits one validated native POST after correction", async () => {
+  it("forwards the old signup link to canonical Auth signup without duplicate fields", async () => {
     server.use(
       http.get("/api/identity", () =>
         HttpResponse.json({ authenticated: false }, { status: 401 }),
       ),
     );
-    const nativeSubmit = vi
-      .spyOn(HTMLFormElement.prototype, "submit")
-      .mockImplementation(() => {});
+    window.history.replaceState({}, "", "/signup");
     render(<App />);
-    const user = userEvent.setup();
-    await screen.findByRole("heading", { name: "Welcome back" });
-    await user.click(screen.getByRole("button", { name: "Login" }));
-    expect(nativeSubmit).not.toHaveBeenCalled();
-    await user.type(screen.getByLabelText("Email"), "invalid");
-    await user.tab();
-    expect(screen.getByLabelText("Email").getAttribute("aria-invalid")).toBe(
-      "true",
+    await screen.findByRole("status", { name: "Opening sign in" });
+    const form = document.querySelector("form");
+    await waitFor(() =>
+      expect(HTMLFormElement.prototype.submit).toHaveBeenCalled(),
     );
-    expect(screen.getByText("Invalid email address")).toBeTruthy();
-    await user.clear(screen.getByLabelText("Email"));
-    await user.type(screen.getByLabelText("Email"), "user@example.com");
-    await user.type(
-      screen.getByLabelText("Password"),
-      "temporary-password{Enter}",
+    expect(form?.getAttribute("action")).toBe("/api/auth/start");
+    expect(form?.querySelector<HTMLInputElement>('[name="mode"]')?.value).toBe(
+      "signup",
     );
-    expect(nativeSubmit).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole("button", { name: "Login" }));
-    expect(nativeSubmit).toHaveBeenCalledTimes(1);
-    nativeSubmit.mockRestore();
+    expect(screen.queryByLabelText("Email")).toBeNull();
   });
 
   it("keeps an outage distinct from unauthenticated state and recovers on request", async () => {
@@ -164,7 +106,9 @@ describe("control panel shell", () => {
         name: "Connection unavailable",
       }),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Login" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Continue to sign in" }),
+    ).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(
       await screen.findByRole("heading", { name: "Projects" }),
@@ -213,7 +157,9 @@ describe("control panel shell", () => {
         name: "Access unavailable",
       }),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Login" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Continue to sign in" }),
+    ).toBeNull();
   });
 
   it("suspends the old private view while a focused tab verifies a changed account", async () => {
@@ -259,7 +205,7 @@ describe("control panel shell", () => {
         }),
       ),
     );
-    window.history.replaceState({}, "", "/?login=unexpected");
+    window.history.replaceState({}, "", "/?archived=invalid");
     render(<App />);
     expect(
       await screen.findByRole("heading", {
@@ -341,7 +287,7 @@ it("recovers a child search error inside the private shell without losing naviga
   await screen.findByRole("heading", { name: "Getting started" });
 });
 
-it("composes parent login status with the child's validated search and archive filters", async () => {
+it("preserves validated search and archive filters", async () => {
   server.use(
     http.get("/api/identity", () =>
       HttpResponse.json({
@@ -350,7 +296,7 @@ it("composes parent login status with the child's validated search and archive f
       }),
     ),
   );
-  window.history.replaceState({}, "", "/?login=failed&q=needle&archived=false");
+  window.history.replaceState({}, "", "/?q=needle&archived=false");
   render(<App />);
   const input = await screen.findByLabelText("Search Projects");
   expect((input as HTMLInputElement).value).toBe("needle");

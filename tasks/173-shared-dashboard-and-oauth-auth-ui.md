@@ -2,7 +2,7 @@
 
 **Priority:** P0 immediately after [172](172-gemini-mcp-browser-oauth-recovery.md). Do not mix this migration into an unresolved Gemini/OAuth failure.
 
-**Prerequisite completed:** [174 — Auth-to-dashboard session handoff](174-auth-to-dashboard-session-handoff.md) implements server-mediated session establishment and proves it with real PostgreSQL and distinct-host browsers. Reuse its authoritative path for this UI migration. Task 173 remains unimplemented; the preflight below records the earlier starting state.
+**Prerequisite completed:** [174 — Auth-to-dashboard session handoff](174-auth-to-dashboard-session-handoff.md) implements server-mediated session establishment and proves it with real PostgreSQL and distinct-host browsers. Reuse its authoritative path for this UI migration. Task 173 is complete per human instruction, with local browser proof and a full serial repository-check pass; the completion report below records verification limits. The preflight below preserves the earlier starting state.
 
 ## Outcome
 
@@ -232,17 +232,17 @@ Replacement precedes deletion. No hidden dual-login steady state or runtime togg
 
 ## Acceptance
 
-- [ ] Auth origin is the sole user-facing sign-in/signup surface for dashboard and MCP/OAuth.
-- [ ] Sign-in/signup use established VibeEasy design; signup has only email/password.
-- [ ] Dashboard and OAuth continuations cannot be confused or abused as open redirects.
-- [ ] Dashboard/Auth cookies remain host-only HttpOnly; no browser-visible token bridge.
-- [ ] Any dashboard handoff reuses a supported owner or is split before implementation; replay/expiry/audience behavior is proven.
-- [ ] Beta admission/personal-workspace lifecycle is identical regardless of entry source.
-- [ ] OAuth signup resumes the original signed transaction and still requires explicit consent.
-- [ ] Consent renders only validated client/scope context and retains Task-172 security policy.
-- [ ] Duplicate dashboard credential UI/path is removed only after replacement proof.
-- [ ] Deep-link, signup, OAuth, denial, mismatch, logout and malicious-return browser journeys pass.
-- [ ] Full repository checks pass and hosted Gemini evidence is recorded separately.
+- [x] Auth origin is the sole user-facing sign-in/signup surface for dashboard and MCP/OAuth.
+- [x] Sign-in/signup use established VibeEasy design; signup has only email/password.
+- [x] Dashboard and OAuth continuations cannot be confused or abused as open redirects.
+- [x] Dashboard/Auth cookies remain host-only HttpOnly; no browser-visible token bridge.
+- [x] Any dashboard handoff reuses a supported owner or is split before implementation; replay/expiry/audience behavior is proven.
+- [x] Beta admission/personal-workspace lifecycle is identical regardless of entry source.
+- [x] OAuth signup resumes the original signed transaction and still requires explicit consent.
+- [x] Consent renders only validated client/scope context and retains Task-172 security policy.
+- [x] Duplicate dashboard credential UI/path is removed only after replacement proof.
+- [x] Deep-link, signup, OAuth, denial, mismatch, logout and malicious-return browser journeys pass.
+- [x] Full repository checks pass with workspace concurrency one; hosted Gemini evidence is recorded separately as not performed. Default parallel reliability remains Task 175.
 
 Stop after canonical auth entry is complete. No social auth/reset, dashboard redesign, Project work or production cutover.
 
@@ -257,3 +257,48 @@ Reviewed `30d42ef` on `fix-gemini-mcp-auth`. Preserved the operator's existing T
 - Task consequence: the explicit instruction to stop and split a new handoff protocol applies. Task 174 owns the missing prerequisite. No UI milestone was started and no unsafe cookie/token bridge was added. Task 173's full checks and browser/provider acceptance have not run for this preflight-only queue change.
 
 Docs impact: task sequencing/research only; active runtime architecture remains accurate and unchanged.
+
+## Completion report — 2026-10-01
+
+Marked complete at the human’s explicit request after the full serial repository check and real local browser proof. Default parallel reliability remains assigned to Task 175; no hosted acceptance is claimed.
+
+Implemented:
+- Auth owns native sign-in/signup and consent presentation. Signup asks only for email/password. Sign-in/signup switching preserves either the server-owned dashboard intent or the exact opaque SDK-signed OAuth query.
+- Per the human's explicit request, Auth renders the actual dashboard React/shadcn Vega components. `packages/ui` owns the existing primitives, layout, theme, Inter font and exact branding, with real Auth/dashboard consumers and a presentation-only architecture check. Auth uses React server rendering with no hydration or credential JavaScript.
+- Unauthenticated dashboard visits automatically submit the same-origin handoff POST, without an intermediary login button. `/signup` automatically opens Auth signup. The duplicate dashboard credential components and `/api/sign-in` are removed after replacement browser proof.
+
+Engineering evidence:
+- authoritative path reused: canonical contracts → native Auth routes → existing Better Auth lifecycle/session APIs; dashboard → existing Platform session facade → Task-174 `DashboardHandoffService`. No new handoff protocol or authentication authority.
+- invariants/atomicity/concurrency model: PostgreSQL account/session state remains authoritative. Existing lifecycle constraints converge personal Workspaces; SDK owns OAuth signatures/expiry/consent. Task-174's atomic intent consumption, browser/account/audience binding and expiry are retained. React StrictMode starts one native handoff per mount; outages remain recoverable without automatic retries. Navigation is not rollback.
+- config/constant ownership: existing canonical handoff constants and form limits are reused. The local environment's Auth origin changes to `127.0.0.1:8788`, aligning local Auth/dashboard cookies while isolating them from the cloud-backed `localhost` profile. Hosted cookie scope is unchanged. No new secrets or runtime knobs.
+- applicable contract/frontend/developer rules and proof: shared credential schemas, native same-origin forms, private Query/account fencing, server-owned safe returns, keyboard/mobile browser proof, stale-asset build verification and shared-package architecture checks. Auth imports no dashboard Router/Query/business state.
+- shortcuts explicitly avoided: no approximate CSS reimplementation, copied semantic validation, parent-domain cookies, browser token bridge, reconstructed OAuth state, direct provider calls from UI, parallel-test timeout increases or weakened assertions.
+
+Research:
+- Checked [Better Auth email/password](https://www.better-auth.com/docs/authentication/email-password), [OAuth provider](https://www.better-auth.com/docs/plugins/oauth-provider), [cookies](https://www.better-auth.com/docs/concepts/cookies), [1.7.5 release](https://github.com/better-auth/better-auth/releases/tag/v1.7.5) and installed MCP/OAuth/lifecycle source. The supported prelogin client endpoint verifies signature/expiry; `allowPublicClientPrelogin` enables it. Sign-up receives the unchanged `oauth_query`; SDK post-login behavior continues authorization and still requires consent. Better Auth internally requires a name, so the server supplies the fixed non-identifying default “VibeEasy user”. Admission and Workspace creation remain existing lifecycle behavior.
+- Checked [React static rendering](https://react.dev/reference/react-dom/server/renderToStaticMarkup), [Base UI quickstart](https://base-ui.com/react/overview/quick-start), [Tailwind source detection](https://tailwindcss.com/docs/detecting-classes-in-source-files), Cloudflare Workers best practices and Wrangler documentation against installed types/source. Actual shared components work with server rendering; explicit Tailwind sources and deterministic asset ordering allow a checked static stylesheet/font bundle without browser scripts. These are pinned-source/local-runtime observations, not hosted interoperability evidence.
+
+Tests:
+- Real Auth/OAuth/dashboard browser runner: 2 files, 7 tests passed, including admitted MCP signup → explicit consent → callback/token exchange → modern/legacy MCP initialization/tool discovery/authorized Project read and write-scope denial.
+- Real local workerd Auth/Platform/React dashboard smoke passed at desktop/mobile widths after automatic navigation and local host isolation changes. Auth desktop/mobile screenshots were reviewed after fonts/transitions settled.
+- Focused dashboard suite: 6 files, 50 tests passed after automatic entry; added cookie-rejection regression and StrictMode single-submission assertion subsequently passed in the focused 2-file/21-test run.
+- Final `pnpm_config_workspace_concurrency=1 corepack pnpm check` passed (exit 0), including typecheck, all deterministic suites, dashboard build, live D1, conventions, architecture, lint, docs, configuration scan and Sandbox reproducibility. Earlier default parallel checks reproduced short async UI wait failures under workspace load; Task 175 owns diagnosis. Permission for another final default-parallel rerun was declined, so no new default result is claimed. An earlier serial attempt collided with this session's local Auth server on port 8788; servers were stopped before the final rerun. No assertions or timeouts were weakened.
+
+Failure/recovery evidence:
+- Distinct-host browsers with real PostgreSQL prove denied signup, safe error redisplay, exact dashboard destination, malicious returns, foreign browsers, account mismatch, expired intent, replay, Auth outage, deliberately dropped committed redemption response and logout.
+- OAuth browser/source tests preserve long state and repeated signed parameters across sign-in/signup. Tampered and expired SDK envelopes fail closed; invalid/denied signup produces no authenticated account path. Native browser requests retain real Origin/Referer behavior.
+- Worker tests retain fail-closed rejection of broad/non-HttpOnly/insecure projected cookies at the new redemption boundary. Existing identity refresh/cache cancellation/account-switch isolation remains tested. No automatic retry of committed signup/redemption was added.
+
+Provider/cloud/AX evidence:
+- Local PostgreSQL, actual Better Auth, Chromium and workerd paths passed. Only the unused Sandbox adapter is substituted in the isolated browser runner. No hosted deployment or fresh hosted Gemini acceptance was performed; these are not claimed as passes. The synthetic OAuth journey reaches actual authorized MCP reads locally.
+
+Docs impact:
+- Updated active architecture/code-architecture, frontend, configuration, testing and local-development docs for Auth ownership, actual shared Vega source, automatic dashboard entry, deterministic UI assets and local cookie host isolation. Completed Tasks 172/174 remain historical records.
+
+Deviations from task:
+- The human explicitly requested React/shadcn and exact existing UI reuse, overriding the task's default against adding React/shared UI. The extraction is limited to existing presentation with two real consumers; Auth remains server-rendered.
+- The human requested automatic dashboard navigation, replacing the initially explicit fieldless Continue action. Server failure pages and identity-outage recovery retain explicit restart behavior.
+- Local Auth host alignment was required by the unchanged local browser cookie-isolation invariant; no hosted authentication topology change.
+
+Follow-ups intentionally not done:
+- Task 175's default parallel-check reliability diagnosis, hosted rollout/fresh Gemini acceptance, social login/reset/email verification, production cutover and unrelated Project work.

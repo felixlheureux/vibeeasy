@@ -26,7 +26,7 @@ const GITHUB_ORGANIZATION = "vibeeasy";
 export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
   local: {
     environment: "local",
-    authUrl: "http://localhost:8788",
+    authUrl: "http://127.0.0.1:8788",
     platformUrl: "http://localhost:8787",
     dashboardUrl: "http://127.0.0.1:5173",
     authServiceName: "vibeeasy-auth",

@@ -1,8 +1,4 @@
-import {
-  DashboardHandoffStartSchema,
-  MAX_SIGN_IN_REQUEST_BYTES,
-  newId,
-} from "@vibeeasy/contracts";
+import { DashboardHandoffStartSchema, newId } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { handleControlPanel } from "./worker.js";
 
@@ -38,74 +34,12 @@ function post(path: string, origin = dashboard) {
 }
 
 describe("dashboard session boundary", () => {
-  it("rejects preview-origin posts before contacting Platform", async () => {
-    const { env, fetch } = environment(
-      () => new Response(null, { status: 200 }),
-    );
-    expect(
-      (
-        await handleControlPanel(
-          post("/api/sign-in", "https://p-example.vibeeasy.dev"),
-          env,
-        )
-      ).status,
-    ).toBe(403);
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it("sets only host-scoped HttpOnly cookies and does not return sign-in tokens", async () => {
-    const { env, fetch } = environment(
-      () =>
-        new Response(JSON.stringify({ token: "secret" }), {
-          headers: { "Set-Cookie": cookie },
-        }),
-    );
-    const result = await handleControlPanel(post("/api/sign-in"), env);
-    expect(result.status).toBe(303);
-    expect(result.headers.get("Set-Cookie")).toBe(cookie);
-    expect(await result.text()).toBe("");
-    const forwarded = fetch.mock.calls[0]?.[0];
-    expect(forwarded?.url).toBe("https://api-dev.vibeeasy.dev/session/sign-in");
-    expect(await forwarded?.json()).toEqual({
-      email: "person@example.com",
-      password: "secret",
-    });
-  });
-
-  it("does not forward invalid or malformed sign-in forms", async () => {
+  it("removes the duplicate dashboard credential ingress", async () => {
     const { env, fetch } = environment(() => new Response(null));
-    for (const body of [
-      "email=bad&password=secret",
-      "email=person%40example.com&password=",
-      "email=person%40example.com",
-      `email=person%40example.com&password=secret&padding=${"x".repeat(MAX_SIGN_IN_REQUEST_BYTES)}`,
-    ]) {
-      const request = new Request(`${dashboard}/api/sign-in`, {
-        method: "POST",
-        headers: {
-          Origin: dashboard,
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body,
-      });
-      expect((await handleControlPanel(request, env)).status).toBe(303);
-    }
+    expect((await handleControlPanel(post("/api/sign-in"), env)).status).toBe(
+      404,
+    );
     expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it("rejects broad or browser-readable cookies", async () => {
-    for (const badCookie of [
-      `${cookie}; Domain=.vibeeasy.dev`,
-      "better-auth.session_token=opaque; Path=/; Secure",
-      "better-auth.session_token=opaque; Path=/; HttpOnly",
-    ]) {
-      const { env } = environment(
-        () => new Response(null, { headers: { "Set-Cookie": badCookie } }),
-      );
-      expect((await handleControlPanel(post("/api/sign-in"), env)).status).toBe(
-        503,
-      );
-    }
   });
 
   it("requires fresh Platform authorization for every identity read", async () => {
@@ -229,6 +163,33 @@ describe("dashboard handoff transport", () => {
     const denied = await handleControlPanel(post("/api/auth/start"), env);
     expect(denied.status).toBe(503);
     expect(denied.headers.has("Set-Cookie")).toBe(false);
+  });
+  it("rejects broad or browser-readable cookies at handoff redemption", async () => {
+    for (const badCookie of [
+      `${cookie}; Domain=.vibeeasy.dev`,
+      "better-auth.session_token=opaque; Path=/; Secure",
+      "better-auth.session_token=opaque; Path=/; HttpOnly",
+    ]) {
+      const { env } = environment(() =>
+        Response.json(
+          { returnPath: "/" },
+          { headers: { "Set-Cookie": badCookie } },
+        ),
+      );
+      const result = await handleControlPanel(
+        new Request(
+          `${dashboard}/api/auth/finish?intent=${intent}&receipt=${receipt}`,
+          {
+            headers: {
+              Cookie: `__Host-ve_dashboard_handoff=${intent}.${proof}`,
+            },
+          },
+        ),
+        env,
+      );
+      expect(result.status).toBe(503);
+      expect(result.headers.has("Set-Cookie")).toBe(false);
+    }
   });
   it("requires the initiating HttpOnly proof and discards credentials/cookies on upstream failure", async () => {
     const { env, fetch } = environment(

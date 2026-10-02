@@ -20,7 +20,7 @@ export const assistantGuides: readonly AssistantGuide[] = [
     steps: [
       "In ChatGPT on the web, open Settings → Security and login and enable Developer mode.",
       "Open Plugins, select the plus button, and name the connection VibeEasy. Under Connection, enter the connection URL below.",
-      "Create the connection, sign in to VibeEasy when asked, and review the requested permissions.",
+      "Create the connection, sign in to VibeEasy (or sign up with your admitted email) when asked, and review the requested permissions.",
       "Start a chat and add VibeEasy from the tools menu before sending your prompt.",
     ],
     openUrl: "https://chatgpt.com/plugins",

@@ -462,6 +462,26 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
     }
   }
 
+  const sharedUiSrc = join(rootDir, "packages/ui/src");
+  if (existsSync(sharedUiSrc)) {
+    const files = findFiles(sharedUiSrc, (path) => /\.tsx?$/.test(path));
+    details.checkedFilesCount += files.length;
+    for (const file of files) {
+      for (const imp of staticImports(file, readFileSync(file, "utf8"))) {
+        const target = imp.startsWith(".") ? resolve(dirname(file), imp) : null;
+        if (
+          (target && !target.startsWith(`${sharedUiSrc}/`)) ||
+          /^(node:|@cloudflare\/|@vibeeasy\/|@tanstack\/|drizzle-orm(?:\/|$)|better-auth(?:\/|$)|wrangler(?:\/|$)|react-dom\/server)/.test(
+            imp,
+          )
+        )
+          errors.push(
+            `Shared UI must remain presentation-only in ${relative(rootDir, file)}: "${imp}"`,
+          );
+      }
+    }
+  }
+
   if (existsSync(dbSchemaSrc)) {
     const dbSchemaFiles = findFiles(dbSchemaSrc, isSourceFile);
     details.checkedFilesCount += dbSchemaFiles.length;
@@ -490,6 +510,7 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
     "No IDE imports in deployments",
     "No database imports in transports",
     "No runtime/provider/database imports in packages/contracts",
+    "Shared React UI stays presentation-only without backend or application-state imports",
     "No legacy apps/platform/src/apps/ directory",
     "Project-owned active code uses Project/project_id vocabulary",
     "Canonical Project source root is /workspace/project via PROJECT_DIR",

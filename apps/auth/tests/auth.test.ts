@@ -1,7 +1,7 @@
+import { MAX_DASHBOARD_HANDOFF_BYTES } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 import app from "../src/index.js";
 import { MAX_OAUTH_FORM_BYTES } from "../src/pages.js";
-import { MAX_DASHBOARD_HANDOFF_BYTES } from "@vibeeasy/contracts";
 
 const env = {
   HYPERDRIVE: { connectionString: "postgres://fake:fake@127.0.0.1:5432/fake" },
@@ -26,7 +26,7 @@ describe("Auth Worker routing", () => {
   });
 
   it("rejects absent, null and foreign browser origins before Auth access", async () => {
-    for (const path of ["/sign-in", "/consent"]) {
+    for (const path of ["/sign-in", "/sign-up", "/consent"]) {
       for (const origin of [
         undefined,
         "null",
@@ -47,7 +47,7 @@ describe("Auth Worker routing", () => {
   });
 
   it("bounds encoded OAuth form bytes before parsing or provider access", async () => {
-    for (const path of ["/sign-in", "/consent"]) {
+    for (const path of ["/sign-in", "/sign-up", "/consent"]) {
       const response = await app.request(
         path,
         {
@@ -82,6 +82,7 @@ describe("Auth Worker routing", () => {
   it("rejects handoff foreign origins and oversized encoded bodies before DB access", async () => {
     for (const path of [
       "/dashboard/sign-in",
+      "/dashboard/sign-up",
       "/dashboard-handoff/start",
       "/dashboard-handoff/redeem",
     ]) {

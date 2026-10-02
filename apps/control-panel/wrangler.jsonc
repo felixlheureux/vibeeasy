@@ -6,7 +6,7 @@
   "vars": {
     "DASHBOARD_URL": "http://127.0.0.1:5173",
     "PLATFORM_URL": "http://localhost:8787",
-    "BETTER_AUTH_URL": "http://localhost:8788"
+    "BETTER_AUTH_URL": "http://127.0.0.1:8788"
   },
   "services": [{ "binding": "PLATFORM", "service": "vibeeasy-platform" }],
   "observability": { "enabled": false, "logs": { "invocation_logs": false } },

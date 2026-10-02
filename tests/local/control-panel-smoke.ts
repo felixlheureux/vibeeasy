@@ -64,20 +64,25 @@ try {
   const page = await context.newPage();
   await page.goto(dashboardUrl);
   await expect(
-    page.getByRole("heading", { name: "Welcome back" }),
+    page.getByRole("heading", { name: "Sign in to VibeEasy" }),
   ).toBeVisible();
   const signInRequests: string[] = [];
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/api/sign-in")
+    if (new URL(request.url()).pathname === "/dashboard/sign-in")
       signInRequests.push(request.method());
   });
-  await page.getByRole("button", { name: "Login", exact: true }).click();
-  await expect(page.getByText("Invalid email address")).toBeVisible();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  if (
+    await page
+      .getByLabel("Email")
+      .evaluate((input: HTMLInputElement) => input.checkValidity())
+  )
+    throw new Error("Empty Auth email passed native validation");
   if (signInRequests.length !== 0)
     throw new Error("Invalid local sign-in sent a request");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   try {
     await page.getByRole("heading", { name: "Projects" }).waitFor({
       state: "visible",
@@ -122,9 +127,6 @@ try {
     throw new Error(
       "Local session cookie crossed into the cloud-backed loopback host",
     );
-  await expect(
-    page.getByRole("heading", { name: "Welcome to VibeEasy" }),
-  ).toBeVisible();
   await expect(page.getByRole("main")).toHaveCount(1);
   const sidebar = page.locator('[data-slot="sidebar"][data-state]');
   const mainHandle = await page.getByRole("main").elementHandle();
@@ -333,18 +335,18 @@ try {
   ).toBeVisible();
   await page.getByRole("button", { name: "Toggle Sidebar" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Welcome back" }),
-  ).toBeVisible();
   if (
     (
       await page.request.get(new URL("/api/identity", dashboardUrl).toString())
     ).status() !== 401
   )
     throw new Error("Local sign-out did not revoke the session");
+  await expect(
+    page.getByRole("heading", { name: "Sign in to VibeEasy" }),
+  ).toBeVisible();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("incorrect-local-test-password");
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Sign in failed");
   if ((await page.getByLabel("Password").inputValue()) !== "")
     throw new Error("Failed local sign-in retained a password in the form");
@@ -356,11 +358,8 @@ try {
     throw new Error("Failed local sign-in established a session");
   await page.getByLabel("Email").fill(secondEmail);
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Welcome to VibeEasy" }),
-  ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Assistant added fixture" }),
   ).toHaveCount(0);

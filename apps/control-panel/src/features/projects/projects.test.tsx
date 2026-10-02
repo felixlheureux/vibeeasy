@@ -295,7 +295,7 @@ it("removes account A Project data before account B reads and rechecks expired s
   await userEvent.click(
     screen.getByRole("button", { name: "Refresh Projects" }),
   );
-  await screen.findByRole("heading", { name: "Welcome back" });
+  await screen.findByRole("status", { name: "Opening sign in" });
 });
 
 it("rejects malformed deep-link selectors before requesting product data", async () => {

@@ -10,7 +10,7 @@
     ]
   },
   "vars": {
-    "BETTER_AUTH_URL": "http://localhost:8788",
+    "BETTER_AUTH_URL": "http://127.0.0.1:8788",
     "MCP_RESOURCE_URL": "http://localhost:8787/mcp"
   }
 }

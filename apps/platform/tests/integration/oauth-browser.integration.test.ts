@@ -26,6 +26,8 @@ const db = createDb({
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
 });
 const email = `oauth-browser-${newUuidV7()}@example.invalid`;
+const signupEmail = `oauth-signup-${newUuidV7()}@example.invalid`;
+const deniedEmail = `oauth-denied-${newUuidV7()}@example.invalid`;
 const password = "a-long-browser-test-password";
 const callback = "https://oauth-client.example.invalid/callback";
 const resource = "http://localhost:8787/mcp";
@@ -57,7 +59,10 @@ const server = createServer(async (incoming, outgoing) => {
       env,
     );
     const path = new URL(incoming.url ?? "/", base).pathname;
-    if (incoming.method === "POST" && ["/sign-in", "/consent"].includes(path)) {
+    if (
+      incoming.method === "POST" &&
+      ["/sign-in", "/sign-up", "/consent"].includes(path)
+    ) {
       observations.push({
         path,
         origin: incoming.headers.origin,
@@ -94,6 +99,7 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
       MCP_RESOURCE_URL: resource,
     } as never;
     await createBetaAdmission(db, { email });
+    await createBetaAdmission(db, { email: signupEmail });
     const signup = await request("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: base },
@@ -111,20 +117,22 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
       await db
         .delete(schema.oauthClient)
         .where(inArray(schema.oauthClient.clientId, ownedClients));
-    const user = await db.query.user.findFirst({
-      where: eq(schema.user.email, email),
-    });
-    if (user) {
-      const workspace = await resolveUserWorkspace(db, user.id);
-      if (workspace)
-        await db
-          .delete(schema.workspaces)
-          .where(eq(schema.workspaces.id, workspace.id));
-      await db.delete(schema.user).where(eq(schema.user.id, user.id));
+    for (const actorEmail of [email, signupEmail, deniedEmail]) {
+      const user = await db.query.user.findFirst({
+        where: eq(schema.user.email, actorEmail),
+      });
+      if (user) {
+        const workspace = await resolveUserWorkspace(db, user.id);
+        if (workspace)
+          await db
+            .delete(schema.workspaces)
+            .where(eq(schema.workspaces.id, workspace.id));
+        await db.delete(schema.user).where(eq(schema.user.id, user.id));
+      }
+      await db
+        .delete(schema.betaAdmissions)
+        .where(eq(schema.betaAdmissions.email, actorEmail));
     }
-    await db
-      .delete(schema.betaAdmissions)
-      .where(eq(schema.betaAdmissions.email, email));
     await db.$client.end();
   });
 
@@ -154,6 +162,7 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
         decision: "approve" | "deny",
         offline = false,
         forceConsent = true,
+        signup: "none" | "admitted" | "denied" = "none",
       ) {
         const context = await browser.newContext();
         try {
@@ -196,30 +205,82 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
             .inputValue();
           const signedNames = new URLSearchParams(signed).getAll("ba_param");
           expect(signedNames.length).toBeGreaterThan(1);
-          // Error redisplay must retain both the envelope and the effective policy.
-          await page.getByLabel("Email").fill(email);
-          await page.getByLabel("Password").fill("wrong-password");
-          await page
-            .getByRole("button", { name: "Sign in", exact: true })
-            .click();
-          await page.waitForLoadState();
-          expect(observations.at(-1)).toMatchObject({
-            origin: base,
-            status: 200,
-          });
-          await page.getByRole("alert").waitFor();
-          expect(
-            await page.locator('input[name="oauth_query"]').inputValue(),
-          ).toBe(signed);
-          await page.getByLabel("Email").fill(email);
-          await page.getByLabel("Password").fill(password);
-          await page
-            .getByRole("button", { name: "Sign in", exact: true })
-            .click();
+          if (signup !== "none") {
+            for (const link of ["Sign up", "Sign in", "Sign up"]) {
+              await page.getByRole("link", { name: link, exact: true }).click();
+              expect(
+                await page.locator('input[name="oauth_query"]').inputValue(),
+              ).toBe(signed);
+            }
+            expect(
+              await page.locator('input:not([type="hidden"])').count(),
+            ).toBe(2);
+            await page
+              .getByLabel("Email")
+              .fill(signup === "admitted" ? signupEmail : deniedEmail);
+            await page
+              .getByLabel("Password")
+              .fill(signup === "admitted" ? "short" : password);
+            await page
+              .getByRole("button", { name: "Create Account", exact: true })
+              .click();
+            await page.getByRole("alert").waitFor();
+            expect(
+              await page.locator('input[name="oauth_query"]').inputValue(),
+            ).toBe(signed);
+            expect(await page.getByLabel("Password").inputValue()).toBe("");
+            if (signup === "denied") {
+              expect(callbackUrl).toBeUndefined();
+              expect(new URL(page.url()).pathname).toBe("/sign-up");
+              expect(
+                (await context.cookies()).some((cookie) =>
+                  cookie.name.includes("session_token"),
+                ),
+              ).toBe(false);
+              return { code: "", error: "admission_denied", verifier };
+            }
+            await page.getByLabel("Email").fill(signupEmail);
+            await page.getByLabel("Password").fill(password);
+            await page
+              .getByRole("button", { name: "Create Account", exact: true })
+              .click();
+          } else {
+            // Error redisplay must retain both the envelope and the effective policy.
+            await page.getByLabel("Email").fill(email);
+            await page.getByLabel("Password").fill("wrong-password");
+            await page
+              .getByRole("button", { name: "Sign in", exact: true })
+              .click();
+            await page.waitForLoadState();
+            expect(observations.at(-1)).toMatchObject({
+              origin: base,
+              status: 200,
+            });
+            await page.getByRole("alert").waitFor();
+            expect(
+              await page.locator('input[name="oauth_query"]').inputValue(),
+            ).toBe(signed);
+            await page.getByLabel("Email").fill(email);
+            await page.getByLabel("Password").fill(password);
+            await page
+              .getByRole("button", { name: "Sign in", exact: true })
+              .click();
+          }
           if (forceConsent) {
             await page
               .getByRole("heading", { name: "Authorize access" })
               .waitFor();
+            if (signup === "admitted") {
+              // Inspection after account creation finds the real session; no repeated signup.
+              await page.goto(`${base}/sign-in?${signed}`);
+              expect(await page.getByLabel("Email").count()).toBe(0);
+              await page
+                .getByRole("button", { name: "Continue", exact: true })
+                .click();
+              await page
+                .getByRole("heading", { name: "Authorize access" })
+                .waitFor();
+            }
             const consentQuery = new URLSearchParams(
               await page.locator('input[name="oauth_query"]').inputValue(),
             );
@@ -259,6 +320,16 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
           await context.close();
         }
       }
+      expect((await journey("approve", false, true, "denied")).error).toBe(
+        "admission_denied",
+      );
+      const signedUp = await journey("approve", false, true, "admitted");
+      expect(Boolean(signedUp.code)).toBe(true);
+      const signupUser = await db.query.user.findFirst({
+        where: eq(schema.user.email, signupEmail),
+      });
+      if (!signupUser) throw new Error("Signup account missing");
+      expect(await resolveUserWorkspace(db, signupUser.id)).toBeTruthy();
       const denied = await journey("deny");
       expect(denied.error).toBe("access_denied");
       expect(denied.code).toBe("");
@@ -299,6 +370,14 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
           ).ok,
         ).toBe(false);
       }
+      const signupExchange = await exchange({
+        code: signedUp.code,
+        code_verifier: signedUp.verifier,
+      });
+      expect(signupExchange.status).toBe(200);
+      const signupToken = (await signupExchange.json()) as {
+        access_token: string;
+      };
       const exchanged = await exchange({});
       expect(exchanged.status).toBe(200);
       const token = (await exchanged.json()) as {
@@ -318,7 +397,7 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
           {
             method: "POST",
             headers: {
-              Authorization: `Bearer ${token.access_token}`,
+              Authorization: `Bearer ${signupToken.access_token}`,
               "Content-Type": "application/json",
               Accept: "application/json, text/event-stream",
               "MCP-Protocol-Version": "2026-07-28",
@@ -353,7 +432,7 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
             method: "POST",
             headers: {
               ...(authorized
-                ? { Authorization: `Bearer ${token.access_token}` }
+                ? { Authorization: `Bearer ${signupToken.access_token}` }
                 : {}),
               "Content-Type": "application/json",
               Accept: "application/json, text/event-stream",
@@ -385,7 +464,7 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
             {
               method: "POST",
               headers: {
-                Authorization: `Bearer ${token.access_token}`,
+                Authorization: `Bearer ${signupToken.access_token}`,
                 "Content-Type": "application/json",
                 Accept: "application/json, text/event-stream",
                 "MCP-Protocol-Version": "2026-07-28",
@@ -499,7 +578,7 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
         }),
       });
       expect(refreshed.status).toBe(200);
-      expect(observations.length).toBe(29);
+      expect(observations.length).toBe(34);
       for (const observation of observations) {
         expect(observation.origin).toBe(base);
         expect(observation.referer).toBe(`${base}/`);

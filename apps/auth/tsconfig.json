@@ -7,7 +7,15 @@
       "node",
       "./worker-configuration.d.ts",
       "@cloudflare/vitest-plugin/types"
-    ]
+    ],
+    "jsx": "react-jsx",
+    "lib": ["ES2024", "DOM"]
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts", "auth-schema.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "tests/**/*.ts",
+    "scripts/**/*.ts",
+    "auth-schema.config.ts",
+    "src/**/*.tsx"
+  ]
 }

@@ -160,6 +160,34 @@ describe("architecture and boundary enforcement", () => {
       ).toBe(true);
     });
 
+    it("allows shared React presentation and rejects backend/application-state dependencies", () => {
+      const dir = join(tempDir, "packages/ui/src");
+      mkdirSync(dir, { recursive: true });
+      const file = join(dir, "component.tsx");
+      writeFileSync(
+        file,
+        'import type { ReactNode } from "react";\nexport const Frame = () => <div />;\n',
+      );
+      expect(checkArchitecture({ rootDir: tempDir }).ok).toBe(true);
+      for (const dependency of [
+        "@vibeeasy/db",
+        "@tanstack/react-query",
+        "better-auth",
+        "node:fs",
+        "../../../apps/auth/src/index.js",
+      ]) {
+        writeFileSync(
+          file,
+          `import { value } from "${dependency}";\nexport const Frame = () => <div />;\n`,
+        );
+        expect(
+          checkArchitecture({ rootDir: tempDir }).errors.some((error) =>
+            error.includes("Shared UI must remain presentation-only"),
+          ),
+        ).toBe(true);
+      }
+    });
+
     it("detects legacy Project-as-App service/coordinator vocabulary", () => {
       const dir = join(tempDir, "apps/platform/src/ide");
       mkdirSync(dir, { recursive: true });

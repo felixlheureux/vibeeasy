@@ -15,7 +15,7 @@ export const ControlPanelSignInSchema = z.object({
   password: z.string().min(1, "Enter your password"),
 });
 
-/** Dashboard registration form; registration transport is not configured yet. */
+/** Canonical interactive signup credentials; Auth owns registration. */
 export const ControlPanelSignUpSchema = ControlPanelSignInSchema.extend({
   password: z.string().min(8, "Must be at least 8 characters long."),
 });

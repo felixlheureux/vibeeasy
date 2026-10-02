@@ -1,18 +1,35 @@
-import { createDb } from "@vibeeasy/db";
 import { CONTROL_PLANE_CONTRACT_VERSION } from "@vibeeasy/contracts";
+import { createDb } from "@vibeeasy/db";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createAuth } from "./auth.js";
 import { createDashboardAuthPages } from "./dashboard-pages.js";
-import type { Env } from "./env.js";
 import {
   type AuthBindings,
   type AuthContext,
   createAuthPages,
 } from "./pages.js";
+import { uiAssets } from "./ui-assets.gen.js";
 
 export function createAuthApp() {
   const app = new Hono<AuthBindings>();
+
+  app.get("*", async (c, next) => {
+    const asset = uiAssets[new URL(c.req.url).pathname];
+    if (!asset) return next();
+    return new Response(
+      Uint8Array.from(atob(asset.base64), (character) =>
+        character.charCodeAt(0),
+      ),
+      {
+        headers: {
+          "Content-Type": asset.type,
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      },
+    );
+  });
 
   app.get("/health", (c) => c.json({ status: "ok" }));
 

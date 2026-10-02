@@ -1,9 +1,11 @@
 import { cimd } from "@better-auth/cimd";
 import { mcp } from "@better-auth/mcp";
-import { agentScopes } from "@vibeeasy/contracts";
+import {
+  agentScopes,
+  DASHBOARD_HANDOFF_TTL_SECONDS,
+} from "@vibeeasy/contracts";
 import { jwt } from "better-auth/plugins";
 import { oneTimeToken } from "better-auth/plugins/one-time-token";
-import { DASHBOARD_HANDOFF_TTL_SECONDS } from "@vibeeasy/contracts";
 
 import { failClosedCimdFetch, rejectUnconfiguredCimdFetch } from "./cimd.js";
 
@@ -107,6 +109,7 @@ export function authOptions(
       mcp({
         loginPage: "/sign-in",
         consentPage: "/consent",
+        allowPublicClientPrelogin: true,
         resource,
         scopes: [...agentScopes, "offline_access"],
         allowDynamicClientRegistration: true,

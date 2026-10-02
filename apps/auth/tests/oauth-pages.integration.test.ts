@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { createBetaAdmission, createDb, schema } from "@vibeeasy/db";
 import { eq, inArray } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import app from "../src/index.js";
 
 const base = "http://localhost:8788";
@@ -165,6 +165,20 @@ describe("Auth Worker OAuth flow with PostgreSQL", () => {
     const signIn = await request(signInUrl.pathname + signInUrl.search);
     expect(await signIn.text()).toContain("Sign in to VibeEasy");
     const signedQuery = signInUrl.search.slice(1);
+    const tamperedPresentation = new URLSearchParams(signedQuery);
+    tamperedPresentation.set("scope", "projects:write");
+    const invalidPage = await request(`/sign-up?${tamperedPresentation}`);
+    expect(invalidPage.status).toBe(400);
+    expect(await invalidPage.text()).not.toContain('name="password"');
+    // Use the actual SDK-signed envelope unchanged; advance only Date, not I/O timers.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime((Number(new URLSearchParams(signedQuery).get("exp")) + 1) * 1000);
+      const expired = await request(`/sign-up?${signedQuery}`);
+      expect(expired.status).toBe(400);
+      expect(await expired.text()).not.toContain('name="password"');
+    } finally { vi.useRealTimers(); }
+
     const signedIn = await submit("/sign-in", {
       oauth_query: signedQuery,
       email,

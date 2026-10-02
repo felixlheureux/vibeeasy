@@ -26,6 +26,8 @@ const db = createDb({
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
 });
 const email = `handoff-browser-${newUuidV7()}@example.invalid`;
+const signupEmail = `handoff-signup-${newUuidV7()}@example.invalid`;
+const deniedEmail = `handoff-denied-${newUuidV7()}@example.invalid`;
 const otherEmail = `handoff-browser-${newUuidV7()}@example.invalid`;
 const password = "valid-browser-fixture-password";
 let authBase: string;
@@ -42,7 +44,7 @@ const cookieObservations: {
 const platform = createApiApp();
 
 const assets =
-  '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owned dashboard fixture</title><main><h1>Dashboard fixture</h1><form method="post" action="/api/auth/start"><label>Destination<input name="returnPath" value="/getting-started?assistant=gemini"></label><button>Start Auth sign-in</button></form><form method="post" action="/api/sign-in"><label>Legacy email<input name="email" type="email"></label><label>Legacy password<input name="password" type="password"></label><button>Legacy sign in</button></form><form method="post" action="/api/sign-out"><button>Sign out</button></form></main></html>';
+  '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owned dashboard fixture</title><main><h1>Dashboard fixture</h1><form method="post" action="/api/auth/start"><label>Destination<input name="returnPath" value="/getting-started?assistant=gemini"></label><button>Start Auth sign-in</button></form><form method="post" action="/api/sign-out"><button>Sign out</button></form></main></html>';
 
 const server = createServer(async (incoming, outgoing) => {
   try {
@@ -182,6 +184,7 @@ describe("real browser Auth-to-dashboard continuation on separate hosts", () => 
       );
       expect(signup.status).toBe(200);
     }
+    await createBetaAdmission(db, { email: signupEmail });
     browser = await chromium.launch({ headless: true });
   });
   afterAll(async () => {
@@ -190,7 +193,7 @@ describe("real browser Auth-to-dashboard continuation on separate hosts", () => 
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),
     );
-    for (const actorEmail of [email, otherEmail]) {
+    for (const actorEmail of [email, otherEmail, signupEmail, deniedEmail]) {
       const user = await db.query.user.findFirst({
         where: eq(schema.user.email, actorEmail),
       });
@@ -302,7 +305,7 @@ describe("real browser Auth-to-dashboard continuation on separate hosts", () => 
     }
   }, 30_000);
 
-  it("recovers a dropped committed response through a fresh intent and retains legacy dashboard login", async () => {
+  it("recovers a dropped committed response through a fresh intent and removes duplicate credential ingress", async () => {
     const context = await browser.newContext();
     try {
       const page = await context.newPage();
@@ -318,13 +321,102 @@ describe("real browser Auth-to-dashboard continuation on separate hosts", () => 
       expect(await identity(page)).toBe(200);
       await page.getByRole("button", { name: "Sign out", exact: true }).click();
       await page.waitForURL(`${dashboard}/`);
-      await page.getByLabel("Legacy email").fill(email);
-      await page.getByLabel("Legacy password").fill(password);
-      await page.getByRole("button", { name: "Legacy sign in" }).click();
-      await page.waitForURL(`${dashboard}/`);
-      expect(await identity(page)).toBe(200);
+      expect(
+        (
+          await context.request.post(`${dashboard}/api/sign-in`, {
+            form: { email, password },
+          })
+        ).status(),
+      ).toBe(404);
+      expect(await identity(page)).toBe(401);
     } finally {
       discardFinish = false;
+      await context.close();
+    }
+  }, 30_000);
+
+  it("creates an admitted account after switching pages, preserves deep link, and uses the real Vega theme on mobile", async () => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const page = await context.newPage();
+      await start(page);
+      const intent = new URL(page.url()).searchParams.get("intent");
+      await page.getByRole("link", { name: "Sign up", exact: true }).click();
+      expect(new URL(page.url()).searchParams.get("intent")).toBe(intent);
+      await page.getByRole("link", { name: "Sign in", exact: true }).click();
+      expect(new URL(page.url()).searchParams.get("intent")).toBe(intent);
+      await page.getByRole("link", { name: "Sign up", exact: true }).click();
+      expect(await page.locator('input:not([type="hidden"])').count()).toBe(2);
+      expect(await page.getByLabel("Email").count()).toBe(1);
+      // Actual compiled shared theme, not an approximation or a screenshot fixture.
+      await page.evaluate(() => document.fonts.ready);
+      const visual = await page.evaluate(() => ({
+        background: getComputedStyle(document.body)
+          .getPropertyValue("--background")
+          .trim(),
+        font: getComputedStyle(document.body).fontFamily,
+        cardWidth: document
+          .querySelector('[data-slot="card"]')
+          ?.getBoundingClientRect().width,
+        overflow: document.documentElement.scrollWidth > innerWidth,
+        button: getComputedStyle(
+          document.querySelector<HTMLButtonElement>('button[type="submit"]') ??
+            document.body,
+        ).backgroundImage,
+      }));
+      expect(visual.background).toBe("oklch(97.02% 0 0)");
+      expect(visual.font).toContain("Inter Variable");
+      expect(visual.cardWidth).toBe(342);
+      expect(visual.overflow).toBe(false);
+      expect(visual.button).toContain("linear-gradient");
+      await page.getByLabel("Email").focus();
+      await page.keyboard.type(signupEmail);
+      await page.keyboard.press("Tab");
+      await page.keyboard.type(password);
+      await page.keyboard.press("Enter");
+      await page.waitForURL(`${dashboard}/getting-started?assistant=gemini`);
+      expect(await identity(page)).toBe(200);
+      const user = await db.query.user.findFirst({
+        where: eq(schema.user.email, signupEmail),
+      });
+      expect(user?.name).toBe("VibeEasy user");
+      if (!user) throw new Error("Expected signup account");
+      expect(await resolveUserWorkspace(db, user.id)).toBeTruthy();
+    } finally {
+      await context.close();
+    }
+  }, 30_000);
+
+  it("denies unadmitted signup without reaching the dashboard or dropping continuation", async () => {
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await start(page);
+      await page.getByRole("link", { name: "Sign up", exact: true }).click();
+      const intent = new URL(page.url()).searchParams.get("intent");
+      await page.getByLabel("Email").fill(deniedEmail);
+      await page.getByLabel("Password").fill(password);
+      await page
+        .getByRole("button", { name: "Create Account", exact: true })
+        .click();
+      await page.getByRole("alert").waitFor();
+      expect(await page.locator('input[name="intent"]').inputValue()).toBe(
+        intent,
+      );
+      expect(await page.getByLabel("Password").inputValue()).toBe("");
+      expect(
+        (await context.cookies()).some((cookie) =>
+          cookie.name.includes("session_token"),
+        ),
+      ).toBe(false);
+      expect(
+        await db.query.user.findFirst({
+          where: eq(schema.user.email, deniedEmail),
+        }),
+      ).toBeUndefined();
+    } finally {
       await context.close();
     }
   }, 30_000);

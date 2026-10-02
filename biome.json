@@ -51,12 +51,27 @@
       "tests/local/**",
       "vitest.cloud.config.ts",
       "tsconfig.cloud.json",
-      "!!**/.pnpm-store"
+      "!!**/.pnpm-store",
+      "packages/ui/**",
+      "apps/auth/package.json",
+      "apps/auth/tsconfig.json",
+      "!!apps/auth/src/ui-assets.gen.ts",
+      "apps/auth/src/pages.ts",
+      "apps/auth/src/presentation.tsx",
+      "apps/auth/src/dashboard-pages.ts",
+      "apps/auth/src/index.ts",
+      "apps/auth/src/options.ts",
+      "apps/auth/tests/auth.test.ts",
+      "apps/auth/scripts/build-ui.ts"
     ]
   },
   "formatter": {
     "indentStyle": "space",
     "indentWidth": 2
   },
-  "css": { "parser": { "tailwindDirectives": true } }
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  }
 }

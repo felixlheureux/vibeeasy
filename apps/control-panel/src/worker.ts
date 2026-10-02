@@ -1,6 +1,5 @@
 import {
   ControlPanelIdentitySchema,
-  ControlPanelSignInSchema,
   DASHBOARD_HANDOFF_NONCE_BYTES,
   DASHBOARD_HANDOFF_TTL_SECONDS,
   DashboardHandoffNonceSchema,
@@ -224,6 +223,7 @@ export async function handleControlPanel(
         target.password
       )
         return handoffFailure("auth.unavailable");
+      if (form.get("mode") === "signup") target.pathname = "/dashboard/sign-up";
       const headers = new Headers({
         ...noStore,
         Location: target.href,
@@ -384,44 +384,6 @@ export async function handleControlPanel(
       return problem("auth.unavailable");
     } catch {
       return problem("auth.unavailable");
-    }
-  }
-  if (incoming.pathname === "/api/sign-in" && request.method === "POST") {
-    if (!originMatches(request, dashboard))
-      return new Response("Forbidden", { status: 403, headers: noStore });
-    const form = await formBody(request);
-    const credentials = ControlPanelSignInSchema.safeParse({
-      email: form?.get("email"),
-      password: form?.get("password"),
-    });
-    if (!credentials.success)
-      return Response.redirect(new URL("/?login=failed", dashboard), 303);
-    try {
-      const result = await env.PLATFORM.fetch(
-        upstreamRequest(env, "/session/sign-in", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(credentials.data),
-        }),
-      );
-      if (!result.ok)
-        return Response.redirect(new URL("/?login=failed", dashboard), 303);
-      const headers = copyHostOnlyCookies(
-        result,
-        dashboard.protocol === "https:",
-      );
-      if (!headers?.has("Set-Cookie"))
-        return new Response("Sign-in unavailable", {
-          status: 503,
-          headers: noStore,
-        });
-      headers.set("Location", dashboard.pathname || "/");
-      return new Response(null, { status: 303, headers });
-    } catch {
-      return new Response("Sign-in unavailable", {
-        status: 503,
-        headers: noStore,
-      });
     }
   }
   if (incoming.pathname === "/api/sign-out" && request.method === "POST") {

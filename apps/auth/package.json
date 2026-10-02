@@ -7,10 +7,12 @@
     "config:deploy": "node --import tsx scripts/wrangler-config.ts deploy",
     "types": "node --import tsx scripts/wrangler-config.ts types && wrangler types --config wrangler.types.jsonc --strict-vars=false",
     "types:check": "node --import tsx scripts/wrangler-config.ts types && wrangler types --config wrangler.types.jsonc --strict-vars=false --check",
-    "typecheck": "node --import tsx scripts/wrangler-config.ts types && wrangler types --config wrangler.types.jsonc --strict-vars=false --check && tsc --noEmit",
+    "typecheck": "corepack pnpm ui:check && node --import tsx scripts/wrangler-config.ts types && wrangler types --config wrangler.types.jsonc --strict-vars=false --check && tsc --noEmit",
     "test": "corepack pnpm test:unit && corepack pnpm test:integration",
     "test:unit": "vitest run --exclude '**/*.integration.test.ts'",
-    "test:integration": "vitest run --config vitest.integration.config.ts"
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "ui:build": "node --import tsx scripts/build-ui.ts",
+    "ui:check": "node --import tsx scripts/build-ui.ts --check"
   },
   "dependencies": {
     "@better-auth/cimd": "^1.7.5",
@@ -23,7 +25,10 @@
     "drizzle-orm": "^0.45.3",
     "hono": "^4.10.0",
     "zod": "^4.5.4",
-    "@vibeeasy/config": "workspace:*"
+    "@vibeeasy/config": "workspace:*",
+    "@vibeeasy/ui": "workspace:*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.2.2",
@@ -32,6 +37,10 @@
     "auth": "^1.7.5",
     "typescript": "^5.7.2",
     "vitest": "^4.1.11",
-    "wrangler": "^4.134.0"
+    "wrangler": "^4.134.0",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "vite": "^6.0.7",
+    "@tailwindcss/vite": "^4.3.3"
   }
 }
