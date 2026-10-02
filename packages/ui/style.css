@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
+@import "./loading.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -20,7 +21,6 @@
     #f64db9 70%,
     #ffb771 100%
   );
-  --background: oklch(0.9702 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
@@ -55,34 +55,6 @@
 }
 html {
   min-width: 320px;
-}
-
-@keyframes logo-loader-fade {
-  0%,
-  100% {
-    opacity: 0.2;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-.logo-loader {
-  animation: logo-loader-fade 1.8s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .logo-loader {
-    animation: none;
-  }
-
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto;
-    transition-duration: 0.01ms;
-    animation-duration: 0.01ms;
-  }
 }
 
 @theme inline {

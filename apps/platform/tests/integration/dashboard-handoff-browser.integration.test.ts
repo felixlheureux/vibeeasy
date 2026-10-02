@@ -144,7 +144,7 @@ async function signIn(
 ) {
   await page.getByLabel("Email", { exact: true }).fill(chosenEmail);
   await page.getByLabel("Password", { exact: true }).fill(chosenPassword);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("button", { name: "Login", exact: true }).click();
   await page.waitForLoadState();
 }
 async function identity(page: Page) {
@@ -218,6 +218,17 @@ describe("real browser Auth-to-dashboard continuation on separate hosts", () => 
       const page = await context.newPage();
       await start(page);
       expect(new URL(page.url()).origin).toBe(authBase);
+      const initialIntent = new URL(page.url()).searchParams.get("intent");
+      await page
+        .getByRole("button", { name: "Login with Apple", exact: true })
+        .click();
+      await page
+        .getByRole("status")
+        .filter({ hasText: "Apple login is not available yet." })
+        .waitFor();
+      expect(await page.locator('[name="intent"]').inputValue()).toBe(
+        initialIntent,
+      );
       await signIn(page, email, "wrong-password");
       await page.getByRole("alert").waitFor();
       await signIn(page);

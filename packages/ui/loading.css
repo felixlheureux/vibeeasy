@@ -1,0 +1,33 @@
+:root { --background: oklch(0.9702 0 0); }
+@keyframes logo-loader-fade {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.logo-loader {
+  animation: logo-loader-fade 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-loader {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto;
+    transition-duration: 0.01ms;
+    animation-duration: 0.01ms;
+  }
+}
+
+
+.auth-transition { margin: 0; min-height: 100svh; display: grid; place-items: center; background: var(--background); }
+.auth-transition img { display: block; width: 48px; height: auto; }
+.auth-transition .loading-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

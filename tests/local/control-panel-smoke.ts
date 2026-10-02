@@ -64,14 +64,14 @@ try {
   const page = await context.newPage();
   await page.goto(dashboardUrl);
   await expect(
-    page.getByRole("heading", { name: "Sign in to VibeEasy" }),
+    page.getByRole("heading", { name: "Welcome back" }),
   ).toBeVisible();
   const signInRequests: string[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/dashboard/sign-in")
       signInRequests.push(request.method());
   });
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("button", { name: "Login", exact: true }).click();
   if (
     await page
       .getByLabel("Email")
@@ -82,7 +82,7 @@ try {
     throw new Error("Invalid local sign-in sent a request");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("button", { name: "Login", exact: true }).click();
   try {
     await page.getByRole("heading", { name: "Projects" }).waitFor({
       state: "visible",
@@ -342,11 +342,11 @@ try {
   )
     throw new Error("Local sign-out did not revoke the session");
   await expect(
-    page.getByRole("heading", { name: "Sign in to VibeEasy" }),
+    page.getByRole("heading", { name: "Welcome back" }),
   ).toBeVisible();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("incorrect-local-test-password");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("button", { name: "Login", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Sign in failed");
   if ((await page.getByLabel("Password").inputValue()) !== "")
     throw new Error("Failed local sign-in retained a password in the form");
@@ -358,7 +358,7 @@ try {
     throw new Error("Failed local sign-in established a session");
   await page.getByLabel("Email").fill(secondEmail);
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("button", { name: "Login", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Assistant added fixture" }),

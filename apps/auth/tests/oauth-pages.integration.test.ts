@@ -163,7 +163,7 @@ describe("Auth Worker OAuth flow with PostgreSQL", () => {
     );
     expect(signInUrl.pathname).toBe("/sign-in");
     const signIn = await request(signInUrl.pathname + signInUrl.search);
-    expect(await signIn.text()).toContain("Sign in to VibeEasy");
+    expect(await signIn.text()).toContain("Welcome back");
     const signedQuery = signInUrl.search.slice(1);
     const tamperedPresentation = new URLSearchParams(signedQuery);
     tamperedPresentation.set("scope", "projects:write");

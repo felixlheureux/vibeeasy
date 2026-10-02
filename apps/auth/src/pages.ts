@@ -4,6 +4,7 @@ import {
   ControlPanelSignUpSchema,
 } from "@vibeeasy/contracts";
 import { createDb } from "@vibeeasy/db";
+import { loadingDocument } from "@vibeeasy/ui/loading-document";
 import { isAPIError } from "better-auth/api";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -56,7 +57,9 @@ export function page(
   framed = false,
 ): Response {
   return new Response(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${continuation ? `<meta http-equiv="refresh" content="0;url=${escapeHtml(continuation)}">` : ""}<title>${escapeHtml(title)} · VibeEasy</title><link rel="stylesheet" href="/assets/ui.css"></head><body>${framed ? body : authFrame(body)}</body></html>`,
+    continuation
+      ? loadingDocument(continuation)
+      : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${continuation ? `<meta http-equiv="refresh" content="0;url=${escapeHtml(continuation)}">` : ""}<link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg"><title>${escapeHtml(title)} · VibeEasy</title><link rel="stylesheet" href="/assets/ui.css"></head><body>${framed ? body : authFrame(body)}</body></html>`,
     {
       headers: { ...pageHeaders, "Content-Type": "text/html; charset=utf-8" },
     },
@@ -250,6 +253,9 @@ export function createAuthPages() {
       try {
         const auth = createAuth(c.env, db);
         if (query) await validatedOAuthClient(auth, query);
+        const provider = form.get("provider");
+        if (!signup && (provider === "Apple" || provider === "Google"))
+          return credentialPage({ query, provider });
         const session = await auth.api.getSession({
           headers: c.req.raw.headers,
         });

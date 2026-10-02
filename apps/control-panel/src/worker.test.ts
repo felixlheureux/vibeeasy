@@ -154,6 +154,12 @@ describe("dashboard handoff transport", () => {
     const body = await response.text();
     expect(body).toContain("https://auth-dev.vibeeasy.dev/dashboard/sign-in");
     expect(body).not.toContain("browserProof");
+    expect(body).toContain('aria-label="Opening sign in"');
+    expect(body).toContain("place-items: center");
+    expect(body).not.toContain("<a ");
+    expect(response.headers.get("Content-Security-Policy")).toContain(
+      "img-src 'self'",
+    );
     env.PLATFORM.fetch = vi.fn(async () =>
       Response.json({
         intent,

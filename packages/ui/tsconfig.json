@@ -5,5 +5,5 @@
     "lib": ["ES2024", "DOM"],
     "noEmit": true
   },
-  "include": ["src/**/*.tsx"]
+  "include": ["src/**/*.tsx", "src/**/*.ts"]
 }

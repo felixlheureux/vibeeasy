@@ -12,6 +12,8 @@ import {
   parseProjectId,
 } from "@vibeeasy/contracts";
 
+import { loadingDocument } from "@vibeeasy/ui/loading-document";
+
 const noStore = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
@@ -239,15 +241,12 @@ export async function handleControlPanel(
       headers.set("Content-Type", "text/html; charset=utf-8");
       headers.set(
         "Content-Security-Policy",
-        "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
       );
-      const href = target.href
-        .replaceAll("&", "&amp;")
-        .replaceAll('"', "&quot;");
-      return new Response(
-        `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=${href}"><title>Sign in · VibeEasy</title><main><a href="${href}">Continue to sign in</a></main></html>`,
-        { status: 200, headers },
-      );
+      return new Response(loadingDocument(target.href), {
+        status: 200,
+        headers,
+      });
     } catch {
       return handoffFailure("auth.unavailable");
     }

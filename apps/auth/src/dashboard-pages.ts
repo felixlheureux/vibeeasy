@@ -204,6 +204,9 @@ export function createDashboardAuthPages() {
           new URL(c.env.DASHBOARD_URL).origin,
         );
         await service.bind(input.data, proof);
+        const provider = form.get("provider");
+        if (!signup && (provider === "Apple" || provider === "Google"))
+          return credentialPage({ intent: input.data, provider });
         let login: Response | undefined;
         let headers = c.req.raw.headers;
         if (form.has("email") || form.has("password")) {

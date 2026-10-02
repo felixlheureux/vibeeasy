@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { MAX_DASHBOARD_HANDOFF_BYTES } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 import app from "../src/index.js";
@@ -22,7 +23,29 @@ describe("Auth Worker routing", () => {
     const response = await app.request("/sign-in", {}, env);
     expect(response.status).toBe(200);
     expect(response.headers.get("Referrer-Policy")).toBe("strict-origin");
-    expect(await response.text()).toContain("Sign in to VibeEasy");
+    const html = await response.text();
+    for (const copy of [
+      "Welcome back",
+      "Login with your Apple or Google account",
+      "Login with Apple",
+      "Login with Google",
+      "Forgot your password?",
+      "Terms of Service",
+      "Privacy Policy",
+      'href="/favicon.svg"',
+    ])
+      expect(html).toContain(copy);
+  });
+
+  it("serves the exact dashboard favicon", async () => {
+    const response = await app.request("/favicon.svg", {}, env);
+    expect(response.headers.get("Content-Type")).toBe("image/svg+xml");
+    expect(await response.text()).toBe(
+      await readFile(
+        new URL("../../control-panel/public/favicon.svg", import.meta.url),
+        "utf8",
+      ),
+    );
   });
 
   it("rejects absent, null and foreign browser origins before Auth access", async () => {

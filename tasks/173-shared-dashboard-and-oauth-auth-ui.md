@@ -290,7 +290,7 @@ Failure/recovery evidence:
 - Worker tests retain fail-closed rejection of broad/non-HttpOnly/insecure projected cookies at the new redemption boundary. Existing identity refresh/cache cancellation/account-switch isolation remains tested. No automatic retry of committed signup/redemption was added.
 
 Provider/cloud/AX evidence:
-- Local PostgreSQL, actual Better Auth, Chromium and workerd paths passed. Only the unused Sandbox adapter is substituted in the isolated browser runner. No hosted deployment or fresh hosted Gemini acceptance was performed; these are not claimed as passes. The synthetic OAuth journey reaches actual authorized MCP reads locally.
+- Local PostgreSQL, actual Better Auth, Chromium and workerd paths passed. Only the unused Sandbox adapter is substituted in the isolated browser runner. At implementation completion no hosted deployment or fresh hosted Gemini acceptance had been performed. The later authorized rollout is recorded below; fresh hosted Gemini acceptance remains unperformed. The synthetic OAuth journey reaches actual authorized MCP reads locally.
 
 Docs impact:
 - Updated active architecture/code-architecture, frontend, configuration, testing and local-development docs for Auth ownership, actual shared Vega source, automatic dashboard entry, deterministic UI assets and local cookie host isolation. Completed Tasks 172/174 remain historical records.
@@ -301,4 +301,18 @@ Deviations from task:
 - Local Auth host alignment was required by the unchanged local browser cookie-isolation invariant; no hosted authentication topology change.
 
 Follow-ups intentionally not done:
-- Task 175's default parallel-check reliability diagnosis, hosted rollout/fresh Gemini acceptance, social login/reset/email verification, production cutover and unrelated Project work.
+- Task 175's default parallel-check reliability diagnosis, fresh hosted Gemini acceptance, social login/reset/email verification, production cutover and unrelated Project work.
+
+## Authorized development rollout — 2026-10-01
+
+The human requested deployment after completion. Committed Drizzle migrations were applied to the development database using its OpenTofu-owned connection output without printing credentials. `corepack pnpm deploy:development` succeeded for Auth, Platform, preview ingress and the beta dashboard.
+
+Deployed Cloudflare version IDs:
+- Auth `auth-dev`: `11e3fb35-bb27-42d9-ae36-f62462f06c37`.
+- Platform `api-dev`: `73d6e687-d0a8-4720-b158-caddafe33e9d`.
+- Preview `sandbox-dev`: `7cc9d371-6f93-4bd3-94f3-0d0d7e854274`.
+- Dashboard `dash-dev`: `af063f23-1443-4326-94be-5219ded192f6`.
+
+Deployment used the verified working-tree implementation. Auth/Platform generated release metadata retained `7d8c4ee01b337def55c0318e83a3cc57b2f99e85`; the deployed version IDs above identify the actual artifacts. The implementation was subsequently observed committed as `84c49c0`; no deployment claim is inferred from the release metadata alone.
+
+A fresh Chromium browser against `https://dash.vibeeasy.dev` and `https://auth-dev.vibeeasy.dev` passed automatic dashboard deep-link → Auth, sign-in/signup switching with the same intent, admitted signup/personal Workspace, exact `/getting-started?assistant=gemini` return, Secure HttpOnly host-only cookies on both HTTPS hosts, logout/revoked dashboard identity, subsequent sign-in and another logout. The temporary admitted account, admission and owned Workspace were removed. No credentials, cookies or signed continuation URLs were reported. Fresh hosted Gemini OAuth/MCP acceptance remains separate and unperformed.

@@ -11,7 +11,10 @@
     "./separator": "./src/separator.tsx",
     "./brand": "./src/brand.tsx",
     "./auth-layout": "./src/auth-layout.tsx",
-    "./style.css": "./style.css"
+    "./style.css": "./style.css",
+    "./loading-document": "./src/loading-document.ts",
+    "./social-login": "./src/social-login.tsx",
+    "./alert": "./src/alert.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
