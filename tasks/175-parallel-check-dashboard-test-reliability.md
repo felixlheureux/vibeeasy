@@ -146,11 +146,89 @@ Update `docs/testing.md` with the demonstrated cause, actual lifecycle/schedulin
 
 ## Acceptance / stop
 
-- [ ] Baseline failures are reproduced and diagnosed with request/render/lifecycle and relevant resource evidence; alternative explanations are distinguished.
-- [ ] The smallest owning fix preserves the real App/Router/Query/MSW boundary, behavior assertions, discovery and security/isolation guarantees.
-- [ ] Default verification retains useful parallel overlap; no global serialization, hidden sequential lane, personal override, sleep, blanket retry or unmeasured blanket timeout increase is required.
-- [ ] Focused regression and at least five consecutive unprefixed full default runs pass; every measured run and any blocked environment are reported honestly.
-- [ ] Matched before/after/serial-control timings and counts demonstrate the performance tradeoff without comparing early failures as completed runs.
-- [ ] Durable docs and exact verification evidence are updated; Tasks 172/173 and unrelated product work remain unchanged.
+- [x] Baseline failures are reproduced and diagnosed with request/render/lifecycle and relevant resource evidence; alternative explanations are distinguished.
+- [x] The smallest owning fix preserves the real App/Router/Query/MSW boundary, behavior assertions, discovery and security/isolation guarantees.
+- [x] Default verification retains useful parallel overlap; no global serialization, hidden sequential lane, personal override, sleep, blanket retry or unmeasured blanket timeout increase is required.
+- [x] Focused regression and at least five consecutive unprefixed full default runs pass; every measured run and any blocked environment are reported honestly.
+- [x] Matched before/after/serial-control timings and counts demonstrate the performance tradeoff without comparing early failures as completed runs.
+- [x] Durable docs and exact verification evidence are updated; Tasks 172/173 and unrelated product work remain unchanged.
 
 Stop after reliable parallel verification is established. Completion report: diagnosed cause and rejected alternatives; exact owner/diff; version/config/worker evidence; focused proof; all run results/timings; preserved test meaning; CI limitations; cleanup; and intentionally deferred independent work. Another green serial run is not completion.
+
+## Implementation evidence — 2026-10-02
+
+### Diagnosis and owner
+
+Baseline: `a04f14be06000f7008c0f3ae432b38dbac191ad1`, branch `fix-gemini-mcp-auth`, initially clean worktree. Lockfile SHA-256: `a30c2635d366f0d257f69c66e6a93f307fe3d6601ce0733492f1cf467562b7de`. Darwin 27.0.0 / arm64, 8 available CPUs, 16 GiB host RAM; Docker reports 8 CPUs and 8,319,770,624 bytes. Node 24.19.0, pnpm 12.5.1, Vitest 4.1.11, Testing Library DOM 10.4.2 / React 16.3.3, MSW 3.0.1, Query 5.104.0, Router 1.170.41. Runs used the existing desktop/Docker workload and cached dependencies, fresh processes and no artificial load; no other developer services were stopped. Dependency installation was not part of these measurements.
+
+The authoritative test path remains App → real QueryClient/Router → SessionView identity verification and private-scope readiness → feature queries → same-origin client/shared schemas → MSW HTTP fixtures → DOM. Business, auth, public contracts and provider behavior did not change. The single changed timing owner is `apps/control-panel/test/setup.ts`: Testing Library's finite DOM observation budget is 3,000 ms. Root workspace scheduling, file workers, Vitest deadlines, product retry/freshness policy, StrictMode cases and existing assertions remain intact.
+
+Four default baseline runs reproduced the initial Projects link wait failure. Passive MSW events and MutationObserver/event-loop measurements in two runs distinguished correct late completion from missing/unhandled/error requests: identity and Projects reads matched and returned 200; the expected link appeared after the original deadline. One timeline, relative to mount, showed session DOM at 316 ms, loading Projects at 701 ms, and the actual link at 1,519 ms, with 852 ms maximum event-loop delay. Another committed the link at 1,588 ms with 700 ms maximum delay. Extended diagnostic observation preserved and rethrew the original failure; it was not a retry that turned that test green. The reported overview failure did not recur in these baseline samples; its original assertions are retained and run in focused and full acceptance.
+
+The measured uninstrumented baseline had 13 simultaneous test worker children across three actual runners (dashboard 3, Platform 7, Auth 3), up to 34 check-tree processes, 646.6% summed process CPU and 3,290 MiB aggregate check-tree RSS. These are process samples, not proof of sustained machine-wide CPU saturation. The pinned Vitest source computes an uncapped run budget as `availableParallelism() - 1` and shares a same-order pool between the dashboard's projects. pnpm's observed default starts four workspace scripts; `config get workspace-concurrency` is unset, `pnpm_config_workspace_concurrency=1` resolves to 1, and `npm_config_workspace_concurrency=1` remains unset. No concurrency/worker overrides were present in the acceptance shell.
+
+A dashboard-only two-worker experiment preserved discovery but still failed initial waits in pagination and cancellation and increased dashboard time to 32.90 seconds. It was rejected and removed. The selected repair is an observation budget for a correctly completing multi-stage integration, not a claim that a worker cap fixes global contention.
+
+The failure occurs in the first case of an isolated file, before earlier deferred handlers can leak into it. Pinned Query provider teardown unsubscribes focus/online listeners and last-observer removal cancels signal-consuming queries; pinned Router Transitioner cleanup unsubscribes history; SessionView closes its owned auth broadcast channel. The new real App/HTTP regression observes the actual fetch signal on unmount (following the existing cancellation test pattern), releases the delayed handler in `finally`, mounts a fresh App, and proves the late result cannot appear. It also uses the configured default wait to prove an absent old link rejects with normal DOM diagnostics. Existing malformed/error, search cancellation, partial-page recovery, account-switch, lost-acknowledgement and preview privacy cases remain unchanged. No production lifecycle defect was demonstrated.
+
+### Research that affected decisions
+
+- [Testing Library async methods](https://testing-library.com/docs/dom-testing-library/api-async/) and [configuration](https://testing-library.com/docs/dom-testing-library/api-configuration/), checked against installed `dist/config.js` and `wait-for.js`: the effective default is 1,000 ms; `configure({ asyncUtilTimeout })` changes observation, not Vitest's test deadline. Normal error/DOM diagnostics remain enabled.
+- [Vitest v4 worker configuration](https://v4.vitest.dev/config/maxworkers), migration guidance and pinned `resolveMaxWorkers` / pool grouping: worker process budgets differ from in-file `maxConcurrency`; root settings reach the two dashboard projects. Current web documentation describes a different default from pinned 4.1.11 source, so effective source/process observations governed the experiment. No upgrade was made.
+- [pnpm recursive execution](https://pnpm.io/cli/recursive) and installed 12.5.1 configuration probes established the separate workspace scheduling layer and effective environment prefix.
+- [TanStack testing guidance](https://tanstack.com/query/latest/docs/framework/react/guides/testing), installed Query provider/client/observer source, Router Transitioner source and MSW event types/fixture teardown established cleanup obligations. No invented router disposal API or extra production lifecycle path was introduced.
+
+### Recorded runs
+
+All times below are measured seconds; failed early exits are **not** completed-gate performance samples. Logs and temporary process/timeline probes are under `/tmp/task175-*`, outside the repository. Instrumentation was removed before acceptance.
+
+| Run / command | Result | Whole-command wall | Dashboard Vitest wall / count |
+| --- | --- | ---: | --- |
+| Baseline 1, default `corepack pnpm check` | Initial Projects link wait failed | 49.17 | 16.59 / 61 passed, 1 failed |
+| Baseline 2, same default with passive timing | Same original wait failed; correct late link observed | 43.95 | 16.22 / 61 passed, 1 failed |
+| Baseline 3, same default with passive timing | Same original wait failed; correct late link observed | 41.62 | 15.68 / 61 passed, 1 failed |
+| Baseline 4, uninstrumented default with external process sampling | Same initial wait failed | 42.48 | 16.96 / 61 passed, 1 failed |
+| Dashboard alone, original setup | Passed | 6.86 | 6.28 / 62 passed |
+| `pnpm_config_workspace_concurrency=1 corepack pnpm check` | Full diagnostic control passed | 112.10 | 5.22 / 62 passed |
+| Dashboard-only `maxWorkers: 2`, alone | Passed | Not measured separately | 8.14 / 62 passed |
+| Dashboard-only `maxWorkers: 2`, default full check | Two initial Projects waits failed | 62.24 | 32.90 / 60 passed, 2 failed |
+| 3-second budget, dashboard alone with corrected lifecycle fixture | Passed | Not measured separately | 8.96 / 63 passed |
+| Focused Projects + overview files, 3-second budget | Passed | Not measured separately | 10.29 / 25 passed |
+
+Excluded diagnostic samples are preserved: the first sandboxed full attempt exited at Docker permission failure (40.80 s); a temporary fetch-wrapping probe introduced recursive wrappers and 16 UI failures (51.04 s), so it was discarded and replaced by passive MSW events; the initial new lifecycle fixture observed the handler Request's signal and failed (dashboard 9.29 s), then was corrected to observe the actual fetch signal as the repository's existing cancellation test does. These are neither baseline causal evidence nor acceptance passes.
+
+Focused typecheck, test conventions, architecture and documentation checks passed. Full acceptance and final runtime comparison are recorded below. CI is manual-only (`workflow_dispatch`, `ubuntu-latest`, Node 24.21.0); no CI execution or runner resource profile was available. This task does not claim automatic push/PR enforcement or hosted/browser/provider acceptance. No cloud credentials, deployment or hosted Gemini acceptance were needed.
+
+### Completed default acceptance
+
+The measurement runner spawned the literal unprefixed `corepack pnpm check` under `/usr/bin/time`, without test selection, retries or concurrency overrides, once per fresh process. An external process sampler observed the existing overlap without changing readiness or assertions. Each completed gate passed **104 test files / 768 tests**, including **90 workspace files / 623 tests** and **6 dashboard files / 63 tests** (42 UI cases plus 21 Node cases). The starter live-D1 journey also passed in each gate. Final `vitest list --config vitest.config.ts --json` discovery independently confirmed 42 UI / 21 Node cases across the same six dashboard files. The serial pre-fix control had 767 tests; the additional case is the cancellation/late-response/absent-result regression.
+
+| Run | Result | Full gate seconds | Recursive workspace-test stage seconds | Dashboard Vitest seconds / count |
+| --- | --- | ---: | ---: | --- |
+| Acceptance 1, fresh default `corepack pnpm check` | Passed | 104.94 | 61.70 | 20.21 / 63 passed |
+| Acceptance 2, fresh default `corepack pnpm check` | Passed | 101.35 | 61.38 | 21.50 / 63 passed |
+| Acceptance 3, fresh default `corepack pnpm check` | Passed | 99.13 | 58.85 | 20.08 / 63 passed |
+| Acceptance 4, fresh default `corepack pnpm check` | Passed | 100.24 | 58.74 | 19.12 / 63 passed |
+| Acceptance 5, fresh default `corepack pnpm check` | Passed | 99.96 | 59.56 | 19.48 / 63 passed |
+
+Full acceptance median: **100.24 s**, range **99.13–104.94 s**. Recursive workspace-test stage median: **59.56 s**, range **58.74–61.70 s** (sampled at approximately 250 ms resolution). Dashboard median: **20.08 s**, range **19.12–21.50 s**. Every acceptance sample retained a measured peak of **13 simultaneous test worker children**, matching the measured baseline; no hidden serial lane was introduced.
+
+All four usable parallel baselines failed early (median 43.22 s, range 41.62–49.17 s), so a successful full pre-fix parallel wall time is unavailable. Their dashboard median was 16.41 s, range 15.68–16.96 s; these failed runs skipped the first case's later pagination/navigation assertions and lacked the new 3-second negative observation, so this is not an equal-work speed comparison. The successful serial control took 112.10 s and its dashboard took 5.22 s. Dashboard-alone before/after Vitest times were 6.28 / 8.96 s; the extra regression intentionally spends 3 seconds proving absent data still fails. There is no unconditional delay on successful waits. The rejected two-worker full experiment was slower and still failed; global serialization and broader timeout/retry changes were unnecessary.
+
+Implemented: the measured, finite DOM observation budget and one focused lifecycle/failure regression.
+
+Engineering evidence: existing App/Query/Router/client/schema/MSW path retained; actual fetch cancellation, late response isolation, owned deferred cleanup and finite failure diagnostics proven. Test setup owns the local observation constant; public/runtime configuration and business state authority are unchanged. Existing security, pagination, cancellation, account isolation and preview capability assertions remain intact. No business adapter bypass, product freshness/retry change, sleeps, blanket retries, worker cap or concurrency override remains.
+
+Research: official Testing Library, Vitest v4, pnpm and TanStack guidance plus exact pinned configuration/source informed the observation-owner decision; links and source distinctions are above.
+
+Tests: focused dashboard, affected Project files, typecheck, conventions, architecture and docs checks passed; five consecutive fresh default full gates passed, including build, PostgreSQL/runtime/starter, lint, configuration and Sandbox reproducibility checks. Five passes are evidence for this sample, not proof that flakiness is impossible.
+
+Failure/recovery evidence: four usable baseline failures retained; passive request/DOM traces show correct late completion; rejected worker experiment retained; new unmount cancellation/late-response fixture and truly absent-result rejection passed in focused and full runs. Temporary source/test probes were removed; `/tmp` measurement artifacts remain available locally as evidence.
+
+Provider/cloud/AX evidence: ordinary real local PostgreSQL, workerd and starter live-D1 tiers passed. No hosted/provider/browser acceptance or CI execution was performed or claimed; those boundaries are unchanged by this task.
+
+Docs impact: updated `docs/testing.md` with the observation owner, cause and verification/cleanup guidance; updated this task and the queue with measured completion evidence. No developer command, product architecture, auth topology, public contract or runtime configuration changed.
+
+Deviations: the supplied overview failure did not recur; its unchanged proof passed throughout. The rejected instrumentation/fixture samples and unavailable CI profile are explicitly recorded above. The task's baseline and five-run acceptance requirements were met without using the serial workaround as the repair.
+
+Follow-ups intentionally not done: unrelated CI repair, hosted Gemini evidence, auth UX changes and subsequent MCP usability tasks. Task 176 is next; this implementation stops at Task 175.

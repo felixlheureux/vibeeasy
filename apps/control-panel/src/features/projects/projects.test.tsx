@@ -154,6 +154,60 @@ it("cancels obsolete searches and never replaces the latest result with an old r
   expect(new URLSearchParams(window.location.search).get("q")).toContain("ABC");
 });
 
+it("cancels an unmounted App read and keeps its late response out of a fresh mount", async () => {
+  let signal: AbortSignal | null | undefined;
+  const fetchThrough = globalThis.fetch;
+  vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+    if (String(input).startsWith("/api/projects?")) signal = init?.signal;
+    return fetchThrough(input, init);
+  });
+  let matched = false;
+  let release: () => void = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let finish: () => void = () => {};
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  server.use(
+    http.get("/api/projects", async () => {
+      matched = true;
+      try {
+        await pending;
+        return HttpResponse.json(page([project]));
+      } finally {
+        finish();
+      }
+    }),
+  );
+  const previous = render(<App />);
+  try {
+    await waitFor(() => expect(matched).toBe(true));
+    previous.unmount();
+    await waitFor(() => expect(signal?.aborted).toBe(true));
+
+    const next = { ...project, id: newId("project"), name: "Fresh Project" };
+    server.use(
+      http.get("/api/projects", () => HttpResponse.json(page([next]))),
+    );
+    render(<App />);
+    release();
+    await finished;
+    await screen.findByRole("link", { name: next.name });
+    // Use the configured default wait: a truly absent old result must still
+    // reject with the library's DOM diagnostics, rather than retry forever.
+    await expect(
+      screen.findByRole("link", { name: project.name }),
+    ).rejects.toThrow("Unable to find role");
+    expect(screen.getByRole("link", { name: next.name })).toBeTruthy();
+  } finally {
+    previous.unmount();
+    release();
+    if (matched) await finished;
+  }
+});
+
 it("teaches each client, copies only text, and observes Projects before keeping help discoverable", async () => {
   let exists = false;
   let reads = 0;
