@@ -1,69 +1,246 @@
-# Task 173 — Shared Dashboard and OAuth Auth Presentation
+# Task 173 — Canonical Auth UI and Unified VibeEasy Authentication Entry
 
-**Priority:** P0 follow-up after [172](172-gemini-mcp-browser-oauth-recovery.md); do not block the OAuth repair.
+**Priority:** P0 immediately after [172](172-gemini-mcp-browser-oauth-recovery.md). Do not mix this migration into unresolved Gemini/OAuth correctness work.
 
-## Goal
+## Outcome
 
-Give dashboard sign-in and MCP OAuth sign-in/consent one coherent VibeEasy authentication experience while preserving Auth as the OAuth authorization-server origin and the dashboard as the human control-panel origin.
+Make `auth.vibeeasy.dev` the **single interactive VibeEasy authentication surface** for dashboard and MCP/OAuth entry:
 
-Follow [TEMPLATE.md](TEMPLATE.md), root/scoped AGENTS, [architecture](../docs/architecture.md), [control-panel frontend](../docs/control-panel-frontend.md), [testing](../docs/testing.md), and current Better Auth/MCP documentation. One presentation/ownership outcome; split any protocol change discovered during implementation back into an auth task.
+```text
+                           auth.vibeeasy.dev
+                         ┌────────────────────┐
+dashboard unauthenticated│ Sign in / Sign up  │
+────────────────────────►│                    │
+hosted MCP client ───────►│ Sign in / Sign up  │
+                         │ OAuth consent      │ ← OAuth only
+                         └─────────┬──────────┘
+                                   │
+                              Better Auth
+```
 
-## Why / current state
+There is one account experience, but two continuation semantics:
 
-The dashboard already has the selected shadcn/Vega login presentation and native same-origin sign-in adapter. MCP authorization intentionally uses Better Auth's configured `loginPage: "/sign-in"` and `consentPage: "/consent"` on the Auth origin. The current Auth pages are standalone hand-written HTML/CSS. Task 172 owns browser correctness and hosted Gemini interoperability; this task starts only after that path is green.
+```text
+Dashboard:
+dash/<safe-path> → auth/sign-in or sign-up
+→ supported server-side dashboard-session handoff
+→ exact validated dash/<safe-path>
 
-A second-looking login is poor product UX, but redirecting OAuth to the generic dashboard login would couple two origins, cookie lifetimes and continuation protocols. The target is **one visual/authentication experience, two correct transport adapters**.
+MCP/OAuth:
+client authorize → auth/sign-in or sign-up
+→ original Better Auth signed continuation → consent
+→ authorization code → exact registered client callback
+```
+
+Same credentials/account/UI/Auth authority. **Do not turn the dashboard into an OAuth client merely to unify login.**
+
+Apply [TEMPLATE.md](TEMPLATE.md), root/scoped AGENTS, [architecture](../docs/architecture.md), [code architecture](../docs/code-architecture.md), [control-panel frontend](../docs/control-panel-frontend.md), [configuration](../docs/configuration.md), [testing](../docs/testing.md), and [external dependency research](../docs/external-dependency-research.md). Re-read the branch before editing.
+
+## Current state / motivation
+
+The dashboard currently owns the polished shadcn/Vega credential UI plus same-origin `/api/sign-in` BFF/session projection. Auth separately owns Better Auth and hand-rendered `/sign-in` + `/consent`. Better Auth MCP already points OAuth to Auth's pages. This creates two apparent login products and forces a new MCP user to leave the authorization flow to create an account.
+
+Task 172 owns browser Origin/referrer/CSP correctness, DCR policy and hosted Gemini proof. Preserve its final invariants exactly.
 
 ## Locked decisions
 
-- Keep OAuth `/sign-in` and `/consent` on the configured Auth issuer/origin. Auth owns OAuth session cookies, signed continuation, client lookup, consent and callback. Do not share parent-domain cookies or put OAuth state/token material in dashboard storage/query state.
-- Reuse the control panel's VibeEasy brand direction and login composition. Do not duplicate the entire dashboard application, Router/Query stack or authenticated shell in Auth merely for two authorization pages.
-- Share presentation only where it is genuinely cross-runtime and dependency-safe. No browser-only imports, Worker/provider/DB imports, global singleton state or second design-system package.
-- Keep the selected shadcn design language. Adapt source into the correct owner; no iframe, cross-origin form target, external redirect broker or hidden dashboard login.
-- OAuth protocol fields remain SDK-owned and opaque. Presentation must not parse/reconstruct signed state, client secrets, PKCE or callback URLs.
-- Consent is not a generic dashboard dialog: it must display the SDK-resolved client identity and exact approved/requested scopes truthfully, with explicit approve/deny actions.
-- Task 172's origin/CSRF/CSP/no-store policy remains authoritative. Visual reuse must not weaken it.
+- **Auth owns interactive sign-in, signup and OAuth consent.** After migration, dashboard does not advertise a second credential form.
+- Auth remains OAuth issuer/authorization server. Better Auth owns OAuth cookies, signed continuation, client validation, PKCE, consent, code/token exchange and callback.
+- Dashboard keeps its own host-only HttpOnly session. **Never broaden cookies to `.vibeeasy.dev`**, expose session/bearer tokens to JS, or copy Auth cookies client-side.
+- Signup is available from dashboard and OAuth entry. Switching Sign in ↔ Sign up preserves the original validated continuation; signup resumes that flow rather than dumping the user at dashboard root.
+- Closed-beta admission/personal-workspace lifecycle remains authoritative. MCP signup cannot bypass admission.
+- Keep shadcn/Vega/VibeEasy brand direction, but do not import the whole dashboard runtime into Auth. Server-rendered Auth may remain server-rendered.
+- Do **not** preemptively create `packages/auth-ui` or a broad `packages/ui`. Auth owns pages. Extract only genuinely shared, dependency-safe brand assets/tokens/contracts when there is a real second consumer.
+- OAuth continuation is opaque SDK-owned control data. Do not decode/rebuild/re-sign state, PKCE, resource, expiry, callback or repeated signed parameters in presentation code.
+- Dashboard return destinations are VibeEasy-internal only and fail closed. No external/open redirect.
+- No social login/password-reset/email-verification expansion, auth rewrite, parent-domain SSO cookie, iframe broker, localStorage token, or new generic auth framework.
 
-## Ownership decision before coding
+## Research gate before coding
 
-Inspect the actual current control-panel auth components, brand assets/tokens, Auth page renderer and build/dependency boundaries. Choose the smallest ownership model that avoids drift:
+Inspect current owners: `apps/auth/src/{pages,options,auth,lifecycle,index}.ts`, Auth OAuth/DCR tests, `apps/control-panel/src/worker.ts`, control-panel auth routes/components, `packages/contracts/src/auth.ts`, Platform session facade/sign-in/sign-out/identity, and Better Auth **pinned 1.7.5** source.
 
-1. **Preferred when practical:** a tiny browser/Worker-safe shared auth-presentation module/package containing only deterministic markup/component composition, brand asset references/tokens and copy primitives needed by both surfaces; each app owns its transport/form behavior.
-2. **Otherwise:** keep two thin adapters with one small shared brand/theme source and explicit source-level composition parity. Do not create a broad UI package solely for two screens.
+Record answers before choosing mechanics:
 
-Do not move TanStack Form into the Auth Worker unless Auth is intentionally rendered as the existing React frontend through a reviewed architecture change. Dashboard login keeps TanStack Form because it is an application form; Auth's OAuth native form may remain server-rendered if that is the smallest secure path. Shared presentation does not mean identical runtime implementation.
+1. Which Auth cookie/session is authoritative after email/password sign-in/signup?
+2. What exactly enforces beta admission during signup?
+3. Can Better Auth preserve its signed OAuth transaction when switching `/sign-in ↔ /sign-up`?
+4. Does the current Platform/session facade already provide a safe way to establish the dashboard host-only session after Auth proves identity?
+5. What happens when Auth has a session but dashboard does not, and vice versa?
+6. What does sign-out invalidate today?
+7. Which Task-172 Origin/referrer/CSP/no-store decisions must remain?
+8. Which current logo/wordmark/tokens can Auth consume without browser/backend dependency leakage?
 
-## Milestone 1 — Shared visual foundation
+Distinguish documented guarantee, pinned Better Auth behavior, repository behavior and inference. If dashboard handoff needs a **new security protocol/durable model**, stop and split that as a prerequisite rather than improvising it here.
 
-Map the dashboard login's actual structure, logo/wordmark, spacing, field/button treatments, typography, responsive behavior and error presentation to a minimal reusable auth-page design. Reuse the current brand assets and semantic tokens rather than copying gradient/font literals across apps.
+## Trust model
 
-If shared React/shadcn source would pull Vite/browser dependencies into Auth, do not force it. Extract only dependency-safe assets/tokens/markup helpers or render equivalent server-owned HTML from a single small style source. Preserve CSP: no remote fonts/scripts, inline script, unsafe cross-origin assets or broad style/network allowances merely to look identical.
+| Data | Owner / rule |
+| --- | --- |
+| Email/password | transient shared-contract input; never URL/storage/Query/logs |
+| Auth session cookie | Auth-origin HttpOnly credential; Better Auth |
+| Dashboard session cookie | dashboard-origin HttpOnly credential; existing Platform/BFF ownership |
+| OAuth continuation | opaque Better Auth signed control data; preserve exactly |
+| OAuth client/scopes | SDK-validated context; safe consent rendering only |
+| Dashboard return | untrusted until canonical internal-path validation |
+| Admission/account/workspace | existing server-side lifecycle/domain authority |
+| Brand assets/tokens | public-safe presentation |
+| Errors | mapped safe UI copy; no raw protocol/provider internals |
 
-Auth sign-in should visually match dashboard login while retaining its OAuth-specific continuation. Show a concise context such as “Sign in to continue to <client>” only when the client name is obtained through the SDK-validated flow; otherwise use generic VibeEasy wording. Never render raw client IDs, redirect URLs, state or signatures as user-facing identity.
+## Milestone 1 — Canonical Auth sign-in + signup
 
-Use the current UI guideline: coherent shadcn/Vega language, reusable decisions, normal contextual layout freedom, accessible labels/errors and mobile behavior. This is not a byte-for-byte CSS-copy requirement.
+### Presentation
 
-**Gate:** dashboard and Auth login are recognizably one VibeEasy product at desktop/mobile sizes, with no transport/security ownership moved.
+Adapt the current dashboard login design into an Auth-owned page frame:
 
-## Milestone 2 — Consent presentation and drift proof
+```text
+VibeEasy brand
+context heading
+email/password form
+inline safe error
+primary action
+Sign in ↔ Sign up link
+```
 
-Bring consent into the same auth-page frame. Keep client name, requested scopes and approve/deny semantics server/SDK-owned. Translate known VibeEasy scopes into concise human descriptions through one allowlisted mapping; retain the exact scope value accessibly when useful for technical clarity. Unknown/disallowed scopes must follow existing fail-closed protocol behavior, not be prettified into approval.
+Match the established logo/wordmark, hierarchy, typography, field/button language, spacing, accessibility and responsive behavior. Reuse semantic brand assets/tokens; do not copy substantial style recipes into multiple apps.
 
-Approve is the primary action; deny remains obvious and keyboard accessible. Preserve no-store, anti-framing, referrer/origin and callback policy from Task 172. Failed/expired authorization gives a safe restart message rather than a raw protocol dump.
+If Auth remains server-rendered, prefer a small Auth-owned renderer/style source. Do not add React/Vite/TanStack Router/Query/Form merely for these pages. If shared code is justified, keep it tiny and browser/Worker-safe (for example brand assets/tokens only).
 
-Add focused presentation/contract tests for both adapters: shared brand/layout source is consumed where intended; dashboard login still uses its real TanStack Form/contract path; Auth forms still post to their own origin with opaque continuation; consent renders safe client/scope data; no OAuth secrets/state appear in logs or unrelated browser state. Avoid CSS snapshots and testing pristine shadcn primitives. Review actual browser screenshots manually at representative desktop/mobile widths.
+### Sign-in
 
-## Verification
+Use the same semantic credential contract as dashboard sign-in: email + password, password bytes unchanged, safe field/non-field errors, duplicate-submit protection where applicable, and Task-172 browser security. An already-valid Auth session should continue without redundant credentials when the pinned flow supports it.
 
-Run the actual current commands, at minimum affected Auth/control-panel tests/typechecks/build, architecture/docs checks and `corepack pnpm check`. Reuse Task 172's browser OAuth journey to prove presentation did not break protocol behavior; do not require live Gemini for every deterministic UI test. Run one hosted-client acceptance after deployment when credentials/access are available and report it separately.
+OAuth context may say “Sign in to continue to <client>” only from SDK-validated client metadata. Never present raw client ID, callback, state, signature or resource as identity.
+
+### Signup
+
+Implement real Auth-owned signup with:
+
+```text
+Email
+Password
+Create account
+Already have an account? Sign in
+```
+
+No name and no password confirmation in product UI. If Better Auth internally requires a name, solve that at the authoritative server boundary with a documented deterministic policy rather than inventing a user field.
+
+Reuse/add the canonical signup schema in `@vibeeasy/contracts`; no duplicated email/password policy in page code. Prove admitted signup creates the expected account/personal workspace, unadmitted signup remains denied, existing-email behavior follows current safe policy, and secrets never leak.
+
+### Continuation
+
+Sign in ↔ Sign up must preserve the exact continuation mode.
+
+- Dashboard: preserve only a validated internal return intent.
+- OAuth: preserve Better Auth's signed transaction through its supported mechanism. Do not turn it into a generic return URL or custom-sign it.
+
+**Gate:** direct Auth sign-in/signup works; admission is preserved; switching pages retains the correct continuation.
+
+## Milestone 2 — Route dashboard authentication through Auth
+
+Unauthenticated private dashboard entry becomes:
+
+```text
+GET dash.vibeeasy.dev/projects/<id>
+→ canonical Auth entry
+→ sign in OR signup
+→ safe server-mediated dashboard-session establishment
+→ dash.vibeeasy.dev/projects/<id>
+```
+
+No redirect loops during identity refresh, stale cookies or Auth outage. Validate return intent at creation and consumption. Reject absolute/external URLs, `//host`, alternate schemes/hosts/ports, backslash/encoding tricks and fragments unless explicitly supported; fallback to dashboard root.
+
+### Session handoff
+
+Do **not** assume Auth's cookie works on dashboard. Prefer the existing server-side session facade if it already supplies equivalent safe semantics. Otherwise the required design is a narrow server-mediated handoff with these invariants:
+
+- opaque and server generated;
+- dashboard-only audience;
+- short security-owned lifetime;
+- atomic one-time consumption or equivalent replay resistance;
+- bound to authenticated account and intended return;
+- never browser-readable storage;
+- never logs/analytics/referrer;
+- expiry/replay/wrong audience/wrong account/tampered return fail closed;
+- lost response has safe restart;
+- no DB transaction across network calls.
+
+A plain `?token=<session-token>` is prohibited. If these semantics require a new public/durable protocol, **split it into a prerequisite task**.
+
+### Remove duplicate dashboard login
+
+Only after replacement proof:
+
+- remove dashboard credential UI;
+- remove `/api/sign-in` BFF only if no supported caller/rollback need remains;
+- remove dead auth presentation/tests; retain TanStack Form because other product forms still require it;
+- preserve identity checks, private-cache isolation/account fencing and safe auth-unavailable state.
+
+Do not run two advertised login systems indefinitely.
+
+### Sign-out
+
+Define/prove coherent logout. Dashboard sign-out must leave dashboard private state inaccessible and must not create a redirect loop or falsely claim all Auth sessions were revoked. Reuse supported Better Auth/Platform invalidation. If global cross-origin logout needs a new protocol, split it rather than adding iframe/cookie hacks.
+
+**Gate:** fresh browser deep-links to dashboard, authenticates/signs up on Auth, returns to exact safe destination with valid dashboard session, then signs out safely.
+
+## Milestone 3 — New-user MCP flow + consent
+
+Prove in a fresh browser profile:
+
+```text
+hosted client authorize
+→ Auth sign-in
+→ Sign up
+→ admitted account creation
+→ original signed OAuth transaction resumes
+→ consent
+→ approve
+→ exact registered callback
+→ token exchange
+→ MCP initialize/list + harmless authorized read
+```
+
+Also prove signup ↔ sign-in switching, denied admission, failed credentials/signup, deny/cancel, expired/replayed continuation and already-authenticated Auth user behavior.
+
+Consent uses the same Auth frame but remains an explicit authorization decision. Display validated client name and requested VibeEasy permissions with concise allowlisted descriptions. Unknown/disallowed scopes follow existing fail-closed protocol behavior. Approve is primary; deny is clear and keyboard accessible. Signup/login success never implies consent.
+
+Preserve Task-172 exact redirect, PKCE, resource, scope, Origin/referrer/CSP/no-store and secret exclusions.
+
+## Tests / proof
+
+Use lowest-cost proof plus real browser boundaries:
+
+- Auth integration: signup/sign-in, beta admission, session, OAuth continuation, consent, safe failures.
+- Browser: actual rendered Auth forms; no manually injected Origin/Referer as browser proof.
+- Dashboard browser: unauthenticated deep link → Auth → return; malformed return rejection; stale/expired/replayed handoff where applicable; logout.
+- OAuth browser: sign-in and signup variants through consent.
+- Hosted acceptance: fresh Gemini flow after deployment; reuse Task 172/167/35 fixture discipline and record release/config alignment.
+- UI: desktop/mobile and keyboard/focus review; no CSS snapshots or pristine-shadcn tests.
+- Security: no password, session token, OAuth state/signature/code/verifier or handoff capability in logs, telemetry, storage or Referer.
+
+Run actual current commands after inspection, at minimum affected Auth/control-panel unit/integration/typechecks/builds, architecture/docs checks, then:
+
+```bash
+corepack pnpm check
+```
+
+Cloud/hosted tests unavailable or skipped are **not** passes.
 
 ## Acceptance
 
-- [ ] Dashboard and MCP OAuth sign-in use one coherent VibeEasy visual language without redirecting OAuth authentication authority to the dashboard.
-- [ ] Shared presentation has the smallest dependency-safe owner; no duplicated substantial style recipe or new broad design-system framework.
-- [ ] Dashboard keeps TanStack Form/shared credential contracts; Auth keeps SDK continuation/consent/cookie ownership.
-- [ ] Consent clearly identifies the validated client and requested VibeEasy permissions with accessible approve/deny actions.
-- [ ] CSP/no-store/origin/referrer/cookie protections and hosted-client OAuth flow remain green.
-- [ ] Focused tests plus desktop/mobile browser review prove the result; blocked hosted acceptance is reported, not treated as a pass.
+- [ ] `auth.vibeeasy.dev` is the canonical interactive sign-in/signup UI for dashboard and OAuth.
+- [ ] Auth signup uses email/password only, preserves beta admission and resumes the originating dashboard/OAuth flow.
+- [ ] Sign-in ↔ signup preserves a safe dashboard intent or the exact SDK-owned OAuth continuation without leaking protocol state.
+- [ ] Dashboard deep links authenticate through Auth and return with a valid host-only dashboard session using a proven server-side handoff; no parent-domain cookie or browser token bridge.
+- [ ] Duplicate dashboard credential UI/obsolete sign-in path is removed only after replacement proof.
+- [ ] OAuth new-user flow reaches explicit consent and exact client callback; account creation never implies consent.
+- [ ] Consent renders only validated client/scope information and remains accessible.
+- [ ] Logout behavior is explicitly defined/proven; no redirect loop or false global-session claim.
+- [ ] Task-172 OAuth/browser security invariants remain green.
+- [ ] Deterministic checks and fresh hosted-client acceptance are recorded; unavailable external proof remains blocked.
 
-Stop after auth presentation is coherent. No OAuth protocol redesign, signup/social-login implementation, dashboard-shell redesign, Project feature work or production cutover.
+## Stop / report
+
+Stop after canonical authentication entry is established. No social providers, password reset, email verification, organization UI, dashboard-shell redesign, Project feature work or production cutover.
+
+Report current/deployed SHAs, chosen session-handoff mechanism and why it is supported, Better Auth pinned-source findings, continuation/replay/expiry model, admission proof, removed duplicate code, browser/hosted evidence, cleanup, docs impact and any split prerequisite/follow-up.
