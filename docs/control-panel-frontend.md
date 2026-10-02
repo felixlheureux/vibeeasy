@@ -90,8 +90,37 @@ Use this preference order, without forcing abstractions for trivial adjustments:
 | Existing treatment fits | Existing component variants, sizes and composition |
 | Contextual layout or modest presentation | Small local classes/styles in the owning component |
 | Recurring primitive treatment | Named variant in the canonical `components/ui/` component |
+| Homogeneous repeated UI differing primarily by data | Typed readonly data structure plus one shared rendering composition |
 | Repeated product composition/behaviour | Feature component; promote to shared components only when genuinely shared |
 | App-wide visual choice | Semantic theme tokens or shared component defaults, with affected-usage review |
+
+### Data-driven repeated UI
+
+Prefer data-driven rendering when several elements share the same structure, behavior, accessibility semantics and styling and differ primarily by data. Good candidates include provider buttons, navigation entries, tabs, setup choices, status options, repeated actions and feature cards.
+
+Represent the meaningful differences as a typed readonly structure and render the shared composition from that structure. Derive literal unions from the data when that removes a second source of truth. Stable React keys must come from the item's semantic identity, not array position.
+
+Keep explicit JSX when items have materially different behavior, layout, state ownership, loading/error treatment, accessibility requirements or composition. A primary submit action beside a cancel link, for example, is not automatically a collection merely because both are controls.
+
+Do **not** abstract for line-count reduction alone. If a configuration object starts carrying JSX fragments, arbitrary callbacks, many per-item booleans or conditional rendering flags merely to reconstruct otherwise-clear markup, prefer direct composition or a real feature component instead. Do not introduce generic renderers, schema-driven UI engines or speculative template frameworks for ordinary React screens.
+
+The intended progression is:
+
+```text
+same primitive treatment
+→ props / canonical component variant
+
+same repeated composition, different data
+→ typed readonly data + map()
+
+substantial composition reused by multiple consumers
+→ feature/shared component with a clear owner
+
+materially different UI or behavior
+→ explicit JSX
+```
+
+This rule applies to authoring structure, not only runtime rendering. For example, a fixed list of OAuth providers should normally have one typed provider definition consumed by the repeated button composition rather than duplicated button markup and a separately maintained provider-name union. Preserve provider-specific behavior explicitly when it becomes genuinely different.
 
 Local `className`, `style` and `cn` usage is allowed. A wider dialog, horizontal CardHeader, useful hierarchy or responsive spacing need not become a wrapper or request for approval. Prefer semantic tokens and the existing spacing/type/radius scales. Repeated substantial style recipes should converge on one owner; unrelated elements sharing a utility class do not automatically need an abstraction. Do not create an `AppButton` layer or a new design-system package merely to hide overrides.
 
