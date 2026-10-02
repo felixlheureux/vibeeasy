@@ -6,6 +6,9 @@
   },
   "include": [
     "scripts/check-architecture.ts",
+      "scripts/mcp-oauth-host.ts",
+      "scripts/mcp-oauth-host-acceptance.ts",
+      "tests/mcp-oauth-host.test.ts",
     "scripts/check-docs.ts",
     "scripts/check-sandbox-version.ts",
     "scripts/check-test-conventions.ts",

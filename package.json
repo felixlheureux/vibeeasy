@@ -53,7 +53,7 @@
     "admission": "node --import tsx scripts/admission.ts",
     "eval:ax": "node --import tsx evals/ax/runner.ts",
     "test:llm:mcp:local": "node --import tsx scripts/llm-mcp-test.ts",
-    "test:lmstudio:oauth": "node --import tsx scripts/lm-studio-oauth-acceptance.ts"
+    "test:mcp:oauth-host": "node --import tsx scripts/mcp-oauth-host-acceptance.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.2.4",

@@ -33,6 +33,9 @@
       "apps/dispatch/wrangler.jsonc",
       "scripts/sync-starter.ts",
       "scripts/check-architecture.ts",
+      "scripts/mcp-oauth-host.ts",
+      "scripts/mcp-oauth-host-acceptance.ts",
+      "tests/mcp-oauth-host.test.ts",
       "scripts/deploy-platform.ts",
       "scripts/dashboard-dev.ts",
       "scripts/local-db.ts",
@@ -57,7 +60,7 @@
       "apps/auth/tsconfig.json",
       "!!apps/auth/src/ui-assets.gen.ts",
       "!!packages/ui/src/loading-style.gen.ts",
-      "!!packages/ui/assets/**",
+      "!!packages/ui/assets",
       "apps/auth/src/pages.ts",
       "apps/auth/src/presentation.tsx",
       "apps/auth/src/dashboard-pages.ts",
@@ -68,8 +71,6 @@
       "tests/llm-mcp/**",
       "tests/llm-mcp-harness.test.ts",
       "scripts/llm-mcp-test.ts",
-      "scripts/lm-studio-oauth-acceptance.ts",
-      "tests/lm-studio-oauth-host.test.ts",
       "vitest.llm-mcp.config.ts",
       "tsconfig.llm-mcp.json"
     ]

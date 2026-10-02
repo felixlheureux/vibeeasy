@@ -136,32 +136,33 @@ tool names, selected inference metrics and durations. It omits credentials,
 arguments, tool output, model prose and hidden reasoning. Missing prerequisites
 fail preflight and are not passes. See [local setup and cleanup](local-development.md#local-llm-mcp-acceptance).
 
-### LM Studio OAuth host acceptance (explicit only)
+### Reference MCP OAuth host acceptance (explicit only)
 
-`corepack pnpm test:lmstudio:oauth` verifies the configured native LM Studio
-`mcp/vibeeasy-development` plugin against committed development Auth/MCP
-coordinates. It is excluded from ordinary checks and CI. LM Studio 0.4+, the
-Task-183 model, an LM Studio API token with plugin permissions, and the existing
-cloud-test PostgreSQL credential are prerequisites. Missing prerequisites fail;
-there is no token-injection fallback or passing skip.
+`corepack pnpm test:mcp:oauth-host` runs pinned official MCP Inspector 2.9.0
+against canonical deployed development Auth/MCP. It is excluded from ordinary
+checks and unattended CI. A dedicated admitted account and browser sign-in/consent
+are required; absent prerequisites or denied authorization are failures, never
+passing skips. No local LLM or injected bearer token is involved.
 
-The operator confirms a fresh unconnected URL-only integration and completes
-browser sign-in/consent using a dedicated admitted development account with at
-least one active Project. Browser and registration evidence is explicitly
-operator-reported; advertised DCR metadata is not proof LM Studio used DCR.
-No supported isolated-profile or programmable OAuth-status interface was found
-in the official docs. The runner never reads LM Studio config/token stores.
+Each run proves an empty isolated OAuth store and an auth-required negative
+preflight, completes Inspector-managed browser/loopback OAuth, then validates
+stored-auth-only initialization, tools/list and canonical structured projects.list.
+A later use-stored-auth call checks Inspector's reuse/refresh path without
+claiming an independently observed refresh grant. Inspector 2.9.0's listing and
+use-stored-auth helpers miss issuer-scoped tokens; the native stored-auth-only
+path passed in development, while the full gate fails explicitly. Task 184 stays
+pending until a supported pinned Inspector release passes that gate. Empty Project lists are valid;
+this read acceptance does not create destructive fixtures or assert account
+membership through a second database path.
 
-Native chat restricts access to `projects.list`. Bounded structured tool output,
-canonical argument/result schemas, exact plugin identity and nonempty returned
-Project IDs/names are verified against a read-only membership-scoped PostgreSQL
-query. This proves the returned Projects belong to the specified account, not
-page completeness or model prose. Neither account details nor tool output is
-logged. Existing Task-183 request/response/lifecycle bounds and the shared local
-lifecycle lock apply. Only a test-owned API server is restarted for persistence
-proof; developer-owned servers are preserved, and app/daemon restart is not
-claimed. Deterministic parser/challenge and lifecycle tests run in ordinary
-checks without LM Studio or remote access. See [setup](local-development.md#lm-studio-oauth-host-acceptance).
+OAuth state, installed-client configuration and the encrypted file secret store
+are isolated from developer configuration/keychain. Child time and output bounds,
+signal handling and owned-directory cleanup prevent unbounded collection or
+credential artifacts. Raw diagnostics, signed URLs and Project content are not
+logged. Deterministic tests prove parser rejection, phase order, isolation and
+cleanup after interrupted/failed authorization or reuse, without external access;
+these are runner evidence, not real OAuth interoperability. See
+[setup and limits](local-development.md#reference-mcp-oauth-host-acceptance).
 
 ### Cloudflare runtime
 

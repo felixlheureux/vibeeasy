@@ -1,5 +1,7 @@
 # Task 184 — Reference MCP OAuth Host Acceptance
 
+**Status:** Runner implemented; full hosted acceptance pending an upstream Inspector issuer-scoped stored-auth compatibility correction.
+
 **Priority:** P1 acceptance task — after Task 178. This task replaces the former LM Studio-specific host acceptance.
 
 ## Task-size gate — must pass before implementation
@@ -58,93 +60,14 @@ Task 185 = remove LM Studio from Task-183's long-term local inference runtime.
 
 Do not try to combine those concerns again.
 
-## Current branch merge residue — mandatory first cleanup
+## Superseded implementation cleanup — completed 2026-10-02
 
-A concurrent implementation of the **superseded LM Studio version of Task 184** was pushed as commit `48af248a6caf51d2c840286af43077040c9c6aaa` and later merged with the Inspector/llama.cpp planning changes at merge commit `378b8a77a984214f5f8a618e2a93332b7789385c`.
-
-That means the branch currently contains stale code/docs from the old architecture even though `tasks/README.md` points to this Inspector-based Task 184.
-
-Treat commit `48af248...` as the exact stale implementation boundary.
-
-Before implementing Inspector acceptance, remove or revert every change that exists **only** because of that superseded LM Studio OAuth-host task:
-
-```text
-DELETE entirely:
-scripts/lm-studio-oauth-acceptance.ts
-tests/llm-mcp/oauth-host.ts
-tests/lm-studio-oauth-host.test.ts
-
-REMOVE old-184-only edits from:
-apps/platform/tests/integration/llm-mcp-fixture.integration.test.ts
-biome.json
-docs/local-development.md
-docs/testing.md
-package.json
-tests/cloud/config.ts
-tests/llm-mcp-harness.test.ts
-tests/llm-mcp/fixture.ts
-tests/llm-mcp/lm-studio.ts
-tsconfig.llm-mcp.json
-```
-
-The obsolete duplicate task file `tasks/184-lm-studio-oauth-mcp-host-acceptance.md` is planning residue and must not remain as a second executable Task 184.
-
-For surviving files, do **not** blindly revert the entire file to `main`. Re-read current branch contents and remove only changes owned exclusively by commit `48af248...`, preserving:
-
-```text
-- completed Task-183 local-LLM harness behavior;
-- Task-178 tool usability work;
-- unrelated concurrent fixes;
-- this Task-184 Inspector plan;
-- Task-185 llama.cpp migration plan.
-```
-
-Concrete expected cleanup outcomes before Inspector work starts:
-
-```text
-package.json:
-  remove test:lmstudio:oauth
-  add only the new test:mcp:oauth-host command when Inspector runner exists
-
-docs/testing.md:
-  remove "LM Studio OAuth host acceptance" active guidance
-  replace with Inspector/reference-host acceptance
-
-docs/local-development.md:
-  remove LM Studio OAuth-host setup/plugin/API-token instructions
-  retain Task-183 LM Studio local-inference instructions temporarily until Task 185
-  add Inspector acceptance setup instead
-
-tests/cloud/config.ts:
-  remove any development acceptance configuration introduced solely for the old LM Studio host runner unless the Inspector runner independently and correctly needs the same canonical value through the existing config owner
-
-tests/llm-mcp/lm-studio.ts:
-  remove only old Task-184 host/plugin lifecycle additions
-  retain Task-183 local inference support until Task 185
-
-apps/platform/tests/integration/llm-mcp-fixture.integration.test.ts
-tests/llm-mcp-harness.test.ts
-tests/llm-mcp/fixture.ts
-biome.json
-tsconfig.llm-mcp.json:
-  remove old-184-only coverage/include changes if no Inspector/Task-183 owner remains
-```
-
-After cleanup, run a repository search for:
-
-```text
-test:lmstudio:oauth
-lm-studio-oauth-acceptance
-LM Studio OAuth host acceptance
-PLUGIN_ID = "mcp/vibeeasy-development"
-lmstudio://add_mcp
-```
-
-Expected result: no active implementation/docs/task references remain.
-
-Historical Task-183 LM Studio inference evidence is allowed and must not be rewritten.
-
-**Cleanup gate:** do not start the Inspector implementation until the branch contains exactly one active Task 184 architecture and the stale commit-48af implementation is gone.
+Removed the changes owned exclusively by commit `48af248a6caf51d2c840286af43077040c9c6aaa`:
+the old host runner/helpers/tests and their configuration, fixture, lifecycle and
+documentation additions. Task-183 inference behavior, Task-178 metadata and
+Task-185 planning are preserved. The duplicate task file was already absent.
+There is now one active Task-184 architecture. Active obsolete command/deeplink
+references are absent from scripts/tests/docs/configuration.
 
 ---
 
@@ -779,3 +702,115 @@ Compatibility gaps:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+
+## Implementation and acceptance evidence — 2026-10-02
+
+Implemented: `test:mcp:oauth-host` invokes exact Inspector 2.9.0 via Corepack/pnpm
+from `scripts/mcp-oauth-host-acceptance.ts`. Its small owning helper handles
+bounded child processes, safe parsing, phase order, isolation and cleanup. The
+superseded commit-48af host implementation is removed without changing completed
+Task-183 inference behavior. No Auth/MCP product changes or deployment occurred.
+
+Inspector research/version: npm registry resolved 2.9.0; its downloaded CLI help
+and exact bundled source were inspected. Official
+[CLI documentation](https://github.com/modelcontextprotocol/inspector/blob/main/clients/cli/README.md),
+[smoke guidance](https://github.com/modelcontextprotocol/inspector/blob/main/docs/cli-smoke-testing.md),
+[environment/storage documentation](https://github.com/modelcontextprotocol/inspector/blob/main/docs/environment-variables.md),
+[release history](https://github.com/modelcontextprotocol/inspector/releases), and
+[current CLI source](https://github.com/modelcontextprotocol/inspector/blob/main/clients/cli/src/cli.ts)
+were checked. Inspector uses MCP client/core 2.2.0, separately from the repository's
+2.0.0 SDK. Explicit `--protocol-era auto` avoids Inspector's legacy default.
+Callback is pinned to its documented loopback default, 127.0.0.1:6276.
+OAuth-state override precedes storage directory; secret-store and client-config
+isolation are also necessary. A private encrypted file store and owned client
+config path prevent normal keychain/config influence. Auth takes up to ten
+minutes; other children take up to 120 seconds including package resolution;
+combined collected output is capped at 1 MiB. These local acceptance budgets live
+in `HOST_BOUNDS`, not product configuration.
+
+Target environment: canonical `getDerivedCoordinates(getEnvironmentConfig("development"))`;
+`https://api-dev.vibeeasy.dev/mcp`. No selectable production target.
+
+Isolated-store preflight: Inspector's supported list-stored-auth command confirmed
+exact owned oauth.json path and zero stored server URLs, before and after the
+negative connection. Empty-store stored-auth-only tools/list returned exit 3,
+`auth_required`. The sandbox initially blocked external networking; the permitted
+run reached development. Temporary state was removed on both failures and the
+real runs.
+
+OAuth discovery/registration path: Inspector owns resource/AS discovery, client
+registration, PKCE/state, callback and exchange. No static client, CIMD URL,
+Authorization header or fixture-issued token was supplied. DCR is consistent
+with the pinned provider's default native/public metadata and VibeEasy's advertised
+fallback, but actual registration mechanism was not independently observed and
+is reported as unobserved.
+
+Browser authorization evidence: the final real Inspector process reported
+`Authorization complete.` and returned valid Project discovery. Browser sign-in,
+dedicated-account identity and consent presentation were not independently
+observed/confirmed by the operator in chat. No browser automation or credential
+capture was used.
+
+Stored-auth reuse evidence: separate native stored-auth-only processes initialized
+and invoked real tools successfully with the same isolated store, without
+interactive OAuth. **Full acceptance failed:** post-login list-stored-auth reported
+zero stored server URLs and use-stored-auth returned exit 3, `no_stored_token`.
+Pinned source explains the mismatch: `OAuthStorageBase.saveTokens(..., {issuer})`
+writes `byIssuer[issuer].tokens` and removes legacy `tokens`; native getTokens
+reads the issuer slot. CLI listing/findStoredToken/use-stored-auth read only
+legacy top-level tokens, and joinServerOAuthState does not project issuer tokens
+there. This is a source-backed upstream Inspector compatibility gap, not evidence
+that VibeEasy dropped persisted authorization. No raw OAuth file was read to make
+this diagnosis. A search-result milestone corroborated the same issue category;
+no issue ID or upstream fixed-release guarantee is asserted. Refresh grants were
+not independently observed.
+
+MCP tools/list evidence: native stored-auth-only discovery returned all 26 tools,
+including projects.list/search/inspect. Negotiated protocol: **2026-07-28**.
+
+projects.list evidence: native stored-auth-only tools/call with `{}` succeeded;
+structuredContent validated through `ProjectsListResultSchema`, with zero Projects.
+This is a valid read result; no destructive fixtures, account-membership claim,
+page-completeness claim or model prose were used.
+
+Secrets/privacy: inherited Inspector overrides, unrelated credentials and debug
+settings are excluded. Signed URLs/raw stdout/stderr, auth state, tokens, passwords
+and Project content are suppressed. Supported listing output is parsed in memory;
+OAuth/secret files are never read by the runner. Errors expose allowlisted categories
+and numeric exits. No credentials are stored as repository artifacts.
+
+Cleanup: each child is bounded and its owned POSIX process group is terminated
+before temporary storage removal; signal interruption triggers the same cleanup.
+Owned directories disappeared after every actual run. Developer Inspector state,
+keychain, model runtime and grants were neither deleted nor revoked. SIGKILL
+recovery and Windows descendant cleanup were not proven.
+
+Tests: focused helper + preserved LLM harness tests passed **23/23**. The new helper
+suite covers safe schemas/categories, ambient-setting isolation, unauthenticated
+success rejection, missing observable OAuth completion, phase order, failed auth,
+failed native reuse, issuer-listing diagnostics and interrupted cleanup. Real
+Node child tests prove output-cap enforcement during collection and termination
+on deadline/cancellation, including SIGTERM-resistant children. Tooling typecheck,
+conventions, architecture, docs and whitespace checks passed. Full default
+`corepack pnpm check` passed after rerunning outside the sandbox for Docker and
+Wrangler access; final verification is recorded below. Explicit hosted acceptance
+exits 1 for the upstream listing/reuse gap and is **not a pass**.
+
+Docs impact: updated testing.md and local-development.md for the actual runner,
+prerequisites, bounds, isolation, failure behavior and current upstream limitation.
+This task and README preserve pending full acceptance status. No public product
+contract or architecture change.
+
+Compatibility gaps: Inspector 2.9.0 legacy CLI stored-auth helpers miss issuer-scoped
+tokens. Rerun this same gate with an explicitly researched, supported exact release
+that corrects those helpers; obtain operator browser/account confirmation. Do not
+edit token stores, inject bearer tokens, downgrade the assertions or patch Auth.
+
+Deviations from task: added separate secret-store/client-config isolation required
+by current Inspector implementation. On the observed empty post-auth listing,
+native stored-auth checks run only to capture useful safe diagnostics; the command
+still fails the full gate. The duplicate superseded task file was already absent.
+
+Follow-ups intentionally not done: upstream patch/publication, Task 185 inference
+migration, hosted Gemini/other hosts, Auth changes, deployments, provider mutations,
+forced token-expiry/refresh, GUI automation or a generalized evaluation framework.

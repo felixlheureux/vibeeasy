@@ -4,7 +4,6 @@ import {
 } from "@vibeeasy/contracts";
 import { afterAll, expect, inject, it, vi } from "vitest";
 import { createFixture } from "../../../../tests/llm-mcp/fixture.js";
-import { verifyAccount } from "../../../../tests/llm-mcp/oauth-host.js";
 
 vi.mock("@cloudflare/sandbox", () => ({
   Sandbox: class {},
@@ -46,23 +45,6 @@ it("local LLM fixture uses real Auth-issued OAuth over HTTP and observes denied 
     arguments: {},
   });
   expect(list.isError).not.toBe(true);
-  const listed = ProjectsListResultSchema.parse(list.structuredContent);
-  await verifyAccount(inject("databaseUrl"), fixture.acceptanceEmail, [listed]);
-  await expect(
-    verifyAccount(inject("databaseUrl"), "other@example.invalid", [listed]),
-  ).rejects.toThrow("Independent account verification failed");
-  await expect(
-    verifyAccount(inject("databaseUrl"), fixture.acceptanceEmail, [
-      {
-        ...listed,
-        projects: listed.projects.map((project) => ({
-          ...project,
-          name: "Wrong name",
-        })),
-      },
-    ]),
-  ).rejects.toThrow("Independent account verification failed");
-
   expect(fixture.observations[0]?.result.structuredContent).toEqual(
     list.structuredContent,
   );

@@ -317,26 +317,4 @@ export class LmStudioLifecycle {
         `LM Studio owned cleanup requires inspection: ${failures.join(", ")}`,
       );
   }
-
-  async restartOwnedServer(): Promise<boolean> {
-    if (!this.ownsServer) return false;
-    const current = await this.server();
-    if (!current.running || current.port !== this.port)
-      throw new Error(
-        "Owned server identity changed; persistence restart refused",
-      );
-    await this.cli(["server", "stop"]);
-    await this.cli([
-      "server",
-      "start",
-      "--port",
-      String(this.port),
-      "--bind",
-      "127.0.0.1",
-    ]);
-    const restarted = await this.server();
-    if (!restarted.running || restarted.port !== this.port)
-      throw new Error("Owned server restart did not become ready");
-    return true;
-  }
 }

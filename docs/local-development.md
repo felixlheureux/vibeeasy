@@ -395,61 +395,49 @@ The harness never stops resources whose acquisition did not return success.
 
 This proves model tool choices through a client-managed bridge against local VibeEasy OAuth/MCP, with seeded
 Projects and real PostgreSQL state verification. It does not prove LM Studio's
-own browser OAuth host integration (Task 184) or real-provider product acceptance.
+reference browser OAuth host integration (Task 184) or real-provider product acceptance.
 
-## LM Studio OAuth host acceptance
 
-Task 184 tests LM Studio's native configured MCP/OAuth host against deployed
-**development**, separately from Task 183's local custom-function bridge.
-LM Studio is optional for ordinary development. No deployment is performed.
+## Reference MCP OAuth host acceptance
 
-Use LM Studio 0.4+ and the already-downloaded Task-183 model. In Developer > Server
-Settings enable **Allow calling servers from mcp.json**, create an LM Studio API
-token with configured-plugin permission, and provide it as `LM_API_TOKEN` through
-your private terminal environment. Also supply the existing
-`VIBEEASY_CLOUD_TEST_DATABASE_URL` development credential for independent,
-read-only account verification. Never paste either credential into chat or
-commit it. The runner intentionally needs no Cloudflare or GitHub credentials.
+Run `corepack pnpm test:mcp:oauth-host` on a machine with a browser and a dedicated
+admitted development account. This explicit command uses official MCP Inspector
+**2.9.0**, downloaded through pinned `pnpm dlx`; it needs Corepack/pnpm and registry
+access. Inspector is optional for ordinary development. No deployment, local model,
+provider mutation credentials or database credential is required.
 
-Run in an interactive terminal:
+The runner resolves the deployed development MCP URL from `@vibeeasy/config`,
+proves an empty temporary OAuth store through `--list-stored-auth`, and requires
+`--stored-auth-only tools/list` to fail with auth-required exit 3 before login.
+Inspector opens the browser and owns discovery, registration, PKCE, the loopback
+callback (`http://127.0.0.1:6276/oauth/callback`), exchange and persistence. Complete
+VibeEasy sign-in and consent in that browser. Keep callback port 6276 free. Run on
+the same machine as the browser; the runner suppresses signed URLs and does not
+support scraping codes or copying tokens.
 
-```bash
-corepack pnpm test:lmstudio:oauth
-# Optional model already installed locally:
-corepack pnpm test:lmstudio:oauth -- --model qwen/qwen3-8b
-```
+After consent it checks stored authorization, negotiated protocol, expected
+Project tool discovery and canonical structured `projects.list` data. It repeats
+the call through `--use-stored-auth --stored-auth-only`; that path can
+refresh but success alone does not prove a refresh grant. **Inspector 2.9.0 currently
+fails the full gate:** native stored-auth-only calls pass, but list-stored-auth and
+use-stored-auth ignore issuer-scoped tokens. The runner records the native positive
+proof and fails explicitly on this upstream compatibility gap. Task 184 remains
+pending; do not interpret successful discovery/calls as a full acceptance pass. No explicit static
+client or CIMD is supplied; registration is reported as unobserved unless separately
+established. Project names/content and raw Inspector output are suppressed.
 
-The runner checks the unauthenticated development MCP challenge and OAuth
-metadata, prints the exact URL-only integration and supported installation
-link, and asks for the app version, dedicated account email and fresh connection
-evidence. The account must be admitted and have an active Project. Start from
-an unconnected `vibeeasy-development` integration; if it exists, remove/revoke
-only that test integration/grant through supported LM Studio/VibeEasy UI before
-reconnecting. Do not delete global configuration or private token files.
+Every run isolates OAuth state, installed-client settings and an encrypted file
+secret store under one private temporary directory, overriding ambient Inspector
+configuration. Ordinary `~/.mcp-inspector` files and OS keychain are untouched.
+The runner deletes only its directory, ends its owned process group, and handles
+SIGINT/SIGTERM. It does not revoke the server-side grant. SIGKILL cannot run cleanup.
+Local tooling budgets are 120 seconds per ordinary child (including package
+resolution), ten minutes for browser authorization, a two-second graceful stop,
+and 1 MiB combined output per child, enforced during collection.
 
-Install the printed integration through LM Studio's supported UI/deeplink,
-complete VibeEasy sign-in/consent in the browser and confirm callback completion
-when tools appear. No `Authorization` header or custom OAuth credentials belong
-in this integration. Report `dcr`/`cimd` only when actually observed safely;
-otherwise choose `unknown`. Do not copy signed URLs, codes, cookies or stored
-tokens as evidence. A custom-client requirement is a compatibility investigation,
-not permission to inject credentials.
-
-The runner then calls the persistent plugin with the local model, verifies its
-structured Project result against account membership in PostgreSQL, and repeats
-after restarting only an API server it started. A pre-existing server is reused
-without restart. It unloads only its own unique model instance and stops only
-owned server/daemon resources. Do not change global LM Studio lifecycle from
-another client during either harness run. Failures do not trigger automatic
-request retries or token-store repairs; inspect availability, settings, account
-and ordinary authorization before a fresh run. Output omits account details,
-model prose, reasoning, Project content and credentials. Disable raw LM Studio
-request/body logging while running acceptance; the runner cannot configure
-external application logging. No app/daemon restart or refresh-lifetime guarantee
-is inferred from an API-server restart.
-
-Official mechanisms: [remote OAuth](https://lmstudio.ai/docs/integrations/mcp-remote),
-[configured plugins](https://lmstudio.ai/docs/developer/core/mcp),
-[API authentication](https://lmstudio.ai/docs/developer/core/authentication),
-[install deeplink](https://lmstudio.ai/docs/app/mcp/deeplink), and
-[native chat response](https://lmstudio.ai/docs/developer/rest/chat).
+Missing package/network access, discovery/registration errors, denied admission,
+callback conflicts and failed stored reuse fail acceptance with safe exit/category
+evidence. Do not bypass them with a bearer header or injected-token fixture. A
+product compatibility defect belongs in a separate task. See the
+[official CLI guide](https://github.com/modelcontextprotocol/inspector/blob/main/clients/cli/README.md)
+and [storage configuration](https://github.com/modelcontextprotocol/inspector/blob/main/docs/environment-variables.md).
