@@ -25,7 +25,7 @@ import {
 } from "../sandbox/development-db-snapshot-service.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 import { MCP_SERVER_INSTRUCTIONS } from "./instructions.js";
-import { createMcpToolRunner } from "./runner.js";
+import { createMcpToolRunner, type McpToolRunner } from "./runner.js";
 
 export async function handleMcp(
   request: Request,
@@ -61,6 +61,15 @@ export async function handleMcp(
         actor_id: String(actor.userId),
       });
       const db = createDb(env);
+      const activeTools = new Set<Promise<unknown>>();
+      let cleanup: Promise<void> | undefined;
+      const closeDatabase = () =>
+        (cleanup ??= (async () => {
+          // Disconnect is not rollback: let already-started actions settle before releasing their DB.
+          await Promise.allSettled([...activeTools]);
+          await db.$client.end();
+        })());
+      let streaming = false;
       try {
         const github = {
           ensureRepository: (
@@ -132,7 +141,16 @@ export async function handleMcp(
           getQuotaPolicy(env).browser,
           env.PREVIEW_HOST_PREFIX,
         );
-        const run = createMcpToolRunner(scopes, actorTelemetry);
+        const runTool = createMcpToolRunner(scopes, actorTelemetry);
+        const run: McpToolRunner = async (scope, action, options) => {
+          const pending = runTool(scope, action, options);
+          activeTools.add(pending);
+          try {
+            return await pending;
+          } finally {
+            activeTools.delete(pending);
+          }
+        };
 
         const handler = createMcpHandler(
           () => {
@@ -154,9 +172,44 @@ export async function handleMcp(
           { legacy: "stateless" },
         );
 
-        return await handler.fetch(authorizedRequest);
+        const response = await handler.fetch(authorizedRequest);
+        if (
+          !response.body ||
+          response.headers.get("content-type")?.split(";")[0] !==
+            "text/event-stream"
+        ) {
+          return response;
+        }
+        // SDK legacy serving returns headers before tools finish. Preserve streaming,
+        // and keep request-owned state alive until EOF, failure, or cancellation.
+        const reader = response.body.getReader();
+        const body = new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            try {
+              const { done, value } = await reader.read();
+              if (done) {
+                await closeDatabase();
+                controller.close();
+              } else {
+                controller.enqueue(value);
+              }
+            } catch (error) {
+              await closeDatabase();
+              controller.error(error);
+            }
+          },
+          async cancel(reason) {
+            try {
+              await reader.cancel(reason);
+            } finally {
+              await closeDatabase();
+            }
+          },
+        });
+        streaming = true;
+        return new Response(body, response);
       } finally {
-        await db.$client.end();
+        if (!streaming) await closeDatabase();
       }
     },
   );

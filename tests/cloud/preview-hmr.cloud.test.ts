@@ -40,16 +40,12 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
       world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
       const identity = oauth.identity();
       world.userEmail = identity.email;
-      const workspace = await world.postgres.createPersonalWorkspace(
-        identity.email,
-        runId,
-      );
+      const workspace = await world.postgres.personalWorkspace(identity.email);
       world.workspaceId = workspace.internalId;
       const client = world.client;
 
       // 2. Create Project A
       const createdA = await client.callTool("projects.create", {
-        workspace_id: workspace.publicId,
         name: `Preview HMR Test A ${runId}`,
         idempotency_key: crypto.randomUUID(),
       });
@@ -264,7 +260,6 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
       // =======================================================================
       // Create Project B
       const createdB = await client.callTool("projects.create", {
-        workspace_id: workspace.publicId,
         name: `Preview HMR Test B ${runId}`,
         idempotency_key: crypto.randomUUID(),
       });

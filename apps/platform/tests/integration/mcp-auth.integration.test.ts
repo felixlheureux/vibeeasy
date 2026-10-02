@@ -562,7 +562,6 @@ describe("MCP token verification across auth boundary", () => {
       const insufficient = await callMcp(4, "tools/call", {
         name: "projects.create",
         arguments: {
-          workspace_id: `wsp_${encodeId(workspaceId)}`,
           name: "Denied",
           idempotency_key: crypto.randomUUID(),
         },

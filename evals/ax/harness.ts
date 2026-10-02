@@ -107,17 +107,14 @@ export class AxHarness {
         has_more: false,
         next_cursor: null,
       }),
-      create: async (
-        _principal: Principal,
-        input: { name: string; workspace_id?: string },
-      ) => ({
+      create: async (_principal: Principal, input: { name: string }) => ({
         id: "prj_new1234567890abcdef",
         object: "project" as const,
-        workspace_id: input.workspace_id ?? FIXTURE_WORKSPACE_ID,
         name: input.name,
         slug: input.name.toLowerCase().replace(/\s+/g, "-"),
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
+        last_activity_at: new Date().toISOString(),
       }),
     };
 

@@ -28,14 +28,12 @@ describe("real-cloud Project development DB recovery", () => {
             oauth,
           );
           world.userEmail = oauth.identity().email;
-          const ownership = await world.postgres.createPersonalWorkspace(
+          const ownership = await world.postgres.personalWorkspace(
             world.userEmail,
-            runId,
           );
           world.workspaceId = ownership.internalId;
           const client = world.client;
           const created = await client.callTool("projects.create", {
-            workspace_id: ownership.publicId,
             name: `D1 recovery ${runId}`,
             template: "starter",
             idempotency_key: crypto.randomUUID(),

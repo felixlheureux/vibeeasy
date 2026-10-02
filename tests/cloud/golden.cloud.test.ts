@@ -58,10 +58,7 @@ describe("real-cloud golden development loop", () => {
       world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
       const identity = oauth.identity();
       world.userEmail = identity.email;
-      const workspace = await world.postgres.createPersonalWorkspace(
-        identity.email,
-        runId,
-      );
+      const workspace = await world.postgres.personalWorkspace(identity.email);
       world.workspaceId = workspace.internalId;
 
       const client = world.client;
@@ -70,7 +67,6 @@ describe("real-cloud golden development loop", () => {
       );
 
       const created = await client.callTool("projects.create", {
-        workspace_id: workspace.publicId,
         name: `Cloud acceptance ${runId}`,
         idempotency_key: crypto.randomUUID(),
       });

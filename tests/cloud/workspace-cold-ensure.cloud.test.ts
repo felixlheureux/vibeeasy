@@ -22,14 +22,12 @@ describe("real-cloud cold Project workspace ensure", () => {
           );
           const identity = oauth.identity();
           world.userEmail = identity.email;
-          const ownership = await world.postgres.createPersonalWorkspace(
+          const ownership = await world.postgres.personalWorkspace(
             identity.email,
-            runId,
           );
           world.workspaceId = ownership.internalId;
 
           const created = await world.client.callTool("projects.create", {
-            workspace_id: ownership.publicId,
             name: `Cold ensure ${runId}`,
             template: "starter",
             idempotency_key: crypto.randomUUID(),

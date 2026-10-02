@@ -117,7 +117,7 @@ export function registerProjectsMcpTools(
     {
       name: "projects.create",
       description:
-        "Create for explicit build intent, not connection/exploration. Template defaults to starter.",
+        "Create only for explicit build intent. Ownership is automatic; name and optional template (default: starter).",
       scope: "projects:write",
       inputSchema: CreateProjectInputSchema,
       outputSchema: ProjectResourceSchema,

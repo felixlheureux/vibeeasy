@@ -1,5 +1,6 @@
 import { DEFAULT_QUOTA_POLICY, type ProjectQuota } from "@vibeeasy/config";
 import {
+  type CreateProjectInput,
   DEFAULT_PROJECT_TEMPLATE_KEY,
   decodeProjectsCursor,
   encodeProjectsCursor,
@@ -12,7 +13,6 @@ import {
   type ProjectsCursorPayload,
   type ProjectsListResult,
   parseProjectId as protocolParseProjectId,
-  parseWorkspaceId as protocolParseWorkspaceId,
   type WorkspaceInternalId,
 } from "@vibeeasy/contracts";
 import { type Database, resolveUserWorkspace, schema } from "@vibeeasy/db";
@@ -73,14 +73,6 @@ function publicProject(
     ).toISOString(),
     ...(row.archivedAt ? { archived_at: row.archivedAt.toISOString() } : {}),
   };
-}
-
-function parseWorkspaceId(value: string): WorkspaceInternalId {
-  try {
-    return protocolParseWorkspaceId(value);
-  } catch {
-    throw new VibeEasyError("request.invalid_id");
-  }
 }
 
 function parseProjectId(value: string): ProjectInternalId {
@@ -164,24 +156,12 @@ export class ProjectsService {
 
   async create(
     actor: Actor,
-    input: {
-      name: string;
-      template?: string;
-      workspace_id?: string;
-      idempotency_key?: string;
-    },
+    input: CreateProjectInput,
   ): Promise<ProjectResource> {
     const { name, slug } = normalizeName(input.name);
-
-    let workspaceId: string;
-    if (input.workspace_id) {
-      workspaceId = parseWorkspaceId(input.workspace_id);
-      await this.requireMember(workspaceId, actor);
-    } else {
-      const workspace = await resolveUserWorkspace(this.db, actor.userId);
-      if (!workspace) throw new VibeEasyError("workspace.not_found");
-      workspaceId = workspace.id;
-    }
+    const workspace = await resolveUserWorkspace(this.db, actor.userId);
+    if (!workspace) throw new VibeEasyError("workspace.not_found");
+    const workspaceId = workspace.id;
 
     const key = input.idempotency_key;
     if (key !== undefined && (key.length === 0 || key.length > 255)) {

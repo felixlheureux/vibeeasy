@@ -4,6 +4,7 @@ import {
   formatProjectId,
   formatWorkspaceId,
   newUuidV7,
+  parseProjectId,
 } from "@vibeeasy/contracts";
 import { createDb, type Database, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
@@ -354,53 +355,168 @@ describe("Project creation admission (PostgreSQL)", () => {
     expect(provider.ensureRepository).not.toHaveBeenCalled();
   });
 
-  it("scopes capacity to ownership workspace and checks membership before admission", async () => {
+  it("derives ownership for two actors, ignores internal overrides, and fails closed without membership", async () => {
     await service(db, 1).create(actor, { name: "Full workspace" });
     const member = { userId: newUuidV7() };
+    const otherWorkspace = newUuidV7();
     await db.insert(schema.user).values({
       id: member.userId,
-      name: "Quota member",
+      name: "Other actor",
       email: `${member.userId}@example.invalid`,
     });
-    await db.insert(schema.workspaceMembers).values({
-      workspaceId,
-      userId: member.userId,
-      role: "member",
-    });
-    await expect(
-      service(db, 1).create(member, {
-        name: "Member cannot bypass full workspace",
-        workspace_id: formatWorkspaceId(workspaceId),
-      }),
-    ).rejects.toMatchObject({ code: "project.quota_exceeded" });
-    const otherWorkspace = newUuidV7();
     await db.insert(schema.workspaces).values({
       id: otherWorkspace,
       name: "Other workspace",
       slug: otherWorkspace,
     });
     try {
-      const input = {
-        name: "Independent capacity",
-        workspace_id: formatWorkspaceId(otherWorkspace),
-      };
       provider.ensureRepository.mockClear();
-      await expect(service(db, 1).create(actor, input)).rejects.toMatchObject({
-        code: "workspace.not_found",
-      });
+      const uninitializedOverride = {
+        name: "Uninitialized",
+        workspace_id: formatWorkspaceId(workspaceId),
+      };
+      await expect(
+        service().create(member, uninitializedOverride),
+      ).rejects.toMatchObject({ code: "workspace.not_found" });
+      await expect(
+        service().create({ userId: newUuidV7() }, { name: "Unauthorized" }),
+      ).rejects.toMatchObject({ code: "workspace.not_found" });
       expect(provider.ensureRepository).not.toHaveBeenCalled();
       await db.insert(schema.workspaceMembers).values({
         workspaceId: otherWorkspace,
-        userId: actor.userId,
+        userId: member.userId,
         role: "owner",
       });
-      await service(db, 1).create(actor, input);
+      // JavaScript callers bypassing schema validation cannot redirect ownership.
+      const override = {
+        name: "Independent capacity",
+        workspace_id: formatWorkspaceId(workspaceId),
+      };
+      const created = await service(db, 1).create(member, override);
+      const [row] = await db
+        .select()
+        .from(schema.projects)
+        .where(eq(schema.projects.id, parseProjectId(created.id)));
+      expect(row?.workspaceId).toBe(otherWorkspace);
+      const foreignOverride = {
+        ...override,
+        workspace_id: formatWorkspaceId(otherWorkspace),
+      };
+      await expect(
+        service(db, 1).create(actor, foreignOverride),
+      ).rejects.toMatchObject({ code: "project.quota_exceeded" });
+      // A later membership must not replace the existing earliest-membership policy.
+      await db.insert(schema.workspaceMembers).values({
+        workspaceId: otherWorkspace,
+        userId: actor.userId,
+        role: "member",
+        createdAt: new Date(Date.now() + 1000),
+      });
+      await expect(
+        service(db, 1).create(actor, foreignOverride),
+      ).rejects.toMatchObject({ code: "project.quota_exceeded" });
       expect(provider.ensureRepository).toHaveBeenCalledTimes(1);
+      expect(await projects()).toHaveLength(1);
     } finally {
       await db
         .delete(schema.workspaces)
         .where(eq(schema.workspaces.id, otherWorkspace));
       await db.delete(schema.user).where(eq(schema.user.id, member.userId));
+    }
+  });
+
+  it("REST rejects retired selectors before side effects and preserves name-only and idempotency header/body precedence", async () => {
+    const foreignWorkspaceId = newUuidV7();
+    const foreignActorId = newUuidV7();
+    await db.insert(schema.user).values({
+      id: foreignActorId,
+      name: "Foreign REST actor",
+      email: `${foreignActorId}@example.invalid`,
+    });
+    await db.insert(schema.workspaces).values({
+      id: foreignWorkspaceId,
+      name: "Foreign REST workspace",
+      slug: foreignWorkspaceId,
+    });
+    await db.insert(schema.workspaceMembers).values({
+      workspaceId: foreignWorkspaceId,
+      userId: foreignActorId,
+      role: "owner",
+    });
+    try {
+      const app = new Hono<AppBindings>();
+      app.use("*", async (c, next) => {
+        c.set("actor" as never, actor as never);
+        await next();
+      });
+      app.onError((error) => restError(error));
+      app.route("/v1/projects", createProjectsHttp());
+      const create = (body: Record<string, unknown>, key?: string) =>
+        app.request(
+          "/v1/projects",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(key ? { "Idempotency-Key": key } : {}),
+            },
+            body: JSON.stringify(body),
+          },
+          { HYPERDRIVE: { connectionString: inject("databaseUrl") } },
+        );
+      for (const workspace_id of [
+        formatWorkspaceId(workspaceId),
+        formatWorkspaceId(foreignWorkspaceId),
+        formatWorkspaceId(newUuidV7()),
+        "wsp_fabricated",
+        "",
+        null,
+      ]) {
+        const response = await create({
+          name: "Rejected project",
+          workspace_id,
+        });
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({
+          code: "request.validation_failed",
+          details: { fields: ["workspace_id"] },
+        });
+      }
+      expect(await projects()).toHaveLength(0);
+      expect(provider.ensureRepository).not.toHaveBeenCalled();
+      const natural = await create({ name: "Natural REST project" });
+      expect(natural.status).toBe(201);
+      const named = await natural.json();
+      expect(named).toMatchObject({ name: "Natural REST project" });
+      const headerInput = { name: "Header REST project" };
+      const header = await create(headerInput, "header-intent");
+      expect(header.status).toBe(201);
+      expect(await (await create(headerInput, "header-intent")).json()).toEqual(
+        await header.json(),
+      );
+      const bodyInput = {
+        name: "Body REST project",
+        idempotency_key: "body-intent",
+      };
+      const body = await create(bodyInput, "header-intent");
+      expect(body.status).toBe(201);
+      expect(
+        await (await create(bodyInput, "different-header")).json(),
+      ).toEqual(await body.json());
+      const rows = await projects();
+      expect(rows).toHaveLength(3);
+      expect(rows.every((row) => row.workspaceId === workspaceId)).toBe(true);
+      expect(
+        await db
+          .select()
+          .from(schema.projects)
+          .where(eq(schema.projects.workspaceId, foreignWorkspaceId)),
+      ).toHaveLength(0);
+    } finally {
+      await db
+        .delete(schema.workspaces)
+        .where(eq(schema.workspaces.id, foreignWorkspaceId));
+      await db.delete(schema.user).where(eq(schema.user.id, foreignActorId));
     }
   });
 

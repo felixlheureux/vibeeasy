@@ -29,7 +29,14 @@ export function createProjectsHttp() {
         : null,
     );
     if (!parsed.success) {
-      throw new VibeEasyError("request.validation_failed");
+      const unknownKeys = parsed.error.issues.find(
+        (issue) =>
+          issue.code === "unrecognized_keys" &&
+          issue.keys.includes("workspace_id"),
+      );
+      throw new VibeEasyError("request.validation_failed", {
+        ...(unknownKeys ? { details: { fields: ["workspace_id"] } } : {}),
+      });
     }
 
     const resource = await withActor(c, (_db, service, actor) =>

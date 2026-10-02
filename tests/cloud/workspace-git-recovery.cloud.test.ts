@@ -32,16 +32,14 @@ describe("real-cloud Git workspace recovery", () => {
           );
           const identity = oauth.identity();
           world.userEmail = identity.email;
-          const ownership = await world.postgres.createPersonalWorkspace(
+          const ownership = await world.postgres.personalWorkspace(
             identity.email,
-            runId,
           );
           world.workspaceId = ownership.internalId;
           const client = world.client;
 
           phase = "create Project";
           const created = await client.callTool("projects.create", {
-            workspace_id: ownership.publicId,
             name: `Git recovery ${runId}`,
             template: "starter",
             idempotency_key: crypto.randomUUID(),

@@ -37,10 +37,7 @@ describe("real-cloud code intelligence", () => {
       world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
       const identity = oauth.identity();
       world.userEmail = identity.email;
-      const workspace = await world.postgres.createPersonalWorkspace(
-        identity.email,
-        runId,
-      );
+      const workspace = await world.postgres.personalWorkspace(identity.email);
       world.workspaceId = workspace.internalId;
       const client = world.client;
       expect((await client.listTools()).map((tool) => tool.name)).toEqual(
@@ -53,7 +50,6 @@ describe("real-cloud code intelligence", () => {
       );
 
       const created = await client.callTool("projects.create", {
-        workspace_id: workspace.publicId,
         name: `Code intelligence ${runId}`,
         idempotency_key: crypto.randomUUID(),
       });

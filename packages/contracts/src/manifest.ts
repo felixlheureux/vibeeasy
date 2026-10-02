@@ -91,7 +91,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "projects.create",
     description:
-      "Create for explicit build intent, not connection/exploration. Template defaults to starter.",
+      "Create only for explicit build intent. Ownership is automatic; name and optional template (default: starter).",
     scope: "projects:write",
     consequence: "DURABLE_DEVELOPMENT_WRITE",
     retry: "durable_intent",
@@ -102,7 +102,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       idempotentHint: true,
       openWorldHint: true,
     },
-    inputSchemaKeys: ["name", "template", "workspace_id", "idempotency_key"],
+    inputSchemaKeys: ["name", "template", "idempotency_key"],
     outputSchemaKeys: [
       "id",
       "object",

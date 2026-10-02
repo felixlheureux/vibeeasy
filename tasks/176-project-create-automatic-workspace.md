@@ -70,10 +70,61 @@ Use existing focused contract/Project/PostgreSQL/MCP tests and actual script nam
 
 Update `docs/agent-interface.md` and relevant API examples when implemented. Record the retired input, unchanged default ownership policy, expected stale-client rejection and actual deployed evidence. Do not rewrite completed task history.
 
-- [ ] Name-only MCP and REST creation works and workspace selection is absent from discovery.
-- [ ] Retired selectors are rejected, never silently honored/ignored to change the requested destination; no provider side effect on rejected calls.
-- [ ] Ownership derives only from verified actor/default policy; admission, missing-workspace and two-account isolation proofs hold.
-- [ ] Existing convergence, quotas, optional idempotency and template behavior remain intact.
-- [ ] Focused/normal-gate checks and discovery/rollout evidence are recorded accurately.
+- [x] Name-only MCP and REST creation works and workspace selection is absent from discovery.
+- [x] Retired selectors are rejected, never silently honored/ignored to change the requested destination; no provider side effect on rejected calls.
+- [x] Ownership derives only from verified actor/default policy; admission, missing-workspace and two-account isolation proofs hold.
+- [x] Existing convergence, quotas, optional idempotency and template behavior remain intact.
+- [x] Focused/normal-gate checks and discovery/rollout evidence are recorded accurately.
 
 Stop after automatic Project ownership is complete. Report exact schema/service changes, consumed shared exports, actual tests and deployment/host limitations. No organization-management UI, new workspace tools or speculative multi-workspace API.
+
+
+## Implementation evidence — 2026-10-02
+
+Implemented:
+- `CreateProjectInputSchema` is a strict Zod object with only `name`, optional `template` and optional `idempotency_key`; its inferred type is consumed by `ProjectsService.create` and its schema by REST/MCP. Discovery advertises only those fields, requires only `name`, and disallows additional properties.
+- Creation always calls `resolveUserWorkspace` with the verified actor. The existing earliest-membership policy is unchanged; raw internal extra fields cannot redirect placement. Missing membership fails with `workspace.not_found` without provisioning another Workspace.
+- REST flags the retired selector through the existing safe validation-details contract; MCP's schema error tells stale clients to omit it without echoing selector values. Tool description and manifest describe automatic ownership within the existing context budget.
+- Existing service and cloud creation fixtures omit ownership selectors. Cloud fixtures inspect the admitted account's existing default Workspace rather than inserting a competing ownership Workspace. Workspace observation outputs remain unchanged for Task 177.
+
+Engineering evidence:
+- Authoritative path reused: shared contract → existing REST/MCP adapters → `ProjectsService` → PostgreSQL durable admission/intent → narrow repository provisioner → canonical public Project.
+- Invariants/atomicity/concurrency model: unchanged Workspace admission lock, Workspace/slug uniqueness, per-actor idempotency and immutable selected template version; provider calls remain outside transactions. No new database schema or admission policy.
+- Config/constant ownership: no new runtime values, limits or environment variables; existing quota and contract owners retained.
+- Applicable contract/developer rules and proof: actual SDK HTTP discovery and calls exercise both protocol eras, REST boundary validation executes the shared schema, and real PostgreSQL rows prove actor-derived ownership. Ordinary tests use isolated Testcontainers and replace only the external repository provisioning port.
+- Shortcuts avoided: no workspace lookup tool, current-Project session state, handwritten schema, default-owner provisioning, DB mock, provider reset, weakened quota/convergence test or relaxed context budget.
+
+Research:
+- Checked the [Zod object API](https://zod.dev/api#zstrictobject) and [Zod 4 migration guide](https://zod.dev/v4/changelog): ordinary objects strip unknown keys; `z.strictObject` rejects them. Repository resolution is Zod 4.6.5. Used strict objects and a static root error to prevent stale selector acceptance or value echoing.
+- Checked the [MCP tools specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) and installed `@modelcontextprotocol/server`/client 2.0.0 source/types: tool input validation uses Standard Schema before handler invocation and discovery converts the input schema. Verified rather than assumed the emitted `additionalProperties: false` and both HTTP protocol handlers.
+- Inspected the pinned SDK's legacy stateless fallback: streaming responses return before the action completes, with transport teardown tied to body completion/cancellation. This exposed an existing premature database close in VibeEasy composition.
+- Checked [Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/) and current Workers types 5.20261002.1: stream `pull`/`cancel` support asynchronous lifecycle work. The fix streams bytes directly, closes the request DB exactly once at EOF/failure/cancel and waits for already-started tool actions to settle. No response buffering or protocol-mode change.
+
+Tests:
+- Shared contracts: 42 tests passed.
+- Focused Project admission/service, real HTTP MCP regression and OAuth/scope tests: 31 tests passed before adding the final cancellation case; final admission/MCP focused run: 20 tests passed.
+- Database lifecycle unit tests: 7 passed, including EOF, cancellation and stream-failure cleanup.
+- `corepack pnpm eval:ax`: 13/13 scenarios passed; 41 calls, three recovered conflicts, zero unsafe retries.
+- `corepack pnpm check:architecture` and `corepack pnpm docs:check`: passed.
+- Final default `corepack pnpm check`: passed (780 tests across all ordinary tiers, frontend production build, live starter D1, conventions, architecture, lint, docs, config scan and Sandbox parity). Existing non-fatal lint/provider sourcemap warnings remain.
+- Docker Desktop was initially stopped; tests could not initialize PostgreSQL. Started Docker with approved execution permission and reran real integration tests. The first broad run passed its test/build/runtime tiers but failed formatting in an edited test; fixed formatting and reran the full default gate.
+
+Failure/recovery evidence:
+- Real REST and modern/legacy HTTP MCP reject own, persisted foreign, fabricated, empty and null selectors before Project/repository side effects. Shared-schema tests also reject an explicitly present undefined selector and unrelated unknown keys.
+- Real PostgreSQL proves two actors remain isolated, a raw foreign override cannot bypass capacity, a later accessible membership does not replace the default, and missing/uninitialized actors fail before provider work.
+- Existing real-DB duplicate, quota-race, lost-provider-response, persistence rollback/recovery, template-version and optional-key tests remain green. REST header replay and body-over-header precedence are exercised directly.
+- Real legacy HTTP cancellation while repository provisioning is paused still allows the started action to persist its repository record; cancellation is not rollback. Unit stream tests prove database cleanup once on EOF, failure and cancellation.
+
+Provider/cloud/AX evidence:
+- Local SDK HTTP and deterministic AX passed. Repository provisioning is a narrow fixture; this is not real GitHub/cloud acceptance.
+- No deployment was requested or performed. Actual served development release/schema, fresh hosted client discovery/create and cached-host reconnection remain unverified. They require an explicitly authorized Platform deployment and owned disposable Project acceptance; no Auth redeployment is required by this change.
+
+Docs impact:
+- Updated `docs/agent-interface.md` for automatic ownership, strict retired-selector rejection, account initialization, idempotency and stale-client refresh guidance.
+- Updated `docs/architecture.md` for streamed MCP request-owned DB lifetime and cancellation semantics.
+
+Deviations from task:
+- Added a narrow MCP database-lifetime fix because the required real legacy name-only creation proof exposed premature connection cleanup. Preserved SDK streaming and the existing services; regression proves delayed provider completion after cancellation.
+
+Follow-ups intentionally not done:
+- Tasks 177/179/183/178/184, organization selection/management, Workspace output cleanup, unrelated Auth/UI changes and cloud rollout.

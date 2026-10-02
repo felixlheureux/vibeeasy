@@ -5,11 +5,13 @@ import {
 import {
   agentScopes,
   formatProjectId,
+  formatWorkspaceId,
   getPublicContractManifest,
   newUuidV7,
   ProjectResourceSchema,
   ProjectsListResultSchema,
   PublicErrorSchema,
+  parseProjectId,
   WorkspaceEditResultSchema,
   WorkspaceTextSliceSchema,
 } from "@vibeeasy/contracts";
@@ -33,6 +35,11 @@ vi.mock("@cloudflare/sandbox", () => ({
   getSandbox: mockGetSandbox,
 }));
 
+const provider = vi.hoisted(() => ({ ensureRepository: vi.fn() }));
+vi.mock("../../src/github/client.js", () => ({
+  createGitHubClient: () => provider,
+}));
+
 import app from "../../src/index.js";
 
 describe("MCP Operating Contract Regression (Task 66)", () => {
@@ -48,6 +55,8 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
 
   const actorId = `usr_${newUuidV7().replace(/-/g, "").slice(0, 26)}`;
   const workspaceId = newUuidV7();
+  const foreignWorkspaceId = newUuidV7();
+  const foreignActorId = newUuidV7();
   const testProjectId = newUuidV7();
   const projectPublicId = formatProjectId(testProjectId);
 
@@ -75,6 +84,12 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
   let sourceGeneration = 0;
 
   beforeAll(async () => {
+    provider.ensureRepository.mockImplementation(async (projectId: string) => ({
+      id: Number.parseInt(projectId.replaceAll("-", "").slice(-10), 16),
+      fullName: `fixture/project-${projectId}`,
+      mainSha: "a".repeat(40),
+      developmentSha: "a".repeat(40),
+    }));
     // 1. Seed PostgreSQL test fixtures
     await db.insert(schema.user).values({
       id: actorId,
@@ -89,6 +104,21 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
     await db.insert(schema.workspaceMembers).values({
       workspaceId,
       userId: actorId,
+      role: "owner",
+    });
+    await db.insert(schema.user).values({
+      id: foreignActorId,
+      name: "Foreign actor",
+      email: `${foreignActorId}@example.invalid`,
+    });
+    await db.insert(schema.workspaces).values({
+      id: foreignWorkspaceId,
+      name: "Foreign workspace",
+      slug: foreignWorkspaceId,
+    });
+    await db.insert(schema.workspaceMembers).values({
+      workspaceId: foreignWorkspaceId,
+      userId: foreignActorId,
       role: "owner",
     });
     await db.insert(schema.projects).values({
@@ -224,11 +254,15 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
     await db
       .delete(schema.workspaces)
       .where(eq(schema.workspaces.id, workspaceId));
+    await db
+      .delete(schema.workspaces)
+      .where(eq(schema.workspaces.id, foreignWorkspaceId));
+    await db.delete(schema.user).where(eq(schema.user.id, foreignActorId));
     await db.delete(schema.user).where(eq(schema.user.id, actorId));
     await db.$client.end();
   });
 
-  function createConnectedClient() {
+  function createConnectedClient(mode: "modern" | "legacy" = "modern") {
     const transport = new StreamableHTTPClientTransport(new URL(resource), {
       fetch: async (input, init) => {
         return app.request(input as RequestInfo, init, env);
@@ -242,7 +276,11 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
 
     const client = new Client(
       { name: "vibeeasy-contract-regression-client", version: "1.0.0" },
-      { versionNegotiation: { mode: { pin: "2026-07-28" } } },
+      {
+        versionNegotiation: {
+          mode: mode === "legacy" ? "legacy" : { pin: "2026-07-28" },
+        },
+      },
     );
 
     return { client, transport };
@@ -264,6 +302,141 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       expect(discoverResult?.supportedVersions).toContain("2026-07-28");
     } finally {
       await client.close().catch(() => {});
+    }
+  });
+
+  it.each(["modern", "legacy"] as const)(
+    "discovers automatic creation ownership and rejects stale selectors over %s SDK HTTP",
+    async (mode) => {
+      const { client, transport } = createConnectedClient(mode);
+      await client.connect(transport);
+      try {
+        expect(client.getProtocolEra()).toBe(mode);
+        const tool = (await client.listTools()).tools.find(
+          (tool) => tool.name === "projects.create",
+        );
+        expect(tool?.inputSchema).toMatchObject({
+          required: ["name"],
+          additionalProperties: false,
+        });
+        expect(Object.keys(tool?.inputSchema.properties ?? {}).sort()).toEqual([
+          "idempotency_key",
+          "name",
+          "template",
+        ]);
+        const before = await db
+          .select()
+          .from(schema.projects)
+          .where(eq(schema.projects.workspaceId, workspaceId));
+        provider.ensureRepository.mockClear();
+        for (const workspace_id of [
+          formatWorkspaceId(workspaceId),
+          formatWorkspaceId(foreignWorkspaceId),
+          formatWorkspaceId(newUuidV7()),
+          "wsp_fabricated",
+          "",
+          null,
+        ]) {
+          const args = { name: "Rejected MCP project", workspace_id };
+          // Modern validation can be a protocol error; legacy exposes an isError tool result.
+          const result = await client
+            .callTool({ name: "projects.create", arguments: args })
+            .catch((error: unknown) => error);
+          if (result instanceof Error) {
+            expect(result.message).toContain("omit workspace_id");
+          } else {
+            expect(result).toMatchObject({ isError: true });
+            expect(JSON.stringify(result)).toContain("omit workspace_id");
+          }
+          if (typeof workspace_id === "string" && workspace_id.length > 0) {
+            const message =
+              result instanceof Error ? result.message : JSON.stringify(result);
+            expect(message).not.toContain(workspace_id);
+          }
+        }
+        expect(provider.ensureRepository).not.toHaveBeenCalled();
+        expect(
+          await db
+            .select()
+            .from(schema.projects)
+            .where(eq(schema.projects.workspaceId, workspaceId)),
+        ).toEqual(before);
+        const result = await client.callTool({
+          name: "projects.create",
+          arguments: { name: `Natural ${mode} Project` },
+        });
+        expect(result.isError).toBeFalsy();
+        const created = ProjectResourceSchema.parse(result.structuredContent);
+        const [row] = await db
+          .select()
+          .from(schema.projects)
+          .where(eq(schema.projects.id, parseProjectId(created.id)));
+        expect(row?.workspaceId).toBe(workspaceId);
+        expect(provider.ensureRepository).toHaveBeenCalledTimes(1);
+      } finally {
+        await client.close();
+      }
+    },
+  );
+
+  it("lets a started legacy creation finish durable persistence when its response is cancelled", async () => {
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let createdId: string | undefined;
+    provider.ensureRepository.mockImplementationOnce(
+      async (projectId: string) => {
+        createdId = projectId;
+        entered.resolve();
+        await release.promise;
+        return {
+          id: 7777,
+          fullName: `fixture/project-${projectId}`,
+          mainSha: "a".repeat(40),
+          developmentSha: "a".repeat(40),
+        };
+      },
+    );
+    const response = await app.request(
+      resource,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          "MCP-Protocol-Version": "2025-11-25",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 176,
+          method: "tools/call",
+          params: {
+            name: "projects.create",
+            arguments: { name: "Disconnected legacy Project" },
+          },
+        }),
+      },
+      env,
+    );
+    let cancellation: Promise<void> | undefined;
+    try {
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toContain(
+        "text/event-stream",
+      );
+      if (!response.body) throw new Error("Expected streamed response");
+      await entered.promise;
+      cancellation = response.body.cancel();
+      release.resolve();
+      await cancellation;
+      const [repository] = await db
+        .select()
+        .from(schema.repositories)
+        .where(eq(schema.repositories.projectId, createdId ?? "missing"));
+      expect(repository?.fullName).toBe(`fixture/project-${createdId}`);
+    } finally {
+      release.resolve();
+      await cancellation;
     }
   });
 

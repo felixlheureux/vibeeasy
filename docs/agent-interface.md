@@ -158,7 +158,9 @@ A shared result helper may enforce output validation, concise bounded summaries,
 
 Project creation can return `project.quota_exceeded` with `details.limit`, retry class `after_user_action`, and next action `use_existing_project`. The limit counts all retained Projects in the ownership Workspace, including archived and incompletely provisioned Projects. Archiving does not free capacity. Retrying an existing creation intent can still recover provisioning when the Workspace is full; agents do not need a quota-reservation token.
 
-`projects.create` accepts an optional `template` key; omission selects `starter`. An unknown or inactive template is a validation error. Repeating a creation intent preserves its selected template version. Project results do not expose GitHub repository or snapshot metadata.
+`projects.create` and REST `POST /v1/projects` accept `{ "name": "My Project" }`. Ownership always resolves from the authenticated actor's earliest ownership Workspace membership, using the existing default policy. Callers cannot choose ownership: the retired `workspace_id` and other unknown creation keys are rejected before creation/provisioning rather than stripped. REST reports the retired field in canonical validation details; MCP explains that ownership is automatic and the selector must be omitted. Refresh/reconnect hosts with cached discovery schemas after rollout. Missing default membership is an account-initialization failure, not a reason to guess an ID or create another ownership Workspace. Existing Project operations still require explicit `project_id`.
+
+`projects.create` accepts an optional `template` key; omission selects `starter`. An unknown or inactive template is a validation error. Repeating a creation intent preserves its selected template version. Optional `idempotency_key` and the REST `Idempotency-Key` header remain supported; the body key retains precedence. Neither is needed for normal name-only creation. Project results do not expose GitHub repository or snapshot metadata.
 
 ## 7. Tool count is an engineering budget
 

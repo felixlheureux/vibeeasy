@@ -39,15 +39,20 @@ export type ProjectResource = z.infer<typeof ProjectResourceSchema>;
 export const ProjectSummarySchema = ProjectResourceSchema;
 export type ProjectSummary = ProjectResource;
 
-export const CreateProjectInputSchema = z.object({
-  name: ProjectNameSchema,
-  template: z
-    .string()
-    .regex(/^[a-z][a-z0-9-]{0,63}$/)
-    .optional(),
-  workspace_id: WorkspaceIdSchema.optional(),
-  idempotency_key: IdempotencyKeySchema.optional(),
-});
+export const CreateProjectInputSchema = z.strictObject(
+  {
+    name: ProjectNameSchema,
+    template: z
+      .string()
+      .regex(/^[a-z][a-z0-9-]{0,63}$/)
+      .optional(),
+    idempotency_key: IdempotencyKeySchema.optional(),
+  },
+  {
+    error:
+      "Ownership is automatic. Supply name and optional template/idempotency_key only; omit workspace_id.",
+  },
+);
 
 export type CreateProjectInput = z.infer<typeof CreateProjectInputSchema>;
 

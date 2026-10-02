@@ -176,7 +176,7 @@ Auth's native sign-in and consent pages use `Referrer-Policy: strict-origin`: br
 
 MCP uses the same services as REST. Canonical schemas and public ID/error primitives live in `@vibeeasy/contracts` where shared across transports.
 
-The official SDK HTTP handler serves modern per-request envelopes and supported 2025-era `initialize` clients through its stateless compatibility mode. Both use the same authenticated server factory, tool registry and scope runner; protocol compatibility never bypasses token or resource authorization. Each request owns a fresh server instance, with no MCP session persistence. Standalone legacy GET/DELETE session operations return 405.
+The official SDK HTTP handler serves modern per-request envelopes and supported 2025-era `initialize` clients through its stateless compatibility mode. Both use the same authenticated server factory, tool registry and scope runner; protocol compatibility never bypasses token or resource authorization. Each request owns a fresh server instance, with no MCP session persistence. Standalone legacy GET/DELETE session operations return 405. MCP request-owned database connections remain live through streamed tool responses and close once at EOF, stream failure or cancellation, after already-started tool actions settle. Receiving response headers is not tool completion; disconnect does not imply rollback.
 
 Project tools use `projects.*`. Workspace/browser/code/deployment tools take `project_id` when the caller must select a Project.
 

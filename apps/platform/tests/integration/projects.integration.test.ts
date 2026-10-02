@@ -1,9 +1,4 @@
-import {
-  encodeId,
-  formatProjectId,
-  newUuidV7,
-  parseId,
-} from "@vibeeasy/contracts";
+import { formatProjectId, newUuidV7, parseId } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
@@ -71,7 +66,6 @@ describe("projects service with PostgreSQL", () => {
     });
 
     const command = {
-      workspace_id: `wsp_${encodeId(workspaceId)}`,
       name: projectName,
       idempotency_key: newUuidV7(),
     };
@@ -219,7 +213,6 @@ describe("projects service with PostgreSQL", () => {
     });
 
     const command = {
-      workspace_id: `wsp_${encodeId(workspaceId)}`,
       name: `Expired Project ${newUuidV7().slice(-8)}`,
       idempotency_key: expiredKey,
     };
@@ -304,7 +297,6 @@ describe("projects service with PostgreSQL", () => {
       const { ide } = createTestIde();
       const faultKey = newUuidV7();
       const faultCommand = {
-        workspace_id: `wsp_${encodeId(workspaceId)}`,
         name: `Fault GitHub ${newUuidV7().slice(-8)}`,
         idempotency_key: faultKey,
       };
@@ -370,7 +362,6 @@ describe("projects service with PostgreSQL", () => {
     it("normalizes provider rate limits (429) and converges upon retry", async () => {
       const rateLimitKey = newUuidV7();
       const command = {
-        workspace_id: `wsp_${encodeId(workspaceId)}`,
         name: `Rate Limited Project ${newUuidV7().slice(-8)}`,
         idempotency_key: rateLimitKey,
       };
@@ -404,7 +395,6 @@ describe("projects service with PostgreSQL", () => {
     it("converges concurrent creation requests using the same idempotency key", async () => {
       const concurrentKey = newUuidV7();
       const command = {
-        workspace_id: `wsp_${encodeId(workspaceId)}`,
         name: `Concurrent Project ${newUuidV7().slice(-8)}`,
         idempotency_key: concurrentKey,
       };

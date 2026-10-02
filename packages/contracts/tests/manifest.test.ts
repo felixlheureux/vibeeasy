@@ -88,10 +88,25 @@ describe("Public contract manifest and schemas", () => {
     expect(cost.totalEstimatedTokens).toBeLessThan(1320);
   });
 
+  it.each(["wsp_12345", "foreign", "", null, undefined])(
+    "rejects retired creation selectors (%s) and unknown keys",
+    (workspace_id) => {
+      expect(
+        CreateProjectInputSchema.safeParse({ name: "My Project", workspace_id })
+          .success,
+      ).toBe(false);
+      expect(
+        CreateProjectInputSchema.safeParse({
+          name: "My Project",
+          user_id: "other",
+        }).success,
+      ).toBe(false);
+    },
+  );
+
   it("validates project schemas correctly", () => {
     expect(
       CreateProjectInputSchema.safeParse({
-        workspace_id: "wsp_12345",
         name: "My Project",
         idempotency_key: "idem-1",
       }).success,
@@ -104,7 +119,7 @@ describe("Public contract manifest and schemas", () => {
       }).success,
     ).toBe(true);
 
-    // Invalid workspace_id prefix
+    // Retired ownership selector
     expect(
       CreateProjectInputSchema.safeParse({
         workspace_id: "usr_12345",
@@ -116,7 +131,6 @@ describe("Public contract manifest and schemas", () => {
     // Invalid project name (too short)
     expect(
       CreateProjectInputSchema.safeParse({
-        workspace_id: "wsp_12345",
         name: "a",
         idempotency_key: "idem-1",
       }).success,

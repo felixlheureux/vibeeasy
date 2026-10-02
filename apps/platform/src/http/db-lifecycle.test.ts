@@ -240,6 +240,57 @@ describe("Database client request lifecycle and ownership invariants (platform)"
     expect(mcpDbClosed).toBe(true);
   });
 
+  it.each(["complete", "cancel", "failure"])(
+    "keeps the MCP database alive until streamed response %s",
+    async (outcome) => {
+      const endSpy = vi.fn(async () => {});
+      vi.spyOn(dbModule, "createDb").mockReturnValue({
+        $client: { end: endSpy },
+      } as never);
+      let controller!: ReadableStreamDefaultController<Uint8Array>;
+      const stream = new ReadableStream<Uint8Array>({
+        start(value) {
+          controller = value;
+        },
+      });
+      mocks.mcpFetch.mockResolvedValueOnce(
+        new Response(stream, {
+          headers: { "Content-Type": "text/event-stream" },
+        }),
+      );
+      const telemetry = new Telemetry({
+        service: "platform",
+        environment: "test",
+        release: "test",
+        trace_id: "test",
+      });
+      const response = await handleMcp(
+        new Request("http://localhost:8787/mcp", {
+          method: "POST",
+          headers: { Authorization: "Bearer test-token" },
+        }),
+        dummyEnv,
+        telemetry,
+      );
+      expect(endSpy).not.toHaveBeenCalled();
+      if (!response.body) throw new Error("Expected streamed response");
+      const reader = response.body.getReader();
+      if (outcome === "cancel") {
+        await reader.cancel();
+      } else if (outcome === "failure") {
+        controller.error(new Error("Stream interrupted"));
+        await expect(reader.read()).rejects.toThrow("Stream interrupted");
+      } else {
+        controller.enqueue(new TextEncoder().encode("data: result\n\n"));
+        expect((await reader.read()).done).toBe(false);
+        expect(endSpy).not.toHaveBeenCalled();
+        controller.close();
+        expect((await reader.read()).done).toBe(true);
+      }
+      expect(endSpy).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("5. no service closes a shared handle it does not own", async () => {
     const endSpy = vi.fn(async () => {});
     const mockDb = {
