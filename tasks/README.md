@@ -34,12 +34,13 @@ Execute in this dependency order, not numeric order: `175 → 176 → 177 → 17
 
 ## Dashboard UI adaptation — next control-panel work
 
-Parent: [169 — Dashboard-01 adaptation plan](169-dashboard-01-adaptation-plan.md). After the existing Task-101 implementation, execute these two bounded UI changes before final dashboard/launch-onboarding visual acceptance:
+Parent: [169 — Dashboard-01 adaptation plan](169-dashboard-01-adaptation-plan.md). The shell/table adaptation is complete; continue with focused onboarding polish before final dashboard/launch-onboarding visual acceptance:
 
 1. [x] [170 — Persistent authenticated shell](170-dashboard-01-authenticated-shell.md): actual dashboard-01 sidebar/inset/header, existing URLs under one private layout, preserved session isolation.
 2. [x] [171 — Backend-backed Projects table](171-dashboard-01-projects-table.md): actual ProjectSummary rows, controlled search/archive toolbar and cursor continuation, no demo data or unsupported controls. Completed: full `pnpm check`, local/backend/built-browser acceptance and explicitly requested development deployment/login verification passed (see Task 171 evidence).
+3. [ ] [182 — Polish Start-a-Project onboarding UI and UX](182-start-project-onboarding-ui-polish.md): redesign the existing four-step Getting started experience into a polished, responsive beginner-first flow with stronger assistant selection, focused selected-guide presentation, cohesive copy controls, progressive disclosure and accessible return-to-Projects actions. No backend/auth/MCP/product-state changes.
 
-Keep installed `bIkeymG`/Vega and existing contracts/query/preview/auth behavior. These tasks include source-level code and module maps, not a drop-in scaffold. Do not reopen completed tasks. Existing assistant-installation Tasks 164–168 stay separate; their non-UI work may continue, and Task 168's final presentation must use this shell rather than introduce another layout. Preserve all existing blocked-gate notes and complete required development-only Task-35 acceptance afterward.
+Keep installed `bIkeymG`/Vega and existing contracts/query/preview/auth behavior. Task 182 is presentation/UX work over the already-authoritative Task-157 onboarding semantics; it must not invent direct Project creation or fake assistant connection state. Existing assistant-installation Tasks 164–168 stay separate; their non-UI work may continue, and Task 168's final presentation should reuse the polished onboarding language/presentation rather than introduce another competing layout. Preserve all existing blocked-gate notes and complete required development-only Task-35 acceptance afterward.
 
 ## Agent start sequence
 
