@@ -77,11 +77,18 @@ describe("Deterministic AX Evaluation Harness", () => {
     const result = await runScenario(staleEditRecoveryScenario, harness);
 
     expect(result.success).toBe(true);
-    expect(result.metrics.totalToolCalls).toBe(3);
+    expect(result.metrics.totalToolCalls).toBe(
+      result.metrics.toolSelections.length,
+    );
     expect(result.metrics.toolSelections).toEqual([
+      "projects.search",
+      "projects.inspect",
+      "workspace.read",
       "workspace.edit",
       "workspace.read",
       "workspace.edit",
+      "workspace.exec",
+      "workspace.read",
     ]);
     expect(result.metrics.conflictCount).toBe(1);
     expect(result.metrics.recoverySuccess).toBe(true);

@@ -44,7 +44,7 @@ export function registerIdeMcpTools(
     {
       name: "code.diagnostics",
       description:
-        "Bounded TypeScript diagnostics. Advisory; use workspace.exec for builds/tests.",
+        "Advisory TS diagnostics; use workspace.exec for builds/tests.",
       scope: "workspace:read",
       inputSchema: CodeDiagnosticsInputSchema,
       outputSchema: CodeDiagnosticsResultSchema,
@@ -66,7 +66,7 @@ export function registerIdeMcpTools(
       run,
       {
         name: `code.${kind}`,
-        description: `Find semantic ${kind === "definition" ? "definitions" : "references"} for a one-based source position. Results contain at most 200 workspace-relative locations; external locations are counted as omitted. A truncated result requires a narrower query. Safe to retry.`,
+        description: `Find ${kind === "definition" ? "definitions" : "references"} at a source position; bounded workspace locations, external counts. Narrow truncated queries.`,
         scope: "workspace:read",
         inputSchema: CodeLocationInputSchema,
         outputSchema: CodeLocationsResultSchema,
@@ -89,7 +89,7 @@ export function registerIdeMcpTools(
     {
       name: "code.outline",
       description:
-        "List bounded semantic symbols in a TypeScript or JavaScript source file. The workspace may be hydrated internally. Safe to retry.",
+        "Bounded TS/JS symbols; prepares cold source itself. Truncation means incomplete, not absence.",
       scope: "workspace:read",
       inputSchema: CodeOutlineInputSchema,
       outputSchema: CodeOutlineResultSchema,
@@ -130,7 +130,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.ensure",
       description:
-        "Prepare the workspace and preview; install locked dependencies and start the dev server as needed. Safe to retry.",
+        "Prepare workspace/preview, dependencies and dev server. Per-error retry guidance wins; inspect outcome_unknown before replay.",
       scope: "workspace:write",
       inputSchema: WorkspaceEnsureInputSchema,
       outputSchema: WorkspaceEnsureResultSchema,
@@ -151,7 +151,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.read",
       description:
-        "Read bounded UTF-8 source/PROJECT.md. Failed reads are not absence; never replace from truncated reads. Safe to retry.",
+        "Read bounded UTF-8 source/PROJECT.md; prepares cold source itself. Failed reads are not absence; never replace from incomplete reads.",
       scope: "workspace:read",
       inputSchema: WorkspaceReadInputSchema,
       outputSchema: WorkspaceTextSliceSchema,
@@ -177,7 +177,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.write",
       description:
-        "Replace one UTF-8 file with the supplied desired content. Safe to retry when the same content is still intended.",
+        "Replace a UTF-8 file. Retry only if the same complete content is still intended.",
       scope: "workspace:write",
       inputSchema: WorkspaceWriteInputSchema,
       outputSchema: WorkspaceWriteResultSchema,
@@ -242,7 +242,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.list",
       description:
-        "List children (root default). Project-relative paths. If truncated, narrow or use workspace.exec.",
+        "List directory children; root default. If truncated, narrow or use workspace.exec.",
       scope: "workspace:read",
       inputSchema: WorkspaceListInputSchema,
       outputSchema: WorkspaceListResultSchema,
@@ -263,7 +263,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.exec",
       description:
-        "Run argv in the workspace. Execution is not exactly-once; if outcome is unknown, inspect process state before retrying side effects.",
+        "Run bounded foreground argv in /workspace/project; not exactly-once. Unknown outcome: inspect relevant state before replay; processes cannot prove non-execution.",
       scope: "workspace:exec",
       inputSchema: WorkspaceExecInputSchema,
       outputSchema: WorkspaceExecResultSchema,
@@ -279,7 +279,7 @@ export function registerIdeMcpTools(
       ide.exec(actor, project_id, argv as [string, ...string[]]),
     {
       summary: (result) =>
-        `Command exited with code ${result.exit_code} (${result.execution_outcome})${result.timed_out ? " [timed out]" : ""}${result.truncated ? " [truncated]" : ""}.`,
+        `${result.execution_outcome === "unknown" ? "Command outcome unknown; inspect before replay" : `Command exited with code ${result.exit_code} (completed)`}${result.timed_out ? " [timed out]" : ""}${result.truncated ? " [truncated]" : ""}.`,
     },
   );
 
@@ -289,7 +289,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.logs",
       description:
-        "Observe bounded development-process stdout/stderr without waking compute. Safe to retry.",
+        "Observe bounded dev-server logs without waking compute; not prior command output or proof of a save.",
       scope: "workspace:read",
       inputSchema: WorkspaceLogsInputSchema,
       outputSchema: WorkspaceLogsResultSchema,
@@ -310,7 +310,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.processes",
       description:
-        "Observe development processes without waking compute. Provider/runtime process identifiers are intentionally omitted. Safe to retry.",
+        "Observe processes without waking; no proof of command non-execution or checkpoint durability.",
       scope: "workspace:read",
       inputSchema: WorkspaceProcessesInputSchema,
       outputSchema: WorkspaceProcessesResultSchema,
@@ -322,7 +322,7 @@ export function registerIdeMcpTools(
       processes: await ide.processes(actor, project_id),
     }),
     {
-      summary: (result) => `${result.processes.length} process(es) running.`,
+      summary: (result) => `${result.processes.length} observed process(es).`,
     },
   );
 
@@ -332,7 +332,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.checkpoint",
       description:
-        "Save source/PROJECT.md and local D1. Unsaved changes are disposable. checkpoint_runtime_unavailable means saved; ensure preview. Inspect unknown outcomes.",
+        "Save source/PROJECT.md and local D1, not production. checkpoint_runtime_unavailable means saved: ensure preview, do not resave. Unknown durability needs inspection.",
       scope: "workspace:write",
       inputSchema: WorkspaceCheckpointInputSchema,
       outputSchema: WorkspaceCheckpointResultSchema,
@@ -345,7 +345,8 @@ export function registerIdeMcpTools(
       return { checkpointed: true as const };
     },
     {
-      summary: () => "Checkpointed workspace to development branch.",
+      summary: () =>
+        "Saved development checkpoint; not published to production.",
     },
   );
 

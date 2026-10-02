@@ -36,7 +36,11 @@ export const CodeSymbolKindSchema = z.enum([
 export const CodeOutlineInputSchema = z
   .object({
     project_id: ProjectIdSchema,
-    path: z.string().min(1).max(1024),
+    path: z
+      .string()
+      .min(1)
+      .max(1024)
+      .describe("Source path relative to /workspace/project."),
   })
   .strict();
 
@@ -68,8 +72,8 @@ export type CodeOutlineResult = z.infer<typeof CodeOutlineResultSchema>;
 
 export const MAX_CODE_LOCATIONS = 200;
 export const CodeLocationInputSchema = CodeOutlineInputSchema.extend({
-  line: z.number().int().min(1),
-  character: z.number().int().min(1),
+  line: z.number().int().min(1).describe("One-based source line."),
+  character: z.number().int().min(1).describe("One-based source character."),
 }).strict();
 export const CodeLocationSchema = z
   .object({
@@ -92,7 +96,12 @@ export const MAX_CODE_DIAGNOSTIC_FILES = 100;
 export const CodeDiagnosticsInputSchema = z
   .object({
     project_id: ProjectIdSchema,
-    scope: z.enum(["changed", "workspace"]).default("changed"),
+    scope: z
+      .enum(["changed", "workspace"])
+      .default("changed")
+      .describe(
+        "Changed: tracked changes against HEAD plus untracked source; config changes expand scope. Workspace: all supported source. Bounded, advisory.",
+      ),
     limit: z
       .number()
       .int()

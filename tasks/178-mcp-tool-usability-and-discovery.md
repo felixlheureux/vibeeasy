@@ -2,6 +2,7 @@
 
 **Priority:** P1 — after [176](176-project-create-automatic-workspace.md), [177](177-workspace-observation-without-ownership-ids.md) and [179](179-bounded-workspace-directory-listing.md).
 **Branch:** `fix-gemini-mcp-auth`.
+**Status:** completed — 2026-10-02; deterministic discovery/feedback proof passed. Hosted-client presentation remains unverified.
 
 ## Goal / size gate
 
@@ -97,11 +98,11 @@ Update active `docs/agent-interface.md` only for clarified implemented semantics
 
 ## Acceptance / stop
 
-- [ ] All currently registered tools are exercised through actual discovery with accurate required/default fields and meaningful minimal calls.
-- [ ] Lifecycle/path/argv/range/cursor semantics are locally understandable without mandatory server instructions or a skill.
-- [ ] Destructive interactions and unknown/process outcomes have truthful annotations and feedback; server authorization is unchanged.
-- [ ] No extra tool/selector/global current-Project state or duplicate contract framework was added to achieve simplicity.
-- [ ] Focused/AX/full checks and any real-host evidence are recorded separately, including unresolved domain/compatibility gaps.
+- [x] All currently registered tools are exercised through actual discovery with accurate required/default fields and meaningful minimal calls.
+- [x] Lifecycle/path/argv/range/cursor semantics are locally understandable without mandatory server instructions or a skill.
+- [x] Destructive interactions and unknown/process outcomes have truthful annotations and feedback; server authorization is unchanged.
+- [x] No extra tool/selector/global current-Project state or duplicate contract framework was added to achieve simplicity.
+- [x] Focused/AX/full checks and any real-host evidence are recorded separately, including unresolved domain/compatibility gaps.
 
 Stop after discoverability/feedback is coherent. Do not merge tools solely to reduce count, add production features not implemented, or expand into Auth/DB/process lifecycle repairs. Report exact changed metadata/outputs, preserved tool inputs, proof boundaries and residual limitations.
 
@@ -110,3 +111,47 @@ Stop after discoverability/feedback is coherent. Do not merge tools solely to re
 The completed [Task-183 harness](183-headless-local-llm-mcp-agent-acceptance.md) provides a reusable explicit command and real Qwen3 4B evidence. Both focused discovery with actual MCP server instructions and broader discovery exposing all seven `projects.*` tools without server instructions passed list, name → search → inspect, one scope-denied rename with unchanged state, and successful write-scoped rename/observation. No invalid structured calls or repeated denied mutations were observed. Search consumed the returned public ID on a later model turn. Independent official MCP/HTTP/PostgreSQL observations prove state rather than grading final prose.
 
 This is a useful baseline, not proof that every tool is self-explanatory: workspace/browser tools, the complete 26-tool catalog, native LM Studio MCP/OAuth hosting, and alternate models remain outside these runs. Function descriptions/schemas are unchanged actual discovery metadata; reversible dot-to-underscore aliases and client-managed execution are explicit proof-boundary limitations. No tool-usability defect was observed in these four Project scenarios; keep this task open for its wider discovery/feedback work.
+
+
+## Completion evidence — 2026-10-02
+
+Implemented:
+- Canonical Zod metadata describes Project selectors, automatic ownership/template/idempotency optionality, opaque Project/browser cursors, Project-relative source paths, one-based inclusive read ranges and line budgets, complete replacement content, exact edits, argv versus shell invocation, code positions/changed scope and exact browser targets/navigation paths.
+- Tool descriptions distinguish browser preparation from existing-session observation/interactions, cold source preparation, bounded advisory code results and per-error recovery. Browser interactions advertise destructive actions. Unknown exec summaries never certify an exit; mixed process results are observed counts; Project list/search text remains count-only without duplicating all names/IDs; checkpoint success explicitly means development saved, not production published.
+- Existing normalized manifest updated in place; no new registry or callable capability. All 26 current tools are discovered and minimally called using the official client/server over modern and stateless legacy HTTP, without server instructions. This inventory remains review evidence, not an immutable product limit.
+
+Engineering evidence:
+- Authoritative path reused: canonical shared schemas → existing Projects/IDE/Browser MCP registrations → existing runner → existing services; production registration groups preserved.
+- Invariants/atomicity/concurrency model: no domain/provider mutations changed. Project leases, PostgreSQL truth, authorization, scopes, convergence and inspect-first policy remain authoritative. Adapter fixtures do not claim provider concurrency/durability proof.
+- Config/constant ownership: existing contract defaults/bounds and AX context guards retained. Measured manifest: 5,242 characters / 1,311 estimated tokens (limits 5,250 / 1,320); instructions: 2,000 UTF-8 bytes (limit 2,048). Complete emitted discovery tool array: 36,703 UTF-8 JSON bytes. That wire-size observation is not a host context guarantee.
+- Applicable contract/testing rules: actual emitted input descriptions/defaults, required-field sets, deterministic repeat discovery, SDK output validation and omitted-default invocation verified in both protocol modes. Invalid browser selector targets/read ranges are rejected before service calls; missing write scope prevents ensure. The existing real PostgreSQL production-handler regression passed separately.
+- Shortcuts explicitly avoided: no ownership lookup, implicit Project, extra ensure preflight, required idempotency key, JSON/source duplication fallback, provider-specific fork, authorization based on hints, new timeout or relaxed context guard.
+
+Research:
+- Checked official [MCP tools specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools), [TypeScript SDK v2 documentation](https://ts.sdk.modelcontextprotocol.io/v2/) and [Zod JSON Schema documentation](https://zod.dev/json-schema). Descriptions belong in discovery schemas; annotations remain hints rather than permissions.
+- Inspected installed MCP client/server 2.0.0 and Zod 4.6.5. Pinned server conversion uses Standard JSON Schema with input/output mode and draft-2020-12; wire tests observed descriptions, optionality and defaults surviving conversion. No SDK upgrade or speculative API was introduced. Inspected the current diagnostic producer: changed files compare against HEAD plus untracked source; configuration changes expand scope.
+
+Tests:
+- Focused MCP/browser suites: 49 tests passed; shared contracts: 46 passed. Complete modern/legacy discovery/minimal-call test is part of the ordinary MCP unit suite, not a separate mock registry.
+- Production-handler real PostgreSQL MCP contract regression: 14 tests passed. Initial sandbox attempt could not access Docker; the approved outside-sandbox run passed.
+- `corepack pnpm eval:ax`: 13/13 scenarios passed, 52 calls, three recovered conflicts, zero unsafe retries. Existing scenarios now cover name-only creation → read/edit → exec → checkpoint → browser open/inspect/close and named search/inspect → source read → stale edit recovery → unknown exec → relevant inspection without replay. Browser/provider ports are fixtures; these are scripted interface proofs.
+- Root AX regression: 14 tests passed after replacing its obsolete three-call expectation with the expanded recovery sequence and metric consistency check. The first full check exposed that stale assertion; it was corrected, not suppressed.
+- Platform typecheck, architecture, docs and final normal parallel `corepack pnpm check` passed, including real PostgreSQL, Worker runtime, dashboard build and live starter D1 checks. Existing lint/provider-type-generation warnings remain non-failing. CI was not executed.
+
+Failure/recovery evidence:
+- Modern/legacy adapter tests preserve canonical `workspace.outcome_unknown` / `inspect_first`, saved-but-restart-unavailable checkpoint guidance (`ensure_workspace`), unknown exec data/text, mixed stopped/running process states, error-versus-empty lists and scope rejection before action. Negative inputs do not invoke browser interaction again. Large Project lists retain structured results and constant-size summary prose.
+- AX retains command uncertainty after source inspection and records exactly one underlying command execution; no blind replay. Current observations are not promoted into proof of non-execution or checkpoint durability.
+
+Provider/cloud/AX evidence:
+- No deployment or fresh Gemini/other hosted-client acceptance performed. Task-183 Qwen3 4B evidence was consumed as the Project-only baseline described above; it predates these metadata changes and is not a fresh run of workspace/browser/full-catalog model behavior.
+- Deterministic SDK tests observe typed content/structured results and image metadata; they do not prove what a hosted client presents to its model, especially source content. Task 35/167 own fresh hosted presentation; Task 184 owns LM Studio's native OAuth/MCP host acceptance.
+
+Docs impact:
+- Updated `docs/agent-interface.md` for schema-local semantics, destructive interaction hints and truthful summaries/recovery; updated this completion record and the queue. No architecture, auth, state, provider, configuration or test-tier change.
+
+Deviations from task:
+- Used the existing `mcp/tools.test.ts` complete-surface test with actual official SDK HTTP clients in both modes; retained the separate real-DB production-handler proof. Narrow service fixtures prove adapter/default behavior, not provider effects.
+
+Follow-ups intentionally not done:
+- The checkpoint domain still needs independently inspectable public durability evidence for a genuinely unknown save. Current status/log/process/source observations cannot certify a durable source/local-D1 checkpoint pair; no new receipt tool was invented here. Task 156/domain ownership remains the relevant follow-up boundary.
+- Hosted clients that omit structured source content require observed bounded compatibility evidence before any fallback. No such host behavior was assumed or patched.

@@ -818,8 +818,8 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       const textContent = (
         listRaw.content as Array<{ type: string; text?: string }>
       )[0]?.text;
-      expect(textContent).toContain("Contract Regression Project");
-      expect(textContent).toContain(projectPublicId);
+      expect(textContent).toContain("Found");
+      expect(textContent).not.toContain(projectPublicId);
 
       // 2. projects.inspect
       const inspectRaw = await client.callTool({

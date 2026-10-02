@@ -5,7 +5,10 @@ export const DEFAULT_PROJECT_TEMPLATE_KEY = "starter";
 export const ProjectIdSchema = z
   .string()
   .startsWith("prj_", "Project ID must begin with prj_")
-  .min(5, "Project ID is too short");
+  .min(5, "Project ID is too short")
+  .describe(
+    "Project ID returned by projects tools; not an account, ownership Workspace or runtime ID.",
+  );
 
 export const WorkspaceIdSchema = z
   .string()
@@ -45,8 +48,11 @@ export const CreateProjectInputSchema = z.strictObject(
     template: z
       .string()
       .regex(/^[a-z][a-z0-9-]{0,63}$/)
-      .optional(),
-    idempotency_key: IdempotencyKeySchema.optional(),
+      .optional()
+      .describe("Template key; omitted uses starter."),
+    idempotency_key: IdempotencyKeySchema.optional().describe(
+      "Optional retry compatibility key; no caller-generated key is required.",
+    ),
   },
   {
     error:
@@ -57,9 +63,18 @@ export const CreateProjectInputSchema = z.strictObject(
 export type CreateProjectInput = z.infer<typeof CreateProjectInputSchema>;
 
 export const ListProjectsInputSchema = z.object({
-  cursor: z.string().max(512).optional(),
+  cursor: z
+    .string()
+    .max(512)
+    .optional()
+    .describe(
+      "Opaque next_cursor from the previous result; keep filters/query unchanged.",
+    ),
   limit: z.number().int().min(1).max(100).optional(),
-  include_archived: z.boolean().optional(),
+  include_archived: z
+    .boolean()
+    .optional()
+    .describe("Include archived Projects; omitted excludes them."),
 });
 
 export type ListProjectsInput = z.infer<typeof ListProjectsInputSchema>;
@@ -70,9 +85,18 @@ export const SearchProjectsInputSchema = z.object({
     .trim()
     .min(1, "Search query is required")
     .max(100, "Search query must be at most 100 characters"),
-  cursor: z.string().max(512).optional(),
+  cursor: z
+    .string()
+    .max(512)
+    .optional()
+    .describe(
+      "Opaque next_cursor from the previous result; keep filters/query unchanged.",
+    ),
   limit: z.number().int().min(1).max(100).optional(),
-  include_archived: z.boolean().optional(),
+  include_archived: z
+    .boolean()
+    .optional()
+    .describe("Include archived Projects; omitted excludes them."),
 });
 
 export type SearchProjectsInput = z.infer<typeof SearchProjectsInputSchema>;

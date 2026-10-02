@@ -7,9 +7,27 @@ export const staleEditRecoveryScenario: AxScenario = {
     "Attempt an edit with stale context, receive conflict error, inspect current file state, and recover",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
-    const { agent, projectId, metrics, runtime } = harness;
+    const { agent, metrics, runtime } = harness;
 
     try {
+      const found = await agent.callTool("projects.search", {
+        query: "Fixture Project",
+      });
+      const matches = found.structuredContent?.projects as
+        | Array<{ id: string }>
+        | undefined;
+      const projectId = matches?.[0]?.id;
+      if (found.isError || !projectId)
+        throw new Error("Named Project search failed");
+      const selected = await agent.callTool("projects.inspect", {
+        project_id: projectId,
+      });
+      if (selected.isError) throw new Error("Project inspection failed");
+      const initial = await agent.callTool("workspace.read", {
+        project_id: projectId,
+        path: "src/index.ts",
+      });
+      if (initial.isError) throw new Error("Initial source read failed");
       // 1. Attempt edit with stale expectation
       const staleEdit = await agent.callTool("workspace.edit", {
         project_id: projectId,
@@ -57,6 +75,24 @@ export const staleEditRecoveryScenario: AxScenario = {
         | { replacements?: number; changed?: boolean }
         | undefined;
 
+      // A timed-out foreground command must remain unknown, with no automatic replay.
+      runtime.nextExecTimedOut = true;
+      const unknown = await agent.callTool("workspace.exec", {
+        project_id: projectId,
+        argv: ["npm", "test"],
+      });
+      if (
+        unknown.structuredContent?.execution_outcome !== "unknown" ||
+        !String(unknown.content[0]?.text).includes("outcome unknown")
+      )
+        throw new Error("Command uncertainty was lost");
+      const observed = await agent.callTool("workspace.read", {
+        project_id: projectId,
+        path: "src/index.ts",
+      });
+      // Reading current source cannot certify that the command completed; retain uncertainty.
+      if (observed.isError || runtime.commandsRun.length !== 1)
+        throw new Error("Unknown execution was replayed or inspection failed");
       const success =
         structured?.replacements === 1 &&
         structured?.changed === true &&

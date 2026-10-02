@@ -23,24 +23,28 @@ export const BrowserCloseResultSchema = z
   .object({ status: z.literal("closed") })
   .strict();
 
-export const BrowserTargetSchema = z.discriminatedUnion("by", [
-  z
-    .object({
-      by: z.literal("role"),
-      role: z.string().min(1).max(32),
-      name: z.string().min(1).max(120),
-    })
-    .strict(),
-  z
-    .object({ by: z.literal("label"), value: z.string().min(1).max(120) })
-    .strict(),
-  z
-    .object({ by: z.literal("text"), value: z.string().min(1).max(120) })
-    .strict(),
-  z
-    .object({ by: z.literal("test_id"), value: z.string().min(1).max(120) })
-    .strict(),
-]);
+export const BrowserTargetSchema = z
+  .discriminatedUnion("by", [
+    z
+      .object({
+        by: z.literal("role"),
+        role: z.string().min(1).max(32),
+        name: z.string().min(1).max(120),
+      })
+      .strict(),
+    z
+      .object({ by: z.literal("label"), value: z.string().min(1).max(120) })
+      .strict(),
+    z
+      .object({ by: z.literal("text"), value: z.string().min(1).max(120) })
+      .strict(),
+    z
+      .object({ by: z.literal("test_id"), value: z.string().min(1).max(120) })
+      .strict(),
+  ])
+  .describe(
+    "Exact role/name, label, text or test-ID target; reinspect ambiguity, never guess.",
+  );
 export const BrowserActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("click"), target: BrowserTargetSchema }).strict(),
   z
@@ -69,7 +73,16 @@ export const BrowserActionSchema = z.discriminatedUnion("kind", [
     })
     .strict(),
   z
-    .object({ kind: z.literal("navigate"), path: z.string().min(1).max(1024) })
+    .object({
+      kind: z.literal("navigate"),
+      path: z
+        .string()
+        .min(1)
+        .max(1024)
+        .describe(
+          "Absolute path within this Project preview origin, e.g. /settings; not an arbitrary URL.",
+        ),
+    })
     .strict(),
 ]);
 export const BrowserInteractInputSchema = z
@@ -101,7 +114,13 @@ export type BrowserScreenshotInput = z.infer<
 export const BrowserInspectInputSchema = z
   .object({
     project_id: ProjectIdSchema,
-    cursor: z.string().max(BROWSER_INSPECT_LIMITS.maxCursorLength).optional(),
+    cursor: z
+      .string()
+      .max(BROWSER_INSPECT_LIMITS.maxCursorLength)
+      .optional()
+      .describe(
+        "Opaque next_cursor from this Project browser; omitted reads recent events. gap signals lost history.",
+      ),
     max_events: z
       .number()
       .int()

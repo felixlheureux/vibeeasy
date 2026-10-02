@@ -241,7 +241,9 @@ Filesystem atomicity/path/symlink/unknown-write production guarantees are finali
 
 ## 10. Deterministic server-side correctness
 
-Descriptions, examples, server instructions, and MCP annotations help agents choose correctly. They do not enforce correctness.
+Descriptions, examples, server instructions, and MCP annotations help agents choose correctly. They do not enforce correctness. Canonical input schemas carry concise argument semantics into actual discovery: Project selectors come from returned Project IDs; source paths are relative to `/workspace/project`; Project/event cursors are opaque returned continuation values. Tool descriptions explain prerequisites without requiring server instructions or a skill. `browser.interact` advertises a destructive hint because application actions can delete data; authorization remains server-side.
+
+`workspace.exec` accepts an argument array and runs bounded foreground execution in the Project source root. Shell syntax requires an explicit shell invocation. Unknown outcomes stay unknown in both summaries and structured data; process/status/log observations cannot certify non-execution or checkpoint durability. Per-result canonical retry guidance takes precedence over general tool guidance. `projects.list/search` text reports counts and continuation availability; names and IDs remain in structured results.
 
 The server remains authoritative for:
 

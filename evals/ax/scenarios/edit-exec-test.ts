@@ -7,9 +7,17 @@ export const editExecTestScenario: AxScenario = {
     "Modify source code with workspace.edit and verify tests pass with workspace.exec",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
-    const { agent, projectId, metrics, runtime } = harness;
+    const { agent, metrics, runtime } = harness;
+    let projectId: string;
 
     try {
+      // Explicit new intent requires only name; selection comes from the result.
+      const created = await agent.callTool("projects.create", {
+        name: "Fixture Project",
+      });
+      if (created.isError || typeof created.structuredContent?.id !== "string")
+        throw new Error("Name-only creation failed");
+      projectId = created.structuredContent.id;
       // 1. Read target file
       const readResult = await agent.callTool("workspace.read", {
         project_id: projectId,
@@ -52,6 +60,24 @@ export const editExecTestScenario: AxScenario = {
         });
       }
 
+      const saved = await agent.callTool("workspace.checkpoint", {
+        project_id: projectId,
+      });
+      if (saved.isError || saved.structuredContent?.checkpointed !== true)
+        throw new Error("Checkpoint failed");
+      // browser.open owns preview preparation; no preceding ensure call.
+      const opened = await agent.callTool("browser.open", {
+        project_id: projectId,
+      });
+      if (opened.isError) throw new Error("Browser open failed");
+      const inspected = await agent.callTool("browser.inspect", {
+        project_id: projectId,
+      });
+      if (inspected.isError) throw new Error("Browser inspect failed");
+      const closed = await agent.callTool("browser.close", {
+        project_id: projectId,
+      });
+      if (closed.isError) throw new Error("Browser close failed");
       const structured = execResult.structuredContent as
         | { exit_code?: number; stdout?: string }
         | undefined;

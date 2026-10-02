@@ -108,7 +108,7 @@ export class AxHarness {
         next_cursor: null,
       }),
       create: async (_principal: Principal, input: { name: string }) => ({
-        id: "prj_new1234567890abcdef",
+        id: FIXTURE_PROJECT_ID,
         object: "project" as const,
         name: input.name,
         slug: input.name.toLowerCase().replace(/\s+/g, "-"),
@@ -214,6 +214,16 @@ export class AxHarness {
       {
         open: async () => ({ status: "open" as const }),
         close: async () => ({ status: "closed" as const }),
+        inspect: async () => ({
+          url: "https://preview.example/",
+          title: "Fixture",
+          elements: [],
+          elements_truncated: false,
+          events: [],
+          next_cursor: "fixture",
+          gap: false,
+          truncated: false,
+        }),
       } as never,
       actor,
       runner,

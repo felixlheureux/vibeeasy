@@ -40,10 +40,35 @@ export type WorkspaceEnsureResult = z.infer<typeof WorkspaceEnsureResultSchema>;
 export const WorkspaceReadInputSchema = z
   .object({
     project_id: ProjectIdSchema,
-    path: z.string().min(1, "Path is required"),
-    start_line: z.number().int().min(1).default(1),
-    end_line: z.number().int().min(1).optional(),
-    limit: z.number().int().min(1).max(MAX_READ_LINES).optional(),
+    path: z
+      .string()
+      .min(1, "Path is required")
+      .describe("File path relative to /workspace/project."),
+    start_line: z
+      .number()
+      .int()
+      .min(1)
+      .default(1)
+      .describe(
+        "One-based first line, inclusive; continue after returned end_line.",
+      ),
+    end_line: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe(
+        "One-based last line, inclusive; still subject to line and byte caps.",
+      ),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_READ_LINES)
+      .optional()
+      .describe(
+        "Maximum lines, not bytes; default 500. Caps the requested range even with end_line.",
+      ),
   })
   .refine(
     (val) => val.end_line === undefined || val.end_line >= val.start_line,
@@ -67,8 +92,15 @@ export type WorkspaceTextSlice = z.infer<typeof WorkspaceTextSliceSchema>;
 
 export const WorkspaceWriteInputSchema = z.object({
   project_id: ProjectIdSchema,
-  path: z.string().min(1, "Path is required"),
-  content: z.string(),
+  path: z
+    .string()
+    .min(1, "Path is required")
+    .describe("File path relative to /workspace/project."),
+  content: z
+    .string()
+    .describe(
+      "Complete desired file content; never reconstruct from an incomplete read.",
+    ),
 });
 export type WorkspaceWriteInput = z.infer<typeof WorkspaceWriteInputSchema>;
 
@@ -81,10 +113,21 @@ export type WorkspaceWriteResult = z.infer<typeof WorkspaceWriteResultSchema>;
 export const WorkspaceEditInputSchema = z
   .object({
     project_id: ProjectIdSchema,
-    path: z.string().min(1, "Path is required"),
-    old_text: z.string().min(1, "old_text cannot be empty"),
+    path: z
+      .string()
+      .min(1, "Path is required")
+      .describe("File path relative to /workspace/project."),
+    old_text: z
+      .string()
+      .min(1, "old_text cannot be empty")
+      .describe(
+        "Exact observed text; missing or ambiguous matches conflict, never fuzzy match.",
+      ),
     new_text: z.string(),
-    replace_all: z.boolean().default(false),
+    replace_all: z
+      .boolean()
+      .default(false)
+      .describe("Replace all exact matches; false requires one unique match."),
   })
   .strict();
 export type WorkspaceEditInput = z.infer<typeof WorkspaceEditInputSchema>;
@@ -107,7 +150,12 @@ export type WorkspaceFileInfo = z.infer<typeof WorkspaceFileInfoSchema>;
 
 export const WorkspaceListInputSchema = z.object({
   project_id: ProjectIdSchema,
-  path: z.string().optional(),
+  path: z
+    .string()
+    .optional()
+    .describe(
+      "Directory relative to /workspace/project; omitted lists root children only.",
+    ),
 });
 export type WorkspaceListInput = z.infer<typeof WorkspaceListInputSchema>;
 
@@ -127,7 +175,12 @@ export type WorkspaceListResult = z.infer<typeof WorkspaceListResultSchema>;
 export const WorkspaceExecInputSchema = z
   .object({
     project_id: ProjectIdSchema,
-    argv: z.array(z.string()).min(1, "argv must contain at least one command"),
+    argv: z
+      .array(z.string())
+      .min(1, "argv must contain at least one command")
+      .describe(
+        'Argument array, e.g. ["pnpm", "test"]. Shell syntax needs an explicit shell invocation; no automatic concatenation.',
+      ),
   })
   .strict();
 export type WorkspaceExecInput = z.infer<typeof WorkspaceExecInputSchema>;

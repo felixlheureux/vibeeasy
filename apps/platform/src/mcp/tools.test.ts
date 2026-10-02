@@ -1,6 +1,11 @@
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { registerBrowserMcpTools } from "../browser/mcp.js";
 import { VibeEasyError } from "../errors.js";
 import { registerIdeMcpTools } from "../ide/mcp.js";
 import { registerProjectsMcpTools } from "../projects/mcp.js";
@@ -115,258 +120,565 @@ describe("MCP domain adapters", () => {
     });
   });
 
-  it("exposes the complete tool surface with outputSchema through the MCP HTTP handler", async () => {
-    const sampleProject = {
-      id: "prj_1",
-      object: "project" as const,
-      name: "Project 1",
-      slug: "project-1",
-      created_at: "2026-01-01T00:00:00.000Z",
-      updated_at: "2026-01-01T00:00:00.000Z",
-      last_activity_at: "2026-01-01T00:00:00.000Z",
-    };
-    const projects = {
-      list: vi.fn().mockResolvedValue({
-        projects: [sampleProject],
-        has_more: false,
-        next_cursor: null,
-      }),
-      search: vi.fn().mockResolvedValue({
-        projects: [sampleProject],
-        has_more: false,
-        next_cursor: null,
-      }),
-      get: vi.fn(),
-      create: vi.fn(),
-    };
-    const ide = {
-      state: vi.fn().mockResolvedValue({ workspace: { status: "cold" } }),
-      ensure: vi.fn(),
-      readText: vi.fn().mockResolvedValue({
-        path: "src/a.ts",
-        start_line: 1,
-        end_line: 1,
-        total_lines: 1,
-        truncated: false,
-        content: "hello",
-      }),
-    };
-    const runner = createMcpToolRunner(
-      new Set(["projects:read", "workspace:read"]),
-      {
-        capture: vi.fn().mockReturnValue("err_test"),
-      } as never,
-    );
-    const handler = createMcpHandler(
-      () => {
-        const server = new McpServer({
-          name: "vibeeasy-test",
-          version: "0.1.0",
-        });
-        registerProjectsMcpTools(
-          server,
-          projects as never,
-          { userId: "user-1" },
-          runner,
-        );
-        registerIdeMcpTools(server, ide as never, { userId: "user-1" }, runner);
-        return server;
-      },
-      { legacy: "reject", responseMode: "json" },
-    );
-    async function request(method: string, params?: Record<string, unknown>) {
-      const response = await handler.fetch(
-        new Request("http://localhost/mcp", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json, text/event-stream",
-            "MCP-Protocol-Version": "2026-07-28",
-            "MCP-Method": method,
-            ...(typeof params?.name === "string"
-              ? { "MCP-Name": params.name }
-              : {}),
+  it.each(["modern", "legacy"] as const)(
+    "exposes and minimally calls the complete surface through %s SDK HTTP",
+    async (mode) => {
+      const sampleProject = {
+        id: "prj_1",
+        object: "project" as const,
+        name: "Project 1",
+        slug: "project-1",
+        created_at: "2026-01-01T00:00:00.000Z",
+        updated_at: "2026-01-01T00:00:00.000Z",
+        last_activity_at: "2026-01-01T00:00:00.000Z",
+      };
+      const projects = {
+        list: vi.fn().mockResolvedValue({
+          projects: [sampleProject],
+          has_more: false,
+          next_cursor: null,
+        }),
+        search: vi.fn().mockResolvedValue({
+          projects: [sampleProject],
+          has_more: false,
+          next_cursor: null,
+        }),
+        get: vi.fn().mockResolvedValue(sampleProject),
+        create: vi.fn().mockResolvedValue(sampleProject),
+        rename: vi.fn().mockResolvedValue(sampleProject),
+        archive: vi.fn().mockResolvedValue(sampleProject),
+        reopen: vi.fn().mockResolvedValue(sampleProject),
+      };
+      const ide = {
+        state: vi.fn().mockResolvedValue({ workspace: { status: "cold" } }),
+        ensure: vi.fn().mockResolvedValue({
+          workspace: { status: "ready" },
+          preview_url: "https://preview.example/",
+        }),
+        listFiles: vi.fn().mockResolvedValue({ files: [], truncated: false }),
+        writeFile: vi.fn().mockResolvedValue(undefined),
+        editFile: vi.fn().mockResolvedValue({
+          path: "src/a.ts",
+          replacements: 1,
+          changed: true,
+        }),
+        exec: vi.fn().mockResolvedValue({
+          exit_code: 0,
+          stdout: "",
+          stderr: "",
+          timed_out: false,
+          truncated: false,
+          execution_outcome: "completed",
+        }),
+        logs: vi.fn().mockResolvedValue({
+          stdout: "",
+          stderr: "",
+          truncated: false,
+          status: "stopped",
+        }),
+        processes: vi.fn().mockResolvedValue([
+          {
+            state: "stopped",
+            command: ["pnpm", "dev"],
+            cwd: "/workspace/project",
           },
-          body: JSON.stringify({
-            jsonrpc: "2.0",
-            id: 1,
-            method,
-            params: {
-              ...params,
-              _meta: {
-                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-                "io.modelcontextprotocol/clientCapabilities": {},
+          {
+            state: "running",
+            command: ["pnpm", "test"],
+            cwd: "/workspace/project",
+          },
+        ]),
+        checkpoint: vi.fn().mockResolvedValue(undefined),
+        outline: vi.fn().mockResolvedValue({
+          path: "src/a.ts",
+          symbols: [],
+          truncated: false,
+        }),
+        definition: vi.fn().mockResolvedValue({
+          locations: [],
+          truncated: false,
+          external_omitted: 0,
+        }),
+        references: vi.fn().mockResolvedValue({
+          locations: [],
+          truncated: false,
+          external_omitted: 0,
+        }),
+        diagnostics: vi.fn().mockResolvedValue({
+          scope: "changed",
+          source_generation: 1,
+          diagnostics: [],
+          scanned_files: 1,
+          truncated: false,
+        }),
+        readText: vi.fn().mockResolvedValue({
+          path: "src/a.ts",
+          start_line: 1,
+          end_line: 1,
+          total_lines: 1,
+          truncated: false,
+          content: "hello",
+        }),
+      };
+      const browser = {
+        open: vi.fn().mockResolvedValue({ status: "open" }),
+        close: vi.fn().mockResolvedValue({ status: "closed" }),
+        inspect: vi.fn().mockResolvedValue({
+          url: "https://preview.example/",
+          title: "Preview",
+          elements: [],
+          elements_truncated: false,
+          events: [],
+          next_cursor: "cursor",
+          gap: false,
+          truncated: false,
+        }),
+        interact: vi.fn().mockResolvedValue({
+          status: "applied",
+          url: "https://preview.example/",
+        }),
+        screenshot: vi.fn().mockResolvedValue({
+          bytes: new Uint8Array([1, 2, 3]),
+          mime_type: "image/jpeg",
+          width: 1280,
+          height: 720,
+        }),
+      };
+      const scopes = new Set([
+        "projects:read",
+        "projects:write",
+        "workspace:read",
+        "workspace:write",
+        "workspace:exec",
+      ]);
+      const runner = createMcpToolRunner(scopes, {
+        capture: vi.fn().mockReturnValue("err_test"),
+      } as never);
+      const handler = createMcpHandler(
+        () => {
+          const server = new McpServer({
+            name: "vibeeasy-test",
+            version: "0.1.0",
+          });
+          registerProjectsMcpTools(
+            server,
+            projects as never,
+            { userId: "user-1" },
+            runner,
+          );
+          registerIdeMcpTools(
+            server,
+            ide as never,
+            { userId: "user-1" },
+            runner,
+          );
+          registerBrowserMcpTools(
+            server,
+            browser as never,
+            { userId: "user-1" },
+            runner,
+          );
+          return server;
+        },
+        { legacy: "stateless", responseMode: "json" },
+      );
+      const client = new Client(
+        { name: "minimal-contract", version: "1" },
+        {
+          versionNegotiation: {
+            mode: mode === "legacy" ? "legacy" : { pin: "2026-07-28" },
+          },
+        },
+      );
+      const transport = new StreamableHTTPClientTransport(
+        new URL("http://localhost/mcp"),
+        {
+          fetch: (input, init) => handler.fetch(new Request(input, init)),
+        },
+      );
+      await client.connect(transport);
+      try {
+        async function request(
+          method: string,
+          params?: Record<string, unknown>,
+        ) {
+          if (method === "tools/list")
+            return {
+              ...(await client.listTools()),
+              structuredContent: undefined,
+              content: undefined,
+              isError: undefined,
+            };
+          return {
+            ...(await client.callTool({
+              name: String(params?.name),
+              arguments: params?.arguments as Record<string, unknown>,
+            })),
+            tools: [],
+          } as {
+            tools: Awaited<ReturnType<Client["listTools"]>>["tools"];
+            structuredContent?: Record<string, unknown>;
+            content?: { type: string; text?: string }[];
+            isError?: boolean;
+          };
+        }
+
+        const listed = await request("tools/list");
+        expect(
+          listed.tools.map((tool: { name: string }) => tool.name).sort(),
+        ).toEqual([
+          "browser.close",
+          "browser.inspect",
+          "browser.interact",
+          "browser.open",
+          "browser.screenshot",
+          "code.definition",
+          "code.diagnostics",
+          "code.outline",
+          "code.references",
+          "projects.archive",
+          "projects.create",
+          "projects.inspect",
+          "projects.list",
+          "projects.rename",
+          "projects.reopen",
+          "projects.search",
+          "workspace.checkpoint",
+          "workspace.edit",
+          "workspace.ensure",
+          "workspace.exec",
+          "workspace.list",
+          "workspace.logs",
+          "workspace.processes",
+          "workspace.read",
+          "workspace.status",
+          "workspace.write",
+        ]);
+
+        // Verify all tools advertise outputSchema
+        for (const tool of listed.tools) {
+          expect(tool.outputSchema).toBeDefined();
+        }
+
+        expect(
+          listed.tools.find(
+            (tool: { name: string }) => tool.name === "workspace.exec",
+          )?.annotations?.idempotentHint,
+        ).toBe(false);
+
+        expect(
+          listed.tools.find(
+            (tool: { name: string }) => tool.name === "workspace.edit",
+          )?.annotations,
+        ).toEqual({
+          readOnlyHint: false,
+          destructiveHint: true,
+          idempotentHint: false,
+          openWorldHint: false,
+        });
+
+        // Call projects.list and verify structuredContent and compact text (NO full JSON stringification)
+        const called = await request("tools/call", {
+          name: "projects.list",
+          arguments: {},
+        });
+        expect(called.structuredContent).toEqual({
+          projects: [sampleProject],
+          has_more: false,
+          next_cursor: null,
+        });
+        expect(called.content).toEqual([
+          {
+            type: "text",
+            text: "Found 1 project(s). See structured Projects for names/IDs.",
+          },
+        ]);
+        expect(projects.list).toHaveBeenCalledWith(
+          { userId: "user-1" },
+          { cursor: undefined, limit: undefined, includeArchived: undefined },
+        );
+
+        // Successful zero/one/multiple selections stay data, not server selection.
+        for (const projectList of [
+          [],
+          [sampleProject],
+          [sampleProject, { ...sampleProject, id: "prj_2", name: "Another" }],
+        ]) {
+          projects.list.mockResolvedValueOnce({
+            projects: projectList,
+            has_more: false,
+            next_cursor: null,
+          });
+          const selection = await request("tools/call", {
+            name: "projects.list",
+            arguments: { limit: 3 },
+          });
+          expect(selection.isError).not.toBe(true);
+          expect(selection.structuredContent).toMatchObject({
+            projects: projectList,
+          });
+          expect(projects.create).not.toHaveBeenCalled();
+        }
+        projects.list.mockRejectedValueOnce(new VibeEasyError("auth.required"));
+        const failedList = await request("tools/call", {
+          name: "projects.list",
+          arguments: {},
+        });
+        expect(failedList.isError).toBe(true);
+        expect(JSON.parse(String(failedList.content?.[0]?.text))).toMatchObject(
+          {
+            code: "auth.required",
+          },
+        );
+        expect(failedList.content).not.toEqual([
+          { type: "text", text: "No projects found." },
+        ]);
+        expect(projects.create).not.toHaveBeenCalled();
+
+        // Call projects.search and verify structuredContent and compact text
+        const searchCalled = await request("tools/call", {
+          name: "projects.search",
+          arguments: { query: "Project 1" },
+        });
+        expect(searchCalled.structuredContent).toEqual({
+          projects: [sampleProject],
+          has_more: false,
+          next_cursor: null,
+        });
+        expect(searchCalled.content).toEqual([
+          {
+            type: "text",
+            text: "Found 1 project(s). See structured Projects for names/IDs.",
+          },
+        ]);
+        expect(projects.search).toHaveBeenCalledWith(
+          { userId: "user-1" },
+          {
+            query: "Project 1",
+            cursor: undefined,
+            limit: undefined,
+            includeArchived: undefined,
+          },
+        );
+
+        // Call workspace.read and verify bounded slice result
+        const readResult = await request("tools/call", {
+          name: "workspace.read",
+          arguments: { project_id: "prj_1", path: "src/a.ts" },
+        });
+        expect(readResult.structuredContent).toEqual({
+          path: "src/a.ts",
+          start_line: 1,
+          end_line: 1,
+          total_lines: 1,
+          truncated: false,
+          content: "hello",
+        });
+        expect(readResult.content).toEqual([
+          { type: "text", text: "Read src/a.ts (lines 1-1 of 1)" },
+        ]);
+
+        const selection = { project_id: "prj_1" };
+        const file = { ...selection, path: "src/a.ts" };
+        const location = { ...file, line: 1, character: 1 };
+        // Adapter fixtures replace domain boundaries; SDK input/default parsing and output validation are real.
+        const minimal: Record<string, Record<string, unknown>> = {
+          "projects.list": {},
+          "projects.search": { query: "Project" },
+          "projects.create": { name: "New Project" },
+          "projects.inspect": selection,
+          "projects.rename": { ...selection, name: "Renamed" },
+          "projects.archive": selection,
+          "projects.reopen": selection,
+          "workspace.status": selection,
+          "workspace.ensure": selection,
+          "workspace.list": selection,
+          "workspace.read": file,
+          "workspace.write": { ...file, content: "hello" },
+          "workspace.edit": { ...file, old_text: "hello", new_text: "hi" },
+          "workspace.exec": { ...selection, argv: ["pnpm", "test"] },
+          "workspace.logs": selection,
+          "workspace.processes": selection,
+          "workspace.checkpoint": selection,
+          "code.outline": file,
+          "code.definition": location,
+          "code.references": location,
+          "code.diagnostics": selection,
+          "browser.open": selection,
+          "browser.inspect": selection,
+          "browser.screenshot": selection,
+          "browser.interact": {
+            ...selection,
+            action: {
+              kind: "click",
+              target: { by: "role", role: "button", name: "Save" },
+            },
+          },
+          "browser.close": selection,
+        };
+        expect(Object.keys(minimal).sort()).toEqual(
+          listed.tools.map((t) => t.name).sort(),
+        );
+        expect((await request("tools/list")).tools).toEqual(listed.tools);
+        for (const [name, args] of Object.entries(minimal)) {
+          const tool = listed.tools.find((t) => t.name === name);
+          expect(tool?.inputSchema.required ?? [], name).toEqual(
+            Object.keys(args),
+          );
+          const result = await request("tools/call", { name, arguments: args });
+          expect(result.isError, name).not.toBe(true);
+          expect(result.structuredContent, name).toBeDefined();
+        }
+        expect(ide.listFiles).toHaveBeenLastCalledWith(
+          { userId: "user-1" },
+          "prj_1",
+          undefined,
+        );
+        expect(ide.readText).toHaveBeenLastCalledWith(
+          { userId: "user-1" },
+          "prj_1",
+          "src/a.ts",
+          { start_line: 1, end_line: undefined, limit: undefined },
+        );
+        expect(ide.editFile).toHaveBeenLastCalledWith(
+          { userId: "user-1" },
+          "prj_1",
+          {
+            path: "src/a.ts",
+            old_text: "hello",
+            new_text: "hi",
+            replace_all: false,
+          },
+        );
+        expect(ide.diagnostics).toHaveBeenLastCalledWith(
+          { userId: "user-1" },
+          "prj_1",
+          "changed",
+          200,
+        );
+        expect(browser.screenshot).toHaveBeenLastCalledWith(
+          { userId: "user-1" },
+          { project_id: "prj_1", width: 1280, height: 720 },
+        );
+        expect(browser.inspect).toHaveBeenLastCalledWith(
+          { userId: "user-1" },
+          "prj_1",
+          undefined,
+          20,
+        );
+        expect(
+          listed.tools.find((t) => t.name === "browser.interact")?.annotations
+            ?.destructiveHint,
+        ).toBe(true);
+        const readSchema = listed.tools.find((t) => t.name === "workspace.read")
+          ?.inputSchema.properties as Record<
+          string,
+          { description?: string; default?: unknown }
+        >;
+        expect(readSchema.path?.description).toContain("/workspace/project");
+        expect(readSchema.start_line?.default).toBe(1);
+        expect(readSchema.limit?.description).toContain("lines, not bytes");
+        for (const [name, property, meaning] of [
+          ["projects.inspect", "project_id", "returned by projects"],
+          ["projects.list", "cursor", "Opaque next_cursor"],
+          ["projects.create", "template", "starter"],
+          ["workspace.list", "path", "root children"],
+          ["workspace.exec", "argv", "Argument array"],
+          ["workspace.edit", "old_text", "never fuzzy"],
+          ["code.definition", "character", "One-based"],
+          ["code.diagnostics", "scope", "HEAD"],
+          ["browser.inspect", "cursor", "lost history"],
+        ] as const) {
+          const properties = listed.tools.find((t) => t.name === name)
+            ?.inputSchema.properties as Record<
+            string,
+            { description?: string }
+          >;
+          expect(
+            properties[property]?.description,
+            `${name}.${property}`,
+          ).toContain(meaning);
+        }
+
+        await expect(
+          client.callTool({
+            name: "browser.interact",
+            arguments: {
+              ...selection,
+              action: {
+                kind: "click",
+                target: { by: "selector", value: "#save" },
               },
             },
           }),
-        }),
-      );
-      const body = (await response.json()) as {
-        result: {
-          tools: {
-            name: string;
-            outputSchema?: unknown;
-            annotations: { idempotentHint?: boolean };
-          }[];
-          structuredContent?: unknown;
-          content?: { type: string; text: string }[];
-          isError?: boolean;
-          error?: unknown;
-        };
-      };
-      expect(response.status, JSON.stringify(body)).toBe(200);
-      return body.result;
-    }
-
-    const listed = await request("tools/list");
-    expect(
-      listed.tools.map((tool: { name: string }) => tool.name).sort(),
-    ).toEqual([
-      "code.definition",
-      "code.diagnostics",
-      "code.outline",
-      "code.references",
-      "projects.archive",
-      "projects.create",
-      "projects.inspect",
-      "projects.list",
-      "projects.rename",
-      "projects.reopen",
-      "projects.search",
-      "workspace.checkpoint",
-      "workspace.edit",
-      "workspace.ensure",
-      "workspace.exec",
-      "workspace.list",
-      "workspace.logs",
-      "workspace.processes",
-      "workspace.read",
-      "workspace.status",
-      "workspace.write",
-    ]);
-
-    // Verify all tools advertise outputSchema
-    for (const tool of listed.tools) {
-      expect(tool.outputSchema).toBeDefined();
-    }
-
-    expect(
-      listed.tools.find(
-        (tool: { name: string }) => tool.name === "workspace.exec",
-      )?.annotations.idempotentHint,
-    ).toBe(false);
-
-    expect(
-      listed.tools.find(
-        (tool: { name: string }) => tool.name === "workspace.edit",
-      )?.annotations,
-    ).toEqual({
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: false,
-      openWorldHint: false,
-    });
-
-    // Call projects.list and verify structuredContent and compact text (NO full JSON stringification)
-    const called = await request("tools/call", {
-      name: "projects.list",
-      arguments: {},
-    });
-    expect(called.structuredContent).toEqual({
-      projects: [sampleProject],
-      has_more: false,
-      next_cursor: null,
-    });
-    expect(called.content).toEqual([
-      { type: "text", text: "Found 1 project(s): Project 1 (prj_1)" },
-    ]);
-    expect(projects.list).toHaveBeenCalledWith(
-      { userId: "user-1" },
-      { cursor: undefined, limit: undefined, includeArchived: undefined },
-    );
-
-    // Successful zero/one/multiple selections stay data, not server selection.
-    for (const projectList of [
-      [],
-      [sampleProject],
-      [sampleProject, { ...sampleProject, id: "prj_2", name: "Another" }],
-    ]) {
-      projects.list.mockResolvedValueOnce({
-        projects: projectList,
-        has_more: false,
-        next_cursor: null,
-      });
-      const selection = await request("tools/call", {
-        name: "projects.list",
-        arguments: { limit: 3 },
-      });
-      expect(selection.isError).not.toBe(true);
-      expect(selection.structuredContent).toMatchObject({
-        projects: projectList,
-      });
-      expect(projects.create).not.toHaveBeenCalled();
-    }
-    projects.list.mockRejectedValueOnce(new VibeEasyError("auth.required"));
-    const failedList = await request("tools/call", {
-      name: "projects.list",
-      arguments: {},
-    });
-    expect(failedList.isError).toBe(true);
-    expect(JSON.parse(String(failedList.content?.[0]?.text))).toMatchObject({
-      code: "auth.required",
-    });
-    expect(failedList.content).not.toEqual([
-      { type: "text", text: "No projects found." },
-    ]);
-    expect(projects.create).not.toHaveBeenCalled();
-
-    // Call projects.search and verify structuredContent and compact text
-    const searchCalled = await request("tools/call", {
-      name: "projects.search",
-      arguments: { query: "Project 1" },
-    });
-    expect(searchCalled.structuredContent).toEqual({
-      projects: [sampleProject],
-      has_more: false,
-      next_cursor: null,
-    });
-    expect(searchCalled.content).toEqual([
-      { type: "text", text: "Found 1 project(s): Project 1 (prj_1)" },
-    ]);
-    expect(projects.search).toHaveBeenCalledWith(
-      { userId: "user-1" },
-      {
-        query: "Project 1",
-        cursor: undefined,
-        limit: undefined,
-        includeArchived: undefined,
-      },
-    );
-
-    // Call workspace.read and verify bounded slice result
-    const readResult = await request("tools/call", {
-      name: "workspace.read",
-      arguments: { project_id: "prj_1", path: "src/a.ts" },
-    });
-    expect(readResult.structuredContent).toEqual({
-      path: "src/a.ts",
-      start_line: 1,
-      end_line: 1,
-      total_lines: 1,
-      truncated: false,
-      content: "hello",
-    });
-    expect(readResult.content).toEqual([
-      { type: "text", text: "Read src/a.ts (lines 1-1 of 1)" },
-    ]);
-
-    const denied = await request("tools/call", {
-      name: "workspace.ensure",
-      arguments: { project_id: "prj_1" },
-    });
-    expect(denied.isError).toBe(true);
-    expect(ide.ensure).not.toHaveBeenCalled();
-  });
+        ).resolves.toMatchObject({ isError: true });
+        await expect(
+          client.callTool({
+            name: "workspace.read",
+            arguments: { ...file, start_line: 10, end_line: 1 },
+          }),
+        ).resolves.toMatchObject({ isError: true });
+        const processes = await request("tools/call", {
+          name: "workspace.processes",
+          arguments: selection,
+        });
+        expect(processes.content?.[0]?.text).toBe("2 observed process(es).");
+        projects.list.mockResolvedValueOnce({
+          projects: Array.from({ length: 100 }, () => sampleProject),
+          has_more: true,
+          next_cursor: "opaque",
+        });
+        const largeList = await request("tools/call", {
+          name: "projects.list",
+          arguments: {},
+        });
+        expect(largeList.content?.[0]?.text).toBe(
+          "Found 100 project(s) (more available). See structured Projects for names/IDs.",
+        );
+        ide.ensure.mockRejectedValueOnce(
+          new VibeEasyError("workspace.outcome_unknown", {
+            cause: new Error("lost provider response"),
+          }),
+        );
+        const unknownEnsure = await request("tools/call", {
+          name: "workspace.ensure",
+          arguments: selection,
+        });
+        expect(unknownEnsure.isError).toBe(true);
+        expect(
+          JSON.parse(String(unknownEnsure.content?.[0]?.text)),
+        ).toMatchObject({
+          code: "workspace.outcome_unknown",
+          retry: "inspect_first",
+        });
+        ide.checkpoint.mockRejectedValueOnce(
+          new VibeEasyError("workspace.checkpoint_runtime_unavailable", {
+            cause: new Error("restart failed"),
+          }),
+        );
+        const saved = await request("tools/call", {
+          name: "workspace.checkpoint",
+          arguments: selection,
+        });
+        expect(saved.isError).toBe(true);
+        expect(JSON.parse(String(saved.content?.[0]?.text))).toMatchObject({
+          code: "workspace.checkpoint_runtime_unavailable",
+          next_action: "ensure_workspace",
+        });
+        expect(browser.interact).toHaveBeenCalledTimes(1);
+        ide.ensure.mockClear();
+        scopes.delete("workspace:write");
+        const denied = await request("tools/call", {
+          name: "workspace.ensure",
+          arguments: { project_id: "prj_1" },
+        });
+        expect(denied.isError).toBe(true);
+        expect(ide.ensure).not.toHaveBeenCalled();
+      } finally {
+        await client.close();
+      }
+    },
+  );
 
   it("registers the complete projects and workspace surface with output schemas and expected scopes", async () => {
     const { server, tools } = fakeServer();
@@ -665,9 +977,12 @@ describe("MCP domain adapters", () => {
       .get("workspace.exec")
       ?.handler({ project_id: "prj_1", argv: ["sleep", "60"] } as never)) as {
       structuredContent: unknown;
+      content: { text: string }[];
     };
 
     expect(response.structuredContent).toEqual(result);
+    expect(response.content[0]?.text).toContain("outcome unknown");
+    expect(response.content[0]?.text).not.toContain("exited");
     expect(
       tools.get("workspace.exec")?.config.annotations?.idempotentHint,
     ).toBe(false);

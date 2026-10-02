@@ -51,7 +51,7 @@ export function registerProjectsMcpTools(
         const projectList = result?.projects ?? [];
         return projectList.length === 0
           ? "No projects found."
-          : `Found ${projectList.length} project(s)${result?.has_more ? " (more available)" : ""}: ${projectList.map((p) => `${p.name} (${p.id})`).join(", ")}`;
+          : `Found ${projectList.length} project(s)${result?.has_more ? " (more available)" : ""}. See structured Projects for names/IDs.`;
       },
     },
   );
@@ -87,7 +87,7 @@ export function registerProjectsMcpTools(
         const projectList = result?.projects ?? [];
         return projectList.length === 0
           ? "No projects found matching search query."
-          : `Found ${projectList.length} project(s)${result?.has_more ? " (more available)" : ""}: ${projectList.map((p) => `${p.name} (${p.id})`).join(", ")}`;
+          : `Found ${projectList.length} project(s)${result?.has_more ? " (more available)" : ""}. See structured Projects for names/IDs.`;
       },
     },
   );
@@ -117,7 +117,7 @@ export function registerProjectsMcpTools(
     {
       name: "projects.create",
       description:
-        "Create only for explicit build intent. Ownership is automatic; name and optional template (default: starter).",
+        "Create for explicit build intent with name; ownership automatic, starter default. Same normalized name may recover existing intent; no idempotency key required.",
       scope: "projects:write",
       inputSchema: CreateProjectInputSchema,
       outputSchema: ProjectResourceSchema,
@@ -137,7 +137,7 @@ export function registerProjectsMcpTools(
     {
       name: "projects.rename",
       description:
-        "Rename an active project. Updates display name and URL slug without changing project ID or repository.",
+        "Rename an active Project; changes name/slug, preserves identity.",
       scope: "projects:write",
       inputSchema: RenameProjectInputSchema,
       outputSchema: ProjectResourceSchema,

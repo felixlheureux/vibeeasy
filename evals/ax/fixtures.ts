@@ -79,6 +79,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
   public checkpoints: { message?: string; sha: string; timestamp: number }[] =
     [];
   public commandsRun: string[][] = [];
+  public nextExecTimedOut = false;
 
   constructor(initialFiles: Record<string, string> = DEFAULT_FIXTURE_FILES) {
     this.reset(initialFiles);
@@ -89,6 +90,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
     this.preparedCheckpoint = null;
     this.checkpoints = [];
     this.commandsRun = [];
+    this.nextExecTimedOut = false;
     const encoder = new TextEncoder();
     for (const [path, content] of Object.entries(initialFiles)) {
       this.files.set(normalizePath(path), encoder.encode(content));
@@ -168,6 +170,16 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
     truncated: boolean;
   }> {
     this.commandsRun.push([...argv]);
+    if (this.nextExecTimedOut) {
+      this.nextExecTimedOut = false;
+      return {
+        exit_code: -1,
+        stdout: "",
+        stderr: "",
+        timed_out: true,
+        truncated: false,
+      };
+    }
     const cmd = argv.join(" ");
 
     if (cmd === "npm test" || cmd === "vitest run") {
