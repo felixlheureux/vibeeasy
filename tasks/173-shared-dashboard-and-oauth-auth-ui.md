@@ -2,6 +2,8 @@
 
 **Priority:** P0 immediately after [172](172-gemini-mcp-browser-oauth-recovery.md). Do not mix this migration into an unresolved Gemini/OAuth failure.
 
+**Prerequisite:** [174 — Auth-to-dashboard session handoff](174-auth-to-dashboard-session-handoff.md). The pre-implementation research gate found no existing equivalent; complete its server-mediated session establishment and browser proof before assigning this UI migration. Task 173 remains unimplemented.
+
 ## Outcome
 
 Make `auth.vibeeasy.dev` the canonical interactive VibeEasy authentication surface for **sign in, sign up, and OAuth consent**. Dashboard and MCP users see the same account experience, while dashboard continuation and OAuth continuation retain separate, correct security semantics.
@@ -243,3 +245,15 @@ Replacement precedes deletion. No hidden dual-login steady state or runtime togg
 - [ ] Full repository checks pass and hosted Gemini evidence is recorded separately.
 
 Stop after canonical auth entry is complete. No social auth/reset, dashboard redesign, Project work or production cutover.
+
+## Pre-implementation research gate — 2026-10-01
+
+Reviewed `30d42ef` on `fix-gemini-mcp-auth`. Preserved the operator's existing Task-172 completion mark in the queue; its hosted read/scope evidence remains pending. No runtime code or completed-task record changed.
+
+- Repository behavior: dashboard `/api/sign-in` → Platform `/session/sign-in` → Better Auth `/api/auth/sign-in/email` projects returned Set-Cookie headers onto the dashboard origin. `/session/current` and `BetterAuthSessionVerifier` forward only credentials already present on the requesting origin. Neither can retrieve the browser's Auth-origin host-only cookie. There is no handoff intent, issue/redeem endpoint or configured one-time-token plugin. An Auth-page sign-in therefore cannot establish a fresh dashboard cookie through the current facade.
+- Admission/personal Workspace authority remains `createAdmissionLifecycleHooks`; session creation checks admission and converges the Workspace. Current dashboard sign-out revokes its forwarded Better Auth session and clears its local cookie; it does not clear the separate Auth-origin browser cookie. Shared-session versus separate-session behavior must be proven by the prerequisite, not inferred from host-only cookie scope.
+- Documented upstream mechanism: [Better Auth one-time-token](https://better-auth.com/docs/plugins/one-time-token) supports cross-domain session verification. [Cookie documentation](https://better-auth.com/docs/concepts/cookies) explains cookie scope; parent-domain sharing remains prohibited here. [Release 1.7.5](https://github.com/better-auth/better-auth/releases/tag/v1.7.5) and installed 1.7.5 source were checked.
+- Pinned implementation: the optional plugin stores a reference to the existing session, consumes a verification value, finds that session and calls `setSessionCookie` unless disabled. Its bare input is only a token; it supplies no dashboard destination/audience/browser-intent binding. The internal adapter uses `consumeOne` within its verification-consumption transaction; real PostgreSQL concurrency proof is still required. This is a candidate SDK building block, not an already implemented VibeEasy handoff or observed browser pass.
+- Task consequence: the explicit instruction to stop and split a new handoff protocol applies. Task 174 owns the missing prerequisite. No UI milestone was started and no unsafe cookie/token bridge was added. Task 173's full checks and browser/provider acceptance have not run for this preflight-only queue change.
+
+Docs impact: task sequencing/research only; active runtime architecture remains accurate and unchanged.

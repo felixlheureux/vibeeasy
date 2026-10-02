@@ -10,10 +10,11 @@ Files marked **Parent Plan**, **Parent Audit**, **Release Gate**, **Parent Resea
 
 The current `fix-gemini-mcp-auth` branch contains the observed Gemini DCR compatibility correction. Before unrelated feature work:
 
-1. [ ] [172 — Gemini MCP browser OAuth recovery](172-gemini-mcp-browser-oauth-recovery.md) — development Auth/Platform recovery deployed; local proof passed and operator confirms Gemini connects; hosted Project read and approved-scope evidence remain pending.
-2. [ ] [173 — Canonical Auth UI and unified authentication entry](173-shared-dashboard-and-oauth-auth-ui.md) — after 172, make Auth the sole sign-in/signup UI for dashboard and MCP/OAuth, preserve separate continuation semantics, add MCP signup continuity, and remove the duplicate dashboard credential surface only after safe session-handoff proof.
+1. [x] [172 — Gemini MCP browser OAuth recovery](172-gemini-mcp-browser-oauth-recovery.md) — development Auth/Platform recovery deployed; local proof passed and operator confirms Gemini connects; hosted Project read and approved-scope evidence remain pending.
+2. [ ] [174 — Auth-to-dashboard session handoff](174-auth-to-dashboard-session-handoff.md) — prerequisite identified by Task 173's research gate: establish and prove the server-mediated host-only dashboard session path before moving credential UI to Auth.
+3. [ ] [173 — Canonical Auth UI and unified authentication entry](173-shared-dashboard-and-oauth-auth-ui.md) — after 174, make Auth the sole sign-in/signup UI for dashboard and MCP/OAuth, preserve separate continuation semantics, add MCP signup continuity, and remove the duplicate dashboard credential surface only after safe session-handoff proof.
 
-Task 172 is the blocker. Task 173 is presentation follow-up and must not delay the protocol/browser repair. Do not redirect OAuth to the generic dashboard login, share parent-domain cookies, or merge these tasks into a broader auth redesign.
+Task 172's queue completion is operator-selected; its pending hosted Project-read/scope evidence remains recorded separately. Task 174 now blocks Task 173: the existing facade projects cookies only during credential sign-in and has no Auth-origin session handoff. Do not redirect OAuth to the generic dashboard login, share parent-domain cookies, or merge these tasks into a broader auth redesign.
 
 ## Dashboard UI adaptation — next control-panel work
 
