@@ -761,27 +761,27 @@ Do not document incidental pixel spacing/class names.
 
 # Acceptance criteria
 
-- [ ] Projects, selected Project and persistent shell read as one coherent dashboard experience;
-- [ ] no backend/Auth/MCP/product contract changes are required;
-- [ ] Projects list has clear hierarchy and grouped controls without invented dashboard data;
-- [ ] initial Projects loading uses a stable accessible loading treatment;
-- [ ] background refresh retains useful rows and presents restrained status;
-- [ ] idle live regions do not create visible empty layout rows;
-- [ ] search-empty and active-only empty states have obvious recovery actions;
-- [ ] true account-empty still renders the existing Task-182 Getting started flow;
-- [ ] Project table retains server ordering, semantic table markup and keyboard-scrollable narrow-screen behavior;
-- [ ] selected Project lifecycle is visible near identity;
-- [ ] selected Project back navigation is deliberate and typed;
-- [ ] Development state is concise, truthful and non-color-only;
-- [ ] Open Preview is the obvious primary development action while retaining all existing capability/security semantics;
-- [ ] unknown preview/startup outcomes still require authoritative inspection before retry;
-- [ ] Production unavailable is clearly informational/secondary with no fake Publish action;
-- [ ] loading/error/status states preserve useful structure and inline recovery;
-- [ ] desktop, 375px mobile and 200% zoom/reflow are usable with no page overflow;
-- [ ] keyboard focus/navigation and current mobile-sidebar focus behavior remain correct;
-- [ ] no unsupported Settings/Billing/Team/KPI/Project actions are added;
-- [ ] focused dashboard tests, built browser acceptance and full repository check pass;
-- [ ] durable UX ownership changes are reflected concisely in frontend docs.
+- [x] Projects, selected Project and persistent shell read as one coherent dashboard experience;
+- [x] no backend/Auth/MCP/product contract changes are required;
+- [x] Projects list has clear hierarchy and grouped controls without invented dashboard data;
+- [x] initial Projects loading uses a stable accessible loading treatment;
+- [x] background refresh retains useful rows and presents restrained status;
+- [x] idle live regions do not create visible empty layout rows;
+- [x] search-empty and active-only empty states have obvious recovery actions;
+- [x] true account-empty still renders the existing Task-182 Getting started flow;
+- [x] Project table retains server ordering, semantic table markup and keyboard-scrollable narrow-screen behavior;
+- [x] selected Project lifecycle is visible near identity;
+- [x] selected Project back navigation is deliberate and typed;
+- [x] Development state is concise, truthful and non-color-only;
+- [x] Open Preview is the obvious primary development action while retaining all existing capability/security semantics;
+- [x] unknown preview/startup outcomes still require authoritative inspection before retry;
+- [x] Production unavailable is clearly informational/secondary with no fake Publish action;
+- [x] loading/error/status states preserve useful structure and inline recovery;
+- [x] desktop, 375px mobile and 200% zoom/reflow are usable with no page overflow;
+- [x] keyboard focus/navigation and current mobile-sidebar focus behavior remain correct;
+- [x] no unsupported Settings/Billing/Team/KPI/Project actions are added;
+- [x] focused dashboard tests, built browser acceptance and full repository check pass;
+- [x] durable UX ownership changes are reflected concisely in frontend docs.
 
 ---
 
@@ -823,3 +823,46 @@ Product semantics preserved:
 Deviations from task:
 Follow-ups intentionally not done:
 ~~~
+
+## Implementation evidence — 2026-10-02
+
+Implemented: Presentation composition over the existing ProjectsPage/ProjectSelection → scoped feature queries → shared-schema API client → BFF/Platform services path. PostgreSQL and the existing workspace runtime remain authoritative. No new state, mutation, API or provider path.
+
+UX findings addressed: Weak hierarchy, blank live-region spacing, plain loading/empty states, competing refresh actions and hidden archived lifecycle. Mobile visual review additionally exposed squeezed identity and a table whose first column obscured lifecycle; identity now stacks and the narrow table limits its first column with an explicit scroll hint.
+
+Shell/navigation changes: Existing dashboard-01 shell, generic breadcrumb, URLs, white canvas/grey sidebar and pathname-driven drawer/content focus retained. No shell fetch or unsupported navigation. The selected Project uses a styled typed All Projects link; its existing bounded width remains suitable after rendered review.
+
+Projects list changes: Concise context under the shell title, dominant labelled search with an adjacent contextual clear action, secondary archive/refresh controls, focusable Project links and quieter dates. Loaded-row count and pagination are grouped by a footer divider. Server order and cursor/filter ownership remain unchanged.
+
+Selected Project changes: Name/slug and explicit Active/Archived lifecycle together; metadata refresh is quiet and stacks below identity on mobile. One bordered Development section leads with a truthful state label and Open Preview, with secondary status refresh beside it. Production remains secondary information with no publish control.
+
+Loading/empty/error behavior: Decorative geometry-preserving skeletons, one accessible loading announcement, no readiness/lifecycle during pending reads, retained rows during background refresh, contextual search and active-only recovery. Safe errors remain inline. Skeleton animation respects reduced motion; recovery buttons wrap on narrow screens.
+
+Preview behavior preserved: The existing transient capability, synchronous isolated tab, popup blocking, exact-host validation, fresh explicit ensure, cancellation, late-response fencing, unknown-outcome inspection and no-cache/no-storage behavior remain unchanged. Only action layout and notice typography changed.
+
+Accessibility/mobile evidence: Chromium at 1280×720, 375×812 and 640×360 (200% zoom-equivalent reflow): no page overflow, one detail h1, visible keyboard focus, useful action targets, typed back navigation, keyboard-scrollable table and mobile drawer/pathname focus. Privately inspected desktop/mobile screenshots; temporary capture instrumentation removed. This is viewport emulation, not native-mobile or comprehensive WCAG conformance proof.
+
+Browser acceptance: Expanded existing real local Worker/BFF → Platform → Auth → migrated PostgreSQL journey passed against both Vite development and the compiled dashboard via Cloudflare Vite preview. Search/clear, pagination, server archive filtering, active-only recovery, active/archived detail, real ensure failure/tab cleanup and authoritative inspection passed. Fixtures have no managed repositories, so ensure fails before provider calls; successful preview remains focused DOM/provider-cloud evidence, not a claimed local provider success. Owned fixture users/admissions/Workspaces/Projects were cleaned and owned listeners stopped.
+
+Tests: Focused typecheck, 67 dashboard tests and production build passed. Full unprefixed/default-parallel `corepack pnpm check` passed (831 tests; build, starter live-D1, conventions, architecture, lint, docs/config and Sandbox gates). Initial test failures were authoring mistakes (unsupported matcher extensions and a non-canonical unknown-state fixture); corrected using existing matchers/shared schema without relaxing assertions or increasing timeouts. Browser fixture expectations were corrected for unchanged pathname-only drawer closure, explicit refresh of still-fresh cached detail, and the backend's safe archived rejection. CI was not run; its workflow remains manual-only.
+
+Research: Inspected pinned/shared Button and Table primitives, shared workspace schema, Vite 6.4.3 / Cloudflare Vite plugin 1.57.0 preview implementation and Wrangler 4.136.2. Checked official [WCAG reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) and [target sizing](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), [Cloudflare Vite build preview](https://developers.cloudflare.com/workers/vite-plugin/) and [Wrangler deployment commands](https://developers.cloudflare.com/workers/wrangler/commands/). Documented preview runs built output in workerd; observed real backend/browser behavior separately. No dependency upgrade or provider API change.
+
+Docs impact: Frontend guide records durable list/detail hierarchy and state presentation; testing guide records expanded real backend/browser boundaries and proof limits. Queue and acceptance checklist updated after the repository gate passed.
+
+Product semantics preserved: Query account isolation/cancellation, Router filters, authorization, observe-without-waking, server ordering/pagination and inspect-first preview behavior unchanged. Names/slugs/search remain untrusted text rendered through React. No polling, totals, new metadata or product actions.
+
+Deviations from task: No new primitive or shell redesign was necessary. Reflow uses the specified CSS viewport equivalent. Human subsequently requested deployment; development dashboard rollout and its verification are recorded below when complete.
+
+Follow-ups intentionally not done: Hosted/native-mobile assistant acceptance (Task 35), assistant distribution/onboarding (164–168), production capabilities/UI, auth/backend redesign and CI repair remain separately owned. Task 184 remains suspended on its upstream Inspector fix.
+
+
+### Requested development rollout — 2026-10-02
+
+After the human's explicit `deploy` instruction, deployed only the dashboard using the existing dashboard sequence from `scripts/deploy-platform.ts`: canonical generated development config, deploy-selected Vite build, and Wrangler deployment of `dist/dash_dev/wrangler.json`. The temporary operator script reused `buildWranglerDeployEnv`; credentials were not supplied to Project source or committed. Auth/Platform/preview infrastructure was not redeployed.
+
+- Worker: `dash-dev`; origin: `https://dash.vibeeasy.dev`; version: `981cd0ee-f6fe-442e-bbcd-afd457175acc`.
+- Dashboard entry returned HTTP 200 and its JavaScript matched the published build byte for byte.
+- Existing `corepack pnpm test:cloud tests/cloud/control-panel.cloud.test.ts` passed with explicit preflight, real hosted Chromium signup/login/logout, no document navigation, Platform-verified identity, Secure/HttpOnly host-scoped cookies, preview-origin isolation, cross-origin rejection and fixture cleanup.
+- This hosted session smoke does not claim real provider-backed Project preview, full Task-35 acceptance or native-mobile interoperability. Local and compiled-Worker dashboard presentation journeys remain the UX proof.
+- Final docs check and `git diff --check` passed after completion evidence updates. No commit or production environment deployment was requested/performed.

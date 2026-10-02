@@ -39,7 +39,12 @@ export function ReadError({
         </AlertDescription>
       </Alert>
       {retry && (
-        <Button type="button" onClick={retry}>
+        <Button
+          variant="outline"
+          className="h-auto min-h-9 whitespace-normal text-left"
+          type="button"
+          onClick={retry}
+        >
           {retryLabel}
         </Button>
       )}

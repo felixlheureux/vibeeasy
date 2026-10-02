@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { ExternalLinkIcon } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ContractFailure, MutationOutcomeUnknown } from "@/lib/api/client";
 import { useAccountScope } from "@/lib/query/scope";
@@ -8,7 +9,13 @@ import { previewNavigationUrl } from "../preview";
 import { workspaceQuery } from "../queries";
 import { ReadError } from "./read-error";
 
-export function PreviewOpen({ projectId }: { projectId: string }) {
+export function PreviewOpen({
+  projectId,
+  children,
+}: {
+  projectId: string;
+  children?: ReactNode;
+}) {
   const scope = useAccountScope();
   const client = useQueryClient();
   const pending = useRef<{ controller: AbortController; tab: Window } | null>(
@@ -75,15 +82,25 @@ export function PreviewOpen({ projectId }: { projectId: string }) {
   }
   return (
     <div className="space-y-3">
-      <Button
-        type="button"
-        disabled={busy || error instanceof MutationOutcomeUnknown}
-        onClick={() => void open()}
-      >
-        {busy ? "Opening preview…" : "Open Preview"}
-      </Button>
-      <p>Opens in a new tab and starts the development workspace if needed.</p>
-      {notice && <p role="status">{notice}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          disabled={busy || error instanceof MutationOutcomeUnknown}
+          onClick={() => void open()}
+        >
+          <ExternalLinkIcon aria-hidden="true" />
+          {busy ? "Opening preview…" : "Open Preview"}
+        </Button>
+        {children}
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Opens in a new tab and starts the development workspace if needed.
+      </p>
+      {notice && (
+        <p role="status" className="text-sm">
+          {notice}
+        </p>
+      )}
       {error !== null && (
         <ReadError
           error={error}

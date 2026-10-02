@@ -374,7 +374,7 @@ it("distinguishes genuine empty, search-empty and invalid responses without expo
   const user = userEvent.setup();
   await screen.findByRole("heading", { name: "Welcome to VibeEasy" });
   await user.type(screen.getByLabelText("Search Projects"), "missing");
-  await screen.findByText(/No Projects match this search/);
+  await screen.findByText(/No Projects match/);
   expect(
     screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
   ).toBeNull();
@@ -547,4 +547,35 @@ it("resets cursor continuation on archive changes and keeps focus during a same-
     expect(screen.queryByText("Refreshing Projects…")).toBeNull(),
   );
   expect(document.activeElement).toBe(search);
+});
+
+it("recovers search-empty and active-only empty through the existing URL filters", async () => {
+  window.history.replaceState({}, "", "/?archived=false");
+  server.use(
+    http.get("/api/projects", ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      return HttpResponse.json(
+        page(
+          params.has("q") || params.get("include_archived") === "false"
+            ? []
+            : [{ ...project, archived_at: project.created_at }],
+        ),
+      );
+    }),
+  );
+  render(<App />);
+  await screen.findByRole("heading", { name: "No active Projects" });
+  await userEvent.click(
+    screen.getByRole("button", { name: "Include archived Projects" }),
+  );
+  await screen.findByRole("link", { name: project.name });
+  expect(
+    screen
+      .getByRole("button", { name: "Include archived" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  await userEvent.type(screen.getByLabelText("Search Projects"), "<missing>");
+  await screen.findByRole("heading", { name: "No Projects match “<missing>”" });
+  await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
+  await screen.findByRole("link", { name: project.name });
 });

@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { GettingStarted } from "@/features/getting-started/getting-started";
 import { useAccountScope } from "@/lib/query/scope";
 import { projectsQuery } from "../queries";
@@ -39,6 +40,9 @@ export function ProjectsPage(props: ProjectsPageProps) {
       aria-label="Projects"
       className="flex min-w-0 flex-col gap-4 px-4 lg:px-6"
     >
+      <p className="text-sm text-muted-foreground">
+        Find your recent work and continue with your AI assistant.
+      </p>
       <ProjectsToolbar
         query={props.query}
         archived={props.archived}
@@ -49,11 +53,7 @@ export function ProjectsPage(props: ProjectsPageProps) {
           void result.refetch();
         }}
       />
-      <div
-        role="status"
-        aria-live="polite"
-        className="text-sm text-muted-foreground"
-      >
+      <div role="status" aria-live="polite" className="sr-only">
         {result.isPending
           ? "Loading Projects…"
           : result.isFetching
@@ -62,6 +62,26 @@ export function ProjectsPage(props: ProjectsPageProps) {
               : "Refreshing Projects…"
             : ""}
       </div>
+      {result.isPending && (
+        <div aria-hidden="true" className="overflow-hidden rounded-lg border">
+          <div className="border-b bg-muted/50 p-4">
+            <Skeleton className="h-4 w-24" />
+          </div>
+          {["first", "second", "third"].map((row) => (
+            <div
+              key={row}
+              className="flex items-center gap-6 border-b p-4 last:border-0"
+            >
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-2/3 max-w-60" />
+                <Skeleton className="h-3 w-1/3 max-w-32" />
+              </div>
+              <Skeleton className="h-5 w-16" />
+              <Skeleton className="hidden h-4 w-32 sm:block" />
+            </div>
+          ))}
+        </div>
+      )}
       {projects.length > 0 && <ProjectsTable projects={projects} />}
       {result.isError && (
         <ReadError
@@ -77,16 +97,23 @@ export function ProjectsPage(props: ProjectsPageProps) {
       )}
       {accountEmpty && <GettingStarted welcome />}
       {empty && props.query.trim() && (
-        <p>
-          No Projects match this search. Clear the search to see other Projects.
-        </p>
+        <div className="space-y-3 rounded-lg border border-dashed px-4 py-8 text-center">
+          <h2 className="break-words text-base font-semibold">
+            No Projects match “{props.query}”
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Try a different name or clear your search.
+          </p>
+        </div>
       )}
       {empty && !props.query.trim() && !props.archived && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p>No active Projects. Earlier work may be archived.</p>
+        <div className="space-y-3 rounded-lg border border-dashed px-4 py-8 text-center">
+          <h2 className="text-base font-semibold">No active Projects</h2>
+          <p className="text-sm text-muted-foreground">
+            Archived Projects may still be available.
+          </p>
           <Button
             variant="outline"
-            size="sm"
             type="button"
             onClick={() => props.onArchivedChange(true)}
           >

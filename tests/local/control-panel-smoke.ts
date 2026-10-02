@@ -6,7 +6,7 @@ import {
 } from "@vibeeasy/config";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, resolveUserWorkspace, schema } from "@vibeeasy/db";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { PostgresFixture } from "../cloud/providers/postgres.ts";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -422,6 +422,141 @@ try {
     .toBeGreaterThan(0);
   await page.getByRole("button", { name: "Clear search", exact: true }).click();
   await expect(page.getByLabel("Search Projects")).toHaveValue("");
+  // Task 186: presentation and recovery over real scoped BFF/Platform/DB reads.
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 375, height: 812 },
+    { width: 640, height: 360 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page
+      .getByLabel("Search Projects")
+      .fill("No matching Project <fixture>");
+    await expect(
+      page.getByRole("heading", {
+        name: "No Projects match “No matching Project <fixture>”",
+      }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Clear search", exact: true })
+      .click();
+    await expect(page.getByRole("link", { name: last.name })).toBeVisible();
+    await page.getByRole("link", { name: last.name }).focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("heading", { name: last.name, level: 1 }),
+    ).toBeVisible();
+    await expect(page.getByText("Active", { exact: true })).toBeVisible();
+    await expect(page.getByText("Asleep", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    const previewAction = page.getByRole("button", {
+      name: "Open Preview",
+      exact: true,
+    });
+    await previewAction.focus();
+    await expect(previewAction).toBeFocused();
+    expect(
+      await previewAction.evaluate(
+        (element) => getComputedStyle(element).boxShadow,
+      ),
+    ).not.toBe("none");
+    for (const name of [
+      "Open Preview",
+      "Refresh development status",
+      "All Projects",
+    ]) {
+      const action =
+        name === "All Projects"
+          ? page.getByRole("link", { name })
+          : page.getByRole("button", { name, exact: true });
+      const box = await action.boundingBox();
+      if (!box || box.height < 24)
+        throw new Error("Dashboard action target is too small");
+    }
+    if (
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      )
+    )
+      throw new Error("Project overview overflowed the viewport");
+    await page.getByRole("link", { name: "All Projects" }).click();
+    await expect(page.getByRole("link", { name: last.name })).toBeVisible();
+    await expect(page.locator("#main")).toBeFocused();
+    if (
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      )
+    )
+      throw new Error("Projects overflowed the viewport");
+  }
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  await expect(page.getByRole("dialog", { name: "Sidebar" })).toBeVisible();
+  await page
+    .getByRole("link", { name: "Getting started", exact: true })
+    .click();
+  await expect(page.getByRole("dialog", { name: "Sidebar" })).toHaveCount(0);
+  await expect(page.locator("#main")).toBeFocused();
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  await page.getByRole("link", { name: "Projects", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Sidebar" })).toHaveCount(0);
+  await page.getByRole("link", { name: last.name }).click();
+  // Read fixture lacks a managed repository: real ensure must fail before any provider call.
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Open Preview", exact: true }).click();
+  const previewTab = await popup;
+  await expect(page.getByRole("alert")).toContainText(
+    "Preview could not be loaded",
+  );
+  await expect.poll(() => previewTab.isClosed()).toBe(true);
+  await page
+    .getByRole("button", { name: "Refresh development status before retrying" })
+    .click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.getByRole("link", { name: "All Projects" }).click();
+  // Change only owned read fixtures; the list's archived filter remains server-owned.
+  await db
+    .update(schema.projects)
+    .set({ archivedAt: new Date() })
+    .where(
+      inArray(
+        schema.projects.id,
+        rows.map((row) => row.id),
+      ),
+    );
+  await page
+    .getByRole("button", { name: "Include archived", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "No active Projects" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Include archived Projects", exact: true })
+    .click();
+  await expect(page.getByRole("link", { name: last.name })).toBeVisible();
+  await page.getByRole("link", { name: last.name }).click();
+  await expect(page.getByRole("heading", { name: last.name })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Refresh Project", exact: true })
+    .click();
+  await expect(page.getByText("Archived", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Refresh development status", exact: true })
+    .click();
+  await expect(page.getByText("Unavailable", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText(
+    "Development status could not be loaded. Try again.",
+  );
+  await page.getByRole("link", { name: "All Projects" }).click();
+  await db
+    .update(schema.projects)
+    .set({ archivedAt: null })
+    .where(
+      inArray(
+        schema.projects.id,
+        rows.map((row) => row.id),
+      ),
+    );
   const assistantRow = {
     id: newUuidV7(),
     workspaceId: workspace.id,

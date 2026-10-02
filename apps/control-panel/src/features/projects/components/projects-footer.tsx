@@ -10,7 +10,7 @@ type ProjectsFooterProps = {
 
 export function ProjectsFooter(props: ProjectsFooterProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
       <p className="text-sm text-muted-foreground">
         {props.loadedCount} {props.loadedCount === 1 ? "Project" : "Projects"}{" "}
         loaded
@@ -18,7 +18,6 @@ export function ProjectsFooter(props: ProjectsFooterProps) {
       {props.hasMore && (
         <Button
           variant="outline"
-          size="sm"
           type="button"
           disabled={props.fetching}
           onClick={props.onLoadMore}

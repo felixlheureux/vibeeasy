@@ -182,11 +182,19 @@ it.each(["ready", "stopped", "future-state"])(
     mount();
     if (status === "future-state") {
       await screen.findByRole("alert");
+      expect(screen.getByText("Unavailable", { exact: true })).toBeTruthy();
       expect(
         screen.getByText(/Development status is unavailable/),
       ).toBeTruthy();
       expect(document.body.textContent).not.toContain(status);
-    } else await screen.findByText(new RegExp(`workspace is ${status}`));
+    } else {
+      await screen.findByText(new RegExp(`workspace is ${status}`));
+      expect(
+        screen.getByText(status === "ready" ? "Ready" : "Stopped", {
+          exact: true,
+        }),
+      ).toBeTruthy();
+    }
   },
 );
 
@@ -249,4 +257,80 @@ it("closes an unauthorized preview tab and returns to the shell's expired-sessio
   await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
   await screen.findByRole("heading", { name: "Welcome back" });
   expect(target.close).toHaveBeenCalled();
+});
+
+it("shows archived lifecycle beside Project identity with no unsupported actions", async () => {
+  server.use(
+    http.get(`/api/projects/${id}`, () =>
+      HttpResponse.json({
+        id,
+        object: "project",
+        name: "Archived Project",
+        slug: "archived-project",
+        created_at: "now",
+        updated_at: "now",
+        last_activity_at: "now",
+        archived_at: "now",
+      }),
+    ),
+  );
+  mount();
+  const heading = await screen.findByRole("heading", {
+    name: "Archived Project",
+    level: 1,
+  });
+  expect(heading.parentElement?.textContent).toContain("Archived");
+  expect(screen.getByText("archived-project")).toBeTruthy();
+  expect(
+    screen.getByRole("link", { name: "All Projects" }).getAttribute("href"),
+  ).toBe("/");
+  expect(
+    screen.queryByRole("button", { name: /Publish|Delete|Duplicate/ }),
+  ).toBeNull();
+});
+
+it("does not imply lifecycle or readiness while Project and workspace observations are pending", async () => {
+  let releaseProject: () => void = () => {};
+  let releaseWorkspace: () => void = () => {};
+  const projectPending = new Promise<void>((resolve) => {
+    releaseProject = resolve;
+  });
+  const workspacePending = new Promise<void>((resolve) => {
+    releaseWorkspace = resolve;
+  });
+  server.use(
+    http.get(`/api/projects/${id}`, async () => {
+      await projectPending;
+      return HttpResponse.json({
+        id,
+        object: "project",
+        name: "Loading fixture",
+        slug: "loading",
+        created_at: "now",
+        updated_at: "now",
+        last_activity_at: "now",
+      });
+    }),
+    http.get(`/api/projects/${id}/workspace`, async () => {
+      await workspacePending;
+      return HttpResponse.json({ workspace: { status: "ready" } });
+    }),
+  );
+  window.history.replaceState({}, "", `/projects/${id}`);
+  const view = render(<App />);
+  try {
+    await screen.findByText("Loading Project…");
+    expect(screen.queryByText("Active")).toBeNull();
+    expect(screen.getByRole("link", { name: "All Projects" })).toBeTruthy();
+    releaseProject();
+    await screen.findByText("Loading development status…");
+    expect(screen.queryByText("Ready")).toBeNull();
+    expect(screen.queryByText("Unavailable")).toBeNull();
+    releaseWorkspace();
+    await screen.findByText("Ready", { exact: true });
+  } finally {
+    view.unmount();
+    releaseProject();
+    releaseWorkspace();
+  }
 });

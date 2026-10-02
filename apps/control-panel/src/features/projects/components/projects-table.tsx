@@ -30,6 +30,8 @@ export function ProjectsTable({
           role: "region",
           "aria-label": "Projects table",
           tabIndex: 0,
+          "aria-description":
+            "Scroll horizontally to see all Project columns on smaller screens.",
         }}
       >
         <TableCaption className="sr-only">
@@ -47,14 +49,14 @@ export function ProjectsTable({
         </TableHeader>
         <TableBody>
           {projects.map((project) => (
-            <TableRow key={project.id}>
+            <TableRow key={project.id} className="focus-within:bg-muted/50">
               <TableCell>
-                <div className="min-w-0 max-w-sm">
+                <div className="min-w-0 w-56 max-w-sm sm:w-auto">
                   <Link
                     to="/projects/$projectId"
                     params={{ projectId: project.id }}
                     title={project.name}
-                    className="block truncate font-medium underline-offset-4 hover:underline"
+                    className="block truncate rounded-sm py-1 font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {project.name}
                   </Link>
@@ -71,16 +73,19 @@ export function ProjectsTable({
                   {project.archived_at ? "Archived" : "Active"}
                 </Badge>
               </TableCell>
-              <TableCell>
+              <TableCell className="text-muted-foreground">
                 <ProjectDate value={project.last_activity_at} />
               </TableCell>
-              <TableCell className="hidden lg:table-cell">
+              <TableCell className="hidden text-muted-foreground lg:table-cell">
                 <ProjectDate value={project.created_at} />
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+      <p className="border-t px-3 py-2 text-xs text-muted-foreground sm:hidden">
+        Scroll the table for lifecycle and activity.
+      </p>
     </div>
   );
 }
