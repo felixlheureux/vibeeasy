@@ -64,13 +64,6 @@
       "when": 1790784868574,
       "tag": "0008_flashy_miracleman",
       "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1790905345092,
-      "tag": "0009_dapper_jimmy_woo",
-      "breakpoints": true
     }
   ]
 }

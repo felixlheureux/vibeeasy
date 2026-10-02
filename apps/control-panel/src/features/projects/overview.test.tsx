@@ -227,6 +227,6 @@ it("closes an unauthorized preview tab and returns to the shell's expired-sessio
   mount();
   await screen.findByRole("heading", { name: "Overview Project" });
   await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
-  await screen.findByRole("status", { name: "Opening sign in" });
+  await screen.findByRole("heading", { name: "Welcome back" });
   expect(target.close).toHaveBeenCalled();
 });

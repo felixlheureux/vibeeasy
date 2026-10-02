@@ -3,7 +3,6 @@ import { createDb } from "@vibeeasy/db";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createAuth } from "./auth.js";
-import { createDashboardAuthPages } from "./dashboard-pages.js";
 import {
   type AuthBindings,
   type AuthContext,
@@ -109,7 +108,6 @@ export function createAuthApp() {
   app.all("/api/auth/*", authHandler);
   app.all("/.well-known/*", authHandler);
   app.route("/", createAuthPages());
-  app.route("/", createDashboardAuthPages());
 
   return app;
 }

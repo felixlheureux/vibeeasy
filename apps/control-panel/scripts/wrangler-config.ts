@@ -25,7 +25,6 @@ config.vars = {
       ? upstream.dashboardUrl
       : dashboardDevelopmentProfile("cloud").dashboardUrl,
   PLATFORM_URL: upstream.platformUrl,
-  BETTER_AUTH_URL: upstream.authUrl,
 };
 config.services = [
   {
@@ -36,7 +35,7 @@ config.services = [
 ];
 config.observability = {
   enabled: true,
-  // Invocation messages include URLs; handoff correlations must not be retained.
+  // Invocation messages include URLs; sensitive request URLs must not be retained.
   logs: { enabled: true, invocation_logs: false, head_sampling_rate: 1 },
 };
 writeFileSync(

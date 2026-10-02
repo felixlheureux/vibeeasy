@@ -16,6 +16,3 @@ Object.defineProperty(window, "matchMedia", {
   })),
 });
 
-// jsdom cannot navigate native forms; real submission/navigation is covered by
-// the local browser smoke. Keep the submission observable in component tests.
-vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => {});

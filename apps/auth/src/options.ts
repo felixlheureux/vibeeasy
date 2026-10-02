@@ -1,11 +1,7 @@
 import { cimd } from "@better-auth/cimd";
 import { mcp } from "@better-auth/mcp";
-import {
-  agentScopes,
-  DASHBOARD_HANDOFF_TTL_SECONDS,
-} from "@vibeeasy/contracts";
+import { agentScopes } from "@vibeeasy/contracts";
 import { jwt } from "better-auth/plugins";
-import { oneTimeToken } from "better-auth/plugins/one-time-token";
 
 import { failClosedCimdFetch, rejectUnconfiguredCimdFetch } from "./cimd.js";
 
@@ -86,9 +82,6 @@ export function authOptions(
   return {
     baseURL,
     emailAndPassword: { enabled: true },
-    // HTTP cannot generate/redeem SDK tokens or obtain session-bearing JSON.
-    // The supported server API remains available to the handoff owner.
-    disabledPaths: ["/one-time-token/generate", "/one-time-token/verify"],
     rateLimit: {
       storage: "database" as const,
       modelName: "rateLimit",
@@ -101,11 +94,6 @@ export function authOptions(
     },
     plugins: [
       jwt(),
-      oneTimeToken({
-        disableClientRequest: true,
-        storeToken: "hashed",
-        expiresIn: DASHBOARD_HANDOFF_TTL_SECONDS / 60,
-      }),
       mcp({
         loginPage: "/sign-in",
         consentPage: "/consent",

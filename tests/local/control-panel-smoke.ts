@@ -41,23 +41,6 @@ try {
   });
   if (!signup.ok)
     throw new Error(`Local signup failed with HTTP ${signup.status}`);
-  const secondSignup = await fetch(
-    new URL("/api/auth/sign-up/email", authUrl),
-    {
-      method: "POST",
-      headers: { Origin: authUrl, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: "Second local dashboard account",
-        email: secondEmail,
-        password,
-      }),
-    },
-  );
-  if (!secondSignup.ok)
-    throw new Error(
-      `Second local signup failed with HTTP ${secondSignup.status}`,
-    );
-
   const context = await browser.newContext({
     viewport: { width: 1280, height: 720 },
   });
@@ -66,18 +49,21 @@ try {
   await expect(
     page.getByRole("heading", { name: "Welcome back" }),
   ).toBeVisible();
+  let documents = 0;
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame())
+      documents++;
+  });
   const signInRequests: string[] = [];
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/dashboard/sign-in")
+    if (new URL(request.url()).pathname === "/api/sign-in")
       signInRequests.push(request.method());
   });
   await page.getByRole("button", { name: "Login", exact: true }).click();
-  if (
-    await page
-      .getByLabel("Email")
-      .evaluate((input: HTMLInputElement) => input.checkValidity())
-  )
-    throw new Error("Empty Auth email passed native validation");
+  await expect(page.getByLabel("Email")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
   if (signInRequests.length !== 0)
     throw new Error("Invalid local sign-in sent a request");
   await page.getByLabel("Email").fill(email);
@@ -103,6 +89,11 @@ try {
     throw new Error(
       `Expected one local sign-in request, received ${signInRequests.length}`,
     );
+  if (
+    documents !== 0 ||
+    new URL(page.url()).origin !== new URL(dashboardUrl).origin
+  )
+    throw new Error("Dashboard login navigated outside the SPA");
   const identity = await page.request.get(
     new URL("/api/identity", dashboardUrl).toString(),
   );
@@ -334,16 +325,19 @@ try {
     page.getByRole("link", { name: assistantRow.name }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  const documentsBeforeLogout = documents;
   await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back" }),
+  ).toBeVisible();
   if (
     (
       await page.request.get(new URL("/api/identity", dashboardUrl).toString())
     ).status() !== 401
   )
     throw new Error("Local sign-out did not revoke the session");
-  await expect(
-    page.getByRole("heading", { name: "Welcome back" }),
-  ).toBeVisible();
+  if (documents !== documentsBeforeLogout)
+    throw new Error("Sign-out reloaded the document");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("incorrect-local-test-password");
   await page.getByRole("button", { name: "Login", exact: true }).click();
@@ -356,13 +350,20 @@ try {
     ).status() !== 401
   )
     throw new Error("Failed local sign-in established a session");
+  await page.getByRole("link", { name: "Sign up", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Create your account" }),
+  ).toBeVisible();
+  const signupDocuments = documents;
   await page.getByLabel("Email").fill(secondEmail);
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await page.getByLabel("Password").press("Enter");
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Assistant added fixture" }),
   ).toHaveCount(0);
+  if (documents !== signupDocuments)
+    throw new Error("Signup reloaded the document");
   const secondIdentity = await page.request.get(
     new URL("/api/identity", dashboardUrl).toString(),
   );
@@ -372,6 +373,27 @@ try {
       firstScope
   )
     throw new Error("Local account switch reused the previous identity scope");
+  // A denied signup must stay in the SPA and receive no session.
+  const deniedContext = await browser.newContext({
+    viewport: { width: 375, height: 812 },
+  });
+  const deniedPage = await deniedContext.newPage();
+  await deniedPage.goto(new URL("/signup", dashboardUrl).href);
+  await deniedPage
+    .getByLabel("Email")
+    .fill(`denied-${randomUUID()}@example.invalid`);
+  await deniedPage.getByLabel("Password").fill(password);
+  await deniedPage.getByRole("button", { name: "Create Account" }).click();
+  await expect(deniedPage.getByRole("alert")).toContainText(
+    "closed-beta access",
+  );
+  if (
+    (await deniedContext.cookies()).some((cookie) =>
+      cookie.name.includes("better-auth"),
+    )
+  )
+    throw new Error("Denied signup installed a session");
+  await deniedContext.close();
   await context.close();
   console.log(
     "Local dashboard auth/Projects browser smoke passed (Chromium, 1280x720 and 375x812; owned DB read fixtures, no provider provisioning).",

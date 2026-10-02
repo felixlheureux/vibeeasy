@@ -13,10 +13,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: [
-      "tests/integration/oauth-browser.integration.test.ts",
-      "tests/integration/dashboard-handoff-browser.integration.test.ts",
-    ],
+    include: ["tests/integration/oauth-browser.integration.test.ts"],
     globalSetup: ["./tests/integration/support/integration-setup.ts"],
     fileParallelism: false,
   },

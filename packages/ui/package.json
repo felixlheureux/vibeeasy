@@ -14,7 +14,8 @@
     "./style.css": "./style.css",
     "./loading-document": "./src/loading-document.ts",
     "./social-login": "./src/social-login.tsx",
-    "./alert": "./src/alert.tsx"
+    "./alert": "./src/alert.tsx",
+    "./auth-credentials": "./src/auth-credentials.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

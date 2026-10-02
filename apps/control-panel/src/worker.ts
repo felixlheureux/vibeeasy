@@ -1,18 +1,12 @@
 import {
   ControlPanelIdentitySchema,
-  DASHBOARD_HANDOFF_NONCE_BYTES,
-  DASHBOARD_HANDOFF_TTL_SECONDS,
-  DashboardHandoffNonceSchema,
-  DashboardHandoffResultSchema,
-  DashboardHandoffStartedSchema,
-  DashboardReturnPathSchema,
+  ControlPanelSignInSchema,
+  ControlPanelSignUpSchema,
   errors,
-  MAX_DASHBOARD_HANDOFF_BYTES,
   MAX_SIGN_IN_REQUEST_BYTES,
   parseProjectId,
+  SessionSignOutSchema,
 } from "@vibeeasy/contracts";
-
-import { loadingDocument } from "@vibeeasy/ui/loading-document";
 
 const noStore = {
   "Cache-Control": "no-store",
@@ -20,22 +14,6 @@ const noStore = {
 };
 
 const MAX_IDENTITY_RESPONSE_BYTES = 2048;
-
-function handoffFailure(code: "auth.required" | "auth.unavailable"): Response {
-  return new Response(
-    '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign-in · VibeEasy</title><main><h1>Sign-in could not continue</h1><p role="alert">Return to your dashboard to try again.</p><a href="/">Return to dashboard</a></main></html>',
-    {
-      status: errors[code].status,
-      headers: {
-        ...noStore,
-        "Content-Type": "text/html; charset=utf-8",
-        "Referrer-Policy": "no-referrer",
-        "Content-Security-Policy":
-          "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
-      },
-    },
-  );
-}
 
 function problem(
   code:
@@ -94,7 +72,6 @@ async function identityBody(
 }
 
 type ControlPanelRuntime = Pick<Env, "DASHBOARD_URL" | "PLATFORM_URL"> & {
-  BETTER_AUTH_URL?: string;
   PLATFORM: { fetch(request: Request): Promise<Response> };
   ASSETS: { fetch(request: Request): Promise<Response> };
 };
@@ -102,15 +79,15 @@ type ControlPanelRuntime = Pick<Env, "DASHBOARD_URL" | "PLATFORM_URL"> & {
 function originMatches(request: Request, dashboard: URL): boolean {
   return (
     request.headers.get("Origin") === dashboard.origin &&
-    request.headers.get("Sec-Fetch-Site") !== "cross-site"
+    [null, "same-origin", "none"].includes(
+      request.headers.get("Sec-Fetch-Site"),
+    )
   );
 }
 
-async function formBody(request: Request): Promise<URLSearchParams | null> {
+async function credentialBody(request: Request): Promise<unknown> {
   if (
-    !request.headers
-      .get("content-type")
-      ?.startsWith("application/x-www-form-urlencoded")
+    !request.headers.get("content-type")?.match(/^application\/json(?:\s*;|$)/i)
   )
     return null;
   const reader = request.body?.getReader();
@@ -133,7 +110,11 @@ async function formBody(request: Request): Promise<URLSearchParams | null> {
     bytes.set(part, offset);
     offset += part.byteLength;
   }
-  return new URLSearchParams(new TextDecoder().decode(bytes));
+  try {
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    return null;
+  }
 }
 
 function copyHostOnlyCookies(
@@ -143,11 +124,33 @@ function copyHostOnlyCookies(
   const headers = new Headers(noStore);
   const cookies = source.headers.getSetCookie();
   for (const cookie of cookies) {
+    const [pair, ...rawAttributes] = cookie.split(";");
     if (
-      /;\s*domain=/i.test(cookie) ||
-      !/;\s*httponly(?:;|$)/i.test(cookie) ||
-      !/;\s*path=\/(?:;|$)/i.test(cookie) ||
-      (secure && !/;\s*secure(?:;|$)/i.test(cookie))
+      !pair ||
+      !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+=[\x21-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]*$/.test(
+        pair,
+      )
+    )
+      return null;
+    const attributes = new Map<string, string>();
+    for (const raw of rawAttributes) {
+      const attribute = raw.trim();
+      const separator = attribute.indexOf("=");
+      const name = (
+        separator < 0 ? attribute : attribute.slice(0, separator)
+      ).toLowerCase();
+      const value = separator < 0 ? "" : attribute.slice(separator + 1);
+      if (!name || attributes.has(name)) return null;
+      attributes.set(name, value);
+    }
+    if (
+      attributes.has("domain") ||
+      attributes.get("httponly") !== "" ||
+      attributes.get("path") !== "/" ||
+      (secure && attributes.get("secure") !== "") ||
+      !["lax", "strict"].includes(
+        attributes.get("samesite")?.toLowerCase() ?? "",
+      )
     )
       return null;
     headers.append("Set-Cookie", cookie);
@@ -171,151 +174,48 @@ export async function handleControlPanel(
   const incoming = new URL(request.url);
   if (incoming.origin !== dashboard.origin)
     return new Response("Not Found", { status: 404 });
-  const proofCookie =
-    dashboard.protocol === "https:"
-      ? "__Host-ve_dashboard_handoff"
-      : "ve_dashboard_handoff";
-  if (incoming.pathname === "/api/auth/start" && request.method === "POST") {
+  const operation = incoming.pathname.slice("/api/".length);
+  if (
+    ["sign-in", "sign-up", "sign-out"].includes(operation) &&
+    incoming.pathname.startsWith("/api/") &&
+    request.method === "POST"
+  ) {
     if (!originMatches(request, dashboard))
       return new Response("Forbidden", { status: 403, headers: noStore });
-    const form = await formBody(request);
-    if (!form || !env.BETTER_AUTH_URL)
-      return handoffFailure("auth.unavailable");
-    const destination = DashboardReturnPathSchema.safeParse(
-      form.get("returnPath") ?? "/",
-    );
-    const browserProof = Array.from(
-      crypto.getRandomValues(new Uint8Array(DASHBOARD_HANDOFF_NONCE_BYTES)),
-      (byte) => byte.toString(16).padStart(2, "0"),
-    ).join("");
+    const schema =
+      operation === "sign-out"
+        ? SessionSignOutSchema
+        : operation === "sign-up"
+          ? ControlPanelSignUpSchema
+          : ControlPanelSignInSchema;
+    const parsed = schema.safeParse(await credentialBody(request));
+    if (!parsed.success) return problem("request.validation_failed");
+    const input = parsed.data;
+    const headers = new Headers({ "Content-Type": "application/json" });
+    const cookie = request.headers.get("Cookie");
+    if (cookie) headers.set("Cookie", cookie);
     try {
-      const upstreamHeaders = new Headers({
-        "Content-Type": "application/json",
-      });
-      const cookie = request.headers.get("Cookie");
-      if (cookie) upstreamHeaders.set("Cookie", cookie);
       const result = await env.PLATFORM.fetch(
-        upstreamRequest(env, "/session/dashboard-handoff/start", {
-          method: "POST",
-          headers: upstreamHeaders,
-          body: JSON.stringify({
-            browserProof,
-            audience: dashboard.origin,
-            returnPath: destination.success ? destination.data : "/",
-          }),
-        }),
-      );
-      if (!result.ok) {
-        await result.body?.cancel();
-        return handoffFailure(
-          result.status === 401 ? "auth.required" : "auth.unavailable",
-        );
-      }
-      const started = DashboardHandoffStartedSchema.safeParse(
-        await identityBody(result, MAX_DASHBOARD_HANDOFF_BYTES),
-      );
-      if (!started.success) return handoffFailure("auth.unavailable");
-      const target = new URL(started.data.url);
-      if (
-        target.origin !== new URL(env.BETTER_AUTH_URL).origin ||
-        target.pathname !== "/dashboard/sign-in" ||
-        target.search !== `?intent=${started.data.intent}` ||
-        target.hash ||
-        target.username ||
-        target.password
-      )
-        return handoffFailure("auth.unavailable");
-      if (form.get("mode") === "signup") target.pathname = "/dashboard/sign-up";
-      const headers = new Headers({
-        ...noStore,
-        Location: target.href,
-        "Referrer-Policy": "no-referrer",
-      });
-      headers.append(
-        "Set-Cookie",
-        `${proofCookie}=${started.data.intent}.${browserProof}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${DASHBOARD_HANDOFF_TTL_SECONDS}${dashboard.protocol === "https:" ? "; Secure" : ""}`,
-      );
-      // Keep the dashboard form-action policy: navigate from a fresh document,
-      // as Auth already does for SDK-validated OAuth callbacks.
-      headers.delete("Location");
-      headers.set("Content-Type", "text/html; charset=utf-8");
-      headers.set(
-        "Content-Security-Policy",
-        "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
-      );
-      return new Response(loadingDocument(target.href), {
-        status: 200,
-        headers,
-      });
-    } catch {
-      return handoffFailure("auth.unavailable");
-    }
-  }
-  if (incoming.pathname === "/api/auth/finish" && request.method === "GET") {
-    const intent = DashboardHandoffNonceSchema.safeParse(
-      incoming.searchParams.get("intent"),
-    );
-    const receipt = DashboardHandoffNonceSchema.safeParse(
-      incoming.searchParams.get("receipt"),
-    );
-    const cookies = (request.headers.get("Cookie") ?? "")
-      .split(";")
-      .map((pair) => pair.trim())
-      .filter((pair) => pair.startsWith(`${proofCookie}=`));
-    const parts =
-      cookies.length === 1
-        ? cookies[0]?.slice(proofCookie.length + 1).split(".")
-        : undefined;
-    const proof = DashboardHandoffNonceSchema.safeParse(parts?.[1]);
-    if (
-      !intent.success ||
-      !receipt.success ||
-      !proof.success ||
-      parts?.length !== 2 ||
-      parts[0] !== intent.data ||
-      incoming.searchParams.size !== 2
-    )
-      return handoffFailure("auth.required");
-    try {
-      const headers = new Headers({ "Content-Type": "application/json" });
-      const cookie = request.headers.get("Cookie");
-      if (cookie) headers.set("Cookie", cookie);
-      const result = await env.PLATFORM.fetch(
-        upstreamRequest(env, "/session/dashboard-handoff/redeem", {
+        upstreamRequest(env, `/session/${operation}`, {
           method: "POST",
           headers,
-          body: JSON.stringify({
-            intent: intent.data,
-            receipt: receipt.data,
-            browserProof: proof.data,
-            audience: dashboard.origin,
-          }),
+          body: JSON.stringify(input),
         }),
       );
-      if (!result.ok) {
-        await result.body?.cancel();
-        return handoffFailure(
-          result.status === 401 ? "auth.required" : "auth.unavailable",
+      await result.body?.cancel();
+      if (!result.ok)
+        return problem(
+          result.status >= 500 ? "auth.unavailable" : "auth.required",
         );
-      }
-      const output = DashboardHandoffResultSchema.safeParse(
-        await identityBody(result, MAX_DASHBOARD_HANDOFF_BYTES),
-      );
       const responseHeaders = copyHostOnlyCookies(
         result,
         dashboard.protocol === "https:",
       );
-      if (!output.success || !responseHeaders?.has("Set-Cookie"))
-        return handoffFailure("auth.unavailable");
-      responseHeaders.set("Location", output.data.returnPath);
-      responseHeaders.set("Referrer-Policy", "no-referrer");
-      responseHeaders.append(
-        "Set-Cookie",
-        `${proofCookie}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${dashboard.protocol === "https:" ? "; Secure" : ""}`,
-      );
-      return new Response(null, { status: 303, headers: responseHeaders });
+      if (!responseHeaders?.has("Set-Cookie"))
+        return problem("auth.unavailable");
+      return new Response(null, { status: 204, headers: responseHeaders });
     } catch {
-      return handoffFailure("auth.unavailable");
+      return problem("auth.unavailable");
     }
   }
   const projectMatch =
@@ -383,43 +283,6 @@ export async function handleControlPanel(
       return problem("auth.unavailable");
     } catch {
       return problem("auth.unavailable");
-    }
-  }
-  if (incoming.pathname === "/api/sign-out" && request.method === "POST") {
-    if (!originMatches(request, dashboard))
-      return new Response("Forbidden", { status: 403, headers: noStore });
-    const headers = new Headers({ "Content-Type": "application/json" });
-    const cookie = request.headers.get("Cookie");
-    if (cookie) headers.set("Cookie", cookie);
-    try {
-      const result = await env.PLATFORM.fetch(
-        upstreamRequest(env, "/session/sign-out", {
-          method: "POST",
-          headers,
-          body: "{}",
-        }),
-      );
-      if (!result.ok)
-        return new Response("Sign-out unavailable", {
-          status: 503,
-          headers: noStore,
-        });
-      const responseHeaders = copyHostOnlyCookies(
-        result,
-        dashboard.protocol === "https:",
-      );
-      if (!responseHeaders)
-        return new Response("Sign-out unavailable", {
-          status: 503,
-          headers: noStore,
-        });
-      responseHeaders.set("Location", dashboard.pathname || "/");
-      return new Response(null, { status: 303, headers: responseHeaders });
-    } catch {
-      return new Response("Sign-out unavailable", {
-        status: 503,
-        headers: noStore,
-      });
     }
   }
   if (incoming.pathname.startsWith("/api/"))

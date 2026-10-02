@@ -5,17 +5,9 @@ export {
   type ControlPanelSignInInput,
   ControlPanelSignInSchema,
   ControlPanelSignUpSchema,
-  DASHBOARD_HANDOFF_NONCE_BYTES,
-  DASHBOARD_HANDOFF_TTL_SECONDS,
-  DashboardHandoffNonceSchema,
-  DashboardHandoffRedeemSchema,
-  DashboardHandoffResultSchema,
-  DashboardHandoffStartedSchema,
-  DashboardHandoffStartSchema,
-  DashboardReturnPathSchema,
-  MAX_DASHBOARD_HANDOFF_BYTES,
   MAX_SIGN_IN_REQUEST_BYTES,
   SessionSignInSchema,
+  SessionSignOutSchema,
 } from "./auth.js";
 export {
   BROWSER_INSPECT_LIMITS,

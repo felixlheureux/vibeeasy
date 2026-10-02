@@ -1,0 +1,72 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { LogOutIcon } from "lucide-react";
+import { useRef, useState } from "react";
+import { SidebarMenuButton } from "@/components/ui/sidebar";
+import { MutationOutcomeUnknown } from "@/lib/api/client";
+import { queryKeys } from "@/lib/query/keys";
+import { SessionRequired, signOut } from "../api";
+import { inspectSessionChange } from "../session-change";
+
+export function SignOutButton() {
+  const client = useQueryClient();
+  const inFlight = useRef(false);
+  const [state, setState] = useState<"idle" | "pending" | "unknown" | "failed">(
+    "idle",
+  );
+  async function submit() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    const inspectOnly = state === "unknown";
+    setState("pending");
+    try {
+      if (!inspectOnly) {
+        try {
+          await signOut();
+        } catch (error) {
+          if (!(error instanceof MutationOutcomeUnknown)) throw error;
+          await inspectSessionChange(client);
+          setState("failed");
+          return;
+        }
+        // Acknowledged revocation suspends private rendering immediately.
+        await client.resetQueries({ queryKey: queryKeys.identity() });
+      }
+      await inspectSessionChange(client);
+      setState("failed");
+    } catch (error) {
+      if (!(error instanceof SessionRequired))
+        setState(
+          inspectOnly || error instanceof MutationOutcomeUnknown
+            ? "unknown"
+            : "failed",
+        );
+    } finally {
+      inFlight.current = false;
+    }
+  }
+  return (
+    <>
+      <SidebarMenuButton
+        type="button"
+        disabled={state === "pending"}
+        onClick={() => void submit()}
+      >
+        <LogOutIcon aria-hidden="true" />
+        <span>
+          {state === "pending"
+            ? "Signing out…"
+            : state === "unknown"
+              ? "Check session"
+              : "Sign out"}
+        </span>
+      </SidebarMenuButton>
+      {(state === "unknown" || state === "failed") && (
+        <p role="alert">
+          {state === "unknown"
+            ? "Sign-out could not be confirmed. Check your session."
+            : "Sign-out unavailable. Try again."}
+        </p>
+      )}
+    </>
+  );
+}

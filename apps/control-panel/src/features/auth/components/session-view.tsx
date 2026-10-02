@@ -18,7 +18,7 @@ import { queryKeys } from "@/lib/query/keys";
 import { AccountScopeProvider, isCurrentAccountScope } from "@/lib/query/scope";
 import { SessionRequired } from "../api";
 import { identityQuery } from "../queries";
-import { AuthEntry } from "./auth-entry";
+import { CredentialsForm } from "./credentials-form";
 
 export function SessionView({ children }: { children?: ReactNode }) {
   const queryClient = useQueryClient();
@@ -62,11 +62,16 @@ export function SessionView({ children }: { children?: ReactNode }) {
     return () => {
       live = false;
     };
-  }, [identity.isSuccess, identity.data, identity.error, queryClient, router]);
+  }, [
+    identity.isSuccess,
+    identity.data?.accountScope,
+    identity.error,
+    queryClient,
+    router,
+  ]);
 
   if (
     identity.isPending ||
-    identity.isFetching ||
     (identity.isSuccess && activeScope !== identity.data.accountScope)
   )
     return (
@@ -90,7 +95,7 @@ export function SessionView({ children }: { children?: ReactNode }) {
         {children}
       </AccountScopeProvider>
     );
-  if (identity.error instanceof SessionRequired) return <AuthEntry />;
+  if (identity.error instanceof SessionRequired) return <CredentialsForm />;
   if (
     identity.error instanceof ApiFailure &&
     identity.error.problem.status === 403

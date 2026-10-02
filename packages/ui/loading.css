@@ -1,4 +1,6 @@
-:root { --background: oklch(0.9702 0 0); }
+:root {
+  --background: oklch(0.9702 0 0);
+}
 @keyframes logo-loader-fade {
   0%,
   100% {
@@ -27,7 +29,23 @@
   }
 }
 
-
-.auth-transition { margin: 0; min-height: 100svh; display: grid; place-items: center; background: var(--background); }
-.auth-transition img { display: block; width: 48px; height: auto; }
-.auth-transition .loading-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.auth-transition {
+  margin: 0;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  background: var(--background);
+}
+.auth-transition img {
+  display: block;
+  width: 48px;
+  height: auto;
+}
+.auth-transition .loading-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -1,10 +1,5 @@
 import { Link, useLocation, useMatchRoute } from "@tanstack/react-router";
-import {
-  CirclePlusIcon,
-  FolderIcon,
-  HelpCircleIcon,
-  LogOutIcon,
-} from "lucide-react";
+import { CirclePlusIcon, FolderIcon, HelpCircleIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { DashboardShell } from "@/components/shell/dashboard-shell";
 import {
@@ -15,6 +10,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { SignOutButton } from "@/features/auth/components/sign-out-button";
 
 function NavigationEffects() {
   const pathname = useLocation({
@@ -104,16 +100,13 @@ export function DashboardLayout(props: {
     </nav>
   );
   const accountActions = (
-    <form method="post" action="/api/sign-out" aria-label="Account">
+    <nav aria-label="Account">
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton type="submit">
-            <LogOutIcon aria-hidden="true" />
-            <span>Sign out</span>
-          </SidebarMenuButton>
+          <SignOutButton />
         </SidebarMenuItem>
       </SidebarMenu>
-    </form>
+    </nav>
   );
   const header = detail ? (
     <nav

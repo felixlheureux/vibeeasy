@@ -3,15 +3,18 @@ import { Field, FieldDescription } from "./field.js";
 
 export function SocialLogin({
   provider,
+  onProvider,
 }: {
+  onProvider?: ((provider: "Apple" | "Google") => void) | undefined;
   provider?: "Apple" | "Google" | undefined;
 }) {
   return (
     <Field>
       <Button
         variant="outline"
-        type="submit"
+        type={onProvider ? "button" : "submit"}
         name="provider"
+        onClick={onProvider ? () => onProvider("Apple") : undefined}
         value="Apple"
         formNoValidate
       >
@@ -29,8 +32,9 @@ export function SocialLogin({
       </Button>
       <Button
         variant="outline"
-        type="submit"
+        type={onProvider ? "button" : "submit"}
         name="provider"
+        onClick={onProvider ? () => onProvider("Google") : undefined}
         value="Google"
         formNoValidate
       >

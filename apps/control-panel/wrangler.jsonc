@@ -5,11 +5,20 @@
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
     "DASHBOARD_URL": "http://127.0.0.1:5173",
-    "PLATFORM_URL": "http://localhost:8787",
-    "BETTER_AUTH_URL": "http://127.0.0.1:8788"
+    "PLATFORM_URL": "http://localhost:8787"
   },
-  "services": [{ "binding": "PLATFORM", "service": "vibeeasy-platform" }],
-  "observability": { "enabled": false, "logs": { "invocation_logs": false } },
+  "services": [
+    {
+      "binding": "PLATFORM",
+      "service": "vibeeasy-platform"
+    }
+  ],
+  "observability": {
+    "enabled": false,
+    "logs": {
+      "invocation_logs": false
+    }
+  },
   "assets": {
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",

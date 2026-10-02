@@ -39,11 +39,9 @@ afterEach(() => {
 afterAll(() => server.close());
 
 describe("control panel shell", () => {
-  it("starts canonical Auth entry without collecting credentials and keeps the deep link", async () => {
+  it("renders SPA credentials in place and retains the selected deep link", async () => {
     server.use(
-      http.get("/api/identity", () =>
-        HttpResponse.json({ authenticated: false }, { status: 401 }),
-      ),
+      http.get("/api/identity", () => new HttpResponse(null, { status: 401 })),
     );
     window.history.replaceState({}, "", "/getting-started?assistant=gemini");
     render(
@@ -51,40 +49,21 @@ describe("control panel shell", () => {
         <App />
       </StrictMode>,
     );
-    await screen.findByRole("status", { name: "Opening sign in" });
-    const form = document.querySelector("form");
-    await waitFor(() =>
-      expect(HTMLFormElement.prototype.submit).toHaveBeenCalledTimes(1),
-    );
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(form?.getAttribute("method")).toBe("post");
-    expect(form?.getAttribute("action")).toBe("/api/auth/start");
-    expect(
-      form?.querySelector<HTMLInputElement>('[name="returnPath"]')?.value,
-    ).toBe("/getting-started?assistant=gemini");
-    expect(screen.queryByLabelText("Email")).toBeNull();
-    expect(screen.queryByLabelText("Password")).toBeNull();
+    await screen.findByRole("heading", { name: "Welcome back" });
+    expect(screen.getByLabelText("Email")).toBeTruthy();
+    expect(screen.getByLabelText("Password")).toBeTruthy();
+    expect(window.location.pathname).toBe("/getting-started");
     expect(screen.queryByRole("heading", { name: "Projects" })).toBeNull();
   });
 
-  it("forwards the old signup link to canonical Auth signup without duplicate fields", async () => {
-    server.use(
-      http.get("/api/identity", () =>
-        HttpResponse.json({ authenticated: false }, { status: 401 }),
-      ),
-    );
+  it("renders SPA signup with canonical password guidance", async () => {
     window.history.replaceState({}, "", "/signup");
     render(<App />);
-    await screen.findByRole("status", { name: "Opening sign in" });
-    const form = document.querySelector("form");
-    await waitFor(() =>
-      expect(HTMLFormElement.prototype.submit).toHaveBeenCalled(),
+    await screen.findByRole("heading", { name: "Create your account" });
+    expect(screen.getByLabelText("Email")).toBeTruthy();
+    expect(screen.getByLabelText("Password").getAttribute("autocomplete")).toBe(
+      "new-password",
     );
-    expect(form?.getAttribute("action")).toBe("/api/auth/start");
-    expect(form?.querySelector<HTMLInputElement>('[name="mode"]')?.value).toBe(
-      "signup",
-    );
-    expect(screen.queryByLabelText("Email")).toBeNull();
   });
 
   it("keeps an outage distinct from unauthenticated state and recovers on request", async () => {
@@ -162,7 +141,7 @@ describe("control panel shell", () => {
     ).toBeNull();
   });
 
-  it("suspends the old private view while a focused tab verifies a changed account", async () => {
+  it("keeps the private shell mounted during unresolved background verification", async () => {
     let requests = 0;
     let release: (() => void) | undefined;
     server.use(
@@ -184,12 +163,11 @@ describe("control panel shell", () => {
     ).toBeTruthy();
     focusManager.setFocused(false);
     focusManager.setFocused(true);
+    await waitFor(() => expect(requests).toBe(2));
+    expect(screen.getByRole("heading", { name: "Projects" })).toBeTruthy();
     expect(
-      await screen.findByRole("status", {
-        name: "Checking your session",
-      }),
-    ).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Projects" })).toBeNull();
+      screen.queryByRole("status", { name: "Checking your session" }),
+    ).toBeNull();
     release?.();
     expect(
       await screen.findByRole("heading", { name: "Projects" }),
@@ -249,9 +227,9 @@ it("retains the private shell and collapse preference across navigation and same
       .getAttribute("aria-current"),
   ).toBe("page");
   expect(screen.getAllByRole("main")).toHaveLength(1);
-  const form = screen.getByRole("button", { name: "Sign out" }).closest("form");
-  expect(form?.getAttribute("method")).toBe("post");
-  expect(form?.getAttribute("action")).toBe("/api/sign-out");
+  expect(
+    screen.getByRole("button", { name: "Sign out" }).closest("form"),
+  ).toBeNull();
   focusManager.setFocused(false);
   focusManager.setFocused(true);
   await screen.findByRole("heading", { name: "Projects" });
@@ -306,3 +284,142 @@ it("preserves validated search and archive filters", async () => {
       .getAttribute("aria-pressed"),
   ).toBe("false");
 });
+
+it.each([false, true])(
+  "validates SPA credentials and prevents duplicate pending submits (signup=%s)",
+  async (signup) => {
+    let authenticated = false;
+    let requests = 0;
+    let release: (() => void) | undefined;
+    let submitted: unknown;
+    server.use(
+      http.get("/api/identity", () =>
+        authenticated
+          ? HttpResponse.json({
+              authenticated: true,
+              accountScope: "a".repeat(64),
+            })
+          : new HttpResponse(null, { status: 401 }),
+      ),
+      http.post(
+        signup ? "/api/sign-up" : "/api/sign-in",
+        async ({ request }) => {
+          requests++;
+          submitted = await request.json();
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          authenticated = true;
+          return new HttpResponse(null, { status: 204 });
+        },
+      ),
+    );
+    if (signup) window.history.replaceState({}, "", "/signup");
+    render(<App />);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", {
+      name: signup ? "Create your account" : "Welcome back",
+    });
+    const submit = screen.getByRole("button", {
+      name: signup ? "Create Account" : "Login",
+      exact: true,
+    });
+    await user.click(submit);
+    expect(requests).toBe(0);
+    expect(screen.getByLabelText("Email").getAttribute("aria-invalid")).toBe(
+      "true",
+    );
+    await user.type(screen.getByLabelText("Email"), "person@example.com");
+    await user.type(
+      screen.getByLabelText("Password"),
+      signup ? "short" : " unchanged password ",
+    );
+    if (signup) {
+      await user.click(submit);
+      expect(requests).toBe(0);
+      await user.clear(screen.getByLabelText("Password"));
+      await user.type(
+        screen.getByLabelText("Password"),
+        " unchanged password ",
+      );
+    }
+    // Keyboard and button share one semantic submission path.
+    if (signup) await user.type(screen.getByLabelText("Password"), "{Enter}");
+    else await user.click(submit);
+    await waitFor(() => expect(requests).toBe(1));
+    expect(
+      screen
+        .getByRole("button", { name: "Please wait…" })
+        .hasAttribute("disabled"),
+    ).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Please wait…" }));
+    await user.keyboard("{Enter}");
+    expect(requests).toBe(1);
+    expect(submitted).toEqual({
+      email: "person@example.com",
+      password: " unchanged password ",
+    });
+    release?.();
+    await screen.findByRole("heading", { name: "Projects" });
+    expect(window.location.origin).toBe("http://localhost:3000");
+  },
+);
+
+it("inspects a committed login after losing its response without replaying credentials", async () => {
+  let authenticated = false;
+  let requests = 0;
+  server.use(
+    http.get("/api/identity", () =>
+      authenticated
+        ? HttpResponse.json({
+            authenticated: true,
+            accountScope: "a".repeat(64),
+          })
+        : new HttpResponse(null, { status: 401 }),
+    ),
+    http.post("/api/sign-in", () => {
+      requests++;
+      authenticated = true;
+      return HttpResponse.error();
+    }),
+  );
+  render(<App />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "Welcome back" });
+  await user.type(screen.getByLabelText("Email"), "person@example.com");
+  await user.type(screen.getByLabelText("Password"), "test password");
+  await user.click(screen.getByRole("button", { name: "Login", exact: true }));
+  await screen.findByRole("heading", { name: "Projects" });
+  expect(requests).toBe(1);
+});
+
+it.each([false, true])(
+  "fences private data after SPA sign-out, including a lost response (lost=%s)",
+  async (lost) => {
+    let authenticated = true;
+    let requests = 0;
+    server.use(
+      http.get("/api/identity", () =>
+        authenticated
+          ? HttpResponse.json({
+              authenticated: true,
+              accountScope: "a".repeat(64),
+            })
+          : new HttpResponse(null, { status: 401 }),
+      ),
+      http.post("/api/sign-out", () => {
+        requests++;
+        authenticated = false;
+        return lost
+          ? HttpResponse.error()
+          : new HttpResponse(null, { status: 204 });
+      }),
+    );
+    render(<App />);
+    await screen.findByRole("heading", { name: "Projects" });
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await screen.findByRole("heading", { name: "Welcome back" });
+    expect(screen.queryByRole("heading", { name: "Projects" })).toBeNull();
+    expect(requests).toBe(1);
+  },
+);

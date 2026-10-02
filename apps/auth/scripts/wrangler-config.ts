@@ -55,7 +55,6 @@ if (mode === "deploy") {
 base.vars = {
   ...base.vars,
   BETTER_AUTH_URL: envConfig.authUrl,
-  DASHBOARD_URL: envConfig.dashboardUrl,
   MCP_RESOURCE_URL: derived.mcpResourceUrl,
   VIBEEASY_ENVIRONMENT: targetEnvironment,
   VIBEEASY_RELEASE: release,

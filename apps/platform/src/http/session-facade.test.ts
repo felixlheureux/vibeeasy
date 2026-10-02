@@ -55,7 +55,7 @@ describe("session facade unit logic", () => {
       env,
     );
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(204);
     expect(res.headers.get("set-cookie")).toContain(
       "better-auth.session_token=test-token",
     );
@@ -166,12 +166,14 @@ describe("session facade unit logic", () => {
         method: "POST",
         headers: {
           Cookie: "better-auth.session_token=test-token",
+          "Content-Type": "application/json",
         },
+        body: "{}",
       },
       env,
     );
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(204);
     expect(res.headers.get("set-cookie")).toContain("Expires=Thu, 01 Jan 1970");
     const firstCall = mockAuthFetch.mock.calls[0];
     expect(firstCall).toBeDefined();

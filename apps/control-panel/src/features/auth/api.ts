@@ -1,5 +1,17 @@
-import { ControlPanelIdentitySchema } from "@vibeeasy/contracts";
-import { ApiFailure, getJson, HttpFailure } from "@/lib/api/client";
+import {
+  ControlPanelIdentitySchema,
+  type ControlPanelSignInInput,
+  ControlPanelSignInSchema,
+  ControlPanelSignUpSchema,
+  SessionSignOutSchema,
+} from "@vibeeasy/contracts";
+import {
+  ApiFailure,
+  getJson,
+  HttpFailure,
+  MutationOutcomeUnknown,
+  postNoContent,
+} from "@/lib/api/client";
 
 export class SessionRequired extends Error {}
 
@@ -18,6 +30,34 @@ export async function readIdentity(signal?: AbortSignal) {
       (error instanceof ApiFailure && error.problem.code === "auth.required")
     )
       throw new SessionRequired();
+    throw error;
+  }
+}
+
+export async function signIn(input: ControlPanelSignInInput) {
+  await sessionMutation(() =>
+    postNoContent("/api/sign-in", input, ControlPanelSignInSchema),
+  );
+}
+
+export async function signUp(input: ControlPanelSignInInput) {
+  await sessionMutation(() =>
+    postNoContent("/api/sign-up", input, ControlPanelSignUpSchema),
+  );
+}
+
+export async function signOut() {
+  await sessionMutation(() =>
+    postNoContent("/api/sign-out", {}, SessionSignOutSchema),
+  );
+}
+
+async function sessionMutation(submit: () => Promise<void>) {
+  try {
+    await submit();
+  } catch (error) {
+    if (error instanceof ApiFailure && error.problem.status >= 500)
+      throw new MutationOutcomeUnknown();
     throw error;
   }
 }

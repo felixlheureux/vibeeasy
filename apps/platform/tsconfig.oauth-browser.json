@@ -18,7 +18,6 @@
   },
   "include": [
     "tests/integration/oauth-browser.integration.test.ts",
-    "tests/integration/dashboard-handoff-browser.integration.test.ts",
     "tests/integration/support/integration-setup.ts",
     "vitest.oauth-browser.config.ts"
   ]
