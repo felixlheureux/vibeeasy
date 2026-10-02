@@ -6,6 +6,15 @@ The closed-beta product/release contract is [`CLOSED_BETA.md`](CLOSED_BETA.md).
 
 Files marked **Parent Plan**, **Parent Audit**, **Release Gate**, **Parent Research/Audit**, or **Acceptance Specification** are not coding-agent feature implementation units. They preserve design, sequencing, research, or release-validation intent. Their linked child tasks are the executable work.
 
+## ASAP — hosted MCP authentication recovery
+
+The current `fix-gemini-mcp-auth` branch contains the observed Gemini DCR compatibility correction. Before unrelated feature work:
+
+1. [ ] [172 — Gemini MCP browser OAuth recovery](172-gemini-mcp-browser-oauth-recovery.md) — prove/fix real browser sign-in + consent, close registration-policy bypasses, and complete secret-post PKCE/resource acceptance including a fresh hosted Gemini run.
+2. [ ] [173 — Shared dashboard and OAuth auth presentation](173-shared-dashboard-and-oauth-auth-ui.md) — after 172, make dashboard and OAuth sign-in/consent one coherent VibeEasy experience while keeping Auth as OAuth authority.
+
+Task 172 is the blocker. Task 173 is presentation follow-up and must not delay the protocol/browser repair. Do not redirect OAuth to the generic dashboard login, share parent-domain cookies, or merge these tasks into a broader auth redesign.
+
 ## Dashboard UI adaptation — next control-panel work
 
 Parent: [169 — Dashboard-01 adaptation plan](169-dashboard-01-adaptation-plan.md). After the existing Task-101 implementation, execute these two bounded UI changes before final dashboard/launch-onboarding visual acceptance:
