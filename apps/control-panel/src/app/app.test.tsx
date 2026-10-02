@@ -1,4 +1,8 @@
-import { focusManager } from "@tanstack/react-query";
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
@@ -13,6 +17,8 @@ import {
   it,
   vi,
 } from "vitest";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import { App } from "./app";
 
 const server = setupServer(
@@ -423,3 +429,63 @@ it.each([false, true])(
     expect(requests).toBe(1);
   },
 );
+
+it("rechecks a peer session signal and removes private rendering after confirmed logout", async () => {
+  let authenticated = true;
+  server.use(
+    http.get("/api/identity", () =>
+      authenticated
+        ? HttpResponse.json({
+            authenticated: true,
+            accountScope: "a".repeat(64),
+          })
+        : new HttpResponse(null, { status: 401 }),
+    ),
+  );
+  render(<App />);
+  await screen.findByRole("heading", { name: "Projects" });
+  const channel = new BroadcastChannel("vibeeasy-dashboard-auth");
+  try {
+    authenticated = false;
+    channel.postMessage("changed");
+    await screen.findByRole("heading", { name: "Welcome back" });
+    expect(screen.queryByRole("heading", { name: "Projects" })).toBeNull();
+  } finally {
+    channel.close();
+  }
+});
+
+it("keeps logout recovery inspection-only when identity is also unavailable", async () => {
+  let inspections = 0;
+  let mutations = 0;
+  server.use(
+    http.post("/api/sign-out", () => {
+      mutations++;
+      return HttpResponse.error();
+    }),
+    http.get("/api/identity", () => {
+      inspections++;
+      return new HttpResponse(null, { status: 503 });
+    }),
+  );
+  const client = new QueryClient();
+  try {
+    render(
+      <QueryClientProvider client={client}>
+        <SidebarProvider>
+          <SignOutButton />
+        </SidebarProvider>
+      </QueryClientProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await screen.findByRole("button", { name: "Check session" });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Check session" }),
+    );
+    await screen.findByRole("button", { name: "Check session" });
+    expect(inspections).toBe(2);
+    expect(mutations).toBe(1);
+  } finally {
+    client.clear();
+  }
+});

@@ -17,6 +17,7 @@ export function SignOutButton() {
     if (inFlight.current) return;
     inFlight.current = true;
     const inspectOnly = state === "unknown";
+    let needsInspection = inspectOnly;
     setState("pending");
     try {
       if (!inspectOnly) {
@@ -24,11 +25,13 @@ export function SignOutButton() {
           await signOut();
         } catch (error) {
           if (!(error instanceof MutationOutcomeUnknown)) throw error;
+          needsInspection = true;
           await inspectSessionChange(client);
           setState("failed");
           return;
         }
         // Acknowledged revocation suspends private rendering immediately.
+        needsInspection = true;
         await client.resetQueries({ queryKey: queryKeys.identity() });
       }
       await inspectSessionChange(client);
@@ -36,7 +39,7 @@ export function SignOutButton() {
     } catch (error) {
       if (!(error instanceof SessionRequired))
         setState(
-          inspectOnly || error instanceof MutationOutcomeUnknown
+          needsInspection || error instanceof MutationOutcomeUnknown
             ? "unknown"
             : "failed",
         );

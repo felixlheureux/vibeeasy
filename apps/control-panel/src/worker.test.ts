@@ -1,4 +1,4 @@
-import { newId } from "@vibeeasy/contracts";
+import { MAX_SIGN_IN_REQUEST_BYTES, newId } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { handleControlPanel } from "./worker.js";
 
@@ -277,7 +277,7 @@ describe("SPA credential mutations", () => {
         JSON.stringify({ email: "invalid", password: "secret" }),
         JSON.stringify({
           email: "person@example.com",
-          password: "x".repeat(8192),
+          password: "x".repeat(MAX_SIGN_IN_REQUEST_BYTES),
         }),
       ]) {
         expect(

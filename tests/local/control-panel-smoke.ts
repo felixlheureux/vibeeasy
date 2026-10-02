@@ -373,6 +373,54 @@ try {
       firstScope
   )
     throw new Error("Local account switch reused the previous identity scope");
+  // Preserve committed Set-Cookie headers but discard the acknowledgement:
+  // the real backend mutates once; the SPA must inspect rather than replay.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const peer = await context.newPage();
+  await peer.goto(dashboardUrl);
+  await expect(peer.getByRole("heading", { name: "Projects" })).toBeVisible();
+  let lostLogoutRequests = 0;
+  await page.route("**/api/sign-out", async (route) => {
+    lostLogoutRequests++;
+    const response = await route.fetch();
+    if (response.status() !== 204)
+      throw new Error("Expected committed backend logout");
+    await route.fulfill({
+      response,
+      status: 503,
+      contentType: "application/json",
+      body: "{}",
+    });
+  });
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back" }),
+  ).toBeVisible();
+  await expect(
+    peer.getByRole("heading", { name: "Welcome back" }),
+  ).toBeVisible();
+  if (lostLogoutRequests !== 1) throw new Error("Unknown logout was replayed");
+  await peer.close();
+  let lostLoginRequests = 0;
+  await page.route("**/api/sign-in", async (route) => {
+    lostLoginRequests++;
+    const response = await route.fetch();
+    if (response.status() !== 204)
+      throw new Error("Expected committed backend login");
+    await route.fulfill({
+      response,
+      status: 503,
+      contentType: "application/json",
+      body: "{}",
+    });
+  });
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password").press("Enter");
+  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  if (lostLoginRequests !== 1) throw new Error("Unknown login was replayed");
+  if (documents !== signupDocuments)
+    throw new Error("Session recovery reloaded the document");
   // A denied signup must stay in the SPA and receive no session.
   const deniedContext = await browser.newContext({
     viewport: { width: 375, height: 812 },

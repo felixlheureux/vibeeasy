@@ -1298,37 +1298,37 @@ Do **not** rewrite Tasks 173/174 completion reports. They are historical evidenc
 
 The task is complete only when all applicable statements are observably true:
 
-- [ ] unauthenticated dashboard renders the VibeEasy credential UI on `dash.vibeeasy.dev` without navigating to Auth;
-- [ ] dashboard sign-in uses TanStack Form + canonical shared Zod validation and one same-origin mutation;
-- [ ] dashboard signup uses TanStack Form + canonical signup validation and existing Auth admission/lifecycle;
-- [ ] successful sign-in/signup establishes only checked host-only HttpOnly dashboard credentials and does not expose token/session JSON to JavaScript;
-- [ ] successful sign-in/signup transitions into the authenticated dashboard without a full document navigation/reload;
-- [ ] dashboard sign-out revokes/clears access and returns to the SPA login surface without a 303/full-document reload;
-- [ ] routine `identity.isFetching` background revalidation does not replace the authenticated shell with the full-screen loader;
-- [ ] resolved logout/account change still suspends old private rendering before paint and discards old private queries/state;
-- [ ] cross-tab identity invalidation remains correct;
-- [ ] Auth-origin `/sign-in`, `/sign-up`, `/consent` remain functional for OAuth/MCP;
-- [ ] Gemini/MCP DCR/CIMD/OAuth changes from Task 172 remain intact;
-- [ ] substantial auth visual composition has one reusable `@vibeeasy/ui` owner; dashboard and Auth do not maintain copied credential-card markup;
-- [ ] `AuthEntry` and dashboard handoff start/finish browser flow are removed;
-- [ ] Auth dashboard-specific handoff pages/service are removed;
-- [ ] Platform handoff facade routes are removed;
-- [ ] handoff-specific one-time-token use is removed if no other consumer exists;
-- [ ] handoff-specific contracts/constants/exports are removed;
-- [ ] handoff migration `0009_dapper_jimmy_woo.sql`, its snapshot and journal entry are removed because the human explicitly authorized pre-release DB reset;
-- [ ] the repository migration history installs cleanly from zero with no replacement handoff DROP migration;
-- [ ] the repository-owned local PostgreSQL volume is destructively reset and rebuilt from the cleaned migrations;
-- [ ] the verified shared Neon development database is destructively reset at the schema/data level and rebuilt from the cleaned migrations;
-- [ ] no production database/infrastructure is destroyed or reset;
-- [ ] handoff-only tests are deleted/replaced with SPA auth tests rather than retained as dead compatibility baggage;
-- [ ] active code search contains no handoff runtime references except historical migration/task text where intentionally retained;
-- [ ] foreign-origin/cross-site credential mutations fail closed;
-- [ ] malformed/oversized credentials fail before Auth;
-- [ ] Auth/Platform outage and invalid credentials produce recoverable safe SPA errors without loops;
-- [ ] lost login/logout response recovery is based on authoritative identity inspection, not blind duplicate side effects;
-- [ ] focused tests, local real-browser journeys, architecture/docs checks and the applicable full repository gate pass;
-- [ ] active docs describe the SPA dashboard + hosted MCP/OAuth hybrid accurately;
-- [ ] no unrelated provider, Project, deployment or Task-175 work is included.
+- [x] unauthenticated dashboard renders the VibeEasy credential UI on `dash.vibeeasy.dev` without navigating to Auth;
+- [x] dashboard sign-in uses TanStack Form + canonical shared Zod validation and one same-origin mutation;
+- [x] dashboard signup uses TanStack Form + canonical signup validation and existing Auth admission/lifecycle;
+- [x] successful sign-in/signup establishes only checked host-only HttpOnly dashboard credentials and does not expose token/session JSON to JavaScript;
+- [x] successful sign-in/signup transitions into the authenticated dashboard without a full document navigation/reload;
+- [x] dashboard sign-out revokes/clears access and returns to the SPA login surface without a 303/full-document reload;
+- [x] routine `identity.isFetching` background revalidation does not replace the authenticated shell with the full-screen loader;
+- [x] resolved logout/account change still suspends old private rendering before paint and discards old private queries/state;
+- [x] cross-tab identity invalidation remains correct;
+- [x] Auth-origin `/sign-in`, `/sign-up`, `/consent` remain functional for OAuth/MCP;
+- [x] Gemini/MCP DCR/CIMD/OAuth changes from Task 172 remain intact;
+- [x] substantial auth visual composition has one reusable `@vibeeasy/ui` owner; dashboard and Auth do not maintain copied credential-card markup;
+- [x] `AuthEntry` and dashboard handoff start/finish browser flow are removed;
+- [x] Auth dashboard-specific handoff pages/service are removed;
+- [x] Platform handoff facade routes are removed;
+- [x] handoff-specific one-time-token use is removed if no other consumer exists;
+- [x] handoff-specific contracts/constants/exports are removed;
+- [x] handoff migration `0009_dapper_jimmy_woo.sql`, its snapshot and journal entry are removed because the human explicitly authorized pre-release DB reset;
+- [x] the repository migration history installs cleanly from zero with no replacement handoff DROP migration;
+- [x] the repository-owned local PostgreSQL volume is destructively reset and rebuilt from the cleaned migrations;
+- [x] the verified shared Neon development database is destructively reset at the schema/data level and rebuilt from the cleaned migrations;
+- [x] no production database/infrastructure is destroyed or reset;
+- [x] handoff-only tests are deleted/replaced with SPA auth tests rather than retained as dead compatibility baggage;
+- [x] active code search contains no handoff runtime references except historical migration/task text where intentionally retained;
+- [x] foreign-origin/cross-site credential mutations fail closed;
+- [x] malformed/oversized credentials fail before Auth;
+- [x] Auth/Platform outage and invalid credentials produce recoverable safe SPA errors without loops;
+- [x] lost login/logout response recovery is based on authoritative identity inspection, not blind duplicate side effects;
+- [ ] focused tests, local real-browser journeys, architecture/docs checks and the applicable full repository gate pass — focused/local/boundary checks and serial diagnostic passed; default parallel gate remains with Task 175 (see completion report);
+- [x] active docs describe the SPA dashboard + hosted MCP/OAuth hybrid accurately;
+- [x] no unrelated provider, Project, deployment or Task-175 work is included.
 
 ---
 
@@ -1363,21 +1363,30 @@ Do not continue into social login, password reset, global logout, production dep
 
 # Completion report
 
-Report exactly:
+Implemented: **Complete, 2026-10-02**, with the existing Task-175 default-check limitation recorded below. Dashboard credential forms use TanStack Form and the canonical Zod schemas; login/signup/logout stay in the SPA, preserve deep-link login, clear password state after submission and inspect unknown mutation outcomes. Background identity verification keeps the authenticated shell visible while the existing mutation guard stays closed.
 
-```text
-Implemented:
-Architecture after migration:
-Removed code/state/tests:
-Shared UI ownership:
-Session/cache fencing evidence:
-Research:
-Tests:
-Real-browser evidence:
-Failure/recovery evidence:
-Database cleanup/reset evidence:
-Provider/cloud/AX evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-```
+Architecture after migration: Browser → same-origin dashboard BFF → Platform session facade → existing Better Auth authority. Each independently reachable credential boundary validates bounded JSON; the BFF requires the exact Origin and acceptable Fetch Metadata. Success returns 204 with checked host-only HttpOnly cookies, no token JSON or redirect. PostgreSQL/Better Auth remain session/admission truth; React state is transient and identity inspection controls private rendering. Auth-native sign-in/signup/consent remain the MCP/OAuth interaction path.
+
+Removed code/state/tests: Dashboard AuthEntry, start/finish adapters, Auth dashboard-specific pages/service, Platform handoff routes, one-time-token plugin usage, handoff contracts/exports, schema/export, handoff-only tests and migration 0009 plus snapshot/journal entry. No compensating DROP migration. Configuration/type projections no longer carry dashboard handoff coordinates. Semantic search across active apps/packages/scripts/tests/config/docs finds no abandoned handoff runtime reference; historical completed tasks remain unchanged.
+
+Shared UI ownership: `packages/ui/src/auth-credentials.tsx` owns credential layout/card/copy/social/separator/field-group/submit/footer presentation. Auth supplies native fields/hidden continuation and dashboard supplies TanStack fields/SPA links. The shared UI has no application/session state dependencies. Google/Apple remain unavailable placeholders.
+
+Session/cache fencing evidence: AccountScope-based layout effects suspend mismatched private rendering before paint, cancel/discard old private work and invalidate routes before adopting a new account. Stable same-account identity objects do not restart cleanup. Dashboard tests preserve delayed account-switch/private-data assertions and cover background revalidation and peer invalidation. Real browser signup switches accounts with distinct scopes and no previous account's Project rows; a peer tab returns to login after logout.
+
+Research: Inspected pinned Better Auth 1.7.5 credential route implementations and session-cookie behavior, its [official credential docs](https://better-auth.com/docs/authentication/email-password), [cookie docs](https://better-auth.com/docs/concepts/cookies) and [release notes](https://github.com/better-auth/better-auth/releases/tag/v1.7.5); reviewed the [OAuth browser security specification](https://www.rfc-editor.org/rfc/rfc10017.html). Inspected TanStack Form-core 1.33.5 submit/reset behavior and [validation docs](https://tanstack.com/form/latest/docs/framework/react/guides/validation). Reviewed Cloudflare [service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/), [Worker practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/) and [Wrangler dev](https://developers.cloudflare.com/workers/wrangler/commands/#dev). Used app-local Wrangler 4.136.2 for the built dashboard because root Wrangler's older workerd cannot implement its configured compatibility date; no dependency upgrade. Documented APIs establish supported mechanisms; pinned source establishes body/cookie/submit implementation; local browser runs establish observed behavior, not hosted-browser guarantees.
+
+Tests: Focused Auth unit (12), Auth PostgreSQL integration (23), Platform facade unit (6), Platform PostgreSQL integration (121), preserved OAuth browser journey (1), and final dashboard suite (62) passed. `pnpm db:generate` reports no schema changes. Ordinary `corepack pnpm check` failed in dashboard Projects/overview async waits under concurrent workspace load; this remains Task 175's separate known gate, with no timeouts/assertions/scheduling weakened. The documented `pnpm_config_workspace_concurrency=1 corepack pnpm check` diagnostic passed: full typecheck, package tests, Platform unit (318), runtime (23), integration (121), root (144), starter and live-D1 checks, dashboard production build, conventions, architecture, lint, docs, config and Sandbox parity. Biome completed with existing warnings. After that diagnostic, final logout inspection-only recovery received a focused regression; dashboard tests (62) and dashboard typecheck passed. A requested second full diagnostic was declined and was not run. `git diff --check` passed. Serial success is secondary evidence, not a replacement definition of the default gate.
+
+Real-browser evidence: Existing local browser runner passed against the built dashboard Worker/static assets under its actual CSP, real Platform/Auth bindings and local PostgreSQL. Chromium 1280×720 and 375×812 exercised invalid/corrected credential entry, admitted signup by keyboard, denied signup, safe bad-password errors, cookie policy, account switching, Project list/overview/read fixtures, desktop/mobile shell, logout and absence of document reloads. Additional proof loses committed login/logout acknowledgements, preserves their real Set-Cookie headers and verifies one mutation each plus cross-tab logout. This is viewport emulation, not native-mobile or hosted TLS acceptance. Fixtures/browser contexts are cleaned; no credentials, traces or screenshots were recorded.
+
+Failure/recovery evidence: Worker tests reject foreign/same-site/cross-site credential requests, malformed/oversized JSON and unsafe/malformed cookies before exposing credentials; upstream bodies/errors/cookies on failure are discarded. UI tests prove duplicate-submit prevention and unknown-outcome inspection without credential replay. A focused logout test proves that mutation-response loss followed by identity outage keeps repeated recovery inspection-only. Successful local backend mutations with lost acknowledgements converge through identity reads. An earlier regression-test expectation incorrectly assumed a standalone logout button would unmount after 401; the owning SessionView performs that unmount, already covered by the full-app logout tests. The focused test now proves its actual boundary: two unavailable inspections and exactly one mutation.
+
+Database cleanup/reset evidence: Verified Compose service `vibeeasy-postgres` belongs to this repository and owns volume `docker_postgres_data`. Stopped/removed only that Compose `postgres` service, removed only that volume, recreated it with `--no-deps --wait`, then replayed nine cleaned migrations. Unrelated `spyro-db` and its distinct volume were preserved. Final local SQL proof: migrations=9, obsolete handoff table absent, users=0. For shared development, protected `platform/dev_ops` configuration plus OpenTofu state verified Neon project `vibeeasy-development` (`morning-king-41483545`), matching database identity/connection coordinates and `destructiveTestsAllowed=true`. Reset only application `public` and Drizzle `drizzle` schemas, then replayed nine migrations. Final development proof: migrations=9, obsolete table absent, users=0. No secret connection URL was logged or committed. Neon project, branches, Hyperdrive, infrastructure state and production were not reset. Temporary browser admission/accounts were provisioned through existing fixture/admission lifecycle and cleaned; no persistent test accounts remain.
+
+Provider/cloud/AX evidence: Shared Neon development reset/migration and deployed Auth/Platform readiness were checked; existing dashboard identity responded unauthenticated. No Worker deployment, hosted SPA auth acceptance, fresh hosted Gemini test, real assistant AX run or production mutation was performed. Local OAuth browser proof preserves the SDK/MCP authorization journey; it is not hosted Gemini evidence.
+
+Docs impact: Updated active architecture, code architecture, configuration, control-panel frontend, local-development and testing docs to describe SPA dashboard authentication alongside Auth-native MCP/OAuth, shared UI ownership, bounded BFF/session adapters and browser proof. Completed Tasks 173/174 retain their historical reports.
+
+Deviations from task: No architectural deviation. The default parallel repository gate remains failing as explicitly anticipated by this task's Task-175 exception; the serial diagnostic and focused final proof are recorded separately. Cloud rollout is outside the authorized task and is not required for implementation completion. Acceptance statements about the dashboard origin describe configured behavior proven locally, not a deployed new dashboard release.
+
+Follow-ups intentionally not done: Task 181 presentation cleanup, Task 175 parallel reliability, hosted/cloud rollout and fresh Gemini/Task-35 acceptance; social login, password reset, global logout, Project/deployment changes and production database work.
