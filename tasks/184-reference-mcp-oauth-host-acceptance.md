@@ -58,6 +58,94 @@ Task 185 = remove LM Studio from Task-183's long-term local inference runtime.
 
 Do not try to combine those concerns again.
 
+## Current branch merge residue — mandatory first cleanup
+
+A concurrent implementation of the **superseded LM Studio version of Task 184** was pushed as commit `48af248a6caf51d2c840286af43077040c9c6aaa` and later merged with the Inspector/llama.cpp planning changes at merge commit `378b8a77a984214f5f8a618e2a93332b7789385c`.
+
+That means the branch currently contains stale code/docs from the old architecture even though `tasks/README.md` points to this Inspector-based Task 184.
+
+Treat commit `48af248...` as the exact stale implementation boundary.
+
+Before implementing Inspector acceptance, remove or revert every change that exists **only** because of that superseded LM Studio OAuth-host task:
+
+```text
+DELETE entirely:
+scripts/lm-studio-oauth-acceptance.ts
+tests/llm-mcp/oauth-host.ts
+tests/lm-studio-oauth-host.test.ts
+
+REMOVE old-184-only edits from:
+apps/platform/tests/integration/llm-mcp-fixture.integration.test.ts
+biome.json
+docs/local-development.md
+docs/testing.md
+package.json
+tests/cloud/config.ts
+tests/llm-mcp-harness.test.ts
+tests/llm-mcp/fixture.ts
+tests/llm-mcp/lm-studio.ts
+tsconfig.llm-mcp.json
+```
+
+The obsolete duplicate task file `tasks/184-lm-studio-oauth-mcp-host-acceptance.md` is planning residue and must not remain as a second executable Task 184.
+
+For surviving files, do **not** blindly revert the entire file to `main`. Re-read current branch contents and remove only changes owned exclusively by commit `48af248...`, preserving:
+
+```text
+- completed Task-183 local-LLM harness behavior;
+- Task-178 tool usability work;
+- unrelated concurrent fixes;
+- this Task-184 Inspector plan;
+- Task-185 llama.cpp migration plan.
+```
+
+Concrete expected cleanup outcomes before Inspector work starts:
+
+```text
+package.json:
+  remove test:lmstudio:oauth
+  add only the new test:mcp:oauth-host command when Inspector runner exists
+
+docs/testing.md:
+  remove "LM Studio OAuth host acceptance" active guidance
+  replace with Inspector/reference-host acceptance
+
+docs/local-development.md:
+  remove LM Studio OAuth-host setup/plugin/API-token instructions
+  retain Task-183 LM Studio local-inference instructions temporarily until Task 185
+  add Inspector acceptance setup instead
+
+tests/cloud/config.ts:
+  remove any development acceptance configuration introduced solely for the old LM Studio host runner unless the Inspector runner independently and correctly needs the same canonical value through the existing config owner
+
+tests/llm-mcp/lm-studio.ts:
+  remove only old Task-184 host/plugin lifecycle additions
+  retain Task-183 local inference support until Task 185
+
+apps/platform/tests/integration/llm-mcp-fixture.integration.test.ts
+tests/llm-mcp-harness.test.ts
+tests/llm-mcp/fixture.ts
+biome.json
+tsconfig.llm-mcp.json:
+  remove old-184-only coverage/include changes if no Inspector/Task-183 owner remains
+```
+
+After cleanup, run a repository search for:
+
+```text
+test:lmstudio:oauth
+lm-studio-oauth-acceptance
+LM Studio OAuth host acceptance
+PLUGIN_ID = "mcp/vibeeasy-development"
+lmstudio://add_mcp
+```
+
+Expected result: no active implementation/docs/task references remain.
+
+Historical Task-183 LM Studio inference evidence is allowed and must not be rewritten.
+
+**Cleanup gate:** do not start the Inspector implementation until the branch contains exactly one active Task 184 architecture and the stale commit-48af implementation is gone.
+
 ---
 
 # Required context
