@@ -19,6 +19,17 @@ Task 172's queue completion is operator-selected; its pending hosted Project-rea
 
 Task 175 owns parallel-verification reliability, not another auth change. The workspace-concurrency-one run is a diagnostic workaround, not root-cause proof or the new default; retain useful parallelism and compare repeated-run timings. Preserve 172/174/173 scope and status.
 
+## MCP usability corrections — after Task 175
+
+Source review at `7d8c4ee` covered the 26 registered Project, workspace/code and browser tools. The full inventory and remaining discovery/feedback findings are recorded in Task 178; this is source evidence, not deployed-host or real-agent acceptance.
+
+1. [ ] [176 — Automatic workspace ownership for Project creation](176-project-create-automatic-workspace.md) — P0: name-only creation, remove the public workspace selector and its service override, preserve authorization/convergence and reject stale selector inputs.
+2. [ ] [177 — Workspace observations without ownership IDs](177-workspace-observation-without-ownership-ids.md) — P1: simplify status/ensure output while preserving explicit Project selection and consumer-first compatibility.
+3. [ ] [179 — Bounded workspace directory listing](179-bounded-workspace-directory-listing.md) — P1: shallow usable defaults, producing-side entry/byte bounds and truthful completeness instead of an unbounded recursive checkout listing.
+4. [ ] [178 — Self-explanatory MCP tools and truthful feedback](178-mcp-tool-usability-and-discovery.md) — P1: concise argument/lifecycle guidance, correct safety/outcome summaries and complete actual SDK discovery/minimal-call proof after the contract corrections.
+
+Execute in this dependency order, not numeric order: `175 → 176 → 177 → 179 → 178`. Task 176 is independently shippable and does not wait for the other MCP changes. Keep current Auth work and Task 175 intact; do not add workspace-lookup tools, implicit current-Project state, a second schema registry or a generic tool framework. Existing filesystem Task 114 retains its broader safety audit; Task 179 addresses only the concrete listing gap.
+
 ## Dashboard UI adaptation — next control-panel work
 
 Parent: [169 — Dashboard-01 adaptation plan](169-dashboard-01-adaptation-plan.md). After the existing Task-101 implementation, execute these two bounded UI changes before final dashboard/launch-onboarding visual acceptance:

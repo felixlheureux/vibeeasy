@@ -1,0 +1,106 @@
+# Task 178 — Self-Explanatory MCP Tools and Truthful Feedback
+
+**Priority:** P1 — after [176](176-project-create-automatic-workspace.md), [177](177-workspace-observation-without-ownership-ids.md) and [179](179-bounded-workspace-directory-listing.md).
+**Branch:** `fix-gemini-mcp-auth`.
+
+## Goal / size gate
+
+Agents can discover and use the existing tools with minimal meaningful arguments, clear prerequisites/defaults and accurate outcome/safety feedback, without a required skill or extra context-discovery ceremony.
+
+One discovery/feedback correction across existing shared schemas, MCP registrations and handler/AX tests. Two milestones. Preserve the tool/domain architecture and existing names; no generic command router or provider-specific tool forks. Follow [TEMPLATE.md](TEMPLATE.md), root AGENTS, [agent interface](../docs/agent-interface.md), [testing](../docs/testing.md), and the documentation contract. Implement only remaining gaps after prerequisites; do not reopen completed/in-flight work.
+
+## Source review and complete registered inventory
+
+Reviewed `7d8c4ee01b337def55c0318e83a3cc57b2f99e85`: `mcp/server.ts` registers only Projects (7), IDE/workspace/code (14) and Browser (5): **26 tools**. This is source-level interface review, not fresh deployed discovery, a full security audit or proof of real-agent success. No production deployment tool is registered in that snapshot; roadmap names are not callable capabilities.
+
+| Existing tools | Minimal intended input / usability decision |
+| --- | --- |
+| `projects.list`, `projects.search` | `{}` / `{query}`; optional bounded page/filter controls. Keep separate list/search intents; never treat errors as empty. |
+| `projects.create` | `{name}`; template defaults to starter, ownership automatic (176). Existing optional idempotency is compatibility, not required agent ceremony. Repeated same-name/normalized-slug creation may recover existing intent, not create a fresh independent Project. |
+| `projects.inspect`, `projects.rename`, `projects.archive`, `projects.reopen` | `{project_id}`, plus `name` for rename. Stable Project selection stays explicit; archive is not delete and reopen must not be automatic. |
+| `workspace.status`, `workspace.ensure` | `{project_id}`. Status observes; ensure prepares runtime/preview and issues a capability. No ownership/browser/runtime handles (177). |
+| `workspace.list`, `workspace.read` | `{project_id}` / `{project_id,path}`. List defaults to root after 179's bounded directory contract. Read has one-based inclusive ranges and an optional line budget, not bytes. |
+| `workspace.write`, `workspace.edit` | Project/path plus desired content or exact old/new text. Keep separate whole-file and optimistic-edit operations; `replace_all` defaults false. No fuzzy matching or replacement from incomplete reads. |
+| `workspace.exec`, `workspace.logs`, `workspace.processes` | Exec adds `argv`; logs/processes need only Project. Exec is foreground bounded execution, not a shell-expression string; logs observe the dev server, not arbitrary prior command output. |
+| `workspace.checkpoint` | `{project_id}`; optional message. Save source/local D1, not publish production. Distinguish saved-but-preview-unavailable from unknown durability. |
+| `code.outline`, `code.definition`, `code.references`, `code.diagnostics` | Outline: Project/path. Locations add one-based line/character. Diagnostics: Project only; changed-file scope by default, workspace scope explicit. Existing bounded advisory code tools remain separate from actual build/test execution. |
+| `browser.open`, `browser.close` | `{project_id}`. Open ensures preview itself and opens/reuses one Project browser. No separate URL, ensure preflight or provider session ID. |
+| `browser.inspect`, `browser.screenshot`, `browser.interact` | Same Project, already-open browser; interact adds a structured action. Inspect optionally carries returned event cursor; screenshot viewport dimensions are optional. No raw selectors, arbitrary URLs, evaluation or new browser session handle. |
+
+## Concrete findings
+
+- Most schema properties in `packages/contracts/src/{projects,workspace,code,browser}.ts` have no descriptions. Important semantics are buried in repository docs: relative paths, argv versus shell, read bounds, diagnostic scope and browser prerequisites.
+- `browser.open` already calls `ide.ensure`; `inspect/interact/screenshot` require an existing browser. Current short tool descriptions do not consistently explain this difference.
+- `browser.interact` only overrides `openWorldHint`; `deriveToolAnnotations` consequently gives it `destructiveHint: false`, although click/press may invoke deletion or other destructive application actions. That hint is misleading, not authorization enforcement.
+- `workspace.processes` summarizes the full returned array as “running” without filtering states. `workspace.exec` says “exited” even when its structured outcome is unknown. Human/model summaries must not contradict machine data.
+- `workspace.ensure` says unqualified “Safe to retry”, despite a real `workspace.outcome_unknown` path. Checkpoint guidance also needs to distinguish a durable save with failed runtime restart from a genuinely unknown save.
+- The test titled complete MCP surface in `mcp/tools.test.ts` composes Projects and IDE only (21 tools), not Browser. Reuse it to cover actual registration composition, not another standalone mock registry.
+- Large recursive listing is a runtime/contract defect, owned by 179. Ownership fields are owned by 176/177. Do not fix them solely with prose.
+
+## Scope / owner-proof map
+
+| Concern | Owner / proof |
+| --- | --- |
+| Argument meaning/defaults | Existing canonical schemas and tool descriptions; actual emitted JSON Schema and minimal real SDK calls |
+| Lifecycle/retry instructions | Existing domain operations + `mcp/instructions.ts`; correct tool choice/recovery without forcing redundant calls |
+| Safety hints and feedback | Existing registrations/registry/runner; emitted annotations and mixed/unknown outcome fixtures |
+| Agent usability | Existing HTTP handler tests and `evals/ax`; scripted proof distinguished from hosted-model observation |
+
+Expected source touch points: shared schema descriptions; `projects/mcp.ts`, `ide/mcp.ts`, `browser/mcp.ts`; existing runner summaries and compact instructions only as needed. No application-service/runtime rewrite. Supporting tests use `mcp/tools.test.ts`, existing Browser tests and AX scenarios/contract guard. Optional/default fields stay optional. Add no transport secrets, new global current-Project state, arbitrary timing knobs or dependency/framework.
+
+## Milestone 1 — Clarify the existing contract and correct feedback
+
+Add concise semantic property descriptions only where ambiguity matters, through canonical Zod schema metadata rather than a handwritten JSON Schema mirror. Inspect pinned SDK/Zod behavior to ensure descriptions/defaults survive discovery. Do not add paragraphs explaining obvious strings or balloon every tool with the full workflow.
+
+Required clarifications:
+
+- Project IDs come from Project results; they are not account/workspace/runtime identifiers. Workspace ownership and template defaults do not require lookup tools.
+- File paths are relative to `/workspace/project`; browser navigation paths are absolute paths within the selected preview origin. Cursors are opaque returned continuation values, not page numbers; keep Project/query context unchanged. Describe changed diagnostics accurately from the existing source/HEAD policy.
+- `argv` is an argument array (for example `["pnpm", "test"]`); shell syntax requires an explicitly chosen shell invocation under existing execution policy, not automatic concatenation. Existing output/time budgets apply. No promise of asynchronous job handles or exact-once execution.
+- Read ranges are one-based/inclusive. Explain `limit` in lines and its interaction with `end_line`; continuation uses the actual returned range. A byte cap or incomplete result never licenses whole-file replacement. Explain diagnostic/location truncation without inventing pagination the backend does not support.
+- `browser.open` prepares preview itself. Inspect/interact/screenshot require it; retry opening a missing/expired browser only through the existing operation. Exact role/name, label, text and test-ID targets remain; ambiguous targets require reinspection, not fuzzy fallback. Inspection is bounded semantic elements/events, not a full DOM or unsanitized console dump.
+- Status/log/process observation does not prove a command never ran or a checkpoint was saved. Unknown mutations require relevant authoritative inspection and honest uncertainty. A saved-but-runtime-unavailable checkpoint directs preview recovery, not another save. Do not teach a definitive checkpoint receipt that current public reads cannot establish; report that independent gap to its domain owner instead of inventing a new tool inside this task.
+
+Set truthful per-tool safety overrides, particularly `destructiveHint: true` for `browser.interact`. Review other hints against actual behavior and explicit existing product semantics; do not force every read that hydrates compute into a new public workflow or change authorization based on hints. Canonical per-result errors outrank generic retry wording.
+
+Summaries must say observed processes unless counting actual running states, and unknown command outcome instead of a certified exit. Bound Project-list prose rather than enumerating an arbitrarily long name/ID list into text if existing budgets are exceeded. Keep typed structured data authoritative; no broad duplication of JSON or customer source in summaries. Keep success/error distinctions and capture privacy unchanged.
+
+**Gate:** published schemas/descriptions/hints and summaries accurately describe existing behavior without extra required arguments, tools or state.
+
+## Milestone 2 — Minimal-call and discovery proof
+
+Extend the existing real SDK HTTP test to register all three domain groups using production composition semantics. Verify the actual supported modern/legacy discovery paths, deterministic listing, canonical required fields and omitted-default calls. The baseline has 26 tools; do not make 26 an immutable future product limit or add a broad source-string framework.
+
+Use a small parameterized minimal-input matrix for all current tools. Fixtures may replace narrow domain/provider boundaries for adapter proof; execute real schema parsing/defaults and output validation. Confirm name-only creation, Project-only status/ensure/checkpoint/browser/code-diagnostics, empty list, default root list, omitted read start and screenshot dimensions. Do not accidentally test only `z.infer` output or manually supply every default. Keep negative schema/invalid-target and scope-denial cases meaningful.
+
+Reuse existing AX scenarios for two coherent paths:
+
+```text
+explicit new-app intent → create(name) → read brief/source → exact edit
+→ exec check → checkpoint → preview/optional browser.open → inspect → close
+
+continue named Project → search/inspect → read → handle an edit conflict
+→ inspect the relevant unknown outcome without blind replay
+```
+
+Test that no ownership lookup, caller-made ID, compulsory idempotency key or extra ensure before source/browser-open work is required. Do not impose an exact call-count assertion where a legitimate user decision needs another read.
+
+Host interoperability: some clients may omit server instructions or expose structured results differently. Verify schema/tool descriptions remain sufficient without a special skill/prompt. Record what the real tested host presents; if it drops content necessary for `workspace.read`, capture a separate bounded compatibility follow-up, not an untested JSON-duplication fallback here. Deterministic scripted calls do not prove LLM choices. Reuse Task 35/167 for an authorized fresh Gemini or other hosted-client walkthrough; record unsupported/unverified surfaces honestly.
+
+## Research / validation / docs
+
+Use current pinned versions and official [MCP tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools), [SDK documentation](https://ts.sdk.modelcontextprotocol.io/v2/) and [Zod JSON Schema](https://zod.dev/json-schema). Annotations are hints, not permissions; schema optionality must be validated on the actual wire.
+
+Run affected unit/schema/MCP/browser-adapter tests, `corepack pnpm eval:ax`, `corepack pnpm check:architecture`, `corepack pnpm docs:check`, then normal `corepack pnpm check`. Preserve existing context/description budgets; measure useful metadata and remove duplication rather than suppressing guards or making instructions cryptic. No hosted credentials in deterministic checks.
+
+Update active `docs/agent-interface.md` only for clarified implemented semantics. Retain this inventory as a dated review/completion record, not a second hand-maintained runtime registry. Code/tests own future tool membership.
+
+## Acceptance / stop
+
+- [ ] All currently registered tools are exercised through actual discovery with accurate required/default fields and meaningful minimal calls.
+- [ ] Lifecycle/path/argv/range/cursor semantics are locally understandable without mandatory server instructions or a skill.
+- [ ] Destructive interactions and unknown/process outcomes have truthful annotations and feedback; server authorization is unchanged.
+- [ ] No extra tool/selector/global current-Project state or duplicate contract framework was added to achieve simplicity.
+- [ ] Focused/AX/full checks and any real-host evidence are recorded separately, including unresolved domain/compatibility gaps.
+
+Stop after discoverability/feedback is coherent. Do not merge tools solely to reduce count, add production features not implemented, or expand into Auth/DB/process lifecycle repairs. Report exact changed metadata/outputs, preserved tool inputs, proof boundaries and residual limitations.
