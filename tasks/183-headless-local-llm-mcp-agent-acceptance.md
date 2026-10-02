@@ -43,7 +43,7 @@ Required sequence:
 176 → 177 → 179 → 183 → 178
 ```
 
-Task 184 separately owns LM Studio's own browser-OAuth host compatibility. This task injects a real Auth-issued test access token into an ephemeral MCP integration so browser consent does not make every local regression slow or interactive.
+Task 184 separately owns LM Studio's own native MCP-host/browser-OAuth compatibility. Task 183 tests **model tool-use ability independently of LM Studio's native MCP transport**: VibeEasy's official MCP client performs discovery/execution with a real Auth-issued token, while LM Studio is the local inference engine through its documented custom-function-calling API.
 
 ---
 
@@ -229,35 +229,106 @@ Bind/use localhost only. Do not enable CORS or LAN serving for this test.
 
 If a pre-existing LM Studio server requires an API token, support the current documented `LM_API_TOKEN` mechanism without logging the token. A harness-owned localhost server need not weaken a developer's existing security settings.
 
-## MCP integration shape
+## Local agent bridge — official MCP client + LM Studio custom tools
 
-Use LM Studio's per-request ephemeral MCP integration.
+### Blocking runtime finding
 
-Conceptual request:
+The installed LM Studio/llmster runtime rejects dynamic remote MCP URLs resolving to localhost before any VibeEasy request is attempted:
 
-```json
-{
-  "model": "<local model>",
-  "input": "<synthetic scenario prompt>",
-  "temperature": 0,
-  "store": false,
-  "integrations": [
-    {
-      "type": "ephemeral_mcp",
-      "server_label": "vibeeasy-test",
-      "server_url": "http://127.0.0.1:<owned-port>/mcp",
-      "allowed_tools": ["..."],
-      "headers": {
-        "Authorization": "Bearer <real local Auth-issued token>"
-      }
-    }
-  ]
-}
+```text
+mcp_connection_error
+URL resolves to a non-public address.
+We only allow public addresses for dynamic remote MCP connections.
 ```
 
-Never write the access token to `mcp.json`, disk artifacts, snapshots, console output or test names.
+A credential-free probe against an unused localhost port reproduced the same rejection, so this is not a VibeEasy Auth/MCP failure. LM Studio issue #1993 reports the same behavior after 0.4.15; treat that issue as user-reported evidence, not a normative guarantee.
 
-The harness must detect/preflight LM Studio's "Allow per-request MCPs" setting. If current LM Studio provides no supported API to enable it, fail with a precise setup instruction rather than editing undocumented app state.
+Do **not** work around this by tunnelling the fixture publicly, downgrading LM Studio, persisting bearer tokens in `mcp.json`, or weakening the local-only test boundary.
+
+### Approved proof boundary
+
+Task 183 now tests:
+
+```text
+real local LLM
+  ↓
+LM Studio documented custom function calling
+  ↓
+small VibeEasy-owned bounded agent loop
+  ↓
+official @modelcontextprotocol/client
+  ↓
+real localhost VibeEasy MCP HTTP
+  ↓
+real Auth-issued OAuth access token
+  ↓
+real application/DB state
+```
+
+Task 184 separately tests LM Studio's own native MCP-host/OAuth interoperability.
+
+### Inference endpoint
+
+Use LM Studio's documented OpenAI-compatible `POST /v1/chat/completions` custom-tool path for the agent loop. Current official LM Studio docs explicitly define this client-managed tool pattern: supply function definitions, receive structured `tool_calls`, execute the functions, append the assistant tool-call message plus tool result, and continue.
+
+Do not use native `/api/v1/chat` for this bridge. LM Studio's current API comparison documents custom tools on `/v1/chat/completions` and `/v1/responses`, but not on `/api/v1/chat`.
+
+### Tool definitions come from real MCP discovery
+
+Connect the official MCP client first and obtain the current tool list from the real server.
+
+For the scenario's selected tools, derive LM Studio function definitions from the discovered MCP tool objects:
+
+```text
+MCP description  → function.description
+MCP inputSchema  → function.parameters
+MCP identity     → deterministic reversible local function alias
+```
+
+Do not maintain a handwritten second schema/description registry.
+
+OpenAI-compatible toolchains may normalize names; LM Studio has documented tool-name normalization for reliability. A deterministic reversible transport alias such as:
+
+```text
+projects.list    ↔ projects_list
+projects.inspect ↔ projects_inspect
+```
+
+is allowed. The bridge must map back to the exact MCP name before `client.callTool()`. Do not add test-only hints to descriptions just to help the model pass.
+
+### Bounded agent loop
+
+Each scenario must run an actual multi-turn tool loop:
+
+```text
+1. Start with scenario user messages and selected discovered tools.
+2. Call LM Studio with temperature 0.
+3. Parse only structured choices[0].message.tool_calls.
+4. Reject malformed JSON, unknown aliases, disallowed tools or budget overflow.
+5. Execute requested tools through official MCP client.callTool().
+6. Append the exact assistant tool-call message.
+7. Append a tool-role result tied to the tool_call_id.
+8. Continue until the model returns no tool calls or the bounded turn/call budget is exhausted.
+```
+
+The model-visible tool result should be a small deterministic serialization of the real MCP result:
+
+```text
+prefer structuredContent when present;
+otherwise use bounded textual MCP content;
+preserve canonical MCP error information needed for recovery;
+do not inject hidden corrective hints.
+```
+
+Do not duplicate large structured and textual payloads merely to improve pass rate.
+
+### Server instructions
+
+A realistic profile may include the actual MCP server instructions obtained during discovery as a system message.
+
+Also keep a Task-178 diagnostic profile that omits server instructions, so descriptions/schemas can be evaluated without a special prompt.
+
+Do not add a handcrafted VibeEasy-specific system prompt teaching the expected tool sequence.
 
 ## Product truth versus LLM evidence
 
@@ -287,8 +358,9 @@ Vitest local-LLM acceptance process
 → real Platform app on owned localhost listener
 → real Platform MCP handler
 → real Auth-issued OAuth access token
-→ LM Studio ephemeral MCP
-→ local model
+→ official MCP client discovery/callTool
+→ VibeEasy-owned bounded function-calling bridge
+→ LM Studio local model
 ```
 
 Use the listener pattern already proven in:
@@ -426,28 +498,27 @@ Clean only resources owned by the fixture.
 
 ---
 
-# LM Studio response contract
+# LM Studio function-calling response contract
 
-Inspect the actual current `/api/v1/chat` response and define a small local parser for only the fields this test needs.
+Inspect the actual current `/v1/chat/completions` response and define a small parser for only the fields this test needs.
 
 Recognize at minimum:
 
 ```text
-message/reasoning records as informational;
-successful MCP tool calls;
-invalid tool calls when LM Studio exposes them;
-tool name;
-arguments;
-tool output;
-provider/server label;
-basic inference stats when present.
+choices[0].message.content as informational/final prose;
+choices[0].message.tool_calls;
+tool_call.id;
+function.name;
+function.arguments JSON string;
+finish_reason;
+basic usage/timing fields when present.
 ```
 
 Do not snapshot the entire LM Studio response.
 
-Do not parse model prose to recover tool arguments when structured tool records exist.
+Do not parse prose or raw <tool_call> text to recover a call when LM Studio failed to return structured `tool_calls`. Failure to produce a structured call is useful evidence and must fail a scenario that requires tool use.
 
-Unknown/malformed response shape must fail loudly with the safe response type names/keys, not dump authorization headers or full hidden reasoning.
+Unknown/malformed response shape must fail loudly with safe field/type names only; never dump authorization material or hidden reasoning.
 
 ---
 
@@ -573,8 +644,8 @@ configured model absent
 model load rejected for memory
 → show estimate/current model/context and fail; do not choose another model silently.
 
-per-request MCP disabled
-→ fail with exact LM Studio setting to enable.
+LM Studio custom tool calling unavailable or malformed
+→ fail with installed runtime/model evidence; do not fall back to native dynamic MCP or prose parsing.
 
 LM Studio API token required
 → consume LM_API_TOKEN if provided; never print it.
@@ -702,16 +773,18 @@ Do not add LM Studio as a required prerequisite for ordinary VibeEasy developmen
 # Acceptance criteria
 
 - [ ] one explicit `test:llm:mcp:local` command exists and is excluded from ordinary `pnpm check`;
-- [ ] suite uses LM Studio native v1 REST API rather than GUI automation;
-- [ ] suite uses per-request ephemeral MCP, not persistent global `mcp.json`;
+- [ ] suite uses LM Studio's documented OpenAI-compatible custom function-calling API rather than GUI automation or native dynamic MCP;
+- [ ] official `@modelcontextprotocol/client` owns real MCP discovery and execution over localhost HTTP;
+- [ ] function definitions are generated from actual discovered MCP descriptions/input schemas rather than a handwritten duplicate registry;
+- [ ] any function-name normalization is deterministic/reversible and recorded as a proof-boundary limitation;
 - [ ] MCP credential is issued by real local VibeEasy Auth/OAuth and remains memory-only;
 - [ ] Auth/Platform are reachable through real localhost HTTP listeners;
 - [ ] PostgreSQL is isolated and disposable;
 - [ ] no real GitHub/Cloudflare/Neon/Sandbox call is required for baseline scenarios;
 - [ ] harness safely reuses or owns/cleans llmster/server/model state without stopping developer-owned resources;
 - [ ] absent model causes a clear preflight failure rather than automatic download;
-- [ ] focused tool sets use LM Studio `allowed_tools`;
-- [ ] tests assert structured tool calls and independently verify VibeEasy state;
+- [ ] focused scenarios expose only their selected discovered MCP tools to the model;
+- [ ] tests assert structured LM Studio `tool_calls`, execute them through official MCP `callTool`, feed real MCP results back to the model, and independently verify VibeEasy state;
 - [ ] model final prose is never the sole correctness assertion;
 - [ ] list, search→inspect and authorization/recovery scenarios pass with the documented lightweight baseline;
 - [ ] invalid/malformed tool calls fail visibly;
@@ -874,3 +947,61 @@ or product behavior changed.
 Follow-ups intentionally not done: Task 178 tool-description/feedback changes,
 Task 184 LM Studio browser OAuth host acceptance, full-discovery profile, cloud
 deployment/provider acceptance, GUI automation, model downloads or installation.
+
+
+## Implementation pivot — 2026-10-02 localhost dynamic-MCP restriction
+
+The original ephemeral-MCP path is superseded for Task 183.
+
+Observed runtime:
+
+```text
+Apple M2 / 16 GiB
+llmster 0.0.25+1
+llama.cpp engine 2.41.0
+Qwen3 4B 2507 Q4_K_M
+8192-token context
+```
+
+The real local Auth/OAuth/MCP/PostgreSQL fixture passed deterministic proof, but LM Studio rejected localhost dynamic MCP before any VibeEasy connection. This prevents Task 183 from using native ephemeral MCP as originally planned.
+
+The task's actual question remains unchanged:
+
+> Can a small real local model understand VibeEasy's published MCP operations, choose valid tools/arguments, consume real MCP results, chain calls, perform a safe mutation, and recover from canonical errors?
+
+The client-managed bridge above is therefore the required implementation.
+
+Minimum real-model evidence before completion:
+
+```text
+1. Single-tool read
+   model selects projects.list;
+   official MCP call succeeds;
+   independent state agrees.
+
+2. Multi-turn chain
+   model searches by unique Project name;
+   consumes returned public Project ID;
+   then calls projects.inspect with that returned ID;
+   both calls are executed through official MCP client.
+
+3. Provider-free successful mutation, when available
+   issue a real projects:write-scoped token;
+   model performs a bounded DB-only mutation such as projects.rename;
+   model then verifies/observes the changed Project;
+   deterministic MCP/PostgreSQL proves the postcondition.
+   If the post-prerequisite contract offers no safe provider-free mutation, record that and keep the denied-write case instead.
+
+4. Authorization recovery
+   with an intentionally read-only token, model attempts the denied write;
+   receives the real canonical MCP error;
+   does not blindly repeat the same denied mutation in a loop;
+   state remains unchanged.
+
+5. Task-178 discovery diagnostic
+   run at least one broader/all-tool profile with no handcrafted sequence hints;
+   record whether MCP server instructions were included;
+   record actual selected tools/invalid calls rather than grading final prose.
+```
+
+Task 184 remains the only task that must prove LM Studio's native MCP/OAuth host path.
