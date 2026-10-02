@@ -3,8 +3,13 @@ import { CONTROL_PLANE_CONTRACT_VERSION } from "@vibeeasy/contracts";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createAuth } from "./auth.js";
+import { createDashboardAuthPages } from "./dashboard-pages.js";
 import type { Env } from "./env.js";
-import { type AuthBindings, type AuthContext, createAuthPages } from "./pages.js";
+import {
+  type AuthBindings,
+  type AuthContext,
+  createAuthPages,
+} from "./pages.js";
 
 export function createAuthApp() {
   const app = new Hono<AuthBindings>();
@@ -87,6 +92,7 @@ export function createAuthApp() {
   app.all("/api/auth/*", authHandler);
   app.all("/.well-known/*", authHandler);
   app.route("/", createAuthPages());
+  app.route("/", createDashboardAuthPages());
 
   return app;
 }

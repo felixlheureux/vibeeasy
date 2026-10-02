@@ -114,6 +114,8 @@ Do not store mutable current Project state in Principal/session context.
 
 Authentication establishes the actor; each application service still proves Project ownership/membership before provider access.
 
+Auth's `DashboardHandoffService` owns continuation intent and account/admission checks while Better Auth owns session issuance and SDK token verification. The Platform session facade forwards bounded canonical handoff inputs/results through its existing Auth capability; the dashboard adapter owns browser proof cookies and validates the fixed Auth navigation before displaying it. PostgreSQL intent consumption supplies the cross-instance guard. Neither Platform nor the dashboard can mint session credentials, access Auth secrets or treat an opaque receipt as a Principal. OAuth continuation and dashboard continuation remain separate protocols.
+
 ## 5. Application services receive narrow capabilities
 
 Do not pass the complete Cloudflare Worker `Env` into ordinary business services merely for convenience.

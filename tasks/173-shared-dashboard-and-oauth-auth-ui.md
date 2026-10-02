@@ -2,7 +2,7 @@
 
 **Priority:** P0 immediately after [172](172-gemini-mcp-browser-oauth-recovery.md). Do not mix this migration into an unresolved Gemini/OAuth failure.
 
-**Prerequisite:** [174 — Auth-to-dashboard session handoff](174-auth-to-dashboard-session-handoff.md). The pre-implementation research gate found no existing equivalent; complete its server-mediated session establishment and browser proof before assigning this UI migration. Task 173 remains unimplemented.
+**Prerequisite completed:** [174 — Auth-to-dashboard session handoff](174-auth-to-dashboard-session-handoff.md) implements server-mediated session establishment and proves it with real PostgreSQL and distinct-host browsers. Reuse its authoritative path for this UI migration. Task 173 remains unimplemented; the preflight below records the earlier starting state.
 
 ## Outcome
 

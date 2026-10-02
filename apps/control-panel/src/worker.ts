@@ -1,7 +1,14 @@
 import {
   ControlPanelIdentitySchema,
   ControlPanelSignInSchema,
+  DASHBOARD_HANDOFF_NONCE_BYTES,
+  DASHBOARD_HANDOFF_TTL_SECONDS,
+  DashboardHandoffNonceSchema,
+  DashboardHandoffResultSchema,
+  DashboardHandoffStartedSchema,
+  DashboardReturnPathSchema,
   errors,
+  MAX_DASHBOARD_HANDOFF_BYTES,
   MAX_SIGN_IN_REQUEST_BYTES,
   parseProjectId,
 } from "@vibeeasy/contracts";
@@ -12,6 +19,22 @@ const noStore = {
 };
 
 const MAX_IDENTITY_RESPONSE_BYTES = 2048;
+
+function handoffFailure(code: "auth.required" | "auth.unavailable"): Response {
+  return new Response(
+    '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign-in · VibeEasy</title><main><h1>Sign-in could not continue</h1><p role="alert">Return to your dashboard to try again.</p><a href="/">Return to dashboard</a></main></html>',
+    {
+      status: errors[code].status,
+      headers: {
+        ...noStore,
+        "Content-Type": "text/html; charset=utf-8",
+        "Referrer-Policy": "no-referrer",
+        "Content-Security-Policy":
+          "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      },
+    },
+  );
+}
 
 function problem(
   code:
@@ -40,7 +63,10 @@ function problem(
   );
 }
 
-async function identityBody(response: Response): Promise<unknown> {
+async function identityBody(
+  response: Response,
+  maxBytes = MAX_IDENTITY_RESPONSE_BYTES,
+): Promise<unknown> {
   if (!response.headers.get("content-type")?.startsWith("application/json"))
     throw new Error("Invalid identity content type");
   const reader = response.body?.getReader();
@@ -51,7 +77,7 @@ async function identityBody(response: Response): Promise<unknown> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_IDENTITY_RESPONSE_BYTES) {
+    if (size > maxBytes) {
       await reader.cancel();
       throw new Error("Identity response too large");
     }
@@ -67,6 +93,7 @@ async function identityBody(response: Response): Promise<unknown> {
 }
 
 type ControlPanelRuntime = Pick<Env, "DASHBOARD_URL" | "PLATFORM_URL"> & {
+  BETTER_AUTH_URL?: string;
   PLATFORM: { fetch(request: Request): Promise<Response> };
   ASSETS: { fetch(request: Request): Promise<Response> };
 };
@@ -143,6 +170,155 @@ export async function handleControlPanel(
   const incoming = new URL(request.url);
   if (incoming.origin !== dashboard.origin)
     return new Response("Not Found", { status: 404 });
+  const proofCookie =
+    dashboard.protocol === "https:"
+      ? "__Host-ve_dashboard_handoff"
+      : "ve_dashboard_handoff";
+  if (incoming.pathname === "/api/auth/start" && request.method === "POST") {
+    if (!originMatches(request, dashboard))
+      return new Response("Forbidden", { status: 403, headers: noStore });
+    const form = await formBody(request);
+    if (!form || !env.BETTER_AUTH_URL)
+      return handoffFailure("auth.unavailable");
+    const destination = DashboardReturnPathSchema.safeParse(
+      form.get("returnPath") ?? "/",
+    );
+    const browserProof = Array.from(
+      crypto.getRandomValues(new Uint8Array(DASHBOARD_HANDOFF_NONCE_BYTES)),
+      (byte) => byte.toString(16).padStart(2, "0"),
+    ).join("");
+    try {
+      const upstreamHeaders = new Headers({
+        "Content-Type": "application/json",
+      });
+      const cookie = request.headers.get("Cookie");
+      if (cookie) upstreamHeaders.set("Cookie", cookie);
+      const result = await env.PLATFORM.fetch(
+        upstreamRequest(env, "/session/dashboard-handoff/start", {
+          method: "POST",
+          headers: upstreamHeaders,
+          body: JSON.stringify({
+            browserProof,
+            audience: dashboard.origin,
+            returnPath: destination.success ? destination.data : "/",
+          }),
+        }),
+      );
+      if (!result.ok) {
+        await result.body?.cancel();
+        return handoffFailure(
+          result.status === 401 ? "auth.required" : "auth.unavailable",
+        );
+      }
+      const started = DashboardHandoffStartedSchema.safeParse(
+        await identityBody(result, MAX_DASHBOARD_HANDOFF_BYTES),
+      );
+      if (!started.success) return handoffFailure("auth.unavailable");
+      const target = new URL(started.data.url);
+      if (
+        target.origin !== new URL(env.BETTER_AUTH_URL).origin ||
+        target.pathname !== "/dashboard/sign-in" ||
+        target.search !== `?intent=${started.data.intent}` ||
+        target.hash ||
+        target.username ||
+        target.password
+      )
+        return handoffFailure("auth.unavailable");
+      const headers = new Headers({
+        ...noStore,
+        Location: target.href,
+        "Referrer-Policy": "no-referrer",
+      });
+      headers.append(
+        "Set-Cookie",
+        `${proofCookie}=${started.data.intent}.${browserProof}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${DASHBOARD_HANDOFF_TTL_SECONDS}${dashboard.protocol === "https:" ? "; Secure" : ""}`,
+      );
+      // Keep the dashboard form-action policy: navigate from a fresh document,
+      // as Auth already does for SDK-validated OAuth callbacks.
+      headers.delete("Location");
+      headers.set("Content-Type", "text/html; charset=utf-8");
+      headers.set(
+        "Content-Security-Policy",
+        "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      );
+      const href = target.href
+        .replaceAll("&", "&amp;")
+        .replaceAll('"', "&quot;");
+      return new Response(
+        `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=${href}"><title>Sign in · VibeEasy</title><main><a href="${href}">Continue to sign in</a></main></html>`,
+        { status: 200, headers },
+      );
+    } catch {
+      return handoffFailure("auth.unavailable");
+    }
+  }
+  if (incoming.pathname === "/api/auth/finish" && request.method === "GET") {
+    const intent = DashboardHandoffNonceSchema.safeParse(
+      incoming.searchParams.get("intent"),
+    );
+    const receipt = DashboardHandoffNonceSchema.safeParse(
+      incoming.searchParams.get("receipt"),
+    );
+    const cookies = (request.headers.get("Cookie") ?? "")
+      .split(";")
+      .map((pair) => pair.trim())
+      .filter((pair) => pair.startsWith(`${proofCookie}=`));
+    const parts =
+      cookies.length === 1
+        ? cookies[0]?.slice(proofCookie.length + 1).split(".")
+        : undefined;
+    const proof = DashboardHandoffNonceSchema.safeParse(parts?.[1]);
+    if (
+      !intent.success ||
+      !receipt.success ||
+      !proof.success ||
+      parts?.length !== 2 ||
+      parts[0] !== intent.data ||
+      incoming.searchParams.size !== 2
+    )
+      return handoffFailure("auth.required");
+    try {
+      const headers = new Headers({ "Content-Type": "application/json" });
+      const cookie = request.headers.get("Cookie");
+      if (cookie) headers.set("Cookie", cookie);
+      const result = await env.PLATFORM.fetch(
+        upstreamRequest(env, "/session/dashboard-handoff/redeem", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            intent: intent.data,
+            receipt: receipt.data,
+            browserProof: proof.data,
+            audience: dashboard.origin,
+          }),
+        }),
+      );
+      if (!result.ok) {
+        await result.body?.cancel();
+        return handoffFailure(
+          result.status === 401 ? "auth.required" : "auth.unavailable",
+        );
+      }
+      const output = DashboardHandoffResultSchema.safeParse(
+        await identityBody(result, MAX_DASHBOARD_HANDOFF_BYTES),
+      );
+      const responseHeaders = copyHostOnlyCookies(
+        result,
+        dashboard.protocol === "https:",
+      );
+      if (!output.success || !responseHeaders?.has("Set-Cookie"))
+        return handoffFailure("auth.unavailable");
+      responseHeaders.set("Location", output.data.returnPath);
+      responseHeaders.set("Referrer-Policy", "no-referrer");
+      responseHeaders.append(
+        "Set-Cookie",
+        `${proofCookie}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${dashboard.protocol === "https:" ? "; Secure" : ""}`,
+      );
+      return new Response(null, { status: 303, headers: responseHeaders });
+    } catch {
+      return handoffFailure("auth.unavailable");
+    }
+  }
   const projectMatch =
     /^\/api\/projects\/([^/]+)(\/workspace(?:\/ensure)?)?$/.exec(
       incoming.pathname,

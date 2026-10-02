@@ -162,7 +162,12 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     kind: "public_config",
     source: "git",
     owner: "auth",
-    destinations: ["auth_var", "platform_var", "cloud_test_config"],
+    destinations: [
+      "auth_var",
+      "platform_var",
+      "dashboard_var",
+      "cloud_test_config",
+    ],
     description: "Canonical public origin for the Auth Worker",
   },
   {
@@ -178,7 +183,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     kind: "public_config",
     source: "git",
     owner: "dashboard",
-    destinations: ["dashboard_var"],
+    destinations: ["dashboard_var", "auth_var"],
     description: "Canonical single human control-panel origin",
   },
   {

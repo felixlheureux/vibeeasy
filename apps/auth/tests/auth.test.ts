@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import app from "../src/index.js";
 import { MAX_OAUTH_FORM_BYTES } from "../src/pages.js";
+import { MAX_DASHBOARD_HANDOFF_BYTES } from "@vibeeasy/contracts";
 
 const env = {
   HYPERDRIVE: { connectionString: "postgres://fake:fake@127.0.0.1:5432/fake" },
   BETTER_AUTH_URL: "http://localhost:8788",
   BETTER_AUTH_SECRET: "test-secret-at-least-thirty-two-characters",
   MCP_RESOURCE_URL: "http://localhost:8787/mcp",
+  DASHBOARD_URL: "http://127.0.0.1:5173",
 } as never;
 
 describe("Auth Worker routing", () => {
@@ -75,5 +77,42 @@ describe("Auth Worker routing", () => {
       env,
     );
     expect(protectedResource.status).toBe(404);
+  });
+
+  it("rejects handoff foreign origins and oversized encoded bodies before DB access", async () => {
+    for (const path of [
+      "/dashboard/sign-in",
+      "/dashboard-handoff/start",
+      "/dashboard-handoff/redeem",
+    ]) {
+      const foreign = await app.request(
+        path,
+        {
+          method: "POST",
+          headers: {
+            Origin: "https://p-example.vibeeasy.dev",
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: "intent=untrusted",
+        },
+        env,
+      );
+      expect(foreign.status).toBe(401);
+      expect(foreign.headers.has("Set-Cookie")).toBe(false);
+      const oversized = await app.request(
+        path,
+        {
+          method: "POST",
+          headers: {
+            Origin: "http://localhost:8788",
+            "Content-Type": "application/json",
+          },
+          body: "x".repeat(MAX_DASHBOARD_HANDOFF_BYTES + 1),
+        },
+        env,
+      );
+      expect(oversized.status).toBe(413);
+      expect(oversized.headers.has("Set-Cookie")).toBe(false);
+    }
   });
 });

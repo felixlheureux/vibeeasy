@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ControlPanelSignInSchema, SessionSignInSchema } from "./auth.js";
+import {
+  ControlPanelSignInSchema,
+  DashboardReturnPathSchema,
+  SessionSignInSchema,
+} from "./auth.js";
 
 describe("sign-in request contracts", () => {
   const password = "  unchanged password  ";
@@ -40,4 +44,28 @@ describe("sign-in request contracts", () => {
         .success,
     ).toBe(false);
   });
+});
+
+it("restricts dashboard continuation to canonical internal destinations", () => {
+  for (const path of [
+    "/",
+    "/getting-started",
+    "/projects/prj_token",
+    "/?q=example%20value&include_archived=true",
+  ])
+    expect(DashboardReturnPathSchema.safeParse(path).success).toBe(true);
+  for (const path of [
+    "https://dash.vibeeasy.dev/",
+    "https://evil.invalid/",
+    "//evil.invalid",
+    "/\\evil.invalid",
+    "/%2f%2fevil.invalid",
+    "/%252f%252fevil.invalid",
+    "/foo/../getting-started",
+    "/foo#fragment",
+    "/api/auth/start",
+    "javascript:alert(1)",
+    "/?q=raw\nvalue",
+  ])
+    expect(DashboardReturnPathSchema.safeParse(path).success).toBe(false);
 });

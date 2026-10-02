@@ -1,4 +1,8 @@
-import { MAX_SIGN_IN_REQUEST_BYTES, newId } from "@vibeeasy/contracts";
+import {
+  DashboardHandoffStartSchema,
+  MAX_SIGN_IN_REQUEST_BYTES,
+  newId,
+} from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { handleControlPanel } from "./worker.js";
 
@@ -14,6 +18,7 @@ function environment(
     env: {
       DASHBOARD_URL: dashboard,
       PLATFORM_URL: "https://api-dev.vibeeasy.dev",
+      BETTER_AUTH_URL: "https://auth-dev.vibeeasy.dev",
       PLATFORM: { fetch },
       ASSETS: { fetch: vi.fn(async () => new Response("<html></html>")) },
     },
@@ -177,6 +182,90 @@ describe("dashboard session boundary", () => {
       malformed.env,
     );
     expect(invalid.status).toBe(503);
+  });
+});
+
+describe("dashboard handoff transport", () => {
+  const intent = "a".repeat(64);
+  const receipt = "b".repeat(64);
+  const proof = "c".repeat(64);
+  it("fails unsafe destinations to root and navigates only to configured Auth", async () => {
+    const { env, fetch } = environment(() =>
+      Response.json({
+        intent,
+        url: `https://auth-dev.vibeeasy.dev/dashboard/sign-in?intent=${intent}`,
+      }),
+    );
+    const response = await handleControlPanel(
+      new Request(`${dashboard}/api/auth/start`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ returnPath: "//evil.invalid" }),
+      }),
+      env,
+    );
+    expect(response.status).toBe(200);
+    const forwarded = fetch.mock.calls[0]?.[0];
+    if (!forwarded) throw new Error("Missing owned facade request");
+    expect(
+      DashboardHandoffStartSchema.parse(await forwarded.json()).returnPath,
+    ).toBe("/");
+    expect(response.headers.get("Set-Cookie")).toMatch(
+      /__Host-ve_dashboard_handoff=.*; Path=\/; HttpOnly; SameSite=Lax; Max-Age=180; Secure/,
+    );
+    expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+    const body = await response.text();
+    expect(body).toContain("https://auth-dev.vibeeasy.dev/dashboard/sign-in");
+    expect(body).not.toContain("browserProof");
+    env.PLATFORM.fetch = vi.fn(async () =>
+      Response.json({
+        intent,
+        url: `https://evil.invalid/dashboard/sign-in?intent=${intent}`,
+      }),
+    );
+    const denied = await handleControlPanel(post("/api/auth/start"), env);
+    expect(denied.status).toBe(503);
+    expect(denied.headers.has("Set-Cookie")).toBe(false);
+  });
+  it("requires the initiating HttpOnly proof and discards credentials/cookies on upstream failure", async () => {
+    const { env, fetch } = environment(
+      () =>
+        new Response("secret", {
+          status: 401,
+          headers: { "Set-Cookie": cookie },
+        }),
+    );
+    const url = `${dashboard}/api/auth/finish?intent=${intent}&receipt=${receipt}`;
+    expect((await handleControlPanel(new Request(url), env)).status).toBe(401);
+    expect(fetch).not.toHaveBeenCalled();
+    const response = await handleControlPanel(
+      new Request(url, {
+        headers: { Cookie: `__Host-ve_dashboard_handoff=${intent}.${proof}` },
+      }),
+      env,
+    );
+    expect(response.status).toBe(401);
+    expect(response.headers.has("Set-Cookie")).toBe(false);
+    expect(await response.text()).not.toContain("secret");
+    env.PLATFORM.fetch = vi.fn(async () =>
+      Response.json(
+        { returnPath: "/getting-started" },
+        { headers: { "Set-Cookie": cookie } },
+      ),
+    );
+    const completed = await handleControlPanel(
+      new Request(url, {
+        headers: { Cookie: `__Host-ve_dashboard_handoff=${intent}.${proof}` },
+      }),
+      env,
+    );
+    expect(completed.status).toBe(303);
+    expect(completed.headers.get("Location")).toBe("/getting-started");
+    expect(completed.headers.getSetCookie()).toHaveLength(2);
+    expect(await completed.text()).toBe("");
   });
 });
 

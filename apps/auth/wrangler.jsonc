@@ -3,6 +3,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-09-21",
   "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": false, "logs": { "invocation_logs": false } },
   "secrets": {
     "required": [
       "BETTER_AUTH_SECRET"

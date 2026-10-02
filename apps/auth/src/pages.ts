@@ -11,7 +11,7 @@ export type AuthBindings = {
 
 export type AuthContext = Context<AuthBindings>;
 
-const pageHeaders = {
+export const pageHeaders = {
   "Cache-Control": "no-store",
   "Content-Security-Policy":
     "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
@@ -24,7 +24,7 @@ const pageHeaders = {
 // Bound encoded bytes before parsing, separately from credential-only ingress.
 export const MAX_OAUTH_FORM_BYTES = 64 * 1024;
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value.replace(
     /[&<>"']/g,
     (character) =>
@@ -38,7 +38,7 @@ function escapeHtml(value: string): string {
   );
 }
 
-function page(title: string, body: string, continuation?: string): Response {
+export function page(title: string, body: string, continuation?: string): Response {
   return new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${continuation ? `<meta http-equiv="refresh" content="0;url=${escapeHtml(continuation)}">` : ""}<title>${escapeHtml(title)} · VibeEasy</title><style>body{font:16px system-ui,sans-serif;max-width:32rem;margin:5rem auto;padding:0 1.25rem;color:#18202a}form{display:grid;gap:1rem}input{font:inherit;padding:.6rem}button{font:inherit;padding:.65rem 1rem;cursor:pointer}fieldset{border:0;padding:0;display:flex;gap:.75rem}ul{line-height:1.8}.error{color:#a51b25}</style></head><body><main>${body}</main></body></html>`,
     {
@@ -51,7 +51,7 @@ function oauthQuery(request: Request): string {
   return new URL(request.url).searchParams.toString();
 }
 
-function sameOrigin(request: Request): boolean {
+export function sameOrigin(request: Request): boolean {
   const origin = request.headers.get("Origin");
   return origin !== null && origin === new URL(request.url).origin;
 }
@@ -63,7 +63,7 @@ function signInPage(query: string, error = false): Response {
   );
 }
 
-async function dispatchAuth(
+export async function dispatchAuth(
   request: Request,
   path: string,
   body: object,

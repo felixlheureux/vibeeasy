@@ -1,11 +1,20 @@
 import {
+  DashboardHandoffRedeemSchema,
+  DashboardHandoffResultSchema,
+  DashboardHandoffStartedSchema,
+  DashboardHandoffStartSchema,
+  MAX_DASHBOARD_HANDOFF_BYTES,
   MAX_SIGN_IN_REQUEST_BYTES,
   SessionSignInSchema,
 } from "@vibeeasy/contracts";
 import { Hono } from "hono";
+import { VibeEasyError } from "../errors.js";
 import type { AppBindings } from "./context.js";
 
-async function boundedJson(request: Request): Promise<unknown> {
+async function boundedJson(
+  request: Request | Response,
+  maxBytes = MAX_SIGN_IN_REQUEST_BYTES,
+): Promise<unknown> {
   if (
     !request.headers.get("content-type")?.match(/^application\/json(?:\s*;|$)/i)
   )
@@ -18,7 +27,7 @@ async function boundedJson(request: Request): Promise<unknown> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_SIGN_IN_REQUEST_BYTES) {
+    if (size > maxBytes) {
       await reader.cancel();
       return null;
     }
@@ -65,6 +74,61 @@ function browserOriginAllowed(request: Request): boolean {
 
 export function createSessionFacade() {
   const session = new Hono<AppBindings>();
+
+  for (const operation of ["start", "redeem"] as const) {
+    session.post(`/dashboard-handoff/${operation}`, async (c) => {
+      if (!browserOriginAllowed(c.req.raw)) return c.text("Forbidden", 403);
+      const schema =
+        operation === "start"
+          ? DashboardHandoffStartSchema
+          : DashboardHandoffRedeemSchema;
+      const input = schema.safeParse(
+        await boundedJson(c.req.raw, MAX_DASHBOARD_HANDOFF_BYTES),
+      );
+      if (!input.success) throw new VibeEasyError("request.validation_failed");
+      const authUrl = new URL(c.env.BETTER_AUTH_URL ?? "http://localhost:8788");
+      const headers = new Headers({
+        "Content-Type": "application/json",
+        Origin: authUrl.origin,
+      });
+      const cookie = c.req.header("Cookie");
+      if (cookie) headers.set("Cookie", cookie);
+      const request = new Request(
+        new URL(`/dashboard-handoff/${operation}`, authUrl),
+        { method: "POST", headers, body: JSON.stringify(input.data) },
+      );
+      let result: Response;
+      try {
+        result = c.env.AUTH
+          ? await c.env.AUTH.fetch(request)
+          : await fetch(request);
+      } catch (cause) {
+        throw new VibeEasyError("auth.unavailable", { cause });
+      }
+      if (!result.ok) {
+        await result.body?.cancel();
+        if (result.status === 401 || result.status === 403)
+          throw new VibeEasyError("auth.required");
+        throw new VibeEasyError("auth.unavailable", {
+          cause: new Error("dashboard_handoff_failed"),
+        });
+      }
+      const outputSchema =
+        operation === "start"
+          ? DashboardHandoffStartedSchema
+          : DashboardHandoffResultSchema;
+      const output = outputSchema.safeParse(
+        await boundedJson(result, MAX_DASHBOARD_HANDOFF_BYTES),
+      );
+      if (!output.success)
+        throw new VibeEasyError("auth.unavailable", {
+          cause: new Error("dashboard_handoff_invalid_response"),
+        });
+      const responseHeaders = new Headers({ "Cache-Control": "no-store" });
+      if (operation === "redeem") copySetCookieHeaders(result, responseHeaders);
+      return Response.json(output.data, { headers: responseHeaders });
+    });
+  }
 
   session.post("/sign-in", async (c) => {
     if (!browserOriginAllowed(c.req.raw)) return c.text("Forbidden", 403);

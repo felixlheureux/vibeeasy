@@ -16,7 +16,11 @@ it("applies the full committed migration chain to fresh PostgreSQL 18", async ()
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(9);
+    expect(migrations.rows[0]?.count).toBe(10);
+    const handoffTable = await db.execute(
+      sql`select to_regclass('public.dashboard_handoffs') as handoffs`,
+    );
+    expect(handoffTable.rows[0]?.handoffs).toBe("dashboard_handoffs");
     const snapshotSourceColumn = await db.execute(
       sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'development_db_snapshots' and column_name = 'source_sha'`,
     );

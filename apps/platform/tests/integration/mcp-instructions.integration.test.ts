@@ -145,8 +145,8 @@ describe("MCP Server Operating Instructions (Task 64)", () => {
     expect(MCP_SERVER_INSTRUCTIONS).not.toContain("D1 database");
   });
 
-  it("rejects legacy initialize requests without modern protocol headers", async () => {
-    // Attempt legacy initialize handshake
+  it("serves operating instructions through supported stateless legacy initialize", async () => {
+    // Task 172 enabled the SDK's stateless compatibility on the same verifier/factory.
     const response = await app.request(
       "/mcp",
       {
@@ -154,13 +154,14 @@ describe("MCP Server Operating Instructions (Task 64)", () => {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
         },
         body: JSON.stringify({
           jsonrpc: "2.0",
           id: 1,
           method: "initialize",
           params: {
-            protocolVersion: "2024-11-05",
+            protocolVersion: "2025-06-18",
             capabilities: {},
             clientInfo: { name: "legacy-client", version: "1.0.0" },
           },
@@ -169,8 +170,23 @@ describe("MCP Server Operating Instructions (Task 64)", () => {
       env,
     );
 
-    // Platform handler enforces legacy: "reject"
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(200);
+    // The pinned stateless handler returns an SSE message for this Accept framing.
+    const data = (await response.text())
+      .split("\n")
+      .find((line) => line.startsWith("data: "));
+    if (!data) throw new Error("Missing legacy initialization result");
+    const initialized = JSON.parse(data.slice(6)) as {
+      result: {
+        instructions: string;
+        serverInfo: { name: string; title: string };
+      };
+    };
+    expect(initialized.result.instructions).toBe(MCP_SERVER_INSTRUCTIONS);
+    expect(initialized.result.serverInfo).toMatchObject({
+      name: "vibeeasy",
+      title: "VibeEasy",
+    });
   });
 
   it("records baseline tool inventory footprint and discovery context delta", async () => {

@@ -4,7 +4,7 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "noEmit": true,
     "exactOptionalPropertyTypes": false,
-    "types": ["node", "./worker-configuration.d.ts", "../auth/worker-configuration.d.ts"]
+    "types": ["node", "./worker-configuration.d.ts", "../auth/worker-configuration.d.ts", "../control-panel/worker-configuration.d.ts"]
   },
-  "include": ["tests/integration/oauth-browser.integration.test.ts", "tests/integration/support/integration-setup.ts", "vitest.oauth-browser.config.ts"]
+  "include": ["tests/integration/oauth-browser.integration.test.ts", "tests/integration/dashboard-handoff-browser.integration.test.ts", "tests/integration/support/integration-setup.ts", "vitest.oauth-browser.config.ts"]
 }

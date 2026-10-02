@@ -62,12 +62,45 @@ Update active architecture, configuration, frontend, testing and local-developme
 
 ## Acceptance
 
-- [ ] Supported Auth-owned server session handoff extends the existing facade/adapter; no parallel identity authority or secret relocation.
-- [ ] Audience/account/browser/destination binding and host-only HttpOnly cookies are enforced without browser-visible session/bearer credentials.
-- [ ] Real PostgreSQL proves concurrent/replayed/expired redemption cannot grant duplicate or unauthorized access.
-- [ ] Real browser proves Auth sign-in → exact dashboard return and host cookie isolation using distinct hosts.
-- [ ] Malicious return, mismatched/revoked sessions, outage and lost-response recovery fail closed without loops; dashboard logout removes private access.
-- [ ] Existing dashboard credential and OAuth browser journeys stay working while Task 173 remains queued.
-- [ ] Focused checks, full deterministic check and same-change docs pass; external evidence is reported separately.
+- [x] Supported Auth-owned server session handoff extends the existing facade/adapter; no parallel identity authority or secret relocation.
+- [x] Audience/account/browser/destination binding and host-only HttpOnly cookies are enforced without browser-visible session/bearer credentials.
+- [x] Real PostgreSQL proves concurrent/replayed/expired redemption cannot grant duplicate or unauthorized access.
+- [x] Real browser proves Auth sign-in → exact dashboard return and host cookie isolation using distinct hosts.
+- [x] Malicious return, mismatched/revoked sessions, outage and lost-response recovery fail closed without loops; dashboard logout removes private access.
+- [x] Existing dashboard credential and OAuth browser journeys stay working while Task 173 remains queued.
+- [x] Focused checks, full deterministic check and same-change docs pass; external evidence is reported separately.
 
 Stop after the handoff and its proof. No canonical UI migration/signup, consent redesign, OAuth client conversion, parent-domain cookies, social auth, production cutover or Project work. Report the completion fields required by TEMPLATE, including actual race/recovery evidence and documented guarantees versus pinned behavior versus browser observations.
+
+## Completion report — 2026-10-01
+
+**Implemented:** Explicit dashboard `/api/auth/start` → Auth `/dashboard/sign-in` → dashboard `/api/auth/finish`, through the existing Platform session facade. Auth owns supported Better Auth server-only one-time-token issuance/redemption. PostgreSQL migration `0009_dapper_jimmy_woo.sql` adds the short-lived intent. Normal dashboard credential entry remains available.
+
+**Engineering evidence:**
+
+- **Authoritative path reused:** `packages/contracts/src/auth.ts` schemas → dashboard Worker → `apps/platform/src/http/session-facade.ts` → `apps/auth/src/dashboard-pages.ts` → `DashboardHandoffService` → existing Better Auth/Drizzle session/admission authority. Existing page, Origin, credential and checked host-only cookie helpers are reused. Platform gains no Auth secret or identity implementation.
+- **Invariants/atomicity/concurrency model:** the configured dashboard audience, canonical relative return path, original dashboard account when present, and independent dashboard/Auth browser proofs are bound to durable intent. Completion uses a conditional PostgreSQL update; redemption uses `DELETE RETURNING` across instances, followed by SDK consumption and live session/admission/account validation. No provider call holds a DB transaction. Errors discard every SDK cookie. Auth and dashboard host cookies refer to the same server session; dashboard logout revokes it without claiming both browser cookies were erased.
+- **Config/constant ownership:** contracts own 180-second TTL, 32-byte nonces, 4 KiB handoff framing and canonical return-path grammar. Auth owns bounded 100-row expired-intent cleanup. Existing `DASHBOARD_URL` and `BETTER_AUTH_URL` coordinates gain the required Auth/dashboard projections through `CONFIG_CONTRACT`; generated Worker types are updated. Invocation URL logs are disabled on Auth/dashboard to prevent retention of correlations; dashboard custom logs and Platform structured telemetry remain available.
+- **Applicable contract/frontend/developer rules and proof:** actual consumers independently validate shared strict Zod contracts and bound encoded bytes before buffering. Auth uses native same-origin forms; no React/Form migration occurs. Existing dashboard account/cache fencing remains authoritative. The dedicated browser runner uses distinct hosts, real services, owned PostgreSQL and browser contexts, with cleanup and no credential/correlation artifacts. Normal local/cloud-backed credential workflows stay available; hosted handoff accepts only its configured audience.
+- **Shortcuts explicitly avoided:** no parent-domain cookies, session credentials in URLs/HTML/browser storage, raw SDK session JSON, browser-selected callback/account authority, process-local consume lock, parallel Auth system, automatic redemption replay, or weakened OAuth/Origin/CSP assertions.
+
+**Research:** Official [one-time-token documentation](https://better-auth.com/docs/plugins/one-time-token), [cookie documentation](https://better-auth.com/docs/concepts/cookies), [server API documentation](https://better-auth.com/docs/concepts/api), [options reference](https://better-auth.com/docs/reference/options) and [1.7.5 release](https://github.com/better-auth/better-auth/releases/tag/v1.7.5) were checked against installed Better Auth 1.7.5 plugin/adapter source and types. Documented server API and `disabledPaths` support provide issuance/redemption while blocking SDK HTTP endpoints. Pinned source shows the token references an existing session and can prepare cookies before rejecting expiry; the implementation discards error cookies and revalidates live state. The bare SDK token does not bind audience/browser/destination, so PostgreSQL intent supplies those invariants. Real PG tests establish the cross-instance single consumer; browser observations establish local host isolation and navigation, rather than a hosted-provider guarantee. Official Cloudflare [HTTP service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/http/), [Worker practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/) and [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) informed the existing facade and invocation-log exclusion. Installed Hono body-limit source confirmed explicit 413 handling. Dependencies were not upgraded.
+
+**Tests:**
+
+- `corepack pnpm --filter @vibeeasy/auth test:integration` — focused suite passed; final repository run passed 5 files / 29 tests, including all 6 new real-PG handoff tests.
+- `corepack pnpm --filter @vibeeasy/auth test:unit` — 3 files / 12 tests passed, including foreign-origin denial and pre-DB 413 ingress bounds.
+- Focused contracts and dashboard Worker tests passed; final full suites passed 38 contracts tests and 55 dashboard tests.
+- `corepack pnpm test:auth:browser` — final 2 files / 5 tests passed: 4 handoff journeys plus the existing Task-172 OAuth native-form journey.
+- `pnpm_config_workspace_concurrency=1 corepack pnpm check` — final exit 0, including all typechecks, tests, dashboard build, live starter D1, architecture/conventions, lint, docs, config and Sandbox parity checks. Existing lint/runtime dependency warnings remain. This is the documented serial workaround, not proof of Task-175 default parallel reliability.
+- `git diff --check` — passed. Active docs and queue were checked again after recording completion.
+
+**Failure/recovery evidence:** Independent DB clients/Auth instances admit exactly one concurrent completion and redemption; replay, wrong audience/proof/receipt/Auth browser, original-account mismatch, expired intent and modified stored destination fail closed. Real session deletion/expiry and admission revocation reject redemption; HTTP admission denial returns no cookie. Browser tests prove invalid-credential redisplay, foreign-browser denial, external-return confinement, outage/expiry restart, account-switch denial preserving the original dashboard scope, logout and stale Auth-cookie sign-in. A deliberately discarded committed redemption response leaves dashboard identity unauthorized and replay denied; a fresh intent from the retained Auth session succeeds. This is inspect-first/fresh-intent recovery, not rollback or exactly-once response delivery.
+
+**Provider/cloud/AX evidence:** Local Chromium uses `auth.localhost` and `dash.localhost` with actual native forms, Auth/DB, dashboard Worker and Platform facade/identity at desktop/mobile viewports. The harness initiates native dashboard forms rather than rendering the React dashboard; only the unused Sandbox boundary is substituted. HTTPS integration checks cookie attributes, while HTTP localhost browser proof does not establish deployed TLS behavior. No cloud deployment, hosted acceptance, live Gemini read/scope proof or AX suite was performed for this task; rollout authorization was not provided.
+
+**Docs impact:** Updated active architecture, code boundaries, configuration, frontend, testing and local-development docs with session sharing, destination/bounds ownership, configuration projection, privacy, exact runners and safe restart/logout semantics. Task 173 now records this completed prerequisite; Task 172 history and Task 175 scope remain intact.
+
+**Deviations from task:** Browser evidence required fresh-document cross-origin navigation because the existing `form-action 'self'` CSP blocks a native POST redirect; CSP remains intact. Added explicit body-limit errors after a bounds test caught 413 being mapped to 503. Updated the migration-count/table proof for the new migration and repaired an existing MCP integration assertion that still expected pre-Task-172 legacy rejection; it now proves supported initialization and the same operating instructions over the pinned SSE framing. No MCP runtime behavior changed.
+
+**Follow-ups intentionally not done:** Task 173 canonical UI/signup/entry switching and credential-surface removal; Task 175 default parallel-check reliability; hosted rollout/TLS acceptance and Task 172's remaining operator evidence; global browser-cookie logout, social auth, consent redesign and production cutover.
