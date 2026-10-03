@@ -27,6 +27,7 @@ export interface DiagnosticContext {
   provider_failure_kind?: string;
   sandbox_reason?: string;
   retry_after_ms?: number;
+  reconciliation_status?: string;
   remaining_ms?: number;
   phase_duration_ms?: number;
   process_state?: string;
@@ -56,6 +57,7 @@ const DIAGNOSTIC_CONTEXT_KEYS = new Set<keyof DiagnosticContext>([
   "provider_failure_kind",
   "sandbox_reason",
   "retry_after_ms",
+  "reconciliation_status",
   "remaining_ms",
   "phase_duration_ms",
   "process_state",

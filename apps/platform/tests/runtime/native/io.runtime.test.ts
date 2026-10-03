@@ -141,7 +141,7 @@ describe("native bounded Linux I/O", () => {
         [
           "node",
           "-e",
-          "process.on('SIGTERM',()=>{});setInterval(()=>process.stdout.write('late'),50)",
+          "process.on('SIGTERM',()=>{});process.stdout.write('late'.repeat(32));setInterval(()=>process.stdout.write('late'),50)",
         ],
         1500,
         32,

@@ -14,11 +14,19 @@ describe("native source write convergence", () => {
     const fixture = {
       readSource: vi.fn(async () => desired),
       writeSource: vi.fn(),
-      removeFile: vi.fn(),
+      readFile: vi.fn(async () =>
+        new TextEncoder().encode(
+          JSON.stringify({
+            dependencies: true,
+            local_d1_fingerprint: "retained",
+          }),
+        ),
+      ),
+      writeFile: vi.fn(),
     };
     await writeWorkspaceFile(fixture as never, "hello.txt", desired);
     expect(fixture.writeSource).not.toHaveBeenCalled();
-    expect(fixture.removeFile).not.toHaveBeenCalled();
+    expect(fixture.writeFile).not.toHaveBeenCalled();
   });
   it.each([null, new Uint8Array([1])])(
     "replaces absent or changed source and invalidates dependency preparation: %j",
@@ -26,7 +34,15 @@ describe("native source write convergence", () => {
       const fixture = {
         readSource: vi.fn(async () => existing),
         writeSource: vi.fn(),
-        removeFile: vi.fn(),
+        readFile: vi.fn(async () =>
+          new TextEncoder().encode(
+            JSON.stringify({
+              dependencies: true,
+              local_d1_fingerprint: "retained",
+            }),
+          ),
+        ),
+        writeFile: vi.fn(),
       };
       const bytes = new TextEncoder().encode("new");
       await writeWorkspaceFile(fixture as never, "package.json", bytes);
@@ -35,8 +51,9 @@ describe("native source write convergence", () => {
         bytes,
         expect.any(Number),
       );
-      expect(fixture.removeFile).toHaveBeenCalledWith(
+      expect(fixture.writeFile).toHaveBeenCalledWith(
         "/workspace/.vibeeasy-prepared.json",
+        expect.any(Uint8Array),
         expect.any(Number),
       );
     },
@@ -46,11 +63,27 @@ describe("native source write convergence", () => {
     const fixture = {
       readSource: async () => bytes,
       writeSource: vi.fn(),
-      removeFile: vi.fn(async () => {}),
+      readFile: vi.fn(async () =>
+        new TextEncoder().encode(
+          JSON.stringify({
+            dependencies: true,
+            local_d1_fingerprint: "retained",
+          }),
+        ),
+      ),
+      writeFile: vi.fn(async () => {}),
     };
     await writeWorkspaceFile(fixture as never, "package.json", bytes);
     expect(fixture.writeSource).not.toHaveBeenCalled();
-    expect(fixture.removeFile).toHaveBeenCalledOnce();
+    expect(fixture.writeFile).toHaveBeenCalledOnce();
+    const encoded = fixture.writeFile.mock.calls[0] as unknown as [
+      string,
+      Uint8Array,
+    ];
+    expect(JSON.parse(new TextDecoder().decode(encoded[1]))).toMatchObject({
+      dependencies: false,
+      local_d1_fingerprint: "retained",
+    });
   });
   it.each(["permission denied", "transport failure", "not a directory"])(
     "does not overwrite after uncertain read: %s",
@@ -73,13 +106,21 @@ describe("native source write convergence", () => {
       writeSource: vi.fn(async () => {
         throw new Error("response lost");
       }),
-      removeFile: vi.fn(),
+      readFile: vi.fn(async () =>
+        new TextEncoder().encode(
+          JSON.stringify({
+            dependencies: true,
+            local_d1_fingerprint: "retained",
+          }),
+        ),
+      ),
+      writeFile: vi.fn(),
     };
     await expect(
       writeWorkspaceFile(fixture as never, "package.json", new Uint8Array([1])),
     ).rejects.toThrow("response lost");
     expect(fixture.writeSource).toHaveBeenCalledOnce();
-    expect(fixture.removeFile).not.toHaveBeenCalled();
+    expect(fixture.writeFile).not.toHaveBeenCalled();
   });
 });
 

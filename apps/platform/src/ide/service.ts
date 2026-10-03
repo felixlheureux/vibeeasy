@@ -494,7 +494,7 @@ export class HeadlessIdeService {
         ...result,
         execution_outcome: result.timed_out
           ? ("unknown" as const)
-          : ("completed" as const),
+          : result.execution_outcome,
       };
     });
   }

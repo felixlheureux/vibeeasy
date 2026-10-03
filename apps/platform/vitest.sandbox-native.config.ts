@@ -16,6 +16,10 @@ export default defineConfig({
         compatibilityFlags: ["nodejs_compat"],
         bindings: { SANDBOX_SLEEP_AFTER: "2s" },
         durableObjects: {
+          PROJECT_COORDINATOR: {
+            className: "ProjectCoordinator",
+            useSQLite: true,
+          },
           PROJECT_SANDBOX: {
             className: "ProjectSandbox",
             useSQLite: true,
@@ -31,6 +35,30 @@ export default defineConfig({
     globalSetup: ["./tests/runtime/native-container-setup.ts"],
     provide: {
       nativeImage,
+      starterApplication: Object.fromEntries(
+        [
+          "package.json",
+          "pnpm-lock.yaml",
+          "pnpm-workspace.yaml",
+          "vite.config.ts",
+          "wrangler.jsonc",
+          "tsconfig.json",
+          "index.html",
+          "src/App.tsx",
+          "src/client/App.tsx",
+          "src/client/main.tsx",
+          "src/client/index.css",
+          "src/server/index.ts",
+          "src/server/db/schema.ts",
+          "migrations/0000_right_captain_britain.sql",
+        ].map((name) => [
+          name,
+          readFileSync(
+            new URL(`../../templates/starter/${name}`, import.meta.url),
+            "utf8",
+          ),
+        ]),
+      ),
       starterFiles: Object.fromEntries(
         ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"].map(
           (name) => [
@@ -44,6 +72,7 @@ export default defineConfig({
       ),
     },
     include: ["tests/runtime/native/*.runtime.test.ts"],
+    fileParallelism: false,
     testTimeout: 30_000,
   },
 });

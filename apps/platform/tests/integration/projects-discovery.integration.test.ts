@@ -8,12 +8,6 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { ProjectsService } from "../../src/projects/service.js";
 
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(),
-}));
-
 describe("natural project discovery, search, and activity ordering (PostgreSQL)", () => {
   const db = createDb({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },

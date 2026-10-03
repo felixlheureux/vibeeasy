@@ -10,15 +10,10 @@ import {
   schema,
 } from "@vibeeasy/db";
 import { eq, inArray } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import authApp from "../../../auth/src/index.js";
 
 // No Sandbox operation is used: only the existing Platform verifier and read tools.
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(),
-}));
 
 import platformApp from "../../src/index.js";
 

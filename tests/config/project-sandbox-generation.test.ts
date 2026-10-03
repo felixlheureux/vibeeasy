@@ -17,6 +17,7 @@ describe("native ProjectSandbox Wrangler projection", () => {
       { tag: "v3", renamed_classes: [{ from: "AppCoordinator", to: "ProjectCoordinator" }] },
       { tag: "v4", new_sqlite_classes: ["BrowserQuotaLedger"] },
       { tag: "v5", new_sqlite_classes: ["ProjectSandbox"] },
+      { tag: "v6", deleted_classes: ["Sandbox"] },
     ]);
     const outputs = ["wrangler.types.jsonc", "wrangler.local.jsonc", "wrangler.generated.jsonc"].map((name) => resolve(platform, name));
     const originals = outputs.map((path) => existsSync(path) ? readFileSync(path) : null);

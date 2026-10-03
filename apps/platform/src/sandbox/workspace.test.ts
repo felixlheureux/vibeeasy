@@ -1,7 +1,9 @@
 import { resolveRuntimeConfig } from "@vibeeasy/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getDiagnosticContext } from "../errors.js";
+import { VibeEasyError } from "../errors.js";
+import { OperationDeadline } from "./deadlines.js";
 import { GitManager, type WorkspaceSpec } from "./git.js";
+import type { CommandInput, CommandReply, RoleRecord } from "./native-io.js";
 import { DEV_SERVER_ARGV, PROJECT_DIR } from "./processes.js";
 import {
   PREPARED_STATE_SCHEMA_VERSION,
@@ -14,272 +16,295 @@ const spec: WorkspaceSpec = {
   repository_id: 42,
   branch: "vibeeasy/dev",
 };
-
 const EMPTY_FINGERPRINT =
   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-
-function sandbox(marker?: object) {
+const marker = (extra = {}) => ({
+  runtime_generation: "generation",
+  schema_version: PREPARED_STATE_SCHEMA_VERSION,
+  runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+  repository: spec.repository_full_name,
+  repository_id: spec.repository_id,
+  branch: spec.branch,
+  dependencies: true,
+  dependency_fingerprint: EMPTY_FINGERPRINT,
+  local_d1_fingerprint: "",
+  ...extra,
+});
+const bytes = (value: unknown) =>
+  new TextEncoder().encode(JSON.stringify(value));
+function sandbox(prepared?: object) {
+  let role: RoleRecord | null = null;
+  const events: string[] = [];
   return {
-    mkdir: vi.fn(async () => {}),
-    readFile: vi.fn(async (path: string) => {
-      if (path.includes(".vibeeasy-prepared.json")) {
-        return { content: marker ? JSON.stringify(marker) : "not-json" };
-      }
-      throw new Error("File not found");
+    events,
+    inspectGeneration: vi.fn(async () => "generation"),
+    configureGitAccess: vi.fn(async () => {
+      events.push("policy");
     }),
-    writeFile: vi.fn(async () => {}),
-    configureGitAccess: vi.fn(async () => {}),
-    listProcesses: vi.fn(async () => []),
-    exec: vi.fn(async () => ({
-      exitCode: 1,
-      output: async () => ({ exitCode: 1, stdout: "", stderr: "" }),
-    })),
+    mkdir: vi.fn(async () => {
+      events.push("admission");
+    }),
+    readFile: vi.fn(async (path: string) =>
+      path.endsWith("vibeeasy-initializing.json")
+        ? bytes(spec)
+        : prepared
+          ? bytes(prepared)
+          : null,
+    ),
+    readSource: vi.fn(async () => null),
+    removeFile: vi.fn(async () => {}),
+    writeFile: vi.fn(async () => {
+      events.push("marker");
+    }),
+    inspectRole: vi.fn(async () => role),
+    stopRole: vi.fn(async () => {
+      events.push("stop");
+      role = null;
+      return true;
+    }),
+    startRole: vi.fn(async () => {
+      events.push("start");
+      role = {
+        id: "dev",
+        pid: 7,
+        generation: "generation",
+        state: "running",
+        cwd: PROJECT_DIR,
+        command: [...DEV_SERVER_ARGV],
+      };
+      return role;
+    }),
+    runCommand: vi.fn(async ({ argv }: CommandInput): Promise<CommandReply> => {
+      if (argv.includes("install")) events.push("install");
+      if (argv.includes("migrations")) events.push("migrate");
+      return {
+        kind: "result" as const,
+        exit_code: argv[0] === "test" ? 1 : 0,
+        stdout: argv[0] === "curl" ? "200" : "",
+        stderr: "",
+        timed_out: false,
+        truncated: false,
+        execution_outcome: "completed" as const,
+      };
+    }),
+    setRole(value: RoleRecord | null) {
+      role = value;
+    },
   };
 }
 
-describe("prepared Project workspace invariant", () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
-  });
-  it("reports aborted control admission as unavailable before source or caller work", async () => {
-    const runtime = sandbox();
-    const aborted = new DOMException("The operation was aborted", "AbortError");
-    runtime.mkdir.mockRejectedValueOnce(aborted);
-    const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
-    const failure = await new WorkspaceManager()
-      .prepare(runtime as never, spec)
-      .catch((error: unknown) => error);
-    expect(failure).toMatchObject({
-      code: "workspace.unavailable",
-      cause: aborted,
-    });
-    expect(getDiagnosticContext(failure)).toMatchObject({
-      provider: "cloudflare",
-      provider_operation: "sandbox.mkdir",
-      phase: "workspace_prepare.container_admission",
-    });
-    expect(runtime.mkdir).toHaveBeenCalledOnce();
-    expect(runtime.readFile).not.toHaveBeenCalled();
-    expect(runtime.exec).not.toHaveBeenCalled();
-    expect(hydrate).not.toHaveBeenCalled();
-  });
+describe("native prepared Project workspace", () => {
+  beforeEach(() => vi.restoreAllMocks());
 
-  it("does not reclassify unrelated admission errors", async () => {
+  it("installs policy before physical admission and preserves uncertain admission", async () => {
     const runtime = sandbox();
-    const failure = new Error("unexpected implementation failure");
-    runtime.mkdir.mockRejectedValueOnce(failure);
+    const cause = new DOMException("aborted", "AbortError");
+    runtime.mkdir.mockRejectedValueOnce(cause);
+    const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
     await expect(
       new WorkspaceManager().prepare(runtime as never, spec),
-    ).rejects.toBe(failure);
+    ).rejects.toBe(cause);
+    expect(runtime.events).toEqual(["policy"]);
+    expect(hydrate).not.toHaveBeenCalled();
+    expect(runtime.readFile).not.toHaveBeenCalled();
   });
-  it("uses a cheap warm path for a matching physical generation", async () => {
-    const runtime = sandbox({
-      schema_version: PREPARED_STATE_SCHEMA_VERSION,
-      runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-      repository: spec.repository_full_name,
-      repository_id: spec.repository_id,
-      branch: spec.branch,
-      dependencies: true,
-      dependency_fingerprint: EMPTY_FINGERPRINT,
-    });
+
+  it("uses matching preparation without hydration or redundant install", async () => {
+    const runtime = sandbox(marker());
     const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
     const result = await new WorkspaceManager().prepare(
       runtime as never,
       spec,
       { dependencies: true },
     );
-    expect(result.warm).toBe(true);
-    expect(result.devServerRestartRequired).toBe(false);
-    expect(runtime.configureGitAccess).toHaveBeenCalledExactlyOnceWith({
-      allowedRepository: spec.repository_full_name,
-      repositoryId: spec.repository_id,
+    expect(result).toMatchObject({
+      warm: true,
+      devServerRestartRequired: false,
     });
+    expect(runtime.events).toEqual(["policy", "admission"]);
     expect(hydrate).not.toHaveBeenCalled();
     expect(runtime.writeFile).not.toHaveBeenCalled();
   });
 
-  it("reuses the canonical running process when runtime fingerprints are unchanged", async () => {
-    const runtime = sandbox({
-      schema_version: PREPARED_STATE_SCHEMA_VERSION,
-      runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-      repository: spec.repository_full_name,
-      repository_id: spec.repository_id,
-      branch: spec.branch,
-      dependencies: true,
-      dependency_fingerprint: EMPTY_FINGERPRINT,
+  it("reuses the canonical running role", async () => {
+    const runtime = sandbox(marker());
+    runtime.setRole({
+      id: "existing",
+      pid: 7,
+      generation: "generation",
+      state: "running",
+      cwd: PROJECT_DIR,
+      command: [...DEV_SERVER_ARGV],
     });
-    runtime.listProcesses = vi.fn(async () => [
-      {
-        id: "existing-dev",
-        pid: 7,
-        state: "running",
-        cwd: PROJECT_DIR,
-        command: [...DEV_SERVER_ARGV],
-      },
-    ]) as never;
-    vi.spyOn(GitManager.prototype, "getHeadSha").mockResolvedValue("sha");
-    const result = await new WorkspaceManager().ensure(runtime as never, spec);
-    expect(result.dev_process_id).toBe("existing-dev");
-    expect(runtime.exec).not.toHaveBeenCalledWith(
-      [...DEV_SERVER_ARGV],
-      expect.anything(),
+    vi.spyOn(GitManager.prototype, "getHeadSha").mockResolvedValue(
+      "a".repeat(40),
     );
+    expect(
+      (await new WorkspaceManager().ensure(runtime as never, spec))
+        .dev_process_id,
+    ).toBe("existing");
+    expect(runtime.startRole).not.toHaveBeenCalled();
   });
 
-  it("rehydrates and marks a fresh physical generation", async () => {
+  it("prepares cold source without starting the application", async () => {
     const runtime = sandbox();
     const hydrate = vi
       .spyOn(GitManager.prototype, "hydrateWorkspace")
-      .mockResolvedValueOnce();
-    const result = await new WorkspaceManager().prepare(runtime as never, spec);
-    expect(result.warm).toBe(false);
-    expect(runtime.configureGitAccess).toHaveBeenCalledOnce();
-    expect(hydrate).toHaveBeenCalledWith(runtime, spec, undefined);
-    expect(runtime.writeFile).toHaveBeenCalledOnce();
+      .mockResolvedValue();
+    await new WorkspaceManager().prepare(runtime as never, spec);
+    expect(hydrate).toHaveBeenCalledOnce();
+    expect(runtime.events).toEqual(["policy", "admission", "marker"]);
+    expect(runtime.startRole).not.toHaveBeenCalled();
   });
 
-  it("selects DB recovery after remote Git observation and before marking a fresh generation prepared", async () => {
-    const runtime = sandbox();
-    const sha = "a".repeat(40);
-    vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
-    vi.spyOn(GitManager.prototype, "getHydratedRemoteSha").mockResolvedValue(
-      sha,
-    );
-    const restore = vi.fn(async (observed: string) => {
-      expect(observed).toBe(sha);
-      expect(runtime.writeFile).not.toHaveBeenCalled();
-    });
-    await new WorkspaceManager().prepare(runtime as never, spec, {
-      restoreDevelopmentDb: restore,
-    });
-    expect(restore).toHaveBeenCalledOnce();
-    expect(runtime.writeFile).toHaveBeenCalledOnce();
-  });
-
-  it("leaves a failed restore unprepared so the next attempt can start from a clean DB", async () => {
+  it("restores the observed exact source before marking preparation", async () => {
     const runtime = sandbox();
     vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
     vi.spyOn(GitManager.prototype, "getHydratedRemoteSha").mockResolvedValue(
       "a".repeat(40),
     );
-    const restore = vi
-      .fn()
-      .mockRejectedValueOnce(new Error("import failed"))
-      .mockResolvedValueOnce(undefined);
-    const manager = new WorkspaceManager();
+    const restore = vi.fn(async (sha) => {
+      expect(sha).toBe("a".repeat(40));
+      expect(runtime.writeFile).not.toHaveBeenCalled();
+      runtime.events.push("restore");
+    });
+    await new WorkspaceManager().prepare(runtime as never, spec, {
+      restoreDevelopmentDb: restore,
+    });
+    expect(runtime.events).toEqual([
+      "policy",
+      "admission",
+      "restore",
+      "marker",
+    ]);
+  });
+
+  it("leaves a failed restore unprepared", async () => {
+    const runtime = sandbox();
+    vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
+    vi.spyOn(GitManager.prototype, "getHydratedRemoteSha").mockResolvedValue(
+      "a".repeat(40),
+    );
     await expect(
-      manager.prepare(runtime as never, spec, {
-        restoreDevelopmentDb: restore,
+      new WorkspaceManager().prepare(runtime as never, spec, {
+        restoreDevelopmentDb: async () => {
+          throw new Error("import failed");
+        },
       }),
     ).rejects.toThrow("import failed");
     expect(runtime.writeFile).not.toHaveBeenCalled();
-    await manager.prepare(runtime as never, spec, {
-      restoreDevelopmentDb: restore,
-    });
-    expect(restore).toHaveBeenCalledTimes(2);
-    expect(runtime.writeFile).toHaveBeenCalledOnce();
+    expect(runtime.startRole).not.toHaveBeenCalled();
   });
 
-  it("re-runs dependency install if fingerprint mismatches even when warm", async () => {
-    const runtime = sandbox({
-      schema_version: PREPARED_STATE_SCHEMA_VERSION,
-      runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-      repository: spec.repository_full_name,
-      repository_id: spec.repository_id,
-      branch: spec.branch,
-      dependencies: true,
-      dependency_fingerprint: "stale-fingerprint-1234",
-    });
-    const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
-    runtime.exec = vi.fn(async (argv: string[]) => {
-      if (
-        argv[0] === "test" &&
-        argv[1] === "-f" &&
-        argv[2]?.endsWith("wrangler.jsonc")
-      ) {
-        return {
-          output: async () => ({ exitCode: 1, stdout: "", stderr: "" }),
-        };
-      }
-      if (argv[0] === "test" && argv[1] === "-f") {
-        return {
-          output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-        };
-      }
-      if (argv[0] === "test" && argv[1] === "-d") {
-        return {
-          output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-        };
-      }
-      if (argv[0] === "pnpm" && argv[1] === "install") {
-        return {
-          output: async () => ({
-            exitCode: 0,
-            stdout: "installed",
-            stderr: "",
+  it.each(["repository", "version", "malformed", "permission"])(
+    "preserves working source on %s marker failure",
+    async (failure) => {
+      const runtime = sandbox(
+        marker(
+          failure === "repository"
+            ? { repository: "other/repo" }
+            : { runtime_compatibility_version: 1 },
+        ),
+      );
+      if (failure === "malformed")
+        runtime.readFile.mockResolvedValue(
+          new TextEncoder().encode("not-json"),
+        );
+      if (failure === "permission")
+        runtime.readFile.mockRejectedValue(
+          new VibeEasyError("workspace.unavailable", {
+            cause: new Error("permission denied"),
           }),
-        };
-      }
-      return { output: async () => ({ exitCode: 0, stdout: "", stderr: "" }) };
-    }) as never;
+        );
+      const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
+      await expect(
+        new WorkspaceManager().prepare(runtime as never, spec),
+      ).rejects.toMatchObject({ code: "workspace.unavailable" });
+      expect(hydrate).not.toHaveBeenCalled();
+      expect(runtime.writeFile).not.toHaveBeenCalled();
+    },
+  );
 
-    const config = resolveRuntimeConfig({
-      workspace: { pnpmInstallTimeoutMs: 12_345 },
-    });
-    const result = await new WorkspaceManager(config).prepare(
-      runtime as never,
-      spec,
-      { dependencies: true },
-    );
-    expect(result.warm).toBe(true);
-    expect(result.devServerRestartRequired).toBe(true);
-    expect(result.git_hydrate_ms).toBe(0);
+  it("retains uncertainty when the prepared marker connection breaks", async () => {
+    const runtime = sandbox();
+    const cause = new Error("lost RPC");
+    runtime.readFile.mockRejectedValue(cause);
+    const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
+    await expect(
+      new WorkspaceManager().prepare(runtime as never, spec),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown", cause });
     expect(hydrate).not.toHaveBeenCalled();
-    expect(runtime.exec).toHaveBeenCalledWith(
-      expect.arrayContaining(["pnpm", "install"]),
-      expect.objectContaining({ timeout: 12_345 }),
-    );
-    expect(runtime.writeFile).toHaveBeenCalledWith(
-      expect.stringContaining(".vibeeasy-prepared.json"),
-      expect.stringContaining(EMPTY_FINGERPRINT),
-      expect.anything(),
-    );
   });
 
-  it("hydrates Git and installs dependencies on a cold generation", async () => {
+  it("rejects a prepared marker from a replaced physical generation", async () => {
+    const runtime = sandbox(marker());
+    runtime.inspectGeneration.mockResolvedValue("replacement");
+    const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
+    await expect(
+      new WorkspaceManager().prepare(runtime as never, spec),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    expect(hydrate).not.toHaveBeenCalled();
+    expect(runtime.writeFile).not.toHaveBeenCalled();
+  });
+
+  it("does not reset D1 in an arbitrary existing unprepared checkout", async () => {
     const runtime = sandbox();
-    runtime.readFile = vi.fn(async (path: string) => {
-      if (path.endsWith(".vibeeasy-prepared.json"))
-        return { content: "not-json" };
-      if (path.endsWith("package.json")) return { content: "{}" };
-      throw new Error("File not found");
-    });
-    const hydrate = vi
-      .spyOn(GitManager.prototype, "hydrateWorkspace")
-      .mockResolvedValue();
-    runtime.exec = vi.fn(async (argv: string[]) => ({
-      output: async () => ({
-        exitCode:
-          argv[0] === "test" &&
-          (argv[1] === "-d" || argv[2]?.endsWith("wrangler.jsonc"))
-            ? 1
-            : 0,
-        stdout: "",
-        stderr: "",
+    runtime.readFile.mockResolvedValue(null);
+    vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
+    const restore = vi.fn();
+    await expect(
+      new WorkspaceManager().prepare(runtime as never, spec, {
+        restoreDevelopmentDb: restore,
       }),
-    })) as never;
-    const result = await new WorkspaceManager().prepare(
-      runtime as never,
-      spec,
-      {
-        dependencies: true,
-      },
-    );
-    expect(result.warm).toBe(false);
-    expect(result.devServerRestartRequired).toBe(true);
-    expect(hydrate).toHaveBeenCalledOnce();
-    expect(runtime.exec).toHaveBeenCalledWith(
-      [
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    expect(restore).not.toHaveBeenCalled();
+    expect(runtime.writeFile).not.toHaveBeenCalled();
+  });
+
+  it("rejects a generation change during fresh readiness observation", async () => {
+    const runtime = sandbox(marker());
+    const observed = {
+      ...runtime,
+      observePrepared: vi.fn(async () => bytes(marker())),
+    };
+    runtime.inspectGeneration.mockResolvedValue("replacement");
+    await expect(
+      new WorkspaceManager().inspectReady(
+        observed as never,
+        spec,
+        new OperationDeadline(10000),
+      ),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(runtime.startRole).not.toHaveBeenCalled();
+    expect(runtime.runCommand).not.toHaveBeenCalled();
+  });
+
+  it("installs changed dependencies with frozen lock and the configured bound", async () => {
+    const runtime = sandbox(marker({ dependency_fingerprint: "stale" }));
+    runtime.runCommand.mockImplementation(async ({ argv }) => ({
+      kind: "result",
+      exit_code: argv[2]?.endsWith("wrangler.jsonc") ? 1 : 0,
+      stdout: "",
+      stderr: "",
+      timed_out: false,
+      truncated: false,
+      execution_outcome: "completed",
+    }));
+    const config = resolveRuntimeConfig({
+      workspace: { pnpmInstallTimeoutMs: 12345 },
+    });
+    expect(
+      (
+        await new WorkspaceManager(config).prepare(runtime as never, spec, {
+          dependencies: true,
+        })
+      ).devServerRestartRequired,
+    ).toBe(true);
+    const install = runtime.runCommand.mock.calls.find(([input]) =>
+      input.argv.includes("install"),
+    )?.[0];
+    expect(install).toMatchObject({
+      argv: [
         "pnpm",
         "install",
         "--prefer-offline",
@@ -287,32 +312,23 @@ describe("prepared Project workspace invariant", () => {
         "--store-dir",
         "/pnpm/store",
       ],
-      expect.objectContaining({ cwd: "/workspace/project" }),
-    );
+      cwd: PROJECT_DIR,
+    });
+    expect((install?.deadlineMs ?? 0) - Date.now()).toBeLessThanOrEqual(12345);
   });
 
-  it("does not mark a generation prepared after a timed-out dependency install", async () => {
+  it("does not publish preparation after unknown dependency execution", async () => {
     const runtime = sandbox();
-    runtime.readFile = vi.fn(async (path: string) => {
-      if (path.endsWith(".vibeeasy-prepared.json"))
-        return { content: "not-json" };
-      if (path.endsWith("package.json")) return { content: "{}" };
-      throw new Error("File not found");
-    });
     vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
-    runtime.exec = vi.fn(async (argv: string[]) => ({
-      output: async () => ({
-        exitCode:
-          argv[0] === "pnpm"
-            ? -1
-            : argv[0] === "test" && argv[1] === "-d"
-              ? 1
-              : 0,
-        stdout: "",
-        stderr: "",
-        timedOut: argv[0] === "pnpm",
-      }),
-    })) as never;
+    runtime.runCommand.mockImplementation(async ({ argv }) => ({
+      kind: "result",
+      exit_code: argv.includes("install") ? -1 : 0,
+      stdout: "",
+      stderr: "",
+      timed_out: argv.includes("install"),
+      truncated: false,
+      execution_outcome: argv.includes("install") ? "unknown" : "completed",
+    }));
     await expect(
       new WorkspaceManager().prepare(runtime as never, spec, {
         dependencies: true,
@@ -321,204 +337,60 @@ describe("prepared Project workspace invariant", () => {
     expect(runtime.writeFile).not.toHaveBeenCalled();
   });
 
-  it("rehydrates when the prepared marker belongs to another repository", async () => {
-    const runtime = sandbox({
-      schema_version: PREPARED_STATE_SCHEMA_VERSION,
-      runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-      repository: "another/project",
-      repository_id: spec.repository_id,
-      branch: spec.branch,
-      dependencies: true,
-      dependency_fingerprint: EMPTY_FINGERPRINT,
-    });
-    const hydrate = vi
-      .spyOn(GitManager.prototype, "hydrateWorkspace")
-      .mockResolvedValue();
-    const result = await new WorkspaceManager().prepare(runtime as never, spec);
-    expect(result.warm).toBe(false);
-    expect(hydrate).toHaveBeenCalledOnce();
-  });
-
-  it("applies a changed migration before replacing the prepared marker", async () => {
-    const runtime = sandbox({
-      schema_version: PREPARED_STATE_SCHEMA_VERSION,
-      runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-      repository: spec.repository_full_name,
-      repository_id: spec.repository_id,
-      branch: spec.branch,
-      dependencies: true,
-      dependency_fingerprint: EMPTY_FINGERPRINT,
-      local_d1_fingerprint: "a".repeat(64),
-    });
-    runtime.readFile = vi.fn(async (path: string) => {
-      if (path.endsWith("wrangler.jsonc")) return { content: "{}" };
-      if (path.endsWith(".vibeeasy-prepared.json")) {
-        return {
-          content: JSON.stringify({
-            schema_version: PREPARED_STATE_SCHEMA_VERSION,
-            runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-            repository: spec.repository_full_name,
-            repository_id: spec.repository_id,
-            branch: spec.branch,
-            dependencies: true,
-            dependency_fingerprint: EMPTY_FINGERPRINT,
-            local_d1_fingerprint: "a".repeat(64),
-          }),
-        };
-      }
-      throw new Error("File not found");
-    });
-    runtime.exec = vi.fn(async (argv: string[]) => ({
-      output: async () => ({
-        exitCode:
-          argv[0] === "test" && argv[2]?.endsWith("wrangler.jsonc")
-            ? 0
-            : argv[0] === "test"
-              ? 1
-              : 0,
-        stdout: argv[0] === "node" ? "b".repeat(64) : "",
-        stderr: "",
-      }),
-    })) as never;
-    const result = await new WorkspaceManager().prepare(
-      runtime as never,
-      spec,
-      {
-        dependencies: true,
-      },
-    );
-    expect(result.warm).toBe(true);
-    expect(result.devServerRestartRequired).toBe(true);
-    const commands = runtime.exec.mock.calls as unknown as [string[]][];
-    expect(
-      commands.some(([argv]) => argv[0] === "pnpm" && argv[1] === "install"),
-    ).toBe(false);
-    expect(
-      commands.some(
-        ([argv]) => argv.includes("migrations") && argv.includes("--local"),
-      ),
-    ).toBe(true);
-    expect(runtime.writeFile).toHaveBeenCalledWith(
-      expect.stringContaining(".vibeeasy-prepared.json"),
-      expect.stringContaining("b".repeat(64)),
-      expect.anything(),
-    );
-  });
-
-  it("quiesces the canonical server before changed D1 migrations and starts a fresh one", async () => {
-    const events: string[] = [];
-    const running = {
-      id: "old-dev",
-      pid: 9,
-      state: "running",
-      cwd: PROJECT_DIR,
-      command: [...DEV_SERVER_ARGV],
-    };
-    let live = true;
-    const runtime = sandbox({
-      schema_version: PREPARED_STATE_SCHEMA_VERSION,
-      runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-      repository: spec.repository_full_name,
-      repository_id: spec.repository_id,
-      branch: spec.branch,
-      dependencies: true,
-      dependency_fingerprint: EMPTY_FINGERPRINT,
-      local_d1_fingerprint: "a".repeat(64),
-    });
-    runtime.listProcesses = vi.fn(async () => (live ? [running] : [])) as never;
-    const exec = vi.fn(async (argv: string[]) => {
-      if (argv[0] === "node" && argv[2]?.includes("process.kill(-pid")) {
-        events.push("stop group");
-        live = false;
-      }
-      if (argv.includes("migrations")) events.push("migrate");
-      if (argv[0] === "pnpm" && argv[1] === "dev") {
-        events.push("start");
-        return {
-          id: "new-dev",
-          waitForPort: async () => {},
-          output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-        };
-      }
-      return {
-        output: async () => ({
-          exitCode: 0,
-          stdout:
-            argv[0] === "node" && !argv[2]?.includes("process.kill(-pid")
-              ? "b".repeat(64)
-              : "",
-          stderr: "",
-        }),
-      };
-    });
-    const target = { ...runtime, exec };
-    vi.spyOn(GitManager.prototype, "getHeadSha").mockResolvedValue("sha");
-    const result = await new WorkspaceManager().ensure(target as never, spec);
-    expect(result.dev_process_id).toBe("new-dev");
-    expect(events).toEqual(["stop group", "migrate", "start"]);
-  });
-
-  it.each(["quiesce", "migration", "marker"] as const)(
-    "does not publish readiness or restart after %s failure",
+  it.each(["success", "quiesce", "migration", "marker"])(
+    "orders stop/migrate/marker/start with %s",
     async (failure) => {
-      const running = {
-        id: "old-dev",
+      const runtime = sandbox(marker({ local_d1_fingerprint: "a".repeat(64) }));
+      runtime.setRole({
+        id: "old",
         pid: 9,
+        generation: "generation",
         state: "running",
         cwd: PROJECT_DIR,
         command: [...DEV_SERVER_ARGV],
-      };
-      let live = true;
-      const runtime = sandbox({
-        schema_version: PREPARED_STATE_SCHEMA_VERSION,
-        runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-        repository: spec.repository_full_name,
-        repository_id: spec.repository_id,
-        branch: spec.branch,
-        dependencies: true,
-        dependency_fingerprint: EMPTY_FINGERPRINT,
-        local_d1_fingerprint: "a".repeat(64),
       });
-      runtime.listProcesses = vi.fn(async () =>
-        live ? [running] : [],
-      ) as never;
-      const exec = vi.fn(async (argv: string[]) => {
-        const stoppingGroup =
-          argv[0] === "node" && argv[2]?.includes("process.kill(-pid");
-        if (stoppingGroup && failure !== "quiesce") live = false;
+      runtime.runCommand.mockImplementation(async ({ argv }) => {
+        if (argv.includes("migrations")) runtime.events.push("migrate");
         return {
-          output: async () => ({
-            exitCode:
-              (stoppingGroup && failure === "quiesce") ||
-              (argv.includes("migrations") && failure === "migration")
-                ? 1
-                : 0,
-            stdout: argv[0] === "node" && !stoppingGroup ? "b".repeat(64) : "",
-            stderr: "",
-          }),
+          kind: "result",
+          exit_code:
+            argv.includes("migrations") && failure === "migration" ? 1 : 0,
+          stdout:
+            argv[0] === "node"
+              ? "b".repeat(64)
+              : argv[0] === "curl"
+                ? "200"
+                : "",
+          stderr: "",
+          timed_out: false,
+          truncated: false,
+          execution_outcome: "completed",
         };
       });
-      const target = { ...runtime, exec };
-      if (failure === "marker") {
-        target.writeFile.mockRejectedValueOnce(
-          new Error("marker write failed"),
-        );
-      }
-      await expect(
-        new WorkspaceManager().ensure(target as never, spec),
-      ).rejects.toThrow();
-      const commands = exec.mock.calls.map(([argv]) => argv);
-      expect(
-        commands.some((argv) => argv[0] === "pnpm" && argv[1] === "dev"),
-      ).toBe(false);
-      if (failure === "marker") {
-        expect(runtime.writeFile).toHaveBeenCalledOnce();
-      } else {
-        expect(runtime.writeFile).not.toHaveBeenCalled();
-      }
-      expect(commands.some((argv) => argv.includes("migrations"))).toBe(
-        failure !== "quiesce",
+      if (failure === "quiesce")
+        runtime.stopRole.mockRejectedValue(new Error("stop failed"));
+      if (failure === "marker")
+        runtime.writeFile.mockRejectedValue(new Error("marker failed"));
+      vi.spyOn(GitManager.prototype, "getHeadSha").mockResolvedValue(
+        "a".repeat(40),
       );
+      const result = new WorkspaceManager().ensure(runtime as never, spec);
+      if (failure === "success") {
+        await result;
+        expect(runtime.events).toEqual([
+          "policy",
+          "admission",
+          "stop",
+          "admission",
+          "migrate",
+          "marker",
+          "start",
+        ]);
+      } else {
+        await expect(result).rejects.toThrow();
+        expect(runtime.startRole).not.toHaveBeenCalled();
+        expect(runtime.events.includes("migrate")).toBe(failure !== "quiesce");
+      }
     },
   );
 });

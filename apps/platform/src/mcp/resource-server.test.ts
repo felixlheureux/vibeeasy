@@ -3,11 +3,6 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import app from "../index.js";
 
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(),
-}));
 vi.mock("@vibeeasy/db", () => ({
   createDb: () => ({ $client: { end: async () => {} } }),
 }));

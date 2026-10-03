@@ -13,11 +13,6 @@ const mocks = vi.hoisted(() => ({
   processes: vi.fn(),
 }));
 
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(),
-}));
 vi.mock("@vibeeasy/db", () => ({
   createDb: () => ({ $client: { end: async () => {} } }),
 }));

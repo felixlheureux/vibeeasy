@@ -1,5 +1,11 @@
 interface PlatformOperations {
-  destroyWorkspaceCompute(projectId: string): Promise<{ destroyed: true }>;
+  destroyWorkspaceCompute(
+    projectId: string,
+    reason: {
+      purpose: "owned_test_reset" | "cleanup" | "operator_retirement";
+      correlationId: string;
+    },
+  ): Promise<{ destroyed: true }>;
 }
 
 interface Env {
@@ -20,15 +26,28 @@ export default {
     }
     const body = (await request.json().catch(() => null)) as {
       project_id?: unknown;
+      purpose?: unknown;
+      correlation_id?: unknown;
     } | null;
     if (
       typeof body?.project_id !== "string" ||
-      !canonicalInternalProjectId.test(body.project_id)
+      !canonicalInternalProjectId.test(body.project_id) ||
+      !["owned_test_reset", "cleanup", "operator_retirement"].includes(
+        String(body.purpose),
+      ) ||
+      typeof body.correlation_id !== "string" ||
+      !/^[0-9a-f-]{36}$/.test(body.correlation_id)
     ) {
       return new Response("Invalid request", { status: 400 });
     }
     return Response.json(
-      await env.PLATFORM_OPERATIONS.destroyWorkspaceCompute(body.project_id),
+      await env.PLATFORM_OPERATIONS.destroyWorkspaceCompute(body.project_id, {
+        purpose: body.purpose as
+          | "owned_test_reset"
+          | "cleanup"
+          | "operator_retirement",
+        correlationId: body.correlation_id,
+      }),
     );
   },
 };

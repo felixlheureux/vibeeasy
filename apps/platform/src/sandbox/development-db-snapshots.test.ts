@@ -8,16 +8,16 @@ function sandbox(inspectExitCode = 0, virtualTable = false) {
   const calls: string[][] = [];
   const runtime = {
     mkdir: vi.fn(async () => {}),
-    readFile: vi.fn(async () => ({
-      size: 12,
-      content: new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(new TextEncoder().encode("SELECT 1;\n  "));
-          controller.close();
-        },
-      }),
-    })),
-    exec: vi.fn(async (argv: string[]) => {
+    readArtifact: vi.fn(
+      async () =>
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("SELECT 1;\n  "));
+            controller.close();
+          },
+        }),
+    ),
+    runCommand: vi.fn(async ({ argv }: { argv: string[] }) => {
       calls.push(argv);
       const script = argv[2] ?? "";
       let stdout = "";
@@ -33,12 +33,15 @@ function sandbox(inspectExitCode = 0, virtualTable = false) {
         exitCode = inspectExitCode;
       }
       return {
-        output: async () => ({
-          exitCode,
+        kind: "result",
+        execution_outcome: "completed",
+        truncated: false,
+        ...{
+          exit_code: exitCode,
           stdout,
           stderr: "secret SQL",
-          timedOut: false,
-        }),
+          timed_out: false,
+        },
       };
     }),
   };
@@ -87,7 +90,7 @@ describe("Sandbox development D1 snapshot export", () => {
       .catch((value: unknown) => value);
     expect(error).toMatchObject({ code: "workspace.unavailable" });
     expect(JSON.stringify(error)).not.toContain("secret SQL");
-    expect(runtime.readFile).not.toHaveBeenCalled();
+    expect(runtime.readArtifact).not.toHaveBeenCalled();
     expect(calls.some((argv) => argv[2]?.includes("fs.rmSync(dir"))).toBe(true);
   });
 
@@ -104,7 +107,7 @@ describe("Sandbox development D1 snapshot export", () => {
       message: "snapshot_virtual_tables_unsupported",
     });
     expect(calls.some((argv) => argv.includes("export"))).toBe(false);
-    expect(runtime.readFile).not.toHaveBeenCalled();
+    expect(runtime.readArtifact).not.toHaveBeenCalled();
     expect(JSON.stringify(error)).not.toContain("secret SQL");
   });
 });

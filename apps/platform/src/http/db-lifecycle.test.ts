@@ -4,12 +4,6 @@ const mocks = vi.hoisted(() => ({
   mcpFetch: vi.fn(async () => new Response("ok")),
 }));
 
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(),
-}));
-
 vi.mock("@better-auth/mcp", () => ({
   createMcpProtectedRequestHandler: vi.fn(
     (

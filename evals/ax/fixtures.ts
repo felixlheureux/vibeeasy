@@ -167,6 +167,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
     stdout: string;
     stderr: string;
     timed_out: boolean;
+    execution_outcome: "completed" | "unknown";
     truncated: boolean;
   }> {
     this.commandsRun.push([...argv]);
@@ -177,6 +178,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
         stdout: "",
         stderr: "",
         timed_out: true,
+        execution_outcome: "unknown",
         truncated: false,
       };
     }
@@ -191,6 +193,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
           stdout: "",
           stderr: "AssertionError: expected add(1, 2) to equal 3",
           timed_out: false,
+          execution_outcome: "completed",
           truncated: false,
         };
       }
@@ -199,6 +202,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
         stdout: "✓ src/index.test.ts (2 tests passed)\nTest Files 1 passed (1)",
         stderr: "",
         timed_out: false,
+        execution_outcome: "completed",
         truncated: false,
       };
     }
@@ -209,6 +213,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
         stdout: "Build succeeded.",
         stderr: "",
         timed_out: false,
+        execution_outcome: "completed",
         truncated: false,
       };
     }
@@ -218,6 +223,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
       stdout: `Executed: ${cmd}`,
       stderr: "",
       timed_out: false,
+      execution_outcome: "completed",
       truncated: false,
     };
   }

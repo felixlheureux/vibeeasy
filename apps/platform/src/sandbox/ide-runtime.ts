@@ -8,18 +8,14 @@ import type {
   WorkspaceSource,
 } from "../ide/runtime.js";
 import { type IOperationDeadline, OperationDeadline } from "./deadlines.js";
-import {
-  classifySandboxFailure,
-  containerUnavailableReason,
-  retryPreparation,
-} from "./errors.js";
+import { classifySandboxFailure } from "./errors.js";
 import {
   listWorkspaceFiles,
   readWorkspaceFile,
   writeWorkspaceFile,
 } from "./files.js";
 import { getDevServerLogs, runCommand } from "./processes.js";
-import { getSandboxInstance, type SandboxInstance } from "./runtime.js";
+import { getProjectSandbox, type ProjectSandboxStub } from "./runtime.js";
 import { type EnsurePhase, WorkspaceManager } from "./workspace.js";
 
 /** Cloudflare implementation of the IDE-owned workspace capabilities. */
@@ -29,9 +25,10 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
     private readonly sandboxForProject: (
       env: Env,
       projectId: string,
-    ) => SandboxInstance = getSandboxInstance,
+    ) => ProjectSandboxStub = getProjectSandbox,
     private readonly workspace: Pick<
       WorkspaceManager,
+      | "inspectReady"
       | "inspect"
       | "ensure"
       | "prepare"
@@ -72,33 +69,21 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
 
   async ensure(projectId: string, source: WorkspaceSource) {
     const deadline = this.deadline();
-    let sandbox: SandboxInstance | undefined;
+    let sandbox: ProjectSandboxStub | undefined;
     let phase: EnsurePhase = "container_admission";
-    let attempt = 1;
+    const attempt = 1;
     let phaseStarted = Date.now();
     try {
       sandbox = this.sandbox(projectId);
-      const currentSandbox = sandbox;
-      return await retryPreparation(
-        () =>
-          this.workspace.ensure(currentSandbox, source, {
-            deadline,
-            restoreDevelopmentDb: this.restore(projectId),
-            onPhase: (current) => {
-              phase = current;
-              phaseStarted = Date.now();
-            },
-          }),
-        {
-          hasTimeFor: (ms) => deadline.hasTimeFor(ms),
-          minHeadroomMs: this.runtimeConfig.operations.minOperationHeadroomMs,
-          onAttempt: (current) => {
-            attempt = current;
-            phase = "container_admission";
-            phaseStarted = Date.now();
-          },
+
+      return await this.workspace.ensure(sandbox, source, {
+        deadline,
+        restoreDevelopmentDb: this.restore(projectId),
+        onPhase: (current) => {
+          phase = current;
+          phaseStarted = Date.now();
         },
-      );
+      });
     } catch (error) {
       const failure = classifySandboxFailure(error);
       const outcomeUnknown =
@@ -107,21 +92,27 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
           (error.code === "execution.outcome_unknown" ||
             error.code === "workspace.outcome_unknown"));
       let targetError: unknown = error;
-      if (failure.kind === "not_started") {
-        targetError = new VibeEasyError("workspace.unavailable", {
-          cause: error,
-        });
-      } else if (outcomeUnknown) {
+      let reconciliation = "not_attempted";
+      if (outcomeUnknown) {
         // Process lookup is observational and does not wake stopped compute.
         // Never repeat hydration or install after an admitted call loses contact.
-        if (sandbox && (phase as EnsurePhase) !== "development_db_restore") {
+        if (
+          sandbox &&
+          (phase as EnsurePhase) === "dev_server_readiness" &&
+          deadline.hasTimeFor(
+            this.runtimeConfig.operations.minOperationHeadroomMs,
+          )
+        ) {
+          reconciliation = "not_ready";
           try {
-            const observed = await this.workspace.inspect(
-              sandbox,
-              source.branch,
+            const observed = await this.workspace.inspectReady(
+              this.sandbox(projectId),
+              source,
+              deadline,
             );
             if (observed.status === "ready") return observed;
           } catch {
+            reconciliation = "unavailable";
             // Inspection itself may be unavailable; preserve the original outcome.
           }
         }
@@ -138,18 +129,7 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
         provider_failure_kind: outcomeUnknown
           ? "outcome_unknown"
           : failure.kind,
-        sandbox_reason:
-          failure.kind === "not_started"
-            ? containerUnavailableReason(error)
-            : undefined,
-        retry_after_ms:
-          failure.kind === "not_started" &&
-          Number.isInteger(failure.retryAfterMs) &&
-          failure.retryAfterMs !== undefined &&
-          failure.retryAfterMs >= 0 &&
-          failure.retryAfterMs <= 300_000
-            ? failure.retryAfterMs
-            : undefined,
+        reconciliation_status: reconciliation,
         remaining_ms: Math.max(0, deadline.deadlineMs - Date.now()),
         phase_duration_ms: Math.max(0, Date.now() - phaseStarted),
       });
@@ -215,12 +195,10 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
         )
       : this.deadline();
     try {
-      await retryPreparation(() =>
-        this.workspace.prepare(sandbox, source, {
-          deadline,
-          restoreDevelopmentDb: this.restore(projectId),
-        }),
-      );
+      await this.workspace.prepare(sandbox, source, {
+        deadline,
+        restoreDevelopmentDb: this.restore(projectId),
+      });
       const headroomMs =
         limits?.headroomMs ??
         this.runtimeConfig.operations.minOperationHeadroomMs;
@@ -254,13 +232,11 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
   async readFile(projectId: string, source: WorkspaceSource, path: string) {
     const sandbox = this.sandbox(projectId);
     const deadline = this.deadline();
-    await retryPreparation(() =>
-      this.workspace.prepare(sandbox, source, {
-        deadline,
-        restoreDevelopmentDb: this.restore(projectId),
-      }),
-    );
-    return readWorkspaceFile(sandbox, path);
+    await this.workspace.prepare(sandbox, source, {
+      deadline,
+      restoreDevelopmentDb: this.restore(projectId),
+    });
+    return readWorkspaceFile(sandbox, path, deadline);
   }
 
   async writeFile(
@@ -271,24 +247,20 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
   ) {
     const sandbox = this.sandbox(projectId);
     const deadline = this.deadline();
-    await retryPreparation(() =>
-      this.workspace.prepare(sandbox, source, {
-        deadline,
-        restoreDevelopmentDb: this.restore(projectId),
-      }),
-    );
-    await writeWorkspaceFile(sandbox, path, bytes);
+    await this.workspace.prepare(sandbox, source, {
+      deadline,
+      restoreDevelopmentDb: this.restore(projectId),
+    });
+    await writeWorkspaceFile(sandbox, path, bytes, deadline);
   }
 
   async listFiles(projectId: string, source: WorkspaceSource, path?: string) {
     const sandbox = this.sandbox(projectId);
     const deadline = this.deadline();
-    await retryPreparation(() =>
-      this.workspace.prepare(sandbox, source, {
-        deadline,
-        restoreDevelopmentDb: this.restore(projectId),
-      }),
-    );
+    await this.workspace.prepare(sandbox, source, {
+      deadline,
+      restoreDevelopmentDb: this.restore(projectId),
+    });
     deadline.ensureHeadroom(
       this.runtimeConfig.operations.minOperationHeadroomMs + 1,
     );
@@ -307,13 +279,19 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
   }
 
   async processes(projectId: string) {
-    const procs = await this.sandbox(projectId).listProcesses();
-    return procs.map((p) => ({
-      id: p.id,
-      pid: p.pid,
-      state: p.state,
-      command: [...p.command],
-      cwd: p.cwd ?? "",
-    }));
+    const sandbox = this.sandbox(projectId);
+    const procs = await Promise.all([
+      sandbox.inspectRole("dev"),
+      sandbox.inspectRole("semantic"),
+    ]);
+    return procs
+      .filter((p) => p !== null)
+      .map((p) => ({
+        id: p.id,
+        pid: p.pid,
+        state: p.state,
+        command: [...p.command],
+        cwd: p.cwd,
+      }));
   }
 }

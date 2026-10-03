@@ -1,10 +1,4 @@
-import { describe, expect, inject, it, vi } from "vitest";
-
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(),
-}));
+import { describe, expect, inject, it } from "vitest";
 
 import app from "../../src/index.js";
 

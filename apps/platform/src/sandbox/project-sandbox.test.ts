@@ -266,6 +266,65 @@ describe("native ProjectSandbox lifecycle", () => {
     expect(f.data.get("last-destruction")).toMatchObject(reason);
   });
 
+  it.each([
+    "owned_test_reset",
+    "cleanup",
+    "lease_recovery",
+    "operator_retirement",
+  ] as const)(
+    "correlates %s destruction with bounded typed telemetry",
+    async (purpose) => {
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      try {
+        const f = fixture();
+        const correlationId = crypto.randomUUID();
+        await f.create().destroyCompute({ purpose, correlationId });
+        expect(log).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            event: "workspace.compute_destroy",
+            purpose,
+            operation_id: correlationId,
+            outcome: "succeeded",
+          }),
+        );
+        expect(f.data.get("last-destruction")).toMatchObject({
+          purpose,
+          correlationId,
+        });
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+
+  it.each(["success", "unknown"])(
+    "retains %s physical outcome when reporting throws",
+    async (outcome) => {
+      const log = vi.spyOn(console, "log").mockImplementation(() => {
+        throw new Error("sink failed");
+      });
+      try {
+        const f = fixture();
+        const primary = new Error("destroy response lost");
+        if (outcome === "unknown")
+          f.container.destroy.mockRejectedValueOnce(primary);
+        const sandbox = f.create();
+        const reason = {
+          purpose: "cleanup" as const,
+          correlationId: crypto.randomUUID(),
+        };
+        if (outcome === "unknown")
+          await expect(sandbox.destroyCompute(reason)).rejects.toBe(primary);
+        else
+          await expect(sandbox.destroyCompute(reason)).resolves.toBeUndefined();
+        await expect(sandbox.destroyCompute(reason)).resolves.toBeUndefined();
+        expect(sandbox.inspectCompute()).toEqual({ status: "cold" });
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+
   it("does not issue a readiness exec after reset interrupted configuration", async () => {
     const f = fixture();
     let configured!: () => void;

@@ -4,6 +4,8 @@ import type { IOperationDeadline } from "./deadlines.js";
 import type { SandboxIo } from "./native-io.js";
 import { PROJECT_DIR, runCommand } from "./processes.js";
 
+export const SOURCE_INITIALIZATION_MARKER = "vibeeasy-initializing.json";
+
 const CLONE_STAGING_DIR = "/workspace/.vibeeasy-project-clone";
 const PREPARED_MARKER = "/workspace/.vibeeasy-prepared.json";
 const GIT_COMMAND_HEADROOM_MS = 2_000;
@@ -233,6 +235,11 @@ export class GitManager {
       );
       if (stagedBranch !== spec.branch)
         throw new Error("Cloned checkout has wrong branch");
+      await sandbox.writeFile(
+        `${CLONE_STAGING_DIR}/.git/${SOURCE_INITIALIZATION_MARKER}`,
+        new TextEncoder().encode(JSON.stringify(spec)),
+        deadline?.deadlineMs ?? Date.now() + this.timing.gitOperationTimeoutMs,
+      );
       await command(
         "promote_clone",
         ["mv", "-T", "--", CLONE_STAGING_DIR, PROJECT_DIR],
@@ -246,7 +253,9 @@ export class GitManager {
         "--show-current",
       ]);
       if (currentBranch !== spec.branch) {
-        await command("checkout", ["git", "checkout", spec.branch]);
+        throw new VibeEasyError("workspace.unavailable", {
+          cause: new Error("unprepared_checkout_branch_mismatch"),
+        });
       }
     }
     const root = await command("worktree_check", [

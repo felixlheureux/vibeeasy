@@ -2,19 +2,11 @@ import {
   ProjectResourceSchema,
   ProjectsListResultSchema,
 } from "@vibeeasy/contracts";
-import { afterAll, beforeAll, expect, inject, it, vi } from "vitest";
+import { afterAll, beforeAll, expect, inject, it } from "vitest";
 import { runAgent } from "./agent.js";
 import { verifyCalls } from "./assertions.js";
 import { inferenceConfig, MODEL_ALIAS, REQUEST_TIMEOUT_MS } from "./config.js";
 import { createFixture } from "./fixture.js";
-
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(() => {
-    throw new Error("Unexpected Sandbox call in read acceptance");
-  }),
-}));
 
 let fixture: Awaited<ReturnType<typeof createFixture>>;
 const config = inferenceConfig();

@@ -1,6 +1,6 @@
-import type { ISandbox } from "@cloudflare/sandbox";
 import { VibeEasyError } from "../errors.js";
 import type { IOperationDeadline } from "./deadlines.js";
+import type { SandboxIo } from "./native-io.js";
 import { LOCAL_D1_PERSIST_PATH, PROJECT_DIR, runCommand } from "./processes.js";
 
 // Runs in the Project checkout, where TypeScript is a locked starter dependency.
@@ -47,7 +47,7 @@ if (!fs.lstatSync(migrations).isDirectory()) throw Error('invalid_migrations_dir
 `;
 
 export async function localD1Fingerprint(
-  sandbox: ISandbox,
+  sandbox: SandboxIo,
   deadline?: IOperationDeadline,
 ): Promise<string | null> {
   const config = await runCommand(
@@ -97,10 +97,10 @@ export async function localD1Fingerprint(
 }
 
 export async function applyLocalD1Migrations(
-  sandbox: ISandbox,
+  sandbox: SandboxIo,
   deadline?: IOperationDeadline,
 ): Promise<void> {
-  await sandbox.mkdir(LOCAL_D1_PERSIST_PATH, { recursive: true });
+  await sandbox.mkdir(LOCAL_D1_PERSIST_PATH, deadline?.deadlineMs);
   const result = await runCommand(
     sandbox,
     [

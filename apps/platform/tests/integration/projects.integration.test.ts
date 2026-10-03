@@ -3,12 +3,6 @@ import { createDb, schema } from "@vibeeasy/db";
 import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
 
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(),
-}));
-
 import type { Env } from "../../src/env.js";
 import { normalizeError, VibeEasyError } from "../../src/errors.js";
 import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
@@ -16,7 +10,7 @@ import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
 import { HeadlessIdeService } from "../../src/ide/service.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
-import type { SandboxInstance } from "../../src/sandbox/runtime.js";
+import type { ProjectSandboxStub } from "../../src/sandbox/runtime.js";
 import type { WorkspaceManager } from "../../src/sandbox/workspace.js";
 
 describe("projects service with PostgreSQL", () => {
@@ -85,10 +79,7 @@ describe("projects service with PostgreSQL", () => {
       `vibeeasy/project-${parseId("project", first.id)}`,
     );
     const sandboxForProject = vi.fn(
-      () =>
-        ({
-          setKeepAlive: vi.fn(async () => {}),
-        }) as unknown as SandboxInstance,
+      () => ({}) as unknown as ProjectSandboxStub,
     );
     const workspace = {
       ensure: vi.fn(async () => ({
@@ -244,10 +235,7 @@ describe("projects service with PostgreSQL", () => {
   describe("projects provisioning fault matrix", () => {
     function createTestIde() {
       const sandboxForProject = vi.fn(
-        () =>
-          ({
-            setKeepAlive: vi.fn(async () => {}),
-          }) as unknown as SandboxInstance,
+        () => ({}) as unknown as ProjectSandboxStub,
       );
       const workspace = {
         ensure: vi.fn(async () => ({

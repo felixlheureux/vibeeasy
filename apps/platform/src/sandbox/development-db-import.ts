@@ -1,8 +1,8 @@
-import type { ISandbox } from "@cloudflare/sandbox";
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import { VibeEasyError } from "../errors.js";
 import type { DevelopmentDbImporter } from "../ide/development-db-restore.js";
 import type { IOperationDeadline } from "./deadlines.js";
+import type { SandboxIo } from "./native-io.js";
 import {
   LOCAL_D1_PERSIST_PATH,
   PROJECT_DIR,
@@ -28,7 +28,7 @@ const RESET_LOCAL_DB = `
 /** Replaces only the VibeEasy-owned local D1 root before every import attempt. */
 export class SandboxDevelopmentDbImporter implements DevelopmentDbImporter {
   constructor(
-    private readonly sandboxForProject: (projectId: string) => ISandbox,
+    private readonly sandboxForProject: (projectId: string) => SandboxIo,
     private readonly config: Pick<
       RuntimeConfig,
       "workspace" | "snapshots"
@@ -55,7 +55,7 @@ export class SandboxDevelopmentDbImporter implements DevelopmentDbImporter {
         this.config.workspace.devServerReadyTimeoutMs,
     );
     deadline?.ensureHeadroom();
-    await sandbox.mkdir("/workspace/.vibeeasy", { recursive: true });
+    await sandbox.mkdir("/workspace/.vibeeasy", deadline?.deadlineMs);
     const reset = await runCommand(
       sandbox,
       ["node", "-e", RESET_LOCAL_DB, LOCAL_D1_PERSIST_PATH],

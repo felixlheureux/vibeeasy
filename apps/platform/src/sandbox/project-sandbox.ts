@@ -6,7 +6,9 @@ import {
 } from "@vibeeasy/config";
 import { MAX_FILE_BYTES } from "@vibeeasy/contracts";
 import { z } from "zod";
+import { boundedSnapshotStream } from "../development-db-snapshots/stream.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
+import { requestTelemetry } from "../observability.js";
 import {
   type GitRepositoryPolicy,
   GitRepositoryPolicySchema,
@@ -42,7 +44,11 @@ import {
 import { bridgePreviewWebSocket } from "./preview-websocket.js";
 
 export type ComputeDestruction = {
-  purpose: "owned_test_reset" | "cleanup" | "lease_recovery";
+  purpose:
+    | "owned_test_reset"
+    | "cleanup"
+    | "lease_recovery"
+    | "operator_retirement";
   correlationId: string;
 };
 
@@ -122,7 +128,11 @@ export class ProjectSandbox extends DurableObject<Env> {
     }
   }
 
-  private async forwardPort(request: Request, port: number): Promise<Response> {
+  private async forwardPort(
+    request: Request,
+    port: number,
+    deadlineMs?: number,
+  ): Promise<Response> {
     if (!this.container.running || this.destroying)
       return new Response("Preview unavailable", { status: 503 });
     const headers = new Headers(request.headers);
@@ -141,7 +151,13 @@ export class ProjectSandbox extends DurableObject<Env> {
     const controller = new AbortController();
     const timer = setTimeout(
       () => controller.abort(),
-      getRuntimeConfig(this.env).operations.defaultOperationTimeoutMs,
+      Math.max(
+        1,
+        Math.min(
+          getRuntimeConfig(this.env).operations.defaultOperationTimeoutMs,
+          deadlineMs === undefined ? Infinity : deadlineMs - Date.now(),
+        ),
+      ),
     );
     const init: RequestInit & { duplex: "half" } = {
       duplex: "half",
@@ -197,6 +213,42 @@ export class ProjectSandbox extends DurableObject<Env> {
     if (request.headers.has("upgrade"))
       throw new TypeError("Semantic upgrades forbidden");
     return this.forwardPort(request, SEMANTIC_PORT);
+  }
+
+  async inspectGeneration(deadlineMs: number): Promise<string | null> {
+    if (!this.container.running || this.destroying) return null;
+    return this.physicalGeneration(deadlineMs);
+  }
+
+  async observePrepared(deadlineMs: number): Promise<Uint8Array | null> {
+    if (!this.container.running || this.destroying) return null;
+    const generation = await this.physicalGeneration(deadlineMs);
+    const role = await this.inspectRole("dev", deadlineMs);
+    if (role?.state !== "running" || role.generation !== generation)
+      return null;
+    const response = await withNativeDeadline(deadlineMs, () =>
+      this.forwardPort(
+        new Request("http://localhost:5173/"),
+        DEV_SERVER_PORT,
+        deadlineMs,
+      ),
+    );
+    void response.body?.cancel().catch(() => {});
+    if (response.status < 200 || response.status >= 500) return null;
+    const marker = await withNativeDeadline(deadlineMs, (signal) =>
+      readNativeFile(
+        nativeFiles(this.container),
+        "/workspace/.vibeeasy-prepared.json",
+        MAX_FILE_BYTES,
+        signal,
+      ),
+    );
+    if (
+      !this.container.running ||
+      generation !== (await this.physicalGeneration(deadlineMs))
+    )
+      return null;
+    return marker;
   }
 
   /** Passive observation never creates compute or runs a readiness probe. */
@@ -371,6 +423,107 @@ export class ProjectSandbox extends DurableObject<Env> {
     await withNativeDeadline(deadlineMs, (signal) =>
       atomicNativeWrite(nativeFiles(this.container), path, content, signal),
     );
+  }
+
+  async readArtifact(
+    path: string,
+    maxBytes: number,
+    deadlineMs: number,
+  ): Promise<ReadableStream<Uint8Array>> {
+    internalPath(path);
+    if (
+      !/^\/workspace\/\.vibeeasy\/snapshot-transfer\/[0-9a-f-]{36}\/snapshot\.sql$/.test(
+        path,
+      )
+    )
+      throw new TypeError("Invalid artifact path");
+    if (
+      !Number.isSafeInteger(maxBytes) ||
+      maxBytes < 1 ||
+      maxBytes > getQuotaPolicy(this.env).snapshots.maxSnapshotBytes
+    )
+      throw new TypeError("Invalid artifact bound");
+    await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
+    const files = nativeFiles(this.container);
+    const stat = await withNativeDeadline(deadlineMs, (signal) =>
+      files.lstat(path, { signal }),
+    );
+    if (stat.type !== "file" || stat.size < 1n || stat.size > BigInt(maxBytes))
+      throw new Error("Invalid artifact size");
+    const response = await withNativeDeadline(deadlineMs, (signal) =>
+      files.readFile(path, { signal }),
+    );
+    if (!response.body) throw new Error("Artifact stream missing");
+    const bounded = boundedSnapshotStream(
+      response.body,
+      Number(stat.size),
+      maxBytes,
+      Math.max(1, deadlineMs - Date.now()),
+    );
+    const reader = bounded.stream.getReader();
+    return new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          const next = await reader.read();
+          if (next.done) {
+            bounded.dispose();
+            reader.releaseLock();
+            controller.close();
+          } else controller.enqueue(next.value);
+        } catch (error) {
+          bounded.dispose();
+          void reader.cancel().catch(() => {});
+          controller.error(error);
+        }
+      },
+      cancel(reason) {
+        bounded.dispose();
+        return reader.cancel(reason);
+      },
+    });
+  }
+
+  async writeArtifact(
+    path: string,
+    stream: ReadableStream<Uint8Array>,
+    sizeBytes: number,
+    maxBytes: number,
+    deadlineMs: number,
+  ): Promise<void> {
+    internalPath(path);
+    if (
+      !/^\/workspace\/\.vibeeasy\/snapshot-transfer\/[0-9a-f-]{36}\/restore\.sql$/.test(
+        path,
+      )
+    )
+      throw new TypeError("Invalid artifact path");
+    await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
+    if (
+      !Number.isSafeInteger(sizeBytes) ||
+      sizeBytes < 1 ||
+      !Number.isSafeInteger(maxBytes) ||
+      maxBytes < sizeBytes ||
+      maxBytes > getQuotaPolicy(this.env).snapshots.maxSnapshotBytes
+    )
+      throw new TypeError("Invalid artifact bound");
+    const bounded = boundedSnapshotStream(
+      stream,
+      sizeBytes,
+      maxBytes,
+      Math.max(1, deadlineMs - Date.now()),
+    );
+    try {
+      await withNativeDeadline(deadlineMs, (signal) =>
+        atomicNativeWrite(
+          nativeFiles(this.container),
+          path,
+          bounded.stream,
+          signal,
+        ),
+      );
+    } finally {
+      bounded.dispose();
+    }
   }
 
   async removeFile(path: string, deadlineMs: number): Promise<void> {
@@ -609,14 +762,23 @@ export class ProjectSandbox extends DurableObject<Env> {
   async destroyCompute(reason: ComputeDestruction): Promise<void> {
     if (
       !reason ||
-      !["owned_test_reset", "cleanup", "lease_recovery"].includes(
-        reason.purpose,
-      ) ||
+      ![
+        "owned_test_reset",
+        "cleanup",
+        "lease_recovery",
+        "operator_retirement",
+      ].includes(reason.purpose) ||
       !CORRELATION_PATTERN.test(reason.correlationId)
     )
       throw new TypeError("Invalid compute destruction attribution");
     if (this.destroying)
       throw new Error("ProjectSandbox destruction is in progress");
+    const telemetry = requestTelemetry(
+      this.env,
+      undefined,
+      reason.correlationId,
+    );
+    let outcome: "succeeded" | "unknown" = "unknown";
     this.destroying = true;
     this.generation++;
     this.setup = null;
@@ -630,8 +792,17 @@ export class ProjectSandbox extends DurableObject<Env> {
       await this.container.destroy();
       await this.ctx.storage.delete(WORK_KEY);
       await this.ctx.storage.deleteAlarm();
+      outcome = "succeeded";
     } finally {
       this.destroying = false;
+      try {
+        telemetry.info("workspace.compute_destroy", {
+          purpose: reason.purpose,
+          outcome,
+        });
+      } catch {
+        // A reporting failure cannot replace physical outcome or leave a fence.
+      }
     }
   }
 }

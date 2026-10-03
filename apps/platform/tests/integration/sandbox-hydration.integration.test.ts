@@ -9,14 +9,8 @@ import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
 
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(),
-}));
-
 import type { Env } from "../../src/env.js";
-import type { VibeEasyError } from "../../src/errors.js";
+import { VibeEasyError } from "../../src/errors.js";
 import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
 import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
 import { HeadlessIdeService } from "../../src/ide/service.js";
@@ -28,7 +22,7 @@ import {
   releaseLease,
 } from "../../src/sandbox/coordinator-lease.js";
 import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
-import type { SandboxInstance } from "../../src/sandbox/runtime.js";
+import type { ProjectSandboxStub } from "../../src/sandbox/runtime.js";
 import type { WorkspaceManager } from "../../src/sandbox/workspace.js";
 
 const db = createDb({
@@ -172,28 +166,22 @@ async function createTestServices(options?: {
     },
   });
   const mockSandbox = {
-    setKeepAlive: vi.fn(async () => {}),
-    readFile: vi.fn(async () => ({ content: btoa("hello") })),
-    writeFile: vi.fn(async () => {}),
-    mkdir: vi.fn(async () => {}),
-    exec: vi.fn(async (argv: string[]) => ({
-      output: vi.fn(async () => ({
-        exitCode: 0,
-        stdout:
-          argv[0] === "node" && argv[1] === "-e"
-            ? JSON.stringify({ files: [], truncated: false })
-            : "",
-        stderr: "",
-        timedOut: options?.commandTimedOut ?? false,
-        truncated: false,
-      })),
-      id: "proc-1",
-      kill: vi.fn(),
+    readSource: vi.fn(async () => new TextEncoder().encode("hello")),
+    writeSource: vi.fn(async () => {}),
+    runCommand: vi.fn(async ({ argv }: { argv: string[] }) => ({
+      kind: "result",
+      exit_code: 0,
+      stdout:
+        argv[0] === "node" && argv[1] === "-e"
+          ? JSON.stringify({ files: [], truncated: false })
+          : "",
+      stderr: "",
+      timed_out: options?.commandTimedOut ?? false,
+      execution_outcome: options?.commandTimedOut ? "unknown" : "completed",
+      truncated: false,
     })),
-    listFiles: vi.fn(async () => ({ files: [] })),
-    listProcesses: vi.fn(async () => []),
-    getProcess: vi.fn(),
-  } as unknown as SandboxInstance;
+    inspectRole: vi.fn(async () => null),
+  } as unknown as ProjectSandboxStub;
   const sandboxForProject = vi.fn(() => mockSandbox);
   const workspace = {
     inspect: vi.fn(async () => ({
@@ -315,7 +303,7 @@ describe("sandbox hydration semantics", () => {
     const firstEntered = deferred();
     const finishFirst = deferred();
     let calls = 0;
-    vi.mocked(mockSandbox.writeFile).mockImplementation(async () => {
+    vi.mocked(mockSandbox.writeSource).mockImplementation(async () => {
       calls++;
       if (calls === 1) {
         firstEntered.resolve();
@@ -370,10 +358,10 @@ describe("sandbox hydration semantics", () => {
     await vi.waitFor(() =>
       expect(coordinator.acquire.mock.calls.length).toBeGreaterThan(1),
     );
-    expect(mockSandbox.exec).not.toHaveBeenCalled();
+    expect(mockSandbox.runCommand).not.toHaveBeenCalled();
     finish.resolve();
     await Promise.all([checkpoint, exec]);
-    expect(mockSandbox.exec).toHaveBeenCalled();
+    expect(mockSandbox.runCommand).toHaveBeenCalled();
   });
 
   it("serializes cold read hydration and releases after failure", async () => {
@@ -384,7 +372,9 @@ describe("sandbox hydration semantics", () => {
     vi.mocked(workspace.prepare).mockImplementationOnce(async () => {
       entered.resolve();
       await finish.promise;
-      throw new Error("hydration failed");
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("hydration failed"),
+      });
     });
     const read = service.readFile(actor, projectPublicId, "first");
     await entered.promise;
@@ -399,7 +389,7 @@ describe("sandbox hydration semantics", () => {
     );
     expect(workspace.prepare).toHaveBeenCalledTimes(1);
     finish.resolve();
-    await expect(read).rejects.toThrow("hydration failed");
+    await expect(read).rejects.toMatchObject({ code: "workspace.unavailable" });
     await write;
     expect(workspace.prepare).toHaveBeenCalledTimes(2);
     expect(coordinator.release).toHaveBeenCalledTimes(2);
@@ -433,7 +423,7 @@ describe("sandbox hydration semantics", () => {
       second.projectPublicId,
       "second",
     );
-    expect(second.mockSandbox.readFile).toHaveBeenCalled();
+    expect(second.mockSandbox.readSource).toHaveBeenCalled();
     finish.resolve();
     await read;
   });
@@ -488,10 +478,11 @@ describe("sandbox hydration semantics", () => {
         );
       }
       if (operation === "readFile")
-        expect(mockSandbox.readFile).toHaveBeenCalled();
+        expect(mockSandbox.readSource).toHaveBeenCalled();
       if (operation === "writeFile")
-        expect(mockSandbox.writeFile).toHaveBeenCalled();
-      if (operation === "exec") expect(mockSandbox.exec).toHaveBeenCalled();
+        expect(mockSandbox.writeSource).toHaveBeenCalled();
+      if (operation === "exec")
+        expect(mockSandbox.runCommand).toHaveBeenCalled();
       if (operation === "checkpoint")
         expect(workspace.prepareLocalCheckpoint).toHaveBeenCalled();
     },
@@ -532,14 +523,9 @@ describe("sandbox hydration semantics", () => {
     const { service, actor, projectPublicId, mockSandbox } =
       await createTestServices({ quotaPolicy, runtimeConfig });
     await service.exec(actor, projectPublicId, ["echo", "hello"]);
-    expect(mockSandbox.exec).toHaveBeenCalledWith(
-      ["echo", "hello"],
-      expect.objectContaining({ timeout: 1_500 }),
-    );
-    const process = await vi.mocked(mockSandbox.exec).mock.results[0]?.value;
-    expect(process?.output).toHaveBeenCalledWith(
-      expect.objectContaining({ maxBytes: 7 }),
-    );
+    const input = vi.mocked(mockSandbox.runCommand).mock.calls[0]?.[0];
+    expect(input).toMatchObject({ argv: ["echo", "hello"], maxOutputBytes: 7 });
+    expect((input?.deadlineMs ?? 0) - Date.now()).toBeLessThanOrEqual(1500);
   });
 
   it("emits correlated workspace spans and checkpoint events without customer output", async () => {
@@ -610,7 +596,7 @@ describe("sandbox hydration semantics", () => {
       status: 409,
     } satisfies Partial<VibeEasyError>);
     expect(workspace.prepare).not.toHaveBeenCalled();
-    expect(mockSandbox.readFile).not.toHaveBeenCalled();
+    expect(mockSandbox.readSource).not.toHaveBeenCalled();
     expect(coordinator.acquire).not.toHaveBeenCalled();
   });
 
@@ -626,6 +612,6 @@ describe("sandbox hydration semantics", () => {
       status: 409,
     } satisfies Partial<VibeEasyError>);
     expect(workspace.prepare).not.toHaveBeenCalled();
-    expect(mockSandbox.readFile).not.toHaveBeenCalled();
+    expect(mockSandbox.readSource).not.toHaveBeenCalled();
   });
 });

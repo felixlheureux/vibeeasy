@@ -2,16 +2,8 @@ import {
   ProjectResourceSchema,
   ProjectsListResultSchema,
 } from "@vibeeasy/contracts";
-import { afterAll, expect, inject, it, vi } from "vitest";
+import { afterAll, expect, inject, it } from "vitest";
 import { createFixture } from "../../../../tests/llm-mcp/fixture.js";
-
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(() => {
-    throw new Error("Unexpected provider access");
-  }),
-}));
 
 let fixture: Awaited<ReturnType<typeof createFixture>> | undefined;
 afterAll(async () => {

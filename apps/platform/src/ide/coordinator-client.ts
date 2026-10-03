@@ -22,6 +22,7 @@ export async function withProjectLease<T>(
     stub.heartbeat(lease.token).catch(() => {});
   }, timing.clientHeartbeatIntervalMs);
 
+  let uncertain = false;
   try {
     const requireGeneration = (generation: number | null): number => {
       if (generation === null)
@@ -30,15 +31,28 @@ export async function withProjectLease<T>(
         });
       return generation;
     };
-    return await action({
+    const result = await action({
       current: async () =>
         requireGeneration(await stub.sourceGeneration(lease.token)),
       advance: async () =>
         requireGeneration(await stub.advanceSourceGeneration(lease.token)),
     });
+    uncertain =
+      typeof result === "object" &&
+      result !== null &&
+      "execution_outcome" in result &&
+      result.execution_outcome === "unknown";
+    return result;
+  } catch (error) {
+    // A failed RPC can leave admitted work alive. Stop heartbeats, but retain
+    // ownership until the established expiry/recycle fence settles compute.
+    uncertain =
+      !(error instanceof VibeEasyError) ||
+      error.definition.retry === "inspect_first";
+    throw error;
   } finally {
     clearInterval(heartbeatInterval);
-    await stub.release(lease.token).catch(() => {});
+    if (!uncertain) await stub.release(lease.token).catch(() => {});
   }
 }
 

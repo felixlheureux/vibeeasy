@@ -1,9 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import {
-  classifySandboxFailure,
-  containerUnavailableReason,
-  retryPreparation,
-} from "./errors.js";
+import { describe, expect, it } from "vitest";
+import { classifySandboxFailure } from "./errors.js";
 
 describe("native Sandbox error classification", () => {
   it.each([
@@ -19,14 +15,6 @@ describe("native Sandbox error classification", () => {
       expect(classifySandboxFailure(error)).toEqual({
         kind: "outcome_unknown",
       });
-      const action = vi.fn(async () => {
-        throw error;
-      });
-      const wait = vi.fn();
-      await expect(retryPreparation(action, { wait })).rejects.toBe(error);
-      expect(action).toHaveBeenCalledOnce();
-      expect(wait).not.toHaveBeenCalled();
-      expect(containerUnavailableReason(error)).toBeUndefined();
     },
   );
 });

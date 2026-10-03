@@ -37,7 +37,10 @@ function fixture(
   } as never);
   const io = cloud as unknown as {
     wrangler(args: string[]): Promise<string>;
-    destroy(name: string): Promise<void>;
+    destroy(
+      name: string,
+      purpose: "owned_test_reset" | "cleanup",
+    ): Promise<void>;
   };
   const query = vi
     .spyOn(io, "wrangler")
@@ -135,7 +138,7 @@ describe("Cloudflare physical state destruction and cleanup", () => {
     const infoSpy = vi.spyOn(console, "info");
     const { cloud, destroy } = fixture();
     await cloud.destroyPhysicalState(row.name);
-    expect(destroy).toHaveBeenCalledWith(row.name);
+    expect(destroy).toHaveBeenCalledWith(row.name, "owned_test_reset");
     expect(infoSpy).toHaveBeenCalledWith(
       "CLOUD_DESTROY",
       expect.stringContaining(row.name),
@@ -152,7 +155,7 @@ describe("Cloudflare physical state destruction and cleanup", () => {
   it("cleans up physical container without waiting on Wrangler instance query", async () => {
     const { cloud, destroy, query } = fixture();
     await cloud.cleanup(row.name);
-    expect(destroy).toHaveBeenCalledWith(row.name);
+    expect(destroy).toHaveBeenCalledWith(row.name, "cleanup");
     expect(query).not.toHaveBeenCalled();
   });
 

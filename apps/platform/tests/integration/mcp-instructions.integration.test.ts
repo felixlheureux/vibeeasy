@@ -4,16 +4,9 @@ import {
 } from "@modelcontextprotocol/client";
 import { agentScopes } from "@vibeeasy/contracts";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { beforeAll, describe, expect, inject, it, vi } from "vitest";
-import { MCP_SERVER_INSTRUCTIONS } from "../../src/mcp/instructions.js";
-
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(),
-}));
-
+import { beforeAll, describe, expect, inject, it } from "vitest";
 import app from "../../src/index.js";
+import { MCP_SERVER_INSTRUCTIONS } from "../../src/mcp/instructions.js";
 
 describe("MCP Server Operating Instructions (Task 64)", () => {
   const authBase = "http://localhost:8788";

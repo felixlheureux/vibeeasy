@@ -422,7 +422,7 @@ and [storage configuration](https://github.com/modelcontextprotocol/inspector/bl
 
 ## Native Sandbox foundation fixture
 
-The Sandbox 1.0 migration is an intermediate, nondeployable checkpoint until Tasks 191–193 finish. Build the native fixture explicitly from the repository root:
+The Sandbox 1.0 migration is an intermediate, nondeployable checkpoint until Task 193 finishes. Build the native fixture explicitly from the repository root:
 
 ```bash
 docker build --platform linux/amd64 -f apps/platform/Dockerfile -t vibeeasy-project-sandbox-native:local .
@@ -430,3 +430,5 @@ corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox
 ```
 
 The suite fails preflight if Docker or the prebuilt image is absent. It creates a unique image tag per run, tests the permanent `ProjectSandbox` class locally, and removes owned main/proxy containers by stable creation identity before removing that tag. It does not deploy a Worker or prove cloud-account scheduling support.
+
+The native fixture includes complete starter/D1 restore, semantic generation, native file/command bounds, authenticated preview/HMR and lease recycle proof. Prepared marker incompatibility preserves an existing working tree and fails closed; development cutover must explicitly classify disposable runtimes rather than erase arbitrary source. Task 193's runbook owns deployed resource inventory, retirement and recovery acceptance. Local validation does not retire any shared resources.

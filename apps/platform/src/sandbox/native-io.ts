@@ -74,6 +74,18 @@ export interface SandboxIo {
     content: Uint8Array,
     deadlineMs: number,
   ): Promise<void>;
+  readArtifact(
+    path: string,
+    maxBytes: number,
+    deadlineMs: number,
+  ): Promise<ReadableStream<Uint8Array>>;
+  writeArtifact(
+    path: string,
+    stream: ReadableStream<Uint8Array>,
+    sizeBytes: number,
+    maxBytes: number,
+    deadlineMs: number,
+  ): Promise<void>;
   removeFile(path: string, deadlineMs: number): Promise<void>;
   mkdir(path: string, deadlineMs?: number): Promise<void>;
   exists(path: string, deadlineMs?: number): Promise<{ exists: boolean }>;

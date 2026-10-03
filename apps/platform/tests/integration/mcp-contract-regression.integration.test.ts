@@ -29,14 +29,8 @@ import {
 } from "../../../../evals/ax/contract-guard.js";
 import { MCP_SERVER_INSTRUCTIONS } from "../../src/mcp/instructions.js";
 
-const { mockGetSandbox } = vi.hoisted(() => ({
-  mockGetSandbox: vi.fn(),
-}));
-
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: mockGetSandbox,
+const { mockProjectSandbox } = vi.hoisted(() => ({
+  mockProjectSandbox: vi.fn(),
 }));
 
 const provider = vi.hoisted(() => ({ ensureRepository: vi.fn() }));
@@ -70,8 +64,9 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
     [
       "/workspace/.vibeeasy-prepared.json",
       JSON.stringify({
-        schema_version: 1,
-        runtime_compatibility_version: 1,
+        runtime_generation: "fixture-generation",
+        schema_version: 2,
+        runtime_compatibility_version: 2,
         repository: `vibeeasy/project-${testProjectId}`,
         repository_id: 8888,
         branch: "vibeeasy/dev",
@@ -140,59 +135,34 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       providerRepositoryNumber: 8888,
     });
 
-    // 2. Mock Sandbox instance backed by virtualFiles
+    // VibeEasy-owned native port; actual native runtime proof is a separate tier.
+    const read = vi.fn(async (path: string) => {
+      const value = virtualFiles.get(path);
+      return value === undefined ? null : new TextEncoder().encode(value);
+    });
+    const write = vi.fn(async (path: string, content: Uint8Array) => {
+      virtualFiles.set(path, new TextDecoder().decode(content));
+    });
     const mockSandbox = {
-      readFile: vi.fn(
-        async (fullPath: string, options?: { encoding?: string }) => {
-          const content = virtualFiles.get(fullPath);
-          if (content === undefined) {
-            const err = new Error(`File not found: ${fullPath}`);
-            err.name = "FileNotFoundError";
-            throw err;
-          }
-          if (options?.encoding === "utf8") {
-            return { content };
-          }
-          return { content: btoa(content) };
-        },
-      ),
-      writeFile: vi.fn(
-        async (
-          fullPath: string,
-          content: string | Uint8Array,
-          options?: { encoding?: string },
-        ) => {
-          let str: string;
-          if (options?.encoding === "base64" && typeof content === "string") {
-            str = atob(content);
-          } else {
-            str =
-              typeof content === "string"
-                ? content
-                : new TextDecoder().decode(content);
-          }
-          virtualFiles.set(fullPath, str);
-        },
-      ),
+      configureGitAccess: vi.fn(async () => {}),
+      inspectGeneration: vi.fn(async () => "fixture-generation"),
+      readFile: read,
+      readSource: read,
+      writeFile: write,
+      writeSource: write,
       mkdir: vi.fn(async () => {}),
-      listFiles: vi.fn(async () => ({ files: [...virtualFiles.keys()] })),
-      listProcesses: vi.fn(async () => []),
-      getProcess: vi.fn(),
-      exec: vi.fn(async () => ({
-        output: vi.fn(async () => ({
-          exitCode: 0,
-          stdout: "",
-          stderr: "",
-          timedOut: false,
-          truncated: false,
-        })),
-        id: "mock-proc-1",
-        kill: vi.fn(),
+      inspectRole: vi.fn(async () => null),
+      runCommand: vi.fn(async () => ({
+        kind: "result",
+        exit_code: 1,
+        stdout: "",
+        stderr: "",
+        timed_out: false,
+        truncated: false,
+        execution_outcome: "completed",
       })),
-      setKeepAlive: vi.fn(async () => {}),
-      destroy: vi.fn(async () => {}),
     };
-    mockGetSandbox.mockReturnValue(mockSandbox);
+    mockProjectSandbox.mockReturnValue(mockSandbox);
 
     // 3. Setup cryptographic key pair and JWKS
     const keyPair = await generateKeyPair("RS256");
@@ -203,6 +173,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
     const jwksResponse = { keys: [publicJwk] };
 
     env = {
+      PROJECT_SANDBOX: { getByName: mockProjectSandbox },
       HYPERDRIVE: { connectionString: inject("databaseUrl") },
       BETTER_AUTH_URL: authBase,
       AUTH_ISSUER_URL: issuer,

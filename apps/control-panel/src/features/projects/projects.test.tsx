@@ -77,7 +77,7 @@ it("preserves loaded pages on a partial failure, retries the cursor, and opens a
             page([
               {
                 ...project,
-                slug: "updated-slug",
+                name: "Updated Project",
                 archived_at: project.created_at,
               },
               second,
@@ -111,18 +111,19 @@ it("preserves loaded pages on a partial failure, retries the cursor, and opens a
   expect(rows).toHaveLength(3);
   if (!rows[1] || !rows[2]) throw new Error("Project rows missing");
   expect(
-    within(rows[1]).getByRole("link", { name: project.name }),
+    within(rows[1]).getByRole("link", { name: "Updated Project" }),
   ).toBeTruthy();
-  expect(within(rows[1]).getByText("updated-slug")).toBeTruthy();
   expect(within(rows[1]).getByText("Archived")).toBeTruthy();
   expect(within(rows[2]).getByText("Active")).toBeTruthy();
   expect(screen.getByText("2 Projects loaded")).toBeTruthy();
-  expect(screen.getAllByRole("link", { name: project.name })).toHaveLength(1);
-  await user.click(screen.getByRole("link", { name: project.name }));
+  expect(screen.getAllByRole("link", { name: "Updated Project" })).toHaveLength(
+    1,
+  );
+  await user.click(screen.getByRole("link", { name: "Updated Project" }));
   await screen.findByRole("heading", { name: "Renamed Project" });
   expect(window.location.pathname).toBe(`/projects/${project.id}`);
   await user.click(screen.getByRole("link", { name: "All Projects" }));
-  await screen.findByRole("link", { name: project.name });
+  await screen.findByRole("link", { name: "Updated Project" });
 });
 
 it("cancels obsolete searches and never replaces the latest result with an old response", async () => {

@@ -10,14 +10,8 @@ import { agentScopes, encodeId, newUuidV7 } from "@vibeeasy/contracts";
 import { createBetaAdmission, createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { decodeJwt, generateKeyPair, SignJWT } from "jose";
-import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import authApp from "../../../auth/src/index.js";
-
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(),
-}));
 
 import app from "../../src/index.js";
 

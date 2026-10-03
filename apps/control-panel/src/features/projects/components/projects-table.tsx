@@ -1,4 +1,7 @@
-import { Badge } from '@/components/ui/badge';
+import { Link } from "@tanstack/react-router";
+import type { ProjectSummary } from "@vibeeasy/contracts";
+import { format, isValid } from "date-fns";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -7,17 +10,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import { Link } from '@tanstack/react-router';
-import type { ProjectSummary } from '@vibeeasy/contracts';
-import { format, isValid } from 'date-fns';
+} from "@/components/ui/table";
 
 function ProjectDate({ value }: { value: string }) {
   const date = new Date(value);
   if (!isValid(date)) return <span>Unavailable</span>;
-  return (
-    <time dateTime={date.toISOString()}>{format(date, 'PPp')}</time>
-  );
+  return <time dateTime={date.toISOString()}>{format(date, "PPp")}</time>;
 }
 
 export function ProjectsTable({
@@ -29,11 +27,11 @@ export function ProjectsTable({
     <div className="overflow-hidden rounded-lg border">
       <Table
         containerProps={{
-          role: 'region',
-          'aria-label': 'Projects table',
+          role: "region",
+          "aria-label": "Projects table",
           tabIndex: 0,
-          'aria-description':
-            'Scroll horizontally to see all Project columns on smaller screens.',
+          "aria-description":
+            "Scroll horizontally to see all Project columns on smaller screens.",
         }}
       >
         <TableCaption className="sr-only">
@@ -51,10 +49,7 @@ export function ProjectsTable({
         </TableHeader>
         <TableBody>
           {projects.map((project) => (
-            <TableRow
-              key={project.id}
-              className="focus-within:bg-muted/50"
-            >
+            <TableRow key={project.id} className="focus-within:bg-muted/50">
               <TableCell>
                 <div className="min-w-0 w-56 max-w-sm sm:w-auto">
                   <Link
@@ -68,12 +63,8 @@ export function ProjectsTable({
                 </div>
               </TableCell>
               <TableCell>
-                <Badge
-                  variant={
-                    project.archived_at ? 'secondary' : 'outline'
-                  }
-                >
-                  {project.archived_at ? 'Archived' : 'Active'}
+                <Badge variant={project.archived_at ? "secondary" : "outline"}>
+                  {project.archived_at ? "Archived" : "Active"}
                 </Badge>
               </TableCell>
               <TableCell className="text-muted-foreground">

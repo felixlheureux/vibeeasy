@@ -1,6 +1,7 @@
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { Files } from "@cloudflare/sandbox";
+import { newUuidV7 } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 
 describe("native ProjectSandbox with real local Container", () => {
@@ -80,5 +81,43 @@ describe("native ProjectSandbox with real local Container", () => {
     expect(await env.PROJECT_SANDBOX.getByName(id).inspectCompute()).toEqual({
       status: "cold",
     });
+  });
+});
+
+describe("native Project lease recycle fence", () => {
+  it("settles physical shutdown before granting a concurrent replacement lease", async () => {
+    const id = newUuidV7();
+    const compute = env.PROJECT_SANDBOX.getByName(id);
+    const coordinator = env.PROJECT_COORDINATOR.getByName(id);
+    try {
+      await compute.mkdir("/workspace");
+      const owner = await coordinator.acquire(crypto.randomUUID());
+      if (owner.status !== "acquired") throw new Error("lease missing");
+      await runInDurableObject(coordinator, async (_instance, state) => {
+        const lease =
+          await state.storage.get<
+            import("../../../src/sandbox/coordinator-lease.js").LeaseState
+          >("lease-queue");
+        if (!lease?.active) throw new Error("lease missing");
+        lease.active.expiresAt = Date.now() - 1;
+        await state.storage.put("lease-queue", lease);
+      });
+      const replies = await Promise.all([
+        coordinator.acquire(crypto.randomUUID()),
+        coordinator.acquire(crypto.randomUUID()),
+      ]);
+      expect(
+        replies.filter((reply) => reply.status === "acquired"),
+      ).toHaveLength(1);
+      expect(await compute.inspectCompute()).toEqual({ status: "cold" });
+      expect(await coordinator.advanceSourceGeneration(owner.token)).toBeNull();
+      for (const reply of replies)
+        if (reply.status === "acquired") await coordinator.release(reply.token);
+    } finally {
+      await compute.destroyCompute({
+        purpose: "cleanup",
+        correlationId: crypto.randomUUID(),
+      });
+    }
   });
 });

@@ -33,11 +33,6 @@ export interface WorkspaceState {
   };
 }
 
-/** Privileged control of disposable physical compute behind a logical workspace. */
-export interface WorkspaceComputeControl {
-  destroy(projectId: string): Promise<void>;
-}
-
 export interface WorkspaceRuntime {
   inspect(projectId: string): Promise<WorkspaceState>;
   ensure(projectId: string, source: WorkspaceSource): Promise<WorkspaceState>;
@@ -72,6 +67,7 @@ export interface WorkspaceRuntime {
     stdout: string;
     stderr: string;
     timed_out: boolean;
+    execution_outcome: "completed" | "unknown";
     truncated: boolean;
   }>;
   readFile(

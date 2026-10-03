@@ -13,6 +13,7 @@ export default defineConfig({
     },
   },
   test: {
+    server: { deps: { inline: ["@cloudflare/sandbox"] } },
     include: ["tests/integration/oauth-browser.integration.test.ts"],
     globalSetup: ["./tests/integration/support/integration-setup.ts"],
     fileParallelism: false,

@@ -84,6 +84,10 @@
     {
       "tag": "v5",
       "new_sqlite_classes": ["ProjectSandbox"]
+    },
+    {
+      "tag": "v6",
+      "deleted_classes": ["Sandbox"]
     }
   ]
 }

@@ -1,4 +1,3 @@
-import type { ISandbox } from "@cloudflare/sandbox";
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import { boundedSnapshotStream } from "../development-db-snapshots/stream.js";
 import type {
@@ -8,6 +7,7 @@ import type {
 import { VibeEasyError } from "../errors.js";
 import type { IOperationDeadline } from "./deadlines.js";
 import { localD1Fingerprint } from "./local-d1.js";
+import type { SandboxIo } from "./native-io.js";
 import { LOCAL_D1_PERSIST_PATH, PROJECT_DIR, runCommand } from "./processes.js";
 
 const SNAPSHOT_TEMP_ROOT = "/workspace/.vibeeasy/snapshot-transfer";
@@ -58,7 +58,7 @@ export class SandboxDevelopmentDbSnapshotRuntime
   implements DevelopmentDbSnapshotRuntime
 {
   constructor(
-    private readonly sandboxForProject: (projectId: string) => ISandbox,
+    private readonly sandboxForProject: (projectId: string) => SandboxIo,
     private readonly config: Pick<
       RuntimeConfig,
       "snapshots"
@@ -66,12 +66,12 @@ export class SandboxDevelopmentDbSnapshotRuntime
   ) {}
 
   private async context(
-    sandbox: ISandbox,
+    sandbox: SandboxIo,
     deadline?: IOperationDeadline,
   ): Promise<string> {
     deadline?.ensureHeadroom();
     const dir = `${SNAPSHOT_TEMP_ROOT}/${crypto.randomUUID()}`;
-    await sandbox.mkdir(SNAPSHOT_TEMP_ROOT, { recursive: true });
+    await sandbox.mkdir(SNAPSHOT_TEMP_ROOT, deadline?.deadlineMs);
     const result = await runCommand(
       sandbox,
       ["node", "-e", CREATE_EXPORT_CONTEXT, dir, LOCAL_D1_PERSIST_PATH],
@@ -97,7 +97,7 @@ export class SandboxDevelopmentDbSnapshotRuntime
     return dir;
   }
 
-  private async cleanup(sandbox: ISandbox, dir: string): Promise<void> {
+  private async cleanup(sandbox: SandboxIo, dir: string): Promise<void> {
     await runCommand(sandbox, ["node", "-e", CLEANUP_CONTEXT, dir], {
       cwd: PROJECT_DIR,
       timeoutMs: 5_000,
@@ -106,7 +106,7 @@ export class SandboxDevelopmentDbSnapshotRuntime
   }
 
   private async inspect(
-    sandbox: ISandbox,
+    sandbox: SandboxIo,
     path: string,
     maxBytes: number,
     deadline?: IOperationDeadline,
@@ -262,14 +262,15 @@ export class SandboxDevelopmentDbSnapshotRuntime
         );
       const expected = await this.inspect(sandbox, path, maxBytes, deadline);
       deadline?.ensureHeadroom();
-      const file = await sandbox.readFile(path, { encoding: "none" });
-      if (file.size !== expected.sizeBytes) {
-        await file.content.cancel();
-        throw failure("workspace.unavailable", "snapshot_export_size_changed");
-      }
+      const file = await sandbox.readArtifact(
+        path,
+        maxBytes,
+        deadline?.deadlineMs ??
+          Date.now() + this.config.snapshots.snapshotTransferTimeoutMs,
+      );
       return {
         ...expected,
-        stream: file.content,
+        stream: file,
         cleanup: () => this.cleanup(sandbox, dir),
       };
     } catch (error) {
@@ -300,12 +301,14 @@ export class SandboxDevelopmentDbSnapshotRuntime
         this.config.snapshots.snapshotTransferTimeoutMs,
     );
     try {
-      const written = await sandbox.writeFile(path, bounded.stream);
-      if (!written.success)
-        throw failure(
-          "workspace.unavailable",
-          "snapshot_restore_write_incomplete",
-        );
+      await sandbox.writeArtifact(
+        path,
+        bounded.stream,
+        sizeBytes,
+        maxBytes,
+        deadline?.deadlineMs ??
+          Date.now() + this.config.snapshots.snapshotTransferTimeoutMs,
+      );
       const actual = await this.inspect(sandbox, path, maxBytes, deadline);
       if (actual.sizeBytes !== sizeBytes || actual.sha256 !== sha256)
         throw failure(

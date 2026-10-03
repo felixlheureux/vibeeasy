@@ -75,6 +75,17 @@ export type TelemetryContext = z.infer<typeof TelemetryContextSchema>;
 export type TelemetryFields = TelemetryContext;
 
 export const telemetryEvents = {
+  "workspace.compute_destroy": z
+    .object({
+      purpose: z.enum([
+        "owned_test_reset",
+        "cleanup",
+        "lease_recovery",
+        "operator_retirement",
+      ]),
+      outcome: OutcomeSchema,
+    })
+    .strict(),
   "browser.open_phase_failed": z
     .object({
       phase: z.enum(["connect", "context", "page", "navigate", "response"]),

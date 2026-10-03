@@ -1,3 +1,4 @@
+import type { McpServer } from "@modelcontextprotocol/server";
 import {
   newUuidV7,
   type ProjectResource,
@@ -7,14 +8,6 @@ import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
-
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(),
-}));
-
-import type { McpServer } from "@modelcontextprotocol/server";
 import { DeploymentService } from "../../src/deployments/service.js";
 import type { VibeEasyError } from "../../src/errors.js";
 import type { AppBindings } from "../../src/http/context.js";
@@ -427,7 +420,7 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
         previewOrigin: "https://sandbox.vibeeasy.dev",
       });
       const runtime = new CloudflareWorkspaceRuntime({
-        getSandbox: vi.fn(),
+        PROJECT_SANDBOX: { getByName: vi.fn() },
       } as unknown as WorkspaceManager);
 
       const ideService = new HeadlessIdeService(

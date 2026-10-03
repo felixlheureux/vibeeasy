@@ -1,12 +1,6 @@
 import { encodeId, formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(),
-}));
-
 import app from "./index.js";
 import { classifyRequestHost, isControlPlaneHost } from "./routing.js";
 

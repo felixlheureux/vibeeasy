@@ -239,13 +239,20 @@ export class CloudflareFixture {
     }
   }
 
-  private async destroy(sandboxName: string): Promise<void> {
+  private async destroy(
+    sandboxName: string,
+    purpose: "owned_test_reset" | "cleanup",
+  ): Promise<void> {
     this.assertDestructiveAllowed();
     const operator = await this.ensureOperator();
     const response = await fetch(`${operator.url}/destroy`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ project_id: sandboxName }),
+      body: JSON.stringify({
+        project_id: sandboxName,
+        purpose,
+        correlation_id: crypto.randomUUID(),
+      }),
       signal: AbortSignal.timeout(30_000),
     });
     if (!response.ok) {
@@ -257,7 +264,7 @@ export class CloudflareFixture {
 
   async destroyPhysicalState(sandboxName: string): Promise<void> {
     this.assertDestructiveAllowed();
-    await this.destroy(sandboxName);
+    await this.destroy(sandboxName, "owned_test_reset");
     console.info(
       "CLOUD_DESTROY",
       JSON.stringify({ sandboxName, returnedAt: new Date().toISOString() }),
@@ -286,7 +293,7 @@ export class CloudflareFixture {
     const errors: unknown[] = [];
     try {
       if (sandboxName) {
-        await this.destroy(sandboxName);
+        await this.destroy(sandboxName, "cleanup");
         console.info(
           "CLOUD_CLEANUP",
           JSON.stringify({ sandboxName, cleanedAt: new Date().toISOString() }),

@@ -26,3 +26,5 @@ export class CloudflareWorkspaceComputeControl {
     await getProjectSandbox(this.env, projectId).destroyCompute(reason);
   }
 }
+
+export type ProjectSandboxStub = ReturnType<typeof getProjectSandbox>;

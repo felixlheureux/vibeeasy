@@ -8,17 +8,20 @@ const sqlPath =
 function sandbox(importExitCode = 0) {
   const calls: string[][] = [];
   const runtime = {
-    listProcesses: vi.fn(async () => []),
+    inspectRole: vi.fn(async () => null),
     mkdir: vi.fn(async () => {}),
-    exec: vi.fn(async (argv: string[]) => {
+    runCommand: vi.fn(async ({ argv }: { argv: string[] }) => {
       calls.push(argv);
       return {
-        output: async () => ({
-          exitCode: argv.includes("execute") ? importExitCode : 0,
+        kind: "result",
+        execution_outcome: "completed",
+        truncated: false,
+        ...{
+          exit_code: argv.includes("execute") ? importExitCode : 0,
           stdout: "",
           stderr: "customer SQL secret",
-          timedOut: false,
-        }),
+          timed_out: false,
+        },
       };
     }),
   };

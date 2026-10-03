@@ -15,13 +15,16 @@ function sandbox(exitCode = 0, stdout = fingerprint, timedOut = false) {
   return {
     mkdir: vi.fn(async () => {}),
     readFile: vi.fn(async () => ({ content: "{}" })),
-    exec: vi.fn(async () => ({
-      output: async () => ({
-        exitCode,
+    runCommand: vi.fn(async () => ({
+      kind: "result",
+      execution_outcome: timedOut ? "unknown" : "completed",
+      truncated: false,
+      ...{
+        exit_code: exitCode,
         stdout,
         stderr: "sensitive SQL must not enter errors",
-        timedOut,
-      }),
+        timed_out: timedOut,
+      },
     })),
   };
 }
@@ -32,12 +35,17 @@ describe("Project local D1 preparation", () => {
     await expect(localD1Fingerprint(runtime as never)).resolves.toBe(
       fingerprint,
     );
-    expect(runtime.exec).toHaveBeenCalledWith(
-      expect.arrayContaining(["node", "-e"]),
-      expect.objectContaining({ cwd: "/workspace/project" }),
+    expect(runtime.runCommand).toHaveBeenCalledWith(
+      expect.objectContaining({
+        argv: expect.arrayContaining(["node", "-e"]),
+        cwd: "/workspace/project",
+      }),
     );
-    const calls = runtime.exec.mock.calls as unknown as [string[]][];
-    const script = calls.find(([argv]) => argv[0] === "node")?.[0]?.[2] ?? "";
+    const calls = runtime.runCommand.mock.calls as unknown as [
+      { argv: string[] },
+    ][];
+    const script =
+      calls.find(([input]) => input.argv[0] === "node")?.[0]?.argv[2] ?? "";
     expect(script).toContain("entry.binding === 'DB'");
     expect(script).toContain("entry.remote === true");
     expect(script).toContain("hash.update(name).update(fs.readFileSync(file))");
@@ -53,16 +61,20 @@ describe("Project local D1 preparation", () => {
     };
     const runtime = {
       mkdir: vi.fn(async () => {}),
-      exec: vi.fn(async (argv: string[]) => ({
-        output: async () => {
+      runCommand: vi.fn(async ({ argv }: { argv: string[] }) => ({
+        kind: "result",
+        execution_outcome: "completed",
+        truncated: false,
+        timed_out: false,
+        ...(await (async () => {
           if (argv[0] === "test") {
-            return { exitCode: 0, stdout: "", stderr: "" };
+            return { exit_code: 0, stdout: "", stderr: "" };
           }
           try {
             const result = await execFileAsync(argv[0] ?? "", argv.slice(1), {
               cwd: checkout,
             });
-            return { exitCode: 0, ...result };
+            return { exit_code: 0, ...result };
           } catch (error) {
             const failure = error as {
               code?: number;
@@ -70,12 +82,12 @@ describe("Project local D1 preparation", () => {
               stderr?: string;
             };
             return {
-              exitCode: failure.code ?? 1,
+              exit_code: failure.code ?? 1,
               stdout: failure.stdout ?? "",
               stderr: failure.stderr ?? "",
             };
           }
-        },
+        })()),
       })),
     };
     try {
@@ -122,22 +134,23 @@ describe("Project local D1 preparation", () => {
   it("applies only local migrations against the same explicit persistence root", async () => {
     const runtime = sandbox(0, "");
     await applyLocalD1Migrations(runtime as never);
-    expect(runtime.mkdir).toHaveBeenCalledWith(LOCAL_D1_PERSIST_PATH, {
-      recursive: true,
-    });
-    expect(runtime.exec).toHaveBeenCalledWith(
-      [
-        "pnpm",
-        "exec",
-        "wrangler",
-        "d1",
-        "migrations",
-        "apply",
-        "DB",
-        "--local",
-        `--persist-to=${LOCAL_D1_PERSIST_PATH}`,
-      ],
+    expect(runtime.mkdir).toHaveBeenCalledWith(
+      LOCAL_D1_PERSIST_PATH,
+      undefined,
+    );
+    expect(runtime.runCommand).toHaveBeenCalledWith(
       expect.objectContaining({
+        argv: [
+          "pnpm",
+          "exec",
+          "wrangler",
+          "d1",
+          "migrations",
+          "apply",
+          "DB",
+          "--local",
+          `--persist-to=${LOCAL_D1_PERSIST_PATH}`,
+        ],
         cwd: "/workspace/project",
         env: expect.objectContaining({ CI: "true" }),
       }),

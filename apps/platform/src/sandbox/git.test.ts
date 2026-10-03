@@ -31,6 +31,7 @@ function fixture(
   return {
     commands,
     runCommand,
+    writeFile: vi.fn(async () => {}),
     mkdir: vi.fn(async () => {}),
     exists: vi.fn(async (_path: string) => ({ exists: false })),
   };

@@ -26,6 +26,7 @@ export default defineConfig({
     ],
   },
   test: {
+    server: { deps: { inline: ["@cloudflare/sandbox"] } },
     include: ["tests/llm-mcp/**/*.llm.test.ts"],
     globalSetup: [
       "./apps/platform/tests/integration/support/integration-setup.ts",

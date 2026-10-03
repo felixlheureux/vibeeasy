@@ -87,8 +87,32 @@ export async function writeWorkspaceFile(
   if (existing === null || !areByteArraysEqual(existing, content))
     await sandbox.writeSource(fullPath, content, deadlineMs);
   const fileName = relativePath.split("/").pop() ?? "";
-  if (DEPENDENCY_FILES.has(fileName))
-    await sandbox.removeFile("/workspace/.vibeeasy-prepared.json", deadlineMs);
+  if (DEPENDENCY_FILES.has(fileName)) {
+    const markerPath = "/workspace/.vibeeasy-prepared.json";
+    const marker = await sandbox.readFile(
+      markerPath,
+      MAX_FILE_BYTES,
+      deadlineMs,
+    );
+    if (marker !== null) {
+      const parsed = JSON.parse(new TextDecoder().decode(marker));
+      if (
+        typeof parsed !== "object" ||
+        parsed === null ||
+        Array.isArray(parsed)
+      )
+        throw new VibeEasyError("workspace.unavailable", {
+          cause: new Error("prepared_marker_invalid"),
+        });
+      await sandbox.writeFile(
+        markerPath,
+        new TextEncoder().encode(
+          JSON.stringify({ ...parsed, dependencies: false }),
+        ),
+        deadlineMs,
+      );
+    }
+  }
 }
 
 export async function listWorkspaceFiles(

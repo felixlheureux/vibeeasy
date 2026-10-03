@@ -13,7 +13,7 @@ import {
   type LeaseState,
   releaseLease,
 } from "./coordinator-lease.js";
-import { getSandboxInstance } from "./runtime.js";
+import { getProjectSandbox } from "./runtime.js";
 
 const STATE_KEY = "lease-queue";
 const BROWSER_KEY = "browser-session";
@@ -22,6 +22,7 @@ const SOURCE_GENERATION_KEY = "source-generation";
 /** One instance per internal project UUID. Call only after project authorization. */
 export class ProjectCoordinator extends DurableObject<Env> {
   private browserObserver?: BrowserObserver;
+  private recycling?: Promise<boolean>;
 
   async sourceGeneration(token: string): Promise<number | null> {
     return this.ctx.storage.transaction(async (tx) => {
@@ -181,9 +182,16 @@ export class ProjectCoordinator extends DurableObject<Env> {
 
   private async recycleSandboxIfPending(): Promise<boolean> {
     try {
+      // A pending reply may have been produced before another caller finished
+      // recycling. Recheck durable truth before a new physical side effect.
+      const state = await this.ctx.storage.get<LeaseState>(STATE_KEY);
+      if (!state?.needsRecycle) return true;
       const projectId = this.getProjectId();
-      const sandbox = getSandboxInstance(this.env, projectId);
-      await sandbox.destroy();
+      const sandbox = getProjectSandbox(this.env, projectId);
+      await sandbox.destroyCompute({
+        purpose: "lease_recovery",
+        correlationId: crypto.randomUUID(),
+      });
       return true;
     } catch {
       return false;
@@ -198,39 +206,49 @@ export class ProjectCoordinator extends DurableObject<Env> {
     )
       throw new Error("Invalid lease ticket");
 
-    return this.ctx.storage.transaction(async (transaction) => {
+    const result = await this.ctx.storage.transaction(async (transaction) => {
       const current =
         (await transaction.get<LeaseState>(STATE_KEY)) ?? emptyState();
-      let { state, result } = acquireLease(
+      const next = acquireLease(
         current,
         ticket,
         Date.now(),
         () => crypto.randomUUID(),
         getRuntimeConfig(this.env).coordinator,
       );
-
-      if (result.status === "recycle_pending") {
-        const recycled = await this.recycleSandboxIfPending();
-        if (recycled) {
-          state.needsRecycle = false;
-          const retry = acquireLease(
-            state,
-            ticket,
-            Date.now(),
-            () => crypto.randomUUID(),
-            getRuntimeConfig(this.env).coordinator,
-          );
-          state = retry.state;
-          result = retry.result;
-        }
-      }
-
-      if (!state.active && state.waiters.length === 0 && !state.needsRecycle) {
-        await transaction.delete(STATE_KEY);
-      } else {
-        await transaction.put(STATE_KEY, state);
-      }
-      return result;
+      await transaction.put(STATE_KEY, next.state);
+      return next.result;
+    });
+    if (result.status !== "recycle_pending") return result;
+    // Provider mutation stays outside the durable transaction. Pending state
+    // blocks every arrival until physical shutdown is confirmed.
+    this.recycling ??= (async () => {
+      if (!(await this.recycleSandboxIfPending())) return false;
+      await this.ctx.storage.transaction(async (transaction) => {
+        const current =
+          (await transaction.get<LeaseState>(STATE_KEY)) ?? emptyState();
+        if (!current.needsRecycle) return;
+        if (current.active) throw new Error("lease_granted_before_recycle");
+        current.needsRecycle = false;
+        await transaction.put(STATE_KEY, current);
+      });
+      return true;
+    })().finally(() => {
+      this.recycling = undefined;
+    });
+    if (!(await this.recycling)) return result;
+    return this.ctx.storage.transaction(async (transaction) => {
+      const current =
+        (await transaction.get<LeaseState>(STATE_KEY)) ?? emptyState();
+      const next = acquireLease(
+        current,
+        ticket,
+        Date.now(),
+        () => crypto.randomUUID(),
+        getRuntimeConfig(this.env).coordinator,
+      );
+      await transaction.put(STATE_KEY, next.state);
+      return next.result;
     });
   }
 

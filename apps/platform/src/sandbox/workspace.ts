@@ -1,11 +1,15 @@
-import type { ISandbox } from "@cloudflare/sandbox";
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
-import { enrichError, VibeEasyError } from "../errors.js";
+import { MAX_FILE_BYTES } from "@vibeeasy/contracts";
+import { VibeEasyError } from "../errors.js";
 import { type IOperationDeadline, OperationDeadline } from "./deadlines.js";
-import { retryPreparation } from "./errors.js";
-import { GitManager, type WorkspaceSpec } from "./git.js";
+import { classifySandboxFailure } from "./errors.js";
+import {
+  GitManager,
+  SOURCE_INITIALIZATION_MARKER,
+  type WorkspaceSpec,
+} from "./git.js";
 import { applyLocalD1Migrations, localD1Fingerprint } from "./local-d1.js";
-import { missingFile } from "./native-files.js";
+import type { SandboxIo } from "./native-io.js";
 import {
   DEV_SERVER_PORT,
   findDevServerProcess,
@@ -13,7 +17,14 @@ import {
   quiesceDevServer,
   runCommand,
   startDevServer,
+  waitForRolePort,
 } from "./processes.js";
+
+export type WorkspaceSandbox = SandboxIo &
+  Pick<
+    import("./project-sandbox.js").ProjectSandbox,
+    "configureGitAccess" | "inspectGeneration"
+  >;
 
 export interface WorkspaceTimings {
   container_ready_ms: number;
@@ -45,18 +56,20 @@ export type EnsurePhase =
   | "local_d1_migration"
   | "dev_server_readiness";
 
-export const PREPARED_STATE_SCHEMA_VERSION = 1;
-export const RUNTIME_COMPATIBILITY_VERSION = 1;
+export const PREPARED_STATE_SCHEMA_VERSION = 2;
+export const RUNTIME_COMPATIBILITY_VERSION = 2;
 
 export async function computeDependencyFingerprint(
-  sandbox: ISandbox,
+  sandbox: WorkspaceSandbox,
+  deadline?: IOperationDeadline,
 ): Promise<string> {
-  return computeDependencyFingerprintAt(sandbox, PROJECT_DIR);
+  return computeDependencyFingerprintAt(sandbox, PROJECT_DIR, deadline);
 }
 
 async function computeDependencyFingerprintAt(
-  sandbox: ISandbox,
+  sandbox: WorkspaceSandbox,
   directory: string,
+  deadline?: IOperationDeadline,
 ): Promise<string> {
   const parts: string[] = [];
   for (const file of [
@@ -64,18 +77,14 @@ async function computeDependencyFingerprintAt(
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
   ]) {
-    try {
-      const res = await sandbox.readFile(`${directory}/${file}`, {
-        encoding: "utf8",
-      });
-      if (res?.content) parts.push(`${file}:${res.content}`);
-    } catch (error) {
-      if (
-        !missingFile(error) &&
-        !(error instanceof Error && error.message.includes("File not found"))
-      )
-        throw error;
-    }
+    const bytes = await sandbox.readSource(
+      `${directory}/${file}`,
+      MAX_FILE_BYTES,
+      deadline?.deadlineMs ??
+        Date.now() + DEFAULT_RUNTIME_CONFIG.workspace.commandTimeoutMs,
+    );
+    if (bytes !== null)
+      parts.push(`${file}:${new TextDecoder().decode(bytes)}`);
   }
   const data = new TextEncoder().encode(parts.join("\n"));
   const hashBuffer = await crypto.subtle.digest("SHA-256", data);
@@ -99,7 +108,7 @@ export class WorkspaceManager {
   private static readonly preparedMarker = "/workspace/.vibeeasy-prepared.json";
 
   private async configureGitAccess(
-    sandbox: ISandbox,
+    sandbox: WorkspaceSandbox,
     repository: string,
     repositoryId: number,
   ): Promise<void> {
@@ -110,18 +119,23 @@ export class WorkspaceManager {
   }
 
   private async preparedState(
-    sandbox: ISandbox,
+    sandbox: WorkspaceSandbox,
     spec: WorkspaceSpec,
+    deadlineMs: number,
   ): Promise<{
     dependencies: boolean;
     fingerprint?: string;
     localD1Fingerprint?: string;
   } | null> {
     try {
-      const result = await sandbox.readFile(WorkspaceManager.preparedMarker, {
-        encoding: "utf8",
-      });
-      const parsed = JSON.parse(result.content) as {
+      const result = await sandbox.readFile(
+        WorkspaceManager.preparedMarker,
+        MAX_FILE_BYTES,
+        deadlineMs,
+      );
+      if (result === null) return null;
+      const parsed = JSON.parse(new TextDecoder().decode(result)) as {
+        runtime_generation?: unknown;
         schema_version?: unknown;
         runtime_compatibility_version?: unknown;
         repository?: unknown;
@@ -132,6 +146,8 @@ export class WorkspaceManager {
         local_d1_fingerprint?: unknown;
       };
       if (
+        parsed.runtime_generation !==
+          (await sandbox.inspectGeneration(deadlineMs)) ||
         parsed.schema_version !== PREPARED_STATE_SCHEMA_VERSION ||
         parsed.runtime_compatibility_version !==
           RUNTIME_COMPATIBILITY_VERSION ||
@@ -139,7 +155,9 @@ export class WorkspaceManager {
         parsed.repository_id !== spec.repository_id ||
         parsed.branch !== spec.branch
       ) {
-        return null;
+        throw new VibeEasyError("workspace.unavailable", {
+          cause: new Error("prepared_state_incompatible"),
+        });
       }
       return {
         dependencies: parsed.dependencies === true,
@@ -148,51 +166,50 @@ export class WorkspaceManager {
             ? parsed.dependency_fingerprint
             : undefined,
         localD1Fingerprint:
-          typeof parsed.local_d1_fingerprint === "string"
+          typeof parsed.local_d1_fingerprint === "string" &&
+          parsed.local_d1_fingerprint.length > 0
             ? parsed.local_d1_fingerprint
             : undefined,
       };
     } catch (error) {
-      if (
-        missingFile(error) ||
-        (error instanceof Error &&
-          (error.name === "FileNotFoundError" ||
-            error.message.includes("File not found") ||
-            error.message.includes("ENOENT"))) ||
-        error instanceof SyntaxError
-      ) {
-        return null;
-      }
+      if (error instanceof SyntaxError)
+        throw new VibeEasyError("workspace.unavailable", { cause: error });
+      if (classifySandboxFailure(error).kind === "outcome_unknown")
+        throw new VibeEasyError("workspace.outcome_unknown", { cause: error });
       throw error;
     }
   }
 
   private async writePreparedState(
-    sandbox: ISandbox,
+    sandbox: WorkspaceSandbox,
     spec: WorkspaceSpec,
     dependencies: boolean,
-    dependencyFingerprint?: string,
-    localD1Fingerprint?: string,
+    dependencyFingerprint: string | undefined,
+    localD1Fingerprint: string | undefined,
+    deadlineMs: number,
   ): Promise<void> {
     await sandbox.writeFile(
       WorkspaceManager.preparedMarker,
-      JSON.stringify({
-        schema_version: PREPARED_STATE_SCHEMA_VERSION,
-        runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-        repository: spec.repository_full_name,
-        repository_id: spec.repository_id,
-        branch: spec.branch,
-        dependencies,
-        dependency_fingerprint: dependencyFingerprint ?? "",
-        local_d1_fingerprint: localD1Fingerprint ?? "",
-      }),
-      { encoding: "utf8" },
+      new TextEncoder().encode(
+        JSON.stringify({
+          runtime_generation: await sandbox.inspectGeneration(deadlineMs),
+          schema_version: PREPARED_STATE_SCHEMA_VERSION,
+          runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+          repository: spec.repository_full_name,
+          repository_id: spec.repository_id,
+          branch: spec.branch,
+          dependencies,
+          dependency_fingerprint: dependencyFingerprint ?? "",
+          local_d1_fingerprint: localD1Fingerprint ?? "",
+        }),
+      ),
+      deadlineMs,
     );
   }
 
   /** Prepare durable source once per physical generation, with a cheap warm path. */
   async prepare(
-    sandbox: ISandbox,
+    sandbox: WorkspaceSandbox,
     spec: WorkspaceSpec,
     options: {
       dependencies?: boolean;
@@ -211,28 +228,6 @@ export class WorkspaceManager {
     git_hydrate_ms: number;
     dependency_install_ms: number;
   }> {
-    const admissionStarted = Date.now();
-    options.onPhase?.("container_admission");
-    try {
-      await sandbox.mkdir("/workspace", { recursive: true });
-    } catch (error) {
-      // The pinned SDK can expose its control-connection timeout as a raw
-      // AbortError. Only admission's idempotent mkdir has run here: source
-      // hydration, dependency installation and caller work have not started.
-      if (error instanceof Error && error.name === "AbortError") {
-        throw enrichError(
-          new VibeEasyError("workspace.unavailable", { cause: error }),
-          {
-            provider: "cloudflare",
-            provider_operation: "sandbox.mkdir",
-            phase: "workspace_prepare.container_admission",
-          },
-        );
-      }
-      throw error;
-    }
-    const containerReadyMs = Date.now() - admissionStarted;
-    // Reinstall trusted policy even for a prepared checkout after DO restart.
     options.deadline?.ensureHeadroom(2_000);
     const policyStarted = Date.now();
     options.onPhase?.("git_policy");
@@ -242,7 +237,14 @@ export class WorkspaceManager {
       spec.repository_id,
     );
     const gitPolicyMs = Date.now() - policyStarted;
-    const prepared = await this.preparedState(sandbox, spec);
+    const admissionStarted = Date.now();
+    options.onPhase?.("container_admission");
+    await sandbox.mkdir("/workspace", options.deadline?.deadlineMs);
+    const containerReadyMs = Date.now() - admissionStarted;
+    const deadlineMs =
+      options.deadline?.deadlineMs ??
+      Date.now() + this.runtimeConfig.operations.defaultOperationTimeoutMs;
+    const prepared = await this.preparedState(sandbox, spec, deadlineMs);
     const needsDependencies =
       options.dependencies === true ||
       (!prepared && Boolean(options.restoreDevelopmentDb));
@@ -250,7 +252,10 @@ export class WorkspaceManager {
     let currentFingerprint: string | undefined;
     let fingerprintMatch = false;
     if (needsDependencies) {
-      currentFingerprint = await computeDependencyFingerprint(sandbox);
+      currentFingerprint = await computeDependencyFingerprint(
+        sandbox,
+        options.deadline,
+      );
       fingerprintMatch =
         Boolean(prepared?.fingerprint) &&
         prepared?.fingerprint === currentFingerprint;
@@ -279,22 +284,22 @@ export class WorkspaceManager {
     let devServerRestartRequired = false;
     let dependencyInstallMs = 0;
     if (needsDependencies && (!prepared?.dependencies || !fingerprintMatch)) {
-      const pkgCheck = await runCommand(sandbox, [
-        "test",
-        "-f",
-        `${PROJECT_DIR}/package.json`,
-      ]);
+      const pkgCheck = await runCommand(
+        sandbox,
+        ["test", "-f", `${PROJECT_DIR}/package.json`],
+        { deadline: options.deadline },
+      );
       if (pkgCheck.timed_out) {
         throw new VibeEasyError("workspace.outcome_unknown", {
           cause: new Error("workspace_command_timed_out"),
         });
       }
       if (pkgCheck.exit_code === 0) {
-        const nmCheck = await runCommand(sandbox, [
-          "test",
-          "-d",
-          `${PROJECT_DIR}/node_modules`,
-        ]);
+        const nmCheck = await runCommand(
+          sandbox,
+          ["test", "-d", `${PROJECT_DIR}/node_modules`],
+          { deadline: options.deadline },
+        );
         if (nmCheck.timed_out) {
           throw new VibeEasyError("workspace.outcome_unknown", {
             cause: new Error("workspace_command_timed_out"),
@@ -305,7 +310,9 @@ export class WorkspaceManager {
           // Stop that exact process before changing its runtime inputs.
           await quiesceDevServer(
             sandbox,
-            this.runtimeConfig.workspace.devServerReadyTimeoutMs,
+            options.deadline?.remainingMs(
+              this.runtimeConfig.workspace.devServerReadyTimeoutMs,
+            ) ?? this.runtimeConfig.workspace.devServerReadyTimeoutMs,
           );
           devServerRestartRequired = true;
           options.deadline?.ensureHeadroom(5_000);
@@ -326,7 +333,11 @@ export class WorkspaceManager {
               "--store-dir",
               "/pnpm/store",
             ],
-            { cwd: PROJECT_DIR, timeoutMs: installTimeoutMs },
+            {
+              cwd: PROJECT_DIR,
+              timeoutMs: installTimeoutMs,
+              deadline: options.deadline,
+            },
           );
           if (installRes.timed_out) {
             throw new VibeEasyError("workspace.outcome_unknown", {
@@ -339,12 +350,33 @@ export class WorkspaceManager {
             );
           }
           dependencyInstallMs = Date.now() - installStarted;
-          currentFingerprint = await computeDependencyFingerprint(sandbox);
+          currentFingerprint = await computeDependencyFingerprint(
+            sandbox,
+            options.deadline,
+          );
         }
       }
     }
 
     if (!prepared && options.restoreDevelopmentDb) {
+      const initialization = await sandbox.readFile(
+        `${PROJECT_DIR}/.git/${SOURCE_INITIALIZATION_MARKER}`,
+        MAX_FILE_BYTES,
+        deadlineMs,
+      );
+      if (!initialization)
+        throw new VibeEasyError("workspace.unavailable", {
+          cause: new Error("unprepared_existing_checkout"),
+        });
+      const initial = JSON.parse(new TextDecoder().decode(initialization));
+      if (
+        initial.repository_full_name !== spec.repository_full_name ||
+        initial.repository_id !== spec.repository_id ||
+        initial.branch !== spec.branch
+      )
+        throw new VibeEasyError("workspace.unavailable", {
+          cause: new Error("source_initialization_identity_mismatch"),
+        });
       options.onPhase?.("development_db_restore");
       const remoteSha = await this.git.getHydratedRemoteSha(
         sandbox,
@@ -357,7 +389,7 @@ export class WorkspaceManager {
     const finalFingerprint =
       currentFingerprint ??
       (needsDependencies
-        ? await computeDependencyFingerprint(sandbox)
+        ? await computeDependencyFingerprint(sandbox, options.deadline)
         : prepared?.fingerprint);
 
     let d1Fingerprint: string | null = null;
@@ -368,7 +400,9 @@ export class WorkspaceManager {
         if (!devServerRestartRequired) {
           await quiesceDevServer(
             sandbox,
-            this.runtimeConfig.workspace.devServerReadyTimeoutMs,
+            options.deadline?.remainingMs(
+              this.runtimeConfig.workspace.devServerReadyTimeoutMs,
+            ) ?? this.runtimeConfig.workspace.devServerReadyTimeoutMs,
           );
         }
         devServerRestartRequired = true;
@@ -399,7 +433,13 @@ export class WorkspaceManager {
       needsDependencies || prepared?.dependencies === true,
       finalFingerprint,
       d1Fingerprint ?? undefined,
+      deadlineMs,
     );
+    if (!prepared)
+      await sandbox.removeFile(
+        `${PROJECT_DIR}/.git/${SOURCE_INITIALIZATION_MARKER}`,
+        deadlineMs,
+      );
     return {
       warm: Boolean(prepared),
       devServerRestartRequired,
@@ -419,7 +459,7 @@ export class WorkspaceManager {
    * Measures and returns truthful phase timings.
    */
   async ensure(
-    sandbox: ISandbox,
+    sandbox: WorkspaceSandbox,
     spec: WorkspaceSpec,
     options: {
       deadline?: IOperationDeadline;
@@ -447,7 +487,7 @@ export class WorkspaceManager {
 
     const tDevStart = Date.now();
     options.onPhase?.("dev_server_readiness");
-    const devProc = await findDevServerProcess(sandbox);
+    const devProc = await findDevServerProcess(sandbox, deadline.deadlineMs);
     let devServerReadyMs = 0;
     let devProcessId: string | null = null;
     let devProcessPid: number | null = null;
@@ -461,7 +501,7 @@ export class WorkspaceManager {
       const launch = await startDevServer(sandbox, {
         timeoutMs: readyTimeoutMs,
       });
-      const running = await findDevServerProcess(sandbox);
+      const running = await findDevServerProcess(sandbox, deadline.deadlineMs);
       devServerReadyMs = Date.now() - tDevStart;
       devProcessId = launch.processId;
       devProcessPid = running ? running.pid : null;
@@ -472,13 +512,22 @@ export class WorkspaceManager {
           cause: new Error("dev_server_survived_runtime_invalidation"),
         });
       }
+      await waitForRolePort(
+        sandbox,
+        "dev",
+        DEV_SERVER_PORT,
+        Math.min(
+          deadline.deadlineMs,
+          Date.now() + this.runtimeConfig.workspace.devServerReadyTimeoutMs,
+        ),
+      );
       devServerReadyMs = Date.now() - tDevStart;
       devProcessId = devProc.id;
       devProcessPid = devProc.pid;
       devProcessPort = DEV_SERVER_PORT;
     }
 
-    const headSha = await this.git.getHeadSha(sandbox);
+    const headSha = await this.git.getHeadSha(sandbox, deadline);
     const ensureTotalMs = Date.now() - t0;
     const measuredMs =
       preparation.container_ready_ms +
@@ -507,15 +556,51 @@ export class WorkspaceManager {
     };
   }
 
+  async inspectReady(
+    sandbox: WorkspaceSandbox &
+      Pick<import("./project-sandbox.js").ProjectSandbox, "observePrepared">,
+    spec: WorkspaceSpec,
+    deadline: IOperationDeadline,
+  ): Promise<WorkspaceStatusResult> {
+    const bytes = await sandbox.observePrepared(deadline.deadlineMs);
+    if (!bytes)
+      throw new VibeEasyError("workspace.outcome_unknown", {
+        cause: new Error("prepared_observation_incoherent"),
+      });
+    const marker = JSON.parse(new TextDecoder().decode(bytes));
+    if (
+      marker.schema_version !== PREPARED_STATE_SCHEMA_VERSION ||
+      marker.runtime_compatibility_version !== RUNTIME_COMPATIBILITY_VERSION ||
+      marker.repository !== spec.repository_full_name ||
+      marker.repository_id !== spec.repository_id ||
+      marker.branch !== spec.branch ||
+      marker.dependencies !== true ||
+      typeof marker.dependency_fingerprint !== "string" ||
+      !/^[0-9a-f]{64}$/.test(marker.dependency_fingerprint) ||
+      typeof marker.local_d1_fingerprint !== "string"
+    )
+      throw new VibeEasyError("workspace.outcome_unknown", {
+        cause: new Error("prepared_observation_incoherent"),
+      });
+    const state = await this.inspect(sandbox, spec.branch, deadline.deadlineMs);
+    const generation = await sandbox.inspectGeneration(deadline.deadlineMs);
+    if (!generation || marker.runtime_generation !== generation)
+      throw new VibeEasyError("workspace.outcome_unknown", {
+        cause: new Error("prepared_generation_changed"),
+      });
+    return state;
+  }
+
   /**
    * Inspects current runtime reality.
    * Strictly observational: never executes commands and never wakes stopped compute.
    */
   async inspect(
-    sandbox: ISandbox,
+    sandbox: WorkspaceSandbox,
     defaultBranch = "vibeeasy/dev",
+    deadlineMs?: number,
   ): Promise<WorkspaceStatusResult> {
-    const devProc = await findDevServerProcess(sandbox);
+    const devProc = await findDevServerProcess(sandbox, deadlineMs);
     if (!devProc) {
       return {
         status: "cold",
@@ -538,7 +623,7 @@ export class WorkspaceManager {
   }
 
   async prepareLocalCheckpoint(
-    sandbox: ISandbox,
+    sandbox: WorkspaceSandbox,
     source: WorkspaceSpec,
     message?: string,
     deadline?: IOperationDeadline,
@@ -556,13 +641,11 @@ export class WorkspaceManager {
     );
     // A failed preparation may leave local D1 partially migrated. Keep the
     // server stopped until a later ensure converges it.
-    await retryPreparation(() =>
-      this.prepare(sandbox, source, {
-        dependencies: true,
-        deadline,
-        restoreDevelopmentDb,
-      }),
-    );
+    await this.prepare(sandbox, source, {
+      dependencies: true,
+      deadline,
+      restoreDevelopmentDb,
+    });
     deadline?.ensureHeadroom();
     const commitSha = await this.git.prepareLocalCheckpoint(
       sandbox,
@@ -573,7 +656,7 @@ export class WorkspaceManager {
   }
 
   publishPreparedCheckpoint(
-    sandbox: ISandbox,
+    sandbox: WorkspaceSandbox,
     sha: string,
     deadline?: IOperationDeadline,
   ) {
@@ -581,7 +664,7 @@ export class WorkspaceManager {
   }
 
   async resumeAfterCheckpoint(
-    sandbox: ISandbox,
+    sandbox: WorkspaceSandbox,
     wasRunning: boolean,
     deadline?: IOperationDeadline,
   ) {
