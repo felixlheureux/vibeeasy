@@ -1,0 +1,154 @@
+import { DEFAULT_QUOTA_POLICY, PROJECT_SANDBOX_POLICY } from "@vibeeasy/config";
+
+export const PROJECT_DIR = "/workspace/project";
+export const LOCAL_D1_PERSIST_PATH = "/workspace/.vibeeasy/d1";
+export const SUPERVISOR = "/opt/vibeeasy-runtime/process-supervisor.mjs";
+export const FILE_PIN = "/opt/vibeeasy-runtime/file-pin.mjs";
+// Cleanup is part of the caller's original deadline, never an extra budget.
+export const GROUP_CLEANUP_MS = 10_000;
+export function executionEnvironment(extra: Record<string, string> = {}) {
+  return {
+    ...PROJECT_SANDBOX_POLICY.startupEnv,
+    GIT_TERMINAL_PROMPT: "0",
+    npm_config_store_dir: "/pnpm/store",
+    VIBEEASY_D1_PERSIST_PATH: LOCAL_D1_PERSIST_PATH,
+    ...extra,
+  };
+}
+export interface CommandInput {
+  argv: [string, ...string[]];
+  cwd: string;
+  env: Record<string, string>;
+  deadlineMs: number;
+  maxOutputBytes: number;
+}
+export interface CommandResult {
+  exit_code: number;
+  stdout: string;
+  stderr: string;
+  timed_out: boolean;
+  truncated: boolean;
+  execution_outcome: "completed" | "unknown";
+}
+export type CommandReply =
+  | { kind: "not_started" }
+  | ({ kind: "result" } & CommandResult);
+export type ManagedRole = "dev" | "semantic";
+export interface RoleRecord {
+  id: string;
+  generation: string;
+  pid: number;
+  state: "running" | "exited";
+  cwd: string;
+  command: string[];
+}
+export interface RoleLogs {
+  process_id: string | null;
+  stdout: string;
+  stderr: string;
+  truncated: boolean;
+  status: string;
+}
+/** Narrow provider port; native process handles never cross this boundary. */
+export interface SandboxIo {
+  runCommand(input: CommandInput): Promise<CommandReply>;
+  readSource(
+    path: string,
+    maxBytes: number,
+    deadlineMs: number,
+  ): Promise<Uint8Array | null>;
+  writeSource(
+    path: string,
+    content: Uint8Array,
+    deadlineMs: number,
+  ): Promise<void>;
+  readFile(
+    path: string,
+    maxBytes: number,
+    deadlineMs: number,
+  ): Promise<Uint8Array | null>;
+  writeFile(
+    path: string,
+    content: Uint8Array,
+    deadlineMs: number,
+  ): Promise<void>;
+  removeFile(path: string, deadlineMs: number): Promise<void>;
+  mkdir(path: string, deadlineMs?: number): Promise<void>;
+  exists(path: string, deadlineMs?: number): Promise<{ exists: boolean }>;
+  inspectRole(
+    role: ManagedRole,
+    deadlineMs?: number,
+  ): Promise<RoleRecord | null>;
+  startRole(role: ManagedRole, input: CommandInput): Promise<RoleRecord>;
+  stopRole(role: ManagedRole, deadlineMs: number): Promise<boolean>;
+  roleLogs(
+    role: ManagedRole,
+    maxBytes: number,
+    deadlineMs?: number,
+  ): Promise<RoleLogs>;
+}
+export function validateCommand(input: CommandInput) {
+  if (
+    !Array.isArray(input.argv) ||
+    !input.argv.length ||
+    input.argv.some((arg) => typeof arg !== "string" || arg.includes("\0")) ||
+    !input.cwd.startsWith("/") ||
+    input.cwd.includes("\0") ||
+    !Number.isSafeInteger(input.deadlineMs) ||
+    !Number.isSafeInteger(input.maxOutputBytes) ||
+    input.maxOutputBytes < 1 ||
+    input.maxOutputBytes > DEFAULT_QUOTA_POLICY.workspace.maxOutputBytes ||
+    Object.entries(input.env).some(
+      ([key, value]) =>
+        !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) ||
+        typeof value !== "string" ||
+        value.includes("\0"),
+    )
+  )
+    throw new TypeError("Invalid native command");
+}
+/** Trim both partial ends of a rolling UTF-8 tail, without expanding byte promises. */
+export function decodeBytes(bytes: Uint8Array): string {
+  let first = 0,
+    end = bytes.length,
+    last = end - 1;
+  while (first < end && ((bytes[first] ?? 0) & 0xc0) === 0x80) first++;
+  while (last >= first && ((bytes[last] ?? 0) & 0xc0) === 0x80) last--;
+  if (last >= first) {
+    const lead = bytes[last] ?? 0;
+    const width = lead < 0x80 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
+    if (end - last < width) end = last;
+  }
+  return new TextDecoder().decode(bytes.subarray(first, end));
+}
+export function fromBase64(value: string): Uint8Array {
+  return Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+}
+export async function boundedBytes(
+  stream: ReadableStream<Uint8Array> | null,
+  maxBytes: number,
+): Promise<Uint8Array> {
+  if (!stream) throw new Error("Native stream missing");
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) throw new Error("Native byte limit exceeded");
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return bytes;
+  } finally {
+    void reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}

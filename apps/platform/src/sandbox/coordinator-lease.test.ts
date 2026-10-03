@@ -13,7 +13,82 @@ const WAITER_MS = DEFAULT_RUNTIME_CONFIG.coordinator.waiterDurationMs;
 const empty = emptyState;
 const token = (value: string) => () => value;
 
-describe("per-app lease queue", () => {
+describe("per-Project lease queue", () => {
+  it("bounds persisted legacy waiters without mutating previous queue state", () => {
+    const previous = {
+      ...empty(),
+      waiters: [{ ticket: "disconnected", expiresAt: 1_800_000 }],
+    };
+    const queued = acquireLease(previous, "live", 1_000, token("unused"));
+    expect(queued.result).toMatchObject({ status: "waiting", position: 2 });
+    expect(queued.state.waiters[0]?.expiresAt).toBe(1_000 + WAITER_MS);
+    expect(previous.waiters[0]?.expiresAt).toBe(1_800_000);
+    expect(
+      acquireLease(queued.state, "live", 1_000 + WAITER_MS, token("lease-1"))
+        .result,
+    ).toMatchObject({ status: "acquired", token: "lease-1" });
+  });
+  it("expires a disconnected waiter promptly without expiring an active operation", () => {
+    const first = acquireLease(empty(), "first", 0, token("lease-1"));
+    const abandoned = acquireLease(
+      first.state,
+      "abandoned",
+      0,
+      token("unused"),
+    );
+    const queued = acquireLease(
+      abandoned.state,
+      "live",
+      WAITER_MS - 1,
+      token("unused"),
+    );
+    const stillRunning = acquireLease(
+      queued.state,
+      "live",
+      WAITER_MS + 1,
+      token("unused"),
+    );
+    expect(stillRunning.result).toMatchObject({
+      status: "waiting",
+      position: 1,
+    });
+    expect(stillRunning.state.active?.token).toBe("lease-1");
+    expect(stillRunning.state.needsRecycle).toBe(false);
+    const released = releaseLease(stillRunning.state, "lease-1", WAITER_MS + 2);
+    expect(
+      acquireLease(released.state, "live", WAITER_MS + 3, token("lease-2"))
+        .result,
+    ).toMatchObject({ status: "acquired", token: "lease-2" });
+  });
+
+  it("renews a live waiter's FIFO position across multiple waiting periods", () => {
+    const first = acquireLease(empty(), "first", 0, token("lease-1"));
+    let queued = acquireLease(first.state, "second", 0, token("unused"));
+    queued = acquireLease(queued.state, "third", 0, token("unused"));
+    for (const now of [WAITER_MS / 2, WAITER_MS, WAITER_MS * 1.5]) {
+      queued = acquireLease(queued.state, "third", now, token("unused"));
+      expect(queued.result).toMatchObject({ status: "waiting", position: 2 });
+      queued = acquireLease(queued.state, "second", now, token("unused"));
+      expect(queued.result).toMatchObject({ status: "waiting", position: 1 });
+    }
+    const released = releaseLease(queued.state, "lease-1", WAITER_MS * 1.5 + 1);
+    expect(
+      acquireLease(
+        released.state,
+        "third",
+        WAITER_MS * 1.5 + 2,
+        token("unused"),
+      ).result,
+    ).toMatchObject({ status: "waiting", position: 2 });
+    expect(
+      acquireLease(
+        released.state,
+        "second",
+        WAITER_MS * 1.5 + 3,
+        token("lease-2"),
+      ).result,
+    ).toMatchObject({ status: "acquired", token: "lease-2" });
+  });
   it("serializes concurrent arrivals in FIFO order and grants the waiter after release with monotonic epoch", () => {
     const first = acquireLease(empty(), "first", 0, token("lease-1"));
     const second = acquireLease(first.state, "second", 0, token("lease-2"));
@@ -69,10 +144,11 @@ describe("per-app lease queue", () => {
       0,
       token("unused"),
     );
+    const expiry = Math.max(LEASE_MS, WAITER_MS);
     const live = acquireLease(
       abandoned.state,
       "live",
-      WAITER_MS - 1,
+      expiry - 1,
       token("unused"),
     );
 
@@ -80,7 +156,7 @@ describe("per-app lease queue", () => {
     const expiredAttempt = acquireLease(
       live.state,
       "live",
-      WAITER_MS + 1,
+      expiry + 1,
       token("lease-2"),
     );
     expect(expiredAttempt.result.status).toBe("recycle_pending");
@@ -91,7 +167,7 @@ describe("per-app lease queue", () => {
     const recovered = acquireLease(
       recycledState,
       "live",
-      WAITER_MS + 2,
+      expiry + 2,
       token("lease-2"),
     );
     expect(recovered.result).toMatchObject({
@@ -100,9 +176,9 @@ describe("per-app lease queue", () => {
       epoch: 2,
     });
     expect(recovered.state.waiters).toEqual([]);
-    expect(
-      releaseLease(recovered.state, "lease-1", WAITER_MS + 3).released,
-    ).toBe(false);
+    expect(releaseLease(recovered.state, "lease-1", expiry + 3).released).toBe(
+      false,
+    );
   });
 
   it("returns the same token and epoch when the owner retries acquire before expiry", () => {

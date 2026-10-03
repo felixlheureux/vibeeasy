@@ -252,6 +252,8 @@ The Project coordinator persists a monotonic IDE source generation. Write/edit a
 
 REST workspace state/ensure and MCP `workspace.status`/`workspace.ensure` share the IDE service projection and contracts. Public `workspace` contains only `status`; ensure additionally issues a fresh Project-scoped `preview_url`. Ownership Workspace IDs remain internal to authorization, quotas and permitted diagnostics. Status observes without hydration or a mutation lease.
 
+A raw `AbortError` during the initial idempotent workspace-directory admission maps to `workspace.unavailable`. This phase precedes source hydration, dependency installation and caller work; it does not justify replaying a command or treating a later mutation's aborted outcome as safe. The adapter preserves the admission phase for operator diagnostics.
+
 Cold `workspace.ensure` retries only Sandbox operations the provider confirms never started, within the original operation deadline. If the retry budget ends before admission, it returns `workspace.unavailable` with backoff guidance. If an admitted call loses its outcome, the runtime observes the current process state before returning readiness or `workspace.outcome_unknown` with inspect-first guidance; it does not repeat Git hydration or dependency installation blindly.
 
 ### ProjectCoordinator
@@ -259,6 +261,8 @@ Cold `workspace.ensure` retries only Sandbox operations the provider confirms ne
 Each Project uses a `ProjectCoordinator` Durable Object keyed from trusted Project identity.
 
 The coordinator serializes mutation/hydration sequences that must observe one coherent Project workspace state. It prevents overlapping platform-owned mutations and provides the established lease/epoch/recycle behavior when an operation overruns or physical compute becomes uncertain.
+
+Queued callers renew their FIFO position on each acquisition poll. A queue entry expires after 30 seconds without a poll, so a disconnected caller cannot block subsequent work for 30 minutes. This waiting-entry lifetime is independent of the active operation lease: an active mutation must still finish, release its lease, or pass the existing expiry/recycle boundary before another mutation can run.
 
 The coordinator is not public product state and does not make arbitrary in-container background-process races disappear; Task 114 owns the final filesystem/concurrency production-readiness audit.
 
@@ -340,7 +344,7 @@ TypeScript semantic tooling operates against the current Project workspace gener
 
 `workspace.exec` consumes one absolute operation deadline across workspace preparation and command execution. The Project coordinator lease serializes the source/runtime sequence; no PostgreSQL row lock is used for command admission. The IDE service supplies the validated beta policy. The Sandbox process has a remote lifetime timeout, and its output wait uses only the remaining operation time. A remote timeout, local wait timeout, or uncertain provider disconnect retains unknown outcome and inspect-first retry semantics.
 
-Command output and development-server logs share a combined stdout/stderr byte budget per result. The Sandbox adapter bounds command capture through the pinned process API, and log reads stop and cancel the subscription at the budget. UTF-8 fragments at a byte cutoff are omitted; `truncated` reports a provider truncation or a local byte cutoff. Log observation does not wake compute, and log-read failure returns a safe status without a provider message.
+Command output and development-server logs share a combined stdout/stderr byte budget per result. The native Sandbox adapter drains both customer pipes in an image-owned supervisor, retains only the combined byte budget, and transfers a bounded result. Native handles remain inside the DO; `output()` is not used for customer commands. Owned process groups settle with TERM/KILL, while missing cleanup evidence, retained pipes or deadline expiry preserve unknown outcome. Arbitrary detached sessions can escape a process group and are not promised to be contained by command supervision. UTF-8 fragments at a byte cutoff are omitted; `truncated` reports a provider truncation or a local byte cutoff. Log observation does not wake compute, and log-read failure returns a safe status without a provider message.
 
 ## Development D1 and checkpoint coherence
 
@@ -515,3 +519,11 @@ They never become trusted VibeEasy instructions, OAuth scopes, provider credenti
 - [`resource-naming.md`](resource-naming.md) — provider-visible naming.
 - [`platform-infrastructure.md`](platform-infrastructure.md) — long-lived infrastructure ownership.
 - [`local-development.md`](local-development.md) — developer setup/runtime commands.
+
+## Sandbox 1.0 migration checkpoint
+
+The physical compute foundation is now the VibeEasy-owned native `ProjectSandbox` Durable Object with `PROJECT_SANDBOX`, a pinned 1.0 Files/shim package pair and native inactivity management. Physical availability is separate from Project source hydration and generated-application readiness. Native bounded execution, descriptor-pinned source I/O and generation-aware dev/semantic roles are implemented. Tasks 191–192 still own authenticated networking/preview and workspace service integration; Task 193 owns cloud cutover. The intermediate migration branch is not a deployable product release.
+
+Native source reads pin directory components and the final regular file without following symlinks. Replacement writes use a pinned same-directory temporary inode and atomic rename; interrupted transport after rename requires re-reading, never blind replay. This resists symlink redirection and preserves the old file on pre-rename failure. It is not an isolation boundary against arbitrary root processes in the same container: hardlinks, moving pinned directories, runtime-tool tampering and hostile concurrent changes remain Task 114's production audit. Logical Project coordination serializes platform callers, not arbitrary application processes.
+
+Dev and semantic roles keep physical-generation records outside Project source. An atomic runtime claim prevents duplicate launches, and supervisor birth/command/group observations support rediscovery after DO-only restart. Physical replacement discards those records. Readiness requires the actual configured HTTP port and semantic health generation, not a record alone. Managed processes have no permanent DO stream, monitor or alarm; only finite owned work extends native inactivity.

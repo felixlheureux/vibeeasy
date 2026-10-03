@@ -1,5 +1,6 @@
-import type { ISandbox } from "@cloudflare/sandbox";
+import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import {
+  MAX_FILE_BYTES,
   MAX_LIST_BYTES,
   MAX_LIST_ENTRIES,
   type WorkspaceListResult,
@@ -8,10 +9,15 @@ import {
 import { VibeEasyError } from "../errors.js";
 import type { IOperationDeadline } from "./deadlines.js";
 import { LIST_DIRECTORY_SCRIPT } from "./directory-list-script.js";
+import type { SandboxIo } from "./native-io.js";
 import { PROJECT_DIR, runCommand } from "./processes.js";
 
 export function resolveWorkspacePath(relativePath: string): string {
-  if (relativePath.includes("\0")) {
+  if (
+    relativePath.includes("\0") ||
+    relativePath.startsWith("/") ||
+    relativePath.split("/").includes(".git")
+  ) {
     throw new VibeEasyError("request.validation_failed");
   }
 
@@ -34,19 +40,18 @@ export function resolveWorkspacePath(relativePath: string): string {
 }
 
 export async function readWorkspaceFile(
-  sandbox: ISandbox,
+  sandbox: SandboxIo,
   relativePath: string,
+  deadline?: IOperationDeadline,
 ): Promise<Uint8Array> {
   const fullPath = resolveWorkspacePath(relativePath);
-  const result = await sandbox.readFile(fullPath, { encoding: "base64" });
-  if (!result?.content) {
-    return new Uint8Array(0);
-  }
-  const binary = atob(result.content);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
+  const bytes = await sandbox.readSource(
+    fullPath,
+    MAX_FILE_BYTES,
+    deadline?.deadlineMs ??
+      Date.now() + DEFAULT_RUNTIME_CONFIG.workspace.commandTimeoutMs,
+  );
+  if (bytes === null) throw new VibeEasyError("request.not_found");
   return bytes;
 }
 
@@ -65,48 +70,29 @@ const DEPENDENCY_FILES = new Set([
 ]);
 
 export async function writeWorkspaceFile(
-  sandbox: ISandbox,
+  sandbox: SandboxIo,
   relativePath: string,
   content: Uint8Array,
+  deadline?: IOperationDeadline,
 ): Promise<void> {
-  try {
-    const existing = await readWorkspaceFile(sandbox, relativePath);
-    if (areByteArraysEqual(existing, content)) {
-      return;
-    }
-  } catch {
-    // Existing behavior: proceed to write. Task 114 owns production error classification hardening.
-  }
-
   const fullPath = resolveWorkspacePath(relativePath);
-  const lastSlash = fullPath.lastIndexOf("/");
-  if (lastSlash > 0) {
-    const parentDir = fullPath.substring(0, lastSlash);
-    await sandbox.mkdir(parentDir, { recursive: true });
-  }
-
-  let binary = "";
-  for (let i = 0; i < content.length; i++) {
-    const b = content[i];
-    if (b !== undefined) {
-      binary += String.fromCharCode(b);
-    }
-  }
-  const b64 = btoa(binary);
-  await sandbox.writeFile(fullPath, b64, { encoding: "base64" });
-
+  const deadlineMs =
+    deadline?.deadlineMs ??
+    Date.now() + DEFAULT_RUNTIME_CONFIG.workspace.commandTimeoutMs;
+  const existing = await sandbox.readSource(
+    fullPath,
+    MAX_FILE_BYTES,
+    deadlineMs,
+  );
+  if (existing === null || !areByteArraysEqual(existing, content))
+    await sandbox.writeSource(fullPath, content, deadlineMs);
   const fileName = relativePath.split("/").pop() ?? "";
-  if (DEPENDENCY_FILES.has(fileName)) {
-    try {
-      await sandbox.deleteFile("/workspace/.vibeeasy-prepared.json");
-    } catch {
-      // Ignore if marker does not exist
-    }
-  }
+  if (DEPENDENCY_FILES.has(fileName))
+    await sandbox.removeFile("/workspace/.vibeeasy-prepared.json", deadlineMs);
 }
 
 export async function listWorkspaceFiles(
-  sandbox: ISandbox,
+  sandbox: SandboxIo,
   relativePath: string = "",
   options?: { timeoutMs: number; deadline: IOperationDeadline },
 ): Promise<WorkspaceListResult> {

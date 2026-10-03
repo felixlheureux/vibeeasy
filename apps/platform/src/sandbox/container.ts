@@ -1,4 +1,3 @@
-import { Sandbox as BaseSandbox, ContainerProxy } from "@cloudflare/sandbox";
 import type { Env } from "../env.js";
 import { createGitHubClient } from "../github/client.js";
 import { requestTelemetry } from "../observability.js";
@@ -146,16 +145,4 @@ export async function authenticatedGithubHandler(
   }
 }
 
-export class Sandbox extends BaseSandbox {
-  override defaultPort = 5173;
-
-  constructor(ctx: ConstructorParameters<typeof BaseSandbox>[0], env: Env) {
-    super(ctx, env);
-  }
-}
-
-Sandbox.outboundHandlers = {
-  authenticatedGithub: authenticatedGithubHandler,
-};
-
-export { ContainerProxy };
+export { ProjectSandbox } from "./project-sandbox.js";

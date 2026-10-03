@@ -1,7 +1,7 @@
 # Task 188 — Sandbox SDK 1.0 migration and reset-recovery plan
 
 **Type:** Parent Plan / Acceptance Specification — execute the children, not this file.
-**Priority:** P0 — immediate workstream. Task 189 is the next executable task, before Task 187. Do not reopen Task 141.
+**Priority:** P0 — immediate workstream. Tasks 189–190 are complete as verified, nondeployable foundation/I/O checkpoints; Task 191 is next, before Task 187. Do not reopen Task 141.
 
 ## Outcome and execution order
 

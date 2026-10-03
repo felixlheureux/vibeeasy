@@ -3,6 +3,8 @@
 **Priority:** P0.
 **Parent:** [188](188-sandbox-sdk-1-migration-plan.md). **Depends on:** [189](189-sandbox-1-release-image-lifecycle.md). **Next:** [191](191-sandbox-1-egress-preview-transport.md).
 
+**Status:** Completed as a local, nondeployable migration checkpoint. No deployment or persistent cloud/database changes. Task 191 is next; Task 192 owns the full integrated green gate.
+
 ## Goal and scope
 
 Replace the preview SDK's command/file/process primitives with a narrow native implementation that preserves VibeEasy's execution bounds and source safety. One runtime-I/O migration checkpoint, with three coupled milestones: foreground execution, filesystem operations, and managed dev/semantic processes. No networking redesign, new public tools or full SDK reimplementation.
@@ -100,15 +102,58 @@ Run relevant existing Git/file/process/semantic smoke commands after finding the
 
 ## Acceptance criteria
 
-- [ ] Old process/file SDK primitives are replaced by the narrow native implementation, without reproducing ISandbox.
-- [ ] Every execution path passes intended cwd/env; secret isolation is preserved.
-- [ ] Output and remote execution lifetime remain bounded; no whole-output collection shortcut.
-- [ ] Timers, groups, pipes and uncertain outcomes have tested cleanup/fencing behavior.
-- [ ] File error mapping, atomic replacement, path isolation and directory limits are preserved.
-- [ ] Dev/semantic processes survive DO-only restart correctly, invalidate on physical replacement and do not defeat inactivity accidentally.
-- [ ] Existing safety regressions remain meaningful, with actual Linux/native evidence where needed.
-- [ ] Remaining unfinished integration is explicitly handed to 191/192; no false full-green or deployment claim.
+- [x] Old process/file SDK primitives are replaced by the narrow native implementation, without reproducing ISandbox.
+- [x] Every migrated execution path passes intended cwd/env; secret isolation is preserved. D1/workspace consumers remain explicitly assigned to 192.
+- [x] Output and remote execution lifetime remain bounded; no whole-output collection shortcut.
+- [x] Timers, groups, pipes and uncertain outcomes have tested cleanup/fencing behavior.
+- [x] File error mapping, atomic replacement, path isolation and directory limits are preserved.
+- [x] Dev/semantic processes survive DO-only restart correctly, invalidate on physical replacement and do not defeat inactivity accidentally.
+- [x] Existing safety regressions remain meaningful, with actual Linux/native evidence where needed.
+- [x] Remaining unfinished integration is explicitly handed to 191/192; no false full-green or deployment claim.
 
 ## Stop / completion report
 
 Report native signatures and sources; narrow runtime API; env/cwd inventory; output/deadline/termination evidence; file/containment evidence; managed-role model; image/runtime checks; removed old helpers; remaining consumers; deviations. Do not add egress/preview routing, database schema changes or full cloud cutover in this checkpoint.
+
+## Completion evidence and handoff
+
+### Verified API and authoritative path
+
+Reviewed the exact downloaded `@cloudflare/sandbox@1.0.0` source/types, generated Wrangler Container types and the official [commands migration](https://developers.cloudflare.com/sandbox/sdk/migrate/commands/), [files migration](https://developers.cloudflare.com/sandbox/sdk/migrate/files/), [background-process migration](https://developers.cloudflare.com/sandbox/sdk/migrate/background-processes/), [native Container API](https://developers.cloudflare.com/containers/api/durable-object-container/) and [Files reference](https://developers.cloudflare.com/sandbox/reference/files/). The separate background-command route and GitHub release fetch were unavailable during research; neither supplied an assumed guarantee.
+
+`ProjectSandbox` owns native `container.exec(argv, { cwd, env, signal, stdin })` and its `stdout`, `stderr`, `stdin` and independent `exitCode`. `Files` uses `readFile → Response`, `writeFile(FileContent)`, `mkdir`, `rename`, `remove` and the `SandboxFileError.is` errno guard. No native handles cross RPC. `SandboxIo` exposes only bounded commands, bounded source/internal bytes and the two managed roles. The SDK does not provide VibeEasy's process registry, atomic source replacement or process-group containment; the image's two small helpers supply those semantics.
+
+`processes.ts` is the application-facing command owner; Git and the directory producer reuse it. `files.ts` remains the desired-state source owner. Code intelligence's process-facing path uses the same semantic role and actual health/generation barrier. The existing Project lease remains the mutation authority; role claims are an additional atomic runtime mechanism, not a substitute for authorization or coordination.
+
+### Environment, deadlines and process proof
+
+`executionEnvironment` is the single launch environment owner: explicit policy PATH/HOME, `GIT_TERMINAL_PROMPT=0`, `/pnpm/store`, canonical local D1 persistence and narrowly supplied tool settings. Customer commands, Git, directory scripts, dev and semantic processes use `/workspace/project`; the supervisor, file helper and Files shim explicitly use `/workspace`. No Worker environment or repository credential is forwarded. Workspace dependency install and Wrangler/D1 workflows must consume this owner when migrated in 192; their obsolete interfaces have deliberately not been recreated.
+
+Foreground execution carries the original absolute operation deadline through compute preparation, remote launch, both streams and cleanup. The remote supervisor reserves cleanup inside that deadline, drains both pipes concurrently and retains one combined byte budget before serializing a bounded base64 reply. Native `output()` is not used. Public decoding drops partial UTF-8 boundaries. A genuine exit 124 remains completed; only supervisor evidence marks timeout. Missing executables and exhausted prelaunch deadlines are not-started; generic disconnects, strings and rejected RPC outcomes remain unknown.
+
+The image supervisor creates an owned session/group, sends TERM then KILL and observes live non-zombie members and pipe closure. Bounded wait timers are cleared on completion, preventing delayed cleanup timers from retaining native work. Actual Linux tests cover ignored TERM, forked descendants, zero/nonzero parents with orphan/zombie behavior, retained stdout, stderr/stdout floods and escaped-session pipe retention. An intentionally escaped daemon is not promised to be killed by the original group: the result is unknown and the fixture cleans its explicitly owned escaped PID. Unknown mutations still require existing lease recovery/fencing, integrated in 192; no blind command replay was introduced.
+
+### Files and managed roles
+
+Source reads/writes pin directory components and the read or exclusive temporary inode using `O_NOFOLLOW` descriptors. Writes create parents, stream through native Files to an owned same-directory temporary inode and rename atomically; helper cleanup removes only its unfinished inode. Only initial proven ENOENT means absent. ENOTDIR, EACCES, vanished descriptor, late read interruption, malformed response and transport failure propagate. Bounds apply during consumption, including an oversized first chunk. Lost write responses are inspected for desired-state convergence; dependency invalidation is completed even when content already matches. Internal snapshot byte limits remain caller-owned rather than borrowing the public source cap.
+
+The existing descriptor-based bounded directory producer remains authoritative. It emits only safe integer sizes after bigint range checks and preserves shallow traversal, entry/JSON-byte limits and truthful truncation. Public path validation still rejects absolute/traversal/sibling escapes and reserved Git paths. Descriptor pinning protects the actual operation from ordinary symlink swaps; it does not claim to defeat root-level helper tampering, hard-link aliases or movement of an already pinned directory by hostile concurrent code. Task 114 owns those residual production-readiness questions, now documented in active architecture.
+
+Only `dev` and `semantic` roles exist. Atomic directory claims plus a physical-generation UUID, supervisor birth identity, invocation token and verified group observations prevent duplicate admission and support rediscovery after DO eviction. Pending or uncertain ownership fails closed. Role records and rolling stdout/stderr tails live outside Project source, are bounded and remain untrusted observation. Shutdown verifies the owned group settled before removing ownership. Actual HTTP readiness and semantic generation readiness remain separate from a running record. Observation does not wake compute; no permanent monitor or role alarm prevents native inactivity. Physical replacement invalidates role identity.
+
+Local workerd exposes a host-side native process PID, while the descriptor helper reports its guest PID. The Files exchange therefore validates the invocation nonce and narrowly formed guest FD paths instead of assuming equality. Neither value is Project identity. Negative native Files assertions use the actual DO instance/container to avoid the pinned plugin's expected RPC rejection reporting; successful operations exercise RPC. No error filter or skipped failure proof was added.
+
+### Validation
+
+- Built the pinned image with both helpers using the existing Dockerfile; final local image manifest list `sha256:0743d44093d2b125b2eb17592694a452fa9a70c0b1da97b22576be7ef50320bc`.
+- `corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox`: **15 tests passed** across both native runtime files, using actual workerd, Files/shim, Linux groups, DO eviction and physical replacement. Fixture-owned main/proxy containers and unique image tags were cleaned.
+- Focused Vitest run of `processes-bounds`, `files`, `native-files`, `git`, `errors`, `checkpoint-quiescence`, `deadlines`, `workspace-path` and `project-sandbox`: **77 passed**. Existing `semantic-outline`, `semantic-locations`, `semantic-diagnostics`, `semantic-synchronization`: **11 passed**. These are narrow provider-port fakes/actual semantic scripts; the native suite owns kernel/RPC evidence.
+- Actual image semantic smoke passed with the starter's exact TypeScript 5.9.3 lock/integrity, normal pnpm verification, actual baked sidecar, edited source and role restart. An attempted offline fixture install failed because pnpm 12 requires supply-chain registry metadata; the explicit suite now uses normal registry verification, without weakening the assertion or adding a product fallback.
+- Architecture, docs, test conventions, configuration scan and Sandbox version/image parity checks passed. Scoped Biome check: 23 files passed, with two existing-style informational template suggestions in the new file helper and no errors.
+- `corepack pnpm check` was attempted; its escalated run stopped at Platform typecheck. A final direct Platform `tsc --noEmit` reports only the 14 integration errors listed below. Consequently the full ordinary test/build gate did not run and is **not green**. Separately, full-root Biome reports two unrelated errors in the already-modified dashboard `projects-table.tsx`; that work was preserved.
+
+### Remaining integration, no deployment
+
+The final typecheck failures are: `coordinator.ts` and `development-db-snapshot-service.ts` still import `getSandboxInstance`; `development-db-import.ts`, `development-db-snapshots.ts` and `local-d1.ts` still import `ISandbox`; `ide-runtime.ts` imports the old factory/type and has a resulting implicit-any process callback; `preview-app.ts` and `preview-security.test.ts` still use old runtime/SDK exports; `runtime.test.ts` has two obsolete signatures; `workspace.ts` still imports `ISandbox` and the removed `/errors` module. Native implementation files report no type errors. Tasks 191–192 must migrate these consumers and their meaningful tests outright, then run the complete repository gate.
+
+Task 191 owns authenticated Git interception, native private networking and preview/HMR. Task 192 owns full workspace hydration, dependencies, local D1/snapshot transfer, semantic service integration, coordinator/fresh-stub recovery and removal of remaining legacy imports/tests. Task 193 owns real-cloud product recovery and scoped development cutover. Removed here: process-handle/ProcessStatus emulation, old `/errors` use in the migrated error boundary, Git's separate zombie process probe and its disposable trace-file heuristic. No compatibility SDK clone, egress redesign, DB migration, deployment, cloud deletion or Task-141 reset was performed.

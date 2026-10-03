@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ContractFailure, MutationOutcomeUnknown } from "@/lib/api/client";
 import { useAccountScope } from "@/lib/query/scope";
 import { preparePreview } from "../api";
-import { previewNavigationUrl } from "../preview";
+import { previewNavigationUrl, showPreviewLoading } from "../preview";
 import { workspaceQuery } from "../queries";
 import { ReadError } from "./read-error";
 
@@ -47,6 +47,7 @@ export function PreviewOpen({
       }
       tab.opener = null;
       if (tab.opener !== null) throw new Error("Window isolation unavailable");
+      showPreviewLoading(tab);
       const controller = new AbortController();
       const operation = { controller, tab };
       pending.current = operation;

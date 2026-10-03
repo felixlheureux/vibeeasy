@@ -43,7 +43,13 @@ export function acquireLease(
     previous.active && previous.active.expiresAt > now ? previous.active : null;
   const needsRecycle = previous.needsRecycle || activeExpired;
 
-  const waiters = previous.waiters.filter((waiter) => waiter.expiresAt > now);
+  const waiters = previous.waiters
+    .filter((waiter) => waiter.expiresAt > now)
+    .map((waiter) => ({
+      ...waiter,
+      // Bound entries persisted under an older, longer waiting-entry policy.
+      expiresAt: Math.min(waiter.expiresAt, now + timing.waiterDurationMs),
+    }));
 
   if (active?.ticket === ticket) {
     return {
@@ -57,7 +63,12 @@ export function acquireLease(
     };
   }
 
-  if (!waiters.some((waiter) => waiter.ticket === ticket)) {
+  const waiting = waiters.find((waiter) => waiter.ticket === ticket);
+  if (waiting) {
+    // Polling proves this caller still owns its place in the queue. A lost
+    // connection must not leave a long-lived FIFO barrier for later callers.
+    waiting.expiresAt = now + timing.waiterDurationMs;
+  } else {
     waiters.push({ ticket, expiresAt: now + timing.waiterDurationMs });
   }
 

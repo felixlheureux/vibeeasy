@@ -8,74 +8,78 @@ import {
   writeWorkspaceFile,
 } from "./files.js";
 
-describe("write inspect-and-converge and dependency invalidation", () => {
-  it("converges without writing if existing content matches byte-for-byte", async () => {
-    const desired = new TextEncoder().encode("Hello World");
-    const desiredB64 = btoa("Hello World");
-
-    const mockSandbox = {
-      readFile: vi.fn().mockResolvedValue({ content: desiredB64 }),
-      writeFile: vi.fn().mockResolvedValue({}),
-      mkdir: vi.fn().mockResolvedValue({}),
-      deleteFile: vi.fn().mockResolvedValue({}),
+describe("native source write convergence", () => {
+  it("does not rewrite matching bytes", async () => {
+    const desired = new TextEncoder().encode("desired");
+    const fixture = {
+      readSource: vi.fn(async () => desired),
+      writeSource: vi.fn(),
+      removeFile: vi.fn(),
     };
-
-    await writeWorkspaceFile(mockSandbox as never, "hello.txt", desired);
-
-    expect(mockSandbox.readFile).toHaveBeenCalledTimes(1);
-    expect(mockSandbox.writeFile).not.toHaveBeenCalled();
-    expect(mockSandbox.deleteFile).not.toHaveBeenCalled();
+    await writeWorkspaceFile(fixture as never, "hello.txt", desired);
+    expect(fixture.writeSource).not.toHaveBeenCalled();
+    expect(fixture.removeFile).not.toHaveBeenCalled();
   });
-
-  it("writes file when existing content differs", async () => {
-    const existingB64 = btoa("Old Content");
-    const desired = new TextEncoder().encode("New Content");
-
-    const mockSandbox = {
-      readFile: vi.fn().mockResolvedValue({ content: existingB64 }),
-      writeFile: vi.fn().mockResolvedValue({}),
-      mkdir: vi.fn().mockResolvedValue({}),
-      deleteFile: vi.fn().mockResolvedValue({}),
+  it.each([null, new Uint8Array([1])])(
+    "replaces absent or changed source and invalidates dependency preparation: %j",
+    async (existing) => {
+      const fixture = {
+        readSource: vi.fn(async () => existing),
+        writeSource: vi.fn(),
+        removeFile: vi.fn(),
+      };
+      const bytes = new TextEncoder().encode("new");
+      await writeWorkspaceFile(fixture as never, "package.json", bytes);
+      expect(fixture.writeSource).toHaveBeenCalledWith(
+        "/workspace/project/package.json",
+        bytes,
+        expect.any(Number),
+      );
+      expect(fixture.removeFile).toHaveBeenCalledWith(
+        "/workspace/.vibeeasy-prepared.json",
+        expect.any(Number),
+      );
+    },
+  );
+  it("finishes dependency invalidation after re-reading a committed write with a lost response", async () => {
+    const bytes = new TextEncoder().encode("new");
+    const fixture = {
+      readSource: async () => bytes,
+      writeSource: vi.fn(),
+      removeFile: vi.fn(async () => {}),
     };
-
-    await writeWorkspaceFile(mockSandbox as never, "hello.txt", desired);
-
-    expect(mockSandbox.readFile).toHaveBeenCalledTimes(1);
-    expect(mockSandbox.writeFile).toHaveBeenCalledTimes(1);
+    await writeWorkspaceFile(fixture as never, "package.json", bytes);
+    expect(fixture.writeSource).not.toHaveBeenCalled();
+    expect(fixture.removeFile).toHaveBeenCalledOnce();
   });
-
-  it("invalidates prepared marker when package.json is written", async () => {
-    const desired = new TextEncoder().encode('{"name": "new-app"}');
-
-    const mockSandbox = {
-      readFile: vi.fn().mockRejectedValue(new Error("File not found")),
-      writeFile: vi.fn().mockResolvedValue({}),
-      mkdir: vi.fn().mockResolvedValue({}),
-      deleteFile: vi.fn().mockResolvedValue({}),
+  it.each(["permission denied", "transport failure", "not a directory"])(
+    "does not overwrite after uncertain read: %s",
+    async (message) => {
+      const fixture = {
+        readSource: async () => {
+          throw new Error(message);
+        },
+        writeSource: vi.fn(),
+      };
+      await expect(
+        writeWorkspaceFile(fixture as never, "hello.txt", new Uint8Array([1])),
+      ).rejects.toThrow(message);
+      expect(fixture.writeSource).not.toHaveBeenCalled();
+    },
+  );
+  it("does not replay a write with a lost response or invalidate a marker blindly", async () => {
+    const fixture = {
+      readSource: async () => null,
+      writeSource: vi.fn(async () => {
+        throw new Error("response lost");
+      }),
+      removeFile: vi.fn(),
     };
-
-    await writeWorkspaceFile(mockSandbox as never, "package.json", desired);
-
-    expect(mockSandbox.writeFile).toHaveBeenCalledTimes(1);
-    expect(mockSandbox.deleteFile).toHaveBeenCalledWith(
-      "/workspace/.vibeeasy-prepared.json",
-    );
-  });
-
-  it("does not delete prepared marker when non-dependency file is written", async () => {
-    const desired = new TextEncoder().encode("console.log('hi');");
-
-    const mockSandbox = {
-      readFile: vi.fn().mockRejectedValue(new Error("File not found")),
-      writeFile: vi.fn().mockResolvedValue({}),
-      mkdir: vi.fn().mockResolvedValue({}),
-      deleteFile: vi.fn().mockResolvedValue({}),
-    };
-
-    await writeWorkspaceFile(mockSandbox as never, "src/index.ts", desired);
-
-    expect(mockSandbox.writeFile).toHaveBeenCalledTimes(1);
-    expect(mockSandbox.deleteFile).not.toHaveBeenCalled();
+    await expect(
+      writeWorkspaceFile(fixture as never, "package.json", new Uint8Array([1])),
+    ).rejects.toThrow("response lost");
+    expect(fixture.writeSource).toHaveBeenCalledOnce();
+    expect(fixture.removeFile).not.toHaveBeenCalled();
   });
 });
 
@@ -86,6 +90,7 @@ function enumerate(
   maxEntries = MAX_LIST_ENTRIES,
   maxBytes = MAX_LIST_BYTES,
   relative = "",
+  size: number | bigint = 1,
 ) {
   let index = 0;
   let stdout = "";
@@ -103,7 +108,7 @@ function enumerate(
     })),
     lstatSync: vi.fn((path: string) => ({
       isDirectory: () => path.endsWith("/node_modules"),
-      size: 1,
+      size,
     })),
   };
   const process = {
@@ -131,7 +136,14 @@ function enumerate(
     process,
     Buffer,
   });
-  return { result: JSON.parse(stdout), stdout, stderr, fs, index };
+  return {
+    result: stdout ? JSON.parse(stdout) : null,
+    stdout,
+    stderr,
+    fs,
+    index,
+    exitCode: process.exitCode,
+  };
 }
 
 describe("bounded shallow directory producer", () => {
@@ -179,6 +191,19 @@ describe("bounded shallow directory producer", () => {
     expect(capped.fs.lstatSync).toHaveBeenCalledTimes(2);
   });
 
+  it("rejects stat sizes which cannot be represented exactly on the wire", () => {
+    const output = enumerate(
+      ["huge"],
+      200,
+      MAX_LIST_BYTES,
+      "",
+      BigInt(Number.MAX_SAFE_INTEGER) + 1n,
+    );
+    expect(output.result).toBeNull();
+    expect(output.exitCode).toBe(3);
+    expect(output.stderr).toBe("directory_read_failed");
+  });
+
   it("includes UTF-8 and JSON overhead at the exact byte bound", () => {
     const names = ['世"\n'.repeat(40), "second"];
     const complete = enumerate(names.slice(0, 1));
@@ -200,13 +225,15 @@ describe("bounded shallow directory producer", () => {
 describe("directory adapter outcome", () => {
   function sandbox(stdout: string, overrides = {}) {
     return {
-      exec: vi.fn(async () => ({
-        output: vi.fn(async () => ({
-          stdout,
-          stderr: "",
-          exitCode: 0,
-          ...overrides,
-        })),
+      runCommand: vi.fn(async () => ({
+        kind: "result",
+        stdout,
+        stderr: "",
+        exit_code: 0,
+        timed_out: false,
+        truncated: false,
+        execution_outcome: "completed",
+        ...overrides,
       })),
     };
   }
@@ -219,24 +246,30 @@ describe("directory adapter outcome", () => {
     );
     const result = await listWorkspaceFiles(fixture as never, "src");
     expect(result.truncated).toBe(true);
-    const readFile = vi.fn().mockResolvedValue({ content: btoa("content") });
+    const readSource = vi
+      .fn()
+      .mockResolvedValue(new TextEncoder().encode("content"));
     await readWorkspaceFile(
-      { readFile } as never,
+      { readSource } as never,
       result.files[0]?.path ?? "missing",
     );
-    expect(readFile).toHaveBeenCalledWith("/workspace/project/src/ hello.ts ", {
-      encoding: "base64",
-    });
+    expect(readSource).toHaveBeenCalledWith(
+      "/workspace/project/src/ hello.ts ",
+      expect.any(Number),
+      expect.any(Number),
+    );
 
-    const argv = fixture.exec.mock.calls[0] as unknown as [string[]];
-    expect(argv[0].slice(3)).toEqual([
+    const input = fixture.runCommand.mock.calls[0] as unknown as [
+      { argv: string[] },
+    ];
+    expect(input[0].argv.slice(3)).toEqual([
       "/workspace/project",
       "src",
       String(MAX_LIST_ENTRIES),
       String(MAX_LIST_BYTES),
     ]);
   });
-  it.each([{ exitCode: 3 }, { timedOut: true }, { truncated: true }, {}])(
+  it.each([{ exit_code: 3 }, { timed_out: true }, { truncated: true }, {}])(
     "fails closed on provider failure or malformed output: %j",
     async (overrides) => {
       await expect(
@@ -251,6 +284,6 @@ describe("directory adapter outcome", () => {
         listWorkspaceFiles(fixture as never, path),
       ).rejects.toMatchObject({ code: "request.validation_failed" });
     }
-    expect(fixture.exec).not.toHaveBeenCalled();
+    expect(fixture.runCommand).not.toHaveBeenCalled();
   });
 });

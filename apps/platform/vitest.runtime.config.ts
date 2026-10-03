@@ -20,5 +20,8 @@ export default defineConfig({
       },
     }),
   ],
-  test: { include: ["tests/runtime/**/*.runtime.test.ts"], testTimeout: 30000 },
+  test: {
+    include: ["tests/runtime/*.runtime.test.ts"],
+    testTimeout: 30000,
+  },
 });

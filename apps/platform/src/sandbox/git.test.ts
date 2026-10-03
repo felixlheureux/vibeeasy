@@ -2,103 +2,83 @@ import { describe, expect, it, vi } from "vitest";
 import { getDiagnosticContext } from "../errors.js";
 import { OperationDeadline } from "./deadlines.js";
 import { GitManager } from "./git.js";
+import type { CommandInput, CommandResult } from "./native-io.js";
 
-describe("GitManager checkpoint ancestry and remote durability", () => {
+const sha = "a".repeat(40),
+  old = "b".repeat(40);
+const spec = {
+  repository_full_name: "owner/repo",
+  repository_id: 1,
+  branch: "vibeeasy/dev",
+};
+function fixture(
+  handler: (input: CommandInput) => Partial<CommandResult> = () => ({}),
+) {
+  const commands: CommandInput[] = [];
+  const runCommand = vi.fn(async (input: CommandInput) => {
+    commands.push(input);
+    return {
+      kind: "result" as const,
+      exit_code: 0,
+      stdout: "",
+      stderr: "",
+      timed_out: false,
+      truncated: false,
+      execution_outcome: "completed" as const,
+      ...handler(input),
+    };
+  });
+  return {
+    commands,
+    runCommand,
+    mkdir: vi.fn(async () => {}),
+    exists: vi.fn(async (_path: string) => ({ exists: false })),
+  };
+}
+describe("native Git durability and hydration", () => {
   it.each([
-    ["unreadable", 1, `${"a".repeat(40)}\n`],
-    ["malformed", 0, "not-a-sha\n"],
+    { exit_code: 1, stdout: `${sha}\n` },
+    { exit_code: 0, stdout: "invalid" },
   ])(
-    "rejects %s FETCH_HEAD after a successful fetch",
-    async (_case, exitCode, stdout) => {
-      const commands: string[] = [];
-      const sandbox = {
-        exec: vi.fn(async (argv: string[]) => {
-          const command = argv.join(" ");
-          commands.push(command);
-          return {
-            output: async () => ({
-              exitCode: command === "git rev-parse FETCH_HEAD" ? exitCode : 0,
-              stdout:
-                command === "git rev-parse HEAD"
-                  ? `${"a".repeat(40)}\n`
-                  : command === "git rev-parse FETCH_HEAD"
-                    ? stdout
-                    : "",
-              stderr: "",
-            }),
-          };
-        }),
-      };
+    "rejects unreadable or malformed remote source before push: %j",
+    async (reply) => {
+      const sandbox = fixture(({ argv }) =>
+        argv.join(" ") === "git rev-parse FETCH_HEAD"
+          ? reply
+          : { stdout: `${sha}\n` },
+      );
       await expect(
-        new GitManager().publishPreparedCheckpoint(
-          sandbox as never,
-          "a".repeat(40),
-        ),
+        new GitManager().publishPreparedCheckpoint(sandbox as never, sha),
       ).rejects.toThrow("Remote checkpoint SHA could not be resolved");
-      expect(commands.some((command) => command.startsWith("git push"))).toBe(
+      expect(sandbox.commands.some(({ argv }) => argv.includes("push"))).toBe(
         false,
       );
     },
   );
-
-  it("observes an exact remote SHA even when the first fetch already matched", async () => {
-    let fetches = 0;
-    const sandbox = {
-      exec: vi.fn(async (argv: string[]) => {
+  it.each([true, false])(
+    "reconciles lost push only with exact fresh remote source: %s",
+    async (committed) => {
+      let fetches = 0;
+      const sandbox = fixture(({ argv }) => {
         const command = argv.join(" ");
         if (command === "git fetch origin vibeeasy/dev") fetches++;
+        if (command.startsWith("git push"))
+          throw new Error("push response lost");
         return {
-          output: async () => ({
-            exitCode: 0,
-            stdout: command.startsWith("git rev-parse")
-              ? `${"a".repeat(40)}\n`
-              : "",
-            stderr: "",
-          }),
+          stdout:
+            command === "git rev-parse HEAD"
+              ? `${sha}\n`
+              : command === "git rev-parse FETCH_HEAD"
+                ? `${fetches > 1 && committed ? sha : old}\n`
+                : "",
         };
-      }),
-    };
-    await expect(
-      new GitManager().publishPreparedCheckpoint(
-        sandbox as never,
-        "a".repeat(40),
-      ),
-    ).resolves.toMatchObject({ commit_sha: "a".repeat(40) });
-    expect(fetches).toBe(2);
-  });
-
-  it.each([true, false])(
-    "reconciles a lost push response only when final remote observation is exact: %s",
-    async (remoteCommitted) => {
-      let fetches = 0;
-      const sandbox = {
-        exec: vi.fn(async (argv: string[]) => {
-          const command = argv.join(" ");
-          if (command === "git fetch origin vibeeasy/dev") fetches++;
-          if (command.startsWith("git push"))
-            throw new Error("push response lost");
-          return {
-            output: async () => ({
-              exitCode: 0,
-              stdout:
-                command === "git rev-parse HEAD"
-                  ? `${"a".repeat(40)}\n`
-                  : command === "git rev-parse FETCH_HEAD"
-                    ? `${(fetches === 1 || !remoteCommitted ? "b" : "a").repeat(40)}\n`
-                    : "",
-              stderr: "",
-            }),
-          };
-        }),
-      };
+      });
       const publication = new GitManager().publishPreparedCheckpoint(
         sandbox as never,
-        "a".repeat(40),
+        sha,
       );
-      if (remoteCommitted)
-        await expect(publication).resolves.toMatchObject({
-          commit_sha: "a".repeat(40),
-        });
+      if (committed)
+        await expect(publication).resolves.toMatchObject({ commit_sha: sha });
       else
         await expect(publication).rejects.toThrow(
           "Remote durability verification failed",
@@ -106,473 +86,132 @@ describe("GitManager checkpoint ancestry and remote durability", () => {
       expect(fetches).toBe(2);
     },
   );
-  it("treats a timed-out cold clone as an unknown hydration outcome", async () => {
-    const commands: string[][] = [];
-    const sandbox = {
-      mkdir: vi.fn(async () => {}),
-      exists: vi.fn(async () => ({ exists: false })),
-      exec: vi.fn(async (argv: string[]) => {
-        commands.push(argv);
-        return {
-          output: async () => ({
-            exitCode: argv[0] === "rm" ? 0 : -1,
-            stdout: "",
-            stderr: "",
-            timedOut: argv[0] !== "rm",
-          }),
-        };
-      }),
-    };
+  it("observes durability twice even when remote already matches", async () => {
+    const sandbox = fixture(({ argv }) => ({
+      stdout: argv.includes("rev-parse") ? `${sha}\n` : "",
+    }));
+    await expect(
+      new GitManager().publishPreparedCheckpoint(sandbox as never, sha),
+    ).resolves.toMatchObject({ commit_sha: sha });
+    expect(
+      sandbox.commands.filter(({ argv }) => argv.includes("fetch")),
+    ).toHaveLength(2);
+  });
+  it("rejects ancestry divergence without pushing", async () => {
+    const sandbox = fixture(({ argv }) => ({
+      exit_code: argv.includes("--is-ancestor") ? 1 : 0,
+      stdout: argv.includes("HEAD")
+        ? `${sha}\n`
+        : argv.includes("FETCH_HEAD")
+          ? `${old}\n`
+          : "",
+    }));
+    await expect(
+      new GitManager().publishPreparedCheckpoint(sandbox as never, sha),
+    ).rejects.toThrow("has diverged");
+    expect(sandbox.commands.some(({ argv }) => argv.includes("push"))).toBe(
+      false,
+    );
+  });
+  it("preserves unknown clone outcome even after group timeout cleanup", async () => {
+    const sandbox = fixture(({ argv }) =>
+      argv.includes("clone")
+        ? { exit_code: -1, timed_out: true, execution_outcome: "unknown" }
+        : {},
+    );
     const failure = await new GitManager()
-      .hydrateWorkspace(sandbox as never, {
-        repository_full_name: "owner/repo",
-        repository_id: 1,
-        branch: "vibeeasy/dev",
-      })
-      .catch((error: unknown) => error);
+      .hydrateWorkspace(sandbox as never, spec)
+      .catch((error) => error);
     expect(failure).toMatchObject({ code: "workspace.outcome_unknown" });
     expect(getDiagnosticContext(failure)).toMatchObject({
       git_operation: "clone",
       git_timed_out: "yes",
-      configured_timeout_ms: 25_000,
-      git_exit_code: -1,
+      configured_timeout_ms: 25000,
     });
-    expect(commands.some((argv) => argv.includes("clone"))).toBe(true);
   });
-
-  it("does not launch a command with insufficient operation budget", async () => {
-    const sandbox = {
-      mkdir: vi.fn(async () => {}),
-      exists: vi.fn(async () => ({ exists: false })),
-      exec: vi.fn(),
-    };
-    const deadline = OperationDeadline.fromDeadline(Date.now() + 1000);
+  it("does not launch without original deadline headroom", async () => {
+    const sandbox = fixture();
     await expect(
       new GitManager().hydrateWorkspace(
         sandbox as never,
-        {
-          repository_full_name: "owner/repo",
-          repository_id: 1,
-          branch: "vibeeasy/dev",
-        },
-        deadline,
+        spec,
+        OperationDeadline.fromDeadline(Date.now() + 1000),
       ),
     ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
-    expect(sandbox.exec).not.toHaveBeenCalled();
+    expect(sandbox.runCommand).not.toHaveBeenCalled();
   });
-
-  it("cleans only the reserved partial clone and refuses a nonempty target", async () => {
-    const commands: string[][] = [];
-    const sandbox = {
-      mkdir: vi.fn(async () => {}),
-      exists: vi.fn(async (path: string) => ({
-        exists:
-          path === "/workspace/.vibeeasy-project-clone" ||
-          path === "/workspace/project",
-      })),
-      exec: vi.fn(async (argv: string[]) => {
-        commands.push(argv);
-        return {
-          output: async () => ({
-            exitCode: argv[0] === "rmdir" ? 1 : 0,
-            stdout: "",
-            stderr: "",
-          }),
-        };
-      }),
-    };
+  it("cleans only clone staging and refuses a nonempty Project directory", async () => {
+    const sandbox = fixture(({ argv }) => ({
+      exit_code: argv[0] === "rmdir" ? 1 : 0,
+    }));
+    sandbox.exists.mockImplementation(async (path) => ({
+      exists:
+        path === "/workspace/.vibeeasy-project-clone" ||
+        path === "/workspace/project",
+    }));
     await expect(
-      new GitManager().hydrateWorkspace(sandbox as never, {
-        repository_full_name: "owner/repo",
-        repository_id: 1,
-        branch: "vibeeasy/dev",
-      }),
+      new GitManager().hydrateWorkspace(sandbox as never, spec),
     ).rejects.toMatchObject({ code: "workspace.unavailable" });
-    expect(commands[0]).toEqual([
-      "rm",
-      "-rf",
-      "--",
-      "/workspace/.vibeeasy-project-clone",
-    ]);
-    expect(commands[1]).toEqual(["rmdir", "/workspace/project"]);
-    expect(commands).toHaveLength(2);
-  });
-
-  it("validates and promotes a fresh clone before accepting hydration", async () => {
-    const commands: string[][] = [];
-    const sandbox = {
-      mkdir: vi.fn(async () => {}),
-      exists: vi.fn(async () => ({ exists: false })),
-      exec: vi.fn(async (argv: string[]) => {
-        commands.push(argv);
-        const joined = argv.join(" ");
-        const stdout = joined.includes("--show-toplevel")
-          ? commands.some((command) => command[0] === "mv")
-            ? "/workspace/project\n"
-            : "/workspace/.vibeeasy-project-clone\n"
-          : joined.includes("--show-current")
-            ? "vibeeasy/dev\n"
-            : joined.includes("--is-inside-work-tree")
-              ? "true\n"
-              : joined.includes("HEAD^{commit}")
-                ? "abc123\n"
-                : joined.includes("refs/remotes/origin/")
-                  ? "abc123\n"
-                  : "";
-        return { output: async () => ({ exitCode: 0, stdout, stderr: "" }) };
-      }),
-    };
-    await new GitManager().hydrateWorkspace(sandbox as never, {
-      repository_full_name: "owner/repo",
-      repository_id: 1,
-      branch: "vibeeasy/dev",
-    });
-    expect(commands.some((argv) => argv.includes("clone"))).toBe(true);
-    expect(
-      commands.some(
-        (argv) => argv[0] === "mv" && argv.includes("/workspace/project"),
-      ),
-    ).toBe(true);
-    expect(commands.at(-1)).toEqual([
-      "git",
-      "rev-parse",
-      "--verify",
-      "HEAD^{commit}",
+    expect(sandbox.commands.map(({ argv }) => argv)).toEqual([
+      ["rm", "-rf", "--", "/workspace/.vibeeasy-project-clone"],
+      ["rmdir", "/workspace/project"],
     ]);
   });
-
   it.each([
-    { state: "Z", code: 0, accepted: true },
-    { state: "S", code: 0, accepted: false },
-    { state: "Z", code: 1, accepted: false },
+    { code: 0, unknown: false, accepted: true },
+    { code: 0, unknown: true, accepted: false },
+    { code: 1, unknown: false, accepted: false },
   ])(
-    "converges a timed-out clone only with exit 0 and zombie-only group: %j",
-    async ({ state, code, accepted }) => {
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-      try {
-        let releaseClone: ((value: unknown) => void) | undefined;
-        const commands: string[][] = [];
-        const sandbox = {
-          mkdir: vi.fn(async () => {}),
-          exists: vi.fn(async () => ({ exists: false })),
-          exec: vi.fn(async (argv: string[]) => {
-            commands.push(argv);
-            const joined = argv.join(" ");
-            const stdout =
-              argv[0] === "ps"
-                ? `90 42 ${state}\n`
-                : argv[0] === "cat"
-                  ? `{"sid":"root","event":"version"}\n{"sid":"root","event":"atexit","code":${code}}\n{"sid":"child","event":"atexit","code":0}\n`
-                  : joined.includes("--show-toplevel")
-                    ? commands.some((command) => command[0] === "mv")
-                      ? "/workspace/project\n"
-                      : "/workspace/.vibeeasy-project-clone\n"
-                    : joined.includes("--show-current")
-                      ? "vibeeasy/dev\n"
-                      : joined.includes("--is-inside-work-tree")
-                        ? "true\n"
-                        : joined.includes("rev-parse")
-                          ? "abc123\n"
-                          : "";
-            return {
-              pid: 42,
-              output: () =>
-                argv.includes("clone")
-                  ? new Promise((resolve) => {
-                      releaseClone = resolve;
-                    })
-                  : Promise.resolve({ exitCode: 0, stdout, stderr: "" }),
-            };
-          }),
+    "promotes only a completed zero-exit clone; native Linux test owns zombie/live group distinction: %j",
+    async ({ code, unknown, accepted }) => {
+      let promoted = false;
+      const sandbox = fixture(({ argv }) => {
+        if (argv[0] === "mv") promoted = true;
+        if (argv.includes("clone"))
+          return {
+            exit_code: code,
+            execution_outcome: unknown ? "unknown" : "completed",
+          };
+        return {
+          stdout: argv.includes("--show-toplevel")
+            ? `${promoted ? "/workspace/project" : "/workspace/.vibeeasy-project-clone"}\n`
+            : argv.includes("--show-current")
+              ? "vibeeasy/dev\n"
+              : argv.includes("--is-inside-work-tree")
+                ? "true\n"
+                : argv.includes("rev-parse")
+                  ? `${sha}\n`
+                  : "",
         };
-        const hydration = new GitManager().hydrateWorkspace(sandbox as never, {
-          repository_full_name: "owner/repo",
-          repository_id: 1,
-          branch: "vibeeasy/dev",
+      });
+      const hydration = new GitManager().hydrateWorkspace(
+        sandbox as never,
+        spec,
+      );
+      if (accepted) await hydration;
+      else
+        await expect(hydration).rejects.toMatchObject({
+          code: unknown ? "workspace.outcome_unknown" : "workspace.unavailable",
         });
-        for (let i = 0; i < 20 && !releaseClone; i++) await Promise.resolve();
-        expect(releaseClone).toBeDefined();
-        await vi.advanceTimersByTimeAsync(18_000);
-        releaseClone?.({
-          exitCode: -1,
-          stdout: "",
-          stderr: "",
-          timedOut: true,
-        });
-        if (accepted) await hydration;
-        else
-          await expect(hydration).rejects.toMatchObject({
-            code:
-              code === 0
-                ? "workspace.outcome_unknown"
-                : "workspace.unavailable",
-          });
-        expect(commands.some((argv) => argv[0] === "ps")).toBe(true);
-        expect(commands.some((argv) => argv[0] === "mv")).toBe(accepted);
-        expect(commands.some((argv) => argv.includes("--porcelain"))).toBe(
-          accepted,
-        );
-      } finally {
-        vi.useRealTimers();
-      }
+      expect(promoted).toBe(accepted);
     },
   );
-
-  it("distinguishes a Git low-speed abort from a process timeout", async () => {
-    const sandbox = {
-      mkdir: vi.fn(async () => {}),
-      exists: vi.fn(async () => ({ exists: false })),
-      exec: vi.fn(async (argv: string[]) => ({
-        output: async () => ({
-          exitCode: argv[0] === "rm" ? 0 : 128,
-          stdout: "",
-          stderr:
-            argv[0] === "rm"
-              ? ""
-              : "Operation too slow. Less than 1000 bytes/sec transferred",
-        }),
-      })),
-    };
+  it("classifies Git low-speed abort as a completed nonzero result", async () => {
+    const sandbox = fixture(({ argv }) =>
+      argv.includes("clone")
+        ? {
+            exit_code: 128,
+            stderr: "Operation too slow. Less than 1000 bytes/sec transferred",
+          }
+        : {},
+    );
     const failure = await new GitManager()
-      .hydrateWorkspace(sandbox as never, {
-        repository_full_name: "owner/repo",
-        repository_id: 1,
-        branch: "vibeeasy/dev",
-      })
-      .catch((error: unknown) => error);
+      .hydrateWorkspace(sandbox as never, spec)
+      .catch((error) => error);
     expect(failure).toMatchObject({ code: "workspace.unavailable" });
     expect(getDiagnosticContext(failure)).toMatchObject({
-      git_operation: "clone",
       provider_failure_kind: "git_low_speed_abort",
       git_timed_out: "no",
     });
-  });
-
-  it("pushes when remote is an ancestor and verifies remote durability", async () => {
-    const git = new GitManager();
-    const executedCommands: string[][] = [];
-
-    const mockSandbox = {
-      exec: vi.fn().mockImplementation((argv: string[]) => {
-        executedCommands.push(argv);
-        const cmdStr = argv.join(" ");
-
-        if (cmdStr === "git branch --show-current") {
-          return {
-            status: async () => ({
-              exitCode: 0,
-              stdout: "vibeeasy/dev\n",
-              stderr: "",
-            }),
-          };
-        }
-        if (cmdStr === "git status --porcelain") {
-          return {
-            status: async () => ({
-              exitCode: 0,
-              stdout: " M package.json\n",
-              stderr: "",
-            }),
-          };
-        }
-        if (cmdStr === "git add -A") {
-          return {
-            status: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-          };
-        }
-        if (cmdStr.startsWith("git -c user.name=VibeEasy Agent")) {
-          return {
-            status: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-          };
-        }
-        if (cmdStr === "git rev-parse HEAD") {
-          return {
-            status: async () => ({
-              exitCode: 0,
-              stdout: "local_head_sha_12345\n",
-              stderr: "",
-            }),
-          };
-        }
-        if (cmdStr === "git fetch origin vibeeasy/dev") {
-          return {
-            status: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-          };
-        }
-        if (cmdStr === "git rev-parse FETCH_HEAD") {
-          return {
-            status: async () => ({
-              exitCode: 0,
-              stdout: "remote_sha_00000\n",
-              stderr: "",
-            }),
-          };
-        }
-        if (
-          cmdStr ===
-          "git merge-base --is-ancestor remote_sha_00000 local_head_sha_12345"
-        ) {
-          return {
-            status: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-          };
-        }
-        if (cmdStr === "git push origin HEAD:vibeeasy/dev") {
-          return {
-            status: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-          };
-        }
-        return {
-          status: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-        };
-      }),
-    };
-
-    // For verification fetch and rev-parse, return the new local_head_sha_12345
-    let fetchCount = 0;
-    mockSandbox.exec = vi.fn().mockImplementation((argv: string[]) => {
-      executedCommands.push(argv);
-      const cmdStr = argv.join(" ");
-
-      if (cmdStr === "git branch --show-current") {
-        return {
-          output: async () => ({
-            exitCode: 0,
-            stdout: "vibeeasy/dev\n",
-            stderr: "",
-          }),
-        };
-      }
-      if (cmdStr === "git status --porcelain") {
-        return {
-          output: async () => ({
-            exitCode: 0,
-            stdout: " M package.json\n",
-            stderr: "",
-          }),
-        };
-      }
-      if (cmdStr === "git add -A" || cmdStr.startsWith("git -c user.name")) {
-        return {
-          output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-        };
-      }
-      if (cmdStr === "git rev-parse HEAD") {
-        return {
-          output: async () => ({
-            exitCode: 0,
-            stdout: `${"a".repeat(40)}\n`,
-            stderr: "",
-          }),
-        };
-      }
-      if (cmdStr === "git fetch origin vibeeasy/dev") {
-        fetchCount++;
-        return {
-          output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-        };
-      }
-      if (cmdStr === "git rev-parse FETCH_HEAD") {
-        // First fetch gives old remote, second fetch (durability verify) gives new local HEAD
-        const sha =
-          fetchCount === 1 ? `${"b".repeat(40)}\n` : `${"a".repeat(40)}\n`;
-        return {
-          output: async () => ({ exitCode: 0, stdout: sha, stderr: "" }),
-        };
-      }
-      if (
-        cmdStr ===
-        `git merge-base --is-ancestor ${"b".repeat(40)} ${"a".repeat(40)}`
-      ) {
-        return {
-          output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-        };
-      }
-      if (
-        cmdStr === `git push origin ${"a".repeat(40)}:refs/heads/vibeeasy/dev`
-      ) {
-        return {
-          output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-        };
-      }
-      return { output: async () => ({ exitCode: 0, stdout: "", stderr: "" }) };
-    });
-
-    const preparedSha = await git.prepareLocalCheckpoint(mockSandbox as never);
-    const res = await git.publishPreparedCheckpoint(
-      mockSandbox as never,
-      preparedSha,
-    );
-    expect(res.commit_sha).toBe("a".repeat(40));
-    expect(res.branch).toBe("vibeeasy/dev");
-
-    // Must have checked ancestry and pushed
-    expect(executedCommands.some((c) => c.includes("--is-ancestor"))).toBe(
-      true,
-    );
-    expect(executedCommands.some((c) => c.includes("push"))).toBe(true);
-  });
-
-  it("fails-closed with conflict when remote has diverged", async () => {
-    const git = new GitManager();
-
-    const mockSandbox = {
-      exec: vi.fn().mockImplementation((argv: string[]) => {
-        const cmdStr = argv.join(" ");
-
-        if (cmdStr === "git branch --show-current") {
-          return {
-            output: async () => ({
-              exitCode: 0,
-              stdout: "vibeeasy/dev\n",
-              stderr: "",
-            }),
-          };
-        }
-        if (cmdStr === "git status --porcelain") {
-          return {
-            output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-          };
-        }
-        if (cmdStr === "git rev-parse HEAD") {
-          return {
-            output: async () => ({
-              exitCode: 0,
-              stdout: `${"a".repeat(40)}\n`,
-              stderr: "",
-            }),
-          };
-        }
-        if (cmdStr === "git fetch origin vibeeasy/dev") {
-          return {
-            output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-          };
-        }
-        if (cmdStr === "git rev-parse FETCH_HEAD") {
-          return {
-            output: async () => ({
-              exitCode: 0,
-              stdout: `${"b".repeat(40)}\n`,
-              stderr: "",
-            }),
-          };
-        }
-        if (cmdStr.includes("--is-ancestor")) {
-          // Ancestry check fails (exit code 1)
-          return {
-            output: async () => ({ exitCode: 1, stdout: "", stderr: "" }),
-          };
-        }
-        return {
-          output: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
-        };
-      }),
-    };
-
-    const preparedSha = await git.prepareLocalCheckpoint(mockSandbox as never);
-    await expect(
-      git.publishPreparedCheckpoint(mockSandbox as never, preparedSha),
-    ).rejects.toThrow(
-      "Checkpoint conflict: remote vibeeasy/dev branch has diverged",
-    );
   });
 });

@@ -8,10 +8,10 @@ Files marked **Parent Plan**, **Parent Audit**, **Release Gate**, **Parent Resea
 
 ## Immediate P0 — clean Sandbox 1.0 migration
 
-Parent: [188 — Sandbox SDK 1.0 migration and reset-recovery plan](188-sandbox-sdk-1-migration-plan.md). **Task 189 is the next executable task.** The user authorized necessary breaking code/schema changes and development downtime: replace the old runtime cleanly rather than maintain backward compatibility. Task 141 remains completed and must not be reopened.
+Parent: [188 — Sandbox SDK 1.0 migration and reset-recovery plan](188-sandbox-sdk-1-migration-plan.md). **Task 191 is the next executable task.** The user authorized necessary breaking code/schema changes and development downtime: replace the old runtime cleanly rather than maintain backward compatibility. Task 141 remains completed and must not be reopened.
 
-1. [ ] [189 — Release, image and native lifecycle foundation](189-sandbox-1-release-image-lifecycle.md) — verify exact package/shim/toolchain, build the native image, establish ProjectSandbox and canonical configuration.
-2. [ ] [190 — Bounded execution, files and managed processes](190-sandbox-1-execution-files-processes.md) — explicit cwd/env, bounded output and process-tree lifetime, atomic/path-safe files, generation-aware dev/semantic roles.
+1. [x] [189 — Release, image and native lifecycle foundation](189-sandbox-1-release-image-lifecycle.md) — verify exact package/shim/toolchain, build the native image, establish ProjectSandbox and canonical configuration.
+2. [x] [190 — Bounded execution, files and managed processes](190-sandbox-1-execution-files-processes.md) — completed native I/O checkpoint; 88 focused tests and 15 actual native/image tests passed. Integration and the full green gate remain with 191–192.
 3. [ ] [191 — Git egress and preview transports](191-sandbox-1-egress-preview-transport.md) — Worker-held repository credentials, native interception, private ports and authenticated preview/WebSocket/HMR routing.
 4. [ ] [192 — Workspace integration and legacy removal](192-sandbox-1-workspace-integration-cleanup.md) — integrate source/D1/checkpoints/semantics and fresh-stub recovery, migrate necessary schema/consumers together, remove old SDK code and finish the full green gate.
 5. [ ] [193 — Development cutover and interruption-recovery acceptance](193-sandbox-1-cutover-recovery-acceptance.md) — scoped native staging/cutover, same-Project recovery and durable source/D1 proof, explicit retirement of obsolete development resources.

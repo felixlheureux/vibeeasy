@@ -24,8 +24,9 @@ import { VibeEasyError } from "../errors.js";
 import type { CodeIntelligenceRuntime } from "../ide/code-intelligence.js";
 import type { DevelopmentDbRecovery, WorkspaceSource } from "../ide/runtime.js";
 import { resolveWorkspacePath } from "./files.js";
-import { PROJECT_DIR } from "./processes.js";
-import { getSandboxInstance, type SandboxInstance } from "./runtime.js";
+import { executionEnvironment } from "./native-io.js";
+import { MAX_OUTPUT_BYTES, PROJECT_DIR, waitForRolePort } from "./processes.js";
+import { getProjectSandbox } from "./runtime.js";
 import { WorkspaceManager } from "./workspace.js";
 
 const SEMANTIC_SCRIPT = "/opt/vibeeasy-code-intelligence/outline-server.mjs";
@@ -115,7 +116,7 @@ export class CloudflareCodeIntelligenceRuntime
     private readonly sandboxForProject: (
       env: Env,
       projectId: string,
-    ) => SandboxInstance = getSandboxInstance,
+    ) => ReturnType<typeof getProjectSandbox> = getProjectSandbox,
     workspace?: WorkspaceManager,
     private readonly runtimeConfig: Pick<
       RuntimeConfig,
@@ -136,7 +137,7 @@ export class CloudflareCodeIntelligenceRuntime
   }
 
   private async call(
-    sandbox: SandboxInstance,
+    sandbox: ReturnType<typeof getProjectSandbox>,
     pathname: string,
     input?: {
       path?: string;
@@ -160,20 +161,13 @@ export class CloudflareCodeIntelligenceRuntime
     );
   }
 
-  private async existing(sandbox: SandboxInstance) {
-    const processes = await sandbox.listProcesses();
-    return processes.find(
-      (process) =>
-        process.state === "running" &&
-        process.cwd === PROJECT_DIR &&
-        process.command?.[0] === "node" &&
-        process.command?.[1] === SEMANTIC_SCRIPT &&
-        typeof process.command?.[2] === "string",
-    );
+  private async existing(sandbox: ReturnType<typeof getProjectSandbox>) {
+    const role = await sandbox.inspectRole("semantic");
+    return role?.state === "running" ? role : null;
   }
 
   private async healthy(
-    sandbox: SandboxInstance,
+    sandbox: ReturnType<typeof getProjectSandbox>,
     generation: string,
   ): Promise<boolean> {
     try {
@@ -192,7 +186,9 @@ export class CloudflareCodeIntelligenceRuntime
     }
   }
 
-  private async ready(sandbox: SandboxInstance): Promise<void> {
+  private async ready(
+    sandbox: ReturnType<typeof getProjectSandbox>,
+  ): Promise<void> {
     const settings = [
       SEMANTIC_PORT,
       this.runtimeConfig.workspace.semanticReadyTimeoutMs,
@@ -214,58 +210,27 @@ export class CloudflareCodeIntelligenceRuntime
       (await this.healthy(sandbox, process.command[2] as string))
     )
       return;
-    if (process) {
-      await (await sandbox.getProcess(process.id))?.kill().catch(() => {});
-    }
+    const deadlineMs =
+      Date.now() + this.runtimeConfig.workspace.semanticReadyTimeoutMs;
+    if (process) await sandbox.stopRole("semantic", deadlineMs);
     const generation = crypto.randomUUID();
-    const handle = await sandbox.exec(
-      ["node", SEMANTIC_SCRIPT, generation, ...settings],
-      { cwd: PROJECT_DIR },
-    );
+    await sandbox.startRole("semantic", {
+      argv: ["node", SEMANTIC_SCRIPT, generation, ...settings],
+      cwd: PROJECT_DIR,
+      env: executionEnvironment(),
+      deadlineMs,
+      maxOutputBytes: MAX_OUTPUT_BYTES,
+    });
     try {
-      await handle.waitForPort(SEMANTIC_PORT, {
-        timeout: this.runtimeConfig.workspace.semanticReadyTimeoutMs,
-        mode: "http",
-        status: { min: 200, max: 499 },
-      });
+      await waitForRolePort(sandbox, "semantic", SEMANTIC_PORT, deadlineMs);
       if (!(await this.healthy(sandbox, generation)))
         throw new Error("semantic_sidecar_unready");
-    } catch (error) {
-      let startupCategory = "unknown";
-      if (
-        error instanceof Error &&
-        error.name === "ProcessExitedBeforeReadyError"
-      ) {
-        try {
-          const output = await handle.output({
-            encoding: "utf8",
-            maxBytes: 4096,
-            timeout: 1000,
-          });
-          const stderr = output.stderr;
-          startupCategory = /ERR_MODULE_NOT_FOUND|Cannot find module/.test(
-            stderr,
-          )
-            ? "module_missing"
-            : /EADDRINUSE/.test(stderr)
-              ? "port_in_use"
-              : /ENOMEM|out of memory/i.test(stderr)
-                ? "memory"
-                : /SyntaxError/.test(stderr)
-                  ? "syntax"
-                  : stderr.trim()
-                    ? "other_stderr"
-                    : "no_stderr";
-        } catch {
-          startupCategory = "output_unavailable";
-        }
-      }
-      await handle.kill().catch(() => {});
-      throw new VibeEasyError("workspace.unavailable", {
-        cause: new Error(`semantic_sidecar_startup_${startupCategory}`, {
-          cause: error,
-        }),
-      });
+    } catch (cause) {
+      // Expired/unknown startup retains ownership for later inspection, never
+      // blindly clears a role that may still be alive.
+      if (Date.now() < deadlineMs)
+        await sandbox.stopRole("semantic", deadlineMs);
+      throw new VibeEasyError("workspace.outcome_unknown", { cause });
     }
   }
 

@@ -1,0 +1,53 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { getEnvironmentConfig, projectSandboxContainerConfig } from "@vibeeasy/config";
+import { describe, expect, it } from "vitest";
+
+const root = resolve(import.meta.dirname, "../..");
+const platform = resolve(root, "apps/platform");
+
+describe("native ProjectSandbox Wrangler projection", () => {
+  it("keeps base, local, types and deployment modes consistent without rewriting applied migrations", () => {
+    const base = JSON.parse(readFileSync(resolve(platform, "wrangler.jsonc"), "utf8"));
+    expect(base.containers).toEqual([projectSandboxContainerConfig(getEnvironmentConfig("local"))]);
+    expect(base.migrations).toEqual([
+      { tag: "v1", new_sqlite_classes: ["Sandbox"] },
+      { tag: "v2", new_sqlite_classes: ["AppCoordinator"] },
+      { tag: "v3", renamed_classes: [{ from: "AppCoordinator", to: "ProjectCoordinator" }] },
+      { tag: "v4", new_sqlite_classes: ["BrowserQuotaLedger"] },
+      { tag: "v5", new_sqlite_classes: ["ProjectSandbox"] },
+    ]);
+    const outputs = ["wrangler.types.jsonc", "wrangler.local.jsonc", "wrangler.generated.jsonc"].map((name) => resolve(platform, name));
+    const originals = outputs.map((path) => existsSync(path) ? readFileSync(path) : null);
+    try {
+    for (const mode of ["types", "local", "deploy"] as const) {
+      execFileSync(process.execPath, ["--import", "tsx", "scripts/wrangler-config.ts", mode], {
+        cwd: platform,
+        env: {
+          PATH: process.env.PATH,
+          VIBEEASY_ENVIRONMENT: "development",
+          VIBEEASY_RELEASE: "a".repeat(40),
+          VIBEEASY_HYPERDRIVE_ID: "1".repeat(32),
+          GITHUB_APP_ID: "1",
+          GITHUB_APP_INSTALLATION_ID: "1",
+          CLOUDFLARE_ACCOUNT_ID: "2".repeat(32),
+        },
+        timeout: 10_000,
+        stdio: "pipe",
+      });
+      const generated = JSON.parse(readFileSync(resolve(platform, mode === "deploy" ? "wrangler.generated.jsonc" : `wrangler.${mode}.jsonc`), "utf8"));
+      expect(generated.containers).toEqual([projectSandboxContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local"))]);
+      expect(generated.durable_objects).toEqual(base.durable_objects);
+      expect(generated.migrations).toEqual(base.migrations);
+      expect(generated.compatibility_flags).toContain("nodejs_compat");
+    }
+    } finally {
+      outputs.forEach((path, index) => {
+        const original = originals[index];
+        if (original !== null && original !== undefined) writeFileSync(path, original);
+        else if (existsSync(path)) unlinkSync(path);
+      });
+    }
+  });
+});

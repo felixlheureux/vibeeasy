@@ -3,16 +3,26 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-09-21",
   "compatibility_flags": ["nodejs_compat"],
-  "browser": { "binding": "BROWSER" },
+  "browser": {
+    "binding": "BROWSER"
+  },
   "r2_buckets": [
-    { "binding": "DEVELOPMENT_DB_SNAPSHOTS", "bucket_name": "snapshots-local" }
+    {
+      "binding": "DEVELOPMENT_DB_SNAPSHOTS",
+      "bucket_name": "snapshots-local"
+    }
   ],
   "containers": [
     {
-      "class_name": "Sandbox",
-      "image": "./Dockerfile",
-      "image_build_context": "../..",
-      "instance_type": "basic"
+      "class_name": "ProjectSandbox",
+      "name": "vibeeasy-local-project-sandbox",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "project": {
+          "dockerfile": "./Dockerfile",
+          "build_context": "../.."
+        }
+      }
     }
   ],
   "secrets": {
@@ -27,23 +37,53 @@
     "SANDBOX_SLEEP_AFTER": "2m",
     "SANDBOX_HOSTNAME": "sandbox.vibeeasy.dev"
   },
-  "services": [{ "binding": "AUTH", "service": "vibeeasy-auth" }],
+  "services": [
+    {
+      "binding": "AUTH",
+      "service": "vibeeasy-auth"
+    }
+  ],
   "durable_objects": {
     "bindings": [
-      { "name": "Sandbox", "class_name": "Sandbox" },
-      { "name": "PROJECT_COORDINATOR", "class_name": "ProjectCoordinator" },
-      { "name": "BROWSER_QUOTA", "class_name": "BrowserQuotaLedger" }
+      {
+        "name": "PROJECT_SANDBOX",
+        "class_name": "ProjectSandbox"
+      },
+      {
+        "name": "PROJECT_COORDINATOR",
+        "class_name": "ProjectCoordinator"
+      },
+      {
+        "name": "BROWSER_QUOTA",
+        "class_name": "BrowserQuotaLedger"
+      }
     ]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["Sandbox"] },
-    { "tag": "v2", "new_sqlite_classes": ["AppCoordinator"] },
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["Sandbox"]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["AppCoordinator"]
+    },
     {
       "tag": "v3",
       "renamed_classes": [
-        { "from": "AppCoordinator", "to": "ProjectCoordinator" }
+        {
+          "from": "AppCoordinator",
+          "to": "ProjectCoordinator"
+        }
       ]
     },
-    { "tag": "v4", "new_sqlite_classes": ["BrowserQuotaLedger"] }
+    {
+      "tag": "v4",
+      "new_sqlite_classes": ["BrowserQuotaLedger"]
+    },
+    {
+      "tag": "v5",
+      "new_sqlite_classes": ["ProjectSandbox"]
+    }
   ]
 }

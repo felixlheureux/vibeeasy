@@ -1,23 +1,42 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkSandboxVersionParity } from "../scripts/check-sandbox-version.ts";
 
 describe("sandbox version parity and container bootstrap compatibility", () => {
+  it("rejects a matching version tag with a substituted or missing shim digest", () => {
+    const dockerfile = readFileSync(new URL("../apps/platform/Dockerfile", import.meta.url), "utf8");
+    for (const replacement of ["", `@sha256:${"0".repeat(64)}`]) {
+      const result = checkSandboxVersionParity({
+        dockerfileContent: dockerfile.replace(/@sha256:[0-9a-f]{64}/, replacement),
+      });
+      expect(result.errors).toContain("Sandbox shim must use the verified 1.0.0 image digest");
+    }
+  });
+
+  it("rejects a native image without its long-lived bootstrap or process-control utilities", () => {
+    const dockerfile = readFileSync(new URL("../apps/platform/Dockerfile", import.meta.url), "utf8");
+    const result = checkSandboxVersionParity({
+      dockerfileContent: dockerfile.replace('CMD ["sleep", "infinity"]', '').replace('    util-linux \\\n', ''),
+    });
+    expect(result.errors).toContainEqual(expect.stringContaining("long-lived native sleep bootstrap"));
+    expect(result.errors).toContainEqual(expect.stringContaining("install util-linux"));
+  });
   it("passes against current repository files", () => {
     const result = checkSandboxVersionParity();
 
     expect(result.ok).toBe(true);
     expect(result.errors).toEqual([]);
-    expect(result.details.hostSandboxVersion).toBe("0.13.0-next.751.1");
-    expect(result.details.dockerSandboxVersion).toBe("0.13.0-next.751.1");
+    expect(result.details.hostSandboxVersion).toBe("1.0.0");
+    expect(result.details.dockerSandboxVersion).toBe("1.0.0");
     expect(result.details.nodeImageTag).toBe("24.21.0-bookworm-slim");
     expect(result.details.dockerPnpmVersion).toBe("12.5.1");
     expect(result.details.rootPnpmVersion).toBe("12.5.1");
   });
 
-  it("rejects an image that copies the Sandbox server without its process reaper", () => {
+  it("rejects an image that copies the Sandbox shim without its process reaper", () => {
     const result = checkSandboxVersionParity({
       platformPkgJson: {
-        dependencies: { "@cloudflare/sandbox": "0.13.0-next.751.1" },
+        dependencies: { "@cloudflare/sandbox": "1.0.0" },
       },
       rootPkgJson: {
         packageManager: "pnpm@12.5.1",
@@ -27,7 +46,7 @@ describe("sandbox version parity and container bootstrap compatibility", () => {
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
 COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
 COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
-COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/sandbox /sandbox
+COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 ENTRYPOINT ["/sandbox"]
 `,
       skipFileExistenceChecks: true,
@@ -42,7 +61,7 @@ ENTRYPOINT ["/sandbox"]
     const result = checkSandboxVersionParity({
       platformPkgJson: {
         dependencies: {
-          "@cloudflare/sandbox": "0.14.0",
+          "@cloudflare/sandbox": "1.0.1",
         },
       },
       rootPkgJson: {
@@ -53,7 +72,7 @@ ENTRYPOINT ["/sandbox"]
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
 COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
 COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
-COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/sandbox /sandbox
+COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 ENTRYPOINT ["/sandbox"]
 `,
       skipFileExistenceChecks: true,
@@ -65,12 +84,12 @@ ENTRYPOINT ["/sandbox"]
     );
     expect(result.errors).toContainEqual(
       expect.stringContaining(
-        'apps/platform/package.json specifies "@cloudflare/sandbox": "0.14.0"',
+        'apps/platform/package.json specifies "@cloudflare/sandbox": "1.0.1"',
       ),
     );
     expect(result.errors).toContainEqual(
       expect.stringContaining(
-        'apps/platform/Dockerfile copies "cloudflare/sandbox:0.13.0-next.751.1"',
+        'apps/platform/Dockerfile copies "cloudflare/sandbox:1.0.0"',
       ),
     );
   });
@@ -88,7 +107,7 @@ ENTRYPOINT ["/sandbox"]
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
 COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
 COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
-COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/sandbox /sandbox
+COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 ENTRYPOINT ["/sandbox"]
 `,
       skipFileExistenceChecks: true,
@@ -104,7 +123,7 @@ ENTRYPOINT ["/sandbox"]
     const result = checkSandboxVersionParity({
       platformPkgJson: {
         dependencies: {
-          "@cloudflare/sandbox": "^0.13.0-next.751.1",
+          "@cloudflare/sandbox": "^1.0.0",
         },
       },
       rootPkgJson: {
@@ -115,7 +134,7 @@ ENTRYPOINT ["/sandbox"]
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
 COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
 COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
-COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/sandbox /sandbox
+COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 ENTRYPOINT ["/sandbox"]
 `,
       skipFileExistenceChecks: true,
@@ -127,11 +146,11 @@ ENTRYPOINT ["/sandbox"]
     );
   });
 
-  it("fails when Dockerfile does not copy Cloudflare Sandbox server binary", () => {
+  it("fails when Dockerfile does not copy Cloudflare Sandbox shim binary", () => {
     const result = checkSandboxVersionParity({
       platformPkgJson: {
         dependencies: {
-          "@cloudflare/sandbox": "0.13.0-next.751.1",
+          "@cloudflare/sandbox": "1.0.0",
         },
       },
       rootPkgJson: {
@@ -158,7 +177,7 @@ ENTRYPOINT ["/bin/bash"]
   it("fails when Dockerfile base image is unpinned or uses alpine", () => {
     const unpinnedResult = checkSandboxVersionParity({
       platformPkgJson: {
-        dependencies: { "@cloudflare/sandbox": "0.13.0-next.751.1" },
+        dependencies: { "@cloudflare/sandbox": "1.0.0" },
       },
       rootPkgJson: {
         packageManager: "pnpm@12.5.1",
@@ -168,7 +187,7 @@ ENTRYPOINT ["/bin/bash"]
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
 COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
 COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
-COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/sandbox /sandbox
+COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 `,
       skipFileExistenceChecks: true,
     });
@@ -180,7 +199,7 @@ COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/san
 
     const alpineResult = checkSandboxVersionParity({
       platformPkgJson: {
-        dependencies: { "@cloudflare/sandbox": "0.13.0-next.751.1" },
+        dependencies: { "@cloudflare/sandbox": "1.0.0" },
       },
       rootPkgJson: {
         packageManager: "pnpm@12.5.1",
@@ -190,7 +209,7 @@ COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/san
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
 COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
 COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
-COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/sandbox /sandbox
+COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 `,
       skipFileExistenceChecks: true,
     });
@@ -198,7 +217,7 @@ COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/san
     expect(alpineResult.ok).toBe(false);
     expect(alpineResult.errors).toContainEqual(
       expect.stringContaining(
-        "uses Alpine. Cloudflare Sandbox container server requires glibc",
+        "uses Alpine. Cloudflare Sandbox shim requires glibc",
       ),
     );
   });
@@ -206,7 +225,7 @@ COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/san
   it("fails when Dockerfile Node major version diverges from root package.json engines", () => {
     const result = checkSandboxVersionParity({
       platformPkgJson: {
-        dependencies: { "@cloudflare/sandbox": "0.13.0-next.751.1" },
+        dependencies: { "@cloudflare/sandbox": "1.0.0" },
       },
       rootPkgJson: {
         packageManager: "pnpm@12.5.1",
@@ -216,7 +235,7 @@ COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/san
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
 COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
 COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
-COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/sandbox /sandbox
+COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 `,
       skipFileExistenceChecks: true,
     });
@@ -232,7 +251,7 @@ COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/san
   it("fails when pnpm version diverges between package.json and Dockerfile", () => {
     const result = checkSandboxVersionParity({
       platformPkgJson: {
-        dependencies: { "@cloudflare/sandbox": "0.13.0-next.751.1" },
+        dependencies: { "@cloudflare/sandbox": "1.0.0" },
       },
       rootPkgJson: {
         packageManager: "pnpm@12.5.1",
@@ -242,7 +261,7 @@ COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/san
 RUN corepack enable && corepack prepare pnpm@12.4.0 --activate
 COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
 COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
-COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/sandbox /sandbox
+COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 `,
       skipFileExistenceChecks: true,
     });
@@ -258,7 +277,7 @@ COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/san
   it("fails when Dockerfile does not copy starter lockfile prefetch inputs", () => {
     const result = checkSandboxVersionParity({
       platformPkgJson: {
-        dependencies: { "@cloudflare/sandbox": "0.13.0-next.751.1" },
+        dependencies: { "@cloudflare/sandbox": "1.0.0" },
       },
       rootPkgJson: {
         packageManager: "pnpm@12.5.1",
@@ -266,7 +285,7 @@ COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/san
       },
       dockerfileContent: `FROM node:24.21.0-bookworm-slim
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
-COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/sandbox /sandbox
+COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 `,
       skipFileExistenceChecks: true,
     });

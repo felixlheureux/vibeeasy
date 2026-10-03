@@ -1,5 +1,6 @@
 import { resolveRuntimeConfig } from "@vibeeasy/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getDiagnosticContext } from "../errors.js";
 import { GitManager, type WorkspaceSpec } from "./git.js";
 import { DEV_SERVER_ARGV, PROJECT_DIR } from "./processes.js";
 import {
@@ -39,6 +40,37 @@ function sandbox(marker?: object) {
 describe("prepared Project workspace invariant", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+  });
+  it("reports aborted control admission as unavailable before source or caller work", async () => {
+    const runtime = sandbox();
+    const aborted = new DOMException("The operation was aborted", "AbortError");
+    runtime.mkdir.mockRejectedValueOnce(aborted);
+    const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
+    const failure = await new WorkspaceManager()
+      .prepare(runtime as never, spec)
+      .catch((error: unknown) => error);
+    expect(failure).toMatchObject({
+      code: "workspace.unavailable",
+      cause: aborted,
+    });
+    expect(getDiagnosticContext(failure)).toMatchObject({
+      provider: "cloudflare",
+      provider_operation: "sandbox.mkdir",
+      phase: "workspace_prepare.container_admission",
+    });
+    expect(runtime.mkdir).toHaveBeenCalledOnce();
+    expect(runtime.readFile).not.toHaveBeenCalled();
+    expect(runtime.exec).not.toHaveBeenCalled();
+    expect(hydrate).not.toHaveBeenCalled();
+  });
+
+  it("does not reclassify unrelated admission errors", async () => {
+    const runtime = sandbox();
+    const failure = new Error("unexpected implementation failure");
+    runtime.mkdir.mockRejectedValueOnce(failure);
+    await expect(
+      new WorkspaceManager().prepare(runtime as never, spec),
+    ).rejects.toBe(failure);
   });
   it("uses a cheap warm path for a matching physical generation", async () => {
     const runtime = sandbox({

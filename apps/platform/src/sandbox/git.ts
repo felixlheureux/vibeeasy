@@ -1,12 +1,11 @@
-import type { ISandbox } from "@cloudflare/sandbox";
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import { VibeEasyError } from "../errors.js";
 import type { IOperationDeadline } from "./deadlines.js";
+import type { SandboxIo } from "./native-io.js";
 import { PROJECT_DIR, runCommand } from "./processes.js";
 
 const CLONE_STAGING_DIR = "/workspace/.vibeeasy-project-clone";
 const PREPARED_MARKER = "/workspace/.vibeeasy-prepared.json";
-const CLONE_TRACE = "/workspace/.vibeeasy-clone-trace.jsonl";
 const GIT_COMMAND_HEADROOM_MS = 2_000;
 
 export interface CheckpointResult {
@@ -32,7 +31,7 @@ export class GitManager {
    * Container processes run clean Git commands with no credentials in argv.
    */
   async hydrateWorkspace(
-    sandbox: ISandbox,
+    sandbox: SandboxIo,
     spec: WorkspaceSpec,
     deadline?: IOperationDeadline,
   ): Promise<void> {
@@ -46,7 +45,7 @@ export class GitManager {
     }
 
     const cloneURL = `http://github.com/${spec.repository_full_name}.git`;
-    await sandbox.mkdir("/workspace", { recursive: true });
+    await sandbox.mkdir("/workspace", deadline?.deadlineMs);
     const command = async (
       operation: string,
       argv: [string, ...string[]],
@@ -72,76 +71,6 @@ export class GitManager {
         (remaining ?? capMs) - (deadline ? GIT_COMMAND_HEADROOM_MS : 0),
       );
       const started = Date.now();
-      let processGroupOnlyZombies = false;
-      const traceSummary = async () => {
-        if (operation !== "clone") return {};
-        try {
-          const trace = await runCommand(sandbox, ["cat", CLONE_TRACE], {
-            cwd: "/workspace",
-            timeoutMs: 2_000,
-            maxOutputBytes: 65_536,
-          });
-          if (trace.exit_code !== 0 || trace.timed_out || trace.truncated)
-            return {};
-          const events = trace.stdout
-            .split("\n")
-            .filter(Boolean)
-            .map(
-              (line) =>
-                JSON.parse(line) as {
-                  sid?: unknown;
-                  event?: unknown;
-                  code?: unknown;
-                },
-            );
-          const rootSid = events[0]?.sid;
-          if (typeof rootSid !== "string") return {};
-          const exit = events.findLast(
-            (event) => event.sid === rootSid && event.event === "atexit",
-          );
-          return {
-            git_trace_root_exited: exit ? "yes" : "no",
-            git_trace_root_exit_code:
-              typeof exit?.code === "number" && Number.isInteger(exit.code)
-                ? exit.code
-                : undefined,
-          };
-        } catch {
-          return {};
-        }
-      };
-      const inspectProcessGroup = async (pid: number) => {
-        try {
-          const listing = await runCommand(
-            sandbox,
-            ["ps", "-eo", "pid=,pgid=,stat="],
-            {
-              cwd: "/workspace",
-              timeoutMs: 2_000,
-              maxOutputBytes: 16_384,
-            },
-          );
-          if (
-            listing.exit_code === 0 &&
-            !listing.timed_out &&
-            !listing.truncated
-          ) {
-            const rows = listing.stdout
-              .split("\n")
-              .map((line) => line.trim().split(/\s+/, 3))
-              .filter((row) => row.length === 3);
-            const root = rows.find(([entryPid]) => Number(entryPid) === pid);
-            const groupId = root ? Number(root[1]) : pid;
-            const members = rows.filter(([, pgid]) => Number(pgid) === groupId);
-            processGroupOnlyZombies =
-              !root &&
-              members.length > 0 &&
-              members.every(([, , stat]) => stat?.startsWith("Z"));
-          }
-        } catch {
-          processGroupOnlyZombies = false;
-        }
-      };
       try {
         const result = await runCommand(sandbox, argv, {
           cwd,
@@ -149,40 +78,26 @@ export class GitManager {
           timeoutMs,
           deadline,
           maxOutputBytes: 4096,
-          onRunningProcessProbe:
-            operation === "clone"
-              ? { afterMs: 18_000, inspect: inspectProcessGroup }
-              : undefined,
         });
-        if (result.timed_out || result.exit_code !== 0) {
+        if (
+          result.execution_outcome === "unknown" ||
+          result.timed_out ||
+          result.exit_code !== 0
+        ) {
           const lowSpeed =
             !result.timed_out &&
             /operation too slow|less than .* bytes\/sec/i.test(result.stderr);
-          const trace = await traceSummary();
           const definiteGitFailure =
-            operation === "clone" &&
-            trace.git_trace_root_exited === "yes" &&
-            typeof trace.git_trace_root_exit_code === "number" &&
-            trace.git_trace_root_exit_code !== 0;
-          if (
-            operation === "clone" &&
-            result.timed_out &&
-            trace.git_trace_root_exited === "yes" &&
-            trace.git_trace_root_exit_code === 0 &&
-            processGroupOnlyZombies
-          ) {
-            // The supervised group can retain an unreaped zombie after Git
-            // exits. The caller validates the staged checkout before promotion.
-            return "";
-          }
+            result.execution_outcome === "completed" && result.exit_code !== 0;
           throw new VibeEasyError(
-            result.timed_out && !definiteGitFailure
+            (result.timed_out || result.execution_outcome === "unknown") &&
+              !definiteGitFailure
               ? "workspace.outcome_unknown"
               : "workspace.unavailable",
             {
               cause: new Error(
                 definiteGitFailure
-                  ? `git_${operation}_exit_${trace.git_trace_root_exit_code}`
+                  ? `git_${operation}_exit_${result.exit_code}`
                   : result.timed_out
                     ? `git_${operation}_process_timeout`
                     : lowSpeed
@@ -195,10 +110,7 @@ export class GitManager {
                 remaining_ms: Math.max(0, remaining ?? timeoutMs),
                 phase_duration_ms: Date.now() - started,
                 git_timed_out: result.timed_out ? "yes" : "no",
-                git_exit_code: definiteGitFailure
-                  ? trace.git_trace_root_exit_code
-                  : result.exit_code,
-                ...trace,
+                git_exit_code: result.exit_code,
                 provider_failure_kind: lowSpeed
                   ? "git_low_speed_abort"
                   : definiteGitFailure
@@ -220,14 +132,14 @@ export class GitManager {
             configured_timeout_ms: timeoutMs,
             remaining_ms: Math.max(0, remaining ?? timeoutMs),
             phase_duration_ms: Date.now() - started,
-            ...(await traceSummary()),
             provider_failure_kind: "provider_interrupted",
           },
         });
       }
     };
 
-    const exists = async (path: string) => (await sandbox.exists(path)).exists;
+    const exists = async (path: string) =>
+      (await sandbox.exists(path, deadline?.deadlineMs)).exists;
     const markerExists = await exists(PREPARED_MARKER);
     const gitExists = await exists(`${PROJECT_DIR}/.git`);
     if (!gitExists) {
@@ -253,12 +165,6 @@ export class GitManager {
           "/workspace",
         );
       }
-      await command(
-        "trace_cleanup",
-        ["rm", "-f", "--", CLONE_TRACE],
-        this.timing.gitOperationTimeoutMs,
-        "/workspace",
-      );
       const cloneArgs: [string, ...string[]] = [
         "git",
         "-c",
@@ -275,13 +181,6 @@ export class GitManager {
         "clone",
         cloneArgs,
         this.timing.gitCloneTimeoutMs,
-        "/workspace",
-        { GIT_TRACE2_EVENT: CLONE_TRACE },
-      );
-      await command(
-        "trace_cleanup",
-        ["rm", "-f", "--", CLONE_TRACE],
-        this.timing.gitOperationTimeoutMs,
         "/workspace",
       );
       const stagedHead = await command(
@@ -373,7 +272,7 @@ export class GitManager {
   }
 
   async getHeadSha(
-    sandbox: ISandbox,
+    sandbox: SandboxIo,
     deadline?: IOperationDeadline,
   ): Promise<string | null> {
     deadline?.ensureHeadroom(GIT_COMMAND_HEADROOM_MS + 1);
@@ -388,6 +287,7 @@ export class GitManager {
       deadline,
     });
     if (
+      res.execution_outcome === "completed" &&
       res.exit_code === 0 &&
       !res.timed_out &&
       /^[0-9a-f]{40}$/.test(res.stdout.trim())
@@ -399,7 +299,7 @@ export class GitManager {
 
   /** Freshly observe the managed remote branch before selecting a DB checkpoint. */
   async getHydratedRemoteSha(
-    sandbox: ISandbox,
+    sandbox: SandboxIo,
     branch: string,
     deadline?: IOperationDeadline,
   ): Promise<string> {
@@ -438,7 +338,7 @@ export class GitManager {
   }
 
   async prepareLocalCheckpoint(
-    sandbox: ISandbox,
+    sandbox: SandboxIo,
     message?: string | undefined,
     deadline?: IOperationDeadline,
   ): Promise<string> {
@@ -469,7 +369,11 @@ export class GitManager {
     }
 
     const statusRes = await command(["git", "status", "--porcelain"]);
-    if (statusRes.exit_code !== 0 || statusRes.timed_out) {
+    if (
+      statusRes.execution_outcome === "unknown" ||
+      statusRes.exit_code !== 0 ||
+      statusRes.timed_out
+    ) {
       throw new Error(
         `Git status failed with code ${statusRes.exit_code}: ${statusRes.stderr}`,
       );
@@ -477,7 +381,11 @@ export class GitManager {
 
     if (statusRes.stdout.trim().length > 0) {
       const addRes = await command(["git", "add", "-A"]);
-      if (addRes.exit_code !== 0 || addRes.timed_out) {
+      if (
+        addRes.execution_outcome === "unknown" ||
+        addRes.exit_code !== 0 ||
+        addRes.timed_out
+      ) {
         throw new Error(
           `Git add failed with code ${addRes.exit_code}: ${addRes.stderr}`,
         );
@@ -497,7 +405,11 @@ export class GitManager {
         "-m",
         commitMsg,
       ]);
-      if (commitRes.exit_code !== 0 || commitRes.timed_out) {
+      if (
+        commitRes.execution_outcome === "unknown" ||
+        commitRes.exit_code !== 0 ||
+        commitRes.timed_out
+      ) {
         throw new Error(
           `Git commit failed with code ${commitRes.exit_code}: ${commitRes.stderr}`,
         );
@@ -512,7 +424,7 @@ export class GitManager {
   }
 
   async publishPreparedCheckpoint(
-    sandbox: ISandbox,
+    sandbox: SandboxIo,
     expectedSha: string,
     deadline?: IOperationDeadline,
   ): Promise<CheckpointResult> {
@@ -535,7 +447,11 @@ export class GitManager {
       throw new Error("Prepared checkpoint HEAD changed before publication");
 
     const fetchRes = await command(["git", "fetch", "origin", branch]);
-    if (fetchRes.exit_code !== 0 || fetchRes.timed_out) {
+    if (
+      fetchRes.execution_outcome === "unknown" ||
+      fetchRes.exit_code !== 0 ||
+      fetchRes.timed_out
+    ) {
       throw new Error(
         `Git fetch failed with code ${fetchRes.exit_code}: ${fetchRes.stderr || fetchRes.stdout}`,
       );
@@ -543,7 +459,9 @@ export class GitManager {
 
     const remoteRefRes = await command(["git", "rev-parse", "FETCH_HEAD"]);
     const remoteSha =
-      remoteRefRes.exit_code === 0 && !remoteRefRes.timed_out
+      remoteRefRes.execution_outcome === "completed" &&
+      remoteRefRes.exit_code === 0 &&
+      !remoteRefRes.timed_out
         ? remoteRefRes.stdout.trim()
         : null;
     if (!remoteSha || !/^[0-9a-f]{40}$/.test(remoteSha))
@@ -558,6 +476,10 @@ export class GitManager {
         remoteSha,
         localHeadSha,
       ]);
+      if (ancestorCheck.execution_outcome === "unknown")
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: new Error("git_ancestry_outcome_unknown"),
+        });
       if (ancestorCheck.exit_code !== 0) {
         throw new Error(
           "Checkpoint conflict: remote vibeeasy/dev branch has diverged from local branch. Fast-forward push not possible.",
@@ -575,7 +497,11 @@ export class GitManager {
           "origin",
           `${expectedSha}:refs/heads/${branch}`,
         ]);
-        if (push.exit_code !== 0 || push.timed_out)
+        if (
+          push.execution_outcome === "unknown" ||
+          push.exit_code !== 0 ||
+          push.timed_out
+        )
           pushFailure = new Error(
             `Git push failed with code ${push.exit_code}: ${push.stderr || push.stdout}`,
           );
@@ -585,14 +511,20 @@ export class GitManager {
     }
 
     const verifyFetch = await command(["git", "fetch", "origin", branch]);
-    if (verifyFetch.exit_code !== 0 || verifyFetch.timed_out)
+    if (
+      verifyFetch.execution_outcome === "unknown" ||
+      verifyFetch.exit_code !== 0 ||
+      verifyFetch.timed_out
+    )
       throw new Error(
         `Git remote verification fetch failed: ${verifyFetch.stderr || verifyFetch.stdout}`,
         pushFailure ? { cause: pushFailure } : undefined,
       );
     const verifyShaRes = await command(["git", "rev-parse", "FETCH_HEAD"]);
     const verifiedRemoteSha =
-      verifyShaRes.exit_code === 0 && !verifyShaRes.timed_out
+      verifyShaRes.execution_outcome === "completed" &&
+      verifyShaRes.exit_code === 0 &&
+      !verifyShaRes.timed_out
         ? verifyShaRes.stdout.trim()
         : null;
     if (

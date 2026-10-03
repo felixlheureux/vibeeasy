@@ -1,6 +1,7 @@
 # Task 189 — Sandbox 1.0 release, image and native lifecycle
 
-**Priority:** P0 — next executable task, before 187.
+**Status:** Completed — verified intermediate migration checkpoint; not deployable.
+**Priority:** P0 — before 187.
 **Parent:** [188 — Sandbox migration plan](188-sandbox-sdk-1-migration-plan.md).
 **Next:** [190 — Execution, files and processes](190-sandbox-1-execution-files-processes.md).
 
@@ -95,15 +96,52 @@ No shared-development/production rollout in this checkpoint. A uniquely named di
 
 ## Acceptance criteria
 
-- [ ] Exact target artifacts and necessary toolchain compatibility are verified and recorded.
-- [ ] Package/shim pins and regenerated lockfile match; actual custom image builds with all VibeEasy tools.
-- [ ] Parity tests reject mismatch and no longer depend on deleted daemon bootstrap.
-- [ ] One permanent native ProjectSandbox class/binding/configuration is established, without an SDK compatibility clone.
-- [ ] All generated config modes agree; namespace/application migration is supported and preserves unrelated DOs.
-- [ ] Lifecycle distinguishes cold start, live-container DO restart and passive observation; idle policy is deliberate.
-- [ ] Failed stubs are not reused, uncertain work is not replayed, and setup failure does not destroy retained data.
-- [ ] Exact passed checks and unfinished integration failures are reported; no half-migrated deployment.
+- [x] Exact target artifacts and necessary toolchain compatibility are verified and recorded.
+- [x] Package/shim pins and regenerated lockfile match; actual custom image builds with all VibeEasy tools.
+- [x] Parity tests reject mismatch and no longer depend on deleted daemon bootstrap.
+- [x] One permanent native ProjectSandbox class/binding/configuration is established, without an SDK compatibility clone.
+- [x] All generated config modes agree; namespace/application migration is supported and preserves unrelated DOs.
+- [x] Lifecycle distinguishes cold start, live-container DO restart and passive observation; idle policy is deliberate.
+- [x] Failed stubs are not reused, uncertain work is not replayed, and setup failure does not destroy retained data.
+- [x] Exact passed checks and unfinished integration failures are reported; no half-migrated deployment.
 
 ## Stop and report
 
 Stop at the verified foundation. Do not consume 190's command/file migration or 191's network policy. Report: artifacts and sources; package/toolchain diff; image/bootstrap evidence; config/schema diff; lifecycle/recovery proof; focused checks; unresolved callers; temporary work to remove; deployment performed/not performed; handoff to 190. Update only durable active docs relevant to the completed boundary, not historical task records.
+
+## Completion evidence — 2026-10-02
+
+Completed as the authorized intermediate checkpoint on `migrate-sandbox-1`; no merge or deployment. Existing unrelated dashboard, coordinator/workspace, policy and cleanup-script work was preserved. Task 141 remains untouched.
+
+### Artifacts and upstream evidence
+
+- Downloaded `https://registry.npmjs.org/@cloudflare/sandbox/-/sandbox-1.0.0.tgz` and independently verified npm integrity `sha512-+TZVuCey6OBDTvPLWisq4Ie7/R5Zy3zFyYOFCNRpdEIyQsKq3xwzpctonE43DfZ+wYZvvu6QYpR138PayDjF+A==` (shasum `441bf1e56799d5b2b3ebb461996727daf274f61b`). Compared the actual `0.13.0-next.751.1` tarball: 1.0 exports only the root file/storage helper surface; old Sandbox/getSandbox/ISandbox/errors exports are absent. Its direct dependencies are aws4fetch 1.0.20 and zod 4.5.4.
+- Inspected `cloudflare/sandbox:1.0.0`: linux/amd64 manifest digest `sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06`; version label 1.0.0, source revision `f9e972a14123bef3b93e9bb337bab6e83419fe7e`, executable `/usr/local/bin/sandbox-shim`. Dockerfile pins both version and this verified digest; the parity guard rejects an absent/substituted digest.
+- Official documented guarantees: [native Container API](https://developers.cloudflare.com/containers/api/durable-object-container/), [new namespace/application scheduling migration](https://developers.cloudflare.com/containers/guides/migrate-to-durable-object-scheduling-policy/), [local native runtime requires Wrangler 4.136.0+](https://developers.cloudflare.com/containers/guides/local-dev/), [native instance/timeout limits](https://developers.cloudflare.com/containers/platform/limits/), [Workers RPC transferable values](https://developers.cloudflare.com/workers/runtime-apis/rpc/). Request/Response and byte streams are supported RPC values; actual preview transport acceptance remains 191. Native Container/Process values are kept inside the DO.
+- Root and Platform Wrangler now pin 4.136.2, the exact version already used by the pinned `@cloudflare/vitest-plugin` 1.2.2. Native API declarations existed in the pinned runtime; actual generated Env now includes PROJECT_SANDBOX. Workerd 1.20260921.1 / Miniflare 5.20260921.0-alpha remain the existing compatible test stack. No React/Auth/MCP/TypeScript upgrade. Removed SDK-only containers/capnweb transitive dependencies where no legitimate consumer remains.
+
+### Implementation and invariant proof
+
+- Kept Node 24.21.0 bookworm/glibc, pnpm 12.5.1, Git/curl/certificates/procps, starter fetch cache and immutable language-server tooling. Added explicit coreutils/util-linux. Replaced daemon bootstrap/EXPOSE with pinned shim plus `tini -s -- sleep infinity`.
+- Built the actual custom linux/amd64 image from repository-root context. Docker smoke verified Node/pnpm, Git/curl, timeout 9.1, setsid 2.38.1, ps 4.0.2, Tini 0.19.0, language-server 6.0.1, executable shim and required directories. Real native fixture subsequently proved main startup and a Files/shim read. Task 190 still owns descendant process-tree acceptance.
+- One permanent native class/binding and canonical named image policy; generated local/types/deploy projections agree. v1–v4 applied migrations are unchanged; v5 only adds ProjectSandbox. Native schema uses named `images.project.dockerfile/build_context`, not legacy image/instance/max_instances fields. `standard-1` is the smallest available native instance above the previous basic memory requirement; no false claim of an enforced instance quota. Inspected OpenTofu and launcher/deployment generators: Wrangler owns this application projection.
+- Startup shares one in-flight setup, probes native exec rather than assuming `running` means ready, retries setup without destructive cleanup, and fences reset-overlapping readiness. Reconstruction reapplies inactivity without mutating files. Runtime stub lookup is fresh per call with canonical internal Project identity; no side-effect replay or stub cache.
+- One durable finite work hold/alarm, original deadline cannot extend on retry, matching-token release, no cold wake or implicit destroy on expiry. No native monitor. Privileged destruction persists typed purpose/correlation intent before the side effect, retaining evidence on unknown failure.
+- Observed local native behavior: graceful DO eviction retains live container files and persisted hold/alarm; inactivity stops compute only after the DO becomes inactive. A retained `AbortSignal.timeout` readiness timer prevented eviction; switched to an explicitly cleared abort timer and proved eviction/idle shutdown. Polling fixture evicts between observations to respect native inactivity semantics.
+- Observed pinned Miniflare leaves the main container's egress proxy after native destroy. Explicit fixture teardown uses unique run image tag, recorded creation ID/name/image and associated main/proxy ownership. Removed the exact owned containers/proxies from earlier failed investigative runs; final native fixture teardown passes. Kept the reusable local prebuilt image. No cloud resources created or reset.
+
+### Validation and integration handoff
+
+Passed: parity guard and 12 parity tests; 12 lifecycle unit tests (including failure preservation, concurrency, retry deadline, reset fencing before/during readiness exec and fresh stub lookup); 20 config-package tests; actual generator projection test; 2 real native runtime tests; actual Worker types generation and generated-types consistency; scoped Biome, architecture, test-conventions, docs and configuration checks. The dedicated Docker suite is explicit, with missing-image/Docker preflight failure; existing ordinary runtime test coverage is retained.
+
+`corepack pnpm check` was attempted and fails at Platform typecheck on these deliberately unmigrated consumers. The full test/build/lint sequence after that stage did not run; this is not a green integrated branch:
+
+| Owner | Outstanding files under `apps/platform/src/sandbox/` | Failure |
+|---|---|---|
+| 190 | `files.ts`, `processes.ts`, `processes-bounds.test.ts`, `errors.ts`, `errors.test.ts` | Removed ISandbox/ProcessStatus/errors exports; process callback types follow the removed SDK. |
+| 191 | `git.ts`, `preview-app.ts`, `preview-security.test.ts` | Removed ISandbox/getSandbox/getSandboxInstance and legacy preview assumptions. |
+| 192 (using 190 foundations) | `code-intelligence.ts`, `coordinator.ts`, `development-db-import.ts`, `development-db-snapshot-service.ts`, `development-db-snapshots.ts`, `ide-runtime.ts`, `local-d1.ts`, `runtime.test.ts`, `workspace.ts` | Removed runtime aliases/ISandbox/errors; typed destruction caller contract and inferred callback types need integration. |
+
+No compatibility aliases or no-op success paths were added and no affected existing tests were disabled. Keep the internal Git authentication handler unchanged until 191 installs native interception; legacy migration history/resources remain pending 193 disposition. The native internet setting deliberately preserves the preexisting requirement until 191 establishes exact egress policy. Remaining provider limits, cloud scheduling support, preview transport, process-tree behavior and product recovery are not claimed by local tests.
+
+Active docs updated: configuration, local development, code architecture, architecture, resource naming, platform infrastructure and testing. Handoff: execute **190** next, then 191/192 for integrated green verification and 193 for isolated provider acceptance and authorized development cutover. No production or shared-development rollout was performed.

@@ -1,7 +1,7 @@
 import type { ISandbox } from "@cloudflare/sandbox";
 import { FileNotFoundError } from "@cloudflare/sandbox/errors";
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
-import { VibeEasyError } from "../errors.js";
+import { enrichError, VibeEasyError } from "../errors.js";
 import { type IOperationDeadline, OperationDeadline } from "./deadlines.js";
 import { retryPreparation } from "./errors.js";
 import { GitManager, type WorkspaceSpec } from "./git.js";
@@ -223,7 +223,24 @@ export class WorkspaceManager {
   }> {
     const admissionStarted = Date.now();
     options.onPhase?.("container_admission");
-    await sandbox.mkdir("/workspace", { recursive: true });
+    try {
+      await sandbox.mkdir("/workspace", { recursive: true });
+    } catch (error) {
+      // The pinned SDK can expose its control-connection timeout as a raw
+      // AbortError. Only admission's idempotent mkdir has run here: source
+      // hydration, dependency installation and caller work have not started.
+      if (error instanceof Error && error.name === "AbortError") {
+        throw enrichError(
+          new VibeEasyError("workspace.unavailable", { cause: error }),
+          {
+            provider: "cloudflare",
+            provider_operation: "sandbox.mkdir",
+            phase: "workspace_prepare.container_admission",
+          },
+        );
+      }
+      throw error;
+    }
     const containerReadyMs = Date.now() - admissionStarted;
     const prepared = await this.preparedState(sandbox, spec);
     const needsDependencies =

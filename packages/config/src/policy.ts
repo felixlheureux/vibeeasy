@@ -221,7 +221,7 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
   coordinator: Object.freeze({
     leaseDurationMs: 900_000,
     heartbeatExtensionMs: 900_000,
-    waiterDurationMs: 1_800_000,
+    waiterDurationMs: 30_000,
     retryAfterMs: 500,
     clientHeartbeatIntervalMs: 30_000,
   }),

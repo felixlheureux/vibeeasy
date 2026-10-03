@@ -5,6 +5,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     git \
     procps \
+    coreutils \
+    util-linux \
     tini \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
@@ -28,11 +30,15 @@ COPY apps/platform/semantic/locations.mjs /opt/vibeeasy-code-intelligence/locati
 COPY apps/platform/semantic/diagnostics.mjs /opt/vibeeasy-code-intelligence/diagnostics.mjs
 COPY apps/platform/semantic/synchronization.mjs /opt/vibeeasy-code-intelligence/synchronization.mjs
 
+COPY apps/platform/sandbox-native/ /opt/vibeeasy-runtime/
+
 # Setup default workspace directory
 WORKDIR /workspace
 RUN mkdir -p /workspace/project
 
-EXPOSE 5173 3000
-
-COPY --from=docker.io/cloudflare/sandbox:0.13.0-next.751.1 /container-server/sandbox /sandbox
-ENTRYPOINT ["/usr/bin/tini", "-s", "--", "/sandbox"]
+# Version and digest identify the published 1.0.0 linux/amd64 shim artifact.
+COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
+# Native exec is independent of the main process. Tini is a subreaper for
+# orphaned descendants; Task 190 also owns explicit exec process-group cleanup.
+ENTRYPOINT ["/usr/bin/tini", "-s", "--"]
+CMD ["sleep", "infinity"]

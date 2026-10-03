@@ -25,11 +25,13 @@ try {
     const child = dir.readSync();
     if (!child) break;
     if (files.length === maxEntries) { truncated = true; break; }
-    const stat = fs.lstatSync(pinned + '/' + child.name);
+    const stat = fs.lstatSync(pinned + '/' + child.name, { bigint: true });
+    const size = Number(stat.size);
+    if (!Number.isSafeInteger(size) || size < 0) throw new Error('directory_stat_size_invalid');
     const entry = {
       path: relative ? relative + '/' + child.name : child.name,
       is_dir: stat.isDirectory(),
-      size: stat.size,
+      size,
     };
     const cost = Buffer.byteLength(JSON.stringify(entry)) + (files.length ? 1 : 0);
     if (bytes + cost > maxBytes) { truncated = true; break; }

@@ -432,3 +432,11 @@ Am I adding abstraction for a real volatile/dangerous boundary or just symmetry?
 ```
 
 When cheap mechanical enforcement exists, encode it in code/tests rather than relying only on prose.
+
+## Native Sandbox boundary
+
+`ProjectSandbox` / `PROJECT_SANDBOX` is the permanent native Container foundation. It exposes narrow lifecycle, bounded command/file and dev/semantic role RPCs; native Container/Process objects remain private. The runtime resolves a fresh same-Project stub on each operation, without a cache or automatic side-effect replay. Authorized IDE services and ProjectCoordinator retain source and mutation semantics. Destruction is privileged internal compute control with typed purpose and correlation, durably recorded before the native side effect; setup failure preserves uncertain files.
+
+Workers RPC documents Request/Response and byte streams as transferable values. Task 191 owns the actual preview transport proof; provider objects, arbitrary port forwarding and public destruction are not product contracts. Tasks 191–192 integrate authenticated transports and remaining workspace/D1 consumers; this intermediate foundation is not deployable.
+
+`SandboxIo` is the provider-local command/source/role port, not a replacement for the removed SDK interface. It exposes no process handles, shell sessions, terminal, generic process registry or arbitrary port capability. Native Files/shim launches pass through the same explicit environment owner as the supervisor. Generic native/RPC failures never prove non-execution; only an admitted supervisor's explicit launch-failure result can do so. Application error mapping keeps bounded private causes separate from public results.

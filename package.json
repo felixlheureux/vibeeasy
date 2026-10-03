@@ -64,14 +64,14 @@
     "@octokit/core": "^7.0.8",
     "@playwright/test": "^1.63.0",
     "@types/node": "^24.13.6",
-    "@vibeeasy/db": "workspace:*",
+    "@vibeeasy/config": "workspace:*",
     "@vibeeasy/contracts": "workspace:*",
+    "@vibeeasy/db": "workspace:*",
     "drizzle-orm": "^0.45.3",
     "tsx": "^4.20.5",
     "typescript": "^5.7.2",
     "vitest": "^4.1.11",
-    "wrangler": "^4.134.0",
-    "zod": "^4.5.4",
-    "@vibeeasy/config": "workspace:*"
+    "wrangler": "4.136.2",
+    "zod": "^4.5.4"
   }
 }

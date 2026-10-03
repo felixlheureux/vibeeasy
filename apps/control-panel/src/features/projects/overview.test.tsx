@@ -48,6 +48,7 @@ function mount() {
 }
 function tab() {
   const target = {
+    document: document.implementation.createHTMLDocument(),
     opener: window,
     closed: false,
     close: vi.fn(),
@@ -144,6 +145,44 @@ it("does not request a capability when the browser blocks the tab", async () => 
   await screen.findByRole("heading", { name: "Overview Project" });
   await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
   await screen.findByText(/Allow new tabs/);
+});
+
+it("shows startup progress in the isolated tab until the preview is ready", async () => {
+  const target = tab();
+  let release: () => void = () => {};
+  const startup = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  server.use(
+    http.post(`/api/projects/${id}/workspace/ensure`, async () => {
+      await startup;
+      return HttpResponse.json({
+        workspace: { status: "ready" },
+        preview_url: url,
+      });
+    }),
+  );
+  mount();
+  try {
+    await screen.findByRole("heading", { name: "Overview Project" });
+    await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
+    expect(target.document.title).toBe("Opening preview · VibeEasy");
+    expect(target.document.body.textContent).toContain("Opening your preview…");
+    expect(target.document.body.textContent).toContain(
+      "Starting your development workspace",
+    );
+    expect(target.opener).toBeNull();
+    expect(target.location.replace).not.toHaveBeenCalled();
+    expect(target.document.documentElement.innerHTML).not.toContain(
+      "private-signed-capability",
+    );
+    release();
+    await waitFor(() =>
+      expect(target.location.replace).toHaveBeenCalledWith(url),
+    );
+  } finally {
+    release();
+  }
 });
 
 it("discards a late capability on route departure and cancels the browser wait", async () => {

@@ -190,7 +190,7 @@ The executable is still correctly called the generated/preview application. The 
 
 The Sandbox image also bakes `typescript-language-server` 6.0.1 under `/opt/vibeeasy-code-intelligence`. `code.outline` starts its local bridge on port 5174 on first use and requires the Project checkout's installed `typescript` package. The bridge uses that checkout's `tsserver.js`, checks the reported version/source, and waits for TypeScript project-load progress. Missing or mismatched TypeScript makes semantic queries unavailable until the Project dependencies or image are repaired. No per-request package download or global TypeScript fallback occurs.
 
-The custom Sandbox image runs the pinned Cloudflare container server beneath Tini with subreaper support. This preserves the process reaping chain used by the upstream Sandbox image; a bare `/sandbox` entrypoint can leave supervised development processes unable to report completion after their parent exits. `pnpm sandbox:check` validates the image bootstrap contract.
+The custom Project Sandbox image copies the version- and digest-pinned 1.0.0 `/usr/local/bin/sandbox-shim` helper. Its main process is `sleep infinity` beneath Tini with subreaper support (`tini -s --`). Native exec supplies explicit cwd/environment; the image retains Node, pnpm, Git, curl, CA certificates, procps, starter cache and semantic tooling, and installs coreutils/util-linux for `timeout` and `setsid`. `pnpm sandbox:check` validates package/shim identity and bootstrap inputs; The image includes the bounded command/role supervisor and source descriptor helper under `/opt/vibeeasy-runtime`; the native fixture proves process-group cleanup.
 
 Managed GitHub repositories use Project naming (`project-<Project token>`), and `vibeeasy/dev` remains the durable development branch.
 
@@ -419,3 +419,14 @@ evidence. Do not bypass them with a bearer header or injected-token fixture. A
 product compatibility defect belongs in a separate task. See the
 [official CLI guide](https://github.com/modelcontextprotocol/inspector/blob/main/clients/cli/README.md)
 and [storage configuration](https://github.com/modelcontextprotocol/inspector/blob/main/docs/environment-variables.md).
+
+## Native Sandbox foundation fixture
+
+The Sandbox 1.0 migration is an intermediate, nondeployable checkpoint until Tasks 191–193 finish. Build the native fixture explicitly from the repository root:
+
+```bash
+docker build --platform linux/amd64 -f apps/platform/Dockerfile -t vibeeasy-project-sandbox-native:local .
+corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox
+```
+
+The suite fails preflight if Docker or the prebuilt image is absent. It creates a unique image tag per run, tests the permanent `ProjectSandbox` class locally, and removes owned main/proxy containers by stable creation identity before removing that tag. It does not deploy a Worker or prove cloud-account scheduling support.

@@ -25,7 +25,7 @@ type CheckOptions = {
  * 3. Root package.json engines.node and Dockerfile base image
  * 4. Root package.json packageManager and Dockerfile pnpm activation
  * 5. Starter template lockfile prefetch inputs
- * 6. Tini subreaper bootstrap for supervised process completion
+ * 6. Tini subreaper + long-lived native bootstrap + process-control utilities
  */
 export function checkSandboxVersionParity(options: CheckOptions = {}) {
   const rootDir = options.rootDir ?? defaultRoot;
@@ -86,23 +86,29 @@ export function checkSandboxVersionParity(options: CheckOptions = {}) {
   }
 
   const sandboxCopyMatch = dockerfileContent.match(
-    /COPY\s+--from=(?:docker\.io\/)?(?:cloudflare\/sandbox):([^\s]+)\s+\/container-server\/sandbox\s+\/sandbox/,
+    /COPY\s+--from=(?:docker\.io\/)?cloudflare\/sandbox:([^\s@]+)(?:@sha256:([0-9a-f]{64}))?\s+\/usr\/local\/bin\/sandbox-shim\s+\/usr\/local\/bin\/sandbox-shim/,
   );
 
   if (!sandboxCopyMatch) {
     errors.push(
-      'apps/platform/Dockerfile does not contain expected COPY instruction for Cloudflare Sandbox server: ' +
-        'COPY --from=docker.io/cloudflare/sandbox:<version> /container-server/sandbox /sandbox',
+      'apps/platform/Dockerfile does not contain expected COPY instruction for Cloudflare Sandbox shim: ' +
+        'COPY --from=docker.io/cloudflare/sandbox:<version>@sha256:<digest> /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim',
     );
   } else {
     const dockerSandboxVersion = sandboxCopyMatch[1];
     details.dockerSandboxVersion = dockerSandboxVersion;
+    details.shimDigest = sandboxCopyMatch[2];
+    // Verified published linux/amd64 1.0.0 artifact. Update only after research
+    // and image smoke verification; a version-looking tag alone isn't identity.
+    const verifiedShim = "5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06";
+    if (dockerSandboxVersion !== "1.0.0" || sandboxCopyMatch[2] !== verifiedShim)
+      errors.push("Sandbox shim must use the verified 1.0.0 image digest");
 
     if (hostSandboxVersion && hostSandboxVersion !== dockerSandboxVersion) {
       errors.push(
         `Sandbox version mismatch: apps/platform/package.json specifies "@cloudflare/sandbox": "${hostSandboxVersion}", ` +
           `but apps/platform/Dockerfile copies "cloudflare/sandbox:${dockerSandboxVersion}". ` +
-          "Host SDK and container-server binary must have exact version parity.",
+          "Host package and sandbox-shim must have exact version parity.",
       );
     }
   }
@@ -110,9 +116,17 @@ export function checkSandboxVersionParity(options: CheckOptions = {}) {
   if (!/^\s+tini\s*\\\s*$/m.test(dockerfileContent)) {
     errors.push("apps/platform/Dockerfile must install tini for Sandbox process reaping");
   }
-  if (!/^ENTRYPOINT\s+\["\/usr\/bin\/tini",\s*"-s",\s*"--",\s*"\/sandbox"\]\s*$/m.test(dockerfileContent)) {
-    errors.push("apps/platform/Dockerfile must run /sandbox under tini with subreaper support");
+  if (!/^ENTRYPOINT\s+\["\/usr\/bin\/tini",\s*"-s",\s*"--"\]\s*$/m.test(dockerfileContent)) {
+    errors.push("apps/platform/Dockerfile must run the native main process under tini with subreaper support");
   }
+  if (!/^CMD\s+\["sleep",\s*"infinity"\]\s*$/m.test(dockerfileContent))
+    errors.push("apps/platform/Dockerfile must use the long-lived native sleep bootstrap");
+  for (const utility of ["coreutils", "util-linux", "procps"]) {
+    if (!dockerfileContent.split("\n").some((line) => line.trim() === `${utility} \\`))
+      errors.push(`apps/platform/Dockerfile must install ${utility} for process control`);
+  }
+  if (/^EXPOSE\s/m.test(dockerfileContent) || dockerfileContent.includes("/container-server/sandbox"))
+    errors.push("apps/platform/Dockerfile must not retain the legacy Sandbox daemon or exposed ports");
 
   // 3. Check Node base image policy
   const nodeFromMatch = dockerfileContent.match(/^FROM\s+node:([^\s]+)/m);
@@ -131,7 +145,7 @@ export function checkSandboxVersionParity(options: CheckOptions = {}) {
 
     if (nodeTag.includes("alpine")) {
       errors.push(
-        `Dockerfile base image "node:${nodeTag}" uses Alpine. Cloudflare Sandbox container server requires glibc (e.g., bookworm-slim).`,
+        `Dockerfile base image "node:${nodeTag}" uses Alpine. Cloudflare Sandbox shim requires glibc (e.g., bookworm-slim).`,
       );
     }
 
@@ -226,10 +240,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     process.exit(1);
   }
 
-  console.log(`  ✅ Sandbox SDK & Container Server: ${result.details.hostSandboxVersion}`);
+  console.log(`  ✅ Sandbox package & Shim: ${result.details.hostSandboxVersion}`);
   console.log(`  ✅ Node Base Image: node:${result.details.nodeImageTag}`);
   console.log(`  ✅ Corepack pnpm: ${result.details.dockerPnpmVersion}`);
-  console.log("  ✅ Tini subreaper entrypoint verified.");
+  console.log("  ✅ Native main process and process-control bootstrap verified.");
   console.log("  ✅ Starter prefetch lockfile inputs verified.");
   console.log("\n✅ All Sandbox version parity & reproducibility checks passed.\n");
   process.exit(0);

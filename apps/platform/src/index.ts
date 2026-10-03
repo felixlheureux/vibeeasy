@@ -5,16 +5,15 @@ import { restError } from "./errors.js";
 import { createApiApp } from "./http/api.js";
 import { requestTelemetry } from "./observability.js";
 import { classifyRequestHost } from "./routing.js";
-import { ContainerProxy, Sandbox } from "./sandbox/container.js";
+import { ProjectSandbox } from "./sandbox/container.js";
 import { ProjectCoordinator } from "./sandbox/coordinator.js";
 import { WorkspaceOperations } from "./sandbox/operations.js";
 import { createPreviewApp } from "./sandbox/preview-app.js";
 
 export {
   BrowserQuotaLedger,
-  ContainerProxy,
   ProjectCoordinator,
-  Sandbox,
+  ProjectSandbox,
   WorkspaceOperations,
 };
 

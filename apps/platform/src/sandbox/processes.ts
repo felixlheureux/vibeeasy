@@ -1,16 +1,16 @@
-import type { ISandbox, ProcessStatus } from "@cloudflare/sandbox";
-import {
-  ProcessAbortedError,
-  ProcessExitedBeforeReadyError,
-  ProcessReadyTimeoutError,
-  ProcessWaitTimeoutError,
-} from "@cloudflare/sandbox/errors";
 import { DEFAULT_QUOTA_POLICY, DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { VibeEasyError } from "../errors.js";
 import type { IOperationDeadline } from "./deadlines.js";
+import {
+  executionEnvironment,
+  GROUP_CLEANUP_MS,
+  LOCAL_D1_PERSIST_PATH,
+  PROJECT_DIR,
+  type RoleRecord,
+  type SandboxIo,
+} from "./native-io.js";
 
-export const PROJECT_DIR = "/workspace/project";
-export const LOCAL_D1_PERSIST_PATH = "/workspace/.vibeeasy/d1";
+export { LOCAL_D1_PERSIST_PATH, PROJECT_DIR } from "./native-io.js";
 export const DEV_SERVER_ARGV = [
   "pnpm",
   "dev",
@@ -22,17 +22,15 @@ export const DEV_SERVER_ARGV = [
 export const DEV_SERVER_PORT = 5173;
 export const DEV_SERVER_READY_TIMEOUT_MS =
   DEFAULT_RUNTIME_CONFIG.workspace.devServerReadyTimeoutMs;
-export const MAX_OUTPUT_BYTES = DEFAULT_QUOTA_POLICY.workspace.maxOutputBytes; // 1 MB bounded output
+export const MAX_OUTPUT_BYTES = DEFAULT_QUOTA_POLICY.workspace.maxOutputBytes;
 const STARTUP_EVIDENCE_BYTES = 4096;
-const STARTUP_EVIDENCE_TIMEOUT_MS = 1000;
-
 export interface DevServerStartupEvidence {
   failure:
     | "early_exit"
     | "readiness_timeout"
     | "wait_aborted"
     | "provider_wait_failure";
-  processState: ProcessStatus["state"] | "unknown";
+  processState: RoleRecord["state"] | "unknown";
   exitCode?: number;
   stdout: string;
   stderr: string;
@@ -64,6 +62,7 @@ export interface ExecResult {
   stderr: string;
   timed_out: boolean;
   truncated: boolean;
+  execution_outcome: "completed" | "unknown";
 }
 
 export interface SandboxLogs {
@@ -74,11 +73,8 @@ export interface SandboxLogs {
   status: string;
 }
 
-/**
- * Execute an argv command with distinct remote process timeout vs local output wait timeout.
- */
 export async function runCommand(
-  sandbox: ISandbox,
+  sandbox: Pick<SandboxIo, "runCommand">,
   argv: [string, ...string[]],
   options?: {
     cwd?: string | undefined;
@@ -86,144 +82,140 @@ export async function runCommand(
     timeoutMs?: number | undefined;
     deadline?: IOperationDeadline | undefined;
     maxOutputBytes?: number | undefined;
-    onRunningProcessProbe?:
-      | { afterMs: number; inspect: (pid: number) => Promise<void> }
-      | undefined;
   },
 ): Promise<ExecResult> {
-  const processTimeout =
-    options?.timeoutMs ?? DEFAULT_RUNTIME_CONFIG.workspace.commandTimeoutMs;
-  const execOpts: {
-    cwd: string;
-    timeout: number;
-    env: Record<string, string>;
-  } = {
-    cwd: options?.cwd || PROJECT_DIR,
-    timeout: processTimeout,
-    env: {
-      GIT_TERMINAL_PROMPT: "0",
-      ...(options?.env || {}),
-    },
-  };
-
-  const proc = await sandbox.exec(argv, execOpts);
-
-  let probeTimer: ReturnType<typeof setTimeout> | undefined;
-  if (options?.onRunningProcessProbe) {
-    const probe = options.onRunningProcessProbe;
-    probeTimer = setTimeout(() => {
-      void probe.inspect(proc.pid).catch(() => {
-        // Best-effort observation must not change process outcome.
-      });
-    }, probe.afterMs);
-  }
-  try {
-    const out = await proc.output({
-      maxBytes: options?.maxOutputBytes ?? MAX_OUTPUT_BYTES,
-      timeout: Math.min(
-        options?.deadline?.remainingMs() ?? Number.POSITIVE_INFINITY,
-        processTimeout + 5_000,
-      ),
+  const deadlineMs = Math.min(
+    options?.deadline?.deadlineMs ?? Infinity,
+    Date.now() +
+      (options?.timeoutMs ?? DEFAULT_RUNTIME_CONFIG.workspace.commandTimeoutMs),
+  );
+  if (deadlineMs <= Date.now())
+    throw new VibeEasyError("execution.outcome_unknown", {
+      cause: new Error("command_deadline_exhausted_before_launch"),
     });
-
+  try {
+    const reply = await sandbox.runCommand({
+      argv,
+      cwd: options?.cwd ?? PROJECT_DIR,
+      env: executionEnvironment(options?.env),
+      deadlineMs,
+      maxOutputBytes: options?.maxOutputBytes ?? MAX_OUTPUT_BYTES,
+    });
+    if (reply.kind === "not_started")
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("command_not_started"),
+      });
     return {
-      exit_code: out.exitCode,
-      stdout: decodeOutput(out.stdout),
-      stderr: decodeOutput(out.stderr),
-      timed_out: Boolean(out.timedOut || options?.deadline?.isExpired()),
-      truncated: Boolean(out.truncated),
+      ...reply,
+      timed_out: reply.timed_out || Boolean(options?.deadline?.isExpired()),
+      execution_outcome:
+        reply.timed_out || options?.deadline?.isExpired()
+          ? "unknown"
+          : reply.execution_outcome,
     };
-  } catch (err: unknown) {
-    if (err instanceof ProcessWaitTimeoutError) {
-      try {
-        await proc.kill();
-      } catch {
-        // ignore
-      }
-      return {
-        exit_code: -1,
-        stdout: "",
-        stderr: "",
-        timed_out: true,
-        truncated: false,
-      };
-    }
-    throw err;
-  } finally {
-    if (probeTimer) clearTimeout(probeTimer);
+  } catch (error) {
+    if (error instanceof VibeEasyError) throw error;
+    throw new VibeEasyError("execution.outcome_unknown", { cause: error });
   }
 }
 
-/** Drop an incomplete trailing UTF-8 sequence retained at a byte cutoff. */
-function decodeOutput(bytes: Uint8Array | string): string {
-  // Some narrow test doubles still provide decoded output; the pinned SDK returns bytes.
-  if (typeof bytes === "string") return bytes;
-  let end = bytes.byteLength;
-  let start = end - 1;
-  while (start >= 0 && ((bytes[start] ?? 0) & 0xc0) === 0x80) start--;
-  if (start >= 0) {
-    const lead = bytes[start] ?? 0;
-    const expected = lead < 0x80 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
-    if (end - start < expected) end = start;
-  }
-  return new TextDecoder().decode(bytes.subarray(0, end));
-}
-
-/**
- * Discovers the dev server process matching the exact signature:
- * - state == "running"
- * - cwd == "/workspace/project"
- * - command == exact DEV_SERVER_ARGV
- */
 export async function findDevServerProcess(
-  sandbox: ISandbox,
-): Promise<ProcessStatus | null> {
-  const procs = await sandbox.listProcesses();
-  const found = procs.find((p) => {
-    if (p.state !== "running") return false;
-    if (p.cwd !== PROJECT_DIR) return false;
-    if (!p.command || p.command.length !== DEV_SERVER_ARGV.length) return false;
-    return p.command.every((arg, idx) => arg === DEV_SERVER_ARGV[idx]);
-  });
-  return found || null;
+  sandbox: Pick<SandboxIo, "inspectRole">,
+  deadlineMs?: number,
+): Promise<RoleRecord | null> {
+  const role = await sandbox.inspectRole("dev", deadlineMs);
+  if (role?.state !== "running") return null;
+  if (
+    role.cwd !== PROJECT_DIR ||
+    role.command.join("\0") !== DEV_SERVER_ARGV.join("\0")
+  )
+    throw new VibeEasyError("workspace.outcome_unknown", {
+      cause: new Error("dev_role_identity_mismatch"),
+    });
+  return role;
 }
 
-/**
- * Starts the generated application's standard dev server and strictly gates on port readiness.
- */
+/** Actual application response on the configured port, inside the bounded native command path. */
+export async function waitForRolePort(
+  sandbox: SandboxIo,
+  role: "dev" | "semantic",
+  port: number,
+  deadlineMs: number,
+): Promise<void> {
+  for (;;) {
+    const process = await sandbox.inspectRole(role, deadlineMs);
+    if (process?.state !== "running")
+      throw new Error("managed_role_exited_before_ready");
+    const remaining = deadlineMs - Date.now();
+    if (remaining <= 0) throw new Error("managed_role_readiness_timeout");
+    const probe = await runCommand(
+      sandbox,
+      [
+        "curl",
+        "--silent",
+        "--max-time",
+        "1",
+        "--output",
+        "/dev/null",
+        "--write-out",
+        "%{http_code}",
+        `http://127.0.0.1:${port}/`,
+      ],
+      {
+        cwd: "/workspace",
+        timeoutMs: Math.min(remaining, 2000),
+        maxOutputBytes: 16,
+      },
+    );
+    if (
+      !probe.timed_out &&
+      probe.exit_code === 0 &&
+      /^[234]\d{2}$/.test(probe.stdout)
+    )
+      return;
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.min(50, Math.max(0, deadlineMs - Date.now()))),
+    );
+  }
+}
+
 export async function startDevServer(
-  sandbox: ISandbox,
+  sandbox: SandboxIo,
   options?: { timeoutMs?: number | undefined },
 ): Promise<{ processId: string; port: number }> {
-  const proc = await sandbox.exec([...DEV_SERVER_ARGV], {
+  const started = Date.now();
+  const deadlineMs =
+    started + (options?.timeoutMs ?? DEV_SERVER_READY_TIMEOUT_MS);
+  const process = await sandbox.startRole("dev", {
+    argv: [...DEV_SERVER_ARGV],
     cwd: PROJECT_DIR,
-    env: {
+    env: executionEnvironment({
       NODE_ENV: "development",
       PORT: String(DEV_SERVER_PORT),
       VIBEEASY_D1_PERSIST_PATH: LOCAL_D1_PERSIST_PATH,
-    },
+    }),
+    deadlineMs,
+    maxOutputBytes: MAX_OUTPUT_BYTES,
   });
-
-  const readyTimeout = options?.timeoutMs ?? DEV_SERVER_READY_TIMEOUT_MS;
-  const started = Date.now();
-
   try {
-    await proc.waitForPort(DEV_SERVER_PORT, {
-      timeout: readyTimeout,
-      mode: "http",
-      status: { min: 200, max: 499 },
-    });
-  } catch (err: unknown) {
-    const failure =
-      err instanceof ProcessExitedBeforeReadyError
-        ? "early_exit"
-        : err instanceof ProcessReadyTimeoutError
-          ? "readiness_timeout"
-          : err instanceof ProcessAbortedError
-            ? "wait_aborted"
-            : "provider_wait_failure";
+    await waitForRolePort(
+      sandbox,
+      "dev",
+      DEV_SERVER_PORT,
+      deadlineMs -
+        Math.min(GROUP_CLEANUP_MS, Math.floor((deadlineMs - started) / 4)),
+    );
+    return { processId: process.id, port: DEV_SERVER_PORT };
+  } catch (cause) {
     const evidence: DevServerStartupEvidence = {
-      failure,
+      failure:
+        cause instanceof Error &&
+        cause.message === "managed_role_exited_before_ready"
+          ? "early_exit"
+          : cause instanceof Error &&
+              cause.message === "managed_role_readiness_timeout"
+            ? "readiness_timeout"
+            : "provider_wait_failure",
       processState: "unknown",
       stdout: "",
       stderr: "",
@@ -232,98 +224,66 @@ export async function startDevServer(
       outputBytes: 0,
       statusInspection: "failed",
       outputInspection: "failed",
-      cleanup: "ok",
-      durationMs: Math.max(0, Date.now() - started),
+      cleanup: "failed",
+      durationMs: Date.now() - started,
     };
     try {
-      const status = await proc.status();
-      evidence.processState = status.state;
-      evidence.statusInspection = "ok";
-      if (status.state === "exited") evidence.exitCode = status.exit.code;
-    } catch {
-      // Status is observational; its failure cannot replace readiness failure.
-    }
-    const stdout: Uint8Array[] = [];
-    const stderr: Uint8Array[] = [];
-    let retained = 0;
-    try {
-      const stream = await proc.logs({
-        replay: true,
-        follow: false,
-        signal: AbortSignal.timeout(STARTUP_EVIDENCE_TIMEOUT_MS),
-      });
-      const reader = stream.getReader();
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (value.type === "truncated") evidence.outputTruncated = true;
-          if (value.type !== "stdout" && value.type !== "stderr") continue;
-          const kept = value.data.subarray(
-            0,
-            Math.max(0, STARTUP_EVIDENCE_BYTES - retained),
-          );
-          if (kept.length)
-            (value.type === "stdout" ? stdout : stderr).push(kept);
-          retained += kept.length;
-          if (
-            kept.length < value.data.length ||
-            retained === STARTUP_EVIDENCE_BYTES
-          ) {
-            evidence.outputTruncated = true;
-            break;
-          }
-        }
-      } finally {
-        await reader.cancel().catch(() => {});
-        reader.releaseLock();
-      }
-      evidence.outputInspection = "ok";
-    } catch {
-      // Log retrieval is best effort and bounded independently of readiness.
-    }
-    const join = (chunks: Uint8Array[]) => {
-      const bytes = new Uint8Array(
-        chunks.reduce((n, chunk) => n + chunk.length, 0),
+      if (Date.now() >= deadlineMs)
+        throw new Error("startup_evidence_deadline_exhausted");
+      const state = await sandbox.inspectRole(
+        "dev",
+        Math.min(deadlineMs, Date.now() + 1000),
       );
-      let offset = 0;
-      for (const chunk of chunks) {
-        bytes.set(chunk, offset);
-        offset += chunk.length;
+      if (state) {
+        evidence.processState = state.state;
+        evidence.statusInspection = "ok";
       }
-      return decodeOutput(bytes);
-    };
-    evidence.stdout = join(stdout);
-    evidence.stderr = join(stderr);
-    evidence.outputBytes = retained;
-    const sample = `${evidence.stdout}\n${evidence.stderr}`;
-    evidence.outputCategory = /ERR_MODULE_NOT_FOUND|Cannot find module/.test(
-      sample,
-    )
-      ? "module_missing"
-      : /EADDRINUSE/.test(sample)
-        ? "port_in_use"
-        : /ENOMEM|out of memory/i.test(sample)
-          ? "memory"
-          : /SyntaxError/.test(sample)
-            ? "syntax"
-            : retained > 0
-              ? "other_output"
-              : "no_output";
+    } catch {}
     try {
-      await proc.kill();
-    } catch {
-      evidence.cleanup = "failed";
+      if (Date.now() >= deadlineMs)
+        throw new Error("startup_evidence_deadline_exhausted");
+      const logs = await sandbox.roleLogs(
+        "dev",
+        STARTUP_EVIDENCE_BYTES,
+        Math.min(deadlineMs, Date.now() + 1000),
+      );
+      evidence.stdout = logs.stdout;
+      evidence.stderr = logs.stderr;
+      evidence.outputTruncated = logs.truncated;
+      evidence.outputInspection = "ok";
+      evidence.outputBytes = new TextEncoder().encode(
+        logs.stdout + logs.stderr,
+      ).length;
+      const sample = logs.stdout + logs.stderr;
+      evidence.outputCategory = /ERR_MODULE_NOT_FOUND|Cannot find module/.test(
+        sample,
+      )
+        ? "module_missing"
+        : /EADDRINUSE/.test(sample)
+          ? "port_in_use"
+          : /ENOMEM|out of memory/i.test(sample)
+            ? "memory"
+            : /SyntaxError/.test(sample)
+              ? "syntax"
+              : evidence.outputBytes
+                ? "other_output"
+                : "no_output";
+    } catch {}
+    // Never grant cleanup a fresh readiness budget after the original deadline.
+    if (Date.now() < deadlineMs) {
+      try {
+        await sandbox.stopRole("dev", deadlineMs);
+        evidence.cleanup = "ok";
+      } catch {}
     }
     const known =
-      failure === "early_exit" ||
-      (failure === "readiness_timeout" && evidence.processState !== "unknown");
+      evidence.processState === "exited" || evidence.cleanup === "ok";
     const error = new VibeEasyError(
       known ? "workspace.unavailable" : "workspace.outcome_unknown",
       {
-        cause: err,
+        cause,
         diagnostic: {
-          provider_failure_kind: failure,
+          provider_failure_kind: evidence.failure,
           process_state: evidence.processState,
           startup_status_inspection: evidence.statusInspection,
           startup_output_inspection: evidence.outputInspection,
@@ -338,98 +298,17 @@ export async function startDevServer(
     startupEvidence.set(error, evidence);
     throw error;
   }
-
-  return { processId: proc.id, port: DEV_SERVER_PORT };
 }
 
-/**
- * Fetches dev server logs by observing the exact process.
- * Observation only: never wakes compute or mutates state if process is not running.
- */
 export async function getDevServerLogs(
-  sandbox: ISandbox,
-  maxOutputBytes: number = MAX_OUTPUT_BYTES,
+  sandbox: SandboxIo,
+  maxOutputBytes = MAX_OUTPUT_BYTES,
 ): Promise<SandboxLogs> {
-  const devProc = await findDevServerProcess(sandbox);
-  if (!devProc) {
-    return {
-      process_id: null,
-      stdout: "",
-      stderr: "",
-      truncated: false,
-      status: "not_running",
-    };
-  }
-
   try {
-    const proc = await sandbox.getProcess(devProc.id);
-    if (!proc) {
-      return {
-        process_id: devProc.id,
-        stdout: "",
-        stderr: "",
-        truncated: false,
-        status: "not_running",
-      };
-    }
-
-    const stream = await proc.logs({ replay: true, follow: false });
-    const reader = stream.getReader();
-    const stdoutChunks: Uint8Array[] = [];
-    const stderrChunks: Uint8Array[] = [];
-    let retainedBytes = 0;
-    let truncated = false;
-
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done || !value) break;
-        if (
-          (value.type === "stdout" || value.type === "stderr") &&
-          value.data
-        ) {
-          const remaining = Math.max(0, maxOutputBytes - retainedBytes);
-          const kept = value.data.slice(0, remaining);
-          if (kept.byteLength > 0) {
-            (value.type === "stdout" ? stdoutChunks : stderrChunks).push(kept);
-            retainedBytes += kept.byteLength;
-          }
-          if (kept.byteLength < value.data.byteLength) truncated = true;
-        } else if (value.type === "truncated") {
-          truncated = true;
-        }
-        if (retainedBytes >= maxOutputBytes) {
-          truncated = true;
-          break;
-        }
-      }
-    } finally {
-      await reader.cancel();
-      reader.releaseLock();
-    }
-
-    const decodeChunks = (chunks: Uint8Array[]) => {
-      const bytes = new Uint8Array(
-        chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0),
-      );
-      let offset = 0;
-      for (const chunk of chunks) {
-        bytes.set(chunk, offset);
-        offset += chunk.byteLength;
-      }
-      return decodeOutput(bytes);
-    };
-
-    return {
-      process_id: devProc.id,
-      stdout: decodeChunks(stdoutChunks),
-      stderr: decodeChunks(stderrChunks),
-      truncated,
-      status: "running",
-    };
+    return await sandbox.roleLogs("dev", maxOutputBytes);
   } catch {
     return {
-      process_id: devProc.id,
+      process_id: null,
       stdout: "",
       stderr: "",
       truncated: false,
@@ -437,74 +316,22 @@ export async function getDevServerLogs(
     };
   }
 }
-
-/**
- * Stops the dev server process if currently running.
- */
-export async function stopDevServer(sandbox: ISandbox): Promise<void> {
-  const devProc = await findDevServerProcess(sandbox);
-  if (devProc) {
-    try {
-      const proc = await sandbox.getProcess(devProc.id);
-      if (proc) {
-        await proc.kill();
-      }
-    } catch {
-      // process may have already exited
-    }
-  }
+export async function stopDevServer(sandbox: SandboxIo): Promise<void> {
+  await sandbox.stopRole("dev", Date.now() + DEV_SERVER_READY_TIMEOUT_MS);
 }
-
-/** A checkpoint must fail closed if the canonical DB-writing server survives kill. */
 export async function quiesceDevServer(
-  sandbox: ISandbox,
+  sandbox: SandboxIo,
   timeoutMs = DEV_SERVER_READY_TIMEOUT_MS,
 ): Promise<boolean> {
-  const running = await findDevServerProcess(sandbox);
+  const deadlineMs = Date.now() + timeoutMs;
+  const running = await findDevServerProcess(sandbox, deadlineMs);
   if (!running) return false;
-  // The SDK handle tracks the pnpm parent, while Vite and workerd share its
-  // Linux process group. Signalling only the parent can leave the old workerd
-  // serving a stale D1 view after migrations have changed the backing file.
-  // The command checks that pnpm leads its own group before signalling it.
-  const stopGroup = `
-(async () => {
-const fs = require("node:fs");
-const pid = Number(process.argv[1]);
-const stat = fs.readFileSync('/proc/' + pid + '/stat', 'utf8');
-const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-if (Number(fields[2]) !== pid) process.exit(2);
-const alive = () => {
-  try { process.kill(-pid, 0); return true; }
-  catch (error) { if (error.code === 'ESRCH') return false; throw error; }
-};
-process.kill(-pid, 'SIGTERM');
-const pause = () => new Promise(resolve => setTimeout(resolve, 50));
-const termDeadline = Date.now() + 5000;
-while (alive() && Date.now() < termDeadline) await pause();
-if (alive()) process.kill(-pid, 'SIGKILL');
-const killDeadline = Date.now() + 5000;
-while (alive() && Date.now() < killDeadline) await pause();
-if (alive()) process.exit(3);
-})().catch(() => process.exit(4));
-`;
-  const stopped = await runCommand(
-    sandbox,
-    ["node", "-e", stopGroup, String(running.pid)],
-    {
-      cwd: PROJECT_DIR,
-      timeoutMs: Math.min(timeoutMs, 12_000),
-      maxOutputBytes: 1_024,
-    },
-  );
-  if (stopped.timed_out || stopped.exit_code !== 0) {
-    throw new VibeEasyError("workspace.unavailable", {
-      cause: new Error("checkpoint_dev_process_group_still_running"),
-    });
+  try {
+    await sandbox.stopRole("dev", deadlineMs);
+    if (await findDevServerProcess(sandbox, deadlineMs))
+      throw new Error("checkpoint_dev_server_still_running");
+    return true;
+  } catch (cause) {
+    throw new VibeEasyError("workspace.outcome_unknown", { cause });
   }
-  if (await findDevServerProcess(sandbox)) {
-    throw new VibeEasyError("workspace.unavailable", {
-      cause: new Error("checkpoint_dev_server_still_running"),
-    });
-  }
-  return true;
 }

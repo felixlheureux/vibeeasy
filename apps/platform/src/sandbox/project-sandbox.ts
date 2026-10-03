@@ -1,0 +1,512 @@
+import { DurableObject } from "cloudflare:workers";
+import {
+  DEFAULT_QUOTA_POLICY,
+  PROJECT_SANDBOX_POLICY,
+  sandboxInactivityTimeoutMs,
+} from "@vibeeasy/config";
+import { MAX_FILE_BYTES } from "@vibeeasy/contracts";
+import { z } from "zod";
+import { type Env, getRuntimeConfig } from "../env.js";
+import {
+  atomicNativeWrite,
+  internalPath,
+  missingFile,
+  nativeFiles,
+  pinnedSource,
+  readNativeFile,
+} from "./native-files.js";
+import {
+  type CommandInput,
+  type CommandReply,
+  decodeBytes,
+  fromBase64,
+  GROUP_CLEANUP_MS,
+  type ManagedRole,
+  PROJECT_DIR,
+  type RoleLogs,
+  type RoleRecord,
+  validateCommand,
+} from "./native-io.js";
+import {
+  commandReply,
+  roleRecord,
+  supervisedJson,
+  withNativeDeadline,
+} from "./native-process.js";
+
+export type ComputeDestruction = {
+  purpose: "owned_test_reset" | "cleanup" | "lease_recovery";
+  correlationId: string;
+};
+
+type WorkHold = { token: string; deadlineMs: number };
+const WORK_KEY = "active-work";
+const DESTRUCTION_KEY = "last-destruction";
+const CORRELATION_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Native objects never cross RPC. Only VibeEasy-owned operations are exposed. */
+export class ProjectSandbox extends DurableObject<Env> {
+  private setup: Promise<void> | null = null;
+  private initialized = false;
+  private generation = 0;
+  private destroying = false;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    // A waiting monitor disables native inactivity shutdown. Reinitialization
+    // changes runtime policy, never prepared Project files.
+    if (ctx.container?.running) {
+      void ctx.blockConcurrencyWhile(() => this.configureRunning());
+    }
+  }
+
+  private get container(): Container {
+    if (!this.ctx.container)
+      throw new Error("ProjectSandbox container binding is missing");
+    return this.ctx.container;
+  }
+
+  private get inactivityMs(): number {
+    return sandboxInactivityTimeoutMs(this.env.SANDBOX_SLEEP_AFTER);
+  }
+
+  private async configureRunning(): Promise<void> {
+    await this.container.setInactivityTimeout(this.inactivityMs);
+    await this.armWorkAlarm();
+  }
+
+  /** Passive observation never creates compute or runs a readiness probe. */
+  inspectCompute(): { status: "cold" | "starting" | "available" } {
+    if (!this.container.running) return { status: "cold" };
+    return { status: this.initialized ? "available" : "starting" };
+  }
+
+  /** Physical availability only; source/dev-server readiness belongs to the IDE. */
+  async ensureCompute(
+    deadlineMs = Date.now() +
+      getRuntimeConfig(this.env).operations.defaultOperationTimeoutMs,
+  ): Promise<{ status: "available" }> {
+    if (this.destroying)
+      throw new Error("ProjectSandbox destruction is in progress");
+    if (this.setup === null || (!this.container.running && this.initialized)) {
+      this.initialized = false;
+      const generation = ++this.generation;
+      this.setup = this.startAndConfigure(generation, deadlineMs).catch(
+        (error: unknown) => {
+          if (generation === this.generation) {
+            this.setup = null;
+            this.initialized = false;
+          }
+          // Preserve uncertain user work. A setup/RPC failure is never a reset.
+          throw error;
+        },
+      );
+    }
+    await this.setup;
+    return { status: "available" };
+  }
+
+  private async startAndConfigure(
+    generation: number,
+    deadlineMs: number,
+  ): Promise<void> {
+    if (!this.container.running) {
+      this.container.start({
+        image: this.container.images[PROJECT_SANDBOX_POLICY.imageKey],
+        instance: PROJECT_SANDBOX_POLICY.instance,
+        enableInternet: true,
+        env: { ...PROJECT_SANDBOX_POLICY.startupEnv },
+      });
+    }
+    await this.configureRunning();
+    if (generation !== this.generation || this.destroying)
+      throw new Error("ProjectSandbox readiness was interrupted");
+    // A fixed, output-free native exec proves physical readiness. No source
+    // mutation, shim protocol assumption, unbounded buffering or monitor wait.
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => controller.abort(),
+      Math.max(1, deadlineMs - Date.now()),
+    );
+    try {
+      const process = await this.container.exec(["/usr/bin/true"], {
+        cwd: "/workspace",
+        env: { ...PROJECT_SANDBOX_POLICY.startupEnv },
+        stdout: "ignore",
+        stderr: "ignore",
+        signal: controller.signal,
+      });
+      if ((await process.exitCode) !== 0)
+        throw new Error("ProjectSandbox readiness probe failed");
+      if (generation !== this.generation || !this.container.running)
+        throw new Error("ProjectSandbox readiness was interrupted");
+      this.initialized = true;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async runCommand(input: CommandInput): Promise<CommandReply> {
+    validateCommand(input);
+    if (input.deadlineMs <= Date.now()) return { kind: "not_started" };
+    await withNativeDeadline(input.deadlineMs, () =>
+      this.ensureCompute(input.deadlineMs),
+    );
+    if (input.deadlineMs <= Date.now()) return { kind: "not_started" };
+    const cleanupMs = Math.min(
+      GROUP_CLEANUP_MS,
+      Math.floor((input.deadlineMs - Date.now()) / 4),
+    );
+    const result = await supervisedJson(
+      this.container,
+      "foreground",
+      {
+        ...input,
+        cleanupMs,
+        token: crypto.randomUUID(),
+      },
+      input.deadlineMs,
+      Math.ceil((input.maxOutputBytes * 4) / 3) + 4096,
+    );
+    return commandReply(result, input.maxOutputBytes);
+  }
+
+  async readSource(
+    path: string,
+    maxBytes: number,
+    deadlineMs: number,
+  ): Promise<Uint8Array | null> {
+    internalPath(path);
+    if (!path.startsWith(`${PROJECT_DIR}/`))
+      throw new TypeError("Invalid source path");
+    if (
+      !Number.isSafeInteger(maxBytes) ||
+      maxBytes < 1 ||
+      maxBytes > MAX_FILE_BYTES
+    )
+      throw new TypeError("Source file bound exceeded");
+    await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
+    return pinnedSource(
+      this.container,
+      "read",
+      path,
+      deadlineMs,
+      (files, pin, signal) =>
+        readNativeFile(files, pin.path, maxBytes, signal, false),
+    );
+  }
+
+  async writeSource(
+    path: string,
+    content: Uint8Array,
+    deadlineMs: number,
+  ): Promise<void> {
+    internalPath(path);
+    if (!path.startsWith(`${PROJECT_DIR}/`))
+      throw new TypeError("Invalid source path");
+    if (content.byteLength > MAX_FILE_BYTES)
+      throw new TypeError("Source file bound exceeded");
+    await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
+    await pinnedSource(
+      this.container,
+      "write",
+      path,
+      deadlineMs,
+      async (files, pin, signal) => {
+        await files.writeFile(pin.path, content, { signal });
+        await files.rename(
+          `${pin.parent}/${pin.temporary}`,
+          `${pin.parent}/${pin.name}`,
+          { signal },
+        );
+      },
+    );
+  }
+
+  async readFile(
+    path: string,
+    maxBytes: number,
+    deadlineMs: number,
+  ): Promise<Uint8Array | null> {
+    internalPath(path);
+    await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
+    return withNativeDeadline(deadlineMs, (signal) =>
+      readNativeFile(nativeFiles(this.container), path, maxBytes, signal),
+    );
+  }
+
+  async writeFile(
+    path: string,
+    content: Uint8Array,
+    deadlineMs: number,
+  ): Promise<void> {
+    internalPath(path);
+    await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
+    await withNativeDeadline(deadlineMs, (signal) =>
+      atomicNativeWrite(nativeFiles(this.container), path, content, signal),
+    );
+  }
+
+  async removeFile(path: string, deadlineMs: number): Promise<void> {
+    internalPath(path);
+    await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
+    await withNativeDeadline(deadlineMs, (signal) =>
+      nativeFiles(this.container).remove(path, { force: true, signal }),
+    );
+  }
+
+  async mkdir(path: string, deadlineMs = this.roleDeadline()): Promise<void> {
+    // Git admission also uses the workspace root itself.
+    if (path !== "/workspace") internalPath(path);
+    await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
+    await withNativeDeadline(deadlineMs, (signal) =>
+      nativeFiles(this.container).mkdir(path, { recursive: true, signal }),
+    );
+  }
+
+  async exists(
+    path: string,
+    deadlineMs = this.roleDeadline(),
+  ): Promise<{ exists: boolean }> {
+    internalPath(path);
+    await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
+    try {
+      await withNativeDeadline(deadlineMs, (signal) =>
+        nativeFiles(this.container).lstat(path, { signal }),
+      );
+      return { exists: true };
+    } catch (error) {
+      if (missingFile(error)) return { exists: false };
+      throw error;
+    }
+  }
+
+  private async physicalGeneration(deadlineMs: number): Promise<string> {
+    const result = await supervisedJson(
+      this.container,
+      "generation",
+      { token: crypto.randomUUID() },
+      deadlineMs,
+      4096,
+    );
+    return z.object({ generation: z.uuid() }).parse(result).generation;
+  }
+
+  private roleDeadline(): number {
+    return Date.now() + getRuntimeConfig(this.env).workspace.commandTimeoutMs;
+  }
+
+  async inspectRole(
+    role: ManagedRole,
+    deadlineMs = this.roleDeadline(),
+  ): Promise<RoleRecord | null> {
+    if (!this.container.running) return null;
+    const generation = await this.physicalGeneration(deadlineMs);
+    const value = await supervisedJson(
+      this.container,
+      "inspect",
+      { role, generation },
+      deadlineMs,
+      16384,
+    );
+    return value === null ? null : roleRecord(value);
+  }
+
+  async startRole(role: ManagedRole, input: CommandInput): Promise<RoleRecord> {
+    validateCommand(input);
+    await withNativeDeadline(input.deadlineMs, () =>
+      this.ensureCompute(input.deadlineMs),
+    );
+    const generation = await this.physicalGeneration(input.deadlineMs);
+    const value = await supervisedJson(
+      this.container,
+      "start",
+      {
+        ...input,
+        role,
+        generation,
+        token: crypto.randomUUID(),
+        cleanupMs: GROUP_CLEANUP_MS,
+        // Readiness is bounded by input.deadlineMs; the managed server itself is
+        // stopped by role ownership or native inactivity, not a permanent DO wait.
+        deadlineMs: input.deadlineMs,
+        roleDeadlineMs: null,
+      },
+      input.deadlineMs,
+      16384,
+    );
+    const record = roleRecord(value);
+    if (
+      record.generation !== generation ||
+      record.cwd !== input.cwd ||
+      record.command.join("\0") !== input.argv.join("\0")
+    )
+      throw new Error("Managed role generation or command mismatch");
+    return record;
+  }
+
+  async stopRole(role: ManagedRole, deadlineMs: number): Promise<boolean> {
+    if (!this.container.running) return false;
+    const generation = await this.physicalGeneration(deadlineMs);
+    const result = await supervisedJson(
+      this.container,
+      "stop",
+      { role, generation, deadlineMs },
+      deadlineMs,
+      4096,
+    );
+    if (result !== true && result !== null)
+      throw new Error("Managed stop outcome unknown");
+    return result === true;
+  }
+
+  async roleLogs(
+    role: ManagedRole,
+    maxBytes: number,
+    deadlineMs = this.roleDeadline(),
+  ): Promise<RoleLogs> {
+    if (!this.container.running)
+      return {
+        process_id: null,
+        stdout: "",
+        stderr: "",
+        truncated: false,
+        status: "not_running",
+      };
+    if (
+      !Number.isSafeInteger(maxBytes) ||
+      maxBytes < 1 ||
+      maxBytes > DEFAULT_QUOTA_POLICY.workspace.maxOutputBytes
+    )
+      throw new TypeError("Invalid role log bound");
+    const generation = await this.physicalGeneration(deadlineMs);
+    const value = await supervisedJson(
+      this.container,
+      "logs",
+      { role, generation, maxOutputBytes: maxBytes },
+      deadlineMs,
+      Math.ceil((maxBytes * 4) / 3) + 4096,
+    );
+    if (value === null)
+      return {
+        process_id: null,
+        stdout: "",
+        stderr: "",
+        truncated: false,
+        status: "not_running",
+      };
+    const logs = z
+      .object({
+        process_id: z.uuid(),
+        stdout: z.string(),
+        stderr: z.string(),
+        truncated: z.boolean(),
+        status: z.enum(["running", "exited"]),
+      })
+      .parse(value);
+    const stdout = fromBase64(logs.stdout),
+      stderr = fromBase64(logs.stderr);
+    if (stdout.length + stderr.length > maxBytes)
+      throw new Error("Role log byte limit exceeded");
+    return {
+      ...logs,
+      stdout: decodeBytes(stdout),
+      stderr: decodeBytes(stderr),
+    };
+  }
+
+  /** One finite hold for the authoritative Project-coordinated mutation. */
+  async holdWork(token: string, deadlineMs: number): Promise<void> {
+    if (
+      !CORRELATION_PATTERN.test(token) ||
+      !Number.isSafeInteger(deadlineMs) ||
+      deadlineMs <= Date.now() ||
+      deadlineMs >
+        Date.now() + getRuntimeConfig(this.env).operations.checkpointTimeoutMs
+    )
+      throw new TypeError("Invalid ProjectSandbox work hold");
+    // This transaction arbitrates ownership; provider work is outside it.
+    await this.ctx.storage.transaction(async (storage) => {
+      const current = await storage.get<WorkHold>(WORK_KEY);
+      if (current && current.deadlineMs > Date.now()) {
+        if (current.token !== token)
+          throw new Error("ProjectSandbox work is already held");
+        if (current.deadlineMs !== deadlineMs)
+          throw new Error(
+            "ProjectSandbox work deadline cannot change on retry",
+          );
+      }
+      await storage.put(WORK_KEY, { token, deadlineMs });
+      await storage.setAlarm(
+        Math.min(deadlineMs, Date.now() + Math.floor(this.inactivityMs / 2)),
+      );
+    });
+    await this.ensureCompute();
+  }
+
+  async releaseWork(token: string): Promise<boolean> {
+    return this.ctx.storage.transaction(async (storage) => {
+      if ((await storage.get<WorkHold>(WORK_KEY))?.token !== token)
+        return false;
+      await storage.delete(WORK_KEY);
+      await storage.deleteAlarm();
+      return true;
+    });
+  }
+
+  private async armWorkAlarm(): Promise<void> {
+    await this.ctx.storage.transaction(async (storage) => {
+      const hold = await storage.get<WorkHold>(WORK_KEY);
+      if (!hold || hold.deadlineMs <= Date.now()) {
+        await storage.delete(WORK_KEY);
+        await storage.deleteAlarm();
+        return;
+      }
+      await storage.setAlarm(
+        Math.min(
+          hold.deadlineMs,
+          Date.now() + Math.floor(this.inactivityMs / 2),
+        ),
+      );
+    });
+  }
+
+  async alarm(): Promise<void> {
+    const hold = await this.ctx.storage.get<WorkHold>(WORK_KEY);
+    if (hold && hold.deadlineMs > Date.now() && this.container.running)
+      await this.container.setInactivityTimeout(this.inactivityMs);
+    // Expiry merely stops keepalive. It doesn't prove compute stopped, start
+    // compute, destroy it, or grant a ProjectCoordinator mutation lease.
+    await this.armWorkAlarm();
+  }
+
+  async destroyCompute(reason: ComputeDestruction): Promise<void> {
+    if (
+      !reason ||
+      !["owned_test_reset", "cleanup", "lease_recovery"].includes(
+        reason.purpose,
+      ) ||
+      !CORRELATION_PATTERN.test(reason.correlationId)
+    )
+      throw new TypeError("Invalid compute destruction attribution");
+    if (this.destroying)
+      throw new Error("ProjectSandbox destruction is in progress");
+    this.destroying = true;
+    this.generation++;
+    this.setup = null;
+    this.initialized = false;
+    try {
+      // Durable intent precedes the side effect; no source or credentials stored.
+      await this.ctx.storage.put(DESTRUCTION_KEY, {
+        ...reason,
+        requestedAtMs: Date.now(),
+      });
+      await this.container.destroy();
+      await this.ctx.storage.delete(WORK_KEY);
+      await this.ctx.storage.deleteAlarm();
+    } finally {
+      this.destroying = false;
+    }
+  }
+}

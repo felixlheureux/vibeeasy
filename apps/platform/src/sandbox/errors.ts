@@ -1,10 +1,4 @@
-import {
-  ContainerUnavailableError,
-  OperationInterruptedError,
-  RPCTransportError,
-  RuntimeIdentityInactiveError,
-  StaleProcessHandleError,
-} from "@cloudflare/sandbox/errors";
+import { SandboxFileError, SandboxProtocolError } from "@cloudflare/sandbox";
 
 export type SandboxFailure =
   | { kind: "not_started"; retryAfterMs?: number }
@@ -12,50 +6,16 @@ export type SandboxFailure =
   | { kind: "stale_runtime" }
   | { kind: "other" };
 
-/** Only SDK-defined categorical reasons may enter diagnostic telemetry. */
-export function containerUnavailableReason(error: unknown) {
-  const reason = (error as { context?: { reason?: unknown } })?.context?.reason;
-  switch (reason) {
-    case "container_starting":
-    case "container_unhealthy":
-    case "container_replaced":
-    case "rpc_upgrade_failed":
-      return reason;
-    default:
-      return undefined;
-  }
+/** Native RPC rejection or a thrown string cannot prove non-execution. */
+export function classifySandboxFailure(error: unknown): SandboxFailure {
+  if (SandboxFileError.is(error) || SandboxProtocolError.is(error))
+    return { kind: "other" };
+  return { kind: "outcome_unknown" };
 }
 
-/** Keep preview-SDK error classes inside the Cloudflare adapter boundary. */
-export function classifySandboxFailure(error: unknown): SandboxFailure {
-  const name = (error as { name?: string })?.name;
-  if (
-    error instanceof ContainerUnavailableError ||
-    name === "ContainerUnavailableError"
-  ) {
-    const retryAfterMs = (error as { context?: { retryAfterMs?: number } })
-      ?.context?.retryAfterMs;
-    return retryAfterMs === undefined
-      ? { kind: "not_started" }
-      : { kind: "not_started", retryAfterMs };
-  }
-  if (
-    error instanceof OperationInterruptedError ||
-    error instanceof RPCTransportError ||
-    name === "OperationInterruptedError" ||
-    name === "RPCTransportError"
-  ) {
-    return { kind: "outcome_unknown" };
-  }
-  if (
-    error instanceof RuntimeIdentityInactiveError ||
-    error instanceof StaleProcessHandleError ||
-    name === "RuntimeIdentityInactiveError" ||
-    name === "StaleProcessHandleError"
-  ) {
-    return { kind: "stale_runtime" };
-  }
-  return { kind: "other" };
+/** Native transport has no documented categorical startup reason. */
+export function containerUnavailableReason(_error: unknown): undefined {
+  return undefined;
 }
 
 export async function retryPreparation<T>(

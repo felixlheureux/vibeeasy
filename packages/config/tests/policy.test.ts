@@ -48,7 +48,7 @@ describe("typed policy ownership", () => {
     expect(DEFAULT_RUNTIME_CONFIG.coordinator).toEqual({
       leaseDurationMs: 900_000,
       heartbeatExtensionMs: 900_000,
-      waiterDurationMs: 1_800_000,
+      waiterDurationMs: 30_000,
       retryAfterMs: 500,
       clientHeartbeatIntervalMs: 30_000,
     });
