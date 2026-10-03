@@ -103,6 +103,7 @@ describe("native Project network boundary", () => {
         [
           "curl",
           "--silent",
+          "--show-error",
           "--fail",
           "--max-time",
           "10",
