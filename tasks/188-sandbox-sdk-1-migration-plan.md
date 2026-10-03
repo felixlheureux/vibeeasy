@@ -1,7 +1,7 @@
 # Task 188 — Sandbox SDK 1.0 migration and reset-recovery plan
 
 **Type:** Parent Plan / Acceptance Specification — execute the children, not this file.
-**Priority:** P0 — immediate workstream. Tasks 189–192 are complete as verified native foundation/I/O/network/integration checkpoints; Task 193 is next, before Task 187. Do not reopen Task 141.
+**Priority:** P0 — immediate workstream. Tasks 189–192 retain their completed checkpoint records. Task 195 is next under review-remediation gate 194; Task 193 is blocked until that gate closes, before Task 187. Do not reopen Task 141.
 
 ## Outcome and execution order
 
@@ -11,9 +11,14 @@ Replace the preview Sandbox SDK with the verified 1.0/native Container architect
 2. [190 — Bounded execution, files and process lifecycle](190-sandbox-1-execution-files-processes.md).
 3. [191 — Git credential egress and preview transports](191-sandbox-1-egress-preview-transport.md).
 4. [192 — Workspace integration and legacy removal](192-sandbox-1-workspace-integration-cleanup.md).
-5. [193 — Development cutover and interruption-recovery acceptance](193-sandbox-1-cutover-recovery-acceptance.md).
+5. [194 — Close the five Sandbox review blockers](194-sandbox-1-review-remediation-gate.md) — parent gate; execute [195](195-sandbox-lease-settlement-certainty.md) → [196](196-sandbox-command-outcome-propagation.md) → [197](197-sandbox-stale-caller-fencing.md) → [198](198-sandbox-managed-role-restart.md) → [199](199-sandbox-native-cancellation-lifetime.md).
+6. [193 — Development cutover and interruption-recovery acceptance](193-sandbox-1-cutover-recovery-acceptance.md), only after 194's integrated regression gate passes.
 
 Use one coordinated migration branch based on current main. Children are implementation checkpoints for different runtime boundaries, not independently deployable product releases. Do not deploy half of the migration.
+
+### Post-integration review gate — 2026-10-03
+
+Review at `ad5feaa697ac265b9d361d2e572040549035097e` identified conflict-triggered lease recycling, unknown command outcomes accepted as success, stale Worker continuations without end-to-end fencing, exited-role restart failures and native post-exit cancellation. Task 194 owns the complete findings, concrete regressions and a corrected current recovery description; Tasks 195–199 own the focused fixes. Preserve Task 192's historical report, but do not treat its earlier green suite as proof that these newly identified cases pass. No Task-193 staging deployment, cutover, namespace deletion or retirement before remediation and rebuilt-image validation are complete.
 
 ## Human-authorized clean break — overrides older compatibility restrictions
 
@@ -155,4 +160,4 @@ The new architecture removes the old daemon layer but still requires DO/transpor
 
 ## Completion
 
-Children report exact versions, changed owners, focused evidence, outstanding integration failures, cleanup and provider limits. Task 192 requires the full deterministic gate green; 193 requires real native-runtime/product/recovery evidence before parent completion. Task 141 stays completed; Task 184 stays independently suspended. Task authoring itself changes no dependencies, infrastructure or database.
+Children report exact versions, changed owners, focused evidence, outstanding integration failures, cleanup and provider limits. Task 192's completion record remains historical; remediation gate 194 now requires Tasks 195–199, their combined regressions and rebuilt-image/full-check evidence before 193. Task 193 still requires real native-runtime/product/recovery evidence before parent completion. Task 141 stays completed; Task 184 stays independently suspended. Task authoring itself changes no dependencies, infrastructure or database.
