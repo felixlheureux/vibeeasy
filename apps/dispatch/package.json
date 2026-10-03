@@ -6,7 +6,7 @@
     "config:local": "node --import tsx scripts/wrangler-config.ts local",
     "config:deploy": "node --import tsx scripts/wrangler-config.ts deploy",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --config vitest.config.ts"
   },
   "dependencies": {
     "@vibeeasy/contracts": "workspace:*",

@@ -8,12 +8,14 @@
     "types": "node --import tsx scripts/wrangler-config.ts types && wrangler types --config wrangler.types.jsonc --strict-vars=false",
     "types:check": "node --import tsx scripts/wrangler-config.ts types && wrangler types --config wrangler.types.jsonc --strict-vars=false --check",
     "typecheck": "node --import tsx scripts/wrangler-config.ts types && wrangler types --config wrangler.types.jsonc --strict-vars=false --check && tsc --noEmit",
-    "test": "corepack pnpm test:unit && corepack pnpm test:runtime && corepack pnpm test:integration",
-    "test:unit": "vitest run src",
-    "test:runtime": "vitest run --config vitest.runtime.config.ts",
+    "test": "node --import tsx ../../scripts/repository-tasks.ts test:lanes --filter=@vibeeasy/platform",
+    "test:unit": "vitest run --config vitest.config.ts",
+    "test:runtime": "corepack pnpm test:worker",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:runtime:sandbox": "vitest run --config vitest.sandbox-native.config.ts",
-    "test:runtime:sandbox:egress": "vitest run --config vitest.sandbox-egress.config.ts"
+    "test:runtime:sandbox:egress": "vitest run --config vitest.sandbox-egress.config.ts",
+    "test:worker": "vitest run --config vitest.runtime.config.ts",
+    "test:worker:cli": "vitest run --config vitest.worker-cli.config.ts"
   },
   "dependencies": {
     "@better-auth/mcp": "^1.7.5",

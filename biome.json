@@ -76,7 +76,15 @@
       "vitest.llm-mcp.config.ts",
       "tsconfig.llm-mcp.json",
       "scripts/repository-tasks.ts",
-      "turbo.json"
+      "turbo.json",
+      "vitest.shared.ts",
+      "vitest.root.config.ts",
+      "apps/auth/vitest*.config.ts",
+      "apps/dispatch/vitest.config.ts",
+      "packages/db/vitest.config.ts",
+      "tests/test-lanes.test.ts",
+      "vitest.worker.shared.ts",
+      "vitest.starter.config.ts"
     ]
   },
   "formatter": {

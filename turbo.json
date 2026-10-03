@@ -42,19 +42,20 @@
     },
     "//#test:starter": {
       "cache": false,
-      "dependsOn": [
-        "@vibeeasy/auth#test",
-        "@vibeeasy/control-panel#test",
-        "@vibeeasy/dispatch#test",
-        "@vibeeasy/platform#test",
-        "@vibeeasy/config#test",
-        "@vibeeasy/contracts#test",
-        "@vibeeasy/db#test"
-      ]
+      "dependsOn": []
     },
     "//#test:root": {
       "cache": false,
-      "dependsOn": ["//#test:starter"]
+      "dependsOn": [
+        "//#test:starter",
+        "@vibeeasy/auth#test:lanes",
+        "@vibeeasy/control-panel#test:lanes",
+        "@vibeeasy/dispatch#test:lanes",
+        "@vibeeasy/platform#test:lanes",
+        "@vibeeasy/config#test:lanes",
+        "@vibeeasy/contracts#test:lanes",
+        "@vibeeasy/db#test:lanes"
+      ]
     },
     "//#check:repo": {
       "cache": false,
@@ -62,6 +63,39 @@
         "//#typecheck:tooling",
         "//#test:root",
         "@vibeeasy/control-panel#build"
+      ]
+    },
+    "test:unit": {
+      "cache": false,
+      "dependsOn": ["^test:lanes"]
+    },
+    "test:integration": {
+      "cache": false,
+      "dependsOn": ["^test:lanes"]
+    },
+    "test:worker": {
+      "cache": false,
+      "dependsOn": ["^test:lanes"]
+    },
+    "test:worker:cli": {
+      "cache": false,
+      "dependsOn": ["^test:lanes"]
+    },
+    "test:lanes": {
+      "cache": false,
+      "dependsOn": ["test"]
+    },
+    "@vibeeasy/auth#test:lanes": {
+      "cache": false,
+      "dependsOn": ["test:unit", "test:integration"]
+    },
+    "@vibeeasy/platform#test:lanes": {
+      "cache": false,
+      "dependsOn": [
+        "test:unit",
+        "test:integration",
+        "test:worker",
+        "test:worker:cli"
       ]
     }
   },

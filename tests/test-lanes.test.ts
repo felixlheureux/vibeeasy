@@ -1,0 +1,117 @@
+import { globSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import authUnit from "../apps/auth/vitest.config.js";
+import authIntegration from "../apps/auth/vitest.integration.config.js";
+import platformUnit from "../apps/platform/vitest.config.js";
+import platformIntegration from "../apps/platform/vitest.integration.config.js";
+import oauthBrowser from "../apps/platform/vitest.oauth-browser.config.js";
+import platformWorker from "../apps/platform/vitest.runtime.config.js";
+import platformWorkerCli from "../apps/platform/vitest.worker-cli.config.js";
+import workerPolicy from "../vitest.worker.shared.js";
+
+const root = resolve(import.meta.dirname, "..");
+const read = (path: string) => readFileSync(resolve(root, path), "utf8");
+const select = (cwd: string, config: typeof platformUnit) =>
+  globSync(config.test?.include ?? [], {
+    cwd: resolve(root, cwd),
+    exclude: config.test?.exclude ?? [],
+  });
+
+// Native config evaluation performs Docker preflight. Inspect its literal
+// discovery selector without creating provider resources in structural tests.
+function nativeSelector(path: string) {
+  const match = read(path).match(/include:\s*\["([^"\n]+)"\]/);
+  if (!match?.[1]) throw new Error(`Missing literal fixture selector: ${path}`);
+  return { test: { include: [match[1]] } };
+}
+
+describe("test resource lane ownership", () => {
+  it("gives every Auth and Platform test exactly one resource owner", () => {
+    for (const [cwd, configs] of [
+      ["apps/auth", [authUnit, authIntegration]],
+      [
+        "apps/platform",
+        [
+          platformUnit,
+          platformIntegration,
+          platformWorker,
+          platformWorkerCli,
+          oauthBrowser,
+          nativeSelector("apps/platform/vitest.sandbox-native.config.ts"),
+          nativeSelector("apps/platform/vitest.sandbox-egress.config.ts"),
+        ],
+      ],
+    ] as const) {
+      const selected = configs.flatMap((config) => select(cwd, config));
+      const all = globSync(["src/**/*.test.ts", "tests/**/*.test.ts"], {
+        cwd: resolve(root, cwd),
+      });
+      expect(selected.toSorted()).toEqual(all.toSorted());
+      expect(new Set(selected).size).toBe(selected.length);
+    }
+  });
+
+  it("keeps DB fixtures off unit, Workers and CLI runtime boundaries", () => {
+    for (const config of [
+      authUnit,
+      platformUnit,
+      platformWorker,
+      platformWorkerCli,
+    ]) {
+      expect(config.test?.globalSetup ?? []).toEqual([]);
+    }
+    for (const [cwd, config] of [
+      ["apps/auth", authIntegration],
+      ["apps/platform", platformIntegration],
+    ] as const) {
+      expect(config.test?.globalSetup).toHaveLength(1);
+      for (const file of select(cwd, config)) {
+        expect(read(`${cwd}/${file}`), file).toContain('inject("databaseUrl")');
+      }
+    }
+    expect(read("apps/platform/vitest.sandbox-egress.config.ts")).not.toContain(
+      "integration-setup.ts",
+    );
+    expect(select("apps/platform", platformUnit)).toContain(
+      "src/browser/cloudflare-runtime-acquisition.test.ts",
+    );
+    expect(select("apps/platform", platformWorkerCli)).toEqual([
+      "tests/runtime-node/local-d1-export.runtime.test.ts",
+    ]);
+  });
+
+  it("bounds isolated Workers without selecting the Node pool or retrying", () => {
+    expect(workerPolicy.test).toMatchObject({
+      maxWorkers: 2,
+      fileParallelism: true,
+      isolate: true,
+      retry: 0,
+    });
+    expect(workerPolicy.test).not.toHaveProperty("pool");
+    expect(platformWorker.plugins).toHaveLength(1);
+    expect(platformUnit.plugins ?? []).toEqual([]);
+    expect(platformIntegration.plugins ?? []).toEqual([]);
+    expect(platformWorkerCli.plugins ?? []).toEqual([]);
+  });
+
+  it("exposes actual lanes to Turbo without running the package aggregate again", () => {
+    const { tasks } = JSON.parse(read("turbo.json"));
+    for (const [name, lanes] of [
+      ["auth", ["test:unit", "test:integration"]],
+      [
+        "platform",
+        ["test:unit", "test:integration", "test:worker", "test:worker:cli"],
+      ],
+    ] as const) {
+      const aggregate = tasks[`@vibeeasy/${name}#test:lanes`];
+      expect(aggregate.dependsOn).toEqual(lanes);
+      const { scripts } = JSON.parse(read(`apps/${name}/package.json`));
+      expect(scripts["test:lanes"]).toBeUndefined();
+      for (const lane of lanes) {
+        expect(tasks[lane].cache).toBe(false);
+        expect(scripts[lane]).toMatch(/^vitest run --config /);
+      }
+    }
+  });
+});

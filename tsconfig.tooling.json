@@ -2,15 +2,17 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
   "include": [
     "scripts/check-architecture.ts",
-      "scripts/mcp-oauth-host.ts",
-      "scripts/mcp-oauth-host-acceptance.ts",
-      "tests/mcp-oauth-host.test.ts",
-      "tests/native-container-events.test.ts",
-      "apps/platform/tests/runtime/native-container-setup.ts",
+    "scripts/mcp-oauth-host.ts",
+    "scripts/mcp-oauth-host-acceptance.ts",
+    "tests/mcp-oauth-host.test.ts",
+    "tests/native-container-events.test.ts",
+    "apps/platform/tests/runtime/native-container-setup.ts",
     "scripts/check-docs.ts",
     "scripts/check-sandbox-version.ts",
     "scripts/check-test-conventions.ts",
@@ -24,6 +26,21 @@
     "scripts/local-dev-logs.ts",
     "scripts/infra.ts",
     "tests/starter-live-d1.ts",
-    "scripts/repository-tasks.ts"
+    "scripts/repository-tasks.ts",
+    "vitest.shared.ts",
+    "vitest.root.config.ts",
+    "apps/auth/vitest.config.ts",
+    "apps/auth/vitest.integration.config.ts",
+    "apps/platform/vitest.config.ts",
+    "apps/platform/vitest.integration.config.ts",
+    "apps/dispatch/vitest.config.ts",
+    "packages/contracts/vitest.config.ts",
+    "packages/config/vitest.config.ts",
+    "packages/db/vitest.config.ts",
+    "vitest.worker.shared.ts",
+    "vitest.starter.config.ts",
+    "apps/platform/vitest.runtime.config.ts",
+    "apps/platform/vitest.worker-cli.config.ts",
+    "tests/test-lanes.test.ts"
   ]
 }

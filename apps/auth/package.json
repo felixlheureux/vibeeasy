@@ -8,8 +8,8 @@
     "types": "node --import tsx scripts/wrangler-config.ts types && wrangler types --config wrangler.types.jsonc --strict-vars=false",
     "types:check": "node --import tsx scripts/wrangler-config.ts types && wrangler types --config wrangler.types.jsonc --strict-vars=false --check",
     "typecheck": "corepack pnpm ui:check && node --import tsx scripts/wrangler-config.ts types && wrangler types --config wrangler.types.jsonc --strict-vars=false --check && tsc --noEmit",
-    "test": "corepack pnpm test:unit && corepack pnpm test:integration",
-    "test:unit": "vitest run --exclude '**/*.integration.test.ts'",
+    "test": "node --import tsx ../../scripts/repository-tasks.ts test:lanes --filter=@vibeeasy/auth",
+    "test:unit": "vitest run --config vitest.config.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "ui:build": "node --import tsx scripts/build-ui.ts",
     "ui:check": "node --import tsx scripts/build-ui.ts --check"

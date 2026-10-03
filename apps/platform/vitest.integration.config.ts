@@ -1,21 +1,25 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { defineConfig, mergeConfig } from "vitest/config";
+import sharedConfig from "../../vitest.shared.js";
 
-export default defineConfig({
-  resolve: {
-    alias: {
-      "cloudflare:workers": fileURLToPath(
-        new URL(
-          "./tests/integration/support/cloudflare-workers.ts",
-          import.meta.url,
+export default mergeConfig(
+  sharedConfig,
+  defineConfig({
+    resolve: {
+      alias: {
+        "cloudflare:workers": fileURLToPath(
+          new URL(
+            "./tests/integration/support/cloudflare-workers.ts",
+            import.meta.url,
+          ),
         ),
-      ),
+      },
     },
-  },
-  test: {
-    server: { deps: { inline: ["@cloudflare/sandbox"] } },
-    include: ["tests/integration/**/*.integration.test.ts"],
-    exclude: ["tests/integration/oauth-browser.integration.test.ts"],
-    globalSetup: ["./tests/integration/support/integration-setup.ts"],
-  },
-});
+    test: {
+      server: { deps: { inline: ["@cloudflare/sandbox"] } },
+      include: ["tests/integration/**/*.integration.test.ts"],
+      exclude: ["tests/integration/oauth-browser.integration.test.ts"],
+      globalSetup: ["./tests/integration/support/integration-setup.ts"],
+    },
+  }),
+);

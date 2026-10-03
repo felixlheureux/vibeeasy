@@ -1,8 +1,8 @@
 import { DEFAULT_QUOTA_POLICY, DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { describe, expect, it, vi } from "vitest";
-import { CloudflareBrowserRuntime } from "../../src/browser/cloudflare-runtime.js";
-import type { Env } from "../../src/env.js";
-import { getDiagnosticContext } from "../../src/errors.js";
+import type { Env } from "../env.js";
+import { getDiagnosticContext } from "../errors.js";
+import { CloudflareBrowserRuntime } from "./cloudflare-runtime.js";
 
 describe("Browser Run adapter", () => {
   const createRuntime = (binding: Env["BROWSER"]) =>

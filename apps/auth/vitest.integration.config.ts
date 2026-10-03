@@ -1,9 +1,13 @@
-import { defineConfig } from "vitest/config";
+import { defineConfig, mergeConfig } from "vitest/config";
+import sharedConfig from "../../vitest.shared.js";
 
-export default defineConfig({
-  test: {
-    include: ["tests/**/*.integration.test.ts"],
-    globalSetup: ["./tests/integration-setup.ts"],
-    fileParallelism: false,
-  },
-});
+export default mergeConfig(
+  sharedConfig,
+  defineConfig({
+    test: {
+      include: ["tests/**/*.integration.test.ts"],
+      globalSetup: ["./tests/integration-setup.ts"],
+      fileParallelism: false,
+    },
+  }),
+);
