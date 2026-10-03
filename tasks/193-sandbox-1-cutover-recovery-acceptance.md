@@ -1,7 +1,8 @@
 # Task 193 — Native Sandbox development cutover and recovery acceptance
 
 **Priority:** P0.
-**Parent:** [188](188-sandbox-sdk-1-migration-plan.md). **Requires:** [189](189-sandbox-1-release-image-lifecycle.md), [190](190-sandbox-1-execution-files-processes.md), [191](191-sandbox-1-egress-preview-transport.md), [192](192-sandbox-1-workspace-integration-cleanup.md).
+**Status:** Blocked on [194 — Sandbox review remediation gate](194-sandbox-1-review-remediation-gate.md); complete Tasks 195–199 and the integrated gate first.
+**Parent:** [188](188-sandbox-sdk-1-migration-plan.md). **Requires:** [189](189-sandbox-1-release-image-lifecycle.md), [190](190-sandbox-1-execution-files-processes.md), [191](191-sandbox-1-egress-preview-transport.md), [192](192-sandbox-1-workspace-integration-cleanup.md), and [194](194-sandbox-1-review-remediation-gate.md).
 
 ## Goal / acceptance boundary
 
@@ -11,9 +12,19 @@ The user permits development downtime, coordinated code/schema changes and scope
 
 Task 141 remains completed. Test1's historical cause remains unproven until evidence establishes it; replacing the old daemon or passing a fresh Project test alone is not root-cause proof. Task 184's Inspector blocker is independent and must not block supported direct MCP test clients here.
 
+## Mandatory pre-cutover review gate — 2026-10-03
+
+Review of `migrate-sandbox-1` at `ad5feaa697ac265b9d361d2e572040549035097e` found five runtime correctness gaps after Task 192's reported green checks. That historical report is not sufficient readiness evidence for cutover.
+
+Execute [195](195-sandbox-lease-settlement-certainty.md) → [196](196-sandbox-command-outcome-propagation.md) → [197](197-sandbox-stale-caller-fencing.md) → [198](198-sandbox-managed-role-restart.md) → [199](199-sandbox-native-cancellation-lifetime.md), then close [194](194-sandbox-1-review-remediation-gate.md) with exact tested SHA/image and the five-finding regression matrix.
+
+Before this gate passes, do not run Task-193 staging deployment, shared-development cutover, `deleted_classes` migration or resource retirement. Read-only inventory and authoring of acceptance tests are allowed, but are not permission to bypass the gate. Tasks 141 and 189–192 retain their historical records; fix the reviewed defects in the new tasks rather than reopening them.
+
+The required evidence is: edit conflicts preserve unsaved source without recycling; unknown command results cannot certify preparation/D1/checkpoint success; revoked callers cannot mutate replacement ownership; exited/failed roles restart safely; output deadlines never signal an already-exited native process. Re-run the full deterministic gate and the actual rebuilt-image native suite after the combined fixes. Prior isolated conversational probes or old image test logs are not acceptance evidence for the new SHA.
+
 ## Required context and exact artifacts
 
-Read parent 188, all child reports and final coverage matrix; current testing/configuration/local-development/infrastructure docs; the integration commit diff; existing cloud preflight and fixture ownership helpers.
+Read parent 188, remediation parent 194 and Tasks 195–199 reports, all migration child reports and final coverage matrix; current testing/configuration/local-development/infrastructure docs; the integration and remediation commit diffs; existing cloud preflight and fixture ownership helpers.
 
 Starting acceptance owners:
 
@@ -82,11 +93,23 @@ Also exercise the intended inactivity behavior: idle work can stop; subsequent e
 
 Use an owned, bounded synthetic command that changes a marker/counter before its response is lost. Demonstrate that VibeEasy returns/handles unknown outcome without automatic duplicate execution and that subsequent observation can determine the actual state. If only deterministic failure injection is feasible, label it local proof; real physical reset does not prove every admitted-RPC loss case.
 
-Check lease/fencing while two requests target the same Project, failed fresh observation, and deadline exhaustion. Never treat a missing process record as proof no mutation occurred. No automatic destroy occurs as a response to uncertainty.
+Check lease/fencing while two requests target the same Project, failed fresh observation, and deadline exhaustion. Never treat a missing process record as proof no mutation occurred. An edit conflict or uncertainty alone must not trigger destructive recovery. Any remaining explicit lease-recovery shutdown must follow Task 197's proven admission/settlement model, protect replacement ownership and record its data consequences; do not describe a path that still exists as absent.
 
 ### D. Explicit destroy attribution
 
 Observe distinct typed reasons for test physical reset versus cleanup and correct operation/run correlation. No attribution claim is made about Test1's old destroy unless actual historical evidence supports it.
+
+### E. Post-review regression continuity
+
+On the same owned Project, carry forward the Task-194 cases through the real public/runtime path where the supported fixture permits:
+
+- Write an unsaved marker; trigger missing and ambiguous edit context; immediately read it back. Verify no physical recycle, no generation replacement and no unnecessary lease-expiry wait.
+- Produce or inject an explicitly unknown internal command result at a supported test boundary. It cannot yield successful preparation, import or checkpoint certification. Distinguish deterministic injection from real-provider evidence; never add a public arbitrary fault switch.
+- Revoke a paused old caller and admit replacement work only after prior effects settle. Resume the old continuation and verify no stale write/exec/start/cleanup/publication is accepted. Cite the native/DB race tests for boundaries not safely injectable in cloud.
+- Terminate only the owned semantic/dev role, then verify the next request restarts it and later source/exec/preview operations work without another manual reset.
+- Rerun the native exit-before-output-drain regression for the exact cutover image/runtime. If the precise cloud timing cannot be induced safely, report that limit rather than claiming the absence of a late signal from a happy-path run.
+
+These checks complement, not replace, source/D1 durability and repeated same-Project recovery. No Test1 reset or production fault injection.
 
 ### Evidence rules
 
@@ -127,20 +150,22 @@ The local llama.cpp suite may be rerun as additional MCP client regression, but 
 
 ## Acceptance criteria
 
+- [ ] Task 194 is complete: Tasks 195–199 regressions, full checks and rebuilt native-image proof pass at the recorded pre-cutover SHA.
 - [ ] Exact native artifacts and actual deployed Worker/container identities are recorded.
 - [ ] Staging/environment/resource isolation and retained/disposable data decisions are verified.
 - [ ] Real source/edit/exec/build, semantics-after-edit, Browser Run and preview/HMR flows pass.
 - [ ] Source+D1 checkpoint and exact-pair cold restoration pass through real providers.
 - [ ] Same-Project recovery is tested repeatedly; DO-only, physical reset and lost-response evidence are accurately distinguished.
-- [ ] Failed transport is not reused, unknown mutations are not replayed, and no automatic destructive recovery exists.
-- [ ] Destruction is owned and attributed; Test1 is not reused as a fault-injection fixture.
+- [ ] Failed transport is not reused; unknown mutations are not replayed or certified successful; conflict handling cannot trigger destructive recovery.
+- [ ] Stale callers are fenced, managed roles recover on the next valid request, and native post-exit cancellation is absent in the required regressions.
+- [ ] Destruction is owned and attributed; any lease-recovery shutdown follows the proven settlement model; Test1 is not reused as a fault-injection fixture.
 - [ ] Complete development cutover and obsolete-resource/code cleanup finish, or a precise pending blocker is recorded.
 - [ ] Final repository/config/image gates are green; no production changes or permanent compatibility layer.
 - [ ] Historical Test1 causality and untested provider fault mechanisms remain explicitly qualified.
 
 ## Stop / report
 
-Report tested commit/artifacts; environment and data disposition; exact suites and results; native versus local proof; reset cycle evidence; unknown-outcome/lease behavior; rollout/retirement actions; rollback limits; final resource inventory; remaining historical uncertainty; docs and checks. Stop after verified development migration. Do not broaden into production rollout, platform redesign or Task 187 approval changes.
+Report tested commit/artifacts; Task-194 closure and five-finding matrix; environment and data disposition; exact suites and results; native versus local proof; reset cycle evidence; unknown-outcome/lease behavior; rollout/retirement actions; rollback limits; final resource inventory; remaining historical uncertainty; docs and checks. Stop after verified development migration. Do not broaden into production rollout, platform redesign or Task 187 approval changes.
 
 ## Task 192 config handoff
 
