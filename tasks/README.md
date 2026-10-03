@@ -220,7 +220,7 @@ Execute this sequence before starting any currently unfinished task in Phase F o
 2. [x] [`118-config-package-consolidation.md`](118-config-package-consolidation.md) — completed.
 3. [x] [`128-browser-config-policy-consolidation.md`](128-browser-config-policy-consolidation.md) — completed.
 4. [x] [`129-workspace-runtime-config-consolidation.md`](129-workspace-runtime-config-consolidation.md) — workspace/coordinator/preview operational timing uses canonical RuntimeConfig ownership; completed.
-5. [x] [`119-typescript-root-tooling-normalization.md`](119-typescript-app-tooling-normalization.md) — root executable tooling uses TypeScript and canonical package imports; completed.
+5. [x] [`119-typescript-root-tooling-normalization.md`](119-typescript-root-tooling-normalization.md) — root executable tooling uses TypeScript and canonical package imports; completed.
 6. [x] [`120-typescript-app-tooling-normalization.md`](120-typescript-app-tooling-normalization.md) — app-local tooling uses TypeScript and canonical package imports; completed.
 
 Required order:
@@ -323,7 +323,7 @@ This gate intentionally lands before D1/R2 checkpoint work so Phase H does not e
 Parent: [`36-development-d1-preview-state.md`](36-development-d1-preview-state.md)
 
 1. [x] [`84-local-d1-preview-runtime.md`](84-local-d1-preview-runtime.md) — completed; explicit Project-local D1 persistence, ensure-time migrations, local preview/runtime proof, and repository gate passed.
-2. [x] [`85-development-db-snapshot-storage.md`](85-development-db-snapshot-storage.md) — logical SQL export, immutable SHA-256 R2 storage, PostgreSQL metadata, verified retrieval, and development bucket/migration/Worker rollout completed.
+2. [x] [`85-development-db-snapshot-storage.md`](85-development-db-snapshot-storage.md) — completed; logical SQL export, immutable SHA-256 R2 storage, PostgreSQL metadata, verified retrieval, and development bucket/migration/Worker rollout completed.
 3. [x] [`86-checkpoint-source-db-coherence.md`](86-checkpoint-source-db-coherence.md) — quiesced local D1 export, staged exact source/snapshot pair, verified Git publication, atomic current-pointer finalization, and partial-outcome retry tests completed.
 4. [x] [`154-local-d1-runtime-coherence-and-restart.md`](154-local-d1-runtime-coherence-and-restart.md) — completed; runtime-affecting changes quiesce before migration, fresh Vite env.DB sees migrated schema and retained rows, and the repository gate passed.
 5. [x] [`155-development-d1-snapshot-portability-contract.md`](155-development-d1-snapshot-portability-contract.md) — completed; virtual tables block checkpoint snapshots, supported D1 data round-trips through pinned Wrangler, and the beta portability limits are documented.
