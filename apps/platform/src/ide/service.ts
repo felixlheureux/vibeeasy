@@ -633,7 +633,9 @@ export class HeadlessIdeService {
     return this.serialized(projectId, async (lease) => {
       const bytes = await this.runtime.readFile(projectId, source, input.path);
       if (bytes.byteLength > MAX_FILE_BYTES) {
-        throw new VibeEasyError("request.validation_failed");
+        return lease.rejectSettled(
+          new VibeEasyError("request.validation_failed"),
+        );
       }
 
       const hasBom =
@@ -650,7 +652,9 @@ export class HeadlessIdeService {
           ignoreBOM: false,
         }).decode(contentBytes);
       } catch (cause) {
-        throw new VibeEasyError("request.validation_failed", { cause });
+        return lease.rejectSettled(
+          new VibeEasyError("request.validation_failed", { cause }),
+        );
       }
 
       const plan = planExactEdit(
@@ -662,13 +666,17 @@ export class HeadlessIdeService {
 
       switch (plan.kind) {
         case "not_found":
-          throw new VibeEasyError("edit.context_not_found", {
-            details: { path: input.path },
-          });
+          return lease.rejectSettled(
+            new VibeEasyError("edit.context_not_found", {
+              details: { path: input.path },
+            }),
+          );
         case "ambiguous":
-          throw new VibeEasyError("edit.context_ambiguous", {
-            details: { path: input.path, match_count: plan.matchCount },
-          });
+          return lease.rejectSettled(
+            new VibeEasyError("edit.context_ambiguous", {
+              details: { path: input.path, match_count: plan.matchCount },
+            }),
+          );
         case "unchanged":
           return {
             path: input.path,
@@ -679,9 +687,11 @@ export class HeadlessIdeService {
           const encoded = new TextEncoder().encode(plan.content);
           const totalBytes = (hasBom ? 3 : 0) + encoded.byteLength;
           if (totalBytes > MAX_FILE_BYTES) {
-            throw new VibeEasyError("request.validation_failed", {
-              details: { fields: ["new_text"] },
-            });
+            return lease.rejectSettled(
+              new VibeEasyError("request.validation_failed", {
+                details: { fields: ["new_text"] },
+              }),
+            );
           }
 
           let finalBytes: Uint8Array;

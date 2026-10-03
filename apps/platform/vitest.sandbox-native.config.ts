@@ -32,7 +32,10 @@ export default defineConfig({
     }),
   ],
   test: {
-    globalSetup: ["./tests/runtime/native-container-setup.ts"],
+    globalSetup: [
+      "./tests/runtime/native-container-setup.ts",
+      "./tests/integration/support/integration-setup.ts",
+    ],
     provide: {
       nativeImage,
       starterApplication: Object.fromEntries(

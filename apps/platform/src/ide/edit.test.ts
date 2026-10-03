@@ -1,6 +1,17 @@
+import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { MAX_FILE_BYTES } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { VibeEasyError } from "../errors.js";
+import {
+  acquireLease,
+  emptyState,
+  heartbeatLease,
+  releaseLease,
+} from "../sandbox/coordinator-lease.js";
+import {
+  type SourceGenerationLease,
+  withProjectLease,
+} from "./coordinator-client.js";
 import { HeadlessIdeService } from "./service.js";
 
 describe("HeadlessIdeService editFile", () => {
@@ -80,24 +91,38 @@ describe("HeadlessIdeService editFile", () => {
 
     const leaseAcquisitions: string[] = [];
     let sourceGeneration = 0;
+    let leaseState = emptyState();
+    let leaseClock = 0;
+    const stub = {
+      acquire: async (ticket: string) => {
+        const transition = acquireLease(leaseState, ticket, leaseClock, () =>
+          crypto.randomUUID(),
+        );
+        leaseState = transition.state;
+        return transition.result;
+      },
+      release: vi.fn(async (token: string) => {
+        const transition = releaseLease(leaseState, token, leaseClock);
+        leaseState = transition.state;
+        return transition.released;
+      }),
+      heartbeat: async (token: string) => {
+        const transition = heartbeatLease(leaseState, token, leaseClock);
+        leaseState = transition.state;
+        return transition.heartbeated;
+      },
+      sourceGeneration: async () => sourceGeneration,
+      advanceSourceGeneration: async () => ++sourceGeneration,
+    };
+    const namespace = { idFromName: () => "id", get: () => stub };
     const coordinator = {
-      withProjectLease: vi
-        .fn()
-        .mockImplementation(
-          async (
-            leaseProjectId: string,
-            action: (lease: {
-              current(): Promise<number>;
-              advance(): Promise<number>;
-            }) => Promise<unknown>,
-          ) => {
-            leaseAcquisitions.push(leaseProjectId);
-            return action({
-              current: async () => sourceGeneration,
-              advance: async () => ++sourceGeneration,
-            });
-          },
-        ),
+      withProjectLease: async <T>(
+        leaseProjectId: string,
+        action: (lease: SourceGenerationLease) => Promise<T>,
+      ) => {
+        leaseAcquisitions.push(leaseProjectId);
+        return withProjectLease(namespace as never, leaseProjectId, action);
+      },
     };
 
     const previewIssuer = {
@@ -120,6 +145,11 @@ describe("HeadlessIdeService editFile", () => {
 
     return {
       service,
+      stub,
+      getLeaseState: () => leaseState,
+      advanceLeaseClock: (ms: number) => {
+        leaseClock += ms;
+      },
       mockRuntime,
       writtenFiles,
       leaseAcquisitions,
@@ -134,6 +164,79 @@ describe("HeadlessIdeService editFile", () => {
       },
     };
   }
+  it.each([
+    ["missing", "edit.context_not_found"],
+    ["repeat", "edit.context_ambiguous"],
+  ])(
+    "settles %s without expiring unsaved source into recycle",
+    async (old_text, code) => {
+      const content = "unsaved marker repeat repeat";
+      const {
+        service,
+        stub,
+        mockRuntime,
+        getLeaseState,
+        getSourceGeneration,
+        advanceLeaseClock,
+      } = createMockService(content);
+      await expect(
+        service.editFile(actor, projectId, {
+          path: "index.ts",
+          old_text,
+          new_text: "replacement",
+        }),
+      ).rejects.toMatchObject({ code, definition: { retry: "inspect_first" } });
+      expect(getLeaseState()).toMatchObject({
+        active: null,
+        needsRecycle: false,
+      });
+      expect(getSourceGeneration()).toBe(0);
+      expect(mockRuntime.writeFile).not.toHaveBeenCalled();
+      expect(
+        new TextDecoder().decode(
+          await service.readFile(actor, projectId, "index.ts"),
+        ),
+      ).toBe(content);
+      advanceLeaseClock(DEFAULT_RUNTIME_CONFIG.coordinator.leaseDurationMs + 1);
+      expect(
+        new TextDecoder().decode(
+          await service.readFile(actor, projectId, "index.ts"),
+        ),
+      ).toBe(content);
+      expect(getLeaseState()).toMatchObject({
+        active: null,
+        needsRecycle: false,
+      });
+      expect(
+        await service.editFile(actor, projectId, {
+          path: "index.ts",
+          old_text: "unsaved",
+          new_text: "unsaved",
+        }),
+      ).toMatchObject({ changed: false });
+      expect(getSourceGeneration()).toBe(0);
+      expect(stub.release).toHaveBeenCalledTimes(4);
+    },
+  );
+
+  it.each(["read", "write"])(
+    "retains ownership for an unresolved %s even with a domain-shaped error",
+    async (stage) => {
+      const { service, mockRuntime, getLeaseState } =
+        createMockService("unsaved marker");
+      const error = new VibeEasyError("request.validation_failed");
+      if (stage === "read") mockRuntime.readFile.mockRejectedValue(error);
+      else mockRuntime.writeFile.mockRejectedValue(error);
+      await expect(
+        service.editFile(actor, projectId, {
+          path: "index.ts",
+          old_text: "marker",
+          new_text: "changed",
+        }),
+      ).rejects.toBe(error);
+      expect(getLeaseState().active).not.toBeNull();
+    },
+  );
 
   it("passes the acknowledged source generation to immediate diagnostics after edit and fix", async () => {
     const observed: number[] = [];

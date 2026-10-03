@@ -73,8 +73,16 @@ describe("HeadlessIdeService bounded reads", () => {
         action: (lease: {
           current(): Promise<number>;
           advance(): Promise<number>;
+          rejectSettled(error: unknown): never;
         }) => Promise<T>,
-      ) => action({ current: async () => 0, advance: async () => 0 }),
+      ) =>
+        action({
+          current: async () => 0,
+          advance: async () => 0,
+          rejectSettled: (error: unknown): never => {
+            throw error;
+          },
+        }),
     };
     const previewIssuer = {
       issuePreviewUrl: async (_projectId: string) =>

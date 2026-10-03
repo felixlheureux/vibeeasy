@@ -23,6 +23,9 @@ export async function withProjectLease<T>(
   }, timing.clientHeartbeatIntervalMs);
 
   let uncertain = false;
+  // Local to this invocation: neither error codes nor guest-returned metadata
+  // establish whether admitted work has settled.
+  let settledFailure: { error: unknown } | undefined;
   try {
     const requireGeneration = (generation: number | null): number => {
       if (generation === null)
@@ -36,6 +39,10 @@ export async function withProjectLease<T>(
         requireGeneration(await stub.sourceGeneration(lease.token)),
       advance: async () =>
         requireGeneration(await stub.advanceSourceGeneration(lease.token)),
+      rejectSettled: (error) => {
+        settledFailure = { error };
+        throw error;
+      },
     });
     uncertain =
       typeof result === "object" &&
@@ -46,9 +53,7 @@ export async function withProjectLease<T>(
   } catch (error) {
     // A failed RPC can leave admitted work alive. Stop heartbeats, but retain
     // ownership until the established expiry/recycle fence settles compute.
-    uncertain =
-      !(error instanceof VibeEasyError) ||
-      error.definition.retry === "inspect_first";
+    uncertain = !settledFailure || settledFailure.error !== error;
     throw error;
   } finally {
     clearInterval(heartbeatInterval);
@@ -59,6 +64,8 @@ export async function withProjectLease<T>(
 export interface SourceGenerationLease {
   current(): Promise<number>;
   advance(): Promise<number>;
+  /** Reject only when the owner proves no admitted work remains unresolved. */
+  rejectSettled(error: unknown): never;
 }
 
 export function createWorkspaceCoordinator(
@@ -76,7 +83,13 @@ export function createWorkspaceCoordinator(
             cause: new Error("project_coordinator_missing"),
           });
         };
-        return action({ current: unavailable, advance: unavailable });
+        return action({
+          current: unavailable,
+          advance: unavailable,
+          rejectSettled: (error) => {
+            throw error;
+          },
+        });
       }
       return withProjectLease(coordinatorNamespace, projectId, action, timing);
     },
