@@ -4,6 +4,8 @@
 **Parent:** [188](188-sandbox-sdk-1-migration-plan.md).
 **Predecessor:** completed [175 — Reliable Parallel Check and Dashboard Tests](175-parallel-check-dashboard-test-reliability.md) remains closed.
 
+**Status:** In progress. Native fixture ownership recording is repaired and five fresh default checks passed. The overlapping native experiment still failed; it has not been diagnosed as a scheduling/lifecycle defect. Do not close this gate or unblock 193 from the default-check sample alone.
+
 ## Goal
 
 Make the default repository verification reliable again after the Sandbox 1.0 migration introduced a new test-concurrency/resource-contention failure, without reopening Task 175, globally serializing the suite, weakening assertions, or hiding native-runtime coverage.
@@ -454,18 +456,18 @@ Do not modify product runtime constants, quotas, auth, MCP schemas, dashboard UX
 
 # Acceptance criteria
 
-- [ ] The new post-Sandbox-migration parallel failure is reproduced or an exact reproduction limitation is documented.
-- [ ] Evidence distinguishes this issue from completed Task 175's original dashboard wait problem.
+- [x] The new post-Sandbox-migration parallel failure is reproduced or an exact reproduction limitation is documented.
+- [x] Evidence distinguishes this issue from completed Task 175's original dashboard wait problem.
 - [ ] The actual concurrency/resource/lifecycle owner is identified with measured overlap rather than inferred from a serial pass.
-- [ ] The fix is targeted; default repository checks retain useful parallelism.
-- [ ] No global serialization, blanket retry, arbitrary sleep, hidden serial lane or weakened assertion is required.
-- [ ] Dashboard/API/Auth/native test semantics remain unchanged unless a real lifecycle defect is fixed at their production owner.
-- [ ] Native Docker/workerd resource ownership and cleanup are explicit when they contribute to the failure.
-- [ ] At least five consecutive fresh default `corepack pnpm check` runs pass without concurrency overrides.
-- [ ] Platform-alone, dashboard-alone and explicit native-runtime suites pass at the final SHA.
-- [ ] Before/after/serial-control evidence and effective worker/resource counts are recorded.
-- [ ] CI/resource-profile limitations are stated honestly.
-- [ ] Task 193 remains blocked until this reliability task and review gate 194 are complete.
+- [x] The fix is targeted; default repository checks retain useful parallelism.
+- [x] No global serialization, blanket retry, arbitrary sleep, hidden serial lane or weakened assertion is required.
+- [x] Dashboard/API/Auth/native test semantics remain unchanged unless a real lifecycle defect is fixed at their production owner.
+- [x] Native Docker/workerd resource ownership and cleanup are explicit when they contribute to the failure.
+- [x] At least five consecutive fresh default `corepack pnpm check` runs pass without concurrency overrides.
+- [x] Platform-alone, dashboard-alone and explicit native-runtime suites pass at the final SHA.
+- [x] Before/after/serial-control evidence and effective worker/resource counts are recorded.
+- [x] CI/resource-profile limitations are stated honestly.
+- [x] Task 193 remains blocked until this reliability task and review gate 194 are complete.
 
 ---
 
@@ -511,3 +513,54 @@ Follow-ups intentionally not done:
 Stop when default verification is reliably parallel for the demonstrated reason and Task 193 can consume trustworthy green gates. Do not deploy the Sandbox migration in this task.
 
 Task 197 local evidence (2026-10-03): first rebuilt-image aggregate native run passed 24/24 (208.63 seconds). A final run overlapping the successful 956-test default check passed 23/24: starter D1 failed at first install after source writes with `exec() cannot be called on a container that is not running`. The unchanged aggregate rerun passed 23/24 (229.95 seconds): starter D1 passed, semantic test dependency install returned bounded unknown/exit -1 before role startup. The unchanged semantic test passed in isolation (28.91 seconds). Bounds/assertions were preserved; these observations do not establish a root cause. See Task 197 for receiver-fencing changes and proof boundaries.
+
+## Implementation and measured evidence — 2026-10-03
+
+**Implemented:** Replaced the native fixture's teardown-only Docker history query with a bounded live creation recorder. Docker retains only 256 historical events, including exec activity; querying history after this exec-heavy suite loses early main-container receipts and consequently leaves their proxies behind. The repaired fixture proves subscription readiness with a never-started owned marker, records creation IDs throughout the run, handles proxy-before-main order, awaits observer shutdown and checks ID/name/image before removal. It retains the existing unique-image ownership model. Observer failure, incomplete/malformed input and record/line overflow fail acceptance while cleanup still attempts the recorded owned resources. Startup failure also cleans the observer, recorded marker and run image tag. No product runtime or scheduling behavior changed.
+
+**Baseline SHA/environment:** Clean `migrate-sandbox-1` at `81a7006bde6e3a1a269de575652372adef073733`; final proof uses that SHA plus this Task-200 working-tree diff. Darwin arm64, eight host CPUs, 16 GiB RAM; Docker eight CPUs and 8,319,770,624 bytes. Host Node 24.19.0, pnpm 12.5.1, Vitest 4.1.11, Cloudflare Vitest plugin 1.2.2, Wrangler 4.136.2, workerd 1.20260921.1, Miniflare 5.20260921.0-alpha, Sandbox/Files 1.0.0. Native compatibility date 2026-09-21; linux/amd64 guest Node 24.21.0. Cached dependencies and existing desktop/Docker workloads were retained. No developer services or historical containers were stopped.
+
+**New failure reproduced:** All three initial default checks passed, with 974 tests each. The reported migration-era ordinary-check failure was not reproduced after Tasks 195–199; its original failing command log and contemporaneous load profile are unavailable here. A native-alone baseline failed 2/28, and an additional native/default overlap experiment failed 4/28. Neither sample is counted as a pass. Native cleanup loss was independently reproduced: at one observation, live capture contained 26 creation receipts while Docker history retained only two. At baseline teardown, 55 owned creation records left nine running proxies, approximately 101 MiB and 46 guest processes. Those nine were subsequently removed using their captured stable identities and checked name/image. Older proxy resources have no retained ownership receipts in this run and were left untouched.
+
+**How it differs from Task 175:** No dashboard DOM observation failure occurred, and its 3-second budget, lifecycle regressions and completed record are unchanged. The reproduced cleanup defect belongs to the Docker-backed native fixture introduced during migration, not Query/Router/MSW. The native failure samples involve execution/startup/role/readiness/network stages rather than a correct late dashboard commit.
+
+**Diagnosed concurrency owner:** `apps/platform/tests/runtime/native-container-setup.ts` owns native resource cleanup; its retrospective event-history assumption was false. This is a demonstrated accumulating resource leak, not proof that the leak caused any particular command/readiness failure or the earlier reported default-check failure. The latter causal attribution remains unproven.
+
+**Rejected alternatives:** No speculative worker cap, root serialization, dashboard wait inflation, automatic retry, error filter, test skipping, changed production deadline or assertion weakening. A serial pass does not establish a contention cause. Historical containers were not deleted by prefix or image alone.
+
+**Scheduling/lifecycle change:** Root pnpm workspace overlap and all Vitest file/worker policies remain unchanged. Native `fileParallelism: false` remains local to its explicit shared-Docker suite. The only lifecycle change is live fixture ownership capture and owned observer/marker teardown. Fixture-local bounds are 16 KiB per event line and 2,048 creation identities; CLI/subscription startup is bounded to the existing 20-second Docker command budget, with a five-second observer termination grace before SIGKILL. No new environment variable, runtime quota or provider abstraction exists.
+
+**Effective worker/resource counts:** `workspace-concurrency` was unset, with the normal four workspace-script admission slots; `VITEST_MAX_WORKERS` and pnpm/npm workspace override variables were unset for default samples. Pinned Vitest source resolves the active run budget to `availableParallelism() - 1`, seven here. Dashboard's same-order Node/jsdom projects share the runner budget; observed initial dashboard child count was six, then three UI children. Platform Node tiers observed seven children and ordinary Cloudflare runtime observed six workerd processes for six files. Native observed one workerd process. The five final defaults each observed 13 simultaneous Node worker children, 33–34 check-tree processes and up to six workerd processes. One Platform process sample showed eight children during runner lifecycle overlap; process counts are not active-file counts. Early baseline instrumentation did not recognize the installed `workers/forks.js` path, so its recorded zero worker count is a measurement limitation, not evidence of serial execution. Final samples use the correct path.
+
+**Focused tests:** Four deterministic recorder regressions passed: early ownership beyond 256 events/unrelated-resource exclusion, split UTF-8/JSON and startup replay, malformed/incomplete evidence, and finite line/identity bounds. Root discovery executes them through `vitest.root.config.ts`; Biome and tooling TypeScript explicitly include the new test and fixture. Tooling typecheck, test conventions, architecture, docs and `git diff --check` passed. Platform-alone passed 623 tests in 36.16 seconds; dashboard-alone passed 68 tests in 9.59 seconds.
+
+**Default parallel run table:** Fixed fresh-process samples, no retries or workspace overrides. All full gates include the dashboard build, starter live-D1 and structural/config/image parity checks. Counts are summed reported tests, not a coverage metric.
+
+| Sample | Result | Seconds | Tests | Peak check processes | Peak Node workers | Peak workerd | Peak check RSS MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline 1 | Passed | Not timed | 974 | Not sampled | Not sampled | Not sampled | Not sampled |
+| Baseline 2 | Passed | 67.64 | 974 | 33 | Measurement unavailable | 6 | 3,340.8 |
+| Baseline 3 | Passed | 80.10 | 974 | 33 | Measurement unavailable | 6 | 3,068.7 |
+| Final default 1 | Passed | 81.07 | 978 | 33 | 13 | 6 | 3,241.0 |
+| Final default 2 | Passed | 91.48 | 978 | 33 | 13 | 6 | 2,998.4 |
+| Final default 3 | Passed | 104.33 | 978 | 33 | 13 | 6 | 2,675.9 |
+| Final default 4 | Passed | 99.85 | 978 | 33 | 13 | 6 | 2,786.4 |
+| Final default 5 | Passed | 91.18 | 978 | 34 | 13 | 6 | 2,872.2 |
+
+**Native suite evidence:** Explicitly rebuilt current guest inputs with the documented linux/amd64 Docker command. Image manifest list `sha256:209c6fee9a2e20ee3161198f987077df1ca67f268ec633495f79aac8a209c421`, config `sha256:b2407345e281f17d000d48cf371f2c94924f6d61f7b125b628106c9d8777b7e8`; no guest inputs changed in this task. The initial native-alone baseline failed 2/28 in 332.69 runner seconds (336.12 measured seconds): the 1.5-second remote-deadline fixture returned truthful unknown/timeout but no truncation, and the short-lived shell/zombie fixture reported native supervision failure. The repaired native-alone run passed 28/28 in 307.97 runner seconds (314.04 measured seconds), with 56 owned creations and zero resources remaining. The final standalone run after all fixture changes passed 28/28 in 287.36 runner seconds (292.82 measured seconds), again with 56 owned creations and zero remaining resources. It used one workerd process, at most 22 owned host processes and 712.9 MiB peak command-tree RSS. The unchanged native test assertions passed in both standalone post-fix samples; neither pass proves the earlier native failures were caused by the ownership leak.
+
+The overlap experiment failed 4/28 in 385.62 runner seconds (392.93 measured seconds), while all five ordinary checks passed. Failures: starter dev-role restart readiness returned `execution.outcome_unknown`; the combined spawn-failure/corrupt-record test exceeded its 30-second test deadline; concurrent dev-role startup exceeded its original 10-second command deadline; npm-registry curl completed with exit 35/HTTP 000. It still left zero of 55 owned creations behind. These failure categories are observed, not proof of CPU saturation, a particular lifecycle defect or an upstream TLS cause. No unknown command was replayed or coerced to success. Capture preserves failed samples and safe failure excerpts; detailed local diagnostics stay outside the repository.
+
+**Serial diagnostic comparison:** The workspace-concurrency-one full check passed 978 tests in 93.13 seconds, with seven Node workers, six workerd processes, 23 check-tree processes and 1,872.7 MiB peak check RSS. Two timed baseline defaults ranged 67.64–80.10 seconds; five finals ranged 81.07–104.33 seconds, median 91.48. Baselines had no simultaneous native suite; the explicit native overlap experiment intersected the later serial control/final default sequence. These are different load conditions, so the timing difference is not an estimate of patch overhead or proof that serialization improves reliability. RSS/CPU samples are per command tree, exclude Docker guest memory and are not machine-wide saturation evidence. The observer adds one owned CLI process only to the explicit native suite.
+
+**Assertion/discovery preservation:** Existing test bodies, command/readiness deadlines, scopes, StrictMode, cancellation/isolation assertions and provider/runtime boundaries are unchanged. No native coverage entered ordinary `check`. The four new root tests explain the change from 974 to 978 reported tests.
+
+**CI limitations:** Local shared desktop/Docker evidence only. `.github/workflows/ci.yml` is manual-only and was not executed. No dedicated clean Docker host or matched historical failing load profile was available; the existing older proxies were not adopted/deleted to manufacture a clean environment.
+
+**Docs impact:** Updated `docs/testing.md` to explain live bounded ownership recording, readiness/cleanup and the separate ordinary/native resource owners. Test commands and developer setup are unchanged. Temporary measurement/probe scripts and raw diagnostics are not added to the repository.
+
+**Research:** [Docker events documentation](https://docs.docker.com/reference/cli/docker/system/events/) documents the 256-event retrospective bound and live JSON-lines subscription; this directly invalidates the old cleanup query. [Vitest worker configuration](https://vitest.dev/config/maxworkers), [file parallelism](https://vitest.dev/config/fileparallelism) and [pnpm recursive concurrency](https://pnpm.io/cli/recursive) were checked against pinned source, including Vitest's seven-worker calculation and shared project pool. [Cloudflare testing configuration](https://developers.cloudflare.com/workers/testing/vitest-integration/configuration/), available [upstream changelog](https://github.com/cloudflare/workers-sdk/blob/main/packages/vitest-plugin/CHANGELOG.md) and pinned `CloudflarePoolWorker.start/stop` show a Miniflare lifecycle per worker and disposal at stop. The web changelog snapshot predates installed 1.2.2; the exact release page was unavailable and no dependency change was inferred from it. No upstream guarantee of native success under overlapping host load was assumed.
+
+**Deviations:** First baseline wall time and early baseline Node-worker counts were not measured correctly; later measured samples make the limitation explicit. No permanent scheduling change is justified by three initially green ordinary checks. Cleanup is proven, but native failure causality remains unresolved; this task remains open instead of treating repeated default success as complete remediation.
+
+**Follow-ups intentionally not done:** No Task-175 reopening, product runtime/readiness adjustment, historical Docker purge, deployment, Task-194 combined same-Project journey, Task-193 cutover/namespace retirement or Test1 root-cause claim. Continue Task 200's native failure diagnosis before closing the reliability gate; 194 and 193 remain blocked.
