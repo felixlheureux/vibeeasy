@@ -1,8 +1,8 @@
 # Task 193 — Native Sandbox development cutover and recovery acceptance
 
 **Priority:** P0.
-**Status:** Blocked on [194 — Sandbox review remediation gate](194-sandbox-1-review-remediation-gate.md); complete Tasks 195–199 and the integrated gate first.
-**Parent:** [188](188-sandbox-sdk-1-migration-plan.md). **Requires:** [189](189-sandbox-1-release-image-lifecycle.md), [190](190-sandbox-1-execution-files-processes.md), [191](191-sandbox-1-egress-preview-transport.md), [192](192-sandbox-1-workspace-integration-cleanup.md), and [194](194-sandbox-1-review-remediation-gate.md).
+**Status:** Blocked on [201 — Cloudflare-style test architecture refactor](201-cloudflare-style-test-architecture-refactor.md) through Task 206, final reconciliation of Task 200, and closeout of [194](194-sandbox-1-review-remediation-gate.md). Do not start cutover before those gates pass.
+**Parent:** [188](188-sandbox-sdk-1-migration-plan.md). **Requires:** completed [189](189-sandbox-1-release-image-lifecycle.md)–[192](192-sandbox-1-workspace-integration-cleanup.md), completed [202](202-turbo-task-orchestration.md)–[206](206-test-architecture-ci-acceptance.md) under parent [201](201-cloudflare-style-test-architecture-refactor.md), final reconciliation/closure of [200](200-sandbox-migration-parallel-test-reliability.md), and closeout of [194](194-sandbox-1-review-remediation-gate.md).
 
 ## Goal / acceptance boundary
 
