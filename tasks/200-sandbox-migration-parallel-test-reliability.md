@@ -3,8 +3,9 @@
 **Priority:** P0 — after Tasks 195–199, before Task 193.
 **Parent:** [188](188-sandbox-sdk-1-migration-plan.md).
 **Predecessor:** completed [175 — Reliable Parallel Check and Dashboard Tests](175-parallel-check-dashboard-test-reliability.md) remains closed.
+**Architecture handoff:** Task 200 remains the diagnosis/evidence record. The user selected a full Cloudflare-style test architecture refactor rather than further ad-hoc worker tuning; [201](201-cloudflare-style-test-architecture-refactor.md) and children 202–206 own the implementation. Task 206 must reconcile this task's final acceptance before Task 200 closes.
 
-**Status:** In progress. Native fixture ownership recording is repaired. Later overlap failures supersede historical five-green default evidence for final acceptance. Dashboard journeys, offline native setup and coordinated runner budgets are being investigated; no final concurrency model or final-SHA acceptance is established. Tasks 194 and 193 remain blocked.
+**Status:** Open as diagnostic evidence; implementation superseded by the explicit test-architecture refactor in Tasks 201–206. Native fixture ownership recording and deterministic/egress separation work remain valid inputs. Do not continue package-by-package worker-cap experiments here. Task 206 owns final scheduling/reliability proof and must reconcile this task before 193.
 
 ## Goal
 
