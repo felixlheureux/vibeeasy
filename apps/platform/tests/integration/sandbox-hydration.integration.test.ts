@@ -46,6 +46,7 @@ afterAll(async () => {
 function coordinatorBinding() {
   const states = new Map<string, LeaseState>();
   const sourceGenerations = new Map<string, number>();
+  const effects = new Map<string, string>();
   let clockOffset = 0;
   const acquire = vi.fn(async (projectId: string, ticket: string) => {
     const current = states.get(projectId) ?? {
@@ -78,6 +79,17 @@ function coordinatorBinding() {
     get: (projectId: string) => ({
       acquire: (ticket: string) => acquire(projectId, ticket),
       heartbeat: vi.fn(async () => true),
+      admitEffect: async (token: string, id: string) => {
+        if (states.get(projectId)?.active?.token !== token || effects.has(id))
+          return false;
+        effects.set(id, token);
+        return true;
+      },
+      settleEffect: async (token: string, id: string) => {
+        if (effects.get(id) !== token) return false;
+        effects.delete(id);
+        return true;
+      },
       release: (token: string) => release(projectId, token),
       sourceGeneration: async (token: string) =>
         states.get(projectId)?.active?.token === token

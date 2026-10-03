@@ -439,7 +439,9 @@ export class GitManager {
   }
 
   async publishPreparedCheckpoint(
-    sandbox: SandboxIo,
+    sandbox: SandboxIo & {
+      confirmPublication(sourceSha: string): Promise<void>;
+    },
     expectedSha: string,
     deadline?: IOperationDeadline,
   ): Promise<CheckpointResult> {
@@ -541,6 +543,7 @@ export class GitManager {
         pushFailure ? { cause: pushFailure } : undefined,
       );
 
+    await sandbox.confirmPublication(expectedSha);
     return { commit_sha: localHeadSha, branch };
   }
 }

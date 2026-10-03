@@ -14,6 +14,13 @@ function fixture() {
     sourceGeneration: vi.fn(async () => 1),
     release: vi.fn(async (_token: string) => true),
     heartbeat: vi.fn(async () => true),
+    revoke: vi.fn(async () => true),
+    admitEffect: vi.fn(
+      async (_token: string, _id: string, _kind: string) => true,
+    ),
+    settleEffect: vi.fn(
+      async (_token: string, _id: string, _recycle: boolean) => true,
+    ),
   };
   return {
     stub,
@@ -142,5 +149,141 @@ describe("Project lease completion fencing", () => {
     ).rejects.toBe(error);
     expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
     expect(state.active?.token).toBe("replacement-token");
+  });
+});
+
+describe("revoked Project continuations", () => {
+  it.each(["false", "transport"])(
+    "stops further effects after heartbeat %s",
+    async (failure) => {
+      vi.useFakeTimers();
+      try {
+        const { stub, namespace } = fixture();
+        if (failure === "false") stub.heartbeat.mockResolvedValue(false);
+        else
+          stub.heartbeat.mockRejectedValue(new Error("heartbeat disconnected"));
+        let resume!: () => void;
+        let signal!: AbortSignal;
+        const barrier = new Promise<void>((resolve) => {
+          resume = resolve;
+        });
+        const write = vi.fn(async () => {});
+        const pending = withProjectLease(
+          namespace as never,
+          "project",
+          async (lease) => {
+            signal = lease.signal;
+            await lease.current();
+            await barrier;
+            await lease.effect("durable", write);
+          },
+        );
+        const rejected = expect(pending).rejects.toMatchObject({
+          code: "workspace.outcome_unknown",
+        });
+        await vi.advanceTimersByTimeAsync(
+          DEFAULT_RUNTIME_CONFIG.coordinator.clientHeartbeatIntervalMs,
+        );
+        expect(signal.aborted).toBe(true);
+        expect(stub.revoke).toHaveBeenCalledExactlyOnceWith("token");
+        resume();
+        await rejected;
+        expect(write).not.toHaveBeenCalled();
+        expect(stub.admitEffect).not.toHaveBeenCalled();
+        expect(stub.release).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("keeps an admitted callback pinned until settlement after cancellation", async () => {
+    vi.useFakeTimers();
+    try {
+      const { stub, namespace } = fixture();
+      stub.heartbeat.mockResolvedValue(false);
+      let finish!: () => void;
+      const barrier = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      const pending = withProjectLease(
+        namespace as never,
+        "project",
+        async (lease) =>
+          lease.effect("durable", async () => {
+            await barrier;
+            return "committed";
+          }),
+      );
+      const rejected = expect(pending).rejects.toMatchObject({
+        code: "workspace.outcome_unknown",
+      });
+      await vi.advanceTimersByTimeAsync(
+        DEFAULT_RUNTIME_CONFIG.coordinator.clientHeartbeatIntervalMs,
+      );
+      expect(stub.admitEffect).toHaveBeenCalledOnce();
+      expect(stub.settleEffect).not.toHaveBeenCalled();
+      expect(stub.release).not.toHaveBeenCalled();
+      finish();
+      await rejected;
+      expect(stub.settleEffect).toHaveBeenCalledExactlyOnceWith(
+        "token",
+        stub.admitEffect.mock.calls[0]?.[1],
+        false,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("recognizes a committed lost response without replay while its admission still excludes B", async () => {
+    const { stub, namespace } = fixture();
+    const lost = new Error("commit response lost");
+    const commit = vi.fn(async () => {
+      throw lost;
+    });
+    const inspect = vi.fn(async () => {
+      expect(stub.settleEffect).not.toHaveBeenCalled();
+      return { value: "confirmed" };
+    });
+    await expect(
+      withProjectLease(namespace as never, "project", (lease) =>
+        lease.effect("durable", commit, inspect),
+      ),
+    ).resolves.toBe("confirmed");
+    expect(commit).toHaveBeenCalledOnce();
+    expect(inspect).toHaveBeenCalledOnce();
+    expect(stub.settleEffect).toHaveBeenCalledOnce();
+  });
+
+  it("retains unresolved durable admission and preserves the initiating error", async () => {
+    const { stub, namespace } = fixture();
+    const lost = new Error("commit response lost");
+    await expect(
+      withProjectLease(namespace as never, "project", (lease) =>
+        lease.effect(
+          "durable",
+          async () => {
+            throw lost;
+          },
+          async () => null,
+        ),
+      ),
+    ).rejects.toBe(lost);
+    expect(stub.settleEffect).not.toHaveBeenCalled();
+    expect(stub.release).not.toHaveBeenCalled();
+  });
+
+  it("rejects an obsolete completed response and preserves an explicitly unknown command", async () => {
+    const { stub, namespace } = fixture();
+    stub.sourceGeneration.mockResolvedValue(null as never);
+    await expect(
+      withProjectLease(namespace as never, "project", async () => "ready"),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    await expect(
+      withProjectLease(namespace as never, "project", async () => ({
+        execution_outcome: "unknown",
+      })),
+    ).resolves.toEqual({ execution_outcome: "unknown" });
   });
 });

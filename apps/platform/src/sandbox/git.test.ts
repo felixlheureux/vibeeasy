@@ -31,6 +31,7 @@ function fixture(
   return {
     commands,
     runCommand,
+    confirmPublication: vi.fn(async (_sourceSha: string) => {}),
     writeFile: vi.fn(async () => {}),
     mkdir: vi.fn(async () => {}),
     exists: vi.fn(async (_path: string) => ({ exists: false })),
@@ -85,6 +86,9 @@ describe("native Git durability and hydration", () => {
           "Remote durability verification failed",
         );
       expect(fetches).toBe(2);
+      expect(sandbox.confirmPublication).toHaveBeenCalledTimes(
+        committed ? 1 : 0,
+      );
     },
   );
   it("observes durability twice even when remote already matches", async () => {

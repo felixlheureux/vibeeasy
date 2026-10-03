@@ -81,7 +81,7 @@ export class HeadlessIdeService {
     private readonly checkpointSnapshots?: CheckpointSnapshotCapability,
     private readonly checkpointLedger: Pick<
       DevelopmentCheckpointLedger,
-      "stage" | "finalize"
+      "stage" | "finalize" | "inspectStaged" | "inspectFinalized"
     > = new DevelopmentCheckpointLedger(db),
   ) {}
 
@@ -194,20 +194,16 @@ export class HeadlessIdeService {
     projectId: string,
     query: (generation: number) => Promise<T>,
   ): Promise<T> {
-    // The first lease waits for any source mutation to settle. Provider work runs
-    // outside the lease; a second lease fences its result against later mutations.
-    const generation = await this.serialized(projectId, (lease) =>
-      lease.current(),
-    );
-    const result = await query(generation);
-    const current = await this.serialized(projectId, (lease) =>
-      lease.current(),
-    );
-    if (current !== generation)
-      throw new VibeEasyError("workspace.unavailable", {
-        cause: new Error("source_generation_changed_during_semantic_read"),
-      });
-    return result;
+    // Semantic preparation/startup is a mutation and shares the same authority.
+    return this.serialized(projectId, async (lease) => {
+      const generation = await lease.current();
+      const result = await query(generation);
+      if ((await lease.current()) !== generation)
+        throw new VibeEasyError("workspace.unavailable", {
+          cause: new Error("source_generation_changed_during_semantic_read"),
+        });
+      return result;
+    });
   }
 
   private async authorizedProject(
@@ -278,12 +274,18 @@ export class HeadlessIdeService {
       workspace_id: formatWorkspaceId(workspaceId),
     });
     const action = () =>
-      this.serialized(projectId, () => this.runtime.ensure(projectId, source));
+      this.serialized(projectId, async (lease) => {
+        const state = await this.runtime.ensure(projectId, source);
+        await lease.current();
+        const previewUrl = await this.previewIssuer.issuePreviewUrl(projectId);
+        return { state, previewUrl };
+      });
     let state: WorkspaceState;
+    let previewUrl: string;
     try {
-      state = telemetry
+      ({ state, previewUrl } = telemetry
         ? await telemetry.span("workspace.ensure", action)
-        : await action();
+        : await action());
     } catch (error) {
       telemetry?.warn("workspace.failed", {
         error_code:
@@ -311,7 +313,6 @@ export class HeadlessIdeService {
     telemetry?.info("workspace.ready", {
       duration_ms: state.timings_ms?.ensure_total_ms,
     });
-    const previewUrl = await this.previewIssuer.issuePreviewUrl(projectId);
     await this.projects.touchActivity(projectId, new Date());
     return {
       workspace: {
@@ -342,6 +343,7 @@ export class HeadlessIdeService {
           throw new VibeEasyError("workspace.unavailable", {
             cause: new Error("checkpoint_snapshot_capability_missing"),
           });
+        const checkpointSnapshots = this.checkpointSnapshots;
         await lease.advance();
         const prepared = await this.runtime.prepareLocalCheckpoint(
           projectId,
@@ -354,9 +356,8 @@ export class HeadlessIdeService {
         let finalized = false;
         try {
           deadline.ensureHeadroom();
-          const snapshot = await this.checkpointSnapshots.create(
-            projectId,
-            deadline,
+          const snapshot = await lease.effect("durable", () =>
+            checkpointSnapshots.create(projectId, deadline),
           );
           deadline.ensureHeadroom();
           await this.checkpointSnapshots.verify(
@@ -365,17 +366,29 @@ export class HeadlessIdeService {
             deadline,
           );
           deadline.ensureHeadroom();
-          const staged = await this.checkpointLedger.stage(
-            projectId,
-            prepared.commitSha,
-            snapshot.id,
+          const staged = await lease.effect(
+            "durable",
+            () =>
+              this.checkpointLedger.stage(
+                projectId,
+                prepared.commitSha,
+                snapshot.id,
+              ),
+            () =>
+              this.checkpointLedger.inspectStaged(
+                projectId,
+                prepared.commitSha,
+                snapshot.id,
+              ),
           );
           try {
             deadline.ensureHeadroom();
-            result = await this.runtime.publishPreparedCheckpoint(
-              projectId,
-              staged.sourceSha,
-              deadline,
+            result = await lease.effect("durable", () =>
+              this.runtime.publishPreparedCheckpoint(
+                projectId,
+                staged.sourceSha,
+                deadline,
+              ),
             );
           } catch (error) {
             throw error instanceof VibeEasyError
@@ -396,7 +409,12 @@ export class HeadlessIdeService {
           );
           try {
             deadline.ensureHeadroom();
-            await this.checkpointLedger.finalize(projectId, staged.id);
+            await lease.effect(
+              "durable",
+              () => this.checkpointLedger.finalize(projectId, staged.id),
+              () =>
+                this.checkpointLedger.inspectFinalized(projectId, staged.id),
+            );
             finalized = true;
           } catch (error) {
             throw error instanceof VibeEasyError

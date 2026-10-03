@@ -653,7 +653,9 @@ export class WorkspaceManager {
   }
 
   publishPreparedCheckpoint(
-    sandbox: WorkspaceSandbox,
+    sandbox: WorkspaceSandbox & {
+      confirmPublication(sourceSha: string): Promise<void>;
+    },
     sha: string,
     deadline?: IOperationDeadline,
   ) {

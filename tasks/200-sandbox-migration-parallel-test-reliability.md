@@ -509,3 +509,5 @@ Follow-ups intentionally not done:
 ```
 
 Stop when default verification is reliably parallel for the demonstrated reason and Task 193 can consume trustworthy green gates. Do not deploy the Sandbox migration in this task.
+
+Task 197 local evidence (2026-10-03): first rebuilt-image aggregate native run passed 24/24 (208.63 seconds). A final run overlapping the successful 956-test default check passed 23/24: starter D1 failed at first install after source writes with `exec() cannot be called on a container that is not running`. The unchanged aggregate rerun passed 23/24 (229.95 seconds): starter D1 passed, semantic test dependency install returned bounded unknown/exit -1 before role startup. The unchanged semantic test passed in isolation (28.91 seconds). Bounds/assertions were preserved; these observations do not establish a root cause. See Task 197 for receiver-fencing changes and proof boundaries.

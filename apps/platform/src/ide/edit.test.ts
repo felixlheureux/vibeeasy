@@ -360,7 +360,7 @@ describe("HeadlessIdeService editFile", () => {
     expect(codeIntelligence.diagnostics.mock.calls[0]?.[3]).toBe(1);
   });
 
-  it("rejects a diagnostic result if its source generation changes before return", async () => {
+  it("serializes semantic preparation and the query against source writes", async () => {
     let entered!: () => void;
     let release!: () => void;
     const started = new Promise<void>((resolve) => {
@@ -382,18 +382,22 @@ describe("HeadlessIdeService editFile", () => {
         };
       },
     };
-    const { service } = createMockService("const value = 1;", codeIntelligence);
+    const { service, writtenFiles } = createMockService(
+      "const value = 1;",
+      codeIntelligence,
+    );
     const pending = service.diagnostics(actor, projectId);
     await started;
-    await service.editFile(actor, projectId, {
+    const edit = service.editFile(actor, projectId, {
       path: "index.ts",
       old_text: "= 1",
       new_text: "= 2",
     });
+    await Promise.resolve();
+    expect(writtenFiles).toHaveLength(0);
     release();
-    await expect(pending).rejects.toMatchObject({
-      code: "workspace.unavailable",
-    });
+    await expect(pending).resolves.toMatchObject({ source_generation: 0 });
+    await expect(edit).resolves.toMatchObject({ changed: true });
   });
 
   // 1. unique one-line replacement

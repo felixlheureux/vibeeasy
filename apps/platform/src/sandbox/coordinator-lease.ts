@@ -18,6 +18,7 @@ export type LeaseState = {
 
 export type AcquireResult =
   | { status: "acquired"; token: string; epoch: number; expiresAt: number }
+  | { status: "effects_pending" }
   | { status: "recycle_pending"; retryAfterMs: number }
   | { status: "waiting"; position: number; retryAfterMs: number };
 
@@ -86,6 +87,8 @@ export function acquireLease(
   if (!active && waiters[0]?.ticket === ticket) {
     waiters.shift();
     const nextEpoch = (previous.currentEpoch || 0) + 1;
+    if (!Number.isSafeInteger(nextEpoch))
+      throw new Error("project_lease_epoch_exhausted");
     const granted: ActiveLease = {
       ticket,
       token: newToken(),

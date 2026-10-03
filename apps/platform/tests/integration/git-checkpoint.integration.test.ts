@@ -55,7 +55,11 @@ describe("Git checkpoint persistence boundary", () => {
     runtime as never,
     {
       withProjectLease: async (_id, action) =>
-        action({ advance: async () => 1 } as never),
+        action({
+          current: async () => 0,
+          advance: async () => 1,
+          effect: async (_kind: unknown, run: () => Promise<unknown>) => run(),
+        } as never),
     },
     { issuePreviewUrl: async () => "" },
     undefined,

@@ -71,12 +71,19 @@ describe("HeadlessIdeService bounded reads", () => {
       withProjectLease: async <T>(
         _projectId: string,
         action: (lease: {
+          signal: AbortSignal;
+          effect<T>(
+            kind: "compute" | "durable",
+            action: () => Promise<T>,
+          ): Promise<T>;
           current(): Promise<number>;
           advance(): Promise<number>;
           rejectSettled(error: unknown): never;
         }) => Promise<T>,
       ) =>
         action({
+          signal: new AbortController().signal,
+          effect: async (_kind, action) => action(),
           current: async () => 0,
           advance: async () => 0,
           rejectSettled: (error: unknown): never => {

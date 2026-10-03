@@ -5,6 +5,7 @@ import type { Env } from "../env.js";
 import { getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { DevelopmentCheckpointLedger } from "../ide/development-checkpoints.js";
 import { DevelopmentDbRestoreService } from "../ide/development-db-restore.js";
+import { requireProjectOperation } from "../ide/project-operation.js";
 import { SandboxDevelopmentDbImporter } from "./development-db-import.js";
 import { SandboxDevelopmentDbSnapshotRuntime } from "./development-db-snapshots.js";
 import { getProjectSandbox } from "./runtime.js";
@@ -25,7 +26,16 @@ export function createDevelopmentDbSnapshotService(db: Database, env: Env) {
 
 export function createDevelopmentDbRecovery(db: Database, env: Env) {
   return new DevelopmentDbRestoreService(
-    new DevelopmentCheckpointLedger(db),
+    {
+      resolveForRestore: (projectId, sha, verify) =>
+        requireProjectOperation(projectId).effect("durable", () =>
+          new DevelopmentCheckpointLedger(db).resolveForRestore(
+            projectId,
+            sha,
+            verify,
+          ),
+        ),
+    },
     createDevelopmentDbSnapshotService(db, env),
     new SandboxDevelopmentDbImporter(
       (projectId) => getProjectSandbox(env, projectId),

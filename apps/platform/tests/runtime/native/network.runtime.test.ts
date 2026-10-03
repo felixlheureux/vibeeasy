@@ -5,12 +5,18 @@ import { describe, expect, inject, it } from "vitest";
 import { createPreviewToken } from "../../../src/ide/preview-token.js";
 import { executionEnvironment } from "../../../src/sandbox/native-io.js";
 import { createPreviewApp } from "../../../src/sandbox/preview-app.js";
+import {
+  currentNativeSandbox,
+  leasedNativeSandbox,
+  nativeLeaseToken,
+  rawNativeSandbox,
+} from "./lease-fixture.js";
 
 const encoder = new TextEncoder();
 type Stub = ReturnType<typeof env.PROJECT_SANDBOX.getByName>;
 async function owned(work: (stub: Stub, id: string) => Promise<void>) {
   const id = newUuidV7();
-  const stub = env.PROJECT_SANDBOX.getByName(id);
+  const stub = await leasedNativeSandbox(id);
   try {
     await work(stub, id);
   } finally {
@@ -63,7 +69,7 @@ describe("native Project network boundary", () => {
   it("uses the real HTTP intercept with deny-by-default and reinstallation after DO eviction", () =>
     owned(async (stub, id) => {
       const read = () =>
-        command(env.PROJECT_SANDBOX.getByName(id), [
+        command(currentNativeSandbox(id), [
           "curl",
           "--silent",
           "--show-error",
@@ -80,12 +86,12 @@ describe("native Project network boundary", () => {
         repositoryId: 99,
       });
       await write(stub, "retained", "checkpoint-like source");
-      await stub.holdWork(crypto.randomUUID(), Date.now() + 60000);
-      await evictDurableObject(stub);
+      await stub.holdWork(nativeLeaseToken(id), Date.now() + 60000);
+      await evictDurableObject(rawNativeSandbox(stub));
       expect((await read()).stdout).toContain("repository request denied");
       expect(
         new TextDecoder().decode(
-          (await env.PROJECT_SANDBOX.getByName(id).readSource(
+          (await currentNativeSandbox(id).readSource(
             "/workspace/project/retained",
             100,
             Date.now() + 10000,

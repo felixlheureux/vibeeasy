@@ -170,3 +170,37 @@ export async function boundedBytes(
     reader.releaseLock();
   }
 }
+
+export const NATIVE_OPERATIONS = [
+  "configureGitAccess",
+  "ensureCompute",
+  "runCommand",
+  "readSource",
+  "writeSource",
+  "readFile",
+  "writeFile",
+  "readArtifact",
+  "writeArtifact",
+  "removeFile",
+  "mkdir",
+  "exists",
+  "startRole",
+  "stopRole",
+  "holdWork",
+  "releaseWork",
+  "fetchSemantic",
+  "refreshWork",
+] as const;
+export type NativeOperation = (typeof NATIVE_OPERATIONS)[number];
+export type NativeOperationResult =
+  | CommandReply
+  | RoleRecord
+  | Response
+  | ReadableStream<Uint8Array>
+  | Uint8Array
+  | { exists: boolean }
+  | { status: "available" }
+  | { kind: "ownership_revoked" }
+  | boolean
+  | null
+  | void;

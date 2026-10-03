@@ -135,7 +135,7 @@ DeploymentBuilder
 
 Composition/provider code may consume `Env` to construct those capabilities.
 
-The IDE's `CodeIntelligenceRuntime` is separate from `WorkspaceRuntime`. It exposes bounded semantic operations such as outline and diagnostics, never raw LSP methods or process handles. The Sandbox adapter owns the pinned language-server bridge, Project-local TypeScript selection, process-generation checks, shared generation synchronization, and provider-result normalization. The Project coordinator owns the monotonic source generation under its mutation lease; the service captures and rechecks it through short leases around provider work and passes it through the narrow runtime port. REST and MCP call the same authorized IDE service operation.
+The IDE's `CodeIntelligenceRuntime` is separate from `WorkspaceRuntime`. It exposes bounded semantic operations such as outline and diagnostics, never raw LSP methods or process handles. The Sandbox adapter owns the pinned language-server bridge, Project-local TypeScript selection, process-generation checks, shared generation synchronization, and provider-result normalization. The Project coordinator owns the monotonic source generation under its mutation lease; the service holds one lease across preparation, provider work and the final generation recheck and passes it through the narrow runtime port. REST and MCP call the same authorized IDE service operation.
 
 The `browser/` domain's `BrowserService` owns one logical session per authorized Project. It uses
 the ProjectCoordinator lease for open/close and stores the short-lived provider
@@ -329,7 +329,7 @@ Do not force one generic long-running operation state machine across unrelated d
 
 ## 15. Project coordination and filesystem ownership
 
-Project mutation serialization uses `ProjectCoordinator` and Project identity.
+Project mutation serialization uses `ProjectCoordinator` and Project identity. The private invocation context captures its exact token and cancellation signal. Native receivers admit effects durably at that coordinator before accessing compute; tracked continuations and durable checkpoint effects block replacement until settled. Revocation forbids new admission, while settlement can report already-committed work under the original token. Empty queues retain the monotonic epoch. Recovery destruction uses a separately persisted identity and cannot target a newer owner. Unresolved durable outcomes remain fenced for inspection, rather than being cleared by expiry or physical destruction.
 
 The Project source root is `/workspace/project` through `PROJECT_DIR`.
 

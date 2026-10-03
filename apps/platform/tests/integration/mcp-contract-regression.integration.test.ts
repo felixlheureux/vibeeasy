@@ -162,7 +162,14 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         execution_outcome: "completed",
       })),
     };
-    mockProjectSandbox.mockReturnValue(mockSandbox);
+    mockProjectSandbox.mockReturnValue({
+      ...mockSandbox,
+      perform: async (
+        _token: string,
+        operation: keyof typeof mockSandbox,
+        args: unknown[],
+      ) => Reflect.apply(mockSandbox[operation], mockSandbox, args),
+    });
 
     // 3. Setup cryptographic key pair and JWKS
     const keyPair = await generateKeyPair("RS256");

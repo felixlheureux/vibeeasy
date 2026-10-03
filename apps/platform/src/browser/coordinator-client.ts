@@ -1,5 +1,6 @@
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import type { Env } from "../env.js";
+import { ownershipLost } from "../ide/project-operation.js";
 
 export interface BrowserSessionRecord {
   sessionId: string;
@@ -46,6 +47,7 @@ export function createBrowserSessionCoordinator(
         await new Promise((resolve) => setTimeout(resolve, delay));
         acquired = await stub.acquire(ticket);
       }
+      if (acquired.status === "effects_pending") throw ownershipLost();
       const token = acquired.token;
       const heartbeat = setInterval(() => {
         stub.heartbeat(token).catch(() => {});

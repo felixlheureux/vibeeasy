@@ -1,4 +1,4 @@
-import { evictDurableObject } from "cloudflare:test";
+import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
@@ -20,6 +20,8 @@ describe("ProjectCoordinator binding", () => {
     const reloaded = coordinator(id);
     const next = await reloaded.acquire(ticket());
     if (next.status !== "acquired") throw new Error("next lease missing");
+    expect(next.epoch).toBeGreaterThan(first.epoch);
+    expect(next.token).not.toBe(first.token);
     expect(await reloaded.sourceGeneration(next.token)).toBe(1);
     expect(await reloaded.advanceSourceGeneration(next.token)).toBe(2);
     await reloaded.release(next.token);
@@ -136,4 +138,68 @@ describe("ProjectCoordinator binding", () => {
 
     expect(await stub.release(lease.token)).toBe(true);
   });
+});
+
+it("persists admitted effects through revocation/eviction and refuses stale cleanup", async () => {
+  const id = ticket();
+  let stub = coordinator(id);
+  const first = await stub.acquire(ticket());
+  if (first.status !== "acquired") throw new Error("lease missing");
+  const compute = ticket(),
+    durable = ticket();
+  expect(await stub.admitEffect(first.token, compute, "compute")).toBe(true);
+  expect(await stub.admitEffect(first.token, durable, "durable")).toBe(true);
+  expect(await stub.admitEffect(first.token, compute, "compute")).toBe(false);
+  expect(await stub.release(first.token)).toBe(false);
+  expect(await stub.revoke(first.token)).toBe(true);
+  expect(await stub.heartbeat(first.token)).toBe(false);
+  const waiting = ticket();
+  expect(await stub.acquire(waiting)).toEqual({ status: "effects_pending" });
+  await evictDurableObject(stub);
+  stub = coordinator(id);
+  expect(await stub.admitEffect(first.token, ticket(), "compute")).toBe(false);
+  expect(await stub.settleEffect(ticket(), compute, false)).toBe(false);
+  expect(await stub.settleEffect(first.token, compute, true)).toBe(true);
+  expect(await stub.acquire(waiting)).toEqual({ status: "effects_pending" });
+  // Native destruction cannot settle durable publication. Its owner must return
+  // confirmed completion, or the Project remains fail-closed for inspection.
+  await runInDurableObject(stub, async (_instance, state) => {
+    expect(
+      Object.keys(
+        (await state.storage.get<Record<string, unknown>>(
+          "admitted-effects",
+        )) ?? {},
+      ),
+    ).toEqual([durable]);
+  });
+  expect(await stub.settleEffect(first.token, durable, false)).toBe(true);
+  expect(await stub.settleEffect(first.token, durable, false)).toBe(false);
+});
+
+it("settles publication only after the receiver and an exact owned receipt", async () => {
+  const stub = coordinator(ticket());
+  const lease = await stub.acquire(ticket());
+  if (lease.status !== "acquired") throw new Error("lease missing");
+  const effect = ticket(),
+    sha = "a".repeat(40);
+  expect(await stub.admitEffect(lease.token, effect, "durable", sha)).toBe(
+    true,
+  );
+  await stub.confirmPublication(lease.token, sha);
+  expect(await stub.release(lease.token)).toBe(false);
+  expect(
+    await stub.publicationReceiverSettled(lease.token, effect, false),
+  ).toBe(true);
+  await stub.confirmPublication(ticket(), sha);
+  await stub.confirmPublication(lease.token, "b".repeat(40));
+  expect(await stub.release(lease.token)).toBe(false);
+  await stub.confirmPublication(lease.token, sha);
+  expect(await stub.release(lease.token)).toBe(true);
+  const next = await stub.acquire(ticket());
+  if (next.status !== "acquired") throw new Error("lease missing");
+  expect(await stub.admitEffect(next.token, ticket(), "durable", sha)).toBe(
+    true,
+  );
+  await stub.confirmPublication(lease.token, sha);
+  expect(await stub.release(next.token)).toBe(false);
 });

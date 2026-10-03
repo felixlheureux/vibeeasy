@@ -106,6 +106,7 @@ describe("projects service with PostgreSQL", () => {
             expiresAt: Date.now() + 60_000,
           }),
           release: async () => true,
+          sourceGeneration: async () => 0,
         }),
       },
     } as unknown as Env;
@@ -262,6 +263,7 @@ describe("projects service with PostgreSQL", () => {
               expiresAt: Date.now() + 60_000,
             }),
             release: async () => true,
+            sourceGeneration: async () => 0,
           }),
         },
       } as unknown as Env;

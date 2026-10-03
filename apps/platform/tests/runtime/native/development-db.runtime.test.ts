@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
 import { describe, expect, inject, it } from "vitest";
 import { OperationDeadline } from "../../../src/sandbox/deadlines.js";
@@ -12,12 +11,13 @@ import {
   runCommand,
   startDevServer,
 } from "../../../src/sandbox/processes.js";
+import { currentNativeSandbox, leasedNativeSandbox } from "./lease-fixture.js";
 
 describe("native starter D1 snapshot integration", () => {
   it("shares Vite/migration state and restores streamed SQL before runtime readiness", async () => {
     const id = crypto.randomUUID();
-    const sandbox = env.PROJECT_SANDBOX.getByName(id);
-    const resolve = () => env.PROJECT_SANDBOX.getByName(id);
+    const sandbox = await leasedNativeSandbox(id);
+    const resolve = () => currentNativeSandbox(id);
     const deadline = new OperationDeadline(180000);
     let cleanupExport: (() => Promise<void>) | undefined;
     let cleanupStage: (() => Promise<void>) | undefined;

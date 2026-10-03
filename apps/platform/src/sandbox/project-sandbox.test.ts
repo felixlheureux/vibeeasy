@@ -11,6 +11,9 @@ vi.mock("cloudflare:workers", () => ({
   },
 }));
 
+import { projectOperations } from "../ide/project-operation.js";
+import { nativeAdmissions } from "./native-admission.js";
+import { NATIVE_OPERATIONS } from "./native-io.js";
 import { ProjectSandbox } from "./project-sandbox.js";
 import { getProjectSandbox } from "./runtime.js";
 
@@ -56,6 +59,7 @@ function fixture(running = false) {
   };
   let reconstruction: Promise<unknown> = Promise.resolve();
   const ctx = {
+    id: { name: "019b0000-0000-7000-8000-000000000000" },
     container,
     storage,
     exports: { GitEgress: vi.fn((options) => options) },
@@ -64,13 +68,50 @@ function fixture(running = false) {
       return reconstruction;
     },
   };
-  const env = { SANDBOX_SLEEP_AFTER: "2m" };
-  const create = () => new ProjectSandbox(ctx as never, env as never);
+  const authority = {
+    admitEffect: vi.fn(async () => true),
+    settleEffect: vi.fn(async () => true),
+    publicationReceiverSettled: vi.fn(async () => true),
+  };
+  const env = {
+    SANDBOX_SLEEP_AFTER: "2m",
+    PROJECT_COORDINATOR: { getByName: () => authority },
+  };
+  // Lifecycle tests isolate native policy from lease admission. perform() tests
+  // below use the actual receiver; runtime tests supply the real coordinator.
+  const create = () => {
+    const receiver = new ProjectSandbox(ctx as never, env as never);
+    return new Proxy(receiver, {
+      get(target, property) {
+        const method = Reflect.get(target, property);
+        if (property === "destroyCompute")
+          return (reason: { purpose: string; correlationId: string }) =>
+            reason?.purpose === "lease_recovery"
+              ? nativeAdmissions.run(
+                  { token: reason.correlationId, pending: new Set() },
+                  () => method.call(target, reason),
+                )
+              : method.call(target, reason);
+        if (NATIVE_OPERATIONS.includes(property as never))
+          return (...args: unknown[]) =>
+            nativeAdmissions.run(
+              {
+                token:
+                  typeof args[0] === "string" ? args[0] : crypto.randomUUID(),
+                pending: new Set(),
+              },
+              () => method.apply(target, args),
+            );
+        return typeof method === "function" ? method.bind(target) : method;
+      },
+    });
+  };
   return {
     container,
     ctx,
     env,
     data,
+    authority,
     create,
     alarm: () => alarm,
     reconstruction: () => reconstruction,
@@ -78,13 +119,54 @@ function fixture(running = false) {
 }
 
 describe("native ProjectSandbox lifecycle", () => {
+  it("refuses revoked receiver admission before waking compute", async () => {
+    const f = fixture();
+    f.authority.admitEffect.mockResolvedValue(false);
+    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
+    await expect(
+      sandbox.perform(crypto.randomUUID(), "ensureCompute", []),
+    ).resolves.toEqual({ kind: "ownership_revoked" });
+    expect(f.container.start).not.toHaveBeenCalled();
+    expect(f.container.exec).not.toHaveBeenCalled();
+  });
+
+  it("retains unknown command effects even when publication is hidden inside a shell", async () => {
+    const f = fixture();
+    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
+    vi.spyOn(sandbox, "runCommand").mockResolvedValue({
+      kind: "result",
+      exit_code: 0,
+      stdout: "",
+      stderr: "",
+      timed_out: false,
+      truncated: false,
+      execution_outcome: "unknown",
+    });
+    const token = crypto.randomUUID();
+    await sandbox.perform(token, "runCommand", [
+      { argv: ["sh", "-c", "git push"] },
+    ]);
+    expect(f.authority.admitEffect).toHaveBeenCalledWith(
+      token,
+      expect.any(String),
+      "durable",
+      undefined,
+    );
+    expect(f.authority.settleEffect).not.toHaveBeenCalled();
+    expect(f.authority.publicationReceiverSettled).toHaveBeenCalledWith(
+      token,
+      expect.any(String),
+      true,
+    );
+  });
+
   it("rejects missing bindings before provider access", async () => {
     expect(() => getProjectSandbox({} as never, crypto.randomUUID())).toThrow(
       "PROJECT_SANDBOX",
     );
     const sandbox = new ProjectSandbox({} as never, {} as never);
     expect(() => sandbox.inspectCompute()).toThrow("container binding");
-    await expect(sandbox.ensureCompute()).rejects.toThrow("container binding");
+    await expect(sandbox.ensureCompute()).rejects.toThrow("fence required");
   });
 
   it("observes cold compute without startup or readiness work", () => {
@@ -378,7 +460,7 @@ describe("native ProjectSandbox lifecycle", () => {
   it("resolves a fresh same-identity stub after transport failure without replay", async () => {
     const projectId = "019b0000-0000-7000-8000-000000000000";
     const failed = {
-      ensureCompute: vi.fn(async () => {
+      perform: vi.fn(async () => {
         throw new Error("broken transport");
       }),
     };
@@ -391,12 +473,24 @@ describe("native ProjectSandbox lifecycle", () => {
       .mockReturnValueOnce(fresh);
     const env = { PROJECT_SANDBOX: { getByName } };
     await expect(
-      getProjectSandbox(env as never, projectId).ensureCompute(),
+      projectOperations.run(
+        {
+          projectId,
+          token: "owned-token",
+          signal: new AbortController().signal,
+          effect: async (_kind, action) => action(),
+        },
+        () => getProjectSandbox(env as never, projectId).ensureCompute(),
+      ),
     ).rejects.toThrow("transport");
     await expect(
       getProjectSandbox(env as never, projectId).inspectCompute(),
     ).resolves.toEqual({ status: "starting" });
-    expect(failed.ensureCompute).toHaveBeenCalledOnce();
+    expect(failed.perform).toHaveBeenCalledExactlyOnceWith(
+      "owned-token",
+      "ensureCompute",
+      [],
+    );
     expect(getByName.mock.calls).toEqual([[projectId], [projectId]]);
     expect(() => getProjectSandbox(env as never, "prj_wrong")).toThrow(
       "internal Project ID",

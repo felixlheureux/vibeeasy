@@ -5,6 +5,7 @@ import {
   BrowserObserverAttachError,
 } from "../browser/observer.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
+import type { ProjectEffectKind } from "../ide/project-operation.js";
 import {
   type AcquireResult,
   acquireLease,
@@ -13,23 +14,180 @@ import {
   type LeaseState,
   releaseLease,
 } from "./coordinator-lease.js";
-import { getProjectSandbox } from "./runtime.js";
 
 const STATE_KEY = "lease-queue";
 const BROWSER_KEY = "browser-session";
 const SOURCE_GENERATION_KEY = "source-generation";
+const EFFECTS_KEY = "admitted-effects";
+const RECYCLE_KEY = "recycle-identity";
+type AdmittedEffect = {
+  token: string;
+  kind: ProjectEffectKind;
+  sourceSha?: string;
+  receiverSettled?: boolean;
+};
+type AdmittedEffects = Record<string, AdmittedEffect>;
 
 /** One instance per internal project UUID. Call only after project authorization. */
 export class ProjectCoordinator extends DurableObject<Env> {
   private browserObserver?: BrowserObserver;
   private recycling?: Promise<boolean>;
 
-  async sourceGeneration(token: string): Promise<number | null> {
+  async admitRecycle(id: string): Promise<boolean> {
+    return this.ctx.storage.transaction(async (tx) => {
+      const state = await tx.get<LeaseState>(STATE_KEY);
+      const identity = await tx.get<string>(RECYCLE_KEY);
+      const effects = (await tx.get<AdmittedEffects>(EFFECTS_KEY)) ?? {};
+      if (
+        !state?.needsRecycle ||
+        state.active ||
+        identity !== id ||
+        Object.keys(effects).length
+      )
+        return false;
+      effects[id] = { token: id, kind: "compute" };
+      await tx.put(EFFECTS_KEY, effects);
+      return true;
+    });
+  }
+
+  async completeRecycle(id: string): Promise<boolean> {
+    return this.ctx.storage.transaction(async (tx) => {
+      const state = await tx.get<LeaseState>(STATE_KEY);
+      const effects = (await tx.get<AdmittedEffects>(EFFECTS_KEY)) ?? {};
+      if (
+        !state ||
+        state.active ||
+        (await tx.get<string>(RECYCLE_KEY)) !== id ||
+        effects[id]?.token !== id
+      )
+        return false;
+      delete effects[id];
+      if (Object.keys(effects).length)
+        throw new Error("work_admitted_during_recycle");
+      await tx.delete(EFFECTS_KEY);
+      state.needsRecycle = false;
+      await tx.put(STATE_KEY, state);
+      await tx.delete(RECYCLE_KEY);
+      return true;
+    });
+  }
+
+  /** Admission and revocation linearize in the same durable ownership store. */
+  async admitEffect(
+    token: string,
+    id: string,
+    kind: ProjectEffectKind,
+    sourceSha?: string,
+  ): Promise<boolean> {
+    if (!/^[0-9a-f-]{36}$/.test(id) || !["compute", "durable"].includes(kind))
+      throw new TypeError("Invalid Project effect");
+    if (
+      sourceSha !== undefined &&
+      (kind !== "durable" || !/^[0-9a-f]{40}$/.test(sourceSha))
+    )
+      throw new TypeError("Invalid publication identity");
     return this.ctx.storage.transaction(async (tx) => {
       const state = await tx.get<LeaseState>(STATE_KEY);
       if (
         state?.active?.token !== token ||
         state.active.expiresAt <= Date.now()
+      )
+        return false;
+      const effects = (await tx.get<AdmittedEffects>(EFFECTS_KEY)) ?? {};
+      // No effect replay, even under the same lease.
+      if (effects[id]) return false;
+      effects[id] = { token, kind, ...(sourceSha ? { sourceSha } : {}) };
+      await tx.put(EFFECTS_KEY, effects);
+      return true;
+    });
+  }
+
+  async publicationReceiverSettled(
+    token: string,
+    id: string,
+    recycle: boolean,
+  ): Promise<boolean> {
+    return this.ctx.storage.transaction(async (tx) => {
+      const effects = (await tx.get<AdmittedEffects>(EFFECTS_KEY)) ?? {};
+      if (effects[id]?.token !== token || effects[id].kind !== "durable")
+        return false;
+      effects[id].receiverSettled = true;
+      await tx.put(EFFECTS_KEY, effects);
+      if (recycle) {
+        const state = await tx.get<LeaseState>(STATE_KEY);
+        if (state) {
+          state.needsRecycle = true;
+          await tx.put(STATE_KEY, state);
+        }
+      }
+      return true;
+    });
+  }
+
+  /** Called only after fresh exact-SHA observation, never for a failed observation. */
+  async confirmPublication(token: string, sourceSha: string): Promise<void> {
+    if (!/^[0-9a-f]{40}$/.test(sourceSha))
+      throw new TypeError("Invalid publication receipt");
+    await this.ctx.storage.transaction(async (tx) => {
+      const effects = (await tx.get<AdmittedEffects>(EFFECTS_KEY)) ?? {};
+      for (const [id, effect] of Object.entries(effects))
+        if (
+          effect.token === token &&
+          effect.sourceSha === sourceSha &&
+          effect.receiverSettled
+        )
+          delete effects[id];
+      if (Object.keys(effects).length) await tx.put(EFFECTS_KEY, effects);
+      else await tx.delete(EFFECTS_KEY);
+    });
+  }
+
+  /** Only the admitted execution owner reports settlement; expiry never does. */
+  async settleEffect(
+    token: string,
+    id: string,
+    recycle: boolean,
+  ): Promise<boolean> {
+    return this.ctx.storage.transaction(async (tx) => {
+      const effects = (await tx.get<AdmittedEffects>(EFFECTS_KEY)) ?? {};
+      if (effects[id]?.token !== token) return false;
+      delete effects[id];
+      if (Object.keys(effects).length) await tx.put(EFFECTS_KEY, effects);
+      else await tx.delete(EFFECTS_KEY);
+      if (recycle) {
+        const state = await tx.get<LeaseState>(STATE_KEY);
+        if (state) {
+          state.needsRecycle = true;
+          await tx.put(STATE_KEY, state);
+        }
+      }
+      return true;
+    });
+  }
+
+  async revoke(token: string): Promise<boolean> {
+    return this.ctx.storage.transaction(async (tx) => {
+      const state = await tx.get<LeaseState>(STATE_KEY);
+      if (state?.active?.token !== token) return false;
+      state.active.expiresAt = 0;
+      state.needsRecycle = true;
+      await tx.put(STATE_KEY, state);
+      return true;
+    });
+  }
+
+  async sourceGeneration(token: string): Promise<number | null> {
+    return this.ctx.storage.transaction(async (tx) => {
+      const state = await tx.get<LeaseState>(STATE_KEY);
+      if (
+        state?.active?.token !== token ||
+        state.active.expiresAt <= Date.now() ||
+        state.needsRecycle
+      )
+        return null;
+      if (
+        Object.keys((await tx.get<AdmittedEffects>(EFFECTS_KEY)) ?? {}).length
       )
         return null;
       return (await tx.get<number>(SOURCE_GENERATION_KEY)) ?? 0;
@@ -41,7 +199,12 @@ export class ProjectCoordinator extends DurableObject<Env> {
       const state = await tx.get<LeaseState>(STATE_KEY);
       if (
         state?.active?.token !== token ||
-        state.active.expiresAt <= Date.now()
+        state.active.expiresAt <= Date.now() ||
+        state.needsRecycle
+      )
+        return null;
+      if (
+        Object.keys((await tx.get<AdmittedEffects>(EFFECTS_KEY)) ?? {}).length
       )
         return null;
       const next = ((await tx.get<number>(SOURCE_GENERATION_KEY)) ?? 0) + 1;
@@ -186,13 +349,18 @@ export class ProjectCoordinator extends DurableObject<Env> {
       // recycling. Recheck durable truth before a new physical side effect.
       const state = await this.ctx.storage.get<LeaseState>(STATE_KEY);
       if (!state?.needsRecycle) return true;
+      if (state.active) return false;
+      if (
+        Object.keys(
+          (await this.ctx.storage.get<AdmittedEffects>(EFFECTS_KEY)) ?? {},
+        ).length
+      )
+        return false;
       const projectId = this.getProjectId();
-      const sandbox = getProjectSandbox(this.env, projectId);
-      await sandbox.destroyCompute({
-        purpose: "lease_recovery",
-        correlationId: crypto.randomUUID(),
-      });
-      return true;
+      const sandbox = this.env.PROJECT_SANDBOX.getByName(projectId);
+      const identity = await this.ctx.storage.get<string>(RECYCLE_KEY);
+      if (!identity) return false;
+      return sandbox.recycleCompute(identity);
     } catch {
       return false;
     }
@@ -216,24 +384,33 @@ export class ProjectCoordinator extends DurableObject<Env> {
         () => crypto.randomUUID(),
         getRuntimeConfig(this.env).coordinator,
       );
+      if (
+        next.result.status === "recycle_pending" &&
+        Object.keys((await transaction.get<AdmittedEffects>(EFFECTS_KEY)) ?? {})
+          .length
+      ) {
+        // Refused requests have no live polling caller to retain FIFO position.
+        next.state.waiters = next.state.waiters.filter(
+          (waiter) => waiter.ticket !== ticket,
+        );
+        await transaction.put(STATE_KEY, next.state);
+        return { status: "effects_pending" } as const;
+      }
       await transaction.put(STATE_KEY, next.state);
+      if (
+        next.result.status === "recycle_pending" &&
+        !next.state.active &&
+        !(await transaction.get<string>(RECYCLE_KEY))
+      )
+        await transaction.put(RECYCLE_KEY, crypto.randomUUID());
       return next.result;
     });
     if (result.status !== "recycle_pending") return result;
     // Provider mutation stays outside the durable transaction. Pending state
     // blocks every arrival until physical shutdown is confirmed.
-    this.recycling ??= (async () => {
-      if (!(await this.recycleSandboxIfPending())) return false;
-      await this.ctx.storage.transaction(async (transaction) => {
-        const current =
-          (await transaction.get<LeaseState>(STATE_KEY)) ?? emptyState();
-        if (!current.needsRecycle) return;
-        if (current.active) throw new Error("lease_granted_before_recycle");
-        current.needsRecycle = false;
-        await transaction.put(STATE_KEY, current);
-      });
-      return true;
-    })().finally(() => {
+    // Only completeRecycle(identity) clears the durable recycle fence. A late
+    // caller continuation must never clear a newer recovery's state.
+    this.recycling ??= this.recycleSandboxIfPending().finally(() => {
       this.recycling = undefined;
     });
     if (!(await this.recycling)) return result;
@@ -277,12 +454,14 @@ export class ProjectCoordinator extends DurableObject<Env> {
     return this.ctx.storage.transaction(async (transaction) => {
       const current =
         (await transaction.get<LeaseState>(STATE_KEY)) ?? emptyState();
+      if (
+        Object.keys((await transaction.get<AdmittedEffects>(EFFECTS_KEY)) ?? {})
+          .length
+      )
+        return false;
       const { state, released } = releaseLease(current, token, Date.now());
-      if (!state.active && state.waiters.length === 0 && !state.needsRecycle) {
-        await transaction.delete(STATE_KEY);
-      } else {
-        await transaction.put(STATE_KEY, state);
-      }
+      // Epochs survive clean release and DO eviction. Tokens are never reused.
+      await transaction.put(STATE_KEY, state);
       return released;
     });
   }

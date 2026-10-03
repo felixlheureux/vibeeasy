@@ -22,12 +22,18 @@ import {
   type CommandInput,
   executionEnvironment,
 } from "../../../src/sandbox/native-io.js";
+import {
+  currentNativeSandbox,
+  leasedNativeSandbox,
+  nativeLeaseToken,
+  rawNativeSandbox,
+} from "./lease-fixture.js";
 
 type Stub = ReturnType<typeof env.PROJECT_SANDBOX.getByName>;
 const encoder = new TextEncoder();
 async function owned(work: (stub: Stub, id: string) => Promise<void>) {
   const id = crypto.randomUUID();
-  const stub = env.PROJECT_SANDBOX.getByName(id);
+  const stub = await leasedNativeSandbox(id);
   try {
     await work(stub, id);
   } finally {
@@ -195,7 +201,7 @@ describe("native bounded Linux I/O", () => {
       });
     }));
   it("reads bytes, rejects symlinks/traversal, and atomically replaces source with parent creation", () =>
-    owned(async (stub) => {
+    owned(async (stub, id) => {
       await stub.writeSource(
         "/workspace/project/nested/source.txt",
         encoder.encode("old😀"),
@@ -231,13 +237,13 @@ describe("native bounded Linux I/O", () => {
           Date.now() + 10000,
         ),
       ).toBeNull();
-      await runInDurableObject(stub, async (instance) => {
+      await runInDurableObject(rawNativeSandbox(stub), async (instance) => {
         await expect(
-          instance.readSource(
+          instance.perform(nativeLeaseToken(id), "readSource", [
             "/workspace/project/nested/source.txt",
             1,
             Date.now() + 10000,
-          ),
+          ]),
         ).rejects.toThrow();
       });
       await command(stub, [
@@ -245,7 +251,7 @@ describe("native bounded Linux I/O", () => {
         "-c",
         "ln -s /etc /workspace/project/escape;ln -s /etc/passwd /workspace/project/link",
       ]);
-      await runInDurableObject(stub, async (instance) => {
+      await runInDurableObject(rawNativeSandbox(stub), async (instance) => {
         for (const path of [
           "/workspace/project/escape/passwd",
           "/workspace/project/link",
@@ -253,74 +259,81 @@ describe("native bounded Linux I/O", () => {
           "/workspace/project/.git/config",
         ])
           await expect(
-            instance.readSource(path, 100, Date.now() + 10000),
+            instance.perform(nativeLeaseToken(id), "readSource", [
+              path,
+              100,
+              Date.now() + 10000,
+            ]),
           ).rejects.toThrow();
         await expect(
-          instance.writeSource(
+          instance.perform(nativeLeaseToken(id), "writeSource", [
             "/workspace/project/escape/passwd",
             encoder.encode("bad"),
             Date.now() + 10000,
-          ),
+          ]),
         ).rejects.toThrow();
       });
     }));
   it("preserves old content after streamed write interruption and distinguishes real errno", () =>
     owned(async (stub) => {
       await stub.ensureCompute();
-      await runInDurableObject(stub, async (_instance, state) => {
-        if (!state.container) throw new Error("container missing");
-        const files = nativeFiles(state.container);
-        const controller = new AbortController();
-        const path = "/workspace/project/atomic";
-        await files.writeFile(path, "old");
-        // Exercise the same atomic helper with the real Files/shim, including a
-        // source stream that fails after bytes have reached the temporary file.
-        const broken = new ReadableStream<Uint8Array>({
-          start(control) {
-            control.enqueue(encoder.encode("partial"));
-            control.error(new Error("source interrupted"));
-          },
-        });
-        const temporary = "/workspace/project/.vibeeasy-write-interrupted";
-        try {
-          await expect(
-            atomicNativeWrite(files, path, broken, controller.signal),
-          ).rejects.toThrow();
-          expect(await (await files.readFile(path)).text()).toBe("old");
-          await atomicNativeWrite(
-            files,
-            path,
-            encoder.encode("new"),
-            controller.signal,
-          );
-          expect(await (await files.readFile(path)).text()).toBe("new");
-          expect(
-            await readNativeFile(
+      await runInDurableObject(
+        rawNativeSandbox(stub),
+        async (_instance, state) => {
+          if (!state.container) throw new Error("container missing");
+          const files = nativeFiles(state.container);
+          const controller = new AbortController();
+          const path = "/workspace/project/atomic";
+          await files.writeFile(path, "old");
+          // Exercise the same atomic helper with the real Files/shim, including a
+          // source stream that fails after bytes have reached the temporary file.
+          const broken = new ReadableStream<Uint8Array>({
+            start(control) {
+              control.enqueue(encoder.encode("partial"));
+              control.error(new Error("source interrupted"));
+            },
+          });
+          const temporary = "/workspace/project/.vibeeasy-write-interrupted";
+          try {
+            await expect(
+              atomicNativeWrite(files, path, broken, controller.signal),
+            ).rejects.toThrow();
+            expect(await (await files.readFile(path)).text()).toBe("old");
+            await atomicNativeWrite(
               files,
-              "/workspace/project/no-file",
-              20,
+              path,
+              encoder.encode("new"),
               controller.signal,
-            ),
-          ).toBeNull();
-          await expect(
-            readNativeFile(
-              files,
-              "/workspace/project/atomic/child",
-              20,
-              controller.signal,
-            ),
-          ).rejects.toSatisfy(
-            (error) => SandboxFileError.is(error) && error.code === "ENOTDIR",
-          );
-          await expect(
-            files.readFile("/etc/shadow", { user: "65534:65534" }),
-          ).rejects.toSatisfy(
-            (error) => SandboxFileError.is(error) && error.code === "EACCES",
-          );
-        } finally {
-          await files.remove(temporary, { force: true });
-        }
-      });
+            );
+            expect(await (await files.readFile(path)).text()).toBe("new");
+            expect(
+              await readNativeFile(
+                files,
+                "/workspace/project/no-file",
+                20,
+                controller.signal,
+              ),
+            ).toBeNull();
+            await expect(
+              readNativeFile(
+                files,
+                "/workspace/project/atomic/child",
+                20,
+                controller.signal,
+              ),
+            ).rejects.toSatisfy(
+              (error) => SandboxFileError.is(error) && error.code === "ENOTDIR",
+            );
+            await expect(
+              files.readFile("/etc/shadow", { user: "65534:65534" }),
+            ).rejects.toSatisfy(
+              (error) => SandboxFileError.is(error) && error.code === "EACCES",
+            );
+          } finally {
+            await files.remove(temporary, { force: true });
+          }
+        },
+      );
     }));
   it("keeps the descriptor-based shallow directory producer and its entry/byte limits", () =>
     owned(async (stub) => {
@@ -363,7 +376,8 @@ describe("generation-owned native roles", () => {
         .poll(
           async () => {
             const observation = await stub.inspectCompute();
-            if (observation.status !== "cold") await evictDurableObject(stub);
+            if (observation.status !== "cold")
+              await evictDurableObject(rawNativeSandbox(stub));
             return observation.status;
           },
           { timeout: 10000, interval: 3000 },
@@ -530,9 +544,9 @@ snapshots:
       ]);
       expect(first.id).toBe(second.id);
       expect(first.pid).toBe(second.pid);
-      await stub.holdWork(crypto.randomUUID(), Date.now() + 20000);
-      await evictDurableObject(stub);
-      const fresh = env.PROJECT_SANDBOX.getByName(id);
+      await stub.holdWork(nativeLeaseToken(id), Date.now() + 20000);
+      await evictDurableObject(rawNativeSandbox(stub));
+      const fresh = currentNativeSandbox(id);
       expect((await fresh.inspectRole("dev"))?.id).toBe(first.id);
       await expect
         .poll(async () => (await fresh.roleLogs("dev", 21)).truncated)

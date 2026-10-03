@@ -1,7 +1,7 @@
 # Task 194 — Close Sandbox 1.0 review blockers before cutover
 
 **Type:** Parent Plan / Review Remediation Gate — execute the children below.
-**Priority:** P0 — mandatory before Task 193; Tasks 195–196 complete, Task 197 is next.
+**Priority:** P0 — mandatory before Task 193; Tasks 195–197 complete, Task 198 is next.
 **Parent:** [188](188-sandbox-sdk-1-migration-plan.md).
 **Reviewed baseline:** `migrate-sandbox-1` at `ad5feaa697ac265b9d361d2e572040549035097e`, 2026-10-03.
 
@@ -87,3 +87,5 @@ Before handing off, attach a compact matrix: finding → changed owner → regre
 ## Stop / completion report
 
 Report all five dispositions, exact code/test locations, native versus deterministic proof, ownership/unknown-outcome semantics, image/SHA, commands/results, docs, and remaining provider limitations. Stop at readiness for Task 193. Creating or completing these code fixes is not authorization to deploy, delete the old namespace or claim Test1's historical root cause solved.
+
+Task 197 completion: durable receiver admission, heartbeat-loss cancellation, persistent ownership/effect identities and exact owned recovery are implemented. Full default check (956 tests), AX (13 scenarios), native stale-caller/real-PostgreSQL races and healthy/conflict paths passed. Native aggregate reliability remains Task 200: two final aggregate runs each passed 23/24 with different install/inactivity failures; the unchanged semantic test passed in isolation, and an earlier complete aggregate run passed 24/24. See Task 197 for actual outcomes and fail-closed unresolved-effect limitations. This parent gate remains open.

@@ -146,6 +146,8 @@ export class AxHarness {
         action: (lease: SourceGenerationLease) => Promise<unknown>,
       ) =>
         action({
+          signal: new AbortController().signal,
+          effect: async (_kind, action) => action(),
           current: async () => sourceGeneration,
           advance: async () => ++sourceGeneration,
           rejectSettled: (error) => {

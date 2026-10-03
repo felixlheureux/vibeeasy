@@ -14,6 +14,11 @@ import {
   GitRepositoryPolicySchema,
 } from "./container.js";
 import {
+  type NativeAdmission,
+  nativeAdmissions,
+  settleNativeWork,
+} from "./native-admission.js";
+import {
   atomicNativeWrite,
   internalPath,
   missingFile,
@@ -29,6 +34,9 @@ import {
   fromBase64,
   GROUP_CLEANUP_MS,
   type ManagedRole,
+  NATIVE_OPERATIONS,
+  type NativeOperation,
+  type NativeOperationResult,
   PROJECT_DIR,
   type RoleLogs,
   type RoleRecord,
@@ -75,6 +83,95 @@ export class ProjectSandbox extends DurableObject<Env> {
     }
   }
 
+  private requireOperation(): NativeAdmission {
+    const admission = nativeAdmissions.getStore();
+    if (!admission || this.destroying)
+      throw new Error("Project operation fence required");
+    return admission;
+  }
+
+  /** The only mutation RPC. Admission stays held across every internal await. */
+  async perform(
+    token: string,
+    operation: NativeOperation,
+    args: unknown[],
+  ): Promise<NativeOperationResult> {
+    if (!NATIVE_OPERATIONS.includes(operation) || !Array.isArray(args))
+      throw new TypeError("Invalid native operation");
+    const projectId = this.ctx.id.name;
+    if (!projectId) throw new Error("Project identity is missing");
+    const authority = () => this.env.PROJECT_COORDINATOR.getByName(projectId);
+    const effectId = crypto.randomUUID();
+    // Git publication outlives physical compute. Unknown publication is never
+    // cleared by container destruction or by an elapsed deadline.
+    const command =
+      operation === "runCommand" ? (args[0] as CommandInput) : undefined;
+    const publication =
+      command?.argv?.[0] === "git" && command.argv.includes("push");
+    // Any command can invoke Git or another remote provider indirectly. Unknown
+    // command effects must not become settled merely by destroying compute.
+    const durable = operation === "runCommand";
+    const sourceSha = publication
+      ? command?.argv
+          .find((arg) => /^[0-9a-f]{40}:refs\/heads\/vibeeasy\/dev$/.test(arg))
+          ?.slice(0, 40)
+      : undefined;
+    if (
+      !(await authority().admitEffect(
+        token,
+        effectId,
+        durable ? "durable" : "compute",
+        sourceSha,
+      ))
+    )
+      return { kind: "ownership_revoked" };
+    const admission: NativeAdmission = { token, pending: new Set() };
+    let settled = false;
+    let failed = false;
+    try {
+      const result = await nativeAdmissions.run(admission, () => {
+        const method = this[operation] as (
+          ...input: unknown[]
+        ) => Promise<NativeOperationResult>;
+        return method.apply(this, args);
+      });
+      failed =
+        operation === "runCommand" &&
+        !!result &&
+        typeof result === "object" &&
+        "execution_outcome" in result &&
+        result.execution_outcome === "unknown";
+      settled =
+        !failed &&
+        (!publication ||
+          (!!result &&
+            typeof result === "object" &&
+            "exit_code" in result &&
+            result.exit_code === 0));
+      return result;
+    } catch (error) {
+      failed = true;
+      throw error;
+    } finally {
+      // Drain continuations even when a local deadline has already rejected.
+      // RPC/session loss cannot free an admission behind this receiver.
+      await settleNativeWork(admission);
+      if (!durable || settled)
+        await authority().settleEffect(token, effectId, failed);
+      else
+        await authority().publicationReceiverSettled(token, effectId, failed);
+    }
+  }
+
+  async confirmPublication(token: string, sourceSha: string): Promise<void> {
+    const projectId = this.ctx.id.name;
+    if (!projectId) throw new Error("Project identity is missing");
+    await this.env.PROJECT_COORDINATOR.getByName(projectId).confirmPublication(
+      token,
+      sourceSha,
+    );
+  }
+
   private get container(): Container {
     if (!this.ctx.container)
       throw new Error("ProjectSandbox container binding is missing");
@@ -105,6 +202,7 @@ export class ProjectSandbox extends DurableObject<Env> {
 
   /** Called only with authorized, stored Project repository metadata. Immutable per DO. */
   async configureGitAccess(input: GitRepositoryPolicy): Promise<void> {
+    this.requireOperation();
     const policy = GitRepositoryPolicySchema.parse(input);
     await this.ctx.storage.transaction(async (storage) => {
       const existing = await storage.get<GitRepositoryPolicy>(
@@ -210,6 +308,7 @@ export class ProjectSandbox extends DurableObject<Env> {
 
   /** Separate trusted call path; a visitor header can never select this port. */
   async fetchSemantic(request: Request): Promise<Response> {
+    this.requireOperation();
     if (request.headers.has("upgrade"))
       throw new TypeError("Semantic upgrades forbidden");
     return this.forwardPort(request, SEMANTIC_PORT);
@@ -262,6 +361,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     deadlineMs = Date.now() +
       getRuntimeConfig(this.env).operations.defaultOperationTimeoutMs,
   ): Promise<{ status: "available" }> {
+    this.requireOperation();
     if (this.destroying)
       throw new Error("ProjectSandbox destruction is in progress");
     if (this.setup === null || (!this.container.running && this.initialized)) {
@@ -325,6 +425,7 @@ export class ProjectSandbox extends DurableObject<Env> {
   }
 
   async runCommand(input: CommandInput): Promise<CommandReply> {
+    this.requireOperation();
     validateCommand(input);
     if (input.deadlineMs <= Date.now()) return { kind: "not_started" };
     await withNativeDeadline(input.deadlineMs, () =>
@@ -354,6 +455,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     maxBytes: number,
     deadlineMs: number,
   ): Promise<Uint8Array | null> {
+    this.requireOperation();
     internalPath(path);
     if (!path.startsWith(`${PROJECT_DIR}/`))
       throw new TypeError("Invalid source path");
@@ -379,6 +481,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     content: Uint8Array,
     deadlineMs: number,
   ): Promise<void> {
+    this.requireOperation();
     internalPath(path);
     if (!path.startsWith(`${PROJECT_DIR}/`))
       throw new TypeError("Invalid source path");
@@ -406,6 +509,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     maxBytes: number,
     deadlineMs: number,
   ): Promise<Uint8Array | null> {
+    this.requireOperation();
     internalPath(path);
     await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
     return withNativeDeadline(deadlineMs, (signal) =>
@@ -418,6 +522,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     content: Uint8Array,
     deadlineMs: number,
   ): Promise<void> {
+    this.requireOperation();
     internalPath(path);
     await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
     await withNativeDeadline(deadlineMs, (signal) =>
@@ -430,6 +535,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     maxBytes: number,
     deadlineMs: number,
   ): Promise<ReadableStream<Uint8Array>> {
+    this.requireOperation();
     internalPath(path);
     if (
       !/^\/workspace\/\.vibeeasy\/snapshot-transfer\/[0-9a-f-]{36}\/snapshot\.sql$/.test(
@@ -490,6 +596,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     maxBytes: number,
     deadlineMs: number,
   ): Promise<void> {
+    this.requireOperation();
     internalPath(path);
     if (
       !/^\/workspace\/\.vibeeasy\/snapshot-transfer\/[0-9a-f-]{36}\/restore\.sql$/.test(
@@ -527,6 +634,7 @@ export class ProjectSandbox extends DurableObject<Env> {
   }
 
   async removeFile(path: string, deadlineMs: number): Promise<void> {
+    this.requireOperation();
     internalPath(path);
     await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
     await withNativeDeadline(deadlineMs, (signal) =>
@@ -535,6 +643,7 @@ export class ProjectSandbox extends DurableObject<Env> {
   }
 
   async mkdir(path: string, deadlineMs = this.roleDeadline()): Promise<void> {
+    this.requireOperation();
     // Git admission also uses the workspace root itself.
     if (path !== "/workspace") internalPath(path);
     await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
@@ -547,6 +656,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     path: string,
     deadlineMs = this.roleDeadline(),
   ): Promise<{ exists: boolean }> {
+    this.requireOperation();
     internalPath(path);
     await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
     try {
@@ -592,6 +702,7 @@ export class ProjectSandbox extends DurableObject<Env> {
   }
 
   async startRole(role: ManagedRole, input: CommandInput): Promise<RoleRecord> {
+    this.requireOperation();
     validateCommand(input);
     await withNativeDeadline(input.deadlineMs, () =>
       this.ensureCompute(input.deadlineMs),
@@ -625,6 +736,7 @@ export class ProjectSandbox extends DurableObject<Env> {
   }
 
   async stopRole(role: ManagedRole, deadlineMs: number): Promise<boolean> {
+    this.requireOperation();
     if (!this.container.running) return false;
     const generation = await this.physicalGeneration(deadlineMs);
     const result = await supervisedJson(
@@ -696,6 +808,8 @@ export class ProjectSandbox extends DurableObject<Env> {
 
   /** One finite hold for the authoritative Project-coordinated mutation. */
   async holdWork(token: string, deadlineMs: number): Promise<void> {
+    if (this.requireOperation().token !== token)
+      throw new Error("Stale work hold");
     if (
       !CORRELATION_PATTERN.test(token) ||
       !Number.isSafeInteger(deadlineMs) ||
@@ -720,10 +834,11 @@ export class ProjectSandbox extends DurableObject<Env> {
         Math.min(deadlineMs, Date.now() + Math.floor(this.inactivityMs / 2)),
       );
     });
-    await this.ensureCompute();
+    await this.ensureCompute(deadlineMs);
   }
 
   async releaseWork(token: string): Promise<boolean> {
+    if (this.requireOperation().token !== token) return false;
     return this.ctx.storage.transaction(async (storage) => {
       if ((await storage.get<WorkHold>(WORK_KEY))?.token !== token)
         return false;
@@ -752,14 +867,36 @@ export class ProjectSandbox extends DurableObject<Env> {
 
   async alarm(): Promise<void> {
     const hold = await this.ctx.storage.get<WorkHold>(WORK_KEY);
-    if (hold && hold.deadlineMs > Date.now() && this.container.running)
-      await this.container.setInactivityTimeout(this.inactivityMs);
+    if (hold && hold.deadlineMs > Date.now() && this.container.running) {
+      try {
+        await this.perform(hold.token, "refreshWork", []);
+      } catch {
+        // A stale alarm cannot renew a replacement's compute. Clear only its
+        // own record; never remove a new hold published while this RPC awaited.
+        await this.ctx.storage.transaction(async (storage) => {
+          if ((await storage.get<WorkHold>(WORK_KEY))?.token === hold.token)
+            await storage.delete(WORK_KEY);
+        });
+      }
+    }
     // Expiry merely stops keepalive. It doesn't prove compute stopped, start
     // compute, destroy it, or grant a ProjectCoordinator mutation lease.
     await this.armWorkAlarm();
   }
 
+  async refreshWork(): Promise<void> {
+    const admission = this.requireOperation();
+    const hold = await this.ctx.storage.get<WorkHold>(WORK_KEY);
+    if (
+      hold?.token === admission.token &&
+      hold.deadlineMs > Date.now() &&
+      this.container.running
+    )
+      await this.container.setInactivityTimeout(this.inactivityMs);
+  }
+
   async destroyCompute(reason: ComputeDestruction): Promise<void> {
+    if (reason?.purpose === "lease_recovery") this.requireOperation();
     if (
       !reason ||
       ![
@@ -804,5 +941,22 @@ export class ProjectSandbox extends DurableObject<Env> {
         // A reporting failure cannot replace physical outcome or leave a fence.
       }
     }
+  }
+
+  /** A queued old recovery RPC cannot destroy a newly admitted generation. */
+  async recycleCompute(identity: string): Promise<boolean> {
+    const projectId = this.ctx.id.name;
+    if (!projectId) throw new Error("Project identity is missing");
+    const authority = () => this.env.PROJECT_COORDINATOR.getByName(projectId);
+    if (!(await authority().admitRecycle(identity))) return false;
+    await nativeAdmissions.run({ token: identity, pending: new Set() }, () =>
+      this.destroyCompute({
+        purpose: "lease_recovery",
+        correlationId: identity,
+      }),
+    );
+    // A failed/unknown destroy retains admission; a connectivity reset cannot
+    // turn that request into proof of physical settlement.
+    return authority().completeRecycle(identity);
   }
 }

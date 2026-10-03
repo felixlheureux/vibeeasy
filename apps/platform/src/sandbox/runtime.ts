@@ -1,5 +1,7 @@
 import { formatProjectId, parseProjectId } from "@vibeeasy/contracts";
 import type { Env } from "../env.js";
+import { ownershipLost, projectOperations } from "../ide/project-operation.js";
+import { NATIVE_OPERATIONS } from "./native-io.js";
 import type { ComputeDestruction } from "./project-sandbox.js";
 
 export function assertInternalProjectId(projectId: string): void {
@@ -16,14 +18,69 @@ export function getProjectSandbox(env: Env, projectId: string) {
   if (!env.PROJECT_SANDBOX)
     throw new Error("PROJECT_SANDBOX binding is missing");
   assertInternalProjectId(projectId);
-  return env.PROJECT_SANDBOX.getByName(projectId);
+  const stub = env.PROJECT_SANDBOX.getByName(projectId);
+  // Capture A's operation, including for cleanup closures and fresh stubs.
+  // A later invocation's ambient ownership must never authorize A's object.
+  const operation = projectOperations.getStore();
+  return new Proxy(stub, {
+    get(target, property) {
+      if (property === "confirmPublication")
+        return (sourceSha: string) => {
+          if (!operation || operation.projectId !== projectId)
+            return Promise.reject(ownershipLost());
+          return target.confirmPublication(operation.token, sourceSha);
+        };
+      if (
+        property === "destroyCompute" ||
+        property === "perform" ||
+        property === "recycleCompute"
+      )
+        return () => Promise.reject(ownershipLost());
+      if (
+        NATIVE_OPERATIONS.includes(
+          property as (typeof NATIVE_OPERATIONS)[number],
+        )
+      )
+        return (...args: unknown[]) => {
+          if (
+            !operation ||
+            operation.projectId !== projectId ||
+            operation.signal.aborted
+          )
+            return Promise.reject(ownershipLost());
+          return target
+            .perform(
+              operation.token,
+              property as (typeof NATIVE_OPERATIONS)[number],
+              args,
+            )
+            .then((result) => {
+              if (
+                result &&
+                typeof result === "object" &&
+                "kind" in result &&
+                result.kind === "ownership_revoked"
+              )
+                throw ownershipLost();
+              return result;
+            });
+        };
+      const value = Reflect.get(target, property);
+      return typeof value === "function"
+        ? (...args: unknown[]) => Reflect.apply(value, target, args)
+        : value;
+    },
+  }) as unknown as Omit<typeof stub, "confirmPublication"> & {
+    confirmPublication(sourceSha: string): Promise<void>;
+  };
 }
 
 export class CloudflareWorkspaceComputeControl {
   constructor(private readonly env: Env) {}
 
   async destroy(projectId: string, reason: ComputeDestruction): Promise<void> {
-    await getProjectSandbox(this.env, projectId).destroyCompute(reason);
+    assertInternalProjectId(projectId);
+    await this.env.PROJECT_SANDBOX.getByName(projectId).destroyCompute(reason);
   }
 }
 

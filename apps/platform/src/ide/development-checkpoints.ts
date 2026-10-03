@@ -15,6 +15,68 @@ function conflict(reason: string): VibeEasyError {
 export class DevelopmentCheckpointLedger {
   constructor(private readonly db: Database) {}
 
+  /** Observation only: never retries a transaction or advances the pointer. */
+  async inspectFinalized(
+    projectId: string,
+    checkpointId: string,
+  ): Promise<{ value: Checkpoint } | null> {
+    const [row] = await this.db
+      .select({ checkpoint: schema.developmentCheckpoints })
+      .from(schema.developmentCheckpoints)
+      .innerJoin(
+        schema.projects,
+        and(
+          eq(schema.projects.id, schema.developmentCheckpoints.projectId),
+          eq(
+            schema.projects.currentDevelopmentCheckpointId,
+            schema.developmentCheckpoints.id,
+          ),
+          eq(
+            schema.projects.developmentCheckpointSequence,
+            schema.developmentCheckpoints.sequence,
+          ),
+        ),
+      )
+      .where(
+        and(
+          eq(schema.developmentCheckpoints.projectId, projectId),
+          eq(schema.developmentCheckpoints.id, checkpointId),
+          eq(schema.developmentCheckpoints.status, "ready"),
+        ),
+      )
+      .limit(1);
+    return row ? { value: row.checkpoint } : null;
+  }
+
+  async inspectStaged(
+    projectId: string,
+    sourceSha: string,
+    snapshotId: string,
+  ): Promise<{ value: Checkpoint } | null> {
+    const [row] = await this.db
+      .select({ checkpoint: schema.developmentCheckpoints })
+      .from(schema.developmentCheckpoints)
+      .innerJoin(
+        schema.projects,
+        and(
+          eq(schema.projects.id, schema.developmentCheckpoints.projectId),
+          eq(
+            schema.projects.developmentCheckpointSequence,
+            schema.developmentCheckpoints.sequence,
+          ),
+        ),
+      )
+      .where(
+        and(
+          eq(schema.developmentCheckpoints.projectId, projectId),
+          eq(schema.developmentCheckpoints.sourceSha, sourceSha),
+          eq(schema.developmentCheckpoints.snapshotId, snapshotId),
+        ),
+      )
+      .limit(1);
+    return row ? { value: row.checkpoint } : null;
+  }
+
   /** Select only the checkpoint associated with the observed durable Git head. */
   async resolveForRestore(
     projectId: string,

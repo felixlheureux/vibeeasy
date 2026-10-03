@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { trackNativeWork } from "./native-admission.js";
 import {
   boundedBytes,
   type CommandReply,
@@ -86,7 +87,10 @@ export async function withNativeDeadline<T>(
         reject(new Error("Native outcome unknown after deadline"));
       }, remaining);
     });
-    return await Promise.race([work(controller.signal), expired]);
+    return await Promise.race([
+      trackNativeWork(work(controller.signal)),
+      expired,
+    ]);
   } finally {
     clearTimeout(timer);
   }

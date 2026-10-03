@@ -4,7 +4,10 @@ import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { expect, inject, it } from "vitest";
-import { createWorkspaceCoordinator } from "../../../src/ide/coordinator-client.js";
+import {
+  createWorkspaceCoordinator,
+  withProjectLease,
+} from "../../../src/ide/coordinator-client.js";
 import type { WorkspaceRuntime } from "../../../src/ide/runtime.js";
 import { HeadlessIdeService } from "../../../src/ide/service.js";
 import { ProjectsService } from "../../../src/projects/service.js";
@@ -17,6 +20,7 @@ import {
   executionEnvironment,
   SUPERVISOR,
 } from "../../../src/sandbox/native-io.js";
+import { getProjectSandbox } from "../../../src/sandbox/runtime.js";
 
 it("preserves unsaved native source and physical generation across settled edits", async () => {
   const db = createDb(inject("databaseUrl"));
@@ -53,26 +57,33 @@ it("preserves unsaved native source and physical generation across settled edits
       fullName: `vibeeasy/project-${id}`,
       providerRepositoryNumber: 123,
     });
-    await compute.ensureCompute();
-    await compute.holdWork(hold, Date.now() + 90_000);
-    await writeWorkspaceFile(
-      compute,
-      "unsaved.txt",
-      new TextEncoder().encode(source),
-    );
+    await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+      const owned = getProjectSandbox(env, id);
+      await owned.ensureCompute();
+      await writeWorkspaceFile(
+        owned,
+        "unsaved.txt",
+        new TextEncoder().encode(source),
+      );
+    });
     const generation = async () => {
-      const result = await compute.runCommand({
-        argv: [
-          "node",
-          SUPERVISOR,
-          "generation",
-          JSON.stringify({ token: crypto.randomUUID() }),
-        ],
-        cwd: "/workspace",
-        env: executionEnvironment(),
-        deadlineMs: Date.now() + 10_000,
-        maxOutputBytes: 4096,
-      });
+      const result = await withProjectLease(
+        env.PROJECT_COORDINATOR,
+        id,
+        async () =>
+          getProjectSandbox(env, id).runCommand({
+            argv: [
+              "node",
+              SUPERVISOR,
+              "generation",
+              JSON.stringify({ token: crypto.randomUUID() }),
+            ],
+            cwd: "/workspace",
+            env: executionEnvironment(),
+            deadlineMs: Date.now() + 10_000,
+            maxOutputBytes: 4096,
+          }),
+      );
       expect(result).toMatchObject({
         kind: "result",
         exit_code: 0,
@@ -93,9 +104,10 @@ it("preserves unsaved native source and physical generation across settled edits
     // Hydration is outside this regression. Source I/O uses the actual native
     // descriptor-pinned path; authorization/repository lookup use PostgreSQL.
     const runtime = {
-      readFile: async (_id, _source, path) => readWorkspaceFile(compute, path),
+      readFile: async (_id, _source, path) =>
+        readWorkspaceFile(getProjectSandbox(env, id), path),
       writeFile: async (_id, _source, path, bytes) =>
-        writeWorkspaceFile(compute, path, bytes),
+        writeWorkspaceFile(getProjectSandbox(env, id), path, bytes),
     } satisfies Pick<WorkspaceRuntime, "readFile" | "writeFile">;
     const service = new HeadlessIdeService(
       db,
@@ -126,8 +138,8 @@ it("preserves unsaved native source and physical generation across settled edits
       ).toBe(source);
       await runInDurableObject(coordinator, async (_instance, state) => {
         const lease = await state.storage.get<LeaseState>("lease-queue");
-        // The real coordinator deletes an entirely clean, idle lease queue.
-        expect(lease).toBeUndefined();
+        // Clean idle ownership retains its monotonic epoch.
+        expect(lease).toMatchObject({ active: null, needsRecycle: false });
       });
       expect(await generation()).toBe(originalGeneration);
     }
