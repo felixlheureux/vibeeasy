@@ -1,137 +1,158 @@
 # Task 188 — Sandbox SDK 1.0 migration and reset-recovery plan
 
 **Type:** Parent Plan / Acceptance Specification — execute the children, not this file.
-**Priority:** P0 — immediate workstream. Task 189 is next; this sequence takes priority over Task 187. Do not reopen Task 141.
+**Priority:** P0 — immediate workstream. Task 189 is the next executable task, before Task 187. Do not reopen Task 141.
 
 ## Outcome and execution order
 
-Move VibeEasy from `@cloudflare/sandbox@0.13.0-next.751.1` to the verified Sandbox 1.0 runtime architecture, preserve existing product behavior, and prove safe recovery after connection/object interruption. This is not a package-version-only change.
+Replace the preview Sandbox SDK with the verified 1.0/native Container architecture and prove the existing build/preview/checkpoint workflow plus interruption recovery. This is not a version-only dependency bump.
 
 1. [189 — Release, image and native lifecycle foundation](189-sandbox-1-release-image-lifecycle.md).
 2. [190 — Bounded execution, files and process lifecycle](190-sandbox-1-execution-files-processes.md).
 3. [191 — Git credential egress and preview transports](191-sandbox-1-egress-preview-transport.md).
 4. [192 — Workspace integration and legacy removal](192-sandbox-1-workspace-integration-cleanup.md).
-5. [193 — Cutover and interruption-recovery acceptance](193-sandbox-1-cutover-recovery-acceptance.md).
+5. [193 — Development cutover and interruption-recovery acceptance](193-sandbox-1-cutover-recovery-acceptance.md).
 
-Use one coordinated migration branch based on current main. Each child has a bounded outcome and its own checks; none authorizes deploying a half-migrated runtime. Keep the existing deployed path usable until the final integration is ready. Temporary dependency aliases/staging assembly are permitted only as explicitly tracked migration scaffolding, removed in 192. Do not create a permanent dual-runtime fallback, feature-flag matrix, second provider framework, or second product persistence model.
+Use one coordinated migration branch based on current main. Children are implementation checkpoints for different runtime boundaries, not independently deployable product releases. Do not deploy half of the migration.
 
-The user's upgrade instruction supersedes the earlier proposal to prohibit an SDK upgrade in the new recovery task. It does not authorize resetting Test1, production changes, or discarding development data.
+## Human-authorized clean break — overrides older compatibility restrictions
 
-## Verified starting point and target-selection warning
+The user explicitly confirmed the product is still in development and permits breaking code, internal interfaces and database/schema changes to obtain a clean migration.
 
-Repository reviewed at `d131cfc555c82227a8bd20dc90c7d7e190095210`:
+- Prefer replacing the old path outright, updating all current consumers and deleting dead code/tests. Do not preserve preview-SDK compatibility for hypothetical users.
+- No long-lived SDK alias, dual-runtime router, feature-flag matrix, legacy DTO adapter, staged mixed-version product protocol, or zero-downtime requirement.
+- Temporary compile/test failures on the migration branch are acceptable while dependent children are being migrated. Report the exact outstanding failures. Do not mute checks, add placeholder success paths, exclude affected tests, or merge/deploy the incomplete branch. The integrated repository must be fully green before cutover.
+- Internal types/modules, generated configuration, DO-owned schema and PostgreSQL schema may change when the target design requires it. Current dashboard/MCP/REST consumers must move together. Preserve product/security semantics, not obsolete implementation shape.
+- Pre-release PostgreSQL migration history may be regenerated/squashed only with a documented reset of every affected persistent local/development database and valid journal/snapshot metadata. Do not rewrite history while leaving a database marked as migrated to the old history. Do not reset unrelated Auth/Project data merely to simplify a runtime change.
+- Targeted reset/recreation of disposable development fixtures/resources is permitted when necessary and recorded. Retained Project source/checkpoint data and Test1 incident evidence need an explicit retain/discard inventory; generic permission for breaking changes is not silent permission for account-wide data deletion.
+- No production deployment, production database reset, DNS/domain migration, or account-wide infrastructure teardown. Development downtime is acceptable. Do not perform another Test1 reset as a debugging shortcut.
 
-- `apps/platform/package.json`: exact Sandbox preview pin `0.13.0-next.751.1`.
-- Lockfile previously inspected: transitive `@cloudflare/containers@0.3.7` and `capnweb@0.8.0`.
-- Dockerfile: `node:24.21.0-bookworm-slim`, pnpm `12.5.1`, Git/curl/procps/tini/CA certificates, starter cache, semantic tooling, and `/container-server/sandbox` copied from the matching preview image and run as `/sandbox` under tini.
-- `container.ts`: subclasses package `Sandbox`, exports `ContainerProxy`, supplies a repository-scoped outbound Git handler.
-- Existing preview already uses argv/process handles. Do not apply a 0.12 string-command migration mechanically.
+This authorization supersedes the earlier draft's blanket no-upgrade/no-DB-change restrictions and compatibility scaffolding. Task 141 remains completed historical evidence.
 
-At authoring, the npm package page and upstream `packages/sandbox/package.json` identify **1.0.0**, with only the root package export and `aws4fetch`/Zod dependencies. Cloudflare's canonical migration docs dated September 30 describe a different architecture from the older `/1-0-preview/` docs. GitHub's `/releases/latest` still returned **0.12.10**. Record this discrepancy; do not silently choose the GitHub badge, floating `next`, or a preview documentation deployment as the source of truth.
+## Verified starting point and release verification
 
-**Reviewed target: exact 1.0.0 package and matching 1.0.0 sandbox-shim image.** Task 189 must verify the actual npm tarball, exports, image manifest/digest and Wrangler runtime support before committing that target. Package/image artifacts were not downloaded or executed during task authoring. If publication is incomplete, report the precise blocker; do not substitute another API generation without updating this plan.
+Repository baseline reviewed: `d131cfc555c82227a8bd20dc90c7d7e190095210`.
 
-Do not downgrade through 0.12.10 automatically. Official examples start from 0.12; VibeEasy is on a later, incompatible preview. Compare the actual installed preview with the target tarball.
+- `apps/platform/package.json`: exact `@cloudflare/sandbox@0.13.0-next.751.1`.
+- Lockfile: preview SDK transitively brings `@cloudflare/containers@0.3.7` and `capnweb@0.8.0`.
+- Dockerfile: Node `24.21.0-bookworm-slim`, pnpm `12.5.1`, Git/curl/procps/tini/CA certificates, starter package cache and immutable semantic tooling; old daemon copied from `/container-server/sandbox` to `/sandbox` and started under tini.
+- `container.ts`: extends package `Sandbox`, exports `ContainerProxy`, supplies repository-scoped outbound Git authentication.
+- This preview already uses argv and process handles. Official migration examples compare with 0.12 and cannot be applied mechanically.
 
-## Authoritative research map
+**Reviewed target: `@cloudflare/sandbox@1.0.0` and matching `cloudflare/sandbox:1.0.0` sandbox-shim.** The npm package listing and upstream source identify 1.0.0. Canonical Cloudflare docs describe native `ctx.container` architecture; old `/1-0-preview/` pages describe another API generation. GitHub `/releases/latest` returned 0.12.10 during research, so the badge alone is not a reliable target selector.
 
-Recheck canonical sources, exact package types, and upstream examples during implementation:
+Task 189 must verify the downloadable package, integrity, exports, image manifest/digest and compatible Wrangler/workerd types. No tarball/image execution was performed while authoring this plan. If artifacts or runtime access are unavailable, report the exact blocker rather than silently choosing another generation. The new `durable_object` scheduling policy is public beta despite the package's 1.0.0 version.
 
-- Package: https://www.npmjs.com/package/@cloudflare/sandbox
-- Source: https://github.com/cloudflare/sandbox-sdk/blob/main/packages/sandbox/package.json
-- Migration: https://developers.cloudflare.com/sandbox/sdk/migrate/
-- Architectural changes: https://developers.cloudflare.com/sandbox/sdk/migrate/changes-in-1-0/
-- One-way cutover: https://developers.cloudflare.com/sandbox/sdk/migrate/plan-the-move/
-- Class/image/config: https://developers.cloudflare.com/sandbox/sdk/migrate/replace-the-sandbox-class/
-- Commands: https://developers.cloudflare.com/sandbox/sdk/migrate/commands/
-- Files: https://developers.cloudflare.com/sandbox/sdk/migrate/files/
-- Background processes: https://developers.cloudflare.com/sandbox/sdk/migrate/background-processes/
-- Outbound rules: https://developers.cloudflare.com/sandbox/sdk/migrate/outbound-traffic/
-- Preview transport: https://developers.cloudflare.com/sandbox/sdk/migrate/preview-urls/
-- Native Container API: https://developers.cloudflare.com/containers/api/durable-object-container/
-- DO error handling: https://developers.cloudflare.com/durable-objects/best-practices/error-handling/
+Do not downgrade through 0.12.10 automatically. Compare the actual installed preview with the target artifact. Pin the reviewed versions; do not leave `latest`, `next` or ranges for the package/shim pair.
 
-Old preview docs are historical input only. The target has no SDK-owned daemon, `getSandbox`, `ISandbox`, `ContainerProxy`, or old `/errors` export. Native `this.ctx.container` owns process/port/lifecycle calls; the package supplies `Files` and optional storage helpers. Do not rebuild the entire removed SDK locally.
-
-## Migration coverage matrix — every row needs an owner and proof
-
-| Existing owner/surface | Required migration | Owner |
-| --- | --- | --- |
-| Package, lockfile, Dockerfile, parity guard | Exact package/shim pair; supported toolchain; remove daemon bootstrap without dropping tools or process reaping | 189, finalized 192 |
-| `sandbox/container.ts`, `runtime.ts`, Worker exports/types | VibeEasy DO and fresh same-identity stub resolution; native lifecycle, idle policy and restart initialization | 189 |
-| `processes.ts`, `git.ts`, process handles | Explicit cwd/env, bounded concurrent output drains, process-tree deadlines, observed exit/readiness, generation-aware background processes | 190 |
-| `files.ts`, `directory-list-script.ts`, `workspace.ts` | Response/byte file API, ENOENT distinction, atomic replace, path guards, truthful bounded listing | 190 |
-| `errors.ts`, `ide-runtime.ts`, deadlines | Translate actual target errors at provider boundary; never treat generic disconnect as not-started; fresh observational reconciliation | 189–190, integration 192 |
-| `container.ts` Git handler, `configureGitAccess` | Native outbound interception, repository-scoped credentials outside container, no fail-open or cross-Project policy reuse | 191 |
-| `proxy.ts`, `preview-app.ts`, `index.ts` | Native TCP-port HTTP/WebSocket forwarding, existing host/cookie/capability isolation and HMR | 191 |
-| `code-intelligence.ts`, image semantic scripts | Sidecar process identity, readiness/generation barriers and private port routing | 190–192 |
-| `local-d1*`, development DB snapshot/recovery | Same explicit persistence root, quiesced source+DB pair, exact-SHA restore, migration/restart order | 192 |
-| `WorkspaceComputeControl`, privileged destroy/operator fixture | Same-identity physical-compute control, typed reason/correlation, no automatic destructive recovery | 189/192 |
-| Generated Wrangler config, `infra/modules/cloudflare-platform`, deployment scripts | Durable-object scheduling, named image/application, instance policy relocation, no mixed-generation rollout | 189/192/193 |
-| Unit/runtime/integration/cloud/browser/AX/LLM harness | Preserve assertions; replace old dependency mocks with narrow native-port proof, not broad passing stubs | Each child, aggregate 193 |
-| Active architecture/config/testing/local-development docs | One current implementation; historical tasks untouched | 192–193 |
-
-Search all callers, fixtures and generated configuration. A row is complete only with concrete file changes and a named check, or a documented not-used finding. No terminal, mounts, interpreter, DirectoryBackup, or full-filesystem snapshot features are added merely because 1.0 offers them.
-
-## Target architecture and preserved invariants
+## Target and deployment architecture
 
 ```text
 MCP / REST / dashboard
-  -> existing application services and ProjectCoordinator lease
-  -> existing WorkspaceRuntime / code / browser provider boundaries
-  -> narrow VibeEasy-owned container operations
-  -> same logical Project's native Durable Object
+  -> existing authorization, application services, ProjectCoordinator lease
+  -> narrow VibeEasy-owned runtime boundary
+  -> ProjectSandbox native Durable Object, PROJECT_SANDBOX binding
   -> ctx.container + Files + version-matched sandbox-shim
 ```
 
-Keep public tools, schemas, scopes, Project IDs, preview URLs, and selected-Project behavior unchanged. No new approval protocol. `workspace.ensure` still prepares runtime and returns preview; `browser.open` still prepares preview itself. Read/status/log inspection must not unexpectedly start compute.
+`ProjectSandbox` / `PROJECT_SANDBOX` are intended permanent names, not `SandboxV1` compatibility layers. The existing logical Project mapping continues to use its canonical internal Project identity. A deliberate new provider namespace is a new physical/runtime generation, not a new user Project. Do not remap/delete `ProjectCoordinator` or `BrowserQuotaLedger` as collateral cleanup.
 
-GitHub `vibeeasy/dev` remains durable source truth. Supported development D1 state remains the existing immutable R2 snapshot plus PostgreSQL metadata paired to the exact source checkpoint. The new Container snapshot APIs do not replace that model.
+### Conflicting upstream cutover documentation
 
-Keep quotas, absolute operation deadlines and lease/fencing. An aborted wait is not rollback. A fresh stub permits observation, not blind replay of a previously admitted command. Do not release coordination while an unfenced mutation can still run.
+The Sandbox migration pages describe retaining the old class for an irreversible in-place switch. The dedicated Containers scheduling-policy migration guide says an existing application cannot change policy and the replacement needs a **new class and namespace**. Both were current during authoring.
 
-Runtime source files, process records and semantic state are generation-local. DO memory restart and physical-container replacement are different events; a new DO instance must not treat a surviving container as empty or a stale process ID as proof of a live process.
+Default to the latter conservative plan: new native class, new namespace and uniquely named container application; one deliberate development cutover after validation. Verify actual current Wrangler/provider requirements in isolated staging. Do not experiment by changing the existing application's policy: Wrangler can activate Worker code before failing container configuration.
 
-## Critical target traps
+This is not a per-Project dual-runtime migration. No copy-on-first-access bridge, background copy service, or runtime fallback to 0.x. Retain old stopped resources only through the short verification/disposition window, then remove them through supported provider/IaC lifecycle operations.
 
-- Native `exec` has no inherited cwd and does not inherit image/start environment except PATH. Pass canonical Project cwd and explicit safe environment on every relevant call, including Vite, Wrangler/D1 and semantic tooling.
-- `output()` buffers all output and is single-consumption. Use bounded drains before expensive buffering for untrusted output; do not call `output()` after consuming streams.
-- Killing one native process does not necessarily kill descendants. A client-side timeout alone cannot enforce remote completion. Preserve process-group supervision and test forks/ignored SIGTERM/retained pipes.
-- A late signal after exit may raise an error in the DO. Own the AbortController/timer/listener lifetime; do not pass a permanently armed timeout signal blindly.
-- `Files.writeFile` is not the old atomic replacement. Explicit parent creation and temporary-file/rename semantics are required where VibeEasy expects them; preserve containment and interrupted-write behavior.
-- Native process tracking/readiness is not the old SDK process registry. Do not fabricate process IDs or infer prior non-execution from an empty listing.
-- Reinstall inactivity/interception state when a DO restarts around a still-running container, without erasing source or restarting healthy processes.
-- Do not copy destructive cleanup from an upstream sample into automatic recovery of a prepared user workspace.
+New staging Worker **and container application** names must be distinct from development/production; `--name` alone is not isolation. Never claim an old-code rollback restores startup after an irreversible class conversion. Use a tested native-compatible recovery artifact or recreate an explicitly disposable development target according to the cutover runbook.
 
-## Deployment and data safety
+## Authoritative research map
 
-The documented switch to `scheduling_policy: "durable_object"` is **one-way for that container class**. An old Worker rollback cannot restore 0.x container startup after the switch. Mixed-version gradual deployment is not a supported rollback strategy. Use separate staging first and a v1-compatible forward-fix/rollback artifact after conversion.
+- https://www.npmjs.com/package/%40cloudflare/sandbox
+- https://github.com/cloudflare/sandbox-sdk/blob/main/packages/sandbox/package.json
+- https://developers.cloudflare.com/sandbox/sdk/migrate/
+- https://developers.cloudflare.com/sandbox/sdk/migrate/changes-in-1-0/
+- https://developers.cloudflare.com/sandbox/sdk/migrate/replace-the-sandbox-class/
+- https://developers.cloudflare.com/containers/guides/migrate-to-durable-object-scheduling-policy/
+- https://developers.cloudflare.com/containers/configuration/scheduling-policy/
+- https://developers.cloudflare.com/workers/wrangler/configuration/
+- https://developers.cloudflare.com/sandbox/sdk/migrate/commands/
+- https://developers.cloudflare.com/sandbox/sdk/migrate/files/
+- https://developers.cloudflare.com/sandbox/sdk/migrate/background-processes/
+- https://developers.cloudflare.com/sandbox/sdk/migrate/outbound-traffic/
+- https://developers.cloudflare.com/sandbox/sdk/migrate/preview-urls/
+- https://developers.cloudflare.com/containers/api/durable-object-container/
+- https://developers.cloudflare.com/durable-objects/best-practices/error-handling/
 
-Staging requires a distinct Worker name **and distinct container application names**; `--name` alone does not isolate containers. Never reuse shared development/production binding coordinates accidentally. Preserve class/binding identity for the planned in-place cutover; no rewriting old DO migrations or dropping storage. A side-by-side production migration is not the default and needs its own reviewed retention/removal plan.
+Old preview docs are historical input. The target has no SDK-owned daemon, `getSandbox`, `ISandbox`, `ContainerProxy` or old `/errors` export. The package supplies file/storage helpers; native APIs own execution/lifecycle/networking. Implement only the narrow VibeEasy capabilities needed, not the entire removed SDK.
 
-Before shared development cutover: quiesce writes, verify every affected Project's latest required source+D1 checkpoint, record unsupported/unsaved state and obtain explicit disposition, and confirm no in-flight commands/checkpoints. Block cutover if Test1 or another retained Project has unverified data. The fact that the product is pre-release is not permission to discard work.
+## Coverage matrix — no unowned migration surface
 
-Retain legacy container applications until recovery and data disposition are verified. No account-wide cleanup, DB reset, DNS change, production rollout, or automatic Test1 reset. Expect interrupted requests/silent WebSockets during conversion; do not promise seamless transfer of live processes or unsaved files.
+| Surface / current owner | Required outcome | Child |
+| --- | --- | --- |
+| Package, lockfile, Dockerfile, parity guard | Exact package/shim pair and verified tooling; remove daemon without losing image tools/process reaping | 189 |
+| `sandbox/container.ts`, `runtime.ts`, `env.ts`, Worker exports/config/types | Native DO, explicit startup/inactivity, fresh-stub recovery; separate namespace | 189 |
+| `processes.ts`, `git.ts`, exec handles | Explicit cwd/env, bounded output, remote process-tree termination and trustworthy outcomes | 190 |
+| `files.ts`, listing script and marker IO | Byte/Response API, ENOENT mapping, atomic source replacement, containment and bounded listing | 190 |
+| Dev server + semantic sidecar | Minimal generation-aware process ownership, readiness and bounded logs; no duplicate startup after DO restart | 190/192 |
+| Git outbound handler + `configureGitAccess` | Native interception; credentials remain outside container and repository-scoped | 191 |
+| `proxy.ts`, `preview-app.ts`, code-intelligence port | Native HTTP/WebSocket transport; canonical host/cookie/capability and internal-port isolation | 191 |
+| `ide-runtime.ts`, `WorkspaceManager`, error/deadline boundary | Fresh observational reconciliation, no unknown mutation replay, no stale prepared marker | 192 |
+| D1 export/import/recovery + R2/DB checkpoint pair | Explicit persistence root, exact-SHA restore, quiescence and atomic pointer semantics | 192 |
+| Compute destroy/operator/cloud fixtures | Typed internal intent/correlation and strictly owned cleanup | 189/192/193 |
+| Config generators, infrastructure and local commands | One canonical native configuration; validate generated files, no stale legacy fields or double ownership | 189/192 |
+| Unit/runtime/integration/cloud/browser/AX/local LLM | Preserve actual behavior proofs; replace dependency-specific mocks, not security assertions | Each / 193 |
+| Active docs, package scripts and migration records | One supported runtime, reproducible setup and cleanup; historical tasks unchanged | 192/193 |
+
+Every row requires changed files + proof or a verified not-used finding. Do not add mounts, terminals, code interpreters, DirectoryBackup or filesystem snapshots simply because 1.0 offers them.
+
+## Product and recovery invariants
+
+Prefer retaining public tools/URLs because the SDK upgrade does not require changing them. If a necessary clean internal refactor also changes a public contract, update its single schema, all current consumers and tests in the same migration; do not maintain dead compatibility variants. OAuth authorization, access isolation and capability protection are never optional.
+
+`workspace.ensure` still starts/prepares runtime and returns preview; `browser.open` prepares preview itself. Source operations may prepare cold source according to their existing contract. `workspace.status`, logs/process observation and passive preview proxying must not inadvertently start cold compute.
+
+GitHub `vibeeasy/dev` remains durable source truth. Supported development D1 state remains the existing immutable R2 snapshot and PostgreSQL checkpoint metadata paired to source SHA. Do not replace this with native filesystem snapshots as incidental migration scope.
+
+Quotas, absolute operation deadlines and ProjectCoordinator fencing stay authoritative. A failed connection permits fresh **observation**, not automatic replay of an admitted command. Reconciliation must not report ready from a process record alone while D1/source restoration is uncertain. The DO and physical container can restart independently; distinguish stale DO memory from lost generation-local files/processes.
+
+## Critical implementation traps
+
+- Native exec starts in `/` unless cwd is provided and does not inherit image/start environment except PATH. Pass explicit safe env/cwd for Git, package installation, Vite, Wrangler/D1 and semantic tools.
+- Native output collection can buffer everything and is single-consumption. Drain both streams with producer-side bounds; do not call output after consuming them.
+- Killing one native process does not kill all descendants. Preserve remote process-group supervision and bounded shutdown, not only an HTTP wait timeout. Test forks, ignored signals, zombies and held output pipes.
+- A timer firing after process exit can raise a native DO error. Own and clean up cancellation timers/listeners; do not hand native exec a permanently armed timeout signal.
+- Files writes need explicit parent creation and atomic temporary-file/rename where VibeEasy requires replacement atomicity. Never turn every file/transport error into missing content.
+- Rebuild only the process tracking/readiness VibeEasy actually needs. Empty process lists never prove a prior command did not execute.
+- Reinstall inactivity/interception/monitor state after DO restart without rehydrating over prepared source or killing healthy processes.
+- A native image update does not automatically replace an already running container. Record deployed code and actual runtime generation separately.
+
+## Development data and cleanup policy
+
+No backwards-compatibility exercise is required. Inventory only what this migration affects: retained Projects/checkpoints/evidence versus disposable fixtures. For retained data, verify durable source+D1 pairs before conversion. For disposable development state, document the exact reset scope and rebuild from the canonical schema. If PostgreSQL is reset, reconcile associated Git/R2/provider resources so orphaned ownership and stale checkpoint pointers are not left behind.
+
+PostgreSQL migration files may be regenerated for reset pre-release databases. **Deployed Cloudflare DO migration tags are different:** use supported new/deleted class migrations or explicitly recreate an isolated target; editing old tags is not a provider reset mechanism.
+
+Keep Test1 evidence and retained source until disposition is clear. Do not claim data is saved when checkpoint/restore is unverified. The old daemon does not need to remain installed after the migration. Development downtime and reconnecting clients are acceptable; silent data loss, partial deployment and false success are not.
 
 ## Incident carried forward, not explained away
 
-User-supplied incident summary; the linked `/tmp/vibeeasy-test1-incident-evidence.json` is on the investigator's machine and was not fetched during authoring.
-
-Project: `prj_01m3zdfk7jfkvvf1kd5z2mgabn` (Test1). UTC on 2026-10-02:
+User-supplied summary; `/tmp/vibeeasy-test1-incident-evidence.json` is on the investigator's machine, not fetched here. Project: `prj_01m3zdfk7jfkvvf1kd5z2mgabn` (Test1). UTC, 2026-10-02:
 
 | Time | Reported observation |
 | --- | --- |
-| 23:47:34.530 | DO storage reset, provider reference `sdvbe7387u71mm91svo0ln3l`, request `84d84634f57994eb500e9c5fea9bb563` |
-| 23:48:34.279 | Last native daemon record in investigated window |
-| 23:50:27.266 | Several Sandbox RPCs canceled together |
-| 23:51:57.583 | Ensure reconnect failure, error `6eba13f1-4a19-44d6-a067-0d5bd494bee6` |
-| 23:57:17.525 | Later explicit destroy; caller unknown |
+| 23:47:34.530 | DO storage reset; reference `sdvbe7387u71mm91svo0ln3l`, request `84d84634f57994eb500e9c5fea9bb563` |
+| 23:48:34.279 | Last daemon record in investigated window |
+| 23:50:27.266 | Several RPCs canceled together |
+| 23:51:57.583 | Ensure reconnect failed; error `6eba13f1-4a19-44d6-a067-0d5bd494bee6` |
+| 23:57:17.525 | Later explicit destroy; caller not established |
 | 23:59:00 | Logical instance inactive |
 
-Fresh Project list/semantic/source/command tests passed. A separate MCP semantic suite stopped at OAuth page rendering before Project creation. No recorded daemon OOM is not proof that no crash occurred. The later destroy cannot explain the earlier reset.
+Fresh Project list/semantic/source/command tests passed; another MCP semantic suite stopped at OAuth before Project creation. No recorded OOM is not proof of no crash. The later destroy cannot explain the earlier reset. Failed-handle reuse is a testable hypothesis, not proven historical causality.
 
-Current ensure captures one Sandbox object for preparation and inspect-first reconciliation. Stale transport reuse is a testable hypothesis, not an established Test1 cause. The new runtime removes the old daemon layer, but native DO failures still require safe recovery. Task 193 must separate migration success, demonstrated recovery behavior, and unresolved historical causality. Do not mark the incident fixed merely because a fresh Project passes.
+The new architecture removes the old daemon layer but still requires DO/transport recovery. Task 193 must distinguish successful migration, proven interruption recovery, and unresolved historical cause. No fresh-project-only green test establishes that Test1's exact incident is solved.
 
-## Completion contract
+## Completion
 
-Every child reports researched versions/source, changed ownership, focused tests, full deterministic gate, actual provider evidence, remaining gaps, and cleanup. Parent completion requires all children and the full product regression matrix. Task 141 remains completed and unchanged; Task 184 remains independently suspended. No SDK upgrade or cloud change was performed by creating this plan.
+Children report exact versions, changed owners, focused evidence, outstanding integration failures, cleanup and provider limits. Task 192 requires the full deterministic gate green; 193 requires real native-runtime/product/recovery evidence before parent completion. Task 141 stays completed; Task 184 stays independently suspended. Task authoring itself changes no dependencies, infrastructure or database.
