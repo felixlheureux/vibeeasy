@@ -16,7 +16,8 @@ Execution order on the same coordinated migration branch:
 3. [197 — Fence stale Project mutation continuations](197-sandbox-stale-caller-fencing.md).
 4. [198 — Recover exited and failed managed roles](198-sandbox-managed-role-restart.md).
 5. [199 — Stop native process cancellation after exit](199-sandbox-native-cancellation-lifetime.md).
-6. Return to [193 — Development cutover and recovery acceptance](193-sandbox-1-cutover-recovery-acceptance.md) only after this gate passes.
+6. Run [200 — Restore parallel test reliability after Sandbox 1.0 migration](200-sandbox-migration-parallel-test-reliability.md) after this gate passes.
+7. Return to [193 — Development cutover and recovery acceptance](193-sandbox-1-cutover-recovery-acceptance.md) only after both 194 and 200 pass.
 
 Task 193 is not the place to discover or waive these known defects. Its deployment, namespace deletion and resource-retirement actions must not run while this gate is open. Tasks 141 and 189–192 retain their historical completion records; do not reopen them or overwrite their checked evidence. Task 184 remains independent.
 
