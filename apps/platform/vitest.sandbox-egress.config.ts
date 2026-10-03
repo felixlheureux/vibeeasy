@@ -1,12 +1,16 @@
 import { defineConfig } from "vitest/config";
-import nativeConfig from "./vitest.sandbox-native.config.js";
+import { nativeContainerFixture } from "./tests/runtime/native-config.js";
+
+const { plugins, nativeImage } = nativeContainerFixture();
 
 export default defineConfig({
-  ...nativeConfig,
+  plugins,
   test: {
-    ...nativeConfig.test,
-    // Egress owns Docker only; it never reads databaseUrl.
     globalSetup: ["./tests/runtime/native-container-setup.ts"],
+    provide: { nativeImage },
     include: ["tests/runtime/native-egress/*.runtime.test.ts"],
+    fileParallelism: false,
+    testTimeout: 30_000,
+    retry: 0,
   },
 });

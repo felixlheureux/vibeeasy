@@ -5,6 +5,7 @@ import {
   leasedNativeSandbox,
   nativeLeaseToken,
 } from "../native/lease-fixture.js";
+import { expectCompletedNativeCommand } from "../native-command-result.js";
 
 // Explicit public-internet acceptance, separate from local native correctness.
 it("reaches the public npm registry over permitted HTTPS", async () => {
@@ -32,10 +33,8 @@ it("reaches the public npm registry over permitted HTTPS", async () => {
       deadlineMs: Date.now() + 20000,
       maxOutputBytes: 8192,
     });
-    expect(registry, JSON.stringify(registry)).toMatchObject({
-      exit_code: 0,
-      stdout: "200",
-    });
+    expectCompletedNativeCommand(registry);
+    expect(registry).toMatchObject({ stdout: "200" });
   } finally {
     await env.PROJECT_SANDBOX.getByName(id).destroyCompute({
       purpose: "owned_test_reset",

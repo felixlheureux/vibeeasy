@@ -5,6 +5,7 @@ import { describe, expect, inject, it } from "vitest";
 import { createPreviewToken } from "../../../src/ide/preview-token.js";
 import { executionEnvironment } from "../../../src/sandbox/native-io.js";
 import { createPreviewApp } from "../../../src/sandbox/preview-app.js";
+import { expectCompletedNativeCommand } from "../native-command-result.js";
 import {
   currentNativeSandbox,
   leasedNativeSandbox,
@@ -38,6 +39,7 @@ async function command(
     deadlineMs: Date.now() + timeout,
     maxOutputBytes: 8192,
   });
+  expectCompletedNativeCommand(reply);
   if (reply.kind !== "result") throw new Error("Command not started");
   return reply;
 }
@@ -77,6 +79,8 @@ describe("native Project network boundary", () => {
           "3",
           "--write-out",
           "\\n%{http_code}",
+          "--resolve",
+          "github.com:80:192.0.2.1",
           "http://github.com/other/repository.git/info/refs?service=git-upload-pack",
         ]);
       const initial = await read();
@@ -207,7 +211,7 @@ describe("native Project network boundary", () => {
           ],
           90000,
         );
-        expect(install.exit_code, install.stdout + install.stderr).toBe(0);
+        expectCompletedNativeCommand(install);
         await stub.startRole("dev", {
           argv: ["pnpm", "dev", "--host", "0.0.0.0", "--port", "5173"],
           cwd: "/workspace/project",

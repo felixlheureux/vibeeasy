@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { Files } from "@cloudflare/sandbox";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
+import { executionEnvironment } from "../../../src/sandbox/native-io.js";
 import {
   currentNativeSandbox,
   leasedNativeSandbox,
@@ -11,6 +12,48 @@ import {
 } from "./lease-fixture.js";
 
 describe("native ProjectSandbox with real local Container", () => {
+  it("cannot complete public HTTPS with native internet disabled", async () => {
+    const id = crypto.randomUUID();
+    const stub = await leasedNativeSandbox(id);
+    try {
+      const reply = await stub.runCommand({
+        argv: [
+          "curl",
+          "--silent",
+          "--show-error",
+          "--fail",
+          "--max-time",
+          "2",
+          "--resolve",
+          "registry.npmjs.org:443:104.16.27.34",
+          "--output",
+          "/dev/null",
+          "--write-out",
+          "%{http_code}",
+          "https://registry.npmjs.org/vite/latest",
+        ],
+        cwd: "/workspace/project",
+        env: executionEnvironment(),
+        deadlineMs: Date.now() + 10000,
+        maxOutputBytes: 1024,
+      });
+      expect(reply).toMatchObject({
+        kind: "result",
+        execution_outcome: "completed",
+        timed_out: false,
+        truncated: false,
+        stdout: "000",
+      });
+      if (reply.kind !== "result") throw new Error("Native probe not started");
+      expect(reply.exit_code).not.toBe(0);
+    } finally {
+      await stub.destroyCompute({
+        purpose: "owned_test_reset",
+        correlationId: crypto.randomUUID(),
+      });
+    }
+  });
+
   it("lets idle compute stop without an unconditional monitor or keepalive", async () => {
     const id = crypto.randomUUID();
     const stub = await leasedNativeSandbox(id);

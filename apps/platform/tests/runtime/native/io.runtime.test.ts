@@ -24,6 +24,7 @@ import {
   executionEnvironment,
   LOCAL_D1_PERSIST_PATH,
 } from "../../../src/sandbox/native-io.js";
+import { expectCompletedNativeCommand } from "../native-command-result.js";
 import {
   currentNativeSandbox,
   leasedNativeSandbox,
@@ -58,7 +59,7 @@ function input(
     maxOutputBytes,
   };
 }
-async function command(
+async function observeCommand(
   stub: Stub,
   argv: [string, ...string[]],
   timeout?: number,
@@ -66,6 +67,14 @@ async function command(
 ) {
   const result = await stub.runCommand(input(argv, timeout, bytes));
   if (result.kind !== "result") throw new Error("Command not started");
+  return result;
+}
+
+async function command(...args: Parameters<typeof observeCommand>) {
+  const result = await observeCommand(...args);
+  expect(result, JSON.stringify(result)).toMatchObject({
+    execution_outcome: "completed",
+  });
   return result;
 }
 
@@ -144,7 +153,7 @@ describe("native bounded Linux I/O", () => {
     owned(async (stub) => {
       await stub.ensureCompute();
       const started = Date.now();
-      const result = await command(
+      const result = await observeCommand(
         stub,
         [
           "node",
@@ -165,7 +174,7 @@ describe("native bounded Linux I/O", () => {
     owned(async (stub) => {
       await stub.ensureCompute();
       try {
-        const result = await command(
+        const result = await observeCommand(
           stub,
           [
             "node",
@@ -423,15 +432,13 @@ describe("generation-owned native roles", () => {
           ],
           20000,
         );
-        expect(install.exit_code, `${install.stdout}\n${install.stderr}`).toBe(
-          0,
-        );
+        expectCompletedNativeCommand(install);
         const workspaceTypeScript = await command(stub, [
           "node",
           "-p",
           "require('./node_modules/typescript/package.json').version",
         ]);
-        expect(workspaceTypeScript.exit_code).toBe(0);
+        expectCompletedNativeCommand(workspaceTypeScript);
         expect(workspaceTypeScript.stdout.trim()).toBe("5.9.3");
         const settings = [
           5174,
@@ -468,7 +475,10 @@ describe("generation-owned native roles", () => {
                   "1",
                   "http://localhost:5174/health",
                 ]);
-                return health.exit_code === 0
+                return health.exit_code === 0 &&
+                  health.execution_outcome === "completed" &&
+                  !health.timed_out &&
+                  !health.truncated
                   ? JSON.parse(health.stdout)
                   : null;
               },
@@ -494,7 +504,7 @@ describe("generation-owned native roles", () => {
             ],
             15000,
           );
-          expect(result.exit_code).toBe(0);
+          expectCompletedNativeCommand(result);
           return JSON.parse(result.stdout);
         };
         const first = await start();

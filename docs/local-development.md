@@ -444,7 +444,11 @@ The Sandbox 1.0 migration is an intermediate, nondeployable checkpoint until Tas
 ```bash
 docker build --platform linux/amd64 -f apps/platform/Dockerfile -t vibeeasy-project-sandbox-native:local .
 corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox
+# Separate public HTTPS acceptance (requires internet):
+corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox:egress
 ```
+
+The deterministic suite starts native containers with `enableInternet:false`, verifies rejected public HTTPS, and installs the canonical starter dependencies using frozen offline mode from the image cache. Build/prefetch the image and cache Miniflare’s pinned egress-proxy and PostgreSQL fixture images before disconnecting; missing local prerequisites fail rather than become a skipped pass. The egress command composes only the native container fixture and registry probe, with no PostgreSQL or starter setup. Both lanes are uncached Turbo tasks (`corepack pnpm tasks test:runtime:sandbox --filter=@vibeeasy/platform` or the `:egress` task) and remain outside `check`.
 
 The suite fails preflight if Docker or the prebuilt image is absent. It creates a unique image tag per run, tests the permanent `ProjectSandbox` class locally, and removes owned main/proxy containers by stable creation identity before removing that tag. It does not deploy a Worker or prove cloud-account scheduling support.
 

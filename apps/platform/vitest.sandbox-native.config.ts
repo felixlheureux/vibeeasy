@@ -1,36 +1,20 @@
 import { readFileSync } from "node:fs";
-import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
-import { prepareNativeImage } from "./tests/runtime/native-container-setup.js";
+import { nativeContainerFixture } from "./tests/runtime/native-config.js";
 
-const nativeImage = prepareNativeImage();
+declare module "vitest" {
+  export interface ProvidedContext {
+    starterApplication: Record<string, string>;
+    starterFiles: Record<string, string>;
+  }
+}
+
+const { plugins, nativeImage } = nativeContainerFixture(true);
 
 // Explicit Docker-backed proof of the native foundation while application
 // callers are migrated. No provider credentials or public test endpoints.
 export default defineConfig({
-  plugins: [
-    cloudflareTest({
-      main: "./tests/runtime/project-sandbox-worker.ts",
-      miniflare: {
-        compatibilityDate: "2026-09-21",
-        compatibilityFlags: ["nodejs_compat"],
-        bindings: { SANDBOX_SLEEP_AFTER: "2s" },
-        durableObjects: {
-          PROJECT_COORDINATOR: {
-            className: "ProjectCoordinator",
-            useSQLite: true,
-          },
-          PROJECT_SANDBOX: {
-            className: "ProjectSandbox",
-            useSQLite: true,
-            container: {
-              images: [{ name: "project", image: nativeImage }],
-            },
-          },
-        },
-      },
-    }),
-  ],
+  plugins,
   test: {
     globalSetup: [
       "./tests/runtime/native-container-setup.ts",
@@ -77,5 +61,6 @@ export default defineConfig({
     include: ["tests/runtime/native/*.runtime.test.ts"],
     fileParallelism: false,
     testTimeout: 30_000,
+    retry: 0,
   },
 });

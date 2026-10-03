@@ -81,6 +81,21 @@ describe("test resource lane ownership", () => {
     ]);
   });
 
+  it("keeps native egress composition narrow and explicit", () => {
+    const egress = read("apps/platform/vitest.sandbox-egress.config.ts");
+    expect(egress).not.toContain("vitest.sandbox-native");
+    expect(egress).toContain("provide: { nativeImage }");
+    const base = read("apps/platform/tests/runtime/native-config.ts");
+    for (const source of [egress, base]) {
+      expect(source).not.toContain("integration-setup");
+      expect(source).not.toContain("starterApplication");
+      expect(source).not.toContain("starterFiles");
+    }
+    const { tasks } = JSON.parse(read("turbo.json"));
+    for (const lane of ["test:runtime:sandbox", "test:runtime:sandbox:egress"])
+      expect(tasks[lane]).toEqual({ cache: false, dependsOn: [] });
+  });
+
   it("bounds isolated Workers without selecting the Node pool or retrying", () => {
     expect(workerPolicy.test).toMatchObject({
       maxWorkers: 2,

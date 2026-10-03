@@ -1,0 +1,35 @@
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { prepareNativeImage } from "./native-container-setup.js";
+
+// Only image/container ownership is shared. Each lane owns its setup and data.
+export function nativeContainerFixture(offline = false) {
+  const nativeImage = prepareNativeImage();
+  return {
+    plugins: [
+      cloudflareTest({
+        main: offline
+          ? "./tests/runtime/project-sandbox-offline-worker.ts"
+          : "./tests/runtime/project-sandbox-worker.ts",
+        miniflare: {
+          compatibilityDate: "2026-09-21",
+          compatibilityFlags: ["nodejs_compat"],
+          bindings: { SANDBOX_SLEEP_AFTER: "2s" },
+          durableObjects: {
+            PROJECT_COORDINATOR: {
+              className: "ProjectCoordinator",
+              useSQLite: true,
+            },
+            PROJECT_SANDBOX: {
+              className: "ProjectSandbox",
+              useSQLite: true,
+              container: {
+                images: [{ name: "project", image: nativeImage }],
+              },
+            },
+          },
+        },
+      }),
+    ],
+    nativeImage,
+  };
+}

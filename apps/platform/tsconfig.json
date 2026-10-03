@@ -13,6 +13,7 @@
     "src/**/*.ts",
     "test/**/*.ts",
     "scripts/**/*.ts",
-    "auth-schema.config.ts"
+    "auth-schema.config.ts",
+    "tests/runtime/project-sandbox-offline-worker.ts"
   ]
 }
