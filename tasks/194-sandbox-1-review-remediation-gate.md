@@ -1,0 +1,88 @@
+# Task 194 — Close Sandbox 1.0 review blockers before cutover
+
+**Type:** Parent Plan / Review Remediation Gate — execute the children below.
+**Priority:** P0 — mandatory before Task 193; Task 195 is next.
+**Parent:** [188](188-sandbox-sdk-1-migration-plan.md).
+**Reviewed baseline:** `migrate-sandbox-1` at `ad5feaa697ac265b9d361d2e572040549035097e`, 2026-10-03.
+
+## Goal and task-size decision
+
+Close all five correctness findings from the Sandbox 1.0 review before native development cutover. Lease settlement, command-result interpretation, stale-caller fencing, managed-role restart and native cancellation have independently testable outcomes, so they are separate executable tasks under this single blocking gate. Follow `tasks/TEMPLATE.md` and `docs/task-authoring.md`; do not implement this parent as one unbounded cleanup PR.
+
+Execution order on the same coordinated migration branch:
+
+1. [195 — Separate lease settlement from public retry guidance](195-sandbox-lease-settlement-certainty.md).
+2. [196 — Reject unknown command outcomes in orchestration](196-sandbox-command-outcome-propagation.md).
+3. [197 — Fence stale Project mutation continuations](197-sandbox-stale-caller-fencing.md).
+4. [198 — Recover exited and failed managed roles](198-sandbox-managed-role-restart.md).
+5. [199 — Stop native process cancellation after exit](199-sandbox-native-cancellation-lifetime.md).
+6. Return to [193 — Development cutover and recovery acceptance](193-sandbox-1-cutover-recovery-acceptance.md) only after this gate passes.
+
+Task 193 is not the place to discover or waive these known defects. Its deployment, namespace deletion and resource-retirement actions must not run while this gate is open. Tasks 141 and 189–192 retain their historical completion records; do not reopen them or overwrite their checked evidence. Task 184 remains independent.
+
+## Review findings and mandatory proof
+
+| Finding | Current failure path at the reviewed baseline | Owner and required regression |
+| --- | --- | --- |
+| F1 — Ordinary edit conflict causes destructive recovery | `withProjectLease` uses `error.definition.retry === "inspect_first"` to retain ownership. Edit-context errors are raised before the source write, but their retained lease expires into `needsRecycle` and `destroyCompute`. | 195: stale/ambiguous/no-op edits preserve unsaved source and compute generation, release settled ownership and allow the next read without waiting for recycle. True pending remote work remains fenced. |
+| F2 — Unknown execution accepted as success | A supervisor result may have exit 0, no timeout and `execution_outcome: "unknown"`. Several preparation/D1/snapshot consumers check only exit/timeout. | 196: audit every internal `runCommand` consumer; unknown cannot authorize installation/migration success, empty-state inference, prepared-marker promotion, DB-restore completion or checkpoint finalization. |
+| F3 — Old orchestration can resume after losing its lease | Heartbeat false/rejection is ignored; the runtime mutation boundary does not enforce the caller's lease/epoch. Recycling a container cannot cancel a paused platform Worker. | 197: pause A after initial authorization, expire/revoke A, activate B, then resume A. Old commands/writes/startup and checkpoint publication/finalization must be rejected or already-admitted effects safely settled before B is admitted. |
+| F4 — Exited role is returned instead of restarted | Supervisor `start` returns an existing exited record; semantic startup uses a new command generation and throws before its cleanup block. | 198: next request restarts a definitely exited dev/semantic role; failed-launch residue recovers without duplicate live roles, PID-reuse confusion or deleting uncertain ownership. |
+| F5 — Deadline sends a native signal after exit | `supervisedJson` keeps the exec signal connected until exit AND pipe draining finish. Outer timeout may abort an already-exited process. | 199: exit resolves while output is still pending; outer timeout must bound/stop draining without aborting or killing the exited native process. Live-process termination remains bounded. |
+
+This file records reviewed code paths and required regressions. Implementing agents must reproduce each case in committed tests; previous conversational probe descriptions are not checked-in test evidence or proof of deployed Cloudflare behavior.
+
+## Shared engineering invariants
+
+Read current branch contents before editing. Preserve newer correct work and implement only remaining gaps. Keep one native runtime and the existing application-service/ProjectCoordinator/provider boundaries. No SDK downgrade, speculative upgrade, parallel provider framework, new approval layer or timeout inflation.
+
+Public retry guidance, execution outcome, and whether remote work may still mutate are different facts. Do not fix F1 by always releasing failed operations, F2 by turning unknown into completed, or F3 by trusting a one-time preflight check. A lost response is not rollback; an abort is not remote settlement.
+
+Use explicit private certainty/fencing data at the existing owner when necessary, never provider/lease tokens supplied by public clients or read from generated app content. Source, process records and supervisor output are untrusted. Keep generation/lease authority outside the guest, and validate all provider observations before using them as control data.
+
+Ordinary edit conflicts must never trigger compute destruction. Preserve coordination against truly unresolved work, preferably with revocation and bounded termination/observation rather than deleting a working tree. Do not add automatic destroy as generic error recovery. If an existing lease-recovery shutdown remains, document its exact admission/settlement proof and data consequence; never describe it as absent or trigger it solely from `inspect_first`.
+
+Retain absolute deadlines, output/file quotas, non-waking passive observation, Git credential isolation, preview capabilities and source/D1 checkpoint pairing. Necessary internal changes are allowed under the user's development-stage clean-break authorization. No compatibility scaffolding, unrelated DB reset, deployment or Test1 reset is part of these fixes.
+
+## Applicable owner → proof map
+
+- Recovery/coordination: `ide/coordinator-client.ts`, `sandbox/coordinator*.ts`, `project-sandbox.ts` → service-level conflict proof plus native/durable stale-caller races; no second lock service.
+- Command certainty: `native-io.ts`, `processes.ts`, existing `VibeEasyError` contract → exhaustive internal consumer audit and injected unknown results; public exec remains truthful.
+- Native lifetime: `native-process.ts`, image supervisor/file-pin helpers → actual process/pipe/role tests, not mocks of the old SDK.
+- Configuration: existing `RuntimeConfig`/`QuotaPolicy` → no duplicate operational limits or fresh deadline budgets.
+- Testing: existing unit, PostgreSQL integration and explicit native Docker/workerd tiers → narrow regressions then aggregate checks. No UI redesign, new model runtime or cloud test framework.
+
+## Integrated closeout before 193
+
+After all children, run the actual current scripts from the repository root:
+
+```bash
+corepack pnpm --filter @vibeeasy/platform types:check
+corepack pnpm --filter @vibeeasy/platform typecheck
+corepack pnpm check
+corepack pnpm eval:ax
+corepack pnpm sandbox:check
+git diff --check
+```
+
+Build the current custom linux/amd64 image and run the explicit native suite using the supported image/Docker setup in `docs/local-development.md` and `apps/platform/vitest.sandbox-native.config.ts`. Reuse the documented runner; do not silently substitute unit fakes or a stale image. Run affected Auth/dashboard browser journeys if internal contract changes reach those consumers. Missing Docker/image/browser prerequisites are blocked evidence, not passes.
+
+Require a combined same-owned-Project native regression: unsaved file → edit conflict → immediate read with no recycle; genuine unknown command → no false ready/checkpoint success; revoked A cannot mutate B; exited semantic role → next request restarts → subsequent source/command read works; late stream drain never signals an exited native process. Fault injection stays local/owned and is not claimed as reproduction of Test1's exact provider storage reset.
+
+Update active architecture/testing docs to the implemented certainty, fencing and process-lifetime model. Record an explicit erratum in this task's completion evidence: the reviewed Task-192 report's broad statement that no automatic error-triggered destroy exists was not true at `ad5feaa`; F1's retained-lease/expiry path did reach `lease_recovery`. Preserve Task 192 as a historical report rather than silently rewriting it. Describe the final implemented behavior accurately.
+
+Before handing off, attach a compact matrix: finding → changed owner → regression → exact tested SHA/image → remaining provider limitation. Full-check success before these tests is not evidence that these cases were covered.
+
+## Acceptance criteria
+
+- [ ] Tasks 195–199 complete with their targeted regressions and no weakened existing assertions.
+- [ ] F1–F5 are each represented in checked-in tests and the final evidence matrix.
+- [ ] Conflict handling cannot lose unsaved source; unknown execution never becomes false success; stale callers cannot affect replacement ownership.
+- [ ] Managed roles restart safely and native cancellation stops at process exit while overall output remains bounded.
+- [ ] Full deterministic checks and the rebuilt-image native suite pass at the final remediation SHA.
+- [ ] Active docs and the Task-192 erratum state actual destruction/lease semantics; no historical cause claim is invented.
+- [ ] Task 193 is explicitly unblocked only after this gate; its provider/cutover obligations remain intact.
+
+## Stop / completion report
+
+Report all five dispositions, exact code/test locations, native versus deterministic proof, ownership/unknown-outcome semantics, image/SHA, commands/results, docs, and remaining provider limitations. Stop at readiness for Task 193. Creating or completing these code fixes is not authorization to deploy, delete the old namespace or claim Test1's historical root cause solved.
