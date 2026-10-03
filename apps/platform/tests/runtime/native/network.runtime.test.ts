@@ -98,27 +98,6 @@ describe("native Project network boundary", () => {
           )) ?? undefined,
         ),
       ).toBe("checkpoint-like source");
-      const registry = await command(
-        stub,
-        [
-          "curl",
-          "--silent",
-          "--show-error",
-          "--fail",
-          "--max-time",
-          "10",
-          "--output",
-          "/dev/null",
-          "--write-out",
-          "%{http_code}",
-          "https://registry.npmjs.org/vite/latest",
-        ],
-        20000,
-      );
-      expect(registry, JSON.stringify(registry)).toMatchObject({
-        exit_code: 0,
-        stdout: "200",
-      });
     }));
 
   it("does not wake cold compute and keeps native HTTP body/query/headers and semantic ports separate", () =>
@@ -221,6 +200,7 @@ describe("native Project network boundary", () => {
           [
             "pnpm",
             "install",
+            "--offline",
             "--frozen-lockfile",
             "--store-dir",
             "/pnpm/store",

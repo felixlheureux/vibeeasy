@@ -4,7 +4,7 @@
 **Parent:** [188](188-sandbox-sdk-1-migration-plan.md).
 **Predecessor:** completed [175 — Reliable Parallel Check and Dashboard Tests](175-parallel-check-dashboard-test-reliability.md) remains closed.
 
-**Status:** In progress. Native fixture ownership recording is repaired and five fresh default checks passed. The overlapping native experiment still failed; it has not been diagnosed as a scheduling/lifecycle defect. Do not close this gate or unblock 193 from the default-check sample alone.
+**Status:** In progress. Native fixture ownership recording is repaired. Later overlap failures supersede historical five-green default evidence for final acceptance. Dashboard journeys, offline native setup and coordinated runner budgets are being investigated; no final concurrency model or final-SHA acceptance is established. Tasks 194 and 193 remain blocked.
 
 ## Goal
 
@@ -456,16 +456,18 @@ Do not modify product runtime constants, quotas, auth, MCP schemas, dashboard UX
 
 # Acceptance criteria
 
+This checklist describes the current final gate, not historical successful samples. Earlier run tables remain evidence for their recorded source/configuration; later failures mean they cannot satisfy post-diagnosis acceptance.
+
 - [x] The new post-Sandbox-migration parallel failure is reproduced or an exact reproduction limitation is documented.
 - [x] Evidence distinguishes this issue from completed Task 175's original dashboard wait problem.
 - [ ] The actual concurrency/resource/lifecycle owner is identified with measured overlap rather than inferred from a serial pass.
-- [x] The fix is targeted; default repository checks retain useful parallelism.
+- [ ] The fix is targeted; default repository checks retain useful parallelism.
 - [x] No global serialization, blanket retry, arbitrary sleep, hidden serial lane or weakened assertion is required.
 - [x] Dashboard/API/Auth/native test semantics remain unchanged unless a real lifecycle defect is fixed at their production owner.
 - [x] Native Docker/workerd resource ownership and cleanup are explicit when they contribute to the failure.
-- [x] At least five consecutive fresh default `corepack pnpm check` runs pass without concurrency overrides.
-- [x] Platform-alone, dashboard-alone and explicit native-runtime suites pass at the final SHA.
-- [x] Before/after/serial-control evidence and effective worker/resource counts are recorded.
+- [ ] At least five consecutive fresh default `corepack pnpm check` runs pass without concurrency overrides at the final SHA/configuration.
+- [ ] Platform-alone, dashboard-alone and explicit native-runtime suites pass at the final SHA.
+- [ ] Final before/after/serial-control evidence and effective worker/resource counts are recorded.
 - [x] CI/resource-profile limitations are stated honestly.
 - [x] Task 193 remains blocked until this reliability task and review gate 194 are complete.
 

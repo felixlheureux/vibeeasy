@@ -12,7 +12,8 @@
     "test:unit": "vitest run src",
     "test:runtime": "vitest run --config vitest.runtime.config.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "test:runtime:sandbox": "vitest run --config vitest.sandbox-native.config.ts"
+    "test:runtime:sandbox": "vitest run --config vitest.sandbox-native.config.ts",
+    "test:runtime:sandbox:egress": "vitest run --config vitest.sandbox-egress.config.ts"
   },
   "dependencies": {
     "@better-auth/mcp": "^1.7.5",

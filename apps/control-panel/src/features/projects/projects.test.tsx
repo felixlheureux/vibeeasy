@@ -213,20 +213,16 @@ it("cancels an unmounted App read and keeps its late response out of a fresh mou
   }
 });
 
-it("teaches each client, copies only text, and observes Projects before keeping help discoverable", async () => {
-  let exists = false;
+it("teaches each client and exposes its advanced guidance", async () => {
   let reads = 0;
   server.use(
     http.get("/api/projects", () => {
       reads++;
-      return HttpResponse.json(page(exists ? [project] : []));
+      return HttpResponse.json(page([]));
     }),
   );
   render(<App />);
   const user = userEvent.setup();
-  const clipboard = vi
-    .spyOn(navigator.clipboard, "writeText")
-    .mockResolvedValue();
   await screen.findByRole("heading", { name: "Welcome to VibeEasy" });
   const sequence = screen.getByRole("list", {
     name: "Steps to start a Project",
@@ -288,6 +284,25 @@ it("teaches each client, copies only text, and observes Projects before keeping 
   expect(
     screen.getByText(/Work and school accounts are unavailable/),
   ).toBeTruthy();
+  // Assistant selection and disclosure never create extra API reads.
+  expect(reads).toBe(1);
+});
+
+it("copies only text, recovers clipboard failures and ignores replaced-guide completions", async () => {
+  let reads = 0;
+  server.use(
+    http.get("/api/projects", () => {
+      reads++;
+      return HttpResponse.json(page([]));
+    }),
+  );
+  render(<App />);
+  const user = userEvent.setup();
+  const clipboard = vi
+    .spyOn(navigator.clipboard, "writeText")
+    .mockResolvedValue();
+  await screen.findByRole("heading", { name: "Welcome to VibeEasy" });
+  await user.click(screen.getByRole("button", { name: "Gemini", exact: true }));
   await user.click(screen.getByRole("button", { name: "Copy connection URL" }));
   expect(clipboard).toHaveBeenLastCalledWith(
     "https://api-dev.vibeeasy.dev/mcp",
@@ -317,6 +332,18 @@ it("teaches each client, copies only text, and observes Projects before keeping 
   );
   // Client choices/copying have no API effect or polling loop.
   expect(reads).toBe(1);
+});
+
+it("observes a new Project and keeps getting-started navigation discoverable", async () => {
+  let exists = false;
+  server.use(
+    http.get("/api/projects", () =>
+      HttpResponse.json(page(exists ? [project] : [])),
+    ),
+  );
+  render(<App />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "Welcome to VibeEasy" });
   exists = true;
   await user.click(screen.getByRole("button", { name: "Refresh Projects" }));
   await screen.findByRole("link", { name: project.name });

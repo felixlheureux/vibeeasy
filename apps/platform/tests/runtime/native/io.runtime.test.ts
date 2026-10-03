@@ -11,7 +11,7 @@ import {
   MAX_OUTLINE_NAME_LENGTH,
   MAX_OUTLINE_SYMBOLS,
 } from "@vibeeasy/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, inject, it } from "vitest";
 import { CloudflareCodeIntelligenceRuntime } from "../../../src/sandbox/code-intelligence.js";
 import { LIST_DIRECTORY_SCRIPT } from "../../../src/sandbox/directory-list-script.js";
 import {
@@ -396,13 +396,12 @@ describe("generation-owned native roles", () => {
             encoder.encode(text),
             Date.now() + 10000,
           );
-        await write(
-          "package.json",
-          JSON.stringify({
-            private: true,
-            dependencies: { typescript: "5.9.3" },
-          }),
-        );
+        // Use the canonical lock/policy receipt prefetched into this image.
+        // A synthetic one-package lock has no offline pnpm 12 policy metadata.
+        for (const [name, content] of Object.entries(
+          inject("starterFiles") as Record<string, string>,
+        ))
+          await write(name, content);
         await write(
           "tsconfig.json",
           JSON.stringify({
@@ -410,33 +409,13 @@ describe("generation-owned native roles", () => {
             include: ["*.ts"],
           }),
         );
-        // Use the image cache with an exact lock. pnpm 12 still checks current
-        // registry metadata for its supply-chain policy; this explicit image
-        // suite fails if that check is unavailable.
-        await write(
-          "pnpm-lock.yaml",
-          `lockfileVersion: '9.0'
-importers:
-  .:
-    dependencies:
-      typescript:
-        specifier: 5.9.3
-        version: 5.9.3
-packages:
-  typescript@5.9.3:
-    resolution:
-      integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==
-    hasBin: true
-snapshots:
-  typescript@5.9.3: {}
-`,
-        );
         await write("index.ts", "export const first = 1;\n");
         const install = await command(
           stub,
           [
             "pnpm",
             "install",
+            "--offline",
             "--frozen-lockfile",
             "--ignore-scripts",
             "--store-dir",
@@ -447,6 +426,13 @@ snapshots:
         expect(install.exit_code, `${install.stdout}\n${install.stderr}`).toBe(
           0,
         );
+        const workspaceTypeScript = await command(stub, [
+          "node",
+          "-p",
+          "require('./node_modules/typescript/package.json').version",
+        ]);
+        expect(workspaceTypeScript.exit_code).toBe(0);
+        expect(workspaceTypeScript.stdout.trim()).toBe("5.9.3");
         const settings = [
           5174,
           DEFAULT_RUNTIME_CONFIG.workspace.semanticReadyTimeoutMs,

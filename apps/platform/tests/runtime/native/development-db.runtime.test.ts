@@ -66,6 +66,7 @@ describe("native starter D1 snapshot integration", () => {
       await command([
         "pnpm",
         "install",
+        "--offline",
         "--frozen-lockfile",
         "--store-dir",
         "/pnpm/store",
