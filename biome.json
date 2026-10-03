@@ -74,7 +74,9 @@
       "tests/llm-mcp-harness.test.ts",
       "scripts/llm-mcp-test.ts",
       "vitest.llm-mcp.config.ts",
-      "tsconfig.llm-mcp.json"
+      "tsconfig.llm-mcp.json",
+      "scripts/repository-tasks.ts",
+      "turbo.json"
     ]
   },
   "formatter": {

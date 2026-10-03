@@ -1,0 +1,3 @@
+#!/bin/sh
+# Turbo invokes pnpm by name; always resolve the repository pin through Corepack.
+exec corepack pnpm "$@"

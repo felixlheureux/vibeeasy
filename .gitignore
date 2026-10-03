@@ -66,3 +66,6 @@ apps/control-panel/wrangler.cloud-local.jsonc
 crash.log
 
 vibeeasy-development-account.txt
+
+# Turbo logs, run summaries and task cache
+.turbo/

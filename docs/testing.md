@@ -30,6 +30,16 @@ Sandbox adapter tests also cover provider admission backoff within one deadline 
 
 The former snapshot cold-start suite is superseded by Task 138. Real-cloud acceptance must destroy physical compute and prove reconstruction from the checkpointed Git branch. The native ProjectSandbox logical Project identity remains stable across disposable physical replacement; local files and managed roles must be reconstructed from durable source and checkpoint metadata. Task 193 owns native real-cloud recovery acceptance.
 
+## Repository task scheduling
+
+pnpm remains the package manager; Turbo is the outer scheduler. Root `typecheck`, `test`, `build` and `check` delegate to the graph in `turbo.json`. Package checks retain dependency-first ordering. Root tooling typechecks wait for all workspace typechecks. Starter workerd tests wait for package tests, then root tests run. The repository validation tail (live local D1, conventions, architecture, lint, docs, config and Sandbox version checks) waits for tests, typechecks and the dashboard production build. No application build is required just to import workspace TypeScript source.
+
+The shared outer budget is two tasks. This limits admitted package jobs; it does not bound Vitest/workerd workers inside those jobs. Auth and Platform retain their existing sequential package test lanes. Native Docker, public egress, browser/OAuth-host, local LLM and real-cloud acceptance remain explicit commands outside this graph. Their execution cannot be substituted by a cache hit.
+
+All tasks currently use `cache: false`, including ordinary tests and builds. Generated Wrangler configurations, Auth UI fidelity checks, root/shared source imports and dashboard route generation need audited input/output ownership before cache enablement. No remote cache is configured and no provider secrets are forwarded or hashed. Strict environment passthrough is limited to CI, local Docker/Testcontainers selection and metrics controls. Final cache and concurrency acceptance belongs to Task 206; shared Vitest and runtime lane policy follow in Tasks 203–205.
+
+Use `corepack pnpm check --dry=json` for discovery and `corepack pnpm check --summarize` for actual timings/outcomes. Summaries under ignored `.turbo/runs/` distinguish executed commands from commandless dependency nodes (for example UI has no test script). Filtering and concurrency overrides are documented in [local development](local-development.md).
+
 ## 1. Test tiers
 
 ### Unit

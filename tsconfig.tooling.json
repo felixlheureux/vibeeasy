@@ -23,6 +23,7 @@
     "scripts/local-dev-output.ts",
     "scripts/local-dev-logs.ts",
     "scripts/infra.ts",
-    "tests/starter-live-d1.ts"
+    "tests/starter-live-d1.ts",
+    "scripts/repository-tasks.ts"
   ]
 }

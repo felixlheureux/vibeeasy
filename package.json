@@ -7,8 +7,8 @@
     "node": "24.x"
   },
   "scripts": {
-    "typecheck": "corepack pnpm -r --if-present typecheck && tsc -p tsconfig.cloud.json && tsc -p tsconfig.tooling.json && tsc -p apps/platform/tsconfig.oauth-browser.json && tsc -p tsconfig.llm-mcp.json",
-    "test": "corepack pnpm -r --if-present test && corepack pnpm test:starter && corepack pnpm test:root",
+    "typecheck": "node --import tsx scripts/repository-tasks.ts typecheck typecheck:tooling",
+    "test": "node --import tsx scripts/repository-tasks.ts test test:starter test:root",
     "test:root": "vitest run --config vitest.root.config.ts",
     "test:conventions": "node --import tsx scripts/check-test-conventions.ts",
     "test:cloud": "node --import tsx scripts/cloud-test.ts",
@@ -17,7 +17,7 @@
     "cloud:preflight:run": "node --import tsx tests/cloud/preflight.ts",
     "test:starter": "vitest run --config vitest.starter.config.ts",
     "test:starter:live-d1": "node --import tsx tests/starter-live-d1.ts",
-    "check": "corepack pnpm typecheck && corepack pnpm test && corepack pnpm --filter @vibeeasy/control-panel build && corepack pnpm test:starter:live-d1 && corepack pnpm test:conventions && corepack pnpm check:architecture && corepack pnpm lint && corepack pnpm docs:check && corepack pnpm config:scan && corepack pnpm sandbox:check",
+    "check": "node --import tsx scripts/repository-tasks.ts check:repo",
     "check:architecture": "node --import tsx scripts/check-architecture.ts",
     "lint": "biome check .",
     "format": "biome format --write .",
@@ -53,7 +53,11 @@
     "admission": "node --import tsx scripts/admission.ts",
     "eval:ax": "node --import tsx evals/ax/runner.ts",
     "test:llm:mcp:local": "node --import tsx scripts/llm-mcp-test.ts",
-    "test:mcp:oauth-host": "node --import tsx scripts/mcp-oauth-host-acceptance.ts"
+    "test:mcp:oauth-host": "node --import tsx scripts/mcp-oauth-host-acceptance.ts",
+    "typecheck:tooling": "tsc -p tsconfig.cloud.json && tsc -p tsconfig.tooling.json && tsc -p apps/platform/tsconfig.oauth-browser.json && tsc -p tsconfig.llm-mcp.json",
+    "build": "node --import tsx scripts/repository-tasks.ts build",
+    "check:repo": "corepack pnpm test:starter:live-d1 && corepack pnpm test:conventions && corepack pnpm check:architecture && corepack pnpm lint && corepack pnpm docs:check && corepack pnpm config:scan && corepack pnpm sandbox:check",
+    "tasks": "node --import tsx scripts/repository-tasks.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.2.4",
@@ -69,6 +73,7 @@
     "@vibeeasy/db": "workspace:*",
     "drizzle-orm": "^0.45.3",
     "tsx": "^4.20.5",
+    "turbo": "2.11.7",
     "typescript": "^5.7.2",
     "vitest": "^4.1.11",
     "wrangler": "4.136.2",

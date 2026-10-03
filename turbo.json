@@ -1,0 +1,69 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "concurrency": "2",
+  "ui": "stream",
+  "envMode": "strict",
+  "globalPassThroughEnv": [
+    "CI",
+    "DOCKER_HOST",
+    "DOCKER_CONTEXT",
+    "DOCKER_CONFIG",
+    "DOCKER_TLS_VERIFY",
+    "DOCKER_CERT_PATH",
+    "TESTCONTAINERS_*",
+    "WRANGLER_SEND_METRICS",
+    "CLOUDFLARE_SEND_METRICS"
+  ],
+  "tasks": {
+    "typecheck": {
+      "cache": false,
+      "dependsOn": ["^typecheck"]
+    },
+    "test": {
+      "cache": false,
+      "dependsOn": ["^test"]
+    },
+    "build": {
+      "cache": false
+    },
+    "//#typecheck:tooling": {
+      "cache": false,
+      "dependsOn": [
+        "@vibeeasy/auth#typecheck",
+        "@vibeeasy/control-panel#typecheck",
+        "@vibeeasy/dispatch#typecheck",
+        "@vibeeasy/platform#typecheck",
+        "@vibeeasy/config#typecheck",
+        "@vibeeasy/contracts#typecheck",
+        "@vibeeasy/db#typecheck",
+        "@vibeeasy/ui#typecheck",
+        "vibeeasy-starter#typecheck"
+      ]
+    },
+    "//#test:starter": {
+      "cache": false,
+      "dependsOn": [
+        "@vibeeasy/auth#test",
+        "@vibeeasy/control-panel#test",
+        "@vibeeasy/dispatch#test",
+        "@vibeeasy/platform#test",
+        "@vibeeasy/config#test",
+        "@vibeeasy/contracts#test",
+        "@vibeeasy/db#test"
+      ]
+    },
+    "//#test:root": {
+      "cache": false,
+      "dependsOn": ["//#test:starter"]
+    },
+    "//#check:repo": {
+      "cache": false,
+      "dependsOn": [
+        "//#typecheck:tooling",
+        "//#test:root",
+        "@vibeeasy/control-panel#build"
+      ]
+    }
+  },
+  "agentGuidance": false
+}

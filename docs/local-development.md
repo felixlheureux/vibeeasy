@@ -36,7 +36,20 @@ corepack pnpm install --frozen-lockfile
 corepack pnpm check
 ```
 
-`pnpm check` runs the deterministic local validation stack. It must not require real GitHub/Cloudflare/SaaS credentials.
+`pnpm check` runs the deterministic local validation stack. It must not require real GitHub/Cloudflare/SaaS credentials. pnpm owns installation, the lockfile and individual package scripts; Turbo owns repository-wide scheduling for `check`, `test`, `typecheck` and `build`. `turbo.json` caps outer concurrency at two tasks, independent of host CPU count. Package-local Auth/Platform test scripts retain their sequential lanes. Inner test worker policies are owned by the test configurations. `scripts/repository-tasks.ts` launches Turbo with a local `pnpm` shim that resolves through Corepack, so an unrelated global pnpm cannot override the repository pin. Use `pnpm tasks` for direct filtered Turbo operations; root commands use this same launcher.
+
+The two-task default keeps useful overlap on modest developer/CI hosts without admitting every heavyweight workspace at once; it is a starting outer budget, not proof of final test reliability. Override it explicitly when measuring another CI resource class, for example `corepack pnpm check --concurrency=3`. Do not use `--parallel`, which bypasses the cap. Task caching is disabled pending declared-input/output and reliability acceptance. Strict environment mode forwards only the listed local Docker/Testcontainers and CI/metrics controls, plus Turbo’s built-in system variables; provider credentials are not part of the ordinary graph.
+
+Inspect scheduling and filter packages with:
+
+```bash
+corepack pnpm check --dry=json
+corepack pnpm check --summarize
+corepack pnpm tasks typecheck --filter='@vibeeasy/platform...'
+corepack pnpm tasks test --filter=@vibeeasy/contracts
+```
+
+The dependency-inclusive filter selects the Platform package and its dependencies. Run summaries and task logs live in ignored `.turbo/` directories. A failed prerequisite prevents dependent checks from running and returns non-zero.
 
 Focused commands include the current package scripts such as:
 
