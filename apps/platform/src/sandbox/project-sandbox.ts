@@ -694,11 +694,11 @@ export class ProjectSandbox extends DurableObject<Env> {
     const value = await supervisedJson(
       this.container,
       "inspect",
-      { role, generation },
+      { role, generation, deadlineMs },
       deadlineMs,
       16384,
     );
-    return value === null ? null : roleRecord(value);
+    return value === null ? null : roleRecord(value, role);
   }
 
   async startRole(role: ManagedRole, input: CommandInput): Promise<RoleRecord> {
@@ -725,8 +725,9 @@ export class ProjectSandbox extends DurableObject<Env> {
       input.deadlineMs,
       16384,
     );
-    const record = roleRecord(value);
+    const record = roleRecord(value, role);
     if (
+      record.state !== "running" ||
       record.generation !== generation ||
       record.cwd !== input.cwd ||
       record.command.join("\0") !== input.argv.join("\0")
@@ -735,14 +736,18 @@ export class ProjectSandbox extends DurableObject<Env> {
     return record;
   }
 
-  async stopRole(role: ManagedRole, deadlineMs: number): Promise<boolean> {
+  async stopRole(
+    role: ManagedRole,
+    deadlineMs: number,
+    expectedId?: string,
+  ): Promise<boolean> {
     this.requireOperation();
     if (!this.container.running) return false;
     const generation = await this.physicalGeneration(deadlineMs);
     const result = await supervisedJson(
       this.container,
       "stop",
-      { role, generation, deadlineMs },
+      { role, generation, deadlineMs, expectedToken: expectedId },
       deadlineMs,
       4096,
     );

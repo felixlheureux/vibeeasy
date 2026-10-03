@@ -180,12 +180,13 @@ describe("Sandbox code intelligence adapter", () => {
 
   it("reuses the live process and starts a new one when physical state is absent", async () => {
     let command: string[] | undefined;
+    let state = "running";
     const sandbox = {
       inspectRole: vi.fn(async () =>
         command
           ? {
               id: "process",
-              state: "running",
+              state,
               cwd: "/workspace/project",
               command,
             }
@@ -193,6 +194,7 @@ describe("Sandbox code intelligence adapter", () => {
       ),
       startRole: vi.fn(async (_role, input) => {
         command = input.argv;
+        state = "running";
         return {
           id: "process",
           state: "running",
@@ -240,9 +242,15 @@ describe("Sandbox code intelligence adapter", () => {
       dependencies: true,
       restoreDevelopmentDb: undefined,
     });
+    const oldGeneration = command?.[2];
+    state = "exited";
+    await runtime.outline("project", source, "src/App.tsx", 1);
+    expect(command?.[2]).not.toBe(oldGeneration);
+    expect(sandbox.startRole).toHaveBeenCalledTimes(2);
+    expect(sandbox.stopRole).not.toHaveBeenCalled();
     command = undefined; // physical Sandbox was replaced
     await runtime.outline("project", source, "src/App.tsx", 1);
-    expect(sandbox.startRole).toHaveBeenCalledTimes(2);
+    expect(sandbox.startRole).toHaveBeenCalledTimes(3);
   });
 
   it("uses the resolved runtime policy for sidecar readiness and workspace preparation", async () => {
@@ -464,6 +472,29 @@ describe("Sandbox code intelligence adapter", () => {
 });
 
 describe("semantic command uncertainty", () => {
+  it("maps an unacknowledged launch to unknown without stopping an unowned role", async () => {
+    const stopRole = vi.fn();
+    const runtime = new CloudflareCodeIntelligenceRuntime(
+      {} as never,
+      () =>
+        ({
+          inspectRole: async () => null,
+          startRole: async () => {
+            throw Error("launch acknowledgement lost");
+          },
+          stopRole,
+        }) as never,
+      { prepare: async () => {} } as never,
+    );
+    await expect(
+      runtime.outline("project", source, "index.ts", 0),
+    ).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+      cause: { message: "launch acknowledgement lost" },
+    });
+    expect(stopRole).not.toHaveBeenCalled();
+  });
+
   it("keeps unknown HTTP readiness and cleanup failure in the cause chain", async () => {
     let running = false;
     const sandbox = {

@@ -20,8 +20,13 @@ export const roleSchema = z.object({
   cwd: z.string(),
   argv: z.array(z.string()),
 });
-export function roleRecord(value: unknown): RoleRecord {
+export function roleRecord(
+  value: unknown,
+  expectedRole?: "dev" | "semantic",
+): RoleRecord {
   const record = roleSchema.parse(value);
+  if (expectedRole !== undefined && record.role !== expectedRole)
+    throw new Error("Managed role identity mismatch");
   return {
     id: record.token,
     generation: record.generation,

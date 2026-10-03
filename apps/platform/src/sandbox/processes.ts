@@ -199,17 +199,24 @@ export async function startDevServer(
   const started = Date.now();
   const deadlineMs =
     started + (options?.timeoutMs ?? DEV_SERVER_READY_TIMEOUT_MS);
-  const process = await sandbox.startRole("dev", {
-    argv: [...DEV_SERVER_ARGV],
-    cwd: PROJECT_DIR,
-    env: executionEnvironment({
-      NODE_ENV: "development",
-      PORT: String(DEV_SERVER_PORT),
-      VIBEEASY_D1_PERSIST_PATH: LOCAL_D1_PERSIST_PATH,
-    }),
-    deadlineMs,
-    maxOutputBytes: MAX_OUTPUT_BYTES,
-  });
+  let process: RoleRecord;
+  try {
+    process = await sandbox.startRole("dev", {
+      argv: [...DEV_SERVER_ARGV],
+      cwd: PROJECT_DIR,
+      env: executionEnvironment({
+        NODE_ENV: "development",
+        PORT: String(DEV_SERVER_PORT),
+        VIBEEASY_D1_PERSIST_PATH: LOCAL_D1_PERSIST_PATH,
+      }),
+      deadlineMs,
+      maxOutputBytes: MAX_OUTPUT_BYTES,
+    });
+  } catch (cause) {
+    // No returned identity means startup ownership is uncertain. Retain it for
+    // inspection; never stop a role merely because launch acknowledgement failed.
+    throw new VibeEasyError("workspace.outcome_unknown", { cause });
+  }
   try {
     await waitForRolePort(
       sandbox,
@@ -285,7 +292,7 @@ export async function startDevServer(
     // Never grant cleanup a fresh readiness budget after the original deadline.
     if (Date.now() < deadlineMs) {
       try {
-        await sandbox.stopRole("dev", deadlineMs);
+        await sandbox.stopRole("dev", deadlineMs, process.id);
         evidence.cleanup = "ok";
       } catch {}
     }
@@ -347,7 +354,7 @@ export async function quiesceDevServer(
   const running = await findDevServerProcess(sandbox, deadlineMs);
   if (!running) return false;
   try {
-    await sandbox.stopRole("dev", deadlineMs);
+    await sandbox.stopRole("dev", deadlineMs, running.id);
     if (await findDevServerProcess(sandbox, deadlineMs))
       throw new Error("checkpoint_dev_server_still_running");
     return true;

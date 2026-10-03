@@ -12,6 +12,7 @@ import {
   MAX_OUTLINE_SYMBOLS,
 } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
+import { CloudflareCodeIntelligenceRuntime } from "../../../src/sandbox/code-intelligence.js";
 import { LIST_DIRECTORY_SCRIPT } from "../../../src/sandbox/directory-list-script.js";
 import {
   atomicNativeWrite,
@@ -21,6 +22,7 @@ import {
 import {
   type CommandInput,
   executionEnvironment,
+  LOCAL_D1_PERSIST_PATH,
 } from "../../../src/sandbox/native-io.js";
 import {
   currentNativeSandbox,
@@ -387,7 +389,7 @@ describe("generation-owned native roles", () => {
   it(
     "starts the actual image semantic role with workspace TypeScript and restores health after restart",
     () =>
-      owned(async (stub) => {
+      owned(async (stub, id) => {
         const write = async (path: string, text: string) =>
           stub.writeSource(
             `/workspace/project/${path}`,
@@ -517,16 +519,209 @@ snapshots:
         expect(await query(1)).toMatchObject({
           symbols: [expect.objectContaining({ name: "second" })],
         });
-        expect(await stub.stopRole("semantic", Date.now() + 12000)).toBe(true);
-        const next = await start();
-        expect(next.id).not.toBe(first.id);
-        expect(next.generation).toBe(first.generation);
-        expect(await query(2)).toMatchObject({
+        // Simulate an application-side exit without retiring the role metadata.
+        expect(
+          (await command(stub, ["kill", "-TERM", String(first.pid)])).exit_code,
+        ).toBe(0);
+        await expect
+          .poll(async () => (await stub.inspectRole("semantic"))?.state)
+          .toBe("exited");
+        // The initialized checkout is real; only Git/source preparation is out
+        // of scope here. The next actual semantic adapter request owns restart.
+        const semantic = new CloudflareCodeIntelligenceRuntime(
+          {} as never,
+          () => stub as never,
+          { prepare: async () => {} } as never,
+        );
+        expect(
+          await semantic.outline(
+            id,
+            {
+              repository_full_name: "fixture/project",
+              repository_id: 1,
+              branch: "vibeeasy/dev",
+            },
+            "index.ts",
+            2,
+          ),
+        ).toMatchObject({
           symbols: [expect.objectContaining({ name: "second" })],
         });
+        const next = await stub.inspectRole("semantic");
+        expect(next?.id).not.toBe(first.id);
+        expect(next?.state).toBe("running");
+        expect(next?.generation).toBe(first.generation);
+        expect((await command(stub, ["cat", "index.ts"])).stdout).toBe(
+          "export const second = 2;\n",
+        );
       }),
     60000,
   );
+  it("restarts an exited dev role once and retains unsaved source and local DB bytes", () =>
+    owned(async (stub) => {
+      expect(
+        (
+          await command(stub, [
+            "node",
+            "-e",
+            `const fs=require("fs");fs.writeFileSync("/workspace/project/unsaved.txt","unsaved");fs.mkdirSync(${JSON.stringify(LOCAL_D1_PERSIST_PATH)},{recursive:true});fs.writeFileSync(${JSON.stringify(`${LOCAL_D1_PERSIST_PATH}/proof`)},"retained");`,
+          ])
+        ).exit_code,
+      ).toBe(0);
+      const intent = input([
+        "node",
+        "-e",
+        "require('http').createServer((q,r)=>r.end('ready')).listen(5173,'0.0.0.0')",
+      ]);
+      const first = await stub.startRole("dev", intent);
+      expect(
+        (await command(stub, ["kill", "-TERM", String(first.pid)])).exit_code,
+      ).toBe(0);
+      await expect
+        .poll(async () => (await stub.inspectRole("dev"))?.state)
+        .toBe("exited");
+      const [next, concurrent] = await Promise.all([
+        stub.startRole("dev", { ...intent, deadlineMs: Date.now() + 10000 }),
+        stub.startRole("dev", { ...intent, deadlineMs: Date.now() + 10000 }),
+      ]);
+      expect(next.id).not.toBe(first.id);
+      expect(next.id).toBe(concurrent.id);
+      expect(next.generation).toBe(first.generation);
+      await expect(
+        stub.stopRole("dev", Date.now() + 10000, first.id),
+      ).rejects.toThrow();
+      expect((await stub.inspectRole("dev"))?.id).toBe(next.id);
+      expect(
+        (
+          await stub.startRole("dev", {
+            ...intent,
+            deadlineMs: Date.now() + 10000,
+          })
+        ).id,
+      ).toBe(next.id);
+      await expect
+        .poll(
+          async () =>
+            (
+              await command(stub, [
+                "curl",
+                "--silent",
+                "--max-time",
+                "1",
+                "http://localhost:5173/",
+              ])
+            ).stdout,
+        )
+        .toBe("ready");
+      expect(
+        (
+          await command(stub, [
+            "cat",
+            "/workspace/project/unsaved.txt",
+            `${LOCAL_D1_PERSIST_PATH}/proof`,
+          ])
+        ).stdout,
+      ).toBe("unsavedretained");
+    }));
+
+  it("recovers a proven spawn failure but preserves corrupt and missing ownership records", () =>
+    owned(async (stub) => {
+      await expect(
+        stub.startRole("dev", input(["missing-role-executable"])),
+      ).rejects.toThrow();
+      // A post-acknowledgement application failure also converges on the next launch.
+      const exited = await stub.startRole(
+        "dev",
+        input(["node", "-e", "process.exit(7)"]),
+      );
+      await expect
+        .poll(async () => (await stub.inspectRole("dev"))?.state)
+        .toBe("exited");
+      const next = await stub.startRole("dev", input(["sleep", "100"]));
+      expect(next.state).toBe("running");
+      expect(next.id).not.toBe(exited.id);
+      const dir = `/workspace/.vibeeasy-runtime/${next.generation}/dev`;
+      // A reused child identity and a missing record are not retirement proof.
+      expect(
+        (
+          await command(stub, [
+            "node",
+            "-e",
+            `const fs=require('fs');const p=${JSON.stringify(dir)}+'/record.json';const r=JSON.parse(fs.readFileSync(p));r.birth='0';fs.writeFileSync(p,JSON.stringify(r));`,
+          ])
+        ).exit_code,
+      ).toBe(0);
+      await expect(
+        stub.startRole("dev", input(["sleep", "100"])),
+      ).rejects.toThrow();
+      expect(
+        (await command(stub, ["kill", "-0", String(next.pid)])).exit_code,
+      ).toBe(0);
+      expect(
+        (
+          await command(stub, [
+            "node",
+            "-e",
+            `require('fs').writeFileSync(${JSON.stringify(dir)}+'/record.json','{');`,
+          ])
+        ).exit_code,
+      ).toBe(0);
+      await expect(
+        stub.startRole("dev", input(["sleep", "100"])),
+      ).rejects.toThrow();
+      expect(
+        (await command(stub, ["kill", "-0", String(next.pid)])).exit_code,
+      ).toBe(0);
+      expect(
+        (await command(stub, ["rm", `${dir}/record.json`])).exit_code,
+      ).toBe(0);
+      await expect(
+        stub.startRole("dev", input(["sleep", "100"])),
+      ).rejects.toThrow();
+      expect(
+        (await command(stub, ["kill", "-0", String(next.pid)])).exit_code,
+      ).toBe(0);
+    }));
+
+  it("preserves a surviving group and rejects stale physical-generation records", () =>
+    owned(async (stub) => {
+      const role = await stub.startRole("dev", input(["sleep", "100"]));
+      const path = `/workspace/.vibeeasy-runtime/${role.generation}/dev/record.json`;
+      const mutate = (body: string) =>
+        command(stub, [
+          "node",
+          "-e",
+          `const fs=require('fs');const p=${JSON.stringify(path)};const r=JSON.parse(fs.readFileSync(p));${body}`,
+        ]);
+      expect(
+        (
+          await mutate(
+            "r.generation=crypto.randomUUID();fs.writeFileSync(p,JSON.stringify(r));",
+          )
+        ).exit_code,
+      ).toBe(0);
+      await expect(
+        stub.startRole("dev", input(["sleep", "100"])),
+      ).rejects.toThrow();
+      expect(
+        (await command(stub, ["kill", "-0", String(role.pid)])).exit_code,
+      ).toBe(0);
+      expect(
+        (
+          await mutate(
+            `r.generation=${JSON.stringify(role.generation)};fs.writeFileSync(p,JSON.stringify(r));process.kill(r.supervisorPid,'SIGKILL');`,
+          )
+        ).exit_code,
+      ).toBe(0);
+      await expect(
+        stub.startRole("dev", input(["sleep", "100"])),
+      ).rejects.toThrow();
+      expect(
+        (await command(stub, ["kill", "-0", String(role.pid)])).exit_code,
+      ).toBe(0);
+      expect((await command(stub, ["test", "-f", path])).exit_code).toBe(0);
+    }));
+
   it("claims startup once, recovers after DO eviction, bounds logs and settles the group", () =>
     owned(async (stub, id) => {
       const role = input(

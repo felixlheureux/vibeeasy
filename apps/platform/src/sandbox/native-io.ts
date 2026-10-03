@@ -98,7 +98,11 @@ export interface SandboxIo {
     deadlineMs?: number,
   ): Promise<RoleRecord | null>;
   startRole(role: ManagedRole, input: CommandInput): Promise<RoleRecord>;
-  stopRole(role: ManagedRole, deadlineMs: number): Promise<boolean>;
+  stopRole(
+    role: ManagedRole,
+    deadlineMs: number,
+    expectedId?: string,
+  ): Promise<boolean>;
   roleLogs(
     role: ManagedRole,
     maxBytes: number,

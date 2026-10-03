@@ -236,6 +236,22 @@ describe("managed process boundary", () => {
     });
   });
 
+  it("retains unacknowledged startup without stopping a possible live role", async () => {
+    const stopRole = vi.fn();
+    await expect(
+      startDevServer({
+        startRole: async () => {
+          throw Error("launch acknowledgement lost");
+        },
+        stopRole,
+      } as never),
+    ).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+      cause: { message: "launch acknowledgement lost" },
+    });
+    expect(stopRole).not.toHaveBeenCalled();
+  });
+
   it("captures bounded private startup evidence and verifies cleanup", async () => {
     const stopRole = vi.fn(async () => true);
     const fixture = {

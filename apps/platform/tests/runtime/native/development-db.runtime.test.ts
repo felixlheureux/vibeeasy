@@ -76,6 +76,36 @@ describe("native starter D1 snapshot integration", () => {
         timeoutMs: deadline.remainingMs(60000),
       });
       expect(await count()).toMatchObject({ status: "ok", count: 1 });
+      const beforeExit = await resolve().inspectRole(
+        "dev",
+        deadline.deadlineMs,
+      );
+      if (!beforeExit) throw Error("native_dev_role_missing");
+      await sandbox.writeSource(
+        `${PROJECT_DIR}/unsaved.txt`,
+        new TextEncoder().encode("retained unsaved source"),
+        deadline.deadlineMs,
+      );
+      // Exit the canonical application group without role-directory cleanup.
+      await command(["kill", "--signal", "TERM", "--", `-${beforeExit.pid}`]);
+      await expect
+        .poll(
+          async () =>
+            (await resolve().inspectRole("dev", deadline.deadlineMs))?.state,
+        )
+        .toBe("exited");
+      const replacement = await startDevServer(resolve(), {
+        timeoutMs: deadline.remainingMs(60000),
+      });
+      expect(replacement.processId).not.toBe(beforeExit.id);
+      expect(
+        (await resolve().inspectRole("dev", deadline.deadlineMs))?.generation,
+      ).toBe(beforeExit.generation);
+      expect(await count()).toMatchObject({ status: "ok", count: 1 });
+      expect(
+        (await command(["cat", `${PROJECT_DIR}/unsaved.txt`])).stdout,
+      ).toBe("retained unsaved source");
+
       expect(
         await quiesceDevServer(resolve(), deadline.remainingMs(10000)),
       ).toBe(true);

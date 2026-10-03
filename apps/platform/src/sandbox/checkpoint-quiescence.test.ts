@@ -18,7 +18,11 @@ describe("checkpoint DB quiescence", () => {
     expect(await quiesceDevServer({ inspectRole, stopRole } as never)).toBe(
       true,
     );
-    expect(stopRole).toHaveBeenCalledWith("dev", expect.any(Number));
+    expect(stopRole).toHaveBeenCalledWith(
+      "dev",
+      expect.any(Number),
+      running.id,
+    );
     expect(inspectRole).toHaveBeenCalledTimes(2);
   });
   it("does not start cold compute to inspect a stopped server", async () => {

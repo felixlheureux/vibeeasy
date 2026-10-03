@@ -76,6 +76,8 @@ const rolePath = () => {
     !/^[0-9a-f-]{36}$/.test(input.generation)
   )
     throw Error("invalid_role");
+  if (readRecord(`${ROOT}/generation`) !== input.generation)
+    throw Error("role_generation_changed");
   return `${ROOT}/${input.generation}/${input.role}`;
 };
 function readRecord(path) {
@@ -93,28 +95,67 @@ function readRecord(path) {
     fs.closeSync(fd);
   }
 }
+function supervisorAlive(record) {
+  const current = stat(record.supervisorPid);
+  if (!current || current.state === "Z") return false;
+  if (current.birth !== record.supervisorBirth)
+    throw Error("role_identity_unknown");
+  const args = fs
+    .readFileSync(`/proc/${record.supervisorPid}/cmdline`, "utf8")
+    .split("\0");
+  const [script, mode, encoded] = args.slice(-4, -1);
+  const config = JSON.parse(encoded);
+  if (
+    script !== fileURLToPath(import.meta.url) ||
+    mode !== "role-run" ||
+    config.token !== record.token ||
+    config.generation !== record.generation ||
+    config.role !== record.role ||
+    (record.argv &&
+      (JSON.stringify(config.argv) !== JSON.stringify(record.argv) ||
+        config.cwd !== record.cwd))
+  )
+    throw Error("role_identity_unknown");
+  return true;
+}
+function identity(record) {
+  if (
+    record.generation !== input.generation ||
+    record.role !== input.role ||
+    !/^[0-9a-f-]{36}$/.test(record.token) ||
+    !Number.isSafeInteger(record.supervisorPid) ||
+    record.supervisorPid <= 0 ||
+    !/^\d+$/.test(record.supervisorBirth)
+  )
+    throw Error("role_identity_unknown");
+}
 function inspect(dir) {
-  const record = JSON.parse(readRecord(`${dir}/record.json`));
+  let record;
+  try {
+    record = JSON.parse(readRecord(`${dir}/record.json`));
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    const launch = JSON.parse(readRecord(`${dir}/launch.json`));
+    identity(launch);
+    if (supervisorAlive(launch)) return { ...launch, state: "launching" };
+    // Only an explicit spawn error proves no child was ever admitted.
+    if (launch.phase === "failed") return { ...launch, state: "failed" };
+    throw Error("role_launch_unknown");
+  }
   if (
     record.generation !== input.generation ||
     record.role !== input.role ||
     !Number.isSafeInteger(record.pid) ||
+    record.pid <= 0 ||
+    (record.birth !== null && !/^\d+$/.test(record.birth)) ||
     !Number.isSafeInteger(record.supervisorPid)
   )
     throw Error("role_identity_unknown");
-  const current = stat(record.supervisorPid);
-  if (
-    current &&
-    current.state !== "Z" &&
-    current.birth === record.supervisorBirth
-  ) {
-    const cmd = fs.readFileSync(
-      `/proc/${record.supervisorPid}/cmdline`,
-      "utf8",
-    );
-    if (!cmd.includes(record.token)) throw Error("role_identity_unknown");
-    return { ...record, state: "running" };
-  }
+  identity(record);
+  const child = stat(record.pid);
+  if (child && child.birth !== record.birth)
+    throw Error("role_identity_unknown");
+  if (supervisorAlive(record)) return { ...record, state: "running" };
   if (members(record.pid).length) throw Error("role_group_survived");
   return { ...record, state: "exited" };
 }
@@ -130,6 +171,19 @@ async function supervise(config, dir) {
     exit = null,
     stop = false;
   const chunks = { stdout: [], stderr: [] };
+  const launch = {
+    token: config.token,
+    generation: config.generation,
+    role: config.role,
+    supervisorPid: process.pid,
+    supervisorBirth: stat(process.pid).birth,
+    phase: "launching",
+  };
+  const saveLaunch = () => {
+    fs.writeFileSync(`${dir}/launch.tmp`, JSON.stringify(launch));
+    fs.renameSync(`${dir}/launch.tmp`, `${dir}/launch.json`);
+  };
+  if (dir) saveLaunch();
   const child = spawn(config.argv[0], config.argv.slice(1), {
     cwd: config.cwd,
     env: config.env,
@@ -193,8 +247,10 @@ async function supervise(config, dir) {
     child.once("error", resolve);
   });
   if (childError) {
-    if (dir) fs.writeFileSync(`${dir}/launch-error`, "1");
-    else emit({ kind: "not_started" });
+    if (dir) {
+      launch.phase = "failed";
+      saveLaunch();
+    } else emit({ kind: "not_started" });
     return;
   }
   const record = {
@@ -202,6 +258,7 @@ async function supervise(config, dir) {
     generation: config.generation,
     role: config.role,
     pid: child.pid,
+    birth: stat(child.pid)?.birth ?? null,
     supervisorPid: process.pid,
     supervisorBirth: stat(process.pid).birth,
     argv: config.argv,
@@ -210,8 +267,13 @@ async function supervise(config, dir) {
   if (dir) {
     fs.writeFileSync(`${dir}/record.tmp`, JSON.stringify(record));
     fs.renameSync(`${dir}/record.tmp`, `${dir}/record.json`);
-    process.send?.(record);
-    process.disconnect?.();
+    // An IPC loss does not discard the owned child. The published record remains
+    // inspectable while this supervisor settles the entire group.
+    process.on("error", () => {});
+    if (process.connected)
+      process.send(record, () => {
+        if (process.connected) process.disconnect();
+      });
   }
   const abort = () => {
     stop = true;
@@ -274,7 +336,33 @@ async function supervise(config, dir) {
   else emit(result);
 }
 try {
-  if (mode === "generation") {
+  if (mode === "start" || mode === "stop") {
+    const dir = rolePath();
+    fs.mkdirSync(`${ROOT}/${input.generation}`, { recursive: true });
+    const remaining = input.deadlineMs - Date.now();
+    if (remaining <= 0) throw Error("role_deadline_exhausted");
+    // Stable lock inode lives outside retired role data. --close prevents the
+    // detached supervisor from retaining it. Kernel release handles caller loss.
+    const lock = spawn(
+      "flock",
+      [
+        "--exclusive",
+        "--close",
+        "--wait",
+        String(remaining / 1000),
+        `${dir}.lock`,
+        process.execPath,
+        fileURLToPath(import.meta.url),
+        `locked-${mode}`,
+        encoded,
+      ],
+      { stdio: "inherit" },
+    );
+    process.exitCode = await new Promise((resolve, reject) => {
+      lock.once("error", reject);
+      lock.once("exit", (code) => resolve(code ?? 70));
+    });
+  } else if (mode === "generation") {
     fs.mkdirSync(ROOT, { recursive: true });
     const path = `${ROOT}/generation`;
     const temp = `${ROOT}/${input.token}`;
@@ -294,50 +382,93 @@ try {
     await supervise({ ...input, deadlineMs: input.roleDeadlineMs }, rolePath());
   else {
     const dir = rolePath();
-    if (mode === "start") {
+    if (mode === "locked-start") {
+      if (Date.now() >= input.deadlineMs)
+        throw Error("role_deadline_exhausted");
       fs.mkdirSync(`${ROOT}/${input.generation}`, { recursive: true });
       try {
         fs.mkdirSync(dir);
       } catch (error) {
         if (error.code !== "EEXIST") throw error;
+        let previous = inspect(dir);
         while (
-          !fs.existsSync(`${dir}/record.json`) &&
+          previous.state === "launching" &&
           Date.now() < input.deadlineMs
-        )
+        ) {
           await pause(10);
-        emit(inspect(dir));
-        process.exit(0);
+          previous = inspect(dir);
+        }
+        if (previous.state === "running") {
+          emit(previous);
+          process.exit(0);
+        }
+        if (!["exited", "failed"].includes(previous.state))
+          throw Error("role_launch_unknown");
+        if (Date.now() >= input.deadlineMs)
+          throw Error("role_deadline_exhausted");
+        fs.rmSync(dir, { recursive: true });
+        fs.mkdirSync(dir);
       }
+      if (Date.now() >= input.deadlineMs)
+        throw Error("role_deadline_exhausted");
       const child = spawn(
         process.execPath,
         [fileURLToPath(import.meta.url), "role-run", encoded],
         {
-          cwd: input.cwd,
+          cwd: "/workspace",
           env: input.env,
           detached: true,
           stdio: ["ignore", "ignore", "ignore", "ipc"],
         },
       );
       await new Promise((resolve, reject) => {
+        const timer = setTimeout(
+          () => {
+            child.unref();
+            if (child.connected) child.disconnect();
+            reject(Error("role_launch_unknown"));
+          },
+          Math.max(0, input.deadlineMs - Date.now()),
+        );
+        const fail = (error) => {
+          clearTimeout(timer);
+          reject(error);
+        };
         child.once("message", (record) => {
+          clearTimeout(timer);
           emit({ ...record, state: "running" });
-          child.disconnect();
+          if (child.connected) child.disconnect();
           child.unref();
           resolve();
         });
-        child.once("error", reject);
-        child.once("exit", () => reject(Error("role_launch_unknown")));
+        child.once("error", fail);
+        child.once("exit", () => fail(Error("role_launch_unknown")));
       });
     } else if (!fs.existsSync(dir)) emit(null);
-    else if (mode === "inspect") emit(inspect(dir));
-    else if (mode === "stop") {
+    else if (mode === "inspect") {
+      let record = inspect(dir);
+      while (record.state === "launching" && Date.now() < input.deadlineMs) {
+        await pause(10);
+        record = inspect(dir);
+      }
+      if (record.state === "launching") throw Error("role_launch_unknown");
+      emit(record.state === "failed" ? null : record);
+    } else if (mode === "locked-stop") {
+      if (Date.now() >= input.deadlineMs)
+        throw Error("role_deadline_exhausted");
       const record = inspect(dir);
+      if (
+        input.expectedToken !== undefined &&
+        input.expectedToken !== record.token
+      )
+        throw Error("role_ownership_changed");
       if (record.state === "running")
         process.kill(record.supervisorPid, "SIGTERM");
       while (inspect(dir).state === "running" && Date.now() < input.deadlineMs)
         await pause(10);
       const stopped = inspect(dir);
-      if (stopped.state !== "exited") throw Error("role_stop_unknown");
+      if (!["exited", "failed"].includes(stopped.state))
+        throw Error("role_stop_unknown");
       fs.rmSync(dir, { recursive: true });
       emit(true);
     } else if (mode === "logs") {

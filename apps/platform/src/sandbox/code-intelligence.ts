@@ -227,25 +227,29 @@ export class CloudflareCodeIntelligenceRuntime
       return;
     const deadlineMs =
       Date.now() + this.runtimeConfig.workspace.semanticReadyTimeoutMs;
-    if (process) await sandbox.stopRole("semantic", deadlineMs);
+    if (process) await sandbox.stopRole("semantic", deadlineMs, process.id);
     const generation = crypto.randomUUID();
-    await sandbox.startRole("semantic", {
-      argv: ["node", SEMANTIC_SCRIPT, generation, ...settings],
-      cwd: PROJECT_DIR,
-      env: executionEnvironment(),
-      deadlineMs,
-      maxOutputBytes: MAX_OUTPUT_BYTES,
-    });
+    let launchedId: string | undefined;
+    let launched = false;
     try {
+      const started = await sandbox.startRole("semantic", {
+        argv: ["node", SEMANTIC_SCRIPT, generation, ...settings],
+        cwd: PROJECT_DIR,
+        env: executionEnvironment(),
+        deadlineMs,
+        maxOutputBytes: MAX_OUTPUT_BYTES,
+      });
+      launchedId = started.id;
+      launched = true;
       await waitForRolePort(sandbox, "semantic", SEMANTIC_PORT, deadlineMs);
       if (!(await this.healthy(sandbox, generation)))
         throw new Error("semantic_sidecar_unready");
     } catch (cause) {
       // Expired/unknown startup retains ownership for later inspection, never
       // blindly clears a role that may still be alive.
-      if (Date.now() < deadlineMs) {
+      if (launched && Date.now() < deadlineMs) {
         try {
-          await sandbox.stopRole("semantic", deadlineMs);
+          await sandbox.stopRole("semantic", deadlineMs, launchedId);
         } catch (cleanupError) {
           throw new VibeEasyError("workspace.outcome_unknown", {
             cause: new AggregateError(
