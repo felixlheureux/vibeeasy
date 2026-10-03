@@ -73,9 +73,9 @@ Rebuild the custom native image when the supervisor changes; a test against yest
 - [x] `start` reuses healthy roles and replaces definitely exited/failed roles within one request.
 - [x] Failed-launch and concurrent-start ownership is explicit and cannot create duplicate children.
 - [x] Unknown/corrupt/stale identity is not treated as permission to delete or signal arbitrary processes.
-- [ ] Dev and semantic restart journeys pass and return the newly requested identity/settings.
+- [x] Dev and semantic restart journeys pass and return the newly requested identity/settings.
 - [x] Task-197 fencing, source/D1 retention, deadlines and output bounds remain intact.
-- [ ] Rebuilt-image native regressions and full deterministic checks pass.
+- [x] Rebuilt-image native regressions and full deterministic checks pass.
 
 ## Stop / report
 
@@ -118,3 +118,7 @@ Implementation is finished; this task remains open for its required final native
 - Independent lint (existing warnings only), docs, configuration scan, Sandbox parity and `git diff --check`: passed. The full default check initially caught the intentional cleanup-token assertion change and then its formatting; both were corrected. Final default-check outcome is appended below.
 
 Task 200 already owns migration-era runner/resource reliability; these failures remain evidence for that owner. Task 199 owns native cancellation lifetime and has not been implemented here. Do not bypass these failures with timeout inflation, another installer, mocked D1/semantic results or full-container recovery. Retained-role/source/database assertions remain in the checked-in suite. All created process/role fixtures were destroyed by their owned fixture cleanup; no shared cloud resource, Test1, PostgreSQL schema reset, deployment or namespace retirement was performed.
+
+## Final acceptance resolved during Task 199
+
+The prior setup-failure evidence above is preserved. After the Task-199 cancellation changes, the actual full rebuilt-image native suite passed **28/28 tests across seven files** in 288.45 seconds, including the strengthened semantic outline/restart and complete starter/D1/dev restart journeys. The default repository check and all 13 AX scenarios also passed; exact source/image/runtime and Task-199 final checks are recorded in [Task 199](199-sandbox-native-cancellation-lifetime.md). This completes the previously pending Task-198 acceptance. It does not establish that late cancellation caused the earlier setup failures or Test1. Task 200 still owns repeated-run reliability, and Tasks 194/193 remain open.

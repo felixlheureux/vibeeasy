@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { trackNativeWork } from "./native-admission.js";
+import { execNative, waitForNative } from "./native-exec.js";
 import {
   boundedBytes,
   type CommandReply,
@@ -58,21 +59,29 @@ export async function supervisedJson(
   maxBytes: number,
 ): Promise<unknown> {
   return withNativeDeadline(deadlineMs, async (signal) => {
-    const process = await container.exec(
+    const cleanup = new AbortController();
+    const operation = AbortSignal.any([signal, cleanup.signal]);
+    const process = await execNative(
+      container,
       ["node", SUPERVISOR, mode, JSON.stringify(input)],
       {
         cwd: "/workspace",
         env: executionEnvironment(),
-        signal,
+        signal: operation,
       },
     );
-    const [stdout, , code] = await Promise.all([
-      boundedBytes(process.stdout, maxBytes),
-      boundedBytes(process.stderr, 4096),
-      process.exitCode,
-    ]);
-    if (code !== 0) throw new Error("Native supervision failed");
-    return JSON.parse(new TextDecoder().decode(stdout));
+    try {
+      const [stdout, , code] = await Promise.all([
+        boundedBytes(process.stdout, maxBytes, operation),
+        boundedBytes(process.stderr, 4096, operation),
+        waitForNative(process.exitCode, operation),
+      ]);
+      if (code !== 0) throw new Error("Native supervision failed");
+      return JSON.parse(new TextDecoder().decode(stdout));
+    } finally {
+      // Cancel sibling drains on failure; execNative shields an exited handle.
+      cleanup.abort();
+    }
   });
 }
 /** Signal is DO-local. Remote callers supply their original absolute deadline. */

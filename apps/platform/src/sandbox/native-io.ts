@@ -1,5 +1,6 @@
 import { DEFAULT_QUOTA_POLICY, PROJECT_SANDBOX_POLICY } from "@vibeeasy/config";
 import { z } from "zod";
+import { waitForNative } from "./native-exec.js";
 
 export const DEV_SERVER_PORT = 5173;
 export const SEMANTIC_PORT = 5174;
@@ -149,6 +150,7 @@ export function fromBase64(value: string): Uint8Array {
 export async function boundedBytes(
   stream: ReadableStream<Uint8Array> | null,
   maxBytes: number,
+  signal?: AbortSignal,
 ): Promise<Uint8Array> {
   if (!stream) throw new Error("Native stream missing");
   const reader = stream.getReader();
@@ -156,7 +158,11 @@ export async function boundedBytes(
   let size = 0;
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      signal?.throwIfAborted();
+      const read = reader.read();
+      const { done, value } = await (signal
+        ? waitForNative(read, signal)
+        : read);
       if (done) break;
       size += value.byteLength;
       if (size > maxBytes) throw new Error("Native byte limit exceeded");

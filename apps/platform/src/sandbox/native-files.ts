@@ -1,5 +1,7 @@
 import { type FileContent, Files, SandboxFileError } from "@cloudflare/sandbox";
 import { z } from "zod";
+import { trackNativeWork } from "./native-admission.js";
+import { execNative, waitForNative } from "./native-exec.js";
 import {
   boundedBytes,
   executionEnvironment,
@@ -12,7 +14,7 @@ export function nativeFiles(container: Pick<Container, "exec">) {
   // Files launches its shim through this single explicit environment owner.
   return new Files({
     exec: (argv, options) =>
-      container.exec(argv, {
+      execNative(container, argv, {
         ...options,
         cwd: options?.cwd ?? "/workspace",
         env: executionEnvironment(),
@@ -56,90 +58,133 @@ export async function pinnedSource<T>(
   internalPath(path);
   if (!path.startsWith(`${PROJECT_DIR}/`))
     throw new TypeError("Invalid source path");
-  return withNativeDeadline(deadlineMs, async (signal) => {
-    const token = crypto.randomUUID();
-    const process = await container.exec(
-      [
-        "node",
-        FILE_PIN,
-        mode,
-        path.slice(PROJECT_DIR.length + 1),
-        String(deadlineMs),
-        token,
-      ],
-      {
-        cwd: "/workspace",
-        env: executionEnvironment(),
-        stdin: "pipe",
-        stderr: "ignore",
-        signal,
-      },
-    );
-    const exit = process.exitCode;
-    void exit.catch(() => {});
-    if (!process.stdout || !process.stdin)
-      throw new Error("Native file pin pipes missing");
-    const reader = process.stdout.getReader();
-    const writer = process.stdin.getWriter();
-    let failed = false;
-    let failure: unknown;
-    let result: T | null = null;
-    let exitFailure: unknown;
-    let exitCode = -1;
-    try {
-      result = await (async () => {
-        let line = "";
-        const decoder = new TextDecoder();
-        while (!line.includes("\n")) {
-          const next = await reader.read();
-          if (next.done) throw new Error("Native file pin interrupted");
-          if (next.value.byteLength + line.length > 4096)
-            throw new Error("Native file pin response too large");
-          line += decoder.decode(next.value, { stream: true });
-        }
-        const pin = pinSchema.parse(JSON.parse(line));
-        if ("error" in pin) {
-          if (pin.error === "ENOENT" && mode === "read") return null;
-          throw new Error("Native source containment failed");
-        }
-        // Guest metadata is not authority for arbitrary filesystem selectors.
-        // Native pid is host-side in local workerd; the helper reports its guest
-        // namespace PID with this invocation nonce. Neither is Project identity.
-        const prefix = `/proc/${pin.pid}/fd/`;
-        if (
-          pin.token !== token ||
-          !pin.path.startsWith(prefix) ||
-          !/^\d+$/.test(pin.path.slice(prefix.length)) ||
-          !pin.parent.startsWith(prefix) ||
-          !/^\d+$/.test(pin.parent.slice(prefix.length)) ||
-          pin.name !== path.split("/").pop() ||
-          (mode === "write" &&
-            !/^\.vibeeasy-write-[0-9a-f-]{36}$/.test(pin.temporary ?? ""))
-        )
-          throw new Error("Native file pin identity invalid");
-        return await work(nativeFiles(container), pin, signal);
-      })();
-    } catch (error) {
-      failed = true;
-      failure = error;
-    } finally {
-      // Helper unlinks only its own unfinished inode, never the source tree.
-      await writer.close().catch(() => {});
-      writer.releaseLock();
-      reader.releaseLock();
-      try {
-        exitCode = await exit;
-      } catch (error) {
-        exitFailure = error;
+  let failed = false;
+  let failure: unknown;
+  try {
+    return await withNativeDeadline(deadlineMs, async (signal) => {
+      const token = crypto.randomUUID();
+      const cleanup = new AbortController();
+      const process = await execNative(
+        container,
+        [
+          "node",
+          FILE_PIN,
+          mode,
+          path.slice(PROJECT_DIR.length + 1),
+          String(deadlineMs),
+          token,
+        ],
+        {
+          cwd: "/workspace",
+          env: executionEnvironment(),
+          stdin: "pipe",
+          stderr: "ignore",
+          signal: AbortSignal.any([signal, cleanup.signal]),
+        },
+      );
+      const exit = process.exitCode;
+      void exit.catch(() => {});
+      if (!process.stdout || !process.stdin) {
+        cleanup.abort();
+        throw new Error("Native file pin pipes missing");
       }
-    }
+      const reader = process.stdout.getReader();
+      const writer = process.stdin.getWriter();
+      let result: T | null = null;
+      let exitFailure: unknown;
+      let exitCode = -1;
+      let closing = false;
+      let usingPin = false;
+      let observedExit = false;
+      const early = new AbortController();
+      const operation = AbortSignal.any([signal, early.signal]);
+      void exit.then(
+        () => {
+          observedExit = true;
+          if (usingPin && !closing)
+            early.abort(
+              new Error("Native file pin exited during source operation"),
+            );
+        },
+        (error) => {
+          if (!closing) early.abort(error);
+        },
+      );
+      try {
+        result = await (async () => {
+          let line = "";
+          const decoder = new TextDecoder();
+          while (!line.includes("\n")) {
+            const next = await waitForNative(reader.read(), operation);
+            if (next.done) throw new Error("Native file pin interrupted");
+            if (next.value.byteLength + line.length > 4096)
+              throw new Error("Native file pin response too large");
+            line += decoder.decode(next.value, { stream: true });
+          }
+          const pin = pinSchema.parse(JSON.parse(line));
+          if ("error" in pin) {
+            if (pin.error === "ENOENT" && mode === "read") return null;
+            throw new Error("Native source containment failed");
+          }
+          // Guest metadata is not authority for arbitrary filesystem selectors.
+          // Native pid is host-side in local workerd; the helper reports its guest
+          // namespace PID with this invocation nonce. Neither is Project identity.
+          const prefix = `/proc/${pin.pid}/fd/`;
+          if (
+            pin.token !== token ||
+            !pin.path.startsWith(prefix) ||
+            !/^\d+$/.test(pin.path.slice(prefix.length)) ||
+            !pin.parent.startsWith(prefix) ||
+            !/^\d+$/.test(pin.parent.slice(prefix.length)) ||
+            pin.name !== path.split("/").pop() ||
+            (mode === "write" &&
+              !/^\.vibeeasy-write-[0-9a-f-]{36}$/.test(pin.temporary ?? ""))
+          )
+            throw new Error("Native file pin identity invalid");
+          usingPin = true;
+          if (observedExit)
+            throw new Error("Native file pin exited during source operation");
+          return await waitForNative(
+            trackNativeWork(work(nativeFiles(container), pin, operation)),
+            operation,
+          );
+        })();
+      } catch (error) {
+        failed = true;
+        failure = error;
+      } finally {
+        // Helper unlinks only its own unfinished inode, never the source tree.
+        closing = true;
+        try {
+          await waitForNative(writer.close(), signal);
+        } catch (error) {
+          exitFailure = error;
+          void writer.abort(error).catch(() => {});
+        }
+        writer.releaseLock();
+        void reader.cancel().catch(() => {});
+        reader.releaseLock();
+        try {
+          exitCode = await waitForNative(exit, signal);
+        } catch (error) {
+          exitFailure = error;
+        } finally {
+          cleanup.abort();
+        }
+      }
+      if (failed) throw failure;
+      if (exitCode !== 0 || exitFailure !== undefined)
+        throw new Error("Native file pin cleanup uncertain", {
+          cause: exitFailure,
+        });
+      return result;
+    });
+  } catch (error) {
+    // Deadline expiry while closing stdin must not replace an earlier source,
+    // protocol or containment failure. Neither error authorizes a write replay.
     if (failed) throw failure;
-    if (exitCode !== 0)
-      throw new Error("Native file pin cleanup uncertain", {
-        cause: exitFailure,
-      });
-    return result;
-  });
+    throw error;
+  }
 }
 export async function readNativeFile(
   files: Files,
@@ -158,7 +203,7 @@ export async function readNativeFile(
     throw error;
   }
   // A late stream error is an interrupted read, even when it carries ENOENT.
-  return boundedBytes(response.body, maxBytes);
+  return boundedBytes(response.body, maxBytes, signal);
 }
 export async function atomicNativeWrite(
   files: Files,

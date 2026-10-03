@@ -18,6 +18,7 @@ import {
   nativeAdmissions,
   settleNativeWork,
 } from "./native-admission.js";
+import { execNative, waitForNative } from "./native-exec.js";
 import {
   atomicNativeWrite,
   internalPath,
@@ -401,27 +402,20 @@ export class ProjectSandbox extends DurableObject<Env> {
       throw new Error("ProjectSandbox readiness was interrupted");
     // A fixed, output-free native exec proves physical readiness. No source
     // mutation, shim protocol assumption, unbounded buffering or monitor wait.
-    const controller = new AbortController();
-    const timer = setTimeout(
-      () => controller.abort(),
-      Math.max(1, deadlineMs - Date.now()),
-    );
-    try {
-      const process = await this.container.exec(["/usr/bin/true"], {
+    await withNativeDeadline(deadlineMs, async (signal) => {
+      const process = await execNative(this.container, ["/usr/bin/true"], {
         cwd: "/workspace",
         env: { ...PROJECT_SANDBOX_POLICY.startupEnv },
         stdout: "ignore",
         stderr: "ignore",
-        signal: controller.signal,
+        signal,
       });
-      if ((await process.exitCode) !== 0)
+      if ((await waitForNative(process.exitCode, signal)) !== 0)
         throw new Error("ProjectSandbox readiness probe failed");
       if (generation !== this.generation || !this.container.running)
         throw new Error("ProjectSandbox readiness was interrupted");
       this.initialized = true;
-    } finally {
-      clearTimeout(timer);
-    }
+    });
   }
 
   async runCommand(input: CommandInput): Promise<CommandReply> {

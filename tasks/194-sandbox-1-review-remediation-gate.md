@@ -1,7 +1,7 @@
 # Task 194 — Close Sandbox 1.0 review blockers before cutover
 
 **Type:** Parent Plan / Review Remediation Gate — execute the children below.
-**Priority:** P0 — mandatory before Task 193; Tasks 195–197 complete, Task 198 is next.
+**Priority:** P0 — mandatory before Task 193; Tasks 195–199 complete; Task 200 and the combined parent acceptance remain before cutover.
 **Parent:** [188](188-sandbox-sdk-1-migration-plan.md).
 **Reviewed baseline:** `migrate-sandbox-1` at `ad5feaa697ac265b9d361d2e572040549035097e`, 2026-10-03.
 
@@ -16,7 +16,7 @@ Execution order on the same coordinated migration branch:
 3. [197 — Fence stale Project mutation continuations](197-sandbox-stale-caller-fencing.md).
 4. [198 — Recover exited and failed managed roles](198-sandbox-managed-role-restart.md).
 5. [199 — Stop native process cancellation after exit](199-sandbox-native-cancellation-lifetime.md).
-6. Run [200 — Restore parallel test reliability after Sandbox 1.0 migration](200-sandbox-migration-parallel-test-reliability.md) after this gate passes.
+6. Run [200 — Restore parallel test reliability after Sandbox 1.0 migration](200-sandbox-migration-parallel-test-reliability.md) after the five children pass; finish its reliability evidence before closing this gate.
 7. Return to [193 — Development cutover and recovery acceptance](193-sandbox-1-cutover-recovery-acceptance.md) only after both 194 and 200 pass.
 
 Task 193 is not the place to discover or waive these known defects. Its deployment, namespace deletion and resource-retirement actions must not run while this gate is open. Tasks 141 and 189–192 retain their historical completion records; do not reopen them or overwrite their checked evidence. Task 184 remains independent.
@@ -91,3 +91,21 @@ Report all five dispositions, exact code/test locations, native versus determini
 Task 197 completion: durable receiver admission, heartbeat-loss cancellation, persistent ownership/effect identities and exact owned recovery are implemented. Full default check (956 tests), AX (13 scenarios), native stale-caller/real-PostgreSQL races and healthy/conflict paths passed. Native aggregate reliability remains Task 200: two final aggregate runs each passed 23/24 with different install/inactivity failures; the unchanged semantic test passed in isolation, and an earlier complete aggregate run passed 24/24. See Task 197 for actual outcomes and fail-closed unresolved-effect limitations. This parent gate remains open.
 
 Task 198 implementation is finished, but its required final native semantic/starter acceptance is pending. Native role admission/restart/failure/identity/cleanup regressions passed; the latest aggregate passed 25/27 and failed TypeScript installation and the first D1 migration before role startup. Those setup failures reproduced in isolated final-image and pre-task-supervisor runs. See Task 198 for image and exact evidence; Task 200 retains the reliability owner. Task 198 stays open, Task 199 is untouched, and this parent gate does not waive the missing end-to-end proof.
+
+## Task-199 integrated evidence and remaining gate
+
+Task 199 completed the native cancellation owner and audited supervisor, Files/shim, file-pin and readiness paths. The rebuilt-image aggregate passed **28/28 native tests** across seven files, including the previously missing Task-198 semantic and starter/D1 acceptance. Task 198 is now complete; its earlier failed runs remain recorded and no causal diagnosis is inferred. Task 199 separately passed **53 focused tests**, the actual-native post-exit drain barrier and live-abort/exit inspection, the full default repository check and **13/13 AX scenarios**. Exact commands/runtime/image and final checks are in [Task 199](199-sandbox-native-cancellation-lifetime.md).
+
+All rows below were exercised at baseline `4d336e3ba8503af10cc00449efe64b0badc64c24` plus the uncommitted Task-199 diff, native rebuilt image `sha256:39ee1b28219841e393064169d08616cdea2dc0abe748bfafbe7b13b1481458b9`. These are separate owned fixtures, not the required single combined same-Project journey.
+
+| Finding | Final owner | Executed regression | Remaining limit |
+| --- | --- | --- | --- |
+| F1 | IDE lease settlement + native admission | Real PostgreSQL/ProjectCoordinator edit conflicts retain unsaved source and allow immediate reads without recycle. | No new deployed failure/incident claim. |
+| F2 | Command completion consumers + checkpoint/restore | Injected unknown completion cannot promote state; native timeout/retained-pipe results stay unknown. | Unknown remote effects remain inspect-first. |
+| F3 | ProjectCoordinator epochs + receiver admission | Native stale caller and live-effect barriers, including DO eviction and PostgreSQL publication receipts. | Unresolved effects remain fenced; no real GitHub/R2 race claimed. |
+| F4 | Native role supervisor + DO/callers | Exited/failed role replacement, identity preservation, real semantic outline and complete starter/D1 restart. | One aggregate pass does not prove repeated-run reliability. |
+| F5 | Native exec seam + bounded pipe/file-pin waits | Controlled exit/stream/deadline/Files races, actual native EOF barrier, live abort and subsequent exit inspection. | EOF stall is explicit consumer fault injection; local workerd is not cloud acceptance. |
+
+**Historical erratum:** Task 192's statement that no automatic error-triggered destroy existed was false at reviewed `ad5feaa`. An edit-context conflict received public `inspect_first` guidance, retained its lease and reached `lease_recovery` destruction after expiry, losing unsaved source. Task 195 separates private settled rejection from public retry guidance; settled missing/ambiguous/no-op edits release ownership and preserve source. Automatic lease-recovery destruction still exists for unresolved already-admitted work, with Task-197 revocation/effect fencing and attributed intent; it is not ordinary edit-conflict recovery and can discard ephemeral uncheckpointed data. Preserve Task 192 as historical evidence rather than silently editing its report.
+
+This gate remains open. Next executable work is Task 200's five-clean-default-run reliability proof. The single combined same-Project F1–F5 journey also remains to be executed before gate closure. Neither the independent aggregate passes nor the historical erratum authorize Task 193 deployment/retirement, Test1 reset or a historical root-cause claim.
