@@ -1,9 +1,8 @@
 import { restError, VibeEasyError } from "../errors.js";
-import type { WorkspaceStatusResult } from "./workspace.js";
+import { DEV_SERVER_PORT } from "./native-io.js";
 
 export interface FetchableSandbox {
   fetch: (request: Request) => Promise<Response>;
-  wsConnect: (request: Request, port: number) => Promise<Response>;
 }
 
 /**
@@ -20,6 +19,8 @@ const STRIPPED_REQUEST_HEADERS = [
   "cf-visitor",
   "cf-worker",
   "true-client-ip",
+  "cf-container-target-port",
+  "x-sandbox-port",
 ];
 
 /** Prefix-based stripping: remove all headers starting with these prefixes. */
@@ -94,9 +95,7 @@ function sanitizeRequestHeaders(
   headers.set("Host", `localhost:${targetPort}`);
   headers.set("x-forwarded-host", forwardedHost);
   headers.set("x-forwarded-proto", forwardedProto);
-  headers.set("x-vibeeasy-sandbox-proxy", "1");
-  headers.set("x-vibeeasy-sandbox-port", String(targetPort));
-  headers.set("cf-container-target-port", String(targetPort));
+
   return headers;
 }
 
@@ -138,11 +137,11 @@ export function sanitizeResponseHeaders(original: Headers): Headers {
 export class SandboxProxyHandler {
   async handleProxyRequest(
     sandbox: FetchableSandbox,
-    state: WorkspaceStatusResult,
+    state: { status: string },
     request: Request,
     subpath: string,
-    targetPort = 5173,
   ): Promise<Response> {
+    const targetPort = DEV_SERVER_PORT;
     if (state.status !== "ready") {
       return restError(
         new VibeEasyError("preview.unavailable", {
@@ -152,7 +151,10 @@ export class SandboxProxyHandler {
     }
 
     const url = new URL(request.url);
-    const [pathPart, queryPart] = subpath.split("?");
+    const queryIndex = subpath.indexOf("?");
+    const pathPart = queryIndex < 0 ? subpath : subpath.slice(0, queryIndex);
+    const queryPart =
+      queryIndex < 0 ? undefined : subpath.slice(queryIndex + 1);
     const cleanPath = pathPart || "/";
     const normalizedPath = cleanPath.startsWith("/")
       ? cleanPath
@@ -168,15 +170,14 @@ export class SandboxProxyHandler {
       url.protocol.replace(":", ""),
     );
 
-    // An upgrade is a single connection attempt, even though its HTTP method is
-    // GET. The Sandbox SDK's authenticated port route handles the handshake.
+    // Both HTTP and upgrades use one authorized, fixed-port native call.
     if (request.headers.get("upgrade")?.toLowerCase() === "websocket") {
       try {
         const upstreamReq = new Request(upstreamUrl, {
           method: "GET",
           headers,
         });
-        const res = await sandbox.wsConnect(upstreamReq, targetPort);
+        const res = await sandbox.fetch(upstreamReq);
         if (res.status !== 101 || !res.webSocket) {
           return restError(
             new VibeEasyError("preview.unavailable", {
@@ -202,7 +203,8 @@ export class SandboxProxyHandler {
       }
     }
 
-    const upstreamInit: RequestInit = {
+    const upstreamInit: RequestInit & { duplex: "half" } = {
+      duplex: "half",
       method: request.method,
       headers,
       redirect: "manual",
@@ -211,43 +213,23 @@ export class SandboxProxyHandler {
       upstreamInit.body = request.body;
     }
 
-    const canRetry = request.method === "GET" || request.method === "HEAD";
-    const maxAttempts = canRetry ? 3 : 1;
-
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      const upstreamReq = new Request(upstreamUrl.toString(), upstreamInit);
-      try {
-        const res = await sandbox.fetch(upstreamReq);
-        if (canRetry && res.status >= 500 && attempt < maxAttempts) {
-          await new Promise((r) => setTimeout(r, 100 * attempt));
-          continue;
-        }
-        // Sanitize response headers before returning
-        const responseHeaders = sanitizeResponseHeaders(res.headers);
-        return new Response(res.body, {
-          status: res.status,
-          headers: responseHeaders,
-        });
-      } catch (error) {
-        if (canRetry && attempt < maxAttempts) {
-          await new Promise((r) => setTimeout(r, 100 * attempt));
-          continue;
-        }
-        return restError(
-          new VibeEasyError("preview.unavailable", {
-            cause: new Error(
-              error instanceof TypeError
-                ? "proxy_type_error"
-                : "proxy_provider_error",
-            ),
-          }),
-        );
-      }
+    try {
+      const res = await sandbox.fetch(new Request(upstreamUrl, upstreamInit));
+      return new Response(res.body, {
+        status: res.status,
+        statusText: res.statusText,
+        headers: sanitizeResponseHeaders(res.headers),
+      });
+    } catch (error) {
+      return restError(
+        new VibeEasyError("preview.unavailable", {
+          cause: new Error(
+            error instanceof TypeError
+              ? "proxy_type_error"
+              : "proxy_provider_error",
+          ),
+        }),
+      );
     }
-    return restError(
-      new VibeEasyError("preview.unavailable", {
-        cause: new Error("proxy_retry_exhausted"),
-      }),
-    );
   }
 }

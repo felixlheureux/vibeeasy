@@ -19,7 +19,9 @@ export const DEV_SERVER_ARGV = [
   "--port",
   "5173",
 ] as const;
-export const DEV_SERVER_PORT = 5173;
+export { DEV_SERVER_PORT } from "./native-io.js";
+
+import { DEV_SERVER_PORT } from "./native-io.js";
 export const DEV_SERVER_READY_TIMEOUT_MS =
   DEFAULT_RUNTIME_CONFIG.workspace.devServerReadyTimeoutMs;
 export const MAX_OUTPUT_BYTES = DEFAULT_QUOTA_POLICY.workspace.maxOutputBytes;

@@ -1,11 +1,5 @@
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(),
-}));
+import { describe, expect, it } from "vitest";
 
 import app from "../index.js";
 import { classifyRequestHost } from "../routing.js";

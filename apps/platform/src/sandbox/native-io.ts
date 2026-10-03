@@ -1,5 +1,7 @@
 import { DEFAULT_QUOTA_POLICY, PROJECT_SANDBOX_POLICY } from "@vibeeasy/config";
 
+export const DEV_SERVER_PORT = 5173;
+export const SEMANTIC_PORT = 5174;
 export const PROJECT_DIR = "/workspace/project";
 export const LOCAL_D1_PERSIST_PATH = "/workspace/.vibeeasy/d1";
 export const SUPERVISOR = "/opt/vibeeasy-runtime/process-supervisor.mjs";

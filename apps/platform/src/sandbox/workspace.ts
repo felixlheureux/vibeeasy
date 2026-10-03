@@ -1,11 +1,11 @@
 import type { ISandbox } from "@cloudflare/sandbox";
-import { FileNotFoundError } from "@cloudflare/sandbox/errors";
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import { enrichError, VibeEasyError } from "../errors.js";
 import { type IOperationDeadline, OperationDeadline } from "./deadlines.js";
 import { retryPreparation } from "./errors.js";
 import { GitManager, type WorkspaceSpec } from "./git.js";
 import { applyLocalD1Migrations, localD1Fingerprint } from "./local-d1.js";
+import { missingFile } from "./native-files.js";
 import {
   DEV_SERVER_PORT,
   findDevServerProcess,
@@ -71,7 +71,7 @@ async function computeDependencyFingerprintAt(
       if (res?.content) parts.push(`${file}:${res.content}`);
     } catch (error) {
       if (
-        !(error instanceof FileNotFoundError) &&
+        !missingFile(error) &&
         !(error instanceof Error && error.message.includes("File not found"))
       )
         throw error;
@@ -103,17 +103,7 @@ export class WorkspaceManager {
     repository: string,
     repositoryId: number,
   ): Promise<void> {
-    const outbound = sandbox as ISandbox & {
-      setOutboundByHost?: (
-        host: string,
-        handler: string,
-        params: { allowedRepository: string; repositoryId: number },
-      ) => Promise<void>;
-    };
-    if (!outbound.setOutboundByHost) {
-      throw new Error("Sandbox outbound Git policy is unavailable");
-    }
-    await outbound.setOutboundByHost("github.com", "authenticatedGithub", {
+    await sandbox.configureGitAccess({
       allowedRepository: repository,
       repositoryId,
     });
@@ -164,7 +154,7 @@ export class WorkspaceManager {
       };
     } catch (error) {
       if (
-        error instanceof FileNotFoundError ||
+        missingFile(error) ||
         (error instanceof Error &&
           (error.name === "FileNotFoundError" ||
             error.message.includes("File not found") ||
@@ -242,6 +232,16 @@ export class WorkspaceManager {
       throw error;
     }
     const containerReadyMs = Date.now() - admissionStarted;
+    // Reinstall trusted policy even for a prepared checkout after DO restart.
+    options.deadline?.ensureHeadroom(2_000);
+    const policyStarted = Date.now();
+    options.onPhase?.("git_policy");
+    await this.configureGitAccess(
+      sandbox,
+      spec.repository_full_name,
+      spec.repository_id,
+    );
+    const gitPolicyMs = Date.now() - policyStarted;
     const prepared = await this.preparedState(sandbox, spec);
     const needsDependencies =
       options.dependencies === true ||
@@ -261,25 +261,14 @@ export class WorkspaceManager {
         warm: true,
         devServerRestartRequired: false,
         container_ready_ms: containerReadyMs,
-        git_policy_ms: 0,
+        git_policy_ms: gitPolicyMs,
         git_hydrate_ms: 0,
         dependency_install_ms: 0,
       };
     }
 
-    let gitPolicyMs = 0;
     let gitHydrateMs = 0;
     if (!prepared) {
-      options.deadline?.ensureHeadroom(2_000);
-      const policyStarted = Date.now();
-      options.onPhase?.("git_policy");
-      await this.configureGitAccess(
-        sandbox,
-        spec.repository_full_name,
-        spec.repository_id,
-      );
-      gitPolicyMs = Date.now() - policyStarted;
-
       options.deadline?.ensureHeadroom(2_000);
       const hydrateStarted = Date.now();
       options.onPhase?.("git_hydration");

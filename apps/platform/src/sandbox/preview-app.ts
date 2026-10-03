@@ -5,8 +5,7 @@ import type { AppBindings, AppContext } from "../http/context.js";
 import { verifyPreviewToken } from "../ide/preview-token.js";
 import { requestTelemetry } from "../observability.js";
 import { SandboxProxyHandler } from "./proxy.js";
-import { getSandboxInstance } from "./runtime.js";
-import { WorkspaceManager } from "./workspace.js";
+import { getProjectSandbox } from "./runtime.js";
 
 export function getPreviewCookieName(isSecure: boolean): string {
   return isSecure ? "__Host-ve_preview" : "ve_preview";
@@ -123,14 +122,14 @@ export function createPreviewApp() {
     subpath: string,
     establishCookie: boolean,
   ) {
-    const sandbox = getSandboxInstance(c.env, projectId);
-    const state = await new WorkspaceManager().inspect(sandbox);
+    const sandbox = getProjectSandbox(c.env, projectId);
+    const role = await sandbox.inspectRole("dev");
+    const state = { status: role?.state === "running" ? "ready" : "cold" };
     const response = await proxy.handleProxyRequest(
       sandbox,
       state,
       c.req.raw,
       subpath,
-      state.dev_process_port ?? 5173,
     );
 
     if (!establishCookie || response.status === 101) return response;

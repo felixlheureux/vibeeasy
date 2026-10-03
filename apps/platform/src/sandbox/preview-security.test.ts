@@ -1,4 +1,3 @@
-import { getSandbox } from "@cloudflare/sandbox";
 import {
   buildPreviewHost,
   formatProjectId,
@@ -11,14 +10,10 @@ import {
   createWorkspaceToken,
 } from "../ide/preview-token.js";
 import { SandboxProxyHandler } from "./proxy.js";
+import { getProjectSandbox } from "./runtime.js";
 import type { WorkspaceStatusResult } from "./workspace.js";
-import { WorkspaceManager } from "./workspace.js";
 
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-  getSandbox: vi.fn(),
-}));
+vi.mock("./runtime.js", () => ({ getProjectSandbox: vi.fn() }));
 
 const readyState: WorkspaceStatusResult = {
   status: "ready",
@@ -31,15 +26,12 @@ const readyState: WorkspaceStatusResult = {
 
 function createMockSandbox(responseBody = "OK", responseHeaders?: Headers) {
   return {
+    inspectRole: vi.fn(async () => ({ state: "running" })),
     fetch: vi.fn(async (_request: Request): Promise<Response> => {
       const headers = responseHeaders ?? new Headers();
       headers.set("content-type", "text/html");
       return new Response(responseBody, { status: 200, headers });
     }),
-    wsConnect: vi.fn(
-      async (_request: Request, _port: number) =>
-        new Response(null, { status: 503 }),
-    ),
   };
 }
 
@@ -100,7 +92,7 @@ describe("preview proxy security", () => {
     expect(proxiedRequest.headers.get("x-vibeeasy-internal")).toBeNull();
     expect(proxiedRequest.headers.get("x-vibeeasy-debug")).toBeNull();
     // But our own proxy headers should be set
-    expect(proxiedRequest.headers.get("x-vibeeasy-sandbox-proxy")).toBe("1");
+    expect(proxiedRequest.headers.get("x-vibeeasy-sandbox-proxy")).toBeNull();
   });
 
   it("strips Cloudflare identity headers", async () => {
@@ -117,6 +109,50 @@ describe("preview proxy security", () => {
     expect(proxiedRequest.headers.get("cf-connecting-ip")).toBeNull();
     expect(proxiedRequest.headers.get("cf-ipcountry")).toBeNull();
     expect(proxiedRequest.headers.get("true-client-ip")).toBeNull();
+  });
+
+  it("strips every visitor port selector and preserves a POST body and the full query", async () => {
+    const sandbox = createMockSandbox();
+    const response = await handler.handleProxyRequest(
+      sandbox,
+      readyState,
+      new Request("https://p-project.vibeeasy.dev/save?a=1?b=2", {
+        method: "POST",
+        body: "desired state",
+        headers: {
+          "cf-container-target-port": "5174",
+          "x-sandbox-port": "5174",
+          "x-vibeeasy-sandbox-port": "5174",
+          "content-type": "text/plain",
+        },
+      }),
+      "/save?a=1?b=2",
+    );
+    expect(response.status).toBe(200);
+    const request = sandbox.fetch.mock.lastCall?.[0];
+    expect(request?.url).toBe("http://localhost:5173/save?a=1?b=2");
+    expect(await request?.text()).toBe("desired state");
+    for (const name of [
+      "cf-container-target-port",
+      "x-sandbox-port",
+      "x-vibeeasy-sandbox-port",
+    ])
+      expect(request?.headers.has(name)).toBe(false);
+    expect(sandbox.fetch).toHaveBeenCalledOnce();
+    sandbox.fetch.mockRejectedValueOnce(new Error("lost write response"));
+    expect(
+      (
+        await handler.handleProxyRequest(
+          sandbox,
+          readyState,
+          new Request("https://p-project.vibeeasy.dev/save", {
+            method: "DELETE",
+          }),
+          "/save",
+        )
+      ).status,
+    ).toBe(503);
+    expect(sandbox.fetch).toHaveBeenCalledTimes(2);
   });
 
   it("blocks upstream Set-Cookie for reserved control cookies and preserves multiple app cookies", async () => {
@@ -175,10 +211,9 @@ describe("preview proxy security", () => {
     );
     expect(response.status).toBe(503);
     expect(sandbox.fetch).not.toHaveBeenCalled();
-    expect(sandbox.wsConnect).not.toHaveBeenCalled();
   });
 
-  it("routes an upgrade once through wsConnect with a sanitized Vite handshake", async () => {
+  it("routes an upgrade once through the native preview method with a sanitized Vite handshake", async () => {
     const sandbox = createMockSandbox();
     const request = new Request("https://p-project.vibeeasy.dev/?token=app", {
       headers: {
@@ -195,6 +230,7 @@ describe("preview proxy security", () => {
         "cf-connecting-ip": "1.2.3.4",
       },
     });
+    sandbox.fetch.mockResolvedValueOnce(new Response(null, { status: 503 }));
     const response = await handler.handleProxyRequest(
       sandbox,
       readyState,
@@ -202,13 +238,8 @@ describe("preview proxy security", () => {
       "/?token=app",
     );
     expect(response.status).toBe(503);
-    expect(sandbox.fetch).not.toHaveBeenCalled();
-    expect(sandbox.wsConnect).toHaveBeenCalledTimes(1);
-    const [proxied, port] = sandbox.wsConnect.mock.calls[0] as [
-      Request,
-      number,
-    ];
-    expect(port).toBe(5173);
+    expect(sandbox.fetch).toHaveBeenCalledTimes(1);
+    const proxied = sandbox.fetch.mock.calls[0]?.[0] as Request;
     expect(proxied.url).toBe("http://localhost:5173/?token=app");
     expect(proxied.headers.get("Upgrade")).toBe("websocket");
     expect(proxied.headers.get("Connection")).toBe("Upgrade");
@@ -230,7 +261,7 @@ describe("preview proxy security", () => {
 
   it("does not retry a failed WebSocket upgrade", async () => {
     const sandbox = createMockSandbox();
-    sandbox.wsConnect.mockRejectedValueOnce(new Error("provider detail"));
+    sandbox.fetch.mockRejectedValueOnce(new Error("provider detail"));
     const response = await handler.handleProxyRequest(
       sandbox,
       readyState,
@@ -241,11 +272,10 @@ describe("preview proxy security", () => {
     );
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain("provider detail");
-    expect(sandbox.wsConnect).toHaveBeenCalledTimes(1);
-    expect(sandbox.fetch).not.toHaveBeenCalled();
+    expect(sandbox.fetch).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps bounded HTTP GET retry on the fetch path", async () => {
+  it("does not replay an application GET after an error response", async () => {
     const sandbox = createMockSandbox();
     sandbox.fetch
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
@@ -256,10 +286,8 @@ describe("preview proxy security", () => {
       new Request("https://p-project.vibeeasy.dev/src/App.tsx"),
       "/src/App.tsx",
     );
-    expect(response.status).toBe(200);
-    expect(await response.text()).toBe("ready");
-    expect(sandbox.fetch).toHaveBeenCalledTimes(2);
-    expect(sandbox.wsConnect).not.toHaveBeenCalled();
+    expect(response.status).toBe(503);
+    expect(sandbox.fetch).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -315,10 +343,8 @@ describe("host-based routing", () => {
 
   it("routes signed preview entry and absolute asset, HMR, and SPA paths through its cookie", async () => {
     const sandbox = createMockSandbox();
-    vi.mocked(getSandbox).mockReturnValue(sandbox as never);
-    const inspect = vi
-      .spyOn(WorkspaceManager.prototype, "inspect")
-      .mockResolvedValue(readyState);
+    vi.mocked(getProjectSandbox).mockReturnValue(sandbox as never);
+    const inspect = sandbox.inspectRole;
     try {
       const token = await createWorkspaceToken(
         "app-uuid",
@@ -378,21 +404,21 @@ describe("host-based routing", () => {
         },
         env as never,
       );
-      const upgradeRequest = sandbox.wsConnect.mock.lastCall?.[0];
+      const upgradeRequest = sandbox.fetch.mock.lastCall?.[0];
       expect(upgradeRequest).toBeDefined();
       expect((upgradeRequest as Request).headers.get("Upgrade")).toBe(
         "websocket",
       );
-      expect(sandbox.wsConnect).toHaveBeenCalledTimes(1);
+      expect(sandbox.fetch).toHaveBeenCalledTimes(paths.length + 2);
       expect(inspect).toHaveBeenCalledTimes(paths.length + 2);
     } finally {
-      inspect.mockRestore();
-      vi.mocked(getSandbox).mockReset();
+      inspect.mockClear();
+      vi.mocked(getProjectSandbox).mockReset();
     }
   });
 
   it("does not proxy missing or invalid preview credentials on either origin", async () => {
-    vi.mocked(getSandbox).mockClear();
+    vi.mocked(getProjectSandbox).mockClear();
     const token = await createWorkspaceToken(
       "app-uuid",
       env.SANDBOX_ACCESS_SECRET,
@@ -415,7 +441,7 @@ describe("host-based routing", () => {
       const response = await app.request(url, init, env as never);
       expect(response.status).toBe(404);
     }
-    expect(getSandbox).not.toHaveBeenCalled();
+    expect(getProjectSandbox).not.toHaveBeenCalled();
   });
 });
 
@@ -440,10 +466,8 @@ describe("per-project preview origin authorization and cookie isolation (Task 68
 
   it("Project A token on Project A host succeeds, redirects cleanly, and sets host-only cookie", async () => {
     const sandbox = createMockSandbox();
-    vi.mocked(getSandbox).mockReturnValue(sandbox as never);
-    const inspect = vi
-      .spyOn(WorkspaceManager.prototype, "inspect")
-      .mockResolvedValue(readyState);
+    vi.mocked(getProjectSandbox).mockReturnValue(sandbox as never);
+    const inspect = sandbox.inspectRole;
 
     try {
       const tokenA = await createPreviewToken(
@@ -489,10 +513,9 @@ describe("per-project preview origin authorization and cookie isolation (Task 68
         env as never,
       );
       expect(appRes.status).toBe(200);
-      expect(getSandbox).toHaveBeenCalledWith(
-        undefined,
-        parseProjectId(projectA),
+      expect(getProjectSandbox).toHaveBeenCalledWith(
         expect.any(Object),
+        parseProjectId(projectA),
       );
 
       // Verify proxy received the request, stripped platform credentials, and kept application cookie
@@ -500,15 +523,15 @@ describe("per-project preview origin authorization and cookie isolation (Task 68
       expect(proxied).toBeDefined();
       expect(proxied.headers.get("Authorization")).toBeNull();
       expect(proxied.headers.get("Cookie")).toBe("app_pref=dark");
-      expect(proxied.headers.get("x-vibeeasy-sandbox-proxy")).toBe("1");
+      expect(proxied.headers.get("x-vibeeasy-sandbox-proxy")).toBeNull();
     } finally {
-      inspect.mockRestore();
-      vi.mocked(getSandbox).mockReset();
+      inspect.mockClear();
+      vi.mocked(getProjectSandbox).mockReset();
     }
   });
 
   it("Project A token on Project B host fails 404 before touching sandbox", async () => {
-    vi.mocked(getSandbox).mockClear();
+    vi.mocked(getProjectSandbox).mockClear();
     const tokenA = await createPreviewToken(
       projectA,
       env.SANDBOX_ACCESS_SECRET,
@@ -521,7 +544,7 @@ describe("per-project preview origin authorization and cookie isolation (Task 68
       env as never,
     );
     expect(res.status).toBe(404);
-    expect(getSandbox).not.toHaveBeenCalled();
+    expect(getProjectSandbox).not.toHaveBeenCalled();
 
     // Cookie attempt, including an HMR upgrade
     const cookieRes = await app.request(
@@ -536,15 +559,13 @@ describe("per-project preview origin authorization and cookie isolation (Task 68
       env as never,
     );
     expect(cookieRes.status).toBe(404);
-    expect(getSandbox).not.toHaveBeenCalled();
+    expect(getProjectSandbox).not.toHaveBeenCalled();
   });
 
   it("treats Vite's token query as application data after Project cookie authorization", async () => {
     const sandbox = createMockSandbox();
-    vi.mocked(getSandbox).mockReturnValue(sandbox as never);
-    const inspect = vi
-      .spyOn(WorkspaceManager.prototype, "inspect")
-      .mockResolvedValue(readyState);
+    vi.mocked(getProjectSandbox).mockReturnValue(sandbox as never);
+    const inspect = sandbox.inspectRole;
     try {
       const tokenA = await createPreviewToken(
         projectA,
@@ -556,7 +577,7 @@ describe("per-project preview origin authorization and cookie isolation (Task 68
         env as never,
       );
       expect(missingCookie.status).toBe(404);
-      expect(sandbox.wsConnect).not.toHaveBeenCalled();
+      expect(sandbox.fetch).not.toHaveBeenCalled();
       const response = await app.request(
         `https://${hostA}/?token=vite-hmr-token`,
         {
@@ -570,22 +591,18 @@ describe("per-project preview origin authorization and cookie isolation (Task 68
         env as never,
       );
       expect(response.status).toBe(503); // Mock upstream declines the upgrade.
-      expect(sandbox.wsConnect).toHaveBeenCalledTimes(1);
-      const [request, port] = sandbox.wsConnect.mock.calls[0] as [
-        Request,
-        number,
-      ];
+      expect(sandbox.fetch).toHaveBeenCalledTimes(1);
+      const request = sandbox.fetch.mock.lastCall?.[0] as Request;
       expect(request.url).toBe("http://localhost:5173/?token=vite-hmr-token");
       expect(request.headers.get("Cookie")).toBeNull();
-      expect(port).toBe(5173);
     } finally {
-      inspect.mockRestore();
-      vi.mocked(getSandbox).mockReset();
+      inspect.mockClear();
+      vi.mocked(getProjectSandbox).mockReset();
     }
   });
 
   it("tampered, expired, or wrong-purpose tokens fail before sandbox lookup", async () => {
-    vi.mocked(getSandbox).mockClear();
+    vi.mocked(getProjectSandbox).mockClear();
     const tokenA = await createPreviewToken(
       projectA,
       env.SANDBOX_ACCESS_SECRET,
@@ -626,7 +643,7 @@ describe("per-project preview origin authorization and cookie isolation (Task 68
       );
       expect(cookieRes.status).toBe(404);
     }
-    expect(getSandbox).not.toHaveBeenCalled();
+    expect(getProjectSandbox).not.toHaveBeenCalled();
   });
 
   it("bootstrap via query param ?ve_token= redirects cleanly away from token", async () => {

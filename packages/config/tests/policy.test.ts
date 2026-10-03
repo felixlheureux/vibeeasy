@@ -19,6 +19,8 @@ describe("typed policy ownership", () => {
     expect(DEFAULT_QUOTA_POLICY.workspace).toEqual({
       maxOutputBytes: 1_048_576,
       maxOutputLines: 2_000,
+      maxPreviewConnections: 32,
+      maxPreviewFrameBytes: 1_048_576,
     });
     expect(DEFAULT_QUOTA_POLICY.snapshots.maxSnapshotBytes).toBe(10_485_760);
     expect(DEFAULT_RUNTIME_CONFIG.browser).toEqual({

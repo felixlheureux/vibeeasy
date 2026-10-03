@@ -28,7 +28,7 @@ function sandbox(marker?: object) {
       throw new Error("File not found");
     }),
     writeFile: vi.fn(async () => {}),
-    setOutboundByHost: vi.fn(async () => {}),
+    configureGitAccess: vi.fn(async () => {}),
     listProcesses: vi.fn(async () => []),
     exec: vi.fn(async () => ({
       exitCode: 1,
@@ -90,7 +90,10 @@ describe("prepared Project workspace invariant", () => {
     );
     expect(result.warm).toBe(true);
     expect(result.devServerRestartRequired).toBe(false);
-    expect(runtime.setOutboundByHost).not.toHaveBeenCalled();
+    expect(runtime.configureGitAccess).toHaveBeenCalledExactlyOnceWith({
+      allowedRepository: spec.repository_full_name,
+      repositoryId: spec.repository_id,
+    });
     expect(hydrate).not.toHaveBeenCalled();
     expect(runtime.writeFile).not.toHaveBeenCalled();
   });
@@ -130,7 +133,7 @@ describe("prepared Project workspace invariant", () => {
       .mockResolvedValueOnce();
     const result = await new WorkspaceManager().prepare(runtime as never, spec);
     expect(result.warm).toBe(false);
-    expect(runtime.setOutboundByHost).toHaveBeenCalledOnce();
+    expect(runtime.configureGitAccess).toHaveBeenCalledOnce();
     expect(hydrate).toHaveBeenCalledWith(runtime, spec, undefined);
     expect(runtime.writeFile).toHaveBeenCalledOnce();
   });

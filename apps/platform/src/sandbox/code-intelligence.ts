@@ -24,13 +24,13 @@ import { VibeEasyError } from "../errors.js";
 import type { CodeIntelligenceRuntime } from "../ide/code-intelligence.js";
 import type { DevelopmentDbRecovery, WorkspaceSource } from "../ide/runtime.js";
 import { resolveWorkspacePath } from "./files.js";
-import { executionEnvironment } from "./native-io.js";
+import { executionEnvironment, SEMANTIC_PORT } from "./native-io.js";
 import { MAX_OUTPUT_BYTES, PROJECT_DIR, waitForRolePort } from "./processes.js";
 import { getProjectSandbox } from "./runtime.js";
 import { WorkspaceManager } from "./workspace.js";
 
 const SEMANTIC_SCRIPT = "/opt/vibeeasy-code-intelligence/outline-server.mjs";
-const SEMANTIC_PORT = 5174;
+
 const MAX_SEMANTIC_RESPONSE_BYTES =
   Math.max(
     MAX_OUTLINE_SYMBOLS * (MAX_OUTLINE_NAME_LENGTH * 8 + 256),
@@ -55,7 +55,10 @@ const SAFE_SEMANTIC_FAILURES = new Set([
   "stale_source_generation",
 ]);
 
-async function boundedJson(response: Response): Promise<unknown> {
+async function boundedJson(
+  response: Response,
+  timeoutMs: number,
+): Promise<unknown> {
   const length = Number(response.headers.get("content-length"));
   if (Number.isFinite(length) && length > MAX_SEMANTIC_RESPONSE_BYTES) {
     throw new Error("semantic_response_too_large");
@@ -64,9 +67,16 @@ async function boundedJson(response: Response): Promise<unknown> {
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new Error("semantic_response_timeout")),
+      timeoutMs,
+    );
+  });
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      const { done, value } = await Promise.race([reader.read(), expired]);
       if (done) break;
       total += value.byteLength;
       if (total > MAX_SEMANTIC_RESPONSE_BYTES) {
@@ -75,7 +85,8 @@ async function boundedJson(response: Response): Promise<unknown> {
       chunks.push(value);
     }
   } finally {
-    await reader.cancel().catch(() => {});
+    clearTimeout(timer);
+    void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
   const bytes = new Uint8Array(total);
@@ -87,10 +98,13 @@ async function boundedJson(response: Response): Promise<unknown> {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-async function semanticQueryFailure(response: Response): Promise<Error> {
+async function semanticQueryFailure(
+  response: Response,
+  timeoutMs: number,
+): Promise<Error> {
   let category = "unknown";
   try {
-    const payload = await boundedJson(response);
+    const payload = await boundedJson(response, timeoutMs);
     if (
       payload &&
       typeof payload === "object" &&
@@ -148,13 +162,11 @@ export class CloudflareCodeIntelligenceRuntime
       limit?: number;
     },
   ): Promise<Response> {
-    return sandbox.fetch(
+    return sandbox.fetchSemantic(
       new Request(`http://localhost:${SEMANTIC_PORT}${pathname}`, {
         method: input === undefined ? "GET" : "POST",
         headers: {
           "content-type": "application/json",
-          "cf-container-target-port": String(SEMANTIC_PORT),
-          "x-vibeeasy-sandbox-port": String(SEMANTIC_PORT),
         },
         body: input === undefined ? undefined : JSON.stringify(input),
       }),
@@ -173,7 +185,10 @@ export class CloudflareCodeIntelligenceRuntime
     try {
       const response = await this.call(sandbox, "/health");
       if (!response.ok) return false;
-      const payload = await boundedJson(response);
+      const payload = await boundedJson(
+        response,
+        this.runtimeConfig.workspace.semanticReadyTimeoutMs,
+      );
       return (
         typeof payload === "object" &&
         payload !== null &&
@@ -264,8 +279,15 @@ export class CloudflareCodeIntelligenceRuntime
       });
       if (response.status === 400)
         throw new VibeEasyError("request.validation_failed");
-      if (!response.ok) throw await semanticQueryFailure(response);
-      const payload = await boundedJson(response);
+      if (!response.ok)
+        throw await semanticQueryFailure(
+          response,
+          this.runtimeConfig.workspace.semanticReadyTimeoutMs,
+        );
+      const payload = await boundedJson(
+        response,
+        this.runtimeConfig.workspace.semanticReadyTimeoutMs,
+      );
       const parsed = CodeOutlineResultSchema.safeParse(payload);
       if (
         !parsed.success ||
@@ -308,9 +330,16 @@ export class CloudflareCodeIntelligenceRuntime
         source_generation: sourceGeneration,
         limit: Math.min(limit, this.observationPolicy.maxCodeDiagnostics),
       });
-      if (!response.ok) throw await semanticQueryFailure(response);
+      if (!response.ok)
+        throw await semanticQueryFailure(
+          response,
+          this.runtimeConfig.workspace.semanticReadyTimeoutMs,
+        );
       const parsed = CodeDiagnosticsResultSchema.safeParse(
-        await boundedJson(response),
+        await boundedJson(
+          response,
+          this.runtimeConfig.workspace.semanticReadyTimeoutMs,
+        ),
       );
       if (
         !parsed.success ||
@@ -411,9 +440,16 @@ export class CloudflareCodeIntelligenceRuntime
       });
       if (response.status === 400)
         throw new VibeEasyError("request.validation_failed");
-      if (!response.ok) throw await semanticQueryFailure(response);
+      if (!response.ok)
+        throw await semanticQueryFailure(
+          response,
+          this.runtimeConfig.workspace.semanticReadyTimeoutMs,
+        );
       const parsed = CodeLocationsResultSchema.safeParse(
-        await boundedJson(response),
+        await boundedJson(
+          response,
+          this.runtimeConfig.workspace.semanticReadyTimeoutMs,
+        ),
       );
       if (
         !parsed.success ||

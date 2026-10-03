@@ -3,6 +3,8 @@
 **Priority:** P0.
 **Parent:** [188](188-sandbox-sdk-1-migration-plan.md). **Depends on:** [189](189-sandbox-1-release-image-lifecycle.md), [190](190-sandbox-1-execution-files-processes.md). **Next:** [192](192-sandbox-1-workspace-integration-cleanup.md).
 
+**Status:** Completed as a local, nondeployable native transport checkpoint. Task 192 is next; Task 193 owns deployed-provider acceptance.
+
 ## Goal / sizing
 
 Move the container's network boundary off the removed Sandbox proxy APIs while retaining repository-scoped credential injection, private service ports and authenticated preview/HMR behavior. Three coupled milestones: outbound Git policy, incoming preview/internal ports, network regression proof. No new public proxy or network-policy framework.
@@ -89,15 +91,62 @@ Use source/API inspection to delete obsolete `ContainerProxy`, outbound handler 
 
 ## Acceptance criteria
 
-- [ ] One native outbound path replaces the old proxy, with Project-derived repository policy and secrets kept outside the container.
-- [ ] Clone/fetch and push retain their distinct retry/unknown-outcome rules.
-- [ ] Interception/CA behavior is verified for the chosen transport and reinitialized safely after restart.
-- [ ] Native HTTP/WS routing preserves VibeEasy's preview auth, canonical host and cookie boundaries.
-- [ ] Private ports cannot be reached through public headers/routes; semantic calls retain their own generation/bounds contract.
-- [ ] Passive preview does not wake compute; explicit readiness remains in ensure/browser.open.
-- [ ] Relevant local/native network and security tests pass; real-cloud gaps remain assigned to 193.
-- [ ] No old proxy framework, TLS bypass, second preview-token scheme or unbounded forwarding is introduced.
+- [x] One native outbound path replaces the old proxy, with Project-derived repository policy and secrets kept outside the container.
+- [x] Clone/fetch and push retain their distinct retry/unknown-outcome rules.
+- [x] Interception/CA behavior is verified for the chosen transport and reinitialized safely after restart.
+- [x] Native HTTP/WS routing preserves VibeEasy's preview auth, canonical host and cookie boundaries.
+- [x] Private ports cannot be reached through public headers/routes; semantic calls retain their own generation/bounds contract.
+- [x] Passive preview does not wake compute; explicit readiness remains in ensure/browser.open.
+- [x] Relevant local/native network and security tests pass; real-cloud gaps remain assigned to 193.
+- [x] No old proxy framework, TLS bypass, second preview-token scheme or unbounded forwarding is introduced.
 
 ## Stop / report
 
 Report target API/source, old→new network call map, policy/secret boundary, intercept and CA choices, preview headers/WS lifetime, private-port isolation, tests and unverified provider cases. Stop before broader workspace/checkpoint/schema integration. Do not loosen a boundary to meet a demo deadline.
+
+
+## Completion evidence — 2026-10-02
+
+Implemented on the coordinated `migrate-sandbox-1` branch. No merge, deployment, database reset, DNS change, cloud resource deletion or Test1 reset. Task 141 and completed predecessor evidence remain untouched.
+
+### Research and authoritative path
+
+Checked current [outbound migration](https://developers.cloudflare.com/sandbox/sdk/migrate/outbound-traffic/), [preview migration](https://developers.cloudflare.com/sandbox/sdk/migrate/preview-urls/), [native Container API](https://developers.cloudflare.com/containers/api/durable-object-container/), [WebSocket bridge/lifetime guidance](https://developers.cloudflare.com/sandbox/previews/#keep-websocket-connections-open), [Workers RPC](https://developers.cloudflare.com/workers/runtime-apis/rpc/) and [GitHub scoped installation tokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app). Inspected pinned Sandbox 1.0.0, generated workerd 1.20260921.1 native signatures, Wrangler 4.136.2 and existing Octokit `repositoryIds: [repositoryId]`/contents-write token construction. The installed 1.0 target supersedes the older `@next` examples in the available skills; package/image pins did not change.
+
+Authoritative paths remain authenticated IDE service/ProjectCoordinator → WorkspaceManager → authorized stored repository metadata → native ProjectSandbox → GitEgress; and canonical host/signature/cookie authorization → preview adapter/proxy → ProjectSandbox fetch → fixed native port. Semantic services retain their separate provider method and bounded result schemas. No new REST/MCP schema, registry, provider abstraction or public token mechanism was added. PostgreSQL/GitHub remain business/source truth; the DO persists only immutable internal repository policy for restart recovery. The existing Project coordination lease remains source mutation authority.
+
+Documented native behavior: an exact HTTP hostname intercept can be registered before startup, lasts until physical shutdown, and replaces its earlier matching registration; a surviving container needs reinstall after DO restart. Only `github.com` HTTP is intercepted. No catch-all/HTTPS intercept competes for precedence. `enableInternet: true` deliberately permits registry HTTPS, raw TCP and unhandled ports; this is credential mediation, not an all-egress firewall. No injected CA, modified trust bundle, UID-based secret policy or TLS bypass is needed.
+
+Observed native behavior materially changed implementation: a WebSocket-bearing Response fails serialization through a named RPC method (`DataCloneError`). The permanent preview path therefore uses the built-in DO fetch entrypoint, which successfully carries the upgraded connection. Ordinary semantic HTTP remains RPC. Actual workerd/Docker proof verifies this choice; it is not inferred from Request/Response RPC types alone.
+
+### Old → new call map and failure model
+
+| Old network seam | Native owner |
+| --- | --- |
+| `setOutboundByHost` handler selection | `configureGitAccess` validates/pins stored identity; trusted `ctx.exports.GitEgress({ props })` registers `interceptOutboundHttp("github.com", ...)` |
+| SDK port-header fetch and `wsConnect` | Native ProjectSandbox `fetch` forwards HTTP/WS once to `getTcpPort(5173).fetch` |
+| Semantic fetch with internal port headers | `fetchSemantic` forwards to fixed port 5174; generation/schema/path/byte checks remain |
+| SDK WebSocket lifetime | DO-owned accepted pair with direct bidirectional relay and idempotent cleanup |
+
+Policy is installed before physical startup and reapplied on restart and every workspace admission, including warm prepared workspaces. Missing policy returns 403; conflicting identity is rejected transactionally. Installation failure rejects admission and preserves the container/source, allowing the next admission to reinstall without destruction. Immutable policy plus the existing Project lease prevents another repository policy from replacing the owning Project's policy. No credential is stored in DO policy, process environment, Git remote/config, argv, source or public result.
+
+The handler validates HTTP scheme, exact GitHub host/default port, method, exact `.git/info/refs` service query or upload/receive endpoint, and repository name plus numeric ID before token lookup. It substitutes Worker-held repository-scoped Basic auth and performs verified HTTPS with manual redirects. Sibling paths, encoded separators/endpoints, extra service selectors, malformed policy, non-Git paths, different hosts/ports and HTTPS injection requests fail closed. Redirects are cancelled/refused before following them.
+
+Bodyless upload-pack advertisements retain the bounded 404 publication backoff. Upload-pack POST is now single-attempt so an arbitrary body can stream without being retained for retry; receive-pack POST also streams exactly once. Neither transport failure nor an HTTP POST is proof a publication did not happen. Existing Git checkpoint logic freshly inspects remote SHA after unknown publication; its focused regression tests remain green.
+
+Preview capabilities stay transient and Project-bound. Auth/control cookies, Authorization, forwarding spoofing, Cloudflare identity and visitor port headers are removed before native forwarding. Host remains `localhost:5173` with trusted original X-Forwarded-Host/Proto; no new Vite allowed-host workaround or hostname scheme. Methods, streaming bodies/status/headers, full query and individual allowed Set-Cookie fields survive. Public HTTP including GET and WebSocket upgrades are attempted once. Passive requests inspect the existing dev role and never start stopped compute; ensure/browser.open retain explicit readiness ownership.
+
+The bridge preserves the negotiated subprotocol and text/binary frames, uses the canonical QuotaPolicy workspace allocations (32 connections/attempts and 1 MiB frames by default), closes both ends and removes listeners on close/error/send/accept failure, and releases admission exactly once. No frame queue, global alarm, monitor or reconnect loop was introduced. Active sockets extend lifetime only while connected. After DO replacement the browser uses normal authorized reconnection; deployed replacement/reconnect acceptance remains 193. Semantic results are byte-bounded during consumption and a stalled stream is cancelled within the resolved semantic budget; timers are cleared on settlement.
+
+### Validation and remaining integration
+
+- Focused Vitest: **99 passed** across container policy, native lifecycle/policy reconstruction, preview security/host routing, bridge cleanup, semantic adapter, Git recovery and command-bound tests. These include rejected origins/encodings before token minting, streamed lost-response push without replay, private-port spoofing, POST/query/cookie preservation, stalled semantic response cancellation and bridge failures.
+- Complete `corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox`: **18 passed** across three actual Docker/workerd suites. Existing 15 I/O/lifecycle/semantic image tests remain green. Three native network journeys prove missing-policy denial, scoped rejection after DO eviction without losing source, registry HTTPS, cold authorized preview without wakeup, body/query/header/cookie preservation, separate semantic access, normal starter-lock installation, real Vite 6.4.3 connection/subprotocol, HMR update from edited source, active connection beyond the two-second native inactivity fixture, and closure when Vite stops. The transport fixture intentionally omits the D1 Vite plugin; complete application/D1 acceptance is 193. Unique image tags/main/proxy containers are cleaned by the existing ownership-checked fixture.
+- Config package typecheck and all **20 config tests passed**; preview allocations are owned by QuotaPolicy, without new environment fields.
+- Worker types generation passed with the pinned Wrangler. Architecture, docs, test conventions, configuration/secrets scan and Sandbox package/shim parity checks passed. Scoped Biome and `git diff --check` passed.
+- `corepack pnpm check` was attempted, then rerun with the Wrangler log-directory restriction removed. It stops at Platform typecheck with **11 remaining Task-192 integration errors**: old factory imports in coordinator/snapshot service/IDE runtime; old ISandbox imports in workspace and D1 import/export/local-D1; resulting IDE process callback typing; two obsolete compute-control test signatures. No new native networking file has a type error. Later ordinary test/build stages did not run, so the full gate is **not green**.
+- WorkspaceManager's broader old-I/O tests were also inventoried: **5 passed, 11 failed** from the still-unmigrated file/process/D1/dependency interfaces. The Git policy fake/assertions now use the native seam, including warm admission. No failing assertions were weakened; full source/D1 integration and test migration remain 192.
+
+Docs impact: updated active architecture, code-architecture, configuration and testing contracts for native egress, fixed private ports, fetch-vs-RPC WebSocket transport, lifetime/bounds and explicit native test prerequisites. Updated task queue/parent sequencing.
+
+Provider tests: actual local Container/shim/workerd and npm registry executed; live GitHub scoped clone/push/checkpoint, deployed preview/browser/dashboard journeys, interruption reconnect and Cloudflare cutover were not executed. They remain explicitly assigned to 193 after 192 integrates the product path. Local HMR is not proof of cloud socket lifetime, scoped publication or Test1's historical cause. Stop here before broader workspace/checkpoint/schema integration.

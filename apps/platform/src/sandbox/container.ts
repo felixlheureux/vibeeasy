@@ -1,4 +1,6 @@
-import type { Env } from "../env.js";
+import { WorkerEntrypoint } from "cloudflare:workers";
+import { z } from "zod";
+import { type Env, getRuntimeConfig } from "../env.js";
 import { createGitHubClient } from "../github/client.js";
 import { requestTelemetry } from "../observability.js";
 
@@ -7,19 +9,29 @@ import { requestTelemetry } from "../observability.js";
 // retried; Git commands still own their own outcome and deadline.
 const SMART_HTTP_READ_RETRY_MS = [0, 500, 1_000, 2_000] as const;
 
-/**
- * Dynamic outbound handler for GitHub Git operations.
- * Validates request strictly against the allowed repository smart-HTTP path
- * and attaches a repository-scoped GitHub installation token via HTTP Basic auth.
- */
+// Trusted, persisted provider identity; never derived from a container request.
+export const GitRepositoryPolicySchema = z
+  .object({
+    allowedRepository: z.string().regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/),
+    repositoryId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  })
+  .strict();
+export type GitRepositoryPolicy = z.infer<typeof GitRepositoryPolicySchema>;
+
+export class GitEgress extends WorkerEntrypoint<
+  Env,
+  { policy: GitRepositoryPolicy | null }
+> {
+  fetch(request: Request): Promise<Response> {
+    return authenticatedGithubHandler(request, this.env, this.ctx.props.policy);
+  }
+}
+
+/** The only credential injection path. Incoming HTTP becomes verified HTTPS. */
 export async function authenticatedGithubHandler(
   request: Request,
   env: Env,
-  ctx: {
-    containerId: string;
-    className?: string;
-    params?: unknown;
-  },
+  policy: unknown,
 ): Promise<Response> {
   const telemetry = requestTelemetry(env).child({
     provider: "github",
@@ -27,46 +39,42 @@ export async function authenticatedGithubHandler(
   });
   try {
     const url = new URL(request.url);
-    const params =
-      typeof ctx.params === "object" && ctx.params !== null
-        ? (ctx.params as Record<string, unknown>)
-        : {};
-    const allowedRepository = params.allowedRepository;
-    if (typeof allowedRepository !== "string" || !allowedRepository) {
-      telemetry.warn("github.policy_denied", {
-        error_code: "repository_policy_missing",
+    const parsed = GitRepositoryPolicySchema.safeParse(policy);
+    if (!parsed.success)
+      return new Response("Forbidden: invalid repository policy", {
+        status: 403,
       });
-      return new Response(
-        "Forbidden: no repository policy configured for container",
-        { status: 403 },
-      );
-    }
-
-    // Validate the exact Git smart-HTTP repository path.
+    const { allowedRepository, repositoryId } = parsed.data;
     const path = url.pathname;
-    const baseWithGit = `/${allowedRepository}.git`;
-    const allowed = path === baseWithGit || path.startsWith(`${baseWithGit}/`);
-
-    if (!allowed) {
+    const base = `/${allowedRepository}.git`;
+    const advertisement =
+      request.method === "GET" &&
+      path === `${base}/info/refs` &&
+      url.searchParams.size === 1 &&
+      ["git-upload-pack", "git-receive-pack"].includes(
+        url.searchParams.get("service") ?? "",
+      );
+    const upload =
+      request.method === "POST" &&
+      path === `${base}/git-upload-pack` &&
+      !url.search;
+    const receive =
+      request.method === "POST" &&
+      path === `${base}/git-receive-pack` &&
+      !url.search;
+    if (
+      url.protocol !== "http:" ||
+      url.hostname !== "github.com" ||
+      url.port ||
+      url.username ||
+      url.password ||
+      url.hash ||
+      !(advertisement || upload || receive)
+    ) {
       telemetry.warn("github.policy_denied", {
         error_code: "repository_path_denied",
       });
-      return new Response(
-        `Forbidden: container is only authorized to access ${allowedRepository}`,
-        { status: 403 },
-      );
-    }
-
-    const repositoryId = params.repositoryId;
-    if (
-      typeof repositoryId !== "number" ||
-      !Number.isSafeInteger(repositoryId) ||
-      repositoryId <= 0
-    ) {
-      telemetry.warn("github.policy_denied", {
-        error_code: "repository_id_invalid",
-      });
-      return new Response("Forbidden: invalid repository policy", {
+      return new Response("Forbidden: repository request denied", {
         status: 403,
       });
     }
@@ -97,27 +105,20 @@ export async function authenticatedGithubHandler(
     headers.delete("host");
     headers.set("Host", "github.com");
 
-    let bodyBytes: ArrayBuffer | null = null;
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      bodyBytes = await request.arrayBuffer();
-      if (bodyBytes.byteLength > 0) {
-        headers.set("Content-Length", String(bodyBytes.byteLength));
-      }
-    }
-
-    const requestSignal = AbortSignal.timeout(20_000);
-    const fetchInit: RequestInit = {
+    // Stream pack bodies. Only the bodyless read advertisement is replayable;
+    // upload-pack POST is read-only but retaining its arbitrary body is unsafe.
+    const fetchInit: RequestInit & { duplex: "half" } = {
+      duplex: "half",
       method: request.method,
       headers,
       redirect: "manual",
-      signal: requestSignal,
+      signal: AbortSignal.timeout(
+        getRuntimeConfig(env).workspace.gitOperationTimeoutMs,
+      ),
     };
-    if (bodyBytes && bodyBytes.byteLength > 0) fetchInit.body = bodyBytes;
+    if (request.body) fetchInit.body = request.body;
     const retryRead =
-      (request.method === "GET" &&
-        path.endsWith("/info/refs") &&
-        url.searchParams.get("service") === "git-upload-pack") ||
-      (request.method === "POST" && path.endsWith("/git-upload-pack"));
+      advertisement && url.searchParams.get("service") === "git-upload-pack";
     let response: Response | undefined;
     for (const [attempt, delayMs] of SMART_HTTP_READ_RETRY_MS.entries()) {
       if (attempt > 0) {
@@ -136,6 +137,7 @@ export async function authenticatedGithubHandler(
     });
     // A redirect could send the authorization header to another host or repository.
     if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
       return new Response("GitHub redirect refused", { status: 502 });
     }
     return response;
@@ -144,5 +146,3 @@ export async function authenticatedGithubHandler(
     return new Response("GitHub proxy failed", { status: 502 });
   }
 }
-
-export { ProjectSandbox } from "./project-sandbox.js";

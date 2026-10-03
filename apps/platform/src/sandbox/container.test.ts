@@ -7,10 +7,6 @@ const github = vi.hoisted(() => ({
   getScopedInstallationTokenForRepository: vi.fn(async () => "lookup-token"),
 }));
 
-vi.mock("@cloudflare/sandbox", () => ({
-  Sandbox: class {},
-  ContainerProxy: class {},
-}));
 vi.mock("../github/client.js", () => ({
   createGitHubClient: () => github,
 }));
@@ -21,10 +17,10 @@ import { authenticatedGithubHandler } from "./container.js";
 const repository = "vibeeasy/app-01995b6f-9999-7999-8999-999999999999";
 const repositoryId = 99;
 const env = {} as Env;
-const requestPath = `https://github.com/${repository}.git/info/refs?service=git-upload-pack`;
+const requestPath = `http://github.com/${repository}.git/info/refs?service=git-upload-pack`;
 
 function context(params: Record<string, unknown>) {
-  return { containerId: "untrusted-container-id", params };
+  return params;
 }
 
 describe("Sandbox outbound Git policy", () => {
@@ -58,7 +54,7 @@ describe("Sandbox outbound Git policy", () => {
     ).not.toHaveBeenCalled();
     expect(outboundFetch).toHaveBeenCalledTimes(1);
     const forwarded = outboundFetch.mock.calls[0]?.[0];
-    expect(forwarded?.url).toBe(requestPath);
+    expect(forwarded?.url).toBe(requestPath.replace("http:", "https:"));
     expect(forwarded?.headers.get("authorization")).toBe(
       `Basic ${btoa("x-access-token:scoped-token")}`,
     );
@@ -100,7 +96,7 @@ describe("Sandbox outbound Git policy", () => {
 
   it("rejects a different repository path before minting a token", async () => {
     const response = await authenticatedGithubHandler(
-      new Request(`https://github.com/${repository}-other.git/info/refs`),
+      new Request(`http://github.com/${repository}-other.git/info/refs`),
       env,
       context({ allowedRepository: repository, repositoryId }),
     );
@@ -111,6 +107,72 @@ describe("Sandbox outbound Git policy", () => {
       github.getScopedInstallationTokenForRepository,
     ).not.toHaveBeenCalled();
     expect(outboundFetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "https://github.com",
+    "http://github.com:8080",
+    "http://github.com.",
+    "http://github.com.attacker.example",
+    "http://attacker.example",
+  ])("rejects origin %s before credential lookup", async (origin) => {
+    const response = await authenticatedGithubHandler(
+      new Request(
+        `${origin}/${repository}.git/info/refs?service=git-upload-pack`,
+      ),
+      env,
+      context({ allowedRepository: repository, repositoryId }),
+    );
+    expect(response.status).toBe(403);
+    expect(github.getScopedInstallationToken).not.toHaveBeenCalled();
+    expect(outboundFetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    `${repository}.git-other/info/refs?service=git-upload-pack`,
+    `${repository}.git/%67it-upload-pack`,
+    `${repository}.git/info%2frefs?service=git-upload-pack`,
+    `${repository}.git/info/refs?service=git-upload-pack&service=git-receive-pack`,
+    `${repository}.git/info/refs?service=anything`,
+    `${repository}.git/config`,
+  ])("rejects malformed smart HTTP path %s", async (path) => {
+    expect(
+      (
+        await authenticatedGithubHandler(
+          new Request(`http://github.com/${path}`),
+          env,
+          context({ allowedRepository: repository, repositoryId }),
+        )
+      ).status,
+    ).toBe(403);
+    expect(github.getScopedInstallationToken).not.toHaveBeenCalled();
+  });
+
+  it("streams a push body once and does not replay a lost response", async () => {
+    let sent = "";
+    outboundFetch.mockImplementationOnce(async (request) => {
+      sent = await request.text();
+      throw new Error("lost response after publication");
+    });
+    const response = await authenticatedGithubHandler(
+      new Request(`http://github.com/${repository}.git/git-receive-pack`, {
+        method: "POST",
+        body: "pack data",
+        headers: {
+          "git-protocol": "version=2",
+          "content-type": "application/x-git-receive-pack-request",
+        },
+      }),
+      env,
+      context({ allowedRepository: repository, repositoryId }),
+    );
+    expect(response.status).toBe(502);
+    expect(sent).toBe("pack data");
+    expect(outboundFetch).toHaveBeenCalledOnce();
+    expect(outboundFetch.mock.lastCall?.[0].headers.get("git-protocol")).toBe(
+      "version=2",
+    );
+    expect(await response.text()).not.toContain("scoped-token");
   });
 
   it("refuses redirects without forwarding credentials to the destination", async () => {
@@ -149,13 +211,15 @@ describe("Sandbox outbound Git policy", () => {
     expect((await result).status).toBe(200);
     expect(cancel).toHaveBeenCalledOnce();
     expect(outboundFetch).toHaveBeenCalledTimes(2);
-    expect(outboundFetch.mock.calls[1]?.[0].url).toBe(requestPath);
+    expect(outboundFetch.mock.calls[1]?.[0].url).toBe(
+      requestPath.replace("http:", "https:"),
+    );
 
     outboundFetch
       .mockResolvedValueOnce(new Response(null, { status: 404 }))
       .mockResolvedValueOnce(new Response("ok", { status: 200 }));
     const uploadPack = authenticatedGithubHandler(
-      new Request(`https://github.com/${repository}.git/git-upload-pack`, {
+      new Request(`http://github.com/${repository}.git/git-upload-pack`, {
         method: "POST",
         body: new Uint8Array([1, 2, 3]),
       }),
@@ -163,18 +227,19 @@ describe("Sandbox outbound Git policy", () => {
       context({ allowedRepository: repository, repositoryId }),
     );
     await vi.advanceTimersByTimeAsync(500);
-    expect((await uploadPack).status).toBe(200);
-    expect(outboundFetch).toHaveBeenCalledTimes(4);
+    expect((await uploadPack).status).toBe(404);
+    expect(outboundFetch).toHaveBeenCalledTimes(3);
 
+    outboundFetch.mockReset();
     outboundFetch.mockResolvedValueOnce(new Response(null, { status: 404 }));
     const push = await authenticatedGithubHandler(
-      new Request(`https://github.com/${repository}.git/git-receive-pack`, {
+      new Request(`http://github.com/${repository}.git/git-receive-pack`, {
         method: "POST",
       }),
       env,
       context({ allowedRepository: repository, repositoryId }),
     );
     expect(push.status).toBe(404);
-    expect(outboundFetch).toHaveBeenCalledTimes(5);
+    expect(outboundFetch).toHaveBeenCalledTimes(1);
   });
 });

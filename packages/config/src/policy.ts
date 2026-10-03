@@ -16,6 +16,8 @@ export const QuotaPolicySchema = z
     workspace: z.object({
       maxOutputBytes: positive,
       maxOutputLines: positive,
+      maxPreviewConnections: positive,
+      maxPreviewFrameBytes: positive,
     }),
     observation: z.object({
       maxBrowserScreenshotBytes: positive,
@@ -183,6 +185,8 @@ export const DEFAULT_QUOTA_POLICY: QuotaPolicy = Object.freeze({
   workspace: Object.freeze({
     maxOutputBytes: 1024 * 1024,
     maxOutputLines: 2_000,
+    maxPreviewConnections: 32,
+    maxPreviewFrameBytes: 1024 * 1024,
   }),
   observation: Object.freeze({
     maxBrowserScreenshotBytes: 2 * 1024 * 1024,

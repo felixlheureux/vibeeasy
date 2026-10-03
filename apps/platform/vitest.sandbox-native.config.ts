@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 import { prepareNativeImage } from "./tests/runtime/native-container-setup.js";
@@ -28,7 +29,20 @@ export default defineConfig({
   ],
   test: {
     globalSetup: ["./tests/runtime/native-container-setup.ts"],
-    provide: { nativeImage },
+    provide: {
+      nativeImage,
+      starterFiles: Object.fromEntries(
+        ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"].map(
+          (name) => [
+            name,
+            readFileSync(
+              new URL(`../../templates/starter/${name}`, import.meta.url),
+              "utf8",
+            ),
+          ],
+        ),
+      ),
+    },
     include: ["tests/runtime/native/*.runtime.test.ts"],
     testTimeout: 30_000,
   },

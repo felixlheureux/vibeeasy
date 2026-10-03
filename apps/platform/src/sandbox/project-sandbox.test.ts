@@ -48,6 +48,7 @@ function fixture(running = false) {
       container.running = true;
     }),
     exec: vi.fn(async () => ({ exitCode: Promise.resolve(0) })),
+    interceptOutboundHttp: vi.fn(async () => {}),
     setInactivityTimeout: vi.fn(async () => {}),
     destroy: vi.fn(async () => {
       container.running = false;
@@ -57,6 +58,7 @@ function fixture(running = false) {
   const ctx = {
     container,
     storage,
+    exports: { GitEgress: vi.fn((options) => options) },
     blockConcurrencyWhile: (action: () => Promise<unknown>) => {
       reconstruction = action();
       return reconstruction;
@@ -154,6 +156,44 @@ describe("native ProjectSandbox lifecycle", () => {
     expect(f.data.get("prepared-source-marker")).toBe("retained");
   });
 
+  it("pins trusted repository identity and reinstalls props after DO-only restart", async () => {
+    const f = fixture();
+    const sandbox = f.create();
+    const policy = {
+      allowedRepository: "vibeeasy/project-one",
+      repositoryId: 99,
+    };
+    await sandbox.configureGitAccess(policy);
+    expect(f.container.start).not.toHaveBeenCalled();
+    await sandbox.ensureCompute();
+    expect(f.ctx.exports.GitEgress).toHaveBeenLastCalledWith({
+      props: { policy },
+    });
+    await expect(
+      sandbox.configureGitAccess({ ...policy, repositoryId: 100 }),
+    ).rejects.toThrow("cannot change");
+    f.create();
+    await f.reconstruction();
+    expect(f.ctx.exports.GitEgress).toHaveBeenLastCalledWith({
+      props: { policy },
+    });
+    expect(f.container.interceptOutboundHttp).toHaveBeenLastCalledWith(
+      "github.com",
+      { props: { policy } },
+    );
+    f.container.interceptOutboundHttp.mockRejectedValueOnce(
+      new Error("intercept unavailable"),
+    );
+    await expect(sandbox.configureGitAccess(policy)).rejects.toThrow(
+      "intercept unavailable",
+    );
+    expect(f.container.destroy).not.toHaveBeenCalled();
+    await sandbox.ensureCompute();
+    expect(f.ctx.exports.GitEgress).toHaveBeenLastCalledWith({
+      props: { policy },
+    });
+  });
+
   it("starts a new physical runtime after deliberate idle shutdown", async () => {
     const f = fixture();
     const sandbox = f.create();
@@ -239,6 +279,7 @@ describe("native ProjectSandbox lifecycle", () => {
     const interrupted = expect(sandbox.ensureCompute()).rejects.toThrow(
       "interrupted",
     );
+    await vi.waitFor(() => expect(configured).toBeTypeOf("function"));
     await sandbox.destroyCompute({
       purpose: "owned_test_reset",
       correlationId: crypto.randomUUID(),

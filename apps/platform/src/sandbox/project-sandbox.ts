@@ -6,7 +6,11 @@ import {
 } from "@vibeeasy/config";
 import { MAX_FILE_BYTES } from "@vibeeasy/contracts";
 import { z } from "zod";
-import { type Env, getRuntimeConfig } from "../env.js";
+import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
+import {
+  type GitRepositoryPolicy,
+  GitRepositoryPolicySchema,
+} from "./container.js";
 import {
   atomicNativeWrite,
   internalPath,
@@ -18,6 +22,7 @@ import {
 import {
   type CommandInput,
   type CommandReply,
+  DEV_SERVER_PORT,
   decodeBytes,
   fromBase64,
   GROUP_CLEANUP_MS,
@@ -25,6 +30,7 @@ import {
   PROJECT_DIR,
   type RoleLogs,
   type RoleRecord,
+  SEMANTIC_PORT,
   validateCommand,
 } from "./native-io.js";
 import {
@@ -33,6 +39,7 @@ import {
   supervisedJson,
   withNativeDeadline,
 } from "./native-process.js";
+import { bridgePreviewWebSocket } from "./preview-websocket.js";
 
 export type ComputeDestruction = {
   purpose: "owned_test_reset" | "cleanup" | "lease_recovery";
@@ -51,6 +58,7 @@ export class ProjectSandbox extends DurableObject<Env> {
   private initialized = false;
   private generation = 0;
   private destroying = false;
+  private previewSockets = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -72,8 +80,123 @@ export class ProjectSandbox extends DurableObject<Env> {
   }
 
   private async configureRunning(): Promise<void> {
+    await this.installGitIntercept();
     await this.container.setInactivityTimeout(this.inactivityMs);
     await this.armWorkAlarm();
+  }
+
+  private async installGitIntercept(): Promise<void> {
+    const stored = await this.ctx.storage.get<GitRepositoryPolicy>(
+      "git-repository-policy",
+    );
+    const policy =
+      stored === undefined ? null : GitRepositoryPolicySchema.parse(stored);
+    await this.container.interceptOutboundHttp(
+      "github.com",
+      this.ctx.exports.GitEgress({ props: { policy } }),
+    );
+  }
+
+  /** Called only with authorized, stored Project repository metadata. Immutable per DO. */
+  async configureGitAccess(input: GitRepositoryPolicy): Promise<void> {
+    const policy = GitRepositoryPolicySchema.parse(input);
+    await this.ctx.storage.transaction(async (storage) => {
+      const existing = await storage.get<GitRepositoryPolicy>(
+        "git-repository-policy",
+      );
+      if (
+        existing &&
+        (existing.repositoryId !== policy.repositoryId ||
+          existing.allowedRepository !== policy.allowedRepository)
+      )
+        throw new Error("Project repository policy cannot change");
+      await storage.put("git-repository-policy", policy);
+    });
+    // No wakeup; failed installation preserves source and is retried on admission.
+    try {
+      await this.installGitIntercept();
+    } catch (error) {
+      this.setup = null;
+      this.initialized = false;
+      throw error;
+    }
+  }
+
+  private async forwardPort(request: Request, port: number): Promise<Response> {
+    if (!this.container.running || this.destroying)
+      return new Response("Preview unavailable", { status: 503 });
+    const headers = new Headers(request.headers);
+    for (const name of [
+      "cf-container-target-port",
+      "x-sandbox-port",
+      "x-vibeeasy-sandbox-port",
+      "x-vibeeasy-sandbox-proxy",
+    ])
+      headers.delete(name);
+    headers.set("host", `localhost:${port}`);
+    const url = new URL(request.url);
+    url.protocol = "http:";
+    url.host = `localhost:${port}`;
+    // Forward once; HTTP verbs, including GET, can carry side effects.
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => controller.abort(),
+      getRuntimeConfig(this.env).operations.defaultOperationTimeoutMs,
+    );
+    const init: RequestInit & { duplex: "half" } = {
+      duplex: "half",
+      method: request.method,
+      headers,
+      body: request.body,
+      redirect: "manual",
+      signal: controller.signal,
+    };
+    try {
+      return await this.container
+        .getTcpPort(port)
+        .fetch(new Request(url, init));
+    } catch {
+      return new Response("Application transport unavailable", { status: 503 });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const upgrade =
+      request.headers.get("upgrade")?.toLowerCase() === "websocket";
+    const quota = getQuotaPolicy(this.env).workspace;
+    if (upgrade && this.previewSockets >= quota.maxPreviewConnections)
+      return new Response("Preview connection limit", { status: 503 });
+    if (upgrade) this.previewSockets++;
+    let released = false;
+    const release = () => {
+      if (!released && upgrade) {
+        released = true;
+        this.previewSockets--;
+      }
+    };
+    try {
+      const response = await this.forwardPort(request, DEV_SERVER_PORT);
+      if (response.webSocket)
+        return bridgePreviewWebSocket(
+          response,
+          release,
+          quota.maxPreviewFrameBytes,
+        );
+      release();
+      return response;
+    } catch (error) {
+      release();
+      throw error;
+    }
+  }
+
+  /** Separate trusted call path; a visitor header can never select this port. */
+  async fetchSemantic(request: Request): Promise<Response> {
+    if (request.headers.has("upgrade"))
+      throw new TypeError("Semantic upgrades forbidden");
+    return this.forwardPort(request, SEMANTIC_PORT);
   }
 
   /** Passive observation never creates compute or runs a readiness probe. */
@@ -112,6 +235,8 @@ export class ProjectSandbox extends DurableObject<Env> {
     deadlineMs: number,
   ): Promise<void> {
     if (!this.container.running) {
+      // Install deny-by-default routing before any container process can run.
+      await this.installGitIntercept();
       this.container.start({
         image: this.container.images[PROJECT_SANDBOX_POLICY.imageKey],
         instance: PROJECT_SANDBOX_POLICY.instance,
