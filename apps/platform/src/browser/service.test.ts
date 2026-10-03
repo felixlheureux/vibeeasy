@@ -6,13 +6,20 @@ import {
 } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { VibeEasyError } from "../errors.js";
+import { withProjectLease } from "../ide/coordinator-client.js";
 import type { HeadlessIdeService } from "../ide/service.js";
 import type { Principal } from "../principal.js";
 import type { ProjectsService } from "../projects/service.js";
+import {
+  acquireLease,
+  emptyState,
+  releaseLease,
+} from "../sandbox/coordinator-lease.js";
 import type {
   BrowserSessionCoordinator,
   BrowserSessionRecord,
 } from "./coordinator-client.js";
+import { createBrowserSessionCoordinator } from "./coordinator-client.js";
 import type { BrowserQuota, BrowserQuotaEntry } from "./quota.js";
 import type { BrowserRuntime } from "./runtime.js";
 import { BrowserService } from "./service.js";
@@ -27,6 +34,7 @@ function setup(
   authorized = true,
   publishFails = false,
   observationPolicy = DEFAULT_QUOTA_POLICY.observation,
+  sessionCoordinator?: BrowserSessionCoordinator,
 ) {
   let record: BrowserSessionRecord | null = null;
   let tail = Promise.resolve();
@@ -115,7 +123,7 @@ function setup(
     projects,
     ide,
     runtime,
-    coordinator,
+    sessionCoordinator ?? coordinator,
     "sandbox.vibeeasy.dev",
     observationPolicy,
     quota,
@@ -134,6 +142,55 @@ function setup(
 }
 
 describe("Project browser session lifecycle", () => {
+  it.each(["browser.target_not_found", "browser.target_ambiguous"] as const)(
+    "releases a settled %s before subsequent Project work",
+    async (code) => {
+      let state = emptyState();
+      const stub = {
+        acquire: async (ticket: string) => {
+          const next = acquireLease(state, ticket, Date.now(), () =>
+            crypto.randomUUID(),
+          );
+          state = next.state;
+          return next.result;
+        },
+        release: vi.fn(async (token: string) => {
+          const next = releaseLease(state, token, Date.now());
+          state = next.state;
+          return next.released;
+        }),
+        heartbeat: async () => true,
+        getBrowserSession: async () => ({
+          sessionId: "owned-session",
+          origin: `https://${host}`,
+          generation: "owned-generation",
+        }),
+        sourceGeneration: async () => 0,
+      };
+      const namespace = { idFromName: () => "id", get: () => stub };
+      const ready = setup(
+        true,
+        false,
+        DEFAULT_QUOTA_POLICY.observation,
+        createBrowserSessionCoordinator(namespace as never),
+      );
+      const error = new VibeEasyError(code);
+      vi.mocked(ready.runtime.interact).mockRejectedValueOnce(error);
+      await expect(
+        ready.service.interact(actor, projectId, {
+          kind: "click",
+          target: { by: "text", value: "missing" },
+        }),
+      ).rejects.toBe(error);
+      expect(state).toMatchObject({ active: null, needsRecycle: false });
+      expect(
+        await withProjectLease(namespace as never, internalId, (lease) =>
+          lease.current(),
+        ),
+      ).toBe(0);
+      expect(stub.release).toHaveBeenCalledTimes(2);
+    },
+  );
   it("enforces an injected screenshot quota after runtime capture", async () => {
     const policy = resolveQuotaPolicy({
       observation: { maxBrowserScreenshotBytes: 2 },

@@ -166,7 +166,11 @@ describe("native bounded Linux I/O", () => {
           ],
           5000,
         );
-        expect(result.execution_outcome).toBe("unknown");
+        expect(result).toMatchObject({
+          exit_code: 0,
+          timed_out: false,
+          execution_outcome: "unknown",
+        });
       } finally {
         await command(stub, [
           "node",

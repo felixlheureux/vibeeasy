@@ -337,6 +337,52 @@ describe("native prepared Project workspace", () => {
     expect(runtime.writeFile).not.toHaveBeenCalled();
   });
 
+  it.each([
+    "package",
+    "modules",
+    "install",
+    "config",
+    "fingerprint",
+    "migration",
+  ])("cannot certify preparation after exit-zero unknown %s", async (phase) => {
+    const runtime = sandbox();
+    vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
+    runtime.runCommand.mockImplementation(async ({ argv }) => {
+      const target =
+        phase === "package"
+          ? argv[2]?.endsWith("package.json")
+          : phase === "modules"
+            ? argv.includes("-d")
+            : phase === "install"
+              ? argv.includes("install")
+              : phase === "config"
+                ? argv[2]?.endsWith("wrangler.jsonc")
+                : phase === "fingerprint"
+                  ? argv[0] === "node"
+                  : argv.includes("migrations");
+      return {
+        kind: "result",
+        exit_code: 0,
+        stdout: "a".repeat(64),
+        stderr: "",
+        timed_out: false,
+        truncated: false,
+        execution_outcome: target ? "unknown" : "completed",
+      };
+    });
+    await expect(
+      new WorkspaceManager().ensure(runtime as never, spec),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(runtime.writeFile).not.toHaveBeenCalled();
+    expect(runtime.startRole).not.toHaveBeenCalled();
+    if (["package", "modules"].includes(phase))
+      expect(
+        runtime.runCommand.mock.calls.some(([input]) =>
+          input.argv.includes("install"),
+        ),
+      ).toBe(false);
+  });
+
   it.each(["success", "quiesce", "migration", "marker"])(
     "orders stop/migrate/marker/start with %s",
     async (failure) => {

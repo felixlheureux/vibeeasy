@@ -2,7 +2,11 @@ import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import { VibeEasyError } from "../errors.js";
 import type { IOperationDeadline } from "./deadlines.js";
 import type { SandboxIo } from "./native-io.js";
-import { PROJECT_DIR, runCommand } from "./processes.js";
+import {
+  PROJECT_DIR,
+  requireCommandCompletion,
+  runCommand,
+} from "./processes.js";
 
 export const SOURCE_INITIALIZATION_MARKER = "vibeeasy-initializing.json";
 
@@ -84,7 +88,8 @@ export class GitManager {
         if (
           result.execution_outcome === "unknown" ||
           result.timed_out ||
-          result.exit_code !== 0
+          result.exit_code !== 0 ||
+          result.truncated
         ) {
           const lowSpeed =
             !result.timed_out &&
@@ -295,7 +300,9 @@ export class GitManager {
       ),
       deadline,
     });
+    requireCommandCompletion(res);
     if (
+      !res.truncated &&
       res.execution_outcome === "completed" &&
       res.exit_code === 0 &&
       !res.timed_out &&
@@ -325,6 +332,7 @@ export class GitManager {
         deadline,
         maxOutputBytes: 256,
       });
+      requireCommandCompletion(result);
       if (result.timed_out || result.exit_code !== 0 || result.truncated)
         throw new VibeEasyError("workspace.outcome_unknown", {
           cause: new Error("checkpoint_remote_observation_failed"),
@@ -352,12 +360,12 @@ export class GitManager {
     deadline?: IOperationDeadline,
   ): Promise<string> {
     const branch = "vibeeasy/dev";
-    const command = (
+    const command = async (
       argv: [string, ...string[]],
       timeoutMs = this.timing.gitOperationTimeoutMs,
     ) => {
       deadline?.ensureHeadroom(GIT_COMMAND_HEADROOM_MS + 1);
-      return runCommand(sandbox, argv, {
+      const result = await runCommand(sandbox, argv, {
         cwd: PROJECT_DIR,
         timeoutMs: Math.min(
           timeoutMs,
@@ -367,9 +375,19 @@ export class GitManager {
         ),
         deadline,
       });
+      requireCommandCompletion(result);
+      if (result.truncated)
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: new Error("git_observation_truncated"),
+        });
+      return result;
     };
 
     const branchRes = await command(["git", "branch", "--show-current"]);
+    if (branchRes.exit_code !== 0)
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("git_branch_probe_failed"),
+      });
     const currentBranch = branchRes.stdout.trim();
     if (currentBranch !== branch) {
       throw new Error(
@@ -378,11 +396,7 @@ export class GitManager {
     }
 
     const statusRes = await command(["git", "status", "--porcelain"]);
-    if (
-      statusRes.execution_outcome === "unknown" ||
-      statusRes.exit_code !== 0 ||
-      statusRes.timed_out
-    ) {
+    if (statusRes.exit_code !== 0 || statusRes.timed_out) {
       throw new Error(
         `Git status failed with code ${statusRes.exit_code}: ${statusRes.stderr}`,
       );
@@ -390,11 +404,7 @@ export class GitManager {
 
     if (statusRes.stdout.trim().length > 0) {
       const addRes = await command(["git", "add", "-A"]);
-      if (
-        addRes.execution_outcome === "unknown" ||
-        addRes.exit_code !== 0 ||
-        addRes.timed_out
-      ) {
+      if (addRes.exit_code !== 0 || addRes.timed_out) {
         throw new Error(
           `Git add failed with code ${addRes.exit_code}: ${addRes.stderr}`,
         );
@@ -414,11 +424,7 @@ export class GitManager {
         "-m",
         commitMsg,
       ]);
-      if (
-        commitRes.execution_outcome === "unknown" ||
-        commitRes.exit_code !== 0 ||
-        commitRes.timed_out
-      ) {
+      if (commitRes.exit_code !== 0 || commitRes.timed_out) {
         throw new Error(
           `Git commit failed with code ${commitRes.exit_code}: ${commitRes.stderr}`,
         );
@@ -438,9 +444,9 @@ export class GitManager {
     deadline?: IOperationDeadline,
   ): Promise<CheckpointResult> {
     const branch = "vibeeasy/dev";
-    const command = (argv: [string, ...string[]]) => {
+    const command = async (argv: [string, ...string[]]) => {
       deadline?.ensureHeadroom(GIT_COMMAND_HEADROOM_MS + 1);
-      return runCommand(sandbox, argv, {
+      const result = await runCommand(sandbox, argv, {
         cwd: PROJECT_DIR,
         timeoutMs: Math.min(
           this.timing.gitOperationTimeoutMs,
@@ -450,17 +456,19 @@ export class GitManager {
         ),
         deadline,
       });
+      requireCommandCompletion(result);
+      if (result.truncated)
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: new Error("git_observation_truncated"),
+        });
+      return result;
     };
     const localHeadSha = await this.getHeadSha(sandbox, deadline);
     if (localHeadSha !== expectedSha || !/^[0-9a-f]{40}$/.test(expectedSha))
       throw new Error("Prepared checkpoint HEAD changed before publication");
 
     const fetchRes = await command(["git", "fetch", "origin", branch]);
-    if (
-      fetchRes.execution_outcome === "unknown" ||
-      fetchRes.exit_code !== 0 ||
-      fetchRes.timed_out
-    ) {
+    if (fetchRes.exit_code !== 0 || fetchRes.timed_out) {
       throw new Error(
         `Git fetch failed with code ${fetchRes.exit_code}: ${fetchRes.stderr || fetchRes.stdout}`,
       );
@@ -485,10 +493,6 @@ export class GitManager {
         remoteSha,
         localHeadSha,
       ]);
-      if (ancestorCheck.execution_outcome === "unknown")
-        throw new VibeEasyError("workspace.outcome_unknown", {
-          cause: new Error("git_ancestry_outcome_unknown"),
-        });
       if (ancestorCheck.exit_code !== 0) {
         throw new Error(
           "Checkpoint conflict: remote vibeeasy/dev branch has diverged from local branch. Fast-forward push not possible.",
@@ -506,11 +510,7 @@ export class GitManager {
           "origin",
           `${expectedSha}:refs/heads/${branch}`,
         ]);
-        if (
-          push.execution_outcome === "unknown" ||
-          push.exit_code !== 0 ||
-          push.timed_out
-        )
+        if (push.exit_code !== 0 || push.timed_out)
           pushFailure = new Error(
             `Git push failed with code ${push.exit_code}: ${push.stderr || push.stdout}`,
           );
@@ -520,11 +520,7 @@ export class GitManager {
     }
 
     const verifyFetch = await command(["git", "fetch", "origin", branch]);
-    if (
-      verifyFetch.execution_outcome === "unknown" ||
-      verifyFetch.exit_code !== 0 ||
-      verifyFetch.timed_out
-    )
+    if (verifyFetch.exit_code !== 0 || verifyFetch.timed_out)
       throw new Error(
         `Git remote verification fetch failed: ${verifyFetch.stderr || verifyFetch.stdout}`,
         pushFailure ? { cause: pushFailure } : undefined,

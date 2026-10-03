@@ -15,6 +15,7 @@ import {
   findDevServerProcess,
   PROJECT_DIR,
   quiesceDevServer,
+  requireCommandCompletion,
   runCommand,
   startDevServer,
   waitForRolePort,
@@ -289,22 +290,22 @@ export class WorkspaceManager {
         ["test", "-f", `${PROJECT_DIR}/package.json`],
         { deadline: options.deadline },
       );
-      if (pkgCheck.timed_out) {
-        throw new VibeEasyError("workspace.outcome_unknown", {
-          cause: new Error("workspace_command_timed_out"),
+      requireCommandCompletion(pkgCheck);
+      if (![0, 1].includes(pkgCheck.exit_code))
+        throw new VibeEasyError("workspace.unavailable", {
+          cause: new Error("workspace_probe_failed"),
         });
-      }
       if (pkgCheck.exit_code === 0) {
         const nmCheck = await runCommand(
           sandbox,
           ["test", "-d", `${PROJECT_DIR}/node_modules`],
           { deadline: options.deadline },
         );
-        if (nmCheck.timed_out) {
-          throw new VibeEasyError("workspace.outcome_unknown", {
-            cause: new Error("workspace_command_timed_out"),
+        requireCommandCompletion(nmCheck);
+        if (![0, 1].includes(nmCheck.exit_code))
+          throw new VibeEasyError("workspace.unavailable", {
+            cause: new Error("workspace_probe_failed"),
           });
-        }
         if (nmCheck.exit_code !== 0 || !fingerprintMatch) {
           // An install can replace modules used by the live Vite/workerd process.
           // Stop that exact process before changing its runtime inputs.
@@ -339,11 +340,7 @@ export class WorkspaceManager {
               deadline: options.deadline,
             },
           );
-          if (installRes.timed_out) {
-            throw new VibeEasyError("workspace.outcome_unknown", {
-              cause: new Error("workspace_command_timed_out"),
-            });
-          }
+          requireCommandCompletion(installRes);
           if (installRes.exit_code !== 0) {
             throw new Error(
               `pnpm install failed with exit code ${installRes.exit_code}`,

@@ -1,7 +1,12 @@
 import { VibeEasyError } from "../errors.js";
 import type { IOperationDeadline } from "./deadlines.js";
 import type { SandboxIo } from "./native-io.js";
-import { LOCAL_D1_PERSIST_PATH, PROJECT_DIR, runCommand } from "./processes.js";
+import {
+  LOCAL_D1_PERSIST_PATH,
+  PROJECT_DIR,
+  requireCommandCompletion,
+  runCommand,
+} from "./processes.js";
 
 // Runs in the Project checkout, where TypeScript is a locked starter dependency.
 // Hash only files that affect the local binding or migrations. Keep source and
@@ -60,11 +65,7 @@ export async function localD1Fingerprint(
       maxOutputBytes: 64,
     },
   );
-  if (config.timed_out) {
-    throw new VibeEasyError("workspace.outcome_unknown", {
-      cause: new Error("local_d1_config_probe_timed_out"),
-    });
-  }
+  requireCommandCompletion(config);
   if (config.exit_code === 1) return null;
   if (config.exit_code !== 0)
     throw new VibeEasyError("workspace.unavailable", {
@@ -76,11 +77,7 @@ export async function localD1Fingerprint(
     deadline,
     maxOutputBytes: 256,
   });
-  if (result.timed_out) {
-    throw new VibeEasyError("workspace.outcome_unknown", {
-      cause: new Error("local_d1_inspection_timed_out"),
-    });
-  }
+  requireCommandCompletion(result);
   if (result.exit_code !== 0 || result.truncated) {
     throw new VibeEasyError("workspace.unavailable", {
       cause: new Error("local_d1_config_invalid"),
@@ -122,11 +119,7 @@ export async function applyLocalD1Migrations(
       maxOutputBytes: 4096,
     },
   );
-  if (result.timed_out) {
-    throw new VibeEasyError("workspace.outcome_unknown", {
-      cause: new Error("local_d1_migration_timed_out"),
-    });
-  }
+  requireCommandCompletion(result);
   if (result.exit_code !== 0) {
     // Wrangler prints the pending migration name on failure. Retain only a
     // short filename in the private cause; never attach SQL or command output.

@@ -131,19 +131,22 @@ describe("HeadlessIdeService editFile", () => {
         .mockResolvedValue("https://preview.vibeeasy.dev"),
     };
 
+    const telemetryInfo = vi.fn();
+    const telemetry = { child: () => ({ info: telemetryInfo }) };
     const service = new HeadlessIdeService(
       mockDb as never,
       mockProjects as never,
       mockRuntime as never,
       coordinator,
       previewIssuer,
-      undefined,
+      telemetry as never,
       undefined,
       undefined,
       codeIntelligence as never,
     );
 
     return {
+      telemetryInfo,
       service,
       stub,
       getLeaseState: () => leaseState,
@@ -235,6 +238,39 @@ describe("HeadlessIdeService editFile", () => {
         }),
       ).rejects.toBe(error);
       expect(getLeaseState().active).not.toBeNull();
+    },
+  );
+
+  it.each(["completed", "unknown"] as const)(
+    "preserves %s command outcome and its ownership protection",
+    async (execution_outcome) => {
+      const { service, mockRuntime, getLeaseState, telemetryInfo } =
+        createMockService("unsaved marker");
+      const result = {
+        exit_code: execution_outcome === "completed" ? 1 : 0,
+        stdout: "",
+        stderr: "",
+        truncated: false,
+        timed_out: false,
+        execution_outcome,
+      };
+      mockRuntime.exec.mockResolvedValue(result);
+      expect(await service.exec(actor, projectId, ["test-command"])).toEqual(
+        result,
+      );
+      expect(telemetryInfo).toHaveBeenCalledWith(
+        "workspace.exec",
+        expect.objectContaining({
+          outcome: execution_outcome === "unknown" ? "unknown" : "failed",
+        }),
+      );
+      if (execution_outcome === "unknown")
+        expect(getLeaseState().active).not.toBeNull();
+      else
+        expect(getLeaseState()).toMatchObject({
+          active: null,
+          needsRecycle: false,
+        });
     },
   );
 

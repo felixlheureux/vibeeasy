@@ -243,8 +243,18 @@ export class CloudflareCodeIntelligenceRuntime
     } catch (cause) {
       // Expired/unknown startup retains ownership for later inspection, never
       // blindly clears a role that may still be alive.
-      if (Date.now() < deadlineMs)
-        await sandbox.stopRole("semantic", deadlineMs);
+      if (Date.now() < deadlineMs) {
+        try {
+          await sandbox.stopRole("semantic", deadlineMs);
+        } catch (cleanupError) {
+          throw new VibeEasyError("workspace.outcome_unknown", {
+            cause: new AggregateError(
+              [cause, cleanupError],
+              "semantic_startup_cleanup_failed",
+            ),
+          });
+        }
+      }
       throw new VibeEasyError("workspace.outcome_unknown", { cause });
     }
   }

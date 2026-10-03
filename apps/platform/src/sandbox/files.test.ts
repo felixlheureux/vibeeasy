@@ -310,12 +310,26 @@ describe("directory adapter outcome", () => {
       String(MAX_LIST_BYTES),
     ]);
   });
-  it.each([{ exit_code: 3 }, { timed_out: true }, { truncated: true }, {}])(
+  it.each([{ exit_code: 3 }, { truncated: true }, {}])(
     "fails closed on provider failure or malformed output: %j",
     async (overrides) => {
       await expect(
         listWorkspaceFiles(sandbox("invalid", overrides) as never),
       ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    },
+  );
+  it.each([
+    { timed_out: true },
+    { execution_outcome: "unknown" },
+    { execution_outcome: "unknown", exit_code: 2 },
+  ])(
+    "never uses an uncertain listing as output or validation: %j",
+    async (overrides) => {
+      await expect(
+        listWorkspaceFiles(
+          sandbox('{"files":[],"truncated":false}', overrides) as never,
+        ),
+      ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
     },
   );
   it("rejects malformed/escaping paths before provider access", async () => {

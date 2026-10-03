@@ -80,7 +80,9 @@ it("preserves unsaved native source and physical generation across settled edits
       });
       if (result.kind !== "result")
         throw new Error("Generation probe not started");
-      return JSON.parse(result.stdout).generation;
+      const value = JSON.parse(result.stdout).generation;
+      expect(value).toMatch(/^[0-9a-f-]{36}$/);
+      return value;
     };
     const originalGeneration = await generation();
     const projects = new ProjectsService(db, {

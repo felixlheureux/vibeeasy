@@ -1,6 +1,6 @@
 # Task 195 — Separate lease settlement from public retry guidance
 
-**Priority:** P0 — next executable task; no cutover until parent 194 closes.
+**Priority:** P0 — completed; no cutover until parent 194 closes.
 **Parent:** [194 — Sandbox review remediation](194-sandbox-1-review-remediation-gate.md).
 **Next:** [196](196-sandbox-command-outcome-propagation.md).
 
@@ -85,13 +85,53 @@ Expected: `ide/coordinator-client.ts`, the private settlement owner in service/e
 
 Run focused lease/service tests, the affected native owned-Project regression using the documented native-image runner, then `corepack pnpm check`, `corepack pnpm eval:ax` and `git diff --check`. Missing native prerequisites remain unverified, not passed; ordinary checks must not start a cloud test.
 
-- [ ] Internal settlement is no longer derived from public `inspect_first` advice.
-- [ ] Missing/ambiguous/no-op edit journeys retain unsaved data and do not trigger recycle.
-- [ ] Settled domain failures release exact ownership; genuinely unresolved work remains protected.
-- [ ] Heartbeats and cleanup preserve primary errors and cannot release a later owner.
-- [ ] Focused tests, native source-preservation proof and full deterministic checks pass.
-- [ ] Active docs state the real certainty/recycle model; no unrelated runtime redesign.
+- [x] Internal settlement is no longer derived from public `inspect_first` advice.
+- [x] Missing/ambiguous/no-op edit journeys retain unsaved data and do not trigger recycle.
+- [x] Settled domain failures release exact ownership; genuinely unresolved work remains protected.
+- [x] Heartbeats and cleanup preserve primary errors and cannot release a later owner.
+- [x] Focused tests, native source-preservation proof and full deterministic checks pass.
+- [x] Active docs state the real certainty/recycle model; no unrelated runtime redesign.
 
 ## Stop / report
 
 Report the settlement decision table, exact internal owner, changed callers, conflict and unknown-work regressions, native source/generation evidence, checks/docs, and Task-197 handoff. Do not mark 194 complete or run 193; stop after this one finding is closed.
+
+
+## Completion evidence — 2026-10-03
+
+Implemented: `HeadlessIdeService.editFile` terminates proven pre-write size/UTF-8/context rejections through `SourceGenerationLease.rejectSettled(error)`. The existing `withProjectLease` owns invocation-local exception identity and releases only that settled failure or a successful settled result. No public error, retry advice, runtime DTO, timeout, quota or provider API changed. Original exceptions and causes survive cleanup failures; heartbeat and release use the immutable acquired token.
+
+### Settlement decision and caller audit
+
+| Outcome | Lease decision |
+| --- | --- |
+| Successful action, completed nonzero command or unchanged edit | Release exact owned token; unchanged edits do not advance source generation |
+| Proven local rejection after source read, before write admission | `rejectSettled` preserves original exception and releases; public `inspect_first` remains unchanged |
+| Historically unknown error after trusted owner establishes all work terminated | Private settled rejection can release without changing public outcome/recovery advice; no provider termination is inferred from the error code |
+| Unclassified provider/RPC/write/hydration failure, including a domain-shaped exception after admission | Retain fence; stop heartbeat; conservative expiry/recycle recovery remains |
+| Returned unknown execution result | Retain fence and preserve unknown result; no replay or false completion |
+| Revoked owner/later token | Cleanup uses only the old token; existing release transition rejects it without clearing the replacement |
+
+All IDE `serialized` consumers were traced: ensure, checkpoint, exec, file read/write/edit and short semantic-generation reads. Successful returns settle; thrown failures remain conservative unless the owner explicitly proves settlement. Exact-edit planning is the only new production caller of `rejectSettled`. Provider-command failure orchestration and stale admission remain Tasks 196/197. Browser open/close/inspect/interact/screenshot use the existing separate `withBrowserLease` helper, which releases independently; they were not silently migrated to the IDE classifier. Test lease consumers in bounded reads, edit tests and the AX harness were updated to the required private method.
+
+Engineering evidence: ProjectCoordinator remains coordination authority; pure lease transitions and exact-token release remain atomic owners. Public error metadata never authorizes cleanup. No error-code/status/message allowlist, always-release fallback, new lock framework, timeout increase or guest liveness field was introduced. PostgreSQL remains business truth; native source fixtures use real authorization and repository queries. Existing runtime/contract limits were reused without adding operational values.
+
+Research: inspected pinned `@cloudflare/sandbox` 1.0.0, generated native Container types and the current native supervisor. The skill's preview/old-stable API descriptions have been superseded by current official [Sandbox reference](https://developers.cloudflare.com/sandbox/reference/) and [Durable Object Container API](https://developers.cloudflare.com/containers/api/durable-object-container/). The SDK owns Files/shim helpers; native `exec` starts a process whose exit/output must be observed, and process creation or an RPC error cannot prove settlement. Implementation consequence: retain uncertainty by default and place positive certainty at the actual service owner, without altering native process/cancellation APIs. Official documented API behavior is distinct from the local Docker observations below; no cloud guarantee was inferred.
+
+Tests:
+
+- Focused IDE/helper/lease/browser suite: **70 tests passed** across five files.
+- Focused PostgreSQL hydration integration suite: **19 passed**. Its prior code-based-release expectation was replaced with stronger proof that an unclassified hydration failure remains fenced, blocks the queued write and permits it only after modeled expiry/confirmed recycler settlement. Physical recycler behavior is separately proven by the native test.
+- `corepack pnpm check`: **passed with default parallelism**, including typechecks, PostgreSQL/runtime/unit suites, dashboard build, starter live D1, architecture/lint/docs/config/Sandbox gates. An initial run exposed the affected hydration expectation above; it was corrected without changing test budgets or runner concurrency.
+- `corepack pnpm eval:ax`: **13/13 passed**, three conflicts recovered and zero unsafe retries. The initial AX run exposed a missing fixture method; the fixture now implements the current private contract rather than masking the error.
+- `git diff --check`: passed.
+
+Failure/recovery evidence: service tests run the actual lease helper/transitions, preserve unsaved bytes across missing/ambiguous/no-op edits and advance a logical clock beyond the former expiry without entering recycle. Admitted read/write failures remain fenced even when shaped like validation errors. Completed nonzero and exit-zero unknown commands preserve their distinct results/ownership. Heartbeat/release failures preserve primary errors and stop the heartbeat timer. Old-token cleanup cannot clear a replacement owner. Browser missing/ambiguous target failures through the real browser helper allow subsequent Project IDE work.
+
+Provider/native evidence: the explicit native runner passed **four tests across two files**, including real physical recycle-before-replacement and the new source-preservation journey. Real isolated PostgreSQL + ProjectsService + HeadlessIdeService + ProjectCoordinator + descriptor-pinned Files/shim I/O preserved unsaved source, a valid unchanged physical-generation UUID and source generation zero after both conflicts and no-op. The real coordinator removed its idle lease queue after settlement. Native image: `vibeeasy-project-sandbox-native:local`, ID `sha256:f01fa80392f74b479f3d0f4c99710ec1793384fd85e6be09d628369e71a596c7`; SDK/shim 1.0.0. Tested current Task-195 working tree atop `80638d7`; no claim of a new committed/released artifact. Fixture main/proxy/image tags and PostgreSQL were cleaned by the existing scoped runners. No cloud deployment, historical Test1 mutation, shared database reset or namespace retirement.
+
+Docs impact: architecture/testing docs now distinguish public retry guidance from private settlement, explain remaining lease-recovery destruction/data consequences and record actual native/test boundaries. This file and the queue record completion; parent 194 remains open and owns the historical Task-192 erratum.
+
+Deviations: browser uses a separate helper rather than the shared IDE helper suggested in task prose; its existing release behavior was preserved and directly tested. The native suite now reuses the existing PostgreSQL setup so service/source evidence does not fake Drizzle or bypass authorization. No Sandbox image contents changed; parent 194/Task 199 still own rebuilt-image combined validation.
+
+Task-197 handoff / intentionally deferred: `rejectSettled` is a terminal, trusted application-context path, not effect admission, lease renewal, revocation or proof of process termination. Heartbeat false/rejection still requires the dedicated stale-caller fencing work. Conservative failures still reach narrowly attributed `lease_recovery` destruction after expiry; this task removes the false edit-conflict trigger, not all automatic destruction. Tasks 196–200 and 193 remain pending; no cutover gate is closed here.

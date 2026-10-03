@@ -7,6 +7,7 @@ import {
   LOCAL_D1_PERSIST_PATH,
   PROJECT_DIR,
   quiesceDevServer,
+  requireCommandCompletion,
   runCommand,
 } from "./processes.js";
 
@@ -69,13 +70,11 @@ export class SandboxDevelopmentDbImporter implements DevelopmentDbImporter {
         maxOutputBytes: 128,
       },
     );
-    if (reset.timed_out || reset.exit_code !== 0)
-      throw new VibeEasyError(
-        reset.timed_out ? "workspace.outcome_unknown" : "workspace.unavailable",
-        {
-          cause: new Error("snapshot_restore_reset_failed"),
-        },
-      );
+    requireCommandCompletion(reset);
+    if (reset.exit_code !== 0)
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("snapshot_restore_reset_failed"),
+      });
     deadline?.ensureHeadroom();
     const imported = await runCommand(
       sandbox,
@@ -102,14 +101,10 @@ export class SandboxDevelopmentDbImporter implements DevelopmentDbImporter {
         maxOutputBytes: 256,
       },
     );
-    if (imported.timed_out || imported.exit_code !== 0)
-      throw new VibeEasyError(
-        imported.timed_out
-          ? "workspace.outcome_unknown"
-          : "workspace.unavailable",
-        {
-          cause: new Error("snapshot_restore_import_failed"),
-        },
-      );
+    requireCommandCompletion(imported);
+    if (imported.exit_code !== 0)
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("snapshot_restore_import_failed"),
+      });
   }
 }

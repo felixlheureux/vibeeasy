@@ -10,7 +10,11 @@ import { VibeEasyError } from "../errors.js";
 import type { IOperationDeadline } from "./deadlines.js";
 import { LIST_DIRECTORY_SCRIPT } from "./directory-list-script.js";
 import type { SandboxIo } from "./native-io.js";
-import { PROJECT_DIR, runCommand } from "./processes.js";
+import {
+  PROJECT_DIR,
+  requireCommandCompletion,
+  runCommand,
+} from "./processes.js";
 
 export function resolveWorkspacePath(relativePath: string): string {
   if (
@@ -136,6 +140,7 @@ export async function listWorkspaceFiles(
     ],
     { ...options, maxOutputBytes: MAX_LIST_BYTES },
   );
+  requireCommandCompletion(result);
   if (result.exit_code === 2 && !result.timed_out) {
     throw new VibeEasyError("request.validation_failed");
   }

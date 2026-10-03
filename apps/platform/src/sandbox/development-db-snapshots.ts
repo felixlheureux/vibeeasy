@@ -8,7 +8,12 @@ import { VibeEasyError } from "../errors.js";
 import type { IOperationDeadline } from "./deadlines.js";
 import { localD1Fingerprint } from "./local-d1.js";
 import type { SandboxIo } from "./native-io.js";
-import { LOCAL_D1_PERSIST_PATH, PROJECT_DIR, runCommand } from "./processes.js";
+import {
+  LOCAL_D1_PERSIST_PATH,
+  PROJECT_DIR,
+  requireCommandCompletion,
+  runCommand,
+} from "./processes.js";
 
 const SNAPSHOT_TEMP_ROOT = "/workspace/.vibeeasy/snapshot-transfer";
 // Query only a boolean: schema SQL and customer data must never leave the runtime.
@@ -85,24 +90,50 @@ export class SandboxDevelopmentDbSnapshotRuntime
         maxOutputBytes: 128,
       },
     );
-    if (result.exit_code !== 0 || result.timed_out) {
-      await this.cleanup(sandbox, dir);
-      throw failure(
-        result.timed_out
-          ? "workspace.outcome_unknown"
-          : "workspace.unavailable",
-        "snapshot_context_failed",
-      );
+    requireCommandCompletion(result);
+    if (result.exit_code !== 0) {
+      const error = failure("workspace.unavailable", "snapshot_context_failed");
+      await this.cleanup(sandbox, dir, deadline, error);
+      throw error;
     }
     return dir;
   }
 
-  private async cleanup(sandbox: SandboxIo, dir: string): Promise<void> {
-    await runCommand(sandbox, ["node", "-e", CLEANUP_CONTEXT, dir], {
-      cwd: PROJECT_DIR,
-      timeoutMs: 5_000,
-      maxOutputBytes: 128,
-    }).catch(() => {});
+  private async cleanup(
+    sandbox: SandboxIo,
+    dir: string,
+    deadline?: IOperationDeadline,
+    primaryError?: unknown,
+  ): Promise<void> {
+    // Cleanup is bounded by the original deadline and cannot erase uncertainty.
+    try {
+      const result = await runCommand(
+        sandbox,
+        ["node", "-e", CLEANUP_CONTEXT, dir],
+        {
+          cwd: PROJECT_DIR,
+          timeoutMs: 5_000,
+          deadline,
+          maxOutputBytes: 128,
+        },
+      );
+      requireCommandCompletion(result);
+      if (result.exit_code !== 0)
+        throw failure("workspace.unavailable", "snapshot_cleanup_failed");
+    } catch (cleanupError) {
+      if (!primaryError) throw cleanupError;
+      if (
+        cleanupError instanceof VibeEasyError &&
+        cleanupError.code === "workspace.unavailable"
+      )
+        throw primaryError;
+      throw new VibeEasyError("workspace.outcome_unknown", {
+        cause: new AggregateError(
+          [primaryError, cleanupError],
+          "snapshot_cleanup_outcome_unknown",
+        ),
+      });
+    }
   }
 
   private async inspect(
@@ -125,13 +156,9 @@ export class SandboxDevelopmentDbSnapshotRuntime
         maxOutputBytes: 256,
       },
     );
-    if (result.timed_out || result.exit_code !== 0 || result.truncated)
-      throw failure(
-        result.timed_out
-          ? "workspace.outcome_unknown"
-          : "workspace.unavailable",
-        "snapshot_inspection_failed",
-      );
+    requireCommandCompletion(result);
+    if (result.exit_code !== 0 || result.truncated)
+      throw failure("workspace.unavailable", "snapshot_inspection_failed");
     const info: unknown = JSON.parse(result.stdout);
     if (
       typeof info !== "object" ||
@@ -188,15 +215,10 @@ export class SandboxDevelopmentDbSnapshotRuntime
           maxOutputBytes: 1024,
         },
       );
-      if (
-        portability.timed_out ||
-        portability.exit_code !== 0 ||
-        portability.truncated
-      )
+      requireCommandCompletion(portability);
+      if (portability.exit_code !== 0 || portability.truncated)
         throw failure(
-          portability.timed_out
-            ? "workspace.outcome_unknown"
-            : "workspace.unavailable",
+          "workspace.unavailable",
           "snapshot_portability_check_failed",
         );
       let rows: unknown;
@@ -253,13 +275,9 @@ export class SandboxDevelopmentDbSnapshotRuntime
           maxOutputBytes: 256,
         },
       );
-      if (result.timed_out || result.exit_code !== 0)
-        throw failure(
-          result.timed_out
-            ? "workspace.outcome_unknown"
-            : "workspace.unavailable",
-          "snapshot_export_failed",
-        );
+      requireCommandCompletion(result);
+      if (result.exit_code !== 0)
+        throw failure("workspace.unavailable", "snapshot_export_failed");
       const expected = await this.inspect(sandbox, path, maxBytes, deadline);
       deadline?.ensureHeadroom();
       const file = await sandbox.readArtifact(
@@ -271,10 +289,18 @@ export class SandboxDevelopmentDbSnapshotRuntime
       return {
         ...expected,
         stream: file,
-        cleanup: () => this.cleanup(sandbox, dir),
+        cleanup: () => this.cleanup(sandbox, dir, deadline),
       };
     } catch (error) {
-      await this.cleanup(sandbox, dir);
+      // Preserve intermediate evidence while a command may still be using it.
+      if (
+        !(
+          error instanceof VibeEasyError &&
+          (error.code === "workspace.outcome_unknown" ||
+            error.code === "execution.outcome_unknown")
+        )
+      )
+        await this.cleanup(sandbox, dir, deadline, error);
       if (error instanceof VibeEasyError) throw error;
       throw failure("workspace.unavailable", "snapshot_export_runtime_failed");
     }
@@ -315,9 +341,17 @@ export class SandboxDevelopmentDbSnapshotRuntime
           "workspace.unavailable",
           "snapshot_restore_integrity_mismatch",
         );
-      return { path, cleanup: () => this.cleanup(sandbox, dir) };
+      return { path, cleanup: () => this.cleanup(sandbox, dir, deadline) };
     } catch (error) {
-      await this.cleanup(sandbox, dir);
+      // Preserve intermediate evidence while a command may still be using it.
+      if (
+        !(
+          error instanceof VibeEasyError &&
+          (error.code === "workspace.outcome_unknown" ||
+            error.code === "execution.outcome_unknown")
+        )
+      )
+        await this.cleanup(sandbox, dir, deadline, error);
       if (error instanceof VibeEasyError) throw error;
       throw failure("workspace.unavailable", "snapshot_restore_runtime_failed");
     } finally {

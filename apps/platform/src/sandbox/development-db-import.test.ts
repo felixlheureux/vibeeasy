@@ -67,6 +67,30 @@ describe("development DB clean import", () => {
     ]);
   });
 
+  it.each(["reset", "import"])(
+    "stops restore after exit-zero unknown %s",
+    async (phase) => {
+      const { runtime, calls } = sandbox();
+      const run = runtime.runCommand.getMockImplementation();
+      if (!run) throw new Error("missing command fixture");
+      runtime.runCommand.mockImplementation(async (input) => ({
+        ...(await run(input)),
+        execution_outcome:
+          input.argv.includes("execute") === (phase === "import")
+            ? "unknown"
+            : "completed",
+      }));
+      await expect(
+        new SandboxDevelopmentDbImporter(
+          () => runtime as never,
+        ).importVerifiedSql("project", sqlPath),
+      ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+      expect(calls.filter((argv) => argv.includes("execute"))).toHaveLength(
+        phase === "reset" ? 0 : 1,
+      );
+    },
+  );
+
   it("keeps import output private and fails without marking recovery complete", async () => {
     const { runtime } = sandbox(1);
     const importer = new SandboxDevelopmentDbImporter(() => runtime as never);

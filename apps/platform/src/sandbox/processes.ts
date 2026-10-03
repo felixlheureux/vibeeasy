@@ -2,6 +2,8 @@ import { DEFAULT_QUOTA_POLICY, DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { VibeEasyError } from "../errors.js";
 import type { IOperationDeadline } from "./deadlines.js";
 import {
+  type CommandResult,
+  commandReplySchema,
   executionEnvironment,
   GROUP_CLEANUP_MS,
   LOCAL_D1_PERSIST_PATH,
@@ -58,13 +60,19 @@ export function getDevServerStartupEvidence(error: Error) {
   return startupEvidence.get(error);
 }
 
-export interface ExecResult {
-  exit_code: number;
-  stdout: string;
-  stderr: string;
-  timed_out: boolean;
-  truncated: boolean;
-  execution_outcome: "completed" | "unknown";
+export type ExecResult = CommandResult;
+
+/** Exit status/output are authoritative only after all owned work has settled. */
+export function requireCommandCompletion(
+  result: ExecResult,
+): asserts result is ExecResult & {
+  execution_outcome: "completed";
+  timed_out: false;
+} {
+  if (result.execution_outcome !== "completed" || result.timed_out)
+    throw new VibeEasyError("workspace.outcome_unknown", {
+      cause: new Error("command_completion_unknown"),
+    });
 }
 
 export interface SandboxLogs {
@@ -96,13 +104,15 @@ export async function runCommand(
       cause: new Error("command_deadline_exhausted_before_launch"),
     });
   try {
-    const reply = await sandbox.runCommand({
-      argv,
-      cwd: options?.cwd ?? PROJECT_DIR,
-      env: executionEnvironment(options?.env),
-      deadlineMs,
-      maxOutputBytes: options?.maxOutputBytes ?? MAX_OUTPUT_BYTES,
-    });
+    const reply = commandReplySchema.parse(
+      await sandbox.runCommand({
+        argv,
+        cwd: options?.cwd ?? PROJECT_DIR,
+        env: executionEnvironment(options?.env),
+        deadlineMs,
+        maxOutputBytes: options?.maxOutputBytes ?? MAX_OUTPUT_BYTES,
+      }),
+    );
     if (reply.kind === "not_started")
       throw new VibeEasyError("workspace.unavailable", {
         cause: new Error("command_not_started"),
@@ -169,8 +179,9 @@ export async function waitForRolePort(
         maxOutputBytes: 16,
       },
     );
+    requireCommandCompletion(probe);
     if (
-      !probe.timed_out &&
+      !probe.truncated &&
       probe.exit_code === 0 &&
       /^[234]\d{2}$/.test(probe.stdout)
     )
@@ -281,7 +292,14 @@ export async function startDevServer(
     const known =
       evidence.processState === "exited" || evidence.cleanup === "ok";
     const error = new VibeEasyError(
-      known ? "workspace.unavailable" : "workspace.outcome_unknown",
+      known &&
+        !(
+          cause instanceof VibeEasyError &&
+          (cause.code === "workspace.outcome_unknown" ||
+            cause.code === "execution.outcome_unknown")
+        )
+        ? "workspace.unavailable"
+        : "workspace.outcome_unknown",
       {
         cause,
         diagnostic: {

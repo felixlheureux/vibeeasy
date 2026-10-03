@@ -1,7 +1,7 @@
 # Task 194 — Close Sandbox 1.0 review blockers before cutover
 
 **Type:** Parent Plan / Review Remediation Gate — execute the children below.
-**Priority:** P0 — mandatory before Task 193; Task 195 is next.
+**Priority:** P0 — mandatory before Task 193; Tasks 195–196 complete, Task 197 is next.
 **Parent:** [188](188-sandbox-sdk-1-migration-plan.md).
 **Reviewed baseline:** `migrate-sandbox-1` at `ad5feaa697ac265b9d361d2e572040549035097e`, 2026-10-03.
 

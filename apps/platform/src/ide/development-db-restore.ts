@@ -1,3 +1,4 @@
+import { VibeEasyError } from "../errors.js";
 import type { DevelopmentCheckpointLedger } from "./development-checkpoints.js";
 import type { IOperationDeadline } from "./operation-deadline.js";
 
@@ -54,8 +55,28 @@ export class DevelopmentDbRestoreService {
     try {
       deadline?.ensureHeadroom();
       await this.importer.importVerifiedSql(projectId, staged.path, deadline);
-    } finally {
-      await staged.cleanup();
+    } catch (error) {
+      // An unresolved import may still read the staged SQL. Retain its evidence.
+      if (
+        !(
+          error instanceof VibeEasyError &&
+          (error.code === "workspace.outcome_unknown" ||
+            error.code === "execution.outcome_unknown")
+        )
+      ) {
+        try {
+          await staged.cleanup();
+        } catch (cleanupError) {
+          throw new VibeEasyError("workspace.outcome_unknown", {
+            cause: new AggregateError(
+              [error, cleanupError],
+              "restore_cleanup_failed",
+            ),
+          });
+        }
+      }
+      throw error;
     }
+    await staged.cleanup();
   }
 }

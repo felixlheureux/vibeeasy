@@ -462,3 +462,44 @@ describe("Sandbox code intelligence adapter", () => {
     ).rejects.toMatchObject({ code: "workspace.unavailable" });
   });
 });
+
+describe("semantic command uncertainty", () => {
+  it("keeps unknown HTTP readiness and cleanup failure in the cause chain", async () => {
+    let running = false;
+    const sandbox = {
+      inspectRole: async () => (running ? { state: "running" } : null),
+      startRole: async () => {
+        running = true;
+        return {};
+      },
+      runCommand: async () => ({
+        kind: "result",
+        exit_code: 0,
+        stdout: "200",
+        stderr: "",
+        timed_out: false,
+        truncated: false,
+        execution_outcome: "unknown",
+      }),
+      stopRole: async () => {
+        throw Error("owned cleanup failed");
+      },
+    };
+    const runtime = new CloudflareCodeIntelligenceRuntime(
+      {} as never,
+      () => sandbox as never,
+      { prepare: async () => {} } as never,
+    );
+    await expect(
+      runtime.outline("project", source, "index.ts", 0),
+    ).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+      cause: {
+        errors: [
+          expect.objectContaining({ code: "workspace.outcome_unknown" }),
+          expect.objectContaining({ message: "owned cleanup failed" }),
+        ],
+      },
+    });
+  });
+});

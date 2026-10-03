@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   boundedBytes,
   type CommandReply,
+  commandReplySchema,
   decodeBytes,
   executionEnvironment,
   fromBase64,
@@ -9,18 +10,6 @@ import {
   SUPERVISOR,
 } from "./native-io.js";
 
-const resultSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("not_started") }),
-  z.object({
-    kind: z.literal("result"),
-    exit_code: z.number().int(),
-    stdout: z.string(),
-    stderr: z.string(),
-    timed_out: z.boolean(),
-    truncated: z.boolean(),
-    execution_outcome: z.enum(["completed", "unknown"]),
-  }),
-]);
 export const roleSchema = z.object({
   token: z.uuid(),
   generation: z.uuid(),
@@ -42,7 +31,7 @@ export function roleRecord(value: unknown): RoleRecord {
   };
 }
 export function commandReply(value: unknown, maxBytes: number): CommandReply {
-  const result = resultSchema.parse(value);
+  const result = commandReplySchema.parse(value);
   if (result.kind === "not_started") return result;
   const stdout = fromBase64(result.stdout),
     stderr = fromBase64(result.stderr);

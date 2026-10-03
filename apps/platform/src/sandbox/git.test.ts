@@ -98,6 +98,69 @@ describe("native Git durability and hydration", () => {
       sandbox.commands.filter(({ argv }) => argv.includes("fetch")),
     ).toHaveLength(2);
   });
+  it.each([
+    "HEAD",
+    "branch",
+    "status",
+    "fetch",
+    "remote",
+    "ancestry",
+    "verify",
+  ])(
+    "blocks checkpoint publication after unknown %s observation",
+    async (phase) => {
+      let fetches = 0;
+      const sandbox = fixture(({ argv }) => {
+        if (argv.includes("fetch")) fetches++;
+        const target =
+          phase === "HEAD"
+            ? argv.includes("HEAD")
+            : phase === "branch"
+              ? argv.includes("--show-current")
+              : phase === "status"
+                ? argv.includes("status")
+                : phase === "fetch"
+                  ? argv.includes("fetch")
+                  : phase === "remote"
+                    ? argv.includes("FETCH_HEAD")
+                    : phase === "ancestry"
+                      ? argv.includes("--is-ancestor")
+                      : fetches === 2 && argv.includes("FETCH_HEAD");
+        return {
+          stdout: argv.includes("--show-current")
+            ? "vibeeasy/dev"
+            : argv.includes("HEAD")
+              ? sha
+              : argv.includes("FETCH_HEAD")
+                ? old
+                : "",
+          execution_outcome: target ? "unknown" : "completed",
+        };
+      });
+      const manager = new GitManager();
+      const result = ["branch", "status"].includes(phase)
+        ? manager.prepareLocalCheckpoint(sandbox as never)
+        : manager.publishPreparedCheckpoint(sandbox as never, sha);
+      await expect(result).rejects.toMatchObject({
+        code: "workspace.outcome_unknown",
+      });
+      if (phase !== "verify")
+        expect(sandbox.commands.some(({ argv }) => argv.includes("push"))).toBe(
+          false,
+        );
+    },
+  );
+  it("does not accept unknown hydrated remote source", async () => {
+    const sandbox = fixture(() => ({
+      stdout: sha,
+      execution_outcome: "unknown",
+    }));
+    await expect(
+      new GitManager().getHydratedRemoteSha(sandbox as never, spec.branch),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(sandbox.commands).toHaveLength(1);
+  });
+
   it("rejects ancestry divergence without pushing", async () => {
     const sandbox = fixture(({ argv }) => ({
       exit_code: argv.includes("--is-ancestor") ? 1 : 0,

@@ -18,6 +18,7 @@ import { requestTelemetry, type Telemetry } from "../../src/observability.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import {
   acquireLease,
+  heartbeatLease,
   type LeaseState,
   releaseLease,
 } from "../../src/sandbox/coordinator-lease.js";
@@ -45,6 +46,7 @@ afterAll(async () => {
 function coordinatorBinding() {
   const states = new Map<string, LeaseState>();
   const sourceGenerations = new Map<string, number>();
+  let clockOffset = 0;
   const acquire = vi.fn(async (projectId: string, ticket: string) => {
     const current = states.get(projectId) ?? {
       active: null,
@@ -52,7 +54,7 @@ function coordinatorBinding() {
       currentEpoch: 0,
       needsRecycle: false,
     };
-    const next = acquireLease(current, ticket, Date.now(), () =>
+    const next = acquireLease(current, ticket, Date.now() + clockOffset, () =>
       crypto.randomUUID(),
     );
     states.set(projectId, next.state);
@@ -67,7 +69,7 @@ function coordinatorBinding() {
       currentEpoch: 0,
       needsRecycle: false,
     };
-    const next = releaseLease(current, token, Date.now());
+    const next = releaseLease(current, token, Date.now() + clockOffset);
     states.set(projectId, next.state);
     return next.released;
   });
@@ -89,7 +91,26 @@ function coordinatorBinding() {
       },
     }),
   } as unknown as Env["PROJECT_COORDINATOR"];
-  return { binding, acquire, release };
+  return {
+    binding,
+    acquire,
+    release,
+    state: (projectId: string) => states.get(projectId),
+    reconcileExpired: (projectId: string) => {
+      const previous = states.get(projectId);
+      if (!previous?.active) throw new Error("Expected retained ownership");
+      clockOffset += DEFAULT_RUNTIME_CONFIG.coordinator.leaseDurationMs + 1;
+      const expired = heartbeatLease(
+        previous,
+        previous.active.token,
+        Date.now() + clockOffset,
+      );
+      expect(expired.state.needsRecycle).toBe(true);
+      // This narrow coordination fixture models the owning recycler's proven
+      // shutdown. Native physical shutdown is tested in the explicit suite.
+      states.set(projectId, { ...expired.state, needsRecycle: false });
+    },
+  };
 }
 
 function deferred<T = void>() {
@@ -364,7 +385,7 @@ describe("sandbox hydration semantics", () => {
     expect(mockSandbox.runCommand).toHaveBeenCalled();
   });
 
-  it("serializes cold read hydration and releases after failure", async () => {
+  it("serializes cold hydration and retains an unclassified failure until reconciliation", async () => {
     const { service, actor, projectPublicId, workspace, coordinator } =
       await createTestServices();
     const entered = deferred();
@@ -390,9 +411,15 @@ describe("sandbox hydration semantics", () => {
     expect(workspace.prepare).toHaveBeenCalledTimes(1);
     finish.resolve();
     await expect(read).rejects.toMatchObject({ code: "workspace.unavailable" });
+    expect(coordinator.release).not.toHaveBeenCalled();
+    expect(workspace.prepare).toHaveBeenCalledTimes(1);
+    const internalId = coordinator.acquire.mock.calls[0]?.[0];
+    if (!internalId) throw new Error("Expected Project acquisition");
+    expect(coordinator.state(internalId)?.active).not.toBeNull();
+    coordinator.reconcileExpired(internalId);
     await write;
     expect(workspace.prepare).toHaveBeenCalledTimes(2);
-    expect(coordinator.release).toHaveBeenCalledTimes(2);
+    expect(coordinator.release).toHaveBeenCalledTimes(1);
   });
 
   it("allows different projects to operate independently", async () => {

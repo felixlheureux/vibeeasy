@@ -67,6 +67,28 @@ describe("native command boundary", () => {
       ),
     ).toMatchObject({ timed_out: true, execution_outcome: "unknown" });
   });
+  it("preserves exit-zero unknown for public exec and rejects missing certainty", async () => {
+    await expect(
+      runCommand(
+        {
+          runCommand: async () => ({
+            ...completed,
+            execution_outcome: "unknown",
+          }),
+        },
+        ["true"],
+      ),
+    ).resolves.toMatchObject({
+      exit_code: 0,
+      timed_out: false,
+      execution_outcome: "unknown",
+    });
+    const { execution_outcome: _, ...missing } = completed;
+    await expect(
+      runCommand({ runCommand: async () => missing } as never, ["true"]),
+    ).rejects.toMatchObject({ code: "execution.outcome_unknown" });
+  });
+
   it("does not equate RPC rejection with non-execution", async () => {
     const run = vi.fn(async () => {
       throw new Error("secret transport failure");
@@ -169,6 +191,51 @@ describe("managed process boundary", () => {
     );
     expect(run.mock.calls[0]).toBeDefined();
   });
+  it.each([true, false])(
+    "unknown HTTP probe stays unknown after cleanup success=%s",
+    async (cleanup) => {
+      const stopRole = vi.fn(async () => {
+        if (!cleanup) throw Error("cleanup failed");
+        return true;
+      });
+      await expect(
+        startDevServer({
+          startRole: async () => ({ id: "dev" }),
+          inspectRole: async () => ({ state: "running" }),
+          runCommand: async () => ({
+            ...completed,
+            stdout: "200",
+            execution_outcome: "unknown",
+          }),
+          roleLogs: async () => ({ stdout: "", stderr: "", truncated: false }),
+          stopRole,
+        } as never),
+      ).rejects.toMatchObject({
+        code: "workspace.outcome_unknown",
+        cause: { code: "workspace.outcome_unknown" },
+      });
+      expect(stopRole).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("keeps malformed probe uncertainty after successful role cleanup", async () => {
+    await expect(
+      startDevServer({
+        startRole: async () => ({ id: "dev" }),
+        inspectRole: async () => ({ state: "running" }),
+        runCommand: async () => ({
+          ...completed,
+          execution_outcome: undefined,
+        }),
+        stopRole: async () => true,
+        roleLogs: async () => ({ stdout: "", stderr: "", truncated: false }),
+      } as never),
+    ).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+      cause: { code: "execution.outcome_unknown" },
+    });
+  });
+
   it("captures bounded private startup evidence and verifies cleanup", async () => {
     const stopRole = vi.fn(async () => true);
     const fixture = {

@@ -10,8 +10,12 @@ import {
   it,
   vi,
 } from "vitest";
+import { VibeEasyError } from "../../src/errors.js";
 import { DevelopmentCheckpointLedger } from "../../src/ide/development-checkpoints.js";
+import { DevelopmentDbRestoreService } from "../../src/ide/development-db-restore.js";
 import { HeadlessIdeService } from "../../src/ide/service.js";
+import { SandboxDevelopmentDbImporter } from "../../src/sandbox/development-db-import.js";
+import { GitManager } from "../../src/sandbox/git.js";
 
 describe("Git checkpoint persistence boundary", () => {
   const db = createDb({
@@ -217,6 +221,119 @@ describe("Git checkpoint persistence boundary", () => {
       .where(eq(schema.developmentCheckpoints.projectId, projectId));
     expect(rows).toHaveLength(0);
   });
+
+  it("unknown snapshot completion cannot stage source or restart preview", async () => {
+    snapshots.create.mockRejectedValueOnce(
+      new VibeEasyError("workspace.outcome_unknown", {
+        cause: new Error("snapshot_command_unknown"),
+      }),
+    );
+    await expect(
+      service.checkpoint({ userId: "test" } as never, projectPublicId),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(runtime.publishPreparedCheckpoint).not.toHaveBeenCalled();
+    expect(runtime.resumeAfterCheckpoint).not.toHaveBeenCalled();
+    expect(
+      await db
+        .select()
+        .from(schema.developmentCheckpoints)
+        .where(eq(schema.developmentCheckpoints.projectId, projectId)),
+    ).toEqual([]);
+  });
+
+  it("unknown fresh Git observation retains the staged pair without cutover or restart", async () => {
+    runtime.publishPreparedCheckpoint.mockImplementationOnce(async () => {
+      let fetches = 0;
+      return new GitManager().publishPreparedCheckpoint(
+        {
+          runCommand: async ({ argv }: { argv: string[] }) => {
+            if (argv.includes("fetch")) fetches++;
+            return {
+              kind: "result",
+              exit_code: 0,
+              stdout: argv.includes("rev-parse") ? sha : "",
+              stderr: "",
+              timed_out: false,
+              truncated: false,
+              execution_outcome: fetches === 2 ? "unknown" : "completed",
+            };
+          },
+        } as never,
+        sha,
+      );
+    });
+    await expect(
+      service.checkpoint({ userId: "test" } as never, projectPublicId),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(runtime.resumeAfterCheckpoint).not.toHaveBeenCalled();
+    const [project] = await db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId));
+    expect(project?.currentDevelopmentCheckpointId).toBeNull();
+    const rows = await db
+      .select()
+      .from(schema.developmentCheckpoints)
+      .where(eq(schema.developmentCheckpoints.projectId, projectId));
+    expect(rows).toMatchObject([
+      { status: "staged", sourceSha: sha, snapshotId },
+    ]);
+  });
+
+  it.each(["reset", "import"])(
+    "unknown DB %s preserves staged SQL and durable checkpoint",
+    async (phase) => {
+      await service.checkpoint({ userId: "test" } as never, projectPublicId);
+      const cleanup = vi.fn(async () => {
+        throw Error("cleanup must not run");
+      });
+      const commands: string[][] = [];
+      const restore = new DevelopmentDbRestoreService(
+        new DevelopmentCheckpointLedger(db),
+        {
+          verify: async () => {},
+          stageForImport: async () => ({
+            path: "/workspace/.vibeeasy/snapshot-transfer/018f0000-0000-7000-8000-000000000000/restore.sql",
+            cleanup,
+          }),
+        },
+        new SandboxDevelopmentDbImporter(
+          () =>
+            ({
+              inspectRole: async () => null,
+              mkdir: async () => {},
+              runCommand: async ({ argv }: { argv: string[] }) => {
+                commands.push(argv);
+                return {
+                  kind: "result",
+                  exit_code: 0,
+                  stdout: "",
+                  stderr: "",
+                  timed_out: false,
+                  truncated: false,
+                  execution_outcome:
+                    argv.includes("execute") === (phase === "import")
+                      ? "unknown"
+                      : "completed",
+                };
+              },
+            }) as never,
+        ),
+      );
+      await expect(restore.restore(projectId, sha)).rejects.toMatchObject({
+        code: "workspace.outcome_unknown",
+      });
+      expect(cleanup).not.toHaveBeenCalled();
+      expect(commands.filter((argv) => argv.includes("execute"))).toHaveLength(
+        phase === "reset" ? 0 : 1,
+      );
+      const [row] = await db
+        .select()
+        .from(schema.developmentCheckpoints)
+        .where(eq(schema.developmentCheckpoints.projectId, projectId));
+      expect(row?.status).toBe("ready");
+    },
+  );
 
   it("does not publish when the snapshot object cannot be verified", async () => {
     snapshots.verify.mockRejectedValueOnce(new Error("object_unverified"));

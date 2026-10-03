@@ -408,6 +408,13 @@ export class HeadlessIdeService {
         } catch (error) {
           failure = error;
         }
+        // Unknown preparation/export/publication may still own runtime work.
+        if (
+          failure instanceof VibeEasyError &&
+          (failure.code === "workspace.outcome_unknown" ||
+            failure.code === "execution.outcome_unknown")
+        )
+          throw failure;
         try {
           await this.runtime.resumeAfterCheckpoint(
             projectId,
@@ -484,17 +491,19 @@ export class HeadlessIdeService {
           executable: argv[0],
           duration_ms: Date.now() - started,
           exit_code: result.exit_code,
-          outcome: result.timed_out
-            ? "unknown"
-            : result.exit_code === 0
-              ? "succeeded"
-              : "failed",
+          outcome:
+            result.timed_out || result.execution_outcome === "unknown"
+              ? "unknown"
+              : result.exit_code === 0
+                ? "succeeded"
+                : "failed",
         });
       return {
         ...result,
-        execution_outcome: result.timed_out
-          ? ("unknown" as const)
-          : result.execution_outcome,
+        execution_outcome:
+          result.timed_out || result.execution_outcome === "unknown"
+            ? ("unknown" as const)
+            : result.execution_outcome,
       };
     });
   }

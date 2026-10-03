@@ -77,6 +77,20 @@ export class DevelopmentDbSnapshotService {
       this.quota.snapshots.maxSnapshotBytes,
       deadline,
     );
+    let primaryFailure: unknown;
+    const cleanupPreservingFailure = async () => {
+      try {
+        await artifact.cleanup();
+      } catch (cleanupError) {
+        if (!primaryFailure) throw cleanupError;
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: new AggregateError(
+            [primaryFailure, cleanupError],
+            "snapshot_cleanup_failed",
+          ),
+        });
+      }
+    };
     try {
       const expected: SnapshotObject = {
         sizeBytes: artifact.sizeBytes,
@@ -182,8 +196,11 @@ export class DevelopmentDbSnapshotService {
         .returning();
       if (!ready) throw unavailable("snapshot_metadata_finalization_failed");
       return ready;
+    } catch (error) {
+      primaryFailure = error;
+      throw error;
     } finally {
-      await artifact.cleanup();
+      await cleanupPreservingFailure();
     }
   }
 

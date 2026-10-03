@@ -1,4 +1,5 @@
 import { DEFAULT_QUOTA_POLICY, PROJECT_SANDBOX_POLICY } from "@vibeeasy/config";
+import { z } from "zod";
 
 export const DEV_SERVER_PORT = 5173;
 export const SEMANTIC_PORT = 5174;
@@ -24,17 +25,20 @@ export interface CommandInput {
   deadlineMs: number;
   maxOutputBytes: number;
 }
-export interface CommandResult {
-  exit_code: number;
-  stdout: string;
-  stderr: string;
-  timed_out: boolean;
-  truncated: boolean;
-  execution_outcome: "completed" | "unknown";
-}
-export type CommandReply =
-  | { kind: "not_started" }
-  | ({ kind: "result" } & CommandResult);
+export const commandResultSchema = z.object({
+  exit_code: z.number().int(),
+  stdout: z.string(),
+  stderr: z.string(),
+  timed_out: z.boolean(),
+  truncated: z.boolean(),
+  execution_outcome: z.enum(["completed", "unknown"]),
+});
+export type CommandResult = z.infer<typeof commandResultSchema>;
+export const commandReplySchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("not_started") }),
+  commandResultSchema.extend({ kind: z.literal("result") }),
+]);
+export type CommandReply = z.infer<typeof commandReplySchema>;
 export type ManagedRole = "dev" | "semantic";
 export interface RoleRecord {
   id: string;

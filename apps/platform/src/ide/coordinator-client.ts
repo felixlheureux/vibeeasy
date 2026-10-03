@@ -17,9 +17,12 @@ export async function withProjectLease<T>(
     await new Promise((resolve) => setTimeout(resolve, delay));
     lease = await stub.acquire(ticket);
   }
+  const token = lease.token;
 
-  const heartbeatInterval = setInterval(() => {
-    stub.heartbeat(lease.token).catch(() => {});
+  const heartbeatInterval = setInterval(async () => {
+    try {
+      await stub.heartbeat(token);
+    } catch {}
   }, timing.clientHeartbeatIntervalMs);
 
   let uncertain = false;
@@ -36,9 +39,9 @@ export async function withProjectLease<T>(
     };
     const result = await action({
       current: async () =>
-        requireGeneration(await stub.sourceGeneration(lease.token)),
+        requireGeneration(await stub.sourceGeneration(token)),
       advance: async () =>
-        requireGeneration(await stub.advanceSourceGeneration(lease.token)),
+        requireGeneration(await stub.advanceSourceGeneration(token)),
       rejectSettled: (error) => {
         settledFailure = { error };
         throw error;
@@ -57,7 +60,11 @@ export async function withProjectLease<T>(
     throw error;
   } finally {
     clearInterval(heartbeatInterval);
-    if (!uncertain) await stub.release(lease.token).catch(() => {});
+    if (!uncertain) {
+      try {
+        await stub.release(token);
+      } catch {}
+    }
   }
 }
 

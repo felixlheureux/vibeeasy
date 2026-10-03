@@ -36,6 +36,7 @@ describe("development DB snapshot durable transitions", () => {
   let failAfterCommit = false;
   let failFinalization = false;
   let unsupported = false;
+  let cleanupUnknown = false;
   const runtime: DevelopmentDbSnapshotRuntime = {
     async exportSql() {
       if (unsupported)
@@ -46,7 +47,12 @@ describe("development DB snapshot durable transitions", () => {
         sizeBytes: bytes.length,
         sha256,
         stream: stream(),
-        async cleanup() {},
+        async cleanup() {
+          if (cleanupUnknown)
+            throw new VibeEasyError("workspace.outcome_unknown", {
+              cause: new Error("cleanup_command_unknown"),
+            });
+        },
       };
     },
     async stageVerifiedSql(_projectId, input, size, hash) {
@@ -210,5 +216,25 @@ describe("development DB snapshot durable transitions", () => {
     const ready = await service.create(projectB);
     expect(ready.status).toBe("ready");
     expect(objects.size).toBe(2);
+  });
+  it("preserves already-ready snapshot identity when cleanup command completion is unknown", async () => {
+    const [before] = await db
+      .select()
+      .from(schema.developmentDbSnapshots)
+      .where(eq(schema.developmentDbSnapshots.projectId, projectA));
+    cleanupUnknown = true;
+    try {
+      await expect(service.create(projectA)).rejects.toMatchObject({
+        code: "workspace.outcome_unknown",
+      });
+      const rows = await db
+        .select()
+        .from(schema.developmentDbSnapshots)
+        .where(eq(schema.developmentDbSnapshots.projectId, projectA));
+      expect(rows).toMatchObject([{ id: before?.id, status: "ready" }]);
+    } finally {
+      cleanupUnknown = false;
+    }
+    expect((await service.create(projectA)).id).toBe(before?.id);
   });
 });

@@ -1,6 +1,7 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { McpServer } from "@modelcontextprotocol/server";
 import { registerBrowserMcpTools } from "../../apps/platform/src/browser/mcp.js";
+import type { SourceGenerationLease } from "../../apps/platform/src/ide/coordinator-client.js";
 import { registerIdeMcpTools } from "../../apps/platform/src/ide/mcp.js";
 import { HeadlessIdeService } from "../../apps/platform/src/ide/service.js";
 import { MCP_SERVER_INSTRUCTIONS } from "../../apps/platform/src/mcp/instructions.js";
@@ -142,14 +143,14 @@ export class AxHarness {
     const coordinator = {
       withProjectLease: async (
         _projectId: string,
-        action: (lease: {
-          current(): Promise<number>;
-          advance(): Promise<number>;
-        }) => Promise<unknown>,
+        action: (lease: SourceGenerationLease) => Promise<unknown>,
       ) =>
         action({
           current: async () => sourceGeneration,
           advance: async () => ++sourceGeneration,
+          rejectSettled: (error) => {
+            throw error;
+          },
         }),
     };
 
