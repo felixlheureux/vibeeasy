@@ -96,6 +96,39 @@ describe("test resource lane ownership", () => {
       expect(tasks[lane]).toEqual({ cache: false, dependsOn: [] });
   });
 
+  it("keeps acceptance execution uncached and exposes an independent package lane", () => {
+    const { tasks } = JSON.parse(read("turbo.json"));
+    for (const [name, task] of Object.entries(tasks))
+      expect(task, name).toHaveProperty("cache", false);
+    const dependencies = tasks["//#test:packages:run"].dependsOn;
+    expect(dependencies).toEqual(
+      expect.arrayContaining([
+        "@vibeeasy/auth#test:unit",
+        "@vibeeasy/auth#test:integration",
+        "@vibeeasy/platform#test:unit",
+        "@vibeeasy/platform#test:integration",
+        "@vibeeasy/control-panel#test",
+      ]),
+    );
+    expect(
+      dependencies.some((task: string) =>
+        /worker|native|egress|starter/.test(task),
+      ),
+    ).toBe(false);
+    const { scripts } = JSON.parse(read("package.json"));
+    expect(scripts["test:packages:run"]).toBe("corepack pnpm test:root");
+    expect(scripts["test:packages"]).toBe(
+      "node --import tsx scripts/repository-tasks.ts test:packages:run",
+    );
+    expect(tasks).not.toHaveProperty("//#test:packages");
+    expect(scripts["test:native"]).toContain(
+      "test:runtime:sandbox --filter=@vibeeasy/platform",
+    );
+    expect(scripts["test:egress"]).toContain(
+      "test:runtime:sandbox:egress --filter=@vibeeasy/platform",
+    );
+  });
+
   it("bounds isolated Workers without selecting the Node pool or retrying", () => {
     expect(workerPolicy.test).toMatchObject({
       maxWorkers: 2,

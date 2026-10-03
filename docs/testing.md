@@ -36,9 +36,30 @@ pnpm remains the package manager; Turbo is the outer scheduler. Root `typecheck`
 
 The shared outer budget is two tasks. This limits admitted package jobs; ordinary Node/jsdom Vitest invocations additionally share a two-worker inner budget. Auth and Platform aggregates are commandless Turbo `test:lanes` nodes whose unit, PostgreSQL and Worker tasks are admitted independently. Other packages retain their `test` commands through the same aggregate. Workers/workerd concurrency is bounded by the shared Worker policy. Native Docker, public egress, browser/OAuth-host, local LLM and real-cloud acceptance remain explicit commands outside this graph. Their execution cannot be substituted by a cache hit.
 
-All tasks currently use `cache: false`, including ordinary tests and builds. Generated Wrangler configurations, Auth UI fidelity checks, root/shared source imports and dashboard route generation need audited input/output ownership before cache enablement. No remote cache is configured and no provider secrets are forwarded or hashed. Strict environment passthrough is limited to CI, local Docker/Testcontainers selection and metrics controls. Final cache and concurrency acceptance belongs to Task 206; native lane policy follows in Task 205.
+All tasks use `cache: false`, including ordinary tests and builds. Generated Wrangler configurations, Auth UI fidelity checks, root/shared source imports and dashboard route generation need audited input/output ownership before cache enablement. No remote cache is configured and no provider secrets are forwarded or hashed. Strict environment passthrough is limited to CI, local Docker/Testcontainers selection and metrics controls. This is the final conservative cache policy: execution itself is evidence for runtime, PostgreSQL, native, egress and browser/provider lanes. Pure builds/typechecks also remain uncached until their cross-package/generated inputs, output ownership and environment hashing have a separate audit. No task is currently eligible for cache replay.
 
 Use `corepack pnpm check --dry=json` for discovery and `corepack pnpm check --summarize` for actual timings/outcomes. Summaries under ignored `.turbo/runs/` distinguish executed commands from commandless dependency nodes (for example UI has no test script). Filtering and concurrency overrides are documented in [local development](local-development.md).
+
+### Command graph and isolated acceptance
+
+| Command | Graph / resource class | Prerequisites |
+| --- | --- | --- |
+| `check` | All typechecks + deterministic tests + dashboard build, then live D1 and static checks | Installed dependencies, local Docker; no public network |
+| `typecheck` | Dependency-first workspace types, then tooling types | Installed dependencies |
+| `build` | Workspace build scripts | Installed dependencies |
+| `test` | Package lanes + starter workerd, then root structural tests | Local PostgreSQL Docker fixtures |
+| `test:packages` | Auth/Platform unit + PostgreSQL and other package/app tests, then root structural tests; no workerd tests | Local PostgreSQL Docker fixtures |
+| `test:unit` | Auth/Platform named unit tasks and dependency package tests | Installed dependencies |
+| `test:integration` | Auth/Platform PostgreSQL tasks and dependency package tests | Local Docker |
+| `test:worker` | Platform direct Workers + CLI runtime + starter workerd | Local workerd; no PostgreSQL setup |
+| `test:native` | Platform `test:runtime:sandbox` through Turbo | Pinned prebuilt image + Docker + offline store; serial native files |
+| `test:egress` | Platform `test:runtime:sandbox:egress` through Turbo | Pinned image + Docker + public HTTPS; no PostgreSQL |
+| `test:cloud` | Cloud runner → explicit credential/config preflight → provider acceptance | Dedicated provider credentials; external and uncached |
+| `test:auth:browser` / `test:dashboard:local` | Owned Playwright/Auth/PostgreSQL journeys | Docker + installed Chromium; outside default checks |
+
+All graph entries are uncached. Native and egress aliases resolve the same owned fixtures as the existing package commands. `test:packages:run` reuses root tests without importing the default aggregate's workerd prerequisites. CI preparation remains manual-only: checks/types/builds, package/PostgreSQL tests, Worker/local-D1 fixtures and native Docker use separate jobs, with summaries/logs uploaded even on failure. No PR, push, egress, cloud, model, deployment or resource-retirement trigger is enabled. Hosted CI validation is deferred by operator instruction; its two-task package/Worker caps are conservative candidates, not measured hosted-runner claims. The native job admits one outer task and serial files because they share Docker capacity. Developer `check` retains two admitted tasks with useful overlap; native overlap acceptance uses a separate explicit invocation, so its resource costs are additional to the default budget.
+
+A fresh acceptance run uses `--summarize`, zero retries and execution of every task. Keep failure samples and their phase; do not rerun unchanged failures until green. Task 206 owns the repeated-run evidence and process/RSS/load measurements; static policy ceilings do not establish observed totals. The single owned-Project native remediation journey reuses the standalone semantic restart and cancellation mechanism assertions, combines ordinary conflict preservation, actual unknown command observation at preparation/checkpoint consumers, revoked-token rejection and final source usability. Git hydration/publication and deployed incident causality remain separate provider obligations.
 
 ## Shared ordinary Vitest policy
 

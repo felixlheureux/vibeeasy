@@ -1,5 +1,7 @@
 # Task 201 — Cloudflare-style Test Architecture Refactor
 
+**Status:** Closed by operator acceptance in Task 206; see final closeout and recorded exceptions.
+
 **Type:** Parent Plan / Blocking Test Architecture Gate — execute children, not this file.
 **Priority:** P0 — mandatory before Task 193.
 **Working branch:** `migrate-sandbox-1`.
@@ -414,3 +416,10 @@ Task 206 owns exact CI activation decision. Do not silently enable destructive/c
 Each child reports changed task ownership, before/after command graph, effective concurrency, cache behavior, tests, performance, and deviations.
 
 The parent closes only when the repository has one coherent testing architecture and Task 206 has proven it. Do not deploy Sandbox development cutover in this parent.
+
+
+## Operator-accepted Task-206 closeout — 2026-10-03
+
+The user directed us to move on during Task 206's repeated acceptance. This gate is closed by explicit operator acceptance with the remaining repetitions waived; this is not a claim that every original acceptance checkbox was proven. [Task 206](206-test-architecture-ci-acceptance.md#implementation-and-operator-accepted-closeout--2026-10-03) records exact configuration, versions, counts, timings, resource samples, failed fixture/launcher experiments and skipped work. Four final-configuration default checks passed (992 tests each), independent package and Worker lanes passed, and the combined same-owned-Project F1–F5 native/PostgreSQL journey passed. GitHub CI remained suspended/manual-only and unexecuted as requested. Task 193 is next; deployment/retirement and shared-resource mutation were not performed.
+
+Task-200 reconciliation: live creation receipts fixed the demonstrated retrospective Docker ownership leak; offline native/explicit egress separation removes public registry availability from deterministic correctness; Turbo outer admission and shared finite Node/workerd budgets replace unbounded nested package scheduling. Actual final task overlap peaked at two, Node workers at four and default workerd at two, versus historical 13 Node workers/six workerd. This is measured resource reduction, not proof that one mechanism caused every historical failure. External TLS/provider variability and Test1's historical cause remain unproven. Final repeated native/overlap, egress, the fifth final default and new matched serial control were stopped/waived, so reliability beyond the recorded samples remains unverified. Existing Task-200 raw failure tables, serial comparison and Task-194 destruction erratum remain intact; Tasks 195–199 are not reopened. The prior automatic retained-lease recovery could destroy ephemeral source; ordinary settled conflicts now release ownership, while unresolved durable command effects remain fail-closed.

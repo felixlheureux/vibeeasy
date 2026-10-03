@@ -105,6 +105,28 @@
     "test:runtime:sandbox:egress": {
       "cache": false,
       "dependsOn": []
+    },
+    "//#check:static": {
+      "cache": false,
+      "dependsOn": ["//#typecheck:tooling", "@vibeeasy/control-panel#build"]
+    },
+    "//#test:packages:run": {
+      "cache": false,
+      "dependsOn": [
+        "@vibeeasy/auth#test:unit",
+        "@vibeeasy/auth#test:integration",
+        "@vibeeasy/platform#test:unit",
+        "@vibeeasy/platform#test:integration",
+        "@vibeeasy/control-panel#test",
+        "@vibeeasy/config#test",
+        "@vibeeasy/contracts#test",
+        "@vibeeasy/db#test",
+        "@vibeeasy/dispatch#test"
+      ]
+    },
+    "//#test:starter:live-d1": {
+      "cache": false,
+      "dependsOn": []
     }
   },
   "agentGuidance": false

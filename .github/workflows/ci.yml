@@ -1,14 +1,20 @@
 name: CI
 
-# Temporarily manual-only. The workflow currently contains stale assumptions
-# (for example a non-existent staging infrastructure root) and should not block
-# pushes or pull requests until it is repaired as a separate task.
+# Suspended/manual-only by operator instruction. Lane configuration is prepared;
+# hosted runner validation and trigger activation remain deferred.
 on:
   workflow_dispatch:
 
 jobs:
-  typescript:
+  deterministic:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [checks, packages, workers, native]
+    # CI remains suspended/manual-only. These caps are conservative candidates;
+    # validate resource measurements on the actual runner before activation.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,8 +23,31 @@ jobs:
       - run: corepack enable
       - run: node --version && corepack --version && corepack pnpm --version
       - run: corepack pnpm install --frozen-lockfile
-      - run: corepack pnpm check
-      - run: corepack pnpm --filter vibeeasy-starter build
+      - name: Checks, types and builds
+        if: matrix.lane == 'checks'
+        run: corepack pnpm tasks check:static build --concurrency=2 --summarize
+      - name: Ordinary package and PostgreSQL tests
+        if: matrix.lane == 'packages'
+        run: corepack pnpm test:packages --concurrency=2 --summarize
+      - name: Worker and local D1 fixtures
+        if: matrix.lane == 'workers'
+        run: corepack pnpm tasks test:worker test:worker:cli test:starter test:starter:live-d1 --concurrency=2 --summarize
+      - name: Build pinned native image
+        if: matrix.lane == 'native'
+        run: docker build --platform linux/amd64 -f apps/platform/Dockerfile -t vibeeasy-project-sandbox-native:local .
+      - name: Offline native Docker fixtures
+        if: matrix.lane == 'native'
+        # One outer task; serial files own shared Docker capacity. No cloud or egress.
+        run: corepack pnpm test:native --concurrency=1 --summarize
+      - name: Upload scheduling evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: turbo-${{ matrix.lane }}
+          path: |
+            .turbo/runs
+            **/.turbo/*.log
+          if-no-files-found: ignore
 
   opentofu:
     runs-on: ubuntu-latest

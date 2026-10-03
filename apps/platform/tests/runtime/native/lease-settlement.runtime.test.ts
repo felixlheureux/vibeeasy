@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
-import { expect, inject, it } from "vitest";
+import { expect, inject, it, vi } from "vitest";
 import {
   createWorkspaceCoordinator,
   withProjectLease,
@@ -21,8 +21,16 @@ import {
   SUPERVISOR,
 } from "../../../src/sandbox/native-io.js";
 import { getProjectSandbox } from "../../../src/sandbox/runtime.js";
+import type { WorkspaceSandbox } from "../../../src/sandbox/workspace.js";
+import {
+  PREPARED_STATE_SCHEMA_VERSION,
+  RUNTIME_COMPATIBILITY_VERSION,
+  WorkspaceManager,
+} from "../../../src/sandbox/workspace.js";
+import { assertNativeCancellation } from "./cancellation-fixture.js";
+import { assertSemanticRestart } from "./semantic-restart-fixture.js";
 
-it("preserves unsaved native source and physical generation across settled edits", async () => {
+it("combines F1–F5 on one owned Project with native compute and PostgreSQL", async () => {
   const db = createDb(inject("databaseUrl"));
   const id = newUuidV7();
   const workspaceId = newUuidV7();
@@ -161,6 +169,150 @@ it("preserves unsaved native source and physical generation across settled edits
         await service.readFile(actor, projectId, "unsaved.txt"),
       ),
     ).toBe(source);
+    // F3: revoke a settled A, then admit B on this same Project. Revocation's
+    // deliberate recycle is separate from ordinary conflict handling above.
+    const a = await coordinator.acquire(crypto.randomUUID());
+    if (a.status !== "acquired") throw Error("A not admitted");
+    await coordinator.revoke(a.token);
+    const b = await coordinator.acquire(crypto.randomUUID());
+    if (b.status !== "acquired") throw Error("B not admitted");
+    try {
+      await compute.perform(b.token, "writeSource", [
+        "/workspace/project/unsaved.txt",
+        new TextEncoder().encode("B source"),
+        Date.now() + 10000,
+      ]);
+      expect(
+        await compute.perform(a.token, "writeSource", [
+          "/workspace/project/unsaved.txt",
+          new TextEncoder().encode("stale"),
+          Date.now() + 10000,
+        ]),
+      ).toEqual({ kind: "ownership_revoked" });
+      expect(
+        await compute.perform(a.token, "runCommand", [
+          {
+            argv: ["touch", "stale"],
+            cwd: "/workspace/project",
+            env: executionEnvironment(),
+            deadlineMs: Date.now() + 10000,
+            maxOutputBytes: 4096,
+          },
+        ]),
+      ).toEqual({ kind: "ownership_revoked" });
+    } finally {
+      await coordinator.release(b.token);
+    }
+    // F4: actual offline semantic installation, exited role and adapter restart.
+    await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+      await assertSemanticRestart(getProjectSandbox(env, id) as never, id);
+    });
+    // F5: held real output, deadline and guarded cleanup on the same native DO.
+    await assertNativeCancellation(compute);
+    expect(
+      new TextDecoder().decode(
+        await service.readFile(actor, projectId, "unsaved.txt"),
+      ),
+    ).toBe("B source");
+    expect(await generation()).not.toBe(originalGeneration);
+    // F2: obtain a genuine exit-zero unknown receipt from the native supervisor.
+    // Feed that observation into the production preparation consumer, never
+    // rerun the command to infer success. Git hydration alone is out of scope.
+    await expect(
+      withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+        const owned = getProjectSandbox(env, id);
+        const result = await owned.runCommand({
+          argv: [
+            "node",
+            "-e",
+            "const {spawn}=require('node:child_process');const c=spawn('node',['-e','setInterval(()=>{},100)'],{detached:true,stdio:['ignore',1,2]});require('node:fs').writeFileSync('escaped-pid',String(c.pid));c.unref();process.exit(0)",
+          ],
+          cwd: "/workspace/project",
+          env: executionEnvironment(),
+          deadlineMs: Date.now() + 5000,
+          maxOutputBytes: 4096,
+        });
+        expect(result).toMatchObject({
+          kind: "result",
+          exit_code: 0,
+          timed_out: false,
+          execution_outcome: "unknown",
+        });
+        try {
+          const marker = new TextEncoder().encode(
+            JSON.stringify({
+              runtime_generation: await compute.inspectGeneration(
+                Date.now() + 10000,
+              ),
+              schema_version: PREPARED_STATE_SCHEMA_VERSION,
+              runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+              repository: "fixture/project",
+              repository_id: 1,
+              branch: "vibeeasy/dev",
+              dependencies: false,
+            }),
+          );
+          const writes = vi.fn();
+          const boundary = new Proxy(owned, {
+            get(target, key) {
+              if (key === "configureGitAccess") return async () => {};
+              if (key === "readFile") return async () => marker;
+              if (key === "writeFile") return writes;
+              if (key === "runCommand") return async () => result;
+              const value = Reflect.get(target, key);
+              return typeof value === "function" ? value.bind(target) : value;
+            },
+          }) as WorkspaceSandbox;
+          const manager = new WorkspaceManager();
+          const spec = {
+            repository_full_name: "fixture/project",
+            repository_id: 1,
+            branch: "vibeeasy/dev",
+          };
+          await expect(manager.ensure(boundary, spec)).rejects.toMatchObject({
+            code: "workspace.outcome_unknown",
+          });
+          await expect(
+            manager.prepareLocalCheckpoint(boundary, spec),
+          ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+          expect(writes).not.toHaveBeenCalled();
+          const [project] = await db
+            .select()
+            .from(schema.projects)
+            .where(eq(schema.projects.id, id));
+          expect(project?.currentDevelopmentCheckpointId).toBeNull();
+        } finally {
+          const cleanup = await owned.runCommand({
+            argv: [
+              "node",
+              "-e",
+              "const f=require('node:fs');process.kill(Number(f.readFileSync('escaped-pid','utf8')),'SIGKILL')",
+            ],
+            cwd: "/workspace/project",
+            env: executionEnvironment(),
+            deadlineMs: Date.now() + 10000,
+            maxOutputBytes: 4096,
+          });
+          expect(cleanup).toMatchObject({
+            kind: "result",
+            exit_code: 0,
+            execution_outcome: "completed",
+          });
+        }
+      }),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    // Arbitrary unknown commands intentionally keep durable effects fenced.
+    // Even physical destruction cannot prove their remote side effects settled.
+    let retainedToken!: string;
+    await runInDurableObject(coordinator, async (_instance, state) => {
+      const retained = await state.storage.get<LeaseState>("lease-queue");
+      if (!retained?.active) throw Error("Unknown lease was not retained");
+      retainedToken = retained.active.token;
+    });
+    expect(await coordinator.revoke(retainedToken)).toBe(true);
+    expect(await coordinator.acquire(crypto.randomUUID())).toEqual({
+      status: "effects_pending",
+    });
   } finally {
     try {
       await compute.destroyCompute({
@@ -175,4 +327,4 @@ it("preserves unsaved native source and physical generation across settled edits
       await db.$client.end();
     }
   }
-});
+}, 120000);

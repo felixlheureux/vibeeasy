@@ -38,7 +38,7 @@ corepack pnpm check
 
 `pnpm check` runs the deterministic local validation stack. It must not require real GitHub/Cloudflare/SaaS credentials. pnpm owns installation, the lockfile and individual package scripts; Turbo owns repository-wide scheduling for `check`, `test`, `typecheck` and `build`. `turbo.json` caps outer concurrency at two tasks, independent of host CPU count. Package-local Auth/Platform `test` commands launch the same Turbo `test:lanes` aggregate; unit, PostgreSQL, direct Worker and CLI runtime tasks remain visible to the scheduler. Ordinary Node/jsdom package configs compose `vitest.shared.ts` with a two-worker ceiling per invocation, including both dashboard projects; resource-specific runtime/fixture policies stay in their owning configs. See [shared test policy](testing.md#shared-ordinary-vitest-policy) for defaults and allowed overrides. `scripts/repository-tasks.ts` launches Turbo with a local `pnpm` shim that resolves through Corepack, so an unrelated global pnpm cannot override the repository pin. Use `pnpm tasks` for direct filtered Turbo operations; root commands use this same launcher.
 
-The two-task default keeps useful overlap on modest developer/CI hosts without admitting every heavyweight workspace at once; it is a starting outer budget, not proof of final test reliability. Override it explicitly when measuring another CI resource class, for example `corepack pnpm check --concurrency=3`. Do not use `--parallel`, which bypasses the cap. Task caching is disabled pending declared-input/output and reliability acceptance. Strict environment mode forwards only the listed local Docker/Testcontainers and CI/metrics controls, plus Turbo’s built-in system variables; provider credentials are not part of the ordinary graph.
+The two-task default keeps useful overlap on modest developer/CI hosts without admitting every heavyweight workspace at once; it is the developer outer budget; repeated acceptance and resource samples are recorded in Task 206. Override it explicitly when measuring another CI resource class, for example `corepack pnpm check --concurrency=3`. Do not use `--parallel`, which bypasses the cap. Task caching is disabled as the final conservative policy; future enablement requires a separate declared-input/output/environment audit. Strict environment mode forwards only the listed local Docker/Testcontainers and CI/metrics controls, plus Turbo’s built-in system variables; provider credentials are not part of the ordinary graph.
 
 Inspect scheduling and filter packages with:
 
@@ -60,6 +60,9 @@ corepack pnpm --filter @vibeeasy/platform test:unit
 corepack pnpm --filter @vibeeasy/platform test:worker
 corepack pnpm --filter @vibeeasy/platform test:worker:cli
 corepack pnpm test:worker
+corepack pnpm test:packages --summarize
+corepack pnpm test:native --summarize
+corepack pnpm test:egress --summarize
 corepack pnpm --filter @vibeeasy/platform test:integration
 corepack pnpm test:root
 corepack pnpm test:conventions

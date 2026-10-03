@@ -1,5 +1,7 @@
 # Task 194 — Close Sandbox 1.0 review blockers before cutover
 
+**Status:** Closed by operator acceptance in Task 206; see final closeout and recorded exceptions.
+
 **Type:** Parent Plan / Review Remediation Gate — execute the children below.
 **Priority:** P0 — mandatory before Task 193; Tasks 195–199 complete; Task 200 and the combined parent acceptance remain before cutover.
 **Parent:** [188](188-sandbox-sdk-1-migration-plan.md).
@@ -109,3 +111,10 @@ All rows below were exercised at baseline `4d336e3ba8503af10cc00449efe64b0badc64
 **Historical erratum:** Task 192's statement that no automatic error-triggered destroy existed was false at reviewed `ad5feaa`. An edit-context conflict received public `inspect_first` guidance, retained its lease and reached `lease_recovery` destruction after expiry, losing unsaved source. Task 195 separates private settled rejection from public retry guidance; settled missing/ambiguous/no-op edits release ownership and preserve source. Automatic lease-recovery destruction still exists for unresolved already-admitted work, with Task-197 revocation/effect fencing and attributed intent; it is not ordinary edit-conflict recovery and can discard ephemeral uncheckpointed data. Preserve Task 192 as historical evidence rather than silently editing its report.
 
 This gate remains open. Next executable work is Task 200's five-clean-default-run reliability proof. The single combined same-Project F1–F5 journey also remains to be executed before gate closure. Neither the independent aggregate passes nor the historical erratum authorize Task 193 deployment/retirement, Test1 reset or a historical root-cause claim.
+
+
+## Operator-accepted Task-206 closeout — 2026-10-03
+
+The user directed us to move on during Task 206's repeated acceptance. This gate is closed by explicit operator acceptance with the remaining repetitions waived; this is not a claim that every original acceptance checkbox was proven. [Task 206](206-test-architecture-ci-acceptance.md#implementation-and-operator-accepted-closeout--2026-10-03) records exact configuration, versions, counts, timings, resource samples, failed fixture/launcher experiments and skipped work. Four final-configuration default checks passed (992 tests each), independent package and Worker lanes passed, and the combined same-owned-Project F1–F5 native/PostgreSQL journey passed. GitHub CI remained suspended/manual-only and unexecuted as requested. Task 193 is next; deployment/retirement and shared-resource mutation were not performed.
+
+Task-200 reconciliation: live creation receipts fixed the demonstrated retrospective Docker ownership leak; offline native/explicit egress separation removes public registry availability from deterministic correctness; Turbo outer admission and shared finite Node/workerd budgets replace unbounded nested package scheduling. Actual final task overlap peaked at two, Node workers at four and default workerd at two, versus historical 13 Node workers/six workerd. This is measured resource reduction, not proof that one mechanism caused every historical failure. External TLS/provider variability and Test1's historical cause remain unproven. Final repeated native/overlap, egress, the fifth final default and new matched serial control were stopped/waived, so reliability beyond the recorded samples remains unverified. Existing Task-200 raw failure tables, serial comparison and Task-194 destruction erratum remain intact; Tasks 195–199 are not reopened. The prior automatic retained-lease recovery could destroy ephemeral source; ordinary settled conflicts now release ownership, while unresolved durable command effects remain fail-closed.
