@@ -23,6 +23,9 @@ describe("real Sandbox shallow directory producer", () => {
           config.authUrl,
           runId,
           world.postgres,
+          (email) => {
+            world.userEmail = email;
+          },
         );
         world.userEmail = oauth.email;
         world.workspaceId = (

@@ -13,6 +13,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { CloudflareFixture } from "./providers/cloudflare.js";
 import { GitHubRepositoryFixture } from "./providers/github.js";
 
 const config = cloudTestConfig();
@@ -28,17 +29,19 @@ function assertPublicPaths(value: unknown): void {
 
 describe("real-cloud code intelligence", () => {
   it("synchronizes cross-file edits and bounds semantic results through MCP", async () => {
+    await new CloudflareFixture(config.cloudflare).verifyNativeTarget();
     await CloudAcceptanceWorld.run(config, async (world) => {
       const oauth = await CloudOAuthFlow.create(
         config.authUrl,
         runId,
         world.postgres,
+        (email) => {
+          world.userEmail = email;
+        },
       );
-      world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
-      const identity = oauth.identity();
-      world.userEmail = identity.email;
-      const workspace = await world.postgres.personalWorkspace(identity.email);
+      const workspace = await world.postgres.personalWorkspace(oauth.email);
       world.workspaceId = workspace.internalId;
+      world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
       const client = world.client;
       expect((await client.listTools()).map((tool) => tool.name)).toEqual(
         expect.arrayContaining([
@@ -51,7 +54,6 @@ describe("real-cloud code intelligence", () => {
 
       const created = await client.callTool("projects.create", {
         name: `Code intelligence ${runId}`,
-        idempotency_key: crypto.randomUUID(),
       });
       const projectId = String(created.id);
       world.projectId = parseId("project", projectId);
@@ -198,6 +200,155 @@ describe("real-cloud code intelligence", () => {
           (item) => item.path === "src/semantic-diagnostics.ts",
         ),
       ).toBe(true);
+
+      const exec = async (argv: string[]): Promise<string> => {
+        const result = await client.callTool("workspace.exec", {
+          project_id: projectId,
+          argv,
+        });
+        expect(result).toMatchObject({
+          exit_code: 0,
+          timed_out: false,
+          execution_outcome: "completed",
+        });
+        expect(typeof result.stdout).toBe("string");
+        return String(result.stdout).trim();
+      };
+      // Kill only the inspected synthetic Project's managed application role.
+      // Preserve its record so the actual next semantic request owns restart.
+      const roleScript = (role: "dev" | "semantic", terminate = false) => `
+const fs = require('node:fs');
+const root = '/workspace/.vibeeasy-runtime';
+const generation = fs.readFileSync(root + '/generation', 'utf8');
+const record = JSON.parse(fs.readFileSync(root + '/' + generation + '/${role}/record.json', 'utf8'));
+if (record.role !== '${role}' || record.generation !== generation || !Number.isSafeInteger(record.pid) || record.pid <= 1) throw Error('owned role identity mismatch');
+const stat = fs.readFileSync('/proc/' + record.pid + '/stat', 'utf8');
+if (stat.slice(stat.lastIndexOf(')') + 1).trim().split(/\\s+/)[19] !== record.birth) throw Error('owned role process identity mismatch');
+${terminate ? "process.kill(record.pid, 'SIGTERM');" : ""}
+console.log(JSON.stringify({token: record.token, generation: record.generation}));`;
+      const bootBeforeRoles = await exec([
+        "cat",
+        "/proc/sys/kernel/random/boot_id",
+      ]);
+      const firstSemantic = JSON.parse(
+        await exec(["node", "-e", roleScript("semantic", true)]),
+      );
+      const restartedOutline = CodeOutlineResultSchema.parse(
+        await client.callTool("code.outline", {
+          project_id: projectId,
+          path: "src/semantic-source.ts",
+        }),
+      );
+      expect(
+        restartedOutline.symbols.some((symbol) => symbol.name === "derived"),
+      ).toBe(true);
+      const nextSemantic = JSON.parse(
+        await exec(["node", "-e", roleScript("semantic")]),
+      );
+      expect(nextSemantic.token).not.toBe(firstSemantic.token);
+      expect(nextSemantic.generation).toBe(firstSemantic.generation);
+      const firstDev = JSON.parse(
+        await exec(["node", "-e", roleScript("dev", true)]),
+      );
+      expect(
+        await client.callTool("workspace.ensure", { project_id: projectId }),
+      ).toMatchObject({ workspace: { status: "ready" } });
+      const nextDev = JSON.parse(await exec(["node", "-e", roleScript("dev")]));
+      expect(nextDev.token).not.toBe(firstDev.token);
+      expect(nextDev.generation).toBe(firstDev.generation);
+      expect(await exec(["cat", "/proc/sys/kernel/random/boot_id"])).toBe(
+        bootBeforeRoles,
+      );
+
+      // Semantic synchronization must leave source reads and real execution usable.
+      await write("src/semantic-diagnostics.ts", "export {};\n");
+      const repaired = CodeDiagnosticsResultSchema.parse(
+        await client.callTool("code.diagnostics", {
+          project_id: projectId,
+          scope: "workspace",
+        }),
+      );
+      expect(
+        repaired.diagnostics.some(
+          (item) => item.path === "src/semantic-diagnostics.ts",
+        ),
+      ).toBe(false);
+      const readback = await client.callTool("workspace.read", {
+        project_id: projectId,
+        path: "src/semantic-source.ts",
+      });
+      expect(readback.content).toContain("export const derived = sharedValue;");
+      for (const argv of [
+        ["pnpm", "typecheck"],
+        ["pnpm", "build"],
+      ]) {
+        expect(
+          await client.callTool("workspace.exec", {
+            project_id: projectId,
+            argv,
+          }),
+        ).toMatchObject({
+          exit_code: 0,
+          timed_out: false,
+          execution_outcome: "completed",
+        });
+      }
+
+      expect(
+        await client.callTool("workspace.checkpoint", {
+          project_id: projectId,
+          message: `Semantic idle recovery ${runId}`,
+        }),
+      ).toEqual({ checkpointed: true });
+      const checkpointSha = await world.github.branchSha();
+      // Poll provider metadata, never a process/readiness probe that refreshes activity.
+      await expect
+        .poll(
+          async () =>
+            (await world.cloudflare.inspectDiagnostics(world.projectId))
+              .matchedInstance?.state,
+          { timeout: 60_000, interval: 5_000 },
+        )
+        .toBe("running");
+      await expect
+        .poll(
+          async () =>
+            (await world.cloudflare.inspectDiagnostics(world.projectId))
+              .matchedInstance?.state,
+          { timeout: 6 * 60_000, interval: 15_000 },
+        )
+        .toMatch(/^(stopped|inactive)$/);
+      expect(
+        await client.callTool("workspace.status", { project_id: projectId }),
+      ).toMatchObject({ workspace: { status: "cold" } });
+      expect(
+        await client.callTool("workspace.ensure", { project_id: projectId }),
+      ).toMatchObject({ workspace: { status: "ready" } });
+      expect(await exec(["git", "rev-parse", "HEAD"])).toBe(checkpointSha);
+      const afterIdle = CodeOutlineResultSchema.parse(
+        await client.callTool("code.outline", {
+          project_id: projectId,
+          path: "src/semantic-source.ts",
+        }),
+      );
+      expect(
+        afterIdle.symbols.some((symbol) => symbol.name === "derived"),
+      ).toBe(true);
+      expect(await exec(["cat", "src/semantic-source.ts"])).toContain(
+        "export const derived = sharedValue;",
+      );
+      await exec(["pnpm", "typecheck"]);
+      console.info(
+        "CLOUD_SEMANTIC_ROLE_IDLE_RECOVERY",
+        JSON.stringify({
+          runId,
+          projectId,
+          checkpointSha,
+          managedRolesRestarted: true,
+          samePhysicalGenerationDuringRoleRestart: true,
+          providerObservedIdle: true,
+        }),
+      );
 
       for (const result of [
         outline,

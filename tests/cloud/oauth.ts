@@ -6,6 +6,7 @@ import type {
   StoredOAuthClientInformation,
   StoredOAuthTokens,
 } from "@modelcontextprotocol/client";
+import { chromium } from "@playwright/test";
 import { cloudTestConfig } from "./config.js";
 import { PostgresFixture } from "./providers/postgres.js";
 
@@ -157,8 +158,11 @@ export class CloudOAuthFlow {
     authUrl: string,
     runId: string,
     postgres?: PostgresFixture,
+    recordOwnedIdentity?: (email: string) => void,
   ): Promise<CloudOAuthFlow> {
     const email = `${runId}-${randomUUID()}@example.invalid`;
+    // Record cleanup ownership before admission/signup/client registration can fail.
+    recordOwnedIdentity?.(email);
     const password = `cloud-${randomUUID()}-${randomUUID()}`;
     const pg = postgres ?? new PostgresFixture(cloudTestConfig());
     await pg.admitEmail(email);
@@ -221,9 +225,24 @@ export class CloudOAuthFlow {
         `PRODUCT: OAuth authorization bypassed sign-in: ${signInUrl.toString()}`,
       );
     }
-    const signInPage = await fetch(signInUrl);
-    if (!(await responseBody(signInPage)).includes("Sign in to VibeEasy")) {
-      throw new Error("PRODUCT: OAuth sign-in page did not render");
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      const response = await page.goto(signInUrl.toString(), {
+        waitUntil: "domcontentloaded",
+        timeout: 30_000,
+      });
+      if (response?.status() !== 200)
+        throw new Error("PRODUCT: OAuth sign-in page did not render");
+      // Prove the current shared credential form, rather than historical copy.
+      const form = page.locator('form[action="/sign-in"][method="post"]');
+      await form.locator('input[name="email"][type="email"]').waitFor();
+      await form.locator('input[name="password"][type="password"]').waitFor();
+      await form
+        .locator('button[type="submit"]:not([name="provider"])')
+        .waitFor();
+    } finally {
+      await browser.close();
     }
 
     const signedIn = await formPost(this.authUrl, "/sign-in", {

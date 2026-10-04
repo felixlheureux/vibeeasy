@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { parseId } from "../../packages/contracts/src/index.js";
+import {
+  CodeOutlineResultSchema,
+  parseId,
+  WorkspaceListResultSchema,
+} from "../../packages/contracts/src/index.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { CloudflareFixture } from "./providers/cloudflare.js";
 import { GitHubRepositoryFixture } from "./providers/github.js";
 
 const config = cloudTestConfig();
+// Bounded regression sample, not a statistical reliability claim.
+const recoveryCycles = 3;
 
 function field(result: Record<string, unknown>, name: string): string {
   const value = result[name];
@@ -15,28 +22,35 @@ function field(result: Record<string, unknown>, name: string): string {
 }
 
 describe("real-cloud Project development DB recovery", () => {
-  it("restores exactly the checkpointed source and local D1 state after physical replacement", async () => {
+  it("restores exactly the checkpointed source and local D1 state across three physical replacements of the same Project", async () => {
     const runId = createRunId();
     let phase = "setup";
     try {
+      await new CloudflareFixture(config.cloudflare).verifyNativeTarget();
       await CloudAcceptanceWorld.run(
         config,
         async (world) => {
-          const oauth = await CloudOAuthFlow.create(config.authUrl, runId);
+          const oauth = await CloudOAuthFlow.create(
+            config.authUrl,
+            runId,
+            world.postgres,
+            (email) => {
+              world.userEmail = email;
+            },
+          );
+          const ownership = await world.postgres.personalWorkspace(oauth.email);
+          world.workspaceId = ownership.internalId;
           world.client = await CloudMcpClient.authorize(
             config.platformUrl,
             oauth,
           );
-          world.userEmail = oauth.identity().email;
-          const ownership = await world.postgres.personalWorkspace(
-            world.userEmail,
-          );
-          world.workspaceId = ownership.internalId;
           const client = world.client;
+          // Load advertised output schemas so the real SDK validates each reply.
+          expect((await client.listTools()).map((tool) => tool.name)).toContain(
+            "workspace.exec",
+          );
           const created = await client.callTool("projects.create", {
             name: `D1 recovery ${runId}`,
-            template: "starter",
-            idempotency_key: crypto.randomUUID(),
           });
           const projectId = field(created, "id");
           world.projectId = parseId("project", projectId);
@@ -116,6 +130,19 @@ describe("real-cloud Project development DB recovery", () => {
             };
           };
 
+          phase = "cold observation and transparent source recovery";
+          expect(
+            await client.callTool("workspace.status", {
+              project_id: projectId,
+            }),
+          ).toMatchObject({ workspace: { status: "cold" } });
+          expect(await read("package.json")).toContain('"dev"');
+          const listing = WorkspaceListResultSchema.parse(
+            await client.callTool("workspace.list", { project_id: projectId }),
+          );
+          expect(
+            listing.files.some((file) => file.path === "package.json"),
+          ).toBe(true);
           phase = "initial ensure";
           const first = await client.callTool("workspace.ensure", {
             project_id: projectId,
@@ -134,13 +161,8 @@ describe("real-cloud Project development DB recovery", () => {
             ]),
           ).toContain('"status":"ok"');
           const originalApp = await read("src/App.tsx");
+          expect(originalApp).toContain("VIBEEASY_E2E_INITIAL");
           const originalServer = await read("src/server/index.ts");
-          const markerA = `RESTORED_${runId}`;
-          const markerB = `DIRTY_${runId}`;
-          await write(
-            "src/App.tsx",
-            originalApp.replace("VIBEEASY_E2E_INITIAL", markerA),
-          );
           await write(
             "migrations/0001_recovery.sql",
             "CREATE TABLE recovery (id INTEGER PRIMARY KEY, text TEXT NOT NULL, n INTEGER NOT NULL);\n",
@@ -181,78 +203,157 @@ export default app;`,
             ]),
           ).toContain("recovery");
           expect((await endpoint("GET")).values).toEqual([]);
-          await endpoint("POST", { text: markerA, n: Number.MAX_SAFE_INTEGER });
-          await endpoint("POST", {
-            text: `${markerA}_negative`,
-            n: Number.MIN_SAFE_INTEGER,
-          });
-          expect((await endpoint("GET")).values).toEqual([
-            { text: markerA, n: Number.MAX_SAFE_INTEGER },
-            { text: `${markerA}_negative`, n: Number.MIN_SAFE_INTEGER },
-          ]);
+          const retainedRows: Array<{ text: string; n: number }> = [];
+          let priorCheckpointSha: string | undefined;
+          for (let cycle = 1; cycle <= recoveryCycles; cycle++) {
+            const markerA = `RESTORED_${runId}_${cycle}`;
+            const markerB = `DIRTY_${runId}_${cycle}`;
+            phase = `cycle ${cycle}: durable source and DB marker`;
+            await write(
+              "src/App.tsx",
+              originalApp.replace("VIBEEASY_E2E_INITIAL", markerA),
+            );
+            const rows = [
+              { text: markerA, n: Number.MAX_SAFE_INTEGER },
+              { text: `${markerA}_negative`, n: Number.MIN_SAFE_INTEGER },
+            ];
+            for (const row of rows) await endpoint("POST", row);
+            retainedRows.push(...rows);
+            expect((await endpoint("GET")).values).toEqual(retainedRows);
 
-          phase = "checkpoint";
-          await client.callTool("workspace.checkpoint", {
-            project_id: projectId,
-            message: `D1 recovery ${runId}`,
-          });
-          const checkpointSha = await world.github.branchSha();
-          expect(
-            await exec([
-              "git",
-              "-C",
-              "/workspace/project",
-              "rev-parse",
-              "HEAD",
-            ]),
-          ).toBe(checkpointSha);
-          await write(
-            "src/App.tsx",
-            (await read("src/App.tsx")).replace(markerA, markerB),
-          );
-          await endpoint("POST", { text: markerB, n: 7 });
-          const bootBefore = await exec([
-            "cat",
-            "/proc/sys/kernel/random/boot_id",
-          ]);
-          const sentinel = `/tmp/vibeeasy-db-recovery-${runId}`;
-          await exec(["touch", sentinel]);
+            phase = `cycle ${cycle}: settled edit conflicts preserve compute`;
+            const conflictSource = `${markerA}\n${markerA}\n`;
+            await write("src/recovery-conflict.txt", conflictSource);
+            const conflictBoot = await exec([
+              "cat",
+              "/proc/sys/kernel/random/boot_id",
+            ]);
+            for (const [oldText, code] of [
+              ["missing recovery context", "edit.context_not_found"],
+              [markerA, "edit.context_ambiguous"],
+            ]) {
+              await expect(
+                client.callTool("workspace.edit", {
+                  project_id: projectId,
+                  path: "src/recovery-conflict.txt",
+                  old_text: oldText,
+                  new_text: "must not replace retained bytes",
+                }),
+              ).rejects.toThrow(code);
+              expect(await read("src/recovery-conflict.txt")).toBe(
+                conflictSource,
+              );
+              expect(
+                await exec(["cat", "/proc/sys/kernel/random/boot_id"]),
+              ).toBe(conflictBoot);
+            }
 
-          phase = "physical replacement and restore";
-          await world.cloudflare.destroyPhysicalState(world.projectId);
-          const recovered = await client.callTool("workspace.ensure", {
-            project_id: projectId,
-          });
-          expect(recovered).toMatchObject({ workspace: { status: "ready" } });
-          expect(
-            await exec(["cat", "/proc/sys/kernel/random/boot_id"]),
-          ).not.toBe(bootBefore);
-          await exec(["test", "!", "-e", sentinel]);
-          expect(
-            await exec([
-              "git",
-              "-C",
-              "/workspace/project",
-              "rev-parse",
-              "HEAD",
-            ]),
-          ).toBe(checkpointSha);
-          const restoredApp = await read("src/App.tsx");
-          expect(restoredApp).toContain(markerA);
-          expect(restoredApp).not.toContain(markerB);
-          expect((await endpoint("GET")).values).toEqual([
-            { text: markerA, n: Number.MAX_SAFE_INTEGER },
-            { text: `${markerA}_negative`, n: Number.MIN_SAFE_INTEGER },
-          ]);
-          console.info(
-            "CLOUD_DEVELOPMENT_DB_RECOVERY",
-            JSON.stringify({
-              runId,
+            phase = `cycle ${cycle}: checkpoint`;
+            expect(
+              await client.callTool("workspace.checkpoint", {
+                project_id: projectId,
+                message: `D1 recovery ${runId} cycle ${cycle}`,
+              }),
+            ).toEqual({ checkpointed: true });
+            const checkpointSha = await world.github.branchSha();
+            expect(checkpointSha).not.toBe(priorCheckpointSha);
+            const pair = await world.postgres.currentDevelopmentCheckpoint(
+              world.projectId,
+            );
+            expect(pair.checkpoint).toMatchObject({
+              status: "ready",
+              sourceSha: checkpointSha,
+            });
+            expect(pair.snapshot.status).toBe("ready");
+            expect(pair.snapshot.sizeBytes).toBeGreaterThan(0);
+            expect(
+              await world.github.sourceAt(checkpointSha, "src/App.tsx"),
+            ).toContain(markerA);
+            expect(await exec(["git", "rev-parse", "HEAD"])).toBe(
               checkpointSha,
-              physicalReplacement: true,
-              sourceAndDbRestored: true,
-            }),
-          );
+            );
+
+            phase = `cycle ${cycle}: ephemeral changes`;
+            await write(
+              "src/App.tsx",
+              (await read("src/App.tsx")).replace(markerA, markerB),
+            );
+            await endpoint("POST", { text: markerB, n: -cycle });
+            expect((await endpoint("GET")).values).toEqual([
+              ...retainedRows,
+              { text: markerB, n: -cycle },
+            ]);
+            const bootBefore = await exec([
+              "cat",
+              "/proc/sys/kernel/random/boot_id",
+            ]);
+            const sentinel = `/tmp/vibeeasy-db-recovery-${runId}-${cycle}`;
+            await exec(["touch", sentinel]);
+
+            phase = `cycle ${cycle}: physical replacement and restore`;
+            await world.cloudflare.destroyPhysicalState(world.projectId);
+            expect(
+              await client.callTool("workspace.ensure", {
+                project_id: projectId,
+              }),
+            ).toMatchObject({ workspace: { status: "ready" } });
+            const bootAfter = await exec([
+              "cat",
+              "/proc/sys/kernel/random/boot_id",
+            ]);
+            expect(bootAfter).not.toBe(bootBefore);
+            await exec(["test", "!", "-e", sentinel]);
+            expect(await exec(["git", "rev-parse", "HEAD"])).toBe(
+              checkpointSha,
+            );
+            expect(await exec(["git", "status", "--porcelain"])).toBe("");
+            const restoredApp = await read("src/App.tsx");
+            expect(restoredApp).toContain(markerA);
+            expect(restoredApp).not.toContain(markerB);
+            expect((await endpoint("GET")).values).toEqual(retainedRows);
+            expect(
+              (
+                await world.postgres.currentDevelopmentCheckpoint(
+                  world.projectId,
+                )
+              ).checkpoint.id,
+            ).toBe(pair.checkpoint.id);
+
+            phase = `cycle ${cycle}: semantics then source and build`;
+            const outline = CodeOutlineResultSchema.parse(
+              await client.callTool("code.outline", {
+                project_id: projectId,
+                path: "src/App.tsx",
+              }),
+            );
+            expect(outline.symbols.length).toBeGreaterThan(0);
+            expect(await read("src/App.tsx")).toBe(restoredApp);
+            await exec(["pnpm", "typecheck"]);
+            await exec(["pnpm", "build"]);
+
+            phase = `cycle ${cycle}: real preview`;
+            const ensured = await client.callTool("workspace.ensure", {
+              project_id: projectId,
+            });
+            await world.browser.open(field(ensured, "preview_url"), markerA);
+            await world.browser.close();
+            console.info(
+              "CLOUD_DEVELOPMENT_DB_RECOVERY",
+              JSON.stringify({
+                runId,
+                cycle,
+                projectId,
+                checkpointSha,
+                checkpointId: pair.checkpoint.id,
+                snapshotId: pair.snapshot.id,
+                bootBefore,
+                bootAfter,
+                physicalReplacement: true,
+                sourceAndDbRestored: true,
+              }),
+            );
+            priorCheckpointSha = checkpointSha;
+          }
         },
         runId,
       );

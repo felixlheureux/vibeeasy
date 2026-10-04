@@ -43,7 +43,7 @@ resource "cloudflare_r2_bucket" "development_db_snapshots" {
 locals {
   platform_script_name = coalesce(
     var.platform_script_name,
-    var.environment == "development" ? "api-dev" : "vibeeasy-platform"
+    var.environment == "development" ? "api-dev" : "api"
   )
 }
 

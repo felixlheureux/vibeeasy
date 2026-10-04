@@ -11,7 +11,7 @@ import {
   runCommand,
   startDevServer,
 } from "../../../src/sandbox/processes.js";
-import { expectCompletedNativeCommand } from "../native-command-result.js";
+import { expectCompletedCommandResult } from "../native-command-result.js";
 import { currentNativeSandbox, leasedNativeSandbox } from "./lease-fixture.js";
 
 describe("native starter D1 snapshot integration", () => {
@@ -28,7 +28,7 @@ describe("native starter D1 snapshot integration", () => {
         maxOutputBytes: 8192,
         timeoutMs: deadline.remainingMs(90000),
       });
-      expectCompletedNativeCommand(reply);
+      expectCompletedCommandResult(reply);
       return reply;
     };
     const sql = (query: string) =>

@@ -27,10 +27,19 @@ describe("native command boundary", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(10000);
     const run = vi.fn(async () => completed);
-    await runCommand({ runCommand: run }, ["git", "status"], {
+    const result = await runCommand({ runCommand: run }, ["git", "status"], {
       timeoutMs: 5000,
       deadline: new OperationDeadline(2000),
       maxOutputBytes: 7,
+    });
+    // Native framing must not leak through the advertised REST/MCP contract.
+    expect(result).toEqual({
+      exit_code: 0,
+      stdout: "done",
+      stderr: "",
+      timed_out: false,
+      truncated: false,
+      execution_outcome: "completed",
     });
     expect(run).toHaveBeenCalledWith({
       argv: ["git", "status"],

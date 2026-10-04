@@ -5,20 +5,22 @@ import {
 } from "./providers/cloudflare.js";
 
 const row = {
-  id: "do-123",
+  id: "a".repeat(64),
+  application_id: "test",
+  image: "registry.example/image@sha256:abc",
   name: "project-123",
-  state: "running",
-  location: "iad09",
-  version: 4,
-  created: "2026-09-24T10:00:00Z",
+  status: { state: "running" },
+  location: { name: "iad09" },
+  started_at: "2026-09-24T10:00:00Z",
 };
 
 const expectedObservation: ContainerInstanceObservation = {
-  durableObjectId: "do-123",
+  durableObjectId: row.id,
   name: "project-123",
   state: "running",
   location: "iad09",
-  version: "4",
+  version: null,
+  image: row.image,
   created: "2026-09-24T10:00:00Z",
 };
 
@@ -36,15 +38,16 @@ function fixture(
     destructiveTestsAllowed: options.destructiveTestsAllowed ?? true,
   } as never);
   const io = cloud as unknown as {
-    wrangler(args: string[]): Promise<string>;
     destroy(
       name: string,
       purpose: "owned_test_reset" | "cleanup",
     ): Promise<void>;
   };
   const query = vi
-    .spyOn(io, "wrangler")
-    .mockResolvedValue(JSON.stringify(rows));
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async () =>
+      Response.json({ success: true, result: rows }),
+    );
   const destroy = vi.spyOn(io, "destroy").mockResolvedValue();
   return { cloud, query, destroy };
 }
@@ -58,30 +61,27 @@ afterEach(() => {
 });
 
 describe("Cloudflare fixture telemetry and diagnostics", () => {
-  it("normalizes Wrangler JSON into container instance observations", async () => {
+  it("normalizes native API results into container instance observations", async () => {
     const { cloud, query } = fixture();
     const observation = await cloud.observeProviderTelemetry(
       row.name,
       "ready-check",
     );
     expect(observation).toEqual(expectedObservation);
-    expect(query).toHaveBeenCalledWith([
-      "containers",
-      "instances",
-      "test",
-      "--json",
-      "--search",
-      row.name,
-    ]);
+    const url = new URL(String(query.mock.calls[0]?.[0]));
+    expect(url.pathname).toBe(
+      "/client/v4/accounts/test/containers/applications/test/instances-v2",
+    );
+    expect(url.searchParams.get("name_prefix")).toBe(row.name);
+    expect(url.searchParams.get("per_page")).toBe("100");
   });
 
-  it("handles nameless rows as missing DO identity", async () => {
-    const { cloud } = fixture([{ ...row, name: null, id: "orphan-id" }]);
+  it("retains the native actor identity when its optional name is absent", async () => {
+    const { cloud } = fixture([{ ...row, name: undefined }]);
     const diag = await cloud.inspectDiagnostics();
     expect(diag.instances).toEqual([
       {
         ...expectedObservation,
-        durableObjectId: null,
         name: null,
       },
     ]);
@@ -100,7 +100,7 @@ describe("Cloudflare fixture telemetry and diagnostics", () => {
   it("returns undefined and logs CLOUD_PROVIDER_TELEMETRY_LAG on query error without throwing", async () => {
     const warnSpy = vi.spyOn(console, "warn");
     const { cloud, query } = fixture();
-    query.mockRejectedValue(new Error("Wrangler network timeout"));
+    query.mockRejectedValue(new Error("provider network timeout"));
     const observation = await cloud.observeProviderTelemetry(
       row.name,
       "timeout-check",
@@ -108,18 +108,18 @@ describe("Cloudflare fixture telemetry and diagnostics", () => {
     expect(observation).toBeUndefined();
     expect(warnSpy).toHaveBeenCalledWith(
       "CLOUD_PROVIDER_TELEMETRY_LAG",
-      expect.stringContaining("Wrangler network timeout"),
+      expect.stringContaining("provider network timeout"),
     );
   });
 
   it("inspectDiagnostics returns matchedInstance and instances", async () => {
     const { cloud } = fixture([
       row,
-      { ...row, name: "other-project", id: "do-456" },
+      { ...row, name: "other-project", id: "b".repeat(64) },
     ]);
     const diag = await cloud.inspectDiagnostics(row.name);
     expect(diag.matchedInstance).toEqual(expectedObservation);
-    expect(diag.instances?.length).toBe(2);
+    expect(diag.instances?.length).toBe(1);
     expect(diag.error).toBeUndefined();
   });
 
@@ -130,6 +130,54 @@ describe("Cloudflare fixture telemetry and diagnostics", () => {
     expect(diag.matchedInstance).toBeUndefined();
     expect(diag.instances).toBeUndefined();
     expect(diag.error).toContain("API 500");
+  });
+});
+
+describe("native instance inventory bounds and ownership", () => {
+  it("follows bounded provider pagination and keeps exact-name selection", async () => {
+    const { cloud, query } = fixture();
+    query.mockImplementationOnce(async () =>
+      Response.json({
+        success: true,
+        result: [{ ...row, name: `${row.name}-suffix` }],
+        result_info: { next_page_token: "next" },
+      }),
+    );
+    const result = await cloud.inspectDiagnostics(row.name);
+    expect(result.matchedInstance).toEqual(expectedObservation);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(
+      new URL(String(query.mock.calls[1]?.[0])).searchParams.get("page_token"),
+    ).toBe("next");
+  });
+  it("rejects an instance belonging to another application", async () => {
+    const { cloud } = fixture([{ ...row, application_id: "other" }]);
+    expect((await cloud.inspectDiagnostics(row.name)).error).toContain(
+      "identity/state",
+    );
+  });
+  it("rejects failed provider results rather than treating them as no compute", async () => {
+    const { cloud, query } = fixture();
+    query.mockImplementation(async () =>
+      Response.json({ success: false }, { status: 403 }),
+    );
+    const result = await cloud.inspectDiagnostics(row.name);
+    expect(result.instances).toBeUndefined();
+    expect(result.error).toContain("HTTP 403");
+  });
+  it("fails explicitly when pagination exceeds the inspection bound", async () => {
+    const { cloud, query } = fixture();
+    query.mockImplementation(async () =>
+      Response.json({
+        success: true,
+        result: [],
+        result_info: { next_page_token: "next" },
+      }),
+    );
+    expect((await cloud.inspectDiagnostics(row.name)).error).toContain(
+      "exceeded ten pages",
+    );
+    expect(query).toHaveBeenCalledTimes(10);
   });
 });
 
@@ -152,7 +200,7 @@ describe("Cloudflare physical state destruction and cleanup", () => {
     );
   });
 
-  it("cleans up physical container without waiting on Wrangler instance query", async () => {
+  it("cleans up physical container without waiting on instance telemetry", async () => {
     const { cloud, destroy, query } = fixture();
     await cloud.cleanup(row.name);
     expect(destroy).toHaveBeenCalledWith(row.name, "cleanup");

@@ -118,7 +118,10 @@ export async function runCommand(
         cause: new Error("command_not_started"),
       });
     return {
-      ...reply,
+      exit_code: reply.exit_code,
+      stdout: reply.stdout,
+      stderr: reply.stderr,
+      truncated: reply.truncated,
       timed_out: reply.timed_out || Boolean(options?.deadline?.isExpired()),
       execution_outcome:
         reply.timed_out || options?.deadline?.isExpired()

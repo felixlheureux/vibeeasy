@@ -1,13 +1,42 @@
-import { type ChildProcess, execFile, spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { type ChildProcess, spawn } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { promisify } from "node:util";
+import { z } from "zod";
 import type { CloudTestConfig } from "../config.js";
 
-const execFileAsync = promisify(execFile);
 const operatorStartupTimeoutMs = 30_000;
+const nativeInstancePageSchema = z.object({
+  success: z.literal(true),
+  result: z
+    .array(
+      z.object({
+        id: z.string().regex(/^[0-9a-f]{64}$/),
+        application_id: z.string().max(128),
+        name: z.string().max(1024).optional(),
+        image: z.string().max(2048).optional(),
+        status: z.object({
+          state: z.enum([
+            "provisioning",
+            "running",
+            "failed",
+            "stopping",
+            "stopped",
+            "unhealthy",
+            "inactive",
+            "unknown",
+          ]),
+        }),
+        location: z.object({ name: z.string().max(128) }).optional(),
+        started_at: z.string().max(128).optional(),
+      }),
+    )
+    .max(100),
+  result_info: z
+    .object({ next_page_token: z.string().max(4096).optional() })
+    .optional(),
+});
 
 export interface ContainerInstanceObservation {
   durableObjectId: string | null;
@@ -16,6 +45,7 @@ export interface ContainerInstanceObservation {
   location: string | null;
   version: string | null;
   created: string | null;
+  image: string | null;
 }
 
 export interface RuntimeIdentity {
@@ -50,88 +80,142 @@ export class CloudflareFixture {
 
   constructor(private readonly config: CloudTestConfig["cloudflare"]) {}
 
-  private wranglerBin() {
-    return join(process.cwd(), "node_modules/wrangler/bin/wrangler.js");
+  /** Fail before creating fixtures if credentials still select the old runtime. */
+  async verifyNativeTarget(): Promise<void> {
+    const read = async (path: string): Promise<Record<string, unknown>> => {
+      const response = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${this.config.accountId}/${path}`,
+        {
+          headers: { Authorization: `Bearer ${this.config.apiToken}` },
+          signal: AbortSignal.timeout(15_000),
+        },
+      );
+      const data = (await response.json()) as {
+        success?: boolean;
+        result?: Record<string, unknown>;
+      };
+      if (!response.ok || data.success !== true || !data.result)
+        throw new Error(
+          `PREFLIGHT: native target inventory HTTP ${response.status}`,
+        );
+      return data.result;
+    };
+    const [application, settings] = await Promise.all([
+      read(`containers/applications/${this.config.containerApplicationId}`),
+      read(`workers/scripts/${this.config.platformServiceName}/settings`),
+    ]);
+    const ownership = application.durable_objects as
+      | { namespace_id?: unknown }
+      | undefined;
+    const bindings = settings.bindings;
+    if (
+      application.id !== this.config.containerApplicationId ||
+      application.account_id !== this.config.accountId ||
+      application.scheduling_policy !== "durable_object" ||
+      typeof ownership?.namespace_id !== "string" ||
+      !Array.isArray(bindings) ||
+      !bindings.some(
+        (binding) =>
+          binding?.type === "durable_object_namespace" &&
+          binding.name === "PROJECT_SANDBOX" &&
+          binding.class_name === "ProjectSandbox" &&
+          binding.namespace_id === ownership.namespace_id,
+      )
+    )
+      throw new Error(
+        "PREFLIGHT: container application/account/native scheduling and Platform PROJECT_SANDBOX namespace must agree",
+      );
   }
 
-  private async wrangler(args: string[]): Promise<string> {
-    this.configHome ??= await mkdtemp(
-      join(tmpdir(), "vibeeasy-cloud-wrangler-"),
-    );
-    await mkdir(this.configHome, { recursive: true });
-    const { stdout } = await execFileAsync(
-      process.execPath,
-      [this.wranglerBin(), ...args],
-      {
-        cwd: process.cwd(),
-        env: {
-          ...process.env,
-          CLOUDFLARE_ACCOUNT_ID: this.config.accountId,
-          CLOUDFLARE_API_TOKEN: this.config.apiToken,
-          XDG_CONFIG_HOME: this.configHome,
-        },
-        maxBuffer: 1024 * 1024,
-        timeout: 15_000,
-      },
-    );
-    return stdout;
+  private wranglerBin() {
+    return join(process.cwd(), "node_modules/wrangler/bin/wrangler.js");
   }
 
   private async instances(
     sandboxName?: string,
   ): Promise<ContainerInstanceObservation[]> {
-    try {
-      const parsed: unknown = JSON.parse(
-        await this.wrangler([
-          "containers",
-          "instances",
-          this.config.containerApplicationId,
-          "--json",
-          // Exact search makes Wrangler join all pages before selecting this DO.
-          ...(sandboxName ? ["--search", sandboxName] : []),
-        ]),
+    // Wrangler 4.136.2's instances command rejects native 32-hex application IDs.
+    // Use the documented instances-v2 API; observation never contacts compute.
+    const observations: ContainerInstanceObservation[] = [];
+    let pageToken: string | undefined;
+    for (let page = 0; page < 10; page++) {
+      const query = new URLSearchParams({ per_page: "100" });
+      if (sandboxName) query.set("name_prefix", sandboxName);
+      if (pageToken) query.set("page_token", pageToken);
+      const response = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${this.config.accountId}/containers/applications/${this.config.containerApplicationId}/instances-v2?${query}`,
+        {
+          headers: { Authorization: `Bearer ${this.config.apiToken}` },
+          signal: AbortSignal.timeout(15_000),
+        },
       );
-      if (!Array.isArray(parsed)) throw new Error("invalid Wrangler JSON");
-      return parsed.map((row: unknown) => {
+      if (!response.ok)
+        throw new Error(
+          `PROVIDER_ASSERTION: native instance inventory HTTP ${response.status}`,
+        );
+      const parsed = nativeInstancePageSchema.safeParse(await response.json());
+      if (!parsed.success)
+        throw new Error(
+          "PROVIDER_ASSERTION: invalid native instance identity/state page",
+        );
+      const data = parsed.data;
+      for (const row of data.result) {
         if (
-          !row ||
-          typeof row !== "object" ||
-          !("state" in row) ||
-          typeof row.state !== "string"
-        ) {
-          throw new Error("invalid Wrangler observation");
-        }
-        const raw = row as Record<string, unknown>;
-        const nullableString = (key: string): string | null => {
-          const value = raw[key];
-          if (value == null) return null;
-          if (typeof value !== "string")
-            throw new Error(`invalid Wrangler ${key}`);
-          return value;
-        };
-        return {
-          // Wrangler's DO-backed JSON id is the Durable Object ID, not the
-          // physical container placement/deployment ID. Nameless rows lack a DO.
-          durableObjectId: raw.name == null ? null : nullableString("id"),
-          name: nullableString("name"),
-          state: row.state,
-          location: nullableString("location"),
-          version:
-            typeof raw.version === "number"
-              ? String(raw.version)
-              : nullableString("version"),
-          created: nullableString("created"),
-        };
-      });
-    } catch (error) {
-      throw new Error(
-        `PROVIDER_ASSERTION: Cloudflare instance query failed (${error instanceof Error ? error.message.slice(0, 500) : "unknown error"})`,
-      );
+          row.application_id !== this.config.containerApplicationId ||
+          !/^[0-9a-f]{64}$/.test(row.id) ||
+          typeof row.status?.state !== "string"
+        )
+          throw new Error(
+            "PROVIDER_ASSERTION: invalid native instance identity/state",
+          );
+        if (sandboxName && row.name !== sandboxName) continue;
+        observations.push({
+          durableObjectId: row.id,
+          name: row.name ?? null,
+          state: row.status.state,
+          location: row.location?.name ?? null,
+          version: null,
+          created: row.started_at ?? null,
+          image: row.image ?? null,
+        });
+      }
+      pageToken = data.result_info?.next_page_token;
+      if (!pageToken) return observations;
     }
+    throw new Error(
+      "PROVIDER_ASSERTION: native instance inventory exceeded ten pages",
+    );
   }
 
   private async ensureOperator(): Promise<Operator> {
     if (this.operator) return this.operator;
+    const settingsResponse = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${this.config.accountId}/workers/scripts/${this.config.platformServiceName}/settings`,
+      {
+        headers: { Authorization: `Bearer ${this.config.apiToken}` },
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    const settings = (await settingsResponse.json()) as {
+      success?: boolean;
+      result?: {
+        bindings?: Array<{ type: string; name: string; bucket_name?: string }>;
+      };
+    };
+    const bucket = settings.result?.bindings?.find(
+      (binding) =>
+        binding.type === "r2_bucket" &&
+        binding.name === "DEVELOPMENT_DB_SNAPSHOTS",
+    )?.bucket_name;
+    if (
+      !settingsResponse.ok ||
+      settings.success !== true ||
+      typeof bucket !== "string" ||
+      !/^[a-z0-9-]{3,63}$/.test(bucket)
+    )
+      throw new Error(
+        "FIXTURE: cannot verify the target snapshot bucket binding",
+      );
     this.configHome ??= await mkdtemp(
       join(tmpdir(), "vibeeasy-cloud-wrangler-"),
     );
@@ -146,6 +230,9 @@ export class CloudflareFixture {
         name: "vibeeasy-cloud-operator-local",
         main: resolve("tests/cloud/providers/operator-worker.ts"),
         compatibility_date: "2026-09-21",
+        r2_buckets: [
+          { binding: "SNAPSHOTS", bucket_name: bucket, remote: true },
+        ],
         services: [
           {
             binding: "PLATFORM_OPERATIONS",
@@ -236,6 +323,36 @@ export class CloudflareFixture {
       throw new Error(
         "SAFETY: Destructive Cloudflare action attempted when destructiveTestsAllowed is not true",
       );
+    }
+  }
+
+  async deleteSnapshotObjects(
+    projectId: string,
+    keys: string[],
+  ): Promise<void> {
+    this.assertDestructiveAllowed();
+    try {
+      const operator = await this.ensureOperator();
+      const response = await fetch(`${operator.url}/delete-snapshots`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ project_id: projectId, keys }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (
+        !response.ok ||
+        ((await response.json()) as { deleted?: number }).deleted !==
+          keys.length
+      )
+        throw new Error(
+          `PROVIDER_ASSERTION: owned snapshot deletion not verified (HTTP ${response.status})`,
+        );
+      console.info(
+        "CLOUD_SNAPSHOT_CLEANUP",
+        JSON.stringify({ projectId, objects: keys.length }),
+      );
+    } finally {
+      await this.cleanup(undefined);
     }
   }
 

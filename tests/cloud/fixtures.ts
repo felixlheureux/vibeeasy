@@ -514,8 +514,10 @@ export class CloudAcceptanceWorld implements CloudResourceOwnership {
   constructor(config: CloudTestConfig, runId?: string) {
     this.config = config;
     this.runId = runId ?? createRunId();
-    this.postgres = new PostgresFixture(config);
     this.cloudflare = new CloudflareFixture(config.cloudflare);
+    this.postgres = new PostgresFixture(config, (projectId, keys) =>
+      this.cloudflare.deleteSnapshotObjects(projectId, keys),
+    );
   }
 
   static async run<T>(

@@ -31,7 +31,13 @@ describe("dashboard canonical Project preview", () => {
         config.authUrl,
         world.runId,
         world.postgres,
+        (email) => {
+          world.userEmail = email;
+        },
       );
+      world.workspaceId = (
+        await world.postgres.personalWorkspace(oauth.email)
+      ).internalId;
       world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
       const identity = oauth.identity();
       world.userEmail = identity.email;
@@ -57,8 +63,6 @@ describe("dashboard canonical Project preview", () => {
       world.workspaceId = ownership.internalId;
       const created = await world.client.callTool("projects.create", {
         name: `Overview ${world.runId}`,
-        template: "starter",
-        idempotency_key: crypto.randomUUID(),
       });
       const projectId = String(created.id);
       world.projectId = parseProjectId(projectId);
@@ -78,7 +82,7 @@ describe("dashboard canonical Project preview", () => {
       const verified = await page.request.get(
         new URL("/api/identity", dashboard).toString(),
       );
-      if (signInStatus !== 303 || verified.status() !== 200)
+      if (signInStatus !== 204 || verified.status() !== 200)
         throw new Error(
           `Dashboard session preflight failed: sign-in=${signInStatus}, identity=${verified.status()}`,
         );

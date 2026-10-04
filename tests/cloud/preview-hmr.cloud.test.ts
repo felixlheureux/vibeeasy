@@ -4,6 +4,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { CloudflareFixture } from "./providers/cloudflare.js";
 import { GitHubRepositoryFixture } from "./providers/github.js";
 
 const config = cloudTestConfig();
@@ -30,13 +31,20 @@ function assertFlatDevelopmentPreview(url: string): URL {
 
 describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
   it("proves bootstrapped preview origin serves HTTP/SPA/assets and preserves live Vite HMR without reload or cross-project leakage", async () => {
+    await new CloudflareFixture(config.cloudflare).verifyNativeTarget();
     await CloudAcceptanceWorld.run(config, async (world) => {
       // 1. Authorize MCP and create personal workspace
       const oauth = await CloudOAuthFlow.create(
         config.authUrl,
         runId,
         world.postgres,
+        (email) => {
+          world.userEmail = email;
+        },
       );
+      world.workspaceId = (
+        await world.postgres.personalWorkspace(oauth.email)
+      ).internalId;
       world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
       const identity = oauth.identity();
       world.userEmail = identity.email;
@@ -47,7 +55,6 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
       // 2. Create Project A
       const createdA = await client.callTool("projects.create", {
         name: `Preview HMR Test A ${runId}`,
-        idempotency_key: crypto.randomUUID(),
       });
       const projectIdA = stringField(createdA, "id");
       world.projectId = parseId("project", projectIdA);
@@ -258,39 +265,39 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
       // =======================================================================
       // Milestone 3 — Cross-project isolation + diagnostics
       // =======================================================================
-      // Create Project B
-      const createdB = await client.callTool("projects.create", {
-        name: `Preview HMR Test B ${runId}`,
-        idempotency_key: crypto.randomUUID(),
-      });
-      const projectIdB = stringField(createdB, "id");
-      const projectInternalIdB = parseId("project", projectIdB);
+      // The second Project has its own existing cleanup world; shared identity stays with A.
+      await CloudAcceptanceWorld.run(
+        config,
+        async (second) => {
+          const createdB = await client.callTool("projects.create", {
+            name: `Preview HMR Test B ${runId}`,
+          });
+          const projectIdB = stringField(createdB, "id");
+          const projectInternalIdB = parseId("project", projectIdB);
+          second.projectId = projectInternalIdB;
 
-      const githubB = await GitHubRepositoryFixture.connect(
-        config.github,
-        `project-${projectInternalIdB}`,
+          second.github = await GitHubRepositoryFixture.connect(
+            config.github,
+            `project-${projectInternalIdB}`,
+          );
+          await second.github.branchSha();
+
+          const ensuredB = await client.callTool("workspace.ensure", {
+            project_id: projectIdB,
+          });
+          expect(ensuredB).toMatchObject({
+            workspace: { status: "ready" },
+          });
+          const previewUrlB = stringField(ensuredB, "preview_url");
+          const previewOriginB =
+            assertFlatDevelopmentPreview(previewUrlB).origin;
+
+          // Verify Project A and Project B have distinct preview URLs
+          expect(previewUrlA).not.toBe(previewUrlB);
+          expect(previewOriginA).not.toBe(previewOriginB);
+        },
+        `${runId}-second`,
       );
-      await githubB.branchSha();
-
-      const ensuredB = await client.callTool("workspace.ensure", {
-        project_id: projectIdB,
-      });
-      expect(ensuredB).toMatchObject({
-        workspace: { status: "ready" },
-      });
-      const previewUrlB = stringField(ensuredB, "preview_url");
-      const previewOriginB = assertFlatDevelopmentPreview(previewUrlB).origin;
-
-      // Verify Project A and Project B have distinct preview URLs
-      expect(previewUrlA).not.toBe(previewUrlB);
-      expect(previewOriginA).not.toBe(previewOriginB);
-
-      // Clean up Project B
-      await githubB.delete();
-      await world.postgres.cleanup({
-        projectId: projectInternalIdB,
-      });
-      await world.cloudflare.cleanup(projectInternalIdB);
     });
   });
 });

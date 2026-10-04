@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { expectCompletedNativeCommand } from "../apps/platform/tests/runtime/native-command-result.js";
+import {
+  expectCompletedCommandResult,
+  expectCompletedNativeCommand,
+} from "../apps/platform/tests/runtime/native-command-result.js";
 
 const completed = {
   kind: "result", exit_code: 0, timed_out: false, truncated: false,
@@ -17,5 +20,23 @@ describe("native setup command admission", () => {
     { truncated: true },
   ])("rejects incomplete setup evidence: %j", (change) => {
     expect(() => expectCompletedNativeCommand({ ...completed, ...change })).toThrow();
+  });
+});
+
+describe("normalized IDE setup command admission", () => {
+  const { kind: _nativeFrame, ...normalized } = completed;
+  it("admits the complete public command receipt without native framing", () => {
+    expectCompletedCommandResult(normalized);
+  });
+  it.each([
+    { execution_outcome: "unknown" },
+    { kind: "result" },
+    { exit_code: 1 },
+    { timed_out: true },
+    { truncated: true },
+  ])("rejects incomplete or provider-shaped evidence: %j", (change) => {
+    expect(() =>
+      expectCompletedCommandResult({ ...normalized, ...change }),
+    ).toThrow();
   });
 });

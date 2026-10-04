@@ -14,6 +14,10 @@ export class PostgresFixture {
     private readonly config: Pick<CloudTestConfig, "databaseUrl"> & {
       destructiveTestsAllowed?: boolean;
     },
+    private readonly deleteSnapshotObjects?: (
+      projectId: string,
+      keys: string[],
+    ) => Promise<void>,
   ) {
     this.db = createDb({
       HYPERDRIVE: { connectionString: config.databaseUrl },
@@ -64,6 +68,29 @@ export class PostgresFixture {
     });
   }
 
+  /** Independent durable pair observation; never repairs a product checkpoint. */
+  async currentDevelopmentCheckpoint(projectId: string) {
+    const project = await this.db.query.projects.findFirst({
+      where: eq(schema.projects.id, projectId),
+    });
+    if (!project?.currentDevelopmentCheckpointId)
+      throw new Error("PROVIDER_ASSERTION: Project has no current checkpoint");
+    const checkpoint = await this.db.query.developmentCheckpoints.findFirst({
+      where: eq(
+        schema.developmentCheckpoints.id,
+        project.currentDevelopmentCheckpointId,
+      ),
+    });
+    if (!checkpoint || checkpoint.projectId !== projectId)
+      throw new Error("PROVIDER_ASSERTION: checkpoint ownership mismatch");
+    const snapshot = await this.db.query.developmentDbSnapshots.findFirst({
+      where: eq(schema.developmentDbSnapshots.id, checkpoint.snapshotId),
+    });
+    if (!snapshot || snapshot.projectId !== projectId)
+      throw new Error("PROVIDER_ASSERTION: snapshot ownership mismatch");
+    return { checkpoint, snapshot };
+  }
+
   async cleanup(input: {
     projectId?: string | undefined;
     workspaceId?: string | undefined;
@@ -75,6 +102,20 @@ export class PostgresFixture {
       );
     }
     if (input.projectId) {
+      const snapshots = await this.db.query.developmentDbSnapshots.findMany({
+        where: eq(schema.developmentDbSnapshots.projectId, input.projectId),
+        limit: 1001,
+      });
+      if (snapshots.length > 1000)
+        throw new Error("FIXTURE: owned snapshot cleanup exceeds its bound");
+      if (snapshots.length) {
+        if (!this.deleteSnapshotObjects)
+          throw new Error("FIXTURE: snapshot cleanup capability missing");
+        // Retain durable ownership when provider deletion/inspection is unknown.
+        await this.deleteSnapshotObjects(input.projectId, [
+          ...new Set(snapshots.map((snapshot) => snapshot.objectKey)),
+        ]);
+      }
       await this.db
         .delete(schema.projects)
         .where(eq(schema.projects.id, input.projectId));

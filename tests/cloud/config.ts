@@ -145,12 +145,12 @@ export function cloudTestConfig(envNameOverride?: string): CloudTestConfig {
   );
   if (
     containerApplicationId &&
-    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
+    !/^(?:[0-9a-f]{32}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i.test(
       containerApplicationId,
     )
   ) {
     problems.push(
-      "VIBEEASY_CLOUD_TEST_CONTAINER_APPLICATION_ID must be a Cloudflare Container application UUID",
+      "VIBEEASY_CLOUD_TEST_CONTAINER_APPLICATION_ID must be a Cloudflare Container application ID (UUID or native 32-hex namespace ID)",
     );
   }
 

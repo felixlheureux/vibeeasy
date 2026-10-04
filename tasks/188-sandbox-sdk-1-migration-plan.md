@@ -1,7 +1,7 @@
 # Task 188 — Sandbox SDK 1.0 migration and reset-recovery plan
 
 **Type:** Parent Plan / Acceptance Specification — execute the children, not this file.
-**Priority:** P0 — immediate workstream. Tasks 189–192 retain their completed checkpoint records. Task 195 is next under review-remediation gate 194; Task 193 is blocked until that gate closes, before Task 187. Do not reopen Task 141.
+**Priority:** P0 — immediate workstream. Tasks 189–192 and 195–199 retain their completed checkpoint records; prerequisite gates closed through operator acceptance in Task 206. Task 193 has completed isolated staging acceptance and development-only native cutover/retirement; final public development acceptance is running before Task 187. Do not reopen Task 141.
 
 ## Outcome and execution order
 
