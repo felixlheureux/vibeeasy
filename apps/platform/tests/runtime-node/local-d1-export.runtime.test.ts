@@ -46,7 +46,7 @@ function project(name: string) {
 function run(args: string[]) {
   return execFileSync(wrangler, args, {
     cwd: root,
-    env: { ...process.env, CI: "true", CLOUDFLARE_SEND_METRICS: "false" },
+    env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
     timeout: 30_000,
     stdio: "pipe",
   }).toString();

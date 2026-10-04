@@ -28,6 +28,8 @@ Sandbox adapter tests also cover provider admission backoff within one deadline 
 
 `corepack pnpm check` includes `corepack pnpm test:starter:live-d1`, a localhost integration proof for the pinned starter toolchain. It copies the starter to a temporary checkout, applies Wrangler local migrations against an isolated persist root, starts Vite, writes through the application's `env.DB`, stops the server, applies a second migration, and verifies a fresh Vite process sees both the new schema and retained row. It needs permission to bind localhost and cleans the temporary checkout after the run. The ordinary gate also uses the starter workerd test and WorkspaceManager ordering tests.
 
+Local D1 CLI fixtures explicitly set `WRANGLER_SEND_METRICS=false` for child Wrangler processes. This is the pinned CLI telemetry switch; disabling it prevents telemetry delivery and agent-skill inspection from extending otherwise completed local commands or introducing public-network dependence. SQL/export, persistence and subprocess deadlines remain unchanged.
+
 The former snapshot cold-start suite is superseded by Task 138. Real-cloud acceptance must destroy physical compute and prove reconstruction from the current DirectoryBackup/R2 checkpoint. The native ProjectSandbox logical Project identity remains stable across disposable physical replacement; local files and managed roles must be reconstructed from durable source and checkpoint metadata. Task 193 owns native real-cloud recovery acceptance.
 
 ## Repository task scheduling

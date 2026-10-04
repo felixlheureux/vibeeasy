@@ -33,6 +33,14 @@ import type { McpToolRunner } from "../mcp/runner.js";
 import type { Principal } from "../principal.js";
 import type { HeadlessIdeService } from "./service.js";
 
+// Public code positions are one-based. Retain both ends and container identity.
+function modelRange(range: {
+  start: { line: number; character: number };
+  end: { line: number; character: number };
+}) {
+  return `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character} (one-based line:character)`;
+}
+
 export function registerIdeMcpTools(
   server: McpServer,
   ide: HeadlessIdeService,
@@ -57,7 +65,14 @@ export function registerIdeMcpTools(
       ide.diagnostics(actor, project_id, scope, limit),
     {
       summary: (result) =>
-        `${result.diagnostics.length} diagnostic(s) in ${result.scanned_files} file(s)${result.truncated ? " [truncated]" : ""}.`,
+        modelRows(
+          `${result.diagnostics.length} diagnostic(s); scope: ${result.scope}; source_generation: ${result.source_generation}; scanned_files: ${result.scanned_files}; truncated: ${result.truncated}. Advisory; use workspace.exec for builds/tests.`,
+          (function* () {
+            for (const diagnostic of result.diagnostics)
+              yield `- path: ${modelValue(diagnostic.path)}; range: ${modelRange(diagnostic.range)}; severity: ${diagnostic.severity}; code: ${diagnostic.code}; message: ${modelValue(diagnostic.message)}`;
+          })(),
+          "Narrow diagnostics scope/limit or inspect the returned source paths; omitted diagnostics are not absent.",
+        ),
     },
   );
 
@@ -79,7 +94,14 @@ export function registerIdeMcpTools(
         ide[kind](actor, project_id, path, line, character),
       {
         summary: (result) =>
-          `Found ${result.locations.length} location(s)${result.truncated ? " [truncated]" : ""}; ${result.external_omitted} external location(s) omitted.`,
+          modelRows(
+            `Found ${result.locations.length} location(s); truncated: ${result.truncated}; external_omitted: ${result.external_omitted}.`,
+            (function* () {
+              for (const location of result.locations)
+                yield `- path: ${modelValue(location.path)}; range: ${modelRange(location.range)}`;
+            })(),
+            "Narrow the source-position query or inspect returned paths; omitted locations are not absent.",
+          ),
       },
     );
   }
@@ -101,7 +123,14 @@ export function registerIdeMcpTools(
     ({ project_id, path }) => ide.outline(actor, project_id, path),
     {
       summary: (result) =>
-        `Found ${result.symbols.length} symbol(s)${result.truncated ? " [truncated]" : ""}.`,
+        modelRows(
+          `Outline path: ${modelValue(result.path)}; ${result.symbols.length} symbol(s); truncated: ${result.truncated}.`,
+          (function* () {
+            for (const symbol of result.symbols)
+              yield `- name: ${modelValue(symbol.name)}; kind: ${symbol.kind}; container: ${symbol.container === null ? "none" : modelValue(symbol.container)}; range: ${modelRange(symbol.range)}`;
+          })(),
+          "Read a bounded source range with workspace.read; omitted symbols are not absent.",
+        ),
     },
   );
 

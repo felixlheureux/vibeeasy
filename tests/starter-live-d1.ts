@@ -75,7 +75,7 @@ async function migrate(): Promise<void> {
     ["d1", "migrations", "apply", "DB", "--local", `--persist-to=${persist}`],
     {
       cwd: checkout,
-      env: { ...process.env, CI: "true", CLOUDFLARE_SEND_METRICS: "false" },
+      env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
       timeout: 60_000,
     },
   );
