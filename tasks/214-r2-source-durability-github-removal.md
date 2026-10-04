@@ -259,15 +259,16 @@ Do not build a legacy GitHub importer, salvage path, migration state machine or 
 4. [218 — GitHub-free template bootstrap and Project creation](218-github-free-project-bootstrap.md)
 5. [219 — Internal R2 source hydration cutover](219-r2-source-hydration-migration.md)
 6. [221 — Remove GitHub backend, configuration and dependencies](221-remove-github-backend.md)
-7. [226 — Canonical PostgreSQL schema and single migration baseline](226-canonical-postgres-schema-migration-baseline.md)
-8. [220 — Reset Neon development database and prove R2-only cutover](220-development-r2-source-cutover.md)
-9. Close this parent, then resume Task 193.
+7. [227 — Remove legacy GitHub starter publication tooling](227-remove-github-starter-publication.md)
+8. [226 — Canonical PostgreSQL schema and single migration baseline](226-canonical-postgres-schema-migration-baseline.md)
+9. [220 — Reset Neon development database and prove R2-only cutover](220-development-r2-source-cutover.md)
+10. Close this parent, then resume Task 193.
 
 Required queue:
 
 ```text
 213
-→ 215 → 216 → 217 → 218 → 219 → 221 → 226 → 220
+→ 215 → 216 → 217 → 218 → 219 → 221 → 227 → 226 → 220
 → close 214
 → Task 193 final recovery acceptance
 → 208 → 209 → 210 → close 207 → 187
@@ -288,6 +289,7 @@ At parent close:
 - [ ] PostgreSQL current checkpoint is the only mutable durable pointer pairing source backup + DB snapshot.
 - [ ] Pre-cutover development Project-domain state is clean-reset; no legacy import/fallback compatibility path exists.
 - [ ] GitHub provider code, Octokit dependencies and GitHub cloud-test config/fixtures are removed.
+- [ ] The legacy GitHub starter publication path is gone: no sync script/command/CI/config, and the manually deleted `vibeeasy/starter` remote remains absent.
 - [ ] PostgreSQL schema contains only currently owned product state across all domains, not merely GitHub cleanup.
 - [ ] Drizzle migration history is rebased to one clean baseline.
 - [ ] Neon development is fully reset and recreated from that baseline before final acceptance.
