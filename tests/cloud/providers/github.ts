@@ -118,4 +118,21 @@ export class GitHubRepositoryFixture {
       );
     }
   }
+
+  async verifyAbsent(): Promise<void> {
+    const [owner, repo] = this.fullName.split("/") as [string, string];
+    try {
+      await this.octokit.request("GET /repos/{owner}/{repo}", { owner, repo });
+    } catch (error) {
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "status" in error &&
+        error.status === 404
+      )
+        return;
+      throw new Error("CLEANUP: owned repository absence is unknown");
+    }
+    throw new Error("CLEANUP: owned repository still exists");
+  }
 }

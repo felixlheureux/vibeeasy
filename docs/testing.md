@@ -302,6 +302,18 @@ The public journey is black-box. Privileged provider/database helpers are fixtur
 
 Owned OAuth fixture identities are recorded before admission/signup/client registration can fail, so failure cleanup retains the exact test identity. Native development-D1 recovery acceptance checks the actual account, container application scheduling policy and `PROJECT_SANDBOX` namespace binding before creating fixtures. The existing D1 recovery suite repeats three physical replacements of one owned logical Project, checks the ready PostgreSQL source/snapshot pair against independent GitHub source, verifies discarded dirty source/D1 rows and runs semantics, source reads, typecheck/build and real preview after each replacement. This is a bounded regression sample; it does not prove DO-only interruption, lost RPC response or historical incident causality.
 
+The separate development process-lifecycle suite runs two sequential fresh owned
+Projects and stops on the first failure, including cleanup. Each journey proves
+cold preview readiness, one physical replacement, semantic-role restart, and one
+checkpoint with a changed dev-role token and resumed preview. Independent GitHub,
+PostgreSQL and bounded private R2 inspection verify the exact source/snapshot pair
+and the synthetic D1 marker. The shipped image's private identity helper exercises
+controlled exit/zombie/PID-reuse observations; this is decision-path evidence, not
+an observed kernel-race frequency or historical root-cause claim. Uncertain
+checkpoints are inspected without replay. Compute and repository absence must be
+verified before durable ownership cleanup. This narrow suite does not execute the
+three-cycle recovery or inactivity acceptance.
+
 ## 2. Project-native fixture semantics
 
 Any fixture representing the VibeEasy-owned resource uses Project terminology:

@@ -1,3 +1,5 @@
+import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
+
 interface PlatformOperations {
   destroyWorkspaceCompute(
     projectId: string,
@@ -13,6 +15,9 @@ interface Env {
   SNAPSHOTS: {
     delete(keys: string[]): Promise<void>;
     head(key: string): Promise<unknown | null>;
+    get(
+      key: string,
+    ): Promise<{ size: number; body: ReadableStream<Uint8Array> } | null>;
   };
 }
 
@@ -24,6 +29,62 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
       return Response.json({ status: "ok" });
+    }
+    if (request.method === "POST" && url.pathname === "/inspect-snapshot") {
+      const input = (await request.json().catch(() => null)) as {
+        project_id?: unknown;
+        key?: unknown;
+        marker?: unknown;
+      } | null;
+      if (
+        typeof input?.project_id !== "string" ||
+        !canonicalInternalProjectId.test(input.project_id) ||
+        typeof input.key !== "string" ||
+        !input.key.startsWith(`development-db/v1/${input.project_id}/`) ||
+        !/^[0-9a-f]{64}\.sql$/.test(input.key.split("/").at(-1) ?? "") ||
+        input.key.split("/").length !== 4 ||
+        typeof input.marker !== "string" ||
+        !/^LIFECYCLE_cloud-[0-9a-f]{8}_[12]$/.test(input.marker)
+      )
+        return new Response("Invalid request", { status: 400 });
+      const object = await env.SNAPSHOTS.get(input.key);
+      if (!object) return new Response("Snapshot absent", { status: 404 });
+      const bound = DEFAULT_QUOTA_POLICY.snapshots.maxSnapshotBytes;
+      if (object.size > bound) {
+        await object.body.cancel();
+        return new Response("Snapshot exceeds bound", { status: 413 });
+      }
+      const reader = object.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let sizeBytes = 0;
+      try {
+        for (;;) {
+          const next = await reader.read();
+          if (next.done) break;
+          sizeBytes += next.value.byteLength;
+          if (sizeBytes > bound) {
+            await reader.cancel();
+            return new Response("Snapshot exceeds bound", { status: 413 });
+          }
+          chunks.push(next.value);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      const bytes = new Uint8Array(sizeBytes);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+      return Response.json({
+        sha256: Array.from(hash, (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join(""),
+        sizeBytes,
+        markerFound: new TextDecoder().decode(bytes).includes(input.marker),
+      });
     }
     if (request.method === "POST" && url.pathname === "/delete-snapshots") {
       const input = (await request.json().catch(() => null)) as {

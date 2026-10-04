@@ -1,3 +1,4 @@
+import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
 import { describe, expect, it, vi } from "vitest";
 import operator from "./providers/operator-worker.js";
 
@@ -9,6 +10,12 @@ function fixture() {
     SNAPSHOTS: {
       delete: vi.fn(async () => {}),
       head: vi.fn(async (): Promise<unknown | null> => null),
+      get: vi.fn(
+        async (): Promise<{
+          size: number;
+          body: ReadableStream<Uint8Array>;
+        } | null> => null,
+      ),
     },
   };
 }
@@ -55,5 +62,80 @@ describe("private owned snapshot cleanup operator", () => {
       "response lost",
     );
     expect(env.SNAPSHOTS.head).not.toHaveBeenCalled();
+  });
+});
+
+describe("private owned snapshot inspection", () => {
+  const marker = "LIFECYCLE_cloud-12345678_1";
+  const inspect = (overrides: Record<string, unknown> = {}) =>
+    new Request("http://127.0.0.1/inspect-snapshot", {
+      method: "POST",
+      body: JSON.stringify({
+        project_id: projectId,
+        key,
+        marker,
+        ...overrides,
+      }),
+    });
+  it("verifies artifact bytes without returning SQL", async () => {
+    const env = fixture();
+    const bytes = new TextEncoder().encode(
+      `INSERT INTO notes VALUES ('${marker}');`,
+    );
+    env.SNAPSHOTS.get.mockResolvedValue({
+      size: bytes.length,
+      body: new Blob([bytes]).stream(),
+    });
+    const response = await operator.fetch(inspect(), env);
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    expect(result).toEqual({
+      sizeBytes: bytes.length,
+      markerFound: true,
+      sha256: Array.from(digest, (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join(""),
+    });
+    expect(JSON.stringify(result)).not.toContain(marker);
+    expect(env.SNAPSHOTS.delete).not.toHaveBeenCalled();
+  });
+  it.each([
+    { project_id: "wrong" },
+    { key: key.replace(projectId, "01a1040e-472c-7a89-9cb2-592f5adbd1f2") },
+    { marker: "arbitrary SQL" },
+  ])("rejects selectors before R2 access: %j", async (input) => {
+    const env = fixture();
+    expect((await operator.fetch(inspect(input), env)).status).toBe(400);
+    expect(env.SNAPSHOTS.get).not.toHaveBeenCalled();
+  });
+  it.each([true, false])(
+    "bounds both declared and actual bytes (declared oversize: %j)",
+    async (declared) => {
+      const env = fixture();
+      const cancel = vi.fn();
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          if (!declared)
+            controller.enqueue(
+              new Uint8Array(
+                DEFAULT_QUOTA_POLICY.snapshots.maxSnapshotBytes + 1,
+              ),
+            );
+        },
+        cancel,
+      });
+      env.SNAPSHOTS.get.mockResolvedValue({
+        size: declared
+          ? DEFAULT_QUOTA_POLICY.snapshots.maxSnapshotBytes + 1
+          : 1,
+        body,
+      });
+      expect((await operator.fetch(inspect(), env)).status).toBe(413);
+      expect(cancel).toHaveBeenCalled();
+    },
+  );
+  it("reports absence without claiming verification", async () => {
+    expect((await operator.fetch(inspect(), fixture())).status).toBe(404);
   });
 });

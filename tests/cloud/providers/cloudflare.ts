@@ -326,6 +326,25 @@ export class CloudflareFixture {
     }
   }
 
+  async inspectSnapshot(
+    projectId: string,
+    key: string,
+    marker: string,
+  ): Promise<unknown> {
+    const operator = await this.ensureOperator();
+    const response = await fetch(`${operator.url}/inspect-snapshot`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ project_id: projectId, key, marker }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok)
+      throw new Error(
+        `PROVIDER_ASSERTION: owned snapshot inspection HTTP ${response.status}`,
+      );
+    return response.json();
+  }
+
   async deleteSnapshotObjects(
     projectId: string,
     keys: string[],

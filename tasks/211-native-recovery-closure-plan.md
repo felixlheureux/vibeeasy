@@ -1,6 +1,7 @@
 # Task 211 — Native Recovery Closure Plan Before Task 193
 
 **Type:** Parent Plan / Blocking Recovery Gate — execute children, not this file.
+**Status:** Complete — Tasks 212–213 passed; final Task-193 acceptance remains behind R2 migration Tasks 214–221.
 **Priority:** P0 — immediate; mandatory before resuming Task 193.
 **Working branch:** `migrate-sandbox-1`.
 **Current development state:** native Sandbox cutover is already live in development. Old namespace/application retirement and infrastructure reconciliation are complete. This gate owns only the unresolved reliability proof and the narrow correctness defects discovered during Task 193.
@@ -138,19 +139,19 @@ The installed VibeEasy plugin is 1.2.2 while upstream is newer, but reviewed 1.2
 
 1. [212 — Native foundation fixture isolation and phase diagnostics](212-native-foundation-gate-stabilization.md)
 2. [213 — Development startup/checkpoint process-lifecycle convergence](213-development-process-lifecycle-convergence.md)
-3. Resume Task 193 for final acceptance only.
+3. Complete R2 source-durability Tasks 214–221 before resuming Task 193 for final acceptance only.
 
 Required order:
 
 ~~~text
-212 → 213 → 193
+212 → 213 → 215–221 → close 214 → 193
 ~~~
 
 Post-193 MCP Tasks 207–210 remain after Task 193.
 
 ## Queue handoff
 
-Task 212 is complete. Task 213 is next; Task 193 remains paused until its development process-lifecycle acceptance passes.
+Tasks 212–213 are complete. Task 215 is next under parent 214. Task 193 remains paused until the R2 source-durability migration Tasks 214–221 complete.
 
 ## Exit condition
 
@@ -159,7 +160,7 @@ This parent closes when:
 - rebuilt latest image passes the complete native gates under the corrected fixture topology;
 - readiness/supervisor artifact is deployed once to development;
 - narrow real-development startup/checkpoint/semantic process-lifecycle acceptance passes;
-- Task 193 is unblocked for the unchanged final three-cycle recovery test.
+- Task 193's native lifecycle prerequisite is closed; its independent R2 persistence prerequisite remains with parent 214.
 
 No claim about Test1's historical storage reset is required or permitted without evidence.
 
@@ -168,3 +169,10 @@ No claim about Test1's historical storage reset is required or permitted without
 The unchanged rebuilt application manifest `sha256:6a611e54527c1adfd128403ec02901edb991833b78c6b84e80daa1f9f5bcbc1d` passed standalone foundation (25/25) and real-PostgreSQL fencing (4/4), followed by two fresh complete native aggregates (29/29 each). Both lanes verify receipt-owned native/sidecar cleanup; foundation creates no PostgreSQL fixture. Phase receipts preserve production deadlines and retry zero, with no whole-test timeout increase or dependency upgrade. Details and limitations are in [Task 212](212-native-foundation-gate-stabilization.md).
 
 This closes only the local foundation gate. No deployment occurred; the artifact must still pass Task 213's two fresh owned-Project development startup/replacement/semantic-restart/checkpoint-quiescence journeys before Task 193 resumes. Historical failure evidence above remains preserved without a common root-cause claim.
+
+
+## Native prerequisite gate closed — 2026-10-03
+
+Task 213 published the verified `6a611e54...` image once to development, version `796c9e41-58e6-46d6-8127-eebd6125b6da`, 100% traffic. Two consecutive fresh owned Projects passed cold startup, physical replacement, semantic restart under the unchanged 60-second budget, shipped-helper identity decisions, checkpoint quiescence and independently verified exact source/D1 pairing, followed by runtime resume. Cleanup was verified separately across native compute, GitHub, R2 and PostgreSQL. Exact evidence is in [Task 213](213-development-process-lifecycle-convergence.md).
+
+This closes the native process-lifecycle gate only. Preserve historical failure evidence and its attribution limits. Task 215 follows under parent 214; Task 193 remains acceptance-only and paused until the R2-native persistence/backend-removal work is complete.

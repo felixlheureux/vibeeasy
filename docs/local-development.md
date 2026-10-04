@@ -290,6 +290,20 @@ assert no remote Project D1 was provisioned
 
 Privileged test helpers may bootstrap/assert/cleanup provider truth, but must never make the normal product request succeed in place of the product.
 
+After the deterministic and full native gates pass, the narrow development
+process-lifecycle acceptance runs with:
+
+```bash
+corepack pnpm test:cloud tests/cloud/development-process-lifecycle.cloud.test.ts --silent=false --reporter=verbose
+```
+
+It requires the existing test credentials to select the deployed native development
+application. It runs two fresh owned Projects sequentially, stops after any failed
+journey or cleanup, and inspects unknown checkpoint outcomes without replay. The
+private loopback operator inspects bounded receipt-owned snapshot bytes and returns
+only hash, size and synthetic-marker presence. Run the separate three-cycle
+recovery acceptance only after this narrow gate passes.
+
 Cloud fixtures must use canonical Project/provider naming from [`resource-naming.md`](resource-naming.md). Do not create legacy `app-...` Project repository/resource names.
 
 ## Test and secret domains
