@@ -437,3 +437,43 @@ Lost-RPC reconciliation:
 Source/DB pair atomicity:
 Legacy schema remaining:
 ```
+
+## Implementation evidence — 2026-10-04
+
+**Status:** Implementation and deterministic validation complete; required native aggregate validation is in progress. This task remains open until that gate passes.
+
+**Implemented:** `HeadlessIdeService.checkpoint` now prepares local source, captures an SDK DirectoryBackup, reconciles its operation receipt, registers immutable source metadata, verifies the actual R2 archive, creates/verifies the D1 SQL snapshot, stages the exact pair, re-verifies both artifacts and local source, and atomically finalizes the PostgreSQL current-checkpoint pointer. REST and MCP inject the same narrow source capability. New checkpoint rows use `source_backup_id` and leave legacy `source_sha` null. The migration retains legacy rows and adds a Project-scoped composite FK plus a source-identity check.
+
+**Old checkpoint state machine:** Quiesce dev → local Git commit → D1/R2 snapshot → stage SHA/snapshot → GitHub publication and remote verification → finalize → resume.
+
+**New checkpoint state machine:** Hold Project lease → quiesce controlled dev/semantic roles → local Git commit → DirectoryBackup capture/receipt inspection → immutable metadata registration/inspection → streamed archive size/SHA-256 verification → D1/R2 snapshot and verification → stage backup/snapshot pair → verify exact pair and clean local HEAD → fenced atomic finalization → resume dev.
+
+**Engineering evidence:**
+
+- Authoritative path remains REST/MCP → `HeadlessIdeService` → Project coordinator, checkpoint ledger and narrow source/snapshot capabilities → Sandbox SDK/R2/PostgreSQL. No transport-local orchestration or generic saga was added.
+- PostgreSQL owns current-pair truth. Artifact creation occurs outside transactions; stage/finalize validate Project ownership and artifact readiness. The existing sequence fence prevents stale finalization. A new backup identity is created for each checkpoint, including unchanged source with a changed DB.
+- The existing RuntimeConfig checkpoint deadline governs capture, streamed verification, D1 work and restart. R2 archive verification hashes a bounded stream without collecting the archive in Worker memory. SDK backup storage/retention and D1 quota owners remain unchanged.
+- Public schemas and provider-neutral checkpoint results remain unchanged. Backup IDs, object keys, hashes and commit identity remain internal. Existing authorization runs before runtime/provider access; no source bodies or archive contents are added to telemetry.
+- The publication seam is a throwing regression trap in checkpoint fixtures. No custom source archive/upload code, provider work inside DB transactions, second restore authority, or blind duplicate capture was introduced.
+
+**DirectoryBackup consistency proof:** The Project lease excludes platform source mutations. Preparation stops dev and the controlled semantic process before the local commit; capture verifies clean HEAD before and after the SDK backup, and finalization verifies it again. Changed/unverifiable source is ineligible. Arbitrary customer background writers are not claimed impossible; observed dirty/change/unknown outcomes fail closed. Source object verification checks the actual SDK-owned R2 bytes, including same-size corruption.
+
+**Lost-RPC reconciliation:** A platform-generated operation UUID identifies capture. Lost responses inspect the durable Sandbox capture receipt and reuse its exact completed record without starting a second capture. Failed receipts settle the effect and return unavailable; unresolved outcomes retain inspect-first fencing. Metadata registration, stage and finalization inspect exact durable rows after response loss. Restart failure after finalization reports durable checkpoint/runtime unavailable while preserving the current pair.
+
+**Source/DB pair atomicity:** Neither artifact alone advances current. Stage and finalize require both artifacts for the same Project; finalization updates the ready checkpoint and Project pointer atomically under the existing sequence fence. Unreferenced completed artifacts after partial failure remain eligible for later retention work, not current source.
+
+**Legacy schema remaining:** Nullable `source_sha` supports retained legacy rows only. New checkpoints populate `source_backup_id`; source-backup metadata retains Git SHA for local history checks. Legacy restore reconciliation cannot interpret new backup rows as GitHub SHA authority. Tasks 219–220 own hydration/migration; Task 221 owns final legacy schema removal.
+
+**Research:** Checked the official [DirectoryBackup reference](https://developers.cloudflare.com/sandbox/reference/directory-backups/), [Sandbox 1.0 release notes](https://developers.cloudflare.com/changelog/post/2026-09-30-sandbox-sdk-1-0/), installed `@cloudflare/sandbox` 1.0.0 types/source and Wrangler 4.136.2 configuration. Completed-record size/hash/format, caller-owned cancellation/deadline, non-retrying backup/restore and quiesced-writer requirements govern the protocol. Pinned code uses `<backup-id>.tar.zst` under the SDK storage prefix. The additional streamed verifier checks bytes rather than relying on existence/metadata alone. [Workers Node crypto documentation](https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/) confirms the supported `createHash` used by the verifier. Local native observations are not treated as proof of hosted R2 availability. The skills' older stable/preview split was superseded by the pinned 1.0.0 implementation and current official documentation.
+
+**Tests:** Focused checkpoint/hydration PostgreSQL tests passed (43); AX tests passed (14, including all 13 baseline scenarios). `corepack pnpm check` passed all 25 tasks, including migration/schema, app/runtime types, unit/integration/workerd tests, architecture, formatting and documentation checks. A separate `corepack pnpm docs:check` passed after the final prose updates. The standalone source-backup native suite passed all 13 tests with zero owned resource residue. Native aggregate outcomes are recorded below when validation finishes.
+
+**Failure/recovery evidence:** Real PostgreSQL plus narrow runtime ports prove partial-source/DB failure preserves previous current; source mismatch, failed/unknown capture, lost capture/register/stage/finalize responses, stale finalization, DB-only change, absolute deadline and restart failure. Existing native capture/restore tests prove actual SDK archive integrity, source-change rejection and cancellation/receipt behavior. A new native PostgreSQL test exercises the production checkpoint orchestrator with actual DirectoryBackup, R2 SQL snapshot, local D1 and dev restart, without GitHub credentials. AX fixtures now save only upon checkpoint finalization and reject publication calls.
+
+**Provider/cloud/AX evidence:** Native tests use the pinned image and actual SDK/container/R2/D1 runtime boundary; PostgreSQL tests use Testcontainers. No hosted cloud acceptance, provider mutation or deployment was performed. All 13 AX scenarios passed through the updated narrow source fixture.
+
+**Docs impact:** Updated architecture, code architecture, configuration, agent interface and testing docs: DirectoryBackup/R2 source + verified R2 D1 snapshot + PostgreSQL current pair; legacy GitHub bootstrap/cold hydration/production remain explicitly transitional, outside checkpoint authority.
+
+**Deviations from task:** Checkpoint preparation refuses a missing prepared marker instead of triggering legacy GitHub hydration. This is necessary to make every successful checkpoint GitHub-free while Task 219 still owns normal cold hydration. Normal ensure/read/write hydration selection and Project creation remain unchanged. No intermediate deployment is appropriate; the full parent migration must close before release acceptance.
+
+**Follow-ups intentionally not done:** Project creation/template bootstrap (218), backup-based normal cold hydration (219), retained Project migration (220), final GitHub/config/schema cleanup (221), completed-backup GC and hosted acceptance. Existing native reliability history is preserved; test timeouts/assertions/retries are not weakened.
