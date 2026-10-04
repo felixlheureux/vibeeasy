@@ -356,9 +356,9 @@ export async function quiesceDevServer(
   timeoutMs = DEV_SERVER_READY_TIMEOUT_MS,
 ): Promise<boolean> {
   const deadlineMs = Date.now() + timeoutMs;
-  const running = await findDevServerProcess(sandbox, deadlineMs);
-  if (!running) return false;
   try {
+    const running = await findDevServerProcess(sandbox, deadlineMs);
+    if (!running) return false;
     await sandbox.stopRole("dev", deadlineMs, running.id);
     if (await findDevServerProcess(sandbox, deadlineMs))
       throw new Error("checkpoint_dev_server_still_running");

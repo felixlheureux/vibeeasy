@@ -1,7 +1,7 @@
 # Task 193 — Native Sandbox development cutover and recovery acceptance
 
 **Priority:** P0.
-**Status:** Paused. Development native cutover/retirement is already live. Native recovery closure Tasks 212–213 are complete. Complete parent Task 214, including Tasks 217–219, 221, 226 and the final Neon reset/cutover in Task 220. Only then resume Task 193 as final acceptance of DirectoryBackup source backup + R2 D1 recovery with GitHub absent.
+**Status:** Queued — next executable task, acceptance only. Native prerequisites and parent Task 214 are closed. [Task 220](220-development-r2-source-cutover.md) completed the full local/Neon reset, deployed GitHub-free DirectoryBackup architecture and passed three physical source+D1 recovery cycles. Continue remaining final acceptance without repeating the reset; historical failures and limits remain in the reports.
 **Parent:** [188](188-sandbox-sdk-1-migration-plan.md). **Requires:** completed [189](189-sandbox-1-release-image-lifecycle.md)–[192](192-sandbox-1-workspace-integration-cleanup.md), completed [202](202-turbo-task-orchestration.md)–[206](206-test-architecture-ci-acceptance.md) under parent [201](201-cloudflare-style-test-architecture-refactor.md), final reconciliation/closure of [200](200-sandbox-migration-parallel-test-reliability.md), and closeout of [194](194-sandbox-1-review-remediation-gate.md).
 
 ## Goal / acceptance boundary
@@ -31,7 +31,7 @@ Read parent 188, remediation parent 194 and Tasks 195–199 reports, all migrati
 Starting acceptance owners:
 
 - `tests/cloud/config.ts`, `preflight.ts`, `fixtures.ts`, `mcp.ts`, `oauth.ts`.
-- `tests/cloud/providers/cloudflare.ts`, `operator-worker.ts`, `github.ts`, `postgres.ts`.
+- `tests/cloud/providers/cloudflare.ts`, `operator-worker.ts`, `postgres.ts`.
 - `workspace-cold-ensure.cloud.test.ts`, `workspace-git-recovery.cloud.test.ts`, `workspace-list.cloud.test.ts`.
 - `development-db-recovery.cloud.test.ts`, `code-intelligence.cloud.test.ts`, `preview-hmr.cloud.test.ts`, `browser-loop.cloud.test.ts`, `control-panel-preview.cloud.test.ts`.
 - Existing diagnostics and typed native destroy/reconciliation telemetry from 189/192.

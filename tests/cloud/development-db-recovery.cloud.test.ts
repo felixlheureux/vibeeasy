@@ -9,6 +9,7 @@ import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { CloudflareFixture } from "./providers/cloudflare.js";
+import { captureRoleIdentityDiagnostic } from "./role-diagnostics.js";
 
 const config = cloudTestConfig();
 // Bounded regression sample, not a statistical reliability claim.
@@ -180,7 +181,15 @@ export default app;`,
             ),
           );
           phase = "migrate and write through env.DB";
-          await client.callTool("workspace.ensure", { project_id: projectId });
+          await client
+            .callTool("workspace.ensure", { project_id: projectId })
+            .catch(async (error) => {
+              await captureRoleIdentityDiagnostic(
+                client,
+                parseId("project", projectId),
+              );
+              throw error;
+            });
           expect(await read("migrations/0001_recovery.sql")).toContain(
             "CREATE TABLE recovery",
           );

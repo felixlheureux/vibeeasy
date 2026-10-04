@@ -166,6 +166,29 @@ describe("native prepared Project workspace", () => {
     expect(hydrate).not.toHaveBeenCalled();
   });
 
+  it.each(["dev inspection", "semantic stop"])(
+    "fails checkpoint closed with semantic uncertainty after %s rejects",
+    async (failure) => {
+      const runtime = sandbox(marker());
+      const cause = new Error(
+        "Native supervision failed (role_identity_unknown)",
+      );
+      if (failure === "dev inspection")
+        runtime.inspectRole.mockRejectedValueOnce(cause);
+      else runtime.stopRole.mockRejectedValueOnce(cause);
+      const commit = vi.spyOn(GitManager.prototype, "prepareLocalCheckpoint");
+      const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
+      await expect(
+        new WorkspaceManager().prepareLocalCheckpoint(runtime as never, spec),
+      ).rejects.toMatchObject({ code: "workspace.outcome_unknown", cause });
+      expect(commit).not.toHaveBeenCalled();
+      expect(hydrate).not.toHaveBeenCalled();
+      if (failure === "dev inspection")
+        expect(runtime.stopRole).not.toHaveBeenCalled();
+      else expect(runtime.stopRole).toHaveBeenCalledOnce();
+    },
+  );
+
   it("reuses the canonical running role", async () => {
     const runtime = sandbox(marker());
     runtime.setRole({

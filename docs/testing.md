@@ -325,7 +325,7 @@ PostgreSQL and bounded private R2 inspection verify the exact source/snapshot pa
 and the synthetic D1 marker. The shipped image's private identity helper exercises
 controlled exit/zombie/PID-reuse observations; this is decision-path evidence, not
 an observed kernel-race frequency or historical root-cause claim. Uncertain
-checkpoints are inspected without replay. Compute and repository absence must be
+checkpoints are inspected without replay. Compute and recorded source/snapshot object absence must be
 verified before durable ownership cleanup. This narrow suite does not execute the
 three-cycle recovery or inactivity acceptance.
 

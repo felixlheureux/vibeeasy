@@ -1,9 +1,10 @@
 # Task 214 — R2-Native Project Source Durability and GitHub Backend Removal
 
 **Type:** Parent Plan / Blocking Persistence Migration — execute children, not this file.  
-**Priority:** P0 — current persistence migration; before Task 193 final acceptance.  
+**Priority:** P0 — persistence migration; completed before Task 193 final acceptance.
+**Status:** Complete — 2026-10-04; child execution and final development proof are recorded in Task 220.
 **Working branch:** `main`.  
-**Predecessor:** Tasks 211/212/213, foundation Task 215 and capture/restore Task 216 are complete and remain closed. Task 217 is closed by operator acceptance with validation limitations recorded; Tasks 218–219 are complete with PostgreSQL-only creation, offline immutable template bootstrap and internal DirectoryBackup hydration; Task 221 is complete with GitHub provider/config/packages removed; Task 227 is next in the queue. Runtime-plumbing simplification is deferred discussion and is not a prerequisite for this parent.
+**Predecessor:** Tasks 211/212/213, foundation Task 215 and capture/restore Task 216 are complete and remain closed. Task 217 is closed by operator acceptance with validation limitations recorded; Tasks 218–219 are complete with PostgreSQL-only creation, offline immutable template bootstrap and internal DirectoryBackup hydration; Task 221 is complete with GitHub provider/config/packages removed; Tasks 227, 226 and 220 are complete. Task 193 is next for acceptance only. Runtime-plumbing simplification is deferred discussion and is not a prerequisite for this parent.
 
 ## Goal
 
@@ -278,23 +279,23 @@ Required queue:
 
 At parent close:
 
-- [ ] Project creation performs no GitHub provider call.
-- [ ] Platform runtime has no GitHub App secret/IDs/organization config.
-- [ ] No checkpoint or cold hydration operation uses GitHub.
-- [ ] Local workspace remains a real Git repository for agents.
-- [ ] Local Git has no required remote.
-- [ ] Source durability is a stored/validated `DirectoryBackupRecord` backed by R2.
-- [ ] Source backup includes `.git` and excludes ignored/generated state per explicit policy.
-- [ ] D1 snapshot remains the existing verified immutable R2 artifact.
-- [ ] PostgreSQL current checkpoint is the only mutable durable pointer pairing source backup + DB snapshot.
-- [ ] Pre-cutover development Project-domain state is clean-reset; no legacy import/fallback compatibility path exists.
-- [ ] GitHub provider code, Octokit dependencies and GitHub cloud-test config/fixtures are removed.
-- [ ] The legacy GitHub starter publication path is gone: no sync script/command/CI/config, and the manually deleted `vibeeasy/starter` remote remains absent.
-- [ ] PostgreSQL schema contains only currently owned product state across all domains, not merely GitHub cleanup.
-- [ ] Drizzle migration history is rebased to one clean baseline.
-- [ ] Neon development is fully reset and recreated from that baseline before final acceptance.
-- [ ] No custom Git-bundle/archive/R2 source upload implementation exists.
-- [ ] Task 193 final recovery proves DirectoryBackup source + R2 D1 recovery with GitHub absent.
+- [x] Project creation performs no GitHub provider call.
+- [x] Platform runtime has no GitHub App secret/IDs/organization config.
+- [x] No checkpoint or cold hydration operation uses GitHub.
+- [x] Local workspace remains a real Git repository for agents.
+- [x] Local Git has no required remote.
+- [x] Source durability is a stored/validated `DirectoryBackupRecord` backed by R2.
+- [x] Source backup includes `.git` and excludes ignored/generated state per explicit policy.
+- [x] D1 snapshot remains the existing verified immutable R2 artifact.
+- [x] PostgreSQL current checkpoint is the only mutable durable pointer pairing source backup + DB snapshot.
+- [x] Pre-cutover development Project-domain state is clean-reset; no legacy import/fallback compatibility path exists.
+- [x] GitHub provider code, Octokit dependencies and GitHub cloud-test config/fixtures are removed.
+- [x] The legacy GitHub starter publication path is gone: no sync script/command/CI/config, and the operator-reported deleted `vibeeasy/starter` returned 404 in Task 227 (404 alone does not establish provider ownership/deletion).
+- [x] PostgreSQL schema contains only currently owned product state across all domains, not merely GitHub cleanup.
+- [x] Drizzle migration history is rebased to one clean baseline.
+- [x] Neon development is fully reset and recreated from that baseline before final acceptance.
+- [x] No custom Git-bundle/archive/R2 source upload implementation exists.
+- [x] Task 220 proves DirectoryBackup source + R2 D1 physical recovery with GitHub absent; Task 193 can now perform remaining final acceptance on that architecture.
 
 ## Explicit non-goals
 
@@ -312,3 +313,9 @@ production rollout
 ```
 
 GitHub integration can return later only as a separate interoperability/export feature with no checkpoint authority.
+
+## Closure / Task 193 handoff — 2026-10-04
+
+All child tasks are complete or closed with their recorded operator-acceptance limits. [Task 220](220-development-r2-source-cutover.md) reset local and Neon development to the single baseline, removed deployed GitHub credentials, recreated the requested personal accounts, and passed fresh hosted consumers, two lifecycle journeys, Git recovery and three same-Project physical source+D1 replacements with owned cleanup. PostgreSQL, DirectoryBackup/R2 and local Git have their intended authority. Production and dispatch were untouched.
+
+The last invariant above is a handoff requirement, consistent with this plan’s explicit sequence of closing 214 before executing 193; it does not claim Task 193 is complete. Its remaining semantic/public/inactivity acceptance stays queued. Historical native identity intermittence and legacy repository ownership uncertainty remain documented in Task 220; passing fresh runs are not root-cause proof.

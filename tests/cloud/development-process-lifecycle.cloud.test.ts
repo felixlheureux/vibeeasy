@@ -8,6 +8,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { captureRoleIdentityDiagnostic } from "./role-diagnostics.js";
 
 const config = cloudTestConfig();
 
@@ -338,6 +339,14 @@ describe("real-development process lifecycle", () => {
       } catch (error) {
         primary = error;
         // Observations only: never replay an uncertain checkpoint mutation.
+
+        if (
+          /semantic|checkpoint/.test(phase) &&
+          world.projectId &&
+          world.client
+        ) {
+          await captureRoleIdentityDiagnostic(world.client, world.projectId);
+        }
 
         const pair =
           checkpointAttempted && world.projectId

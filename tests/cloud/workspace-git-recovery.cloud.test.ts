@@ -24,17 +24,20 @@ describe("real-cloud Git workspace recovery", () => {
       await CloudAcceptanceWorld.run(
         config,
         async (world) => {
-          const oauth = await CloudOAuthFlow.create(config.authUrl, runId);
+          const oauth = await CloudOAuthFlow.create(
+            config.authUrl,
+            runId,
+            world.postgres,
+            (email) => {
+              world.userEmail = email;
+            },
+          );
+          const ownership = await world.postgres.personalWorkspace(oauth.email);
+          world.workspaceId = ownership.internalId;
           world.client = await CloudMcpClient.authorize(
             config.platformUrl,
             oauth,
           );
-          const identity = oauth.identity();
-          world.userEmail = identity.email;
-          const ownership = await world.postgres.personalWorkspace(
-            identity.email,
-          );
-          world.workspaceId = ownership.internalId;
           const client = world.client;
 
           phase = "create Project";
@@ -159,6 +162,12 @@ describe("real-cloud Git workspace recovery", () => {
           expect(await git(["branch", "--show-current"])).toBe("vibeeasy/dev");
           expect(await git(["remote"])).toBe("");
           expect(await git(["status", "--porcelain"])).toBe("");
+          expect((await git(["log", "-2", "--format=%H"])).split("\n")).toEqual(
+            [checkpointSha, initialSha],
+          );
+          expect(
+            await git(["diff", `${initialSha}..HEAD`, "--", "src/App.tsx"]),
+          ).toContain(marker);
           expect(
             field(
               await client.callTool("workspace.read", {

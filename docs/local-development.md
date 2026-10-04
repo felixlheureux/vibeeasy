@@ -89,6 +89,18 @@ Integration tests create their own empty PostgreSQL Testcontainer and apply the 
 
 Task 226 replaces all pre-release migration history. Any persistent local PostgreSQL database carrying the old Drizzle journal must be reset/recreated once before applying this baseline and resuming local development. All prior local data is disposable; there is no upgrade path from the deleted history. `db:up`, `db:migrate` and ordinary development startup do not perform this destructive reset. Task 220 owns the explicit persistent local and Neon development reset; production is excluded.
 
+The persistent local database and Neon development database were reset to the single baseline in Task 220. Old development identities, sessions, workspaces and Projects were discarded. See [cutover evidence](../tasks/220-development-r2-source-cutover.md) for the exact target and acceptance results.
+
+For another local checkout still carrying the old journal, stop its local development processes, verify the committed Compose file contains only the local PostgreSQL service, then explicitly recreate its disposable data volume:
+
+```bash
+docker compose -f docker/docker-compose.yml -p docker down --volumes
+corepack pnpm db:up
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy-postgres corepack pnpm db:migrate
+```
+
+This one-time procedure deletes local database data. It is never part of ordinary startup and must never be used for a remote database.
+
 `corepack pnpm db:generate` uses pinned Drizzle Kit for schema DDL and metadata, then completes the initial migration with `packages/db/baseline.sql`. This small supplement preserves the starter catalog seed, immutable template versions/Project selection and same-template activation triggers that Drizzle snapshots cannot express. Repeating generation with unchanged schema leaves the baseline and metadata unchanged. Once applied, baseline supplements must evolve through new migrations, not edits to committed history.
 
 The canonical control-plane persistence model uses `projects` / `project_id`, not the old `apps` / `app_id` Project-domain schema.
@@ -171,7 +183,7 @@ AUTH Service Binding
 Hyperdrive binding through generated environment config
 ```
 
-New Projects are admitted with PostgreSQL only and bootstrap their selected immutable bundled template without GitHub or network access. The registry retains each source artifact independently of later `templates/starter` changes; new versions require a new artifact and catalog descriptor. Cold hydration restores the exact current DirectoryBackup/R2 checkpoint and paired D1 snapshot; Projects without checkpoint history materialize their selected template. Dependency preparation uses pnpm. The Sandbox filesystem is ephemeral; recorded checkpoints never fall back to template bootstrap. Deploy the persistence cutover only after the clean schema baseline and development database reset.
+New Projects are admitted with PostgreSQL only and bootstrap their selected immutable bundled template without GitHub or network access. The registry retains each source artifact independently of later `templates/starter` changes; new versions require a new artifact and catalog descriptor. Cold hydration restores the exact current DirectoryBackup/R2 checkpoint and paired D1 snapshot; Projects without checkpoint history materialize their selected template. Dependency preparation uses pnpm. The Sandbox filesystem is ephemeral; recorded checkpoints never fall back to template bootstrap. Development uses this internal-only source architecture and the clean database baseline; no legacy Project import or GitHub source fallback exists.
 
 The Platform Worker projects local R2 bindings `DEVELOPMENT_DB_SNAPSHOTS` and `DEVELOPMENT_SOURCE_BACKUPS` to `snapshots-local`. Deployed environments require the private OpenTofu-owned `snapshots-dev`/`snapshots-prd` bucket before Worker deployment. The source binding supports internal DirectoryBackup capture/reconciliation only; normal checkpoint and hydration callers have not migrated. No R2 credential or bucket mount is supplied to Project Sandboxes. Pinned Wrangler lacks `--persist-to` for `d1 export`; the snapshot adapter places a runtime-only Wrangler config beside a `.wrangler/state` link to the explicit Project local-D1 root, then exports with `--local`. The pinned-Wrangler integration test checks that execute, export, import, and Project isolation all use that same state.
 

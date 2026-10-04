@@ -614,11 +614,16 @@ export class WorkspaceManager {
       throw new VibeEasyError("workspace.unavailable", {
         cause: new Error("checkpoint_source_not_prepared"),
       });
-    await sandbox.stopRole(
-      "semantic",
-      deadline?.deadlineMs ??
-        Date.now() + this.runtimeConfig.operations.checkpointTimeoutMs,
-    );
+    try {
+      await sandbox.stopRole(
+        "semantic",
+        deadline?.deadlineMs ??
+          Date.now() + this.runtimeConfig.operations.checkpointTimeoutMs,
+      );
+    } catch (cause) {
+      // A rejected stop is not proof that the controlled writer has stopped.
+      throw new VibeEasyError("workspace.outcome_unknown", { cause });
+    }
     // A failed preparation may leave local D1 partially migrated. Keep the
     // server stopped until a later ensure converges it.
     await this.prepare(sandbox, source, {
