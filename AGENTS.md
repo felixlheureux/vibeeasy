@@ -808,4 +808,19 @@ A correct implementation is not “compiles + happy path passes.” It proves th
 
 Never respond to a failing production-path test by weakening the test or swapping the real path for a mock.
 
+Never treat a timeout increase as the first fix for a timeout failure. Before changing any test, harness, provider, or product/runtime timeout:
+
+```text
+identify the exact clock that expired
+identify the blocked phase and awaited invariant
+preserve first-failure evidence
+reproduce the focused case unchanged after owned cleanup
+compare isolated vs normal scheduling when contention is plausible
+inspect leaks/races/readiness/fixture ownership before blaming slowness
+check pinned dependency/runtime behavior and current official docs/source when external behavior matters
+classify the cause
+```
+
+A timeout may increase only when the path is otherwise proven correct and measured/documented legitimate latency shows the existing bound is wrong. Change the narrowest owning clock, record old/new values and evidence, and keep inner stuck/failure bounds effective. If the cause is still unknown, do not increase the timeout. Do not add blanket retries, sleeps, serialization, or worker caps merely to turn an unexplained timeout green. See [`docs/testing.md#11-async-behavior-timeout-failures-and-flake-policy`](docs/testing.md#11-async-behavior-timeout-failures-and-flake-policy).
+
 Never leave an active task/doc teaching an architecture that the code has already replaced.
