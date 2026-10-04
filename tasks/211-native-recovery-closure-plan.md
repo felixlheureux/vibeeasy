@@ -1,0 +1,160 @@
+# Task 211 — Native Recovery Closure Plan Before Task 193
+
+**Type:** Parent Plan / Blocking Recovery Gate — execute children, not this file.
+**Priority:** P0 — immediate; mandatory before resuming Task 193.
+**Working branch:** `migrate-sandbox-1`.
+**Current development state:** native Sandbox cutover is already live in development. Old namespace/application retirement and infrastructure reconciliation are complete. This gate owns only the unresolved reliability proof and the narrow correctness defects discovered during Task 193.
+
+## Why Task 193 must stop absorbing fixes
+
+Task 193 has already performed the infrastructure migration. It is now mixing three different jobs:
+
+~~~text
+native local test-harness reliability
+cloud startup/process-supervision correctness
+final same-Project recovery acceptance
+~~~
+
+That makes failures expensive and ambiguous.
+
+From now on:
+
+~~~text
+Task 212
+→ make the rebuilt-image native gate trustworthy and green
+
+Task 213
+→ prove the readiness/supervisor fixes through a narrow real-development process-lifecycle journey
+
+Task 193
+→ acceptance only: unchanged three-cycle source+D1 recovery + semantic/public smoke
+~~~
+
+Do not add more broad implementation/debugging directly inside Task 193. Any new independent defect found after 213 gets a new small task rather than another Task-193 patch.
+
+## Current evidence
+
+The development migration itself is complete:
+
+- native ProjectSandbox namespace/application is deployed;
+- old Sandbox namespace and application were retired;
+- development routes were restored and infrastructure state reconciled;
+- Test1 Project/Git identity was retained;
+- no production or Workers-for-Platforms dispatch namespace was created.
+
+Strong recovery evidence already exists:
+
+- isolated staging: three complete physical replacement cycles on one logical Project;
+- development: two complete replacement cycles with exact source+D1 restoration, typecheck/build/preview;
+- preview HMR, browser/dashboard, semantic role restart, idle/resume and bounded listing have successful real-development evidence.
+
+The unresolved blockers are narrower:
+
+1. latest readiness/supervisor fixes have not passed the rebuilt-image aggregate native gate;
+2. latest fixes therefore are not deployed;
+3. development checkpoint quiescence has failed with `Native supervision failed`;
+4. the required third development recovery cycle has not completed.
+
+## Known latest code changes
+
+Current branch adds:
+
+- readiness probe command budget: 2s → up to 10s within the original readiness deadline; curl network timeout remains 1s;
+- supervisor identity re-observation for process disappearance/zombie/PID reuse races;
+- bounded safe supervision error categories;
+- focused deterministic tests for those races.
+
+The broad deterministic repository gate is green.
+
+Two rebuilt-image native aggregate runs each passed 28/29 but failed different DB-independent tests:
+
+~~~text
+run 1
+→ atomic source I/O read exceeded its existing 10s operation deadline
+→ exact case then passed in isolation
+
+run 2
+→ project-sandbox foundation lifecycle test exceeded 30s whole-test timeout
+→ source I/O passed
+~~~
+
+This does not establish one common product defect.
+
+## Structural issue found during review
+
+`vitest.sandbox-native.config.ts` globally starts PostgreSQL/Testcontainers for all seven native files.
+
+Only these currently require `databaseUrl`:
+
+~~~text
+lease-settlement.runtime.test.ts
+stale-caller.runtime.test.ts
+~~~
+
+These five do not:
+
+~~~text
+cancellation.runtime.test.ts
+development-db.runtime.test.ts
+io.runtime.test.ts
+network.runtime.test.ts
+project-sandbox.runtime.test.ts
+~~~
+
+The local native foundation/file failures therefore currently run with an unrelated PostgreSQL Docker container and migration setup.
+
+Task 212 must remove this resource coupling before interpreting further native timing failures.
+
+## Upstream facts to recheck
+
+Before implementation, recheck current official Cloudflare:
+
+~~~text
+Workers testing overview
+Workers Vitest isolation/concurrency
+Durable Object testing
+Durable Object Container API
+current @cloudflare/vitest-plugin changelog
+~~~
+
+At authoring, Cloudflare recommends Workers Vitest for direct runtime/DO testing, with test files/processes governed by Vitest concurrency; whole-Worker integration is a separate concern.
+
+The installed VibeEasy plugin is 1.2.2 while upstream is newer, but reviewed 1.2.3–1.3.6 changelog entries do **not** identify a specific Container lifecycle/test fix that explains these failures. Do not upgrade the plugin as a speculative remediation.
+
+## Locked decisions
+
+- No production changes.
+- No Test1 destructive fault injection.
+- No rollback to old Sandbox SDK.
+- No blind retry of unknown mutations.
+- No broader timeout inflation as a substitute for diagnosis.
+- Product operation deadlines and Vitest whole-test deadlines are different concepts; treat them separately.
+- A native test may have a larger outer harness budget only when all underlying product operations retain their existing explicit bounds and a deliberately stuck operation still fails at its owning inner deadline.
+- Preserve Task-197 fencing, Task-196 unknown-outcome semantics and Task-199 post-exit cancellation guarantees.
+- Preserve receipt-owned Docker cleanup.
+- Do not delete unrelated historical Docker resources.
+
+## Execution order
+
+1. [212 — Native foundation fixture isolation and phase diagnostics](212-native-foundation-gate-stabilization.md)
+2. [213 — Development startup/checkpoint process-lifecycle convergence](213-development-process-lifecycle-convergence.md)
+3. Resume Task 193 for final acceptance only.
+
+Required order:
+
+~~~text
+212 → 213 → 193
+~~~
+
+Post-193 MCP Tasks 207–210 remain after Task 193.
+
+## Exit condition
+
+This parent closes when:
+
+- rebuilt latest image passes the complete native gates under the corrected fixture topology;
+- readiness/supervisor artifact is deployed once to development;
+- narrow real-development startup/checkpoint/semantic process-lifecycle acceptance passes;
+- Task 193 is unblocked for the unchanged final three-cycle recovery test.
+
+No claim about Test1's historical storage reset is required or permitted without evidence.
