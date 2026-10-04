@@ -498,7 +498,7 @@ When testing Project workspace coordination, use the canonical `PROJECT_COORDINA
 
 When testing Project source/runtime paths, use `/workspace/project`.
 
-## 11. Async behavior and flake policy
+## 11. Async behavior, timeout failures and flake policy
 
 Do not use arbitrary sleeps when a condition can be observed.
 
@@ -506,16 +506,113 @@ Prefer:
 
 ```text
 expect.poll
-Playwright web-first assertions
+Playwright web-first assertions / auto-waiting
 provider-specific bounded polling
 real readiness/status events/endpoints
+phase-specific completion signals
 ```
 
-A timeout is a safety bound, not synchronization logic.
+A timeout is a **safety bound**, not synchronization logic and not a diagnosis.
+
+### Timeout failure policy — investigate before changing any timeout
+
+**Changing a timeout is not a first-line fix.** A test timing out means only that one clock expired before an expected condition completed. It does not establish whether the cause is a product defect, deadlock, race, leaked resource, wrong readiness condition, fixture/setup problem, machine contention, provider latency, test-observation bug, or a genuinely undersized bound.
+
+When a timeout fails, keep the original bound while investigating and identify **which clock actually expired**:
+
+```text
+product/runtime operation deadline
+test assertion / observation timeout
+fixture setup or teardown timeout
+whole-test / hook timeout
+provider/SDK request timeout
+outer suite / process deadline
+```
+
+Do not treat these as interchangeable. In particular:
+
+```text
+raising a Vitest testTimeout
+≠ fixing a product operation that is stuck
+
+raising a Playwright test timeout
+≠ improving browser synchronization
+
+raising a product RuntimeConfig deadline
+≠ fixing a test harness that observes the wrong condition
+```
+
+#### Mandatory investigation sequence
+
+Before changing any timeout value:
+
+1. **Preserve the first failing evidence.** Record the exact test, phase, elapsed time, owning operation, safe error/correlation identifier, cleanup result and relevant resource state. Do not erase the useful sample with blind retries.
+2. **Locate the blocked phase.** Add or use bounded phase timing/diagnostics around setup, admission, provider call, readiness, output drain, cleanup, assertion, etc. Diagnose the smallest operation that did not settle.
+3. **Reproduce narrowly without changing the timeout.** After owned cleanup, run the focused case unchanged. One focused unchanged rerun can distinguish a deterministic failure from an intermittent one; repeated reruns until green are not evidence.
+4. **Compare isolation versus normal scheduling when load is plausible.** If a case passes alone but fails under the normal Turbo/Vitest overlap, inspect fixture ownership, worker/process counts, CPU/memory/Docker/provider contention and leaked resources. Do not immediately serialize the suite or enlarge the clock.
+5. **Inspect the actual awaited condition.** Confirm the test is waiting for the product invariant, not a sleep, stale process record, dashboard status, missing event, wrong selector or incidental implementation detail.
+6. **Research the owning external dependency when material.** Check the repository's pinned version/configuration, current official documentation, relevant changelog and authoritative source/types. Do not infer provider timing semantics from one observed run or from model memory.
+7. **Classify the cause before proposing a bound change:**
+
+```text
+product/runtime correctness defect
+test/fixture correctness defect
+resource leak or contention
+provider/runtime behavior with known documented semantics
+legitimate correct operation whose measured latency exceeds the current bound
+still unknown
+```
+
+If the cause is still **unknown**, increasing the timeout is not an accepted fix.
+
+For mutations with an uncertain side-effect outcome, follow the normal inspect/reconcile rule before any rerun. A test timeout never makes replay safe.
+
+#### Timeout-change gate
+
+A timeout may be increased only when the investigation shows that **all applicable conditions** are true:
+
+```text
+- the path is functionally correct and the awaited condition is the right invariant;
+- no unresolved deadlock/race/leak/cleanup/provider-outcome defect is being hidden;
+- successful unchanged runs or official provider/runtime evidence show legitimate work can approach/exceed the old bound;
+- the changed timeout is the narrowest owner of the actual wait, not a broad suite/global clock;
+- product deadlines, assertion/observation budgets and harness deadlines remain separate concepts;
+- stuck/failure regressions still terminate at their owning inner bound;
+- the task/report records old value, new value, measured evidence and why the old value was invalid.
+```
+
+A valid example is a bounded **test observation** budget proven too small for a correct multi-stage UI startup while the product operation deadlines stay unchanged. Another valid case is a provider operation whose documented/pinned behavior establishes a larger legitimate completion envelope. In both cases, the evidence comes **before** the number change.
+
+#### Prohibited timeout "fixes"
+
+Do not:
+
+```text
+increase a timeout immediately after the first failure
+double/10x a timeout "because CI/cloud/Docker is slow"
+raise a global/whole-suite timeout to cover one slow phase
+set timeout = 0 / disable the bound to make a test pass
+change a production/runtime deadline solely because a test exceeded its harness budget
+add sleeps before/after an operation instead of observing readiness
+add blanket retries or rerun-until-green loops
+serialize/constrain workers solely to hide an unexplained race or resource leak
+treat a longer timeout as proof the original failure was performance-only
+hide an unknown provider/mutation outcome behind a longer wait
+```
 
 Do not add blanket retries to hide flakiness.
 
-Provider eventual consistency may use bounded condition polling when the provider actually has eventual semantics.
+Provider eventual consistency may use bounded condition polling only when the provider actually has eventual semantics; keep one outer safety deadline and poll the real condition.
+
+Current upstream references for runner semantics:
+
+- Vitest test/hook timeout configuration: https://vitest.dev/guide/cli and https://vitest.dev/config/hooktimeout
+- Playwright timeout scopes: https://playwright.dev/docs/test-timeouts
+- Playwright auto-waiting/web-first assertions: https://playwright.dev/docs/actionability
+- Cloudflare Workers Vitest isolation/concurrency: https://developers.cloudflare.com/workers/testing/vitest-integration/isolation-and-concurrency/
+- Cloudflare Workers Vitest debugging: https://developers.cloudflare.com/workers/testing/vitest-integration/debugging/
+
+These sources describe runner/provider mechanisms. They do not define VibeEasy product latency targets; those require repository-specific evidence and the correct configuration owner.
 
 ## 12. Browser tests
 
