@@ -1,26 +1,26 @@
 # Task 214 — R2-Native Project Source Durability and GitHub Backend Removal
 
-**Type:** Parent Plan / Blocking Persistence Migration — execute children, not this file.
-**Priority:** P0 — mandatory after the in-flight native recovery closure work and before Task 193 final acceptance.
-**Working branch:** `migrate-sandbox-1`.
-**Predecessor:** Task 211/212/213 remain the current process-lifecycle workstream. Do not resize or reopen those tasks.
+**Type:** Parent Plan / Blocking Persistence Migration — execute children, not this file.  
+**Priority:** P0 — after Task 222 closes and before Task 193 final acceptance.  
+**Working branch:** `migrate-sandbox-1`.  
+**Predecessor:** Task 211/212/213 own the currently in-flight native recovery closure. Do not resize or reopen their completed/in-flight work.
 
 ## Goal
 
-Make VibeEasy Projects fully creatable, checkpointable, recoverable and editable with GitHub completely unavailable by moving durable Project source to immutable Git bundle artifacts in R2, keeping Git only inside the Sandbox for agent/developer ergonomics, and removing all GitHub backend/config/schema dependencies.
+Make VibeEasy Projects fully creatable, checkpointable, recoverable and editable with GitHub completely unavailable by using Cloudflare `DirectoryBackup` for durable Project source in R2, keeping Git only inside the Sandbox for agent/developer ergonomics, and removing all GitHub backend/config/schema dependencies.
 
 ## Final architecture — locked
 
-~~~text
+```text
 PostgreSQL
 └── Project
     └── current development checkpoint
-        ├── source_artifact_id ─────────────┐
-        └── db_snapshot_id ─────────────┐   │
-                                        │   │
-R2                                      │   │
-├── source/v1/<sha256>.bundle ◀─────────┘   │
-└── development-db/v1/.../*.sql ◀───────────┘
+        ├── source_backup_id ─────────────┐
+        └── db_snapshot_id ───────────┐   │
+                                      │   │
+R2                                    │   │
+├── development-source/v1/<uuid>.tar.zst ◀┘
+└── development-db/v1/.../*.sql ◀─────────┘
 
 Sandbox
 └── /workspace/project
@@ -28,163 +28,248 @@ Sandbox
         ├── status/diff/log/blame/restore for agents
         └── NO required remote
 
-GitHub
-└── no Platform runtime dependency, no checkpoint dependency, no Project bootstrap dependency
-~~~
-
-Authoritative responsibilities:
-
-~~~text
-PostgreSQL
-→ mutable Project/checkpoint metadata and current pointer
-
-R2
-→ immutable source and DB artifacts
-
-local Git in Sandbox
-→ working-tree/history tool and bundle producer/consumer
+Cloudflare DirectoryBackup
+→ source archive/transfer/integrity/atomic restore implementation
 
 GitHub
 → absent from backend for now
-~~~
+```
 
-A successful `workspace.checkpoint` must not perform a GitHub API call, fetch or push.
+Authoritative responsibilities:
 
-A cold `workspace.ensure` must not require GitHub.
+```text
+PostgreSQL
+→ mutable Project/checkpoint metadata and current pointer
 
-A new Project must not provision a GitHub repository.
+DirectoryBackup + R2
+→ immutable source backup object + provider integrity record
+
+local Git in Sandbox
+→ working-tree/history tool and source revision identity
+
+existing D1 snapshot service + R2
+→ immutable development database artifact
+
+GitHub
+→ no runtime dependency
+```
+
+A successful `workspace.checkpoint` must perform no GitHub API call, fetch or push. A cold `workspace.ensure` must require no GitHub. A new Project must provision no GitHub repository.
 
 ## Why this architecture
 
-Current checkpointing waits on GitHub smart HTTP to publish and re-fetch an exact branch SHA before PostgreSQL finalization. GitHub is therefore on the source-durability and cold-recovery critical path.
+VibeEasy currently depends on GitHub smart HTTP to publish source and verify remote SHA before checkpoint finalization. That puts a third-party Git host on the durability and recovery critical path.
 
-VibeEasy already has the correct R2 pattern for development DB snapshots:
+Cloudflare Sandbox 1.0 now provides the source persistence primitive we actually need:
 
-~~~text
-immutable key
-+ SHA-256
-+ size/format metadata
-+ conditional PUT
-+ HEAD reconciliation
-+ PostgreSQL ready/current state
-~~~
+```text
+DirectoryBackup.backup()
+→ one R2 object
+→ serializable DirectoryBackupRecord
+→ size + SHA-256 + format
+→ no container R2 credentials
 
-Source must use the same persistence philosophy.
+DirectoryBackup.restore(record)
+→ verifies size + SHA-256
+→ extracts beside target
+→ atomically renames into place
+→ failure before verified replacement leaves target unchanged
+```
 
-Current official guarantees checked at authoring:
+This removes the need to build custom source archives, multipart R2 upload, source checksum protocols, Git-bundle transfer or atomic directory replacement.
 
-- Git `git bundle` is the standard offline transfer/backup format for refs and Git objects, can create self-contained full backups, can be cloned/fetched without a Git server, and has `git bundle verify`.
-- R2 read-after-write, metadata, delete and listing operations are strongly globally consistent.
-- R2 Workers API supports conditional PUT and caller-supplied SHA-256 integrity checks.
+Official references to re-check before implementation:
 
-Official references:
+```text
+https://developers.cloudflare.com/sandbox/reference/directory-backups/
+https://developers.cloudflare.com/sandbox/files/back-up-a-directory-to-r2/
+https://developers.cloudflare.com/r2/buckets/object-lifecycles/
+https://developers.cloudflare.com/sandbox/reference/files/
+```
 
-~~~text
-https://git-scm.com/docs/git-bundle
-https://git-scm.com/docs/bundle-format
-https://developers.cloudflare.com/r2/reference/consistency/
-https://developers.cloudflare.com/r2/api/workers/workers-api-reference/
-~~~
+## Source backup v1 — locked decisions
 
-Recheck current docs and pinned Git/Cloudflare runtime before implementation.
+Use Cloudflare `DirectoryBackup` directly.
 
-## Source artifact v1 — locked decisions
+Do not build Git bundles, tar/zip helpers, R2 multipart code or a Git server.
 
-Use **self-contained full Git bundles** for v1.
+DirectoryBackup record fields are provider integrity metadata:
 
-Do not implement incremental/prerequisite bundle chains yet.
+```text
+id
+dir
+size
+sha256
+format = tar+zstd/1
+optional name
+```
 
-Reason:
+VibeEasy stores enough of that record durably to reconstruct an exact restore request.
 
-~~~text
-one checkpoint
-→ one independently restorable source artifact
-→ no prerequisite chain
-→ simple corruption/recovery semantics
-~~~
+Separate identities:
 
-Incremental bundles/bundle-URI are a future storage optimization only after measured artifact size justifies the complexity.
-
-Source artifact identities are distinct:
-
-~~~text
+```text
 checkpoint UUID
 → product durability identity
 
-source artifact SHA-256
-→ object integrity/content identity
+source backup internal ID
+→ VibeEasy-owned source artifact identity
+
+DirectoryBackup record UUID/SHA-256
+→ provider object/integrity identity
 
 Git commit SHA
 → local source-history identity
-~~~
+```
 
-Do not use Git commit SHA as the sole checkpoint identity because DB-only changes can produce a new checkpoint with the same source commit.
+Git commit SHA is not the checkpoint identity because DB-only state changes may produce a new checkpoint with unchanged source revision.
+
+## Source consistency — locked decisions
+
+DirectoryBackup does not detect concurrent changes while reading the directory.
+
+Therefore a VibeEasy checkpoint must:
+
+```text
+hold Project mutation lease
+quiesce controlled Project writers
+prepare/commit local Git state
+verify exact HEAD + clean worktree
+run DirectoryBackup.backup(/workspace/project)
+verify exact HEAD + clean worktree again
+only then accept the backup for checkpoint pairing
+```
+
+If source changed during backup, the backup is not eligible for finalization.
+
+Use `gitignore: true` plus explicit generated-cache exclusions so source backup semantics do not start persisting ignored secrets/caches that the previous Git publication path omitted. Do not exclude `.git`.
+
+## Restore — locked decisions
+
+DirectoryBackup restore is the cold source reconstruction mechanism.
+
+Before restore:
+
+```text
+container running
+/workspace parent exists
+/workspace/project absent
+no dev/semantic process using target
+exact DirectoryBackupRecord loaded from durable metadata
+```
+
+After restore:
+
+```text
+verify local Git repository exists
+verify expected HEAD
+verify expected branch/local source identity
+verify clean worktree
+then install/start runtime
+```
+
+Do not restore over an active/dirty workspace.
+
+Critical local-dev constraint:
+
+```text
+/workspace/project must NOT be created in the Docker image layer
+```
+
+Cloudflare documents that `restore()` under `wrangler dev` cannot replace an image-layer directory and fails with EXDEV. The image may create/use `/workspace`; Project root must be runtime-created/restored.
+
+## Gateway/security — locked decisions
+
+DirectoryBackup traffic goes through `DirectoryBackupGateway`.
+
+Requirements:
+
+```text
+- re-export DirectoryBackupGateway from the Worker main module
+- never route public HTTP to it
+- container receives no R2 credentials
+- gateway grants access only to the active operation's object
+- call DirectoryBackup.intercept() on running-container setup/reinitialization
+- if interceptAllOutboundHttp exists/is added, backup intercept is installed first
+```
+
+## Lost response / reconciliation — locked decisions
+
+`DirectoryBackup` keeps no backup list.
+
+If backup completes and the RPC response is lost, VibeEasy must not blindly create a second backup.
+
+Required pattern:
+
+```text
+caller chooses operation ID
+→ ProjectSandbox performs backup
+→ completed DirectoryBackupRecord is stored durably under that operation ID
+  before RPC return
+→ caller may inspect the exact record after lost response
+→ application metadata converges from the recovered record
+```
+
+A DO restart during an in-progress multipart backup can leave an incomplete upload but no completed record. This is not checkpoint success. R2 incomplete multipart lifecycle owns eventual cleanup; verify/configure it through infrastructure rather than custom bucket scanning.
 
 ## Starter template — locked decision
 
 GitHub is not the template source.
 
-The active Project template is VibeEasy-owned, immutable versioned source committed with the platform.
+For a Project with no ready checkpoint:
 
-For a Project with **no ready checkpoint**:
-
-~~~text
-selected immutable template version
-→ materialize exact template source into staging
-→ initialize local Git branch vibeeasy/dev
+```text
+selected immutable VibeEasy template version
+→ materialize exact version into runtime-owned staging
+→ initialize local Git branch
 → deterministic initial commit
 → verify clean worktree
 → atomic promote to /workspace/project
-~~~
+```
 
-The platform must retain the source for every template version referenced by retained Projects.
-
-Do not silently rebuild an old Project from the newest starter files.
-
-No R2/S3 operator credential is required to publish the starter merely to create a Project.
+Retained Projects must continue resolving the exact template version selected at creation. Do not silently rebuild an old Project from newest starter files.
 
 ## Migration safety
 
-Development currently has retained Test1 and a live native runtime.
+Development currently retains pre-migration Project state such as Test1.
 
-Existing Projects may still depend on a GitHub repository until migrated.
+Migration sequence:
 
-The migration is therefore staged:
+```text
+1. establish DirectoryBackup provider/metadata seam
+2. establish capture/atomic restore runtime
+3. switch new checkpoints to DirectoryBackup source + existing D1 snapshot
+4. stop creating GitHub repositories for new Projects
+5. make internal backup/template hydration normal
+6. migrate every retained legacy development Project to verified internal checkpoint
+7. prove R2-only cold recovery with GitHub unavailable
+8. remove GitHub code/config/schema/dependencies
+9. run final Task-193 acceptance against the architecture that remains
+```
 
-1. add internal source artifact capability;
-2. switch checkpoint durability to R2;
-3. add R2/template restore;
-4. stop creating GitHub repositories for new Projects;
-5. migrate each retained legacy development Project to a verified internal source checkpoint;
-6. prove cold recovery with GitHub unavailable;
-7. remove all GitHub runtime/config/schema/dependency code.
-
-Temporary legacy hydration is allowed only as an explicit migration seam for retained pre-migration Projects.
-
-It must be removed by the final child task.
-
-No permanent dual source-of-truth model.
+Temporary legacy GitHub hydration is allowed only as an explicit migration seam for retained pre-migration Projects. It must be removed by Task 221. No permanent dual source-of-truth model.
 
 ## Execution plan
 
-1. [215 — Immutable R2 source artifact persistence](215-r2-source-artifact-persistence.md)
-2. [216 — Local Git bundle capture and restore runtime](216-local-git-bundle-runtime.md)
-3. [217 — R2-native source + D1 checkpoint protocol](217-r2-native-checkpoint-protocol.md)
+1. [215 — DirectoryBackup source persistence foundation](215-directorybackup-source-persistence.md)
+2. [216 — DirectoryBackup Project capture and atomic restore runtime](216-directorybackup-source-runtime.md)
+3. [217 — DirectoryBackup source + D1 checkpoint protocol](217-r2-native-checkpoint-protocol.md)
 4. [218 — GitHub-free template bootstrap and Project creation](218-github-free-project-bootstrap.md)
 5. [219 — Internal source hydration and legacy Project migration seam](219-r2-source-hydration-migration.md)
-6. [220 — Development R2-only source cutover and cloud proof](220-development-r2-source-cutover.md)
+6. [220 — Development internal source cutover and cloud proof](220-development-r2-source-cutover.md)
 7. [221 — Remove GitHub backend/config/schema/dependencies](221-remove-github-backend.md)
-8. Close this parent, then resume Task 193 final acceptance against the architecture that will actually remain.
+8. Close this parent, then resume Task 193.
 
 Required queue:
 
-~~~text
-current 211/212/213 work
+```text
+213
+→ 223 → 224 → 225 → close 222
 → 215 → 216 → 217 → 218 → 219 → 220 → 221
 → close 214
 → Task 193 final recovery acceptance
 → 208 → 209 → 210 → close 207 → 187
-~~~
+```
 
 ## Final-state invariants
 
@@ -192,30 +277,31 @@ At parent close:
 
 - [ ] Project creation performs no GitHub provider call.
 - [ ] Platform runtime has no GitHub App secret/IDs/organization config.
-- [ ] No Project source durability operation uses GitHub.
-- [ ] No cold workspace hydration uses GitHub.
+- [ ] No checkpoint or cold hydration operation uses GitHub.
 - [ ] Local workspace remains a real Git repository for agents.
 - [ ] Local Git has no required remote.
-- [ ] Source checkpoint is a verified immutable full bundle in R2.
-- [ ] D1 snapshot remains a verified immutable R2 artifact.
-- [ ] PostgreSQL current checkpoint is the only mutable durable pointer pairing those artifacts.
+- [ ] Source durability is a stored/validated `DirectoryBackupRecord` backed by R2.
+- [ ] Source backup includes `.git` and excludes ignored/generated state per explicit policy.
+- [ ] D1 snapshot remains the existing verified immutable R2 artifact.
+- [ ] PostgreSQL current checkpoint is the only mutable durable pointer pairing source backup + DB snapshot.
 - [ ] Existing retained development Projects are migrated before legacy fallback removal.
-- [ ] GitHub provider code, Octokit dependencies, repository DB model and GitHub cloud-test fixtures/config are removed.
-- [ ] Full repository config scans reject reintroduction of removed GitHub runtime coordinates where appropriate.
-- [ ] Task 193 final three-cycle recovery proves R2 source + R2 D1 recovery, not GitHub branch recovery.
+- [ ] GitHub provider code, Octokit dependencies, repository DB model and GitHub cloud-test config/fixtures are removed.
+- [ ] No custom Git-bundle/archive/R2 source upload implementation exists.
+- [ ] Task 193 final recovery proves DirectoryBackup source + R2 D1 recovery with GitHub absent.
 
 ## Explicit non-goals
 
 Do not build:
 
-~~~text
-a Git smart-HTTP server
-git-upload-pack / git-receive-pack hosting
-R2-backed mutable Git refs
-incremental bundle chains
+```text
+Git smart HTTP server
+R2 mutable Git refs
+Git bundles for persistence
+custom tar/zstd source archiver
+custom source multipart uploader
 GitHub import/export/sync
 customer BYO Git provider
-production deployment source changes beyond what is required to remove current development GitHub coupling
-~~~
+production rollout
+```
 
-GitHub integration can return later as a separate interoperability/export feature with no checkpoint authority.
+GitHub integration can return later only as a separate interoperability/export feature with no checkpoint authority.
