@@ -35,6 +35,142 @@ Expired clock is the **30-second Vitest test budget**, not yet proven to be a pr
 
 Pinned dependencies: Sandbox/Files/shim 1.0.0, Wrangler 4.136.2, workerd 1.20260921.1, Miniflare 5.20260921.0-alpha, Vitest 4.1.11, plugin 1.2.2, compatibility date 2026-09-21. Read current official [DO testing](https://developers.cloudflare.com/durable-objects/testing/), [DO error handling](https://developers.cloudflare.com/durable-objects/best-practices/error-handling/), [DirectoryBackup](https://developers.cloudflare.com/sandbox/guides/directory-backups/) and installed SDK/plugin source. Distinguish documented guarantees, pinned implementation, observed failures and assumptions. Cause is currently **unclassified**; timeout increases are not justified. Follow [testing timeout policy](../docs/testing.md#11-async-behavior-timeout-failures-and-flake-policy).
 
+## Investigation update — 2026-10-04
+
+Read-only review of current `main`, the failing native file, VibeEasy's native admission/deadline code, Cloudflare's current DirectoryBackup implementation/docs and Vitest 4 cancellation semantics narrows the likely failure model substantially.
+
+### 1. The three 30-second failures are not equivalent DirectoryBackup failures
+
+The lost-restore-response case did **not** reach its injected restore seam in the recorded aggregate failure. Its last emitted phase was `after capture`; the next awaited steps are keepalive release, physical compute destruction, recycle inspection, fresh compute startup/hold and only then the injected restore. Treat this as a multi-phase fixture/lifecycle stall until phase evidence proves otherwise.
+
+The dirty/HEAD mutation cases do reach the backup path, but their fault injection runs after `DirectoryBackup` has finished the shim upload session and calls the gateway control-plane `completeUpload()`. The injected source mutation executes after the completed multipart upload, before VibeEasy's post-backup Git verification. Current SDK structure therefore gives no evidence of a backup-lock deadlock caused merely by mutating inside `completeUpload`. Instrument these exact subphases instead:
+
+~~~text
+backup shim done
+→ R2 completeUpload start/end
+→ injected native mutation exec start/exit
+→ DirectoryBackup.backup return
+→ post-backup Git verify
+→ retiring receipt write
+→ exact object delete
+→ failed receipt write
+→ perform/native-work settlement
+~~~
+
+### 2. The outer 30-second Vitest clock is structurally different from the inner source-operation deadline
+
+Native config sets `testTimeout: 30_000`. The affected calls also commonly pass `Date.now() + 30_000` into VibeEasy source operations.
+
+VibeEasy intentionally does **not** treat local deadline rejection as external settlement:
+
+~~~text
+withNativeDeadline()
+→ deadline may reject the local wait
+→ underlying native helper promise remains tracked
+
+ProjectSandbox.perform finally
+→ settleNativeWork(admission)
+→ waits for already-admitted native continuation/helper exit
+→ only then settles/fences receiver ownership
+~~~
+
+Cloudflare's DirectoryBackup protocol likewise aborts by closing shim stdin and may return without waiting for helper cleanup; the existing VibeEasy wrapper tracks process exit for exactly this reason.
+
+Therefore, if an inner source deadline is ever reached, a same-length outer test timeout cannot reliably observe the required post-deadline settlement/cleanup. This does **not** authorize a timeout increase yet. First prove whether any failing aggregate case actually reaches the inner deadline. If it does, the final test architecture must leave a separate outer harness envelope for observing bounded settlement while preserving the product/native deadline unchanged.
+
+### 3. Vitest timeout does not automatically settle these native resources
+
+Vitest 4 exposes a per-test AbortSignal because async resources can continue after a test is cancelled/times out unless that signal is propagated. Current source-backup tests do not consume the test-context signal, and `runInDurableObject()` itself has no AbortSignal parameter.
+
+Consequently, after a Vitest timeout the timed-out callback/native RPC can continue settling while Vitest advances to the next test. Do not assume "test timed out" means:
+
+~~~text
+runInDurableObject callback stopped
+native helper exited
+owned() finally completed
+R2 cleanup completed
+ProjectCoordinator effect settled
+~~~
+
+The implementation fix should make this lifetime explicit. Candidate mechanisms to evaluate after phase attribution include test-context cancellation wired into test-owned fault seams, explicit pending-work ownership/settlement in the fixture, and a distinct outer harness budget only when required to observe an unchanged inner deadline. Do not choose among them before reproducing the exact phase.
+
+### 4. The rejected-source R2 mismatch strongly indicates cross-test observation, not customer-backup deletion
+
+Cloudflare Workers Vitest storage isolation is **per test file**, not per individual test. All tests in `source-backups.runtime.test.ts` observe the same local R2 environment.
+
+The rejected-source test currently snapshots the entire `development-source/v1/` prefix before the call and compares the entire prefix afterward. Its recorded aggregate evidence was:
+
+~~~text
+before
+→ one existing object
+
+after
+→ []
+~~~
+
+The rejected-source path fails in `LocalGitSource.verifyBackupPolicy()` before `DirectoryBackup.backup()` is called, so that operation has no newly created backup object to delete.
+
+This test runs immediately after three tests that timed out in the aggregate. The lost-restore test creates a real capture and has a `finally` that deletes its exact object. A prior timed-out continuation finishing that cleanup while the rejected-source test is running exactly explains "one earlier object → none"; the unchanged rejected-source case passing in isolation is consistent with that model.
+
+Do not retain the prefix-wide equality assertion as ownership proof. Replace it only after attribution with stronger exact proof:
+
+~~~text
+rejected operation
+→ no ready receipt
+→ no object identity was created/accepted for that operation
+
+explicit earlier ready backup owned by this test
+→ exact key exists before rejection
+→ exact same key still exists after rejection
+→ bytes/record identity unchanged if useful
+
+unrelated prefix contents
+→ irrelevant to this operation's correctness
+~~~
+
+This is stronger than asserting the entire shared file-level bucket prefix is unchanged.
+
+### 5. Required first diagnostic run
+
+Before production changes or timeout changes, add bounded fixed-label phase timing at the **test/native seam only** and rerun:
+
+~~~text
+A. each four failing cases individually, unchanged functional assertions
+B. complete source-backups.runtime.test.ts
+C. normal full native foundation aggregate
+~~~
+
+Record per case:
+
+~~~text
+fixture setup elapsed
+backup/restore operation start
+SDK/R2 callback phases where applicable
+physical destroy/start phases
+native perform rejection/return
+owned finally start/end
+exact R2 object cleanup start/end
+test-context cancellation observed?
+outstanding owned continuation count at test end
+~~~
+
+Do not log source, argv/env, archive bodies or credentials.
+
+### 6. Current working hypothesis, not yet root-cause claim
+
+Highest-probability model from current evidence:
+
+~~~text
+aggregate native latency pushes one or more multi-stage tests past the outer Vitest budget
+→ Vitest marks test timed out
+→ async DO/native continuation is not automatically cancelled/settled
+→ next test begins in the same file-level R2 storage environment
+→ stale prior finally/cleanup mutates the prefix
+→ prefix-wide assertion reports a false ownership regression
+~~~
+
+This model explains all four aggregate observations and both unchanged isolated passes, but it must be proven with the phase/ownership diagnostics above before implementation. Production DirectoryBackup/source durability is not currently implicated by direct evidence.
+
 ## Scope and implementation
 
 1. Attribute the three stalls and listing mismatch using the unchanged reproduction, then the smallest bounded instrumentation at the owning test/native seam. Establish exact object ownership and whether prior timed-out callbacks/cleanup affect later assertions.
