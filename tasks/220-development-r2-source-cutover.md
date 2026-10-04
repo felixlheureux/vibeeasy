@@ -180,7 +180,7 @@ source backup ready
 source R2 object exact
 DB snapshot ready when required by checkpoint contract
 DB R2 object exact
-expected Git commit exists in source bundle
+expected Git commit is verified after restoring the recorded DirectoryBackup source backup
 ~~~
 
 For owned synthetic proof:
