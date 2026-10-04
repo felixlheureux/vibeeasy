@@ -1,4 +1,4 @@
-# Task 219 — Internal Source Hydration and Legacy Project Migration Seam
+# Task 219 — Internal R2 Source Hydration Cutover
 
 **Priority:** P0  
 **Parent:** [214](214-r2-source-durability-github-removal.md)  
@@ -6,15 +6,18 @@
 
 ## Task-size gate — must pass before implementation
 
-One outcome:
+One outcome only:
 
 ~~~text
-workspace hydration selects internal ready checkpoint source or exact template source,
-while retained pre-migration Projects have one explicit bounded legacy import path
-that creates their first internal R2 source checkpoint
+workspace hydration uses only internal source state:
+current DirectoryBackup checkpoint or exact immutable template
+
+there is no legacy GitHub importer,
+no compatibility fallback,
+and no migration state machine for pre-cutover Projects
 ~~~
 
-This is the only task allowed to contain temporary legacy GitHub source import behavior. Task 221 removes it.
+The product is still development-only. The user explicitly authorized deleting old development Project/source/checkpoint state instead of preserving backward compatibility. Task 220 owns the controlled development reset/cutover.
 
 ---
 
@@ -27,26 +30,27 @@ Read:
 ~~~text
 apps/platform/src/ide/service.ts authorizedWorkspace
 apps/platform/src/ide/runtime.ts
-apps/platform/src/sandbox/git.ts
+apps/platform/src/sandbox workspace hydration
 apps/platform/src/ide/development-checkpoints.ts
 packages/db/src/schema/development-checkpoints.ts
-packages/db/src/schema/repositories.ts
 Task 216 DirectoryBackup restore
 Task 217 checkpoint protocol
 Task 218 template bootstrap
 ~~~
 
-Current authorizedWorkspace requires repositories row and GitHub repository ID before every source operation.
+Current code may still carry repository-shaped authorization/source assumptions from the GitHub-backed model.
 
 Target:
 
 ~~~text
 authorized Project
-→ source state derived from Project checkpoint/template
-→ runtime ensure/read/write hydrate internally
+→ inspect current internal checkpoint
+→ if ready source backup exists: restore exact DirectoryBackup record
+→ otherwise: materialize exact selected immutable template
+→ local Git only
 ~~~
 
-Provider repository identity must no longer be part of normal IDE authorization.
+Provider repository identity must not participate in normal IDE authorization or hydration.
 
 ## B. Known-good pattern
 
@@ -56,91 +60,110 @@ Reuse:
 current checkpoint pointer in PostgreSQL
 source backup record verify/retrieve
 DirectoryBackup atomic restore
-template bootstrap
+exact immutable template bootstrap
 ProjectCoordinator mutation lease
-legacy Git hydration only as one explicit migration adapter
+local Git identity/cleanliness verification
 ~~~
 
-## C. State/race/retry model
+Do not add a migration adapter.
 
-Normal hydration:
+## C. State / race / retry model
+
+Hydration is intentionally small:
 
 ~~~text
-existing workspace
-→ preserve/use after validation
+active prepared workspace
+→ validate and continue using it
+→ never replace dirty/active source implicitly
 
 cold + ready internal checkpoint
-→ restore exact DirectoryBackup source backup
+→ load exact source-backup metadata
+→ restore DirectoryBackup
+→ verify expected local Git HEAD/branch/cleanliness
 
-cold + no checkpoint
-→ bootstrap exact selected template
+cold + no current checkpoint
+→ materialize Project's selected immutable template version
+→ initialize/verify local Git
+
+cold + checkpoint claims source backup but metadata/object is missing or invalid
+→ fail closed
+→ do not fall back to GitHub
+→ do not silently rebuild from template
 ~~~
 
-Legacy migration:
-
-~~~text
-retained Project has no source_backup checkpoint but has legacy repository identity
-→ one authorized migration operation hydrates legacy source
-→ immediately creates an internal R2 source + DB checkpoint using current checkpoint protocol
-→ verifies internal checkpoint
-→ marks Project/source migration complete durably
-~~~
-
-A migration response loss must be reconcilable from current checkpoint metadata.
-
-No repeated GitHub fetch after internal checkpoint is ready.
+The distinction between "no checkpoint yet" and "checkpoint exists but is unusable" must be explicit. Corrupt durable state is not equivalent to a new Project.
 
 ## D. Trust boundary
 
-Legacy GitHub credentials/provider identity remain private and migration-only.
+Normal source hydration has no GitHub provider identity, credentials or repository selector.
 
-Normal runtime/service types must not leak them after cutover.
+Public callers cannot choose:
+
+~~~text
+R2 object key
+DirectoryBackup provider record
+Git commit SHA
+template filesystem path
+legacy repository URL/ID
+~~~
+
+These are internal durable state.
 
 ## E. External guarantees
 
-Legacy GitHub is not a correctness dependency for new or already-migrated Projects.
+Use the exact DirectoryBackup guarantees established and tested by Tasks 215–216.
 
-It is only a temporary source importer for retained Projects that otherwise have no internal source backup.
-
-If GitHub is unavailable during a legacy import, migration fails without changing current internal pointer.
+No GitHub availability assumption is allowed anywhere in the hydration path.
 
 ## F. Configuration
 
-Do not add new GitHub configuration.
+Add no GitHub compatibility toggle and no migration feature flag.
 
-Use existing legacy config only until Task 220 migration completes.
+Do not create:
 
-No new "useGitHubFallback" environment toggle. Migration status is durable Project/checkpoint state, not config.
+~~~text
+useGitHubFallback
+legacySourceMode
+migrationComplete
+preferRemote
+~~~
+
+The durable checkpoint/template state is sufficient.
 
 ## G. Applicable rules
 
 ~~~text
 authorization first
 ProjectCoordinator serializes mutation
-durable state chooses normal vs legacy path
-no hidden fallback after internal checkpoint exists
+internal durable state chooses checkpoint vs template
+corrupt internal state fails closed
+no provider fallback
+no compatibility layer
 ~~~
 
 ---
 
 ## Goal
 
-Make internal checkpoint/template source the normal workspace hydration authority and provide one explicit temporary migration seam for retained GitHub-backed Projects.
+Make internal DirectoryBackup/template state the only Project source hydration authority.
 
 ## Why now / dependency
 
-New Projects and new checkpoints are GitHub-free after Tasks 217–218, but retained Test1 and any other legacy Project must be migrated before GitHub code/config can be deleted.
+Tasks 217–218 establish the new checkpoint and bootstrap paths. Before GitHub backend removal, normal source reads/edits/ensure must stop depending on repository rows/provider identity.
 
-## Locked decisions/invariants
+Because pre-cutover development Project data is explicitly disposable, there is no reason to build and later delete a one-time importer.
+
+## Locked decisions / invariants
 
 ~~~text
-- normal WorkspaceSource no longer requires repository_full_name/repository_id
-- current ready source backup outranks all legacy provider state
-- no checkpoint means exact selected template for new/internal Project
-- legacy Git path is explicit migration-only
-- once internal ready checkpoint exists, legacy remote is never consulted again
-- migration does not overwrite unsaved active workspace data
-- no automatic broad migration of unknown Projects
+- normal WorkspaceSource does not require repository_full_name/repository_id
+- ready current source backup restores from DirectoryBackup only
+- a genuinely new/no-checkpoint Project boots from its exact selected template version
+- invalid existing checkpoint state fails closed
+- GitHub is never consulted as fallback
+- old development Projects are not made backward compatible here
+- Task 220 may delete all pre-cutover development Project-domain state
+- local Git remains, remote Git is not required
 ~~~
 
 ## Scope
@@ -152,52 +175,56 @@ apps/platform/src/ide/service.ts
 apps/platform/src/ide/runtime.ts
 apps/platform/src/sandbox workspace hydration
 internal WorkspaceSource/source-state types
-legacy migration helper/adapter
 integration/native tests
 ~~~
 
-### May change
+### May change if required
 
 ~~~text
-projects internal authorized context if needed
+projects internal authorized context
 development checkpoint inspection API
 docs architecture/testing
-cloud fixture support for owned migration
+cloud fixtures for fresh owned Project proof
 ~~~
 
 ### Do not change
 
 ~~~text
-GitHub config/dependency deletion
-repository schema deletion
-final development migration execution
-Task 193 final recovery
+final GitHub package/config/schema deletion — Task 221
+development reset execution — Task 220
+Task 193 final acceptance
+completed Tasks 215–216
 ~~~
+
+Do not add any legacy importer/helper even temporarily.
 
 ---
 
 # Engineering proof obligations
 
 ~~~text
-normal current-checkpoint restore
-→ no GitHub provider/token/network
+current-checkpoint restore
+→ DirectoryBackup only
+→ no GitHub provider/token/network/repository row required
 
 new no-checkpoint Project
-→ template bootstrap
+→ exact selected template only
 
-legacy Project migration
-→ exact legacy source imported once
-→ internal checkpoint durable
-→ subsequent cold recovery succeeds with GitHub disabled
+corrupt/missing recorded source backup
+→ fail closed
+→ no GitHub fallback
+→ no template fallback masquerading as recovery
 
-response loss after internal checkpoint finalize
-→ migration retry inspects current pointer and converges
+active dirty workspace
+→ not overwritten by cold hydration logic
 
-unsaved active workspace
-→ not overwritten by legacy importer
+lost response during restore/ensure
+→ normal observation/reconciliation semantics remain bounded
+→ no blind second mutation
 
-corrupt/missing internal artifact
-→ fail closed; never silently fall back to GitHub after internal checkpoint exists
+local Git after restore/bootstrap
+→ expected branch/HEAD/cleanliness
+→ no required remote
 ~~~
 
 ---
@@ -206,85 +233,134 @@ corrupt/missing internal artifact
 
 ## Milestone 1 — provider-neutral WorkspaceSource
 
-Replace normal repository-shaped WorkspaceSource with a provider-neutral internal source selection sufficient to resolve:
+Replace repository-shaped normal WorkspaceSource/authorization inputs with the minimum internal source state needed to resolve:
 
 ~~~text
 current checkpoint source backup
 or
-selected template version
+selected immutable template version
 ~~~
 
-Remove repository lookup from ordinary authorizedWorkspace.
+Remove ordinary repository lookup from `authorizedWorkspace` and adjacent IDE source paths.
+
+### Validate before continuing
+
+Focused service/domain tests must prove repository identity is not needed for authorized source operations.
 
 ## Milestone 2 — internal cold hydration
 
-Wire Task-216 restore and Task-218 template bootstrap into WorkspaceManager/Runtime.
+Wire Task-216 restore and Task-218 template bootstrap into the authoritative WorkspaceManager/runtime path.
 
-Prove no network for normal cold source.
+Keep the states explicit:
 
-## Milestone 3 — temporary legacy importer
+~~~text
+ready checkpoint
+new/no checkpoint
+invalid checkpoint
+active workspace
+~~~
 
-Add a narrow operator/cloud-acceptance-only migration path for retained legacy Projects.
+### Validate before continuing
 
-It may reuse old GitHub hydrate once, but must call the normal R2-native checkpoint path to establish durable internal truth.
+Use a GitHub seam that throws if touched. Both checkpoint restore and template bootstrap must remain green.
 
-Do not expose arbitrary repository selectors publicly.
+## Milestone 3 — delete hydration compatibility residue
+
+Remove source-hydration branches/types/tests whose only purpose is remote GitHub clone/fetch/repository identity.
+
+Do **not** wait for Task 221 to delete obsolete runtime hydration behavior if this task owns it. Task 221 owns provider/config/schema/package cleanup after the replacement path is proven.
 
 ---
 
 # Failure / recovery cases
 
 ~~~text
-internal source backup missing/corrupt
-template missing
-legacy GitHub unavailable
-legacy clone unknown
-internal checkpoint after import partially completes
-migration response lost
-workspace active/dirty
+source backup metadata missing
+R2/DirectoryBackup object missing or corrupt
+template version missing
+active workspace dirty
+restore response lost/transport interrupted
+checkpoint references invalid expected Git SHA
 ~~~
+
+Correct behavior is fail closed or reconcile internal state. None may trigger GitHub.
 
 # Tests
 
-Add:
+Add/adjust the smallest meaningful coverage for:
 
 ~~~text
-cold current-checkpoint restore with GitHub seam throwing
-new template cold bootstrap with GitHub seam throwing
-legacy migration one-time transition
-post-migration cold restore with GitHub seam throwing
-no fallback on corrupt internal artifact
+cold current-checkpoint restore with any GitHub seam throwing
+new template cold bootstrap with any GitHub seam throwing
+repository row absent while normal internal hydration succeeds
+invalid internal artifact does not fall back to GitHub/template
+active dirty workspace is not overwritten
+restored/bootstrap local Git has no required remote
 ~~~
 
-Use real DirectoryBackup restore for the core path.
+Use real DirectoryBackup restore for the core runtime proof where Task-216 test infrastructure already supports it.
+
+# Verification ladder
+
+~~~bash
+# focused IDE/runtime hydration tests
+<existing focused commands>
+
+# native runtime where restore behavior is exercised
+corepack pnpm test:native
+
+# repository gate
+corepack pnpm check
+~~~
+
+Do not add a separate migration test suite.
 
 # Documentation impact
 
-Update architecture to make R2/PostgreSQL normal source authority and label GitHub legacy import as temporary until Task 221.
+Update active architecture docs so source hydration has exactly two valid durable origins:
+
+~~~text
+ready internal DirectoryBackup checkpoint
+exact selected immutable template for a Project with no checkpoint
+~~~
+
+There is no GitHub compatibility/import phase.
 
 # Acceptance criteria
 
-- [ ] normal IDE operations no longer require repository DB/provider identity;
-- [ ] current checkpoint cold restore is R2-only;
-- [ ] no-checkpoint new Project bootstrap is template-only;
-- [ ] legacy Project can be migrated once to an internal checkpoint;
-- [ ] migrated Project never consults GitHub again;
-- [ ] no silent fallback from corrupt internal state to GitHub;
-- [ ] unsaved workspace is preserved;
+- [ ] normal IDE operations require no repository DB/provider identity;
+- [ ] current-checkpoint cold restore is DirectoryBackup/R2-only;
+- [ ] genuine no-checkpoint Project bootstrap is exact-template-only;
+- [ ] corrupt/missing recorded durable state fails closed;
+- [ ] no GitHub fallback/importer exists in hydration;
+- [ ] active unsaved workspace is not overwritten;
+- [ ] local Git works without a required remote;
 - [ ] focused/native/full checks pass.
 
 # Stop condition
 
-Stop when code supports safe one-time migration. Do not execute shared-development migration here.
+Stop when the authoritative hydration path is fully internal and contains no legacy migration behavior.
+
+Do not execute the development reset here; Task 220 owns that.
 
 # Non-goals
 
 ~~~text
-no final GitHub deletion
-no retention GC
+no legacy Project preservation
+no GitHub importer
+no dual source-of-truth
 no GitHub sync/export
+no production rollout
+no final provider/config/schema/package deletion
 ~~~
 
 # Completion report
 
-Use template report and include the exact durable condition that disables legacy Git forever for a Project.
+Use the task template report and explicitly state:
+
+~~~text
+normal hydration inputs
+how no-checkpoint vs corrupt-checkpoint is distinguished
+proof that GitHub/repository identity is absent
+proof that local Git requires no remote
+~~~
