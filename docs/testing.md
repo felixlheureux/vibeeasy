@@ -88,8 +88,8 @@ Every Auth/Platform test has one selector owner; the root resource-ownership reg
 | Platform direct Worker | `apps/platform/tests/runtime/*.runtime.test.ts` | Workers plugin, no DB global setup; `test:worker`; DO eviction/storage, R2 and Worker routing |
 | Platform CLI runtime | `apps/platform/tests/runtime-node/*.runtime.test.ts` | Plain Node driving pinned Wrangler local D1; no DB global setup; `test:worker:cli` |
 | Browser-backed | `apps/platform/tests/integration/oauth-browser.integration.test.ts` | PostgreSQL plus owned Playwright browser; explicit root `test:auth:browser` |
-| Native foundation | Native cancellation, development-db, io, network, project-sandbox files | Native container setup only; serial files, offline image, receipt-owned cleanup |
-| Native DB/fencing | Native lease-settlement and stale-caller files | Same native fixture plus real PostgreSQL migrations; serial files |
+| Native foundation | Native cancellation, development-db, io, network, project-sandbox and source-backups files | Native container setup only; serial files, offline image, receipt-owned cleanup |
+| Native DB/fencing | Native lease-settlement and stale-caller files, including the real source/D1/PostgreSQL checkpoint journey | Same native fixture plus real PostgreSQL migrations; serial files |
 | External egress | `apps/platform/tests/runtime/native-egress/*.runtime.test.ts` | Explicit egress config, Docker setup only; no inherited PostgreSQL |
 | External cloud | `tests/cloud/**/*.cloud.test.ts` | Explicit cloud preflight/provider fixture; outside ordinary package selectors |
 

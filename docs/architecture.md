@@ -198,15 +198,15 @@ Tool descriptions/annotations are guidance, not enforcement. Application service
 
 ## Project source and development workspace
 
-Each Project has one VibeEasy-managed private GitHub repository as durable source truth.
+New checkpoint source truth is an immutable DirectoryBackup object in R2, paired with a D1 snapshot by the PostgreSQL current-checkpoint pointer. Existing Projects retain their managed private GitHub repositories for legacy bootstrap, cold hydration and production source until those migration boundaries are replaced. GitHub no longer publishes or verifies new checkpoints.
 
-Current source model:
+Legacy repository model during the undeployed migration:
 
 ```text
 managed repository: project-<Project token>
 branches:
   main          = production-intended source
-  vibeeasy/dev  = durable development checkpoints
+  vibeeasy/dev  = retained legacy development source
 ```
 
 The mutable Project checkout lives at:
@@ -248,7 +248,7 @@ The authenticated outbound handler retries a 404 only for read-only Git `upload-
 
 Workspace operations that require source recover cold/recreated compute transparently rather than forcing callers to call a separate preparation primitive first.
 
-`code.outline` uses a separate IDE-owned code-intelligence capability. A small HTTP bridge and pinned `typescript-language-server` 6.0.1 run inside the current Project Sandbox, with the language server selecting that checkout's installed TypeScript/tsserver explicitly. The bridge is disposable with the physical Sandbox; its process is discovered and checked on each request, so a new physical generation cannot reuse a stale session. Project source and GitHub remain authoritative. The bridge synchronizes the requested source generation through a TypeScript project-info response before returning bounded workspace-relative symbols.
+`code.outline` uses a separate IDE-owned code-intelligence capability. A small HTTP bridge and pinned `typescript-language-server` 6.0.1 run inside the current Project Sandbox, with the language server selecting that checkout's installed TypeScript/tsserver explicitly. The bridge is disposable with the physical Sandbox; its process is discovered and checked on each request, so a new physical generation cannot reuse a stale session. Project source and its PostgreSQL current checkpoint remain authoritative. The bridge synchronizes the requested source generation through a TypeScript project-info response before returning bounded workspace-relative symbols.
 
 Definition and reference lookup use the same semantic bridge and generation barrier. The bridge opens the current target source for each query and closes it afterward. It validates returned locations against the Project source root, omits external locations, and bounds the public result without claiming provider pagination. Query timeout or process loss returns workspace unavailability rather than a partial result.
 
@@ -361,7 +361,7 @@ Preview uses local D1 simulation through the canonical generated-application `DB
 
 Workspace preparation fingerprints the generated application's dependency and local D1 runtime inputs. When either changes, it stops and verifies exit of the canonical dev server before installing dependencies or applying local migrations. A successful ensure starts a fresh server; a failed migration leaves the workspace unavailable for a later convergent ensure. Unchanged source edits keep the existing Vite server and its HMR session.
 
-Development DB snapshots use a versioned logical SQL export from local D1. The Platform Worker streams bytes across the Sandbox RPC file boundary into a private R2 object keyed by Project and SHA-256. PostgreSQL owns immutable size/checksum/format metadata and a `staging`/`ready` state; `ready` requires R2 checksum and size verification. A staged row or orphaned object remains reconcilable after an unknown upload or metadata failure. Cold preparation freshly observes the managed Git branch, matches it to the finalized or safely reconcilable Project checkpoint, verifies the expected R2 object, then streams and hashes it into the Sandbox. Every import replaces the owned local D1 persistence root before applying migrations from that same source revision and starting a fresh dev server. A mismatch or missing/corrupt expected snapshot blocks readiness rather than resetting user data.
+Development DB snapshots use a versioned logical SQL export from local D1. The Platform Worker streams bytes across the Sandbox RPC file boundary into a private R2 object keyed by Project and SHA-256. PostgreSQL owns immutable size/checksum/format metadata and a `staging`/`ready` state; `ready` requires R2 checksum and size verification. A staged row or orphaned object remains reconcilable after an unknown upload or metadata failure. Legacy cold preparation freshly observes the managed Git branch, matches it to the legacy finalized or safely reconcilable Project checkpoint, verifies the expected R2 object, then streams and hashes it into the Sandbox. Every import replaces the owned local D1 persistence root before applying migrations from that same source revision and starting a fresh dev server. A mismatch or missing/corrupt expected snapshot blocks readiness rather than resetting user data.
 
 Checkpoint export first checks the local D1 schema for virtual tables using a boolean-only query. An unsupported virtual table blocks snapshot creation before a PostgreSQL snapshot row can become ready. The beta logical format preserves the [checkpoint-portable subset](app-standard.md#checkpoint-portable-development-d1-subset); its SHA-256 establishes exported SQL byte identity, not unrestricted SQLite semantic identity. Large integers outside JavaScript's safe range are excluded from the exact recovery promise and are not detected by scanning customer data.
 

@@ -164,11 +164,11 @@ describe("Deterministic AX Evaluation Harness", () => {
     "does not certify a saved brief after %s",
     async (type) => {
       harness.reset();
-      const publication = vi
-        .spyOn(harness.runtime, "publishPreparedCheckpoint")
+      const capture = vi
+        .spyOn(harness.runtime, "captureSource")
         .mockRejectedValueOnce(
           new VibeEasyError(type, {
-            cause: new Error("fixture publication interrupted"),
+            cause: new Error("fixture source capture interrupted"),
           }),
         );
       try {
@@ -187,9 +187,9 @@ describe("Deterministic AX Evaluation Harness", () => {
         await harness.agent.callTool("workspace.status", {
           project_id: harness.projectId,
         });
-        expect(publication).toHaveBeenCalledTimes(1);
+        expect(capture).toHaveBeenCalledTimes(1);
       } finally {
-        publication.mockRestore();
+        capture.mockRestore();
       }
     },
   );

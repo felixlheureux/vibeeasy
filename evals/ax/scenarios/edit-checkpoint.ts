@@ -4,7 +4,7 @@ import type { AxScenario, AxScenarioResult } from "../types.js";
 export const editCheckpointScenario: AxScenario = {
   name: "edit-checkpoint",
   description:
-    "Edit configuration with workspace.edit and persist to development branch with workspace.checkpoint",
+    "Edit configuration with workspace.edit and save durable Project source and development DB with workspace.checkpoint",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
     const { agent, projectId, metrics, runtime } = harness;

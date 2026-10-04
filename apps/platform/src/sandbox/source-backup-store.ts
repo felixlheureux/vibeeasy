@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { SourceBackupRecord } from "../development-source-backups/record.js";
 import type { IOperationDeadline } from "../ide/operation-deadline.js";
 import { SOURCE_BACKUP_STORAGE } from "./source-backups.js";
@@ -44,17 +45,16 @@ export class SourceBackupStore {
           controller?.error(new Error("source_backup_verification_deadline")),
         remainingMs,
       );
-      const digest = new crypto.DigestStream("SHA-256");
-      const [, hash] = await Promise.all([
-        object.body.pipeThrough(bounded).pipeTo(digest),
-        digest.digest,
-      ]);
-      deadline.ensureHeadroom();
-      return (
-        Array.from(new Uint8Array(hash), (byte) =>
-          byte.toString(16).padStart(2, "0"),
-        ).join("") === record.sha256
+      const hash = createHash("sha256");
+      await object.body.pipeThrough(bounded).pipeTo(
+        new WritableStream<Uint8Array>({
+          write(chunk) {
+            hash.update(chunk);
+          },
+        }),
       );
+      deadline.ensureHeadroom();
+      return hash.digest("hex") === record.sha256;
     } finally {
       clearTimeout(timer);
       if (!object.body.locked) await object.body.cancel().catch(() => {});

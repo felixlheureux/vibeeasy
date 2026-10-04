@@ -1,7 +1,12 @@
+import type {
+  SourceBackupReceipt,
+  SourceBackupRecord,
+} from "../../apps/platform/src/development-source-backups/record.js";
 import { VibeEasyError } from "../../apps/platform/src/errors.js";
 import type {
   WorkspaceRuntime,
   WorkspaceSource,
+  WorkspaceSourceRuntime,
   WorkspaceState,
 } from "../../apps/platform/src/ide/runtime.js";
 
@@ -69,13 +74,16 @@ function normalizePath(p: string): string {
   return p.replace(/^\.?\/?/, "").replace(/\/+/g, "/");
 }
 
-export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
+export class FixtureWorkspaceRuntime
+  implements WorkspaceRuntime, WorkspaceSourceRuntime
+{
   private files = new Map<string, Uint8Array>();
   private preparedCheckpoint: {
     message?: string;
     sha: string;
     branch: string;
   } | null = null;
+  private captures = new Map<string, SourceBackupReceipt>();
   public checkpoints: { message?: string; sha: string; timestamp: number }[] =
     [];
   public commandsRun: string[][] = [];
@@ -88,6 +96,7 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
   reset(initialFiles: Record<string, string> = DEFAULT_FIXTURE_FILES): void {
     this.files.clear();
     this.preparedCheckpoint = null;
+    this.captures.clear();
     this.checkpoints = [];
     this.commandsRun = [];
     this.nextExecTimedOut = false;
@@ -141,19 +150,55 @@ export class FixtureWorkspaceRuntime implements WorkspaceRuntime {
     return { commitSha: sha, wasRunning: true };
   }
 
-  async publishPreparedCheckpoint(_projectId: string, sha: string) {
+  async publishPreparedCheckpoint(): Promise<{
+    commit_sha: string;
+    branch: string;
+  }> {
+    throw new Error("AX checkpoint must not publish to GitHub");
+  }
+
+  async captureSource(_projectId: string, operationId: string) {
     const prepared = this.preparedCheckpoint;
-    if (!prepared || prepared.sha !== sha)
-      throw new Error("fixture_checkpoint_not_prepared");
+    if (!prepared) throw new Error("fixture_checkpoint_not_prepared");
+    const capture = {
+      record: {
+        id: crypto.randomUUID(),
+        dir: "/workspace/project" as const,
+        size: 10,
+        sha256: "b".repeat(64),
+        format: "tar+zstd/1" as const,
+      },
+      commit_sha: prepared.sha,
+    };
+    this.captures.set(operationId, { status: "ready", ...capture });
+    return capture;
+  }
+
+  async inspectSourceCapture(_projectId: string, operationId: string) {
+    return this.captures.get(operationId) ?? null;
+  }
+
+  async verifySource(_projectId: string, sha: string) {
+    if (this.preparedCheckpoint?.sha !== sha)
+      throw new Error("fixture_source_mismatch");
+  }
+
+  async restoreSource(
+    _projectId: string,
+    _record: SourceBackupRecord,
+    _sha: string,
+  ): Promise<void> {
+    throw new Error("AX restore is outside the fixture boundary");
+  }
+
+  recordFinalizedCheckpoint() {
+    const prepared = this.preparedCheckpoint;
+    if (!prepared) throw new Error("fixture_checkpoint_not_prepared");
     this.checkpoints.push({
       message: prepared.message,
-      sha,
+      sha: prepared.sha,
       timestamp: Date.now(),
     });
-    return {
-      commit_sha: sha,
-      branch: prepared.branch,
-    };
   }
 
   async resumeAfterCheckpoint(): Promise<void> {}

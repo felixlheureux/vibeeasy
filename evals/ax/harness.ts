@@ -1,6 +1,7 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { McpServer } from "@modelcontextprotocol/server";
 import { registerBrowserMcpTools } from "../../apps/platform/src/browser/mcp.js";
+import type { DevelopmentSourceBackupService } from "../../apps/platform/src/development-source-backups/service.js";
 import type { SourceGenerationLease } from "../../apps/platform/src/ide/coordinator-client.js";
 import { registerIdeMcpTools } from "../../apps/platform/src/ide/mcp.js";
 import { HeadlessIdeService } from "../../apps/platform/src/ide/service.js";
@@ -165,6 +166,10 @@ export class AxHarness {
       userId: "usr_01933f7b687e7c59a29d54188078f111",
     };
 
+    const sourceBackups = new Map<
+      string,
+      Awaited<ReturnType<DevelopmentSourceBackupService["register"]>>
+    >();
     const ide = new HeadlessIdeService(
       mockDb as never,
       mockProjects as never,
@@ -180,9 +185,39 @@ export class AxHarness {
         verify: async () => {},
       },
       {
-        stage: async (_projectId, sourceSha) =>
-          ({ id: "01933f7b-687e-7c59-a29d-54188078f444", sourceSha }) as never,
-        finalize: async () => ({}) as never,
+        stage: async (_projectId, sourceBackupId) =>
+          ({
+            id: "01933f7b-687e-7c59-a29d-54188078f444",
+            sourceBackupId,
+          }) as never,
+        finalize: async () => {
+          runtime.recordFinalizedCheckpoint();
+          return {} as never;
+        },
+        inspectStaged: async () => null,
+        inspectFinalized: async () => null,
+      },
+      {
+        runtime,
+        backups: {
+          register: async (projectId, id, gitCommitSha, record) => {
+            const row = {
+              id,
+              projectId,
+              gitCommitSha,
+              providerBackupId: record.id,
+              dir: record.dir,
+              sizeBytes: record.size,
+              sha256: record.sha256,
+              format: record.format,
+              createdAt: new Date(),
+            };
+            sourceBackups.set(id, row);
+            return row;
+          },
+          get: async (_projectId, id) => sourceBackups.get(id) ?? null,
+          verify: async () => {},
+        },
       },
     );
 

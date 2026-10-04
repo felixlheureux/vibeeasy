@@ -387,29 +387,23 @@ it("checkpoints actual DirectoryBackup source and local D1 through the productio
   const fullName = `vibeeasy/project-${id}`;
   const deadline = new OperationDeadline(180_000);
   try {
-    await db
-      .insert(schema.workspaces)
-      .values({
-        id: workspaceId,
-        name: "Native checkpoint",
-        slug: `checkpoint-${workspaceId}`,
-      });
-    await db
-      .insert(schema.projects)
-      .values({
-        id,
-        workspaceId,
-        name: "Native checkpoint",
-        slug: "checkpoint",
-      });
-    await db
-      .insert(schema.repositories)
-      .values({
-        id: newUuidV7(),
-        projectId: id,
-        fullName,
-        providerRepositoryNumber: 123,
-      });
+    await db.insert(schema.workspaces).values({
+      id: workspaceId,
+      name: "Native checkpoint",
+      slug: `checkpoint-${workspaceId}`,
+    });
+    await db.insert(schema.projects).values({
+      id,
+      workspaceId,
+      name: "Native checkpoint",
+      slug: "checkpoint",
+    });
+    await db.insert(schema.repositories).values({
+      id: newUuidV7(),
+      projectId: id,
+      fullName,
+      providerRepositoryNumber: 123,
+    });
     await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
       const sandbox = getProjectSandbox(env, id);
       await sandbox.mkdir("/workspace/project", deadline.deadlineMs);
