@@ -1,20 +1,21 @@
-# Task 217 — R2-Native Source + D1 Checkpoint Protocol
+# Task 217 — DirectoryBackup Source + D1 Checkpoint Protocol
 
 **Priority:** P0  
 **Parent:** [214](214-r2-source-durability-github-removal.md)  
-**Depends on:** [215](215-r2-source-artifact-persistence.md), [216](216-local-git-bundle-runtime.md)
+**Depends on:** [215](215-directorybackup-source-persistence.md), [216](216-directorybackup-source-runtime.md)
 
 ## Task-size gate — must pass before implementation
 
 One application-service outcome:
 
-~~~text
+```text
 workspace.checkpoint finalizes one PostgreSQL checkpoint
-pairing a verified R2 source artifact with a verified R2 D1 snapshot
+pairing one verified DirectoryBackup source record
+with one verified R2 D1 snapshot
 without any GitHub publication
-~~~
+```
 
-This task may evolve checkpoint schema/application orchestration, but must not own Project creation/template bootstrap or removal of GitHub code/config.
+This task may evolve checkpoint schema/application orchestration, but must not own Project creation/template bootstrap or final GitHub cleanup.
 
 ---
 
@@ -24,18 +25,19 @@ This task may evolve checkpoint schema/application orchestration, but must not o
 
 Read:
 
-~~~text
+```text
 apps/platform/src/ide/service.ts
 apps/platform/src/ide/development-checkpoints.ts
 apps/platform/src/ide/runtime.ts
-apps/platform/src/sandbox/git.ts
+apps/platform/src/sandbox/git.ts or its Task-216 local replacement
 apps/platform/src/development-db-snapshots/service.ts
-apps/platform/src/development-source-artifacts/service.ts
+Task-215 source backup metadata/provider seam
+Task-216 capture/restore runtime
 packages/db/src/schema/development-checkpoints.ts
 packages/db/src/schema/projects.ts
 tasks/86-checkpoint-source-db-coherence.md
 tasks/156-development-checkpoint-durability-hardening.md
-~~~
+```
 
 HeadlessIdeService remains the sole cross-resource checkpoint orchestrator.
 
@@ -43,188 +45,208 @@ HeadlessIdeService remains the sole cross-resource checkpoint orchestrator.
 
 Reuse the existing staged checkpoint protocol:
 
-~~~text
-Project lease
+```text
+ProjectCoordinator lease
 quiesce
-prepare exact local source
-create/verify immutable DB artifact
-durable staged metadata
-external durability
+prepare exact local source revision
+capture durable source backup
+capture durable DB snapshot
+stage exact pair
+verify pair
 atomic PostgreSQL finalization
-resume
-~~~
+resume runtime
+```
 
-Replace the GitHub publication leg with verified source-artifact creation.
+Replace the GitHub publication leg completely.
 
-Do not introduce a generic saga engine.
+Do not introduce a generic saga/transaction engine.
 
-## C. State/race/retry model
+## C. State, race and retry model
 
 New successful invariant:
 
-~~~text
+```text
 current Project checkpoint
-→ exact ready source_artifact row
-→ exact verified R2 Git bundle
+→ exact ready source_backup row
+→ exact DirectoryBackupRecord
+→ exact R2 source object
 +
 → exact ready development_db_snapshot row
 → exact verified R2 SQL object
-~~~
+```
 
-Only PostgreSQL current checkpoint pointer is mutable authority.
+Only the PostgreSQL Project current-checkpoint pointer is mutable authority.
 
 Required behavior:
 
-~~~text
-same source commit + changed DB
-→ new checkpoint may reuse/converge source artifact but has distinct checkpoint/DB snapshot
+```text
+same source revision + changed DB
+→ new checkpoint may reuse or create equivalent source backup according to chosen policy
+→ checkpoint identity remains distinct
 
-source upload succeeds, DB snapshot fails
-→ source artifact may remain orphan/unreferenced; current pointer unchanged
+source backup succeeds, DB snapshot fails
+→ source backup may remain unreferenced
+→ current pointer unchanged
 
-DB snapshot succeeds, source upload fails
-→ DB artifact may remain orphan; current pointer unchanged
+DB snapshot succeeds, source backup fails
+→ DB artifact may remain unreferenced
+→ current pointer unchanged
 
-both objects ready, finalization response lost
-→ inspect staged/current metadata and converge without recreating irreversible work
+both durable, finalization response lost
+→ inspect staged/current metadata and converge
 
 runtime restart fails after finalization
-→ checkpoint remains durable/current; ensure is recovery action
-~~~
+→ checkpoint remains durable/current
+→ workspace.ensure is recovery action
+```
 
-## D. Trust boundary
+## D. Trust/data boundary
 
-Checkpoint metadata/artifact IDs are internal. Public workspace.checkpoint remains provider-neutral.
+Backup records, hashes, provider backup UUIDs and R2 identities are internal.
 
-Do not expose R2 key, SHA-256, Git SHA or snapshot provider details unless an existing internal/cloud acceptance path requires them outside public MCP/REST.
+Public `workspace.checkpoint` remains provider-neutral.
+
+Never expose archive paths/source bodies/provider error dumps.
 
 ## E. External guarantees
 
-Use Task 215 R2 guarantees and Task 216 Git bundle guarantees. No GitHub guarantee is part of correctness.
+Use the official DirectoryBackup guarantees established in Tasks 215–216:
+
+```text
+completed record returned only for completed backup
+record carries size + SHA-256 + format
+restore verifies exact object integrity
+restore atomically replaces target
+backup consistency requires quiesced writers
+backup/restore do not retry automatically
+```
+
+No GitHub guarantee participates in checkpoint correctness.
 
 ## F. Configuration ownership
 
-One checkpoint absolute deadline remains owned by existing operations RuntimeConfig.
+One absolute checkpoint deadline remains owned by existing RuntimeConfig operations policy.
 
-Do not lengthen it simply because GitHub is removed.
+DirectoryBackup accepts AbortSignal but sets no timeout itself. Derive its signal from the existing checkpoint deadline; do not add an unrelated backup timeout.
 
-Source artifact quota comes from Task 215.
+D1 snapshot limits remain current quota owners.
+
+Source backup policy/retention comes from Tasks 215–216.
 
 ## G. Applicable rules
 
-~~~text
+```text
 application service owns cross-resource semantics
 ProjectCoordinator lease remains held
-no provider calls in DB transactions
+no provider call inside PostgreSQL transaction
 unknown durable outcome requires inspection, not replay
 public checkpoint result remains provider-neutral
-~~~
+```
 
 ---
 
 ## Goal
 
-Replace GitHub source publication in workspace.checkpoint with a verified immutable R2 source artifact paired atomically with the verified R2 D1 snapshot.
+Replace GitHub source publication in `workspace.checkpoint` with a verified DirectoryBackup source backup paired atomically with the verified R2 D1 snapshot.
 
-## Why now / dependency
+## Current implementation / target map
 
-This is the core durability cutover. Until this task lands, GitHub remains on every checkpoint critical path.
+Current:
 
-## Current implementation / starting map
-
-Current sequence:
-
-~~~text
-quiesce
+```text
+quiesce dev server
 prepare local Git commit
 D1 export + R2 snapshot
 stage checkpoint(sourceSha,snapshotId)
 GitHub fetch/push/fetch verify
 finalize checkpoint
 resume
-~~~
+```
 
 Target:
 
-~~~text
-quiesce
-prepare local Git commit + self-contained bundle
-verify/store source artifact in R2
-D1 export + verify/store snapshot in R2
-stage checkpoint(sourceArtifactId,dbSnapshotId)
-verify both exact artifacts
+```text
+quiesce controlled source/DB writers
+prepare local Git commit
+verify HEAD + clean
+DirectoryBackup source capture
+verify HEAD + clean again
+persist/reconcile source backup metadata
+D1 export + verify R2 snapshot
+stage checkpoint(sourceBackupId,dbSnapshotId)
+verify exact source backup + DB snapshot
 finalize current pointer
 resume
-~~~
+```
 
-Ordering between source/DB artifact creation may be chosen for clarity. No concurrency optimization is required.
+No GitHub operation.
 
-## Locked decisions / invariants
+## Source consistency requirements
 
-~~~text
-- no GitHub call/fetch/push during checkpoint
-- current pointer changes only after both artifacts verified ready
-- checkpoint identity is not Git SHA
-- source artifact records Git commit metadata
-- previous ready checkpoint remains current until new finalization
-- stale finalization cannot replace newer checkpoint
-- response loss after finalization is reconcilable
-- restart failure cannot roll back durable checkpoint
-- provider calls remain outside DB transactions
-~~~
+Because DirectoryBackup may capture mixed versions if files change during backup:
 
-## Migration/schema constraint
+```text
+checkpoint lease blocks VibeEasy source mutations
+dev server must be quiesced for D1 coherence
+any VibeEasy-controlled process that can mutate Project source must be stopped/quiesced
+Git HEAD/status verified before backup
+Git HEAD/status verified after backup
+```
 
-Existing development_checkpoints rows currently contain source_sha and no source_artifact_id.
+If post-backup validation differs, the source backup is not eligible for checkpoint finalization.
 
-Do not destroy retained legacy checkpoint metadata in this task merely to simplify the schema.
+Do not falsely claim arbitrary user-started background daemons are impossible. If an uncontrolled process can still mutate source, either detect resulting dirty state or classify the checkpoint attempt uncertain/unavailable according to actual evidence.
 
-Preferred transition:
+## Schema transition
 
-~~~text
-add nullable source_artifact_id for migration
-new checkpoints MUST populate source_artifact_id
-legacy source_sha remains read-only migration metadata temporarily
-Task 219/220 migrates retained legacy Projects
-Task 221 removes source_sha and makes source_artifact_id structurally final
-~~~
+Existing checkpoint rows contain legacy `source_sha`.
 
-Enforce new-row correctness in application/service tests during the transition.
+Preferred migration:
 
-Do not introduce permanent dual-authority restore semantics.
+```text
+add nullable source_backup_id FK temporarily
+new checkpoints MUST populate source_backup_id
+legacy source_sha remains migration-only
+Tasks 219–220 migrate retained Projects
+Task 221 removes legacy source_sha and makes source_backup_id final/not-null
+```
+
+Git commit SHA remains on the source-backup metadata row for source-history verification.
+
+Do not maintain two permanent restore authorities.
 
 ## Scope
 
 ### Expected to change
 
-~~~text
+```text
 apps/platform/src/ide/service.ts
 apps/platform/src/ide/development-checkpoints.ts
 apps/platform/src/ide/runtime.ts
 checkpoint composition
 packages/db/src/schema/development-checkpoints.ts
 new migration
-integration/checkpoint runtime tests
-~~~
+checkpoint integration/native tests
+```
 
 ### May change
 
-~~~text
-canonical internal types
+```text
+internal checkpoint/source types
 docs/architecture.md
 docs/code-architecture.md
 docs/configuration.md
-~~~
+```
 
 ### Do not change
 
-~~~text
+```text
 ProjectsService creation
 template bootstrap
-cold hydration fallback
+normal cold hydration selection
 GitHub client/config/dependencies
-cloud legacy migration
-~~~
+legacy Project migration execution
+```
 
 ---
 
@@ -232,33 +254,40 @@ cloud legacy migration
 
 Prove:
 
-~~~text
-no GitHub call on success
-no GitHub call on failure
+```text
+successful checkpoint
+→ zero GitHub provider/network operations
 
-source + DB exact pair only becomes current after both verified
+source backup + DB snapshot exact pair
+→ current only after both verified
 
-source artifact ready + DB failure
+source backup ready + DB failure
 → current unchanged
 
-DB ready + source failure
+DB ready + source backup failure
 → current unchanged
 
-stage/finalize lost response
+source changes during backup
+→ backup never becomes current checkpoint source
+
+backup completed but RPC result lost
+→ Task-215 operation record reconciles exact backup without blind second backup
+
+stage/finalize response loss
 → exact inspection converges
 
 concurrent/stale checkpoint attempt
-→ sequence fence prevents replacing newer pointer
+→ sequence fence prevents older attempt replacing newer pointer
 
 DB-only change
-→ distinct checkpoint even when Git commit/source artifact reusable
+→ distinct checkpoint even if Git commit unchanged
 
 restart failure after ready
-→ durable pair stays current
+→ durable pair remains current
 
-unknown bundle creation/store
-→ no success and no blind replay
-~~~
+DirectoryBackup provider error/abort
+→ no false success
+```
 
 ---
 
@@ -266,103 +295,145 @@ unknown bundle creation/store
 
 ## Milestone 1 — checkpoint schema/ledger transition
 
-Add source_artifact_id FK while retaining legacy source_sha temporarily.
+Add `source_backup_id` FK while retaining legacy `source_sha` temporarily.
 
-Update ledger stage/inspect/finalize paths for new checkpoints.
+Update ledger stage/inspect/finalize so new checkpoint rows identify:
 
-A new staged checkpoint must identify exact source artifact + DB snapshot.
+```text
+Project
+source backup
+DB snapshot
+sequence
+status
+```
 
-Validate stale sequencing and previous-current preservation.
+Validate both referenced artifacts belong to the same Project and are ready before finalization.
 
 ## Milestone 2 — application orchestration cutover
 
-Replace publishPreparedCheckpoint with:
+Replace remote publication with:
 
-~~~text
-runtime.prepare local checkpoint bundle
-sourceArtifacts.create/verify
-dbSnapshots.create/verify
-ledger.stage pair
-verify both again as required
+```text
+runtime.prepare local Git checkpoint
+source backup capture/reconcile
+DB snapshot create/verify
+ledger.stage
+source backup verify
+DB snapshot verify
 ledger.finalize
-resume
-~~~
-
-Remove GitHub remote publication from the HeadlessIdeService checkpoint path.
+runtime resume
+```
 
 Keep one absolute deadline.
 
+If the backup provider returns only after completion but the RPC response is lost, inspect the durable operation record from Task 215 before deciding whether another backup is safe.
+
 ## Milestone 3 — failure/reconciliation proof
 
-Inject every durable boundary:
+Inject:
 
-~~~text
-source store lost response
+```text
+backup completed + RPC lost
+backup transfer failure
+source changed during backup
 source ready then DB failure
 DB ready then source failure
 stage response loss
 finalize response loss
 restart failure
 stale concurrent finalization
-~~~
+```
 
-Prove current pointer truth.
+Prove current pointer truth after each.
 
 ---
 
 # Cross-cutting implementation rules
 
-~~~text
+```text
 - no GitHub in checkpoint path
-- no generic transaction framework
-- no provider calls in DB transaction
-- no artifact/source bodies in telemetry
+- no custom source archive/upload code
+- no provider calls in DB transactions
+- no source bodies/archives in telemetry
 - previous ready checkpoint survives partial new attempt
-~~~
+- DirectoryBackup record fields are treated as provider integrity data, not user input
+```
 
 # Failure / recovery cases
 
-List above; each must be classified safe retry, inspect-first, or durable-complete/runtime-unavailable.
+Classify each as:
+
+```text
+safe retry
+inspect/reconcile first
+terminal unavailable
+durable complete + runtime unavailable
+```
+
+Do not use generic retries.
 
 # Tests
 
-Focused unit/integration/native where bundle generation is involved, then:
+Focused unit/integration/native tests, then:
 
-~~~bash
+```bash
 corepack pnpm check
-~~~
+corepack pnpm test:native
+```
 
-Add a regression that fails if workspace.checkpoint reaches the GitHub provider seam.
+Add a regression that fails if `workspace.checkpoint` reaches GitHub provider/seam.
+
+DirectoryBackup-specific provider proof must be real at the Worker/native test boundary; mocks alone are insufficient.
 
 # Documentation impact
 
-Update active architecture/checkpoint docs to state that source + D1 checkpoint durability is R2 + PostgreSQL. Explicitly mark legacy source_sha as temporary migration state until Task 221.
+Update checkpoint durability docs to state:
+
+```text
+source = DirectoryBackup/R2
+development DB = verified R2 snapshot
+current pair = PostgreSQL
+GitHub = no checkpoint authority
+```
+
+Mark legacy `source_sha` as temporary migration state until Task 221.
 
 # Acceptance criteria
 
-- [ ] new checkpoint rows reference a ready source artifact and ready DB snapshot;
-- [ ] successful checkpoint performs zero GitHub network/provider operations;
+- [ ] new checkpoint rows reference a ready source backup and ready DB snapshot;
+- [ ] successful checkpoint performs zero GitHub calls;
 - [ ] current pointer advances only after both artifacts verify;
+- [ ] source consistency is checked before/after DirectoryBackup;
+- [ ] completed-but-response-lost backup is reconciled without blind duplicate capture;
 - [ ] partial/unknown outcomes remain reconcilable;
 - [ ] stale attempt cannot replace newer checkpoint;
-- [ ] same source can pair with a newer DB snapshot/checkpoint;
+- [ ] same source may pair with newer DB snapshot/checkpoint;
 - [ ] restart failure preserves durable checkpoint;
-- [ ] public contract remains provider-neutral;
-- [ ] focused and full deterministic tests pass.
+- [ ] public result remains provider-neutral;
+- [ ] focused/native/full deterministic tests pass.
 
 # Stop condition
 
-Stop when new checkpoints are fully R2-native. Do not change cold Project bootstrap/hydration yet.
+Stop when all newly created checkpoints are DirectoryBackup + R2 D1 based. Do not migrate cold hydration or Project creation yet.
 
 # Non-goals
 
-~~~text
+```text
 no legacy Project migration
-no Project creation changes
 no GitHub config/dependency removal
-no source retention GC
-~~~
+no completed-backup retention GC
+no Project creation changes
+```
 
 # Completion report
 
-Use the full template report and include the exact old/new checkpoint state machine.
+Use the full task template report and include:
+
+```text
+Old checkpoint state machine:
+New checkpoint state machine:
+DirectoryBackup consistency proof:
+Lost-RPC reconciliation:
+Source/DB pair atomicity:
+Legacy schema remaining:
+```
