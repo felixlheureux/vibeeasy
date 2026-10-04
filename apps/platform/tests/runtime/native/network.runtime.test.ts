@@ -1,4 +1,3 @@
-import { evictDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { describe, expect, inject, it } from "vitest";
@@ -6,12 +5,7 @@ import { createPreviewToken } from "../../../src/ide/preview-token.js";
 import { executionEnvironment } from "../../../src/sandbox/native-io.js";
 import { createPreviewApp } from "../../../src/sandbox/preview-app.js";
 import { expectCompletedNativeCommand } from "../native-command-result.js";
-import {
-  currentNativeSandbox,
-  leasedNativeSandbox,
-  nativeLeaseToken,
-  rawNativeSandbox,
-} from "./lease-fixture.js";
+import { leasedNativeSandbox } from "./lease-fixture.js";
 
 const encoder = new TextEncoder();
 type Stub = ReturnType<typeof env.PROJECT_SANDBOX.getByName>;
@@ -71,42 +65,6 @@ function preview(id: string) {
 }
 
 describe("native Project network boundary", () => {
-  it("uses the real HTTP intercept with deny-by-default and reinstallation after DO eviction", () =>
-    owned(async (stub, id) => {
-      const read = () =>
-        command(currentNativeSandbox(id), [
-          "curl",
-          "--silent",
-          "--show-error",
-          "--max-time",
-          "3",
-          "--write-out",
-          "\\n%{http_code}",
-          "--resolve",
-          "github.com:80:192.0.2.1",
-          "http://github.com/other/repository.git/info/refs?service=git-upload-pack",
-        ]);
-      const initial = await read();
-      expect(initial.stdout, JSON.stringify(initial)).toContain("403");
-      await stub.configureGitAccess({
-        allowedRepository: "vibeeasy/project-native-fixture",
-        repositoryId: 99,
-      });
-      await write(stub, "retained", "checkpoint-like source");
-      await stub.holdWork(nativeLeaseToken(id), Date.now() + 60000);
-      await evictDurableObject(rawNativeSandbox(stub));
-      expect((await read()).stdout).toContain("repository request denied");
-      expect(
-        new TextDecoder().decode(
-          (await currentNativeSandbox(id).readSource(
-            "/workspace/project/retained",
-            100,
-            Date.now() + 10000,
-          )) ?? undefined,
-        ),
-      ).toBe("checkpoint-like source");
-    }));
-
   it("does not wake cold compute and keeps native HTTP body/query/headers and semantic ports separate", () =>
     owned(async (stub, id) => {
       const p = preview(id);

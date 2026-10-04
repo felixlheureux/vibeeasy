@@ -175,31 +175,3 @@ it("persists admitted effects through revocation/eviction and refuses stale clea
   expect(await stub.settleEffect(first.token, durable, false)).toBe(true);
   expect(await stub.settleEffect(first.token, durable, false)).toBe(false);
 });
-
-it("settles publication only after the receiver and an exact owned receipt", async () => {
-  const stub = coordinator(ticket());
-  const lease = await stub.acquire(ticket());
-  if (lease.status !== "acquired") throw new Error("lease missing");
-  const effect = ticket(),
-    sha = "a".repeat(40);
-  expect(await stub.admitEffect(lease.token, effect, "durable", sha)).toBe(
-    true,
-  );
-  await stub.confirmPublication(lease.token, sha);
-  expect(await stub.release(lease.token)).toBe(false);
-  expect(
-    await stub.publicationReceiverSettled(lease.token, effect, false),
-  ).toBe(true);
-  await stub.confirmPublication(ticket(), sha);
-  await stub.confirmPublication(lease.token, "b".repeat(40));
-  expect(await stub.release(lease.token)).toBe(false);
-  await stub.confirmPublication(lease.token, sha);
-  expect(await stub.release(lease.token)).toBe(true);
-  const next = await stub.acquire(ticket());
-  if (next.status !== "acquired") throw new Error("lease missing");
-  expect(await stub.admitEffect(next.token, ticket(), "durable", sha)).toBe(
-    true,
-  );
-  await stub.confirmPublication(lease.token, sha);
-  expect(await stub.release(next.token)).toBe(false);
-});

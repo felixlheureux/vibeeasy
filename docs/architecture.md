@@ -24,7 +24,6 @@ REST + MCP resource server
         │
         ├── PostgreSQL through Hyperdrive
         ├── DirectoryBackup/R2 → Project checkpoint source
-        ├── GitHub App → retained legacy production source
         ├── headless IDE → Cloudflare Sandbox
         ├── headless IDE browser → Cloudflare Browser Run
         └── deployment domain → durable Workflow/provider adapters
@@ -46,7 +45,7 @@ Project production application/User Worker
 
 `apps/auth` owns identity, sessions, OAuth authorization, consent, and JWKS. `apps/platform` is the core OAuth resource server and control plane and handles canonical Project preview ingress. `apps/preview` remains a non-canonical legacy ingress Worker on `workers.dev`; no development Project URL depends on it. `apps/dispatch` is the deliberately tiny production router.
 
-Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may live natively in Cloudflare/GitHub, but VibeEasy persists the ownership/identity needed to authorize, resume, and reconcile it.
+Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may live natively in Cloudflare, but VibeEasy persists the ownership/identity needed to authorize, resume, and reconcile it.
 
 ## Canonical Project model
 
@@ -119,11 +118,13 @@ Project creation accepts an optional stable template key and defaults to `starte
 
 Template versions reference immutable platform-owned source descriptors. The explicit registry bundles the retained starter v1 file manifest and deterministic initial Git revision; future versions require new retained artifacts. Editing `templates/starter` cannot silently change an existing version. Legacy `source_repository` metadata remains temporarily for later removal, but creation does not consume it.
 
+`templates/starter` is the canonical internal starter source; the bundled immutable registry retains exact versions for Project bootstrap. There is no GitHub starter mirror, starter sync/publish command, publication workflow or publication credential owner.
+
 A new Project without a checkpoint materializes its exact selected template offline into reserved staging, initializes local Git on `vibeeasy/dev`, verifies the fixed initial commit, clean worktree and absence of remotes, and promotes without replacing an existing target. Interrupted staging is disposable under the Project lease; an existing checkout and unsaved edits are preserved. Initialization provenance permits recovery after a lost promotion acknowledgement. Missing artifacts fail closed. Dependency installation and development D1 preparation then follow the established runtime path.
 
-Normal hydration uses only internal checkpoint/template state. A recorded checkpoint never falls back to a template or legacy repository. Remaining provider/config/schema cleanup and the controlled development database reset precede deployment; old development Projects are not imported.
+Normal hydration uses only internal checkpoint/template state. A recorded checkpoint never falls back to a template or legacy repository. Remaining schema cleanup and the controlled development database reset precede deployment; old development Projects are not imported.
 
-Internal command consumers require explicit `execution_outcome: completed` with no timeout before interpreting exit status or output. Unknown completion remains inspect-first even at exit zero; it cannot prove absence, prepared state, migrations, SQL integrity, Git publication or HTTP readiness. Parsed observations also require complete, untruncated output. Public `workspace.exec` preserves its bounded structured unknown result, and telemetry reports unknown rather than success. Checkpoint failure with unresolved work does not restart preview; previously verified durable snapshot/source state stays durable. Snapshot/restore staging is retained while an unknown command may still use it. Cleanup uses the original deadline, preserves the initiating cause and propagates its own uncertainty rather than making the operation retry-safe.
+Internal command consumers require explicit `execution_outcome: completed` with no timeout before interpreting exit status or output. Unknown completion remains inspect-first even at exit zero; it cannot prove absence, prepared state, migrations, SQL integrity, local Git revision or HTTP readiness. Parsed observations also require complete, untruncated output. Public `workspace.exec` preserves its bounded structured unknown result, and telemetry reports unknown rather than success. Checkpoint failure with unresolved work does not restart preview; previously verified durable snapshot/source state stays durable. Snapshot/restore staging is retained while an unknown command may still use it. Cleanup uses the original deadline, preserves the initiating cause and propagates its own uncertainty rather than making the operation retry-safe.
 
 Generated-application dev-server readiness verifies the canonical managed role and the actual HTTP response on port 5173. If startup fails, the runtime inspects the process and captures a small bounded private output sample before stopping the owned process. Definite early exit and observed readiness timeout return `workspace.unavailable`; an unconfirmed process outcome returns `workspace.outcome_unknown`. Public responses and structured telemetry contain only safe classifications, never startup output.
 
@@ -157,7 +158,7 @@ Authorization order for Project operations is:
 ```text
 resolve authenticated principal
 → resolve Project ownership/membership
-→ only then access GitHub/Cloudflare/Sandbox/provider state
+→ only then access Cloudflare/Sandbox/provider state
 ```
 
 OAuth scopes do not replace Project ownership checks.
@@ -201,7 +202,7 @@ Tool descriptions/annotations are guidance, not enforcement. Application service
 
 ## Project source and development workspace
 
-Project checkpoint source truth is an immutable DirectoryBackup object in R2, paired with a D1 snapshot by the PostgreSQL current-checkpoint pointer. Normal IDE authorization and hydration require no repository row, GitHub identity, credentials or network access. Remaining GitHub production/provider configuration is removed by the later backend cleanup task; it is not a hydration fallback.
+Project checkpoint source truth is an immutable DirectoryBackup object in R2, paired with a D1 snapshot by the PostgreSQL current-checkpoint pointer. Normal IDE authorization and hydration consume authorized internal source metadata and the private backup gateway, with no repository identity or GitHub credentials. The Platform has no GitHub Project-source client, credential mediation, configuration or dependency. Deployment source verification and clean builds receive the exact Project revision through their existing narrow capabilities; the queued service reads no provider repository identity. This contract does not establish deployed production acceptance.
 
 The mutable Project checkout lives at:
 
@@ -538,6 +539,4 @@ Native source reads pin directory components and the final regular file without 
 
 Dev and semantic roles keep physical-generation records outside Project source. A generation/role-scoped native file lock serializes launch and retirement; the detached supervisor does not inherit that lock. Start reuses live roles and retires exited roles only after confirming supervisor identity and absence of surviving group members. Before spawning application code, the supervisor publishes its launch identity; an explicit spawn failure with the supervisor gone permits replacement. Missing/corrupt records, reused identities and interrupted launches with uncertain child admission remain unknown, without deletion or signaling. Supervisor birth/command/token and child birth/group observations support rediscovery after DO-only restart. Readiness cleanup supplies the returned role token so delayed cleanup cannot stop a replacement. Physical replacement discards those records. Readiness requires the actual configured HTTP port and semantic health generation, not a record alone. Managed processes have no permanent DO stream, monitor or alarm; only finite owned work extends native inactivity.
 
-Legacy Git credential-mediation helpers remain in the Worker until backend removal. Normal IDE hydration does not configure them. Explicit retained callers/tests can install an immutable DO-owned policy with repository name and numeric ID through trusted `ctx.exports.GitEgress` props. A GitHub-only HTTP intercept is installed before startup and reinstalled after DO restart; missing policy denies Git access. The container remote stays credential-free HTTP while the entrypoint validates exact smart-HTTP endpoint, origin and method, injects a repository-scoped installation token, and fetches GitHub over verified HTTPS with redirects refused. Only a bodyless upload-pack advertisement retries a 404; upload-pack and receive-pack POST bodies stream once. Unknown push outcomes still require remote-SHA inspection.
-
-This intercept is credential mediation, not an all-egress firewall. Internet remains enabled for package installation: HTTPS, raw TCP and unhandled destinations are outside the GitHub HTTP intercept. No HTTPS interception or CA installation is needed for this transport. Process UID is not a security boundary. Public preview always selects the development port in code; incoming port/control headers never select a port. Semantic access uses a separate internal method fixed to port 5174, retaining generation checks and bounded, timed JSON consumption. Browser Run remains a client of the canonical signed preview route.
+Public preview always selects the development port in code; incoming port/control headers never select a port. Semantic access uses a separate internal method fixed to port 5174, retaining generation checks and bounded, timed JSON consumption. Browser Run remains a client of the canonical signed preview route.

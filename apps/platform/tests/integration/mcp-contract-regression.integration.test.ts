@@ -42,11 +42,6 @@ const { mockProjectSandbox } = vi.hoisted(() => ({
   mockProjectSandbox: vi.fn(),
 }));
 
-const provider = vi.hoisted(() => ({ ensureRepository: vi.fn() }));
-vi.mock("../../src/github/client.js", () => ({
-  createGitHubClient: () => provider,
-}));
-
 import { verifyPreviewToken } from "../../src/ide/preview-token.js";
 import app from "../../src/index.js";
 import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
@@ -94,12 +89,6 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
   let sourceGeneration = 0;
 
   beforeAll(async () => {
-    provider.ensureRepository.mockImplementation(async (projectId: string) => ({
-      id: Number.parseInt(projectId.replaceAll("-", "").slice(-10), 16),
-      fullName: `fixture/project-${projectId}`,
-      mainSha: "a".repeat(40),
-      developmentSha: "a".repeat(40),
-    }));
     // 1. Seed PostgreSQL test fixtures
     await db.insert(schema.user).values({
       id: actorId,
@@ -568,7 +557,6 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           .select()
           .from(schema.projects)
           .where(eq(schema.projects.workspaceId, workspaceId));
-        provider.ensureRepository.mockClear();
         for (const workspace_id of [
           formatWorkspaceId(workspaceId),
           formatWorkspaceId(foreignWorkspaceId),
@@ -594,7 +582,6 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
             expect(message).not.toContain(workspace_id);
           }
         }
-        expect(provider.ensureRepository).not.toHaveBeenCalled();
         expect(
           await db
             .select()
@@ -612,7 +599,6 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           .from(schema.projects)
           .where(eq(schema.projects.id, parseProjectId(created.id)));
         expect(row?.workspaceId).toBe(workspaceId);
-        expect(provider.ensureRepository).not.toHaveBeenCalled();
       } finally {
         await client.close();
       }
@@ -671,7 +657,6 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         .from(schema.projects)
         .where(eq(schema.projects.id, createdId ?? "missing"));
       expect(project?.name).toBe("Disconnected legacy Project");
-      expect(provider.ensureRepository).not.toHaveBeenCalled();
     } finally {
       release.resolve();
       await cancellation;

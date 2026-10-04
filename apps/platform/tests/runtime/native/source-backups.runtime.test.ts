@@ -225,7 +225,7 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
           await command(recovered, [
             "sh",
             "-c",
-            'cd /workspace/project; test -d .git; test -x executable; test -L link; test "$(cat link)" = source; test -z "$(git remote)"; test -z "$(git status --porcelain)"; test "$(git log -1 --format=%s)" = \'source proof\'; test ! -e ignored-secret; for d in nested/node_modules .wrangler .vite .cache dist .data .pnpm-store .turbo; do test ! -e $d || exit 1; done; printf edited > source; git status --porcelain | grep \'source\'',
+            'cd /workspace/project; test -d .git; test -x executable; test -L link; test "$(cat link)" = source; test -z "$(git remote)"; test -z "$(git status --porcelain)"; test "$(git log -1 --format=%s)" = \'source proof\'; test ! -e ignored-secret; for d in nested/node_modules .wrangler .vite .cache dist .data .pnpm-store .turbo; do test ! -e $d || exit 1; done; printf edited > source; git diff -- source | grep \'^+edited\'; git status --porcelain | grep \'source\'',
           ]);
         } finally {
           for (const capture of [first, second])

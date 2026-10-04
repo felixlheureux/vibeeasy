@@ -39,7 +39,7 @@ application services
   ↓
 narrow consuming-domain ports
   ↓
-GitHub / Sandbox / Cloudflare/provider adapters
+Sandbox / Cloudflare/provider adapters
 ```
 
 Transport adapters do not own business semantics. Provider adapters do not become generic business services.
@@ -126,7 +126,7 @@ Prefer capabilities such as:
 WorkspaceRuntime
 CodeIntelligenceRuntime
 ProjectCoordinator capability
-RepositoryProvisioner
+WorkspaceSourceRuntime
 PreviewUrlIssuer
 BrowserRuntime
 ProductionPublisher
@@ -439,7 +439,7 @@ When cheap mechanical enforcement exists, encode it in code/tests rather than re
 
 `ProjectSandbox` / `PROJECT_SANDBOX` is the permanent native Container foundation. It exposes narrow lifecycle, bounded command/file and dev/semantic role RPCs; native Container/Process objects remain private. The runtime resolves a fresh same-Project stub on each operation, without a cache or automatic side-effect replay. Authorized IDE services and ProjectCoordinator retain source and mutation semantics. Destruction is privileged internal compute control with typed purpose and correlation, durably recorded before the native side effect; setup failure preserves uncertain files.
 
-Workers RPC supports ordinary Request/Response and byte streams, but an upgraded Response containing a WebSocket cannot cross a named RPC method. Public preview uses the native DO fetch entrypoint with a fixed development port; private semantic HTTP uses a separate fixed-port method. No visitor header selects internal ports. `GitEgress` is a narrow WorkerEntrypoint with trusted, immutable repository props, not a configurable handler registry. Native provider objects, arbitrary port forwarding and public destruction are not product contracts. Shared development now uses the native runtime; Task 193 tracks remaining repeated-recovery acceptance and its forward fixes.
+Workers RPC supports ordinary Request/Response and byte streams, but an upgraded Response containing a WebSocket cannot cross a named RPC method. Public preview uses the native DO fetch entrypoint with a fixed development port; private semantic HTTP uses a separate fixed-port method. No visitor header selects internal ports. DirectoryBackupGateway is a private, operation-scoped source transfer boundary. Native provider objects, arbitrary port forwarding and public destruction are not product contracts. Shared development now uses the native runtime; Task 193 tracks remaining repeated-recovery acceptance and its forward fixes.
 
 `SandboxIo` is the provider-local command/source/role port, not a replacement for the removed SDK interface. It exposes no process handles, shell sessions, terminal, generic process registry or arbitrary port capability. Native Files/shim launches pass through the same explicit environment owner as the supervisor. Generic native/RPC failures never prove non-execution; only an admitted supervisor's explicit launch-failure result can do so. Application error mapping keeps bounded private causes separate from public results.
 
@@ -453,8 +453,10 @@ Supervisor identity inspection reobserves process birth/state after reading its 
 
 ## Checkpoint source boundary
 
-HeadlessIdeService owns the DirectoryBackup-source + D1-snapshot protocol. The source runtime captures/inspects completed native receipts; immutable source metadata and bounded object verification are separate internal capabilities. Only the checkpoint ledger atomically advances PostgreSQL current-pair truth, enforcing Project-scoped artifact references and sequence fencing. Checkpoint orchestration never publishes to GitHub. Legacy source-SHA restore selection cannot finalize a source-backup checkpoint; normal cold source migration is a separate boundary.
+HeadlessIdeService owns the DirectoryBackup-source + D1-snapshot protocol. The source runtime captures/inspects completed native receipts; immutable source metadata and bounded object verification are separate internal capabilities. Only the checkpoint ledger atomically advances PostgreSQL current-pair truth, enforcing Project-scoped artifact references and sequence fencing. Checkpoint orchestration never publishes to GitHub. Normal cold hydration consumes only the current internal source backup or exact immutable template. Architecture checks reject GitHub/Octokit imports and legacy repository identity reads in Platform code.
 
 ## Immutable template bootstrap boundary
+
+Architecture checks reject the retired `scripts/sync-starter.ts` and `starter:sync` command. Starter source remains internal to `templates/starter` and the retained bundled registry; no GitHub publication path is supported.
 
 ProjectsService admits new Projects using PostgreSQL only; REST and MCP composition supply no repository provisioner. The Projects-owned registry binds an immutable version ID and source descriptor to a retained bundled file manifest and exact initial Git revision. Sandbox bootstrap consumes that internal descriptor under the Project mutation lease, writes only reserved staging, verifies local source identity, and promotes without overwriting a target. Template lookup has no network/provider dependency. Prepared state records template provenance separately from legacy repository provenance. Legacy hydration remains until the next migration boundary; a recorded checkpoint never authorizes template fallback. Template eligibility is refreshed from PostgreSQL after acquiring the Project lease, so a caller waiting behind checkpoint finalization cannot act on stale absence.

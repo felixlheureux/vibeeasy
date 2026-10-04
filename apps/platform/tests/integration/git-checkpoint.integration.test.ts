@@ -42,9 +42,6 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       commitSha: sha,
       wasRunning: true,
     })),
-    publishPreparedCheckpoint: vi.fn(async () => {
-      throw Error("GitHub is forbidden in checkpoint");
-    }),
     resumeAfterCheckpoint: vi.fn(async () => {}),
     captureSource: vi.fn(async (_project: string, _operation: string) => ({
       record: { ...record, id: crypto.randomUUID() },
@@ -210,7 +207,6 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       branch: "vibeeasy/dev",
     });
     expect(events).toEqual(["quiesce", "source", "db", "finalize"]);
-    expect(runtime.publishPreparedCheckpoint).not.toHaveBeenCalled();
     const [row] = await rows();
     expect(row).toMatchObject({ status: "ready", snapshotId, sourceSha: null });
     expect(row?.sourceBackupId).toBeTruthy();
@@ -242,7 +238,6 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
         snapshots.verify.mockRejectedValueOnce(new Error("corrupt DB"));
       await expect(checkpoint()).rejects.toThrow();
       expect(await current()).toBe(previous);
-      expect(runtime.publishPreparedCheckpoint).not.toHaveBeenCalled();
     },
   );
 

@@ -111,7 +111,7 @@ If an existing authoritative path owns the behavior, extend that path. Do not cr
 Typical VibeEasy patterns to reuse when applicable:
 
 ```text
-ProjectsService authorization + narrow RepositoryProvisioner
+ProjectsService authorization + immutable template/source capability
 HeadlessIdeService + WorkspaceRuntime + ProjectCoordinator
 DeploymentService + narrow production/provider ports
 registerVibeEasyTool + canonical @vibeeasy/contracts schemas
@@ -430,7 +430,7 @@ Good:
 
 ```text
 ordinary projects.create has no workspace_id input
-lost-response retry does not create a second repository
+lost-response retry does not create a second durable operation
 provider IDs are absent from public result
 browser screenshot byte limit has one canonical QuotaPolicy owner
 invalid input is rejected by the server even when the shared frontend validator is bypassed

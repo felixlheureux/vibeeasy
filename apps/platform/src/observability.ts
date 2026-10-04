@@ -179,21 +179,6 @@ export const telemetryEvents = {
       outcome: OutcomeSchema.optional(),
     })
     .strict(),
-  "github.policy_denied": z
-    .object({
-      error_code: z
-        .string()
-        .max(128)
-        .regex(/^[a-zA-Z0-9_.-]+$/),
-    })
-    .strict(),
-  "github.git_outbound_phase": z
-    .object({
-      phase: z.enum(["token_start", "token_acquired", "fetch_complete"]),
-      duration_ms: z.number().nonnegative(),
-      response_status: z.number().int().optional(),
-    })
-    .strict(),
 } as const;
 
 export type TelemetryEventCatalog = typeof telemetryEvents;

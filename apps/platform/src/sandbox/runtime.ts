@@ -24,12 +24,6 @@ export function getProjectSandbox(env: Env, projectId: string) {
   const operation = projectOperations.getStore();
   return new Proxy(stub, {
     get(target, property) {
-      if (property === "confirmPublication")
-        return (sourceSha: string) => {
-          if (!operation || operation.projectId !== projectId)
-            return Promise.reject(ownershipLost());
-          return target.confirmPublication(operation.token, sourceSha);
-        };
       if (
         property === "destroyCompute" ||
         property === "perform" ||
@@ -70,9 +64,7 @@ export function getProjectSandbox(env: Env, projectId: string) {
         ? (...args: unknown[]) => Reflect.apply(value, target, args)
         : value;
     },
-  }) as unknown as Omit<typeof stub, "confirmPublication"> & {
-    confirmPublication(sourceSha: string): Promise<void>;
-  };
+  });
 }
 
 export class CloudflareWorkspaceComputeControl {

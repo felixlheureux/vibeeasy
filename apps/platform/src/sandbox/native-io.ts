@@ -186,7 +186,6 @@ export const NATIVE_OPERATIONS = [
   "backupSource",
   "restoreSource",
   "verifySource",
-  "configureGitAccess",
   "ensureCompute",
   "runCommand",
   "readSource",

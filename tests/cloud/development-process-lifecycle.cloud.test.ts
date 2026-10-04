@@ -8,7 +8,6 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
-import { GitHubRepositoryFixture } from "./providers/github.js";
 
 const config = cloudTestConfig();
 
@@ -125,10 +124,6 @@ describe("real-development process lifecycle", () => {
         );
         const internalProjectId = parseId("project", projectId);
         world.projectId = internalProjectId;
-        world.github = await GitHubRepositoryFixture.connect(
-          config.github,
-          `project-${world.projectId}`,
-        );
         console.info(
           "CLOUD_PROCESS_OWNERSHIP",
           JSON.stringify({
@@ -136,7 +131,6 @@ describe("real-development process lifecycle", () => {
             run,
             projectId,
             internalProjectId: world.projectId,
-            repository: world.github.fullName,
           }),
         );
         const exec = async (argv: string[]) => {
@@ -260,19 +254,32 @@ describe("real-development process lifecycle", () => {
             }),
           ).toEqual({ checkpointed: true });
         });
-        const checkpointSha = await world.github.branchSha();
+        const checkpointSha = await exec(["git", "rev-parse", "HEAD"]);
         phase = "independent checkpoint pair verification";
         const pair = await world.postgres.currentDevelopmentCheckpoint(
           world.projectId,
         );
+        expect(
+          await world.cloudflare.inspectSourceObject(
+            world.projectId,
+            pair.source.objectKey,
+          ),
+        ).toEqual({ sizeBytes: pair.source.sizeBytes });
         expect(pair.checkpoint).toMatchObject({
           status: "ready",
-          sourceSha: checkpointSha,
+          sourceBackupId: pair.source.id,
         });
+        expect(pair.source.commitSha).toBe(checkpointSha);
         expect(pair.snapshot.status).toBe("ready");
         expect(pair.snapshot.sizeBytes).toBeGreaterThan(0);
         expect(
-          await world.github.sourceAt(checkpointSha, "src/App.tsx"),
+          field(
+            await client.callTool("workspace.read", {
+              project_id: projectId,
+              path: "src/App.tsx",
+            }),
+            "content",
+          ),
         ).toContain(marker);
         expect(
           await world.cloudflare.inspectSnapshot(
@@ -331,7 +338,7 @@ describe("real-development process lifecycle", () => {
       } catch (error) {
         primary = error;
         // Observations only: never replay an uncertain checkpoint mutation.
-        const gitSha = await world.github?.branchSha().catch(() => null);
+
         const pair =
           checkpointAttempted && world.projectId
             ? await world.postgres
@@ -346,7 +353,7 @@ describe("real-development process lifecycle", () => {
             phase,
             timings,
             checkpointAttempted,
-            gitSha,
+            sourceSha: pair?.source.commitSha,
             checkpointId: pair?.checkpoint.id,
             checkpointStatus: pair?.checkpoint.status,
             snapshotId: pair?.snapshot.id,
@@ -385,14 +392,6 @@ describe("real-development process lifecycle", () => {
               )
               .toMatch(/^(absent|stopped|inactive)$/);
           }
-        });
-        await attempt(async () => {
-          if (world.projectId && !world.github)
-            throw new Error(
-              "CLEANUP: repository inspection unavailable; retain Project ownership",
-            );
-          await world.github?.delete();
-          await world.github?.verifyAbsent();
         });
         if (projectCreateAttempted && !world.projectId)
           errors.push(

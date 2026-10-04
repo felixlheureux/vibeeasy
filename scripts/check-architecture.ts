@@ -298,6 +298,30 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
     }
   }
 
+  // Project source is internal DirectoryBackup/R2 state. Legacy DB schema is
+  // intentionally left to the immediately following baseline task.
+  if (existsSync(join(platformSrc, "github")))
+    errors.push("Project-source GitHub backend must not exist");
+  if (existsSync(join(rootDir, "scripts/sync-starter.ts")))
+    errors.push("Legacy starter publication script must not exist");
+  for (const path of ["package.json", "apps/platform/package.json"]) {
+    const manifest = join(rootDir, path);
+    if (!existsSync(manifest)) continue;
+    const pkg = JSON.parse(readFileSync(manifest, "utf8"));
+    if (Object.hasOwn(pkg.scripts ?? {}, "starter:sync"))
+      errors.push(
+        `Legacy starter publication command in ${path}: starter:sync`,
+      );
+    for (const dependency of Object.keys({
+      ...pkg.dependencies,
+      ...pkg.devDependencies,
+    }))
+      if (dependency.startsWith("@octokit/"))
+        errors.push(
+          `Project-source Octokit dependency in ${path}: ${dependency}`,
+        );
+  }
+
   const legacyAppsDomain = join(platformSrc, "apps");
   if (existsSync(legacyAppsDomain)) {
     errors.push(
@@ -350,7 +374,15 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
         );
       }
 
+      if (
+        /\b(?:schema\.repositories|db\.query\.repositories|sourceRepository|RepositoryProvisioner|configureGitAccess|publishPreparedCheckpoint)\b/.test(
+          content,
+        )
+      )
+        errors.push(`Legacy Project-source repository access in ${relPath}`);
       for (const imp of imports) {
+        if (imp.startsWith("@octokit/") || /(?:^|\/)github(?:\/|$)/.test(imp))
+          errors.push(`Project-source GitHub import in ${relPath}: "${imp}"`);
         let isAuthImport =
           imp.includes("apps/auth") ||
           imp === "@vibeeasy/auth" ||
@@ -504,6 +536,8 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
   }
 
   details.enforcedRules = [
+    "No Project-source GitHub/Octokit backend or legacy repository access",
+    "No legacy starter publication script or starter:sync command",
     "No apps/auth imports in platform",
     "No better-auth server imports in product domains (projects, ide, deployments)",
     "No @cloudflare/sandbox imports outside apps/platform/src/sandbox/",

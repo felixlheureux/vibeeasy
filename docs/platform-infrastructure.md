@@ -17,7 +17,7 @@ development preview wildcard DNS and Worker route (*.vibeeasy.dev)
 long-lived environment DNS/R2/platform resources when explicitly added
 ```
 
-GitHub remains the active Project checkpoint/hydration source. OpenTofu provisions the private `snapshots-dev`/`snapshots-prd` bucket, bound to the Platform Worker as `DEVELOPMENT_DB_SNAPSHOTS` and `DEVELOPMENT_SOURCE_BACKUPS`. The latter supports the internal DirectoryBackup foundation under `development-source/v1/`; it does not yet change checkpoint/hydration authority. DirectoryBackupGateway grants the container access only to the active backup object, without R2 credentials. Incomplete multipart uploads use the bucket's enabled seven-day abort lifecycle; infrastructure owns changes to this policy. Completed-backup retention is not yet implemented. The R2 bucket used for OpenTofu state is separate and remains a required bootstrap dependency.
+DirectoryBackup/R2 objects and PostgreSQL checkpoint metadata own durable Project source. OpenTofu provisions the private `snapshots-dev`/`snapshots-prd` bucket, bound to the Platform Worker as `DEVELOPMENT_DB_SNAPSHOTS` and `DEVELOPMENT_SOURCE_BACKUPS`. The latter stores immutable Project source backups under `development-source/v1/`. DirectoryBackupGateway grants the container access only to the active backup object, without R2 credentials. Incomplete multipart uploads use the bucket's enabled seven-day abort lifecycle; infrastructure owns changes to this policy. Completed-backup retention is not yet implemented. The R2 bucket used for OpenTofu state is separate and remains a required bootstrap dependency.
 
 ### Development ingress and preview wildcard routing
 
@@ -37,7 +37,7 @@ Worker code and Workflow implementations deploy through pnpm/Wrangler/CI. OpenTo
 Dynamic resources are created/reconciled through narrow provider APIs/SDKs, including as applicable:
 
 ```text
-Project managed GitHub repository
+Project source backup objects
 Project Sandbox/development runtime
 Project-owned production D1
 Project development snapshot objects
@@ -54,7 +54,7 @@ Provider names follow [`resource-naming.md`](resource-naming.md). Names are not 
 Current deployable application directories include:
 
 - `apps/auth` — Better Auth identity/session/OAuth authorization server, connected to PostgreSQL through Hyperdrive.
-- `apps/platform` — platform resource server/control plane: Projects, REST/MCP, GitHub App, headless IDE, Sandbox/provider adapters, deployments.
+- `apps/platform` — platform resource server/control plane: Projects, REST/MCP, headless IDE, Sandbox/provider adapters, deployments.
 - `apps/control-panel` — human SPA and same-origin session adapter. `dash.vibeeasy.dev` currently binds to development Platform through a service binding; its public origin stays fixed at production cutover.
 - `apps/preview` — non-canonical legacy `workers.dev` ingress application; canonical development preview hosts route to `apps/platform`.
 - `apps/dispatch` — production hostname router to Workers-for-Platforms User Workers.

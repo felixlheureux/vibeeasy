@@ -63,7 +63,7 @@ Public Project IDs use:
 prj_<canonical Crockford UUIDv7 payload>
 ```
 
-Managed GitHub source repositories use the canonical Project naming helper and `project-<Project token>` convention.
+Project source backup object names follow `docs/resource-naming.md`; PostgreSQL artifact metadata establishes ownership.
 
 Do **not** reintroduce:
 
@@ -168,7 +168,7 @@ apps/platform
 REST + MCP resource server
         │
         ├── PostgreSQL via Hyperdrive
-        ├── GitHub App → managed Project repositories
+        ├── DirectoryBackup/R2 → immutable Project source backups
         ├── headless IDE → Cloudflare Sandbox
         └── deployment domain → Workflows / provider adapters
 
@@ -190,7 +190,7 @@ Project production application/User Worker
 Deployable applications currently include:
 
 - `apps/auth` — Better Auth identity/session/OAuth authorization server.
-- `apps/platform` — REST/MCP resource server, Projects, IDE, GitHub, Sandbox adapters, deployment application services.
+- `apps/platform` — REST/MCP resource server, Projects, IDE, R2 source durability, Sandbox adapters, deployment application services.
 - `apps/preview` — development preview ingress/routing application.
 - `apps/dispatch` — production hostname → Workers-for-Platforms User Worker routing.
 
@@ -244,7 +244,7 @@ Keep related platform entities together, including:
 auth/admission state
 personal workspaces and membership
 projects
-repository metadata
+source backup metadata
 deployments
 provider ownership records
 idempotency/durable operation intent
@@ -272,30 +272,13 @@ Unknown provider outcomes must be inspected/reconciled, not blindly repeated.
 
 ---
 
-# 6. GitHub is durable Project source truth
+# 6. DirectoryBackup/R2 is durable Project source truth
 
-Each Project owns one VibeEasy-managed private GitHub repository.
+PostgreSQL owns Project/checkpoint metadata and the current source + D1 pair. Cloudflare DirectoryBackup stores immutable source archives in private R2 with durable integrity records and lost-response receipts. Cold hydration restores the exact current backup, or the selected immutable bundled template only when no checkpoint history exists. Missing/corrupt checkpoint state fails closed.
 
-Users do not need to know GitHub exists and must not need to connect GitHub, choose repos, manage branches/tokens, or understand commits for the ordinary product flow.
+Local Git remains inside `/workspace/project` on `vibeeasy/dev` for source revision identity and agent history/diff/status. It has no required remote. Project creation, checkpointing and recovery must have no GitHub provider/configuration/dependency, importer or fallback. The platform repository's own Git checkout and release SHA remain separate.
 
-Current branch model:
-
-```text
-main          = production-intended source
-vibeeasy/dev  = durable development checkpoints
-```
-
-Managed repository identity is Project-derived and stable across Project rename. Use the canonical naming helpers/conventions in `docs/resource-naming.md`; do not derive provider identity from mutable display names.
-
-Repository provisioning/recovery must be convergent. If `vibeeasy/dev` already exists, never reset it to `main`; divergence is expected during development. If the development branch is missing, repair it from current `main` according to the canonical source rules.
-
-GitHub provider IDs/repository URLs/installation IDs/branch mechanics/raw SHAs stay internal unless an explicit integration/export surface requires them.
-
-The GitHub App is privileged infrastructure. Sandbox Git uses only narrowly scoped short-lived credentials through trusted outbound handling; secrets must never enter Project source, container env, Git remote URLs/config, argv, logs, or public responses.
-
-Validate the exact managed smart-HTTP repository path and persisted provider repository identity. Never trust a container/runtime identifier as Project identity.
-
----
+Checkpoint capture holds the Project mutation lease, quiesces controlled writers and verifies exact clean local Git state before and after backup. PostgreSQL atomically advances only a verified source + D1 pair. Provider names alone do not prove ownership; durable Project artifact records do.
 
 # 7. Development workspace: logical Project state, disposable compute
 
@@ -314,18 +297,18 @@ Conceptual recovery path:
 ```text
 Project metadata
   ↓
-managed repository
+current source checkpoint or selected immutable template
   ↓
 create/wake physical Sandbox runtime
   ↓
-clone/fetch vibeeasy/dev into /workspace/project
+restore verified DirectoryBackup or materialize exact template into /workspace/project
   ↓
 install dependencies if required
   ↓
 start generated application dev server if required
 ```
 
-Physical Sandbox compute is disposable. Uncheckpointed changes are intentionally ephemeral. `workspace.checkpoint` is the durable development boundary and persists source to `vibeeasy/dev`.
+Physical Sandbox compute is disposable. Uncheckpointed changes are intentionally ephemeral. `workspace.checkpoint` is the durable development boundary and persists exact local Git source through DirectoryBackup/R2.
 
 Operations requiring source must recover a cold/recreated runtime transparently. Do not force callers to manually call `ensure` before normal read/write/edit/exec/checkpoint operations unless the public contract explicitly requires it.
 
@@ -455,7 +438,7 @@ Do not make runtime capabilities depend on:
 
 ```text
 Sandbox workspace hydration
-GitHub source management
+internal source backup management
 checkpointing
 preview control
 deployment orchestration
@@ -502,7 +485,7 @@ For Project operations:
 ```text
 resolve authenticated principal
 resolve Project ownership/membership
-only then contact GitHub/Cloudflare/Sandbox
+only then contact Cloudflare/Sandbox
 ```
 
 MCP scopes are transport/delegation authorization and do not replace Project ownership checks.
@@ -526,7 +509,7 @@ Good examples:
 ```text
 WorkspaceRuntime
 ProjectCoordinator capability
-RepositoryProvisioner
+WorkspaceSourceRuntime
 PreviewUrlIssuer
 BrowserRuntime
 ProductionPublisher
@@ -645,7 +628,7 @@ ide/
 deployments/
 auth/platform boundary helpers
 sandbox/ provider adapter
-GitHub/provider adapters
+source durability/provider adapters
 future capabilities/
 ```
 
@@ -687,9 +670,9 @@ The final product path should prove at least:
 
 ```text
 create/select Project
-managed Project repository exists
+selected immutable template/source backup exists
 ensure real Project Sandbox workspace
-hydrate /workspace/project from vibeeasy/dev
+hydrate /workspace/project from internal source
 start generated application
 load preview
 edit Project source
@@ -724,8 +707,7 @@ Use these choices unless a human explicitly changes them:
 | Migrations | Drizzle Kit |
 | Development compute | Cloudflare Sandbox behind IDE runtime boundary |
 | Production runtime | Cloudflare Workers for Platforms |
-| Source persistence | VibeEasy-managed private GitHub repositories |
-| GitHub API | Octokit + GitHub App auth |
+| Source persistence | Cloudflare DirectoryBackup + R2 + PostgreSQL checkpoint metadata |
 | Infrastructure as code | OpenTofu |
 | Worker deployment | Wrangler / CI |
 | Tests | Vitest + PostgreSQL Testcontainers + Cloudflare runtime + focused cloud/provider acceptance |

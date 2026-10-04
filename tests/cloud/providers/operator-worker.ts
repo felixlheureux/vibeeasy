@@ -12,9 +12,10 @@ interface PlatformOperations {
 
 interface Env {
   PLATFORM_OPERATIONS: PlatformOperations;
+  SOURCE_BACKUPS: Env["SNAPSHOTS"];
   SNAPSHOTS: {
     delete(keys: string[]): Promise<void>;
-    head(key: string): Promise<unknown | null>;
+    head(key: string): Promise<{ size: number } | null>;
     get(
       key: string,
     ): Promise<{ size: number; body: ReadableStream<Uint8Array> } | null>;
@@ -29,6 +30,44 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
       return Response.json({ status: "ok" });
+    }
+    if (
+      request.method === "POST" &&
+      ["/inspect-source", "/delete-source"].includes(url.pathname)
+    ) {
+      const input = (await request.json().catch(() => null)) as {
+        project_id?: unknown;
+        key?: unknown;
+        keys?: unknown;
+      } | null;
+      // Object names alone do not prove ownership. The caller supplies exact keys
+      // from PostgreSQL records for its owned Project; no bucket scan is allowed.
+      const keys =
+        url.pathname === "/inspect-source" ? [input?.key] : input?.keys;
+      if (
+        typeof input?.project_id !== "string" ||
+        !canonicalInternalProjectId.test(input.project_id) ||
+        !Array.isArray(keys) ||
+        keys.length > 1000 ||
+        !keys.every(
+          (key) =>
+            typeof key === "string" &&
+            /^development-source\/v1\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.tar\.zst$/.test(
+              key,
+            ),
+        )
+      )
+        return new Response("Invalid request", { status: 400 });
+      if (url.pathname === "/inspect-source") {
+        const object = await env.SOURCE_BACKUPS.head(keys[0] as string);
+        if (!object) return new Response("Source absent", { status: 404 });
+        return Response.json({ sizeBytes: object.size });
+      }
+      await env.SOURCE_BACKUPS.delete(keys as string[]);
+      for (const key of keys as string[])
+        if (await env.SOURCE_BACKUPS.head(key))
+          return new Response("Source deletion not settled", { status: 409 });
+      return Response.json({ deleted: keys.length });
     }
     if (request.method === "POST" && url.pathname === "/inspect-snapshot") {
       const input = (await request.json().catch(() => null)) as {

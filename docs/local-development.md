@@ -72,6 +72,8 @@ corepack pnpm --filter vibeeasy-starter build
 
 Use the actual current `package.json` scripts if names change; do not copy stale commands from historical notes.
 
+Develop and validate the starter in `templates/starter`. Project bootstrap consumes the selected immutable bundled registry version; future versions require a new retained artifact and catalog descriptor. There is no GitHub starter mirror or starter sync/publish command, and no publication credentials are required.
+
 ## Local PostgreSQL
 
 For the first local Worker setup, start PostgreSQL and apply migrations explicitly:
@@ -117,7 +119,7 @@ Use the repository's current Auth Worker dev script (currently exposed through r
 
 The launcher prints the dashboard URL at startup and again when ready. Service labels have distinct colors on a real terminal unless `NO_COLOR` is set; stored logs and redirected output remain plain. The independent log viewer also prints the selected mode and dashboard URL.
 
-`dev:local` uses the fixed local `vibeeasy-postgres` URL by default and requires ignored `apps/auth/.dev.vars` / `apps/platform/.dev.vars` with the locally required Worker secrets. An explicit `DATABASE_URL` must still target that same local database. Prepare migrations explicitly with the commands above. Create an admitted local user with the existing `pnpm admission` tooling; startup never creates a user or migrates a database. Repeat launches check the local database target, listeners and migration journal, ensure the Compose service is healthy, then wait for Auth/Platform/dashboard identity endpoints. The launcher stops only its owned application and DB log-reader processes on Ctrl+C or startup failure; PostgreSQL stays running until `db:stop`. An unauthenticated response establishes reachability, not an authorized user session. Provider-backed Project operations still require their own GitHub, Sandbox and Browser Run configuration.
+`dev:local` uses the fixed local `vibeeasy-postgres` URL by default and requires ignored `apps/auth/.dev.vars` / `apps/platform/.dev.vars` with the locally required Worker secrets. An explicit `DATABASE_URL` must still target that same local database. Prepare migrations explicitly with the commands above. Create an admitted local user with the existing `pnpm admission` tooling; startup never creates a user or migrates a database. Repeat launches check the local database target, listeners and migration journal, ensure the Compose service is healthy, then wait for Auth/Platform/dashboard identity endpoints. The launcher stops only its owned application and DB log-reader processes on Ctrl+C or startup failure; PostgreSQL stays running until `db:stop`. An unauthenticated response establishes reachability, not an authorized user session. Provider-backed Project operations still require their own Sandbox and Browser Run configuration.
 
 Launcher output is labelled `[DASH]`, `[API]`, `[AUTH]`, or `[DB]`. `--show api,auth` and `--mute dashboard` filter display only; all launched processes keep running and recording. On a terminal, numbered keys toggle sources, `a` shows all, `m` mutes all, `c` clears the display, `h` shows help, and `q` quits. Redirected output stays plain and needs no keyboard input. Each run stores restricted local files under ignored `.dev-logs/local/` or `.dev-logs/cloud/`; the viewer prints its selected run directory. Files stop recording at 8 MiB per source, lines are capped at 16 KiB, and old completed runs beyond five are rotated. These private developer artifacts may contain third-party process output; review before sharing. `logs db` and `db:logs` use Compose logs, not database files. Cloud mode can view the local dashboard only; use explicit `pnpm diagnose`/Wrangler operator tooling for remote services. Missing DB or application output is reported without starting services.
 
@@ -142,7 +144,7 @@ Local Platform Worker secrets live in ignored:
 apps/platform/.dev.vars
 ```
 
-The Platform Worker owns its Sandbox/GitHub credentials. It does **not** own `BETTER_AUTH_SECRET`.
+The Platform Worker owns its Sandbox preview signing secret. It does **not** own `BETTER_AUTH_SECRET`.
 
 Non-sensitive configuration belongs in the canonical environment/Wrangler configuration, not duplicated across ad-hoc env files.
 
@@ -165,7 +167,7 @@ AUTH Service Binding
 Hyperdrive binding through generated environment config
 ```
 
-New Projects are admitted with PostgreSQL only and bootstrap their selected immutable bundled template without GitHub or network access. The registry retains each source artifact independently of later `templates/starter` changes; new versions require a new artifact and catalog descriptor. Legacy Projects still hydrate their managed GitHub development branch until the source hydration migration. Dependency preparation uses pnpm. The Sandbox filesystem is ephemeral; recorded checkpoints never fall back to template bootstrap. This intermediate migration must not be deployed before source-backup hydration is complete.
+New Projects are admitted with PostgreSQL only and bootstrap their selected immutable bundled template without GitHub or network access. The registry retains each source artifact independently of later `templates/starter` changes; new versions require a new artifact and catalog descriptor. Cold hydration restores the exact current DirectoryBackup/R2 checkpoint and paired D1 snapshot; Projects without checkpoint history materialize their selected template. Dependency preparation uses pnpm. The Sandbox filesystem is ephemeral; recorded checkpoints never fall back to template bootstrap. Deploy the persistence cutover only after the clean schema baseline and development database reset.
 
 The Platform Worker projects local R2 bindings `DEVELOPMENT_DB_SNAPSHOTS` and `DEVELOPMENT_SOURCE_BACKUPS` to `snapshots-local`. Deployed environments require the private OpenTofu-owned `snapshots-dev`/`snapshots-prd` bucket before Worker deployment. The source binding supports internal DirectoryBackup capture/reconciliation only; normal checkpoint and hydration callers have not migrated. No R2 credential or bucket mount is supplied to Project Sandboxes. Pinned Wrangler lacks `--persist-to` for `d1 export`; the snapshot adapter places a runtime-only Wrangler config beside a `.wrangler/state` link to the explicit Project local-D1 root, then exports with `--local`. The pinned-Wrangler integration test checks that execute, export, import, and Project isolation all use that same state.
 
@@ -212,7 +214,7 @@ The Sandbox image also bakes `typescript-language-server` 6.0.1 under `/opt/vibe
 
 The custom Project Sandbox image copies the version- and digest-pinned 1.0.0 `/usr/local/bin/sandbox-shim` helper. Its main process is `sleep infinity` beneath Tini with subreaper support (`tini -s --`). Native exec supplies explicit cwd/environment; the image retains Node, pnpm, Git, curl, CA certificates, procps, starter cache and semantic tooling, and installs coreutils/util-linux for `timeout` and `setsid`. `pnpm sandbox:check` validates package/shim identity and bootstrap inputs; The image includes the bounded command/role supervisor and source descriptor helper under `/opt/vibeeasy-runtime`; the native fixture proves process-group cleanup.
 
-Managed GitHub repositories use Project naming (`project-<Project token>`), and `vibeeasy/dev` remains the durable development branch.
+Local Git uses `vibeeasy/dev` without a required remote; DirectoryBackup/R2 and PostgreSQL own durability. No GitHub credentials are required for Platform config generation or cloud acceptance.
 
 ## Preview Worker
 
@@ -270,7 +272,7 @@ The golden journey is Project-native:
 
 ```text
 create/select Project
-managed Project repository
+immutable selected template/source backup
 real Project Sandbox workspace
 hydrate /workspace/project
 start generated application
@@ -304,7 +306,7 @@ private loopback operator inspects bounded receipt-owned snapshot bytes and retu
 only hash, size and synthetic-marker presence. Run the separate three-cycle
 recovery acceptance only after this narrow gate passes.
 
-Cloud fixtures must use canonical Project/provider naming from [`resource-naming.md`](resource-naming.md). Do not create legacy `app-...` Project repository/resource names.
+Cloud fixtures must use canonical Project/provider naming from [`resource-naming.md`](resource-naming.md). Do not create legacy `app-...` Project resource names.
 
 ## Test and secret domains
 

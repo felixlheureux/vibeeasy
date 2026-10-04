@@ -4,7 +4,6 @@ import { PreviewBrowser } from "./browser.js";
 import type { CloudTestConfig } from "./config.js";
 import type { CloudMcpClient } from "./mcp.js";
 import { CloudflareFixture } from "./providers/cloudflare.js";
-import type { GitHubRepositoryFixture } from "./providers/github.js";
 import { PostgresFixture } from "./providers/postgres.js";
 
 export function createRunId(): string {
@@ -35,19 +34,12 @@ export interface FailureDiagnostics {
     projectId?: string | undefined;
     workspaceId?: string | undefined;
     userEmail?: string | undefined;
-    githubRepository?: string | undefined;
     placementObservation?: string | null | undefined;
   };
   workspace?:
     | {
         status?: string | undefined;
         logsTail?: string | undefined;
-        error?: string | undefined;
-      }
-    | undefined;
-  git?:
-    | {
-        remoteDevBranchSha?: string | undefined;
         error?: string | undefined;
       }
     | undefined;
@@ -70,13 +62,6 @@ export interface CloudResourceOwnership {
       error?: string | undefined;
     }>;
   };
-  github?:
-    | {
-        delete(): Promise<void>;
-        branchSha?(): Promise<string>;
-        fullName?: string | undefined;
-      }
-    | undefined;
   postgres: {
     cleanup(input: {
       projectId?: string | undefined;
@@ -208,7 +193,6 @@ function extractCustomSecrets(resources: CloudResourceOwnership): string[] {
       if (parsed.password) add(parsed.password);
     } catch {}
     add(resources.config.cloudflare?.apiToken);
-    add(resources.config.github?.privateKey);
   }
 
   add(process.env.BETTER_AUTH_SECRET);
@@ -314,14 +298,6 @@ export function formatDiagnosticBlock(diagnostics: FailureDiagnostics): string {
 
   lines.push("", "--- PROVIDER RESOURCES ---");
   lines.push(
-    `GitHub Repository:  ${diagnostics.resources.githubRepository ?? "none"}`,
-  );
-  if (diagnostics.git?.remoteDevBranchSha) {
-    lines.push(`Remote Dev SHA:     ${diagnostics.git.remoteDevBranchSha}`);
-  } else if (diagnostics.git?.error) {
-    lines.push(`Git Status Error:   ${diagnostics.git.error}`);
-  }
-  lines.push(
     `Cloudflare Instance:${diagnostics.resources.placementObservation ?? "none"}`,
   );
 
@@ -375,7 +351,6 @@ export async function captureFailureDiagnostics(
       projectId: resources.projectId,
       workspaceId: resources.workspaceId,
       userEmail: resources.userEmail,
-      githubRepository: resources.github?.fullName,
     },
   };
 
@@ -401,7 +376,6 @@ export async function captureFailureDiagnostics(
               : undefined,
           };
         }
-        if (extra.git) diagnostics.git = extra.git;
         if (extra.resources) {
           diagnostics.resources = {
             ...diagnostics.resources,
@@ -472,10 +446,6 @@ export async function cleanupCloudResources(
   await attempt("cloudflare", () =>
     resources.cloudflare.cleanup(resources.projectId),
   );
-  await attempt(
-    "github",
-    () => resources.github?.delete() ?? Promise.resolve(),
-  );
   await attempt("postgres", () =>
     resources.postgres.cleanup({
       projectId: resources.projectId,
@@ -504,7 +474,6 @@ export class CloudAcceptanceWorld implements CloudResourceOwnership {
   readonly postgres: PostgresFixture;
   readonly cloudflare: CloudflareFixture;
   client: CloudMcpClient | undefined;
-  github: GitHubRepositoryFixture | undefined;
   userEmail: string | undefined;
   workspaceId: string | undefined;
   projectId: string | undefined;
@@ -515,8 +484,11 @@ export class CloudAcceptanceWorld implements CloudResourceOwnership {
     this.config = config;
     this.runId = runId ?? createRunId();
     this.cloudflare = new CloudflareFixture(config.cloudflare);
-    this.postgres = new PostgresFixture(config, (projectId, keys) =>
-      this.cloudflare.deleteSnapshotObjects(projectId, keys),
+    this.postgres = new PostgresFixture(
+      config,
+      (projectId, keys) =>
+        this.cloudflare.deleteSnapshotObjects(projectId, keys),
+      (projectId, keys) => this.cloudflare.deleteSourceObjects(projectId, keys),
     );
   }
 
@@ -546,7 +518,6 @@ export class CloudAcceptanceWorld implements CloudResourceOwnership {
         projectId: this.projectId,
         workspaceId: this.workspaceId,
         userEmail: this.userEmail,
-        githubRepository: this.github?.fullName,
       },
     };
 
@@ -570,22 +541,6 @@ export class CloudAcceptanceWorld implements CloudResourceOwnership {
           );
         }
       } catch {}
-    }
-
-    if (this.github && typeof this.github.branchSha === "function") {
-      try {
-        const sha = await Promise.race([
-          this.github.branchSha(),
-          new Promise<string>((_, reject) =>
-            setTimeout(() => reject(new Error("GitHub query timed out")), 3000),
-          ),
-        ]);
-        extra.git = { remoteDevBranchSha: sha };
-      } catch (gitErr) {
-        extra.git = {
-          error: gitErr instanceof Error ? gitErr.message : String(gitErr),
-        };
-      }
     }
 
     if (this.client && this.projectId) {

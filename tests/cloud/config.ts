@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from "node:fs";
-import { isAbsolute, resolve } from "node:path";
 import { getEnvironmentConfig } from "@vibeeasy/config";
 
 import { CONTROL_PLANE_CONTRACT_VERSION } from "../../packages/contracts/src/index.js";
@@ -25,13 +23,6 @@ export interface CloudTestConfig {
     apiToken: string;
     containerApplicationId: string;
     platformServiceName: string;
-    destructiveTestsAllowed: true;
-  }>;
-  readonly github: Readonly<{
-    appId: string;
-    installationId: string;
-    organization: string;
-    privateKey: string;
     destructiveTestsAllowed: true;
   }>;
 }
@@ -68,24 +59,6 @@ function credentialFreeHttpsOrigin(
   }
 }
 
-function privateKeyFromFile(value: string, problems: string[]): string {
-  const path = isAbsolute(value) ? value : resolve(value);
-  if (!existsSync(path)) {
-    problems.push(
-      "VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_FILE must name a readable file",
-    );
-    return "";
-  }
-  const key = readFileSync(path, "utf8");
-  if (!key.includes("BEGIN PRIVATE KEY") || !key.includes("END PRIVATE KEY")) {
-    problems.push(
-      "VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_FILE must contain a PKCS#8 PEM key",
-    );
-    return "";
-  }
-  return key;
-}
-
 export function cloudTestConfig(envNameOverride?: string): CloudTestConfig {
   if (cached && !envNameOverride) return cached;
 
@@ -109,14 +82,6 @@ export function cloudTestConfig(envNameOverride?: string): CloudTestConfig {
   );
   const problems: string[] = [];
   const value = (key: string) => process.env[key]?.trim() ?? "";
-
-  const rawPkcs8 = value("VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8");
-  const privateKeyPath = value(
-    "VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_FILE",
-  );
-  if (!rawPkcs8 && !privateKeyPath) {
-    missing.push("VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8 (or _FILE)");
-  }
 
   // Cloud acceptance uses the selected environment's canonical public origins.
   const authUrl = credentialFreeHttpsOrigin(
@@ -167,40 +132,9 @@ export function cloudTestConfig(envNameOverride?: string): CloudTestConfig {
     }
   }
 
-  const githubAppId =
-    value("VIBEEASY_CLOUD_TEST_GITHUB_APP_ID") || value("GITHUB_APP_ID");
-  const githubInstallationId =
-    value("VIBEEASY_CLOUD_TEST_GITHUB_INSTALLATION_ID") ||
-    value("GITHUB_APP_INSTALLATION_ID");
-  const githubOrganization =
-    value("VIBEEASY_CLOUD_TEST_GITHUB_ORGANIZATION") ||
-    envConfig.githubOrganization;
   const cloudflareAccountId =
     value("VIBEEASY_CLOUD_TEST_CLOUDFLARE_ACCOUNT_ID") ||
     value("CLOUDFLARE_ACCOUNT_ID");
-
-  if (githubAppId && !/^\d+$/.test(githubAppId)) {
-    problems.push("githubAppId must be numeric");
-  }
-  if (githubInstallationId && !/^\d+$/.test(githubInstallationId)) {
-    problems.push("githubInstallationId must be numeric");
-  }
-
-  let privateKey = "";
-  if (rawPkcs8) {
-    if (
-      !rawPkcs8.includes("BEGIN PRIVATE KEY") ||
-      !rawPkcs8.includes("END PRIVATE KEY")
-    ) {
-      problems.push(
-        "VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8 must contain a PKCS#8 PEM key",
-      );
-    } else {
-      privateKey = rawPkcs8;
-    }
-  } else if (privateKeyPath) {
-    privateKey = privateKeyFromFile(privateKeyPath, problems);
-  }
 
   if (missing.length || problems.length) {
     const details = [
@@ -233,13 +167,6 @@ export function cloudTestConfig(envNameOverride?: string): CloudTestConfig {
       apiToken: value("VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN"),
       containerApplicationId,
       platformServiceName: envConfig.platformServiceName,
-      destructiveTestsAllowed: true,
-    }),
-    github: Object.freeze({
-      appId: githubAppId,
-      installationId: githubInstallationId,
-      organization: githubOrganization,
-      privateKey,
       destructiveTestsAllowed: true,
     }),
   });

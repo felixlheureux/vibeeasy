@@ -28,7 +28,6 @@ Current provider constraints/guidance checked September 2026:
 - Cloudflare Worker names support alphanumeric characters and dashes; their `workers.dev` host is already nested under the account subdomain, e.g. `api-dev.vibeeasy.workers.dev`.
 - Cloudflare R2 bucket names use lowercase letters, numbers, and dashes, are 3–63 characters, and live in the selected Cloudflare account.
 - Cloudflare recommends short descriptive D1 names using ASCII/dashes and including use case/environment where useful.
-- GitHub repository names live under an organization/user namespace.
 - Workers for Platforms uses dispatch namespaces inside the selected Cloudflare account.
 - DNS labels are limited to 63 characters.
 
@@ -39,7 +38,6 @@ Authoritative references:
 - https://developers.cloudflare.com/r2/buckets/create-buckets/
 - https://developers.cloudflare.com/d1/get-started/
 - https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/how-workers-for-platforms-works/
-- https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-new-repository
 
 Re-check provider constraints before changing a provider-specific naming adapter.
 
@@ -101,7 +99,6 @@ Examples:
 ```text
 Cloudflare account        → VibeEasy account
 workers.dev subdomain     → vibeeasy.workers.dev
-GitHub organization       → vibeeasy
 Neon organization/account → VibeEasy-owned scope
 Doppler project           → platform
 ```
@@ -115,7 +112,6 @@ api-dev.vibeeasy.dev
 p-<project-payload>.vibeeasy.dev
 control-db-dev
 apps-prd
-project-<token> under github.com/vibeeasy/
 ```
 
 Avoid:
@@ -133,11 +129,9 @@ A product/ownership prefix is allowed only when a resource genuinely lives in a 
 
 ```text
 Cloudflare account/subdomain: vibeeasy.workers.dev
-GitHub organization: vibeeasy
 Git branch: vibeeasy/dev
 Domain: vibeeasy.dev
 provider metadata: managed-by = vibeeasy
-repository references such as vibeeasy/starter
 ```
 
 Never apply a blind repository-wide string replacement.
@@ -163,7 +157,6 @@ Examples:
 - The dashboard Worker currently targets development upstreams → `dash-dev`; its human URL remains `dash.vibeeasy.dev` at production cutover.
 - The legacy Sandbox ingress Worker is environment-scoped → `sandbox-dev`; canonical development Project previews now route through `api-dev` on first-level `p-*` hosts.
 - Control-plane Neon project is environment-scoped → `control-db-dev`, `control-db-prd`.
-- Managed GitHub source repository is **Project-scoped across environments** because `vibeeasy/dev` and `main` coexist in one repo → no environment suffix.
 - A generated application/User Worker nested inside `apps-prd` does not repeat `prd`.
 - A preview hostname nested under an environment-specific preview domain does not repeat environment in its left-hand label.
 
@@ -210,6 +203,8 @@ Neon project and Hyperdrive may intentionally share `control-db-<env>` because t
 Do not create a development/staging WfP namespace merely for naming symmetry.
 
 ---
+
+Project source archives use `development-source/v1/<provider-backup-uuid>.tar.zst` in the environment-owned private bucket. PostgreSQL artifact records establish Project ownership; names alone do not. Local `vibeeasy/dev` has no required remote.
 
 # 6. Stable per-Project identity token
 
@@ -264,16 +259,6 @@ The durable VibeEasy/provider record remains authoritative; matching a generated
 ---
 
 # 8. Per-Project resource grammar
-
-## GitHub managed source repository
-
-One durable source repo per Project spans development + production branches:
-
-```text
-project-<full_project_token>
-```
-
-No `-dev` / `-prd` suffix.
 
 ## Workers for Platforms User Worker candidate
 
@@ -381,7 +366,6 @@ A matching name with conflicting ownership is an error, not permission to adopt/
 User-facing Project rename changes human metadata only. It does not rename:
 
 ```text
-GitHub managed repository
 Workers for Platforms User Worker candidate
 D1 database
 preview host identity
@@ -435,7 +419,6 @@ Centralize runtime-generated provider names behind small semantic functions, con
 
 ```ts
 workerServiceName(service, env)
-managedGitHubRepoName(projectId)
 userWorkerCandidateName(projectId, deploymentId)
 productionD1Name(projectId, env)
 previewHostLabel(projectId)
@@ -452,10 +435,6 @@ Do not expose provider names as public API inputs and do not create a generic `r
 Old Project-as-App examples are not valid current targets:
 
 ```text
-GitHub managed repo
-  project-<raw UUID>
-  → project-<full_project_token>
-
 Project preview identity
   project-<token>...
   → project-<full_project_token>...
@@ -513,9 +492,7 @@ Do **not** remove legitimate semantic/ownership uses of `vibeeasy` such as:
 ```text
 vibeeasy.dev
 vibeeasy.workers.dev
-GitHub org vibeeasy
 branch vibeeasy/dev
-vibeeasy/starter
 managed-by=vibeeasy
 ```
 

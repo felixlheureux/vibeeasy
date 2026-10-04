@@ -49,7 +49,7 @@ UPPER_SNAKE_CASE
 
 1. Use canonical uppercase names (e.g. `BETTER_AUTH_SECRET`, `CLOUDFLARE_API_TOKEN`, `NEON_API_KEY`).
 2. Do **not** prefix keys with `DEV_` or `PRD_`; the Doppler config scope identifies the environment.
-3. Keep canonical URLs and hostnames in `packages/config/src/environments.ts`. Store provider IDs (`GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `NEON_REGION_ID`) in the selected Doppler config. Infrastructure and deployment scripts validate them before use.
+3. Keep canonical URLs and hostnames in `packages/config/src/environments.ts`. Store provider IDs (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `NEON_REGION_ID`) in the selected Doppler config. Infrastructure and deployment scripts validate them before use.
 4. Do **not** create `TF_VAR_*` keys in Doppler; `scripts/infra.ts` automatically projects coordinates into `TF_VAR_*` for OpenTofu subprocesses.
 5. Preserve canonical VibeEasy secret names unchanged from Doppler through Wrangler/Worker secrets. Provider-specific aliases belong only inside the narrow provider adapter.
 
@@ -60,7 +60,6 @@ UPPER_SNAKE_CASE
 | Key | Secret? | Destination | Description |
 | --- | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | yes | Auth Worker | High-entropy auth session/token signing secret. |
-| `GITHUB_APP_PRIVATE_KEY_PKCS8` | yes | Platform Worker | Multiline PKCS#8 private key for the development GitHub App. |
 | `SANDBOX_ACCESS_SECRET` | yes | Platform Worker | High-entropy secret for signing Sandbox preview tokens. |
 | `CLOUDFLARE_API_TOKEN` | yes | Deploy / Infra | Least-privilege token for Cloudflare deployment & infrastructure. |
 | `NEON_API_KEY` | yes | Infra | Neon management API key for provisioning. |
@@ -86,7 +85,6 @@ The Test environment is **only for real-cloud acceptance**. Public URLs use cano
 | `VIBEEASY_CLOUD_TEST_DATABASE_URL` | yes | Direct PostgreSQL URL for temporary cloud fixture setup/cleanup. |
 | `VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN` | yes | Isolated-account API token for Container inspection and temporary cleanup-Worker deploy/delete. |
 | `VIBEEASY_CLOUD_TEST_CONTAINER_APPLICATION_ID` | yes | Cloudflare Container application UUID. |
-| `VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8` | yes | PKCS#8 private key for repository assertions/cleanup. |
 
 ---
 
@@ -95,7 +93,6 @@ The Test environment is **only for real-cloud acceptance**. Public URLs use cano
 | Key | Secret? | Destination | Description |
 | --- | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | yes | Auth Worker | Production Better Auth signing secret. |
-| `GITHUB_APP_PRIVATE_KEY_PKCS8` | yes | Platform Worker | Production GitHub App PKCS#8 private key. |
 | `SANDBOX_ACCESS_SECRET` | yes | Platform Worker | Production Sandbox preview token signing secret. |
 | `CLOUDFLARE_API_TOKEN` | yes | Deploy / Infra | Production Cloudflare deployment/infra token. |
 | `NEON_API_KEY` | yes | Infra | Production Neon management API key for provisioning. |

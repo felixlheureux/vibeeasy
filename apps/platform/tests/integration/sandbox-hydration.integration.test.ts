@@ -252,10 +252,6 @@ async function createTestServices(options?: {
       commitSha: "a".repeat(40),
       wasRunning: false,
     })),
-    publishPreparedCheckpoint: vi.fn(async () => ({
-      commit_sha: "a".repeat(40),
-      branch: "vibeeasy/dev",
-    })),
     resumeAfterCheckpoint: vi.fn(async () => {}),
     prepare: vi.fn(async () => ({
       warm: false,
@@ -269,7 +265,6 @@ async function createTestServices(options?: {
     | "ensure"
     | "prepare"
     | "prepareLocalCheckpoint"
-    | "publishPreparedCheckpoint"
     | "resumeAfterCheckpoint"
   >;
 

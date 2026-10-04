@@ -207,11 +207,18 @@ export class CloudflareFixture {
         binding.type === "r2_bucket" &&
         binding.name === "DEVELOPMENT_DB_SNAPSHOTS",
     )?.bucket_name;
+    const sourceBucket = settings.result?.bindings?.find(
+      (binding) =>
+        binding.type === "r2_bucket" &&
+        binding.name === "DEVELOPMENT_SOURCE_BACKUPS",
+    )?.bucket_name;
     if (
       !settingsResponse.ok ||
       settings.success !== true ||
       typeof bucket !== "string" ||
-      !/^[a-z0-9-]{3,63}$/.test(bucket)
+      !/^[a-z0-9-]{3,63}$/.test(bucket) ||
+      typeof sourceBucket !== "string" ||
+      !/^[a-z0-9-]{3,63}$/.test(sourceBucket)
     )
       throw new Error(
         "FIXTURE: cannot verify the target snapshot bucket binding",
@@ -232,6 +239,11 @@ export class CloudflareFixture {
         compatibility_date: "2026-09-21",
         r2_buckets: [
           { binding: "SNAPSHOTS", bucket_name: bucket, remote: true },
+          {
+            binding: "SOURCE_BACKUPS",
+            bucket_name: sourceBucket,
+            remote: true,
+          },
         ],
         services: [
           {
@@ -343,6 +355,44 @@ export class CloudflareFixture {
         `PROVIDER_ASSERTION: owned snapshot inspection HTTP ${response.status}`,
       );
     return response.json();
+  }
+
+  async inspectSourceObject(projectId: string, key: string): Promise<unknown> {
+    const operator = await this.ensureOperator();
+    const response = await fetch(`${operator.url}/inspect-source`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ project_id: projectId, key }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok)
+      throw new Error(
+        `PROVIDER_ASSERTION: source inspection HTTP ${response.status}`,
+      );
+    return response.json();
+  }
+
+  async deleteSourceObjects(projectId: string, keys: string[]): Promise<void> {
+    this.assertDestructiveAllowed();
+    try {
+      const operator = await this.ensureOperator();
+      const response = await fetch(`${operator.url}/delete-source`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ project_id: projectId, keys }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (
+        !response.ok ||
+        ((await response.json()) as { deleted?: number }).deleted !==
+          keys.length
+      )
+        throw new Error(
+          `PROVIDER_ASSERTION: source deletion not verified (HTTP ${response.status})`,
+        );
+    } finally {
+      await this.cleanup(undefined);
+    }
   }
 
   async deleteSnapshotObjects(

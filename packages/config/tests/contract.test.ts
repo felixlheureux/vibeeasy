@@ -46,10 +46,9 @@ describe("configuration contract", () => {
     expect(authSecret?.forbiddenDestinations).toContain("platform");
     expect(authSecret?.forbiddenDestinations).toContain("infra");
 
-    const githubKey = CONFIG_BY_KEY.get("GITHUB_APP_PRIVATE_KEY_PKCS8");
-    expect(githubKey).toBeDefined();
-    expect(githubKey?.destinations).toEqual(["platform_secret"]);
-    expect(githubKey?.forbiddenDestinations).toContain("auth");
+    expect(CONFIG_CONTRACT.some((item) => item.key.includes("GITHUB"))).toBe(
+      false,
+    );
 
     const sandboxSecret = CONFIG_BY_KEY.get("SANDBOX_ACCESS_SECRET");
     expect(sandboxSecret).toBeDefined();

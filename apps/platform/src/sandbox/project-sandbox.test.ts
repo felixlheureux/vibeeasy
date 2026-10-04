@@ -63,7 +63,6 @@ function fixture(running = false) {
     container,
     storage,
     exports: {
-      GitEgress: vi.fn((options) => options),
       DirectoryBackupGateway: vi.fn((options) => options),
     },
     blockConcurrencyWhile: (action: () => Promise<unknown>) => {
@@ -74,7 +73,7 @@ function fixture(running = false) {
   const authority = {
     admitEffect: vi.fn(async () => true),
     settleEffect: vi.fn(async () => true),
-    publicationReceiverSettled: vi.fn(async () => true),
+    durableReceiverSettled: vi.fn(async () => true),
   };
   const env = {
     SANDBOX_SLEEP_AFTER: "2m",
@@ -153,14 +152,35 @@ describe("native ProjectSandbox lifecycle", () => {
       token,
       expect.any(String),
       "durable",
-      undefined,
     );
     expect(f.authority.settleEffect).not.toHaveBeenCalled();
-    expect(f.authority.publicationReceiverSettled).toHaveBeenCalledWith(
+    expect(f.authority.durableReceiverSettled).toHaveBeenCalledWith(
       token,
       expect.any(String),
       true,
     );
+  });
+
+  it("settles a completed unsuccessful command without a remote receipt", async () => {
+    const f = fixture();
+    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
+    vi.spyOn(sandbox, "runCommand").mockResolvedValue({
+      kind: "result",
+      exit_code: 1,
+      stdout: "",
+      stderr: "",
+      timed_out: false,
+      truncated: false,
+      execution_outcome: "completed",
+    });
+    const token = crypto.randomUUID();
+    await sandbox.perform(token, "runCommand", [{ argv: ["false"] }]);
+    expect(f.authority.settleEffect).toHaveBeenCalledWith(
+      token,
+      expect.any(String),
+      false,
+    );
+    expect(f.authority.durableReceiverSettled).not.toHaveBeenCalled();
   });
 
   it("rejects missing bindings before provider access", async () => {
@@ -239,44 +259,6 @@ describe("native ProjectSandbox lifecycle", () => {
     await reconstructed.ensureCompute();
     expect(f.container.start).not.toHaveBeenCalled();
     expect(f.data.get("prepared-source-marker")).toBe("retained");
-  });
-
-  it("pins trusted repository identity and reinstalls props after DO-only restart", async () => {
-    const f = fixture();
-    const sandbox = f.create();
-    const policy = {
-      allowedRepository: "vibeeasy/project-one",
-      repositoryId: 99,
-    };
-    await sandbox.configureGitAccess(policy);
-    expect(f.container.start).not.toHaveBeenCalled();
-    await sandbox.ensureCompute();
-    expect(f.ctx.exports.GitEgress).toHaveBeenLastCalledWith({
-      props: { policy },
-    });
-    await expect(
-      sandbox.configureGitAccess({ ...policy, repositoryId: 100 }),
-    ).rejects.toThrow("cannot change");
-    f.create();
-    await f.reconstruction();
-    expect(f.ctx.exports.GitEgress).toHaveBeenLastCalledWith({
-      props: { policy },
-    });
-    expect(f.container.interceptOutboundHttp).toHaveBeenLastCalledWith(
-      "github.com",
-      { props: { policy } },
-    );
-    f.container.interceptOutboundHttp.mockRejectedValueOnce(
-      new Error("intercept unavailable"),
-    );
-    await expect(sandbox.configureGitAccess(policy)).rejects.toThrow(
-      "intercept unavailable",
-    );
-    expect(f.container.destroy).not.toHaveBeenCalled();
-    await sandbox.ensureCompute();
-    expect(f.ctx.exports.GitEgress).toHaveBeenLastCalledWith({
-      props: { policy },
-    });
   });
 
   it("starts a new physical runtime after deliberate idle shutdown", async () => {

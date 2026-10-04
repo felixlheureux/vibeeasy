@@ -23,7 +23,6 @@ const RECYCLE_KEY = "recycle-identity";
 type AdmittedEffect = {
   token: string;
   kind: ProjectEffectKind;
-  sourceSha?: string;
   receiverSettled?: boolean;
 };
 type AdmittedEffects = Record<string, AdmittedEffect>;
@@ -78,15 +77,9 @@ export class ProjectCoordinator extends DurableObject<Env> {
     token: string,
     id: string,
     kind: ProjectEffectKind,
-    sourceSha?: string,
   ): Promise<boolean> {
     if (!/^[0-9a-f-]{36}$/.test(id) || !["compute", "durable"].includes(kind))
       throw new TypeError("Invalid Project effect");
-    if (
-      sourceSha !== undefined &&
-      (kind !== "durable" || !/^[0-9a-f]{40}$/.test(sourceSha))
-    )
-      throw new TypeError("Invalid publication identity");
     return this.ctx.storage.transaction(async (tx) => {
       const state = await tx.get<LeaseState>(STATE_KEY);
       if (
@@ -97,13 +90,13 @@ export class ProjectCoordinator extends DurableObject<Env> {
       const effects = (await tx.get<AdmittedEffects>(EFFECTS_KEY)) ?? {};
       // No effect replay, even under the same lease.
       if (effects[id]) return false;
-      effects[id] = { token, kind, ...(sourceSha ? { sourceSha } : {}) };
+      effects[id] = { token, kind };
       await tx.put(EFFECTS_KEY, effects);
       return true;
     });
   }
 
-  async publicationReceiverSettled(
+  async durableReceiverSettled(
     token: string,
     id: string,
     recycle: boolean,
@@ -122,24 +115,6 @@ export class ProjectCoordinator extends DurableObject<Env> {
         }
       }
       return true;
-    });
-  }
-
-  /** Called only after fresh exact-SHA observation, never for a failed observation. */
-  async confirmPublication(token: string, sourceSha: string): Promise<void> {
-    if (!/^[0-9a-f]{40}$/.test(sourceSha))
-      throw new TypeError("Invalid publication receipt");
-    await this.ctx.storage.transaction(async (tx) => {
-      const effects = (await tx.get<AdmittedEffects>(EFFECTS_KEY)) ?? {};
-      for (const [id, effect] of Object.entries(effects))
-        if (
-          effect.token === token &&
-          effect.sourceSha === sourceSha &&
-          effect.receiverSettled
-        )
-          delete effects[id];
-      if (Object.keys(effects).length) await tx.put(EFFECTS_KEY, effects);
-      else await tx.delete(EFFECTS_KEY);
     });
   }
 

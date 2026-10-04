@@ -31,15 +31,6 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
   const otherActorId = `user-other-${newUuidV7().slice(-8)}`;
   const otherWorkspaceId = newUuidV7();
 
-  const github = {
-    ensureRepository: vi.fn(async (projectId: string, _name: string) => ({
-      id: Number.parseInt(projectId.replaceAll("-", "").slice(-10), 16),
-      fullName: `vibeeasy/project-${projectId}`,
-      mainSha: "a".repeat(40),
-      developmentSha: "a".repeat(40),
-    })),
-  };
-
   // This suite retains many lifecycle/recovery fixtures in one Workspace.
   // Capacity boundaries are exercised separately in project-admission.integration.test.ts.
   const service = new ProjectsService(db, {
@@ -107,8 +98,6 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
       // Ensure some time passes for timestamp comparison
       await new Promise((resolve) => setTimeout(resolve, 15));
 
-      github.ensureRepository.mockClear();
-
       const newName = `Alpha Renamed ${newUuidV7().slice(-6)}`;
       const renamed = await service.rename({ userId: actorId }, created.id, {
         name: newName,
@@ -135,7 +124,6 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
       expect(dbRow?.slug).toBe(renamed.slug);
 
       // Verify repository identity unchanged and zero GitHub calls
-      expect(github.ensureRepository).not.toHaveBeenCalled();
       const [repoRow] = await db
         .select()
         .from(schema.repositories)
@@ -242,7 +230,6 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
       const initialActivity = new Date(p.last_activity_at).getTime();
 
       await new Promise((resolve) => setTimeout(resolve, 15));
-      github.ensureRepository.mockClear();
 
       const archived = await service.archive({ userId: actorId }, p.id);
 
@@ -254,7 +241,6 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
       );
 
       // Verify no provider calls
-      expect(github.ensureRepository).not.toHaveBeenCalled();
 
       // Verify DB state
       const [dbRow] = await db
@@ -336,7 +322,6 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
       const archiveActivity = new Date(archived.last_activity_at).getTime();
 
       await new Promise((resolve) => setTimeout(resolve, 15));
-      github.ensureRepository.mockClear();
 
       const reopened = await service.reopen({ userId: actorId }, p.id);
 
@@ -347,7 +332,6 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
       );
 
       // Zero provider calls
-      expect(github.ensureRepository).not.toHaveBeenCalled();
 
       // DB check
       const [dbRow] = await db

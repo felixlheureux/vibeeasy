@@ -15,7 +15,7 @@ Project development source root = /workspace/project
 | Path | Purpose |
 | --- | --- |
 | `apps/auth` | Better Auth identity/session/OAuth authorization server |
-| `apps/platform` | Hono REST/MCP resource server, Projects, headless IDE, GitHub, Sandbox runtime adapters, deployments |
+| `apps/platform` | Hono REST/MCP resource server, Projects, headless IDE, R2 source durability, Sandbox runtime adapters, deployments |
 | `apps/preview` | Development preview ingress application |
 | `apps/dispatch` | Production hostname routing to Workers for Platforms user Workers |
 | `packages/db` | PostgreSQL/Drizzle schema and migrations |
@@ -26,7 +26,7 @@ Project development source root = /workspace/project
 | `tasks` | Scoped execution queue for unfinished work |
 | `discussions` | Preserved project discussions and notes; non-authoritative |
 
-The Platform Worker owns Project development operations through the headless-IDE boundary. GitHub stores each Project's durable source in a managed `project-<token>` repository; the mutable development checkout is rooted at `/workspace/project` on `vibeeasy/dev`, and production builds use exact commits on `main`. Production routing resolves a canonical `prj_...` Project ID from the hostname and dispatches to the canonical `project-<project-token>` user Worker script.
+The Platform Worker owns Project development operations through the headless-IDE boundary. DirectoryBackup stores each Project's immutable checkpoint source in R2, paired with a D1 snapshot by PostgreSQL. The mutable development checkout is rooted at `/workspace/project` with local Git on `vibeeasy/dev` and no required remote. Production builds consume exact durable source revisions. Production routing resolves a canonical `prj_...` Project ID from the hostname and dispatches to the canonical `project-<project-token>` user Worker script.
 
 See [architecture](docs/architecture.md), [Project vocabulary](docs/project-vocabulary.md), and [infrastructure ownership](docs/platform-infrastructure.md).
 
@@ -62,7 +62,7 @@ DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy-postgres corep
 
 Tests create their own database container.
 
-The Auth Worker owns `BETTER_AUTH_SECRET` and human/OAuth auth behavior. The Platform Worker does **not** hold that secret; it uses its own Sandbox/GitHub credentials and validates human sessions through the Auth Worker boundary. Local Worker secrets live in the respective ignored `apps/auth/.dev.vars` and `apps/platform/.dev.vars` files.
+The Auth Worker owns `BETTER_AUTH_SECRET` and human/OAuth auth behavior. The Platform Worker does **not** hold that secret; it uses its own Sandbox preview signing secret and validates human sessions through the Auth Worker boundary. Local Worker secrets live in the respective ignored `apps/auth/.dev.vars` and `apps/platform/.dev.vars` files.
 
 Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to the local PostgreSQL URL, then run the documented Auth/Platform local commands. Deployment config requires `VIBEEASY_HYPERDRIVE_ID` from OpenTofu.
 

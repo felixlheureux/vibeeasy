@@ -27,14 +27,6 @@ import { registerProjectsMcpTools } from "../../src/projects/mcp.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import { STARTER_VERSION_ID } from "../../src/projects/templates/registry.js";
 
-// Only the external provisioning port is replaced; REST uses its real service/DB path.
-const provider = vi.hoisted(() => ({ ensureRepository: vi.fn() }));
-vi.mock("../../src/github/client.js", () => ({
-  createGitHubClient: () => {
-    throw new Error("GitHub must not be constructed for create");
-  },
-}));
-
 describe("Project creation admission (PostgreSQL)", () => {
   let db: Database;
   let workspaceId: string;
@@ -76,9 +68,6 @@ describe("Project creation admission (PostgreSQL)", () => {
     await db
       .insert(schema.workspaceMembers)
       .values({ workspaceId, userId: actor.userId, role: "owner" });
-    provider.ensureRepository.mockReset().mockImplementation(() => {
-      throw new Error("GitHub unavailable");
-    });
   });
   afterEach(async () => {
     try {
@@ -93,9 +82,7 @@ describe("Project creation admission (PostgreSQL)", () => {
 
   it("admits under cap, denies at cap without provisioning, and preserves safe REST/MCP error semantics", async () => {
     await service().create(actor, { name: "First project" });
-    expect(provider.ensureRepository).not.toHaveBeenCalled();
     await service().create(actor, { name: "Second project" });
-    provider.ensureRepository.mockClear();
     const error = await service()
       .create(actor, { name: "Denied project" })
       .catch((error: unknown) => error);
@@ -105,7 +92,6 @@ describe("Project creation admission (PostgreSQL)", () => {
       safeDetails: { limit: 2 },
       definition: { reporting: "expected" },
     });
-    expect(provider.ensureRepository).not.toHaveBeenCalled();
     expect(await projects()).toHaveLength(2);
 
     const app = new Hono<AppBindings>();
@@ -182,14 +168,12 @@ describe("Project creation admission (PostgreSQL)", () => {
       await client.close();
       await server.close();
     }
-    expect(provider.ensureRepository).not.toHaveBeenCalled();
   });
 
   it.each(["distinct", "same"])(
     "serializes %s intents at limit-1 across independent DB connections",
     async (kind) => {
       await service().create(actor, { name: "Existing project" });
-      provider.ensureRepository.mockClear();
       const clients = Array.from({ length: 4 }, () => connection());
       const pids = await Promise.all(
         clients.map(async (client) => {
@@ -242,7 +226,6 @@ describe("Project creation admission (PostgreSQL)", () => {
           });
       }
       expect(await projects()).toHaveLength(2);
-      expect(provider.ensureRepository).not.toHaveBeenCalled();
     },
   );
 
@@ -289,7 +272,6 @@ describe("Project creation admission (PostgreSQL)", () => {
         .where(eq(schema.workspaces.id, workspaceId))
         .for("update", { noWait: true });
     });
-    expect(provider.ensureRepository).not.toHaveBeenCalled();
   });
 
   it("rolls back an inserted intent and releases admission when persistence fails", async () => {
@@ -303,7 +285,6 @@ describe("Project creation admission (PostgreSQL)", () => {
         service(db, 1).create(actor, { name: "Rollback project" }),
       ).rejects.toThrow();
       expect(await projects()).toHaveLength(0);
-      expect(provider.ensureRepository).not.toHaveBeenCalled();
     } finally {
       await db.$client.query(`drop trigger ${fixtureName} on projects`);
       await db.$client.query(`drop function ${fixtureName}()`);
@@ -316,7 +297,6 @@ describe("Project creation admission (PostgreSQL)", () => {
     const project = await service(db, 1).create(actor, {
       name: "Archive project",
     });
-    provider.ensureRepository.mockClear();
     const results = await Promise.allSettled([
       service(connection(), 1).archive(actor, project.id),
       service(connection(), 1).create(actor, { name: "New project" }),
@@ -333,7 +313,6 @@ describe("Project creation admission (PostgreSQL)", () => {
       service(db, 1).create(actor, { name: "Another project" }),
     ).rejects.toMatchObject({ code: "project.quota_exceeded" });
     await service(db, 1).reopen(actor, project.id);
-    expect(provider.ensureRepository).not.toHaveBeenCalled();
   });
 
   it("derives ownership for two actors, ignores internal overrides, and fails closed without membership", async () => {
@@ -351,7 +330,6 @@ describe("Project creation admission (PostgreSQL)", () => {
       slug: otherWorkspace,
     });
     try {
-      provider.ensureRepository.mockClear();
       const uninitializedOverride = {
         name: "Uninitialized",
         workspace_id: formatWorkspaceId(workspaceId),
@@ -362,7 +340,6 @@ describe("Project creation admission (PostgreSQL)", () => {
       await expect(
         service().create({ userId: newUuidV7() }, { name: "Unauthorized" }),
       ).rejects.toMatchObject({ code: "workspace.not_found" });
-      expect(provider.ensureRepository).not.toHaveBeenCalled();
       await db.insert(schema.workspaceMembers).values({
         workspaceId: otherWorkspace,
         userId: member.userId,
@@ -396,7 +373,6 @@ describe("Project creation admission (PostgreSQL)", () => {
       await expect(
         service(db, 1).create(actor, foreignOverride),
       ).rejects.toMatchObject({ code: "project.quota_exceeded" });
-      expect(provider.ensureRepository).not.toHaveBeenCalled();
       expect(await projects()).toHaveLength(1);
     } finally {
       await db
@@ -464,7 +440,6 @@ describe("Project creation admission (PostgreSQL)", () => {
         });
       }
       expect(await projects()).toHaveLength(0);
-      expect(provider.ensureRepository).not.toHaveBeenCalled();
       const natural = await create({ name: "Natural REST project" });
       expect(natural.status).toBe(201);
       const named = await natural.json();

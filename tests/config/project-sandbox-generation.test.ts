@@ -30,8 +30,6 @@ describe("native ProjectSandbox Wrangler projection", () => {
           VIBEEASY_ENVIRONMENT: "development",
           VIBEEASY_RELEASE: "a".repeat(40),
           VIBEEASY_HYPERDRIVE_ID: "1".repeat(32),
-          GITHUB_APP_ID: "1",
-          GITHUB_APP_INSTALLATION_ID: "1",
           CLOUDFLARE_ACCOUNT_ID: "2".repeat(32),
         },
         timeout: 10_000,
@@ -39,6 +37,8 @@ describe("native ProjectSandbox Wrangler projection", () => {
       });
       const generated = JSON.parse(readFileSync(resolve(platform, mode === "deploy" ? "wrangler.generated.jsonc" : `wrangler.${mode}.jsonc`), "utf8"));
       expect(generated.containers).toEqual([projectSandboxContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local"))]);
+      expect(Object.keys(generated.vars).some((key) => key.startsWith("GITHUB_"))).toBe(false);
+      expect(generated.secrets.required).toEqual(["SANDBOX_ACCESS_SECRET"]);
       expect(generated.durable_objects).toEqual(base.durable_objects);
       expect(generated.migrations).toEqual(base.migrations);
       expect(generated.compatibility_flags).toContain("nodejs_compat");

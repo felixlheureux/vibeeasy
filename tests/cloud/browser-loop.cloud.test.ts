@@ -9,7 +9,6 @@ import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { CloudflareFixture } from "./providers/cloudflare.js";
-import { GitHubRepositoryFixture } from "./providers/github.js";
 
 const config = cloudTestConfig();
 const runId = createRunId();
@@ -35,11 +34,7 @@ describe("real Browser Run product loop", () => {
       });
       const projectId = String(created.id);
       world.projectId = parseId("project", projectId);
-      world.github = await GitHubRepositoryFixture.connect(
-        config.github,
-        `project-${world.projectId}`,
-      );
-      await world.github.branchSha();
+
       // browser.open owns cold preparation; no public ensure prerequisite.
       await client.callTool("browser.open", { project_id: projectId });
       const ensured = await client.callTool("workspace.ensure", {

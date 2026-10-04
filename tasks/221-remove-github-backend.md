@@ -1,9 +1,11 @@
 # Task 221 — Remove GitHub Backend, Configuration and Dependencies
 
+**Status:** Complete — 2026-10-04; no deployment or database reset.
+
 **Priority:** P0  
 **Parent:** [214](214-r2-source-durability-github-removal.md)  
 **Depends on:** [219](219-r2-source-hydration-migration.md)  
-**Successor:** [226](226-canonical-postgres-schema-migration-baseline.md)
+**Successor:** [227](227-remove-github-starter-publication.md), then [226](226-canonical-postgres-schema-migration-baseline.md)
 
 ## Task-size gate — must pass before implementation
 
@@ -14,7 +16,7 @@ Project creation, checkpointing and hydration contain no GitHub runtime/provider
 and the Platform no longer carries GitHub Project-source configuration or packages
 ~~~
 
-This task removes the GitHub implementation. It does not preserve legacy Projects and it does not own the final PostgreSQL schema/migration squash. Task 226 immediately follows and deletes obsolete database schema/history across the whole pre-release database.
+This task removes the GitHub implementation. It does not preserve legacy Projects and it does not own the final PostgreSQL schema/migration squash. Task 226 follows the starter-publication cleanup in Task 227 and deletes obsolete database schema/history across the whole pre-release database.
 
 ---
 
@@ -135,7 +137,7 @@ Tasks 217–219 replace checkpoint publication, Project bootstrap and hydration.
 - local Git remains installed and supported
 - platform repository Git/VIBEEASY_RELEASE remains
 - database compatibility is not required
-- obsolete DB schema may temporarily remain only until immediate successor Task 226
+- obsolete DB schema may temporarily remain only until schema cleanup Task 226
 - no production deployment in this task
 ~~~
 
@@ -285,14 +287,14 @@ Historical task records stay historical.
 
 # Acceptance criteria
 
-- [ ] Project creation/checkpoint/hydration contain zero GitHub provider calls;
-- [ ] normal application paths do not read provider repository identity;
-- [ ] Project-source GitHub config keys are removed;
-- [ ] obsolete GitHub cloud fixtures/tooling are removed or replaced;
-- [ ] Octokit dependencies with no active owner are removed;
-- [ ] local Git remains functional and remote-free;
-- [ ] focused/full deterministic checks pass with GitHub credentials absent;
-- [ ] Task 226 can delete repository/legacy DB schema without another runtime compatibility change.
+- [x] Project creation/checkpoint/hydration contain zero GitHub provider calls;
+- [x] normal application paths do not read provider repository identity;
+- [x] Project-source GitHub config keys are removed;
+- [x] obsolete GitHub cloud fixtures/tooling are removed or replaced;
+- [x] Octokit dependencies with no active owner are removed;
+- [x] local Git remains functional and remote-free;
+- [x] focused/full deterministic checks pass with GitHub credentials absent;
+- [x] Task 226 can delete repository/legacy DB schema without another runtime compatibility change.
 
 # Stop condition
 
@@ -321,3 +323,55 @@ repository search proving no active Project-source GitHub path
 DB legacy schema intentionally handed to Task 226
 tests
 ~~~
+
+
+## Completion evidence — 2026-10-04
+
+Implemented:
+- Deleted the Platform GitHub client/tests, GitEgress credential handler/tests, immutable repository policy RPC/interception, remote publication methods and exact-remote-SHA confirmation seam. Removed unused GitHub telemetry events.
+- Removed GitHub keys/coordinates from the canonical contract, environment config, Platform secret projection, Wrangler generation/base config, deployment tooling and Doppler template. Regenerated Worker types and the lockfile; deleted root/Platform Octokit dependencies and obsolete starter-sync tooling.
+- Removed cloud GitHub credentials, fixture setup, repository cleanup and remote-branch diagnostics. Existing cloud recovery suites now observe PostgreSQL source-backup records, independently inspect the exact R2 object, and verify restored source/HEAD with local Git. Owned fixture cleanup deletes recorded source objects through the actual source bucket binding and verifies absence before deleting durable ownership; it never scans the bucket.
+- Removed the queued deployment service's repository lookup. Its existing verification/build ports receive the exact Project revision. This is consumer cleanup, not a new production adapter or production acceptance claim.
+- Added architecture enforcement against Project-source GitHub imports/backend, Octokit packages and obsolete repository/publication access. Removed dead provider mocks from PostgreSQL admission/lifecycle/MCP tests and the AX fixture.
+
+Engineering evidence:
+- Authoritative path reused: ProjectsService PostgreSQL admission + immutable template registry; HeadlessIdeService source/D1 checkpoint protocol; WorkspaceManager internal backup/template hydration; ProjectSandbox DirectoryBackup + operation receipts.
+- State/atomicity/concurrency: PostgreSQL remains durable business truth; the existing Project lease, source consistency checks, immutable R2 artifacts, receipt reconciliation and atomic current-pair pointer remain authoritative. Generic unknown command/backup effects still remain fenced after receiver settlement; the removed remote-publication special case has no product owner.
+- Config ownership: EnvironmentConfig/CONFIG_CONTRACT and narrow projections remain the only config path. Platform secret projection works with only SANDBOX_ACCESS_SECRET; types/local/deploy generation runs with an allowlisted child environment containing no GitHub keys. Platform checkout Git and VIBEEASY_RELEASE are retained.
+- Trust/bounds: no secrets were printed; token redaction stays for arbitrary untrusted output. Cloud source inspection uses bounded metadata rather than collecting archives; cleanup uses at most 1,000 recorded keys from PostgreSQL ownership. Snapshot and source bucket bindings are resolved independently.
+- Local Git retained: deterministic initialization on vibeeasy/dev, commit/revision verification, history/status/diff and .git retention in backups, with no required remote.
+- Shortcuts avoided: no compatibility adapter, importer, fake origin, alternative source authority, custom archive/transfer, schema compatibility layer, timeout increase or deployment.
+
+Research:
+- Inspected pinned @cloudflare/sandbox 1.0.0 package exports/types (DirectoryBackup container exec/interceptOutboundHttp capability and intercept lifecycle) and Wrangler 4.136.2 generation.
+- Checked current official [DirectoryBackup reference](https://developers.cloudflare.com/sandbox/reference/directory-backups/) and [Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/). The private per-operation gateway remains exported and its interceptor is retained on runtime configuration; deleting Git credential mediation does not remove source transfer. No external API or package version was upgraded.
+
+Tests:
+- Focused Sandbox unit suites: 55/55 passed.
+- Focused PostgreSQL admission/lifecycle/checkpoint/hydration/deployment suites: 76/76 passed.
+- Coordinator workerd suite: 6/6 passed.
+- Cloud config/cleanup/preflight/operator helper suites: 40/40 passed before the added source-helper cases; final source operator + config generation selection: 23/23 passed (22 operator cases and one three-mode generation test). These are deterministic helper tests, not hosted acceptance.
+- Config package tests passed; added minimal-secret projection coverage was included in the full gate. Architecture regressions: 23/23 passed. Config doctor --offline, scan, docs and affected typechecks passed.
+- Full corepack pnpm check --summarize passed: 25/25 tasks executed, zero cache hits, 76.669 seconds. Summary: .turbo/runs/3KEtI5a4iiFkIocKWY2S8tPK8dy.json. Includes all deterministic package/PostgreSQL/workerd/CLI tests, typechecks, dashboard build, live local D1 and static checks. Nonfatal existing lint warnings remain.
+- Focused native selection passed 4/4 (16 cases intentionally excluded by selector): real backup/physical restore with remote-free status/log/diff, offline exact-template bootstrap, HTTP preview transport and Vite HMR. Pinned fixture image sha256:3af1bd4755793657b74fc0ddd756838def0cb475b30bc437aaaa23934df10c7a; cleanup verified ten owned creations and zero residue. Full native aggregate was not run for this deletion task.
+- AX runner: 13/13 passed, zero unsafe retries. Final cloud/tooling typechecks and check:static passed after fixture/docs cleanup.
+
+Failure/recovery evidence:
+- PostgreSQL suites retain quota races, intent replay/rollback, lease-time source selection, fail-closed hydration, source/D1 pointer isolation and lost-response recognition. Queued deployment test proves exact revision handoff, unavailable source rejection, authorization/idempotency, failed-candidate preservation and unknown activation state without repository metadata.
+- Unit/workerd suites retain stale admission and unknown durable-effect fencing; completed nonzero commands settle without a remote publication receipt. Native proof verifies actual physical replacement and offline template staging recovery; deliberate restore-over-existing-target rejection emits an expected provider error during the passing test.
+- Initial cloud-helper failures came from obsolete remote-SHA diagnostic expectations and missing source-bucket test bindings; corrected to the removed-provider contract and the separate internal source boundary. No test deadline/retry was changed. pnpm registry verification initially hit sandbox DNS restrictions; approved frozen installation completed with pinned versions.
+
+Provider/cloud/AX evidence:
+- Local native SDK/shim/Docker/workerd proof executed; deterministic AX executed.
+- Hosted cloud suites, public egress and production acceptance were not executed. Task 220 owns the clean development reset/deployment and R2-only hosted proof; Task 193 remains the later final acceptance. No provider resources, Doppler secrets or Neon data were changed by this task.
+
+Docs impact:
+- Updated AGENTS.md, README and active architecture, configuration, code-architecture, testing, local-development, Doppler bootstrap, infrastructure, resource naming and starter/source docs to describe internal durability and remove obsolete prerequisites. Historical completion records remain unchanged.
+
+Deviations from task:
+- Current-branch search found the queued deployment service still reading repositories. Removed that runtime consumer and changed only its existing narrow source/build contract so Task 226 can delete legacy schema without another runtime compatibility change. Production adapter implementation/rollout remains outside this task.
+
+Follow-ups intentionally not done:
+- Task 227 was queued during implementation and is next. It owns any remaining starter publication cleanup and independent verification of the manually deleted remote; starter-sync removals already completed here remain in place.
+- Task 226 owns obsolete PostgreSQL schema (repositories and legacy template/checkpoint fields) and the single migration baseline. Those files/history remain unchanged here.
+- Task 220 owns the Neon development reset, deployment, provider artifact retirement and fresh R2-only cutover; Task 193 owns final recovery acceptance. This agent made no commit or deployment.

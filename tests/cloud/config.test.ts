@@ -9,10 +9,6 @@ function configure(id: string) {
     "postgresql://localhost/unused",
   );
   vi.stubEnv("VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN", "fixture-token");
-  vi.stubEnv(
-    "VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8",
-    "-----BEGIN PRIVATE KEY-----fixture-----END PRIVATE KEY-----",
-  );
 }
 
 describe("cloud application identity configuration", () => {

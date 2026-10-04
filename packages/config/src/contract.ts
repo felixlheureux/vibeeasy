@@ -60,16 +60,6 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
       "Session and token signing secret for Better Auth issuer Worker",
   },
   {
-    key: "GITHUB_APP_PRIVATE_KEY_PKCS8",
-    kind: "secret",
-    source: "doppler",
-    owner: "platform",
-    destinations: ["platform_secret"],
-    forbiddenDestinations: ["auth", "cloud_test", "infra", "dispatch"],
-    description:
-      "PKCS#8 private key for Platform Worker to authenticate with GitHub App",
-  },
-  {
     key: "SANDBOX_ACCESS_SECRET",
     kind: "secret",
     source: "doppler",
@@ -145,16 +135,6 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     description:
       "Cloudflare Container application UUID used for cloud test assertion/cleanup",
   },
-  {
-    key: "VIBEEASY_CLOUD_TEST_GITHUB_APP_PRIVATE_KEY_PKCS8",
-    kind: "test_credential",
-    source: "doppler",
-    owner: "cloud_test",
-    destinations: ["cloud_test_config"],
-    forbiddenDestinations: ["auth", "platform", "infra", "dispatch"],
-    description:
-      "GitHub App PKCS#8 private key for cloud acceptance repository assertions/cleanup",
-  },
 
   // 5. Public / Safe Configuration (Committed Git Config)
   {
@@ -205,31 +185,6 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     owner: "platform",
     destinations: ["platform_var"],
     description: "Duration before idle development containers are paused",
-  },
-  {
-    key: "GITHUB_ORGANIZATION",
-    kind: "public_config",
-    source: "git",
-    owner: "platform",
-    destinations: ["platform_var", "cloud_test_config"],
-    description: "GitHub organization owning customer managed repositories",
-  },
-  {
-    key: "GITHUB_APP_ID",
-    kind: "public_config",
-    source: "doppler",
-    owner: "platform",
-    destinations: ["platform_var", "cloud_test_config"],
-    description: "Numeric application ID of the VibeEasy GitHub App",
-  },
-  {
-    key: "GITHUB_APP_INSTALLATION_ID",
-    kind: "public_config",
-    source: "doppler",
-    owner: "platform",
-    destinations: ["platform_var", "cloud_test_config"],
-    description:
-      "Installation ID of the GitHub App in the VibeEasy organization",
   },
   {
     key: "CLOUDFLARE_ACCOUNT_ID",

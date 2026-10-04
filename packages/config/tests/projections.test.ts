@@ -51,8 +51,6 @@ describe("configuration projections and allowlisting", () => {
   it("builds platform secret projection with only canonical platform-owned secrets", () => {
     const projected = buildPlatformSecretProjection(dummySecrets);
     expect(projected).toEqual({
-      GITHUB_APP_PRIVATE_KEY_PKCS8:
-        "-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----",
       SANDBOX_ACCESS_SECRET: "test-sandbox-access-secret-12345",
     });
     expect(
@@ -64,6 +62,14 @@ describe("configuration projections and allowlisting", () => {
     expect(
       (projected as Record<string, string>).R2_ACCESS_KEY_ID,
     ).toBeUndefined();
+  });
+
+  it("boots with only the Sandbox preview signing secret", () => {
+    expect(
+      buildPlatformSecretProjection({
+        SANDBOX_ACCESS_SECRET: "preview-signing",
+      }),
+    ).toEqual({ SANDBOX_ACCESS_SECRET: "preview-signing" });
   });
 
   it("throws when platform secrets are missing", () => {

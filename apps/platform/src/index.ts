@@ -5,7 +5,6 @@ import { restError } from "./errors.js";
 import { createApiApp } from "./http/api.js";
 import { requestTelemetry } from "./observability.js";
 import { classifyRequestHost } from "./routing.js";
-import { GitEgress } from "./sandbox/container.js";
 import { ProjectCoordinator } from "./sandbox/coordinator.js";
 import { WorkspaceOperations } from "./sandbox/operations.js";
 import { createPreviewApp } from "./sandbox/preview-app.js";
@@ -15,7 +14,6 @@ export { DirectoryBackupGateway } from "./sandbox/source-backups.js";
 
 export {
   BrowserQuotaLedger,
-  GitEgress,
   ProjectCoordinator,
   ProjectSandbox,
   WorkspaceOperations,

@@ -7,9 +7,16 @@ const key = `development-db/v1/${projectId}/${"a".repeat(64)}.sql`;
 function fixture() {
   return {
     PLATFORM_OPERATIONS: { destroyWorkspaceCompute: vi.fn() },
+    SOURCE_BACKUPS: {
+      delete: vi.fn(async (_keys: string[]) => {}),
+      head: vi.fn(
+        async (_key: string): Promise<{ size: number } | null> => null,
+      ),
+      get: vi.fn(async () => null),
+    },
     SNAPSHOTS: {
       delete: vi.fn(async () => {}),
-      head: vi.fn(async (): Promise<unknown | null> => null),
+      head: vi.fn(async (): Promise<{ size: number } | null> => null),
       get: vi.fn(
         async (): Promise<{
           size: number;
@@ -52,7 +59,7 @@ describe("private owned snapshot cleanup operator", () => {
   );
   it("does not certify deletion while an object still exists", async () => {
     const env = fixture();
-    env.SNAPSHOTS.head.mockResolvedValue({});
+    env.SNAPSHOTS.head.mockResolvedValue({ size: 1 });
     expect((await operator.fetch(request([key]), env)).status).toBe(409);
   });
   it("preserves an unknown provider result as failure", async () => {
@@ -137,5 +144,65 @@ describe("private owned snapshot inspection", () => {
   );
   it("reports absence without claiming verification", async () => {
     expect((await operator.fetch(inspect(), fixture())).status).toBe(404);
+  });
+});
+
+describe("private recorded source backup operator", () => {
+  const sourceKey =
+    "development-source/v1/01a10411-2cf2-4eb8-bde0-d359f5378369.tar.zst";
+  const sourceRequest = (
+    path: string,
+    overrides: Record<string, unknown> = {},
+  ) =>
+    new Request(`http://127.0.0.1/${path}`, {
+      method: "POST",
+      body: JSON.stringify({
+        project_id: projectId,
+        key: sourceKey,
+        keys: [sourceKey],
+        ...overrides,
+      }),
+    });
+  it("inspects the exact recorded object without collecting its archive", async () => {
+    const env = fixture();
+    env.SOURCE_BACKUPS.head.mockResolvedValue({ size: 42 });
+    expect(
+      await (await operator.fetch(sourceRequest("inspect-source"), env)).json(),
+    ).toEqual({ sizeBytes: 42 });
+    expect(env.SOURCE_BACKUPS.head).toHaveBeenCalledWith(sourceKey);
+    expect(env.SOURCE_BACKUPS.get).not.toHaveBeenCalled();
+    expect(env.SNAPSHOTS.head).not.toHaveBeenCalled();
+  });
+  it("deletes recorded source keys and verifies absence independently of DB artifacts", async () => {
+    const env = fixture();
+    expect(
+      await (await operator.fetch(sourceRequest("delete-source"), env)).json(),
+    ).toEqual({ deleted: 1 });
+    expect(env.SOURCE_BACKUPS.delete).toHaveBeenCalledWith([sourceKey]);
+    expect(env.SOURCE_BACKUPS.head).toHaveBeenCalledWith(sourceKey);
+    expect(env.SNAPSHOTS.delete).not.toHaveBeenCalled();
+  });
+  it.each([
+    { project_id: "wrong" },
+    { keys: ["development-source/v1/../secret"] },
+    { keys: [key] },
+    { keys: Array(1001).fill(sourceKey) },
+  ])("rejects invalid or unbounded recorded selectors: %j", async (input) => {
+    const env = fixture();
+    expect(
+      (await operator.fetch(sourceRequest("delete-source", input), env)).status,
+    ).toBe(400);
+    expect(env.SOURCE_BACKUPS.delete).not.toHaveBeenCalled();
+  });
+  it("fails cleanup if an object remains or deletion is unknown", async () => {
+    const env = fixture();
+    env.SOURCE_BACKUPS.head.mockResolvedValue({ size: 42 });
+    expect(
+      (await operator.fetch(sourceRequest("delete-source"), env)).status,
+    ).toBe(409);
+    env.SOURCE_BACKUPS.delete.mockRejectedValue(new Error("response lost"));
+    await expect(
+      operator.fetch(sourceRequest("delete-source"), env),
+    ).rejects.toThrow("response lost");
   });
 });

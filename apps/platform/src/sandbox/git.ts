@@ -1,5 +1,4 @@
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
-import { VibeEasyError } from "../errors.js";
 import type { WorkspaceSource } from "../ide/runtime.js";
 import type { IOperationDeadline } from "./deadlines.js";
 import {
@@ -16,11 +15,6 @@ import {
 import { bootstrapTemplate } from "./template-bootstrap.js";
 
 export { SOURCE_INITIALIZATION_MARKER } from "./local-git.js";
-
-export interface CheckpointResult {
-  commit_sha: string;
-  branch: string;
-}
 
 export type WorkspaceSpec = WorkspaceSource;
 
@@ -93,114 +87,5 @@ export class GitManager {
     deadline?: IOperationDeadline,
   ): Promise<string> {
     return new LocalGitSource(sandbox, this.timing, deadline).prepare(message);
-  }
-
-  async publishPreparedCheckpoint(
-    sandbox: SandboxIo & {
-      confirmPublication(sourceSha: string): Promise<void>;
-    },
-    expectedSha: string,
-    deadline?: IOperationDeadline,
-  ): Promise<CheckpointResult> {
-    const branch = "vibeeasy/dev";
-    const command = async (argv: [string, ...string[]]) => {
-      deadline?.ensureHeadroom(GIT_COMMAND_HEADROOM_MS + 1);
-      const result = await runCommand(sandbox, argv, {
-        cwd: PROJECT_DIR,
-        timeoutMs: Math.min(
-          this.timing.gitOperationTimeoutMs,
-          deadline
-            ? deadline.remainingMs() - GIT_COMMAND_HEADROOM_MS
-            : this.timing.gitOperationTimeoutMs,
-        ),
-        deadline,
-      });
-      requireCommandCompletion(result);
-      if (result.truncated)
-        throw new VibeEasyError("workspace.outcome_unknown", {
-          cause: new Error("git_observation_truncated"),
-        });
-      return result;
-    };
-    const localHeadSha = await this.getHeadSha(sandbox, deadline);
-    if (localHeadSha !== expectedSha || !/^[0-9a-f]{40}$/.test(expectedSha))
-      throw new Error("Prepared checkpoint HEAD changed before publication");
-
-    const fetchRes = await command(["git", "fetch", "origin", branch]);
-    if (fetchRes.exit_code !== 0 || fetchRes.timed_out) {
-      throw new Error(
-        `Git fetch failed with code ${fetchRes.exit_code}: ${fetchRes.stderr || fetchRes.stdout}`,
-      );
-    }
-
-    const remoteRefRes = await command(["git", "rev-parse", "FETCH_HEAD"]);
-    const remoteSha =
-      remoteRefRes.execution_outcome === "completed" &&
-      remoteRefRes.exit_code === 0 &&
-      !remoteRefRes.timed_out
-        ? remoteRefRes.stdout.trim()
-        : null;
-    if (!remoteSha || !/^[0-9a-f]{40}$/.test(remoteSha))
-      throw new Error("Remote checkpoint SHA could not be resolved");
-
-    let pushFailure: unknown;
-    if (remoteSha !== localHeadSha) {
-      const ancestorCheck = await command([
-        "git",
-        "merge-base",
-        "--is-ancestor",
-        remoteSha,
-        localHeadSha,
-      ]);
-      if (ancestorCheck.exit_code !== 0) {
-        throw new Error(
-          "Checkpoint conflict: remote vibeeasy/dev branch has diverged from local branch. Fast-forward push not possible.",
-        );
-      }
-
-      // A lost push response is reconciled by the final remote observation.
-      try {
-        deadline?.ensureHeadroom(
-          this.timing.gitOperationTimeoutMs + GIT_COMMAND_HEADROOM_MS,
-        );
-        const push = await command([
-          "git",
-          "push",
-          "origin",
-          `${expectedSha}:refs/heads/${branch}`,
-        ]);
-        if (push.exit_code !== 0 || push.timed_out)
-          pushFailure = new Error(
-            `Git push failed with code ${push.exit_code}: ${push.stderr || push.stdout}`,
-          );
-      } catch (error) {
-        pushFailure = error;
-      }
-    }
-
-    const verifyFetch = await command(["git", "fetch", "origin", branch]);
-    if (verifyFetch.exit_code !== 0 || verifyFetch.timed_out)
-      throw new Error(
-        `Git remote verification fetch failed: ${verifyFetch.stderr || verifyFetch.stdout}`,
-        pushFailure ? { cause: pushFailure } : undefined,
-      );
-    const verifyShaRes = await command(["git", "rev-parse", "FETCH_HEAD"]);
-    const verifiedRemoteSha =
-      verifyShaRes.execution_outcome === "completed" &&
-      verifyShaRes.exit_code === 0 &&
-      !verifyShaRes.timed_out
-        ? verifyShaRes.stdout.trim()
-        : null;
-    if (
-      verifiedRemoteSha !== expectedSha ||
-      !/^[0-9a-f]{40}$/.test(verifiedRemoteSha ?? "")
-    )
-      throw new Error(
-        `Remote durability verification failed: expected ${expectedSha}, got ${verifiedRemoteSha}`,
-        pushFailure ? { cause: pushFailure } : undefined,
-      );
-
-    await sandbox.confirmPublication(expectedSha);
-    return { commit_sha: localHeadSha, branch };
   }
 }

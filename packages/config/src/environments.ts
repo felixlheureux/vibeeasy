@@ -10,7 +10,6 @@ export interface EnvironmentConfig {
   readonly sandboxHostname: string;
   readonly previewHostPrefix: string;
   readonly sandboxSleepAfter: string;
-  readonly githubOrganization: string;
   readonly appsDomain: string;
   readonly destructiveTestsAllowed: boolean;
 }
@@ -20,8 +19,6 @@ export interface DerivedEnvironmentCoordinates {
   readonly authIssuerUrl: string;
   readonly authJwksUrl: string;
 }
-
-const GITHUB_ORGANIZATION = "vibeeasy";
 
 export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
   local: {
@@ -34,7 +31,6 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     sandboxHostname: "sandbox.vibeeasy.dev",
     previewHostPrefix: "project-",
     sandboxSleepAfter: "2m",
-    githubOrganization: GITHUB_ORGANIZATION,
     appsDomain: "apps.localhost",
     destructiveTestsAllowed: true,
   },
@@ -48,7 +44,6 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     sandboxHostname: "vibeeasy.dev",
     previewHostPrefix: "p-",
     sandboxSleepAfter: "2m",
-    githubOrganization: GITHUB_ORGANIZATION,
     appsDomain: "apps.vibeeasy.dev",
     destructiveTestsAllowed: true,
   },
@@ -62,7 +57,6 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     sandboxHostname: "sandbox.vibeeasy.com",
     previewHostPrefix: "project-",
     sandboxSleepAfter: "2m",
-    githubOrganization: GITHUB_ORGANIZATION,
     appsDomain: "apps.vibeeasy.com",
     destructiveTestsAllowed: false,
   },
@@ -76,7 +70,6 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     sandboxHostname: "vibeeasy.dev",
     previewHostPrefix: "p-",
     sandboxSleepAfter: "2m",
-    githubOrganization: GITHUB_ORGANIZATION,
     appsDomain: "apps.vibeeasy.dev",
     destructiveTestsAllowed: true,
   },

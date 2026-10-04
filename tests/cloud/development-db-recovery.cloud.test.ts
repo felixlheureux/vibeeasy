@@ -9,7 +9,6 @@ import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { CloudflareFixture } from "./providers/cloudflare.js";
-import { GitHubRepositoryFixture } from "./providers/github.js";
 
 const config = cloudTestConfig();
 // Bounded regression sample, not a statistical reliability claim.
@@ -54,10 +53,6 @@ describe("real-cloud Project development DB recovery", () => {
           });
           const projectId = field(created, "id");
           world.projectId = parseId("project", projectId);
-          world.github = await GitHubRepositoryFixture.connect(
-            config.github,
-            `project-${world.projectId}`,
-          );
 
           const exec = async (argv: string[]) => {
             const result = await client.callTool("workspace.exec", {
@@ -255,19 +250,34 @@ export default app;`,
                 message: `D1 recovery ${runId} cycle ${cycle}`,
               }),
             ).toEqual({ checkpointed: true });
-            const checkpointSha = await world.github.branchSha();
+            const checkpointSha = (
+              await world.postgres.currentDevelopmentCheckpoint(world.projectId)
+            ).source.commitSha;
             expect(checkpointSha).not.toBe(priorCheckpointSha);
             const pair = await world.postgres.currentDevelopmentCheckpoint(
               world.projectId,
             );
+            expect(
+              await world.cloudflare.inspectSourceObject(
+                world.projectId,
+                pair.source.objectKey,
+              ),
+            ).toEqual({ sizeBytes: pair.source.sizeBytes });
             expect(pair.checkpoint).toMatchObject({
               status: "ready",
-              sourceSha: checkpointSha,
+              sourceBackupId: pair.source.id,
             });
+            expect(pair.source.commitSha).toBe(checkpointSha);
             expect(pair.snapshot.status).toBe("ready");
             expect(pair.snapshot.sizeBytes).toBeGreaterThan(0);
             expect(
-              await world.github.sourceAt(checkpointSha, "src/App.tsx"),
+              field(
+                await client.callTool("workspace.read", {
+                  project_id: projectId,
+                  path: "src/App.tsx",
+                }),
+                "content",
+              ),
             ).toContain(markerA);
             expect(await exec(["git", "rev-parse", "HEAD"])).toBe(
               checkpointSha,

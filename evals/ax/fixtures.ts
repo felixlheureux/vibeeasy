@@ -150,13 +150,6 @@ export class FixtureWorkspaceRuntime
     return { commitSha: sha, wasRunning: true };
   }
 
-  async publishPreparedCheckpoint(): Promise<{
-    commit_sha: string;
-    branch: string;
-  }> {
-    throw new Error("AX checkpoint must not publish to GitHub");
-  }
-
   async captureSource(_projectId: string, operationId: string) {
     const prepared = this.preparedCheckpoint;
     if (!prepared) throw new Error("fixture_checkpoint_not_prepared");

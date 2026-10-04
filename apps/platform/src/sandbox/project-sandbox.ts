@@ -19,10 +19,6 @@ import {
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import { requestTelemetry } from "../observability.js";
-import {
-  type GitRepositoryPolicy,
-  GitRepositoryPolicySchema,
-} from "./container.js";
 import { OperationDeadline } from "./deadlines.js";
 import { LocalGitSource } from "./local-git.js";
 import {
@@ -128,26 +124,13 @@ export class ProjectSandbox extends DurableObject<Env> {
     if (!projectId) throw new Error("Project identity is missing");
     const authority = () => this.env.PROJECT_COORDINATOR.getByName(projectId);
     const effectId = crypto.randomUUID();
-    // Git publication outlives physical compute. Unknown publication is never
-    // cleared by container destruction or by an elapsed deadline.
-    const command =
-      operation === "runCommand" ? (args[0] as CommandInput) : undefined;
-    const publication =
-      command?.argv?.[0] === "git" && command.argv.includes("push");
-    // Any command can invoke Git or another remote provider indirectly. Unknown
-    // command effects must not become settled merely by destroying compute.
+    // Unknown commands and backup effects can outlive physical compute.
     const durable = operation === "runCommand" || operation === "backupSource";
-    const sourceSha = publication
-      ? command?.argv
-          .find((arg) => /^[0-9a-f]{40}:refs\/heads\/vibeeasy\/dev$/.test(arg))
-          ?.slice(0, 40)
-      : undefined;
     if (
       !(await authority().admitEffect(
         token,
         effectId,
         durable ? "durable" : "compute",
-        sourceSha,
       ))
     )
       return { kind: "ownership_revoked" };
@@ -169,13 +152,7 @@ export class ProjectSandbox extends DurableObject<Env> {
         typeof result === "object" &&
         "execution_outcome" in result &&
         result.execution_outcome === "unknown";
-      settled =
-        !failed &&
-        (!publication ||
-          (!!result &&
-            typeof result === "object" &&
-            "exit_code" in result &&
-            result.exit_code === 0));
+      settled = !failed;
       return result;
     } catch (error) {
       failed = true;
@@ -213,18 +190,8 @@ export class ProjectSandbox extends DurableObject<Env> {
           effectId,
           failed && !preserveSource,
         );
-      else
-        await authority().publicationReceiverSettled(token, effectId, failed);
+      else await authority().durableReceiverSettled(token, effectId, failed);
     }
-  }
-
-  async confirmPublication(token: string, sourceSha: string): Promise<void> {
-    const projectId = this.ctx.id.name;
-    if (!projectId) throw new Error("Project identity is missing");
-    await this.env.PROJECT_COORDINATOR.getByName(projectId).confirmPublication(
-      token,
-      sourceSha,
-    );
   }
 
   private get container(): Container {
@@ -269,7 +236,6 @@ export class ProjectSandbox extends DurableObject<Env> {
 
   private async configureRunning(): Promise<void> {
     await this.sourceBackups.intercept();
-    await this.installGitIntercept();
     await this.container.setInactivityTimeout(this.inactivityMs);
     await this.armWorkAlarm();
   }
@@ -394,44 +360,6 @@ export class ProjectSandbox extends DurableObject<Env> {
   /** Passive durable inspection remains available after RPC loss or compute destruction. */
   inspectSourceBackup(operationId: string) {
     return this.sourceBackupReceipts.inspect(operationId);
-  }
-
-  private async installGitIntercept(): Promise<void> {
-    const stored = await this.ctx.storage.get<GitRepositoryPolicy>(
-      "git-repository-policy",
-    );
-    const policy =
-      stored === undefined ? null : GitRepositoryPolicySchema.parse(stored);
-    await this.container.interceptOutboundHttp(
-      "github.com",
-      this.ctx.exports.GitEgress({ props: { policy } }),
-    );
-  }
-
-  /** Called only with authorized, stored Project repository metadata. Immutable per DO. */
-  async configureGitAccess(input: GitRepositoryPolicy): Promise<void> {
-    this.requireOperation();
-    const policy = GitRepositoryPolicySchema.parse(input);
-    await this.ctx.storage.transaction(async (storage) => {
-      const existing = await storage.get<GitRepositoryPolicy>(
-        "git-repository-policy",
-      );
-      if (
-        existing &&
-        (existing.repositoryId !== policy.repositoryId ||
-          existing.allowedRepository !== policy.allowedRepository)
-      )
-        throw new Error("Project repository policy cannot change");
-      await storage.put("git-repository-policy", policy);
-    });
-    // No wakeup; failed installation preserves source and is retried on admission.
-    try {
-      await this.installGitIntercept();
-    } catch (error) {
-      this.setup = null;
-      this.initialized = false;
-      throw error;
-    }
   }
 
   private async forwardPort(
@@ -595,8 +523,6 @@ export class ProjectSandbox extends DurableObject<Env> {
     deadlineMs: number,
   ): Promise<void> {
     if (!this.container.running) {
-      // Install deny-by-default routing before any container process can run.
-      await this.installGitIntercept();
       this.container.start({
         image: this.container.images[PROJECT_SANDBOX_POLICY.imageKey],
         instance: PROJECT_SANDBOX_POLICY.instance,

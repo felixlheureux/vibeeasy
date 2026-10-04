@@ -144,19 +144,16 @@ export function buildPlatformSecretProjection(
   sourceEnv: NodeJS.ProcessEnv = process.env,
 ): Record<string, string> {
   const missing = [];
-  const privateKey = sourceEnv.GITHUB_APP_PRIVATE_KEY_PKCS8?.trim();
   const sandboxSecret = sourceEnv.SANDBOX_ACCESS_SECRET?.trim();
 
-  if (!privateKey) missing.push("GITHUB_APP_PRIVATE_KEY_PKCS8");
   if (!sandboxSecret) missing.push("SANDBOX_ACCESS_SECRET");
-  if (!privateKey || !sandboxSecret) {
+  if (!sandboxSecret) {
     throw new Error(
       `CONFIGURATION: Missing required platform secrets: ${missing.join(", ")} (expected from Doppler dev/prd)`,
     );
   }
 
   return {
-    GITHUB_APP_PRIVATE_KEY_PKCS8: privateKey,
     SANDBOX_ACCESS_SECRET: sandboxSecret,
   };
 }

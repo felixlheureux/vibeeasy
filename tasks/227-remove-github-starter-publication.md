@@ -1,5 +1,7 @@
 # Task 227 — Remove Legacy GitHub Starter Publication Tooling
 
+**Status:** Complete — 2026-10-04; no deployment or database reset.
+
 **Priority:** P0
 **Parent:** [214](214-r2-source-durability-github-removal.md)
 **Depends on:** [221](221-remove-github-backend.md)
@@ -14,7 +16,7 @@ templates/starter + the immutable Task-218 registry are the only active starter 
 and no GitHub starter publication/sync tooling remains
 ```
 
-Task 221 is currently in flight. Re-read `main` before editing and preserve everything it already removed. Do not reopen, resize, or rewrite Task 221.
+Task 221 is complete. Re-read current `main` before editing and preserve everything it already removed. Do not reopen, resize, or rewrite Task 221.
 
 **External cleanup already completed:** the user manually deleted the legacy `vibeeasy/starter` GitHub repository on 2026-10-04. Independent GitHub lookup returned 404. This task does not add provider-admin credentials or deletion tooling.
 
@@ -45,9 +47,9 @@ templates/starter
 → GitHub vibeeasy/starter
 ```
 
-At authoring, before Task 221 completes, `scripts/sync-starter.ts` still clones `<GITHUB_ORGANIZATION>/starter.git`, copies `templates/starter`, commits, and pushes `main`. Root `package.json` still exposes `starter:sync`.
+At authoring, before Task 221 completed, `scripts/sync-starter.ts` cloned `<GITHUB_ORGANIZATION>/starter.git`, copied `templates/starter`, committed, and pushed `main`. Root `package.json` exposed `starter:sync`. Task 221 removed both.
 
-Task 221 may remove some or all of these first. Implement only the remaining gap.
+Implement only the remaining verification, documentation and enforcement gap.
 
 ## B. Replacement owner
 
@@ -289,16 +291,16 @@ Historical completed tasks may still describe the old GitHub model as historical
 
 # Acceptance criteria
 
-- [ ] `scripts/sync-starter.ts` is absent;
-- [ ] root `starter:sync` command is absent;
-- [ ] no CI/tooling path publishes starter source to GitHub;
-- [ ] no current docs/config require starter-publication credentials;
-- [ ] no active code references `vibeeasy/starter` as template source;
-- [ ] bundled immutable starter is the sole active template source;
-- [ ] Project bootstrap remains offline/GitHub-free;
-- [ ] focused/full deterministic checks pass;
+- [x] `scripts/sync-starter.ts` is absent;
+- [x] root `starter:sync` command is absent;
+- [x] no CI/tooling path publishes starter source to GitHub;
+- [x] no current docs/config require starter-publication credentials;
+- [x] no active code references `vibeeasy/starter` as template source;
+- [x] bundled immutable starter is the sole active template source;
+- [x] Project bootstrap remains offline/GitHub-free;
+- [x] focused/full deterministic checks pass;
 - [x] `vibeeasy/starter` remote repository was manually deleted and independently observed absent before implementation;
-- [ ] Task 226 can remove obsolete template-provider schema without preserving publication compatibility.
+- [x] Task 226 can remove obsolete template-provider schema without preserving publication compatibility.
 
 # Stop condition
 
@@ -333,3 +335,35 @@ Docs impact:
 Deviations:
 Follow-ups intentionally not done:
 ```
+
+
+## Completion evidence — 2026-10-04
+
+Implemented:
+- Audited current `main` and preserved all pre-existing Task-221 implementation and completion evidence. Task 221 already removed `scripts/sync-starter.ts`, `starter:sync`, provider configuration and dependencies; no removed path was recreated.
+- Added an architecture guard and negative fixture for restored publication script/command. Existing CI, tooling and configuration contain no starter publication consumer or credential owner.
+- Active architecture/developer docs explicitly identify `templates/starter` and the retained immutable registry as the internal source, with no GitHub mirror or sync/publish workflow.
+
+Internal starter authority proof:
+- The existing registry tests passed 2/2, verifying the exact manifest digest/source_ref and rejection of unknown or mismatched versions. Registry IDs, source bytes and initial SHA were unchanged.
+- Existing Project admission/bootstrap implementation has no GitHub/provider dependency. Full real-PostgreSQL integration passed, including immutable selection, concurrent admission and lost-response convergence.
+- Existing native immutable-template suite passed 4/4 using the pinned image `sha256:3af1bd4755793657b74fc0ddd756838def0cb475b30bc437aaaa23934df10c7a` with internet disabled. It proves exact local Git/no remote, interrupted staging recovery, source preservation/no-clobber promotion, unknown-outcome inspection and no checkpoint-to-template fallback. Fourteen unrelated cases were filtered out. Cleanup verified nine owned creations and zero residue.
+
+Remote absence verification:
+- Read-only unauthenticated `GET https://api.github.com/repos/vibeeasy/starter` returned HTTP 404 with `Not Found`. This confirms the public lookup remains absent; no administrative credentials or deletion tooling were introduced. The prior manual deletion evidence is preserved.
+
+Tests:
+- Focused architecture: 24/24 passed; immutable registry: 2/2 passed; starter workerd: 1/1 passed.
+- `corepack pnpm check:architecture` and `corepack pnpm config:scan` passed.
+- Final `corepack pnpm check`: 25/25 tasks, 1,031 Vitest tests across 129 files passed, including typechecks, real PostgreSQL, workerd, live local-D1 proof, lint, docs and config checks; caches disabled.
+- `corepack pnpm --filter vibeeasy-starter build`: Worker and client bundles passed.
+- Initial sandboxed starter/full checks were blocked by localhost/log-directory permissions; unchanged commands passed with required execution permissions. No timeout, worker, retry or product test policy changed.
+
+Docs impact:
+- Updated `docs/architecture.md`, `docs/local-development.md` and `docs/code-architecture.md` for starter source/publication ownership and enforcement; updated this task and the queue.
+
+Deviations:
+- No publication code remained to delete after Task 221; this task closed its remaining audit, enforcement, documentation and acceptance obligations. No provider runtime behavior changed, so no SDK/API implementation research was required beyond the read-only remote lookup.
+
+Follow-ups intentionally not done:
+- Task 226 owns obsolete template-provider schema and the single PostgreSQL baseline. Task 220 owns database reset/deployment and Task 193 owns final hosted recovery acceptance. No schema/migration, starter source, registry semantics or shared resources changed.

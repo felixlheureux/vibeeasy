@@ -13,7 +13,6 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
-import { GitHubRepositoryFixture } from "./providers/github.js";
 
 const config = cloudTestConfig();
 const hybrid = dashboardDevelopmentProfile("cloud").dashboardUrl;
@@ -66,10 +65,6 @@ describe("dashboard canonical Project preview", () => {
       });
       const projectId = String(created.id);
       world.projectId = parseProjectId(projectId);
-      world.github = await GitHubRepositoryFixture.connect(
-        config.github,
-        `project-${world.projectId}`,
-      );
       const page = await world.browser.newPage();
       await page.goto(dashboard);
       await page.getByLabel("Email").fill(identity.email);

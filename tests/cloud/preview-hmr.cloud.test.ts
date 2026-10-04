@@ -5,7 +5,6 @@ import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { CloudflareFixture } from "./providers/cloudflare.js";
-import { GitHubRepositoryFixture } from "./providers/github.js";
 
 const config = cloudTestConfig();
 const runId = createRunId();
@@ -58,12 +57,6 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
       });
       const projectIdA = stringField(createdA, "id");
       world.projectId = parseId("project", projectIdA);
-
-      world.github = await GitHubRepositoryFixture.connect(
-        config.github,
-        `project-${world.projectId}`,
-      );
-      await world.github.branchSha();
 
       // 3. Ensure Project A workspace runtime
       const ensuredA = await client.callTool("workspace.ensure", {
@@ -275,12 +268,6 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
           const projectIdB = stringField(createdB, "id");
           const projectInternalIdB = parseId("project", projectIdB);
           second.projectId = projectInternalIdB;
-
-          second.github = await GitHubRepositoryFixture.connect(
-            config.github,
-            `project-${projectInternalIdB}`,
-          );
-          await second.github.branchSha();
 
           const ensuredB = await client.callTool("workspace.ensure", {
             project_id: projectIdB,

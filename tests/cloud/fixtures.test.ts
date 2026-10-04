@@ -16,7 +16,6 @@ function resources(order: string[]): CloudResourceOwnership {
     browser: { close: step("browser") },
     client: { close: step("client") },
     cloudflare: { cleanup: step("compute") },
-    github: { delete: step("github") },
     postgres: { cleanup: step("rows"), close: step("database") },
     projectId: "project-internal",
     workspaceId: "workspace-internal",
@@ -161,11 +160,7 @@ describe("diagnostic block formatter", () => {
         projectId: "project-test-id",
         workspaceId: "wsp-test-id",
         userEmail: "test@example.invalid",
-        githubRepository: "vibeeasy/project-test",
         placementObservation: '{"durableObjectId":"do-1","state":"running"}',
-      },
-      git: {
-        remoteDevBranchSha: "9f8b4a2e5d6c7b8a1f0e2d3c4b5a6f7e8d9c0b1a",
       },
       workspace: {
         status: "ready",
@@ -182,9 +177,6 @@ describe("diagnostic block formatter", () => {
     expect(formatted).toContain("Contract v1");
     expect(formatted).toContain("Status:             502");
     expect(formatted).toContain("Request ID:         req_xyz");
-    expect(formatted).toContain(
-      "Remote Dev SHA:     9f8b4a2e5d6c7b8a1f0e2d3c4b5a6f7e8d9c0b1a",
-    );
     expect(formatted).toContain("browser             : succeeded");
     expect(formatted).toContain("compute             : failed");
     expect(formatted).not.toContain("ghp_123456789012345678901234567890123456");
@@ -197,7 +189,6 @@ describe("cloud fixture ownership and failure diagnostics", () => {
     const order: string[] = [];
     const owned = resources(order);
     owned.client = undefined;
-    owned.github = undefined;
     await cleanupCloudResources(owned);
     expect(order).toEqual(["browser", "compute", "rows", "database"]);
   });
@@ -237,7 +228,6 @@ describe("cloud fixture ownership and failure diagnostics", () => {
       browser: { close: step("browser_closed") },
       client: { close: step("client_closed") },
       cloudflare: { cleanup: step("cloudflare_cleaned") },
-      github: { delete: step("github_deleted") },
       postgres: {
         cleanup: step("postgres_cleaned"),
         close: step("postgres_closed"),
@@ -253,9 +243,6 @@ describe("cloud fixture ownership and failure diagnostics", () => {
             status: "ready",
             logsTail:
               "Server running at http://localhost:5173 with token ghp_secret123456789012345678901234567890",
-          },
-          git: {
-            remoteDevBranchSha: "9f8b4a2e5d6c7b8a1f0e2d3c4b5a6f7e8d9c0b1a",
           },
         };
       },
@@ -282,7 +269,6 @@ describe("cloud fixture ownership and failure diagnostics", () => {
       "browser_closed",
       "client_closed",
       "cloudflare_cleaned",
-      "github_deleted",
       "postgres_cleaned",
       "postgres_closed",
     ]);
@@ -297,9 +283,6 @@ describe("cloud fixture ownership and failure diagnostics", () => {
     expect(loggedDiagnostic).toContain("Request ID:         req_019318b8");
     expect(loggedDiagnostic).toContain("Operation ID:       op_test_999");
     expect(loggedDiagnostic).toContain("Error ID:           err_failed_step");
-    expect(loggedDiagnostic).toContain(
-      "Remote Dev SHA:     9f8b4a2e5d6c7b8a1f0e2d3c4b5a6f7e8d9c0b1a",
-    );
     expect(loggedDiagnostic).toContain("Workspace Status:   ready");
 
     // Assert ALL secrets in primary error and logs tail were redacted
@@ -326,7 +309,6 @@ describe("cloud fixture ownership and failure diagnostics", () => {
       browser: { close: step("browser") },
       client: { close: step("client") },
       cloudflare: { cleanup: step("compute") },
-      github: { delete: step("github") },
       postgres: { cleanup: step("rows"), close: step("database") },
       projectId: "project-internal",
       workspaceId: "workspace-internal",
@@ -344,7 +326,6 @@ describe("cloud fixture ownership and failure diagnostics", () => {
       "browser",
       "client",
       "compute",
-      "github",
       "rows",
       "database",
     ]);

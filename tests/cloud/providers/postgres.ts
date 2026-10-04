@@ -18,6 +18,10 @@ export class PostgresFixture {
       projectId: string,
       keys: string[],
     ) => Promise<void>,
+    private readonly deleteSourceObjects?: (
+      projectId: string,
+      keys: string[],
+    ) => Promise<void>,
   ) {
     this.db = createDb({
       HYPERDRIVE: { connectionString: config.databaseUrl },
@@ -88,7 +92,28 @@ export class PostgresFixture {
     });
     if (!snapshot || snapshot.projectId !== projectId)
       throw new Error("PROVIDER_ASSERTION: snapshot ownership mismatch");
-    return { checkpoint, snapshot };
+    if (
+      checkpoint.status !== "ready" ||
+      snapshot.status !== "ready" ||
+      !checkpoint.sourceBackupId
+    )
+      throw new Error("PROVIDER_ASSERTION: checkpoint pair is not ready");
+    const source = await this.db.query.developmentSourceBackups.findFirst({
+      where: eq(schema.developmentSourceBackups.id, checkpoint.sourceBackupId),
+    });
+    if (!source || source.projectId !== projectId)
+      throw new Error(
+        "PROVIDER_ASSERTION: source backup ownership/readiness mismatch",
+      );
+    return {
+      checkpoint,
+      snapshot,
+      source: {
+        ...source,
+        commitSha: source.gitCommitSha,
+        objectKey: `development-source/v1/${source.providerBackupId}.tar.zst`,
+      },
+    };
   }
 
   async cleanup(input: {
@@ -114,6 +139,24 @@ export class PostgresFixture {
         // Retain durable ownership when provider deletion/inspection is unknown.
         await this.deleteSnapshotObjects(input.projectId, [
           ...new Set(snapshots.map((snapshot) => snapshot.objectKey)),
+        ]);
+      }
+      const sources = await this.db.query.developmentSourceBackups.findMany({
+        where: eq(schema.developmentSourceBackups.projectId, input.projectId),
+        limit: 1001,
+      });
+      if (sources.length > 1000)
+        throw new Error("FIXTURE: owned source cleanup exceeds its bound");
+      if (sources.length) {
+        if (!this.deleteSourceObjects)
+          throw new Error("FIXTURE: source cleanup capability missing");
+        await this.deleteSourceObjects(input.projectId, [
+          ...new Set(
+            sources.map(
+              (source) =>
+                `development-source/v1/${source.providerBackupId}.tar.zst`,
+            ),
+          ),
         ]);
       }
       await this.db

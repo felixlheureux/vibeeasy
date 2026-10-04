@@ -4,7 +4,6 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
-import { GitHubRepositoryFixture } from "./providers/github.js";
 
 const config = cloudTestConfig();
 
@@ -46,19 +45,12 @@ describe("real-cloud Git workspace recovery", () => {
           });
           const projectId = field(created, "id");
           world.projectId = parseId("project", projectId);
-          world.github = await GitHubRepositoryFixture.connect(
-            config.github,
-            `project-${world.projectId}`,
-          );
-          const initialSha = await world.github.branchSha();
           console.info(
             "CLOUD_GIT_RECOVERY",
             JSON.stringify({
               phase,
               runId,
               projectId,
-              repository: world.github.fullName,
-              initialSha,
             }),
           );
 
@@ -83,7 +75,9 @@ describe("real-cloud Git workspace recovery", () => {
           });
           expect(first).toMatchObject({ workspace: { status: "ready" } });
           expect(field(first, "preview_url")).toMatch(/^https:\/\//);
-          expect(await git(["rev-parse", "HEAD"])).toBe(initialSha);
+          const initialSha = await git(["rev-parse", "HEAD"]);
+          expect(initialSha).toMatch(/^[0-9a-f]{40}$/);
+          expect(await git(["remote"])).toBe("");
           const initialSource = field(
             await client.callTool("workspace.read", {
               project_id: projectId,
@@ -117,11 +111,29 @@ describe("real-cloud Git workspace recovery", () => {
             }),
           ).toEqual({ checkpointed: true });
           checkpointSha = await git(["rev-parse", "HEAD"]);
+          const pair = await world.postgres.currentDevelopmentCheckpoint(
+            world.projectId,
+          );
+          expect(
+            await world.cloudflare.inspectSourceObject(
+              world.projectId,
+              pair.source.objectKey,
+            ),
+          ).toEqual({ sizeBytes: pair.source.sizeBytes });
           expect(checkpointSha).toMatch(/^[0-9a-f]{40}$/);
           expect(checkpointSha).not.toBe(initialSha);
-          expect(await world.github.branchSha()).toBe(checkpointSha);
           expect(
-            await world.github.sourceAt(checkpointSha, "src/App.tsx"),
+            (await world.postgres.currentDevelopmentCheckpoint(world.projectId))
+              .source.commitSha,
+          ).toBe(checkpointSha);
+          expect(
+            field(
+              await client.callTool("workspace.read", {
+                project_id: projectId,
+                path: "src/App.tsx",
+              }),
+              "content",
+            ),
           ).toContain(marker);
           console.info(
             "CLOUD_GIT_RECOVERY",
@@ -129,7 +141,7 @@ describe("real-cloud Git workspace recovery", () => {
               phase,
               runId,
               checkpointSha,
-              remoteVerified: true,
+              sourceBackupVerified: true,
             }),
           );
 
@@ -145,9 +157,7 @@ describe("real-cloud Git workspace recovery", () => {
           expect(recovered).toMatchObject({ workspace: { status: "ready" } });
           expect(await git(["rev-parse", "HEAD"])).toBe(checkpointSha);
           expect(await git(["branch", "--show-current"])).toBe("vibeeasy/dev");
-          expect(await git(["remote", "get-url", "origin"])).toBe(
-            `http://github.com/${world.github.fullName}.git`,
-          );
+          expect(await git(["remote"])).toBe("");
           expect(await git(["status", "--porcelain"])).toBe("");
           expect(
             field(

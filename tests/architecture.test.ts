@@ -34,6 +34,47 @@ describe("architecture and boundary enforcement", () => {
       rmSync(tempDir, { recursive: true, force: true });
     });
 
+    it.each([
+      'import { Octokit } from "@octokit/core";',
+      'import { client } from "../github/client.js";',
+      "db.query.repositories.findFirst();",
+      "db.select().from(schema.repositories);",
+      "const provider: RepositoryProvisioner = legacy;",
+      "sandbox.configureGitAccess(policy);",
+      "runtime.publishPreparedCheckpoint(projectId, sha);",
+    ])("rejects removed Project source paths: %s", (source) => {
+      const dir = join(tempDir, "apps/platform/src/projects");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "service.ts"), source);
+      expect(checkArchitecture({ rootDir: tempDir }).errors.join("\n")).toMatch(
+        /Project-source/,
+      );
+    });
+
+    it("rejects reintroduced Octokit dependencies", () => {
+      writeFileSync(
+        join(tempDir, "package.json"),
+        JSON.stringify({ devDependencies: { "@octokit/core": "7" } }),
+      );
+      expect(
+        checkArchitecture({ rootDir: tempDir }).errors.join("\n"),
+      ).toContain("Octokit dependency");
+    });
+
+    it("rejects restored starter publication tooling", () => {
+      mkdirSync(join(tempDir, "scripts"));
+      writeFileSync(join(tempDir, "scripts/sync-starter.ts"), "");
+      writeFileSync(
+        join(tempDir, "package.json"),
+        JSON.stringify({
+          scripts: { "starter:sync": "tsx scripts/sync-starter.ts" },
+        }),
+      );
+      const errors = checkArchitecture({ rootDir: tempDir }).errors.join("\n");
+      expect(errors).toContain("Legacy starter publication script");
+      expect(errors).toContain("Legacy starter publication command");
+    });
+
     it("detects forbidden apps/auth import in platform", () => {
       const dir = join(tempDir, "apps/platform/src/http");
       mkdirSync(dir, { recursive: true });

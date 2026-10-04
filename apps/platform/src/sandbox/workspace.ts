@@ -642,16 +642,6 @@ export class WorkspaceManager {
     return { commitSha, wasRunning };
   }
 
-  publishPreparedCheckpoint(
-    sandbox: WorkspaceSandbox & {
-      confirmPublication(sourceSha: string): Promise<void>;
-    },
-    sha: string,
-    deadline?: IOperationDeadline,
-  ) {
-    return this.git.publishPreparedCheckpoint(sandbox, sha, deadline);
-  }
-
   async resumeAfterCheckpoint(
     sandbox: WorkspaceSandbox,
     wasRunning: boolean,

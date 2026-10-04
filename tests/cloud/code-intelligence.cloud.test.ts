@@ -14,7 +14,6 @@ import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { CloudflareFixture } from "./providers/cloudflare.js";
-import { GitHubRepositoryFixture } from "./providers/github.js";
 
 const config = cloudTestConfig();
 const runId = createRunId();
@@ -57,11 +56,7 @@ describe("real-cloud code intelligence", () => {
       });
       const projectId = String(created.id);
       world.projectId = parseId("project", projectId);
-      world.github = await GitHubRepositoryFixture.connect(
-        config.github,
-        `project-${world.projectId}`,
-      );
-      await world.github.branchSha();
+
       await client.callTool("workspace.ensure", { project_id: projectId });
 
       const write = (path: string, content: string) =>
@@ -300,7 +295,16 @@ console.log(JSON.stringify({token: record.token, generation: record.generation})
           message: `Semantic idle recovery ${runId}`,
         }),
       ).toEqual({ checkpointed: true });
-      const checkpointSha = await world.github.branchSha();
+      const pair = await world.postgres.currentDevelopmentCheckpoint(
+        world.projectId,
+      );
+      const checkpointSha = pair.source.commitSha;
+      expect(
+        await world.cloudflare.inspectSourceObject(
+          world.projectId,
+          pair.source.objectKey,
+        ),
+      ).toEqual({ sizeBytes: pair.source.sizeBytes });
       // Poll provider metadata, never a process/readiness probe that refreshes activity.
       await expect
         .poll(

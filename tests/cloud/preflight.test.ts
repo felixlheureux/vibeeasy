@@ -130,13 +130,6 @@ describe("cloud acceptance preflight and safety", () => {
         platformServiceName: "api",
         destructiveTestsAllowed: true as const,
       },
-      github: {
-        appId: "123",
-        installationId: "456",
-        organization: "vibeeasy",
-        privateKey: "key",
-        destructiveTestsAllowed: true as const,
-      },
     };
 
     await expect(

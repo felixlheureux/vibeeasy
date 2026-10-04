@@ -9,7 +9,6 @@ import {
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudOAuthFlow } from "./oauth.js";
-import { GitHubRepositoryFixture } from "./providers/github.js";
 
 const config = cloudTestConfig();
 
@@ -70,10 +69,6 @@ describe("real Sandbox shallow directory producer", () => {
           throw new Error("Project ID missing");
         const project_id = created.id;
         world.projectId = parseId("project", project_id);
-        world.github = await GitHubRepositoryFixture.connect(
-          config.github,
-          `project-${world.projectId}`,
-        );
         const exec = (argv: string[]) =>
           rest(`/v1/projects/${project_id}/workspace/exec`, { argv });
         const list = async (path = "") => {

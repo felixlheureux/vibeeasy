@@ -5,7 +5,6 @@ import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import type { RuntimeIdentity } from "./providers/cloudflare.js";
-import { GitHubRepositoryFixture } from "./providers/github.js";
 
 const expectedTools = [
   "projects.create",
@@ -72,18 +71,22 @@ describe("real-cloud golden development loop", () => {
       });
       const projectId = stringField(created, "id");
       world.projectId = parseId("project", projectId);
-
-      world.github = await GitHubRepositoryFixture.connect(
-        config.github,
-        `project-${world.projectId}`,
-      );
-      const originalSha = await world.github.branchSha();
-
       // Concurrent workspace.ensure calls converge safely to a ready workspace
       const [ensured1, ensured2] = await Promise.all([
         client.callTool("workspace.ensure", { project_id: projectId }),
         client.callTool("workspace.ensure", { project_id: projectId }),
       ]);
+      const originalHead = await client.callTool("workspace.exec", {
+        project_id: projectId,
+        argv: ["git", "rev-parse", "HEAD"],
+      });
+      expect(originalHead).toMatchObject({
+        exit_code: 0,
+        timed_out: false,
+        execution_outcome: "completed",
+      });
+      const originalSha = stringField(originalHead, "stdout").trim();
+      expect(originalSha).toMatch(/^[0-9a-f]{40}$/);
       expect(providerFieldNames(ensured1)).toEqual([]);
       expect(providerFieldNames(ensured2)).toEqual([]);
       expect(ensured1).toMatchObject({
@@ -222,8 +225,17 @@ describe("real-cloud golden development loop", () => {
         message: `Cloud acceptance checkpoint ${runId}`,
       });
       expect(checkpoint).toEqual({ checkpointed: true });
-      const remoteSha = await world.github.branchSha();
-      expect(remoteSha).not.toBe(originalSha);
+      const pair = await world.postgres.currentDevelopmentCheckpoint(
+        world.projectId,
+      );
+      const checkpointSha = pair.source.commitSha;
+      expect(
+        await world.cloudflare.inspectSourceObject(
+          world.projectId,
+          pair.source.objectKey,
+        ),
+      ).toEqual({ sizeBytes: pair.source.sizeBytes });
+      expect(checkpointSha).not.toBe(originalSha);
 
       const restState = await fetch(
         new URL(`/v1/projects/${projectId}/workspace`, config.platformUrl),

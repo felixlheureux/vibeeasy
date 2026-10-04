@@ -37,7 +37,6 @@ export class CloudflareWorkspaceRuntime
       | "ensure"
       | "prepare"
       | "prepareLocalCheckpoint"
-      | "publishPreparedCheckpoint"
       | "resumeAfterCheckpoint"
     > = new WorkspaceManager(getRuntimeConfig(env)),
     private readonly runtimeConfig: Pick<
@@ -194,18 +193,6 @@ export class CloudflareWorkspaceRuntime
       message,
       deadline,
       this.restore(projectId),
-    );
-  }
-
-  publishPreparedCheckpoint(
-    projectId: string,
-    sha: string,
-    deadline?: IOperationDeadline,
-  ) {
-    return this.workspace.publishPreparedCheckpoint(
-      this.sandbox(projectId),
-      sha,
-      deadline,
     );
   }
 

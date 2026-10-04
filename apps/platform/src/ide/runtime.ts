@@ -49,11 +49,6 @@ export interface WorkspaceRuntime {
     message?: string,
     deadline?: IOperationDeadline,
   ): Promise<{ commitSha: string; wasRunning: boolean }>;
-  publishPreparedCheckpoint(
-    projectId: string,
-    sha: string,
-    deadline?: IOperationDeadline,
-  ): Promise<{ commit_sha: string; branch: string }>;
   resumeAfterCheckpoint(
     projectId: string,
     wasRunning: boolean,

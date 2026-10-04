@@ -83,19 +83,6 @@ base.vars = {
   MCP_RESOURCE_URL: derived.mcpResourceUrl,
   AUTH_ISSUER_URL: derived.authIssuerUrl,
   AUTH_JWKS_URL: derived.authJwksUrl,
-  GITHUB_ORGANIZATION: envConfig.githubOrganization,
-  GITHUB_APP_ID:
-    mode !== "deploy"
-      ? mode === "types"
-        ? ""
-        : (process.env.GITHUB_APP_ID ?? "")
-      : requiredCoordinate(process.env, "GITHUB_APP_ID", /^\d+$/),
-  GITHUB_APP_INSTALLATION_ID:
-    mode !== "deploy"
-      ? mode === "types"
-        ? ""
-        : (process.env.GITHUB_APP_INSTALLATION_ID ?? "")
-      : requiredCoordinate(process.env, "GITHUB_APP_INSTALLATION_ID", /^\d+$/),
   SANDBOX_SLEEP_AFTER: envConfig.sandboxSleepAfter,
   SANDBOX_HOSTNAME: envConfig.sandboxHostname,
   PREVIEW_HOST_PREFIX: envConfig.previewHostPrefix,

@@ -14,23 +14,19 @@ import type { ProjectsService } from "../projects/service.js";
 
 export type Actor = Principal;
 
-/** Repository identity is trusted platform state and never part of SourceRevision. */
+/** Exact durable source intent; provider identity belongs inside source/build adapters. */
 export interface DeploymentSource {
   revision: SourceRevision;
-  repository: { fullName: string; providerRepositoryNumber: number };
 }
 
-/** A deployment build must fetch the exact SHA into clean, deployment-scoped compute. */
+/** Restore/build the exact durable SHA in clean deployment-scoped compute. */
 export interface DeploymentBuilder {
   build(source: DeploymentSource): Promise<unknown>;
 }
 
-/** Confirms the SHA exists in the managed production source before intent is stored. */
+/** Verify Project-owned exact durable source before intent is stored. */
 export interface ProductionSource {
-  verify(
-    repository: DeploymentSource["repository"],
-    sha: string,
-  ): Promise<void>;
+  verify(revision: SourceRevision): Promise<void>;
 }
 
 export interface ProductionPublisher {
@@ -79,20 +75,6 @@ export class DeploymentService {
       revision.project_id,
     );
     const projectId = project.id;
-    const [repository] = await this.db
-      .select({
-        fullName: schema.repositories.fullName,
-        providerRepositoryNumber: schema.repositories.providerRepositoryNumber,
-      })
-      .from(schema.repositories)
-      .where(eq(schema.repositories.projectId, projectId))
-      .limit(1);
-    if (
-      !repository?.providerRepositoryNumber ||
-      !Number.isSafeInteger(repository.providerRepositoryNumber) ||
-      repository.providerRepositoryNumber <= 0
-    )
-      throw new VibeEasyError("project.provisioning");
     const workspaceId = project.workspaceId;
     const scope = and(
       eq(schema.idempotencyKeys.workspaceId, workspaceId),
@@ -111,13 +93,7 @@ export class DeploymentService {
         throw new VibeEasyError("request.idempotency_conflict");
       return replayDeploymentId(prior.responseJson);
     }
-    await this.source.verify(
-      {
-        fullName: repository.fullName,
-        providerRepositoryNumber: repository.providerRepositoryNumber,
-      },
-      revision.source_sha,
-    );
+    await this.source.verify(revision);
     return this.db.transaction(async (tx) => {
       const deploymentId = newUuidV7();
       const [claim] = await tx
@@ -173,29 +149,10 @@ export class DeploymentService {
       });
     let activationStarted = false;
     try {
-      const [repository] = await this.db
-        .select({
-          fullName: schema.repositories.fullName,
-          providerRepositoryNumber:
-            schema.repositories.providerRepositoryNumber,
-        })
-        .from(schema.repositories)
-        .where(eq(schema.repositories.projectId, deployment.projectId))
-        .limit(1);
-      if (
-        !repository?.providerRepositoryNumber ||
-        !Number.isSafeInteger(repository.providerRepositoryNumber) ||
-        repository.providerRepositoryNumber <= 0
-      )
-        throw new VibeEasyError("project.provisioning");
       const artifact = await this.builder.build({
         revision: {
           project_id: formatProjectId(deployment.projectId),
           source_sha: deployment.sourceSha,
-        },
-        repository: {
-          fullName: repository.fullName,
-          providerRepositoryNumber: repository.providerRepositoryNumber,
         },
       });
       await this.db

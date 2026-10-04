@@ -59,12 +59,6 @@ describe("deployment service with PostgreSQL", () => {
     await db
       .insert(schema.projects)
       .values({ id: projectId, workspaceId, name: "Project", slug: "project" });
-    await db.insert(schema.repositories).values({
-      id: newUuidV7(),
-      projectId,
-      fullName: `vibeeasy/project-${projectId}`,
-      providerRepositoryNumber: 123,
-    });
     const actor = { userId: actorId };
     const firstRevision = {
       project_id: projectPublicId,
@@ -81,13 +75,7 @@ describe("deployment service with PostgreSQL", () => {
         .where(eq(schema.deployments.projectId, projectId)),
     ).toHaveLength(0);
     const first = await service.create(actor, firstRevision, "first");
-    expect(verifySource).toHaveBeenCalledWith(
-      {
-        fullName: `vibeeasy/project-${projectId}`,
-        providerRepositoryNumber: 123,
-      },
-      firstRevision.source_sha,
-    );
+    expect(verifySource).toHaveBeenCalledWith(firstRevision);
     const sourceChecks = verifySource.mock.calls.length;
     expect(await service.create(actor, firstRevision, "first")).toBe(first);
     expect(verifySource).toHaveBeenCalledTimes(sourceChecks);
@@ -105,10 +93,6 @@ describe("deployment service with PostgreSQL", () => {
     await service.execute(first);
     expect(build).toHaveBeenCalledWith({
       revision: firstRevision,
-      repository: {
-        fullName: `vibeeasy/project-${projectId}`,
-        providerRepositoryNumber: 123,
-      },
     });
     expect(stage).toHaveBeenCalledWith(projectId, { artifact: "built" });
     expect(verify).toHaveBeenCalledWith("https://project.example.test");
