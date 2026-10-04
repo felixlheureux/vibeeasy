@@ -141,6 +141,8 @@ export class WorkspaceManager {
         runtime_compatibility_version?: unknown;
         repository?: unknown;
         repository_id?: unknown;
+        template_source_ref?: unknown;
+        template_version_id?: unknown;
         branch?: unknown;
         dependencies?: unknown;
         dependency_fingerprint?: unknown;
@@ -154,6 +156,8 @@ export class WorkspaceManager {
           RUNTIME_COMPATIBILITY_VERSION ||
         parsed.repository !== spec.repository_full_name ||
         parsed.repository_id !== spec.repository_id ||
+        parsed.template_source_ref !== spec.template?.sourceRef ||
+        parsed.template_version_id !== spec.template?.versionId ||
         parsed.branch !== spec.branch
       ) {
         throw new VibeEasyError("workspace.unavailable", {
@@ -198,6 +202,8 @@ export class WorkspaceManager {
           runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
           repository: spec.repository_full_name,
           repository_id: spec.repository_id,
+          template_source_ref: spec.template?.sourceRef,
+          template_version_id: spec.template?.versionId,
           branch: spec.branch,
           dependencies,
           dependency_fingerprint: dependencyFingerprint ?? "",
@@ -232,11 +238,12 @@ export class WorkspaceManager {
     options.deadline?.ensureHeadroom(2_000);
     const policyStarted = Date.now();
     options.onPhase?.("git_policy");
-    await this.configureGitAccess(
-      sandbox,
-      spec.repository_full_name,
-      spec.repository_id,
-    );
+    if (!spec.template)
+      await this.configureGitAccess(
+        sandbox,
+        spec.repository_full_name,
+        spec.repository_id,
+      );
     const gitPolicyMs = Date.now() - policyStarted;
     const admissionStarted = Date.now();
     options.onPhase?.("container_admission");
@@ -355,7 +362,7 @@ export class WorkspaceManager {
       }
     }
 
-    if (!prepared && options.restoreDevelopmentDb) {
+    if (!prepared && options.restoreDevelopmentDb && !spec.template) {
       const initialization = await sandbox.readFile(
         `${PROJECT_DIR}/.git/${SOURCE_INITIALIZATION_MARKER}`,
         MAX_FILE_BYTES,
@@ -570,6 +577,8 @@ export class WorkspaceManager {
       marker.runtime_compatibility_version !== RUNTIME_COMPATIBILITY_VERSION ||
       marker.repository !== spec.repository_full_name ||
       marker.repository_id !== spec.repository_id ||
+      marker.template_source_ref !== spec.template?.sourceRef ||
+      marker.template_version_id !== spec.template?.versionId ||
       marker.branch !== spec.branch ||
       marker.dependencies !== true ||
       typeof marker.dependency_fingerprint !== "string" ||

@@ -105,11 +105,7 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
       return value;
     };
     const originalGeneration = await generation();
-    const projects = new ProjectsService(db, {
-      ensureRepository: async () => {
-        throw new Error("Unexpected provisioning");
-      },
-    });
+    const projects = new ProjectsService(db);
     // Hydration is outside this regression. Source I/O uses the actual native
     // descriptor-pinned path; authorization/repository lookup use PostgreSQL.
     const runtime = {

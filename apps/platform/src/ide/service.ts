@@ -25,6 +25,7 @@ import type {
   AuthorizedProject,
   ProjectsService,
 } from "../projects/service.js";
+import { templateSource } from "../projects/templates/registry.js";
 import type { CodeIntelligenceRuntime } from "./code-intelligence.js";
 import type { SourceGenerationLease } from "./coordinator-client.js";
 import { DevelopmentCheckpointLedger } from "./development-checkpoints.js";
@@ -106,7 +107,7 @@ export class HeadlessIdeService {
         cause: new Error("semantic_runtime_missing"),
       });
     }
-    return this.semanticRead(projectId, (generation) =>
+    return this.semanticRead(projectId, source, (generation) =>
       codeIntelligence.outline(projectId, source, path, generation),
     );
   }
@@ -126,7 +127,7 @@ export class HeadlessIdeService {
       throw new VibeEasyError("workspace.unavailable", {
         cause: new Error("semantic_runtime_missing"),
       });
-    return this.semanticRead(projectId, (generation) =>
+    return this.semanticRead(projectId, source, (generation) =>
       codeIntelligence.diagnostics(
         projectId,
         source,
@@ -188,7 +189,7 @@ export class HeadlessIdeService {
       throw new VibeEasyError("workspace.unavailable", {
         cause: new Error("semantic_runtime_missing"),
       });
-    return this.semanticRead(projectId, (generation) =>
+    return this.semanticRead(projectId, source, (generation) =>
       codeIntelligence[kind](
         projectId,
         source,
@@ -202,18 +203,23 @@ export class HeadlessIdeService {
 
   private async semanticRead<T>(
     projectId: string,
+    source: WorkspaceSource,
     query: (generation: number) => Promise<T>,
   ): Promise<T> {
     // Semantic preparation/startup is a mutation and shares the same authority.
-    return this.serialized(projectId, async (lease) => {
-      const generation = await lease.current();
-      const result = await query(generation);
-      if ((await lease.current()) !== generation)
-        throw new VibeEasyError("workspace.unavailable", {
-          cause: new Error("source_generation_changed_during_semantic_read"),
-        });
-      return result;
-    });
+    return this.serialized(
+      projectId,
+      async (lease) => {
+        const generation = await lease.current();
+        const result = await query(generation);
+        if ((await lease.current()) !== generation)
+          throw new VibeEasyError("workspace.unavailable", {
+            cause: new Error("source_generation_changed_during_semantic_read"),
+          });
+        return result;
+      },
+      source,
+    );
   }
 
   private async authorizedProject(
@@ -237,6 +243,39 @@ export class HeadlessIdeService {
       .from(schema.repositories)
       .where(eq(schema.repositories.projectId, project.id))
       .limit(1);
+    if (!repository) {
+      const [selected] = await this.db
+        .select({
+          versionId: schema.projectTemplateVersions.id,
+          sourceRef: schema.projectTemplateVersions.sourceRef,
+        })
+        .from(schema.projects)
+        .innerJoin(
+          schema.projectTemplateVersions,
+          eq(
+            schema.projects.templateVersionId,
+            schema.projectTemplateVersions.id,
+          ),
+        )
+        .where(eq(schema.projects.id, project.id))
+        .limit(1);
+      if (!selected?.sourceRef) throw new VibeEasyError("project.provisioning");
+      templateSource(selected.versionId, selected.sourceRef);
+      const source: WorkspaceSource = {
+        branch: "vibeeasy/dev",
+        template: {
+          versionId: selected.versionId,
+          sourceRef: selected.sourceRef,
+          bootstrapAllowed: false, // Resolve mutable checkpoint truth after lease acquisition.
+        },
+      };
+      return {
+        projectId: project.id,
+        projectPublicId: project.publicId,
+        workspaceId: project.workspaceId,
+        source,
+      };
+    }
     if (
       !repository?.providerRepositoryNumber ||
       !Number.isSafeInteger(repository.providerRepositoryNumber) ||
@@ -259,8 +298,25 @@ export class HeadlessIdeService {
   private serialized<T>(
     projectId: string,
     action: (lease: SourceGenerationLease) => Promise<T>,
+    source: WorkspaceSource,
   ): Promise<T> {
-    return this.coordinator.withProjectLease(projectId, action);
+    return this.coordinator.withProjectLease(projectId, async (lease) => {
+      if (source.template) {
+        // Authorization/template selection is immutable and may precede queueing.
+        // Checkpoint truth is mutable: an earlier lease may have saved source
+        // while this caller waited. Never bootstrap from that stale absence.
+        const [project] = await this.db
+          .select({
+            checkpointId: schema.projects.currentDevelopmentCheckpointId,
+          })
+          .from(schema.projects)
+          .where(eq(schema.projects.id, projectId))
+          .limit(1);
+        if (!project) throw new VibeEasyError("project.not_found");
+        source.template.bootstrapAllowed = project.checkpointId === null;
+      }
+      return action(lease);
+    });
   }
 
   /** Observe without acquiring a lease or hydrating compute. */
@@ -284,12 +340,17 @@ export class HeadlessIdeService {
       workspace_id: formatWorkspaceId(workspaceId),
     });
     const action = () =>
-      this.serialized(projectId, async (lease) => {
-        const state = await this.runtime.ensure(projectId, source);
-        await lease.current();
-        const previewUrl = await this.previewIssuer.issuePreviewUrl(projectId);
-        return { state, previewUrl };
-      });
+      this.serialized(
+        projectId,
+        async (lease) => {
+          const state = await this.runtime.ensure(projectId, source);
+          await lease.current();
+          const previewUrl =
+            await this.previewIssuer.issuePreviewUrl(projectId);
+          return { state, previewUrl };
+        },
+        source,
+      );
     let state: WorkspaceState;
     let previewUrl: string;
     try {
@@ -347,197 +408,206 @@ export class HeadlessIdeService {
       this.runtimeConfig.operations,
     );
     const action = () =>
-      this.serialized(projectId, async (lease) => {
-        deadline.ensureHeadroom();
-        if (!this.checkpointSnapshots || !this.checkpointSource)
-          throw new VibeEasyError("workspace.unavailable", {
-            cause: new Error("checkpoint_snapshot_capability_missing"),
-          });
-        const checkpointSnapshots = this.checkpointSnapshots;
-        const checkpointSource = this.checkpointSource;
-        await lease.advance();
-        const prepared = await this.runtime.prepareLocalCheckpoint(
-          projectId,
-          source,
-          message,
-          deadline,
-        );
-        let failure: unknown;
-        let result: { commit_sha: string; branch: string } | undefined;
-        let finalized = false;
-        try {
+      this.serialized(
+        projectId,
+        async (lease) => {
           deadline.ensureHeadroom();
-          const operationId = newUuidV7();
-          let captureFailure: unknown;
-          type Capture =
-            | {
-                status: "ready";
-                record: import("../development-source-backups/record.js").SourceBackupRecord;
-                commit_sha: string;
-              }
-            | { status: "failed" };
-          const captured = await lease.effect<Capture>(
-            "durable",
-            async () => {
-              try {
-                return {
-                  status: "ready",
-                  ...(await checkpointSource.runtime.captureSource(
-                    projectId,
-                    operationId,
-                    message,
-                    deadline,
-                  )),
-                };
-              } catch (cause) {
-                captureFailure = cause;
-                throw cause instanceof VibeEasyError
-                  ? cause
-                  : new VibeEasyError("workspace.outcome_unknown", { cause });
-              }
-            },
-            async () => {
-              const receipt =
-                await checkpointSource.runtime.inspectSourceCapture(
-                  projectId,
-                  operationId,
-                );
-              if (receipt?.status === "ready") return { value: receipt };
-              if (receipt?.status === "failed")
-                return { value: { status: "failed" } };
-              return null;
-            },
-          );
-          if (captured.status === "failed")
+          if (!this.checkpointSnapshots || !this.checkpointSource)
             throw new VibeEasyError("workspace.unavailable", {
-              cause: captureFailure ?? new Error("checkpoint_capture_failed"),
+              cause: new Error("checkpoint_snapshot_capability_missing"),
             });
-          if (captured.commit_sha !== prepared.commitSha)
-            throw new VibeEasyError("workspace.unavailable", {
-              cause: new Error("checkpoint_source_changed"),
-            });
-          deadline.ensureHeadroom();
-          const backup = await lease.effect(
-            "durable",
-            async () => {
-              try {
-                return await checkpointSource.backups.register(
-                  projectId,
-                  operationId,
-                  captured.commit_sha,
-                  captured.record,
-                );
-              } catch (cause) {
-                throw new VibeEasyError("workspace.outcome_unknown", { cause });
-              }
-            },
-            async () => {
-              const row = await checkpointSource.backups.get(
-                projectId,
-                operationId,
-              );
-              return row &&
-                row.gitCommitSha === captured.commit_sha &&
-                row.providerBackupId === captured.record.id &&
-                row.sha256 === captured.record.sha256 &&
-                row.sizeBytes === captured.record.size
-                ? { value: row }
-                : null;
-            },
-          );
-          await checkpointSource.backups.verify(
+          const checkpointSnapshots = this.checkpointSnapshots;
+          const checkpointSource = this.checkpointSource;
+          await lease.advance();
+          const prepared = await this.runtime.prepareLocalCheckpoint(
             projectId,
-            backup.id,
-            prepared.commitSha,
+            source,
+            message,
             deadline,
           );
-          const snapshot = await lease.effect("durable", () =>
-            checkpointSnapshots.create(projectId, deadline),
-          );
-          deadline.ensureHeadroom();
-          await this.checkpointSnapshots.verify(
-            projectId,
-            snapshot.id,
-            deadline,
-          );
-          deadline.ensureHeadroom();
-          const staged = await lease.effect(
-            "durable",
-            () =>
-              this.checkpointLedger.stage(projectId, backup.id, snapshot.id),
-            () =>
-              this.checkpointLedger.inspectStaged(
-                projectId,
-                backup.id,
-                snapshot.id,
-              ),
-          );
-          await checkpointSource.backups.verify(
-            projectId,
-            backup.id,
-            prepared.commitSha,
-            deadline,
-          );
-          await checkpointSource.runtime.verifySource(
-            projectId,
-            prepared.commitSha,
-            deadline,
-          );
-          deadline.ensureHeadroom();
-          await this.checkpointSnapshots.verify(
-            projectId,
-            snapshot.id,
-            deadline,
-          );
+          let failure: unknown;
+          let result: { commit_sha: string; branch: string } | undefined;
+          let finalized = false;
           try {
             deadline.ensureHeadroom();
-            await lease.effect(
+            const operationId = newUuidV7();
+            let captureFailure: unknown;
+            type Capture =
+              | {
+                  status: "ready";
+                  record: import("../development-source-backups/record.js").SourceBackupRecord;
+                  commit_sha: string;
+                }
+              | { status: "failed" };
+            const captured = await lease.effect<Capture>(
               "durable",
-              () => this.checkpointLedger.finalize(projectId, staged.id),
+              async () => {
+                try {
+                  return {
+                    status: "ready",
+                    ...(await checkpointSource.runtime.captureSource(
+                      projectId,
+                      operationId,
+                      message,
+                      deadline,
+                    )),
+                  };
+                } catch (cause) {
+                  captureFailure = cause;
+                  throw cause instanceof VibeEasyError
+                    ? cause
+                    : new VibeEasyError("workspace.outcome_unknown", { cause });
+                }
+              },
+              async () => {
+                const receipt =
+                  await checkpointSource.runtime.inspectSourceCapture(
+                    projectId,
+                    operationId,
+                  );
+                if (receipt?.status === "ready") return { value: receipt };
+                if (receipt?.status === "failed")
+                  return { value: { status: "failed" } };
+                return null;
+              },
+            );
+            if (captured.status === "failed")
+              throw new VibeEasyError("workspace.unavailable", {
+                cause: captureFailure ?? new Error("checkpoint_capture_failed"),
+              });
+            if (captured.commit_sha !== prepared.commitSha)
+              throw new VibeEasyError("workspace.unavailable", {
+                cause: new Error("checkpoint_source_changed"),
+              });
+            deadline.ensureHeadroom();
+            const backup = await lease.effect(
+              "durable",
+              async () => {
+                try {
+                  return await checkpointSource.backups.register(
+                    projectId,
+                    operationId,
+                    captured.commit_sha,
+                    captured.record,
+                  );
+                } catch (cause) {
+                  throw new VibeEasyError("workspace.outcome_unknown", {
+                    cause,
+                  });
+                }
+              },
+              async () => {
+                const row = await checkpointSource.backups.get(
+                  projectId,
+                  operationId,
+                );
+                return row &&
+                  row.gitCommitSha === captured.commit_sha &&
+                  row.providerBackupId === captured.record.id &&
+                  row.sha256 === captured.record.sha256 &&
+                  row.sizeBytes === captured.record.size
+                  ? { value: row }
+                  : null;
+              },
+            );
+            await checkpointSource.backups.verify(
+              projectId,
+              backup.id,
+              prepared.commitSha,
+              deadline,
+            );
+            const snapshot = await lease.effect("durable", () =>
+              checkpointSnapshots.create(projectId, deadline),
+            );
+            deadline.ensureHeadroom();
+            await this.checkpointSnapshots.verify(
+              projectId,
+              snapshot.id,
+              deadline,
+            );
+            deadline.ensureHeadroom();
+            const staged = await lease.effect(
+              "durable",
               () =>
-                this.checkpointLedger.inspectFinalized(projectId, staged.id),
+                this.checkpointLedger.stage(projectId, backup.id, snapshot.id),
+              () =>
+                this.checkpointLedger.inspectStaged(
+                  projectId,
+                  backup.id,
+                  snapshot.id,
+                ),
             );
-            finalized = true;
-            result = { commit_sha: prepared.commitSha, branch: source.branch };
+            await checkpointSource.backups.verify(
+              projectId,
+              backup.id,
+              prepared.commitSha,
+              deadline,
+            );
+            await checkpointSource.runtime.verifySource(
+              projectId,
+              prepared.commitSha,
+              deadline,
+            );
+            deadline.ensureHeadroom();
+            await this.checkpointSnapshots.verify(
+              projectId,
+              snapshot.id,
+              deadline,
+            );
+            try {
+              deadline.ensureHeadroom();
+              await lease.effect(
+                "durable",
+                () => this.checkpointLedger.finalize(projectId, staged.id),
+                () =>
+                  this.checkpointLedger.inspectFinalized(projectId, staged.id),
+              );
+              finalized = true;
+              result = {
+                commit_sha: prepared.commitSha,
+                branch: source.branch,
+              };
+            } catch (error) {
+              throw error instanceof VibeEasyError
+                ? error
+                : new VibeEasyError("workspace.outcome_unknown", {
+                    cause: error,
+                  });
+            }
           } catch (error) {
-            throw error instanceof VibeEasyError
-              ? error
-              : new VibeEasyError("workspace.outcome_unknown", {
-                  cause: error,
-                });
+            failure = error;
           }
-        } catch (error) {
-          failure = error;
-        }
-        // Unknown preparation/capture/export may still own runtime work.
-        if (
-          failure instanceof VibeEasyError &&
-          (failure.code === "workspace.outcome_unknown" ||
-            failure.code === "execution.outcome_unknown")
-        )
-          throw failure;
-        try {
-          await this.runtime.resumeAfterCheckpoint(
-            projectId,
-            prepared.wasRunning,
-            deadline,
-          );
-        } catch (error) {
-          if (!failure)
-            failure = new VibeEasyError(
-              finalized
-                ? "workspace.checkpoint_runtime_unavailable"
-                : "workspace.unavailable",
-              { cause: error },
+          // Unknown preparation/capture/export may still own runtime work.
+          if (
+            failure instanceof VibeEasyError &&
+            (failure.code === "workspace.outcome_unknown" ||
+              failure.code === "execution.outcome_unknown")
+          )
+            throw failure;
+          try {
+            await this.runtime.resumeAfterCheckpoint(
+              projectId,
+              prepared.wasRunning,
+              deadline,
             );
-        }
-        if (failure) throw failure;
-        if (!result)
-          throw new VibeEasyError("workspace.outcome_unknown", {
-            cause: new Error("checkpoint_result_missing"),
-          });
-        return result;
-      });
+          } catch (error) {
+            if (!failure)
+              failure = new VibeEasyError(
+                finalized
+                  ? "workspace.checkpoint_runtime_unavailable"
+                  : "workspace.unavailable",
+                { cause: error },
+              );
+          }
+          if (failure) throw failure;
+          if (!result)
+            throw new VibeEasyError("workspace.outcome_unknown", {
+              cause: new Error("checkpoint_result_missing"),
+            });
+          return result;
+        },
+        source,
+      );
     const telemetry = this.telemetry?.child({
       project_id: projectPublicId,
       workspace_id: formatWorkspaceId(workspaceId),
@@ -572,41 +642,45 @@ export class HeadlessIdeService {
       principal,
       projectPublicId,
     );
-    return this.serialized(projectId, async (lease) => {
-      const started = Date.now();
-      // Reserve a generation before the command can mutate source or lose its outcome.
-      await lease.advance();
-      const result = await this.runtime.exec(projectId, source, argv, {
-        deadlineMs:
-          started + this.runtimeConfig.operations.defaultOperationTimeoutMs,
-        commandTimeoutMs: this.runtimeConfig.workspace.commandTimeoutMs,
-        maxOutputBytes: this.quotaPolicy.workspace.maxOutputBytes,
-        headroomMs: this.runtimeConfig.operations.minOperationHeadroomMs,
-      });
-      this.telemetry
-        ?.child({
-          project_id: projectPublicId,
-          workspace_id: formatWorkspaceId(workspaceId),
-        })
-        .info("workspace.exec", {
-          executable: argv[0],
-          duration_ms: Date.now() - started,
-          exit_code: result.exit_code,
-          outcome:
-            result.timed_out || result.execution_outcome === "unknown"
-              ? "unknown"
-              : result.exit_code === 0
-                ? "succeeded"
-                : "failed",
+    return this.serialized(
+      projectId,
+      async (lease) => {
+        const started = Date.now();
+        // Reserve a generation before the command can mutate source or lose its outcome.
+        await lease.advance();
+        const result = await this.runtime.exec(projectId, source, argv, {
+          deadlineMs:
+            started + this.runtimeConfig.operations.defaultOperationTimeoutMs,
+          commandTimeoutMs: this.runtimeConfig.workspace.commandTimeoutMs,
+          maxOutputBytes: this.quotaPolicy.workspace.maxOutputBytes,
+          headroomMs: this.runtimeConfig.operations.minOperationHeadroomMs,
         });
-      return {
-        ...result,
-        execution_outcome:
-          result.timed_out || result.execution_outcome === "unknown"
-            ? ("unknown" as const)
-            : result.execution_outcome,
-      };
-    });
+        this.telemetry
+          ?.child({
+            project_id: projectPublicId,
+            workspace_id: formatWorkspaceId(workspaceId),
+          })
+          .info("workspace.exec", {
+            executable: argv[0],
+            duration_ms: Date.now() - started,
+            exit_code: result.exit_code,
+            outcome:
+              result.timed_out || result.execution_outcome === "unknown"
+                ? "unknown"
+                : result.exit_code === 0
+                  ? "succeeded"
+                  : "failed",
+          });
+        return {
+          ...result,
+          execution_outcome:
+            result.timed_out || result.execution_outcome === "unknown"
+              ? ("unknown" as const)
+              : result.execution_outcome,
+        };
+      },
+      source,
+    );
   }
 
   async readFile(principal: Principal, projectPublicId: string, path: string) {
@@ -614,8 +688,10 @@ export class HeadlessIdeService {
       principal,
       projectPublicId,
     );
-    return this.serialized(projectId, () =>
-      this.runtime.readFile(projectId, source, path),
+    return this.serialized(
+      projectId,
+      () => this.runtime.readFile(projectId, source, path),
+      source,
     );
   }
 
@@ -712,10 +788,14 @@ export class HeadlessIdeService {
       principal,
       projectPublicId,
     );
-    await this.serialized(projectId, async (lease) => {
-      await lease.advance();
-      await this.runtime.writeFile(projectId, source, path, bytes);
-    });
+    await this.serialized(
+      projectId,
+      async (lease) => {
+        await lease.advance();
+        await this.runtime.writeFile(projectId, source, path, bytes);
+      },
+      source,
+    );
   }
 
   async editFile(
@@ -740,97 +820,105 @@ export class HeadlessIdeService {
       principal,
       projectPublicId,
     );
-    return this.serialized(projectId, async (lease) => {
-      const bytes = await this.runtime.readFile(projectId, source, input.path);
-      if (bytes.byteLength > MAX_FILE_BYTES) {
-        return lease.rejectSettled(
-          new VibeEasyError("request.validation_failed"),
+    return this.serialized(
+      projectId,
+      async (lease) => {
+        const bytes = await this.runtime.readFile(
+          projectId,
+          source,
+          input.path,
         );
-      }
+        if (bytes.byteLength > MAX_FILE_BYTES) {
+          return lease.rejectSettled(
+            new VibeEasyError("request.validation_failed"),
+          );
+        }
 
-      const hasBom =
-        bytes.byteLength >= 3 &&
-        bytes[0] === 0xef &&
-        bytes[1] === 0xbb &&
-        bytes[2] === 0xbf;
-      const contentBytes = hasBom ? bytes.subarray(3) : bytes;
+        const hasBom =
+          bytes.byteLength >= 3 &&
+          bytes[0] === 0xef &&
+          bytes[1] === 0xbb &&
+          bytes[2] === 0xbf;
+        const contentBytes = hasBom ? bytes.subarray(3) : bytes;
 
-      let decoded: string;
-      try {
-        decoded = new TextDecoder("utf-8", {
-          fatal: true,
-          ignoreBOM: false,
-        }).decode(contentBytes);
-      } catch (cause) {
-        return lease.rejectSettled(
-          new VibeEasyError("request.validation_failed", { cause }),
+        let decoded: string;
+        try {
+          decoded = new TextDecoder("utf-8", {
+            fatal: true,
+            ignoreBOM: false,
+          }).decode(contentBytes);
+        } catch (cause) {
+          return lease.rejectSettled(
+            new VibeEasyError("request.validation_failed", { cause }),
+          );
+        }
+
+        const plan = planExactEdit(
+          decoded,
+          input.old_text,
+          input.new_text,
+          input.replace_all ?? false,
         );
-      }
 
-      const plan = planExactEdit(
-        decoded,
-        input.old_text,
-        input.new_text,
-        input.replace_all ?? false,
-      );
-
-      switch (plan.kind) {
-        case "not_found":
-          return lease.rejectSettled(
-            new VibeEasyError("edit.context_not_found", {
-              details: { path: input.path },
-            }),
-          );
-        case "ambiguous":
-          return lease.rejectSettled(
-            new VibeEasyError("edit.context_ambiguous", {
-              details: { path: input.path, match_count: plan.matchCount },
-            }),
-          );
-        case "unchanged":
-          return {
-            path: input.path,
-            replacements: 0,
-            changed: false,
-          };
-        case "replace": {
-          const encoded = new TextEncoder().encode(plan.content);
-          const totalBytes = (hasBom ? 3 : 0) + encoded.byteLength;
-          if (totalBytes > MAX_FILE_BYTES) {
+        switch (plan.kind) {
+          case "not_found":
             return lease.rejectSettled(
-              new VibeEasyError("request.validation_failed", {
-                details: { fields: ["new_text"] },
+              new VibeEasyError("edit.context_not_found", {
+                details: { path: input.path },
               }),
             );
+          case "ambiguous":
+            return lease.rejectSettled(
+              new VibeEasyError("edit.context_ambiguous", {
+                details: { path: input.path, match_count: plan.matchCount },
+              }),
+            );
+          case "unchanged":
+            return {
+              path: input.path,
+              replacements: 0,
+              changed: false,
+            };
+          case "replace": {
+            const encoded = new TextEncoder().encode(plan.content);
+            const totalBytes = (hasBom ? 3 : 0) + encoded.byteLength;
+            if (totalBytes > MAX_FILE_BYTES) {
+              return lease.rejectSettled(
+                new VibeEasyError("request.validation_failed", {
+                  details: { fields: ["new_text"] },
+                }),
+              );
+            }
+
+            let finalBytes: Uint8Array;
+            if (hasBom) {
+              finalBytes = new Uint8Array(3 + encoded.byteLength);
+              finalBytes[0] = 0xef;
+              finalBytes[1] = 0xbb;
+              finalBytes[2] = 0xbf;
+              finalBytes.set(encoded, 3);
+            } else {
+              finalBytes = encoded;
+            }
+
+            await lease.advance();
+            await this.runtime.writeFile(
+              projectId,
+              source,
+              input.path,
+              finalBytes,
+            );
+
+            return {
+              path: input.path,
+              replacements: plan.replacements,
+              changed: true,
+            };
           }
-
-          let finalBytes: Uint8Array;
-          if (hasBom) {
-            finalBytes = new Uint8Array(3 + encoded.byteLength);
-            finalBytes[0] = 0xef;
-            finalBytes[1] = 0xbb;
-            finalBytes[2] = 0xbf;
-            finalBytes.set(encoded, 3);
-          } else {
-            finalBytes = encoded;
-          }
-
-          await lease.advance();
-          await this.runtime.writeFile(
-            projectId,
-            source,
-            input.path,
-            finalBytes,
-          );
-
-          return {
-            path: input.path,
-            replacements: plan.replacements,
-            changed: true,
-          };
         }
-      }
-    });
+      },
+      source,
+    );
   }
 
   async listFiles(
@@ -842,8 +930,10 @@ export class HeadlessIdeService {
       principal,
       projectPublicId,
     );
-    return this.serialized(projectId, () =>
-      this.runtime.listFiles(projectId, source, path),
+    return this.serialized(
+      projectId,
+      () => this.runtime.listFiles(projectId, source, path),
+      source,
     );
   }
 

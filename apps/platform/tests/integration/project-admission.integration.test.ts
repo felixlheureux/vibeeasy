@@ -25,11 +25,14 @@ import { Telemetry } from "../../src/observability.js";
 import { createProjectsHttp } from "../../src/projects/http.js";
 import { registerProjectsMcpTools } from "../../src/projects/mcp.js";
 import { ProjectsService } from "../../src/projects/service.js";
+import { STARTER_VERSION_ID } from "../../src/projects/templates/registry.js";
 
 // Only the external provisioning port is replaced; REST uses its real service/DB path.
 const provider = vi.hoisted(() => ({ ensureRepository: vi.fn() }));
 vi.mock("../../src/github/client.js", () => ({
-  createGitHubClient: () => provider,
+  createGitHubClient: () => {
+    throw new Error("GitHub must not be constructed for create");
+  },
 }));
 
 describe("Project creation admission (PostgreSQL)", () => {
@@ -46,7 +49,7 @@ describe("Project creation admission (PostgreSQL)", () => {
     return handle;
   }
   function service(handle = db, limit = 2) {
-    return new ProjectsService(handle, provider, {
+    return new ProjectsService(handle, {
       maxProjectsPerWorkspace: limit,
     });
   }
@@ -73,14 +76,9 @@ describe("Project creation admission (PostgreSQL)", () => {
     await db
       .insert(schema.workspaceMembers)
       .values({ workspaceId, userId: actor.userId, role: "owner" });
-    provider.ensureRepository
-      .mockReset()
-      .mockImplementation(async (projectId: string) => ({
-        id: Number.parseInt(projectId.replaceAll("-", "").slice(-10), 16),
-        fullName: `fixture/project-${projectId}`,
-        mainSha: "a".repeat(40),
-        developmentSha: "a".repeat(40),
-      }));
+    provider.ensureRepository.mockReset().mockImplementation(() => {
+      throw new Error("GitHub unavailable");
+    });
   });
   afterEach(async () => {
     try {
@@ -95,11 +93,7 @@ describe("Project creation admission (PostgreSQL)", () => {
 
   it("admits under cap, denies at cap without provisioning, and preserves safe REST/MCP error semantics", async () => {
     await service().create(actor, { name: "First project" });
-    expect(provider.ensureRepository).toHaveBeenCalledWith(
-      expect.any(String),
-      "First project",
-      "vibeeasy/starter",
-    );
+    expect(provider.ensureRepository).not.toHaveBeenCalled();
     await service().create(actor, { name: "Second project" });
     provider.ensureRepository.mockClear();
     const error = await service()
@@ -248,23 +242,16 @@ describe("Project creation admission (PostgreSQL)", () => {
           });
       }
       expect(await projects()).toHaveLength(2);
-      expect(provider.ensureRepository).toHaveBeenCalledTimes(
-        kind === "same" ? clients.length : 1,
-      );
+      expect(provider.ensureRepository).not.toHaveBeenCalled();
     },
   );
 
-  it("recovers one concurrent natural intent and keyed replay at/above capacity after provider failure", async () => {
-    provider.ensureRepository.mockRejectedValueOnce(
-      new Error("Provider response lost"),
-    );
+  it("recovers one concurrent natural intent and keyed replay at/above capacity after a lost committed response", async () => {
     const input = {
       name: "Recover project",
       idempotency_key: "recover-intent",
     };
-    await expect(service().create(actor, input)).rejects.toThrow(
-      "Provider response lost",
-    );
+    await service().create(actor, input); // Discard the committed response.
     const [intent] = await projects();
     await service().create(actor, { name: "Other project" });
     const results = await Promise.all(
@@ -284,31 +271,25 @@ describe("Project creation admission (PostgreSQL)", () => {
     ).rejects.toMatchObject({ code: "request.idempotency_conflict" });
   });
 
-  it("holds no DB transaction or workspace admission lock during provider work", async () => {
+  it("commits creation before returning and releases admission", async () => {
+    const project = await service().create(actor, {
+      name: "Committed project",
+    });
     const observer = connection();
-    provider.ensureRepository.mockImplementationOnce(
-      async (projectId: string) => {
-        const { rows } = await observer.$client.query(
-          "select id from projects where id = $1",
-          [projectId],
-        );
-        expect(rows).toHaveLength(1); // Intent is committed, visible to a different connection.
-        await observer.transaction(async (tx) => {
-          await tx
-            .select()
-            .from(schema.workspaces)
-            .where(eq(schema.workspaces.id, workspaceId))
-            .for("update", { noWait: true });
-        });
-        return {
-          id: 1,
-          fullName: "fixture/committed",
-          mainSha: "a".repeat(40),
-          developmentSha: "a".repeat(40),
-        };
-      },
-    );
-    await service().create(actor, { name: "Committed project" });
+    expect(
+      await observer
+        .select()
+        .from(schema.projects)
+        .where(eq(schema.projects.id, parseProjectId(project.id))),
+    ).toHaveLength(1);
+    await observer.transaction(async (tx) => {
+      await tx
+        .select()
+        .from(schema.workspaces)
+        .where(eq(schema.workspaces.id, workspaceId))
+        .for("update", { noWait: true });
+    });
+    expect(provider.ensureRepository).not.toHaveBeenCalled();
   });
 
   it("rolls back an inserted intent and releases admission when persistence fails", async () => {
@@ -415,7 +396,7 @@ describe("Project creation admission (PostgreSQL)", () => {
       await expect(
         service(db, 1).create(actor, foreignOverride),
       ).rejects.toMatchObject({ code: "project.quota_exceeded" });
-      expect(provider.ensureRepository).toHaveBeenCalledTimes(1);
+      expect(provider.ensureRepository).not.toHaveBeenCalled();
       expect(await projects()).toHaveLength(1);
     } finally {
       await db
@@ -520,83 +501,78 @@ describe("Project creation admission (PostgreSQL)", () => {
     }
   });
 
-  it("stores a template version on intent and keeps it across retries", async () => {
-    const templateKey = `test-${newUuidV7().slice(-12)}`;
-    const versionId = newUuidV7();
-    await db.insert(schema.projectTemplates).values({ key: templateKey });
-    await db.insert(schema.projectTemplateVersions).values({
-      id: versionId,
-      templateKey,
-      version: "1",
-      sourceRepository: "fixture/another-template",
+  it("retains its exact source version when active template changes or deactivates", async () => {
+    await db.transaction(async (tx) => {
+      const handle = tx as unknown as Database;
+      const instance = service(handle);
+      const input = { name: "Selected project", idempotency_key: newUuidV7() };
+      const created = await instance.create(actor, input);
+      const [selected] = await handle
+        .select()
+        .from(schema.projects)
+        .where(eq(schema.projects.workspaceId, workspaceId));
+      expect(selected?.templateVersionId).toBe(STARTER_VERSION_ID);
+      const versionId = newUuidV7();
+      await handle.insert(schema.projectTemplateVersions).values({
+        id: versionId,
+        templateKey: "starter",
+        version: versionId,
+        sourceRef: "missing/artifact",
+      });
+      try {
+        await handle
+          .update(schema.projectTemplates)
+          .set({ activeVersionId: versionId })
+          .where(eq(schema.projectTemplates.key, "starter"));
+        expect(await instance.create(actor, input)).toEqual(created);
+        expect(await instance.create(actor, { name: input.name })).toEqual(
+          created,
+        );
+        await expect(
+          instance.create(actor, { name: "Missing source" }),
+        ).rejects.toMatchObject({ code: "project.provisioning" });
+        await expect(
+          tx.transaction(async (savepoint) =>
+            savepoint
+              .update(schema.projectTemplateVersions)
+              .set({ sourceRef: "changed" })
+              .where(eq(schema.projectTemplateVersions.id, versionId)),
+          ),
+        ).rejects.toThrow();
+        await expect(
+          tx.transaction(async (savepoint) =>
+            savepoint
+              .update(schema.projects)
+              .set({ templateVersionId: versionId })
+              .where(eq(schema.projects.id, selected?.id ?? "")),
+          ),
+        ).rejects.toThrow();
+        await handle
+          .update(schema.projectTemplates)
+          .set({ activeVersionId: null })
+          .where(eq(schema.projectTemplates.key, "starter"));
+        expect(await instance.create(actor, input)).toEqual(created);
+        await expect(
+          instance.create(actor, { name: "Deactivated" }),
+        ).rejects.toMatchObject({ code: "request.validation_failed" });
+        await expect(
+          instance.create(actor, { name: "Unknown", template: "missing" }),
+        ).rejects.toMatchObject({ code: "request.validation_failed" });
+        expect(
+          await handle
+            .select()
+            .from(schema.projects)
+            .where(eq(schema.projects.workspaceId, workspaceId)),
+        ).toHaveLength(1);
+      } finally {
+        await handle
+          .update(schema.projectTemplates)
+          .set({ activeVersionId: STARTER_VERSION_ID })
+          .where(eq(schema.projectTemplates.key, "starter"));
+        await handle
+          .delete(schema.projectTemplateVersions)
+          .where(eq(schema.projectTemplateVersions.id, versionId));
+      }
     });
-    await db
-      .update(schema.projectTemplates)
-      .set({ activeVersionId: versionId })
-      .where(eq(schema.projectTemplates.key, templateKey));
-    try {
-      provider.ensureRepository.mockClear();
-      await expect(
-        service().create(actor, { name: "Unknown", template: "missing" }),
-      ).rejects.toMatchObject({ code: "request.validation_failed" });
-      expect(provider.ensureRepository).not.toHaveBeenCalled();
-
-      const input = {
-        name: "Selected project",
-        template: templateKey,
-        idempotency_key: newUuidV7(),
-      };
-      await service().create(actor, input);
-      const selected = (await projects()).find(
-        (row) => row.slug === "selected-project",
-      );
-      expect(selected?.templateVersionId).toBe(versionId);
-      expect(provider.ensureRepository).toHaveBeenCalledWith(
-        selected?.id,
-        "Selected project",
-        "fixture/another-template",
-      );
-      await expect(
-        db
-          .update(schema.projectTemplateVersions)
-          .set({ sourceRepository: "fixture/changed" })
-          .where(eq(schema.projectTemplateVersions.id, versionId)),
-      ).rejects.toThrow();
-      if (!selected) throw new Error("Selected project missing");
-      await expect(
-        db
-          .update(schema.projects)
-          .set({ templateVersionId: "01995b6f-0000-7000-8000-000000000001" })
-          .where(eq(schema.projects.id, selected.id)),
-      ).rejects.toThrow();
-      await expect(
-        service().create(actor, { ...input, template: "starter" }),
-      ).rejects.toMatchObject({ code: "request.idempotency_conflict" });
-      await db
-        .update(schema.projectTemplates)
-        .set({ activeVersionId: null })
-        .where(eq(schema.projectTemplates.key, templateKey));
-      await service().create(actor, input);
-      await expect(
-        service().create(actor, { name: "New project", template: templateKey }),
-      ).rejects.toMatchObject({ code: "request.validation_failed" });
-      expect(provider.ensureRepository).toHaveBeenCalledTimes(2);
-      await expect(
-        service().create(actor, {
-          name: "Selected project",
-          template: "starter",
-        }),
-      ).rejects.toMatchObject({ code: "request.validation_failed" });
-    } finally {
-      await db
-        .delete(schema.workspaces)
-        .where(eq(schema.workspaces.id, workspaceId));
-      await db
-        .delete(schema.projectTemplateVersions)
-        .where(eq(schema.projectTemplateVersions.id, versionId));
-      await db
-        .delete(schema.projectTemplates)
-        .where(eq(schema.projectTemplates.key, templateKey));
-    }
   });
 });

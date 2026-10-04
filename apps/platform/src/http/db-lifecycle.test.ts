@@ -305,16 +305,7 @@ describe("Database client request lifecycle and ownership invariants (platform)"
       ]),
     };
 
-    const mockGithub = {
-      ensureRepository: vi.fn(async () => ({
-        id: 1,
-        fullName: "vibeeasy/app-test",
-        mainSha: "sha-1",
-        developmentSha: "sha-2",
-      })),
-    };
-
-    const service = new ProjectsService(mockDb as never, mockGithub);
+    const service = new ProjectsService(mockDb as never);
 
     (
       service as unknown as { requireMember: () => Promise<void> }

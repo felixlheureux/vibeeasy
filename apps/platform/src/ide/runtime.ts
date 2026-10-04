@@ -12,11 +12,24 @@ export interface DevelopmentDbRecovery {
     deadline?: IOperationDeadline,
   ): Promise<void>;
 }
-export interface WorkspaceSource {
-  repository_full_name: string;
+export type WorkspaceSource = {
   branch: string;
-  repository_id: number;
-}
+} & (
+  | {
+      repository_full_name: string;
+      repository_id: number;
+      template?: never;
+    }
+  | {
+      repository_full_name?: never;
+      repository_id?: never;
+      template: {
+        versionId: string;
+        sourceRef: string;
+        bootstrapAllowed: boolean;
+      };
+    }
+);
 
 export interface WorkspaceState {
   status: "ready" | "cold" | "stopped";

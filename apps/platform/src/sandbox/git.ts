@@ -1,15 +1,21 @@
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import { VibeEasyError } from "../errors.js";
+import type { WorkspaceSource } from "../ide/runtime.js";
 import type { IOperationDeadline } from "./deadlines.js";
-import { GIT_COMMAND_HEADROOM_MS, LocalGitSource } from "./local-git.js";
+import {
+  GIT_COMMAND_HEADROOM_MS,
+  LocalGitSource,
+  SOURCE_INITIALIZATION_MARKER,
+} from "./local-git.js";
 import type { SandboxIo } from "./native-io.js";
 import {
   PROJECT_DIR,
   requireCommandCompletion,
   runCommand,
 } from "./processes.js";
+import { bootstrapTemplate } from "./template-bootstrap.js";
 
-export const SOURCE_INITIALIZATION_MARKER = "vibeeasy-initializing.json";
+export { SOURCE_INITIALIZATION_MARKER } from "./local-git.js";
 
 const CLONE_STAGING_DIR = "/workspace/.vibeeasy-project-clone";
 const PREPARED_MARKER = "/workspace/.vibeeasy-prepared.json";
@@ -19,12 +25,7 @@ export interface CheckpointResult {
   branch: string;
 }
 
-export interface WorkspaceSpec {
-  repository_full_name: string;
-  branch: string;
-  /** Numeric GitHub repository ID. Used for scoped installation tokens without re-querying GitHub. */
-  repository_id: number;
-}
+export type WorkspaceSpec = WorkspaceSource;
 
 export class GitManager {
   constructor(
@@ -41,6 +42,10 @@ export class GitManager {
     spec: WorkspaceSpec,
     deadline?: IOperationDeadline,
   ): Promise<void> {
+    if (spec.template) {
+      await bootstrapTemplate(sandbox, spec, this.timing, deadline);
+      return;
+    }
     if (!spec.repository_full_name || spec.repository_full_name.trim() === "") {
       throw new Error(
         "repository_full_name is required for workspace hydration",

@@ -3,7 +3,7 @@
 **Type:** Parent Plan / Blocking Persistence Migration — execute children, not this file.  
 **Priority:** P0 — current persistence migration; before Task 193 final acceptance.  
 **Working branch:** `main`.  
-**Predecessor:** Tasks 211/212/213, foundation Task 215 and capture/restore Task 216 are complete and remain closed. Task 217 is closed by operator acceptance with validation limitations recorded; Task 218 is next in the queue. Runtime-plumbing simplification is deferred discussion and is not a prerequisite for this parent.
+**Predecessor:** Tasks 211/212/213, foundation Task 215 and capture/restore Task 216 are complete and remain closed. Task 217 is closed by operator acceptance with validation limitations recorded; Task 218 is complete with PostgreSQL-only creation and offline immutable template bootstrap; Task 219 is next in the queue. Runtime-plumbing simplification is deferred discussion and is not a prerequisite for this parent.
 
 ## Goal
 

@@ -131,7 +131,7 @@ limitations](https://developers.cloudflare.com/d1/best-practices/import-export-d
 
 ## Source and deployment expectations
 
-The customer source repository remains the durable application source. Development uses the `vibeeasy/dev` checkout in the Sandbox. Production will build/deploy an exact commit from `main`; production must never depend on mutable state from the interactive Sandbox.
+New Projects materialize a retained immutable starter artifact into local Git on `vibeeasy/dev`, without a required remote. Later edits do not change that template artifact; checkpoints persist Project source through DirectoryBackup/R2 and PostgreSQL. Legacy repository hydration and production source remain separate migration boundaries. Production must consume exact durable source and never depend on mutable state from the interactive Sandbox.
 
 The starter lockfile and pnpm workspace settings are product artifacts. Dependency installation should use the committed lockfile with frozen installs. The workspace settings approve only the build scripts needed by the starter and use a 60-minute release age so the current Cloudflare dependencies remain installable.
 

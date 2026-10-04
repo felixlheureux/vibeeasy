@@ -6,7 +6,13 @@ import {
   SandboxBackupError,
   SandboxFileError,
 } from "@cloudflare/sandbox";
-import { describe, expect, it } from "vitest";
+import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
+import { describe, expect, it, vi } from "vitest";
+import {
+  STARTER_SOURCE_REF,
+  STARTER_VERSION_ID,
+  templateSource,
+} from "../../../src/projects/templates/registry.js";
 import { OperationDeadline } from "../../../src/sandbox/deadlines.js";
 import { executionEnvironment } from "../../../src/sandbox/native-io.js";
 import { SourceBackupStore } from "../../../src/sandbox/source-backup-store.js";
@@ -14,6 +20,8 @@ import {
   SOURCE_BACKUP_STORAGE,
   SourceBackupReceipts,
 } from "../../../src/sandbox/source-backups.js";
+import { bootstrapTemplate } from "../../../src/sandbox/template-bootstrap.js";
+import { WorkspaceManager } from "../../../src/sandbox/workspace.js";
 import {
   currentNativeSandbox,
   leasedNativeSandbox,
@@ -937,5 +945,325 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
       } finally {
         await env.DEVELOPMENT_SOURCE_BACKUPS.delete(key);
       }
+    }));
+});
+
+describe("immutable template bootstrap with real native Git", () => {
+  const source = {
+    branch: "vibeeasy/dev",
+    template: {
+      versionId: STARTER_VERSION_ID,
+      sourceRef: STARTER_SOURCE_REF,
+      bootstrapAllowed: true,
+    },
+  };
+  async function fresh(work: (stub: Stub) => Promise<void>) {
+    const id = crypto.randomUUID();
+    const stub = await leasedNativeSandbox(id);
+    try {
+      await stub.ensureCompute();
+      await stub.holdWork(nativeLeaseToken(id), Date.now() + 90_000);
+      await work(stub);
+    } finally {
+      await env.PROJECT_SANDBOX.getByName(id).destroyCompute({
+        purpose: "owned_test_reset",
+        correlationId: crypto.randomUUID(),
+      });
+    }
+  }
+  it("bootstraps the exact offline template, recovers interrupted staging, and produces deterministic clean Git", async () =>
+    fresh(async (stub) => {
+      let writes = 0;
+      const interrupted = new Proxy(stub, {
+        get(target, property) {
+          if (property === "writeFile")
+            return async (...args: Parameters<Stub["writeFile"]>) => {
+              if (++writes === 3) throw new Error("injected interruption");
+              return target.writeFile(...args);
+            };
+          const value = Reflect.get(target, property);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+      await expect(
+        bootstrapTemplate(
+          interrupted,
+          source,
+          DEFAULT_RUNTIME_CONFIG.workspace,
+          new OperationDeadline(30_000),
+        ),
+      ).rejects.toThrow("injected interruption");
+      expect(await stub.exists("/workspace/project")).toEqual({
+        exists: false,
+      });
+      const noGitHub = vi.fn(() => {
+        throw new Error("GitHub unavailable");
+      });
+      const offline = new Proxy(stub, {
+        get(target, property) {
+          if (property === "configureGitAccess") return noGitHub;
+          const value = Reflect.get(target, property);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+      const manager = new WorkspaceManager();
+      const dbRestore = vi.fn(() => {
+        throw new Error("No remote source observation allowed");
+      });
+      // No dependencies requested; materialization itself has no network requirement.
+      await manager.prepare(offline, source, {
+        deadline: new OperationDeadline(30_000),
+      });
+      expect(noGitHub).not.toHaveBeenCalled();
+      expect(
+        await command(stub, [
+          "git",
+          "-C",
+          "/workspace/project",
+          "branch",
+          "--show-current",
+        ]),
+      ).toMatchObject({ stdout: "vibeeasy/dev\n" });
+      const first = await command(stub, [
+        "git",
+        "-C",
+        "/workspace/project",
+        "rev-parse",
+        "HEAD",
+      ]);
+      if (first.kind !== "result") throw new Error("HEAD missing");
+      expect(first.stdout.trim()).toMatch(/^[a-f0-9]{40}$/);
+      expect(
+        await command(stub, [
+          "git",
+          "-C",
+          "/workspace/project",
+          "status",
+          "--porcelain",
+          "--untracked-files=all",
+        ]),
+      ).toMatchObject({ stdout: "" });
+      expect(
+        await command(stub, ["git", "-C", "/workspace/project", "remote"]),
+      ).toMatchObject({ stdout: "" });
+      expect(
+        new TextDecoder().decode(
+          (await stub.readSource(
+            "/workspace/project/src/App.tsx",
+            8192,
+            Date.now() + 10_000,
+          )) ?? undefined,
+        ),
+      ).toBe(
+        templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF).files[
+          "src/App.tsx"
+        ],
+      );
+      await stub.writeSource(
+        "/workspace/project/unsaved.txt",
+        new TextEncoder().encode("keep edits"),
+        Date.now() + 10_000,
+      );
+      await manager.prepare(offline, source, {
+        deadline: new OperationDeadline(30_000),
+        restoreDevelopmentDb: dbRestore,
+      });
+      expect(dbRestore).not.toHaveBeenCalled();
+      expect(
+        new TextDecoder().decode(
+          (await stub.readSource(
+            "/workspace/project/unsaved.txt",
+            8192,
+            Date.now() + 10_000,
+          )) ?? undefined,
+        ),
+      ).toBe("keep edits");
+      await command(stub, [
+        "mv",
+        "-T",
+        "/workspace/project",
+        "/workspace/retained",
+      ]);
+      await bootstrapTemplate(
+        offline,
+        source,
+        DEFAULT_RUNTIME_CONFIG.workspace,
+        new OperationDeadline(30_000),
+      );
+      expect(
+        await command(stub, [
+          "git",
+          "-C",
+          "/workspace/project",
+          "rev-parse",
+          "HEAD",
+        ]),
+      ).toMatchObject({ stdout: first.stdout });
+      expect(noGitHub).not.toHaveBeenCalled();
+    }));
+
+  it("preserves an existing unprepared workspace and a target appearing at promotion", async () =>
+    fresh(async (stub) => {
+      await stub.mkdir("/workspace/project");
+      await stub.writeFile(
+        "/workspace/project/unsaved",
+        new TextEncoder().encode("keep"),
+        Date.now() + 10_000,
+      );
+      await expect(
+        bootstrapTemplate(
+          stub,
+          source,
+          DEFAULT_RUNTIME_CONFIG.workspace,
+          new OperationDeadline(30_000),
+        ),
+      ).rejects.toMatchObject({ code: "workspace.unavailable" });
+      expect(
+        new TextDecoder().decode(
+          (await stub.readFile(
+            "/workspace/project/unsaved",
+            32,
+            Date.now() + 10_000,
+          )) ?? undefined,
+        ),
+      ).toBe("keep");
+      await command(stub, [
+        "mv",
+        "-T",
+        "/workspace/project",
+        "/workspace/retained",
+      ]);
+      const raced = new Proxy(stub, {
+        get(target, property) {
+          if (property === "runCommand")
+            return async (input: Parameters<Stub["runCommand"]>[0]) => {
+              if (input.argv[0] === "mv")
+                await target.mkdir("/workspace/project");
+              return target.runCommand(input);
+            };
+          const value = Reflect.get(target, property);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+      await expect(
+        bootstrapTemplate(
+          raced,
+          source,
+          DEFAULT_RUNTIME_CONFIG.workspace,
+          new OperationDeadline(30_000),
+        ),
+      ).rejects.toMatchObject({ code: "workspace.unavailable" });
+      expect(
+        await stub.exists("/workspace/.vibeeasy-template-staging/.git"),
+      ).toEqual({ exists: true });
+      expect(await stub.exists("/workspace/project/.git")).toEqual({
+        exists: false,
+      });
+      expect(
+        await command(stub, ["test", "-d", "/workspace/project"]),
+      ).toMatchObject({ exit_code: 0 });
+    }));
+
+  it("preserves unknown commit and promotion outcomes for inspection without replay", async () =>
+    fresh(async (stub) => {
+      let commitCalls = 0;
+      let promoteCalls = 0;
+      let loseCommit = true;
+      const uncertain = new Proxy(stub, {
+        get(target, property) {
+          if (property === "runCommand")
+            return async (input: Parameters<Stub["runCommand"]>[0]) => {
+              const result = await target.runCommand(input);
+              if (input.argv.includes("commit")) {
+                commitCalls++;
+                if (loseCommit && result.kind === "result")
+                  return { ...result, execution_outcome: "unknown" as const };
+              }
+              if (input.argv[0] === "mv") {
+                promoteCalls++;
+                throw new Error("promotion response lost");
+              }
+              return result;
+            };
+          const value = Reflect.get(target, property);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+      await expect(
+        bootstrapTemplate(
+          uncertain,
+          source,
+          DEFAULT_RUNTIME_CONFIG.workspace,
+          new OperationDeadline(30_000),
+        ),
+      ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+      expect(commitCalls).toBe(1);
+      expect(promoteCalls).toBe(0);
+      expect(await stub.exists("/workspace/project")).toEqual({
+        exists: false,
+      });
+      // The fixture knows the injected command settled. Inspect before an explicit
+      // retry; real unknown native work remains fenced by ProjectCoordinator.
+      expect(
+        await command(stub, [
+          "git",
+          "-C",
+          "/workspace/.vibeeasy-template-staging",
+          "rev-parse",
+          "HEAD",
+        ]),
+      ).toMatchObject({
+        stdout: `${templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF).initialSha}\n`,
+      });
+      loseCommit = false;
+      await expect(
+        bootstrapTemplate(
+          uncertain,
+          source,
+          DEFAULT_RUNTIME_CONFIG.workspace,
+          new OperationDeadline(30_000),
+        ),
+      ).rejects.toMatchObject({ code: "execution.outcome_unknown" });
+      expect(promoteCalls).toBe(1);
+      await stub.writeSource(
+        "/workspace/project/unsaved",
+        new TextEncoder().encode("retain"),
+        Date.now() + 10_000,
+      );
+      await bootstrapTemplate(
+        uncertain,
+        source,
+        DEFAULT_RUNTIME_CONFIG.workspace,
+        new OperationDeadline(30_000),
+      );
+      expect(commitCalls).toBe(2);
+      expect(promoteCalls).toBe(1);
+      expect(
+        new TextDecoder().decode(
+          (await stub.readSource(
+            "/workspace/project/unsaved",
+            32,
+            Date.now() + 10_000,
+          )) ?? undefined,
+        ),
+      ).toBe("retain");
+    }));
+
+  it("never replaces checkpoint recovery with a template", async () =>
+    fresh(async (stub) => {
+      await expect(
+        bootstrapTemplate(
+          stub,
+          {
+            ...source,
+            template: { ...source.template, bootstrapAllowed: false },
+          },
+          DEFAULT_RUNTIME_CONFIG.workspace,
+          new OperationDeadline(30_000),
+        ),
+      ).rejects.toMatchObject({ code: "workspace.unavailable" });
+      expect(await stub.exists("/workspace/project")).toEqual({
+        exists: false,
+      });
     }));
 });

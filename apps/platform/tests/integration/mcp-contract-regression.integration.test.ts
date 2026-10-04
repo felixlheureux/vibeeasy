@@ -28,6 +28,7 @@ import {
   verifyOperatingContract,
 } from "../../../../evals/ax/contract-guard.js";
 import { MCP_SERVER_INSTRUCTIONS } from "../../src/mcp/instructions.js";
+import { ProjectsService } from "../../src/projects/service.js";
 
 const { mockProjectSandbox } = vi.hoisted(() => ({
   mockProjectSandbox: vi.fn(),
@@ -603,7 +604,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           .from(schema.projects)
           .where(eq(schema.projects.id, parseProjectId(created.id)));
         expect(row?.workspaceId).toBe(workspaceId);
-        expect(provider.ensureRepository).toHaveBeenCalledTimes(1);
+        expect(provider.ensureRepository).not.toHaveBeenCalled();
       } finally {
         await client.close();
       }
@@ -614,19 +615,16 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     let createdId: string | undefined;
-    provider.ensureRepository.mockImplementationOnce(
-      async (projectId: string) => {
-        createdId = projectId;
+    const originalCreate = ProjectsService.prototype.create;
+    const pending = vi
+      .spyOn(ProjectsService.prototype, "create")
+      .mockImplementationOnce(async function (actor, input) {
+        const result = await originalCreate.call(this, actor, input);
+        createdId = parseProjectId(result.id);
         entered.resolve();
         await release.promise;
-        return {
-          id: 7777,
-          fullName: `fixture/project-${projectId}`,
-          mainSha: "a".repeat(40),
-          developmentSha: "a".repeat(40),
-        };
-      },
-    );
+        return result;
+      });
     const response = await app.request(
       resource,
       {
@@ -660,14 +658,16 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       cancellation = response.body.cancel();
       release.resolve();
       await cancellation;
-      const [repository] = await db
+      const [project] = await db
         .select()
-        .from(schema.repositories)
-        .where(eq(schema.repositories.projectId, createdId ?? "missing"));
-      expect(repository?.fullName).toBe(`fixture/project-${createdId}`);
+        .from(schema.projects)
+        .where(eq(schema.projects.id, createdId ?? "missing"));
+      expect(project?.name).toBe("Disconnected legacy Project");
+      expect(provider.ensureRepository).not.toHaveBeenCalled();
     } finally {
       release.resolve();
       await cancellation;
+      pending.mockRestore();
     }
   });
 

@@ -8,6 +8,7 @@ import {
   runCommand,
 } from "./processes.js";
 
+export const SOURCE_INITIALIZATION_MARKER = "vibeeasy-initializing.json";
 export const LOCAL_SOURCE_BRANCH = "vibeeasy/dev";
 export const GIT_COMMAND_HEADROOM_MS = 2_000;
 

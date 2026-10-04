@@ -43,7 +43,7 @@ Do **not** start by reading migration logs or design discussions. They are conte
 | [`../tasks/README.md`](../tasks/README.md) | Current execution queue and unfinished work |
 | [`../README.md`](../README.md) | Human-facing repository overview and quick start |
 
-`templates/starter` is the executable source of truth for the generated/customer application template. `packages/db` migrations are the executable source of truth for the database schema. Tests are evidence for implemented behavior.
+`templates/starter` owns the generated/customer application starter conventions; the Platform template registry retains immutable bundled versions used by Project bootstrap. `packages/db` migrations are the executable source of truth for the database schema. Tests are evidence for implemented behavior.
 
 If active documentation and code disagree, treat that as **documentation drift**, not permission to pick whichever version is convenient. Determine the intended contract from the current task + `AGENTS.md`, then reconcile code, tests, and docs in the same change.
 

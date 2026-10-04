@@ -5,7 +5,7 @@ import {
 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { ProjectsService } from "../../src/projects/service.js";
 
 describe("natural project discovery, search, and activity ordering (PostgreSQL)", () => {
@@ -18,16 +18,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
   const workspace1Id = newUuidV7();
   const workspace2Id = newUuidV7();
 
-  const github = {
-    ensureRepository: vi.fn(async (projectId: string, _name: string) => ({
-      id: 12345,
-      fullName: `vibeeasy/project-${projectId}`,
-      mainSha: "a".repeat(40),
-      developmentSha: "a".repeat(40),
-    })),
-  };
-
-  const service = new ProjectsService(db, github);
+  const service = new ProjectsService(db);
 
   beforeAll(async () => {
     // Seed User 1 & Personal Workspace 1

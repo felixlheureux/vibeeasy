@@ -42,7 +42,7 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
 
   // This suite retains many lifecycle/recovery fixtures in one Workspace.
   // Capacity boundaries are exercised separately in project-admission.integration.test.ts.
-  const service = new ProjectsService(db, github, {
+  const service = new ProjectsService(db, {
     maxProjectsPerWorkspace: 100,
   });
 
@@ -140,9 +140,7 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
         .select()
         .from(schema.repositories)
         .where(eq(schema.repositories.projectId, parseProjectId(created.id)));
-      expect(repoRow?.fullName).toBe(
-        `vibeeasy/project-${parseProjectId(created.id)}`,
-      );
+      expect(repoRow).toBeUndefined();
     });
 
     it("treats renaming to the exact same name and slug as a no-op without bumping activity", async () => {

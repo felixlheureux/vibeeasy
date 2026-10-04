@@ -3,7 +3,6 @@ import { createDb, type Database } from "@vibeeasy/db";
 import type { Context } from "hono";
 import { type Env, getQuotaPolicy } from "../env.js";
 import { VibeEasyError } from "../errors.js";
-import { createGitHubClient } from "../github/client.js";
 import type { Telemetry } from "../observability.js";
 import type { Principal } from "../principal.js";
 import { ProjectsService } from "../projects/service.js";
@@ -46,18 +45,6 @@ export async function withPrincipal<T>(
 
   const db = createDb(c.env);
   try {
-    const github = {
-      ensureRepository: (
-        projectId: string,
-        name: string,
-        sourceRepository: string,
-      ) =>
-        createGitHubClient(c.env).ensureRepository(
-          projectId,
-          name,
-          sourceRepository,
-        ),
-    };
     const currentTelemetry = c.get("telemetry");
     if (currentTelemetry) {
       c.set(
@@ -68,7 +55,7 @@ export async function withPrincipal<T>(
 
     return await action(
       db,
-      new ProjectsService(db, github, getQuotaPolicy(c.env).projects),
+      new ProjectsService(db, getQuotaPolicy(c.env).projects),
       principal,
     );
   } finally {

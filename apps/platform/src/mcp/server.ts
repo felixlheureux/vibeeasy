@@ -9,7 +9,6 @@ import { createBrowserQuota } from "../browser/quota.js";
 import { BrowserService } from "../browser/service.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { VibeEasyError } from "../errors.js";
-import { createGitHubClient } from "../github/client.js";
 import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
 import { registerIdeMcpTools } from "../ide/mcp.js";
 import { createPreviewUrlIssuer } from "../ide/preview-token.js";
@@ -72,23 +71,7 @@ export async function handleMcp(
         })());
       let streaming = false;
       try {
-        const github = {
-          ensureRepository: (
-            projectId: string,
-            name: string,
-            sourceRepository: string,
-          ) =>
-            createGitHubClient(env).ensureRepository(
-              projectId,
-              name,
-              sourceRepository,
-            ),
-        };
-        const projects = new ProjectsService(
-          db,
-          github,
-          getQuotaPolicy(env).projects,
-        );
+        const projects = new ProjectsService(db, getQuotaPolicy(env).projects);
         const ide = new HeadlessIdeService(
           db,
           projects,

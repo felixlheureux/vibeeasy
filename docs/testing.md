@@ -473,7 +473,7 @@ Examples:
 
 ```text
 application-service unit test
-  → fake narrow WorkspaceRuntime / RepositoryProvisioner
+  → fake narrow WorkspaceRuntime
 
 PostgreSQL integration
   → real PostgreSQL Testcontainer
@@ -858,3 +858,5 @@ Task 193 cloud acceptance loads MCP tool schemas before source/D1 recovery calls
 Real-cloud fixture teardown removes each owned Project's recorded development snapshot objects through a private loopback operator using the deployed target's verified R2 binding. It verifies object absence before deleting PostgreSQL snapshot/Project ownership rows; an unknown deletion retains those rows for inspection. Cleanup selectors and counts are bounded, and no bucket-wide deletion or public operator endpoint is used. Native instance observation uses the bounded `instances-v2` API because pinned Wrangler's CLI rejects native 32-hex application IDs. Provider metadata is diagnostic evidence, never Project ownership or routing truth.
 
 Native foundation and DB/fencing use disjoint literal selectors and share only the image, starter payload and native setup composition. Root `test:native` schedules both uncached Turbo tasks with concurrency one; the package `test:runtime:sandbox` runs the same lanes sequentially and stops on failure. Foundation includes development **D1** proof without a PostgreSQL fixture. Both keep retry zero and the existing 30-second default test budget. Lifecycle and source-I/O diagnostics record fixed phase names, elapsed time and completion/failure, never source, command arguments or native output. Test-only native-seam observation preserves stream consumption, cancellation and production admission. Raw lifecycle exec/Files phases have individual ten-second deadlines through the existing guarded helpers. Product source/readiness/supervision deadlines remain unchanged.
+
+Template admission tests use real PostgreSQL and a GitHub constructor that throws if reached. They prove capacity races, rollback, committed-response replay, immutable selection and missing-source rejection. Activation tests keep catalog changes inside an outer transaction with savepoints for deliberate constraint failures, so parallel fixtures retain the normal starter catalog. Native offline bootstrap proof uses the actual bundled manifest and Git, exercises interrupted staging and no-clobber promotion, and checks that preparation preserves unsaved source. This is local Docker/workerd evidence, not a deployed recovery claim.

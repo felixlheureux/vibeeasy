@@ -194,11 +194,7 @@ async function createTestServices(options?: {
           : options.repositoryNumber,
     });
   }
-  const projects = new ProjectsService(db, {
-    ensureRepository: async () => {
-      throw new Error("Repository provisioning is outside this test");
-    },
-  });
+  const projects = new ProjectsService(db);
   const sourceRuntime = {
     captureSource: vi.fn(async () => ({
       record: {
@@ -646,7 +642,7 @@ describe("sandbox hydration semantics", () => {
     expect(workspace.ensure).toHaveBeenCalled();
   });
 
-  it("throws PROJECT_PROVISIONING when repository metadata is missing", async () => {
+  it("prepares the immutable template when repository metadata is absent", async () => {
     const {
       service,
       actor,
@@ -657,15 +653,47 @@ describe("sandbox hydration semantics", () => {
     } = await createTestServices({
       omitRepository: true,
     });
-    await expect(
-      service.readFile(actor, projectPublicId, "src/index.ts"),
-    ).rejects.toMatchObject({
-      code: "project.provisioning",
-      status: 409,
-    } satisfies Partial<VibeEasyError>);
-    expect(workspace.prepare).not.toHaveBeenCalled();
-    expect(mockSandbox.readSource).not.toHaveBeenCalled();
-    expect(coordinator.acquire).not.toHaveBeenCalled();
+    await service.readFile(actor, projectPublicId, "src/index.ts");
+    expect(workspace.prepare).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        template: expect.objectContaining({
+          versionId: "01995b6f-0000-7000-8000-000000000001",
+        }),
+      }),
+      expect.anything(),
+    );
+    expect(mockSandbox.readSource).toHaveBeenCalled();
+    expect(coordinator.acquire).toHaveBeenCalled();
+  });
+
+  it("refreshes checkpoint truth after a waiting template caller acquires its lease", async () => {
+    const { service, actor, projectPublicId, coordinator, workspace } =
+      await createTestServices({ omitRepository: true });
+    const entered = deferred();
+    const resume = deferred();
+    const acquire = coordinator.acquire.getMockImplementation();
+    if (!acquire) throw new Error("Coordinator implementation missing");
+    coordinator.acquire.mockImplementationOnce(async (projectId, ticket) => {
+      entered.resolve();
+      await resume.promise;
+      return acquire(projectId, ticket);
+    });
+    const waiting = service.ensure(actor, projectPublicId);
+    try {
+      await entered.promise;
+      await service.checkpoint(actor, projectPublicId);
+    } finally {
+      resume.resolve();
+      await waiting;
+    }
+    expect(workspace.ensure).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        template: expect.objectContaining({ bootstrapAllowed: false }),
+      }),
+      expect.anything(),
+    );
   });
 
   it("throws PROJECT_PROVISIONING when providerRepositoryNumber is missing", async () => {

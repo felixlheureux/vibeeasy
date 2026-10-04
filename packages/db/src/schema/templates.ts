@@ -25,7 +25,9 @@ export const projectTemplateVersions = pgTable(
       .notNull()
       .references(() => projectTemplates.key),
     version: text("version").notNull(),
-    sourceRepository: text("source_repository").notNull(),
+    // Legacy metadata until Task 221; never used by new Project creation.
+    sourceRepository: text("source_repository"),
+    sourceRef: text("source_ref"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

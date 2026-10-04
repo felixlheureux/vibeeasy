@@ -18,18 +18,10 @@ import {
 import { type Database, resolveUserWorkspace, schema } from "@vibeeasy/db";
 import { and, desc, eq, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
-import type { ManagedRepository } from "../github/client.js";
 import type { Principal } from "../principal.js";
+import { templateSource } from "./templates/registry.js";
 
 export type Actor = Principal;
-
-export interface RepositoryProvisioner {
-  ensureRepository(
-    projectId: string,
-    name: string,
-    sourceRepository: string,
-  ): Promise<ManagedRepository>;
-}
 
 /** Authoritative internal authorized project context; never exposed directly as a public wire DTO. */
 export interface AuthorizedProject {
@@ -133,7 +125,6 @@ function pendingProjectId(value: unknown): string {
 export class ProjectsService {
   constructor(
     private readonly db: Database,
-    private readonly github: RepositoryProvisioner,
     private readonly quotaPolicy: Readonly<ProjectQuota> = DEFAULT_QUOTA_POLICY.projects,
   ) {}
 
@@ -190,37 +181,7 @@ export class ProjectsService {
       scope,
     });
 
-    const { projectId, sourceRepository } = intent;
-    const repository = await this.github.ensureRepository(
-      projectId,
-      name,
-      sourceRepository,
-    );
-    await this.db.transaction(async (tx) => {
-      await tx
-        .insert(schema.repositories)
-        .values({
-          id: newUuidV7(),
-          projectId,
-          fullName: repository.fullName,
-          providerRepositoryNumber: repository.id,
-        })
-        .onConflictDoNothing({ target: schema.repositories.projectId });
-      const [stored] = await tx
-        .select()
-        .from(schema.repositories)
-        .where(eq(schema.repositories.projectId, projectId))
-        .limit(1);
-      if (!stored || stored.fullName !== repository.fullName)
-        throw new Error("Project repository identity conflict");
-      if (key && scope) {
-        await tx
-          .update(schema.idempotencyKeys)
-          .set({ statusCode: 201 })
-          .where(scope);
-      }
-    });
-
+    const { projectId } = intent;
     const [project] = await this.db
       .select()
       .from(schema.projects)
@@ -249,7 +210,7 @@ export class ProjectsService {
     key: string | undefined;
     requestHash: string;
     scope: SQL | undefined;
-  }): Promise<{ projectId: string; sourceRepository: string }> {
+  }): Promise<{ projectId: string }> {
     try {
       return await this.db.transaction(
         async (tx) => {
@@ -280,26 +241,12 @@ export class ProjectsService {
                 }
                 const projectId = pendingProjectId(prior.responseJson);
                 const [selected] = await tx
-                  .select({
-                    sourceRepository:
-                      schema.projectTemplateVersions.sourceRepository,
-                  })
+                  .select({ id: schema.projects.id })
                   .from(schema.projects)
-                  .innerJoin(
-                    schema.projectTemplateVersions,
-                    eq(
-                      schema.projects.templateVersionId,
-                      schema.projectTemplateVersions.id,
-                    ),
-                  )
                   .where(eq(schema.projects.id, projectId))
                   .limit(1);
-                if (!selected)
-                  throw new Error("Idempotency project template missing");
-                return {
-                  projectId,
-                  sourceRepository: selected.sourceRepository,
-                };
+                if (!selected) throw new Error("Idempotency Project missing");
+                return { projectId };
               }
             }
           }
@@ -336,8 +283,7 @@ export class ProjectsService {
                 .select({
                   id: schema.projectTemplateVersions.id,
                   templateKey: schema.projectTemplateVersions.templateKey,
-                  sourceRepository:
-                    schema.projectTemplateVersions.sourceRepository,
+                  sourceRef: schema.projectTemplateVersions.sourceRef,
                 })
                 .from(schema.projectTemplates)
                 .innerJoin(
@@ -351,6 +297,8 @@ export class ProjectsService {
                 .limit(1);
           if (!selectedVersion || selectedVersion.templateKey !== templateKey)
             throw new VibeEasyError("request.validation_failed");
+          if (!priorProject)
+            templateSource(selectedVersion.id, selectedVersion.sourceRef);
           if (!priorProject) {
             // All durable intents count: archive and provisioning failure do not free capacity.
             const [usage] = await tx
@@ -421,6 +369,7 @@ export class ProjectsService {
                 key,
                 requestHash,
                 responseJson: { projectId: resolvedProjectId },
+                statusCode: 201,
                 expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
               })
               .onConflictDoNothing();
@@ -428,7 +377,6 @@ export class ProjectsService {
 
           return {
             projectId: resolvedProjectId,
-            sourceRepository: selectedVersion.sourceRepository,
           };
         },
         { isolationLevel: "read committed" },

@@ -1,6 +1,7 @@
 import { createDb } from "@vibeeasy/db";
 import { sql } from "drizzle-orm";
 import { expect, inject, it } from "vitest";
+import { STARTER_SOURCE_REF } from "../../src/projects/templates/registry.js";
 
 it("applies the full committed migration chain to fresh PostgreSQL 18", async () => {
   const db = createDb({
@@ -16,7 +17,7 @@ it("applies the full committed migration chain to fresh PostgreSQL 18", async ()
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(11);
+    expect(migrations.rows[0]?.count).toBe(12);
     const sourceBackups = await db.execute(
       sql`select to_regclass('public.development_source_backups') as source_backups`,
     );
@@ -55,12 +56,13 @@ it("applies the full committed migration chain to fresh PostgreSQL 18", async ()
       active_index: "projects_workspace_active_activity_idx",
     });
     const starter = await db.execute(
-      sql`select t.key, v.version, v.source_repository from project_templates t join project_template_versions v on v.id = t.active_version_id where t.key = 'starter'`,
+      sql`select t.key, v.version, v.source_repository, v.source_ref from project_templates t join project_template_versions v on v.id = t.active_version_id where t.key = 'starter'`,
     );
     expect(starter.rows[0]).toMatchObject({
       key: "starter",
       version: "1",
-      source_repository: "vibeeasy/starter",
+      source_repository: "vibeeasy/starter", // Temporary legacy column.
+      source_ref: STARTER_SOURCE_REF,
     });
     const bootstrapColumn = await db.execute(
       sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'projects' and column_name = 'workspace_bootstrap_claimed_at'`,

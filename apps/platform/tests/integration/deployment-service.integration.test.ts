@@ -13,7 +13,7 @@ describe("deployment service with PostgreSQL", () => {
   const projectId = newUuidV7();
   const actorId = `test-${newUuidV7()}`;
   const projectPublicId = formatProjectId(projectId);
-  const projects = new ProjectsService(db, { ensureRepository: vi.fn() });
+  const projects = new ProjectsService(db);
   const verifySource = vi.fn(async () => {});
   const build = vi.fn(async () => ({ artifact: "built" }));
   const stage = vi.fn(async () => ({
