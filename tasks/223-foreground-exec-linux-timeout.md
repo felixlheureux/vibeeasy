@@ -1,4 +1,4 @@
-# Task 223 — Simplify Foreground workspace.exec with Container.exec + GNU timeout
+# Task 223 — Simplify Foreground workspace.exec Without Weakening Descendant Settlement
 
 **Priority:** P0  
 **Parent:** [222](222-sandbox-runtime-simplification.md)  
@@ -9,9 +9,10 @@
 One mergeable outcome only:
 
 ```text
-replace the foreground mode of the custom Node process supervisor
-with Container.exec plus standard Linux timeout/process-group mechanics
-while preserving VibeEasy's output bounds and certainty model
+replace the foreground mode of the large general-purpose process supervisor
+with the smallest mechanism that preserves descendant settlement, bounded output
+and VibeEasy's certainty model; use Container.exec/GNU timeout only where the
+pinned runtime proves their semantics are sufficient
 ```
 
 Before coding verify:
@@ -67,7 +68,28 @@ OperationDeadline
 QuotaPolicy.maxOutputBytes
 ProjectCoordinator durable-effect admission
 Cloudflare documented GNU timeout --kill-after pattern
+existing native descendant/pipe regressions
 ```
+
+Important upstream limitation:
+
+```text
+Container.exec exitCode
+→ may resolve while descendants continue
+
+Cloudflare output()
+→ documented to wait until descendant-held output streams close
+
+GNU timeout
+→ sends TERM/KILL to its process group when its timer expires
+→ if monitored parent exits normally first, timeout returns that status
+→ it does not itself prove that surviving descendants are gone
+
+setsid descendant
+→ may leave timeout's process group entirely
+```
+
+Therefore GNU timeout is a mechanism, not VibeEasy's completion oracle.
 
 Do not add Execa, tree-kill, pidtree or another child-process abstraction.
 
@@ -115,17 +137,33 @@ Before coding verify against the exact built image:
 coreutils timeout version
 timeout --kill-after semantics
 negative/process-group signal behavior
-Container.exec exitCode/streams/signal behavior
+Container.exec exitCode behavior
+manual stdout/stderr stream closure behavior
+process.output() behavior on descendants
+same-group child after parent exits
+detached setsid child retaining inherited pipes
+AbortSignal behavior before and after root exit
+```
+
+Official Cloudflare documentation currently states:
+
+```text
+- exitCode can resolve while child processes continue
+- output() waits until processes holding inherited output streams exit
+- timeout stops a process group when its time limit fires
+- descendants that move to another group/session can escape that timeout group
 ```
 
 Official sources:
 
 ```text
 https://developers.cloudflare.com/containers/guides/execute-commands/
+https://www.gnu.org/software/coreutils/manual/html_node/timeout-invocation.html
 installed GNU coreutils timeout documentation/version
 ```
 
-Record exact version and implementation consequence.
+Documented behavior and the pinned native runtime are separate evidence.
+If the pinned runtime disagrees with current docs, preserve the native regression and code to the observed pinned contract while reporting the discrepancy.
 
 ## F. Configuration ownership
 
@@ -157,7 +195,9 @@ provider boundary
 
 ## Goal
 
-Remove the custom foreground process-supervisor path while preserving or strengthening workspace.exec completion, timeout, descendant cleanup, bounded output and uncertainty semantics.
+Remove foreground execution from the large general-purpose supervisor while preserving the current stronger workspace.exec guarantee: surviving same-group descendants are settled, detached descendants that retain work/output cannot be false-certified complete, output remains bounded, and unknown outcomes stay unknown.
+
+A small dedicated image-owned foreground runner is explicitly allowed when the direct Container.exec/GNU-timeout path cannot prove these invariants.
 
 ## Scope
 
@@ -227,50 +267,111 @@ transport/deadline loss during settlement
 
 # Implementation playbook
 
-## Milestone 1 — direct bounded foreground runner
+## Milestone 1 — pin the exact provider/process contract before replacement
 
-Replace the foreground supervisor mode with a narrow ProjectSandbox helper around Container.exec and GNU timeout.
-
-Conceptually:
+Add or run a real native matrix against the exact rebuilt image:
 
 ```text
-timeout --signal=TERM --kill-after=<grace> <duration> <argv...>
+A. root exits, no descendants
+B. root exits, same-group child remains and inherits stdout/stderr
+C. root exits, same-group child does not inherit output
+D. root exits, detached setsid child inherits stdout/stderr
+E. timeout fires while same-group child is alive
+F. child ignores TERM and requires KILL
 ```
 
-Use argv array APIs only.
+For each record independently:
 
-A very small image-owned marker/helper is permitted only if required to distinguish timeout intervention from natural user exit codes. It must not implement generic process-tree enumeration or persistent role state.
+```text
+root exitCode timing
+manual stdout EOF timing
+manual stderr EOF timing
+process.output() completion timing on a separate equivalent run
+child/group liveness
+deadline/AbortSignal effect
+```
+
+This milestone is a design gate.
+
+**Gate decision:**
+
+```text
+If direct Container.exec + timeout can prove every current VibeEasy completion invariant
+→ use the direct path.
+
+Otherwise
+→ keep a dedicated minimal foreground settlement runner inside the image.
+```
+
+Do not weaken tests to force the direct path.
+
+## Milestone 2 — implement the smallest correct foreground mechanism
+
+### Preferred direct path, only if Milestone 1 proves it
+
+Use Container.exec + GNU timeout and bounded stream draining.
+
+### Allowed minimal-runner path
+
+If direct provider streams cannot serve as a trustworthy settlement oracle, extract a small foreground-only runner from the existing supervisor.
+
+Its responsibilities are limited to:
+
+```text
+spawn caller argv without shell interpolation
+place the command in one owned process group/session
+track exact root exit
+settle surviving same-group descendants after root exit
+TERM then KILL within the original deadline
+retain bounded stdout/stderr while continuing to drain
+observe guest-side pipe closure
+treat escaped/detached descendants retaining pipes as unknown
+report an explicit timeout/intervention bit separate from user exit code
+```
+
+It must NOT own:
+
+```text
+persistent role records
+dev/semantic roles
+Project generation state
+Git/source state
+DO coordination
+general process registry
+provider retries
+```
+
+Prefer negative-PGID liveness/signalling over /proc-wide process enumeration when it preserves the zombie/ownership guarantees.
+
+Preserve UTF-8-safe truncation and the original deadline.
 
 ### Validate before continuing
 
-Focused tests for:
+Reuse the exact native regressions already covering:
 
 ```text
-normal exit
-nonzero exit
-natural 124/137
-deadline timeout
-TERM ignored → KILL
-child process
+same-group child ignoring SIGTERM after parent exit
+detached descendant retaining pipes → unknown
+zombie-only descendants
+natural nonzero root
+late abort after exit
+output overflow
 ```
 
-## Milestone 2 — bounded stream settlement
+## Milestone 3 — isolate/delete general foreground supervisor complexity
 
-Drain stdout/stderr concurrently.
+The final code must make foreground execution independent of the managed-role supervisor.
 
-Retain at most the public byte budget while continuing to consume/discard overflow where needed for process settlement.
+If a minimal foreground runner remains, give it a narrow foreground-only file/module and contract.
 
-Preserve UTF-8-safe truncation.
+Delete:
 
-If streams remain unresolved after process exit and deadline exhaustion, classify unknown.
-
-### Validate before continuing
-
-Reuse Task-199 late-cancellation regressions and add overflow/held-pipe cases.
-
-## Milestone 3 — delete obsolete foreground supervisor code
-
-Remove only the foreground branch from process-supervisor and obsolete tests/helpers.
+```text
+shared/general supervisor branches no longer needed by foreground execution
+foreground access to managed-role state
+obsolete foreground process-tree machinery
+obsolete tests replaced by stronger provider/native regressions
+```
 
 Do not modify managed role behavior owned by Task 224.
 
@@ -319,8 +420,10 @@ Document that Linux owns generic timeout/process-group termination while VibeEas
 
 # Acceptance criteria
 
-- [ ] foreground process-supervisor mode is removed;
-- [ ] workspace.exec uses Container.exec + standard Linux timeout mechanics;
+- [ ] foreground execution no longer depends on the large general-purpose managed-role supervisor;
+- [ ] exact pinned Container.exec/output/descendant behavior is recorded by real native tests;
+- [ ] GNU timeout is used only for guarantees it actually provides;
+- [ ] direct Container.exec is used only if it proves the full completion contract; otherwise a minimal foreground-only settlement runner is retained;
 - [ ] user argv never passes through shell interpolation;
 - [ ] output remains bounded while produced/drained;
 - [ ] unknown/completed semantics are not weakened;
@@ -362,8 +465,11 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 Removed custom supervisor code:
+Remaining foreground runner and why:
+Pinned Container.exec stream/output evidence:
 GNU timeout/coreutils version:
 Timeout classification:
-Output-bound model:
+Same-group descendant behavior:
 Escaped-child behavior:
+Output-bound model:
 ```
