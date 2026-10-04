@@ -112,7 +112,7 @@ Old preview docs are historical input. The target has no SDK-owned daemon, `getS
 | Unit/runtime/integration/cloud/browser/AX/local LLM | Preserve actual behavior proofs; replace dependency-specific mocks, not security assertions | Each / 193 |
 | Active docs, package scripts and migration records | One supported runtime, reproducible setup and cleanup; historical tasks unchanged | 192/193 |
 
-Every row requires changed files + proof or a verified not-used finding. Do not add mounts, terminals, code interpreters, DirectoryBackup or filesystem snapshots simply because 1.0 offers them.
+Every row requires changed files + proof or a verified not-used finding. Do not add mounts, terminals, code interpreters or generic filesystem snapshots merely because 1.0 offers them. DirectoryBackup is now an explicit persistence requirement owned by Task 214, not incidental Task-188 scope.
 
 ## Product and recovery invariants
 
