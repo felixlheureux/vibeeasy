@@ -1,7 +1,7 @@
 # Task 188 — Sandbox SDK 1.0 migration and reset-recovery plan
 
 **Type:** Parent Plan / Acceptance Specification — execute the children, not this file.
-**Priority:** P0 — immediate workstream. Tasks 189–192 and 195–199 retain their completed checkpoint records; prerequisite gates closed through operator acceptance in Task 206. Task 193 has completed isolated staging acceptance and development-only native cutover/retirement. Final acceptance remains open: source/D1 repetition has failed, and the readiness/supervisor forward image remains undeployed after native foundation deadline failures. Preserve the exact evidence in Task 193 before continuing the post-migration queue. Do not reopen Task 141.
+**Priority:** P0 — immediate workstream. Tasks 189–192, 195–199 and native closure Tasks 211–213 retain their completed checkpoint records; prerequisite gates closed through operator acceptance in Task 206 and the native gate. Task 193 has completed isolated staging acceptance and development-only native cutover/retirement, but remains paused as acceptance-only. The active implementation path is parent Task 214: execute Tasks 215–221 to move source durability to DirectoryBackup + R2, preserve the existing R2 D1 snapshot service, and remove GitHub from the backend. Runtime-plumbing simplification is deferred technical debt, not a migration prerequisite. Do not reopen completed tasks or Task 141.
 
 ## Outcome and execution order
 
@@ -12,7 +12,9 @@ Replace the preview Sandbox SDK with the verified 1.0/native Container architect
 3. [191 — Git credential egress and preview transports](191-sandbox-1-egress-preview-transport.md).
 4. [192 — Workspace integration and legacy removal](192-sandbox-1-workspace-integration-cleanup.md).
 5. [194 — Close the five Sandbox review blockers](194-sandbox-1-review-remediation-gate.md) — parent gate; execute [195](195-sandbox-lease-settlement-certainty.md) → [196](196-sandbox-command-outcome-propagation.md) → [197](197-sandbox-stale-caller-fencing.md) → [198](198-sandbox-managed-role-restart.md) → [199](199-sandbox-native-cancellation-lifetime.md).
-6. [193 — Development cutover and interruption-recovery acceptance](193-sandbox-1-cutover-recovery-acceptance.md), only after 194's integrated regression gate passes.
+6. [211 — Native recovery closure](211-native-recovery-closure-plan.md) — complete through Tasks 212–213.
+7. [214 — DirectoryBackup Project source durability and GitHub backend removal](214-r2-source-durability-github-removal.md) — execute Tasks 215–221.
+8. [193 — Development cutover and interruption-recovery acceptance](193-sandbox-1-cutover-recovery-acceptance.md) — resume only after Task 214 closes; acceptance-only.
 
 Use one coordinated migration branch based on current main. Children are implementation checkpoints for different runtime boundaries, not independently deployable product releases. Do not deploy half of the migration.
 
@@ -118,7 +120,7 @@ Prefer retaining public tools/URLs because the SDK upgrade does not require chan
 
 `workspace.ensure` still starts/prepares runtime and returns preview; `browser.open` prepares preview itself. Source operations may prepare cold source according to their existing contract. `workspace.status`, logs/process observation and passive preview proxying must not inadvertently start cold compute.
 
-GitHub `vibeeasy/dev` remains durable source truth. Supported development D1 state remains the existing immutable R2 snapshot and PostgreSQL checkpoint metadata paired to source SHA. Do not replace this with native filesystem snapshots as incidental migration scope.
+The post-native persistence target is now locked by Task 214: PostgreSQL owns authoritative Project/checkpoint metadata and the current pointer; Cloudflare DirectoryBackup + R2 owns durable Project source backups (including local `.git`); the existing D1 snapshot service + R2 owns durable development DB snapshots; Git remains local inside the Sandbox for agent/developer tooling; GitHub is removed from the backend. Task 193 must accept this exact source+D1 recovery model after Tasks 215–221 complete.
 
 Quotas, absolute operation deadlines and ProjectCoordinator fencing stay authoritative. A failed connection permits fresh **observation**, not automatic replay of an admitted command. Reconciliation must not report ready from a process record alone while D1/source restoration is uncertain. The DO and physical container can restart independently; distinguish stale DO memory from lost generation-local files/processes.
 
