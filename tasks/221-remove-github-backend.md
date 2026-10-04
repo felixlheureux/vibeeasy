@@ -59,10 +59,10 @@ Project creation
 → PostgreSQL + immutable template version
 
 checkpoint
-→ R2 source artifact + R2 DB snapshot + PostgreSQL pointer
+→ DirectoryBackup source backup + R2 DB snapshot + PostgreSQL pointer
 
 cold hydration
-→ current source bundle or exact template
+→ current DirectoryBackup source backup or exact template
 
 local agent Git
 → local repo only
@@ -140,9 +140,9 @@ After migration:
 
 ~~~text
 development_checkpoints
-→ source_artifact_id required for active/new rows
+→ source_backup_id required for active/new rows
 → legacy source_sha association removed if not needed
-→ Git commit metadata lives on development_source_artifacts
+→ Git commit metadata lives on development_source_backups
 
 repositories table
 → remove if it has no active non-GitHub owner
@@ -207,7 +207,7 @@ no Project-source GitHub config key
 Platform config generation succeeds without GitHub credentials
 projects.create succeeds with GitHub absent
 workspace.checkpoint succeeds with GitHub absent
-cold ensure after physical destruction restores R2 source+D1
+cold ensure after physical destruction restores DirectoryBackup source + R2 D1
 new no-checkpoint Project boots exact template
 local git status/log/diff works
 no origin remote required
@@ -293,7 +293,7 @@ Focused:
 ~~~text
 Projects integration
 checkpoint integration
-native bundle restore
+native DirectoryBackup restore
 config contract/projections
 cloud config
 architecture checks
@@ -362,6 +362,6 @@ Removed schema:
 Removed dependencies:
 Remaining Git/GitHub references and why:
 Development deployment without GitHub credentials:
-R2 source+D1 recovery evidence:
+DirectoryBackup source + R2 D1 recovery evidence:
 Retained Project evidence:
 ~~~
