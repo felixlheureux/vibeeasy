@@ -1,6 +1,7 @@
 # Task 187 — MCP Approval Boundaries and Autonomous Project Build Flow
 
-**Priority:** P1 — next MCP/client UX follow-up after Tasks 178 and 185. Independent of suspended Task 184.
+**Priority:** P1
+**Post-cutover prerequisite:** complete [207 — MCP model-visible result portability](207-mcp-model-visible-result-portability.md) through Tasks 208–210 after Task 193. Approval ergonomics must not be evaluated on a host surface that cannot consume continuation-critical tool results. — next MCP/client UX follow-up after Tasks 178 and 185. Independent of suspended Task 184.
 
 ## Goal
 
