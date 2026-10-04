@@ -173,6 +173,49 @@ Do not implement synchronization/correctness based on dashboard state, eventual 
 
 If a task adds or changes a meaningful timeout, TTL, retry interval, count, byte/size bound, concurrency limit, hostname, provider coordinate, quota, runtime knob, or similar operational value, require the agent to read `docs/configuration.md` and identify the canonical owner before coding.
 
+### Timeout-change precondition
+
+A timeout increase must never be authored as the assumed remediation for a failing test.
+
+If a task may change a timeout because testing is currently failing, require the implementation agent to first follow the investigation policy in [testing.md](testing.md#11-async-behavior-timeout-failures-and-flake-policy) and record:
+
+```text
+exact clock that expired
+failing phase and elapsed time
+narrow unchanged reproduction result
+isolation vs normal-scheduling comparison when load is plausible
+awaited condition/invariant
+pinned dependency/runtime + official documentation/source checked
+cause classification
+why a timeout change is needed instead of a correctness/fixture/resource fix
+```
+
+Allowed cause classifications:
+
+```text
+product/runtime correctness defect
+test/fixture correctness defect
+resource leak or contention
+documented provider/runtime behavior
+legitimate correct operation exceeding the existing bound
+still unknown
+```
+
+If the cause is `still unknown`, the task must **not** prescribe a timeout increase.
+
+When a timeout change is ultimately justified, require:
+
+```text
+old value
+new value
+canonical owner
+measured/documented evidence
+why this is the narrowest relevant clock
+proof stuck/failure cases still terminate at their inner bound
+```
+
+Do not let task prose say "increase timeout", "give CI more time", "raise budget", or equivalent as the first implementation milestone after an unexplained timeout.
+
 Use this classification:
 
 ```text
