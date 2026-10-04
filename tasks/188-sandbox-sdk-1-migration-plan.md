@@ -31,8 +31,9 @@ The user explicitly confirmed the product is still in development and permits br
 - Temporary compile/test failures on the migration branch are acceptable while dependent children are being migrated. Report the exact outstanding failures. Do not mute checks, add placeholder success paths, exclude affected tests, or merge/deploy the incomplete branch. The integrated repository must be fully green before cutover.
 - Internal types/modules, generated configuration, DO-owned schema and PostgreSQL schema may change when the target design requires it. Current dashboard/MCP/REST consumers must move together. Preserve product/security semantics, not obsolete implementation shape.
 - Pre-release PostgreSQL migration history may be regenerated/squashed only with a documented reset of every affected persistent local/development database and valid journal/snapshot metadata. Do not rewrite history while leaving a database marked as migrated to the old history. Do not reset unrelated Auth/Project data merely to simplify a runtime change.
-- Targeted reset/recreation of disposable development fixtures/resources is permitted when necessary and recorded. Retained Project source/checkpoint data and Test1 incident evidence need an explicit retain/discard inventory; generic permission for breaking changes is not silent permission for account-wide data deletion.
-- No production deployment, production database reset, DNS/domain migration, or account-wide infrastructure teardown. Development downtime is acceptable. Do not perform another Test1 reset as a debugging shortcut.
+- **2026-10-04 clean-cut authorization:** pre-cutover development Project-domain data is disposable. Task 220 may delete old Projects, Project checkpoints/source backups/D1 snapshots, Project runtime state and exact VibeEasy-owned legacy Project repositories instead of migrating them. Do not build backward-compatibility/import code for this data.
+- Historical Test1 incident/task evidence remains documentation, but the live Test1 Project/source/checkpoint/repository/runtime data does not need to survive the cutover. Do not use Test1 as an ad-hoc debugging fixture before the planned reset.
+- No production deployment, production database reset, DNS/domain migration, unrelated Auth/account deletion, or account-wide infrastructure teardown. Development downtime is acceptable.
 
 This authorization supersedes the earlier draft's blanket no-upgrade/no-DB-change restrictions and compatibility scaffolding. Task 141 remains completed historical evidence.
 
@@ -137,11 +138,11 @@ Quotas, absolute operation deadlines and ProjectCoordinator fencing stay authori
 
 ## Development data and cleanup policy
 
-No backwards-compatibility exercise is required. Inventory only what this migration affects: retained Projects/checkpoints/evidence versus disposable fixtures. For retained data, verify durable source+D1 pairs before conversion. For disposable development state, document the exact reset scope and rebuild from the canonical schema. If PostgreSQL is reset, reconcile associated Git/R2/provider resources so orphaned ownership and stale checkpoint pointers are not left behind.
+No backwards-compatibility exercise is required. Pre-cutover development Project-domain state is explicitly disposable. Task 220 should inventory it only for safe, attributable deletion—not to select or salvage the "best" source copy—then reset/rebuild from the canonical schema as needed. Reconcile associated exact-owned GitHub/R2/runtime resources so orphaned ownership and stale checkpoint pointers are not left behind. Preserve unrelated Auth/account/shared infrastructure.
 
 PostgreSQL migration files may be regenerated for reset pre-release databases. **Deployed Cloudflare DO migration tags are different:** use supported new/deleted class migrations or explicitly recreate an isolated target; editing old tags is not a provider reset mechanism.
 
-Keep Test1 evidence and retained source until disposition is clear. Do not claim data is saved when checkpoint/restore is unverified. The old daemon does not need to remain installed after the migration. Development downtime and reconnecting clients are acceptable; silent data loss, partial deployment and false success are not.
+Keep the historical Test1 evidence recorded in this task, but do not preserve its live Project/source/checkpoint data for compatibility. Task 220's deliberate scoped reset is authorized data deletion, not accidental loss. The old daemon does not need to remain installed after the migration. Development downtime and reconnecting clients are acceptable; partial deployment and false success are not.
 
 ## Incident carried forward, not explained away
 
