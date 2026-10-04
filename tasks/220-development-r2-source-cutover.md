@@ -30,7 +30,7 @@ Tasks 215–219 completion reports
 Task 193 current development inventory/cutover evidence
 apps/platform/src/ide/service.ts
 apps/platform/src/ide/development-checkpoints.ts
-development source artifact service
+development source backup metadata/provider seam
 development DB snapshot service
 legacy migration helper from Task 219
 tests/cloud/**
@@ -59,7 +59,7 @@ For every retained development Project classify source before mutation.
 Priority order is locked:
 
 ~~~text
-1. ready internal source-artifact checkpoint exists
+1. ready internal source-backup checkpoint exists
    → verify it; no GitHub
 
 2. no ready internal source checkpoint, but active workspace contains source
@@ -76,7 +76,7 @@ Priority order is locked:
 
 Do not choose source by timestamp.
 
-Migration completes only when PostgreSQL current checkpoint references a ready source artifact and exact R2 object verification succeeds.
+Migration completes only when PostgreSQL current checkpoint references a ready source backup and exact R2 object verification succeeds.
 
 ## D. Trust/data boundary
 
@@ -87,7 +87,7 @@ Allowed evidence:
 ~~~text
 Project IDs
 checkpoint ID
-source artifact ID
+source backup ID
 artifact SHA-256/size
 Git commit SHA
 DB snapshot ID
@@ -99,7 +99,7 @@ Legacy GitHub identity remains private and temporary.
 
 ## E. External guarantees
 
-Use the R2 and Git bundle guarantees established in Tasks 215–219.
+Use the DirectoryBackup/R2 guarantees established in Tasks 215–219.
 
 GitHub availability is relevant only to the one-time importer for a legacy Project with no safer source.
 
@@ -176,7 +176,7 @@ For every retained Project prove:
 
 ~~~text
 current internal checkpoint exists
-source artifact ready
+source backup ready
 source R2 object exact
 DB snapshot ready when required by checkpoint contract
 DB R2 object exact
@@ -277,7 +277,7 @@ Update active architecture docs to state development data is internally migrated
 # Acceptance criteria
 
 - [ ] exact retained Project inventory is recorded;
-- [ ] every retained Project has verified current internal source artifact checkpoint;
+- [ ] every retained Project has verified current internal source backup checkpoint;
 - [ ] active workspace source is never overwritten by legacy import;
 - [ ] owned cold physical replacement restores exact source+D1 from R2;
 - [ ] normal post-migration hydration does not invoke GitHub;
