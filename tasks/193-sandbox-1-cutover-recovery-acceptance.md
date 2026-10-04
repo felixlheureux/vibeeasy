@@ -1,7 +1,7 @@
 # Task 193 — Native Sandbox development cutover and recovery acceptance
 
 **Priority:** P0.
-**Status:** Incomplete — final native gate failed; [Task 228](228-native-directorybackup-failure-proof.md) is the next executable prerequisite. Native prerequisites and parent Task 214 remain closed. [Task 220](220-development-r2-source-cutover.md) completed the full local/Neon reset, deployed GitHub-free DirectoryBackup architecture and passed three physical source+D1 recovery cycles. Final semantic/public smoke passed and obsolete deployed secret bindings were retired; see the final-acceptance evidence below. No repeated reset; historical failures and limits remain in the reports.
+**Status:** Closed by explicit operator acceptance on 2026-10-04, together with [Task 228](228-native-directorybackup-failure-proof.md). The operator accepts the recorded development/cloud proof and remaining native reliability uncertainty; historical failures remain failed evidence. Native prerequisites and parent Task 214 remain closed. [Task 220](220-development-r2-source-cutover.md) completed the full local/Neon reset, deployed GitHub-free DirectoryBackup architecture and passed three physical source+D1 recovery cycles. Final semantic/public smoke passed and obsolete deployed secret bindings were retired; see final evidence and operator closeout below. No repeated reset or new deployment.
 **Parent:** [188](188-sandbox-sdk-1-migration-plan.md). **Requires:** completed [189](189-sandbox-1-release-image-lifecycle.md)–[192](192-sandbox-1-workspace-integration-cleanup.md), completed [202](202-turbo-task-orchestration.md)–[206](206-test-architecture-ci-acceptance.md) under parent [201](201-cloudflare-style-test-architecture-refactor.md), final reconciliation/closure of [200](200-sandbox-migration-parallel-test-reliability.md), and closeout of [194](194-sandbox-1-review-remediation-gate.md).
 
 ## Goal / acceptance boundary
@@ -164,7 +164,7 @@ The local llama.cpp suite may be rerun as additional MCP client regression, but 
 - [x] Stale callers are fenced, managed roles recover on the next valid request, and native post-exit cancellation is absent in the required regressions.
 - [x] Destruction is owned and attributed; any lease-recovery shutdown follows the proven settlement model; Test1 is not reused as a fault-injection fixture.
 - [x] Complete development cutover and obsolete-resource/code cleanup finish, or a precise pending blocker is recorded.
-- [ ] Final repository/config/image gates are green; no production changes or permanent compatibility layer.
+- [x] Final repository/config/image gates pass: Task 228 records the 1,033-test deterministic check and final 51/51 native aggregate. Earlier failures remain preserved; historical latency causes are unresolved. No production changes or permanent compatibility layer.
 - [x] Historical Test1 causality and untested provider fault mechanisms remain explicitly qualified.
 
 ## Stop / report
@@ -333,3 +333,13 @@ Task 193 remains incomplete because the required final native aggregate failed. 
 Final post-test independent inventory `/tmp/task193-cleanup-final.log` verified the same one 100% Platform version, only its canonical `SANDBOX_ACCESS_SECRET`, unchanged baseline, **zero Projects/checkpoints/source-backups/DB snapshots**, and **zero active instances** among 34 retained historical stopped provider records. All test-owned cloud cleanup completed before final inventory; no bucket-wide sweep or historical-instance deletion was attempted. Final `corepack pnpm docs:check` and `git -c core.fsmonitor=false diff --check` passed after evidence/queue/follow-up edits. The full deterministic check was not repeated for documentation-only edits.
 
 Docs impact: corrected one stale pre-deployment/reset sentence in `docs/architecture.md`, plus task evidence, prerequisite and queue reconciliation; no public contract, runtime implementation, configuration value, test deadline or acceptance assertion changed. Deployed secret bindings now agree with the existing documented ownership contract. Historical failed/waived proofs remain preserved. Production/dispatch and unrelated resources were untouched.
+
+## Explicit operator closeout — 2026-10-04
+
+The user explicitly directed “lets move on, close 228 and 193.” Task 193 and parent 188 are therefore closed by operator acceptance of the development/cloud evidence above, with the remaining native reliability gate waived as a blocking closeout condition. This does not relabel the historical 43/47 native aggregate as green or establish Test1 causality.
+
+Task 228 preserves the production SDK helper tracking in fault seams, owns cancelled fixture continuations through exact cleanup/destruction, strengthens rejected-source retention to exact receipt/object/byte proof, and splits compound template journeys under unchanged clocks. Its complete source-backup file passed 22/22 and full deterministic check passed 1,033 tests / 25 tasks. Its first final native aggregate passed 50/51, with an existing I/O control-stream wait hitting the outer 30-second deadline; the unchanged isolated I/O case and complete I/O file then passed. Exact image, cleanup receipts, failure evidence and final rerun are in [Task 228](228-native-directorybackup-failure-proof.md). Host memory/CPU contention is plausible from measured active paging on the operator’s 16-GB Mac, but no historical root cause is claimed.
+
+No new deployment is required for these test/documentation changes. The accepted development runtime remains the previously verified Platform version `9e4069d9-fa2d-423a-b54e-73690bf63976`, with no repeated reset, cloud suite, secret mutation or production/dispatch action. Prior failed/waived/untested evidence and provider limits remain authoritative. Queue state advances to Task 208 under parent 207; no implementation from that task is included here.
+
+The already-running Task-228 native rerun subsequently passed **51/51 tests / 2 tasks**, 11m31.652s, on the unchanged local image, with **107 owned creations cleaned and zero residue**. The final deterministic and native gates are now green, so the accepted closure no longer requires a waiver of the final native result. Earlier failures and historical/provider uncertainty remain recorded. Final docs and whitespace checks passed after this reconciliation.

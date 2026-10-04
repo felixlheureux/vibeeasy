@@ -17,7 +17,10 @@ const leases = new Map<
 >();
 
 /** Explicit native fixtures exercise receiver admission with real coordinator tokens. */
-export async function leasedNativeSandbox(id: string): Promise<Stub> {
+export async function leasedNativeSandbox(
+  id: string,
+  signal?: AbortSignal,
+): Promise<Stub> {
   if (!leases.has(id)) {
     const authority = env.PROJECT_COORDINATOR.getByName(id);
     const lease = await authority.acquire(crypto.randomUUID());
@@ -30,20 +33,21 @@ export async function leasedNativeSandbox(id: string): Promise<Stub> {
     }, DEFAULT_RUNTIME_CONFIG.coordinator.clientHeartbeatIntervalMs);
     leases.set(id, { token: lease.token, heartbeat });
   }
-  return currentNativeSandbox(id);
+  return currentNativeSandbox(id, signal);
 }
 export function nativeLeaseToken(id: string): string {
   const lease = leases.get(id);
   if (!lease) throw new Error("Native fixture lease missing");
   return lease.token;
 }
-export function currentNativeSandbox(id: string): Stub {
+export function currentNativeSandbox(id: string, signal?: AbortSignal): Stub {
   const token = nativeLeaseToken(id);
   const stub = env.PROJECT_SANDBOX.getByName(id);
   const facade = new Proxy(stub, {
     get(target, property) {
       if (NATIVE_OPERATIONS.includes(property as NativeOperation))
         return async (...args: unknown[]) => {
+          signal?.throwIfAborted();
           const result = await target.perform(
             token,
             property as NativeOperation,

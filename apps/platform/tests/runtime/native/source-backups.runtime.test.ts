@@ -7,14 +7,17 @@ import {
   SandboxFileError,
 } from "@cloudflare/sandbox";
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   STARTER_SOURCE_REF,
   STARTER_VERSION_ID,
   templateSource,
 } from "../../../src/projects/templates/registry.js";
 import { OperationDeadline } from "../../../src/sandbox/deadlines.js";
-import { executionEnvironment } from "../../../src/sandbox/native-io.js";
+import {
+  executionEnvironment,
+  type SandboxIo,
+} from "../../../src/sandbox/native-io.js";
 import { SourceBackupStore } from "../../../src/sandbox/source-backup-store.js";
 import {
   SOURCE_BACKUP_STORAGE,
@@ -23,33 +26,103 @@ import {
 import { bootstrapTemplate } from "../../../src/sandbox/template-bootstrap.js";
 import { WorkspaceManager } from "../../../src/sandbox/workspace.js";
 import {
-  currentNativeSandbox,
+  currentNativeSandbox as leasedCurrentNativeSandbox,
   leasedNativeSandbox,
   nativeLeaseToken,
   rawNativeSandbox,
 } from "./lease-fixture.js";
 
-type Stub = ReturnType<typeof env.PROJECT_SANDBOX.getByName>;
-async function owned(work: (stub: Stub, id: string) => Promise<void>) {
-  const id = crypto.randomUUID();
-  const stub = await leasedNativeSandbox(id);
-  try {
-    await stub.ensureCompute();
-    await stub.holdWork(nativeLeaseToken(id), Date.now() + 90_000);
-    await command(stub, [
-      "sh",
-      "-c",
-      "mkdir -p /workspace/project; git -C /workspace/project init -b vibeeasy/dev; git -C /workspace/project -c user.name=Proof -c user.email=proof@example.com commit --allow-empty -m initial",
-    ]);
-    await work(stub, id);
-  } finally {
-    await env.PROJECT_SANDBOX.getByName(id).destroyCompute({
-      purpose: "owned_test_reset",
-      correlationId: crypto.randomUUID(),
-    });
+import { nativePhase, traceSourceExec } from "./phase-fixture.js";
+
+// Vitest cancellation stops the wait, not the DO callback. Retain the whole
+// fixture (including object cleanup and destruction) before releasing its lease.
+const continuations = new Set<Promise<unknown>>();
+const fixtureSignals = new Map<string, AbortSignal>();
+let fixtureSignal: AbortSignal;
+beforeEach(({ signal }) => {
+  if (continuations.size)
+    throw new Error("Previous source fixture has not settled");
+  fixtureSignal = signal;
+  signal.addEventListener(
+    "abort",
+    () => {
+      console.info(
+        `[native source lifetime] cancelled: outstanding=${continuations.size}`,
+      );
+    },
+    { once: true },
+  );
+});
+async function settleSourceFixtures() {
+  const failures: unknown[] = [];
+  while (continuations.size) {
+    for (const result of await Promise.allSettled([...continuations]))
+      if (result.status === "rejected") failures.push(result.reason);
   }
+  if (failures.length)
+    throw new AggregateError(failures, "Source fixture settlement failed");
 }
-async function command(stub: Stub, argv: [string, ...string[]]) {
+// Imported lease-fixture cleanup runs after this hook under Vitest's stack
+// ordering. A hook timeout also leaves beforeEach admission closed until settled.
+afterEach(async () => {
+  await nativePhase("source fixture settlement", settleSourceFixtures);
+  expect(continuations.size).toBe(0);
+});
+function trackSourceFixture(work: () => Promise<void>) {
+  const continuation = work();
+  continuations.add(continuation);
+  void continuation
+    .finally(() => continuations.delete(continuation))
+    .catch(() => {});
+  return continuation;
+}
+
+type Stub = ReturnType<typeof env.PROJECT_SANDBOX.getByName>;
+function currentNativeSandbox(id: string) {
+  const signal = fixtureSignals.get(id);
+  if (!signal) throw new Error("Source fixture signal missing");
+  return leasedCurrentNativeSandbox(id, signal);
+}
+function owned(
+  work: (stub: Stub, id: string, signal: AbortSignal) => Promise<void>,
+  signal = fixtureSignal,
+) {
+  signal = AbortSignal.any([fixtureSignal, signal]);
+  return trackSourceFixture(async () => {
+    const id = crypto.randomUUID();
+    fixtureSignals.set(id, signal);
+    try {
+      const stub = await leasedNativeSandbox(id, signal);
+      await nativePhase("source fixture compute start", () =>
+        stub.ensureCompute(),
+      );
+      await nativePhase("source fixture hold", () =>
+        stub.holdWork(nativeLeaseToken(id), Date.now() + 90_000),
+      );
+      await command(stub, [
+        "sh",
+        "-c",
+        "mkdir -p /workspace/project; git -C /workspace/project init -b vibeeasy/dev; git -C /workspace/project -c user.name=Proof -c user.email=proof@example.com commit --allow-empty -m initial",
+      ]);
+      await nativePhase("source fixture body", () => work(stub, id, signal));
+    } finally {
+      try {
+        await nativePhase("source fixture destroy", () =>
+          env.PROJECT_SANDBOX.getByName(id).destroyCompute({
+            purpose: "owned_test_reset",
+            correlationId: crypto.randomUUID(),
+          }),
+        );
+      } finally {
+        fixtureSignals.delete(id);
+      }
+    }
+  });
+}
+async function command(
+  stub: Pick<SandboxIo, "runCommand">,
+  argv: [string, ...string[]],
+) {
   // Every assertion/setup in a compound fixture script must succeed.
   if (argv[0] === "sh" && argv[1] === "-c")
     argv = ["sh", "-ec", ...argv.slice(2)];
@@ -69,6 +142,53 @@ async function command(stub: Stub, argv: [string, ...string[]]) {
 }
 
 describe("DirectoryBackup with real native compute and R2 gateway", () => {
+  it("retains cancelled fixture ownership until its callback and cleanup settle", async () => {
+    const cancellation = new AbortController();
+    const entered = Promise.withResolvers<string>();
+    const resume = Promise.withResolvers<void>();
+    const work = owned(async (stub, id) => {
+      entered.resolve(id);
+      await resume.promise;
+      await expect(
+        stub.writeSource(
+          "/workspace/project/late",
+          new TextEncoder().encode("must not write"),
+          Date.now() + 10_000,
+        ),
+      ).rejects.toThrow("owned fixture cancellation");
+    }, cancellation.signal);
+    let settlement: Promise<void> | undefined;
+    try {
+      const id = await Promise.race([
+        entered.promise,
+        work.then(() => {
+          throw new Error("Fixture exited before barrier");
+        }),
+      ]);
+      cancellation.abort(new Error("owned fixture cancellation"));
+      let settled = false;
+      settlement = settleSourceFixtures().then(() => {
+        settled = true;
+      });
+      // A cancelled test is not permission to destroy still-owned compute.
+      expect(await env.PROJECT_SANDBOX.getByName(id).inspectCompute()).toEqual({
+        status: "available",
+      });
+      expect(settled).toBe(false);
+      expect(continuations.size).toBe(1);
+      resume.resolve();
+      await settlement;
+      expect(continuations.size).toBe(0);
+      expect(await env.PROJECT_SANDBOX.getByName(id).inspectCompute()).toEqual({
+        status: "cold",
+      });
+    } finally {
+      resume.resolve();
+      await work;
+      await settlement;
+    }
+  });
+
   it("fences an admitted keepalive interrupted by explicit physical destruction", async () =>
     owned(async (stub, id) => {
       await runInDurableObject(
@@ -239,7 +359,7 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
 
   for (const mutation of ["dirty", "head"] as const) {
     it(`rejects and deletes a completed backup when ${mutation} changes during capture`, async () =>
-      owned(async (stub, id) => {
+      owned(async (stub, id, signal) => {
         await command(stub, [
           "sh",
           "-c",
@@ -247,76 +367,86 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
         ]);
         let objectKey = "";
         const operationId = crypto.randomUUID();
-        await runInDurableObject(
-          rawNativeSandbox(stub),
-          async (instance, state) => {
-            if (!state.container) throw new Error("container missing");
-            const container = state.container;
-            const gateway: DirectoryBackupGatewayBinding = (options) => {
-              const endpoint = state.exports.DirectoryBackupGateway(options);
-              if (options.props.mode !== "control") return endpoint;
-              if (options.props.mode === "control")
-                objectKey = options.props.key;
-              return new Proxy(endpoint, {
-                get(target, property) {
-                  if (property === "completeUpload")
-                    return async (
-                      ...args: Parameters<typeof target.completeUpload>
-                    ) => {
-                      const size = await target.completeUpload(...args);
-                      const process = await container.exec(
-                        [
-                          "sh",
-                          "-c",
-                          mutation === "dirty"
-                            ? "printf changed > /workspace/project/source"
-                            : "cd /workspace/project; printf changed > source; git add -A; git -c user.name=Proof -c user.email=proof@example.com commit -m concurrent",
-                        ],
-                        { stdout: "ignore", stderr: "ignore" },
-                      );
-                      expect(await process.exitCode).toBe(0);
-                      return size;
-                    };
-                  const value = Reflect.get(target, property);
-                  return typeof value === "function"
-                    ? (...args: unknown[]) => Reflect.apply(value, target, args)
-                    : value;
-                },
-              });
-            };
-            Reflect.set(
-              instance,
-              "sourceBackupsValue",
-              new DirectoryBackup(container, gateway, SOURCE_BACKUP_STORAGE),
+        try {
+          await runInDurableObject(
+            rawNativeSandbox(stub),
+            async (instance, state) => {
+              if (!state.container) throw new Error("container missing");
+              const untrace = traceSourceExec(state.container);
+              // Decorate the production instance: retain its tracked helper exit.
+              // The mutation still occurs after multipart completion and before Git
+              // post-verification, without an unbounded raw test exec.
+              const backups: DirectoryBackup = Reflect.get(
+                instance,
+                "sourceBackups",
+              );
+              const originalBackup = backups.backup;
+              const originalDelete = backups.delete;
+              backups.backup = async (...args) => {
+                const record = await nativePhase("SDK backup", () =>
+                  originalBackup.apply(backups, args),
+                );
+                objectKey = `${SOURCE_BACKUP_STORAGE.prefix}${record.id}.tar.zst`;
+                signal.throwIfAborted();
+                await nativePhase("injected mutation", () =>
+                  command(instance, [
+                    "sh",
+                    "-c",
+                    mutation === "dirty"
+                      ? "printf changed > /workspace/project/source"
+                      : "cd /workspace/project; printf changed > source; git add -A; git -c user.name=Proof -c user.email=proof@example.com commit -m concurrent",
+                  ]),
+                );
+                return record;
+              };
+              backups.delete = (...args) =>
+                nativePhase("exact rejected object delete", () =>
+                  originalDelete.apply(backups, args),
+                );
+              try {
+                await expect(
+                  nativePhase("capture perform settlement", () =>
+                    instance.perform(nativeLeaseToken(id), "backupSource", [
+                      operationId,
+                      Date.now() + 30_000,
+                    ]),
+                  ),
+                ).rejects.toThrow();
+              } finally {
+                backups.backup = originalBackup;
+                backups.delete = originalDelete;
+                untrace();
+              }
+            },
+          );
+          expect(await stub.inspectSourceBackup(operationId)).toEqual({
+            status: "failed",
+          });
+          await runInDurableObject(
+            env.PROJECT_COORDINATOR.getByName(id),
+            async (_instance, state) => {
+              expect(
+                (
+                  await state.storage.get<{ needsRecycle: boolean }>(
+                    "lease-queue",
+                  )
+                )?.needsRecycle,
+              ).not.toBe(true);
+            },
+          );
+          expect(objectKey).not.toBe("");
+          expect(
+            await env.DEVELOPMENT_SOURCE_BACKUPS.head(objectKey),
+          ).toBeNull();
+          await expect(
+            stub.backupSource(operationId, Date.now() + 20_000),
+          ).rejects.toThrow();
+        } finally {
+          if (objectKey)
+            await nativePhase("exact source object cleanup", () =>
+              env.DEVELOPMENT_SOURCE_BACKUPS.delete(objectKey),
             );
-            await expect(
-              instance.perform(nativeLeaseToken(id), "backupSource", [
-                operationId,
-                Date.now() + 30_000,
-              ]),
-            ).rejects.toThrow();
-          },
-        );
-        expect(await stub.inspectSourceBackup(operationId)).toEqual({
-          status: "failed",
-        });
-        await runInDurableObject(
-          env.PROJECT_COORDINATOR.getByName(id),
-          async (_instance, state) => {
-            expect(
-              (
-                await state.storage.get<{ needsRecycle: boolean }>(
-                  "lease-queue",
-                )
-              )?.needsRecycle,
-            ).not.toBe(true);
-          },
-        );
-        expect(objectKey).not.toBe("");
-        expect(await env.DEVELOPMENT_SOURCE_BACKUPS.head(objectKey)).toBeNull();
-        await expect(
-          stub.backupSource(operationId, Date.now() + 20_000),
-        ).rejects.toThrow();
+        }
       }));
   }
 
@@ -346,15 +476,21 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
         crypto.randomUUID(),
         Date.now() + 30_000,
       );
-      await inspectRecycle("after capture");
       try {
+        await inspectRecycle("after capture");
         // End the fixture keepalive before deliberately replacing compute.
         // Destruction under an active hold exercises interruption fencing.
-        expect(await stub.releaseWork(nativeLeaseToken(id))).toBe(true);
-        await stub.destroyCompute({
-          purpose: "owned_test_reset",
-          correlationId: crypto.randomUUID(),
-        });
+        expect(
+          await nativePhase("replacement release hold", () =>
+            stub.releaseWork(nativeLeaseToken(id)),
+          ),
+        ).toBe(true);
+        await nativePhase("replacement physical destroy", () =>
+          stub.destroyCompute({
+            purpose: "owned_test_reset",
+            correlationId: crypto.randomUUID(),
+          }),
+        );
         await inspectRecycle("after physical destroy");
         expect(
           observations.every((value) => !value.recycle),
@@ -368,31 +504,34 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
           rawNativeSandbox(fresh),
           async (instance, state) => {
             if (!state.container) throw new Error("container missing");
-            const backups = new DirectoryBackup(
-              state.container,
-              state.exports.DirectoryBackupGateway,
-              SOURCE_BACKUP_STORAGE,
+            const backups: DirectoryBackup = Reflect.get(
+              instance,
+              "sourceBackups",
             );
-            const restore = backups.restore.bind(backups);
+            const originalRestore = backups.restore;
+            const restore = originalRestore.bind(backups);
             backups.restore = async (...args) => {
-              await restore(...args);
+              await nativePhase("SDK restore", () => restore(...args));
               throw new Error("owned lost completed restore response");
             };
-            Reflect.set(instance, "sourceBackupsValue", backups);
-            await expect(
-              instance
-                .perform(nativeLeaseToken(id), "restoreSource", [
-                  capture.record,
-                  capture.commit_sha,
-                  Date.now() + 30_000,
-                ])
-                .catch((error) => {
-                  console.info(
-                    `[native source state] restore rejection: settled=${Reflect.get(instance, "settledSourceFailures").has(error)}`,
-                  );
-                  throw error;
-                }),
-            ).rejects.toThrow("owned lost completed restore response");
+            try {
+              await expect(
+                instance
+                  .perform(nativeLeaseToken(id), "restoreSource", [
+                    capture.record,
+                    capture.commit_sha,
+                    Date.now() + 30_000,
+                  ])
+                  .catch((error) => {
+                    console.info(
+                      `[native source state] restore rejection: settled=${Reflect.get(instance, "settledSourceFailures").has(error)}`,
+                    );
+                    throw error;
+                  }),
+              ).rejects.toThrow("owned lost completed restore response");
+            } finally {
+              backups.restore = originalRestore;
+            }
           },
         );
         await inspectRecycle("after restore rejection");
@@ -451,29 +590,62 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
     }));
 
   it("rejects tracked generated or newly ignored source before publishing a backup", async () =>
-    owned(async (stub) => {
-      await command(stub, [
-        "sh",
-        "-c",
-        "mkdir /workspace/project/dist; printf generated > /workspace/project/dist/output",
-      ]);
-      const operationId = crypto.randomUUID();
-      const before = await env.DEVELOPMENT_SOURCE_BACKUPS.list({
-        prefix: SOURCE_BACKUP_STORAGE.prefix,
-      });
-      await expect(
-        stub.backupSource(operationId, Date.now() + 30_000),
-      ).rejects.toThrow();
-      expect(await stub.inspectSourceBackup(operationId)).not.toMatchObject({
-        status: "ready",
-      });
-      expect(
-        (
-          await env.DEVELOPMENT_SOURCE_BACKUPS.list({
-            prefix: SOURCE_BACKUP_STORAGE.prefix,
-          })
-        ).objects,
-      ).toEqual(before.objects);
+    owned(async (stub, id) => {
+      const earlierOperationId = crypto.randomUUID();
+      const earlier = await stub.backupSource(
+        earlierOperationId,
+        Date.now() + 30_000,
+      );
+      const key = `${SOURCE_BACKUP_STORAGE.prefix}${earlier.record.id}.tar.zst`;
+      try {
+        const before = await env.DEVELOPMENT_SOURCE_BACKUPS.head(key);
+        expect(before).not.toBeNull();
+        const store = new SourceBackupStore(env.DEVELOPMENT_SOURCE_BACKUPS);
+        expect(
+          await store.verify(earlier.record, new OperationDeadline(30_000)),
+        ).toBe(true);
+        await command(stub, [
+          "sh",
+          "-c",
+          "mkdir /workspace/project/dist; printf generated > /workspace/project/dist/output",
+        ]);
+        const operationId = crypto.randomUUID();
+        await runInDurableObject(rawNativeSandbox(stub), async (instance) => {
+          const backups: DirectoryBackup = Reflect.get(
+            instance,
+            "sourceBackups",
+          );
+          const original = backups.backup;
+          const backup = vi.fn(original.bind(backups));
+          backups.backup = backup;
+          try {
+            await expect(
+              instance.perform(nativeLeaseToken(id), "backupSource", [
+                operationId,
+                Date.now() + 30_000,
+              ]),
+            ).rejects.toThrow();
+            expect(backup).not.toHaveBeenCalled();
+          } finally {
+            backups.backup = original;
+          }
+        });
+        expect(await stub.inspectSourceBackup(operationId)).toEqual({
+          status: "pending",
+        });
+        expect(await stub.inspectSourceBackup(earlierOperationId)).toEqual({
+          status: "ready",
+          ...earlier,
+        });
+        expect(await env.DEVELOPMENT_SOURCE_BACKUPS.head(key)).toEqual(before);
+        expect(
+          await store.verify(earlier.record, new OperationDeadline(30_000)),
+        ).toBe(true);
+      } finally {
+        await nativePhase("exact source object cleanup", () =>
+          env.DEVELOPMENT_SOURCE_BACKUPS.delete(key),
+        );
+      }
     }));
 
   it("rejects wrong Git identity after restore and preserves the complete target for inspection", async () =>
@@ -1002,21 +1174,65 @@ describe("immutable template bootstrap with real native Git", () => {
       bootstrapAllowed: true,
     },
   };
-  async function fresh(work: (stub: Stub) => Promise<void>) {
-    const id = crypto.randomUUID();
-    const stub = await leasedNativeSandbox(id);
-    try {
-      await stub.ensureCompute();
-      await stub.holdWork(nativeLeaseToken(id), Date.now() + 90_000);
-      await work(stub);
-    } finally {
-      await env.PROJECT_SANDBOX.getByName(id).destroyCompute({
-        purpose: "owned_test_reset",
-        correlationId: crypto.randomUUID(),
-      });
-    }
+  function fresh(work: (stub: Stub) => Promise<void>) {
+    const signal = fixtureSignal;
+    return trackSourceFixture(async () => {
+      const id = crypto.randomUUID();
+      fixtureSignals.set(id, signal);
+      let untrace = () => {};
+      try {
+        const stub = await leasedNativeSandbox(id, signal);
+        const observed = new Proxy(stub, {
+          get(target, property) {
+            const value = Reflect.get(target, property);
+            const phases: Record<string, string> = {
+              runCommand: "template command",
+              writeFile: "template file write",
+              readFile: "template file read",
+              exists: "template path inspection",
+              mkdir: "template directory admission",
+              readSource: "template source read",
+              writeSource: "template source write",
+            };
+            const phase = typeof property === "string" && phases[property];
+            return phase && typeof value === "function"
+              ? (...args: unknown[]) =>
+                  nativePhase(phase, async () =>
+                    Reflect.apply(value, target, args),
+                  )
+              : typeof value === "function"
+                ? value.bind(target)
+                : value;
+          },
+        });
+        await nativePhase("template fixture compute start", () =>
+          stub.ensureCompute(),
+        );
+        await nativePhase("template fixture hold", () =>
+          stub.holdWork(nativeLeaseToken(id), Date.now() + 90_000),
+        );
+        await runInDurableObject(
+          rawNativeSandbox(stub),
+          async (_instance, state) => {
+            if (!state.container) throw new Error("container missing");
+            untrace = traceSourceExec(state.container);
+          },
+        );
+        await nativePhase("template fixture body", () => work(observed));
+      } finally {
+        untrace();
+        try {
+          await env.PROJECT_SANDBOX.getByName(id).destroyCompute({
+            purpose: "owned_test_reset",
+            correlationId: crypto.randomUUID(),
+          });
+        } finally {
+          fixtureSignals.delete(id);
+        }
+      }
+    });
   }
-  it("bootstraps the exact offline template, recovers interrupted staging, and produces deterministic clean Git", async () =>
+  it("bootstraps the exact offline template and recovers interrupted staging", async () =>
     fresh(async (stub) => {
       let writes = 0;
       const interrupted = new Proxy(stub, {
@@ -1052,9 +1268,6 @@ describe("immutable template bootstrap with real native Git", () => {
         },
       });
       const manager = new WorkspaceManager();
-      const dbRestore = vi.fn(() => {
-        throw new Error("No remote source observation allowed");
-      });
       // No dependencies requested; materialization itself has no network requirement.
       await manager.prepare(offline, source, {
         deadline: new OperationDeadline(30_000),
@@ -1104,6 +1317,27 @@ describe("immutable template bootstrap with real native Git", () => {
           "src/App.tsx"
         ],
       );
+    }));
+
+  it("preserves unsaved template source during repeated preparation", async () =>
+    fresh(async (stub) => {
+      const noGitHub = vi.fn(() => {
+        throw new Error("GitHub unavailable");
+      });
+      const offline = new Proxy(stub, {
+        get(target, property) {
+          if (property === "configureGitAccess") return noGitHub;
+          const value = Reflect.get(target, property);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+      const manager = new WorkspaceManager();
+      await manager.prepare(offline, source, {
+        deadline: new OperationDeadline(30_000),
+      });
+      const dbRestore = vi.fn(() => {
+        throw new Error("No remote source observation allowed");
+      });
       await stub.writeSource(
         "/workspace/project/unsaved.txt",
         new TextEncoder().encode("keep edits"),
@@ -1123,6 +1357,38 @@ describe("immutable template bootstrap with real native Git", () => {
           )) ?? undefined,
         ),
       ).toBe("keep edits");
+      expect(noGitHub).not.toHaveBeenCalled();
+    }));
+
+  it("produces deterministic exact template Git across rematerialization", async () =>
+    fresh(async (stub) => {
+      const noGitHub = vi.fn(() => {
+        throw new Error("GitHub unavailable");
+      });
+      const offline = new Proxy(stub, {
+        get(target, property) {
+          if (property === "configureGitAccess") return noGitHub;
+          const value = Reflect.get(target, property);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+      await bootstrapTemplate(
+        offline,
+        source,
+        DEFAULT_RUNTIME_CONFIG.workspace,
+        new OperationDeadline(30_000),
+      );
+      const first = await command(stub, [
+        "git",
+        "-C",
+        "/workspace/project",
+        "rev-parse",
+        "HEAD",
+      ]);
+      if (first.kind !== "result") throw new Error("HEAD missing");
+      expect(first).toMatchObject({
+        stdout: `${templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF).initialSha}\n`,
+      });
       await command(stub, [
         "mv",
         "-T",
@@ -1209,7 +1475,7 @@ describe("immutable template bootstrap with real native Git", () => {
       ).toMatchObject({ exit_code: 0 });
     }));
 
-  it("preserves unknown commit and promotion outcomes for inspection without replay", async () =>
+  it("inspects an unknown completed commit before an explicit bootstrap retry", async () =>
     fresh(async (stub) => {
       let commitCalls = 0;
       let promoteCalls = 0;
@@ -1224,10 +1490,7 @@ describe("immutable template bootstrap with real native Git", () => {
                 if (loseCommit && result.kind === "result")
                   return { ...result, execution_outcome: "unknown" as const };
               }
-              if (input.argv[0] === "mv") {
-                promoteCalls++;
-                throw new Error("promotion response lost");
-              }
+              if (input.argv[0] === "mv") promoteCalls++;
               return result;
             };
           const value = Reflect.get(target, property);
@@ -1247,8 +1510,8 @@ describe("immutable template bootstrap with real native Git", () => {
       expect(await stub.exists("/workspace/project")).toEqual({
         exists: false,
       });
-      // The fixture knows the injected command settled. Inspect before an explicit
-      // retry; real unknown native work remains fenced by ProjectCoordinator.
+      // This fixture lost a known completed reply. Inspect before its explicit
+      // retry; real unknown native work remains fenced by the coordinator.
       expect(
         await command(stub, [
           "git",
@@ -1261,6 +1524,47 @@ describe("immutable template bootstrap with real native Git", () => {
         stdout: `${templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF).initialSha}\n`,
       });
       loseCommit = false;
+      await bootstrapTemplate(
+        uncertain,
+        source,
+        DEFAULT_RUNTIME_CONFIG.workspace,
+        new OperationDeadline(30_000),
+      );
+      expect(commitCalls).toBe(2);
+      expect(promoteCalls).toBe(1);
+      expect(
+        await command(stub, [
+          "git",
+          "-C",
+          "/workspace/project",
+          "rev-parse",
+          "HEAD",
+        ]),
+      ).toMatchObject({
+        stdout: `${templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF).initialSha}\n`,
+      });
+    }));
+
+  it("inspects a lost completed promotion without replay and preserves unsaved source", async () =>
+    fresh(async (stub) => {
+      let commitCalls = 0;
+      let promoteCalls = 0;
+      const uncertain = new Proxy(stub, {
+        get(target, property) {
+          if (property === "runCommand")
+            return async (input: Parameters<Stub["runCommand"]>[0]) => {
+              const result = await target.runCommand(input);
+              if (input.argv.includes("commit")) commitCalls++;
+              if (input.argv[0] === "mv") {
+                promoteCalls++;
+                throw new Error("promotion response lost");
+              }
+              return result;
+            };
+          const value = Reflect.get(target, property);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
       await expect(
         bootstrapTemplate(
           uncertain,
@@ -1269,6 +1573,7 @@ describe("immutable template bootstrap with real native Git", () => {
           new OperationDeadline(30_000),
         ),
       ).rejects.toMatchObject({ code: "execution.outcome_unknown" });
+      expect(commitCalls).toBe(1);
       expect(promoteCalls).toBe(1);
       await stub.writeSource(
         "/workspace/project/unsaved",
@@ -1281,7 +1586,7 @@ describe("immutable template bootstrap with real native Git", () => {
         DEFAULT_RUNTIME_CONFIG.workspace,
         new OperationDeadline(30_000),
       );
-      expect(commitCalls).toBe(2);
+      expect(commitCalls).toBe(1);
       expect(promoteCalls).toBe(1);
       expect(
         new TextDecoder().decode(

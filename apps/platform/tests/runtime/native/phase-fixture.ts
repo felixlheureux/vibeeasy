@@ -41,10 +41,12 @@ export function traceSourceExec(container: Pick<Container, "exec">) {
     const process = await nativePhase(operation, () =>
       original.call(container, argv, options),
     );
-    const stdout = process.stdout;
-    const tracedStdout =
-      stdout &&
-      new Proxy(stdout, {
+    const tracedStream = (
+      stream: ReadableStream<Uint8Array> | null,
+      phase: string,
+    ) =>
+      stream &&
+      new Proxy(stream, {
         get(target, property) {
           if (property === "getReader")
             return () => {
@@ -52,11 +54,7 @@ export function traceSourceExec(container: Pick<Container, "exec">) {
               return new Proxy(reader, {
                 get(target, property) {
                   if (property === "read")
-                    return () =>
-                      nativePhase(
-                        pin ? "file-pin handshake" : "stream drain",
-                        () => target.read(),
-                      );
+                    return () => nativePhase(phase, () => target.read());
                   const value = Reflect.get(target, property, target);
                   return typeof value === "function"
                     ? value.bind(target)
@@ -68,6 +66,11 @@ export function traceSourceExec(container: Pick<Container, "exec">) {
           return typeof value === "function" ? value.bind(target) : value;
         },
       });
+    const tracedStdout = tracedStream(
+      process.stdout,
+      pin ? "file-pin handshake" : "stream drain",
+    );
+    const tracedStderr = tracedStream(process.stderr, "control drain");
     const exitCode = nativePhase(
       pin ? "pin temporary cleanup/exit" : "Files exit",
       () => process.exitCode,
@@ -103,7 +106,7 @@ export function traceSourceExec(container: Pick<Container, "exec">) {
     return {
       stdin: tracedStdin,
       stdout: tracedStdout,
-      stderr: process.stderr,
+      stderr: tracedStderr,
       pid: process.pid,
       isPty: process.isPty,
       exitCode,
