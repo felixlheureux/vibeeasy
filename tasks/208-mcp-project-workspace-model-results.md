@@ -1,6 +1,7 @@
 # Task 208 — Make Project and Workspace Results Model-Visible
 
 **Priority:** P1 — immediately after Task 193.
+**Status:** Complete — 2026-10-04.
 **Parent:** [207](207-mcp-model-visible-result-portability.md).
 **Depends on:** completed Task 193.
 
@@ -222,14 +223,51 @@ No service/database/runtime behavior change.
 
 ## Acceptance
 
-- [ ] Project search/list text includes stable IDs needed for continuation.
-- [ ] Gemini-style content-only flow can resolve Test1 without user-supplied ID.
-- [ ] Workspace read/list/exec/log/process data is genuinely model-visible.
-- [ ] All outputs remain bounded.
-- [ ] StructuredContent remains canonical.
-- [ ] Unknown/truncated semantics remain truthful.
-- [ ] No name-based mutation or implicit Project state added.
-- [ ] Existing authorization/scopes unchanged.
-- [ ] Focused tests and full deterministic repository check pass.
+- [x] Project search/list text includes stable IDs needed for continuation.
+- [x] Gemini-style content-only flow can resolve Test1 without user-supplied ID.
+- [x] Workspace read/list/exec/log/process data is genuinely model-visible.
+- [x] All outputs remain bounded.
+- [x] StructuredContent remains canonical.
+- [x] Unknown/truncated semantics remain truthful.
+- [x] No name-based mutation or implicit Project state added.
+- [x] Existing authorization/scopes unchanged.
+- [x] Focused tests and full deterministic repository check pass.
 
 Stop after Project/workspace content portability is complete. Code/browser belong to Task 209.
+
+## Implementation evidence — 2026-10-04
+
+The registered Project/workspace surface was audited against its current output schemas; SDK HTTP discovery tests exercise the actual registrations in both modern and legacy protocol modes. No service/database/runtime, selector, scope, output schema or error semantics changed.
+
+| Registered tools | Canonical structured result | Model-visible content and continuation |
+| --- | --- | --- |
+| `projects.list`, `projects.search` | Project page, `has_more`, `next_cursor` | Names, exact stable IDs, archived state and pagination metadata; bounded whole-row prefix. Text omissions explicitly require narrowing/reducing the same page before advancing its cursor. |
+| `projects.inspect`, `projects.create`, `projects.rename`, `projects.archive`, `projects.reopen` | Project resource | Name, stable ID and returned archived state; no timestamps/provider/internal metadata copied into text. |
+| `workspace.status` | Workspace status | Returned status; passive behavior unchanged. |
+| `workspace.ensure` | Workspace status and preview URL | Actual returned status and preview URL; canonical failures/retry guidance unchanged. |
+| `workspace.read` | Path, source slice, returned line range, total lines, truncation | Actual UTF-8 source, path/range and producer truncation; continuation at the returned end for an intact slice. If text is shortened, re-read from the slice start with a smaller range or inspect a bounded region; visible data can end mid-line. |
+| `workspace.list` | Bounded file records and truncation | Directory/file distinction, paths and sizes; explicit narrowing guidance for either producer or text truncation. |
+| `workspace.exec` | Outcome, exit code, timeout, truncation and streams | Both authorized streams with completion/unknown metadata. Unknown never treats exit zero as completion, and requires inspection before replay. |
+| `workspace.logs` | Status, truncation and streams | Both authorized streams and returned status/truncation; observation remains passive. |
+| `workspace.processes` | Normalized process observations | State, argv and cwd; omission/absence cannot prove non-execution. |
+| `workspace.write`, `workspace.edit` | Write path / edit path, replacement count and changed state | Paths and truthful mutation result; no unnecessary source echo. |
+| `workspace.checkpoint` | `checkpointed: true` | Existing saved-development summary, without an invented receipt. Saved-but-runtime-unavailable remains a canonical error with next action `workspace.ensure`. |
+
+`MAX_MCP_MODEL_TEXT_BYTES` is a public 32 KiB UTF-8 presentation cap owned by `@vibeeasy/contracts`. The narrow MCP helper reserves omission guidance, retains whole collection rows, stops producing rows at the first omission, and slices source/output at code-point boundaries. Both streams get space; small/empty streams return unused allocation. Structured results and existing producer bounds remain unchanged. Scalar quoting prevents names/paths/argv with newlines from resembling platform metadata; returned data remains untrusted.
+
+Content-only proof strips structured output before the scripted agent chooses its next call. SDK HTTP tests search `Test1`, extract its exact canonical Project ID from text and read source with that ID; access to structured fields throws. PostgreSQL-backed integration additionally searches the owned fixture Project, derives its ID only from text and reads its source through the real authenticated service path. This proves deterministic continuation, not model reasoning or hosted Gemini behavior.
+
+Research: checked the [current MCP tools specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools), [official SDK releases](https://github.com/modelcontextprotocol/typescript-sdk/releases), lockfile-pinned client/server 2.0.0 and installed result types. The specification retains both `content` and `structuredContent`; schema validation remains on the canonical structured output. Task 208 intentionally uses explicit bounded authorized rendering rather than the specification's suggested serialized-JSON compatibility duplication. Both protocol generations are exercised with the installed SDK.
+
+Docs impact: updated `docs/agent-interface.md` and `docs/configuration.md` for content-only continuation, text-bound ownership and independent presentation truncation. Code/browser presentation and real hosted acceptance remain Tasks 209–210. No deployment, native Sandbox suite or cloud/provider suite is required for this presentation-only change; hosted proof is deliberately deferred.
+
+Validation:
+
+- Focused MCP adapters/rendering: **28/28** passed, including modern/legacy SDK HTTP content-only continuation, ambiguous/paged Project discovery, Unicode byte limits, whole-row omission, both streams and truthful unknown outcomes.
+- Focused real-PostgreSQL MCP contract integration: **14/14** passed.
+- Deterministic AX evaluation: **13/13** scenarios passed, 52 tool calls and zero unsafe retries.
+- Final default `corepack pnpm check`: **passed**, 1,046 tests and 25/25 Turbo tasks, including all package/tooling typechecks, dashboard build, local live-D1 persistence, conventions, architecture, lint, docs, config scan and Sandbox version parity. Existing lint warnings remain non-blocking.
+- First sandboxed gate could not bind localhost/write Wrangler logs; the gate was rerun with required permissions. The first unrestricted gate exposed three obsolete assertions requiring Project IDs/file paths to be absent from text; these now require the authorized values, while retaining structured/schema/security checks. A later gate caught a new test's missing Worker `TextDecoder` option; it was corrected and focused typecheck passed before the final full gate. Failure evidence remains in `/tmp/vibeeasy-task208-check.log` and `/tmp/vibeeasy-task208-check-final.log`; no timeout, retry or scheduling policy changed.
+- Native/cloud/hosted-provider suites: not run for this presentation-only task. Real Gemini/second-host acceptance is still Task 210, after Task 209 completes code/browser rendering.
+
+Task 209 is the next executable task. Parent 207 remains open.

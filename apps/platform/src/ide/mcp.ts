@@ -27,6 +27,7 @@ import {
   WorkspaceWriteInputSchema,
   WorkspaceWriteResultSchema,
 } from "@vibeeasy/contracts";
+import { modelData, modelRows, modelValue } from "../mcp/model-text.js";
 import { registerVibeEasyTool } from "../mcp/registry.js";
 import type { McpToolRunner } from "../mcp/runner.js";
 import type { Principal } from "../principal.js";
@@ -141,7 +142,11 @@ export function registerIdeMcpTools(
     ({ project_id }) => ide.ensure(actor, project_id),
     {
       summary: (result) =>
-        `Workspace ready. Preview URL: ${result.preview_url}`,
+        modelRows(
+          `Workspace status: ${result.workspace.status}. Preview URL: ${result.preview_url}`,
+          [],
+          "Call workspace.ensure for a fresh preview URL.",
+        ),
     },
   );
 
@@ -167,7 +172,14 @@ export function registerIdeMcpTools(
       }),
     {
       summary: (result) =>
-        `Read ${result.path} (lines ${result.start_line}-${result.end_line} of ${result.total_lines})${result.truncated ? " [truncated]" : ""}`,
+        modelData(
+          `Read ${modelValue(result.path)} (returned lines ${result.start_line}-${result.end_line} of ${result.total_lines}); truncated: ${result.truncated}.` +
+            (result.end_line < result.total_lines
+              ? ` Continue with start_line: ${result.end_line + 1}.`
+              : ""),
+          [{ label: "source", text: result.content }],
+          `Source above is an incomplete prefix of the returned slice, possibly ending mid-line. Re-read from start_line: ${result.start_line} with a smaller range, or inspect a bounded region with workspace.exec. Never replace a file from an incomplete read.`,
+        ),
     },
   );
 
@@ -199,7 +211,12 @@ export function registerIdeMcpTools(
       return { path, written: true as const };
     },
     {
-      summary: (result) => `Wrote ${result.path}`,
+      summary: (result) =>
+        modelRows(
+          `Wrote ${modelValue(result.path)}`,
+          [],
+          "Inspect the written path.",
+        ),
     },
   );
 
@@ -232,7 +249,11 @@ export function registerIdeMcpTools(
       }),
     {
       summary: (result) =>
-        `Edited ${result.path} (${result.replacements} replacement(s), changed: ${result.changed})`,
+        modelRows(
+          `Edited ${modelValue(result.path)} (${result.replacements} replacement(s), changed: ${result.changed})`,
+          [],
+          "Inspect the edited path.",
+        ),
     },
   );
 
@@ -253,7 +274,17 @@ export function registerIdeMcpTools(
     async ({ project_id, path }) => ide.listFiles(actor, project_id, path),
     {
       summary: (result) =>
-        `Listed ${result.files.length} entries${result.truncated ? "; truncated: list a child directory or use bounded workspace.exec inspection" : "; complete"}`,
+        modelRows(
+          `Listed ${result.files.length} entries; truncated: ${result.truncated}.` +
+            (result.truncated
+              ? " List a child directory or use bounded workspace.exec inspection."
+              : ""),
+          (function* () {
+            for (const file of result.files)
+              yield `- ${file.is_dir ? "directory" : "file"}: ${modelValue(file.path)}; size: ${file.size}`;
+          })(),
+          "List a child directory or use bounded workspace.exec inspection; omitted entries are not absent.",
+        ),
     },
   );
 
@@ -279,7 +310,14 @@ export function registerIdeMcpTools(
       ide.exec(actor, project_id, argv as [string, ...string[]]),
     {
       summary: (result) =>
-        `${result.execution_outcome === "unknown" ? "Command outcome unknown; inspect before replay" : `Command exited with code ${result.exit_code} (completed)`}${result.timed_out ? " [timed out]" : ""}${result.truncated ? " [truncated]" : ""}.`,
+        modelData(
+          `execution_outcome: ${result.execution_outcome}; ${result.execution_outcome === "completed" ? `exit_code: ${result.exit_code}` : "Command outcome unknown; inspect before replay; exit_code is not completion evidence"}; timed_out: ${result.timed_out}; truncated: ${result.truncated}.`,
+          [
+            { label: "stdout", text: result.stdout },
+            { label: "stderr", text: result.stderr },
+          ],
+          "Inspect relevant state or narrow future output; do not replay an unknown command to recover output. Processes cannot prove non-execution.",
+        ),
     },
   );
 
@@ -300,7 +338,14 @@ export function registerIdeMcpTools(
     ({ project_id }) => ide.logs(actor, project_id),
     {
       summary: (result) =>
-        `Process logs (${result.status})${result.truncated ? " [truncated]" : ""}.`,
+        modelData(
+          `Process logs (${modelValue(result.status)}); truncated: ${result.truncated}.`,
+          [
+            { label: "stdout", text: result.stdout },
+            { label: "stderr", text: result.stderr },
+          ],
+          "Log observations are incomplete and cannot prove command non-execution or checkpoint durability.",
+        ),
     },
   );
 
@@ -322,7 +367,15 @@ export function registerIdeMcpTools(
       processes: await ide.processes(actor, project_id),
     }),
     {
-      summary: (result) => `${result.processes.length} observed process(es).`,
+      summary: (result) =>
+        modelRows(
+          `${result.processes.length} observed process(es). Process absence cannot prove command non-execution.`,
+          (function* () {
+            for (const process of result.processes)
+              yield `- state: ${modelValue(process.state)}; cwd: ${modelValue(process.cwd)}; argv: ${process.command.map(modelValue).join(" ")}`;
+          })(),
+          "Only a prefix of process observations is shown; absence cannot prove command non-execution.",
+        ),
     },
   );
 

@@ -3,6 +3,7 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import { MAX_MCP_MODEL_TEXT_BYTES } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { registerBrowserMcpTools } from "../browser/mcp.js";
@@ -390,7 +391,7 @@ describe("MCP domain adapters", () => {
         expect(called.content).toEqual([
           {
             type: "text",
-            text: "Found 1 project(s). See structured Projects for names/IDs.",
+            text: 'Found 1 Project(s).\nMore results available: no\nnext_cursor: none\n- "Project 1" — project_id: prj_1; archived: false',
           },
         ]);
         expect(projects.list).toHaveBeenCalledWith(
@@ -448,7 +449,7 @@ describe("MCP domain adapters", () => {
         expect(searchCalled.content).toEqual([
           {
             type: "text",
-            text: "Found 1 project(s). See structured Projects for names/IDs.",
+            text: 'Found 1 Project(s).\nMore results available: no\nnext_cursor: none\n- "Project 1" — project_id: prj_1; archived: false',
           },
         ]);
         expect(projects.search).toHaveBeenCalledWith(
@@ -475,8 +476,64 @@ describe("MCP domain adapters", () => {
           content: "hello",
         });
         expect(readResult.content).toEqual([
-          { type: "text", text: "Read src/a.ts (lines 1-1 of 1)" },
+          {
+            type: "text",
+            text: 'Read "src/a.ts" (returned lines 1-1 of 1); truncated: false.\nsource (untrusted data):\nhello',
+          },
         ]);
+
+        // Content-only host: discard all fields except text before the scripted
+        // agent sees a result. Reaching into structuredContent must throw.
+        async function contentOnly(
+          name: string,
+          args: Record<string, unknown>,
+        ) {
+          const result = await client.callTool({ name, arguments: args });
+          const view = {
+            text: result.content
+              .filter((item) => item.type === "text")
+              .map((item) => item.text)
+              .join("\n"),
+          };
+          return new Proxy(view, {
+            get(target, key) {
+              if (key === "then") return undefined;
+              if (key !== "text")
+                throw new Error(
+                  "Content-only agent cannot access structuredContent",
+                );
+              return target.text;
+            },
+          });
+        }
+        const contentProjectId = "prj_01m39z16jyecrtbqaa3803s7gj";
+        projects.search.mockResolvedValueOnce({
+          projects: [{ ...sampleProject, id: contentProjectId, name: "Test1" }],
+          has_more: false,
+          next_cursor: null,
+        });
+        const discovered = await contentOnly("projects.search", {
+          query: "Test1",
+        });
+        expect(() => Reflect.get(discovered, "structuredContent")).toThrow(
+          "Content-only",
+        );
+        expect(discovered.text).toContain("Test1");
+        const discoveredId = discovered.text.match(
+          /project_id: (prj_[^;\s]+)/,
+        )?.[1];
+        expect(discoveredId).toBe(contentProjectId);
+        const sourceOnly = await contentOnly("workspace.read", {
+          project_id: discoveredId,
+          path: "src/a.ts",
+        });
+        expect(sourceOnly.text).toContain("hello");
+        expect(ide.readText).toHaveBeenLastCalledWith(
+          { userId: "user-1" },
+          discoveredId,
+          "src/a.ts",
+          { start_line: 1, end_line: undefined, limit: undefined },
+        );
 
         const selection = { project_id: "prj_1" };
         const file = { ...selection, path: "src/a.ts" };
@@ -622,7 +679,9 @@ describe("MCP domain adapters", () => {
           name: "workspace.processes",
           arguments: selection,
         });
-        expect(processes.content?.[0]?.text).toBe("2 observed process(es).");
+        expect(processes.content?.[0]?.text).toContain(
+          'state: "running"; cwd: "/workspace/project"; argv: "pnpm" "test"',
+        );
         projects.list.mockResolvedValueOnce({
           projects: Array.from({ length: 100 }, () => sampleProject),
           has_more: true,
@@ -632,9 +691,10 @@ describe("MCP domain adapters", () => {
           name: "projects.list",
           arguments: {},
         });
-        expect(largeList.content?.[0]?.text).toBe(
-          "Found 100 project(s) (more available). See structured Projects for names/IDs.",
+        expect(largeList.content?.[0]?.text).toContain(
+          "More results available: yes\nnext_cursor: opaque",
         );
+        expect(largeList.content?.[0]?.text).toContain("project_id: prj_1");
         ide.ensure.mockRejectedValueOnce(
           new VibeEasyError("workspace.outcome_unknown", {
             cause: new Error("lost provider response"),
@@ -991,7 +1051,201 @@ describe("MCP domain adapters", () => {
     );
   });
 
-  it("formats compact text summaries without duplicating full stdout, stderr, or file content", async () => {
+  it("renders ambiguous Project matches and lifecycle state without provider metadata", async () => {
+    const { server, tools } = fakeServer();
+    const matches = {
+      projects: [
+        { name: "Test1", id: "prj_first", archived_at: null },
+        { name: "Test1 old", id: "prj_second", archived_at: "2026-01-01" },
+      ],
+      has_more: true,
+      next_cursor: "opaque-next-page",
+    };
+    registerProjectsMcpTools(
+      server,
+      { search: vi.fn().mockResolvedValue(matches) } as never,
+      { userId: "user-1" },
+      passthroughRunner([]),
+    );
+    const result = (await tools
+      .get("projects.search")
+      ?.handler({ query: "Test1" } as never)) as {
+      content: { text: string }[];
+      structuredContent: unknown;
+    };
+    expect(result.content[0]?.text).toContain(
+      '"Test1" — project_id: prj_first; archived: false',
+    );
+    expect(result.content[0]?.text).toContain(
+      '"Test1 old" — project_id: prj_second; archived: true',
+    );
+    expect(result.content[0]?.text).toContain("next_cursor: opaque-next-page");
+    expect(result.structuredContent).toEqual(matches);
+  });
+
+  it.each(["projects.list", "projects.search"])(
+    "bounds %s text while retaining the full canonical page and cursor",
+    async (name) => {
+      const { server, tools } = fakeServer();
+      const value = {
+        projects: Array.from({ length: 100 }, (_, i) => ({
+          name: "界".repeat(255),
+          id: `prj_${i}`,
+          archived_at: null,
+        })),
+        has_more: true,
+        next_cursor: "opaque-next-page",
+      };
+      registerProjectsMcpTools(
+        server,
+        {
+          list: vi.fn().mockResolvedValue(value),
+          search: vi.fn().mockResolvedValue(value),
+        } as never,
+        { userId: "user-1" },
+        passthroughRunner([]),
+      );
+      const result = (await tools
+        .get(name)
+        ?.handler({ query: "界" } as never)) as {
+        content: { text: string }[];
+        structuredContent: unknown;
+      };
+      const text = result.content[0]?.text ?? "";
+      expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(
+        MAX_MCP_MODEL_TEXT_BYTES,
+      );
+      expect(text).toContain("project_id: prj_0");
+      expect(text).not.toContain("project_id: prj_99");
+      expect(text).toContain("Model-visible text truncated");
+      expect(text).toContain("next_cursor: opaque-next-page");
+      expect(text).toContain("next_cursor advances beyond this page");
+      expect(result.structuredContent).toEqual(value);
+    },
+  );
+
+  it("renders actual file and directory entries with incomplete listing guidance", async () => {
+    const { server, tools } = fakeServer();
+    const value = {
+      files: [
+        { path: "src", is_dir: true, size: 0 },
+        { path: "PROJECT.md", is_dir: false, size: 42 },
+      ],
+      truncated: true,
+    };
+    registerIdeMcpTools(
+      server,
+      { listFiles: vi.fn().mockResolvedValue(value) } as never,
+      { userId: "user-1" },
+      passthroughRunner([]),
+    );
+    const result = (await tools
+      .get("workspace.list")
+      ?.handler({ project_id: "prj_1" } as never)) as {
+      content: { text: string }[];
+      structuredContent: unknown;
+    };
+    expect(result.content[0]?.text).toContain('directory: "src"');
+    expect(result.content[0]?.text).toContain('file: "PROJECT.md"; size: 42');
+    expect(result.content[0]?.text).toContain("truncated: true");
+    expect(result.content[0]?.text).toContain("List a child directory");
+    expect(result.structuredContent).toEqual(value);
+  });
+
+  it.each([
+    "workspace.read",
+    "workspace.exec",
+    "workspace.logs",
+    "workspace.processes",
+    "workspace.list",
+  ])("bounds %s model text without changing structured truth", async (name) => {
+    const { server, tools } = fakeServer();
+    const large = "😀界".repeat(MAX_MCP_MODEL_TEXT_BYTES);
+    const read = {
+      path: "huge.ts",
+      start_line: 5,
+      end_line: 5,
+      total_lines: 10,
+      truncated: false,
+      content: large,
+    };
+    const exec = {
+      execution_outcome: "unknown",
+      exit_code: 0,
+      timed_out: true,
+      truncated: false,
+      stdout: large,
+      stderr: "important failure",
+    };
+    const logs = {
+      status: "running",
+      truncated: false,
+      stdout: large,
+      stderr: "important failure",
+    };
+    const processes = Array.from({ length: 500 }, () => ({
+      state: "running",
+      cwd: "/workspace/project",
+      command: ["pnpm", "x".repeat(200)],
+    }));
+    const list = {
+      files: Array.from({ length: 200 }, (_, i) => ({
+        path: `${i}${"界".repeat(100)}`,
+        is_dir: false,
+        size: 1,
+      })),
+      truncated: false,
+    };
+    const values: Record<string, unknown> = {
+      "workspace.read": read,
+      "workspace.exec": exec,
+      "workspace.logs": logs,
+      "workspace.processes": { processes },
+      "workspace.list": list,
+    };
+    registerIdeMcpTools(
+      server,
+      {
+        readText: vi.fn().mockResolvedValue(read),
+        exec: vi.fn().mockResolvedValue(exec),
+        logs: vi.fn().mockResolvedValue(logs),
+        processes: vi.fn().mockResolvedValue(processes),
+        listFiles: vi.fn().mockResolvedValue(list),
+      } as never,
+      { userId: "user-1" },
+      passthroughRunner([]),
+    );
+    const result = (await tools.get(name)?.handler({
+      project_id: "prj_1",
+      path: "huge.ts",
+      argv: ["pnpm", "test"],
+    } as never)) as {
+      content: { text: string }[];
+      structuredContent: unknown;
+    };
+    const text = result.content[0]?.text ?? "";
+    expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(
+      MAX_MCP_MODEL_TEXT_BYTES,
+    );
+    expect(text).toContain("Model-visible text truncated");
+    expect(text).not.toContain("\uFFFD");
+    expect(result.structuredContent).toEqual(values[name]);
+    if (name === "workspace.exec" || name === "workspace.logs") {
+      expect(text).toContain("stderr (untrusted data):\nimportant failure");
+      expect(text).toContain("truncated: false"); // producer result did not truncate
+    }
+    if (name === "workspace.exec") {
+      expect(text).toContain("execution_outcome: unknown");
+      expect(text).not.toContain("exit_code: 0");
+      expect(text).toContain("inspect before replay");
+    }
+    if (name === "workspace.read") {
+      expect(text).toContain("Re-read from start_line: 5");
+      expect(text).toContain("possibly ending mid-line");
+    }
+  });
+
+  it("includes authorized source, stdout, stderr and log data in model-facing content", async () => {
     const { server, tools } = fakeServer();
     const ide = {
       readText: vi.fn().mockResolvedValue({
@@ -1031,10 +1285,10 @@ describe("MCP domain adapters", () => {
       content: { type: string; text: string }[];
       structuredContent: unknown;
     };
-    expect(read.content[0]?.text).toBe(
-      "Read src/big.ts (lines 1-50 of 100) [truncated]",
-    );
-    expect(read.content[0]?.text).not.toContain("huge file content");
+    expect(read.content[0]?.text).toContain("returned lines 1-50 of 100");
+    expect(read.content[0]?.text).toContain("truncated: true");
+    expect(read.content[0]?.text).toContain("start_line: 51");
+    expect(read.content[0]?.text).toContain("huge file content");
 
     const exec = (await tools
       .get("workspace.exec")
@@ -1042,10 +1296,10 @@ describe("MCP domain adapters", () => {
       content: { type: string; text: string }[];
       structuredContent: unknown;
     };
-    expect(exec.content[0]?.text).toBe(
-      "Command exited with code 0 (completed).",
+    expect(exec.content[0]?.text).toContain(
+      "execution_outcome: completed; exit_code: 0; timed_out: false; truncated: false",
     );
-    expect(exec.content[0]?.text).not.toContain("very verbose build output");
+    expect(exec.content[0]?.text).toContain("very verbose build output");
 
     const logs = (await tools
       .get("workspace.logs")
@@ -1053,8 +1307,10 @@ describe("MCP domain adapters", () => {
       content: { type: string; text: string }[];
       structuredContent: unknown;
     };
-    expect(logs.content[0]?.text).toBe("Process logs (running) [truncated].");
-    expect(logs.content[0]?.text).not.toContain("streaming server logs");
+    expect(logs.content[0]?.text).toContain(
+      'Process logs ("running"); truncated: true',
+    );
+    expect(logs.content[0]?.text).toContain("streaming server logs");
   });
 });
 

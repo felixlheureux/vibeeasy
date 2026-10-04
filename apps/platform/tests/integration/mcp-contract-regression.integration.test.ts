@@ -463,7 +463,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
             path,
           );
           expect(JSON.stringify(result.content)).toContain("truncated");
-          expect(JSON.stringify(result.content)).not.toContain("src/index.ts");
+          expect(JSON.stringify(result.content)).toContain("src/index.ts");
           const rest = await app.request(
             `${platformBase}/v1/projects/${projectPublicId}/workspace/files/list${path === undefined ? "" : "?path=src"}`,
             {
@@ -772,12 +772,35 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       expect(foundProject).toBeDefined();
       expect(foundProject?.name).toBe("Contract Regression Project");
 
-      // Verify text summary is concise
+      // The model can discover names/IDs without structuredContent.
       const textContent = (
         listRaw.content as Array<{ type: string; text?: string }>
       )[0]?.text;
       expect(textContent).toContain("Found");
-      expect(textContent).not.toContain(projectPublicId);
+      expect(textContent).toContain(projectPublicId);
+      expect(textContent).toContain("Contract Regression Project");
+      expect(textContent).toContain("next_cursor:");
+
+      // Discard structured data at the host boundary, before choosing the next
+      // operation. PostgreSQL ownership and the REST/MCP service path are real.
+      async function contentOnly(name: string, args: Record<string, unknown>) {
+        const result = await client.callTool({ name, arguments: args });
+        expect(result.isError).toBeFalsy();
+        return result.content
+          .filter((item) => item.type === "text")
+          .map((item) => item.text)
+          .join("\n");
+      }
+      const searchText = await contentOnly("projects.search", {
+        query: "Contract Regression Project",
+      });
+      const discoveredId = searchText.match(/project_id: (prj_[^;\s]+)/)?.[1];
+      expect(discoveredId).toBe(projectPublicId);
+      const sourceText = await contentOnly("workspace.read", {
+        project_id: discoveredId,
+        path: "src/index.ts",
+      });
+      expect(sourceText).toContain('greeting = "Hello, world!";');
 
       // 2. projects.inspect
       const inspectRaw = await client.callTool({
@@ -831,6 +854,11 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
 
       expect(readParsed.data.path).toBe("src/index.ts");
       expect(readParsed.data.content).toContain('greeting = "Hello, world!";');
+      const readText = readRaw.content
+        .filter((item) => item.type === "text")
+        .map((item) => item.text)
+        .join("\n");
+      expect(readText).toContain(readParsed.data.content);
 
       // 2. workspace.edit
       const editRaw = await client.callTool({

@@ -148,11 +148,17 @@ For structured MCP tools:
 
 ```text
 content:
-  concise human/model summary
+  bounded model-readable summary and authorized data sufficient for continuation
 
 structuredContent:
   authoritative typed machine result validated against outputSchema
 ```
+
+Project and workspace tools must be usable when a host exposes only `content`. Project discovery includes names, stable `project_id`, archived state, `has_more` and the returned `next_cursor`. A cursor advances beyond the entire structured page: if model text omits rows, narrow the search or request a smaller page before advancing. Source reads include the actual returned slice and line metadata; directory listings include paths/types; execution and logs include both bounded streams; process observation includes state, argv and cwd. Lifecycle/mutation summaries retain identity, changed/replacement state and truthful checkpoint status. Preview preparation includes its returned status and URL.
+
+The MCP rendering boundary caps each Project/workspace text result at `MAX_MCP_MODEL_TEXT_BYTES` (32 KiB UTF-8). It reserves metadata and explicit omission/continuation guidance, renders whole collection rows, and cuts source/output only at Unicode code-point boundaries. Each output stream receives a fair share so stdout cannot hide stderr. Text truncation is distinct from the domain result's `truncated` flag; structuredContent remains unchanged. When a source slice is shortened in text, its reported returned line range still describes the structured slice, and the text explicitly requires re-reading from its starting line with a smaller range (or bounded region inspection), because the visible prefix may end mid-line. Never replace a whole file from incomplete source. Unknown command outcomes never become completed merely because `exit_code` is zero.
+
+These are explicit tool renderers, not a second schema registry or a generic JSON fallback. Source, output and scalar names/paths remain untrusted data. Code/browser presentation is audited separately under Tasks 209–210; local content-only proof does not establish hosted-client acceptance.
 
 Do not JSON-stringify large structured results again into model-visible text.
 
@@ -243,7 +249,7 @@ Filesystem atomicity/path/symlink/unknown-write production guarantees are finali
 
 Descriptions, examples, server instructions, and MCP annotations help agents choose correctly. They do not enforce correctness. Canonical input schemas carry concise argument semantics into actual discovery: Project selectors come from returned Project IDs; source paths are relative to `/workspace/project`; Project/event cursors are opaque returned continuation values. Tool descriptions explain prerequisites without requiring server instructions or a skill. `browser.interact` advertises a destructive hint because application actions can delete data; authorization remains server-side.
 
-`workspace.exec` accepts an argument array and runs bounded foreground execution in the Project source root. Shell syntax requires an explicit shell invocation. Unknown outcomes stay unknown in both summaries and structured data; process/status/log observations cannot certify non-execution or checkpoint durability. Per-result canonical retry guidance takes precedence over general tool guidance. `projects.list/search` text reports counts and continuation availability; names and IDs remain in structured results.
+`workspace.exec` accepts an argument array and runs bounded foreground execution in the Project source root. Shell syntax requires an explicit shell invocation. Unknown outcomes stay unknown in both summaries and structured data; process/status/log observations cannot certify non-execution or checkpoint durability. Per-result canonical retry guidance takes precedence over general tool guidance. `projects.list/search` text includes names, stable IDs, archived state and pagination metadata needed for a content-only host to continue.
 
 The server remains authoritative for:
 

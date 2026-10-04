@@ -5,15 +5,29 @@ import {
   InspectProjectInputSchema,
   ListProjectsInputSchema,
   ProjectResourceSchema,
+  type ProjectsListResult,
   ProjectsListResultSchema,
   RenameProjectInputSchema,
   ReopenProjectInputSchema,
   SearchProjectsInputSchema,
 } from "@vibeeasy/contracts";
+import { modelRows, modelValue } from "../mcp/model-text.js";
 import { registerVibeEasyTool } from "../mcp/registry.js";
 import type { McpToolRunner } from "../mcp/runner.js";
 import type { Principal } from "../principal.js";
 import type { ProjectsService } from "./service.js";
+
+function projectsText(result: ProjectsListResult) {
+  return modelRows(
+    `Found ${result.projects.length} Project(s).\nMore results available: ${result.has_more ? "yes" : "no"}\nnext_cursor: ${result.next_cursor ?? "none"}`,
+    (function* () {
+      for (const project of result.projects) {
+        yield `- ${modelValue(project.name)} — project_id: ${project.id}; archived: ${Boolean(project.archived_at)}`;
+      }
+    })(),
+    "Narrow the search or request a smaller limit to inspect omitted Projects in this page; next_cursor advances beyond this page.",
+  );
+}
 
 export function registerProjectsMcpTools(
   server: McpServer,
@@ -47,12 +61,7 @@ export function registerProjectsMcpTools(
       };
     },
     {
-      summary: (result) => {
-        const projectList = result?.projects ?? [];
-        return projectList.length === 0
-          ? "No projects found."
-          : `Found ${projectList.length} project(s)${result?.has_more ? " (more available)" : ""}. See structured Projects for names/IDs.`;
-      },
+      summary: projectsText,
     },
   );
 
@@ -83,12 +92,7 @@ export function registerProjectsMcpTools(
       };
     },
     {
-      summary: (result) => {
-        const projectList = result?.projects ?? [];
-        return projectList.length === 0
-          ? "No projects found matching search query."
-          : `Found ${projectList.length} project(s)${result?.has_more ? " (more available)" : ""}. See structured Projects for names/IDs.`;
-      },
+      summary: projectsText,
     },
   );
 
@@ -107,7 +111,12 @@ export function registerProjectsMcpTools(
     },
     ({ project_id }) => projects.get(actor, project_id),
     {
-      summary: (project) => `Project ${project.name} (${project.id})`,
+      summary: (project) =>
+        modelRows(
+          `Project ${modelValue(project.name)} (${project.id}); archived: ${Boolean(project.archived_at)}`,
+          [],
+          "Inspect the Project for full metadata.",
+        ),
     },
   );
 
@@ -127,7 +136,12 @@ export function registerProjectsMcpTools(
     },
     (input) => projects.create(actor, input),
     {
-      summary: (project) => `Created project ${project.name} (${project.id})`,
+      summary: (project) =>
+        modelRows(
+          `Created project ${modelValue(project.name)} (${project.id}); archived: ${Boolean(project.archived_at)}`,
+          [],
+          "Inspect the Project for full metadata.",
+        ),
     },
   );
 
@@ -148,7 +162,11 @@ export function registerProjectsMcpTools(
     ({ project_id, name }) => projects.rename(actor, project_id, { name }),
     {
       summary: (project) =>
-        `Renamed project to ${project.name} (${project.id})`,
+        modelRows(
+          `Renamed project to ${modelValue(project.name)} (${project.id}); archived: ${Boolean(project.archived_at)}`,
+          [],
+          "Inspect the Project for full metadata.",
+        ),
     },
   );
 
@@ -168,7 +186,12 @@ export function registerProjectsMcpTools(
     },
     ({ project_id }) => projects.archive(actor, project_id),
     {
-      summary: (project) => `Archived project ${project.name} (${project.id})`,
+      summary: (project) =>
+        modelRows(
+          `Archived project ${modelValue(project.name)} (${project.id}); archived: ${Boolean(project.archived_at)}`,
+          [],
+          "Inspect the Project for full metadata.",
+        ),
     },
   );
 
@@ -187,7 +210,12 @@ export function registerProjectsMcpTools(
     },
     ({ project_id }) => projects.reopen(actor, project_id),
     {
-      summary: (project) => `Reopened project ${project.name} (${project.id})`,
+      summary: (project) =>
+        modelRows(
+          `Reopened project ${modelValue(project.name)} (${project.id}); archived: ${Boolean(project.archived_at)}`,
+          [],
+          "Inspect the Project for full metadata.",
+        ),
     },
   );
 
