@@ -138,7 +138,7 @@ Quotas, absolute operation deadlines and ProjectCoordinator fencing stay authori
 
 ## Development data and cleanup policy
 
-No backwards-compatibility exercise is required. The complete pre-cutover Neon development database is explicitly disposable. Task 220 should inventory it only for safe, attributable deletion—not to select or salvage the "best" source copy—then reset/rebuild from the canonical schema as needed. Reconcile associated exact-owned GitHub/R2/runtime resources so orphaned ownership and stale checkpoint pointers are not left behind. Preserve unrelated Auth/account/shared infrastructure.
+No backwards-compatibility exercise is required. The complete pre-cutover Neon development database is explicitly disposable. Task 220 should inventory the verified development target only for safe, attributable deletion—not to select or salvage old rows—then reset/rebuild the entire Neon development database from Task 226's canonical baseline. Reconcile associated exact-owned GitHub/R2/runtime Project resources so orphaned external artifacts are not left behind. Preserve shared infrastructure and production, but do not preserve development Auth/account rows.
 
 PostgreSQL migration files may be regenerated for reset pre-release databases. **Deployed Cloudflare DO migration tags are different:** use supported new/deleted class migrations or explicitly recreate an isolated target; editing old tags is not a provider reset mechanism.
 
