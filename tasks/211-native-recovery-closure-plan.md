@@ -32,7 +32,7 @@ Task 193
 
 Do not add more broad implementation/debugging directly inside Task 193. Any new independent defect found after 213 gets a new small task rather than another Task-193 patch.
 
-## Current evidence
+## Evidence when this gate opened
 
 The development migration itself is complete:
 
@@ -80,9 +80,9 @@ run 2
 
 This does not establish one common product defect.
 
-## Structural issue found during review
+## Structural issue found during review — fixed by Task 212
 
-`vitest.sandbox-native.config.ts` globally starts PostgreSQL/Testcontainers for all seven native files.
+The former `vitest.sandbox-native.config.ts` globally started PostgreSQL/Testcontainers for all seven native files. Task 212 replaced this with disjoint foundation and DB/fencing selectors and shared native setup.
 
 Only these currently require `databaseUrl`:
 
@@ -103,7 +103,7 @@ project-sandbox.runtime.test.ts
 
 The local native foundation/file failures therefore currently run with an unrelated PostgreSQL Docker container and migration setup.
 
-Task 212 must remove this resource coupling before interpreting further native timing failures.
+Task 212 removed this resource coupling and recorded fresh local acceptance below.
 
 ## Upstream facts to recheck
 
@@ -150,7 +150,7 @@ Post-193 MCP Tasks 207–210 remain after Task 193.
 
 ## Queue handoff
 
-Task 212 is next. Task 193 must not be resumed until both 212 and 213 are complete.
+Task 212 is complete. Task 213 is next; Task 193 remains paused until its development process-lifecycle acceptance passes.
 
 ## Exit condition
 
@@ -162,3 +162,9 @@ This parent closes when:
 - Task 193 is unblocked for the unchanged final three-cycle recovery test.
 
 No claim about Test1's historical storage reset is required or permitted without evidence.
+
+## Task 212 local gate closed — 2026-10-03
+
+The unchanged rebuilt application manifest `sha256:6a611e54527c1adfd128403ec02901edb991833b78c6b84e80daa1f9f5bcbc1d` passed standalone foundation (25/25) and real-PostgreSQL fencing (4/4), followed by two fresh complete native aggregates (29/29 each). Both lanes verify receipt-owned native/sidecar cleanup; foundation creates no PostgreSQL fixture. Phase receipts preserve production deadlines and retry zero, with no whole-test timeout increase or dependency upgrade. Details and limitations are in [Task 212](212-native-foundation-gate-stabilization.md).
+
+This closes only the local foundation gate. No deployment occurred; the artifact must still pass Task 213's two fresh owned-Project development startup/replacement/semantic-restart/checkpoint-quiescence journeys before Task 193 resumes. Historical failure evidence above remains preserved without a common root-cause claim.

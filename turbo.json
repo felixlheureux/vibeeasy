@@ -102,6 +102,14 @@
       "cache": false,
       "dependsOn": []
     },
+    "test:runtime:sandbox:foundation": {
+      "cache": false,
+      "dependsOn": []
+    },
+    "test:runtime:sandbox:db": {
+      "cache": false,
+      "dependsOn": []
+    },
     "test:runtime:sandbox:egress": {
       "cache": false,
       "dependsOn": []

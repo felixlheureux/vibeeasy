@@ -19,6 +19,7 @@ import {
   nativeLeaseToken,
   rawNativeSandbox,
 } from "./lease-fixture.js";
+import { nativePhase, traceSourceExec } from "./phase-fixture.js";
 import { assertSemanticRestart } from "./semantic-restart-fixture.js";
 
 type Stub = ReturnType<typeof env.PROJECT_SANDBOX.getByName>;
@@ -33,6 +34,22 @@ async function owned(work: (stub: Stub, id: string) => Promise<void>) {
       purpose: "owned_test_reset",
       correlationId: crypto.randomUUID(),
     });
+  }
+}
+async function tracedSource<T>(
+  stub: Stub,
+  phase: string,
+  work: () => Promise<T>,
+) {
+  let restore = () => {};
+  await runInDurableObject(rawNativeSandbox(stub), async (_instance, state) => {
+    if (!state.container) throw Error("Container missing");
+    restore = traceSourceExec(state.container);
+  });
+  try {
+    return await nativePhase(phase, work);
+  } finally {
+    await runInDurableObject(rawNativeSandbox(stub), async () => restore());
   }
 }
 function input(
@@ -202,39 +219,45 @@ describe("native bounded Linux I/O", () => {
     }));
   it("reads bytes, rejects symlinks/traversal, and atomically replaces source with parent creation", () =>
     owned(async (stub, id) => {
-      await stub.writeSource(
-        "/workspace/project/nested/source.txt",
-        encoder.encode("old😀"),
-        Date.now() + 10000,
+      await tracedSource(stub, "first atomic write", () =>
+        stub.writeSource(
+          "/workspace/project/nested/source.txt",
+          encoder.encode("old😀"),
+          Date.now() + 10000,
+        ),
       );
       expect(
         new TextDecoder().decode(
-          (await stub.readSource(
-            "/workspace/project/nested/source.txt",
-            20,
-            Date.now() + 10000,
+          (await tracedSource(stub, "first read", () =>
+            stub.readSource(
+              "/workspace/project/nested/source.txt",
+              20,
+              Date.now() + 10000,
+            ),
           )) ?? undefined,
         ),
       ).toBe("old😀");
-      await stub.writeSource(
-        "/workspace/project/nested/source.txt",
-        encoder.encode("new"),
-        Date.now() + 10000,
+      await tracedSource(stub, "second atomic write", () =>
+        stub.writeSource(
+          "/workspace/project/nested/source.txt",
+          encoder.encode("new"),
+          Date.now() + 10000,
+        ),
       );
       expect(
         new TextDecoder().decode(
-          (await stub.readSource(
-            "/workspace/project/nested/source.txt",
-            20,
-            Date.now() + 10000,
+          (await tracedSource(stub, "second read", () =>
+            stub.readSource(
+              "/workspace/project/nested/source.txt",
+              20,
+              Date.now() + 10000,
+            ),
           )) ?? undefined,
         ),
       ).toBe("new");
       expect(
-        await stub.readSource(
-          "/workspace/project/absent",
-          20,
-          Date.now() + 10000,
+        await tracedSource(stub, "absent read", () =>
+          stub.readSource("/workspace/project/absent", 20, Date.now() + 10000),
         ),
       ).toBeNull();
       await runInDurableObject(rawNativeSandbox(stub), async (instance) => {

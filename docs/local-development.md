@@ -442,16 +442,18 @@ and [storage configuration](https://github.com/modelcontextprotocol/inspector/bl
 
 ## Native Sandbox foundation fixture
 
-The Sandbox 1.0 migration is an intermediate, nondeployable checkpoint until Task 193 finishes. Build the native fixture explicitly from the repository root:
+Development uses the native Sandbox runtime; Task 193 retains final recovery acceptance. Build the local native fixture explicitly from the repository root:
 
 ```bash
 docker build --platform linux/amd64 -f apps/platform/Dockerfile -t vibeeasy-project-sandbox-native:local .
-corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox
+corepack pnpm test:native:foundation --summarize
+corepack pnpm test:native:db --summarize
+corepack pnpm test:native --summarize
 # Separate public HTTPS acceptance (requires internet):
 corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox:egress
 ```
 
-The deterministic suite starts native containers with `enableInternet:false`, verifies rejected public HTTPS, and installs the canonical starter dependencies using frozen offline mode from the image cache. Build/prefetch the image and cache Miniflare’s pinned egress-proxy and PostgreSQL fixture images before disconnecting; missing local prerequisites fail rather than become a skipped pass. The egress command composes only the native container fixture and registry probe, with no PostgreSQL or starter setup. Both lanes are uncached Turbo tasks (`corepack pnpm tasks test:runtime:sandbox --filter=@vibeeasy/platform` or the `:egress` task) and remain outside `check`.
+The deterministic suite starts native containers with `enableInternet:false`, verifies rejected public HTTPS, and installs the canonical starter dependencies using frozen offline mode from the image cache. Build/prefetch the image and cache Miniflare’s pinned egress-proxy and PostgreSQL fixture images before disconnecting; missing local prerequisites fail rather than become a skipped pass. The egress command composes only the native container fixture and registry probe, with no PostgreSQL or starter setup. Foundation, DB/fencing and egress are uncached Turbo tasks and remain outside `check`. Foundation owns native Docker only; DB/fencing additionally starts real PostgreSQL for the two service/fencing files. The full native aggregate admits one lane at a time. Package `test:runtime:sandbox` runs both lanes sequentially with the same selectors. Fixed phase receipts attribute lifecycle and source-I/O stalls without recording customer output; product deadlines and retry zero remain unchanged.
 
 The suite fails preflight if Docker or the prebuilt image is absent. It creates a unique image tag per run, tests the permanent `ProjectSandbox` class locally, and removes owned main/proxy containers by stable creation identity before removing that tag. It does not deploy a Worker or prove cloud-account scheduling support.
 

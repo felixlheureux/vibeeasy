@@ -21,7 +21,7 @@ const select = (cwd: string, config: typeof platformUnit) =>
 // Native config evaluation performs Docker preflight. Inspect its literal
 // discovery selector without creating provider resources in structural tests.
 function nativeSelector(path: string) {
-  const match = read(path).match(/include:\s*\["([^"\n]+)"\]/);
+  const match = read(path).match(/include:\s*\[\s*"([^"\n]+)",?\s*\]/);
   if (!match?.[1]) throw new Error(`Missing literal fixture selector: ${path}`);
   return { test: { include: [match[1]] } };
 }
@@ -39,6 +39,7 @@ describe("test resource lane ownership", () => {
           platformWorkerCli,
           oauthBrowser,
           nativeSelector("apps/platform/vitest.sandbox-native.config.ts"),
+          nativeSelector("apps/platform/vitest.sandbox-native-db.config.ts"),
           nativeSelector("apps/platform/vitest.sandbox-egress.config.ts"),
         ],
       ],
@@ -79,6 +80,29 @@ describe("test resource lane ownership", () => {
     expect(select("apps/platform", platformWorkerCli)).toEqual([
       "tests/runtime-node/local-d1-export.runtime.test.ts",
     ]);
+  });
+
+  it("separates native foundation from real PostgreSQL fencing", () => {
+    const foundation = "apps/platform/vitest.sandbox-native.config.ts";
+    const db = "apps/platform/vitest.sandbox-native-db.config.ts";
+    const shared = read("apps/platform/tests/runtime/native-test-config.ts");
+    expect(read(foundation)).not.toContain("integration-setup");
+    expect(shared).not.toContain("integration-setup");
+    expect(read(db)).toContain("integration-setup.ts");
+    for (const file of select("apps/platform", nativeSelector(foundation)))
+      expect(read(`apps/platform/${file}`), file).not.toContain(
+        'inject("databaseUrl")',
+      );
+    for (const file of select("apps/platform", nativeSelector(db)))
+      expect(read(`apps/platform/${file}`), file).toContain(
+        'inject("databaseUrl")',
+      );
+    const { tasks } = JSON.parse(read("turbo.json"));
+    for (const lane of ["foundation", "db"])
+      expect(tasks[`test:runtime:sandbox:${lane}`]).toEqual({
+        cache: false,
+        dependsOn: [],
+      });
   });
 
   it("keeps native egress composition narrow and explicit", () => {
@@ -122,7 +146,7 @@ describe("test resource lane ownership", () => {
     );
     expect(tasks).not.toHaveProperty("//#test:packages");
     expect(scripts["test:native"]).toContain(
-      "test:runtime:sandbox --filter=@vibeeasy/platform",
+      "test:runtime:sandbox:foundation test:runtime:sandbox:db --filter=@vibeeasy/platform --concurrency=1",
     );
     expect(scripts["test:egress"]).toContain(
       "test:runtime:sandbox:egress --filter=@vibeeasy/platform",

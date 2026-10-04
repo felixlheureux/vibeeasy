@@ -1,15 +1,21 @@
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { Files } from "@cloudflare/sandbox";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
+import { execNative, waitForNative } from "../../../src/sandbox/native-exec.js";
+import {
+  nativeFiles,
+  readNativeFile,
+} from "../../../src/sandbox/native-files.js";
 import { executionEnvironment } from "../../../src/sandbox/native-io.js";
+import { withNativeDeadline } from "../../../src/sandbox/native-process.js";
 import {
   currentNativeSandbox,
   leasedNativeSandbox,
   nativeLeaseToken,
   rawNativeSandbox,
 } from "./lease-fixture.js";
+import { nativePhase } from "./phase-fixture.js";
 
 describe("native ProjectSandbox with real local Container", () => {
   it("cannot complete public HTTPS with native internet disabled", async () => {
@@ -88,58 +94,110 @@ describe("native ProjectSandbox with real local Container", () => {
       correlationId: crypto.randomUUID(),
     };
     try {
-      expect(await stub.inspectCompute()).toEqual({ status: "cold" });
       expect(
-        await Promise.all([stub.ensureCompute(), stub.ensureCompute()]),
+        await nativePhase("initial inspect", () => stub.inspectCompute()),
+      ).toEqual({ status: "cold" });
+      expect(
+        await nativePhase("concurrent ensureCompute", () =>
+          Promise.all([stub.ensureCompute(), stub.ensureCompute()]),
+        ),
       ).toEqual([{ status: "available" }, { status: "available" }]);
       await runInDurableObject(
         rawNativeSandbox(stub),
         async (_instance, state) => {
           if (!state.container) throw new Error("native container missing");
-          const process = await state.container.exec(
-            [
-              "/bin/sh",
-              "-c",
-              "printf retained > /workspace/project/native-proof",
-            ],
-            { cwd: "/workspace", stdout: "ignore", stderr: "ignore" },
+          const container = state.container;
+          await nativePhase("container exec write", () =>
+            withNativeDeadline(Date.now() + 10000, async (signal) => {
+              const process = await execNative(
+                container,
+                [
+                  "/bin/sh",
+                  "-c",
+                  "printf retained > /workspace/project/native-proof",
+                ],
+                {
+                  cwd: "/workspace",
+                  stdout: "ignore",
+                  stderr: "ignore",
+                  signal,
+                },
+              );
+              expect(await waitForNative(process.exitCode, signal)).toBe(0);
+            }),
           );
-          expect(await process.exitCode).toBe(0);
-          const files = new Files(state.container);
-          const result = await files.readFile(
-            "/workspace/project/native-proof",
+          const bytes = await nativePhase("Files read", () =>
+            withNativeDeadline(Date.now() + 10000, (signal) =>
+              readNativeFile(
+                nativeFiles(container),
+                "/workspace/project/native-proof",
+                100,
+                signal,
+              ),
+            ),
           );
-          expect(await result.text()).toBe("retained");
+          expect(new TextDecoder().decode(bytes ?? undefined)).toBe("retained");
         },
       );
-      await stub.holdWork(nativeLeaseToken(id), Date.now() + 90_000);
-      await evictDurableObject(rawNativeSandbox(stub));
+      await nativePhase("holdWork", () =>
+        stub.holdWork(nativeLeaseToken(id), Date.now() + 90_000),
+      );
+      await nativePhase("DO eviction", () =>
+        evictDurableObject(rawNativeSandbox(stub)),
+      );
       const fresh = currentNativeSandbox(id);
-      expect(await fresh.inspectCompute()).toEqual({ status: "starting" });
-      expect(await fresh.ensureCompute()).toEqual({ status: "available" });
+      expect(
+        await nativePhase("fresh inspect", () => fresh.inspectCompute()),
+      ).toEqual({ status: "starting" });
+      expect(
+        await nativePhase("fresh ensureCompute", () => fresh.ensureCompute()),
+      ).toEqual({ status: "available" });
       await runInDurableObject(
         rawNativeSandbox(fresh),
         async (_instance, state) => {
           if (!state.container) throw new Error("native container missing");
-          const process = await state.container.exec(
-            [
-              "/bin/sh",
-              "-c",
-              "test $(cat /workspace/project/native-proof) = retained",
-            ],
-            { cwd: "/workspace", stdout: "ignore", stderr: "ignore" },
+          const container = state.container;
+          await nativePhase("container exec verify", () =>
+            withNativeDeadline(Date.now() + 10000, async (signal) => {
+              const process = await execNative(
+                container,
+                [
+                  "/bin/sh",
+                  "-c",
+                  "test $(cat /workspace/project/native-proof) = retained",
+                ],
+                {
+                  cwd: "/workspace",
+                  stdout: "ignore",
+                  stderr: "ignore",
+                  signal,
+                },
+              );
+              expect(await waitForNative(process.exitCode, signal)).toBe(0);
+            }),
           );
-          expect(await process.exitCode).toBe(0);
-          expect(await state.storage.getAlarm()).not.toBeNull();
+          expect(
+            await nativePhase("alarm observation", () =>
+              state.storage.getAlarm(),
+            ),
+          ).not.toBeNull();
         },
       );
-      expect(await fresh.releaseWork(nativeLeaseToken(id))).toBe(true);
+      expect(
+        await nativePhase("releaseWork", () =>
+          fresh.releaseWork(nativeLeaseToken(id)),
+        ),
+      ).toBe(true);
     } finally {
-      await env.PROJECT_SANDBOX.getByName(id).destroyCompute(reason);
+      await nativePhase("destroyCompute", () =>
+        env.PROJECT_SANDBOX.getByName(id).destroyCompute(reason),
+      );
     }
-    expect(await env.PROJECT_SANDBOX.getByName(id).inspectCompute()).toEqual({
-      status: "cold",
-    });
+    expect(
+      await nativePhase("final cold inspect", () =>
+        env.PROJECT_SANDBOX.getByName(id).inspectCompute(),
+      ),
+    ).toEqual({ status: "cold" });
   });
 });
 

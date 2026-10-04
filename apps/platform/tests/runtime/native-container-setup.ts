@@ -170,6 +170,10 @@ export default async function setup(project: TestProject) {
     !/^vibeeasy-project-sandbox-native:[0-9a-f-]{36}$/.test(image)
   )
     throw new Error("Missing owned native test image");
+  console.info(
+    "Native fixture image",
+    docker(["image", "inspect", image, "--format", "{{.Id}}"]).trim(),
+  );
   let observer: Awaited<ReturnType<typeof observeCreations>>;
   try {
     observer = await observeCreations(image);
@@ -194,7 +198,8 @@ export default async function setup(project: TestProject) {
     } catch (error) {
       errors.push(error);
     }
-    for (const creation of observer.records.owned(image)) {
+    const owned = observer.records.owned(image);
+    for (const creation of owned) {
       try {
         removeCreation(creation);
       } catch (error) {
@@ -208,5 +213,22 @@ export default async function setup(project: TestProject) {
     }
     if (errors.length)
       throw new AggregateError(errors, "Owned native test cleanup failed");
+    for (const creation of owned) {
+      if (
+        docker([
+          "container",
+          "ls",
+          "-a",
+          "--filter",
+          `id=${creation.id}`,
+          "--format",
+          "{{.ID}}",
+        ]).trim()
+      )
+        throw new Error("Owned native Docker resource survived cleanup");
+    }
+    console.info(
+      `Native fixture cleanup verified: ${owned.length} owned creations, zero residue`,
+    );
   };
 }
