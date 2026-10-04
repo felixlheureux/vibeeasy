@@ -128,6 +128,35 @@ Never implement a correctness invariant using an observed dashboard/status/telem
 
 Before adding or changing a meaningful timeout, size, count, TTL, retry interval, concurrency limit, hostname, provider coordinate, runtime knob, or other operational constant, classify it using [`../docs/configuration.md`](../docs/configuration.md).
 
+**Timeout changes require investigation first.** If this task is being created because a test/runtime/provider operation timed out, follow [the timeout failure policy](../docs/testing.md#11-async-behavior-timeout-failures-and-flake-policy) before proposing any new value.
+
+Record in the task before coding:
+
+```text
+Expired clock:
+Failing phase + elapsed time:
+Unchanged focused reproduction:
+Normal-scheduling/load comparison:
+Actual awaited invariant:
+Pinned dependency/runtime:
+Official docs/source checked:
+Cause classification:
+Why a timeout change is or is not justified:
+```
+
+If the cause remains unknown, a timeout increase is **not** an implementation option. Diagnose or split a narrow investigation task instead.
+
+If a timeout change is justified, also record:
+
+```text
+Old value:
+New value:
+Canonical owner:
+Measured/documented evidence:
+Narrowest affected clock:
+Regression proving stuck work still terminates:
+```
+
 Record the owner when applicable:
 
 ```text
