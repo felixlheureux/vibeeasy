@@ -64,7 +64,7 @@ Reuse:
 ProjectsService transactional capacity/idempotency admission
 immutable Project template version selection
 reserved workspace staging + atomic promote
-local Git initialization/capture semantics from Task 216
+local Git initialization plus Task-216 runtime-created Project-root and restore invariants
 canonical starter source already committed in templates/starter
 ~~~
 
@@ -141,7 +141,7 @@ Preferred v1 design:
 
 ~~~text
 project_template_versions
-→ immutable template key/version + source artifact descriptor owned by the platform source tree/build
+→ immutable template key/version + immutable template source descriptor owned by the platform source tree/build
 
 runtime
 → can materialize exact version without network
@@ -193,7 +193,7 @@ scripts/check-architecture.ts
 
 ~~~text
 legacy existing-Project migration
-R2 source artifact service
+DirectoryBackup source-backup provider
 checkpoint protocol
 GitHub client deletion
 cloud acceptance cleanup
