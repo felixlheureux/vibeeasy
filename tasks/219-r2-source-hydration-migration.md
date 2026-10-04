@@ -31,7 +31,7 @@ apps/platform/src/sandbox/git.ts
 apps/platform/src/ide/development-checkpoints.ts
 packages/db/src/schema/development-checkpoints.ts
 packages/db/src/schema/repositories.ts
-Task 216 bundle restore
+Task 216 DirectoryBackup restore
 Task 217 checkpoint protocol
 Task 218 template bootstrap
 ~~~
@@ -54,8 +54,8 @@ Reuse:
 
 ~~~text
 current checkpoint pointer in PostgreSQL
-source artifact verify/retrieve
-bundle restore staging/promotion
+source backup record verify/retrieve
+DirectoryBackup atomic restore
 template bootstrap
 ProjectCoordinator mutation lease
 legacy Git hydration only as one explicit migration adapter
@@ -70,7 +70,7 @@ existing workspace
 → preserve/use after validation
 
 cold + ready internal checkpoint
-→ restore exact source artifact
+→ restore exact DirectoryBackup source backup
 
 cold + no checkpoint
 → bootstrap exact selected template
@@ -79,7 +79,7 @@ cold + no checkpoint
 Legacy migration:
 
 ~~~text
-retained Project has no source_artifact checkpoint but has legacy repository identity
+retained Project has no source_backup checkpoint but has legacy repository identity
 → one authorized migration operation hydrates legacy source
 → immediately creates an internal R2 source + DB checkpoint using current checkpoint protocol
 → verifies internal checkpoint
@@ -100,7 +100,7 @@ Normal runtime/service types must not leak them after cutover.
 
 Legacy GitHub is not a correctness dependency for new or already-migrated Projects.
 
-It is only a temporary source importer for retained Projects that otherwise have no internal source artifact.
+It is only a temporary source importer for retained Projects that otherwise have no internal source backup.
 
 If GitHub is unavailable during a legacy import, migration fails without changing current internal pointer.
 
@@ -135,7 +135,7 @@ New Projects and new checkpoints are GitHub-free after Tasks 217–218, but reta
 
 ~~~text
 - normal WorkspaceSource no longer requires repository_full_name/repository_id
-- current ready source artifact outranks all legacy provider state
+- current ready source backup outranks all legacy provider state
 - no checkpoint means exact selected template for new/internal Project
 - legacy Git path is explicit migration-only
 - once internal ready checkpoint exists, legacy remote is never consulted again
@@ -209,7 +209,7 @@ corrupt/missing internal artifact
 Replace normal repository-shaped WorkspaceSource with a provider-neutral internal source selection sufficient to resolve:
 
 ~~~text
-current checkpoint source artifact
+current checkpoint source backup
 or
 selected template version
 ~~~
@@ -235,7 +235,7 @@ Do not expose arbitrary repository selectors publicly.
 # Failure / recovery cases
 
 ~~~text
-internal source artifact missing/corrupt
+internal source backup missing/corrupt
 template missing
 legacy GitHub unavailable
 legacy clone unknown
@@ -256,7 +256,7 @@ post-migration cold restore with GitHub seam throwing
 no fallback on corrupt internal artifact
 ~~~
 
-Use real native bundle restore for the core path.
+Use real DirectoryBackup restore for the core path.
 
 # Documentation impact
 
