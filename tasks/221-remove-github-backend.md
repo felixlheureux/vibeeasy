@@ -75,11 +75,11 @@ cloud recovery
 
 No dual source remains after this task.
 
-If legacy GitHub repositories are deleted, delete only exact owned managed repositories after Task 220 verified internal durability.
+Task 220 may already delete exact VibeEasy-owned legacy development repositories as part of the authorized Project-domain reset. If any exact-owned legacy repositories remain, this task may delete them as final cleanup.
 
 Deletion response loss must be reconciled by exact provider identity/absence.
 
-It is acceptable to leave legacy remote repositories untouched if deleting them is unnecessary or ownership is uncertain; backend credentials/code still must be removed.
+Never broaden cleanup to unrelated repositories. Backend credentials/code must be removed regardless of whether an uncertain/unowned remote repository is left untouched.
 
 ## D. Trust boundary
 
@@ -132,7 +132,7 @@ Delete the legacy GitHub Project-source implementation and all associated config
 
 ## Why now / dependency
 
-Task 220 proves every retained development Project is internally durable. Keeping old provider code afterward would create ambiguous fallback behavior.
+Task 220 clean-resets pre-cutover development Project state and proves the replacement architecture with fresh Projects. No retained-Project compatibility precondition remains. Keeping old provider code afterward would create ambiguous fallback behavior.
 
 ## Final schema decisions — locked
 
@@ -211,7 +211,7 @@ cold ensure after physical destruction restores DirectoryBackup source + R2 D1
 new no-checkpoint Project boots exact template
 local git status/log/diff works
 no origin remote required
-retained Test1 remains authorized/recoverable
+fresh post-reset Project remains authorized/recoverable
 DB migration finds no unmigrated legacy source before dropping fields
 ~~~
 
@@ -227,7 +227,7 @@ Migrate final DB/template/checkpoint schema.
 
 Regenerate canonical DB artifacts/types.
 
-Fail migration if retained rows violate Task-220 precondition rather than dropping source truth.
+After Task 220's authorized development Project-domain reset, no legacy Project/source rows should require preservation. Fail on unexpected residual rows/ownership ambiguity rather than inventing compatibility handling.
 
 ## Milestone 2 — config/dependency/tooling cleanup
 
@@ -260,7 +260,7 @@ edit/checkpoint
 physical destroy
 cold exact source+D1 restore
 semantic/build/preview
-retained Test1 read/recovery smoke
+fresh post-reset Project read/recovery smoke
 ~~~
 
 Use R2/PostgreSQL evidence only.
@@ -333,7 +333,7 @@ Historical task files stay historical.
 - [ ] local Git tooling remains functional;
 - [ ] development deploy works with GitHub credentials absent;
 - [ ] new Project create/checkpoint/cold restore works without GitHub;
-- [ ] retained Test1 remains recoverable;
+- [ ] fresh post-reset development Project remains recoverable with GitHub credentials absent;
 - [ ] full deterministic/native/cloud R2 recovery evidence is green;
 - [ ] parent Task 214 can close and Task 193 resumes against R2-only durability.
 
@@ -363,5 +363,5 @@ Removed dependencies:
 Remaining Git/GitHub references and why:
 Development deployment without GitHub credentials:
 DirectoryBackup source + R2 D1 recovery evidence:
-Retained Project evidence:
+Fresh post-reset Project evidence:
 ~~~
