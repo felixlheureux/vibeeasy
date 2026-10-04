@@ -148,6 +148,10 @@ Required order:
 
 Post-193 MCP Tasks 207–210 remain after Task 193.
 
+## Queue handoff
+
+Task 212 is next. Task 193 must not be resumed until both 212 and 213 are complete.
+
 ## Exit condition
 
 This parent closes when:
