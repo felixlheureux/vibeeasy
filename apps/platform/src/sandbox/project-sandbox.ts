@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { DirectoryBackup } from "@cloudflare/sandbox";
 import {
   DEFAULT_QUOTA_POLICY,
   PROJECT_SANDBOX_POLICY,
@@ -51,6 +52,11 @@ import {
   withNativeDeadline,
 } from "./native-process.js";
 import { bridgePreviewWebSocket } from "./preview-websocket.js";
+import {
+  SOURCE_BACKUP_EXCLUSIONS,
+  SOURCE_BACKUP_STORAGE,
+  SourceBackupReceipts,
+} from "./source-backups.js";
 
 export type ComputeDestruction = {
   purpose:
@@ -74,9 +80,12 @@ export class ProjectSandbox extends DurableObject<Env> {
   private generation = 0;
   private destroying = false;
   private previewSockets = 0;
+  private sourceBackupsValue: DirectoryBackup | null = null;
+  private readonly sourceBackupReceipts: SourceBackupReceipts;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.sourceBackupReceipts = new SourceBackupReceipts(ctx.storage);
     // A waiting monitor disables native inactivity shutdown. Reinitialization
     // changes runtime policy, never prepared Project files.
     if (ctx.container?.running) {
@@ -111,7 +120,7 @@ export class ProjectSandbox extends DurableObject<Env> {
       command?.argv?.[0] === "git" && command.argv.includes("push");
     // Any command can invoke Git or another remote provider indirectly. Unknown
     // command effects must not become settled merely by destroying compute.
-    const durable = operation === "runCommand";
+    const durable = operation === "runCommand" || operation === "backupSource";
     const sourceSha = publication
       ? command?.argv
           .find((arg) => /^[0-9a-f]{40}:refs\/heads\/vibeeasy\/dev$/.test(arg))
@@ -152,6 +161,13 @@ export class ProjectSandbox extends DurableObject<Env> {
       return result;
     } catch (error) {
       failed = true;
+      if (operation === "backupSource" && typeof args[0] === "string") {
+        // A provider rejection with no ready record is observable. Uncertain
+        // helper cleanup/storage failures remain durable fenced effects.
+        settled =
+          (await this.sourceBackupReceipts.inspect(args[0]).catch(() => null))
+            ?.status === "failed";
+      }
       throw error;
     } finally {
       // Drain continuations even when a local deadline has already rejected.
@@ -179,14 +195,45 @@ export class ProjectSandbox extends DurableObject<Env> {
     return this.ctx.container;
   }
 
+  private get sourceBackups(): DirectoryBackup {
+    this.sourceBackupsValue ??= new DirectoryBackup(
+      this.container,
+      this.ctx.exports.DirectoryBackupGateway,
+      SOURCE_BACKUP_STORAGE,
+    );
+    return this.sourceBackupsValue;
+  }
+
   private get inactivityMs(): number {
     return sandboxInactivityTimeoutMs(this.env.SANDBOX_SLEEP_AFTER);
   }
 
   private async configureRunning(): Promise<void> {
+    await this.sourceBackups.intercept();
     await this.installGitIntercept();
     await this.container.setInactivityTimeout(this.inactivityMs);
     await this.armWorkAlarm();
+  }
+
+  /** Capture only; Task 216 owns source consistency and Task 217 checkpoint pairing. */
+  async backupSource(operationId: string, deadlineMs: number) {
+    this.requireOperation();
+    return this.sourceBackupReceipts.capture(operationId, async () => {
+      await this.ensureCompute(deadlineMs);
+      return withNativeDeadline(deadlineMs, (signal) =>
+        this.sourceBackups.backup({
+          dir: PROJECT_DIR,
+          gitignore: true,
+          exclude: SOURCE_BACKUP_EXCLUSIONS,
+          signal,
+        }),
+      );
+    });
+  }
+
+  /** Passive durable inspection remains available after RPC loss or compute destruction. */
+  inspectSourceBackup(operationId: string) {
+    return this.sourceBackupReceipts.inspect(operationId);
   }
 
   private async installGitIntercept(): Promise<void> {

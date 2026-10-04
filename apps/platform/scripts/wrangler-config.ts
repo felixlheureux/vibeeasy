@@ -41,6 +41,10 @@ base.containers = [projectSandboxContainerConfig(envConfig)];
 base.hyperdrive = [{ binding: "HYPERDRIVE", id }];
 base.r2_buckets = [
   {
+    binding: "DEVELOPMENT_SOURCE_BACKUPS",
+    bucket_name: `snapshots-${targetEnvironment === "production" ? "prd" : targetEnvironment === "development" ? "dev" : "local"}`,
+  },
+  {
     binding: "DEVELOPMENT_DB_SNAPSHOTS",
     bucket_name: `snapshots-${targetEnvironment === "production" ? "prd" : targetEnvironment === "development" ? "dev" : "local"}`,
   },

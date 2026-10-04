@@ -17,7 +17,7 @@ development preview wildcard DNS and Worker route (*.vibeeasy.dev)
 long-lived environment DNS/R2/platform resources when explicitly added
 ```
 
-OpenTofu does not provision a workspace backup bucket for beta. GitHub remains durable Project source truth. OpenTofu provisions a separate private `snapshots-dev`/`snapshots-prd` bucket for logical development-D1 SQL snapshots, bound only to the Platform Worker as `DEVELOPMENT_DB_SNAPSHOTS`; the Sandbox and generated application have no R2 access. The R2 bucket used for OpenTofu state is separate and remains a required bootstrap dependency. Apply and review the infrastructure plan before deploying a Platform Worker that requires the new binding.
+GitHub remains the active Project checkpoint/hydration source. OpenTofu provisions the private `snapshots-dev`/`snapshots-prd` bucket, bound to the Platform Worker as `DEVELOPMENT_DB_SNAPSHOTS` and `DEVELOPMENT_SOURCE_BACKUPS`. The latter supports the internal DirectoryBackup foundation under `development-source/v1/`; it does not yet change checkpoint/hydration authority. DirectoryBackupGateway grants the container access only to the active backup object, without R2 credentials. Incomplete multipart uploads use the bucket's enabled seven-day abort lifecycle; infrastructure owns changes to this policy. Completed-backup retention is not yet implemented. The R2 bucket used for OpenTofu state is separate and remains a required bootstrap dependency.
 
 ### Development ingress and preview wildcard routing
 

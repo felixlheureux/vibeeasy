@@ -333,6 +333,8 @@ Project mutation serialization uses `ProjectCoordinator` and Project identity. T
 
 The Project source root is `/workspace/project` through `PROJECT_DIR`.
 
+ProjectSandbox alone constructs DirectoryBackup and reinstalls its outbound intercept during running-container setup/reinitialization, before other intercept policy. The gateway is exported through the Sandbox adapter and Worker entrypoint, without public HTTP routing. Internal source-backup record validation and PostgreSQL metadata live in `development-source-backups`; they expose no public backup selector or provider object key. Operation-keyed DO receipts preserve capture identity across lost RPC returns, and PostgreSQL registration converges on that identity without changing checkpoint truth. A completed-record write failure remains uncertain rather than authorizing another capture.
+
 Application services must not recreate alternate source roots/constants.
 
 Coordinator serialization protects VibeEasy-owned mutation sequences; it does not by itself prove filesystem atomicity or eliminate arbitrary background-process races inside the Sandbox. Task 114 owns final release proof for path confinement, symlinks, interrupted writes, unknown write outcome, metadata, bounds, and realistic in-container concurrency.

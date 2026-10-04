@@ -3,6 +3,7 @@ import { ProjectSandbox as NativeProjectSandbox } from "../../src/sandbox/projec
 
 export { GitEgress } from "../../src/sandbox/container.js";
 export { ProjectCoordinator } from "../../src/sandbox/coordinator.js";
+export { DirectoryBackupGateway } from "../../src/sandbox/source-backups.js";
 
 // Retain the real production admission/I/O/lifecycle, changing only native
 // startup networking. DurableObjectState must remain the actual workerd object.

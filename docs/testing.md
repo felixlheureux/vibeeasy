@@ -260,6 +260,8 @@ Use `@cloudflare/vitest-plugin` under the owning application runtime test direct
 
 Do not move ordinary application logic to runtime tests solely because production happens to run on Cloudflare.
 
+Source-backup foundation tests use real DO storage and local R2 for receipt failure injection and gateway grant isolation, plus real PostgreSQL for immutable source metadata and constraints. The explicit native foundation lane additionally exercises the pinned DirectoryBackup/shim archive, integrity, abort/binding failures, DO restart, multipart interruption and lost-return reconciliation. It runs with native internet disabled; simulated callbacks in receipt tests prove only VibeEasy state transitions, not archive/provider mechanics. The development bucket lifecycle is verified separately with a read-only provider inspection. Normal checkpoint/hydration migration and real-cloud recovery remain later acceptance gates.
+
 ### Provider contract
 
 Purpose:

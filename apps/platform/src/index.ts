@@ -11,6 +11,8 @@ import { WorkspaceOperations } from "./sandbox/operations.js";
 import { createPreviewApp } from "./sandbox/preview-app.js";
 import { ProjectSandbox } from "./sandbox/project-sandbox.js";
 
+export { DirectoryBackupGateway } from "./sandbox/source-backups.js";
+
 export {
   BrowserQuotaLedger,
   GitEgress,

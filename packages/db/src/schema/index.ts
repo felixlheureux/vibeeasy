@@ -3,6 +3,7 @@ export * from "./auth.js";
 export * from "./deployments.js";
 export * from "./development-checkpoints.js";
 export * from "./development-db-snapshots.js";
+export * from "./development-source-backups.js";
 export * from "./idempotency.js";
 export * from "./projects.js";
 export * from "./repositories.js";

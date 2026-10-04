@@ -62,7 +62,10 @@ function fixture(running = false) {
     id: { name: "019b0000-0000-7000-8000-000000000000" },
     container,
     storage,
-    exports: { GitEgress: vi.fn((options) => options) },
+    exports: {
+      GitEgress: vi.fn((options) => options),
+      DirectoryBackupGateway: vi.fn((options) => options),
+    },
     blockConcurrencyWhile: (action: () => Promise<unknown>) => {
       reconstruction = action();
       return reconstruction;

@@ -16,7 +16,7 @@ The browser imports only `@vibeeasy/config/browser`. Its committed dashboard que
 
 Project template source repositories are versioned PostgreSQL catalog metadata. They are not Worker environment coordinates; the former `GITHUB_STARTER_TEMPLATE` variable was removed when template selection became durable.
 
-The beta Platform Worker has no workspace backup bucket binding or R2 backup credentials. OpenTofu instead provisions the dedicated private development-DB snapshot bucket (`snapshots-dev`/`snapshots-prd`), projected as `DEVELOPMENT_DB_SNAPSHOTS` only into the Platform Worker. Local development uses `snapshots-local` through Wrangler's local R2 binding. The Sandbox and generated application receive no R2 credentials.
+OpenTofu provisions the private durability bucket (`snapshots-dev`/`snapshots-prd`). The Platform Worker has separate typed bindings `DEVELOPMENT_DB_SNAPSHOTS` for logical D1 artifacts and `DEVELOPMENT_SOURCE_BACKUPS` for the internal DirectoryBackup capability; local development projects both to `snapshots-local`. Source objects use the adapter-owned correctness prefix `development-source/v1/` and format `tar+zstd/1`. Neither the Sandbox nor generated application receives R2 credentials. The source capability is not yet integrated into checkpoints or cold hydration.
 
 ## Central rule
 

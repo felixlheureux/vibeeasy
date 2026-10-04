@@ -3,7 +3,7 @@
 **Type:** Parent Plan / Blocking Persistence Migration — execute children, not this file.  
 **Priority:** P0 — current persistence migration; before Task 193 final acceptance.  
 **Working branch:** `migrate-sandbox-1`.  
-**Predecessor:** Tasks 211/212/213 are complete and remain closed. Task 215 is the next executable task. Runtime-plumbing simplification is deferred discussion and is not a prerequisite for this parent.
+**Predecessor:** Tasks 211/212/213 and foundation Task 215 are complete and remain closed. Task 216 is the next executable task. Runtime-plumbing simplification is deferred discussion and is not a prerequisite for this parent.
 
 ## Goal
 
@@ -264,7 +264,6 @@ Required queue:
 
 ```text
 213
-→ 223 → 224 → 225 → close 222
 → 215 → 216 → 217 → 218 → 219 → 220 → 221
 → close 214
 → Task 193 final recovery acceptance

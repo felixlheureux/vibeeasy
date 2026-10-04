@@ -367,6 +367,8 @@ Checkpoint holds one Project mutation lease and one absolute operation deadline 
 
 The durable current Project checkpoint pointer is VibeEasy/PostgreSQL state; immutable snapshot objects are provider resources tied to exact Project/source identity.
 
+An internal source-backup foundation exists alongside this current GitHub checkpoint path. ProjectSandbox owns Cloudflare DirectoryBackup and its private gateway, using the source R2 binding. Capture preserves `.git`, applies gitignore semantics and excludes generated caches. It requires Project mutation admission; callers must quiesce writers and verify source consistency before accepting an artifact for a checkpoint. DirectoryBackup does not detect concurrent source changes. Capture persists operation intent in DO storage, then the exact completed integrity record before returning over RPC. Passive inspection works after DO restart or physical compute destruction. Pending/failed operations never silently recapture; uncertain capture/storage failures retain the coordinator fence. PostgreSQL stores immutable Project/source-revision metadata and reconstructs the exact provider record, with no checkpoint-pointer mutation. Checkpoint pairing and normal source hydration still use the GitHub path above until their migration tasks land.
+
 ## Production D1
 
 Production D1 is Project-owned provider state and is separate from development preview data.

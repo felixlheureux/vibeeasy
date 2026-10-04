@@ -1,8 +1,9 @@
 # Task 215 — DirectoryBackup Source Persistence Foundation
 
 **Priority:** P0  
+**Status:** Complete — internal provider foundation, PostgreSQL metadata, native/RPC failure proof and full deterministic gate passed. Task 216 is next. No deployment or shared database migration performed.
 **Parent:** [214](214-r2-source-durability-github-removal.md)  
-**Depends on:** closed [222](222-sandbox-runtime-simplification.md)
+**Depends on:** completed [213](213-development-process-lifecycle-convergence.md). Runtime simplification is deferred discussion, not a prerequisite.
 
 ## Task-size gate — must pass before implementation
 
@@ -17,11 +18,11 @@ without yet changing workspace.checkpoint or cold hydration
 Verify before coding:
 
 ```text
-[ ] one provider/storage boundary
-[ ] no Project creation migration
-[ ] no checkpoint orchestration migration
-[ ] no cold restore caller migration
-[ ] <=3 implementation milestones
+[x] one provider/storage boundary
+[x] no Project creation migration
+[x] no checkpoint orchestration migration
+[x] no cold restore caller migration
+[x] <=3 implementation milestones
 ```
 
 ---
@@ -362,15 +363,15 @@ Document the provider seam and R2 binding only. Do not claim checkpoints use it 
 
 # Acceptance criteria
 
-- [ ] DirectoryBackupGateway and binding are configured through canonical owners;
-- [ ] ProjectSandbox owns DirectoryBackup construction/intercept;
-- [ ] completed backup records survive RPC-loss reconciliation;
-- [ ] source-backup DB metadata can reconstruct an exact record;
-- [ ] provider integrity fields are validated;
-- [ ] no custom archive/multipart/R2 source implementation exists;
-- [ ] no R2 credential enters the container;
-- [ ] incomplete multipart lifecycle behavior is explicitly verified;
-- [ ] focused and full deterministic checks pass.
+- [x] DirectoryBackupGateway and binding are configured through canonical owners;
+- [x] ProjectSandbox owns DirectoryBackup construction/intercept;
+- [x] completed backup records survive RPC-loss reconciliation;
+- [x] source-backup DB metadata can reconstruct an exact record;
+- [x] provider integrity fields are validated;
+- [x] no custom archive/multipart/R2 source implementation exists;
+- [x] no R2 credential enters the container;
+- [x] incomplete multipart lifecycle behavior is explicitly verified;
+- [x] focused and full deterministic checks pass.
 
 # Stop condition
 
@@ -397,4 +398,34 @@ Intercept ordering:
 Lost-RPC reconciliation:
 Incomplete multipart lifecycle:
 Provider errors exercised:
+```
+
+## Completion evidence — 2026-10-04
+
+**Implemented:** ProjectSandbox constructs the pinned DirectoryBackup lazily and installs its intercept during running-container setup and live-container DO reconstruction. The Worker exports the gateway through the Sandbox adapter. Generated local/types/deploy Wrangler configurations project `DEVELOPMENT_SOURCE_BACKUPS` to the existing snapshots bucket; generated Worker types include the binding. Capture and passive inspection use operation-keyed DO receipts. Migration `0009_classy_jocasta.sql` adds immutable Project-owned source-backup metadata, provider identity uniqueness, integrity checks and a future composite checkpoint-FK target. The metadata service converges on the caller's operation ID and reconstructs the exact validated provider record.
+
+**Engineering evidence:** The authoritative path remains ProjectSandbox plus ProjectCoordinator admission, not another runtime/service. A DO storage transaction claims pending intent before provider access; a completed record is durably written before RPC return. Concurrent/repeated pending capture fails closed, ready capture returns the same record, and known provider failures cannot silently recapture under the same identity. Uncertain runtime/abort/storage outcomes retain durable coordinator fencing. PostgreSQL registration performs no provider call inside its transaction/query sequence and rejects changed records/revisions or cross-Project/provider reuse. Prefix, format, canonical UUID and safe-integer integrity rules are adapter/schema correctness invariants; no provider maximum is treated as a product quota. No custom archive, upload implementation, public backup selector, R2 credential, HTTP gateway route or checkpoint-pointer mutation was introduced.
+
+**Research:** Checked the [DirectoryBackup reference](https://developers.cloudflare.com/sandbox/reference/directory-backups/), [R2 backup guide](https://developers.cloudflare.com/sandbox/files/back-up-a-directory-to-r2/), [R2 lifecycle reference](https://developers.cloudflare.com/r2/buckets/object-lifecycles/), [September 30 SDK release](https://developers.cloudflare.com/changelog/post/2026-09-30-sandbox-sdk-1-0/), [Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/) and [DO state/abort reference](https://developers.cloudflare.com/durable-objects/api/state/). Inspected installed 1.0.0 gateway/protocol/record types and implementation, pinned Wrangler 4.136.2, generated types and the image's matching shim. Skills still describe the older stable/preview split; current official 1.0.0 docs and pinned source govern this task. SDK cancellation can return before helper cleanup, DO reset can leave multipart uploads, and intercept replacement during transfer is forbidden. These constraints drive pending receipts/fencing and setup-only intercept installation. Restore into an image-layer target under local Wrangler can fail with EXDEV; the image/root change remains Task 216.
+
+**Tests:** Final `corepack pnpm check` passed, exit 0, 25/25 tasks, 1,053 tests in 129 files, 1m13.342s. It includes the new one-test malformed-record corpus, five DO-storage/gateway runtime tests and three PostgreSQL source-metadata tests. Separate architecture check passed (176 source files). Final explicit native command selected `source-backups.runtime.test.ts` and `project-sandbox.runtime.test.ts`: 9/9 passed in 26.18s with retry zero. Cleanup verified 19 owned Docker creations and zero residue. The native image was `sha256:b67f88d29c55a7a922f92cd13dd3023ad4996b22ee3c6eb596d6c739c97d6bc9`.
+
+**Failure/recovery evidence:** Real DO storage proves concurrent duplicate capture rejection, exact record recovery after discarded RPC return/eviction, failed completed-record write remaining pending without another provider invocation, and no ready record for malformed/aborted/provider-failed capture. Native compute plus local R2 proves actual archive hash/size, `.git` inclusion, gitignore/cache exclusions, SDK extraction into an absent runtime target, repeated completed capture creating no second object, receipt survival after physical destruction, inactive gateway denial and absent R2 credential variables. Real multipart creation followed immediately by `state.abort()` proves DO interruption leaves pending intent and no completed object; this fault is injected at multipart initiation, not during an observed large-data transfer. A separate abort after real multipart creation produces no ready record. Actual corrupt-object restore raises `BACKUP_INTEGRITY` and leaves the original target unchanged. PostgreSQL proves schema constraints, ownership, immutable reconciliation and unchanged current checkpoint pointer.
+
+**Provider/cloud/AX evidence:** Native provider mechanics executed, not skipped or replaced with mocks. Read-only `doppler run -p platform -c dev -- corepack pnpm --filter @vibeeasy/platform exec wrangler r2 bucket lifecycle list snapshots-dev` confirmed the enabled `Default Multipart Abort Rule`, all prefixes, seven days. No lifecycle mutation or seven-day expiry observation was performed. No deployed backup journey, cloud deployment, retained Project mutation, shared database migration or AX run: this task adds no public interface or caller integration.
+
+**Docs impact:** Updated architecture, code architecture, configuration, local development, infrastructure and testing docs plus the infrastructure README to describe only the internal seam and binding. Checkpoint/hydration descriptions retain their current GitHub path.
+
+**Deviations from task:** Corrected the stale removed-Task-222 prerequisite to completed Task 213, matching the active queue; removed the stale runtime-simplification sequence from parent 214. Re-exporting the gateway through the Sandbox adapter preserves the existing SDK ownership checker. PostgreSQL rows represent completed records only, so no redundant status/ready timestamp or deterministically derived object key is stored. Initial full runs exposed the migration-count assertion and one formatting issue; both were corrected. Early runtime tests exposed eager container construction for passive inspection; lazy construction corrected it. Native fault-fixture attempts exposed drain-only eviction and incorrect RPC `.bind` forwarding; immediate owned DO abort and direct RPC forwarding corrected those tests without weakening assertions. Existing repository lint warnings remain non-fatal.
+
+**Follow-ups intentionally not done:** Source consistency/atomic restore runtime and image-layer EXDEV correction (216), checkpoint pairing (217), Project bootstrap/hydration, retained Project migration, GitHub removal, completed-backup retention/receipt GC and final cloud recovery acceptance.
+
+```text
+Pinned Sandbox version: 1.0.0; matching published/digest-pinned shim
+DirectoryBackup record fields: id, dir, size, sha256, format; no name requested
+R2 binding/prefix: DEVELOPMENT_SOURCE_BACKUPS / development-source/v1/
+Intercept ordering: DirectoryBackup before Git intercept during running setup/reinitialization; no catch-all exists
+Lost-RPC reconciliation: caller operation UUID -> pending intent -> durable exact completed record -> passive inspect -> immutable PostgreSQL registration
+Incomplete multipart lifecycle: enabled development bucket default, all prefixes, abort after 7 days
+Provider errors exercised: BACKUP_INTEGRITY, ENOENT, missing binding TypeError, pre-start/active abort; BACKUP_TRANSFER classification injected at the narrow receipt seam
 ```

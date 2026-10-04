@@ -8,6 +8,10 @@
   },
   "r2_buckets": [
     {
+      "binding": "DEVELOPMENT_SOURCE_BACKUPS",
+      "bucket_name": "snapshots-local"
+    },
+    {
       "binding": "DEVELOPMENT_DB_SNAPSHOTS",
       "bucket_name": "snapshots-local"
     }

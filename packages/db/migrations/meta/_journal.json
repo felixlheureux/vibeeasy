@@ -64,6 +64,13 @@
       "when": 1790784868574,
       "tag": "0008_flashy_miracleman",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1791120457462,
+      "tag": "0009_classy_jocasta",
+      "breakpoints": true
     }
   ]
 }

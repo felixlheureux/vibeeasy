@@ -38,7 +38,7 @@ The development ingress uses exact Custom Domains for `auth-dev.vibeeasy.dev`, `
 5. From the selected environment root, run `tofu init -reconfigure`, `tofu plan`, review the plan, and only then `tofu apply`. If state already exists locally, use `tofu init -migrate-state` instead and verify the migration before deleting any local state.
 6. Feed the resulting Hyperdrive ID into the control-plane Wrangler configuration and deploy Worker code separately.
 
-The workspace backup bucket and lifecycle rule are no longer declared. Existing buckets in OpenTofu state require a reviewed plan before any apply because removal would delete provider resources. The private `snapshots-dev` bucket is a distinct development-D1 snapshot resource bound only to the Platform Worker. The separate R2 bucket used for OpenTofu state remains required.
+The former workspace backup bucket and lifecycle rule are no longer declared. Existing buckets in OpenTofu state require a reviewed plan before any apply because removal would delete provider resources. The private `snapshots-dev` bucket is bound only to the Platform Worker for development-D1 snapshots and the DirectoryBackup source foundation, with separate typed bindings and object prefixes. Its enabled default multipart abort rule covers all prefixes after seven days. The separate R2 bucket used for OpenTofu state remains required.
 
 ## Remote state contract
 
