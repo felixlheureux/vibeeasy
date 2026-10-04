@@ -6,6 +6,8 @@
 
 ## Goal / acceptance boundary
 
+**Implementation freeze for this task:** do not add new runtime/test-harness fixes here. Route any newly discovered independent defect to a numbered follow-up under Task 211. After Tasks 212–213 pass, this task owns only final acceptance: the unchanged three-cycle same-Project source+D1 recovery, remaining semantic/public smoke, cleanup verification and closeout.
+
 Deploy the integrated native runtime to a verified development target and prove complete build/preview/checkpoint behavior plus recovery of an existing logical Project across runtime interruptions. Do not start this task until Tasks 194, 201–206 and final Task-200 reconciliation are complete; a green serial workaround or one-off native suite run does not satisfy the pre-cutover verification gate. This is an explicit provider/product acceptance task, not another broad implementation task.
 
 The user permits development downtime, coordinated code/schema changes and scoped disposable-state resets. No backwards-compatibility or seamless traffic migration requirement. That does not authorize production changes, deleting unrelated data, or calling an incomplete test a pass.
