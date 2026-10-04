@@ -1,9 +1,9 @@
 # Task 214 — R2-Native Project Source Durability and GitHub Backend Removal
 
 **Type:** Parent Plan / Blocking Persistence Migration — execute children, not this file.  
-**Priority:** P0 — after Task 222 closes and before Task 193 final acceptance.  
+**Priority:** P0 — current persistence migration; before Task 193 final acceptance.  
 **Working branch:** `migrate-sandbox-1`.  
-**Predecessor:** Task 211/212/213 own the currently in-flight native recovery closure. Do not resize or reopen their completed/in-flight work.
+**Predecessor:** Tasks 211/212/213 are complete and remain closed. Task 215 is the next executable task. Runtime-plumbing simplification is deferred discussion and is not a prerequisite for this parent.
 
 ## Goal
 
