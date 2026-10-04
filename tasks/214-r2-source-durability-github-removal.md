@@ -227,27 +227,27 @@ selected immutable VibeEasy template version
 → atomic promote to /workspace/project
 ```
 
-Retained Projects must continue resolving the exact template version selected at creation. Do not silently rebuild an old Project from newest starter files.
+For Projects created after the clean development cutover, no-checkpoint bootstrap must resolve the exact immutable template version selected at creation. A recorded checkpoint that is missing/corrupt must fail closed rather than silently rebuilding from a template. Pre-cutover development Projects are disposable and do not require compatibility reconstruction.
 
-## Migration safety
+## Development cutover safety
 
-Development currently retains pre-migration Project state such as Test1.
+The product is still development-only. The user explicitly authorized a clean break: pre-cutover development Project/source/checkpoint/runtime data, including Test1's live Project data, may be deleted instead of migrated. Historical incident/task evidence remains documentation; it is not a data-retention requirement.
 
-Migration sequence:
+Cutover sequence:
 
 ```text
 1. establish DirectoryBackup provider/metadata seam
 2. establish capture/atomic restore runtime
-3. switch new checkpoints to DirectoryBackup source + existing D1 snapshot
+3. switch checkpoints to DirectoryBackup source + existing D1 snapshot
 4. stop creating GitHub repositories for new Projects
-5. make internal backup/template hydration normal
-6. migrate every retained legacy development Project to verified internal checkpoint
-7. prove R2-only cold recovery with GitHub unavailable
+5. make internal backup/template hydration the only normal source path
+6. freeze and clean-reset pre-cutover development Project-domain state
+7. create fresh Projects and prove R2-only cold source+D1 recovery with GitHub source access unavailable
 8. remove GitHub code/config/schema/dependencies
 9. run final Task-193 acceptance against the architecture that remains
 ```
 
-Temporary legacy GitHub hydration is allowed only as an explicit migration seam for retained pre-migration Projects. It must be removed by Task 221. No permanent dual source-of-truth model.
+Do not build a legacy GitHub importer, salvage path, migration state machine or dual source-of-truth. Task 220 owns the scoped development Project-domain reset and fresh recovery proof.
 
 ## Execution plan
 
@@ -255,8 +255,8 @@ Temporary legacy GitHub hydration is allowed only as an explicit migration seam 
 2. [216 — DirectoryBackup Project capture and atomic restore runtime](216-directorybackup-source-runtime.md)
 3. [217 — DirectoryBackup source + D1 checkpoint protocol](217-r2-native-checkpoint-protocol.md)
 4. [218 — GitHub-free template bootstrap and Project creation](218-github-free-project-bootstrap.md)
-5. [219 — Internal source hydration and legacy Project migration seam](219-r2-source-hydration-migration.md)
-6. [220 — Development internal source cutover and cloud proof](220-development-r2-source-cutover.md)
+5. [219 — Internal R2 source hydration cutover](219-r2-source-hydration-migration.md)
+6. [220 — Reset development Project state and prove R2-only cutover](220-development-r2-source-cutover.md)
 7. [221 — Remove GitHub backend/config/schema/dependencies](221-remove-github-backend.md)
 8. Close this parent, then resume Task 193.
 
@@ -283,7 +283,7 @@ At parent close:
 - [ ] Source backup includes `.git` and excludes ignored/generated state per explicit policy.
 - [ ] D1 snapshot remains the existing verified immutable R2 artifact.
 - [ ] PostgreSQL current checkpoint is the only mutable durable pointer pairing source backup + DB snapshot.
-- [ ] Existing retained development Projects are migrated before legacy fallback removal.
+- [ ] Pre-cutover development Project-domain state is clean-reset; no legacy import/fallback compatibility path exists.
 - [ ] GitHub provider code, Octokit dependencies, repository DB model and GitHub cloud-test config/fixtures are removed.
 - [ ] No custom Git-bundle/archive/R2 source upload implementation exists.
 - [ ] Task 193 final recovery proves DirectoryBackup source + R2 D1 recovery with GitHub absent.
