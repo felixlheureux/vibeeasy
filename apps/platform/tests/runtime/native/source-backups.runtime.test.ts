@@ -26,6 +26,11 @@ async function owned(work: (stub: Stub, id: string) => Promise<void>) {
   try {
     await stub.ensureCompute();
     await stub.holdWork(nativeLeaseToken(id), Date.now() + 90_000);
+    await command(stub, [
+      "sh",
+      "-c",
+      "mkdir -p /workspace/project; git -C /workspace/project init -b vibeeasy/dev; git -C /workspace/project -c user.name=Proof -c user.email=proof@example.com commit --allow-empty -m initial",
+    ]);
     await work(stub, id);
   } finally {
     await env.PROJECT_SANDBOX.getByName(id).destroyCompute({
@@ -35,6 +40,9 @@ async function owned(work: (stub: Stub, id: string) => Promise<void>) {
   }
 }
 async function command(stub: Stub, argv: [string, ...string[]]) {
+  // Every assertion/setup in a compound fixture script must succeed.
+  if (argv[0] === "sh" && argv[1] === "-c")
+    argv = ["sh", "-ec", ...argv.slice(2)];
   const result = await stub.runCommand({
     argv,
     cwd: "/workspace",
@@ -51,12 +59,511 @@ async function command(stub: Stub, argv: [string, ...string[]]) {
 }
 
 describe("DirectoryBackup with real native compute and R2 gateway", () => {
+  it(
+    "commits dirty source, preserves clean HEAD, and restores exact local Git after physical replacement without EXDEV",
+    async () =>
+      owned(async (stub, id) => {
+        await command(stub, [
+          "sh",
+          "-c",
+          "printf 'ignored-secret\\n' > /workspace/project/.gitignore; printf source > /workspace/project/source; printf private > /workspace/project/ignored-secret; mkdir -p /workspace/project/nested/node_modules /workspace/project/.wrangler /workspace/project/.vite /workspace/project/.cache /workspace/project/dist /workspace/project/.data /workspace/project/.pnpm-store /workspace/project/.turbo; for d in nested/node_modules .wrangler .vite .cache dist .data .pnpm-store .turbo; do printf cache > /workspace/project/$d/cache; done; printf '#!/bin/sh\\n' > /workspace/project/executable; chmod 755 /workspace/project/executable; ln -s source /workspace/project/link; printf 'node_modules/\\n.wrangler/\\n.vite/\\n.cache/\\ndist/\\n.data/\\n.pnpm-store/\\n.turbo/\\n' >> /workspace/project/.gitignore",
+        ]);
+        const first = await stub.backupSource(
+          crypto.randomUUID(),
+          Date.now() + 30_000,
+          "source proof",
+        );
+        const second = await stub.backupSource(
+          crypto.randomUUID(),
+          Date.now() + 30_000,
+        );
+        try {
+          expect(second.commit_sha).toBe(first.commit_sha);
+          expect(
+            await command(stub, [
+              "git",
+              "-C",
+              "/workspace/project",
+              "rev-list",
+              "--count",
+              "HEAD",
+            ]),
+          ).toMatchObject({ stdout: "2\n" });
+          await stub.destroyCompute({
+            purpose: "owned_test_reset",
+            correlationId: crypto.randomUUID(),
+          });
+          const fresh = currentNativeSandbox(id);
+          await fresh.ensureCompute();
+          await fresh.holdWork(nativeLeaseToken(id), Date.now() + 90_000);
+          // Actual local Docker image regression: the fixed restore target is absent.
+          expect(await fresh.exists("/workspace/project")).toEqual({
+            exists: false,
+          });
+          await fresh.restoreSource(
+            first.record,
+            first.commit_sha,
+            Date.now() + 30_000,
+          );
+          await fresh.verifySource(first.commit_sha, Date.now() + 20_000);
+          await evictDurableObject(rawNativeSandbox(fresh));
+          const recovered = currentNativeSandbox(id);
+          // Lost response/restart recovery inspects, rather than overwrites an existing root.
+          await recovered.verifySource(first.commit_sha, Date.now() + 20_000);
+          await expect(
+            recovered.restoreSource(
+              first.record,
+              first.commit_sha,
+              Date.now() + 20_000,
+            ),
+          ).rejects.toThrow();
+          await command(recovered, [
+            "sh",
+            "-c",
+            'cd /workspace/project; test -d .git; test -x executable; test -L link; test "$(cat link)" = source; test -z "$(git remote)"; test -z "$(git status --porcelain)"; test "$(git log -1 --format=%s)" = \'source proof\'; test ! -e ignored-secret; for d in nested/node_modules .wrangler .vite .cache dist .data .pnpm-store .turbo; do test ! -e $d || exit 1; done; printf edited > source; git status --porcelain | grep \'source\'',
+          ]);
+        } finally {
+          for (const capture of [first, second])
+            await env.DEVELOPMENT_SOURCE_BACKUPS.delete(
+              `${SOURCE_BACKUP_STORAGE.prefix}${capture.record.id}.tar.zst`,
+            );
+        }
+      }),
+    60_000,
+  );
+
+  for (const mutation of ["dirty", "head"] as const) {
+    it(`rejects and deletes a completed backup when ${mutation} changes during capture`, async () =>
+      owned(async (stub, id) => {
+        await command(stub, [
+          "sh",
+          "-c",
+          "printf before > /workspace/project/source",
+        ]);
+        let objectKey = "";
+        const operationId = crypto.randomUUID();
+        await runInDurableObject(
+          rawNativeSandbox(stub),
+          async (instance, state) => {
+            if (!state.container) throw new Error("container missing");
+            const container = state.container;
+            const gateway: DirectoryBackupGatewayBinding = (options) => {
+              const endpoint = state.exports.DirectoryBackupGateway(options);
+              if (options.props.mode !== "control") return endpoint;
+              if (options.props.mode === "control")
+                objectKey = options.props.key;
+              return new Proxy(endpoint, {
+                get(target, property) {
+                  if (property === "completeUpload")
+                    return async (
+                      ...args: Parameters<typeof target.completeUpload>
+                    ) => {
+                      const size = await target.completeUpload(...args);
+                      const process = await container.exec(
+                        [
+                          "sh",
+                          "-c",
+                          mutation === "dirty"
+                            ? "printf changed > /workspace/project/source"
+                            : "cd /workspace/project; printf changed > source; git add -A; git -c user.name=Proof -c user.email=proof@example.com commit -m concurrent",
+                        ],
+                        { stdout: "ignore", stderr: "ignore" },
+                      );
+                      expect(await process.exitCode).toBe(0);
+                      return size;
+                    };
+                  const value = Reflect.get(target, property);
+                  return typeof value === "function"
+                    ? (...args: unknown[]) => Reflect.apply(value, target, args)
+                    : value;
+                },
+              });
+            };
+            Reflect.set(
+              instance,
+              "sourceBackupsValue",
+              new DirectoryBackup(container, gateway, SOURCE_BACKUP_STORAGE),
+            );
+            await expect(
+              instance.perform(nativeLeaseToken(id), "backupSource", [
+                operationId,
+                Date.now() + 30_000,
+              ]),
+            ).rejects.toThrow();
+          },
+        );
+        expect(await stub.inspectSourceBackup(operationId)).toEqual({
+          status: "failed",
+        });
+        await runInDurableObject(
+          env.PROJECT_COORDINATOR.getByName(id),
+          async (_instance, state) => {
+            expect(
+              (
+                await state.storage.get<{ needsRecycle: boolean }>(
+                  "lease-queue",
+                )
+              )?.needsRecycle,
+            ).not.toBe(true);
+          },
+        );
+        expect(objectKey).not.toBe("");
+        expect(await env.DEVELOPMENT_SOURCE_BACKUPS.head(objectKey)).toBeNull();
+        await expect(
+          stub.backupSource(operationId, Date.now() + 20_000),
+        ).rejects.toThrow();
+      }));
+  }
+
+  it("inspects a restore whose completed provider response was lost without requesting destructive recycle", async () =>
+    owned(async (stub, id) => {
+      await command(stub, [
+        "sh",
+        "-c",
+        "printf retained > /workspace/project/source",
+      ]);
+      const capture = await stub.backupSource(
+        crypto.randomUUID(),
+        Date.now() + 30_000,
+      );
+      try {
+        await stub.destroyCompute({
+          purpose: "owned_test_reset",
+          correlationId: crypto.randomUUID(),
+        });
+        const fresh = currentNativeSandbox(id);
+        await fresh.ensureCompute();
+        await fresh.holdWork(nativeLeaseToken(id), Date.now() + 90_000);
+        await runInDurableObject(
+          rawNativeSandbox(fresh),
+          async (instance, state) => {
+            if (!state.container) throw new Error("container missing");
+            const backups = new DirectoryBackup(
+              state.container,
+              state.exports.DirectoryBackupGateway,
+              SOURCE_BACKUP_STORAGE,
+            );
+            const restore = backups.restore.bind(backups);
+            backups.restore = async (...args) => {
+              await restore(...args);
+              throw new Error("owned lost completed restore response");
+            };
+            Reflect.set(instance, "sourceBackupsValue", backups);
+            await expect(
+              instance.perform(nativeLeaseToken(id), "restoreSource", [
+                capture.record,
+                capture.commit_sha,
+                Date.now() + 30_000,
+              ]),
+            ).rejects.toThrow("owned lost completed restore response");
+          },
+        );
+        await fresh.verifySource(capture.commit_sha, Date.now() + 20_000);
+        await runInDurableObject(
+          env.PROJECT_COORDINATOR.getByName(id),
+          async (_instance, state) => {
+            expect(
+              (
+                await state.storage.get<{ needsRecycle: boolean }>(
+                  "lease-queue",
+                )
+              )?.needsRecycle,
+            ).not.toBe(true);
+          },
+        );
+        await command(fresh, [
+          "sh",
+          "-c",
+          'test "$(cat /workspace/project/source)" = retained',
+        ]);
+      } finally {
+        await env.DEVELOPMENT_SOURCE_BACKUPS.delete(
+          `${SOURCE_BACKUP_STORAGE.prefix}${capture.record.id}.tar.zst`,
+        );
+      }
+    }));
+
+  it("rejects tracked generated or newly ignored source before publishing a backup", async () =>
+    owned(async (stub) => {
+      await command(stub, [
+        "sh",
+        "-c",
+        "mkdir /workspace/project/dist; printf generated > /workspace/project/dist/output",
+      ]);
+      const operationId = crypto.randomUUID();
+      const before = await env.DEVELOPMENT_SOURCE_BACKUPS.list({
+        prefix: SOURCE_BACKUP_STORAGE.prefix,
+      });
+      await expect(
+        stub.backupSource(operationId, Date.now() + 30_000),
+      ).rejects.toThrow();
+      expect(await stub.inspectSourceBackup(operationId)).not.toMatchObject({
+        status: "ready",
+      });
+      expect(
+        (
+          await env.DEVELOPMENT_SOURCE_BACKUPS.list({
+            prefix: SOURCE_BACKUP_STORAGE.prefix,
+          })
+        ).objects,
+      ).toEqual(before.objects);
+    }));
+
+  it("rejects wrong Git identity after restore and preserves the complete target for inspection", async () =>
+    owned(async (stub, id) => {
+      const capture = await stub.backupSource(
+        crypto.randomUUID(),
+        Date.now() + 30_000,
+      );
+      try {
+        await stub.destroyCompute({
+          purpose: "owned_test_reset",
+          correlationId: crypto.randomUUID(),
+        });
+        const fresh = currentNativeSandbox(id);
+        await fresh.ensureCompute();
+        await fresh.holdWork(nativeLeaseToken(id), Date.now() + 90_000);
+        await expect(
+          fresh.restoreSource(
+            capture.record,
+            "f".repeat(40),
+            Date.now() + 30_000,
+          ),
+        ).rejects.toThrow();
+        await fresh.verifySource(capture.commit_sha, Date.now() + 20_000);
+        await runInDurableObject(
+          env.PROJECT_COORDINATOR.getByName(id),
+          async (_instance, state) => {
+            expect(
+              (
+                await state.storage.get<{ needsRecycle: boolean }>(
+                  "lease-queue",
+                )
+              )?.needsRecycle,
+            ).not.toBe(true);
+          },
+        );
+        await expect(
+          fresh.restoreSource(
+            capture.record,
+            capture.commit_sha,
+            Date.now() + 20_000,
+          ),
+        ).rejects.toThrow();
+      } finally {
+        await env.DEVELOPMENT_SOURCE_BACKUPS.delete(
+          `${SOURCE_BACKUP_STORAGE.prefix}${capture.record.id}.tar.zst`,
+        );
+      }
+    }));
+
+  it(
+    "proves SDK cancellation before verification leaves target unchanged and after acknowledgement completes replacement",
+    async () =>
+      owned(async (stub) => {
+        await command(stub, [
+          "sh",
+          "-c",
+          "printf replacement > /workspace/project/source; mkdir /workspace/cancel-proof; printf original > /workspace/cancel-proof/source",
+        ]);
+        const capture = await stub.backupSource(
+          crypto.randomUUID(),
+          Date.now() + 30_000,
+        );
+        try {
+          await runInDurableObject(
+            rawNativeSandbox(stub),
+            async (_instance, state) => {
+              if (!state.container) throw new Error("container missing");
+              const container = state.container;
+              // Pre-verification: abort when the real shim reports its verified
+              // download, before the SDK can acknowledge the atomic replacement.
+              const before = new AbortController();
+              let helperExit: Promise<number> | undefined;
+              const pre = new DirectoryBackup(
+                {
+                  exec: async (argv, options) => {
+                    const process = await container.exec(argv, options);
+                    helperExit = process.exitCode;
+                    if (!process.stdout) throw new Error("stdout missing");
+                    let controlText = "";
+                    const stdout = new Proxy(process.stdout, {
+                      get(target, property) {
+                        if (property === "getReader")
+                          return () => {
+                            const reader = target.getReader();
+                            return new Proxy(reader, {
+                              get(target, property) {
+                                if (property === "read")
+                                  return async () => {
+                                    const result = await target.read();
+                                    if (result.value)
+                                      controlText += new TextDecoder().decode(
+                                        result.value,
+                                      );
+                                    if (controlText.includes('"verified"'))
+                                      before.abort(
+                                        new Error("owned before verification"),
+                                      );
+                                    return result;
+                                  };
+                                const value = Reflect.get(
+                                  target,
+                                  property,
+                                  target,
+                                );
+                                return typeof value === "function"
+                                  ? value.bind(target)
+                                  : value;
+                              },
+                            });
+                          };
+                        const value = Reflect.get(target, property, target);
+                        return typeof value === "function"
+                          ? value.bind(target)
+                          : value;
+                      },
+                    });
+                    return {
+                      stdin: process.stdin,
+                      stdout,
+                      stderr: process.stderr,
+                      exitCode: process.exitCode,
+                      pid: process.pid,
+                      isPty: process.isPty,
+                      output: () => process.output(),
+                      kill: (signal) => process.kill(signal),
+                      resize: (cols, rows) => process.resize(cols, rows),
+                    };
+                  },
+                  interceptOutboundHttp: (host, handler) =>
+                    container.interceptOutboundHttp(host, handler),
+                },
+                state.exports.DirectoryBackupGateway,
+                SOURCE_BACKUP_STORAGE,
+              );
+              await expect(
+                pre.restore(capture.record, {
+                  dir: "/workspace/cancel-proof",
+                  signal: before.signal,
+                }),
+              ).rejects.toThrow("owned before verification");
+              await helperExit;
+              const read = await container.exec([
+                "cat",
+                "/workspace/cancel-proof/source",
+              ]);
+              expect(
+                new TextDecoder().decode((await read.output()).stdout),
+              ).toBe("original");
+              // Post-verification: the second stdin acknowledgement authorizes the
+              // atomic rename. Abort immediately after writing it to the real shim.
+              const after = new AbortController();
+              let acknowledgements = 0;
+              const post = new DirectoryBackup(
+                {
+                  exec: async (argv, options) => {
+                    const process = await container.exec(argv, options);
+                    if (!process.stdin) throw new Error("stdin missing");
+                    const stdin = new Proxy(process.stdin, {
+                      get(target, property) {
+                        if (property === "getWriter")
+                          return () => {
+                            const writer = target.getWriter();
+                            return new Proxy(writer, {
+                              get(target, property) {
+                                if (property === "write")
+                                  return async (chunk: Uint8Array) => {
+                                    await target.write(chunk);
+                                    if (++acknowledgements === 2)
+                                      after.abort(
+                                        new Error("owned after verification"),
+                                      );
+                                  };
+                                const value = Reflect.get(
+                                  target,
+                                  property,
+                                  target,
+                                );
+                                return typeof value === "function"
+                                  ? value.bind(target)
+                                  : value;
+                              },
+                            });
+                          };
+                        const value = Reflect.get(target, property, target);
+                        return typeof value === "function"
+                          ? value.bind(target)
+                          : value;
+                      },
+                    });
+                    return {
+                      stdin,
+                      stdout: process.stdout,
+                      stderr: process.stderr,
+                      exitCode: process.exitCode,
+                      pid: process.pid,
+                      isPty: process.isPty,
+                      output: () => process.output(),
+                      kill: (signal) => process.kill(signal),
+                      resize: (cols, rows) => process.resize(cols, rows),
+                    };
+                  },
+                  interceptOutboundHttp: (host, handler) =>
+                    container.interceptOutboundHttp(host, handler),
+                },
+                state.exports.DirectoryBackupGateway,
+                SOURCE_BACKUP_STORAGE,
+              );
+              await post.restore(capture.record, {
+                dir: "/workspace/cancel-proof",
+                signal: after.signal,
+              });
+              expect(acknowledgements).toBe(2);
+              expect(after.signal.aborted).toBe(true);
+              const replaced = await container.exec([
+                "cat",
+                "/workspace/cancel-proof/source",
+              ]);
+              expect(
+                new TextDecoder().decode((await replaced.output()).stdout),
+              ).toBe("replacement");
+              // The pinned image's tooling is deliberately image-layer. Linux must
+              // reject that replacement, while fixed Project-root restore succeeds.
+              const backups = new DirectoryBackup(
+                container,
+                state.exports.DirectoryBackupGateway,
+                SOURCE_BACKUP_STORAGE,
+              );
+              await expect(
+                backups.restore(capture.record, {
+                  dir: "/opt/vibeeasy-runtime",
+                }),
+              ).rejects.toSatisfy(
+                (error) => SandboxFileError.is(error) && error.code === "EXDEV",
+              );
+              const preserved = await container.exec(
+                ["test", "-f", "/opt/vibeeasy-runtime/process-supervisor.mjs"],
+                { stdout: "ignore", stderr: "ignore" },
+              );
+              expect(await preserved.exitCode).toBe(0);
+            },
+          );
+        } finally {
+          await env.DEVELOPMENT_SOURCE_BACKUPS.delete(
+            `${SOURCE_BACKUP_STORAGE.prefix}${capture.record.id}.tar.zst`,
+          );
+        }
+      }),
+    60_000,
+  );
+
   it("retains the exact completed record across lost return, DO restart and physical destruction", async () =>
     owned(async (stub, id) => {
       await command(stub, [
         "sh",
         "-c",
-        "mkdir -p /workspace/project/.git /workspace/project/node_modules; printf history > /workspace/project/.git/proof; printf source > /workspace/project/proof; printf private > /workspace/project/ignored; printf ignored > /workspace/project/.gitignore; printf cache > /workspace/project/node_modules/cache",
+        "mkdir -p /workspace/project/.git /workspace/project/node_modules; printf history > /workspace/project/.git/proof; printf source > /workspace/project/proof; printf private > /workspace/project/ignored; printf 'ignored\\nnode_modules/\\n' > /workspace/project/.gitignore; printf cache > /workspace/project/node_modules/cache",
       ]);
       const operationId = crypto.randomUUID();
       expect(await stub.inspectSourceBackup(operationId)).toBeNull();
@@ -87,7 +594,7 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
       });
       expect(
         await fresh.backupSource(operationId, Date.now() + 20_000),
-      ).toEqual(receipt.record);
+      ).toEqual({ record: receipt.record, commit_sha: receipt.commit_sha });
       expect(
         (
           await env.DEVELOPMENT_SOURCE_BACKUPS.list({
@@ -161,7 +668,9 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
             SOURCE_BACKUP_STORAGE,
           );
           await receipts.capture(operationId, () =>
-            backups.backup({ dir: "/workspace/project" }),
+            backups
+              .backup({ dir: "/workspace/project" })
+              .then((record) => ({ record, commit_sha: "a".repeat(40) })),
           );
         },
       ).catch((error: unknown) => error);
@@ -244,10 +753,12 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
           const operationId = crypto.randomUUID();
           await expect(
             receipts.capture(operationId, () =>
-              active.backup({
-                dir: "/workspace/project",
-                signal: controller.signal,
-              }),
+              active
+                .backup({
+                  dir: "/workspace/project",
+                  signal: controller.signal,
+                })
+                .then((record) => ({ record, commit_sha: "a".repeat(40) })),
             ),
           ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
           expect(await receipts.inspect(operationId)).toEqual({
@@ -276,7 +787,10 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
         "-c",
         "printf original > /workspace/project/integrity-proof",
       ]);
-      const record = await stub.backupSource(operationId, Date.now() + 20_000);
+      const { record } = await stub.backupSource(
+        operationId,
+        Date.now() + 20_000,
+      );
       const key = `${SOURCE_BACKUP_STORAGE.prefix}${record.id}.tar.zst`;
       try {
         await env.DEVELOPMENT_SOURCE_BACKUPS.put(key, "corrupt");

@@ -1,6 +1,6 @@
 import { DEFAULT_QUOTA_POLICY, PROJECT_SANDBOX_POLICY } from "@vibeeasy/config";
 import { z } from "zod";
-import type { SourceBackupRecord } from "../development-source-backups/record.js";
+import type { SourceCapture } from "../development-source-backups/record.js";
 import { waitForNative } from "./native-exec.js";
 
 export const DEV_SERVER_PORT = 5173;
@@ -184,6 +184,8 @@ export async function boundedBytes(
 
 export const NATIVE_OPERATIONS = [
   "backupSource",
+  "restoreSource",
+  "verifySource",
   "configureGitAccess",
   "ensureCompute",
   "runCommand",
@@ -205,7 +207,7 @@ export const NATIVE_OPERATIONS = [
 ] as const;
 export type NativeOperation = (typeof NATIVE_OPERATIONS)[number];
 export type NativeOperationResult =
-  | SourceBackupRecord
+  | SourceCapture
   | CommandReply
   | RoleRecord
   | Response

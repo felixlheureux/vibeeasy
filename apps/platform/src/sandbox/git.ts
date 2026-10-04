@@ -1,6 +1,7 @@
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import { VibeEasyError } from "../errors.js";
 import type { IOperationDeadline } from "./deadlines.js";
+import { GIT_COMMAND_HEADROOM_MS, LocalGitSource } from "./local-git.js";
 import type { SandboxIo } from "./native-io.js";
 import {
   PROJECT_DIR,
@@ -12,7 +13,6 @@ export const SOURCE_INITIALIZATION_MARKER = "vibeeasy-initializing.json";
 
 const CLONE_STAGING_DIR = "/workspace/.vibeeasy-project-clone";
 const PREPARED_MARKER = "/workspace/.vibeeasy-prepared.json";
-const GIT_COMMAND_HEADROOM_MS = 2_000;
 
 export interface CheckpointResult {
   commit_sha: string;
@@ -359,83 +359,7 @@ export class GitManager {
     message?: string | undefined,
     deadline?: IOperationDeadline,
   ): Promise<string> {
-    const branch = "vibeeasy/dev";
-    const command = async (
-      argv: [string, ...string[]],
-      timeoutMs = this.timing.gitOperationTimeoutMs,
-    ) => {
-      deadline?.ensureHeadroom(GIT_COMMAND_HEADROOM_MS + 1);
-      const result = await runCommand(sandbox, argv, {
-        cwd: PROJECT_DIR,
-        timeoutMs: Math.min(
-          timeoutMs,
-          deadline
-            ? deadline.remainingMs() - GIT_COMMAND_HEADROOM_MS
-            : timeoutMs,
-        ),
-        deadline,
-      });
-      requireCommandCompletion(result);
-      if (result.truncated)
-        throw new VibeEasyError("workspace.outcome_unknown", {
-          cause: new Error("git_observation_truncated"),
-        });
-      return result;
-    };
-
-    const branchRes = await command(["git", "branch", "--show-current"]);
-    if (branchRes.exit_code !== 0)
-      throw new VibeEasyError("workspace.unavailable", {
-        cause: new Error("git_branch_probe_failed"),
-      });
-    const currentBranch = branchRes.stdout.trim();
-    if (currentBranch !== branch) {
-      throw new Error(
-        `Cannot checkpoint: workspace is on branch '${currentBranch}', expected '${branch}'`,
-      );
-    }
-
-    const statusRes = await command(["git", "status", "--porcelain"]);
-    if (statusRes.exit_code !== 0 || statusRes.timed_out) {
-      throw new Error(
-        `Git status failed with code ${statusRes.exit_code}: ${statusRes.stderr}`,
-      );
-    }
-
-    if (statusRes.stdout.trim().length > 0) {
-      const addRes = await command(["git", "add", "-A"]);
-      if (addRes.exit_code !== 0 || addRes.timed_out) {
-        throw new Error(
-          `Git add failed with code ${addRes.exit_code}: ${addRes.stderr}`,
-        );
-      }
-
-      const commitMsg =
-        message && message.trim().length > 0
-          ? message.trim()
-          : "Workspace checkpoint";
-      const commitRes = await command([
-        "git",
-        "-c",
-        "user.name=VibeEasy Agent",
-        "-c",
-        "user.email=agent@vibeeasy.dev",
-        "commit",
-        "-m",
-        commitMsg,
-      ]);
-      if (commitRes.exit_code !== 0 || commitRes.timed_out) {
-        throw new Error(
-          `Git commit failed with code ${commitRes.exit_code}: ${commitRes.stderr}`,
-        );
-      }
-    }
-
-    const localHeadSha = await this.getHeadSha(sandbox, deadline);
-    if (!localHeadSha) {
-      throw new Error("Failed to resolve HEAD commit SHA after checkpoint");
-    }
-    return localHeadSha;
+    return new LocalGitSource(sandbox, this.timing, deadline).prepare(message);
   }
 
   async publishPreparedCheckpoint(

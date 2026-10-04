@@ -68,6 +68,7 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
     await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
       const owned = getProjectSandbox(env, id);
       await owned.ensureCompute();
+      await owned.mkdir("/workspace/project");
       await writeWorkspaceFile(
         owned,
         "unsaved.txt",
@@ -177,6 +178,7 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
     const b = await coordinator.acquire(crypto.randomUUID());
     if (b.status !== "acquired") throw Error("B not admitted");
     try {
+      await compute.perform(b.token, "mkdir", ["/workspace/project"]);
       await compute.perform(b.token, "writeSource", [
         "/workspace/project/unsaved.txt",
         new TextEncoder().encode("B source"),

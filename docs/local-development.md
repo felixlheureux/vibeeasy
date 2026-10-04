@@ -467,6 +467,8 @@ corepack pnpm test:native --summarize
 corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox:egress
 ```
 
+The image creates `/workspace`, but never `/workspace/project`. Project source is created or restored at runtime; DirectoryBackup cannot atomically replace an image-layer directory under local Docker (EXDEV). Rebuild the image after Dockerfile changes before running native acceptance.
+
 The deterministic suite starts native containers with `enableInternet:false`, verifies rejected public HTTPS, and installs the canonical starter dependencies using frozen offline mode from the image cache. Build/prefetch the image and cache Miniflare’s pinned egress-proxy and PostgreSQL fixture images before disconnecting; missing local prerequisites fail rather than become a skipped pass. The egress command composes only the native container fixture and registry probe, with no PostgreSQL or starter setup. Foundation, DB/fencing and egress are uncached Turbo tasks and remain outside `check`. Foundation owns native Docker only; DB/fencing additionally starts real PostgreSQL for the two service/fencing files. The full native aggregate admits one lane at a time. Package `test:runtime:sandbox` runs both lanes sequentially with the same selectors. Fixed phase receipts attribute lifecycle and source-I/O stalls without recording customer output; product deadlines and retry zero remain unchanged.
 
 The suite fails preflight if Docker or the prebuilt image is absent. It creates a unique image tag per run, tests the permanent `ProjectSandbox` class locally, and removes owned main/proxy containers by stable creation identity before removing that tag. It does not deploy a Worker or prove cloud-account scheduling support.

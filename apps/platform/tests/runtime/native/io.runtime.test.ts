@@ -94,6 +94,7 @@ describe("native bounded Linux I/O", () => {
         }),
       ).toEqual({ kind: "not_started" });
       expect(await stub.inspectCompute()).toEqual({ status: "cold" });
+      await stub.mkdir("/workspace/project");
       expect(
         await stub.runCommand(input(["absent-vibeeasy-executable"])),
       ).toEqual({ kind: "not_started" });
@@ -116,6 +117,7 @@ describe("native bounded Linux I/O", () => {
     }));
   it("drains stdout/stderr floods concurrently within a multibyte budget", () =>
     owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
       for (const script of [
         "process.stdout.write('😀'.repeat(50000));process.stderr.write('e'.repeat(50000))",
         "process.stderr.write('😀'.repeat(50000))",
@@ -134,6 +136,7 @@ describe("native bounded Linux I/O", () => {
     }));
   it("settles a fork that ignores SIGTERM and holds stdout after its parent exits", () =>
     owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
       const result = await command(
         stub,
         [
@@ -157,6 +160,7 @@ describe("native bounded Linux I/O", () => {
     }));
   it("enforces the original remote deadline and records trustworthy timeout evidence", () =>
     owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
       await stub.ensureCompute();
       const started = Date.now();
       const result = await observeCommand(
@@ -178,6 +182,7 @@ describe("native bounded Linux I/O", () => {
     }));
   it("returns unknown for a detached descendant retaining pipes, within the deadline", () =>
     owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
       await stub.ensureCompute();
       try {
         const result = await observeCommand(
@@ -204,6 +209,7 @@ describe("native bounded Linux I/O", () => {
     }));
   it("distinguishes zombie-only descendants from live descendants and nonzero parents", () =>
     owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
       // Node reaps its children; /bin/sh background creates an orphan which Tini
       // reaps. The supervisor must accept either no members or zombie-only members.
       const zero = await command(stub, ["sh", "-c", "sleep 0.01 & exit 0"]);
@@ -219,6 +225,7 @@ describe("native bounded Linux I/O", () => {
     }));
   it("reads bytes, rejects symlinks/traversal, and atomically replaces source with parent creation", () =>
     owned(async (stub, id) => {
+      await stub.mkdir("/workspace/project");
       await tracedSource(stub, "first atomic write", () =>
         stub.writeSource(
           "/workspace/project/nested/source.txt",
@@ -299,6 +306,7 @@ describe("native bounded Linux I/O", () => {
     }));
   it("preserves old content after streamed write interruption and distinguishes real errno", () =>
     owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
       await stub.ensureCompute();
       await runInDurableObject(
         rawNativeSandbox(stub),
@@ -360,6 +368,7 @@ describe("native bounded Linux I/O", () => {
     }));
   it("keeps the descriptor-based shallow directory producer and its entry/byte limits", () =>
     owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
       await command(stub, [
         "node",
         "-e",
@@ -394,6 +403,7 @@ describe("generation-owned native roles", () => {
     }));
   it("lets unattended managed roles stop under native inactivity", () =>
     owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
       await stub.startRole("dev", input(["sleep", "100"]));
       await expect
         .poll(
@@ -411,12 +421,14 @@ describe("generation-owned native roles", () => {
     "starts the actual image semantic role with workspace TypeScript and restores health after restart",
     () =>
       owned(async (stub, id) => {
+        await stub.mkdir("/workspace/project");
         await assertSemanticRestart(stub, id);
       }),
     60000,
   );
   it("restarts an exited dev role once and retains unsaved source and local DB bytes", () =>
     owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
       expect(
         (
           await command(stub, [
@@ -484,6 +496,7 @@ describe("generation-owned native roles", () => {
 
   it("recovers a proven spawn failure but preserves corrupt and missing ownership records", () =>
     owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
       await expect(
         stub.startRole("dev", input(["missing-role-executable"])),
       ).rejects.toThrow();
@@ -543,6 +556,7 @@ describe("generation-owned native roles", () => {
 
   it("preserves a surviving group and rejects stale physical-generation records", () =>
     owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
       const role = await stub.startRole("dev", input(["sleep", "100"]));
       const path = `/workspace/.vibeeasy-runtime/${role.generation}/dev/record.json`;
       const mutate = (body: string) =>
@@ -582,6 +596,7 @@ describe("generation-owned native roles", () => {
 
   it("claims startup once, recovers after DO eviction, bounds logs and settles the group", () =>
     owned(async (stub, id) => {
+      await stub.mkdir("/workspace/project");
       const role = input(
         [
           "node",
@@ -619,6 +634,7 @@ describe("generation-owned native roles", () => {
         correlationId: crypto.randomUUID(),
       });
       expect(await fresh.inspectRole("dev")).toBeNull();
+      await fresh.mkdir("/workspace/project");
       const newPhysical = await fresh.startRole("dev", input(["sleep", "100"]));
       expect(newPhysical.generation).not.toBe(first.generation);
     }));

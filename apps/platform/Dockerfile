@@ -32,9 +32,9 @@ COPY apps/platform/semantic/synchronization.mjs /opt/vibeeasy-code-intelligence/
 
 COPY apps/platform/sandbox-native/ /opt/vibeeasy-runtime/
 
-# Setup default workspace directory
+# Project root must be runtime-created: DirectoryBackup restore under local Docker
+# cannot atomically replace a directory from the image layer (EXDEV).
 WORKDIR /workspace
-RUN mkdir -p /workspace/project
 
 # Version and digest identify the published 1.0.0 linux/amd64 shim artifact.
 COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim

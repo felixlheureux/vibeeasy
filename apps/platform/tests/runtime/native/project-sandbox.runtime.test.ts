@@ -38,7 +38,7 @@ describe("native ProjectSandbox with real local Container", () => {
           "%{http_code}",
           "https://registry.npmjs.org/vite/latest",
         ],
-        cwd: "/workspace/project",
+        cwd: "/workspace",
         env: executionEnvironment(),
         deadlineMs: Date.now() + 10000,
         maxOutputBytes: 1024,
@@ -114,7 +114,7 @@ describe("native ProjectSandbox with real local Container", () => {
                 [
                   "/bin/sh",
                   "-c",
-                  "printf retained > /workspace/project/native-proof",
+                  "mkdir /workspace/project; printf retained > /workspace/project/native-proof",
                 ],
                 {
                   cwd: "/workspace",

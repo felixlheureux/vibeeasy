@@ -1,5 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
-import { DirectoryBackup } from "@cloudflare/sandbox";
+import {
+  DirectoryBackup,
+  SandboxBackupError,
+  SandboxFileError,
+} from "@cloudflare/sandbox";
 import {
   DEFAULT_QUOTA_POLICY,
   PROJECT_SANDBOX_POLICY,
@@ -8,16 +12,24 @@ import {
 import { MAX_FILE_BYTES } from "@vibeeasy/contracts";
 import { z } from "zod";
 import { boundedSnapshotStream } from "../development-db-snapshots/stream.js";
+import {
+  type SourceBackupRecord,
+  SourceBackupRecordSchema,
+} from "../development-source-backups/record.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
+import { VibeEasyError } from "../errors.js";
 import { requestTelemetry } from "../observability.js";
 import {
   type GitRepositoryPolicy,
   GitRepositoryPolicySchema,
 } from "./container.js";
+import { OperationDeadline } from "./deadlines.js";
+import { LocalGitSource } from "./local-git.js";
 import {
   type NativeAdmission,
   nativeAdmissions,
   settleNativeWork,
+  trackNativeWork,
 } from "./native-admission.js";
 import { execNative, waitForNative } from "./native-exec.js";
 import {
@@ -52,10 +64,12 @@ import {
   withNativeDeadline,
 } from "./native-process.js";
 import { bridgePreviewWebSocket } from "./preview-websocket.js";
+import { runCommand as runLocalCommand } from "./processes.js";
 import {
   SOURCE_BACKUP_EXCLUSIONS,
   SOURCE_BACKUP_STORAGE,
   SourceBackupReceipts,
+  SourceCaptureRejected,
 } from "./source-backups.js";
 
 export type ComputeDestruction = {
@@ -82,6 +96,8 @@ export class ProjectSandbox extends DurableObject<Env> {
   private previewSockets = 0;
   private sourceBackupsValue: DirectoryBackup | null = null;
   private readonly sourceBackupReceipts: SourceBackupReceipts;
+  private readonly settledSourceFailures = new WeakSet<object>();
+  private readonly unknownSourceHelpers = new WeakSet<NativeAdmission>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -138,6 +154,8 @@ export class ProjectSandbox extends DurableObject<Env> {
     const admission: NativeAdmission = { token, pending: new Set() };
     let settled = false;
     let failed = false;
+    let preserveSource = false;
+    let inspectSourceFailure = false;
     try {
       const result = await nativeAdmissions.run(admission, () => {
         const method = this[operation] as (
@@ -167,14 +185,34 @@ export class ProjectSandbox extends DurableObject<Env> {
         settled =
           (await this.sourceBackupReceipts.inspect(args[0]).catch(() => null))
             ?.status === "failed";
+        preserveSource = settled;
+      }
+      inspectSourceFailure =
+        typeof error === "object" &&
+        error !== null &&
+        this.settledSourceFailures.has(error);
+      if (operation === "restoreSource" || operation === "verifySource") {
+        // A refusal/verified provider failure or completed Git validation
+        // cannot turn preserved source into a request to recycle compute.
+        preserveSource =
+          SandboxBackupError.is(error) ||
+          SandboxFileError.is(error) ||
+          (error instanceof VibeEasyError &&
+            error.code === "workspace.unavailable");
       }
       throw error;
     } finally {
       // Drain continuations even when a local deadline has already rejected.
       // RPC/session loss cannot free an admission behind this receiver.
       await settleNativeWork(admission);
+      if (this.unknownSourceHelpers.has(admission)) preserveSource = false;
+      else if (inspectSourceFailure) preserveSource = true;
       if (!durable || settled)
-        await authority().settleEffect(token, effectId, failed);
+        await authority().settleEffect(
+          token,
+          effectId,
+          failed && !preserveSource,
+        );
       else
         await authority().publicationReceiverSettled(token, effectId, failed);
     }
@@ -197,7 +235,28 @@ export class ProjectSandbox extends DurableObject<Env> {
 
   private get sourceBackups(): DirectoryBackup {
     this.sourceBackupsValue ??= new DirectoryBackup(
-      this.container,
+      {
+        exec: async (argv, options) => {
+          const admission = nativeAdmissions.getStore();
+          try {
+            const process = await this.container.exec(argv, options);
+            // SDK abort may return before helper cleanup. Keep admission until
+            // exit and preserve uncertainty if launch/exit cannot be observed.
+            trackNativeWork(
+              process.exitCode.catch((error) => {
+                if (admission) this.unknownSourceHelpers.add(admission);
+                throw error;
+              }),
+            );
+            return process;
+          } catch (error) {
+            if (admission) this.unknownSourceHelpers.add(admission);
+            throw error;
+          }
+        },
+        interceptOutboundHttp: (host, handler) =>
+          this.container.interceptOutboundHttp(host, handler),
+      },
       this.ctx.exports.DirectoryBackupGateway,
       SOURCE_BACKUP_STORAGE,
     );
@@ -215,20 +274,121 @@ export class ProjectSandbox extends DurableObject<Env> {
     await this.armWorkAlarm();
   }
 
-  /** Capture only; Task 216 owns source consistency and Task 217 checkpoint pairing. */
-  async backupSource(operationId: string, deadlineMs: number) {
+  private localSource(deadlineMs: number) {
+    const config = getRuntimeConfig(this.env);
+    return new LocalGitSource(
+      this,
+      config.workspace,
+      OperationDeadline.fromDeadline(deadlineMs, config.operations),
+    );
+  }
+
+  /** Caller holds the Project lease and quiesces all controlled source writers. */
+  async backupSource(
+    operationId: string,
+    deadlineMs: number,
+    message?: string,
+  ) {
     this.requireOperation();
     return this.sourceBackupReceipts.capture(operationId, async () => {
       await this.ensureCompute(deadlineMs);
-      return withNativeDeadline(deadlineMs, (signal) =>
-        this.sourceBackups.backup({
-          dir: PROJECT_DIR,
-          gitignore: true,
-          exclude: SOURCE_BACKUP_EXCLUSIONS,
-          signal,
-        }),
+      await this.requireSourceRolesStopped(deadlineMs);
+      const git = this.localSource(deadlineMs);
+      const commit_sha = await git.prepare(message);
+      await git.verify(commit_sha);
+      await git.verifyBackupPolicy(SOURCE_BACKUP_EXCLUSIONS);
+      const record = SourceBackupRecordSchema.parse(
+        await withNativeDeadline(deadlineMs, (signal) =>
+          this.sourceBackups.backup({
+            dir: PROJECT_DIR,
+            gitignore: true,
+            exclude: SOURCE_BACKUP_EXCLUSIONS,
+            signal,
+          }),
+        ),
       );
+      try {
+        await git.verify(commit_sha);
+        await git.verifyBackupPolicy(SOURCE_BACKUP_EXCLUSIONS);
+      } catch (cause) {
+        // Even uncertain post-observation cannot accept this artifact. Delete is
+        // convergent; if deletion fails the receipt/fence remains pending.
+        await this.sourceBackupReceipts.retire(operationId, record, () =>
+          withNativeDeadline(deadlineMs, (signal) =>
+            this.sourceBackups.delete(record, { signal }),
+          ),
+        );
+        throw new SourceCaptureRejected(
+          "source_changed_or_unverifiable_after_backup",
+          { cause },
+        );
+      }
+      return { record, commit_sha };
     });
+  }
+
+  private async requireSourceRolesStopped(deadlineMs: number) {
+    for (const role of ["dev", "semantic"] as const) {
+      if ((await this.inspectRole(role, deadlineMs))?.state === "running")
+        throw new VibeEasyError("workspace.unavailable", {
+          cause: new Error("source_writer_role_running"),
+        });
+    }
+  }
+
+  /** Cold restore only. On RPC loss inspect exact Git state before any retry. */
+  async restoreSource(
+    input: SourceBackupRecord,
+    expectedSha: string,
+    deadlineMs: number,
+  ): Promise<void> {
+    this.requireOperation();
+    const record = SourceBackupRecordSchema.parse(input);
+    if (!/^[0-9a-f]{40}$/.test(expectedSha))
+      throw new TypeError("Invalid source SHA");
+    await this.ensureCompute(deadlineMs);
+    await this.requireSourceRolesStopped(deadlineMs);
+    // lexists also rejects a dangling symlink; never replace any existing target.
+    const absent = await runLocalCommand(
+      this,
+      ["sh", "-c", 'test ! -e "$1" && test ! -L "$1"', "sh", PROJECT_DIR],
+      {
+        cwd: "/workspace",
+        deadline: OperationDeadline.fromDeadline(
+          deadlineMs,
+          getRuntimeConfig(this.env).operations,
+        ),
+        maxOutputBytes: 256,
+      },
+    );
+    if (absent.execution_outcome !== "completed" || absent.timed_out)
+      throw new VibeEasyError("workspace.outcome_unknown", {
+        cause: new Error("source_target_inspection_unknown"),
+      });
+    if (absent.exit_code !== 0)
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("source_restore_target_exists"),
+      });
+    try {
+      await withNativeDeadline(deadlineMs, (signal) =>
+        this.sourceBackups.restore(record, { signal }),
+      );
+    } catch (error) {
+      // Once the helper has exited, the target is whole or unchanged. Preserve
+      // either state for exact inspection; an unknown helper still requires fencing.
+      if (typeof error === "object" && error !== null)
+        this.settledSourceFailures.add(error);
+      throw error;
+    }
+    // Validation failures preserve the complete restored directory for inspection.
+    await this.localSource(deadlineMs).verify(expectedSha);
+  }
+
+  /** Exact validation for lost-restore response recovery; never writes or removes source. */
+  async verifySource(expectedSha: string, deadlineMs: number): Promise<void> {
+    this.requireOperation();
+    if (!this.container.running) throw new Error("Source compute is cold");
+    await this.localSource(deadlineMs).verify(expectedSha);
   }
 
   /** Passive durable inspection remains available after RPC loss or compute destruction. */

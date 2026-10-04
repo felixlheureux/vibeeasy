@@ -32,6 +32,7 @@ async function command(
   argv: [string, ...string[]],
   timeout = 10000,
 ) {
+  await stub.mkdir("/workspace/project");
   const reply = await stub.runCommand({
     argv,
     cwd: "/workspace/project",
@@ -43,12 +44,14 @@ async function command(
   if (reply.kind !== "result") throw new Error("Command not started");
   return reply;
 }
-const write = (stub: Stub, name: string, text: string) =>
-  stub.writeSource(
+const write = async (stub: Stub, name: string, text: string) => {
+  await stub.mkdir("/workspace/project");
+  return stub.writeSource(
     `/workspace/project/${name}`,
     encoder.encode(text),
     Date.now() + 10000,
   );
+};
 const secret = "native-preview-test-secret-with-thirty-two-bytes";
 
 function preview(id: string) {
@@ -116,6 +119,7 @@ describe("native Project network boundary", () => {
         ).status,
       ).toBe(503);
       expect(await stub.inspectCompute()).toEqual({ status: "cold" });
+      await stub.mkdir("/workspace/project");
       await stub.startRole("dev", {
         argv: [
           "node",

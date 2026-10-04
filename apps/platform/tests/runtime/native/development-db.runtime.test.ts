@@ -51,6 +51,7 @@ describe("native starter D1 snapshot integration", () => {
       return response.json();
     };
     try {
+      await sandbox.mkdir(PROJECT_DIR);
       for (const [name, content] of Object.entries(
         inject("starterApplication") as Record<string, string>,
       )) {

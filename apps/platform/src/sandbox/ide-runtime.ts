@@ -1,4 +1,5 @@
 import type { RuntimeConfig } from "@vibeeasy/config";
+import type { SourceBackupRecord } from "../development-source-backups/record.js";
 import type { Env } from "../env.js";
 import { getRuntimeConfig } from "../env.js";
 import { enrichError, VibeEasyError } from "../errors.js";
@@ -6,6 +7,7 @@ import type {
   DevelopmentDbRecovery,
   WorkspaceRuntime,
   WorkspaceSource,
+  WorkspaceSourceRuntime,
 } from "../ide/runtime.js";
 import { type IOperationDeadline, OperationDeadline } from "./deadlines.js";
 import { classifySandboxFailure } from "./errors.js";
@@ -19,7 +21,9 @@ import { getProjectSandbox, type ProjectSandboxStub } from "./runtime.js";
 import { type EnsurePhase, WorkspaceManager } from "./workspace.js";
 
 /** Cloudflare implementation of the IDE-owned workspace capabilities. */
-export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
+export class CloudflareWorkspaceRuntime
+  implements WorkspaceRuntime, WorkspaceSourceRuntime
+{
   constructor(
     private readonly env: Env,
     private readonly sandboxForProject: (
@@ -61,6 +65,47 @@ export class CloudflareWorkspaceRuntime implements WorkspaceRuntime {
 
   private sandbox(projectId: string) {
     return this.sandboxForProject(this.env, projectId);
+  }
+
+  inspectSourceCapture(projectId: string, operationId: string) {
+    return this.sandbox(projectId).inspectSourceBackup(operationId);
+  }
+
+  captureSource(
+    projectId: string,
+    operationId: string,
+    message?: string,
+    deadline?: IOperationDeadline,
+  ) {
+    return this.sandbox(projectId).backupSource(
+      operationId,
+      (deadline ?? this.deadline()).deadlineMs,
+      message,
+    );
+  }
+
+  restoreSource(
+    projectId: string,
+    record: SourceBackupRecord,
+    expectedSha: string,
+    deadline?: IOperationDeadline,
+  ) {
+    return this.sandbox(projectId).restoreSource(
+      record,
+      expectedSha,
+      (deadline ?? this.deadline()).deadlineMs,
+    );
+  }
+
+  verifySource(
+    projectId: string,
+    expectedSha: string,
+    deadline?: IOperationDeadline,
+  ) {
+    return this.sandbox(projectId).verifySource(
+      expectedSha,
+      (deadline ?? this.deadline()).deadlineMs,
+    );
   }
 
   inspect(projectId: string) {

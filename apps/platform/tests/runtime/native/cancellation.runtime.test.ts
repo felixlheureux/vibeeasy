@@ -8,6 +8,7 @@ it("bounds held real native output after exit without signalling the exited hand
   const stub = await leasedNativeSandbox(id);
   try {
     await stub.ensureCompute();
+    await stub.mkdir("/workspace/project");
     await assertNativeCancellation(rawNativeSandbox(stub));
   } finally {
     await env.PROJECT_SANDBOX.getByName(id).destroyCompute({

@@ -1,5 +1,9 @@
 /** Capabilities the headless IDE needs from its development workspace runtime. */
 import type { WorkspaceListResult } from "@vibeeasy/contracts";
+import type {
+  SourceBackupReceipt,
+  SourceBackupRecord,
+} from "../development-source-backups/record.js";
 import type { IOperationDeadline } from "./operation-deadline.js";
 export interface DevelopmentDbRecovery {
   restore(
@@ -105,4 +109,32 @@ export interface WorkspaceRuntime {
       cwd: string;
     }>
   >;
+}
+
+/** Internal source durability capability; callers own authorization, lease and writer quiescence. */
+export interface WorkspaceSourceRuntime {
+  inspectSourceCapture(
+    projectId: string,
+    operationId: string,
+  ): Promise<SourceBackupReceipt | null>;
+  captureSource(
+    projectId: string,
+    operationId: string,
+    message?: string,
+    deadline?: IOperationDeadline,
+  ): Promise<{
+    record: SourceBackupRecord;
+    commit_sha: string;
+  }>;
+  restoreSource(
+    projectId: string,
+    record: SourceBackupRecord,
+    expectedSha: string,
+    deadline?: IOperationDeadline,
+  ): Promise<void>;
+  verifySource(
+    projectId: string,
+    expectedSha: string,
+    deadline?: IOperationDeadline,
+  ): Promise<void>;
 }

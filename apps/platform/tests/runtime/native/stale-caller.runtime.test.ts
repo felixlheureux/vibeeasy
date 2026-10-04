@@ -51,6 +51,7 @@ it("rejects paused A's effects and old recovery/cleanup after B and both DOs res
   const a = withProjectLease(env.PROJECT_COORDINATOR, id, async (lease) => {
     await lease.current();
     old = getProjectSandbox(env, id);
+    await old.mkdir("/workspace/project");
     // Existing source is settled before the suspended continuation.
     await old.writeSource(
       "/workspace/project/value",
@@ -101,6 +102,7 @@ it("rejects paused A's effects and old recovery/cleanup after B and both DOs res
       await state.storage.put("recycle-identity", recovery);
     });
     const b = await owner(id);
+    await raw(id).perform(b.token, "mkdir", ["/workspace/project"]);
     await raw(id).perform(b.token, "writeSource", [
       "/workspace/project/value",
       encoder.encode("B"),
@@ -155,6 +157,7 @@ it("rejects paused A's effects and old recovery/cleanup after B and both DOs res
 it("keeps a real admitted native process fenced until exit after A's ownership expires", async () => {
   const id = newUuidV7();
   const a = await owner(id);
+  await raw(id).perform(a.token, "mkdir", ["/workspace/project"]);
   const waiting = crypto.randomUUID();
   const call = raw(id).perform(a.token, "runCommand", [
     command([

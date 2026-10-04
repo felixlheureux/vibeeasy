@@ -1,6 +1,7 @@
 # Task 216 — DirectoryBackup Project Capture and Atomic Restore Runtime
 
 **Priority:** P0  
+**Status:** Completed 2026-10-04. Task 217 is next; no checkpoint pairing, Project creation or cloud rollout changed.  
 **Parent:** [214](214-r2-source-durability-github-removal.md)  
 **Depends on:** [215](215-directorybackup-source-persistence.md)
 
@@ -334,15 +335,15 @@ no remote requirement
 
 # Acceptance criteria
 
-- [ ] source backup uses DirectoryBackup, not Git bundle/custom archive code;
-- [ ] .git survives backup/restore;
-- [ ] ignored/generated content policy is explicit/tested;
-- [ ] HEAD/status stability brackets backup;
-- [ ] Docker image no longer creates /workspace/project;
-- [ ] cold restore is atomic and validates exact Git state;
-- [ ] no Git remote is required;
-- [ ] local wrangler EXDEV regression is covered;
-- [ ] native/full checks pass.
+- [x] source backup uses DirectoryBackup, not Git bundle/custom archive code;
+- [x] .git survives backup/restore;
+- [x] ignored/generated content policy is explicit/tested;
+- [x] HEAD/status stability brackets backup;
+- [x] Docker image no longer creates /workspace/project;
+- [x] cold restore is atomic and validates exact Git state;
+- [x] no Git remote is required;
+- [x] local wrangler EXDEV regression is covered;
+- [x] native/full checks pass.
 
 # Stop condition
 
@@ -368,3 +369,30 @@ Restore atomicity proof:
 Docker image/root change:
 Local wrangler EXDEV proof:
 ```
+
+
+## Completion evidence — 2026-10-04
+
+**Implemented:** Extracted local-only Git preparation/validation into `LocalGitSource`, reused by the existing Git manager and ProjectSandbox. The internal source-runtime port exposes capture, receipt inspection, cold restore and exact source verification. Capture commits only dirty source, checks root/local `.git`, `vibeeasy/dev`, exact HEAD and clean status around DirectoryBackup, and rejects tracked files the backup policy would omit. Ready DO receipts contain both the validated provider record and Git SHA. A changed or unverifiable post-backup source is retired; its exact record is persisted before deletion, so an unknown delete retains an inspectable `retiring` receipt and durable fence instead of permitting recapture.
+
+**State/race/retry model:** The caller owns authorization, one Project lease and quiescence of controlled writers. Capture and restore reject running dev/semantic roles. The receiver retains SDK helper exit across early cancellation; unknown launch/exit evidence still requires the established recovery fence. Settled source rejection, post-restore validation failure and a lost provider result after observed helper completion preserve source for inspection without requesting compute recycling. Restore requires an absent fixed Project root, rejects existing directories/symlinks, and never erases a target after a failed Git validation. Pending/retiring/failed operation identities cannot silently invoke another capture. PostgreSQL metadata/checkpoint orchestration and Project creation remain unchanged.
+
+**Backup options/exclusions:** Fixed `/workspace/project`, `gitignore: true`, no mutable name/TTL/remote credentials, and exclusions for `node_modules/`, `.wrangler/`, `.vite/`, `.cache/`, `dist/`, `.data/`, `.pnpm-store/` and `.turbo/`. Directory patterns cover nested instances. These cover starter dependencies/build output, local generated data, Vite and package-manager/build caches. Repository ignore rules protect ignored environment files/logs; `.git` is retained. `/pnpm/store` and the canonical development D1 persistence root are outside Project source.
+
+**Pre/post Git consistency proof:** Real native Git commits dirty source, keeps unchanged clean HEAD without an extra commit, and verifies clean exact source before/after capture. Deterministic mutation at the real upload-completion boundary changes either worktree bytes or HEAD; both reject/delete the artifact and record failed intent. Tracked generated/ignored source is rejected before any backup object is published. Real DO storage proves receipt durability, duplicate refusal, lost completed-record writes and unknown retirement identity.
+
+**Restore atomicity proof:** Real DirectoryBackup/local R2 restores source, `.git` history, executable permissions and symlinks through physical compute replacement. Exact SHA, branch and clean status are verified, with no Git remote. Later edits and Git status work. Existing targets and wrong expected SHA fail while preserving the restored directory. A real completed restore with an injected lost provider response remains inspectable and does not request recycle. Corrupted R2 bytes fail SDK integrity validation with the target unchanged. Pinned shim acknowledgement injection proves cancellation before replacement leaves the target unchanged, while cancellation after verification acknowledgement completes atomic replacement.
+
+**Docker image/root change:** The image creates only `/workspace`; `/workspace/project` is runtime-created/restored. Native fixtures create source roots explicitly, including after authoritative recycle, and retain cold observation assertions. The required linux/amd64 image was rebuilt with the matching pinned 1.0.0 shim; local manifest digest `sha256:3af1bd4755793657b74fc0ddd756838def0cb475b30bc437aaaa23934df10c7a`.
+
+**Local Wrangler EXDEV proof:** Actual Docker/workerd restore succeeds into the absent fixed Project root after physical destruction. The same SDK operation against image-layer `/opt/vibeeasy-runtime` fails with `EXDEV`, and the original tooling remains present. This uses the local container runtime underlying Wrangler, not an emulated filesystem.
+
+**Research:** Checked the current [DirectoryBackup reference](https://developers.cloudflare.com/sandbox/reference/directory-backups/) and [Sandbox 1.0 release notes](https://developers.cloudflare.com/changelog/post/2026-09-30-sandbox-sdk-1-0/), plus installed 1.0.0 source/types and Wrangler 4.136.2 configuration. Confirmed non-following archive traversal, repository-local ignore semantics, size/SHA-256 checks, restore acknowledgement/cancellation behavior, helper cleanup after early abort and the image-layer EXDEV limitation. The skill catalog still describes the older stable/preview split; pinned stable 1.0.0 and current official docs govern the implementation. Provider guarantees and actual native observations are distinguished above; no custom archive/upload or obsolete Sandbox API was introduced.
+
+**Validation:** `corepack pnpm check` passed all 25 uncached Turbo tasks: 1,055 tests across 129 files, including real PostgreSQL, workerd, starter/local-D1, type generation/typechecks, builds, architecture, docs, config and Sandbox parity checks. `corepack pnpm test:native` passed 41 tests (37 foundation + four PostgreSQL/fencing), retry zero; both lanes verified owned cleanup (77 and ten creations, zero residue). The source file contributes 12 real native/provider tests. Focused Git/workspace unit checks passed 47 tests; four receipt tests passed with real DO storage. No real-cloud rollout or hosted-agent acceptance was performed; later migration tasks own those gates.
+
+**Failure evidence:** Initial sandboxed test attempts could not access Docker/listeners/Wrangler logs and were rerun with approved access. An initial image build omitted linux/amd64 and was canceled/rebuilt correctly. Early fault fixtures wrapped native Fetcher grants in JavaScript proxies; preserving real transfer grants corrected the callback seam without weakening assertions. A native output assertion was corrected to decode the documented byte result. Aggregate runs exposed fixture assumptions about image-created roots after recycle and before cold role startup; explicit fixture creation fixed them while preserving all source/fencing/observation assertions. A cross-realm injected provider error exposed an `instanceof Error` limitation in the invocation-local settlement marker; object identity now preserves that failure correctly. Earlier failed runs are not counted as acceptance.
+
+**Docs impact:** Updated architecture, code architecture, testing and local development docs for capture/restore ownership, `.git`/exclusion policy, receipts/unknown outcomes and runtime-created roots. Task queue and parent sequencing now identify Task 217 as the next executable task.
+
+**Stop condition:** Stable capture/atomic cold restore is complete as an internal runtime primitive. Task 217 owns source + D1 checkpoint pairing; Tasks 218–221 own bootstrap, normal hydration, retained development migration and GitHub removal. No deployment, retained Project migration, schema reset or public tool change was performed.

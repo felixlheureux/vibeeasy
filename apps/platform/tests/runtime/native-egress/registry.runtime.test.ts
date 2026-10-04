@@ -28,7 +28,7 @@ it("reaches the public npm registry over permitted HTTPS", async () => {
         "%{http_code}",
         "https://registry.npmjs.org/vite/latest",
       ],
-      cwd: "/workspace/project",
+      cwd: "/workspace",
       env: executionEnvironment(),
       deadlineMs: Date.now() + 20000,
       maxOutputBytes: 8192,
