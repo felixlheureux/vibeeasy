@@ -2,7 +2,7 @@
 
 **Type:** Parent Plan / Blocking Persistence Migration — execute children, not this file.  
 **Priority:** P0 — current persistence migration; before Task 193 final acceptance.  
-**Working branch:** `migrate-sandbox-1`.  
+**Working branch:** `main`.  
 **Predecessor:** Tasks 211/212/213, foundation Task 215 and capture/restore Task 216 are complete and remain closed. Task 217 is the next executable task. Runtime-plumbing simplification is deferred discussion and is not a prerequisite for this parent.
 
 ## Goal
@@ -241,15 +241,15 @@ Cutover sequence:
 3. switch checkpoints to DirectoryBackup source + existing D1 snapshot
 4. stop creating GitHub repositories for new Projects
 5. make internal backup/template hydration the only normal source path
-6. freeze and clean-reset pre-cutover development Project-domain state
-7. create fresh Projects and prove R2-only cold source+D1 recovery with GitHub source access unavailable
-8. remove GitHub backend/config/dependencies
-9. audit the full PostgreSQL schema, remove all no-owner pre-release residue and replace Drizzle history with one fresh baseline
-10. fully reset Neon development and apply only that baseline
-11. run fresh R2-only recovery proof, then Task-193 acceptance against the architecture that remains
+6. remove GitHub backend/config/dependencies after normal source paths are internal
+7. audit the full PostgreSQL schema across every domain, remove all no-owner pre-release residue and replace Drizzle history with one fresh baseline
+8. freeze development writes and clean disposable Project-owned external artifacts
+9. fully reset the entire Neon development database and apply only that baseline
+10. create fresh identity/workspace/Projects and prove R2-only cold source+D1 recovery with GitHub source access unavailable
+11. run Task-193 acceptance against the architecture that remains
 ```
 
-Do not build a legacy GitHub importer, salvage path, migration state machine or dual source-of-truth. Task 220 owns the scoped development Project-domain reset and fresh recovery proof.
+Do not build a legacy GitHub importer, salvage path, migration state machine or dual source-of-truth. Task 226 owns the whole-schema cleanup/migration squash; Task 220 owns the full Neon development reset and fresh recovery proof.
 
 ## Execution plan
 
