@@ -313,28 +313,44 @@ describe("native bounded Linux I/O", () => {
         async (_instance, state) => {
           if (!state.container) throw new Error("container missing");
           const files = nativeFiles(state.container);
+          const restoreTrace = traceSourceExec(state.container);
           const controller = new AbortController();
           const path = "/workspace/project/atomic";
-          await files.writeFile(path, "old");
-          // Exercise the same atomic helper with the real Files/shim, including a
-          // source stream that fails after bytes have reached the temporary file.
-          const broken = new ReadableStream<Uint8Array>({
-            start(control) {
-              control.enqueue(encoder.encode("partial"));
-              control.error(new Error("source interrupted"));
-            },
-          });
-          const temporary = "/workspace/project/.vibeeasy-write-interrupted";
           try {
+            await nativePhase("interruption fixture initial write", () =>
+              files.writeFile(path, "old"),
+            );
+            // Pinned Files awaits the first stdin write before the next read.
+            // No prefetch: an immediate start() error would discard queued bytes.
+            let reads = 0;
+            const broken = new ReadableStream<Uint8Array>(
+              {
+                pull(control) {
+                  if (reads++ === 0) control.enqueue(encoder.encode("partial"));
+                  else control.error(new Error("source interrupted"));
+                },
+              },
+              { highWaterMark: 0 },
+            );
             await expect(
-              atomicNativeWrite(files, path, broken, controller.signal),
+              nativePhase("interrupted atomic write", () =>
+                atomicNativeWrite(files, path, broken, controller.signal),
+              ),
             ).rejects.toThrow();
-            expect(await (await files.readFile(path)).text()).toBe("old");
-            await atomicNativeWrite(
-              files,
-              path,
-              encoder.encode("new"),
-              controller.signal,
+            expect(reads).toBe(2);
+            expect(
+              await nativePhase(
+                "interruption fixture retained read",
+                async () => (await files.readFile(path)).text(),
+              ),
+            ).toBe("old");
+            await nativePhase("interruption fixture replacement", () =>
+              atomicNativeWrite(
+                files,
+                path,
+                encoder.encode("new"),
+                controller.signal,
+              ),
             );
             expect(await (await files.readFile(path)).text()).toBe("new");
             expect(
@@ -361,7 +377,7 @@ describe("native bounded Linux I/O", () => {
               (error) => SandboxFileError.is(error) && error.code === "EACCES",
             );
           } finally {
-            await files.remove(temporary, { force: true });
+            restoreTrace();
           }
         },
       );

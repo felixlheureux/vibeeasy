@@ -61,6 +61,54 @@ async function command(stub: Stub, argv: [string, ...string[]]) {
 }
 
 describe("DirectoryBackup with real native compute and R2 gateway", () => {
+  it("fences an admitted keepalive interrupted by explicit physical destruction", async () =>
+    owned(async (stub, id) => {
+      await runInDurableObject(
+        rawNativeSandbox(stub),
+        async (instance, state) => {
+          if (!state.container) throw new Error("container missing");
+          await state.storage.deleteAlarm();
+          const container = state.container;
+          const originalDestroy = container.destroy;
+          const entered = Promise.withResolvers<void>();
+          const resume = Promise.withResolvers<void>();
+          container.destroy = async () => {
+            entered.resolve();
+            await resume.promise;
+            return originalDestroy.call(container);
+          };
+          let destruction: Promise<void> | undefined;
+          try {
+            destruction = instance.destroyCompute({
+              purpose: "owned_test_reset",
+              correlationId: crypto.randomUUID(),
+            });
+            await entered.promise;
+            // Real keepalive admission encounters the receiver's destruction fence.
+            await instance.alarm();
+          } finally {
+            resume.resolve();
+            try {
+              await destruction;
+            } finally {
+              container.destroy = originalDestroy;
+            }
+          }
+        },
+      );
+      await runInDurableObject(
+        env.PROJECT_COORDINATOR.getByName(id),
+        async (_instance, state) => {
+          expect(
+            (await state.storage.get<{ needsRecycle: boolean }>("lease-queue"))
+              ?.needsRecycle,
+          ).toBe(true);
+          expect(await state.storage.get("admitted-effects")).toBeUndefined();
+        },
+      );
+      expect(await stub.inspectCompute()).toEqual({ status: "cold" });
+    }));
+
   it("verifies the actual SDK R2 object and rejects same-size corruption", async () =>
     owned(async (stub) => {
       const capture = await stub.backupSource(
@@ -248,6 +296,21 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
 
   it("inspects a restore whose completed provider response was lost without requesting destructive recycle", async () =>
     owned(async (stub, id) => {
+      const observations: Array<{ phase: string; recycle: boolean }> = [];
+      const inspectRecycle = async (phase: string) => {
+        const recycle = await runInDurableObject(
+          env.PROJECT_COORDINATOR.getByName(id),
+          async (_instance, state) => {
+            const lease = await state.storage.get<{ needsRecycle: boolean }>(
+              "lease-queue",
+            );
+            return lease?.needsRecycle === true;
+          },
+        );
+        observations.push({ phase, recycle });
+        console.info(`[native source state] ${phase}: recycle=${recycle}`);
+      };
+      await inspectRecycle("before capture");
       await command(stub, [
         "sh",
         "-c",
@@ -257,14 +320,24 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
         crypto.randomUUID(),
         Date.now() + 30_000,
       );
+      await inspectRecycle("after capture");
       try {
+        // End the fixture keepalive before deliberately replacing compute.
+        // Destruction under an active hold exercises interruption fencing.
+        expect(await stub.releaseWork(nativeLeaseToken(id))).toBe(true);
         await stub.destroyCompute({
           purpose: "owned_test_reset",
           correlationId: crypto.randomUUID(),
         });
+        await inspectRecycle("after physical destroy");
+        expect(
+          observations.every((value) => !value.recycle),
+          JSON.stringify(observations),
+        ).toBe(true);
         const fresh = currentNativeSandbox(id);
         await fresh.ensureCompute();
         await fresh.holdWork(nativeLeaseToken(id), Date.now() + 90_000);
+        await inspectRecycle("before restore");
         await runInDurableObject(
           rawNativeSandbox(fresh),
           async (instance, state) => {
@@ -281,15 +354,24 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
             };
             Reflect.set(instance, "sourceBackupsValue", backups);
             await expect(
-              instance.perform(nativeLeaseToken(id), "restoreSource", [
-                capture.record,
-                capture.commit_sha,
-                Date.now() + 30_000,
-              ]),
+              instance
+                .perform(nativeLeaseToken(id), "restoreSource", [
+                  capture.record,
+                  capture.commit_sha,
+                  Date.now() + 30_000,
+                ])
+                .catch((error) => {
+                  console.info(
+                    `[native source state] restore rejection: settled=${Reflect.get(instance, "settledSourceFailures").has(error)}`,
+                  );
+                  throw error;
+                }),
             ).rejects.toThrow("owned lost completed restore response");
           },
         );
+        await inspectRecycle("after restore rejection");
         await fresh.verifySource(capture.commit_sha, Date.now() + 20_000);
+        await inspectRecycle("after source verification");
         await runInDurableObject(
           env.PROJECT_COORDINATOR.getByName(id),
           async (_instance, state) => {
@@ -299,6 +381,7 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
                   "lease-queue",
                 )
               )?.needsRecycle,
+              JSON.stringify(observations),
             ).not.toBe(true);
           },
         );
