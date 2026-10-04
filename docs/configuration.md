@@ -16,7 +16,7 @@ The browser imports only `@vibeeasy/config/browser`. Its committed dashboard que
 
 Project template source repositories are versioned PostgreSQL catalog metadata. They are not Worker environment coordinates; the former `GITHUB_STARTER_TEMPLATE` variable was removed when template selection became durable.
 
-OpenTofu provisions the private durability bucket (`snapshots-dev`/`snapshots-prd`). The Platform Worker has separate typed bindings `DEVELOPMENT_DB_SNAPSHOTS` for logical D1 artifacts and `DEVELOPMENT_SOURCE_BACKUPS` for the internal DirectoryBackup capability; local development projects both to `snapshots-local`. Source objects use the adapter-owned correctness prefix `development-source/v1/` and format `tar+zstd/1`. Neither the Sandbox nor generated application receives R2 credentials. The source capability is not yet integrated into checkpoints or cold hydration.
+OpenTofu provisions the private durability bucket (`snapshots-dev`/`snapshots-prd`). The Platform Worker has separate typed bindings `DEVELOPMENT_DB_SNAPSHOTS` for logical D1 artifacts and `DEVELOPMENT_SOURCE_BACKUPS` for the internal DirectoryBackup capability; local development projects both to `snapshots-local`. Source objects use the adapter-owned correctness prefix `development-source/v1/` and format `tar+zstd/1`. Neither the Sandbox nor generated application receives R2 credentials. The source capability supplies checkpoint durability; normal cold hydration remains pending migration.
 
 ## Central rule
 
@@ -216,7 +216,7 @@ liveness reconciliation; unknown acquisition outcomes retain capacity.
 
 The Platform Wrangler deployment generator owns development Workers Logs settings: observability and invocation logs are enabled with full development log sampling. The operator's `CLOUDFLARE_API_TOKEN` for `pnpm diagnose` requires account-level Workers Observability Write; it is not projected into Worker runtime configuration.
 
-`RuntimeConfig.operations.checkpointTimeoutMs` owns one absolute 300-second budget across checkpoint quiescence, source preparation, DB export/transfer, PostgreSQL staging, Git publication/verification, finalization, and runtime restart. Each provider phase retains its smaller ceiling within that budget. Expiry after an ambiguous external side effect requires inspection rather than automatic replay.
+`RuntimeConfig.operations.checkpointTimeoutMs` owns one absolute 300-second budget across checkpoint quiescence, source preparation, DirectoryBackup capture and streaming source-object verification, DB export/transfer, PostgreSQL staging/finalization, and runtime restart. Each provider phase retains its smaller ceiling within that budget. Expiry after an ambiguous external side effect requires inspection rather than automatic replay.
 
 `RuntimeConfig.workspace.semanticReadyTimeoutMs` bounds language-server initialization, project-load progress, and project-info synchronization. Its default is 60 seconds: an isolated native standard-1 cold starter query took 26.6 seconds during development acceptance, leaving insufficient margin under the former 30-second budget. This remains a bounded product deadline; acceptance assertions and retry/unknown-outcome handling are unchanged. The resolved runtime config reaches workspace preparation and the image bridge at launch; public symbol count/name/file limits remain in `@vibeeasy/contracts` and are passed to the bridge as launch arguments.
 

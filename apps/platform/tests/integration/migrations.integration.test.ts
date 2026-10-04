@@ -16,12 +16,25 @@ it("applies the full committed migration chain to fresh PostgreSQL 18", async ()
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(10);
+    expect(migrations.rows[0]?.count).toBe(11);
     const sourceBackups = await db.execute(
       sql`select to_regclass('public.development_source_backups') as source_backups`,
     );
     expect(sourceBackups.rows[0]?.source_backups).toBe(
       "development_source_backups",
+    );
+    const checkpointSourceColumns = await db.execute(
+      sql`select column_name, is_nullable from information_schema.columns where table_schema = 'public' and table_name = 'development_checkpoints' and column_name in ('source_sha', 'source_backup_id') order by column_name`,
+    );
+    expect(checkpointSourceColumns.rows).toEqual([
+      { column_name: "source_backup_id", is_nullable: "YES" },
+      { column_name: "source_sha", is_nullable: "YES" },
+    ]);
+    const sourceForeignKey = await db.execute(
+      sql`select pg_get_constraintdef(oid) as definition from pg_constraint where conname = 'development_checkpoints_project_source_backup_fk'`,
+    );
+    expect(sourceForeignKey.rows[0]?.definition).toBe(
+      "FOREIGN KEY (project_id, source_backup_id) REFERENCES development_source_backups(project_id, id)",
     );
     const snapshotSourceColumn = await db.execute(
       sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'development_db_snapshots' and column_name = 'source_sha'`,

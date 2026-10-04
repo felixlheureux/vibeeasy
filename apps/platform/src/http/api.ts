@@ -25,6 +25,7 @@ import {
   createDevelopmentDbRecovery,
   createDevelopmentDbSnapshotService,
 } from "../sandbox/development-db-snapshot-service.js";
+import { createCheckpointSourceCapability } from "../sandbox/development-source-backup-service.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 import { type AppBindings, withActor } from "./context.js";
 import { createControlPanelIdentity } from "./control-panel-identity.js";
@@ -168,6 +169,8 @@ export function createApiApp() {
               createDevelopmentDbRecovery(db, c.env),
             ),
             createDevelopmentDbSnapshotService(db, c.env),
+            undefined,
+            createCheckpointSourceCapability(db, c.env),
           ),
           actor,
         ),

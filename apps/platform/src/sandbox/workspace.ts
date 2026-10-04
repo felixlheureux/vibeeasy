@@ -636,6 +636,24 @@ export class WorkspaceManager {
         this.runtimeConfig.workspace.devServerReadyTimeoutMs,
       ) ?? this.runtimeConfig.workspace.devServerReadyTimeoutMs,
     );
+    // Checkpoint never hydrates from GitHub. Cold source selection is migrated
+    // separately; fail closed during the intermediate, undeployed transition.
+    if (
+      !(await this.preparedState(
+        sandbox,
+        source,
+        deadline?.deadlineMs ??
+          Date.now() + this.runtimeConfig.operations.checkpointTimeoutMs,
+      ))
+    )
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("checkpoint_source_not_prepared"),
+      });
+    await sandbox.stopRole(
+      "semantic",
+      deadline?.deadlineMs ??
+        Date.now() + this.runtimeConfig.operations.checkpointTimeoutMs,
+    );
     // A failed preparation may leave local D1 partially migrated. Keep the
     // server stopped until a later ensure converges it.
     await this.prepare(sandbox, source, {
@@ -644,6 +662,13 @@ export class WorkspaceManager {
       restoreDevelopmentDb,
     });
     deadline?.ensureHeadroom();
+    if (
+      (await sandbox.inspectRole("semantic", deadline?.deadlineMs))?.state ===
+      "running"
+    )
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("checkpoint_semantic_writer_running"),
+      });
     const commitSha = await this.git.prepareLocalCheckpoint(
       sandbox,
       message,

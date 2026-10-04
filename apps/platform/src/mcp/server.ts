@@ -23,6 +23,7 @@ import {
   createDevelopmentDbRecovery,
   createDevelopmentDbSnapshotService,
 } from "../sandbox/development-db-snapshot-service.js";
+import { createCheckpointSourceCapability } from "../sandbox/development-source-backup-service.js";
 import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
 import { MCP_SERVER_INSTRUCTIONS } from "./instructions.js";
 import { createMcpToolRunner, type McpToolRunner } from "./runner.js";
@@ -121,6 +122,8 @@ export async function handleMcp(
             createDevelopmentDbRecovery(db, env),
           ),
           createDevelopmentDbSnapshotService(db, env),
+          undefined,
+          createCheckpointSourceCapability(db, env),
         );
         const browser = new BrowserService(
           projects,

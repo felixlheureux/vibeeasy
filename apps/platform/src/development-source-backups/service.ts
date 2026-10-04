@@ -2,6 +2,7 @@ import { type Database, schema } from "@vibeeasy/db";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { VibeEasyError } from "../errors.js";
+import type { IOperationDeadline } from "../ide/operation-deadline.js";
 import {
   SourceBackupOperationIdSchema,
   type SourceBackupRecord,
@@ -22,7 +23,33 @@ export function sourceBackupRecord(row: Backup): SourceBackupRecord {
 
 /** Internal metadata seam. Callers authorize the Project and own its mutation lease. */
 export class DevelopmentSourceBackupService {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    private readonly verifyObject?: (
+      record: SourceBackupRecord,
+      deadline: IOperationDeadline,
+    ) => Promise<boolean>,
+  ) {}
+
+  async verify(
+    projectId: string,
+    id: string,
+    gitCommitSha: string,
+    deadline?: IOperationDeadline,
+  ): Promise<void> {
+    deadline?.ensureHeadroom();
+    const row = await this.get(projectId, id);
+    if (
+      !row ||
+      row.gitCommitSha !== gitCommitSha ||
+      !this.verifyObject ||
+      !deadline ||
+      !(await this.verifyObject(sourceBackupRecord(row), deadline))
+    )
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("source_backup_object_unverified"),
+      });
+  }
 
   async get(projectId: string, id: string): Promise<Backup | null> {
     const [row] = await this.db

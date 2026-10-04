@@ -71,6 +71,13 @@
       "when": 1791120457462,
       "tag": "0009_classy_jocasta",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1791124923421,
+      "tag": "0010_romantic_wasp",
+      "breakpoints": true
     }
   ]
 }

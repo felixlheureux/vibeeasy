@@ -14,7 +14,7 @@ export function nativeContainerFixture(offline = false) {
           compatibilityDate: "2026-09-21",
           compatibilityFlags: ["nodejs_compat"],
           bindings: { SANDBOX_SLEEP_AFTER: "2s" },
-          r2Buckets: ["DEVELOPMENT_SOURCE_BACKUPS"],
+          r2Buckets: ["DEVELOPMENT_SOURCE_BACKUPS", "DEVELOPMENT_DB_SNAPSHOTS"],
           durableObjects: {
             PROJECT_COORDINATOR: {
               className: "ProjectCoordinator",

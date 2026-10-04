@@ -1,6 +1,6 @@
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { newUuidV7 } from "@vibeeasy/contracts";
+import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { expect, inject, it, vi } from "vitest";
@@ -9,9 +9,25 @@ import {
   withProjectLease,
 } from "../../../src/ide/coordinator-client.js";
 import { DevelopmentCheckpointLedger } from "../../../src/ide/development-checkpoints.js";
+import { HeadlessIdeService } from "../../../src/ide/service.js";
+import { OperationDeadline } from "../../../src/sandbox/deadlines.js";
+import { createDevelopmentDbSnapshotService } from "../../../src/sandbox/development-db-snapshot-service.js";
+import { createCheckpointSourceCapability } from "../../../src/sandbox/development-source-backup-service.js";
+import { CloudflareWorkspaceRuntime } from "../../../src/sandbox/ide-runtime.js";
+import { applyLocalD1Migrations } from "../../../src/sandbox/local-d1.js";
 import { nativeFiles } from "../../../src/sandbox/native-files.js";
 import { executionEnvironment } from "../../../src/sandbox/native-io.js";
+import {
+  LOCAL_D1_PERSIST_PATH,
+  startDevServer,
+} from "../../../src/sandbox/processes.js";
 import { getProjectSandbox } from "../../../src/sandbox/runtime.js";
+import { SOURCE_BACKUP_STORAGE } from "../../../src/sandbox/source-backups.js";
+import {
+  PREPARED_STATE_SCHEMA_VERSION,
+  RUNTIME_COMPATIBILITY_VERSION,
+  WorkspaceManager,
+} from "../../../src/sandbox/workspace.js";
 
 const encoder = new TextEncoder();
 const barrier = () => {
@@ -225,7 +241,7 @@ it("keeps a real admitted native process fenced until exit after A's ownership e
   }
 });
 
-it("serializes late publication and PostgreSQL finalization, including a committed lost response", async () => {
+it("serializes late source capture and PostgreSQL finalization, including a committed lost response", async () => {
   const db = createDb(inject("databaseUrl"));
   const id = newUuidV7(),
     workspaceId = newUuidV7(),
@@ -238,7 +254,7 @@ it("serializes late publication and PostgreSQL finalization, including a committ
   let oldLease!: SourceGenerationLease;
   let oldToken!: string;
   let staged!: Awaited<ReturnType<typeof ledger.stage>>;
-  const publication = vi.fn(async () => {
+  const capture = vi.fn(async () => {
     entered.open();
     await resume.wait;
     return sha;
@@ -263,10 +279,24 @@ it("serializes late publication and PostgreSQL finalization, including a committ
       status: "ready",
       readyAt: new Date(),
     });
+    const backupId = crypto.randomUUID(),
+      newerBackupId = crypto.randomUUID();
+    await db.insert(schema.developmentSourceBackups).values(
+      [backupId, newerBackupId].map((backup, index) => ({
+        id: backup,
+        projectId: id,
+        providerBackupId: crypto.randomUUID(),
+        dir: "/workspace/project",
+        sizeBytes: 1,
+        sha256: "d".repeat(64),
+        format: "tar+zstd/1",
+        gitCommitSha: index ? newerSha : sha,
+      })),
+    );
     a = withProjectLease(env.PROJECT_COORDINATOR, id, async (lease) => {
       oldLease = lease;
       staged = await lease.effect("durable", () =>
-        ledger.stage(id, sha, snapshotId),
+        ledger.stage(id, backupId, snapshotId),
       );
       await runInDurableObject(authority(id), async (_instance, state) => {
         const ownership = await state.storage.get<{
@@ -275,7 +305,7 @@ it("serializes late publication and PostgreSQL finalization, including a committ
         if (!ownership?.active) throw new Error("lease missing");
         oldToken = ownership.active.token;
       });
-      await lease.effect("durable", publication);
+      await lease.effect("durable", capture);
       return lease.effect("durable", () => ledger.finalize(id, staged.id));
     });
     const rejected = expect(a).rejects.toMatchObject({
@@ -293,17 +323,15 @@ it("serializes late publication and PostgreSQL finalization, including a committ
     expect(before?.currentDevelopmentCheckpointId).toBeNull();
     resume.open();
     await rejected;
-    expect(publication).toHaveBeenCalledOnce();
-    // B recovers exactly the observed published pair. No source re-publication.
+    expect(capture).toHaveBeenCalledOnce();
+    // B finalizes the exact staged artifact pair. No source recapture.
     await withProjectLease(env.PROJECT_COORDINATOR, id, async (lease) => {
       const recovered = await lease.effect("durable", () =>
-        ledger.resolveForRestore(id, sha, async (snapshot) => {
-          expect(snapshot).toBe(snapshotId);
-        }),
+        ledger.finalize(id, staged.id),
       );
       expect(recovered?.id).toBe(staged.id);
       const newer = await lease.effect("durable", () =>
-        ledger.stage(id, newerSha, snapshotId),
+        ledger.stage(id, newerBackupId, snapshotId),
       );
       const commit = vi.fn(async () => {
         await ledger.finalize(id, newer.id);
@@ -336,7 +364,7 @@ it("serializes late publication and PostgreSQL finalization, including a committ
         ),
       );
     expect(current).toMatchObject({
-      sourceSha: newerSha,
+      sourceBackupId: newerBackupId,
       snapshotId,
       status: "ready",
       sequence: 2,
@@ -351,3 +379,178 @@ it("serializes late publication and PostgreSQL finalization, including a committ
     await db.$client.end();
   }
 });
+
+it("checkpoints actual DirectoryBackup source and local D1 through the production orchestrator with GitHub absent", async () => {
+  const db = createDb(inject("databaseUrl"));
+  const id = newUuidV7(),
+    workspaceId = newUuidV7();
+  const fullName = `vibeeasy/project-${id}`;
+  const deadline = new OperationDeadline(180_000);
+  try {
+    await db
+      .insert(schema.workspaces)
+      .values({
+        id: workspaceId,
+        name: "Native checkpoint",
+        slug: `checkpoint-${workspaceId}`,
+      });
+    await db
+      .insert(schema.projects)
+      .values({
+        id,
+        workspaceId,
+        name: "Native checkpoint",
+        slug: "checkpoint",
+      });
+    await db
+      .insert(schema.repositories)
+      .values({
+        id: newUuidV7(),
+        projectId: id,
+        fullName,
+        providerRepositoryNumber: 123,
+      });
+    await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+      const sandbox = getProjectSandbox(env, id);
+      await sandbox.mkdir("/workspace/project", deadline.deadlineMs);
+      for (const [name, content] of Object.entries(
+        inject("starterApplication"),
+      )) {
+        await sandbox.writeSource(
+          `/workspace/project/${name}`,
+          encoder.encode(content),
+          deadline.deadlineMs,
+        );
+      }
+      await sandbox.writeSource(
+        "/workspace/project/.gitignore",
+        encoder.encode("node_modules/\n.wrangler/\ndist/\n"),
+        deadline.deadlineMs,
+      );
+      const run = async (argv: [string, ...string[]]) => {
+        const result = await sandbox.runCommand({
+          ...command(argv),
+          deadlineMs: deadline.deadlineMs,
+        });
+        expect(result).toMatchObject({
+          kind: "result",
+          exit_code: 0,
+          execution_outcome: "completed",
+        });
+      };
+      await run(["git", "init", "-b", "vibeeasy/dev"]);
+      await run([
+        "pnpm",
+        "install",
+        "--offline",
+        "--frozen-lockfile",
+        "--store-dir",
+        "/pnpm/store",
+      ]);
+      await applyLocalD1Migrations(sandbox, deadline);
+      await run([
+        "pnpm",
+        "exec",
+        "wrangler",
+        "d1",
+        "execute",
+        "DB",
+        "--local",
+        `--persist-to=${LOCAL_D1_PERSIST_PATH}`,
+        "--command=INSERT INTO notes (text) VALUES ('native checkpoint')",
+      ]);
+      await sandbox.writeFile(
+        WorkspaceManager.preparedMarker,
+        encoder.encode(
+          JSON.stringify({
+            runtime_generation: await sandbox.inspectGeneration(
+              deadline.deadlineMs,
+            ),
+            schema_version: PREPARED_STATE_SCHEMA_VERSION,
+            runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+            repository: fullName,
+            repository_id: 123,
+            branch: "vibeeasy/dev",
+            dependencies: true,
+          }),
+        ),
+        deadline.deadlineMs,
+      );
+      await startDevServer(sandbox, {
+        timeoutMs: deadline.remainingMs(60_000),
+      });
+    });
+    const service = new HeadlessIdeService(
+      db,
+      {
+        getAuthorizedActiveProject: async () => ({
+          id,
+          workspaceId,
+          publicId: formatProjectId(id),
+        }),
+      } as never,
+      new CloudflareWorkspaceRuntime(env),
+      {
+        withProjectLease: (project, action) =>
+          withProjectLease(env.PROJECT_COORDINATOR, project, action),
+      },
+      { issuePreviewUrl: async () => "" },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      createDevelopmentDbSnapshotService(db, env),
+      undefined,
+      createCheckpointSourceCapability(db, env),
+    );
+    const result = await service.checkpoint(
+      { userId: "native-fixture" } as never,
+      formatProjectId(id),
+    );
+    const [project] = await db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, id));
+    const [checkpoint] = await db
+      .select()
+      .from(schema.developmentCheckpoints)
+      .where(eq(schema.developmentCheckpoints.projectId, id));
+    expect(checkpoint).toMatchObject({ status: "ready", sourceSha: null });
+    expect(project?.currentDevelopmentCheckpointId).toBe(checkpoint?.id);
+    if (!checkpoint?.sourceBackupId)
+      throw new Error("native source backup missing");
+    const [backup] = await db
+      .select()
+      .from(schema.developmentSourceBackups)
+      .where(eq(schema.developmentSourceBackups.id, checkpoint.sourceBackupId));
+    expect(backup?.gitCommitSha).toBe(result.commit_sha);
+    await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+      const sandbox = getProjectSandbox(env, id);
+      expect((await sandbox.inspectRole("dev"))?.state).toBe("running");
+      const response = await sandbox.fetch(
+        new Request("http://localhost:5173/api/database"),
+      );
+      expect(await response.json()).toMatchObject({ status: "ok", count: 1 });
+    });
+  } finally {
+    await destroy(id);
+    const backups = await db
+      .select()
+      .from(schema.developmentSourceBackups)
+      .where(eq(schema.developmentSourceBackups.projectId, id));
+    for (const backup of backups)
+      await env.DEVELOPMENT_SOURCE_BACKUPS.delete(
+        `${SOURCE_BACKUP_STORAGE.prefix}${backup.providerBackupId}.tar.zst`,
+      );
+    const snapshots = await db
+      .select()
+      .from(schema.developmentDbSnapshots)
+      .where(eq(schema.developmentDbSnapshots.projectId, id));
+    for (const snapshot of snapshots)
+      await env.DEVELOPMENT_DB_SNAPSHOTS.delete(snapshot.objectKey);
+    await db
+      .delete(schema.workspaces)
+      .where(eq(schema.workspaces.id, workspaceId));
+    await db.$client.end();
+  }
+}, 240_000);

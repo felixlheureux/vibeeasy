@@ -8,6 +8,7 @@ import { encodeId, formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
+import { DevelopmentSourceBackupService } from "../../src/development-source-backups/service.js";
 
 import type { Env } from "../../src/env.js";
 import { VibeEasyError } from "../../src/errors.js";
@@ -198,6 +199,21 @@ async function createTestServices(options?: {
       throw new Error("Repository provisioning is outside this test");
     },
   });
+  const sourceRuntime = {
+    captureSource: vi.fn(async () => ({
+      record: {
+        id: crypto.randomUUID(),
+        dir: "/workspace/project" as const,
+        size: 10,
+        sha256: "c".repeat(64),
+        format: "tar+zstd/1" as const,
+      },
+      commit_sha: "a".repeat(40),
+    })),
+    inspectSourceCapture: async () => null,
+    verifySource: async () => {},
+    restoreSource: async () => {},
+  };
   const mockSandbox = {
     readSource: vi.fn(async () => new TextEncoder().encode("hello")),
     writeSource: vi.fn(async () => {}),
@@ -281,9 +297,15 @@ async function createTestServices(options?: {
     options?.runtimeConfig,
     undefined,
     { create: async () => ({ id: snapshotId }), verify: async () => {} },
+    undefined,
+    {
+      runtime: sourceRuntime,
+      backups: new DevelopmentSourceBackupService(db, async () => true),
+    },
   );
 
   return {
+    sourceRuntime,
     service,
     actor,
     workspace,
@@ -372,19 +394,26 @@ describe("sandbox hydration semantics", () => {
       service,
       actor,
       projectPublicId,
-      workspace,
+      sourceRuntime,
       mockSandbox,
       coordinator,
     } = await createTestServices();
     const entered = deferred();
     const finish = deferred();
-    vi.mocked(workspace.publishPreparedCheckpoint).mockImplementationOnce(
-      async () => {
-        entered.resolve();
-        await finish.promise;
-        return { commit_sha: "a".repeat(40), branch: "vibeeasy/dev" };
-      },
-    );
+    vi.mocked(sourceRuntime.captureSource).mockImplementationOnce(async () => {
+      entered.resolve();
+      await finish.promise;
+      return {
+        record: {
+          id: crypto.randomUUID(),
+          dir: "/workspace/project" as const,
+          size: 10,
+          sha256: "c".repeat(64),
+          format: "tar+zstd/1" as const,
+        },
+        commit_sha: "a".repeat(40),
+      };
+    });
     const checkpoint = service.checkpoint(actor, projectPublicId);
     await entered.promise;
     const exec = service.exec(actor, projectPublicId, ["echo", "hello"]);

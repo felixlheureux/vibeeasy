@@ -10,38 +10,63 @@ import {
   it,
   vi,
 } from "vitest";
+import { DevelopmentSourceBackupService } from "../../src/development-source-backups/service.js";
 import { VibeEasyError } from "../../src/errors.js";
 import { DevelopmentCheckpointLedger } from "../../src/ide/development-checkpoints.js";
 import { DevelopmentDbRestoreService } from "../../src/ide/development-db-restore.js";
 import { HeadlessIdeService } from "../../src/ide/service.js";
 import { SandboxDevelopmentDbImporter } from "../../src/sandbox/development-db-import.js";
-import { GitManager } from "../../src/sandbox/git.js";
 
-describe("Git checkpoint persistence boundary", () => {
+describe("DirectoryBackup checkpoint persistence boundary", () => {
   const db = createDb({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
   });
-  const projectId = newUuidV7();
-  const workspaceId = newUuidV7();
-  const projectPublicId = "prj_01m39z16jyecrtbqaa3803s7gj";
-  const sha = "a".repeat(40);
-  const snapshotId = newUuidV7();
+  const projectId = newUuidV7(),
+    workspaceId = newUuidV7(),
+    snapshotId = newUuidV7();
+  const projectPublicId = "prj_01m39z16jyecrtbqaa3803s7gj",
+    sha = "a".repeat(40);
+  const record = {
+    id: crypto.randomUUID(),
+    dir: "/workspace/project" as const,
+    size: 10,
+    sha256: "c".repeat(64),
+    format: "tar+zstd/1" as const,
+  };
   const snapshots = {
     create: vi.fn(async () => ({ id: snapshotId })),
     verify: vi.fn(async () => {}),
   };
   const runtime = {
-    ensure: vi.fn(async () => ({ status: "ready" as const })),
     prepareLocalCheckpoint: vi.fn(async () => ({
       commitSha: sha,
       wasRunning: true,
     })),
-    publishPreparedCheckpoint: vi.fn(async () => ({
-      commit_sha: sha,
-      branch: "vibeeasy/dev",
-    })),
+    publishPreparedCheckpoint: vi.fn(async () => {
+      throw Error("GitHub is forbidden in checkpoint");
+    }),
     resumeAfterCheckpoint: vi.fn(async () => {}),
+    captureSource: vi.fn(async (_project: string, _operation: string) => ({
+      record: { ...record, id: crypto.randomUUID() },
+      commit_sha: sha,
+    })),
+    inspectSourceCapture: vi.fn(
+      async (_project: string, _operation: string) =>
+        null as
+          | null
+          | { status: "failed" }
+          | {
+              status: "ready";
+              record: typeof record;
+              commit_sha: string;
+            },
+    ),
+    verifySource: vi.fn(async () => {}),
+    restoreSource: vi.fn(async () => {}),
   };
+  const verifyObject = vi.fn(async () => true);
+  const backups = new DevelopmentSourceBackupService(db, verifyObject);
+  const ledger = new DevelopmentCheckpointLedger(db);
   const service = new HeadlessIdeService(
     db,
     {
@@ -58,7 +83,19 @@ describe("Git checkpoint persistence boundary", () => {
         action({
           current: async () => 0,
           advance: async () => 1,
-          effect: async (_kind: unknown, run: () => Promise<unknown>) => run(),
+          effect: async (
+            _kind: unknown,
+            run: () => Promise<unknown>,
+            inspect?: () => Promise<{ value: unknown } | null>,
+          ) => {
+            try {
+              return await run();
+            } catch (error) {
+              const committed = await inspect?.();
+              if (committed) return committed.value;
+              throw error;
+            }
+          },
         } as never),
     },
     { issuePreviewUrl: async () => "" },
@@ -67,14 +104,54 @@ describe("Git checkpoint persistence boundary", () => {
     undefined,
     undefined,
     snapshots,
+    ledger,
+    { runtime, backups },
   );
-
+  const checkpoint = () =>
+    service.checkpoint({ userId: "test" } as never, projectPublicId);
+  const current = async () =>
+    (
+      await db
+        .select()
+        .from(schema.projects)
+        .where(eq(schema.projects.id, projectId))
+    )[0]?.currentDevelopmentCheckpointId;
+  const rows = () =>
+    db
+      .select()
+      .from(schema.developmentCheckpoints)
+      .where(eq(schema.developmentCheckpoints.projectId, projectId));
+  async function legacyCheckpoint() {
+    await db
+      .update(schema.projects)
+      .set({ developmentCheckpointSequence: 1 })
+      .where(eq(schema.projects.id, projectId));
+    const [row] = await db
+      .insert(schema.developmentCheckpoints)
+      .values({
+        id: newUuidV7(),
+        projectId,
+        sourceSha: sha,
+        snapshotId,
+        sequence: 1,
+      })
+      .returning();
+    if (!row) throw new Error("legacy fixture checkpoint missing");
+    return row;
+  }
+  async function snapshot(id = snapshotId, digest = "b") {
+    await db.insert(schema.developmentDbSnapshots).values({
+      id,
+      projectId,
+      objectKey: `development-db/v1/${projectId}/${digest.repeat(64)}.sql`,
+      sha256: digest.repeat(64),
+      sizeBytes: 10,
+      formatVersion: 1,
+      status: "ready",
+      readyAt: new Date(),
+    });
+  }
   beforeEach(async () => {
-    runtime.publishPreparedCheckpoint.mockClear();
-    runtime.prepareLocalCheckpoint.mockClear();
-    runtime.resumeAfterCheckpoint.mockClear();
-    snapshots.create.mockClear();
-    snapshots.verify.mockClear();
     await db.insert(schema.workspaces).values({
       id: workspaceId,
       name: "Checkpoint test",
@@ -83,7 +160,7 @@ describe("Git checkpoint persistence boundary", () => {
     await db.insert(schema.projects).values({
       id: projectId,
       workspaceId,
-      name: "Checkpoint test",
+      name: "Checkpoint",
       slug: "checkpoint",
     });
     await db.insert(schema.repositories).values({
@@ -92,16 +169,7 @@ describe("Git checkpoint persistence boundary", () => {
       fullName: `vibeeasy/project-${projectId}`,
       providerRepositoryNumber: 123,
     });
-    await db.insert(schema.developmentDbSnapshots).values({
-      id: snapshotId,
-      projectId,
-      objectKey: `development-db/v1/${projectId}/${"b".repeat(64)}.sql`,
-      sha256: "b".repeat(64),
-      sizeBytes: 10,
-      formatVersion: 1,
-      status: "ready",
-      readyAt: new Date(),
-    });
+    await snapshot();
   });
   afterEach(async () => {
     await db
@@ -109,185 +177,230 @@ describe("Git checkpoint persistence boundary", () => {
       .where(eq(schema.workspaces.id, workspaceId));
   });
 
-  it("finalizes the verified Git revision with a development DB snapshot", async () => {
-    await expect(
-      service.checkpoint({ userId: "test" } as never, projectPublicId),
-    ).resolves.toMatchObject({ commit_sha: sha, branch: "vibeeasy/dev" });
-    expect(runtime.prepareLocalCheckpoint).toHaveBeenCalledWith(
-      projectId,
-      expect.objectContaining({ branch: "vibeeasy/dev" }),
-      undefined,
-      expect.objectContaining({ deadlineMs: expect.any(Number) }),
-    );
-    expect(runtime.publishPreparedCheckpoint).toHaveBeenCalledWith(
-      projectId,
-      sha,
-      expect.objectContaining({ deadlineMs: expect.any(Number) }),
-    );
-    const [project] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    const [checkpoint] = await db
-      .select()
-      .from(schema.developmentCheckpoints)
-      .where(
-        eq(
-          schema.developmentCheckpoints.id,
-          project?.currentDevelopmentCheckpointId ?? "",
-        ),
-      );
-    expect(checkpoint).toMatchObject({
-      sourceSha: sha,
-      snapshotId,
-      status: "ready",
-    });
-    await expect(
-      service.ensure({ userId: "test" } as never, projectPublicId),
-    ).resolves.toMatchObject({ workspace: { status: "ready" } });
-    const [afterEnsure] = await db
-      .select({ current: schema.projects.currentDevelopmentCheckpointId })
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    expect(afterEnsure?.current).toBe(checkpoint?.id);
-    await expect(
-      service.checkpoint({ userId: "test" } as never, projectPublicId),
-    ).resolves.toMatchObject({ commit_sha: sha });
-    const rows = await db
-      .select()
-      .from(schema.developmentCheckpoints)
-      .where(eq(schema.developmentCheckpoints.projectId, projectId));
-    expect(rows).toHaveLength(1);
-  });
-
-  it("stages a verified snapshot before Git publication under the checkpoint sequence", async () => {
+  it("finalizes only the verified exact source/DB pair with no GitHub calls", async () => {
     const events: string[] = [];
     runtime.prepareLocalCheckpoint.mockImplementationOnce(async () => {
-      events.push("quiesce_and_prepare");
+      events.push("quiesce");
       return { commitSha: sha, wasRunning: true };
     });
+    runtime.captureSource.mockImplementationOnce(async () => {
+      events.push("source");
+      return { record, commit_sha: sha };
+    });
     snapshots.create.mockImplementationOnce(async () => {
-      events.push("snapshot");
+      events.push("db");
       return { id: snapshotId };
     });
-    runtime.publishPreparedCheckpoint.mockImplementationOnce(async () => {
-      const [staged] = await db
-        .select()
-        .from(schema.developmentCheckpoints)
-        .where(eq(schema.developmentCheckpoints.projectId, projectId));
-      expect(staged?.status).toBe("staged");
-      events.push("publish");
-      return { commit_sha: sha, branch: "vibeeasy/dev" };
+    const finalize = vi
+      .spyOn(ledger, "finalize")
+      .mockImplementationOnce(async (...args) => {
+        expect(verifyObject).toHaveBeenCalledTimes(2);
+        expect(runtime.verifySource).toHaveBeenCalledOnce();
+        expect(snapshots.verify).toHaveBeenCalledTimes(2);
+        expect(await current()).toBeNull();
+        events.push("finalize");
+        return DevelopmentCheckpointLedger.prototype.finalize.apply(
+          ledger,
+          args,
+        );
+      });
+    await expect(checkpoint()).resolves.toEqual({
+      commit_sha: sha,
+      branch: "vibeeasy/dev",
     });
-    await service.checkpoint({ userId: "test" } as never, projectPublicId);
-    expect(events).toEqual(["quiesce_and_prepare", "snapshot", "publish"]);
-  });
-
-  it("does not stage or publish when the shared checkpoint budget expires after export", async () => {
-    const realNow = Date.now.bind(Date);
-    let advanceMs = 0;
-    const clock = vi
-      .spyOn(Date, "now")
-      .mockImplementation(() => realNow() + advanceMs);
-    snapshots.create.mockImplementationOnce(async () => {
-      advanceMs = 301_000;
-      return { id: snapshotId };
-    });
-    try {
-      await expect(
-        service.checkpoint({ userId: "test" } as never, projectPublicId),
-      ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
-      expect(runtime.publishPreparedCheckpoint).not.toHaveBeenCalled();
-      const rows = await db
-        .select()
-        .from(schema.developmentCheckpoints)
-        .where(eq(schema.developmentCheckpoints.projectId, projectId));
-      expect(rows).toHaveLength(0);
-    } finally {
-      clock.mockRestore();
-    }
-  });
-
-  it("does not publish source when snapshot export or verification fails", async () => {
-    snapshots.create.mockRejectedValueOnce(new Error("export_failed"));
-    await expect(
-      service.checkpoint({ userId: "test" } as never, projectPublicId),
-    ).rejects.toThrow("export_failed");
+    expect(events).toEqual(["quiesce", "source", "db", "finalize"]);
     expect(runtime.publishPreparedCheckpoint).not.toHaveBeenCalled();
-    expect(runtime.resumeAfterCheckpoint).toHaveBeenCalledWith(
-      projectId,
-      true,
-      expect.objectContaining({ deadlineMs: expect.any(Number) }),
-    );
-    const rows = await db
-      .select()
-      .from(schema.developmentCheckpoints)
-      .where(eq(schema.developmentCheckpoints.projectId, projectId));
-    expect(rows).toHaveLength(0);
+    const [row] = await rows();
+    expect(row).toMatchObject({ status: "ready", snapshotId, sourceSha: null });
+    expect(row?.sourceBackupId).toBeTruthy();
+    expect(await current()).toBe(row?.id);
+    finalize.mockRestore();
   });
 
-  it("unknown snapshot completion cannot stage source or restart preview", async () => {
-    snapshots.create.mockRejectedValueOnce(
+  it.each(["capture", "db", "source_object", "source_changed", "db_object"])(
+    "preserves previous current on %s failure",
+    async (phase) => {
+      await checkpoint();
+      const previous = await current();
+      if (phase === "capture")
+        runtime.captureSource.mockRejectedValueOnce(
+          new VibeEasyError("workspace.unavailable", {
+            cause: new Error("test failure"),
+          }),
+        );
+      if (phase === "db")
+        snapshots.create.mockRejectedValueOnce(new Error("DB unavailable"));
+      if (phase === "source_object") verifyObject.mockResolvedValueOnce(false);
+      if (phase === "source_changed")
+        runtime.verifySource.mockRejectedValueOnce(
+          new VibeEasyError("workspace.unavailable", {
+            cause: new Error("test failure"),
+          }),
+        );
+      if (phase === "db_object")
+        snapshots.verify.mockRejectedValueOnce(new Error("corrupt DB"));
+      await expect(checkpoint()).rejects.toThrow();
+      expect(await current()).toBe(previous);
+      expect(runtime.publishPreparedCheckpoint).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects a changed capture revision before the DB snapshot or staging", async () => {
+    runtime.captureSource.mockResolvedValueOnce({
+      record,
+      commit_sha: "e".repeat(40),
+    });
+    await expect(checkpoint()).rejects.toMatchObject({
+      code: "workspace.unavailable",
+    });
+    expect(snapshots.create).not.toHaveBeenCalled();
+    expect(await rows()).toEqual([]);
+  });
+
+  it("reconciles completed capture with a lost RPC return without a second capture", async () => {
+    runtime.captureSource.mockRejectedValueOnce(new Error("RPC lost"));
+    runtime.inspectSourceCapture.mockResolvedValueOnce({
+      status: "ready",
+      record,
+      commit_sha: sha,
+    });
+    await expect(checkpoint()).resolves.toMatchObject({ commit_sha: sha });
+    expect(runtime.captureSource).toHaveBeenCalledOnce();
+    expect(runtime.inspectSourceCapture).toHaveBeenCalledOnce();
+    expect((await rows())[0]?.status).toBe("ready");
+  });
+
+  it("keeps an unknown capture fenced without DB export or runtime restart", async () => {
+    runtime.captureSource.mockRejectedValueOnce(
       new VibeEasyError("workspace.outcome_unknown", {
-        cause: new Error("snapshot_command_unknown"),
+        cause: new Error("test unknown"),
       }),
     );
-    await expect(
-      service.checkpoint({ userId: "test" } as never, projectPublicId),
-    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
-    expect(runtime.publishPreparedCheckpoint).not.toHaveBeenCalled();
-    expect(runtime.resumeAfterCheckpoint).not.toHaveBeenCalled();
-    expect(
-      await db
-        .select()
-        .from(schema.developmentCheckpoints)
-        .where(eq(schema.developmentCheckpoints.projectId, projectId)),
-    ).toEqual([]);
-  });
-
-  it("unknown fresh Git observation retains the staged pair without cutover or restart", async () => {
-    runtime.publishPreparedCheckpoint.mockImplementationOnce(async () => {
-      let fetches = 0;
-      return new GitManager().publishPreparedCheckpoint(
-        {
-          runCommand: async ({ argv }: { argv: string[] }) => {
-            if (argv.includes("fetch")) fetches++;
-            return {
-              kind: "result",
-              exit_code: 0,
-              stdout: argv.includes("rev-parse") ? sha : "",
-              stderr: "",
-              timed_out: false,
-              truncated: false,
-              execution_outcome: fetches === 2 ? "unknown" : "completed",
-            };
-          },
-        } as never,
-        sha,
-      );
+    await expect(checkpoint()).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
     });
-    await expect(
-      service.checkpoint({ userId: "test" } as never, projectPublicId),
-    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(snapshots.create).not.toHaveBeenCalled();
     expect(runtime.resumeAfterCheckpoint).not.toHaveBeenCalled();
-    const [project] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    expect(project?.currentDevelopmentCheckpointId).toBeNull();
-    const rows = await db
-      .select()
-      .from(schema.developmentCheckpoints)
-      .where(eq(schema.developmentCheckpoints.projectId, projectId));
-    expect(rows).toMatchObject([
-      { status: "staged", sourceSha: sha, snapshotId },
-    ]);
+    expect(await current()).toBeNull();
   });
 
+  it("settles a verified failed receipt without replay or false success", async () => {
+    runtime.captureSource.mockRejectedValueOnce(
+      new VibeEasyError("workspace.unavailable", {
+        cause: new Error("transfer failed"),
+      }),
+    );
+    runtime.inspectSourceCapture.mockResolvedValueOnce({ status: "failed" });
+    await expect(checkpoint()).rejects.toMatchObject({
+      code: "workspace.unavailable",
+    });
+    expect(runtime.captureSource).toHaveBeenCalledOnce();
+    expect(snapshots.create).not.toHaveBeenCalled();
+    expect(await current()).toBeNull();
+  });
+
+  it.each(["stage", "finalize", "register"])(
+    "inspects committed %s response loss without replay",
+    async (method) => {
+      const stage = ledger.stage.bind(ledger);
+      const finalize = ledger.finalize.bind(ledger);
+      const register = backups.register.bind(backups);
+      const lost = async <T>(run: () => Promise<T>): Promise<T> => {
+        await run();
+        throw new Error("committed response lost");
+      };
+      const spy =
+        method === "stage"
+          ? vi
+              .spyOn(ledger, "stage")
+              .mockImplementationOnce((...args) => lost(() => stage(...args)))
+          : method === "finalize"
+            ? vi
+                .spyOn(ledger, "finalize")
+                .mockImplementationOnce((...args) =>
+                  lost(() => finalize(...args)),
+                )
+            : vi
+                .spyOn(backups, "register")
+                .mockImplementationOnce((...args) =>
+                  lost(() => register(...args)),
+                );
+      await expect(checkpoint()).resolves.toMatchObject({ commit_sha: sha });
+      expect(spy).toHaveBeenCalledOnce();
+      expect(await current()).toBeTruthy();
+    },
+  );
+
+  it("retains a staged pair after uncommitted finalization failure", async () => {
+    vi.spyOn(ledger, "finalize").mockRejectedValueOnce(
+      new Error("database unavailable"),
+    );
+    await expect(checkpoint()).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+    });
+    expect(await current()).toBeNull();
+    expect((await rows())[0]?.status).toBe("staged");
+    expect(runtime.resumeAfterCheckpoint).not.toHaveBeenCalled();
+  });
+
+  it("fences stale finalization and permits distinct DB-only checkpoint identities", async () => {
+    const backup = await backups.register(projectId, newUuidV7(), sha, record);
+    const old = await ledger.stage(projectId, backup.id, snapshotId);
+    const nextSnapshot = newUuidV7();
+    await snapshot(nextSnapshot, "d");
+    const next = await ledger.stage(projectId, backup.id, nextSnapshot);
+    await ledger.finalize(projectId, next.id);
+    await expect(ledger.finalize(projectId, old.id)).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+    });
+    expect(await current()).toBe(next.id);
+    expect(next.sourceBackupId).toBe(old.sourceBackupId);
+  });
+
+  it("rejects artifacts from another Project and a non-ready snapshot", async () => {
+    await expect(
+      ledger.stage(projectId, newUuidV7(), snapshotId),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    const backup = await backups.register(projectId, newUuidV7(), sha, record);
+    await db
+      .update(schema.developmentDbSnapshots)
+      .set({ status: "staging", readyAt: null })
+      .where(eq(schema.developmentDbSnapshots.id, snapshotId));
+    await expect(
+      ledger.stage(projectId, backup.id, snapshotId),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(await current()).toBeNull();
+  });
+
+  it("does not begin staging after the absolute deadline expires", async () => {
+    const now = Date.now.bind(Date);
+    let elapsed = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => now() + elapsed);
+    snapshots.create.mockImplementationOnce(async () => {
+      elapsed = 301_000;
+      return { id: snapshotId };
+    });
+    await expect(checkpoint()).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+    });
+    expect(await rows()).toEqual([]);
+  });
+
+  it("keeps the durable current pair when restart fails", async () => {
+    runtime.resumeAfterCheckpoint.mockRejectedValueOnce(
+      new Error("port not ready"),
+    );
+    await expect(checkpoint()).rejects.toMatchObject({
+      code: "workspace.checkpoint_runtime_unavailable",
+    });
+    expect((await rows())[0]?.status).toBe("ready");
+    expect(await current()).toBeTruthy();
+  });
   it.each(["reset", "import"])(
     "unknown DB %s preserves staged SQL and durable checkpoint",
     async (phase) => {
-      await service.checkpoint({ userId: "test" } as never, projectPublicId);
+      const legacy = await legacyCheckpoint();
+      await ledger.finalize(projectId, legacy.id);
       const cleanup = vi.fn(async () => {
         throw Error("cleanup must not run");
       });
@@ -339,257 +452,6 @@ describe("Git checkpoint persistence boundary", () => {
     },
   );
 
-  it("does not publish when the snapshot object cannot be verified", async () => {
-    snapshots.verify.mockRejectedValueOnce(new Error("object_unverified"));
-    await expect(
-      service.checkpoint({ userId: "test" } as never, projectPublicId),
-    ).rejects.toThrow("object_unverified");
-    expect(runtime.publishPreparedCheckpoint).not.toHaveBeenCalled();
-    const rows = await db
-      .select()
-      .from(schema.developmentCheckpoints)
-      .where(eq(schema.developmentCheckpoints.projectId, projectId));
-    expect(rows).toHaveLength(0);
-  });
-
-  it("does not publish when durable staged metadata cannot claim the snapshot", async () => {
-    snapshots.create.mockResolvedValueOnce({ id: newUuidV7() });
-    await expect(
-      service.checkpoint({ userId: "test" } as never, projectPublicId),
-    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
-    expect(runtime.publishPreparedCheckpoint).not.toHaveBeenCalled();
-    const rows = await db
-      .select()
-      .from(schema.developmentCheckpoints)
-      .where(eq(schema.developmentCheckpoints.projectId, projectId));
-    expect(rows).toHaveLength(0);
-  });
-
-  it("keeps a staged pair off the current pointer until a failed push is reconciled", async () => {
-    runtime.publishPreparedCheckpoint.mockRejectedValueOnce(
-      new Error("response_lost"),
-    );
-    await expect(
-      service.checkpoint({ userId: "test" } as never, projectPublicId),
-    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
-    let [project] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    expect(project?.currentDevelopmentCheckpointId).toBeNull();
-    const [staged] = await db
-      .select()
-      .from(schema.developmentCheckpoints)
-      .where(eq(schema.developmentCheckpoints.projectId, projectId));
-    expect(staged).toMatchObject({
-      sourceSha: sha,
-      snapshotId,
-      status: "staged",
-    });
-
-    await service.checkpoint({ userId: "test" } as never, projectPublicId);
-    [project] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    expect(project?.currentDevelopmentCheckpointId).toBe(staged?.id);
-    await service.checkpoint({ userId: "test" } as never, projectPublicId);
-    const rows = await db
-      .select()
-      .from(schema.developmentCheckpoints)
-      .where(eq(schema.developmentCheckpoints.projectId, projectId));
-    expect(rows).toHaveLength(1);
-  });
-
-  it("reconciles finalization failure against the same staged pair", async () => {
-    const finalize = vi
-      .spyOn(DevelopmentCheckpointLedger.prototype, "finalize")
-      .mockRejectedValueOnce(new Error("database_response_lost"));
-    try {
-      await expect(
-        service.checkpoint({ userId: "test" } as never, projectPublicId),
-      ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
-      const [staged] = await db
-        .select()
-        .from(schema.developmentCheckpoints)
-        .where(eq(schema.developmentCheckpoints.projectId, projectId));
-      expect(staged?.status).toBe("staged");
-      await service.checkpoint({ userId: "test" } as never, projectPublicId);
-      const [project] = await db
-        .select()
-        .from(schema.projects)
-        .where(eq(schema.projects.id, projectId));
-      expect(project?.currentDevelopmentCheckpointId).toBe(staged?.id);
-    } finally {
-      finalize.mockRestore();
-    }
-  });
-
-  it("recognizes a committed finalization after its response is lost", async () => {
-    const original = DevelopmentCheckpointLedger.prototype.finalize;
-    const finalize = vi
-      .spyOn(DevelopmentCheckpointLedger.prototype, "finalize")
-      .mockImplementationOnce(async function (
-        this: DevelopmentCheckpointLedger,
-        project,
-        checkpoint,
-      ) {
-        await original.call(this, project, checkpoint);
-        throw new Error("response_lost_after_commit");
-      });
-    try {
-      await expect(
-        service.checkpoint({ userId: "test" } as never, projectPublicId),
-      ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
-      const [project] = await db
-        .select()
-        .from(schema.projects)
-        .where(eq(schema.projects.id, projectId));
-      const currentId = project?.currentDevelopmentCheckpointId;
-      expect(currentId).toBeTruthy();
-      await service.checkpoint({ userId: "test" } as never, projectPublicId);
-      const [after] = await db
-        .select()
-        .from(schema.projects)
-        .where(eq(schema.projects.id, projectId));
-      expect(after?.currentDevelopmentCheckpointId).toBe(currentId);
-    } finally {
-      finalize.mockRestore();
-    }
-  });
-
-  it("keeps a newer DB-only checkpoint distinct and fences stale finalization", async () => {
-    const secondSnapshotId = newUuidV7();
-    await db.insert(schema.developmentDbSnapshots).values({
-      id: secondSnapshotId,
-      projectId,
-      objectKey: `development-db/v1/${projectId}/${"c".repeat(64)}.sql`,
-      sha256: "c".repeat(64),
-      sizeBytes: 11,
-      formatVersion: 1,
-      status: "ready",
-      readyAt: new Date(),
-    });
-    const ledger = new DevelopmentCheckpointLedger(db);
-    const old = await ledger.stage(projectId, sha, snapshotId);
-    const newer = await ledger.stage(projectId, sha, secondSnapshotId);
-    await expect(ledger.finalize(projectId, old.id)).rejects.toMatchObject({
-      code: "workspace.outcome_unknown",
-    });
-    const ready = await ledger.finalize(projectId, newer.id);
-    expect(ready).toMatchObject({
-      sourceSha: sha,
-      snapshotId: secondSnapshotId,
-      status: "ready",
-    });
-    const [project] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    expect(project?.currentDevelopmentCheckpointId).toBe(newer.id);
-  });
-
-  it("preserves the previous ready pointer when a new DB-only pair cannot publish", async () => {
-    await service.checkpoint({ userId: "test" } as never, projectPublicId);
-    const [before] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    const secondSnapshotId = newUuidV7();
-    await db.insert(schema.developmentDbSnapshots).values({
-      id: secondSnapshotId,
-      projectId,
-      objectKey: `development-db/v1/${projectId}/${"d".repeat(64)}.sql`,
-      sha256: "d".repeat(64),
-      sizeBytes: 12,
-      formatVersion: 1,
-      status: "ready",
-      readyAt: new Date(),
-    });
-    snapshots.create.mockResolvedValueOnce({ id: secondSnapshotId });
-    runtime.publishPreparedCheckpoint.mockRejectedValueOnce(
-      new Error("remote_diverged"),
-    );
-    await expect(
-      service.checkpoint({ userId: "test" } as never, projectPublicId),
-    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
-    const [after] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    expect(after?.currentDevelopmentCheckpointId).toBe(
-      before?.currentDevelopmentCheckpointId,
-    );
-    const rows = await db
-      .select()
-      .from(schema.developmentCheckpoints)
-      .where(eq(schema.developmentCheckpoints.projectId, projectId));
-    expect(rows.map((row) => row.status).sort()).toEqual(["ready", "staged"]);
-  });
-
-  it("creates a new current identity for DB-only changes at the same source SHA", async () => {
-    await service.checkpoint({ userId: "test" } as never, projectPublicId);
-    const [before] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    const secondSnapshotId = newUuidV7();
-    await db.insert(schema.developmentDbSnapshots).values({
-      id: secondSnapshotId,
-      projectId,
-      objectKey: `development-db/v1/${projectId}/${"e".repeat(64)}.sql`,
-      sha256: "e".repeat(64),
-      sizeBytes: 13,
-      formatVersion: 1,
-      status: "ready",
-      readyAt: new Date(),
-    });
-    snapshots.create.mockResolvedValueOnce({ id: secondSnapshotId });
-    await service.checkpoint({ userId: "test" } as never, projectPublicId);
-    const [after] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    expect(after?.currentDevelopmentCheckpointId).not.toBe(
-      before?.currentDevelopmentCheckpointId,
-    );
-    const rows = await db
-      .select()
-      .from(schema.developmentCheckpoints)
-      .where(eq(schema.developmentCheckpoints.projectId, projectId));
-    expect(rows).toHaveLength(2);
-    expect(rows.map((row) => row.sourceSha)).toEqual([sha, sha]);
-  });
-
-  it("retains a ready checkpoint when the dev server cannot restart", async () => {
-    runtime.resumeAfterCheckpoint.mockRejectedValueOnce(
-      new Error("port_not_ready"),
-    );
-    await expect(
-      service.checkpoint({ userId: "test" } as never, projectPublicId),
-    ).rejects.toMatchObject({
-      code: "workspace.checkpoint_runtime_unavailable",
-    });
-    const [project] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    const [checkpoint] = await db
-      .select()
-      .from(schema.developmentCheckpoints)
-      .where(
-        eq(
-          schema.developmentCheckpoints.id,
-          project?.currentDevelopmentCheckpointId ?? "",
-        ),
-      );
-    expect(checkpoint).toMatchObject({
-      sourceSha: sha,
-      snapshotId,
-      status: "ready",
-    });
-  });
-
   it("allows empty initialization only when no checkpoint metadata exists", async () => {
     const ledger = new DevelopmentCheckpointLedger(db);
     const verify = vi.fn(async () => {});
@@ -601,7 +463,7 @@ describe("Git checkpoint persistence boundary", () => {
 
   it("selects the current ready checkpoint only for the exact durable Git SHA", async () => {
     const ledger = new DevelopmentCheckpointLedger(db);
-    const staged = await ledger.stage(projectId, sha, snapshotId);
+    const staged = await legacyCheckpoint();
     await ledger.finalize(projectId, staged.id);
     const verify = vi.fn(async () => {});
     await expect(
@@ -620,7 +482,7 @@ describe("Git checkpoint persistence boundary", () => {
 
   it("reconciles a staged pair only after its snapshot verifies", async () => {
     const ledger = new DevelopmentCheckpointLedger(db);
-    const staged = await ledger.stage(projectId, sha, snapshotId);
+    const staged = await legacyCheckpoint();
     await expect(
       ledger.resolveForRestore(projectId, sha, async () => {
         throw new Error("missing R2 object");
@@ -646,7 +508,7 @@ describe("Git checkpoint persistence boundary", () => {
 
   it("blocks an incomplete staged source mismatch instead of using an empty DB", async () => {
     const ledger = new DevelopmentCheckpointLedger(db);
-    await ledger.stage(projectId, sha, snapshotId);
+    await legacyCheckpoint();
     await expect(
       ledger.resolveForRestore(projectId, "d".repeat(40), async () => {}),
     ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });

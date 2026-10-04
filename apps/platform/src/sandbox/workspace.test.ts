@@ -126,6 +126,30 @@ describe("native prepared Project workspace", () => {
     expect(runtime.writeFile).not.toHaveBeenCalled();
   });
 
+  it("checkpoint refuses cold GitHub hydration and quiesces semantic writers before local commit", async () => {
+    const cold = sandbox();
+    const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
+    await expect(
+      new WorkspaceManager().prepareLocalCheckpoint(cold as never, spec),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    expect(hydrate).not.toHaveBeenCalled();
+    const warm = sandbox(marker());
+    vi.spyOn(
+      GitManager.prototype,
+      "prepareLocalCheckpoint",
+    ).mockImplementationOnce(async () => {
+      expect(warm.stopRole).toHaveBeenCalledWith(
+        "semantic",
+        expect.any(Number),
+      );
+      return "a".repeat(40);
+    });
+    await expect(
+      new WorkspaceManager().prepareLocalCheckpoint(warm as never, spec),
+    ).resolves.toMatchObject({ commitSha: "a".repeat(40) });
+    expect(hydrate).not.toHaveBeenCalled();
+  });
+
   it("reuses the canonical running role", async () => {
     const runtime = sandbox(marker());
     runtime.setRole({

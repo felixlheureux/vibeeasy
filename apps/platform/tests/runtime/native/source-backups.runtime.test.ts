@@ -7,7 +7,9 @@ import {
   SandboxFileError,
 } from "@cloudflare/sandbox";
 import { describe, expect, it } from "vitest";
+import { OperationDeadline } from "../../../src/sandbox/deadlines.js";
 import { executionEnvironment } from "../../../src/sandbox/native-io.js";
+import { SourceBackupStore } from "../../../src/sandbox/source-backup-store.js";
 import {
   SOURCE_BACKUP_STORAGE,
   SourceBackupReceipts,
@@ -59,6 +61,35 @@ async function command(stub: Stub, argv: [string, ...string[]]) {
 }
 
 describe("DirectoryBackup with real native compute and R2 gateway", () => {
+  it("verifies the actual SDK R2 object and rejects same-size corruption", async () =>
+    owned(async (stub) => {
+      const capture = await stub.backupSource(
+        crypto.randomUUID(),
+        Date.now() + 30_000,
+      );
+      const store = new SourceBackupStore(env.DEVELOPMENT_SOURCE_BACKUPS);
+      const deadline = new OperationDeadline(30_000);
+      const key = `${SOURCE_BACKUP_STORAGE.prefix}${capture.record.id}.tar.zst`;
+      try {
+        await expect(store.verify(capture.record, deadline)).resolves.toBe(
+          true,
+        );
+        const object = await env.DEVELOPMENT_SOURCE_BACKUPS.get(key);
+        if (!object || object.size > 1024 * 1024)
+          throw new Error("fixture archive missing or unexpectedly large");
+        const bytes = new Uint8Array(await object.arrayBuffer());
+        const first = bytes[0];
+        if (first === undefined) throw new Error("empty fixture archive");
+        bytes[0] = first ^ 1;
+        await env.DEVELOPMENT_SOURCE_BACKUPS.put(key, bytes);
+        await expect(store.verify(capture.record, deadline)).resolves.toBe(
+          false,
+        );
+      } finally {
+        await env.DEVELOPMENT_SOURCE_BACKUPS.delete(key);
+      }
+    }));
+
   it(
     "commits dirty source, preserves clean HEAD, and restores exact local Git after physical replacement without EXDEV",
     async () =>

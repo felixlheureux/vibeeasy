@@ -50,7 +50,7 @@ export class DevelopmentCheckpointLedger {
 
   async inspectStaged(
     projectId: string,
-    sourceSha: string,
+    sourceBackupId: string,
     snapshotId: string,
   ): Promise<{ value: Checkpoint } | null> {
     const [row] = await this.db
@@ -69,7 +69,7 @@ export class DevelopmentCheckpointLedger {
       .where(
         and(
           eq(schema.developmentCheckpoints.projectId, projectId),
-          eq(schema.developmentCheckpoints.sourceSha, sourceSha),
+          eq(schema.developmentCheckpoints.sourceBackupId, sourceBackupId),
           eq(schema.developmentCheckpoints.snapshotId, snapshotId),
         ),
       )
@@ -102,7 +102,11 @@ export class DevelopmentCheckpointLedger {
       .limit(1);
     if (latest && latest.sequence !== project.sequence)
       throw conflict("checkpoint_sequence_mismatch");
-    if (latest?.status === "staged" && latest.sourceSha === remoteSha) {
+    if (
+      latest?.status === "staged" &&
+      !latest.sourceBackupId &&
+      latest.sourceSha === remoteSha
+    ) {
       await verifySnapshot(latest.snapshotId);
       return this.finalize(projectId, latest.id);
     }
@@ -128,11 +132,9 @@ export class DevelopmentCheckpointLedger {
 
   async stage(
     projectId: string,
-    sourceSha: string,
+    sourceBackupId: string,
     snapshotId: string,
   ): Promise<Checkpoint> {
-    if (!/^[a-f0-9]{40}$/.test(sourceSha))
-      throw conflict("checkpoint_source_sha_invalid");
     return this.db.transaction(async (tx) => {
       const [project] = await tx
         .select()
@@ -141,6 +143,17 @@ export class DevelopmentCheckpointLedger {
         .for("update")
         .limit(1);
       if (!project) throw conflict("checkpoint_project_missing");
+      const [backup] = await tx
+        .select()
+        .from(schema.developmentSourceBackups)
+        .where(
+          and(
+            eq(schema.developmentSourceBackups.projectId, projectId),
+            eq(schema.developmentSourceBackups.id, sourceBackupId),
+          ),
+        )
+        .limit(1);
+      if (!backup) throw conflict("checkpoint_source_backup_not_ready");
       const [snapshot] = await tx
         .select({ status: schema.developmentDbSnapshots.status })
         .from(schema.developmentDbSnapshots)
@@ -166,7 +179,7 @@ export class DevelopmentCheckpointLedger {
           .limit(1);
         if (
           current?.status === "ready" &&
-          current.sourceSha === sourceSha &&
+          current.sourceBackupId === sourceBackupId &&
           current.snapshotId === snapshotId
         )
           return current;
@@ -180,7 +193,7 @@ export class DevelopmentCheckpointLedger {
       if (
         latest?.status === "staged" &&
         latest.sequence === project.developmentCheckpointSequence &&
-        latest.sourceSha === sourceSha &&
+        latest.sourceBackupId === sourceBackupId &&
         latest.snapshotId === snapshotId
       )
         return latest;
@@ -191,7 +204,13 @@ export class DevelopmentCheckpointLedger {
         .where(eq(schema.projects.id, projectId));
       const [staged] = await tx
         .insert(schema.developmentCheckpoints)
-        .values({ id: newUuidV7(), projectId, snapshotId, sourceSha, sequence })
+        .values({
+          id: newUuidV7(),
+          projectId,
+          snapshotId,
+          sourceBackupId,
+          sequence,
+        })
         .returning();
       if (!staged) throw conflict("checkpoint_stage_missing");
       return staged;
@@ -226,6 +245,31 @@ export class DevelopmentCheckpointLedger {
         if (project.currentDevelopmentCheckpointId !== checkpoint.id)
           throw conflict("checkpoint_ready_pointer_mismatch");
         return checkpoint;
+      }
+      const [snapshot] = await tx
+        .select()
+        .from(schema.developmentDbSnapshots)
+        .where(
+          and(
+            eq(schema.developmentDbSnapshots.projectId, projectId),
+            eq(schema.developmentDbSnapshots.id, checkpoint.snapshotId),
+          ),
+        )
+        .limit(1);
+      if (snapshot?.status !== "ready")
+        throw conflict("checkpoint_snapshot_not_ready");
+      if (checkpoint.sourceBackupId) {
+        const [backup] = await tx
+          .select()
+          .from(schema.developmentSourceBackups)
+          .where(
+            and(
+              eq(schema.developmentSourceBackups.projectId, projectId),
+              eq(schema.developmentSourceBackups.id, checkpoint.sourceBackupId),
+            ),
+          )
+          .limit(1);
+        if (!backup) throw conflict("checkpoint_source_backup_not_ready");
       }
       const [ready] = await tx
         .update(schema.developmentCheckpoints)
