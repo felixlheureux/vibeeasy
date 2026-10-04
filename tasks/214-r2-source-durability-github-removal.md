@@ -2,7 +2,7 @@
 
 **Type:** Parent Plan / Blocking Persistence Migration — execute children, not this file.
 **Priority:** P0 — mandatory after the in-flight native recovery closure work and before Task 193 final acceptance.
-**Working branch:** \`migrate-sandbox-1\`.
+**Working branch:** `migrate-sandbox-1`.
 **Predecessor:** Task 211/212/213 remain the current process-lifecycle workstream. Do not resize or reopen those tasks.
 
 ## Goal
@@ -48,9 +48,9 @@ GitHub
 → absent from backend for now
 ~~~
 
-A successful \`workspace.checkpoint\` must not perform a GitHub API call, fetch or push.
+A successful `workspace.checkpoint` must not perform a GitHub API call, fetch or push.
 
-A cold \`workspace.ensure\` must not require GitHub.
+A cold `workspace.ensure` must not require GitHub.
 
 A new Project must not provision a GitHub repository.
 
@@ -73,7 +73,7 @@ Source must use the same persistence philosophy.
 
 Current official guarantees checked at authoring:
 
-- Git \`git bundle\` is the standard offline transfer/backup format for refs and Git objects, can create self-contained full backups, can be cloned/fetched without a Git server, and has \`git bundle verify\`.
+- Git `git bundle` is the standard offline transfer/backup format for refs and Git objects, can create self-contained full backups, can be cloned/fetched without a Git server, and has `git bundle verify`.
 - R2 read-after-write, metadata, delete and listing operations are strongly globally consistent.
 - R2 Workers API supports conditional PUT and caller-supplied SHA-256 integrity checks.
 
