@@ -250,7 +250,15 @@ Container snapshots
 completed task records
 ~~~
 
-## Engineering proof obligations
+## External research questions
+
+No new external/provider behavior is introduced by this task.
+
+Before coding, re-check only the exact current repository implementation and the completed DirectoryBackup/R2 checkpoint evidence from Tasks 217 and 228. If current pinned provider behavior differs materially from those completed proofs, stop and report a narrow follow-up rather than expanding this extraction task.
+
+---
+
+# Engineering proof obligations
 
 Happy path:
 
