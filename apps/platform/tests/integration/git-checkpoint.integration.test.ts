@@ -161,12 +161,6 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       name: "Checkpoint",
       slug: "checkpoint",
     });
-    await db.insert(schema.repositories).values({
-      id: newUuidV7(),
-      projectId,
-      fullName: `vibeeasy/project-${projectId}`,
-      providerRepositoryNumber: 123,
-    });
     await snapshot();
   });
   afterEach(async () => {
@@ -208,7 +202,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     });
     expect(events).toEqual(["quiesce", "source", "db", "finalize"]);
     const [row] = await rows();
-    expect(row).toMatchObject({ status: "ready", snapshotId, sourceSha: null });
+    expect(row).toMatchObject({ status: "ready", snapshotId });
     expect(row?.sourceBackupId).toBeTruthy();
     expect(await current()).toBe(row?.id);
     finalize.mockRestore();

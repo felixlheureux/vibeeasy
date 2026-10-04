@@ -19,7 +19,7 @@ Central rule:
 
 > **Test at the lowest-cost, highest-fidelity boundary that proves the behavior. Make remote/provider tests explicit.**
 
-Template activation and Project template selection use PostgreSQL integration tests. The migration test proves activation no longer depends on a backup publication row.
+Template activation and Project template selection use PostgreSQL integration tests. Fresh Testcontainers apply the single committed Drizzle baseline, including its template bootstrap/trigger supplement. The migration test verifies all current schema tables/columns, declared indexes and constraints, source-backup requirements and same-template activation. Project admission tests prove immutable template versions and Project selection. There is no dependency on the deleted pre-release migration journal or publication state.
 
 Workspace unit tests cover internal source/template hydration, interrupted staging cleanup, checkout validation, deadline and local Git failure classification, frozen dependency installation, warm prepared-marker reuse, and fail-closed incompatible-marker preservation. Task 138 owns real-cloud proof after physical Sandbox destruction.
 Real-cloud cold acceptance repeats fresh Project creation and physical Sandbox resets because one successful run does not prove intermittent reliability.
@@ -163,7 +163,7 @@ Platform integration suites live under:
 apps/platform/tests/integration/
 ```
 
-Use real PostgreSQL through Testcontainers for database-backed integration. Apply committed Drizzle migrations.
+Use real PostgreSQL through Testcontainers for database-backed integration. Apply the committed baseline to an empty database; subsequent schema changes add migrations to this new history. Never reuse a persistent database carrying the deleted pre-release journal as an integration fixture.
 
 Do not contact real GitHub/Cloudflare/Neon/provider APIs from ordinary integration tests.
 

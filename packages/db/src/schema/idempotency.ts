@@ -1,5 +1,4 @@
 import {
-  integer,
   jsonb,
   pgTable,
   text,
@@ -21,7 +20,6 @@ export const idempotencyKeys = pgTable(
     key: text("key").notNull(),
     requestHash: text("request_hash").notNull(),
     responseJson: jsonb("response_json"),
-    statusCode: integer("status_code"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

@@ -59,12 +59,6 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
     await db
       .insert(schema.projects)
       .values({ id, workspaceId, name: "Lease fixture", slug: "lease" });
-    await db.insert(schema.repositories).values({
-      id: newUuidV7(),
-      projectId: id,
-      fullName: `vibeeasy/project-${id}`,
-      providerRepositoryNumber: 123,
-    });
     await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
       const owned = getProjectSandbox(env, id);
       await owned.ensureCompute();

@@ -12,7 +12,6 @@ describe("deployment constraints with PostgreSQL", () => {
   const projectB = newUuidV7();
   const deploymentA = newUuidV7();
   const deploymentB = newUuidV7();
-  const workflowId = `test-${newUuidV7()}`;
 
   afterAll(async () => {
     await db
@@ -25,7 +24,7 @@ describe("deployment constraints with PostgreSQL", () => {
     await db.$client.end();
   });
 
-  it("stores deployment history and enforces active project, workflow, and SHA constraints", async () => {
+  it("stores deployment history and enforces active Project and SHA constraints", async () => {
     await db.insert(schema.workspaces).values({
       id: workspaceId,
       name: "Deployment constraint test",
@@ -41,7 +40,6 @@ describe("deployment constraints with PostgreSQL", () => {
         projectId: projectA,
         sourceSha: "a".repeat(40),
         status: "succeeded",
-        workflowInstanceId: workflowId,
       },
       {
         id: deploymentB,
@@ -64,14 +62,6 @@ describe("deployment constraints with PostgreSQL", () => {
         .update(schema.projects)
         .set({ activeDeploymentId: deploymentB })
         .where(eq(schema.projects.id, projectA)),
-    ).rejects.toThrow();
-    await expect(
-      db.insert(schema.deployments).values({
-        id: newUuidV7(),
-        projectId: projectA,
-        sourceSha: "c".repeat(40),
-        workflowInstanceId: workflowId,
-      }),
     ).rejects.toThrow();
     await expect(
       db.insert(schema.deployments).values({

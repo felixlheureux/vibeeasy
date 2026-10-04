@@ -1,1 +1,0 @@
-ALTER TABLE "development_db_snapshots" DROP COLUMN "source_sha";

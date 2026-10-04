@@ -1,4 +1,0 @@
-ALTER TABLE "development_checkpoints" ALTER COLUMN "source_sha" DROP NOT NULL;--> statement-breakpoint
-ALTER TABLE "development_checkpoints" ADD COLUMN "source_backup_id" uuid;--> statement-breakpoint
-ALTER TABLE "development_checkpoints" ADD CONSTRAINT "development_checkpoints_project_source_backup_fk" FOREIGN KEY ("project_id","source_backup_id") REFERENCES "public"."development_source_backups"("project_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "development_checkpoints" ADD CONSTRAINT "development_checkpoints_source_identity_check" CHECK ("development_checkpoints"."source_backup_id" IS NOT NULL OR "development_checkpoints"."source_sha" IS NOT NULL);

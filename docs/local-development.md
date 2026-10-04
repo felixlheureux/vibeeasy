@@ -85,7 +85,11 @@ DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy-postgres corep
 
 Docker Desktop or Colima must run on a local Unix-socket context. The first `db:up` may download the PostgreSQL image. The helper requires Compose `up --wait`/`--wait-timeout`, rejects remote Docker/Compose overrides, and preserves the existing `docker` Compose project and `postgres_data` volume. It starts only `postgres`, waits for health, and never migrates. Use `corepack pnpm db:status`, `db:logs [--tail N] [--no-follow]`, and `db:stop` to inspect or stop only this local service. Stopping preserves data; avoid `down -v` for routine cleanup.
 
-Integration tests create their own PostgreSQL Testcontainer and apply committed Drizzle migrations. They do not require a manually managed test database URL.
+Integration tests create their own empty PostgreSQL Testcontainer and apply the single committed Drizzle baseline. They do not require a manually managed test database URL.
+
+Task 226 replaces all pre-release migration history. Any persistent local PostgreSQL database carrying the old Drizzle journal must be reset/recreated once before applying this baseline and resuming local development. All prior local data is disposable; there is no upgrade path from the deleted history. `db:up`, `db:migrate` and ordinary development startup do not perform this destructive reset. Task 220 owns the explicit persistent local and Neon development reset; production is excluded.
+
+`corepack pnpm db:generate` uses pinned Drizzle Kit for schema DDL and metadata, then completes the initial migration with `packages/db/baseline.sql`. This small supplement preserves the starter catalog seed, immutable template versions/Project selection and same-template activation triggers that Drizzle snapshots cannot express. Repeating generation with unchanged schema leaves the baseline and metadata unchanged. Once applied, baseline supplements must evolve through new migrations, not edits to committed history.
 
 The canonical control-plane persistence model uses `projects` / `project_id`, not the old `apps` / `app_id` Project-domain schema.
 

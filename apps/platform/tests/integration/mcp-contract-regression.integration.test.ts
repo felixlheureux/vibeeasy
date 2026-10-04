@@ -126,12 +126,6 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       name: "Contract Regression Project",
       slug: "contract-regression-project",
     });
-    await db.insert(schema.repositories).values({
-      id: newUuidV7(),
-      projectId: testProjectId,
-      fullName: `vibeeasy/project-${testProjectId}`,
-      providerRepositoryNumber: 8888,
-    });
 
     // VibeEasy-owned native port; actual native runtime proof is a separate tier.
     const read = vi.fn(async (path: string) => {
@@ -142,7 +136,6 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       virtualFiles.set(path, new TextDecoder().decode(content));
     });
     const mockSandbox = {
-      configureGitAccess: vi.fn(async () => {}),
       inspectGeneration: vi.fn(async () => "fixture-generation"),
       readFile: read,
       readSource: read,
@@ -313,12 +306,6 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
             slug: foreignId,
           },
         ]);
-        await db.insert(schema.repositories).values({
-          id: newUuidV7(),
-          projectId: secondId,
-          fullName: `fixture/project-${secondId}`,
-          providerRepositoryNumber: 9999,
-        });
         await client.connect(transport);
         const tools = (await client.listTools()).tools;
         for (const name of ["workspace.status", "workspace.ensure"]) {

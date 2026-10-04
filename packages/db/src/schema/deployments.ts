@@ -9,7 +9,6 @@ import {
   text,
   timestamp,
   unique,
-  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { projects } from "./projects.js";
@@ -32,11 +31,9 @@ export const deployments = pgTable(
       .references((): AnyPgColumn => projects.id, { onDelete: "cascade" }),
     sourceSha: char("source_sha", { length: 40 }).notNull(),
     status: deploymentStatus("status").notNull().default("queued"),
-    workflowInstanceId: text("workflow_instance_id"),
     workerName: text("worker_name"),
     url: text("url"),
     errorCode: text("error_code"),
-    errorMessage: text("error_message"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -49,9 +46,6 @@ export const deployments = pgTable(
       table.projectId,
       table.createdAt,
     ),
-    uniqueIndex("deployments_workflow_instance_id_unique")
-      .on(table.workflowInstanceId)
-      .where(sql`${table.workflowInstanceId} IS NOT NULL`),
     check(
       "deployments_source_sha_check",
       sql`${table.sourceSha} ~ '^[0-9a-f]{40}$'`,

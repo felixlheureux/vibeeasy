@@ -6,7 +6,7 @@ import {
 } from "@vibeeasy/config";
 import { encodeId, formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
 import { DevelopmentSourceBackupService } from "../../src/development-source-backups/service.js";
 import type { Env } from "../../src/env.js";
@@ -34,7 +34,6 @@ const db = createDb({
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
 });
 
-const testRepoNumber = 12345;
 const fixtureIds: { workspaceId: string; actorId: string }[] = [];
 
 afterAll(async () => {
@@ -140,8 +139,6 @@ function deferred<T = void>() {
 }
 
 async function createTestServices(options?: {
-  omitRepository?: boolean;
-  repositoryNumber?: number | null;
   commandTimedOut?: boolean;
   telemetry?: Telemetry;
   coordinator?: ReturnType<typeof coordinatorBinding>;
@@ -152,7 +149,6 @@ async function createTestServices(options?: {
   const workspaceId = newUuidV7();
   const actorId = `test-${newUuidV7()}`;
   const actor = { userId: actorId };
-  const testFullName = `vibeeasy/project-${testProjectId}`;
   const snapshotId = newUuidV7();
   fixtureIds.push({ workspaceId, actorId });
   await db.insert(schema.user).values({
@@ -186,17 +182,6 @@ async function createTestServices(options?: {
     status: "ready",
     readyAt: new Date(),
   });
-  if (!options?.omitRepository) {
-    await db.insert(schema.repositories).values({
-      id: newUuidV7(),
-      projectId: testProjectId,
-      fullName: testFullName,
-      providerRepositoryNumber:
-        options?.repositoryNumber === undefined
-          ? testRepoNumber
-          : options.repositoryNumber,
-    });
-  }
   const projects = new ProjectsService(db);
   const sourceRuntime = {
     captureSource: vi.fn(async () => ({
@@ -305,7 +290,6 @@ async function createTestServices(options?: {
     mockSandbox,
     sandboxForProject,
     projectPublicId,
-    testFullName,
     testProjectId,
     workspaceId,
     coordinator,
@@ -647,9 +631,7 @@ describe("sandbox hydration semantics", () => {
       mockSandbox,
       workspace,
       coordinator,
-    } = await createTestServices({
-      omitRepository: true,
-    });
+    } = await createTestServices({});
     await service.readFile(actor, projectPublicId, "src/index.ts");
     expect(workspace.prepare).toHaveBeenCalledWith(
       expect.anything(),
@@ -666,7 +648,7 @@ describe("sandbox hydration semantics", () => {
 
   it("refreshes checkpoint truth after a waiting template caller acquires its lease", async () => {
     const { service, actor, projectPublicId, coordinator, workspace } =
-      await createTestServices({ omitRepository: true });
+      await createTestServices();
     const entered = deferred();
     const resume = deferred();
     const acquire = coordinator.acquire.getMockImplementation();
@@ -695,35 +677,40 @@ describe("sandbox hydration semantics", () => {
 
   it("hydrates without provider repository identity", async () => {
     const { service, actor, projectPublicId, mockSandbox, workspace } =
-      await createTestServices({ repositoryNumber: null });
+      await createTestServices();
     await service.readFile(actor, projectPublicId, "src/index.ts");
     expect(workspace.prepare).toHaveBeenCalled();
     expect(mockSandbox.readSource).toHaveBeenCalled();
   });
-  it("fails closed on a recorded checkpoint without a source backup", async () => {
+  it("rejects source-less checkpoints in PostgreSQL and fails closed on incomplete history", async () => {
     const { service, actor, projectPublicId, testProjectId, workspace } =
-      await createTestServices({ omitRepository: true });
+      await createTestServices();
     const [snapshot] = await db
       .select()
       .from(schema.developmentDbSnapshots)
       .where(eq(schema.developmentDbSnapshots.projectId, testProjectId));
     if (!snapshot) throw Error("fixture snapshot missing");
     const id = newUuidV7();
-    await db.insert(schema.developmentCheckpoints).values({
-      id,
-      projectId: testProjectId,
-      snapshotId: snapshot.id,
-      sourceSha: "a".repeat(40),
-      sequence: 1,
-      status: "ready",
-      readyAt: new Date(),
-    });
+    await expect(
+      db.execute(sql`
+      INSERT INTO development_checkpoints (id, project_id, snapshot_id, sequence, status, ready_at)
+      VALUES (${id}, ${testProjectId}, ${snapshot.id}, 1, 'ready', now())
+    `),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(schema.developmentCheckpoints).values({
+        id,
+        projectId: testProjectId,
+        snapshotId: snapshot.id,
+        sourceBackupId: newUuidV7(),
+        sequence: 1,
+        status: "ready",
+        readyAt: new Date(),
+      }),
+    ).rejects.toThrow();
     await db
       .update(schema.projects)
-      .set({
-        currentDevelopmentCheckpointId: id,
-        developmentCheckpointSequence: 1,
-      })
+      .set({ developmentCheckpointSequence: 1 })
       .where(eq(schema.projects.id, testProjectId));
     await expect(
       service.readFile(actor, projectPublicId, "src/index.ts"),

@@ -1,5 +1,5 @@
 {
-  "id": "372e3cf8-d1f6-480d-b12e-3ecb161df764",
+  "id": "78916432-b26b-4d11-a6d9-9d3dadeece74",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1762,12 +1762,6 @@
           "notNull": true,
           "default": "'queued'"
         },
-        "workflow_instance_id": {
-          "name": "workflow_instance_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "worker_name": {
           "name": "worker_name",
           "type": "text",
@@ -1782,12 +1776,6 @@
         },
         "error_code": {
           "name": "error_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error_message": {
-          "name": "error_message",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -1833,22 +1821,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "deployments_workflow_instance_id_unique": {
-          "name": "deployments_workflow_instance_id_unique",
-          "columns": [
-            {
-              "expression": "workflow_instance_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"deployments\".\"workflow_instance_id\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -1882,6 +1854,425 @@
         "deployments_source_sha_check": {
           "name": "deployments_source_sha_check",
           "value": "\"deployments\".\"source_sha\" ~ '^[0-9a-f]{40}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.development_checkpoints": {
+      "name": "development_checkpoints",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_backup_id": {
+          "name": "source_backup_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "development_checkpoint_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'staged'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ready_at": {
+          "name": "ready_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "development_checkpoints_project_status_idx": {
+          "name": "development_checkpoints_project_status_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "development_checkpoints_project_id_projects_id_fk": {
+          "name": "development_checkpoints_project_id_projects_id_fk",
+          "tableFrom": "development_checkpoints",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "development_checkpoints_project_snapshot_fk": {
+          "name": "development_checkpoints_project_snapshot_fk",
+          "tableFrom": "development_checkpoints",
+          "tableTo": "development_db_snapshots",
+          "columnsFrom": [
+            "project_id",
+            "snapshot_id"
+          ],
+          "columnsTo": [
+            "project_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "development_checkpoints_project_source_backup_fk": {
+          "name": "development_checkpoints_project_source_backup_fk",
+          "tableFrom": "development_checkpoints",
+          "tableTo": "development_source_backups",
+          "columnsFrom": [
+            "project_id",
+            "source_backup_id"
+          ],
+          "columnsTo": [
+            "project_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "development_checkpoints_project_id_unique": {
+          "name": "development_checkpoints_project_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "project_id",
+            "id"
+          ]
+        },
+        "development_checkpoints_project_sequence_unique": {
+          "name": "development_checkpoints_project_sequence_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "project_id",
+            "sequence"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "development_checkpoints_ready_check": {
+          "name": "development_checkpoints_ready_check",
+          "value": "(\"development_checkpoints\".\"status\" = 'staged' AND \"development_checkpoints\".\"ready_at\" IS NULL) OR (\"development_checkpoints\".\"status\" = 'ready' AND \"development_checkpoints\".\"ready_at\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.development_db_snapshots": {
+      "name": "development_db_snapshots",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "object_key": {
+          "name": "object_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size_bytes": {
+          "name": "size_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "format_version": {
+          "name": "format_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "development_db_snapshot_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'staging'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ready_at": {
+          "name": "ready_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "development_db_snapshots_project_status_idx": {
+          "name": "development_db_snapshots_project_status_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "development_db_snapshots_project_id_projects_id_fk": {
+          "name": "development_db_snapshots_project_id_projects_id_fk",
+          "tableFrom": "development_db_snapshots",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "development_db_snapshots_object_key_unique": {
+          "name": "development_db_snapshots_object_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "object_key"
+          ]
+        },
+        "development_db_snapshots_project_content_unique": {
+          "name": "development_db_snapshots_project_content_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "project_id",
+            "sha256",
+            "format_version"
+          ]
+        },
+        "development_db_snapshots_project_id_unique": {
+          "name": "development_db_snapshots_project_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "project_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "development_db_snapshots_sha256_check": {
+          "name": "development_db_snapshots_sha256_check",
+          "value": "\"development_db_snapshots\".\"sha256\" ~ '^[0-9a-f]{64}$'"
+        },
+        "development_db_snapshots_size_check": {
+          "name": "development_db_snapshots_size_check",
+          "value": "\"development_db_snapshots\".\"size_bytes\" > 0"
+        },
+        "development_db_snapshots_format_check": {
+          "name": "development_db_snapshots_format_check",
+          "value": "\"development_db_snapshots\".\"format_version\" = 1"
+        },
+        "development_db_snapshots_ready_check": {
+          "name": "development_db_snapshots_ready_check",
+          "value": "(\"development_db_snapshots\".\"status\" = 'staging' AND \"development_db_snapshots\".\"ready_at\" IS NULL) OR (\"development_db_snapshots\".\"status\" = 'ready' AND \"development_db_snapshots\".\"ready_at\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.development_source_backups": {
+      "name": "development_source_backups",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_backup_id": {
+          "name": "provider_backup_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dir": {
+          "name": "dir",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size_bytes": {
+          "name": "size_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "format": {
+          "name": "format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "git_commit_sha": {
+          "name": "git_commit_sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "development_source_backups_project_id_projects_id_fk": {
+          "name": "development_source_backups_project_id_projects_id_fk",
+          "tableFrom": "development_source_backups",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "development_source_backups_provider_backup_id_unique": {
+          "name": "development_source_backups_provider_backup_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "provider_backup_id"
+          ]
+        },
+        "development_source_backups_project_id_unique": {
+          "name": "development_source_backups_project_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "project_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "development_source_backups_dir_check": {
+          "name": "development_source_backups_dir_check",
+          "value": "\"development_source_backups\".\"dir\" = '/workspace/project'"
+        },
+        "development_source_backups_size_check": {
+          "name": "development_source_backups_size_check",
+          "value": "\"development_source_backups\".\"size_bytes\" > 0 AND \"development_source_backups\".\"size_bytes\" <= 9007199254740991"
+        },
+        "development_source_backups_sha256_check": {
+          "name": "development_source_backups_sha256_check",
+          "value": "\"development_source_backups\".\"sha256\" ~ '^[0-9a-f]{64}$'"
+        },
+        "development_source_backups_format_check": {
+          "name": "development_source_backups_format_check",
+          "value": "\"development_source_backups\".\"format\" = 'tar+zstd/1'"
+        },
+        "development_source_backups_git_sha_check": {
+          "name": "development_source_backups_git_sha_check",
+          "value": "\"development_source_backups\".\"git_commit_sha\" ~ '^[0-9a-f]{40}$'"
         }
       },
       "isRLSEnabled": false
@@ -1929,12 +2320,6 @@
         "response_json": {
           "name": "response_json",
           "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status_code": {
-          "name": "status_code",
-          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
@@ -2036,11 +2421,31 @@
           "primaryKey": false,
           "notNull": true
         },
+        "template_version_id": {
+          "name": "template_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'01995b6f-0000-7000-8000-000000000001'"
+        },
         "active_deployment_id": {
           "name": "active_deployment_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "current_development_checkpoint_id": {
+          "name": "current_development_checkpoint_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "development_checkpoint_sequence": {
+          "name": "development_checkpoint_sequence",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "created_at": {
           "name": "created_at",
@@ -2135,6 +2540,19 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
+        "projects_template_version_id_project_template_versions_id_fk": {
+          "name": "projects_template_version_id_project_template_versions_id_fk",
+          "tableFrom": "projects",
+          "tableTo": "project_template_versions",
+          "columnsFrom": [
+            "template_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "projects_active_deployment_same_project_fk": {
           "name": "projects_active_deployment_same_project_fk",
           "tableFrom": "projects",
@@ -2142,6 +2560,21 @@
           "columnsFrom": [
             "id",
             "active_deployment_id"
+          ],
+          "columnsTo": [
+            "project_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "projects_current_checkpoint_same_project_fk": {
+          "name": "projects_current_checkpoint_same_project_fk",
+          "tableFrom": "projects",
+          "tableTo": "development_checkpoints",
+          "columnsFrom": [
+            "id",
+            "current_development_checkpoint_id"
           ],
           "columnsTo": [
             "project_id",
@@ -2157,8 +2590,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.repositories": {
-      "name": "repositories",
+    "public.project_template_versions": {
+      "name": "project_template_versions",
       "schema": "",
       "columns": {
         "id": {
@@ -2167,54 +2600,26 @@
           "primaryKey": true,
           "notNull": true
         },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "provider": {
-          "name": "provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'github'"
-        },
-        "full_name": {
-          "name": "full_name",
+        "template_key": {
+          "name": "template_key",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "provider_repository_number": {
-          "name": "provider_repository_number",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "default_branch": {
-          "name": "default_branch",
+        "version": {
+          "name": "version",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'main'"
+          "notNull": true
         },
-        "development_branch": {
-          "name": "development_branch",
+        "source_ref": {
+          "name": "source_ref",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'vibeeasy/dev'"
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -2223,37 +2628,77 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "repositories_project_id_projects_id_fk": {
-          "name": "repositories_project_id_projects_id_fk",
-          "tableFrom": "repositories",
-          "tableTo": "projects",
+        "project_template_versions_template_key_project_templates_key_fk": {
+          "name": "project_template_versions_template_key_project_templates_key_fk",
+          "tableFrom": "project_template_versions",
+          "tableTo": "project_templates",
           "columnsFrom": [
-            "project_id"
+            "template_key"
           ],
           "columnsTo": [
-            "id"
+            "key"
           ],
-          "onDelete": "cascade",
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "repositories_project_id_unique": {
-          "name": "repositories_project_id_unique",
+        "project_template_versions_key_version_unique": {
+          "name": "project_template_versions_key_version_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "project_id"
-          ]
-        },
-        "repositories_full_name_unique": {
-          "name": "repositories_full_name_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "full_name"
+            "template_key",
+            "version"
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.project_templates": {
+      "name": "project_templates",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "active_version_id": {
+          "name": "active_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "project_templates_active_version_id_project_template_versions_id_fk": {
+          "name": "project_templates_active_version_id_project_template_versions_id_fk",
+          "tableFrom": "project_templates",
+          "tableTo": "project_template_versions",
+          "columnsFrom": [
+            "active_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2397,6 +2842,22 @@
         "succeeded",
         "failed",
         "cancelled"
+      ]
+    },
+    "public.development_checkpoint_status": {
+      "name": "development_checkpoint_status",
+      "schema": "public",
+      "values": [
+        "staged",
+        "ready"
+      ]
+    },
+    "public.development_db_snapshot_status": {
+      "name": "development_db_snapshot_status",
+      "schema": "public",
+      "values": [
+        "staging",
+        "ready"
       ]
     },
     "public.workspace_role": {

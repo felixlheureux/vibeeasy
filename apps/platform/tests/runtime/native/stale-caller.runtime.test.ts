@@ -388,7 +388,6 @@ it("checkpoints actual DirectoryBackup source and local D1 through the productio
   const db = createDb(inject("databaseUrl"));
   const id = newUuidV7(),
     workspaceId = newUuidV7();
-  const fullName = `vibeeasy/project-${id}`;
   const deadline = new OperationDeadline(180_000);
   try {
     await db.insert(schema.workspaces).values({
@@ -401,12 +400,6 @@ it("checkpoints actual DirectoryBackup source and local D1 through the productio
       workspaceId,
       name: "Native checkpoint",
       slug: "checkpoint",
-    });
-    await db.insert(schema.repositories).values({
-      id: newUuidV7(),
-      projectId: id,
-      fullName,
-      providerRepositoryNumber: 123,
     });
     await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
       const sandbox = getProjectSandbox(env, id);
@@ -513,7 +506,7 @@ it("checkpoints actual DirectoryBackup source and local D1 through the productio
       .select()
       .from(schema.developmentCheckpoints)
       .where(eq(schema.developmentCheckpoints.projectId, id));
-    expect(checkpoint).toMatchObject({ status: "ready", sourceSha: null });
+    expect(checkpoint).toMatchObject({ status: "ready" });
     expect(project?.currentDevelopmentCheckpointId).toBe(checkpoint?.id);
     if (!checkpoint?.sourceBackupId)
       throw new Error("native source backup missing");

@@ -3,6 +3,7 @@
   "files": {
     "includes": [
       "packages/db/src/**",
+      "packages/db/scripts/**",
       "packages/db/drizzle.config.ts",
       "packages/db/package.json",
       "packages/db/tsconfig.json",

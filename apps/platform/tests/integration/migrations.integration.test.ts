@@ -1,9 +1,10 @@
-import { createDb } from "@vibeeasy/db";
-import { sql } from "drizzle-orm";
+import { createDb, schema } from "@vibeeasy/db";
+import { is, sql } from "drizzle-orm";
+import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { expect, inject, it } from "vitest";
 import { STARTER_SOURCE_REF } from "../../src/projects/templates/registry.js";
 
-it("applies the full committed migration chain to fresh PostgreSQL 18", async () => {
+it("applies the single committed baseline to fresh PostgreSQL 18", async () => {
   const db = createDb({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
   });
@@ -17,7 +18,64 @@ it("applies the full committed migration chain to fresh PostgreSQL 18", async ()
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(12);
+    expect(migrations.rows[0]?.count).toBe(1);
+    const expectedTables = Object.values(schema)
+      .filter((value) => is(value, PgTable))
+      .map((table) => getTableConfig(table));
+    const columns = await db.execute(sql`
+      select table_name, column_name, is_nullable from information_schema.columns
+      where table_schema = 'public' order by table_name, column_name
+    `);
+    expect(columns.rows).toEqual(
+      expectedTables
+        .flatMap((table) =>
+          table.columns.map((column) => ({
+            table_name: table.name,
+            column_name: column.name,
+            is_nullable: column.notNull ? "NO" : "YES",
+          })),
+        )
+        .sort(
+          (a, b) =>
+            a.table_name.localeCompare(b.table_name) ||
+            a.column_name.localeCompare(b.column_name),
+        ),
+    );
+    const indexes = await db.execute(sql`
+      select indexname from pg_indexes where schemaname = 'public'
+    `);
+    const installedIndexes = new Set(indexes.rows.map((row) => row.indexname));
+    const identifierLimit = await db.execute(sql`show max_identifier_length`);
+    // PostgreSQL truncates generated constraint identifiers to its byte limit.
+    const postgresName = (name: string) =>
+      Buffer.from(name)
+        .subarray(0, Number(identifierLimit.rows[0]?.max_identifier_length))
+        .toString("utf8");
+    for (const table of expectedTables) {
+      for (const index of table.indexes)
+        expect(installedIndexes.has(index.config.name)).toBe(true);
+      const constraints = await db.execute(sql`
+        select conname from pg_constraint where conrelid = ${table.name}::regclass
+      `);
+      const installedConstraints = new Set(
+        constraints.rows.map((row) => row.conname),
+      );
+      for (const fk of table.foreignKeys)
+        expect(
+          installedConstraints.has(postgresName(fk.getName())),
+          fk.getName(),
+        ).toBe(true);
+      for (const check of table.checks)
+        expect(
+          installedConstraints.has(postgresName(check.name)),
+          check.name,
+        ).toBe(true);
+      for (const unique of table.uniqueConstraints)
+        expect(
+          installedConstraints.has(postgresName(unique.getName())),
+          unique.getName(),
+        ).toBe(true);
+    }
     const sourceBackups = await db.execute(
       sql`select to_regclass('public.development_source_backups') as source_backups`,
     );
@@ -28,8 +86,7 @@ it("applies the full committed migration chain to fresh PostgreSQL 18", async ()
       sql`select column_name, is_nullable from information_schema.columns where table_schema = 'public' and table_name = 'development_checkpoints' and column_name in ('source_sha', 'source_backup_id') order by column_name`,
     );
     expect(checkpointSourceColumns.rows).toEqual([
-      { column_name: "source_backup_id", is_nullable: "YES" },
-      { column_name: "source_sha", is_nullable: "YES" },
+      { column_name: "source_backup_id", is_nullable: "NO" },
     ]);
     const sourceForeignKey = await db.execute(
       sql`select pg_get_constraintdef(oid) as definition from pg_constraint where conname = 'development_checkpoints_project_source_backup_fk'`,
@@ -56,12 +113,11 @@ it("applies the full committed migration chain to fresh PostgreSQL 18", async ()
       active_index: "projects_workspace_active_activity_idx",
     });
     const starter = await db.execute(
-      sql`select t.key, v.version, v.source_repository, v.source_ref from project_templates t join project_template_versions v on v.id = t.active_version_id where t.key = 'starter'`,
+      sql`select t.key, v.version, v.source_ref from project_templates t join project_template_versions v on v.id = t.active_version_id where t.key = 'starter'`,
     );
     expect(starter.rows[0]).toMatchObject({
       key: "starter",
       version: "1",
-      source_repository: "vibeeasy/starter", // Temporary legacy column.
       source_ref: STARTER_SOURCE_REF,
     });
     const bootstrapColumn = await db.execute(
@@ -73,7 +129,7 @@ it("applies the full committed migration chain to fresh PostgreSQL 18", async ()
       sql`INSERT INTO project_templates (key) VALUES ('alternate'), ('another')`,
     );
     await db.execute(
-      sql`INSERT INTO project_template_versions (id, template_key, version, source_repository) VALUES ('01995b6f-0000-7000-8000-000000000002', 'alternate', '1', 'vibeeasy/alternate')`,
+      sql`INSERT INTO project_template_versions (id, template_key, version, source_ref) VALUES ('01995b6f-0000-7000-8000-000000000002', 'alternate', '1', 'alternate/1')`,
     );
     await db.execute(
       sql`UPDATE project_templates SET active_version_id = '01995b6f-0000-7000-8000-000000000002' WHERE key = 'alternate'`,

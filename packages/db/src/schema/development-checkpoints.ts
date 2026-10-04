@@ -10,7 +10,6 @@ import {
   timestamp,
   unique,
   uuid,
-  varchar,
 } from "drizzle-orm/pg-core";
 import { developmentDbSnapshots } from "./development-db-snapshots.js";
 import { developmentSourceBackups } from "./development-source-backups.js";
@@ -30,8 +29,7 @@ export const developmentCheckpoints = pgTable(
       .notNull()
       .references((): AnyPgColumn => projects.id, { onDelete: "cascade" }),
     snapshotId: uuid("snapshot_id").notNull(),
-    sourceSha: varchar("source_sha", { length: 40 }),
-    sourceBackupId: uuid("source_backup_id"),
+    sourceBackupId: uuid("source_backup_id").notNull(),
     sequence: bigint("sequence", { mode: "number" }).notNull(),
     status: developmentCheckpointStatus("status").notNull().default("staged"),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -68,14 +66,6 @@ export const developmentCheckpoints = pgTable(
         developmentSourceBackups.id,
       ],
     }),
-    check(
-      "development_checkpoints_source_identity_check",
-      sql`${table.sourceBackupId} IS NOT NULL OR ${table.sourceSha} IS NOT NULL`,
-    ),
-    check(
-      "development_checkpoints_source_sha_check",
-      sql`${table.sourceSha} ~ '^[0-9a-f]{40}$'`,
-    ),
     check(
       "development_checkpoints_ready_check",
       sql`(${table.status} = 'staged' AND ${table.readyAt} IS NULL) OR (${table.status} = 'ready' AND ${table.readyAt} IS NOT NULL)`,

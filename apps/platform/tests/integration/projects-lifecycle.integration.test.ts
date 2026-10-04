@@ -122,13 +122,6 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
         .where(eq(schema.projects.id, parseProjectId(created.id)));
       expect(dbRow?.name).toBe(newName);
       expect(dbRow?.slug).toBe(renamed.slug);
-
-      // Verify repository identity unchanged and zero GitHub calls
-      const [repoRow] = await db
-        .select()
-        .from(schema.repositories)
-        .where(eq(schema.repositories.projectId, parseProjectId(created.id)));
-      expect(repoRow).toBeUndefined();
     });
 
     it("treats renaming to the exact same name and slug as a no-op without bumping activity", async () => {

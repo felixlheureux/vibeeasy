@@ -9,7 +9,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config vitest.config.ts",
-    "generate": "drizzle-kit generate",
+    "generate": "drizzle-kit generate && node --import tsx scripts/complete-baseline.ts",
     "migrate": "drizzle-kit migrate"
   },
   "dependencies": {

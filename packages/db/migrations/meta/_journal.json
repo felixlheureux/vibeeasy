@@ -5,85 +5,8 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1790306175000,
-      "tag": "0000_wealthy_agent_brand",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1790475310562,
-      "tag": "0001_outstanding_odin",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1790516878995,
-      "tag": "0002_aspiring_pretty_boy",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1790533077910,
-      "tag": "0003_long_penance",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1790534048362,
-      "tag": "0004_fair_talkback",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1790624744156,
-      "tag": "0005_useful_preak",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1790775098936,
-      "tag": "0006_adorable_dreaming_celestial",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1790778350459,
-      "tag": "0007_worried_blue_marvel",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1790784868574,
-      "tag": "0008_flashy_miracleman",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1791120457462,
-      "tag": "0009_classy_jocasta",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1791124923421,
-      "tag": "0010_romantic_wasp",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1791129518850,
-      "tag": "0011_worthless_shard",
+      "when": 1791135714989,
+      "tag": "0000_silent_jubilee",
       "breakpoints": true
     }
   ]

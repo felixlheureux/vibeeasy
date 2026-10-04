@@ -66,11 +66,6 @@ describe("projects service with PostgreSQL", () => {
     expect((await service.list({ userId: actorId })).projects).toContainEqual(
       first,
     );
-    const [repository] = await db
-      .select()
-      .from(schema.repositories)
-      .where(eq(schema.repositories.projectId, parseId("project", first.id)));
-    expect(repository).toBeUndefined();
     const sandboxForProject = vi.fn(
       () => ({}) as unknown as ProjectSandboxStub,
     );
@@ -240,13 +235,7 @@ describe("projects service with PostgreSQL", () => {
       expect(firstResult.id).toBe(secondResult.id);
       expect(firstResult.name).toBe(command.name);
 
-      // Verify exactly one repository record and one idempotency key exist
-      const projectId = parseId("project", firstResult.id);
-      const repos = await db
-        .select()
-        .from(schema.repositories)
-        .where(eq(schema.repositories.projectId, projectId));
-      expect(repos).toHaveLength(0);
+      // The durable idempotency claim converges with the Project identity.
 
       const keys = await db
         .select()
@@ -259,7 +248,9 @@ describe("projects service with PostgreSQL", () => {
           ),
         );
       expect(keys).toHaveLength(1);
-      expect(keys[0].statusCode).toBe(201);
+      expect(keys[0].responseJson).toEqual({
+        projectId: parseId("project", firstResult.id),
+      });
     });
 
     it("creates a project naturally with only name (no workspace_id, no idempotency_key)", async () => {
@@ -309,16 +300,9 @@ describe("projects service with PostgreSQL", () => {
           ),
         );
       expect(projectRows).toHaveLength(1);
-
-      // Verify exactly ONE repository row in DB
-      const repoRows = await db
-        .select()
-        .from(schema.repositories)
-        .where(eq(schema.repositories.projectId, projectInternalId));
-      expect(repoRows).toHaveLength(0);
     });
 
-    it("recovers identical project on repeat/lost-response intent without creating duplicate project or repo", async () => {
+    it("recovers identical project on repeat/lost-response intent without creating a duplicate Project", async () => {
       const repeatName = `Lost Response Project ${newUuidV7().slice(-8)}`;
       const first = await service.create(
         { userId: actorId },
@@ -346,20 +330,14 @@ describe("projects service with PostgreSQL", () => {
           ),
         );
       expect(projectRows).toHaveLength(1);
-
-      const repoRows = await db
-        .select()
-        .from(schema.repositories)
-        .where(eq(schema.repositories.projectId, projectInternalId));
-      expect(repoRows).toHaveLength(0);
     });
 
     it("recovers a retained PostgreSQL intent without repository provisioning", async () => {
-      const orphanName = `Orphan Repo Project ${newUuidV7().slice(-8)}`;
+      const orphanName = `Retained Intent Project ${newUuidV7().slice(-8)}`;
       const orphanProjectId = newUuidV7();
       const slug = orphanName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
-      // Project row exists, GitHub repo exists, but repositories table row is missing (local failure)
+      // A committed PostgreSQL intent survives a lost response.
       await db.insert(schema.projects).values({
         id: orphanProjectId,
         workspaceId,
@@ -372,12 +350,6 @@ describe("projects service with PostgreSQL", () => {
         { name: orphanName },
       );
       expect(parseId("project", recovered.id)).toBe(orphanProjectId);
-
-      const [linkedRepo] = await db
-        .select()
-        .from(schema.repositories)
-        .where(eq(schema.repositories.projectId, orphanProjectId));
-      expect(linkedRepo).toBeUndefined();
     });
 
     it("rejects creation when a project with the same slug is archived", async () => {

@@ -369,7 +369,6 @@ export class ProjectsService {
                 key,
                 requestHash,
                 responseJson: { projectId: resolvedProjectId },
-                statusCode: 201,
                 expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
               })
               .onConflictDoNothing();

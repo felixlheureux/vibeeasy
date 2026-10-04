@@ -411,17 +411,17 @@ Do not describe an upgrade path from the deleted migration history.
 
 # Acceptance criteria
 
-- [ ] every schema module has been audited for current ownership;
-- [ ] no DB object survives solely for pre-release backward compatibility;
-- [ ] GitHub-era schema residue is gone;
-- [ ] non-GitHub obsolete schema residue found by the audit is also gone;
-- [ ] all old SQL migrations/meta snapshots/journal are deleted;
-- [ ] exactly one fresh Drizzle baseline represents the final current schema;
-- [ ] baseline applies to an empty PostgreSQL database;
-- [ ] unchanged schema generation produces no follow-up migration;
-- [ ] Auth/Platform/DB integration tests pass against fresh schema;
-- [ ] full repository gate passes;
-- [ ] Task 220 has an explicit reset requirement for every persistent dev DB with old history.
+- [x] every schema module has been audited for current ownership;
+- [x] no DB object survives solely for pre-release backward compatibility;
+- [x] GitHub-era schema residue is gone;
+- [x] non-GitHub obsolete schema residue found by the audit is also gone;
+- [x] all old SQL migrations/meta snapshots/journal are deleted;
+- [x] exactly one fresh Drizzle baseline represents the final current schema;
+- [x] baseline applies to an empty PostgreSQL database;
+- [x] unchanged schema generation produces no follow-up migration;
+- [x] Auth/Platform/DB integration tests pass against fresh schema;
+- [x] full repository gate passes;
+- [x] Task 220 has an explicit reset requirement for every persistent dev DB with old history.
 
 # Stop condition
 
@@ -457,3 +457,68 @@ Docs impact:
 Deviations:
 Follow-ups intentionally not done:
 ~~~
+
+
+## Completion evidence — 2026-10-04
+
+Implemented:
+- Audited every canonical schema module and current Auth/Platform/DB/tooling consumer. The final schema has 24 tables, one generated SQL baseline, one fresh snapshot and a one-entry fresh journal.
+- Required checkpoint `source_backup_id` and template `source_ref` are now NOT NULL. A source SHA alone can no longer represent a checkpoint. Project-owned composite source/snapshot foreign keys remain authoritative.
+
+Schema objects removed and why:
+- `repositories` and all nine columns, its primary/unique keys and Project FK: no runtime consumer remained; only obsolete fixtures/absence assertions used it. All those fixtures were removed.
+- `project_template_versions.source_repository`: no current consumer; the internal immutable source reference owns selection.
+- `development_checkpoints.source_sha`, its SHA check and legacy source-identity OR check: capture/restore use `development_source_backups.git_commit_sha` through the required Project-owned backup.
+- `deployments.workflow_instance_id` and its partial unique index: only a constraint fixture wrote the field; no current Workflow/service owns it. `deployments.error_message`: no reader or writer.
+- `idempotency_keys.status_code`: only the Project writer and one incidental assertion used it; replay resolves the persisted resource identity and transport owns HTTP status.
+
+Schema objects retained despite age and current owner:
+
+| Module | Current ownership of surviving objects |
+| --- | --- |
+| `admission.ts` | Auth admission and operator tooling own email/token eligibility, expiry/revocation/claim state, operator note/metadata, timestamps, identifier check and lookup/uniqueness indexes. |
+| `auth.ts` | Better Auth 1.7.5 generator owns identity/session/account/verification/JWKS, MCP OAuth clients/resources/grants/consent/assertions and database rate-limit state, including plugin-owned fields without direct VibeEasy readers. |
+| `workspaces.ts` | Auth personal Workspace creation and Platform membership authorization own the tables, membership roles, timestamps and identity/ownership constraints. |
+| `projects.ts` | ProjectsService owns lifecycle, natural-intent slug uniqueness and activity pagination. Template selection owns the default/FK; checkpoint ledger owns sequence/current pointer; deployment service owns active pointer. Both pointer FKs enforce same-Project ownership. |
+| `templates.ts` | Project admission and cold bootstrap own the catalog/version identity and required internal `source_ref`; active-version selection, version uniqueness and immutable version/Project selection remain enforced. |
+| `development-source-backups.ts` | Source backup service owns immutable provider identity, exact local Git SHA, directory/format/size/digest and Project identity/integrity constraints. |
+| `development-db-snapshots.ts` | D1 snapshot storage/restore owns staging/ready state, R2 object identity, content deduplication, integrity/format checks, timestamps and same-Project composite identity. |
+| `development-checkpoints.ts` | Source+D1 ledger owns staged/ready pairs, monotonic sequences, same-Project source/snapshot FKs and readiness timestamps/check. |
+| `deployments.ts` | DeploymentService owns exact source SHA, durable intent/status, candidate identity/URL, safe error code and lifecycle timestamps. Deployment history/index and same-Project composite identity support the explicit current deployment invariant. The cancelled status remains part of the explicit cooperative-cancellation product contract; this task adds no cancellation implementation. |
+| `idempotency.ts` | Project and deployment creation own scoped request fingerprints, persisted resource replay identity and expiry; the scope unique index prevents duplicate claims. |
+| `index.ts` | Exports only these current domains; the repository export is removed. |
+
+Auth schema generation result:
+- `corepack pnpm auth:generate` succeeded with the current configuration and pinned CLI. Generated/formatted `auth.ts` is byte-identical to the original; no hand-pruning.
+
+Old migration files/meta removed:
+- Replaced all 12 SQL migrations (`0000`–`0011`), all 12 old snapshots and the old journal. The new `0000_snapshot.json` and journal are fresh generated metadata, not continued history.
+
+New baseline:
+- `packages/db/migrations/0000_silent_jubilee.sql` generated by locked Drizzle Kit 0.31.11 / ORM 0.45.3.
+- A small `packages/db/baseline.sql` supplement preserves the existing starter seed and three active template triggers/functions that Drizzle snapshots cannot express. `db:generate` applies it once to the generated initial migration; no follow-up migration or compatibility SQL is needed. The completion script refuses changes to an already appended supplement. Future changes use new migrations.
+
+Fresh-empty-DB proof:
+- Existing PostgreSQL 18 Testcontainers fixtures applied the baseline from empty for Platform and Auth. The migration test compares every schema table/column/nullability and declared index/FK/check/unique constraint against the real catalog; activation remains same-template only. Checkpoint tests reject both omitted source backup and nonexistent source backup in PostgreSQL and preserve fail-closed incomplete-history recovery.
+
+Generation-idempotence proof:
+- Repeated `corepack pnpm db:generate` reports no schema changes. SHA-256 comparison proves all three migration files remain byte-identical; exactly one SQL file, one snapshot and one journal remain.
+
+Integration/full tests:
+- DB typecheck and six DB tests passed.
+- Focused fresh-PostgreSQL proof passed 56 tests across five files.
+- Final `corepack pnpm test:integration` passed all five graph tasks (270 tests: 174 Platform, 23 Auth and 73 dependency-package tests).
+- Full `corepack pnpm check` passed all 25 tasks, including Auth PostgreSQL 23/23, Platform PostgreSQL 174/174, package/unit/Worker/root tests, all typechecks, dashboard build, live starter D1, architecture, lint, docs, configuration and Sandbox checks.
+- Initial sandboxed Docker/localhost attempts failed preflight and were rerun with required access. The expanded catalog test initially compared untruncated Drizzle FK names; PostgreSQL truncates identifiers. The assertion now consumes `max_identifier_length` from the server; final full gate passed. No timeouts/retries/scheduling policy changed.
+
+Docs impact:
+- Updated `docs/local-development.md` with the one-time incompatible-history reset requirement and baseline supplement ownership; updated `docs/testing.md` for fresh baseline fixtures and catalog proof. Task 220 already explicitly requires both Neon development and old persistent local databases to be reset. Queue advances only to Task 220.
+
+Research:
+- Checked official [Drizzle generation documentation](https://orm.drizzle.team/docs/drizzle-kit-generate), [pinned Kit release](https://github.com/drizzle-team/drizzle-orm/releases/tag/drizzle-kit%400.31.11), [Better Auth CLI documentation](https://better-auth.com/docs/concepts/cli), [pinned Auth release](https://github.com/better-auth/better-auth/releases/tag/v1.7.5) and [PostgreSQL identifier rules](https://www.postgresql.org/docs/current/sql-syntax-lexical.html). Inspected pinned Kit snapshot/journal initialization and generated output. The task's code-first baseline assumption holds; retained triggers/seeds require the documented supplement.
+
+Deviations:
+- Preserved required non-snapshot trigger/seed SQL through a repeatable small completion step, rather than losing those active invariants in raw generated DDL. No giant handwritten schema baseline.
+
+Follow-ups intentionally not done:
+- No Neon/persistent local database reset, Cloudflare/R2/provider mutation or deployment. Task 220 owns resets and development cutover. Native/cloud/browser acceptance was not rerun: changes to native files only remove dead schema fixtures and compile under the full gate.
