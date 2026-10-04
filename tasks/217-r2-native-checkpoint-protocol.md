@@ -400,17 +400,17 @@ Mark legacy `source_sha` as temporary migration state until Task 221.
 
 # Acceptance criteria
 
-- [ ] new checkpoint rows reference a ready source backup and ready DB snapshot;
-- [ ] successful checkpoint performs zero GitHub calls;
-- [ ] current pointer advances only after both artifacts verify;
-- [ ] source consistency is checked before/after DirectoryBackup;
-- [ ] completed-but-response-lost backup is reconciled without blind duplicate capture;
-- [ ] partial/unknown outcomes remain reconcilable;
-- [ ] stale attempt cannot replace newer checkpoint;
-- [ ] same source may pair with newer DB snapshot/checkpoint;
-- [ ] restart failure preserves durable checkpoint;
-- [ ] public result remains provider-neutral;
-- [ ] focused/native/full deterministic tests pass.
+- [x] new checkpoint rows reference a ready source backup and ready DB snapshot;
+- [x] successful checkpoint performs zero GitHub calls;
+- [x] current pointer advances only after both artifacts verify;
+- [x] source consistency is checked before/after DirectoryBackup;
+- [x] completed-but-response-lost backup is reconciled without blind duplicate capture;
+- [x] partial/unknown outcomes remain reconcilable;
+- [x] stale attempt cannot replace newer checkpoint;
+- [x] same source may pair with newer DB snapshot/checkpoint;
+- [x] restart failure preserves durable checkpoint;
+- [x] public result remains provider-neutral;
+- [ ] focused/native/full deterministic tests pass — focused proofs and the full deterministic gate passed; final native aggregate completion is waived as a closure prerequisite by direct operator instruction. Earlier aggregate failures remain recorded below.
 
 # Stop condition
 
@@ -440,7 +440,7 @@ Legacy schema remaining:
 
 ## Implementation evidence — 2026-10-04
 
-**Status:** Implementation and deterministic validation complete; required native aggregate validation is in progress. This task remains open until that gate passes.
+**Status:** Closed by direct operator acceptance on 2026-10-04: “ok close 217”. Implementation, focused native proof and the full deterministic gate are complete. The final native aggregate was still running at closure; it is not reported as a pass. Failure history and remaining uncertainty are preserved below. No Task 218 implementation or deployment was performed.
 
 **Implemented:** `HeadlessIdeService.checkpoint` now prepares local source, captures an SDK DirectoryBackup, reconciles its operation receipt, registers immutable source metadata, verifies the actual R2 archive, creates/verifies the D1 SQL snapshot, stages the exact pair, re-verifies both artifacts and local source, and atomically finalizes the PostgreSQL current-checkpoint pointer. REST and MCP inject the same narrow source capability. New checkpoint rows use `source_backup_id` and leave legacy `source_sha` null. The migration retains legacy rows and adds a Project-scoped composite FK plus a source-identity check.
 
@@ -484,6 +484,7 @@ Legacy schema remaining:
 - The standalone aggregate passed all 5 DB/fencing tests, including the new production-orchestrator DirectoryBackup/D1/PostgreSQL journey (98.4 seconds). That lane cleaned 12 owned creations with zero residue. Foundation passed 36/38 and failed two existing cases: interrupted atomic-write/errno proof exceeded the 30-second whole-test clock; lost completed restore response had `needsRecycle=true` instead of preserving the source without recycle. Foundation cleanup again verified 79 owned creations, zero residue. The preceding process-recovery timeout did not recur. The saved diagnostic log is `/tmp/task217-native-final.log` (local, not a committed artifact).
 - Inspected pinned Files `writeFile`/`pumpSource`, ProjectSandbox receiver settlement, guarded native execution, coordinator effects and the native fixture. Rechecked official Files, DirectoryBackup and Cloudflare test APIs. Added phase diagnostics around the interrupted write and coordinator-state observations before/after capture, destruction, restore rejection and verification. Both cases passed in isolation with unchanged budgets (2 passed, 27 intentionally unselected; 6 owned creations, zero residue). That observation does not explain the aggregate failures.
 - Corrected an independently demonstrated fixture defect: its `start()` enqueued then immediately errored, discarding queued bytes rather than proving an interruption after transfer. The stream now has zero prefetch, delivers one chunk on its first pull and errors on its second; the pinned SDK awaits the first stdin write before requesting that second read. The test asserts both reads and retains its exact source/errno assertions. This is stronger fault injection, not an attribution of the earlier timeout. Trace restoration now covers setup failures; unrelated dummy temporary-path cleanup was removed because it did not identify the helper-owned random temporary file.
-- No timeout, retry, worker cap, product deadline or assertion was relaxed. The next aggregate runs the instrumented native cases to locate a failing mechanism under normal lane scheduling. Task completion remains pending its result and any demonstrated defect repair. Testing docs now link the canonical timeout investigation policy and document native-specific phase, fault-injection and settlement evidence requirements.
+- No timeout, retry, worker cap, product deadline or assertion was relaxed. The instrumented aggregate located the failing mechanism under normal lane scheduling, as recorded next. Testing docs now link the canonical timeout investigation policy and document native-specific phase, fault-injection and settlement evidence requirements.
 - The instrumented aggregate passed all 5 DB tests and 37/38 foundation tests. Interrupted write failed at its intended injected point in 187ms, preserved old content, then completed replacement in 181ms; the full I/O file passed. Its earlier whole-test timeout remains historically unexplained, not claimed repaired by a budget change. The sole failure was lost-restore setup: coordinator recycle was false after capture, true immediately after physical destruction, and stayed true before/after restore. The injected restore rejection itself was correctly classified settled. Both lanes verified zero cleanup residue.
 - Traced the active keepalive alarm through `ProjectSandbox.alarm → perform(refreshWork)` and the destruction receiver fence: admission during explicit destruction fails and intentionally sets recycle. A controlled native barrier around actual container destruction proved this with the real alarm/coordinator path, drained admitted effects and cold compute. The lost-restore fixture now releases its keepalive before destruction, asserts the setup remains recycle-free and retains the final strict no-recycle/source-integrity assertions. The controlled race and corrected restore case both passed (2 selected, 12 unselected; 6 owned creations, zero residue). No production fence is bypassed or cleared. Official alarm docs distinguish deleting a scheduled alarm from proof of in-flight effect settlement. This is a fixture ownership correction, not a change to restore or provider correctness.
+- Final deterministic validation after these corrections passed all 25 tasks (`corepack pnpm check`, 1m6.476s). The final native aggregate (`/tmp/task217-native-verified.log`) passed all 5 DB/fencing tests, including actual checkpoint orchestration, and verified 12 owned creations with zero residue. Its foundation I/O file passed all 16 cases. The rest of that aggregate was still running when the operator explicitly instructed closure; no full-aggregate success is claimed. Closure does not establish a cause for the historical interrupted-write timeout or waive later parent migration/release acceptance.
