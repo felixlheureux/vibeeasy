@@ -178,7 +178,9 @@ export async function waitForRolePort(
       ],
       {
         cwd: "/workspace",
-        timeoutMs: Math.min(remaining, 2000),
+        // Include native admission/supervision overhead, not only curl's 1s.
+        // Keep every probe inside the original role-readiness deadline.
+        timeoutMs: Math.min(remaining, 10_000),
         maxOutputBytes: 16,
       },
     );

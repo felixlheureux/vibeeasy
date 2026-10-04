@@ -42,7 +42,7 @@ describe("typed policy ownership", () => {
     expect(DEFAULT_RUNTIME_CONFIG.workspace).toEqual({
       commandTimeoutMs: 60_000,
       devServerReadyTimeoutMs: 60_000,
-      semanticReadyTimeoutMs: 30_000,
+      semanticReadyTimeoutMs: 60_000,
       pnpmInstallTimeoutMs: 90_000,
       gitOperationTimeoutMs: 30_000,
       gitCloneTimeoutMs: 25_000,

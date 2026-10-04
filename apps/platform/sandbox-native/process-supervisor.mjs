@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
+import { supervisorAlive as observeSupervisor } from "./process-identity.mjs";
 
 const [mode, encoded] = process.argv.slice(2);
 const input = JSON.parse(encoded);
@@ -96,27 +97,12 @@ function readRecord(path) {
   }
 }
 function supervisorAlive(record) {
-  const current = stat(record.supervisorPid);
-  if (!current || current.state === "Z") return false;
-  if (current.birth !== record.supervisorBirth)
-    throw Error("role_identity_unknown");
-  const args = fs
-    .readFileSync(`/proc/${record.supervisorPid}/cmdline`, "utf8")
-    .split("\0");
-  const [script, mode, encoded] = args.slice(-4, -1);
-  const config = JSON.parse(encoded);
-  if (
-    script !== fileURLToPath(import.meta.url) ||
-    mode !== "role-run" ||
-    config.token !== record.token ||
-    config.generation !== record.generation ||
-    config.role !== record.role ||
-    (record.argv &&
-      (JSON.stringify(config.argv) !== JSON.stringify(record.argv) ||
-        config.cwd !== record.cwd))
-  )
-    throw Error("role_identity_unknown");
-  return true;
+  return observeSupervisor(
+    record,
+    stat,
+    (pid) => fs.readFileSync(`/proc/${pid}/cmdline`, "utf8"),
+    fileURLToPath(import.meta.url),
+  );
 }
 function identity(record) {
   if (
@@ -462,8 +448,14 @@ try {
         input.expectedToken !== record.token
       )
         throw Error("role_ownership_changed");
-      if (record.state === "running")
-        process.kill(record.supervisorPid, "SIGTERM");
+      if (record.state === "running") {
+        try {
+          process.kill(record.supervisorPid, "SIGTERM");
+        } catch (error) {
+          if (error.code !== "ESRCH" || inspect(dir).state !== "exited")
+            throw error;
+        }
+      }
       while (inspect(dir).state === "running" && Date.now() < input.deadlineMs)
         await pause(10);
       const stopped = inspect(dir);
@@ -489,7 +481,19 @@ try {
       });
     } else throw Error("invalid_mode");
   }
-} catch {
-  process.stderr.write("supervision_failed");
+} catch (error) {
+  const categories = new Set([
+    "role_identity_unknown",
+    "role_launch_unknown",
+    "role_group_survived",
+    "role_stop_unknown",
+    "role_ownership_changed",
+    "role_generation_changed",
+    "role_deadline_exhausted",
+    "record_invalid",
+  ]);
+  process.stderr.write(
+    categories.has(error?.message) ? error.message : "supervision_failed",
+  );
   process.exitCode = 70;
 }

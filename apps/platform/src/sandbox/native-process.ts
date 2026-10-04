@@ -71,12 +71,29 @@ export async function supervisedJson(
       },
     );
     try {
-      const [stdout, , code] = await Promise.all([
+      const [stdout, stderr, code] = await Promise.all([
         boundedBytes(process.stdout, maxBytes, operation),
         boundedBytes(process.stderr, 4096, operation),
         waitForNative(process.exitCode, operation),
       ]);
-      if (code !== 0) throw new Error("Native supervision failed");
+      if (code !== 0) {
+        const category = new TextDecoder().decode(stderr);
+        const safe = new Set([
+          "role_identity_unknown",
+          "role_launch_unknown",
+          "role_group_survived",
+          "role_stop_unknown",
+          "role_ownership_changed",
+          "role_generation_changed",
+          "role_deadline_exhausted",
+          "record_invalid",
+        ]);
+        throw new Error(
+          safe.has(category)
+            ? `Native supervision failed (${category})`
+            : "Native supervision failed",
+        );
+      }
       return JSON.parse(new TextDecoder().decode(stdout));
     } finally {
       // Cancel sibling drains on failure; execNative shields an exited handle.

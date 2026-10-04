@@ -53,6 +53,33 @@ const closed = () =>
 afterEach(() => vi.useRealTimers());
 
 describe("native process cancellation lifetime", () => {
+  it.each([
+    [
+      "role_identity_unknown",
+      "Native supervision failed (role_identity_unknown)",
+    ],
+    ["customer secret", "Native supervision failed"],
+    ["role_identity_unknown\ncustomer secret", "Native supervision failed"],
+  ])(
+    "exposes only an exact safe supervisor category",
+    async (stderr, message) => {
+      const f = fixture(
+        Promise.resolve(70),
+        closed(),
+        new ReadableStream({
+          start(c) {
+            c.enqueue(new TextEncoder().encode(stderr));
+            c.close();
+          },
+        }),
+      );
+      await expect(
+        supervisedJson(f.container, "test", {}, Date.now() + 1000, 100),
+      ).rejects.toMatchObject({ message });
+      expect(f.abort).not.toHaveBeenCalled();
+      expect(f.kill).not.toHaveBeenCalled();
+    },
+  );
   it("finishes normal bounded output without retaining its operation timer", async () => {
     vi.useFakeTimers();
     const f = fixture(

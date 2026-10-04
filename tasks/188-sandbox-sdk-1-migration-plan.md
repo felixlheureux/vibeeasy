@@ -1,7 +1,7 @@
 # Task 188 — Sandbox SDK 1.0 migration and reset-recovery plan
 
 **Type:** Parent Plan / Acceptance Specification — execute the children, not this file.
-**Priority:** P0 — immediate workstream. Tasks 189–192 and 195–199 retain their completed checkpoint records; prerequisite gates closed through operator acceptance in Task 206. Task 193 has completed isolated staging acceptance and development-only native cutover/retirement; final public development acceptance is running before Task 187. Do not reopen Task 141.
+**Priority:** P0 — immediate workstream. Tasks 189–192 and 195–199 retain their completed checkpoint records; prerequisite gates closed through operator acceptance in Task 206. Task 193 has completed isolated staging acceptance and development-only native cutover/retirement. Final acceptance remains open: source/D1 repetition has failed, and the readiness/supervisor forward image remains undeployed after native foundation deadline failures. Preserve the exact evidence in Task 193 before continuing the post-migration queue. Do not reopen Task 141.
 
 ## Outcome and execution order
 

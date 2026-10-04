@@ -154,6 +154,43 @@ describe("native command boundary", () => {
 });
 
 describe("managed process boundary", () => {
+  it("allows native probe overhead while keeping the original readiness deadline", async () => {
+    vi.useFakeTimers();
+    const started = Date.now();
+    const run = vi.fn(async (input: { deadlineMs: number }) => {
+      const remaining = input.deadlineMs - Date.now();
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(3000, remaining)),
+      );
+      return {
+        ...completed,
+        stdout: "200",
+        timed_out: remaining < 3000,
+        execution_outcome: remaining < 3000 ? "unknown" : "completed",
+      };
+    });
+    const startup = startDevServer(
+      {
+        startRole: async () => ({ id: "dev" }),
+        inspectRole: async () => ({ state: "running" }),
+        runCommand: run,
+        roleLogs: async () => ({ stdout: "", stderr: "", truncated: false }),
+        stopRole: async () => true,
+      } as never,
+      { timeoutMs: 8000 },
+    );
+    const assertion = expect(startup).resolves.toEqual({
+      processId: "dev",
+      port: 5173,
+    });
+    await vi.advanceTimersByTimeAsync(3000);
+    await assertion;
+    expect(run).toHaveBeenCalledOnce();
+    expect(run.mock.calls[0]?.[0].deadlineMs).toBeLessThanOrEqual(
+      started + 6000,
+    );
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it("observes logs through the narrow role API without startup", async () => {
     const roleLogs = vi.fn(async () => ({
       process_id: null,

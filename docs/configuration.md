@@ -218,13 +218,15 @@ The Platform Wrangler deployment generator owns development Workers Logs setting
 
 `RuntimeConfig.operations.checkpointTimeoutMs` owns one absolute 300-second budget across checkpoint quiescence, source preparation, DB export/transfer, PostgreSQL staging, Git publication/verification, finalization, and runtime restart. Each provider phase retains its smaller ceiling within that budget. Expiry after an ambiguous external side effect requires inspection rather than automatic replay.
 
-`RuntimeConfig.workspace.semanticReadyTimeoutMs` bounds language-server initialization, project-load progress, and project-info synchronization. The resolved runtime config reaches workspace preparation and the image bridge at launch; public symbol count/name/file limits remain in `@vibeeasy/contracts` and are passed to the bridge as launch arguments.
+`RuntimeConfig.workspace.semanticReadyTimeoutMs` bounds language-server initialization, project-load progress, and project-info synchronization. Its default is 60 seconds: an isolated native standard-1 cold starter query took 26.6 seconds during development acceptance, leaving insufficient margin under the former 30-second budget. This remains a bounded product deadline; acceptance assertions and retry/unknown-outcome handling are unchanged. The resolved runtime config reaches workspace preparation and the image bridge at launch; public symbol count/name/file limits remain in `@vibeeasy/contracts` and are passed to the bridge as launch arguments.
 
 The same semantic timeout also bounds definition and reference requests. `@vibeeasy/contracts` owns their public 200-location result cap; the bridge receives it at launch. A result past that cap is marked truncated rather than presented as a complete set.
 
 The semantic timeout also bounds each diagnostics operation. Public diagnostic count (200), message length (400 characters), and scanned source file count (100) belong to `@vibeeasy/contracts`; the bridge receives these bounds at launch. The source generation and freshness barrier are correctness invariants, not operator settings.
 
 Dev-server readiness failure capture uses small fixed byte and observation-time caps in the Sandbox process adapter. These bound best-effort private evidence collection before cleanup; they do not change the configured generated-application readiness timeout or become deploy-time tuning knobs.
+
+Each internal readiness probe permits up to ten seconds for native admission, supervision and output settlement, clipped by the original role-readiness deadline. Curl's HTTP request remains limited to one second. A completed application response is still required; an uncertain probe cannot certify readiness or trigger automatic replay.
 Dev-server quiescence verifies that the supervised pnpm process leads its own Linux process group, then sends SIGTERM to that group so Vite and workerd stop with it. After five seconds it escalates to SIGKILL if needed. Local D1 migration or checkpoint export proceeds only after the group has exited and runtime inspection finds no canonical dev process.
 The Git outbound handler's short, bounded retry of a 404 on read-only smart-HTTP upload-pack requests is a local recovery detail for newly generated repository propagation. It does not alter the configured Git process or enclosing workspace operation deadlines.
 
