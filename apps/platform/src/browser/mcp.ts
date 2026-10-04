@@ -129,7 +129,9 @@ export function registerBrowserMcpTools(
       consequence: "DEVELOPMENT_WRITE",
       retry: "safe",
       bounded: true,
-      annotations: { openWorldHint: false },
+      // Preview preparation installs dependencies and runs customer code.
+      // Browser navigation remains restricted to the Project preview origin.
+      annotations: { openWorldHint: true },
     },
     ({ project_id }) => browser.open(actor, project_id),
     { summary: () => "Browser ready." },

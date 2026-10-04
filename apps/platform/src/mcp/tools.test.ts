@@ -606,6 +606,19 @@ describe("MCP domain adapters", () => {
           expect(tool.outputSchema).toBeDefined();
         }
 
+        // Both preparation paths may install dependencies/run customer code;
+        // truthful hints are independent of the host's confirmation policy.
+        for (const name of ["workspace.ensure", "browser.open"]) {
+          expect(
+            listed.tools.find((tool) => tool.name === name)?.annotations,
+          ).toEqual({
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: true,
+          });
+        }
+
         expect(
           listed.tools.find(
             (tool: { name: string }) => tool.name === "workspace.exec",

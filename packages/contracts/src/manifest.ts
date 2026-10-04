@@ -467,7 +467,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: true,
-      openWorldHint: false,
+      openWorldHint: true,
     },
     inputSchemaKeys: ["project_id"],
     outputSchemaKeys: ["status"],

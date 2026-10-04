@@ -316,7 +316,7 @@ The same static server playbook teaches an adaptive conversation. Begin when the
 
 Ask only missing questions material to the first useful version (users, main action, constraints), reusing prior answers. Summarize the increment and distinguish suggested defaults from user decisions. Explicit build intent needs no redundant approval; publishing or unrelated costs require their own authorization. Authentication stays in the host's connection/OAuth interface, never passwords/tokens/cookies in chat; dashboard login does not establish assistant connection.
 
-The development loop uses existing tools: resolve/create → inspect brief/source → implement → check and verify behavior → update verified brief → checkpoint → show the actual preview and explain. Source tools transparently prepare cold compute; ensure prepares preview and follows runtime-affecting changes. A working preview, a saved development version, and production publication are distinct. Claim saved only after checkpoint success, including the existing saved-but-runtime-restart-failed error distinction. Unknown outcomes require inspection before mutation replay. Closing a mobile app does not certify unfinished work was saved.
+The development loop uses existing tools: resolve/create → inspect brief/source → implement → check and verify behavior → update verified brief → checkpoint → show the actual preview and explain. Source/code tools prepare cold source; browser.open prepares preview for browser testing. Use ensure independently when a preview URL/runtime is needed. A working preview, a saved development version, and production publication are distinct. Claim saved only after checkpoint success, including the existing saved-but-runtime-restart-failed error distinction. Unknown outcomes require inspection before mutation replay. Closing a mobile app does not certify unfinished work was saved.
 
 `PROJECT.md` at the Project source root is an ordinary small Markdown handoff brief, maintained by the assistant through authorized read/edit/write tools and normal checkpoints. Use a Project-name heading and these sections:
 
@@ -376,6 +376,10 @@ projects.archive/purge → LIFECYCLE_DESTRUCTIVE
 ```
 
 Approval annotations/UX do not replace authorization.
+
+OAuth scopes and Project ownership authorize server access; host per-tool confirmation and model conversational questions are separate controls. For explicit new-application build intent, call `projects.create` directly and let the host apply its confirmation policy. Exploration or ambiguous intent does not authorize creation. Once a Project is created/selected for requested work, call routine workspace/code/browser development tools without redundant conversational approval. This does not authorize unrelated lifecycle changes, production publication, paid resources or secret grants. Recommend host confirmation for create/rename/archive/reopen; annotations remain truthful regardless of that policy.
+
+`workspace.ensure` prepares/starts the development runtime, installs dependencies and starts the dev server as needed, then returns `preview_url`. Source/code operations prepare cold source themselves. For browser testing call `browser.open` directly: it owns preview readiness, so an ensure immediately beforehand solely for readiness is redundant. Both ensure and browser open advertise an open-world preparation boundary because dependency installation and customer code may contact external entities; the browser itself remains restricted to the Project preview. Ordinary build/test checks, browser verification, checkpointing and inspection before replaying unknown mutations remain required. Optional [Gemini CLI policy guidance](local-development.md#gemini-cli-reduce-repeated-build-confirmations) changes host prompts, not server permissions or annotations.
 
 Never encode human approval as an agent-controlled `confirm: true`/`approved: true` field.
 

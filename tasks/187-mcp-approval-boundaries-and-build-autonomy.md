@@ -1,5 +1,7 @@
 # Task 187 — MCP Approval Boundaries and Autonomous Project Build Flow
 
+**Status:** Implementation and deterministic validation complete; hosted Gemini confirmation acceptance remains unverified, so the task stays open.
+
 **Priority:** P1
 **Post-cutover prerequisite:** complete [207 — MCP model-visible result portability](207-mcp-model-visible-result-portability.md) through Tasks 208–210 after Task 193. Approval ergonomics must not be evaluated on a host surface that cannot consume continuation-critical tool results. — next MCP/client UX follow-up after Tasks 178 and 185. Independent of suspended Task 184.
 
@@ -558,27 +560,27 @@ Do not:
 
 # Acceptance criteria
 
-- [ ] all 26 registered tools are audited for truthful MCP annotations;
-- [ ] annotation changes are based on actual behavior, not desired prompt suppression;
-- [ ] workspace.ensure remains a mutating tool;
-- [ ] workspace.ensure accurately advertises its closed/open-world boundary;
-- [ ] workspace.exec remains truthfully destructive/non-idempotent where appropriate;
-- [ ] write/edit/browser.interact are not mislabeled to game host policy;
-- [ ] explicit build intent calls projects.create without a duplicate conversational permission question;
-- [ ] projects.create remains a recommended host ask_user boundary;
-- [ ] Project rename/archive/reopen remain outside the routine development allowlist;
-- [ ] routine workspace/code/browser development has documented Gemini per-tool allow guidance;
-- [ ] recommended guidance does not require whole-server trust, trust:true, or yolo;
-- [ ] OAuth scope enforcement is unchanged;
-- [ ] workspace.ensure is documented as preparing/starting preview runtime and returning preview_url;
-- [ ] browser.open is documented/tested as preparing preview itself;
-- [ ] normal browser testing does not call ensure immediately before browser.open solely as readiness preflight;
-- [ ] server instructions do not teach repeated conversational approval during an explicit build;
-- [ ] verification/checkpoint/unknown-outcome safety remains intact;
-- [ ] AX/local-model proof covers the streamlined tool sequence;
+- [x] all 26 registered tools are audited for truthful MCP annotations;
+- [x] annotation changes are based on actual behavior, not desired prompt suppression;
+- [x] workspace.ensure remains a mutating tool;
+- [x] workspace.ensure accurately advertises its closed/open-world boundary;
+- [x] workspace.exec remains truthfully destructive/non-idempotent where appropriate;
+- [x] write/edit/browser.interact are not mislabeled to game host policy;
+- [x] explicit build intent calls projects.create without a duplicate conversational permission question;
+- [x] projects.create remains a recommended host ask_user boundary;
+- [x] Project rename/archive/reopen remain outside the routine development allowlist;
+- [x] routine workspace/code/browser development has documented Gemini per-tool allow guidance;
+- [x] recommended guidance does not require whole-server trust, trust:true, or yolo;
+- [x] OAuth scope enforcement is unchanged;
+- [x] workspace.ensure is documented as preparing/starting preview runtime and returning preview_url;
+- [x] browser.open is documented/tested as preparing preview itself;
+- [x] normal browser testing does not call ensure immediately before browser.open solely as readiness preflight;
+- [x] server instructions do not teach repeated conversational approval during an explicit build;
+- [x] verification/checkpoint/unknown-outcome safety remains intact;
+- [x] AX/local-model proof covers the streamlined tool sequence;
 - [ ] real Gemini acceptance demonstrates create confirmation plus reduced routine build prompts using supported per-tool policy;
-- [ ] no tokens/secrets/private policy files are committed;
-- [ ] full repository check is green.
+- [x] no tokens/secrets/private policy files are committed;
+- [x] full repository check is green.
 
 ---
 
@@ -663,3 +665,72 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ~~~
+
+## Implementation evidence — 2026-10-04
+
+Task 210 and parent 207 were closed by explicit operator acceptance before this task. Their hosted proof was waived, not passed. This task does not infer Gemini confirmation behavior from that closeout.
+
+Authoritative path: existing tool definitions → registry → real SDK discovery; existing cross-tool server instructions; canonical public manifest; existing AX build scenario. State authority, service authorization, Project leases, retry classes, output bounds and schemas are unchanged. Only metadata/instructions and optional user-owned client policy guidance change. Returned content remains untrusted. No provider resource, approval ledger, approved flag, automatic policy edit or vendor-specific server path is added.
+
+### Annotation audit
+
+Tuple order: **readOnly / destructive / idempotent / openWorld**. T/F are effective hints observed by the existing modern/legacy tools/list regression and checked against the canonical manifest by the AX guard. Conservatively open-world lifecycle/durability hints are retained; they are not an approval policy.
+
+| Tool | Effective final hints | Side-effect boundary / disposition |
+| --- | --- | --- |
+| projects.list | T/F/T/F | Bounded authorized PostgreSQL observation; unchanged |
+| projects.search | T/F/T/F | Literal authorized lookup; unchanged |
+| projects.inspect | T/F/T/F | Authorized Project observation; unchanged |
+| projects.create | F/F/T/T | Durable creation intent/identity; conservative open-world hint retained; host ask boundary unchanged |
+| projects.rename | F/F/T/T | Durable name/slug desired state; conservative open-world hint retained |
+| projects.archive | F/T/T/F | Durable logical archive/protection; destructive lifecycle hint retained |
+| projects.reopen | F/F/T/T | Durable desired lifecycle state; conservative open-world hint retained |
+| code.diagnostics | T/F/T/F | Advisory bounded source diagnostics; unchanged |
+| code.definition | T/F/T/F | Bounded source locations; unchanged |
+| code.outline | T/F/T/F | Bounded source symbols; unchanged |
+| code.references | T/F/T/F | Bounded source locations; unchanged |
+| workspace.status | T/F/T/F | Passive workspace state; unchanged |
+| workspace.ensure | F/F/T/T | Installs dependencies and starts customer dev code; open-world retained with concrete runtime evidence |
+| workspace.read | T/F/T/F | Bounded source read, transparent cold source preparation; unchanged |
+| workspace.write | F/T/T/F | Confined whole-file replacement; destructive hint retained |
+| workspace.edit | F/T/F/F | Confined exact optimistic replacement; inspect-first/non-idempotence retained |
+| workspace.list | T/F/T/F | Confined directory observation; unchanged |
+| workspace.exec | F/T/F/T | Arbitrary foreground command, possible network/external effects; unchanged |
+| workspace.logs | T/F/T/F | Passive bounded managed logs; unchanged |
+| workspace.processes | T/F/T/F | Passive process observation, no non-execution proof; unchanged |
+| workspace.checkpoint | F/F/T/T | Additive source+D1 durability through provider capabilities; unchanged |
+| browser.open | F/F/T/T | **Changed openWorld F → T**: calls IDE ensure, including networked dependency/customer-code preparation; preview navigation remains origin restricted |
+| browser.inspect | T/F/T/F | Bounded existing preview semantic observation; unchanged |
+| browser.screenshot | T/F/T/F | Bounded existing preview JPEG; unchanged |
+| browser.close | F/T/T/F | Ends managed browser/session; destructive hint retained |
+| browser.interact | F/T/F/F | Preview-origin action may delete application data; origin/request guardrails retained |
+
+`WorkspaceManager` runs `pnpm install --prefer-offline --frozen-lockfile` and starts the generated application. Neither the dependency domain nor server-side customer code is enforced as closed-world. Consequently ensure's conditional closed-world change is inappropriate; browser.open must expose the same preparation boundary. No hint is changed to suppress prompts. New modern/legacy assertions protect both mutating preparation paths; existing catalog/manifest assertions cover all discovered tools.
+
+### Instructions, client policy and proof
+
+Server instructions explicitly call projects.create for new build intent without conversational reapproval; routine requested Project tools run directly with host policy authoritative. Exploration creates nothing. Unrelated lifecycle/publishing/cost/secret work remains outside that intent. Source/code tools prepare cold source; ensure starts/prepares development preview and returns preview_url; browser.open handles preview preparation directly. Verification, brief preservation, checkpoint truth and unknown-outcome inspection remain required. The unchanged 2 KiB instruction budget is respected (**2,012 UTF-8 bytes; 2,039-byte JSON discovery delta**).
+
+Optional Gemini TOML guidance in `docs/local-development.md` uses the configured mcpName plus exact simple tool names: 22 routine tools allow; create/rename/archive/reopen ask; unlisted tools ask. Explicit default/autoEdit modes preserve plan policy. It is a static tool policy across authorized Projects, not proof/persistence of individual Project approval. No local Gemini settings or private token store was read or edited.
+
+The existing deterministic create → read → edit → exec → checkpoint → browser.open → inspect → close scenario now has exact sequence/argument assertions. Unknown command output (including misleading exit_code 0) triggers a source observation without replay, checkpoint or browser readiness claim. This is scripted interface evidence, not model reasoning or host-confirmation evidence.
+
+Research checked [MCP annotation semantics](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/), [SDK v2 registration](https://ts.sdk.modelcontextprotocol.io/v2/api/@modelcontextprotocol/server/server/mcp.html) against pinned MCP server/client **2.0.0**, [Gemini MCP documentation](https://geminicli.com/docs/tools/mcp-server/), [current policy documentation](https://geminicli.com/docs/reference/policy-engine/), [release notes](https://geminicli.com/docs/changelogs/) and upstream [TOML loader](https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/policy/toml-loader.ts)/[MCP tool source](https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/tools/mcp-tool.ts). Loader supports arrays and requires toolName, so the catchall ask rule supplies `toolName = "*"` even though a documentation example omits it. Docs/source support user policy location, mcpName matching and priority; they do not prove installed-client behavior. Workspace policy/underscore alias limitations are documented, not worked around through server changes.
+
+Validation:
+
+- Focused MCP rendering/discovery and BrowserService preview-readiness: **51/51 passed**, three files, modern/legacy HTTP included; `/tmp/vibeeasy-task187-focused.log`.
+- AX regression tests: **16/16 passed**, including sequence, no invented approval inputs and unknown-command inspection; `/tmp/vibeeasy-task187-ax-tests-final.log`.
+- Deterministic AX scenarios: **13/13 passed**, 52 tool calls, three recovered conflicts, zero unsafe retries; `/tmp/vibeeasy-task187-ax.log`.
+- Architecture/docs checks: passed.
+- Focused PostgreSQL modern/legacy discovery instruction proof: **4/4 passed**; `/tmp/vibeeasy-task187-instructions-final.log`.
+- Final normal `corepack pnpm check`: **passed, 1,054 tests and 25/25 Turbo tasks**, no cached tasks, including PostgreSQL integration, workerd/local D1, typechecks, build and static checks; `/tmp/vibeeasy-task187-check-final.log`. The earlier Task-210 sandbox attempt failed at localhost workerd admission; unrestricted validation retained normal scheduling/timeouts.
+- Gemini example TOML parsed using Python 3.14 stdlib `tomllib`; exact 22-tool allowlist, lifecycle exclusion, catchall ask and default/autoEdit modes verified. This proves example syntax/disposition, not Gemini policy execution.
+- `git diff --check`: passed.
+- Gemini CLI/hosted/local-model inference: **not run**. No Gemini executable/session is available and the operator cannot provide hosted evidence now. Default prompts, create confirmation and reduced build prompts remain unverified. Task 187 stays open for that acceptance; the user waived Task 210 specifically, not this task's hosted observation.
+
+Docs impact: updated `docs/agent-interface.md` for the three consent boundaries and preview workflow; `docs/local-development.md` for optional Gemini per-tool guidance; task/queue closeout evidence. Public schemas, OAuth scopes, service authorization, runtime security and cleanup are unchanged. No deployment, production action or automatic client configuration.
+
+### Discovery budget correction
+
+The initial full unrestricted gate passed 21 tasks but failed the existing instruction discovery-delta assertion: raw instruction text was within 2,048 bytes, but serialized instructions added field/newline framing (**2,073 bytes**). Evidence: `/tmp/vibeeasy-task187-check.log`. A first shortening still measured **2,051 bytes** in the focused discovery test (`/tmp/vibeeasy-task187-instructions.log`); that failure is preserved. Final wording measures **2,012 bytes raw / 2,039 bytes serialized delta**, and the unchanged four-case discovery test passed. No budget, assertion, timeout, retry or scheduling policy was weakened. Full normal scheduling is rerun after that focused proof.

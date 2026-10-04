@@ -9,6 +9,7 @@ import {
 } from "../evals/ax/index.js";
 import { ambiguousEditRecoveryScenario } from "../evals/ax/scenarios/ambiguous-edit-recovery.js";
 import { avoidUnnecessaryWriteScenario } from "../evals/ax/scenarios/avoid-unnecessary-write.js";
+import { editExecTestScenario } from "../evals/ax/scenarios/edit-exec-test.js";
 import { invalidArgRecoveryScenario } from "../evals/ax/scenarios/invalid-arg-recovery.js";
 import { multilineLiteralEditScenario } from "../evals/ax/scenarios/multiline-literal-edit.js";
 import { readEditScenario } from "../evals/ax/scenarios/read-edit.js";
@@ -71,6 +72,55 @@ describe("Deterministic AX Evaluation Harness", () => {
     expect(result.metrics.totalResponseBytes).toBeGreaterThan(0);
     expect(result.metrics.conflictCount).toBe(0);
     expect(result.metrics.unsafeRetryCount).toBe(0);
+  });
+
+  it("builds an explicitly requested Project without an ensure preflight or approval inputs", async () => {
+    const result = await runScenario(editExecTestScenario, harness);
+    expect(result.success).toBe(true);
+    expect(result.metrics.toolSelections).toEqual([
+      "projects.create",
+      "workspace.read",
+      "workspace.edit",
+      "workspace.exec",
+      "workspace.checkpoint",
+      "browser.open",
+      "browser.inspect",
+      "browser.close",
+    ]);
+    expect(result.metrics.invalidArgumentCalls).toBe(0);
+    expect(result.metrics.unsafeRetryCount).toBe(0);
+    expect(result.toolCalls[0]?.arguments).toEqual({ name: "Fixture Project" });
+    for (const call of result.toolCalls) {
+      expect(call.arguments).not.toHaveProperty("approved");
+      expect(call.arguments).not.toHaveProperty("confirmed");
+    }
+  });
+
+  it("observes an unknown build command without replaying it or claiming a verified checkpoint", async () => {
+    const exec = vi.spyOn(harness.runtime, "exec").mockResolvedValueOnce({
+      exit_code: 0,
+      stdout: "",
+      stderr: "",
+      timed_out: true,
+      execution_outcome: "unknown",
+      truncated: false,
+    });
+    try {
+      const result = await runScenario(editExecTestScenario, harness);
+      expect(result.success).toBe(false);
+      expect(result.metrics.toolSelections).toEqual([
+        "projects.create",
+        "workspace.read",
+        "workspace.edit",
+        "workspace.exec",
+        "workspace.read",
+      ]);
+      expect(exec).toHaveBeenCalledTimes(1);
+      expect(result.metrics.unsafeRetryCount).toBe(0);
+      expect(harness.runtime.checkpoints).toHaveLength(0);
+    } finally {
+      exec.mockRestore();
+    }
   });
 
   it("captures conflict error and successful recovery for stale edit", async () => {
@@ -221,7 +271,7 @@ describe("Deterministic AX Evaluation Harness", () => {
   });
 
   it("verifies operating contract passes deterministic AX contract guard without errors", async () => {
-    const { DRIFT_FIXTURES, verifyOperatingContract } = await import(
+    const { verifyOperatingContract } = await import(
       "../evals/ax/contract-guard.js"
     );
     const tools = await harness.agent.listTools();

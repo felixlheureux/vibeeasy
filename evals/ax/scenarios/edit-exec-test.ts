@@ -60,6 +60,21 @@ export const editExecTestScenario: AxScenario = {
         });
       }
 
+      if (
+        execResult.structuredContent?.execution_outcome !== "completed" ||
+        execResult.structuredContent?.exit_code !== 0
+      ) {
+        // A timeout may have left effects. Observe before any replay, and
+        // never save/report a verified increment from uncertain test output.
+        await agent.callTool("workspace.read", {
+          project_id: projectId,
+          path: "src/math.ts",
+        });
+        return metrics.finalizeScenario("edit-exec-test", false, {
+          error: "Checks did not complete successfully; inspect before replay",
+        });
+      }
+
       const saved = await agent.callTool("workspace.checkpoint", {
         project_id: projectId,
       });

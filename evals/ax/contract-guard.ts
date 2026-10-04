@@ -21,6 +21,12 @@ export const REQUIRED_INSTRUCTION_CONCEPTS = [
   "preview/saved/published",
   "Auth/transport failures",
   "Explicit new-app intent",
+  "projects.create directly",
+  "without conversational reapproval",
+  "host policy remains authoritative",
+  "browser.open directly",
+  "no ensure preflight",
+  "inspect unknown outcomes",
 ] as const;
 
 export const FORBIDDEN_INSTRUCTION_TERMS = [

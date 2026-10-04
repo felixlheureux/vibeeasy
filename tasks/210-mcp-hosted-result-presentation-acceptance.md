@@ -1,5 +1,7 @@
 # Task 210 — Hosted MCP Result-Presentation Acceptance
 
+**Status:** Completed by explicit operator acceptance on 2026-10-04; hosted proof waived, not passed.
+
 **Priority:** P1 — final child of Task 207.
 **Parent:** [207](207-mcp-model-visible-result-portability.md).
 **Depends on:** [208](208-mcp-project-workspace-model-results.md), [209](209-mcp-code-browser-model-results.md).
@@ -140,3 +142,16 @@ Task 207 status:
 ~~~
 
 Stop before approval-policy work. Task 187 owns that next.
+
+## Operator closeout — 2026-10-04
+
+The user explicitly instructed: “i cant right now, mark this task as completed and mvoe on to the next one”. This closes Task 210 and parent 207 for sequencing. The unchecked hosted criteria above remain unverified; they are not passing evidence. Task 187 is authorized next.
+
+- Implemented revision inspected: `c1d157f` (Task 209), following `6573f2e` (Task 208). Deployed development revision was not verified; both implementation records report no deployment.
+- Gemini client/version, server name, OAuth/scopes, exact prompt, search result text, next call/ID source and source/exec/code/browser hosted evidence: unavailable. No hosted session was operated and no Project ID was inserted into prompts/instructions.
+- Second hosted client: unavailable in this session; no callable VibeEasy connector or hosted assistant session automation. This is session access availability, not a claim that a product lacks support.
+- Focused deterministic MCP rendering/adapter/resource-server tests: **38/38 passed** (three files), including the existing modern/legacy content-only flow and catalog coverage. No new host limitation was observed, so no vendor branch or fixture was added.
+- Full check attempt failed before test execution in the starter workerd lane: `listen EPERM 127.0.0.1` under filesystem/network sandbox restrictions. First-attempt evidence: `/tmp/vibeeasy-task210-check.log`. This is not a passing gate or product failure; the unrestricted full gate was subsequently verified in Task 187: **1,054 tests and 25/25 tasks passed**, `/tmp/vibeeasy-task187-check-final.log`. This does not supply hosted proof.
+- Task 178 correctly identified hosted structured-result presentation as unverified. Tasks 208–209 supply the portable content contract and deterministic proof; Task 210's missing hosted evidence is explicitly waived by the operator. Task 178's historical completion remains unchanged.
+
+Docs impact: task/queue evidence only; hosted limitations remain recorded. No deployment, production change or private credential access.

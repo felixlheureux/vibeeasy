@@ -366,6 +366,48 @@ Real hosted ChatGPT/Claude/Gemini interoperability is a later deployed acceptanc
 
 Auth’s shared React/shadcn presentation uses the original Vega components/theme in `packages/ui`. After editing these components, theme, fonts or brand assets, run `corepack pnpm --filter @vibeeasy/auth ui:build`; `ui:check` is part of Auth typecheck and rejects stale generated assets. No browser React hydration or credential JavaScript is emitted by Auth.
 
+## Gemini CLI: reduce repeated build confirmations
+
+Optional [Gemini CLI user policy](https://geminicli.com/docs/reference/policy-engine/) can allow routine VibeEasy development while keeping Project lifecycle confirmation. VibeEasy never edits client policy automatically. After approving the intended Project work, manually create `~/.gemini/policies/vibeeasy.toml` with the following rules. Replace **every** `your-vibeeasy-server` with the exact configured MCP server name. Use simple discovered tool names (including their dots), not Gemini's qualified model function names. Prefer a server alias without underscores; the current policy documentation records alias parsing limitations.
+
+```toml
+# Unlisted/future tools still require confirmation.
+[[rule]]
+mcpName = "your-vibeeasy-server"
+toolName = "*"
+decision = "ask_user"
+priority = 100
+modes = ["default", "autoEdit"]
+
+# Explicit allowlist; no lifecycle, production, paid-resource or secret tools.
+[[rule]]
+mcpName = "your-vibeeasy-server"
+toolName = [
+  "projects.list", "projects.search", "projects.inspect",
+  "workspace.status", "workspace.read", "workspace.list",
+  "workspace.logs", "workspace.processes",
+  "code.outline", "code.definition", "code.references", "code.diagnostics",
+  "workspace.ensure", "workspace.write", "workspace.edit",
+  "workspace.exec", "workspace.checkpoint",
+  "browser.open", "browser.inspect", "browser.screenshot",
+  "browser.interact", "browser.close"
+]
+decision = "allow"
+priority = 200
+modes = ["default", "autoEdit"]
+
+[[rule]]
+mcpName = "your-vibeeasy-server"
+toolName = ["projects.create", "projects.rename", "projects.archive", "projects.reopen"]
+decision = "ask_user"
+priority = 300
+modes = ["default", "autoEdit"]
+```
+
+These are static tool rules across authorized Projects, not a persisted per-Project approval state. Higher-priority user rules and administrator policy may override them. Plan mode retains its own policy; noninteractive `ask_user` denies the call. Use the user policy directory: current Gemini documentation reports workspace policy loading disabled. Keep whole-server trust and yolo disabled, and review existing “always allow” rules if lifecycle calls no longer prompt. Restart the CLI and inspect `/mcp` discovery after changes.
+
+Verify with explicit new-build intent: create prompts once under the configured host policy; the approved source/edit/exec/checkpoint/browser loop then proceeds. `browser.open` prepares preview itself; call `workspace.ensure` separately only when a preview URL/runtime is independently needed. This guidance is based on current official policy documentation and loader source; actual Gemini prompting must be observed on your client/version. CLI policy does not establish behavior on Gemini web/mobile or another hosted surface.
+
 ## Local LLM MCP acceptance
 
 This optional tier is separate from ordinary development and `pnpm check`.
