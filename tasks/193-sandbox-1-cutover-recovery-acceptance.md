@@ -57,7 +57,9 @@ Use dedicated admitted test users and uniquely named Projects. All reset/cleanup
 
 ### Data/reset inventory
 
-Classify affected development resources as retained or disposable. Retained Project source and supported D1 data need verified durable checkpoint pairs; preserve incident evidence. A necessary dev DB reset is allowed, but enumerate its exact database/schema, migration history replacement, reseeding and associated Git/R2/runtime cleanup first. Stop old writers before reset. No reset is required if the new runtime needs no DB schema change.
+**Updated clean-cut authorization (2026-10-04):** pre-cutover development Project-domain data is disposable and Task 220 may remove it rather than migrate it. Task 193 final acceptance should use fresh post-reset owned Projects and the finalized architecture. Historical Test1 evidence remains historical documentation; its live Project/source/checkpoint/repository/runtime data need not be retained.
+
+Any development reset must still enumerate the exact database/schema and Project-owned GitHub/R2/runtime resources being removed, stop old writers first, preserve unrelated Auth/account/shared infrastructure, and replay the canonical schema when applicable.
 
 Removing a Wrangler entry does not remove the cloud application. Record the exact retirement actions and resource owners. Do not delete OpenTofu-managed infrastructure out-of-band then leave state inconsistent. Do not rewrite already-applied DO migration tags. Unrelated ProjectCoordinator, BrowserQuotaLedger, Auth, Neon/Hyperdrive, R2, domains and production resources stay outside the reset unless the migration has an explicit demonstrated dependency and scoped change.
 
@@ -121,7 +123,7 @@ Keep separate results for deterministic A/B-stub regression, native provider int
 
 Only after the integrated gate and staging acceptance pass:
 
-- Freeze affected development writes and confirm no active checkpoint/import/command remains unfenced. Record the retained/disposable disposition before modifying data.
+- Freeze affected development writes and confirm no active checkpoint/command remains unfenced. Task 220 owns deletion of pre-cutover Project-domain state; this acceptance task should operate on the fresh post-reset environment rather than migrate old Projects.
 - Deploy the complete native Worker/config/image to the verified development target through its existing toolchain. Resolve every Project through the new binding in the same application version; no percentage rollout routing one logical Project to two runtime namespaces.
 - Apply only required database/DO/schema changes. Development downtime and reconnecting clients are acceptable. Do not transfer live process handles or pretend unsaved memory is durable.
 - Verify routes/bindings/application readiness after deployment, not just CLI exit status. A partially applied provider change is a failed cutover, with state recorded before another attempt.
@@ -154,7 +156,7 @@ The local llama.cpp suite may be rerun as additional MCP client regression, but 
 
 - [x] Task 194 is closed through Task 206 operator acceptance; exact passing/failing/waived and unexecuted evidence remains qualified.
 - [x] Exact native artifacts and actual deployed Worker/container identities are recorded.
-- [x] Staging/environment/resource isolation and retained/disposable data decisions are verified.
+- [x] Staging/environment/resource isolation and the development data reset/disposition boundary are verified.
 - [x] Real source/edit/exec/build, semantics-after-edit, Browser Run and preview/HMR flows pass on the recorded staging/development artifacts.
 - [ ] Source+D1 checkpoint and exact-pair cold restoration pass through real providers.
 - [ ] Same-Project recovery is tested repeatedly; DO-only, physical reset and lost-response evidence are accurately distinguished.
