@@ -144,14 +144,14 @@ The installed VibeEasy plugin is 1.2.2 while upstream is newer, but reviewed 1.2
 Required order:
 
 ~~~text
-212 → 213 → 215–221 → close 214 → 193
+212 → 213 → 223–225 → close 222 → 215–221 → close 214 → 193
 ~~~
 
 Post-193 MCP Tasks 207–210 remain after Task 193.
 
 ## Queue handoff
 
-Tasks 212–213 are complete. Task 215 is next under parent 214. Task 193 remains paused until the R2 source-durability migration Tasks 214–221 complete.
+Tasks 212–213 are complete. Task 223 is next under the new runtime-simplification parent 222; after 223–225 close, Task 215 starts the DirectoryBackup persistence migration under parent 214. Task 193 remains paused until both parents 222 and 214 close.
 
 ## Exit condition
 
