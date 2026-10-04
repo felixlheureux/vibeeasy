@@ -1,12 +1,12 @@
 # Task 193 — Native Sandbox development cutover and recovery acceptance
 
 **Priority:** P0.
-**Status:** Paused. Development native cutover/retirement is already live. Native recovery closure Tasks 212–213 are complete. Complete R2 source-durability/GitHub-removal Tasks 214–221. Only then resume Task 193 as final acceptance of R2 source bundle + R2 D1 recovery with GitHub absent.
+**Status:** Paused. Development native cutover/retirement is already live. Native recovery closure Tasks 212–213 are complete. Complete R2 source-durability/GitHub-removal Tasks 214–221. Only then resume Task 193 as final acceptance of DirectoryBackup source backup + R2 D1 recovery with GitHub absent.
 **Parent:** [188](188-sandbox-sdk-1-migration-plan.md). **Requires:** completed [189](189-sandbox-1-release-image-lifecycle.md)–[192](192-sandbox-1-workspace-integration-cleanup.md), completed [202](202-turbo-task-orchestration.md)–[206](206-test-architecture-ci-acceptance.md) under parent [201](201-cloudflare-style-test-architecture-refactor.md), final reconciliation/closure of [200](200-sandbox-migration-parallel-test-reliability.md), and closeout of [194](194-sandbox-1-review-remediation-gate.md).
 
 ## Goal / acceptance boundary
 
-**Implementation freeze for this task:** do not add new runtime/test-harness or persistence implementation here. Route native lifecycle defects under Task 211 and source-durability work under Task 214. After Tasks 212–213 and 214–221 pass, this task owns only final acceptance: repeated same-Project physical recovery from the finalized R2 source bundle + R2 D1 checkpoint pair, remaining semantic/public smoke, cleanup verification and closeout. GitHub must be absent from the accepted backend path.
+**Implementation freeze for this task:** do not add new runtime/test-harness or persistence implementation here. Route native lifecycle defects under Task 211 and source-durability work under Task 214. After Tasks 212–213 and 214–221 pass, this task owns only final acceptance: repeated same-Project physical recovery from the finalized DirectoryBackup source backup + R2 D1 checkpoint pair, remaining semantic/public smoke, cleanup verification and closeout. GitHub must be absent from the accepted backend path.
 
 Deploy the integrated native runtime to a verified development target and prove complete build/preview/checkpoint behavior plus recovery of an existing logical Project across runtime interruptions. Do not resume final acceptance until Tasks 212–213 and 214–221 are complete in addition to the already closed 194/200/201–206 gates; a green serial workaround or one-off native suite run does not satisfy the pre-cutover verification gate. This is an explicit provider/product acceptance task, not another broad implementation task.
 
