@@ -1,20 +1,20 @@
-# Task 221 — Remove GitHub Backend, Configuration, Schema and Dependencies
+# Task 221 — Remove GitHub Backend, Configuration and Dependencies
 
-**Priority:** P0 — final child of Task 214  
+**Priority:** P0  
 **Parent:** [214](214-r2-source-durability-github-removal.md)  
-**Depends on:** [220](220-development-r2-source-cutover.md)
+**Depends on:** [219](219-r2-source-hydration-migration.md)  
+**Successor:** [226](226-canonical-postgres-schema-migration-baseline.md)
 
 ## Task-size gate — must pass before implementation
 
-One coordinated removal outcome:
+One coordinated outcome:
 
 ~~~text
-the VibeEasy backend has zero GitHub dependency for Project source,
-creation, checkpoint, hydration, config, schema or cloud acceptance
-and development proves operation with GitHub credentials absent
+Project creation, checkpointing and hydration contain no GitHub runtime/provider dependency,
+and the Platform no longer carries GitHub Project-source configuration or packages
 ~~~
 
-All replacement paths must already be green. Do not add future GitHub sync/export here.
+This task removes the GitHub implementation. It does not preserve legacy Projects and it does not own the final PostgreSQL schema/migration squash. Task 226 immediately follows and deletes obsolete database schema/history across the whole pre-release database.
 
 ---
 
@@ -22,7 +22,7 @@ All replacement paths must already be green. Do not add future GitHub sync/expor
 
 ## A. Current authoritative path
 
-Search the current branch for all GitHub/source-repository references before deleting.
+Search the current branch again after Tasks 217–219.
 
 At minimum inspect:
 
@@ -31,9 +31,6 @@ apps/platform/src/github/**
 apps/platform/src/projects/service.ts
 apps/platform/src/ide/**
 apps/platform/src/sandbox/git.ts
-packages/db/src/schema/repositories.ts
-packages/db/src/schema/templates.ts
-packages/db/src/schema/development-checkpoints.ts
 packages/config/src/contract.ts
 packages/config/src/environments.ts
 apps/platform/scripts/wrangler-config.ts
@@ -45,57 +42,61 @@ tests/cloud/workspace-git-recovery.cloud.test.ts
 scripts/sync-starter.ts
 apps/platform/package.json
 package.json
+packages/db/src/schema/repositories.ts
+packages/db/src/schema/templates.ts
+packages/db/src/schema/development-checkpoints.ts
 active docs
 ~~~
 
-Do not rely only on this list; run repository search after Tasks 215–220.
+The database schema files are inspected here only to remove code consumers of legacy provider identity. Task 226 owns deleting obsolete tables/columns and replacing migration history with one clean baseline.
 
-## B. Known-good replacement owners
+## B. Replacement owners
 
-Before deletion prove:
+Before deletion prove the current code owns these paths:
 
 ~~~text
 Project creation
-→ PostgreSQL + immutable template version
+→ PostgreSQL Project + immutable template version
+→ no repository provisioning
 
 checkpoint
-→ DirectoryBackup source backup + R2 DB snapshot + PostgreSQL pointer
+→ DirectoryBackup source backup + R2 D1 snapshot + PostgreSQL pointer
 
 cold hydration
-→ current DirectoryBackup source backup or exact template
+→ current DirectoryBackup source backup or exact immutable template
 
 local agent Git
-→ local repo only
+→ local repository only
+→ no required remote
 
-cloud recovery
-→ R2/PostgreSQL
+recovery
+→ R2/PostgreSQL only
 ~~~
 
-## C. State/race/retry model
+## C. State / race / retry model
 
-No dual source remains after this task.
+There is no source migration/fallback state.
 
-Task 220 may already delete exact VibeEasy-owned legacy development repositories as part of the authorized Project-domain reset. If any exact-owned legacy repositories remain, this task may delete them as final cleanup.
+~~~text
+new request after this task
+→ no GitHub client path exists for Project source
 
-Deletion response loss must be reconciled by exact provider identity/absence.
+old development database rows
+→ disposable
+→ Task 226/220 remove them rather than interpret them
+~~~
 
-Never broaden cleanup to unrelated repositories. Backend credentials/code must be removed regardless of whether an uncertain/unowned remote repository is left untouched.
+Do not add a compatibility adapter because a dead DB column/table still exists temporarily between Tasks 221 and 226.
 
 ## D. Trust boundary
 
-Never print GitHub private keys/tokens during removal or scans.
+Never print GitHub private keys/tokens while removing configuration.
 
-Config assertions operate on key names/typed projections.
+The platform repository's own Git checkout/release SHA is separate from customer Project source and must remain.
 
-## E. External guarantees
+## E. Configuration ownership
 
-No GitHub behavior remains in runtime correctness.
-
-Any optional legacy remote deletion uses official provider semantics only.
-
-## F. Configuration ownership
-
-Remove obsolete Project-source coordinates:
+Remove Project-source GitHub coordinates from canonical config and generated environment ownership:
 
 ~~~text
 GITHUB_APP_PRIVATE_KEY_PKCS8
@@ -103,97 +104,80 @@ GITHUB_APP_ID
 GITHUB_APP_INSTALLATION_ID
 GITHUB_ORGANIZATION
 VIBEEASY_CLOUD_TEST_GITHUB_*
-GITHUB_TOKEN starter sync requirement
+GITHUB_TOKEN starter-sync requirement, if no other active owner exists
 ~~~
 
-Preserve the platform repository's own Git-derived release SHA behavior; that is not customer Project GitHub storage.
+Re-read exact names before editing.
 
-## G. Applicable rules
+## F. Dependency ownership
 
-~~~text
-typed config contract
-→ remove keys + projections + tests
+Remove Octokit packages only after repository search proves no remaining valid consumer.
 
-DB schema
-→ canonical Drizzle migration
-
-dependencies
-→ remove Octokit packages if no remaining valid consumer
-
-architecture
-→ cheap precise check preventing Project-source GitHub provider reintroduction when appropriate
-~~~
+At authoring, root/package dependencies include GitHub/Octokit support. Do not keep unused packages "for later."
 
 ---
 
 ## Goal
 
-Delete the legacy GitHub Project-source implementation and all associated configuration, database metadata, packages, scripts, tests and active documentation, then prove development creation/checkpoint/recovery with GitHub credentials absent.
+Remove GitHub as a backend/provider/config/dependency for Project source while keeping local Git inside the Sandbox.
 
 ## Why now / dependency
 
-Task 220 clean-resets pre-cutover development Project state and proves the replacement architecture with fresh Projects. No retained-Project compatibility precondition remains. Keeping old provider code afterward would create ambiguous fallback behavior.
+Tasks 217–219 replace checkpoint publication, Project bootstrap and hydration. Once those are internal, the GitHub provider implementation is dead weight and must be deleted before the database is reduced to its clean final baseline.
 
-## Final schema decisions — locked
-
-After migration:
+## Locked decisions / invariants
 
 ~~~text
-development_checkpoints
-→ source_backup_id required for active/new rows
-→ legacy source_sha association removed if not needed
-→ Git commit metadata lives on development_source_backups
-
-repositories table
-→ remove if it has no active non-GitHub owner
-
-project_template_versions.source_repository
-→ remove
+- no GitHub Project-source fallback
+- no importer/exporter/sync
+- no fake origin remote
+- no RepositoryProvisioner compatibility adapter
+- local Git remains installed and supported
+- platform repository Git/VIBEEASY_RELEASE remains
+- database compatibility is not required
+- obsolete DB schema may temporarily remain only until immediate successor Task 226
+- no production deployment in this task
 ~~~
-
-Do not retain generic repository schema "for later" without an active owner.
 
 ## Scope
 
-Remove or modify:
+### Expected to change
 
 ~~~text
-GitHub provider client/tests
-RepositoryProvisioner
-repository lookup in IDE
-remote clone/fetch/push checkpoint/hydration code
-GitHub cloud fixtures/config
-GitHub-specific recovery test
-starter:sync GitHub workflow
-GitHub App config/secrets
-Octokit dependencies
-repositories schema/table
-template source_repository
-legacy checkpoint source_sha if fully superseded
-generated Worker config/types
-active docs
+apps/platform/src/github/**
+apps/platform/src/projects/**
+apps/platform/src/ide/**
+apps/platform/src/sandbox Git/provider seams
+packages/config/**
+apps/platform/scripts/wrangler-config.ts
+apps/platform/wrangler.jsonc
+doppler-template.yaml
+tests/cloud GitHub fixtures/config
+scripts/sync-starter.ts if obsolete
+package.json / apps/platform/package.json / lockfile
+active architecture/local-development/testing docs
 ~~~
 
-Preserve:
+### May change if required
 
 ~~~text
-local Git executable inside Sandbox
-git add/commit/status/diff/log/blame/restore/bundle
-platform source repository Git/VIBEEASY_RELEASE
-.gitignore
-historical completed task records
+architecture checks preventing Project-source GitHub reintroduction
+generated Worker configuration/types
+tests proving config boots without GitHub keys
 ~~~
 
-Do not add:
+### Do not change
 
 ~~~text
-GitHub import/export
-another Git provider
-R2 Git smart server
-fake origin remote
-compatibility aliases
-unused provider interfaces
+final PostgreSQL table/column cleanup
+packages/db/migrations/**
+Neon development database contents
+production
+completed Tasks 215–216
+Task 193 acceptance
 ~~~
+
+Task 226 owns DB schema and migration history. Task 220 owns the actual Neon development reset/deployment.
 
 ---
 
@@ -202,166 +186,138 @@ unused provider interfaces
 Prove mechanically:
 
 ~~~text
-no active Platform Octokit/GitHub provider import
-no Project-source GitHub config key
-Platform config generation succeeds without GitHub credentials
-projects.create succeeds with GitHub absent
-workspace.checkpoint succeeds with GitHub absent
-cold ensure after physical destruction restores DirectoryBackup source + R2 D1
-new no-checkpoint Project boots exact template
-local git status/log/diff works
-no origin remote required
-fresh post-reset Project remains authorized/recoverable
-DB migration finds no unmigrated legacy source before dropping fields
+no active Platform Project-source GitHub/Octokit import
+no Project-source GitHub config key required
+config generation succeeds with GitHub credentials absent
+projects.create reaches no GitHub provider
+workspace.checkpoint reaches no GitHub provider
+cold hydration reaches no GitHub provider
+local git status/log/diff works with no required remote
+repository/provider DB identity is no longer read by normal application paths
 ~~~
+
+A stale unused database table is not a failure of this task if Task 226 owns it and no runtime code reads it.
 
 ---
 
 # Implementation playbook
 
-## Milestone 1 — provider/runtime/schema cleanup
+## Milestone 1 — remove runtime/provider path
 
-Delete legacy provider/client and remote runtime paths.
-
-Migrate final DB/template/checkpoint schema.
-
-Regenerate canonical DB artifacts/types.
-
-After Task 220's authorized development Project-domain reset, no legacy Project/source rows should require preservation. Fail on unexpected residual rows/ownership ambiguity rather than inventing compatibility handling.
-
-## Milestone 2 — config/dependency/tooling cleanup
-
-Remove GitHub keys from:
+Delete:
 
 ~~~text
-CONFIG_CONTRACT
-EnvironmentConfig
-Wrangler generation/config
-Doppler template
-cloud-test config
-package dependencies
-starter sync scripts
-local-development docs
+GitHub Project-source client/provider
+RepositoryProvisioner
+remote clone/fetch/push publication/hydration behavior
+repository lookup from active services
+GitHub-specific recovery behavior/tests
 ~~~
 
-Remove Octokit packages with no remaining consumer.
+Keep only local Git mechanics.
 
-Update/replace GitHub cloud recovery fixture with R2 source recovery evidence.
+### Validate before continuing
 
-## Milestone 3 — final development proof with credentials absent
+Focused service/runtime tests with a GitHub seam that would throw if invoked.
 
-Deploy a development artifact whose final config does not contain the removed GitHub coordinates.
+## Milestone 2 — remove config/dependencies/tooling
 
-Run:
+Remove obsolete keys, generated projections, cloud fixtures, starter sync workflow and Octokit dependencies with no remaining owner.
+
+Regenerate config/types and lockfile through repository-standard commands.
+
+### Validate before continuing
 
 ~~~text
-new Project create/bootstrap
-edit/checkpoint
-physical destroy
-cold exact source+D1 restore
-semantic/build/preview
-fresh post-reset Project read/recovery smoke
+config doctor/scan
+affected typechecks/tests
+repository search for forbidden Project-source GitHub coordinates/imports
 ~~~
 
-Use R2/PostgreSQL evidence only.
+## Milestone 3 — local integrated proof
+
+Run the replacement flows locally/in deterministic tests with GitHub credentials completely absent.
+
+Do not deploy development yet; Task 220 will reset Neon and deploy the final code+schema baseline after Task 226.
 
 ---
 
 # Failure / recovery cases
 
 ~~~text
-schema migration sees unmigrated legacy row
-→ stop
+remaining code import requires deleted provider
+→ remove/migrate the consumer; do not restore compatibility
 
-config generator still requires removed key
-→ fail and fix owner
+config generation still requires GitHub key
+→ remove the stale owner
 
-Octokit import remains
-→ cleanup incomplete
+test fixture assumes repository ID/origin
+→ rewrite it to internal source truth
 
-partial development deployment
-→ preserve evidence; no blind retry
-
-cold restore attempts GitHub
-→ hard acceptance failure
+DB type consumer still requires legacy repository schema
+→ remove the runtime consumer now; Task 226 deletes schema next
 ~~~
 
-# Tests
-
-Focused:
-
-~~~text
-Projects integration
-checkpoint integration
-native DirectoryBackup restore
-config contract/projections
-cloud config
-architecture checks
-~~~
-
-Then:
+# Tests / verification
 
 ~~~bash
+corepack pnpm check:architecture
+corepack pnpm config:scan
 corepack pnpm check
-corepack pnpm test:native
 ~~~
 
-Real development R2 recovery proof is mandatory.
+Run focused tests first.
+
+No cloud deployment is required here.
 
 # Documentation impact
 
-Active architecture must state:
+Update current docs so they no longer claim:
 
 ~~~text
-VibeEasy owns durable Project source in R2
-PostgreSQL owns current checkpoint
-Git is local workspace tooling
-GitHub is not currently integrated
+GitHub is durable Project source
+cold source clones/fetches GitHub
+Project creation provisions a GitHub repository
+GitHub credentials are a Platform runtime prerequisite
 ~~~
 
-Remove GitHub App/starter-sync setup instructions.
-
-Historical task files stay historical.
+Historical task records stay historical.
 
 # Acceptance criteria
 
-- [ ] no GitHub provider/client code remains in active Platform source path;
-- [ ] no Project-source GitHub config/secrets/test credentials remain;
-- [ ] obsolete repositories/source_repository/legacy checkpoint source fields are removed or an active non-GitHub owner is explicitly proven;
-- [ ] no unused Octokit dependency remains;
-- [ ] GitHub starter sync workflow is removed;
-- [ ] local Git tooling remains functional;
-- [ ] development deploy works with GitHub credentials absent;
-- [ ] new Project create/checkpoint/cold restore works without GitHub;
-- [ ] fresh post-reset development Project remains recoverable with GitHub credentials absent;
-- [ ] full deterministic/native/cloud R2 recovery evidence is green;
-- [ ] parent Task 214 can close and Task 193 resumes against R2-only durability.
+- [ ] Project creation/checkpoint/hydration contain zero GitHub provider calls;
+- [ ] normal application paths do not read provider repository identity;
+- [ ] Project-source GitHub config keys are removed;
+- [ ] obsolete GitHub cloud fixtures/tooling are removed or replaced;
+- [ ] Octokit dependencies with no active owner are removed;
+- [ ] local Git remains functional and remote-free;
+- [ ] focused/full deterministic checks pass with GitHub credentials absent;
+- [ ] Task 226 can delete repository/legacy DB schema without another runtime compatibility change.
 
 # Stop condition
 
-Stop when backend Project source is truly GitHub-free.
+Stop when GitHub is absent from active Project-source code/config/dependencies and the repository is green.
+
+Do not perform the DB migration squash or Neon reset here.
 
 # Non-goals
 
 ~~~text
-no GitHub sync
-no import/export
-no GitLab/Bitbucket
-no self-hosted Git service
+no legacy Project preservation
+no DB upgrade path
 no production rollout
+no GitHub sync/export
+no provider replacement
 ~~~
 
 # Completion report
 
-Use the template report and additionally list:
+Use the task template report and include:
 
 ~~~text
-Removed code:
-Removed config keys:
-Removed schema:
-Removed dependencies:
-Remaining Git/GitHub references and why:
-Development deployment without GitHub credentials:
-DirectoryBackup source + R2 D1 recovery evidence:
-Fresh post-reset Project evidence:
+deleted provider/config/package surfaces
+remaining local-Git surfaces
+repository search proving no active Project-source GitHub path
+DB legacy schema intentionally handed to Task 226
+tests
 ~~~
