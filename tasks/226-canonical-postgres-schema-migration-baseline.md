@@ -2,7 +2,7 @@
 
 **Priority:** P0  
 **Parent:** [214](214-r2-source-durability-github-removal.md)  
-**Depends on:** [221](221-remove-github-backend.md)  
+**Depends on:** [227](227-remove-github-starter-publication.md)  
 **Successor:** [220](220-development-r2-source-cutover.md)
 
 ## Task-size gate — must pass before implementation
@@ -159,7 +159,7 @@ Reduce the entire pre-release PostgreSQL schema and migration history to the cur
 
 ## Why now / dependency
 
-Task 221 removes the last GitHub runtime/config consumers. This is the last safe point before resetting Neon development to delete accumulated schema baggage across **all** domains rather than carrying it indefinitely.
+Task 221 removes the GitHub runtime/config consumers and Task 227 removes the legacy external starter publication path. This is the last safe point before resetting Neon development to delete accumulated schema baggage across **all** domains rather than carrying it indefinitely.
 
 Task 220 must reset Neon using the baseline created here; otherwise the repository migration journal and the database would disagree.
 
