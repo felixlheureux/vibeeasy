@@ -1,179 +1,202 @@
-# Task 220 — Reset Development Project State and Prove R2-Only Cutover
+# Task 220 — Reset Neon Development Database and Prove R2-Only Cutover
 
-**Priority:** P0  
+**Priority:** P0 — final child of Task 214  
 **Parent:** [214](214-r2-source-durability-github-removal.md)  
-**Depends on:** [219](219-r2-source-hydration-migration.md)
+**Depends on:** [226](226-canonical-postgres-schema-migration-baseline.md)
 
 ## Task-size gate — must pass before implementation
 
 One environment cutover outcome:
 
 ~~~text
-delete pre-cutover development Project-domain state,
-deploy the internal-only source architecture,
-create fresh owned Projects,
-and prove source + D1 cold recovery from R2/PostgreSQL with GitHub unused
+reset the entire Neon development PostgreSQL database to Task 226's single clean baseline,
+deploy the GitHub-free architecture,
+and prove fresh identity → Project → checkpoint → physical recovery end to end
 ~~~
 
-This is **not** a legacy data migration task.
+This is not a data migration.
 
-The user explicitly authorized discarding old development Projects/source/checkpoints because the product is still in development. Do not spend implementation time preserving or importing them.
-
-Do not perform final GitHub code/config/schema/package deletion here; Task 221 owns that after the clean cutover proves the replacement path.
+The user explicitly authorized deleting all existing **development database data**, not only GitHub/Project rows.
 
 ---
 
 # Engineering-quality gate — mandatory before execution
 
-## A. Current authoritative path
+## A. Final inputs
 
-Read:
+Before touching Neon, require completed reports for:
 
 ~~~text
-Task 214 architecture
-Tasks 215–219 completion reports
-Task 193 development environment/cutover evidence
-apps/platform/src/ide/service.ts
-apps/platform/src/ide/development-checkpoints.ts
-development source backup metadata/provider seam
-development DB snapshot service
-tests/cloud/**
-development deploy/infrastructure scripts
-Project/runtime cleanup owners
+217 — R2-native checkpoint protocol
+218 — GitHub-free Project/template bootstrap
+219 — internal-only source hydration
+221 — GitHub backend/config/dependency removal
+226 — canonical PostgreSQL schema + one fresh migration baseline
 ~~~
 
-No legacy migration helper should exist after Task 219.
+Re-read current:
+
+~~~text
+packages/db/src/schema/**
+packages/db/migrations/**
+packages/db/drizzle.config.ts
+development deploy/infrastructure config
+Neon/Hyperdrive development coordinates
+tests/cloud/**
+Task 193 development environment evidence
+docs/local-development.md
+~~~
 
 ## B. Locked reset authorization
 
-The following **development Project-domain state is disposable** for this cutover:
+The **entire Neon development database is disposable**.
+
+This includes all current rows for domains such as:
 
 ~~~text
-Project rows and Project-scoped ownership/state
-development checkpoint rows/current pointers
-development source-backup metadata and owned R2 source objects
-development D1 snapshot metadata and owned R2 snapshot objects
-ProjectSandbox runtime/DO state for those Projects
-Project preview/runtime resources owned by those Projects
-legacy GitHub repositories created solely for those development Projects
-repository rows/source-provider identity owned solely by those Projects
+Auth users/accounts/sessions/verification/OAuth state
+workspaces/admission state
+Projects
+templates/template activation rows where recreated by canonical bootstrap
+development checkpoints
+development source-backup metadata
+development DB snapshot metadata
+deployments
+idempotency/operation records
+repository/provider rows if any residue exists
+other development control-plane rows in the reset database
+Drizzle migration journal/history
 ~~~
 
-Deletion must still be scoped and attributable. "Disposable" does not mean "bucket-wide/account-wide delete."
+Do not preserve Test1, existing users, sessions, workspaces or Projects.
 
-Explicitly out of scope unless a concrete schema dependency requires a reviewed change:
+Historical task/incident text remains in the repository; live DB rows do not.
+
+Still excluded:
 
 ~~~text
-production
+production Neon/database
+production Cloudflare resources
 Workers-for-Platforms dispatch namespaces
-unrelated Auth users/sessions/clients
-unrelated workspaces/account identity
-shared Hyperdrive/R2 buckets themselves
-ProjectCoordinator/BrowserQuotaLedger infrastructure classes
-domains/DNS
-unrelated GitHub repositories
-historical task/evidence text
+DNS/domains
+shared infrastructure objects themselves unless explicitly recreated by IaC
+unrelated external GitHub repositories
+historical repository/task evidence
 ~~~
 
-Historical Test1 incident evidence may remain in docs/logs. The actual Test1 Project/repository/checkpoint/runtime data is no longer required to survive this cutover.
+## C. Exact target safety — mandatory
 
-## C. Known-good operational pattern
+Before destructive SQL/provider action, prove the connection is the intended **development Neon database/branch**, not production or local.
 
-Reuse Task 193's development-only safety model:
+Record safe identifiers such as:
 
 ~~~text
-typed preflight
-exact environment/account/Worker/binding identity
-development maintenance/freeze if needed
-owned-resource inventory before deletion
-provider/DB deletion by exact ownership
-canonical schema replay if reset is used
-fresh synthetic Project creation after cutover
-independent R2 object verification
-no production or dispatch changes
+environment name = development
+Neon project/branch/database identity from authoritative config/provider output
+Hyperdrive development binding identity
+database host/name fingerprint safe to log
+current Worker target
 ~~~
 
-## D. Reset / race model
+Abort on ambiguity.
 
-Before deletion:
+Do not write a generic remote "reset any DATABASE_URL" command.
+
+## D. Reset model
+
+This is a full baseline reset, not table-by-table legacy cleanup.
+
+Preferred sequence:
 
 ~~~text
-freeze affected development Project mutations
-verify no unsettled checkpoint/source-backup operation is still running
-record exact Project-domain resource inventory
-stop/destroy owned Project compute
+freeze development application writes / maintenance window
+stop/destroy old Project compute that could keep writing
+clean disposable external Project artifacts as needed
+reset/recreate the development database/schema through the supported Neon/PostgreSQL mechanism
+confirm old Drizzle journal is gone
+apply Task 226's single committed baseline from empty
+run canonical required seed/bootstrap only
+deploy final development Auth/Platform/dashboard artifacts
+run fresh acceptance
 ~~~
 
-Then remove old Project-domain state through authoritative owners.
-
-After reset:
+The exact safe mechanism may be either:
 
 ~~~text
-database/schema state is internally consistent
-no stale current checkpoint points at deleted R2 objects
-no orphaned exact-owned Project source/snapshot objects intentionally remain
-no old Project runtime can continue writing
-new Projects use GitHub-free bootstrap
-new checkpoints use DirectoryBackup + D1 snapshot
-cold hydration uses internal checkpoint/template only
+recreate the dedicated Neon development branch/database
+or
+drop/recreate the application schema/database when current Neon ownership makes that safer
 ~~~
 
-Do not migrate old Project contents first.
+Choose after inspecting current infrastructure. The invariant is **empty before baseline**, not a particular SQL command.
 
-## E. Trust / data boundary
+## E. Persistent local PostgreSQL reset
 
-No source bodies, secrets, private keys or signed URLs in reset logs.
+Because Task 226 rewrites migration history, any persistent local `vibeeasy-postgres` database carrying the old Drizzle journal is incompatible too.
 
-Allowed evidence:
+Require a one-time local reset/recreation before local dev resumes.
+
+Do not silently run destructive local reset from ordinary `dev` startup.
+
+Integration tests/Testcontainers already start fresh and need no persistent reset.
+
+## F. External Project artifact cleanup
+
+Before deleting DB ownership rows, prevent known orphan creation.
+
+Because all pre-cutover Project data is disposable:
 
 ~~~text
-internal/public Project IDs
-checkpoint/source-backup/snapshot IDs
-R2 keys or bounded prefixes where already safe internal diagnostics permit
-artifact SHA-256/size
-Git commit SHA for fresh proof Project
-runtime generation
-provider repository numeric/name identity for exact owned deletion
+stop old Project compute
+delete development-only source/D1 R2 objects using exact ownership,
+or wipe the verified development-only snapshot bucket contents if infrastructure proves it contains no non-development data
+delete exact VibeEasy-owned legacy development GitHub Project repositories when safely attributable
+remove stale preview/runtime resources owned by old Projects
 ~~~
 
-## F. External guarantees
+If ownership is ambiguous, do not broaden deletion. Record the orphan/uncertainty and continue only if it cannot affect correctness/security of the fresh architecture.
 
-Use DirectoryBackup/R2 guarantees established by Tasks 215–219.
+The R2 bucket/container resource itself remains infrastructure; normally only contents are disposable.
 
-GitHub availability must not be needed for the fresh architecture proof. Legacy GitHub APIs may be used only if required to delete exact VibeEasy-owned old development repositories; deletion is cleanup, not source recovery.
+## G. Fresh bootstrap requirement
 
-## G. Configuration
+After the reset there are no users/workspaces/Projects to reuse.
 
-No migration toggles, compatibility flags or fallback modes.
+Acceptance must start from fresh current product flows:
 
-The cutover should leave one development behavior, not old/new modes.
+~~~text
+create/admit fresh development identity as the product requires
+fresh sign-in/session
+fresh workspace
+fresh Project from immutable template
+~~~
+
+No test may fall back to Test1 or an old account.
 
 ---
 
 ## Goal
 
-Establish a clean development environment containing only the new R2-native Project source model and prove it works from fresh Project creation through physical cold recovery.
+Recreate the development environment from the clean baseline and prove the architecture that will actually remain.
 
 ## Why now / dependency
 
-After Task 219, the code has no reason to understand pre-cutover source state. Resetting development Project-domain data is faster and safer than building a temporary importer that Task 221 would immediately delete.
-
-Task 221 can then remove GitHub backend/config/schema dependencies without any retained-Project compatibility precondition.
+Task 226 intentionally destroys migration-history compatibility. Resetting Neon only after the final schema/baseline exists avoids multiple destructive resets and ensures development exactly matches the repository's durable schema contract.
 
 ## Locked decisions / invariants
 
 ~~~text
+- full Neon dev DB reset
+- all current dev DB data disposable
+- no legacy import/salvage
+- no migration from old schema
+- single Task-226 baseline applied to empty dev DB
 - no production changes
-- no dispatch namespace changes
-- old development Projects do not need preservation
-- no legacy GitHub import
-- no active-workspace salvage algorithm
-- no per-Project source-selection migration
-- old Test1 runtime/source/checkpoint/repository data may be deleted
-- unrelated Auth/account/shared infrastructure is preserved
-- fresh proof must use the same public/application paths real Projects use
-- successful cold proof requires exact source + D1 restore
-- local Git remains real and requires no remote
+- GitHub credentials not required by deployed application
+- source durability = DirectoryBackup/R2
+- D1 durability = existing R2 snapshot service
+- current checkpoint pointer = PostgreSQL
+- local Git remains remote-free
 ~~~
 
 ## Scope
@@ -181,188 +204,239 @@ Task 221 can then remove GitHub backend/config/schema dependencies without any r
 Includes:
 
 ~~~text
-read-only pre-reset inventory
-development Project-domain freeze/reset
-exact owned legacy Project resource cleanup
-controlled development deployment if required
-fresh Project creation
-fresh R2-native checkpoint
+development maintenance/freeze
+old dev Project runtime/artifact cleanup
+full Neon development database reset/recreation
+application of clean single baseline
+canonical seed/bootstrap
+development deployment
+fresh Auth/workspace/Project creation
+fresh source+D1 checkpoint
 physical cold replacement/recovery proof
-owned synthetic cleanup
-docs/evidence
+local persistent-DB reset instructions
+final cleanup/evidence
 ~~~
 
-Do not implement source compatibility code.
+### Do not change
 
-Do not perform final GitHub package/config/schema deletion here.
+~~~text
+canonical schema/migration files except emergency correction proving Task 226 was invalid
+production
+dispatch namespaces
+new compatibility code
+~~~
+
+If Task 226's baseline is wrong, stop and fix Task 226 rather than patching Neon manually.
 
 ---
 
 # Engineering proof obligations
 
-## Reset correctness
+## Reset proof
 
 Prove:
 
 ~~~text
-no old Project mutation remains active at reset
-deleted PostgreSQL pointers do not reference supposedly-live old artifacts
-exact-owned Project compute is stopped/deleted
-exact-owned source/snapshot R2 artifacts are removed or deliberately retained with an explicit reason
-unrelated account/Auth/shared infrastructure remains intact
+target was exactly development Neon
+database/schema was empty before baseline application
+old Drizzle migration journal/history is absent
+single committed baseline applied successfully
+post-baseline schema matches repository expectations
+no old user/workspace/Project/checkpoint/repository rows survive
 ~~~
 
-## Fresh architecture proof
+## Fresh product proof
 
-On a new owned Project created **after** reset:
+From the empty-reset environment:
 
 ~~~text
-create from exact immutable template
-edit source
-exercise supported D1 data
+fresh identity/signup/admission succeeds
+fresh authenticated session succeeds
+fresh workspace exists
+fresh Project creation succeeds without GitHub
+Project source materializes exact immutable template
+local Git repo exists with no required remote
+edit + D1 write
 checkpoint
-verify ready source backup metadata + exact R2 object
-verify ready DB snapshot metadata + exact R2 object
-physically destroy compute
+source backup ready + exact R2 object
+DB snapshot ready + exact R2 object
+PostgreSQL current pointer pairs them
+physical Sandbox compute destroy
 re-ensure same fresh Project
-restore exact DirectoryBackup source
-restore exact D1 snapshot
-verify expected local Git HEAD + clean status
-verify git log/status/diff tooling works
-prove no Git remote is required
-run real source read/edit/exec
-run semantics
-run preview/build
+exact DirectoryBackup source restore
+exact D1 restore
+expected Git HEAD + clean status
+git status/log/diff work
+source read/edit/exec works
+semantic query works
+preview/build works
 ~~~
 
-The proof must fail if any GitHub source/provider path is invoked.
+The deployed application/config must have no Project-source GitHub credential requirement.
+
+## Database consumer proof
+
+After reset:
+
+~~~text
+Auth
+Platform
+dashboard/BFF
+cloud test fixtures
+~~~
+
+must all operate against the new baseline without schema-compatibility errors.
 
 ---
 
 # Implementation playbook
 
-## Milestone 1 — inventory and freeze
+## Milestone 1 — preflight, freeze and disposable-state cleanup
 
-Record only what is needed for safe deletion:
+Verify exact Neon development target.
 
-~~~text
-development Project IDs
-Project-owned runtime/preview resources
-checkpoint/source-backup/snapshot rows
-exact owned R2 objects/prefixes
-legacy repository rows/provider repos
-unsettled operations
+Freeze development writes.
+
+Stop old Project compute and clean disposable external artifacts before their ownership rows disappear.
+
+Record only bounded IDs/counts, never secrets/source bodies.
+
+### Gate
+
+Do not reset Neon until the target identity and writer freeze are proven.
+
+## Milestone 2 — full Neon reset and baseline application
+
+Reset/recreate the exact development DB/schema.
+
+Apply only the single committed Task-226 baseline:
+
+~~~bash
+DATABASE_URL=<verified-development-neon-url> corepack pnpm db:migrate
 ~~~
 
-Do **not** classify which source copy is "best." Nothing is being migrated.
+Use the actual secret injection/config owner; do not paste credentials into logs/task report.
 
-Freeze Project mutations and stop old Project compute before destructive cleanup.
+Run canonical initialization/seed steps required by current Auth/template/product code.
 
-## Milestone 2 — clean development Project-domain reset
+Verify the database has the expected fresh schema and no old rows.
 
-Delete/reset the authorized old Project-domain state through existing ownership seams or a narrow reviewed reset script.
+Also document/reset persistent local PostgreSQL with old migration history.
 
-If pre-release schema history needs regeneration, replay the canonical schema against the explicitly selected development database.
+### Gate
 
-Reconcile exact owned GitHub/R2/runtime resources so the reset does not leave known orphans.
-
-Do not delete unrelated users/workspaces simply because their Projects are removed.
-
-### Validate before continuing
-
-The development environment must show:
-
-~~~text
-zero pre-cutover Projects/checkpoints requiring compatibility
-no active old Project compute
-no stale current checkpoint pointers
-new schema/config ready for fresh creation
-~~~
+Fresh Auth/Platform startup must work before recovery acceptance.
 
 ## Milestone 3 — deploy and prove fresh R2-only recovery
 
-Create fresh owned Projects only after the reset/deployment.
+Deploy the final development artifacts/config.
 
-Run the full source+D1 checkpoint and physical replacement journey above.
+Create a completely fresh identity/workspace/Project.
 
-Use a test seam/configuration that makes any GitHub source access fail loudly.
+Run source+D1 checkpoint and physical replacement recovery.
 
-Clean only the fresh synthetic proof resources after evidence is recorded.
+Make any GitHub Project-source access fail loudly or prove the final deployed config contains no such coordinates.
+
+Cleanup owned acceptance resources after evidence is captured; the fresh reset itself is intentional permanent development state.
 
 ---
 
 # Failure / recovery cases
 
 ~~~text
-unsettled checkpoint detected before reset
-old Project compute cannot be stopped
-exact-owned R2 cleanup partially fails
-legacy repository deletion outcome unknown
-development deploy partially applies
-fresh checkpoint source backup fails
-fresh D1 snapshot fails
-cold restore fails
-cleanup fails
+target identity ambiguous
+→ stop before destructive action
+
+writers cannot be frozen / old compute remains active
+→ stop before DB reset
+
+external artifact cleanup partially fails
+→ reconcile exact ownership; do not bucket/account-wide guess
+
+Neon reset commits but response is lost
+→ inspect exact database/schema state before retry
+
+baseline migration fails on empty Neon
+→ stop; fix Task 226, do not apply ad-hoc SQL
+
+canonical seed/bootstrap fails
+→ stop; DB may remain empty/reset but do not deploy half-working app
+
+deployment partially applies
+→ preserve version/resource evidence and forward-fix
+
+fresh recovery fails
+→ keep diagnostics; no fallback to legacy GitHub/data
 ~~~
-
-For pre-reset cleanup uncertainty, inspect/reconcile exact ownership before retrying deletion.
-
-For fresh product failures, preserve diagnostics and fail the cutover proof. Do not reintroduce legacy fallback.
 
 # Tests / verification
 
-Before cloud reset/deploy:
+Before destructive reset:
 
 ~~~bash
 corepack pnpm check
 corepack pnpm test:native
 ~~~
 
-Cloud proof is required against the exact development target and must use fresh owned Projects created after reset.
+After reset/deploy:
 
-A skipped or provider-blocked recovery suite is not a pass.
+~~~text
+development Auth/signup/session smoke
+fresh Project creation
+fresh checkpoint
+physical source+D1 recovery
+semantic/build/preview
+full cloud acceptance relevant to Task 193 handoff
+~~~
+
+A skipped cloud recovery suite is not a pass.
 
 # Documentation impact
 
-Update active architecture/operations docs to state:
+Update current docs to state:
 
 ~~~text
-development was intentionally clean-reset during the pre-release GitHub removal
-there is no backward-compatible Project import path
-all Projects after cutover use internal DirectoryBackup/template hydration
+pre-release migration history was intentionally rebased
+development Neon was fully reset
+old dev identities/Projects are not preserved
+persistent local DBs with the old journal require one reset
+all post-cutover Projects use internal DirectoryBackup/template hydration
 ~~~
 
-Historical task/incident records remain historical; they do not require preserving the old Project data.
+Historical task evidence remains unchanged.
 
 # Acceptance criteria
 
-- [ ] pre-reset development Project-domain inventory is recorded for deletion safety;
-- [ ] old development Projects/checkpoints/source state are intentionally removed rather than migrated;
-- [ ] no legacy importer or compatibility mode is used;
-- [ ] unrelated Auth/account/shared infrastructure remains intact;
-- [ ] a fresh post-reset Project is created without GitHub provisioning;
-- [ ] fresh checkpoint persists source via DirectoryBackup/R2 and D1 via the existing R2 snapshot service;
-- [ ] owned physical replacement restores exact source+D1 from R2/PostgreSQL;
-- [ ] normal hydration invokes no GitHub source/provider path;
-- [ ] local Git works after recovery with no required remote;
+- [ ] exact development Neon target is proven before deletion;
+- [ ] all existing development DB data is intentionally reset;
+- [ ] old Drizzle journal/history is gone;
+- [ ] Task 226's single baseline applies successfully from empty;
+- [ ] no old dev user/workspace/Project/checkpoint/repository rows survive;
+- [ ] persistent local DB reset requirement is handled/documented;
+- [ ] fresh identity/workspace/Project works;
+- [ ] fresh Project creation provisions no GitHub repository;
+- [ ] fresh checkpoint stores source in DirectoryBackup/R2 and D1 in R2;
+- [ ] physical replacement restores exact source+D1;
+- [ ] local Git works without a required remote;
+- [ ] deployed application needs no GitHub Project-source credentials;
 - [ ] production/dispatch remain untouched;
-- [ ] Task 221 is unblocked with no retained-Project migration prerequisite.
+- [ ] parent Task 214 can close after this task.
 
 # Stop condition
 
-Stop when development is cleanly cut over and a fresh Project proves R2-native cold recovery.
+Stop when the clean development database and deployed application prove the final architecture end to end.
 
-Do not continue into Task 221's provider/config/schema/package deletion.
+Do not broaden into production migration.
 
 # Non-goals
 
 ~~~text
-no legacy Project migration
-no source salvage
-no GitHub import
-no production migration
-no GitHub sync/export
-no generic account-wide cleanup
+no data preservation
+no old-schema upgrade
+no legacy user/account retention
+no production reset
+no GitHub import/export/sync
+no generic remote DB-reset CLI
 ~~~
 
 # Completion report
@@ -370,12 +444,16 @@ no generic account-wide cleanup
 Use the full template completion report and include:
 
 ~~~text
-reset scope
-resources deliberately deleted
-resources explicitly preserved
-fresh Project ID
-fresh source backup/checkpoint/snapshot identities
-physical replacement evidence
-proof GitHub source access was absent
-cleanup outcome
+verified development DB identity:
+reset mechanism:
+old-data disposition:
+external artifact cleanup:
+baseline migration identity:
+fresh identity/workspace/Project:
+source backup/checkpoint/DB snapshot evidence:
+physical replacement evidence:
+deployed GitHub-config absence:
+local DB reset handling:
+tests:
+production/dispatch unchanged:
 ~~~
