@@ -9,7 +9,6 @@ import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
 import { DevelopmentSourceBackupService } from "../../src/development-source-backups/service.js";
-
 import type { Env } from "../../src/env.js";
 import { VibeEasyError } from "../../src/errors.js";
 import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
@@ -17,6 +16,10 @@ import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
 import { HeadlessIdeService } from "../../src/ide/service.js";
 import { requestTelemetry, type Telemetry } from "../../src/observability.js";
 import { ProjectsService } from "../../src/projects/service.js";
+import {
+  STARTER_SOURCE_REF,
+  STARTER_VERSION_ID,
+} from "../../src/projects/templates/registry.js";
 import {
   acquireLease,
   heartbeatLease,
@@ -257,8 +260,7 @@ async function createTestServices(options?: {
     prepare: vi.fn(async () => ({
       warm: false,
       container_ready_ms: 0,
-      git_policy_ms: 0,
-      git_hydrate_ms: 0,
+      source_hydrate_ms: 0,
       dependency_install_ms: 0,
     })),
   } satisfies Pick<
@@ -309,6 +311,7 @@ async function createTestServices(options?: {
     sandboxForProject,
     projectPublicId,
     testFullName,
+    testProjectId,
     workspaceId,
     coordinator,
   };
@@ -471,8 +474,7 @@ describe("sandbox hydration semantics", () => {
       return {
         warm: false,
         container_ready_ms: 0,
-        git_policy_ms: 0,
-        git_hydrate_ms: 0,
+        source_hydrate_ms: 0,
         dependency_install_ms: 0,
       };
     });
@@ -493,16 +495,10 @@ describe("sandbox hydration semantics", () => {
   });
 
   it.each(["readFile", "writeFile", "exec", "checkpoint"] as const)(
-    "%s prepares the persisted repository before use",
+    "%s prepares internal source before use",
     async (operation) => {
-      const {
-        service,
-        actor,
-        workspace,
-        projectPublicId,
-        testFullName,
-        mockSandbox,
-      } = await createTestServices();
+      const { service, actor, workspace, projectPublicId, mockSandbox } =
+        await createTestServices();
       const actions = {
         readFile: () =>
           service.readFile(actor, projectPublicId, "src/index.ts"),
@@ -522,9 +518,12 @@ describe("sandbox hydration semantics", () => {
         expect(workspace.prepareLocalCheckpoint).toHaveBeenCalledWith(
           expect.anything(),
           expect.objectContaining({
-            repository_full_name: testFullName,
+            template: {
+              versionId: STARTER_VERSION_ID,
+              sourceRef: STARTER_SOURCE_REF,
+              bootstrapAllowed: false,
+            },
             branch: "vibeeasy/dev",
-            repository_id: testRepoNumber,
           }),
           "test checkpoint",
           expect.anything(),
@@ -534,9 +533,12 @@ describe("sandbox hydration semantics", () => {
         expect(workspace.prepare).toHaveBeenCalledWith(
           expect.anything(),
           expect.objectContaining({
-            repository_full_name: testFullName,
+            template: {
+              versionId: STARTER_VERSION_ID,
+              sourceRef: STARTER_SOURCE_REF,
+              bootstrapAllowed: true,
+            },
             branch: "vibeeasy/dev",
-            repository_id: testRepoNumber,
           }),
           expect.anything(),
         );
@@ -696,18 +698,41 @@ describe("sandbox hydration semantics", () => {
     );
   });
 
-  it("throws PROJECT_PROVISIONING when providerRepositoryNumber is missing", async () => {
+  it("hydrates without provider repository identity", async () => {
     const { service, actor, projectPublicId, mockSandbox, workspace } =
-      await createTestServices({
-        repositoryNumber: null,
-      });
+      await createTestServices({ repositoryNumber: null });
+    await service.readFile(actor, projectPublicId, "src/index.ts");
+    expect(workspace.prepare).toHaveBeenCalled();
+    expect(mockSandbox.readSource).toHaveBeenCalled();
+  });
+  it("fails closed on a recorded checkpoint without a source backup", async () => {
+    const { service, actor, projectPublicId, testProjectId, workspace } =
+      await createTestServices({ omitRepository: true });
+    const [snapshot] = await db
+      .select()
+      .from(schema.developmentDbSnapshots)
+      .where(eq(schema.developmentDbSnapshots.projectId, testProjectId));
+    if (!snapshot) throw Error("fixture snapshot missing");
+    const id = newUuidV7();
+    await db.insert(schema.developmentCheckpoints).values({
+      id,
+      projectId: testProjectId,
+      snapshotId: snapshot.id,
+      sourceSha: "a".repeat(40),
+      sequence: 1,
+      status: "ready",
+      readyAt: new Date(),
+    });
+    await db
+      .update(schema.projects)
+      .set({
+        currentDevelopmentCheckpointId: id,
+        developmentCheckpointSequence: 1,
+      })
+      .where(eq(schema.projects.id, testProjectId));
     await expect(
       service.readFile(actor, projectPublicId, "src/index.ts"),
-    ).rejects.toMatchObject({
-      code: "project.provisioning",
-      status: 409,
-    } satisfies Partial<VibeEasyError>);
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
     expect(workspace.prepare).not.toHaveBeenCalled();
-    expect(mockSandbox.readSource).not.toHaveBeenCalled();
   });
 });

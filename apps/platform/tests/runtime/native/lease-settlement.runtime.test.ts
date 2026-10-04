@@ -244,8 +244,8 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
               ),
               schema_version: PREPARED_STATE_SCHEMA_VERSION,
               runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-              repository: "fixture/project",
-              repository_id: 1,
+              template_source_ref: "fixture-source",
+              template_version_id: "fixture-version",
               branch: "vibeeasy/dev",
               dependencies: false,
             }),
@@ -263,8 +263,11 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
           }) as WorkspaceSandbox;
           const manager = new WorkspaceManager();
           const spec = {
-            repository_full_name: "fixture/project",
-            repository_id: 1,
+            template: {
+              versionId: "fixture-version",
+              sourceRef: "fixture-source",
+              bootstrapAllowed: true,
+            },
             branch: "vibeeasy/dev",
           };
           await expect(manager.ensure(boundary, spec)).rejects.toMatchObject({

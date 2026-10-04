@@ -35,7 +35,8 @@ if (failures === 0) {
   console.log("  ✅ Protected scripts do not forward unfiltered process.env.");
 }
 
-// 2. Check for process.env reads in application domain code
+// 2. Check executable Worker source. Bundled template JSON is customer application
+// data, so its embedded Node/Vite source is not a Worker environment read.
 console.log(
   "\n2. Checking application domain code for undeclared process.env reads...",
 );
@@ -46,7 +47,8 @@ try {
     encoding: "utf8",
   })
     .split("\n")
-    .filter(Boolean);
+    .filter(Boolean)
+    .filter((file) => /\.[cm]?[jt]sx?$/.test(file));
 
   for (const file of gitFiles) {
     if (!existsSync(file)) {

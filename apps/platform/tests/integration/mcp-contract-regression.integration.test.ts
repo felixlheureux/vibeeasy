@@ -29,6 +29,14 @@ import {
 } from "../../../../evals/ax/contract-guard.js";
 import { MCP_SERVER_INSTRUCTIONS } from "../../src/mcp/instructions.js";
 import { ProjectsService } from "../../src/projects/service.js";
+import {
+  STARTER_SOURCE_REF,
+  STARTER_VERSION_ID,
+} from "../../src/projects/templates/registry.js";
+import {
+  PREPARED_STATE_SCHEMA_VERSION,
+  RUNTIME_COMPATIBILITY_VERSION,
+} from "../../src/sandbox/workspace.js";
 
 const { mockProjectSandbox } = vi.hoisted(() => ({
   mockProjectSandbox: vi.fn(),
@@ -66,10 +74,10 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       "/workspace/.vibeeasy-prepared.json",
       JSON.stringify({
         runtime_generation: "fixture-generation",
-        schema_version: 2,
-        runtime_compatibility_version: 2,
-        repository: `vibeeasy/project-${testProjectId}`,
-        repository_id: 8888,
+        schema_version: PREPARED_STATE_SCHEMA_VERSION,
+        runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+        template_source_ref: STARTER_SOURCE_REF,
+        template_version_id: STARTER_VERSION_ID,
         branch: "vibeeasy/dev",
         dependencies: true,
         dependency_fingerprint: "",

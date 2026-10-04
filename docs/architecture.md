@@ -23,7 +23,8 @@ apps/platform
 REST + MCP resource server
         │
         ├── PostgreSQL through Hyperdrive
-        ├── GitHub App → private Project repositories
+        ├── DirectoryBackup/R2 → Project checkpoint source
+        ├── GitHub App → retained legacy production source
         ├── headless IDE → Cloudflare Sandbox
         ├── headless IDE browser → Cloudflare Browser Run
         └── deployment domain → durable Workflow/provider adapters
@@ -120,7 +121,7 @@ Template versions reference immutable platform-owned source descriptors. The exp
 
 A new Project without a checkpoint materializes its exact selected template offline into reserved staging, initializes local Git on `vibeeasy/dev`, verifies the fixed initial commit, clean worktree and absence of remotes, and promotes without replacing an existing target. Interrupted staging is disposable under the Project lease; an existing checkout and unsaved edits are preserved. Initialization provenance permits recovery after a lost promotion acknowledgement. Missing artifacts fail closed. Dependency installation and development D1 preparation then follow the established runtime path.
 
-Legacy Projects with repository metadata retain their existing hydration path until the source hydration cutover. A recorded checkpoint never falls back to a template: cold source-backup recovery remains the next migration boundary. This intermediate change is not deployable before that boundary closes.
+Normal hydration uses only internal checkpoint/template state. A recorded checkpoint never falls back to a template or legacy repository. Remaining provider/config/schema cleanup and the controlled development database reset precede deployment; old development Projects are not imported.
 
 Internal command consumers require explicit `execution_outcome: completed` with no timeout before interpreting exit status or output. Unknown completion remains inspect-first even at exit zero; it cannot prove absence, prepared state, migrations, SQL integrity, Git publication or HTTP readiness. Parsed observations also require complete, untruncated output. Public `workspace.exec` preserves its bounded structured unknown result, and telemetry reports unknown rather than success. Checkpoint failure with unresolved work does not restart preview; previously verified durable snapshot/source state stays durable. Snapshot/restore staging is retained while an unknown command may still use it. Cleanup uses the original deadline, preserves the initiating cause and propagates its own uncertainty rather than making the operation retry-safe.
 
@@ -200,16 +201,7 @@ Tool descriptions/annotations are guidance, not enforcement. Application service
 
 ## Project source and development workspace
 
-New checkpoint source truth is an immutable DirectoryBackup object in R2, paired with a D1 snapshot by the PostgreSQL current-checkpoint pointer. Existing Projects retain their managed private GitHub repositories for legacy bootstrap, cold hydration and production source until those migration boundaries are replaced. GitHub no longer publishes or verifies new checkpoints.
-
-Legacy repository model during the undeployed migration:
-
-```text
-managed repository: project-<Project token>
-branches:
-  main          = production-intended source
-  vibeeasy/dev  = retained legacy development source
-```
+Project checkpoint source truth is an immutable DirectoryBackup object in R2, paired with a D1 snapshot by the PostgreSQL current-checkpoint pointer. Normal IDE authorization and hydration require no repository row, GitHub identity, credentials or network access. Remaining GitHub production/provider configuration is removed by the later backend cleanup task; it is not a hydration fallback.
 
 The mutable Project checkout lives at:
 
@@ -228,11 +220,11 @@ Conceptual hydration/recovery:
 ```text
 Project metadata
   ↓
-managed repository identity
+current internal checkpoint or selected immutable template
   ↓
 create/wake physical Sandbox
   ↓
-clone/fetch vibeeasy/dev from GitHub into /workspace/project
+restore verified DirectoryBackup or materialize exact template into /workspace/project
   ↓
 frozen dependency preparation if needed
   ↓
@@ -241,12 +233,12 @@ start generated application dev server if needed
 
 Physical Sandbox compute is disposable. Uncheckpointed edits are intentionally ephemeral. `workspace.checkpoint` is the durable development boundary.
 
-A checkpoint quiesces the managed dev and semantic roles, prepares an exact local Git revision, captures and verifies a DirectoryBackup source object, and pairs it with a verified immutable logical development DB snapshot. PostgreSQL atomically makes this pair ready/current; GitHub is not checkpoint authority. New rows reference immutable Project-owned source-backup metadata, which carries the Git SHA and provider integrity record. Nullable `source_sha` exists only for legacy migration until GitHub removal. The version-2 prepared marker binds either the immutable template version/source descriptor or legacy repository identity, plus branch, physical runtime generation and dependency/D1 fingerprints during the intermediate migration. Invalid or unreadable prepared state never authorizes overwriting an existing checkout. Dependency edits invalidate only the dependency flag, retaining source and D1 provenance.
+A checkpoint quiesces the managed dev and semantic roles, prepares an exact local Git revision, captures and verifies a DirectoryBackup source object, and pairs it with a verified immutable logical development DB snapshot. PostgreSQL atomically makes this pair ready/current. Immutable Project-owned source-backup metadata carries the Git SHA and provider integrity record. The prepared marker binds the selected immutable template identity, local branch, physical runtime generation and dependency/D1 fingerprints. It does not track a mutable checkpoint SHA: a prepared workspace preserves active unsaved edits after checkpointing. Invalid or unreadable prepared state never authorizes replacing an existing checkout.
 
-Cold hydration of legacy Projects remains on the repository path pending its migration; newly admitted Projects without checkpoints use their exact bundled template. Checkpoint preparation refuses an unprepared/cold checkout rather than invoking GitHub hydration. A cold checkout cannot recover a new source-backup checkpoint through the legacy Git-head selector; it fails closed. This intermediate code/schema is not a deployable migration boundary.
+Source selection happens after Project lease acquisition. A ready current checkpoint must reference valid Project-owned source-backup metadata; cold hydration restores that exact record and verifies Git root, branch, HEAD and cleanliness. Only a Project with no current pointer, no checkpoint attempts and zero checkpoint sequence can materialize its exact retained template. Missing, corrupt or unfinished durable state fails closed. There is no legacy importer, remote Git path or template fallback for a recorded checkpoint.
 
-Cold hydration clones into disposable staging under the Project coordination lease and promotes the checkout only after validating its Git worktree, branch, HEAD, fetched remote branch, and clean state. Native command supervision supplies bounded output and process-group cleanup evidence. Unknown clone outcomes are inspected rather than replayed; only disposable staging may be removed. A trusted initialization marker in the promoted `.git` directory proves a newly hydrated checkout may receive the checkpoint DB restore. An arbitrary existing unprepared checkout cannot authorize a D1 reset. Successful preparation removes that initialization marker.
-The authenticated outbound handler retries a 404 only for read-only Git `upload-pack` requests on the exact managed repository, including its advertisement and fetch POST. It returns all other GitHub responses unchanged; clone completion still follows the Sandbox process and staged-source checks above.
+DirectoryBackup restore requires an absent target and stopped managed roles. An intact target after a lost restore response is inspected against the expected SHA rather than restored again. Template materialization uses disposable staging with no-clobber promotion. Local Git needs no remote. An initialization marker permits the exact source-paired D1 restore before publishing preparation; an arbitrary existing unprepared checkout cannot authorize a D1 reset. Successful preparation removes the marker. Active prepared source is never implicitly replaced. Checkpoint capture uses its existing Project lease and prepared local source without selecting cold recovery, so a known unfinished checkpoint does not prevent an explicit new capture from that checkout. The remaining pre-release schema/configuration cleanup and controlled development reset must complete before deployment.
+
 
 Workspace operations that require source recover cold/recreated compute transparently rather than forcing callers to call a separate preparation primitive first.
 
@@ -546,6 +538,6 @@ Native source reads pin directory components and the final regular file without 
 
 Dev and semantic roles keep physical-generation records outside Project source. A generation/role-scoped native file lock serializes launch and retirement; the detached supervisor does not inherit that lock. Start reuses live roles and retires exited roles only after confirming supervisor identity and absence of surviving group members. Before spawning application code, the supervisor publishes its launch identity; an explicit spawn failure with the supervisor gone permits replacement. Missing/corrupt records, reused identities and interrupted launches with uncertain child admission remain unknown, without deletion or signaling. Supervisor birth/command/token and child birth/group observations support rediscovery after DO-only restart. Readiness cleanup supplies the returned role token so delayed cleanup cannot stop a replacement. Physical replacement discards those records. Readiness requires the actual configured HTTP port and semantic health generation, not a record alone. Managed processes have no permanent DO stream, monitor or alarm; only finite owned work extends native inactivity.
 
-Native Git credentials remain in the Worker. The Project service supplies stored repository name and numeric ID to an immutable DO-owned policy, passed through trusted `ctx.exports.GitEgress` props. A GitHub-only HTTP intercept is installed before startup and reinstalled after DO restart; missing policy denies Git access. The container remote stays credential-free HTTP while the entrypoint validates exact smart-HTTP endpoint, origin and method, injects a repository-scoped installation token, and fetches GitHub over verified HTTPS with redirects refused. Only a bodyless upload-pack advertisement retries a 404; upload-pack and receive-pack POST bodies stream once. Unknown push outcomes still require remote-SHA inspection.
+Legacy Git credential-mediation helpers remain in the Worker until backend removal. Normal IDE hydration does not configure them. Explicit retained callers/tests can install an immutable DO-owned policy with repository name and numeric ID through trusted `ctx.exports.GitEgress` props. A GitHub-only HTTP intercept is installed before startup and reinstalled after DO restart; missing policy denies Git access. The container remote stays credential-free HTTP while the entrypoint validates exact smart-HTTP endpoint, origin and method, injects a repository-scoped installation token, and fetches GitHub over verified HTTPS with redirects refused. Only a bodyless upload-pack advertisement retries a 404; upload-pack and receive-pack POST bodies stream once. Unknown push outcomes still require remote-SHA inspection.
 
 This intercept is credential mediation, not an all-egress firewall. Internet remains enabled for package installation: HTTPS, raw TCP and unhandled destinations are outside the GitHub HTTP intercept. No HTTPS interception or CA installation is needed for this transport. Process UID is not a security boundary. Public preview always selects the development port in code; incoming port/control headers never select a port. Semantic access uses a separate internal method fixed to port 5174, retaining generation checks and bounded, timed JSON consumption. Browser Run remains a client of the canonical signed preview route.

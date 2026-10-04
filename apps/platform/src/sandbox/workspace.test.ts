@@ -12,9 +12,25 @@ import {
 } from "./workspace.js";
 
 const spec: WorkspaceSpec = {
-  repository_full_name: "vibeeasy/project-test",
-  repository_id: 42,
+  template: {
+    versionId: "fixture-version",
+    sourceRef: "fixture-source",
+    bootstrapAllowed: true,
+  },
   branch: "vibeeasy/dev",
+};
+const checkpointSpec: WorkspaceSpec = {
+  ...spec,
+  checkpoint: {
+    record: {
+      id: "fixture",
+      dir: PROJECT_DIR,
+      size: 1,
+      sha256: "a".repeat(64),
+      format: "tar+zstd/1" as const,
+    },
+    commitSha: "a".repeat(40),
+  },
 };
 const EMPTY_FINGERPRINT =
   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
@@ -22,8 +38,8 @@ const marker = (extra = {}) => ({
   runtime_generation: "generation",
   schema_version: PREPARED_STATE_SCHEMA_VERSION,
   runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-  repository: spec.repository_full_name,
-  repository_id: spec.repository_id,
+  template_source_ref: spec.template.sourceRef,
+  template_version_id: spec.template.versionId,
   branch: spec.branch,
   dependencies: true,
   dependency_fingerprint: EMPTY_FINGERPRINT,
@@ -46,7 +62,7 @@ function sandbox(prepared?: object) {
     }),
     readFile: vi.fn(async (path: string) =>
       path.endsWith("vibeeasy-initializing.json")
-        ? bytes(spec)
+        ? bytes({ commitSha: "a".repeat(40) })
         : prepared
           ? bytes(prepared)
           : null,
@@ -96,7 +112,7 @@ function sandbox(prepared?: object) {
 describe("native prepared Project workspace", () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it("installs policy before physical admission and preserves uncertain admission", async () => {
+  it("preserves uncertain physical admission without GitHub policy", async () => {
     const runtime = sandbox();
     const cause = new DOMException("aborted", "AbortError");
     runtime.mkdir.mockRejectedValueOnce(cause);
@@ -104,7 +120,7 @@ describe("native prepared Project workspace", () => {
     await expect(
       new WorkspaceManager().prepare(runtime as never, spec),
     ).rejects.toBe(cause);
-    expect(runtime.events).toEqual(["policy"]);
+    expect(runtime.events).toEqual([]);
     expect(hydrate).not.toHaveBeenCalled();
     expect(runtime.readFile).not.toHaveBeenCalled();
   });
@@ -121,7 +137,7 @@ describe("native prepared Project workspace", () => {
       warm: true,
       devServerRestartRequired: false,
     });
-    expect(runtime.events).toEqual(["policy", "admission"]);
+    expect(runtime.events).toEqual(["admission"]);
     expect(hydrate).not.toHaveBeenCalled();
     expect(runtime.writeFile).not.toHaveBeenCalled();
   });
@@ -177,40 +193,29 @@ describe("native prepared Project workspace", () => {
       .mockResolvedValue();
     await new WorkspaceManager().prepare(runtime as never, spec);
     expect(hydrate).toHaveBeenCalledOnce();
-    expect(runtime.events).toEqual(["policy", "admission", "marker"]);
+    expect(runtime.events).toEqual(["admission", "marker"]);
     expect(runtime.startRole).not.toHaveBeenCalled();
   });
 
   it("restores the observed exact source before marking preparation", async () => {
     const runtime = sandbox();
     vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
-    vi.spyOn(GitManager.prototype, "getHydratedRemoteSha").mockResolvedValue(
-      "a".repeat(40),
-    );
     const restore = vi.fn(async (sha) => {
       expect(sha).toBe("a".repeat(40));
       expect(runtime.writeFile).not.toHaveBeenCalled();
       runtime.events.push("restore");
     });
-    await new WorkspaceManager().prepare(runtime as never, spec, {
+    await new WorkspaceManager().prepare(runtime as never, checkpointSpec, {
       restoreDevelopmentDb: restore,
     });
-    expect(runtime.events).toEqual([
-      "policy",
-      "admission",
-      "restore",
-      "marker",
-    ]);
+    expect(runtime.events).toEqual(["admission", "restore", "marker"]);
   });
 
   it("leaves a failed restore unprepared", async () => {
     const runtime = sandbox();
     vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
-    vi.spyOn(GitManager.prototype, "getHydratedRemoteSha").mockResolvedValue(
-      "a".repeat(40),
-    );
     await expect(
-      new WorkspaceManager().prepare(runtime as never, spec, {
+      new WorkspaceManager().prepare(runtime as never, checkpointSpec, {
         restoreDevelopmentDb: async () => {
           throw new Error("import failed");
         },
@@ -220,13 +225,13 @@ describe("native prepared Project workspace", () => {
     expect(runtime.startRole).not.toHaveBeenCalled();
   });
 
-  it.each(["repository", "version", "malformed", "permission"])(
+  it.each(["template", "version", "malformed", "permission"])(
     "preserves working source on %s marker failure",
     async (failure) => {
       const runtime = sandbox(
         marker(
-          failure === "repository"
-            ? { repository: "other/repo" }
+          failure === "template"
+            ? { template_source_ref: "other-source" }
             : { runtime_compatibility_version: 1 },
         ),
       );
@@ -277,7 +282,7 @@ describe("native prepared Project workspace", () => {
     vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
     const restore = vi.fn();
     await expect(
-      new WorkspaceManager().prepare(runtime as never, spec, {
+      new WorkspaceManager().prepare(runtime as never, checkpointSpec, {
         restoreDevelopmentDb: restore,
       }),
     ).rejects.toMatchObject({ code: "workspace.unavailable" });
@@ -448,7 +453,6 @@ describe("native prepared Project workspace", () => {
       if (failure === "success") {
         await result;
         expect(runtime.events).toEqual([
-          "policy",
           "admission",
           "stop",
           "admission",

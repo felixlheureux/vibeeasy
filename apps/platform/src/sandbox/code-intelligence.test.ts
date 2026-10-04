@@ -31,9 +31,12 @@ const semanticCommand = () => [
 ];
 
 const source = {
-  repository_full_name: "owner/project",
+  template: {
+    versionId: "fixture-version",
+    sourceRef: "fixture-source",
+    bootstrapAllowed: true,
+  },
   branch: "vibeeasy/dev",
-  repository_id: 1,
 };
 const result = {
   path: "src/App.tsx",
@@ -262,8 +265,7 @@ describe("Sandbox code intelligence adapter", () => {
         warm: true,
         devServerRestartRequired: false,
         container_ready_ms: 0,
-        git_policy_ms: 0,
-        git_hydrate_ms: 0,
+        source_hydrate_ms: 0,
         dependency_install_ms: 0,
       });
     let command: string[] = [];

@@ -121,7 +121,8 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       .select()
       .from(schema.developmentCheckpoints)
       .where(eq(schema.developmentCheckpoints.projectId, projectId));
-  async function legacyCheckpoint() {
+  async function recordedCheckpoint() {
+    const backup = await backups.register(projectId, newUuidV7(), sha, record);
     await db
       .update(schema.projects)
       .set({ developmentCheckpointSequence: 1 })
@@ -131,12 +132,12 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       .values({
         id: newUuidV7(),
         projectId,
-        sourceSha: sha,
+        sourceBackupId: backup.id,
         snapshotId,
         sequence: 1,
       })
       .returning();
-    if (!row) throw new Error("legacy fixture checkpoint missing");
+    if (!row) throw new Error("fixture checkpoint missing");
     return row;
   }
   async function snapshot(id = snapshotId, digest = "b") {
@@ -399,7 +400,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
   it.each(["reset", "import"])(
     "unknown DB %s preserves staged SQL and durable checkpoint",
     async (phase) => {
-      const legacy = await legacyCheckpoint();
+      const legacy = await recordedCheckpoint();
       await ledger.finalize(projectId, legacy.id);
       const cleanup = vi.fn(async () => {
         throw Error("cleanup must not run");
@@ -452,6 +453,18 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     },
   );
 
+  it("can checkpoint prepared local source after an unfinished first checkpoint while cold hydration fails closed", async () => {
+    await recordedCheckpoint();
+    await expect(ledger.currentForHydration(projectId)).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+    });
+    await expect(checkpoint()).resolves.toMatchObject({ commit_sha: sha });
+    await expect(ledger.currentForHydration(projectId)).resolves.toMatchObject({
+      status: "ready",
+      sequence: 2,
+    });
+  });
+
   it("allows empty initialization only when no checkpoint metadata exists", async () => {
     const ledger = new DevelopmentCheckpointLedger(db);
     const verify = vi.fn(async () => {});
@@ -463,7 +476,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
 
   it("selects the current ready checkpoint only for the exact durable Git SHA", async () => {
     const ledger = new DevelopmentCheckpointLedger(db);
-    const staged = await legacyCheckpoint();
+    const staged = await recordedCheckpoint();
     await ledger.finalize(projectId, staged.id);
     const verify = vi.fn(async () => {});
     await expect(
@@ -480,35 +493,20 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     });
   });
 
-  it("reconciles a staged pair only after its snapshot verifies", async () => {
+  it("fails closed on an unfinished checkpoint without changing the pointer", async () => {
     const ledger = new DevelopmentCheckpointLedger(db);
-    const staged = await legacyCheckpoint();
+    await recordedCheckpoint();
+    const verify = vi.fn(async () => {});
     await expect(
-      ledger.resolveForRestore(projectId, sha, async () => {
-        throw new Error("missing R2 object");
-      }),
-    ).rejects.toThrow("missing R2 object");
-    const [before] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    expect(before?.currentDevelopmentCheckpointId).toBeNull();
-    const resolved = await ledger.resolveForRestore(
-      projectId,
-      sha,
-      async () => {},
-    );
-    expect(resolved).toMatchObject({ id: staged.id, status: "ready" });
-    const [after] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    expect(after?.currentDevelopmentCheckpointId).toBe(staged.id);
+      ledger.resolveForRestore(projectId, sha, verify),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(verify).not.toHaveBeenCalled();
+    expect(await current()).toBeNull();
   });
 
   it("blocks an incomplete staged source mismatch instead of using an empty DB", async () => {
     const ledger = new DevelopmentCheckpointLedger(db);
-    await legacyCheckpoint();
+    await recordedCheckpoint();
     await expect(
       ledger.resolveForRestore(projectId, "d".repeat(40), async () => {}),
     ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });

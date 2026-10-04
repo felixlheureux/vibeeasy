@@ -8,28 +8,19 @@ import type { IOperationDeadline } from "./operation-deadline.js";
 export interface DevelopmentDbRecovery {
   restore(
     projectId: string,
-    remoteSha: string,
+    sourceSha: string,
     deadline?: IOperationDeadline,
   ): Promise<void>;
 }
 export type WorkspaceSource = {
   branch: string;
-} & (
-  | {
-      repository_full_name: string;
-      repository_id: number;
-      template?: never;
-    }
-  | {
-      repository_full_name?: never;
-      repository_id?: never;
-      template: {
-        versionId: string;
-        sourceRef: string;
-        bootstrapAllowed: boolean;
-      };
-    }
-);
+  template: {
+    versionId: string;
+    sourceRef: string;
+    bootstrapAllowed: boolean;
+  };
+  checkpoint?: { record: SourceBackupRecord; commitSha: string };
+};
 
 export interface WorkspaceState {
   status: "ready" | "cold" | "stopped";
@@ -40,8 +31,7 @@ export interface WorkspaceState {
   dev_process_port: number | null;
   timings_ms?: {
     container_ready_ms: number;
-    git_policy_ms: number;
-    git_hydrate_ms: number;
+    source_hydrate_ms: number;
     dependency_install_ms: number;
     dev_server_ready_ms: number;
     orchestration_ms: number;

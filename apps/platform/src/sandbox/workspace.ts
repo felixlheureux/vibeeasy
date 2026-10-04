@@ -24,13 +24,12 @@ import {
 export type WorkspaceSandbox = SandboxIo &
   Pick<
     import("./project-sandbox.js").ProjectSandbox,
-    "configureGitAccess" | "inspectGeneration"
+    "restoreSource" | "verifySource" | "inspectGeneration"
   >;
 
 export interface WorkspaceTimings {
   container_ready_ms: number;
-  git_policy_ms: number;
-  git_hydrate_ms: number;
+  source_hydrate_ms: number;
   dependency_install_ms: number;
   dev_server_ready_ms: number;
   orchestration_ms: number;
@@ -50,14 +49,13 @@ export interface WorkspaceStatusResult {
 
 export type EnsurePhase =
   | "container_admission"
-  | "git_policy"
-  | "git_hydration"
+  | "source_hydration"
   | "dependency_install"
   | "development_db_restore"
   | "local_d1_migration"
   | "dev_server_readiness";
 
-export const PREPARED_STATE_SCHEMA_VERSION = 2;
+export const PREPARED_STATE_SCHEMA_VERSION = 3;
 export const RUNTIME_COMPATIBILITY_VERSION = 2;
 
 export async function computeDependencyFingerprint(
@@ -108,17 +106,6 @@ export class WorkspaceManager {
 
   private static readonly preparedMarker = "/workspace/.vibeeasy-prepared.json";
 
-  private async configureGitAccess(
-    sandbox: WorkspaceSandbox,
-    repository: string,
-    repositoryId: number,
-  ): Promise<void> {
-    await sandbox.configureGitAccess({
-      allowedRepository: repository,
-      repositoryId,
-    });
-  }
-
   private async preparedState(
     sandbox: WorkspaceSandbox,
     spec: WorkspaceSpec,
@@ -139,8 +126,6 @@ export class WorkspaceManager {
         runtime_generation?: unknown;
         schema_version?: unknown;
         runtime_compatibility_version?: unknown;
-        repository?: unknown;
-        repository_id?: unknown;
         template_source_ref?: unknown;
         template_version_id?: unknown;
         branch?: unknown;
@@ -154,8 +139,6 @@ export class WorkspaceManager {
         parsed.schema_version !== PREPARED_STATE_SCHEMA_VERSION ||
         parsed.runtime_compatibility_version !==
           RUNTIME_COMPATIBILITY_VERSION ||
-        parsed.repository !== spec.repository_full_name ||
-        parsed.repository_id !== spec.repository_id ||
         parsed.template_source_ref !== spec.template?.sourceRef ||
         parsed.template_version_id !== spec.template?.versionId ||
         parsed.branch !== spec.branch
@@ -200,8 +183,6 @@ export class WorkspaceManager {
           runtime_generation: await sandbox.inspectGeneration(deadlineMs),
           schema_version: PREPARED_STATE_SCHEMA_VERSION,
           runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-          repository: spec.repository_full_name,
-          repository_id: spec.repository_id,
           template_source_ref: spec.template?.sourceRef,
           template_version_id: spec.template?.versionId,
           branch: spec.branch,
@@ -231,20 +212,10 @@ export class WorkspaceManager {
     warm: boolean;
     devServerRestartRequired: boolean;
     container_ready_ms: number;
-    git_policy_ms: number;
-    git_hydrate_ms: number;
+    source_hydrate_ms: number;
     dependency_install_ms: number;
   }> {
     options.deadline?.ensureHeadroom(2_000);
-    const policyStarted = Date.now();
-    options.onPhase?.("git_policy");
-    if (!spec.template)
-      await this.configureGitAccess(
-        sandbox,
-        spec.repository_full_name,
-        spec.repository_id,
-      );
-    const gitPolicyMs = Date.now() - policyStarted;
     const admissionStarted = Date.now();
     options.onPhase?.("container_admission");
     await sandbox.mkdir("/workspace", options.deadline?.deadlineMs);
@@ -274,19 +245,18 @@ export class WorkspaceManager {
         warm: true,
         devServerRestartRequired: false,
         container_ready_ms: containerReadyMs,
-        git_policy_ms: gitPolicyMs,
-        git_hydrate_ms: 0,
+        source_hydrate_ms: 0,
         dependency_install_ms: 0,
       };
     }
 
-    let gitHydrateMs = 0;
+    let sourceHydrateMs = 0;
     if (!prepared) {
       options.deadline?.ensureHeadroom(2_000);
       const hydrateStarted = Date.now();
-      options.onPhase?.("git_hydration");
+      options.onPhase?.("source_hydration");
       await this.git.hydrateWorkspace(sandbox, spec, options.deadline);
-      gitHydrateMs = Date.now() - hydrateStarted;
+      sourceHydrateMs = Date.now() - hydrateStarted;
     }
 
     let devServerRestartRequired = false;
@@ -362,32 +332,25 @@ export class WorkspaceManager {
       }
     }
 
-    if (!prepared && options.restoreDevelopmentDb && !spec.template) {
+    if (!prepared && options.restoreDevelopmentDb && spec.checkpoint) {
       const initialization = await sandbox.readFile(
         `${PROJECT_DIR}/.git/${SOURCE_INITIALIZATION_MARKER}`,
         MAX_FILE_BYTES,
         deadlineMs,
       );
-      if (!initialization)
-        throw new VibeEasyError("workspace.unavailable", {
-          cause: new Error("unprepared_existing_checkout"),
-        });
-      const initial = JSON.parse(new TextDecoder().decode(initialization));
       if (
-        initial.repository_full_name !== spec.repository_full_name ||
-        initial.repository_id !== spec.repository_id ||
-        initial.branch !== spec.branch
+        !initialization ||
+        JSON.parse(new TextDecoder().decode(initialization)).commitSha !==
+          spec.checkpoint.commitSha
       )
         throw new VibeEasyError("workspace.unavailable", {
           cause: new Error("source_initialization_identity_mismatch"),
         });
       options.onPhase?.("development_db_restore");
-      const remoteSha = await this.git.getHydratedRemoteSha(
-        sandbox,
-        spec.branch,
+      await options.restoreDevelopmentDb(
+        spec.checkpoint.commitSha,
         options.deadline,
       );
-      await options.restoreDevelopmentDb(remoteSha, options.deadline);
     }
 
     const finalFingerprint =
@@ -425,8 +388,7 @@ export class WorkspaceManager {
         warm: true,
         devServerRestartRequired,
         container_ready_ms: containerReadyMs,
-        git_policy_ms: gitPolicyMs,
-        git_hydrate_ms: gitHydrateMs,
+        source_hydrate_ms: sourceHydrateMs,
         dependency_install_ms: dependencyInstallMs,
       };
     }
@@ -448,8 +410,7 @@ export class WorkspaceManager {
       warm: Boolean(prepared),
       devServerRestartRequired,
       container_ready_ms: containerReadyMs,
-      git_policy_ms: gitPolicyMs,
-      git_hydrate_ms: gitHydrateMs,
+      source_hydrate_ms: sourceHydrateMs,
       dependency_install_ms: dependencyInstallMs,
     };
   }
@@ -535,8 +496,7 @@ export class WorkspaceManager {
     const ensureTotalMs = Date.now() - t0;
     const measuredMs =
       preparation.container_ready_ms +
-      preparation.git_policy_ms +
-      preparation.git_hydrate_ms +
+      preparation.source_hydrate_ms +
       preparation.dependency_install_ms +
       devServerReadyMs;
 
@@ -549,8 +509,7 @@ export class WorkspaceManager {
       dev_process_port: devProcessPort,
       timings_ms: {
         container_ready_ms: preparation.container_ready_ms,
-        git_policy_ms: preparation.git_policy_ms,
-        git_hydrate_ms: preparation.git_hydrate_ms,
+        source_hydrate_ms: preparation.source_hydrate_ms,
         dependency_install_ms: preparation.dependency_install_ms,
         dev_server_ready_ms: devServerReadyMs,
         orchestration_ms: Math.max(0, ensureTotalMs - measuredMs),
@@ -575,8 +534,6 @@ export class WorkspaceManager {
     if (
       marker.schema_version !== PREPARED_STATE_SCHEMA_VERSION ||
       marker.runtime_compatibility_version !== RUNTIME_COMPATIBILITY_VERSION ||
-      marker.repository !== spec.repository_full_name ||
-      marker.repository_id !== spec.repository_id ||
       marker.template_source_ref !== spec.template?.sourceRef ||
       marker.template_version_id !== spec.template?.versionId ||
       marker.branch !== spec.branch ||
@@ -645,8 +602,7 @@ export class WorkspaceManager {
         this.runtimeConfig.workspace.devServerReadyTimeoutMs,
       ) ?? this.runtimeConfig.workspace.devServerReadyTimeoutMs,
     );
-    // Checkpoint never hydrates from GitHub. Cold source selection is migrated
-    // separately; fail closed during the intermediate, undeployed transition.
+    // Checkpoint consumes prepared local source.
     if (
       !(await this.preparedState(
         sandbox,

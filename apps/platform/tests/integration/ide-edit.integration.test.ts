@@ -1,24 +1,51 @@
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
-import { MAX_FILE_BYTES } from "@vibeeasy/contracts";
-import { describe, expect, it, vi } from "vitest";
-import { VibeEasyError } from "../errors.js";
+import { MAX_FILE_BYTES, newUuidV7 } from "@vibeeasy/contracts";
+import { createDb, schema } from "@vibeeasy/db";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
+import { VibeEasyError } from "../../src/errors.js";
+import {
+  type SourceGenerationLease,
+  withProjectLease,
+} from "../../src/ide/coordinator-client.js";
+import { HeadlessIdeService } from "../../src/ide/service.js";
 import {
   acquireLease,
   emptyState,
   heartbeatLease,
   releaseLease,
-} from "../sandbox/coordinator-lease.js";
-import {
-  type SourceGenerationLease,
-  withProjectLease,
-} from "./coordinator-client.js";
-import { HeadlessIdeService } from "./service.js";
+} from "../../src/sandbox/coordinator-lease.js";
+
+const db = createDb({
+  HYPERDRIVE: { connectionString: inject("databaseUrl") },
+});
+const internalId = newUuidV7();
+const workspaceId = newUuidV7();
+beforeAll(async () => {
+  await db.insert(schema.workspaces).values({
+    id: workspaceId,
+    name: "IDE fixture",
+    slug: `ide-${workspaceId}`,
+  });
+  await db.insert(schema.projects).values({
+    id: internalId,
+    workspaceId,
+    name: "IDE fixture",
+    slug: "ide-fixture",
+  });
+});
+afterAll(async () => {
+  await db
+    .delete(schema.workspaces)
+    .where(eq(schema.workspaces.id, workspaceId));
+  await db.$client.end();
+});
 
 describe("HeadlessIdeService editFile", () => {
   const actor = { userId: "usr_01933f7b687e7c59a29d54188078f111" };
   const projectId = "prj_01m39z16jyecrtbqaa3803s7gj";
 
-  function createMockService(
+  function createService(
     initialContent: string | Uint8Array,
     codeIntelligence?: unknown,
   ) {
@@ -29,16 +56,16 @@ describe("HeadlessIdeService editFile", () => {
 
     const mockProjects = {
       getAuthorizedProject: vi.fn().mockResolvedValue({
-        id: "01933f7b-687e-7c59-a29d-54188078f111",
+        id: internalId,
         publicId: projectId,
-        workspaceId: "01933f7b-687e-7c59-a29d-54188078f222",
+        workspaceId: workspaceId,
         name: "Test",
         slug: "test",
       }),
       getAuthorizedActiveProject: vi.fn().mockResolvedValue({
-        id: "01933f7b-687e-7c59-a29d-54188078f111",
+        id: internalId,
         publicId: projectId,
-        workspaceId: "01933f7b-687e-7c59-a29d-54188078f222",
+        workspaceId: workspaceId,
         name: "Test",
         slug: "test",
       }),
@@ -47,26 +74,6 @@ describe("HeadlessIdeService editFile", () => {
         object: "project",
         name: "Test",
         slug: "test",
-      }),
-    };
-
-    const mockDb = {
-      update: () => ({
-        set: () => ({ where: () => ({ returning: () => [] }) }),
-      }),
-      select: () => ({
-        from: () => ({
-          where: () => ({
-            orderBy: () => ({ limit: () => [] }),
-            limit: () => [
-              {
-                fullName: "vibeeasy/app-test",
-                branch: "vibeeasy/dev",
-                providerRepositoryNumber: 12345,
-              },
-            ],
-          }),
-        }),
       }),
     };
 
@@ -134,7 +141,7 @@ describe("HeadlessIdeService editFile", () => {
     const telemetryInfo = vi.fn();
     const telemetry = { child: () => ({ info: telemetryInfo }) };
     const service = new HeadlessIdeService(
-      mockDb as never,
+      db,
       mockProjects as never,
       mockRuntime as never,
       coordinator,
@@ -181,7 +188,7 @@ describe("HeadlessIdeService editFile", () => {
         getLeaseState,
         getSourceGeneration,
         advanceLeaseClock,
-      } = createMockService(content);
+      } = createService(content);
       await expect(
         service.editFile(actor, projectId, {
           path: "index.ts",
@@ -226,7 +233,7 @@ describe("HeadlessIdeService editFile", () => {
     "retains ownership for an unresolved %s even with a domain-shaped error",
     async (stage) => {
       const { service, mockRuntime, getLeaseState } =
-        createMockService("unsaved marker");
+        createService("unsaved marker");
       const error = new VibeEasyError("request.validation_failed");
       if (stage === "read") mockRuntime.readFile.mockRejectedValue(error);
       else mockRuntime.writeFile.mockRejectedValue(error);
@@ -245,7 +252,7 @@ describe("HeadlessIdeService editFile", () => {
     "preserves %s command outcome and its ownership protection",
     async (execution_outcome) => {
       const { service, mockRuntime, getLeaseState, telemetryInfo } =
-        createMockService("unsaved marker");
+        createService("unsaved marker");
       const result = {
         exit_code: execution_outcome === "completed" ? 1 : 0,
         stdout: "",
@@ -295,7 +302,7 @@ describe("HeadlessIdeService editFile", () => {
         },
       ),
     };
-    const { service, getSourceGeneration } = createMockService(
+    const { service, getSourceGeneration } = createService(
       "const value: number = 1;",
       codeIntelligence,
     );
@@ -341,7 +348,7 @@ describe("HeadlessIdeService editFile", () => {
         }),
       ),
     };
-    const { service } = createMockService(
+    const { service } = createService(
       "export const value = 1;",
       codeIntelligence,
     );
@@ -382,7 +389,7 @@ describe("HeadlessIdeService editFile", () => {
         };
       },
     };
-    const { service, writtenFiles } = createMockService(
+    const { service, writtenFiles } = createService(
       "const value = 1;",
       codeIntelligence,
     );
@@ -402,7 +409,7 @@ describe("HeadlessIdeService editFile", () => {
 
   // 1. unique one-line replacement
   it("performs unique one-line replacement", async () => {
-    const { service, writtenFiles, getWrittenText } = createMockService(
+    const { service, writtenFiles, getWrittenText } = createService(
       "const a = 1;\nconst b = 2;\n",
     );
 
@@ -423,7 +430,7 @@ describe("HeadlessIdeService editFile", () => {
 
   // 2. multiline replacement
   it("performs multiline replacement", async () => {
-    const { service, getWrittenText } = createMockService(
+    const { service, getWrittenText } = createService(
       "function test() {\n  const x = 1;\n  return x;\n}\n",
     );
 
@@ -445,7 +452,7 @@ describe("HeadlessIdeService editFile", () => {
 
   // 3. deletion via new_text=""
   it("deletes text when new_text is empty string", async () => {
-    const { service, getWrittenText } = createMockService(
+    const { service, getWrittenText } = createService(
       "line1\nREMOVE_ME\nline2\n",
     );
 
@@ -465,9 +472,7 @@ describe("HeadlessIdeService editFile", () => {
 
   // 4. replace_all
   it("replaces all occurrences when replace_all is true", async () => {
-    const { service, getWrittenText } = createMockService(
-      "foo and foo and foo",
-    );
+    const { service, getWrittenText } = createService("foo and foo and foo");
 
     const result = await service.editFile(actor, projectId, {
       path: "src/index.ts",
@@ -486,7 +491,7 @@ describe("HeadlessIdeService editFile", () => {
 
   // 5. zero-match conflict (edit.context_not_found)
   it("throws edit.context_not_found when old_text does not match", async () => {
-    const { service, writtenFiles } = createMockService("const x = 1;\n");
+    const { service, writtenFiles } = createService("const x = 1;\n");
 
     await expect(
       service.editFile(actor, projectId, {
@@ -506,7 +511,7 @@ describe("HeadlessIdeService editFile", () => {
 
   // 6. multiple-match conflict (edit.context_ambiguous)
   it("throws edit.context_ambiguous when multiple matches exist and replace_all is false", async () => {
-    const { service, writtenFiles } = createMockService("item\nitem\nitem\n");
+    const { service, writtenFiles } = createService("item\nitem\nitem\n");
 
     await expect(
       service.editFile(actor, projectId, {
@@ -527,7 +532,7 @@ describe("HeadlessIdeService editFile", () => {
 
   // 7. old==new no-op
   it("returns replacements: 0, changed: false without writing file when old_text === new_text", async () => {
-    const { service, writtenFiles } = createMockService("const a = 1;\n");
+    const { service, writtenFiles } = createService("const a = 1;\n");
 
     const result = await service.editFile(actor, projectId, {
       path: "src/index.ts",
@@ -558,7 +563,7 @@ describe("HeadlessIdeService editFile", () => {
 
   // 8. literal $* patterns ($&, $', $`, backticks, backslashes, template strings ${foo})
   it("treats replacement text strictly literal without interpreting $ patterns", async () => {
-    const { service, getWrittenText } = createMockService(
+    const { service, getWrittenText } = createService(
       "const template = 'PLACEHOLDER';\n",
     );
 
@@ -581,7 +586,7 @@ describe("HeadlessIdeService editFile", () => {
     const nfcContent = "const caf\u00e9 = true;\n";
     const nfdSearch = "caf" + "e\u0301";
 
-    const { service } = createMockService(nfcContent);
+    const { service } = createService(nfcContent);
 
     // Searching NFD in NFC content must NOT match (zero normalization)
     await expect(
@@ -608,7 +613,7 @@ describe("HeadlessIdeService editFile", () => {
   // 10. CRLF preservation
   it("preserves CRLF line endings without converting to LF", async () => {
     const crlfContent = "line1\r\nline2\r\nline3\r\n";
-    const { service, getWrittenText } = createMockService(crlfContent);
+    const { service, getWrittenText } = createService(crlfContent);
 
     const result = await service.editFile(actor, projectId, {
       path: "src/index.ts",
@@ -630,7 +635,7 @@ describe("HeadlessIdeService editFile", () => {
     withBom[2] = 0xbf;
     withBom.set(textBytes, 3);
 
-    const { service, getWrittenBytes } = createMockService(withBom);
+    const { service, getWrittenBytes } = createService(withBom);
 
     const result = await service.editFile(actor, projectId, {
       path: "src/index.ts",
@@ -652,7 +657,7 @@ describe("HeadlessIdeService editFile", () => {
   // 12. no-final-newline preservation
   it("preserves missing final newline without appending one", async () => {
     const noNewline = "line1\nline2";
-    const { service, getWrittenText } = createMockService(noNewline);
+    const { service, getWrittenText } = createService(noNewline);
 
     const result = await service.editFile(actor, projectId, {
       path: "src/index.ts",
@@ -667,7 +672,7 @@ describe("HeadlessIdeService editFile", () => {
 
   // 13. resulting-file size limit (MAX_FILE_BYTES)
   it("throws request.validation_failed with fields: ['new_text'] if resulting file exceeds MAX_FILE_BYTES", async () => {
-    const { service } = createMockService("REPLACE_ME");
+    const { service } = createService("REPLACE_ME");
 
     const hugeText = "a".repeat(MAX_FILE_BYTES + 10);
     await expect(
@@ -688,7 +693,7 @@ describe("HeadlessIdeService editFile", () => {
   it("throws request.validation_failed when file contains invalid UTF-8 bytes", async () => {
     // Invalid UTF-8 sequence: lone continuation byte 0x80
     const invalidUtf8 = new Uint8Array([0x61, 0x80, 0x62]);
-    const { service } = createMockService(invalidUtf8);
+    const { service } = createService(invalidUtf8);
 
     await expect(
       service.editFile(actor, projectId, {
@@ -705,7 +710,7 @@ describe("HeadlessIdeService editFile", () => {
 
   // 15. path validation through existing runtime boundary
   it("propagates path validation errors thrown by runtime boundary", async () => {
-    const { service, mockRuntime } = createMockService("test");
+    const { service, mockRuntime } = createService("test");
     mockRuntime.readFile.mockRejectedValueOnce(
       new VibeEasyError("request.validation_failed"),
     );
@@ -726,7 +731,7 @@ describe("HeadlessIdeService editFile", () => {
   // 16. concurrency test proving single lease execution
   it("executes the entire read-match-write operation inside a single coordinator lease", async () => {
     const { service, leaseAcquisitions, mockRuntime } =
-      createMockService("const a = 1;\n");
+      createService("const a = 1;\n");
 
     let leaseActiveDuringRead = false;
     let leaseActiveDuringWrite = false;
@@ -753,7 +758,7 @@ describe("HeadlessIdeService editFile", () => {
 
   // 17. rejects non-well-formed Unicode in old_text or new_text
   it("rejects non-well-formed Unicode with request.validation_failed", async () => {
-    const { service } = createMockService("const a = 1;\n");
+    const { service } = createService("const a = 1;\n");
     const loneSurrogate = "\uD800";
 
     await expect(

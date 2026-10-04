@@ -1,5 +1,7 @@
 # Task 219 — Internal R2 Source Hydration Cutover
 
+**Status:** Complete — 2026-10-04
+
 **Priority:** P0  
 **Parent:** [214](214-r2-source-durability-github-removal.md)  
 **Depends on:** [217](217-r2-native-checkpoint-protocol.md), [218](218-github-free-project-bootstrap.md)
@@ -328,14 +330,14 @@ There is no GitHub compatibility/import phase.
 
 # Acceptance criteria
 
-- [ ] normal IDE operations require no repository DB/provider identity;
-- [ ] current-checkpoint cold restore is DirectoryBackup/R2-only;
-- [ ] genuine no-checkpoint Project bootstrap is exact-template-only;
-- [ ] corrupt/missing recorded durable state fails closed;
-- [ ] no GitHub fallback/importer exists in hydration;
-- [ ] active unsaved workspace is not overwritten;
-- [ ] local Git works without a required remote;
-- [ ] focused/native/full checks pass.
+- [x] normal IDE operations require no repository DB/provider identity;
+- [x] current-checkpoint cold restore is DirectoryBackup/R2-only;
+- [x] genuine no-checkpoint Project bootstrap is exact-template-only;
+- [x] corrupt/missing recorded durable state fails closed;
+- [x] no GitHub fallback/importer exists in hydration;
+- [x] active unsaved workspace is not overwritten;
+- [x] local Git works without a required remote;
+- [x] focused/native/full checks pass.
 
 # Stop condition
 
@@ -364,3 +366,52 @@ how no-checkpoint vs corrupt-checkpoint is distinguished
 proof that GitHub/repository identity is absent
 proof that local Git requires no remote
 ~~~
+
+## Completion report
+
+Implemented:
+- `HeadlessIdeService` authorizes the Project, selects its immutable template descriptor, and resolves mutable checkpoint state only after Project lease acquisition through `WorkspaceSourceService`.
+- Normal hydration inputs are local branch, selected template version/source descriptor and, when current, the internal DirectoryBackup integrity record plus expected Git SHA. Repository rows, provider repository IDs, tokens and remote selectors are absent.
+- Cold source uses the current DirectoryBackup record or the exact template only for a Project with no pointer, no checkpoint attempts and zero checkpoint sequence. A recorded legacy/unusable checkpoint fails closed. Removed remote clone/fetch hydration and remote-head DB selection.
+- Prepared source retains active edits across checkpoint changes. Source restore validates local Git without a remote. An intact checkout after lost restore return is inspected before preparation; it is never restored again automatically.
+- Checkpoint capture consumes prepared local source under the same coordinator capability without cold-recovery selection. A known unfinished first attempt blocks cold hydration but permits an explicit new checkpoint from prepared source.
+
+Engineering evidence:
+- Authoritative path reused: Project authorization → ProjectCoordinator lease → internal source metadata → WorkspaceManager → Task-216 restore / Task-218 bootstrap; source-paired D1 restoration remains through DevelopmentDbRestoreService.
+- Atomicity/concurrency: mutable source selection follows lease admission; immutable metadata/object selects the exact source; native restore/no-clobber template promotion precedes the prepared marker. No transaction spans a provider call.
+- Configuration/constants: existing deadlines and bounds retained; prepared schema version is now 3, a correctness constant. Removed dead Git-policy timing and renamed hydration diagnostics to source hydration. No flags, environment variables, timeout changes or compatibility adapters added.
+- Service edit/read tests moved intact to PostgreSQL integration instead of extending obsolete Drizzle doubles. AX uses an explicit narrow source-selection fixture. The configuration scanner checks executable JS/TS for Worker environment reads rather than bundled customer-template JSON; its all-file secret scan remains intact.
+- Shortcuts avoided: no GitHub fallback/importer, template fallback for a recorded checkpoint, dirty source replacement, destructive restore replay, deployment or development reset.
+
+Research:
+- Checked pinned `@cloudflare/sandbox` 1.0.0 `index.d.mts` and current [DirectoryBackup reference](https://developers.cloudflare.com/sandbox/reference/directory-backups/), plus the [September 30 SDK 1.0 release note](https://developers.cloudflare.com/changelog/post/2026-09-30-sandbox-sdk-1-0/).
+- Restore verifies integrity before atomic replacement; connection loss can leave replacement uncertain. VibeEasy retains its absent-target restriction and exact observational reconciliation rather than using the SDK's destructive repeat as recovery.
+- Installed skill examples predate the stable 1.0 release; implementation follows pinned types/current documentation and existing verified adapters. No dependency upgrade.
+
+Tests:
+- Focused unit/runtime adapters: 62 passed.
+- Focused hydration/checkpoint PostgreSQL integration: initially 44 passed; migrated edit/read/hydration suites 55 passed; final checkpoint regression suite 25 passed.
+- REST/MCP transport regression: 14 passed.
+- Full deterministic repository gate: final `corepack pnpm check` passed (1,057 tests; 25/25 Turbo tasks; 1m26.157s). Includes typechecks, architecture/conventions, lint, docs, configuration, starter/local-D1 and Sandbox parity checks.
+- Focused native source suite: 18 passed; cleanup verified 40 owned creations, zero residue.
+- Native aggregate repetition: 48/48 passed in 10m43.903s; foundation cleanup verified 89 owned creations and DB cleanup verified 12, both with zero residue. After the final prepared-checkpoint lease adjustment, the affected actual DirectoryBackup/D1/PostgreSQL production-orchestrator case passed again (99.65 seconds overall; three owned creations, zero residue).
+- AX: all 13 scenarios passed after replacing the obsolete query fixture.
+
+Failure/recovery evidence:
+- Real PostgreSQL proves repository-free authorized source operations, selection after waiting for a lease, invalid/unfinished recorded checkpoints, exact source/snapshot association and explicit prepared-source checkpoint after an unfinished attempt.
+- Native Git/DirectoryBackup proves exact restore through WorkspaceManager after physical replacement with GitHub access throwing, absent remotes, retained dirty prepared source and observational reconciliation after a completed restore return is lost. Existing native integrity/cancellation/fencing proof remains intact.
+- First native aggregate: foundation 41/43 passed; the unchanged template commit/promotion test hit the outer 30,000-ms test clock, and the deadline-evidence case returned timed-out/unknown correctly but `truncated: false` rather than true. Cleanup verified 89 owned creations and zero residue. Both passed unchanged in isolation (25.09 seconds overall; five owned creations, zero residue). The isolated pass does not establish a universal cause. No assertions, timeouts, worker policy or retries were weakened. The subsequent unchanged standalone aggregate passed all 48 tests (43 foundation + five PostgreSQL), with both lanes reporting zero residue. The first aggregate overlapped separately launched repository gates; this is a scheduling observation, not a proven root-cause claim.
+- Earlier full gates exposed obsolete repository query/prepared-marker fixtures and the template-data scanner false positive; corrected them while retaining the behavioral assertions.
+
+Provider/cloud/AX evidence:
+- Actual native Docker/workerd/DirectoryBackup/local-R2 and real PostgreSQL exercised. Native internet remains disabled. No deployed provider/cloud recovery claim; development reset and rollout remain Task 220/193.
+
+Docs impact:
+- Updated architecture, agent-interface, configuration and testing docs for internal-only hydration, fail-closed durable state, prepared-source preservation and test/scan ownership.
+
+Deviations from task:
+- Added the narrow PostgreSQL-backed source-selection capability to keep AX independent of handwritten database query doubles; moved existing DB-backed edit/read tests to their proper integration lane.
+- Corrected the bundled-template scanner false positive required to restore the deterministic gate.
+
+Follow-ups intentionally not done:
+- Task 221 provider/config/package removal, Task 226 schema baseline, Task 220 development reset/deployment and Task 193 final cloud acceptance. No runtime-plumbing simplification or production changes.

@@ -49,8 +49,8 @@ export class CloudflareWorkspaceRuntime
 
   private restore(projectId: string) {
     return this.developmentDbRecovery
-      ? (remoteSha: string, deadline?: IOperationDeadline) =>
-          this.developmentDbRecovery?.restore(projectId, remoteSha, deadline) ??
+      ? (sourceSha: string, deadline?: IOperationDeadline) =>
+          this.developmentDbRecovery?.restore(projectId, sourceSha, deadline) ??
           Promise.resolve()
       : undefined;
   }

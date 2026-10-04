@@ -175,8 +175,11 @@ export async function assertSemanticRestart(stub: Stub, id: string) {
     await semantic.outline(
       id,
       {
-        repository_full_name: "fixture/project",
-        repository_id: 1,
+        template: {
+          versionId: "fixture-version",
+          sourceRef: "fixture-source",
+          bootstrapAllowed: true,
+        },
         branch: "vibeeasy/dev",
       },
       "index.ts",

@@ -5,8 +5,11 @@ import { CloudflareWorkspaceRuntime } from "./ide-runtime.js";
 import { CloudflareWorkspaceComputeControl } from "./runtime.js";
 
 const source = {
-  repository_full_name: "owner/repo",
-  repository_id: 1,
+  template: {
+    versionId: "fixture-version",
+    sourceRef: "fixture-source",
+    bootstrapAllowed: true,
+  },
   branch: "vibeeasy/dev",
 };
 

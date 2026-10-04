@@ -9,6 +9,10 @@ import { MCP_SERVER_INSTRUCTIONS } from "../../apps/platform/src/mcp/instruction
 import { createMcpToolRunner } from "../../apps/platform/src/mcp/runner.js";
 import type { Principal } from "../../apps/platform/src/principal.js";
 import { registerProjectsMcpTools } from "../../apps/platform/src/projects/mcp.js";
+import {
+  STARTER_SOURCE_REF,
+  STARTER_VERSION_ID,
+} from "../../apps/platform/src/projects/templates/registry.js";
 import { ScriptedAxAgent } from "./client.js";
 import { DEFAULT_FIXTURE_FILES, FixtureWorkspaceRuntime } from "./fixtures.js";
 import { MetricCollector } from "./metrics.js";
@@ -120,26 +124,6 @@ export class AxHarness {
       }),
     };
 
-    const mockDb = {
-      update: () => ({
-        set: () => ({ where: () => ({ returning: () => [] }) }),
-      }),
-      select: () => ({
-        from: () => ({
-          where: () => ({
-            orderBy: () => ({ limit: () => [] }),
-            limit: () => [
-              {
-                fullName: "vibeeasy/project-fixture",
-                branch: "vibeeasy/dev",
-                providerRepositoryNumber: 12345,
-              },
-            ],
-          }),
-        }),
-      }),
-    };
-
     let sourceGeneration = 0;
     const coordinator = {
       withProjectLease: async (
@@ -171,7 +155,7 @@ export class AxHarness {
       Awaited<ReturnType<DevelopmentSourceBackupService["register"]>>
     >();
     const ide = new HeadlessIdeService(
-      mockDb as never,
+      undefined as never, // Durable selection/checkpoint capabilities below are explicit AX fixtures.
       mockProjects as never,
       runtime,
       coordinator,
@@ -218,6 +202,17 @@ export class AxHarness {
           get: async (_projectId, id) => sourceBackups.get(id) ?? null,
           verify: async () => {},
         },
+      },
+      {
+        template: async () => ({
+          branch: "vibeeasy/dev",
+          template: {
+            versionId: STARTER_VERSION_ID,
+            sourceRef: STARTER_SOURCE_REF,
+            bootstrapAllowed: false,
+          },
+        }),
+        currentCheckpoint: async () => null,
       },
     );
 

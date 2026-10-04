@@ -36,13 +36,13 @@ export class DevelopmentDbRestoreService {
 
   async restore(
     projectId: string,
-    remoteSha: string,
+    sourceSha: string,
     deadline?: IOperationDeadline,
   ): Promise<void> {
     deadline?.ensureHeadroom();
     const checkpoint = await this.ledger.resolveForRestore(
       projectId,
-      remoteSha,
+      sourceSha,
       (snapshotId) => this.snapshots.verify(projectId, snapshotId, deadline),
     );
     if (!checkpoint) return;

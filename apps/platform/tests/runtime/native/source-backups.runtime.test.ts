@@ -187,11 +187,29 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
           expect(await fresh.exists("/workspace/project")).toEqual({
             exists: false,
           });
-          await fresh.restoreSource(
-            first.record,
-            first.commit_sha,
-            Date.now() + 30_000,
-          );
+          const noGitHub = vi.fn(() => {
+            throw new Error("GitHub forbidden");
+          });
+          const internal = new Proxy(fresh, {
+            get(target, key) {
+              if (key === "configureGitAccess") return noGitHub;
+              const value = Reflect.get(target, key);
+              return typeof value === "function" ? value.bind(target) : value;
+            },
+          });
+          const source = {
+            branch: "vibeeasy/dev",
+            template: {
+              versionId: STARTER_VERSION_ID,
+              sourceRef: STARTER_SOURCE_REF,
+              bootstrapAllowed: false,
+            },
+            checkpoint: { record: first.record, commitSha: first.commit_sha },
+          };
+          await new WorkspaceManager().prepare(internal, source, {
+            deadline: new OperationDeadline(30_000),
+          });
+          expect(noGitHub).not.toHaveBeenCalled();
           await fresh.verifySource(first.commit_sha, Date.now() + 20_000);
           await evictDurableObject(rawNativeSandbox(fresh));
           const recovered = currentNativeSandbox(id);
@@ -378,7 +396,34 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
           },
         );
         await inspectRecycle("after restore rejection");
-        await fresh.verifySource(capture.commit_sha, Date.now() + 20_000);
+        const noRestore = vi.fn(() => {
+          throw Error("Restore must not repeat");
+        });
+        const reconcile = new Proxy(fresh, {
+          get(target, key) {
+            if (key === "restoreSource" || key === "configureGitAccess")
+              return noRestore;
+            const value = Reflect.get(target, key);
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        });
+        await new WorkspaceManager().prepare(
+          reconcile,
+          {
+            branch: "vibeeasy/dev",
+            template: {
+              versionId: STARTER_VERSION_ID,
+              sourceRef: STARTER_SOURCE_REF,
+              bootstrapAllowed: false,
+            },
+            checkpoint: {
+              record: capture.record,
+              commitSha: capture.commit_sha,
+            },
+          },
+          { deadline: new OperationDeadline(30_000) },
+        );
+        expect(noRestore).not.toHaveBeenCalled();
         await inspectRecycle("after source verification");
         await runInDurableObject(
           env.PROJECT_COORDINATOR.getByName(id),

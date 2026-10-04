@@ -10,6 +10,10 @@ import {
 } from "../../../src/ide/coordinator-client.js";
 import { DevelopmentCheckpointLedger } from "../../../src/ide/development-checkpoints.js";
 import { HeadlessIdeService } from "../../../src/ide/service.js";
+import {
+  STARTER_SOURCE_REF,
+  STARTER_VERSION_ID,
+} from "../../../src/projects/templates/registry.js";
 import { OperationDeadline } from "../../../src/sandbox/deadlines.js";
 import { createDevelopmentDbSnapshotService } from "../../../src/sandbox/development-db-snapshot-service.js";
 import { createCheckpointSourceCapability } from "../../../src/sandbox/development-source-backup-service.js";
@@ -462,8 +466,8 @@ it("checkpoints actual DirectoryBackup source and local D1 through the productio
             ),
             schema_version: PREPARED_STATE_SCHEMA_VERSION,
             runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-            repository: fullName,
-            repository_id: 123,
+            template_source_ref: STARTER_SOURCE_REF,
+            template_version_id: STARTER_VERSION_ID,
             branch: "vibeeasy/dev",
             dependencies: true,
           }),

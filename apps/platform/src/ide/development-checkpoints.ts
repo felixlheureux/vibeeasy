@@ -77,41 +77,22 @@ export class DevelopmentCheckpointLedger {
     return row ? { value: row.checkpoint } : null;
   }
 
-  /** Select only the checkpoint associated with the observed durable Git head. */
-  async resolveForRestore(
-    projectId: string,
-    remoteSha: string,
-    verifySnapshot: (snapshotId: string) => Promise<void>,
-  ): Promise<Checkpoint | null> {
-    if (!/^[a-f0-9]{40}$/.test(remoteSha))
-      throw conflict("checkpoint_remote_sha_invalid");
+  /** No pointer is a new Project only when no checkpoint attempt exists. */
+  async currentForHydration(projectId: string): Promise<Checkpoint | null> {
     const [project] = await this.db
-      .select({
-        currentId: schema.projects.currentDevelopmentCheckpointId,
-        sequence: schema.projects.developmentCheckpointSequence,
-      })
+      .select()
       .from(schema.projects)
       .where(eq(schema.projects.id, projectId))
       .limit(1);
     if (!project) throw conflict("checkpoint_project_missing");
-    const [latest] = await this.db
-      .select()
-      .from(schema.developmentCheckpoints)
-      .where(eq(schema.developmentCheckpoints.projectId, projectId))
-      .orderBy(desc(schema.developmentCheckpoints.sequence))
-      .limit(1);
-    if (latest && latest.sequence !== project.sequence)
-      throw conflict("checkpoint_sequence_mismatch");
-    if (
-      latest?.status === "staged" &&
-      !latest.sourceBackupId &&
-      latest.sourceSha === remoteSha
-    ) {
-      await verifySnapshot(latest.snapshotId);
-      return this.finalize(projectId, latest.id);
-    }
-    if (!project.currentId) {
-      if (latest) throw conflict("checkpoint_incomplete");
+    if (!project.currentDevelopmentCheckpointId) {
+      const [attempt] = await this.db
+        .select()
+        .from(schema.developmentCheckpoints)
+        .where(eq(schema.developmentCheckpoints.projectId, projectId))
+        .limit(1);
+      if (attempt || project.developmentCheckpointSequence !== 0)
+        throw conflict("checkpoint_incomplete");
       return null;
     }
     const [current] = await this.db
@@ -119,12 +100,41 @@ export class DevelopmentCheckpointLedger {
       .from(schema.developmentCheckpoints)
       .where(
         and(
-          eq(schema.developmentCheckpoints.id, project.currentId),
+          eq(
+            schema.developmentCheckpoints.id,
+            project.currentDevelopmentCheckpointId,
+          ),
           eq(schema.developmentCheckpoints.projectId, projectId),
         ),
       )
       .limit(1);
-    if (current?.status !== "ready" || current.sourceSha !== remoteSha)
+    if (current?.status !== "ready" || !current.sourceBackupId)
+      throw conflict("checkpoint_source_invalid");
+    return current;
+  }
+
+  /** Pair the restored local source with the exact current development DB. */
+  async resolveForRestore(
+    projectId: string,
+    sourceSha: string,
+    verifySnapshot: (snapshotId: string) => Promise<void>,
+  ): Promise<Checkpoint | null> {
+    if (!/^[a-f0-9]{40}$/.test(sourceSha))
+      throw conflict("checkpoint_source_sha_invalid");
+    const current = await this.currentForHydration(projectId);
+    if (!current) return null;
+    if (!current.sourceBackupId) throw conflict("checkpoint_source_invalid");
+    const [backup] = await this.db
+      .select()
+      .from(schema.developmentSourceBackups)
+      .where(
+        and(
+          eq(schema.developmentSourceBackups.id, current.sourceBackupId),
+          eq(schema.developmentSourceBackups.projectId, projectId),
+        ),
+      )
+      .limit(1);
+    if (!backup || backup.gitCommitSha !== sourceSha)
       throw conflict("checkpoint_source_mismatch");
     await verifySnapshot(current.snapshotId);
     return current;
