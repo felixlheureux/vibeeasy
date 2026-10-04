@@ -1,7 +1,7 @@
 # Task 188 — Sandbox SDK 1.0 migration and reset-recovery plan
 
 **Type:** Parent Plan / Acceptance Specification — execute the children, not this file.
-**Priority:** P0 — immediate workstream. Tasks 189–192, 195–199 and native closure Tasks 211–213 retain their completed checkpoint records; prerequisite gates closed through operator acceptance in Task 206 and the native gate. Task 193 has completed isolated staging acceptance and development-only native cutover/retirement, but remains paused as acceptance-only. The active implementation path is parent Task 214: execute Tasks 215–221 to move source durability to DirectoryBackup + R2, preserve the existing R2 D1 snapshot service, and remove GitHub from the backend. Runtime-plumbing simplification is deferred technical debt, not a migration prerequisite. Do not reopen completed tasks or Task 141.
+**Priority:** P0 — immediate workstream. Tasks 189–192, 195–199 and native closure Tasks 211–213 retain their completed checkpoint records; prerequisite gates closed through operator acceptance in Task 206 and the native gate. Task 193 completed isolated staging acceptance, development-only native cutover/retirement and final public smoke. Parent Task 214 is complete through Task 220: DirectoryBackup + R2 own durable source, R2 retains D1 snapshots, GitHub is absent, and three same-Project physical recovery cycles passed. Task 193 remains incomplete because its final native gate failed four source-backup tests; execute [Task 228](228-native-directorybackup-failure-proof.md), then return to acceptance-only closeout. Runtime-plumbing simplification is deferred technical debt, not a migration prerequisite. Do not reopen completed tasks or Task 141.
 
 ## Outcome and execution order
 
