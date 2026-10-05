@@ -146,6 +146,16 @@ provider inactivity fallback stops compute unexpectedly
 → loss bounded by automatic checkpoint policy, not agent behavior
 ~~~
 
+## Prerequisite lifecycle gate
+
+Before executing this parent, complete [242 — Project Operation Lifecycle Hardening](242-project-operation-lifecycle-hardening.md) and children 243–246. Automatic checkpointing must build on the hardened lease/DB/admission/lifetime model rather than compensate for the October 4 incident class.
+
+Required prerequisite:
+
+~~~text
+242 → 243 → 244 → 245 → 246 → close 242
+~~~
+
 ## Execution plan
 
 1. [234 — Reusable caller-identified development checkpoint service](234-reusable-development-checkpoint-service.md)
