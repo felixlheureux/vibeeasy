@@ -149,7 +149,7 @@ user_id
 personal/default workspace_id
 workspace membership
 OAuth scopes
-GitHub repository/install identity
+durable source-backup/provider identity
 Cloudflare account/namespace identity
 Sandbox/container identity
 D1/R2/Worker/provider identity
@@ -261,8 +261,9 @@ Examples:
 ```text
 workspace.read        → READ
 workspace.edit        → DEVELOPMENT_WRITE
-workspace.checkpoint  → DURABLE_DEVELOPMENT_WRITE
-production.deploy     → PRODUCTION_WRITE
+workspace.checkpoint  → PRODUCTION_WRITE once automatic production release is enabled
+internal safety checkpoint → not a public agent operation; recovery-only
+deployment retry/cancel → PRODUCTION_WRITE
 apps.archive/purge    → LIFECYCLE_DESTRUCTIVE
 ```
 
@@ -357,8 +358,9 @@ Cloudflare Sandbox
 → no real app D1 provisioned
 
 PRODUCTION
-production.deploy
-→ real per-app Cloudflare D1
+explicit workspace.checkpoint
+→ automatic production release Workflow
+→ real per-Project Cloudflare D1
 → env.DB
 ```
 
@@ -393,7 +395,7 @@ Development DB snapshot contents are customer data and must never enter ordinary
 
 ### 8. Development data does not implicitly become production data
 
-Production deploy consumes exact durable source + committed migrations. It does **not** import the preview DB snapshot.
+Production release consumes the exact ready checkpoint's immutable DirectoryBackup source + committed migrations. It does **not** import the preview DB snapshot.
 
 A developer may have realistic fixture/test rows in preview. On the first production deployment, the real D1 receives the committed schema/migrations but starts with independent production data unless a future explicit data-copy feature is designed and invoked.
 
@@ -417,7 +419,7 @@ Browser
   open / inspect / interact / screenshot / close
 
 Production
-  deploy / inspect current production / deployment history
+  inspect current/desired production / deployment history + steps / retry or cancel when server-authorized
 ```
 
 Unix remains the primary general-purpose coding environment. Do not create inferior MCP wrappers around `rg`, `sed`, Git, `pnpm`, `jq`, or other normal shell tools.
@@ -444,14 +446,17 @@ over giant source files, full browser DOM dumps, unbounded logs, provider payloa
 
 ### 11. Durable source and disposable compute
 
-The managed GitHub repository remains authoritative durable application **source**.
+Platform-owned immutable DirectoryBackup objects in R2, referenced by ready PostgreSQL development checkpoints, are authoritative durable application **source**.
 
 ```text
-vibeeasy/dev = durable development source checkpoints
-main         = production-intended source
+ready development checkpoint
+→ exact DirectoryBackup source backup
+→ recorded gitCommitSha for local-Git provenance only
 ```
 
-Platform-owned object storage holds supported development DB checkpoint snapshots. It is not application source and is not a customer-facing R2 capability.
+The Sandbox-local Git repository remains useful agent/editor interoperability and diff/history state inside the workspace, but no remote Git repository is required for VibeEasy durability or production source transition.
+
+Platform-owned object storage separately holds supported development DB checkpoint snapshots. Source backups and DB snapshots are internal durability capabilities, not customer-facing R2 products.
 
 Physical Cloudflare Sandbox compute is disposable. A destroyed development container must be recoverable from the latest completed checkpoint. Uncheckpointed work is intentionally ephemeral and the product must make that behavior understandable.
 
@@ -459,13 +464,17 @@ Physical Cloudflare Sandbox compute is disposable. A destroyed development conta
 
 The closed beta is not complete if it can only preview applications.
 
-A checkpointed application must be deployable through VibeEasy to Workers for Platforms using an exact source SHA and a clean build. The deployment path must include the standard v1 production D1 database, migrations, static assets, health verification, dispatch routing, and durable deployment history.
+An **explicit** completed `workspace.checkpoint` must automatically declare that exact ready checkpoint as the latest desired production release. Internal automatic safety checkpoints used for idle/max-age/recovery must never deploy.
 
-The first production D1 resource is provisioned only as part of the production deployment lifecycle, not merely because preview used `env.DB`.
+The release path uses Cloudflare Workflows as the durable queue/multi-step runner and must include a clean exact-checkpoint build, the standard v1 persistent production D1 database, exact-checkpoint migrations, static assets, immutable WfP candidate publication, health verification, desired-release fencing, dispatch routing, and durable deployment/step history.
 
-A failure before production publication must leave the previous production version serving traffic. If a provider update has an uncertain outcome, the system must represent that uncertainty and reconcile it rather than report fabricated failure/success.
+The first production D1 resource is provisioned only when the first real production Workflow reaches the database phase, not merely because preview or checkpointing used `env.DB`.
 
-Long-running operation state belongs to VibeEasy. MCP task/progress facilities, where supported, are adapters onto VibeEasy's durable deployment/operation state rather than the source of truth.
+Production D1 persists across code releases. Because schema migration occurs before candidate cutover against the same database used by the current production Worker, the beta migration contract is forward-compatible/expand-first: supported migrations must not break the currently active candidate while a new release is being built/published/verified. Production code rollback does not imply database rollback.
+
+A failed or superseded release before activation must leave `projects.active_deployment_id` on the previous production candidate. Already-applied forward-compatible D1 migrations may remain. If a provider update has an uncertain outcome, the system must represent that uncertainty and reconcile it rather than report fabricated failure/success.
+
+Cloudflare Workflows provides queued durable execution/retry/control. PostgreSQL deployment rows, fixed deployment steps, `projects.desired_deployment_id`, and `projects.active_deployment_id` remain VibeEasy product truth. Cloudflare Queues are not part of the beta deployment architecture unless a later measured buffering/fan-out need justifies them. MCP task/progress facilities, where supported, are adapters onto VibeEasy's durable deployment/operation state rather than the source of truth.
 
 ### 13. Human control plane stays small
 
