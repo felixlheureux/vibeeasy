@@ -19,6 +19,7 @@ import { type Database, resolveUserWorkspace, schema } from "@vibeeasy/db";
 import { and, desc, eq, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
 import type { Principal } from "../principal.js";
+import { normalizeProjectName } from "./name.js";
 import { templateSource } from "./templates/registry.js";
 
 export type Actor = Principal;
@@ -73,17 +74,6 @@ function parseProjectId(value: string): ProjectInternalId {
   } catch {
     throw new VibeEasyError("request.invalid_id");
   }
-}
-
-function normalizeName(value: string): { name: string; slug: string } {
-  const name = value.trim();
-  const slug = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-  if (name.length < 2 || name.length > 80 || slug.length < 2)
-    throw new VibeEasyError("request.validation_failed");
-  return { name, slug };
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -149,7 +139,7 @@ export class ProjectsService {
     actor: Actor,
     input: CreateProjectInput,
   ): Promise<ProjectResource> {
-    const { name, slug } = normalizeName(input.name);
+    const { name, slug } = normalizeProjectName(input.name);
     const workspace = await resolveUserWorkspace(this.db, actor.userId);
     if (!workspace) throw new VibeEasyError("workspace.not_found");
     const workspaceId = workspace.id;
@@ -255,6 +245,7 @@ export class ProjectsService {
           const [priorProject] = await tx
             .select({
               id: schema.projects.id,
+              name: schema.projects.name,
               archivedAt: schema.projects.archivedAt,
               templateVersionId: schema.projects.templateVersionId,
             })
@@ -266,7 +257,10 @@ export class ProjectsService {
               ),
             )
             .limit(1);
-          if (priorProject?.archivedAt)
+          if (
+            priorProject &&
+            (priorProject.archivedAt !== null || priorProject.name !== name)
+          )
             throw new VibeEasyError("project.slug_conflict");
           const [selectedVersion] = priorProject
             ? await tx
@@ -295,6 +289,8 @@ export class ProjectsService {
                 )
                 .where(eq(schema.projectTemplates.key, templateKey))
                 .limit(1);
+          if (priorProject && selectedVersion?.templateKey !== templateKey)
+            throw new VibeEasyError("project.slug_conflict");
           if (!selectedVersion || selectedVersion.templateKey !== templateKey)
             throw new VibeEasyError("request.validation_failed");
           if (!priorProject)
@@ -350,7 +346,7 @@ export class ProjectsService {
             if (!existing) {
               throw new Error("Project conflict resolution failed");
             }
-            if (existing.archivedAt !== null) {
+            if (existing.archivedAt !== null || existing.name !== name) {
               throw new VibeEasyError("project.slug_conflict");
             }
             if (existing.templateVersionId !== selectedVersion.id)
@@ -440,7 +436,7 @@ export class ProjectsService {
     input: { name: string },
   ): Promise<ProjectResource> {
     const projectId = parseProjectId(publicId);
-    const { name, slug } = normalizeName(input.name);
+    const { name, slug } = normalizeProjectName(input.name);
 
     const [project] = await this.db
       .select()

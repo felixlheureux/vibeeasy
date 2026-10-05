@@ -1,6 +1,7 @@
 # Task 251 — Workspace-Scoped Project Name and Unicode Slug Normalization
 
 **Priority:** P0 — quick pre-production product-identity cleanup
+**Status:** Complete — 2026-10-05; implementation and deterministic repository gate passed without deployment.
 **Depends on:** [236 — Checkpoint-Before-Idle Sandbox Retirement](236-checkpoint-before-idle-sandbox-retirement.md)
 
 ## Task-size gate — must pass before implementation
@@ -23,7 +24,7 @@ If implementation starts requiring Project URL migration, slug redirects, previe
 
 # Engineering-quality gate — mandatory before coding
 
-## A. Current authoritative path
+## A. Starting authoritative path (before implementation)
 
 Current Project naming path:
 
@@ -225,11 +226,11 @@ https://www.npmjs.com/package/@sindresorhus/slugify
 https://github.com/sindresorhus/slugify
 ~~~
 
-## Current implementation / starting map
+## Starting implementation map (historical)
 
-Today `normalizeName()` trims a Project name then replaces every non-ASCII alphanumeric run with `-`. Accented letters are therefore split instead of transliterated.
+Before this task, `normalizeName()` trims a Project name then replaces every non-ASCII alphanumeric run with `-`. Accented letters are therefore split instead of transliterated.
 
-`projects_workspace_slug_unique` already enforces slug uniqueness per workspace. Create currently treats an existing non-archived same-slug Project with the same template as natural-intent recovery without first proving the normalized display name is the same, which is too broad once transliteration is improved.
+`projects_workspace_slug_unique` already enforces slug uniqueness per workspace. Create previously treated an existing non-archived same-slug Project with the same template as natural-intent recovery without first proving the normalized display name is the same, which is too broad once transliteration is improved.
 
 Rename already updates both `name` and `slug`, which is the desired lifecycle behavior and must be preserved.
 
@@ -452,18 +453,18 @@ project_id remains stable identity
 
 # Acceptance criteria
 
-- [ ] current published stable Unicode-aware slug library is pinned after compatibility verification;
-- [ ] `Calculateur Finances Québec` becomes `calculateur-finances-quebec`;
-- [ ] Project display name is trim/NFC normalized before persistence;
-- [ ] create and rename use the same canonical slug helper;
-- [ ] same workspace cannot contain two Projects whose names derive to the same slug;
-- [ ] no suffix allocator exists;
-- [ ] same name/slug in another workspace is allowed;
-- [ ] rename automatically regenerates slug;
-- [ ] natural create replay cannot absorb a genuinely different same-slug name;
-- [ ] archived Projects continue reserving their naming namespace;
-- [ ] `project_id` remains the canonical API/routing/preview identity;
-- [ ] focused PostgreSQL concurrency tests and full repository gate pass.
+- [x] current published stable Unicode-aware slug library is pinned after compatibility verification;
+- [x] `Calculateur Finances Québec` becomes `calculateur-finances-quebec`;
+- [x] Project display name is trim/NFC normalized before persistence;
+- [x] create and rename use the same canonical slug helper;
+- [x] same workspace cannot contain two Projects whose names derive to the same slug;
+- [x] no suffix allocator exists;
+- [x] same name/slug in another workspace is allowed;
+- [x] rename automatically regenerates slug;
+- [x] natural create replay cannot absorb a genuinely different same-slug name;
+- [x] archived Projects continue reserving their naming namespace;
+- [x] `project_id` remains the canonical API/routing/preview identity;
+- [x] focused PostgreSQL concurrency tests and full repository gate pass.
 
 # Stop condition
 
@@ -504,3 +505,36 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ~~~
+
+## Execution completion — 2026-10-05
+
+Implemented: one Projects-owned `normalizeProjectName` helper shared by create and rename; canonical display names, Unicode-aware slugs and exact-name natural-intent recovery.
+
+Engineering evidence:
+- authoritative naming path reused: REST/MCP → ProjectsService → Projects-owned helper → existing PostgreSQL admission/rename operations;
+- Unicode normalization/transliteration: trim + NFC before shared ProjectNameSchema validation, then ASCII slugification; Calculateur Finances Québec → calculateur-finances-quebec;
+- workspace uniqueness/concurrency: unchanged projects_workspace_slug_unique; separate DB connections and scoped advisory-lock/trigger barriers prove both create/rename winners, atomic loser conflicts and preservation of the original row;
+- natural-intent replay: canonical-equivalent natural/keyed retries recover the same Project, while different display names or intended templates return project.slug_conflict;
+- identity/routing unchanged: public IDs, dashboard paths and preview/production host helpers were untouched;
+- shortcuts explicitly avoided: no suffix counter, name index, preflight-only uniqueness, caller slug, frontend slugification or historical data backfill.
+
+Research: npm registry metadata verified latest stable 3.0.1. Reviewed the [official README](https://github.com/sindresorhus/slugify), [v3.0.1 release notes](https://github.com/sindresorhus/slugify/releases/tag/v3.0.1), and installed slugify/transliterate/escape-string-regexp sources. Defaults provide ASCII transliteration and hyphen separation. Disable decamelization to retain the capitalization-independent namespace. Browser-platform esbuild bundling of the actual helper passed with no external imports; repository workerd suites passed. This is local compatibility evidence, not hosted provider acceptance.
+
+Pinned slug library/version: @sindresorhus/slugify 3.0.1; lockfile resolves @sindresorhus/transliterate 2.3.1 and escape-string-regexp 5.0.0.
+
+Tests:
+- focused normalization: 14/14;
+- focused Project naming/create/lifecycle/admission PostgreSQL: 44/44;
+- Platform typecheck: passed;
+- Platform unit: 474/474;
+- Platform integration: 225/225;
+- corepack pnpm check: all 26 tasks passed, no cache hits;
+- git diff --check: passed.
+
+Failure/recovery evidence: invalid display names and empty/short slugs fail validation; archived reservations block create/rename; canonical retries recover committed identity; genuinely different colliding creates yield one success; controlled overlapping create/rename statements yield one owner and project.slug_conflict for the loser. Fixtures release advisory locks, drop their scoped triggers/functions and delete owned rows/connections.
+
+Docs impact: docs/architecture.md records workspace-scoped naming, automatic rename regeneration, canonical-name/template replay and stable Project identity; queue updated. Starting-map prose above is historical evidence, not current implementation guidance.
+
+Deviations from task: none; retained the existing two-character slug minimum. Explicitly disabled library decamelization to preserve the locked capitalization namespace invariant.
+
+Follow-ups intentionally not done: historical slug backfill, slug URLs/aliases, suffix allocation, deployment and Task-35 hosted-assistant acceptance.
