@@ -21,14 +21,12 @@
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.2.1",
-    "@better-auth/utils": "0.4.2",
     "@cloudflare/playwright": "^1.3.6",
     "@cloudflare/sandbox": "1.0.0",
     "@modelcontextprotocol/server": "^2.0.0",
     "@vibeeasy/config": "workspace:*",
     "@vibeeasy/contracts": "workspace:*",
     "@vibeeasy/db": "workspace:*",
-    "better-auth": "1.7.7",
     "drizzle-orm": "^0.45.3",
     "hono": "^4.10.0",
     "zod": "^4.5.4"

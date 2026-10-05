@@ -56,8 +56,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     owner: "auth",
     destinations: ["auth_secret"],
     forbiddenDestinations: ["platform", "cloud_test", "infra", "dispatch"],
-    description:
-      "Session and token signing secret for Better Auth issuer Worker",
+    description: "Human-session signing secret for Better Auth identity Worker",
   },
   {
     key: "SANDBOX_ACCESS_SECRET",

@@ -322,6 +322,63 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
         );
   }
 
+  // MCP OAuth has one owner: Cloudflare's provider. Human identity/session
+  // remains Better Auth; no legacy plugins, protocol storage or JWKS config.
+  const retiredOAuthDependency = /^@better-auth\/(?:mcp|cimd)(?:\/|$)/;
+  for (const file of findFiles(rootDir, (path) =>
+    path.endsWith("/package.json"),
+  )) {
+    const pkg = JSON.parse(readFileSync(file, "utf8"));
+    for (const dependency of Object.keys({
+      ...pkg.dependencies,
+      ...pkg.devDependencies,
+    }))
+      if (retiredOAuthDependency.test(dependency))
+        errors.push(
+          `Retired Better Auth OAuth dependency in ${relative(rootDir, file)}: ${dependency}`,
+        );
+  }
+  for (const dir of [
+    "apps/auth/src",
+    "apps/platform/src",
+    "packages/db/src/schema",
+    "packages/config/src",
+    "config",
+  ]) {
+    for (const file of findFiles(
+      join(rootDir, dir),
+      (path) =>
+        /\.[cm]?[jt]sx?$/.test(path) &&
+        !path.includes(".test.") &&
+        !path.includes(".gen."),
+    )) {
+      const content = readFileSync(file, "utf8");
+      const relPath = relative(rootDir, file);
+      for (const imp of staticImports(file, content))
+        if (
+          retiredOAuthDependency.test(imp) ||
+          (dir === "apps/platform/src" &&
+            /^(?:better-auth|@better-auth)(?:\/|$)/.test(imp))
+        )
+          errors.push(`Retired Better Auth OAuth import in ${relPath}: ${imp}`);
+      if (
+        /\b(?:AUTH_JWKS_URL|authJwksUrl|dcrPublicClientEnforcementPlugin|failClosedCimdFetch|rejectUnconfiguredCimdFetch)\b/.test(
+          content,
+        )
+      )
+        errors.push(
+          `Retired Better Auth OAuth configuration or implementation in ${relPath}`,
+        );
+      if (
+        dir === "packages/db/src/schema" &&
+        /pgTable\(\s*["'](?:oauth_[a-z_]+|jwks)["']/.test(content)
+      )
+        errors.push(`Retired Better Auth OAuth PostgreSQL table in ${relPath}`);
+    }
+  }
+  if (existsSync(join(rootDir, "apps/auth/src/cimd.ts")))
+    errors.push("Retired Better Auth OAuth CIMD transport must not exist");
+
   const legacyAppsDomain = join(platformSrc, "apps");
   if (existsSync(legacyAppsDomain)) {
     errors.push(
@@ -538,6 +595,7 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
   details.enforcedRules = [
     "No Project-source GitHub/Octokit backend or legacy repository access",
     "No legacy starter publication script or starter:sync command",
+    "No retired Better Auth MCP/CIMD stack, PostgreSQL OAuth tables or JWKS config",
     "No apps/auth imports in platform",
     "No better-auth server imports in product domains (projects, ide, deployments)",
     "No @cloudflare/sandbox imports outside apps/platform/src/sandbox/",

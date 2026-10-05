@@ -43,7 +43,7 @@ Workers for Platforms dispatch namespace
 Project production application/User Worker
 ```
 
-`apps/auth` owns Better Auth human identity/sessions and Cloudflare MCP OAuth authorization/consent. Legacy Better Auth OAuth/JWKS endpoints and schema remain temporarily for Task 240 cleanup; Platform does not consume them. `apps/platform` is the core OAuth resource server and control plane and handles canonical Project preview ingress. `apps/preview` remains a non-canonical legacy ingress Worker on `workers.dev`; no development Project URL depends on it. `apps/dispatch` is the deliberately tiny production router.
+`apps/auth` owns Better Auth human identity/sessions and Cloudflare MCP OAuth authorization/consent. Better Auth retains only human identity/session behavior; Cloudflare owns MCP OAuth, with all protocol state in Auth-only OAUTH_KV. `apps/platform` is the core OAuth resource server and control plane and handles canonical Project preview ingress. `apps/preview` remains a non-canonical legacy ingress Worker on `workers.dev`; no development Project URL depends on it. `apps/dispatch` is the deliberately tiny production router.
 
 Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may live natively in Cloudflare, but VibeEasy persists the ownership/identity needed to authorize, resume, and reconcile it.
 
@@ -144,9 +144,8 @@ The Auth Worker owns:
 BETTER_AUTH_SECRET
 human identity/session lifecycle
 sign-in/consent
-OAuth authorization server behavior
-JWKS
-authorization grants/tokens
+Cloudflare OAuth authorization server behavior
+Cloudflare authorization grants/tokens in OAUTH_KV
 ```
 
 The Platform Worker does **not** hold `BETTER_AUTH_SECRET`.
@@ -176,7 +175,7 @@ Auth retains its own script-free native `/sign-in`, `/sign-up` and `/authorize` 
 
 Auth's public MCP authorization server uses pinned `@cloudflare/workers-oauth-provider` (`OAuthAuthorizationServer`). Root discovery advertises `/authorize`, `/oauth/token` and `/oauth/register`, with the canonical Auth origin as issuer and the exact MCP resource as audience. Better Auth supplies only the human session/user identity to this path. Provider clients, grants, codes, tokens and encrypted consent transactions live in Auth-only `OAUTH_KV`, without PostgreSQL duplication. CIMD uses `global_fetch_strictly_public` and provider validation/negotiation; DCR supports public and confidential clients through the same explicit consent page. No consent-remembering secret or automatic grant reuse is enabled.
 
-This is a sequenced migration: Cloudflare issuance and Platform resource validation are integrated locally. Better Auth OAuth plugins and legacy endpoints/schema remain until Task 240. Development deployment and hosted ChatGPT acceptance remain Task 241; no partial migration is deployed.
+Cloudflare issuance and Platform resource validation are integrated locally. Better Auth has no MCP/CIMD/JWT plugins, OAuth route forwarders or PostgreSQL OAuth/JWKS tables. PostgreSQL retains generated human users/accounts/sessions/verification and session rate limits alongside VibeEasy business state. Development deployment and hosted ChatGPT acceptance remain Task 241; no partial migration is deployed.
 
 Native forms keep `Referrer-Policy: strict-origin`, same-origin POST checks and `form-action 'self'`. Login/signup switching preserves a bounded original authorization query, which the provider revalidates on each credential page/submission and again at `/authorize`. Credential creation receives no OAuth continuation fields. Consent shows escaped provider-derived client name, requested scopes, redirect hostname, CIMD domain or a self-registration notice, and a loopback warning where applicable. The provider stores the validated request; the form carries only its browser-bound ten-minute handle and decision. Approval/denial consumes that handle and clears its Secure HttpOnly host-only binding cookie. Scope policy is the shared agent catalogue plus `offline_access`; unknown scopes fail closed.
 

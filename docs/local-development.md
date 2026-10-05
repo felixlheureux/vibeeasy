@@ -89,7 +89,7 @@ Integration tests create their own empty PostgreSQL Testcontainer and apply the 
 
 Task 226 replaces all pre-release migration history. Any persistent local PostgreSQL database carrying the old Drizzle journal must be reset/recreated once before applying this baseline and resuming local development. All prior local data is disposable; there is no upgrade path from the deleted history. `db:up`, `db:migrate` and ordinary development startup do not perform this destructive reset. Task 220 owns the explicit persistent local and Neon development reset; production is excluded.
 
-The persistent local database and Neon development database were reset to the single baseline in Task 220. Old development identities, sessions, workspaces and Projects were discarded. See [cutover evidence](../tasks/220-development-r2-source-cutover.md) for the exact target and acceptance results.
+Task 240 regenerates the pre-release baseline without obsolete Better Auth OAuth/JWKS tables. Persistent local and Neon databases carrying the Task-220 journal require an explicit reset/recreation before this baseline can be used. Task 241 owns the development reset/cutover; ordinary startup and migration commands must not reset data. The earlier persistent local database and Neon development database were reset to the prior single baseline in Task 220. Old development identities, sessions, workspaces and Projects were discarded. See [cutover evidence](../tasks/220-development-r2-source-cutover.md) for the exact target and acceptance results.
 
 For another local checkout still carrying the old journal, stop its local development processes, verify the committed Compose file contains only the local PostgreSQL service, then explicitly recreate its disposable data volume:
 
@@ -113,7 +113,7 @@ Local Auth Worker secrets live in ignored:
 apps/auth/.dev.vars
 ```
 
-The Auth Worker owns `BETTER_AUTH_SECRET` and human identity/session behavior. Local/type Wrangler generation also includes locally simulated `OAUTH_KV` for the Cloudflare MCP OAuth provider. Deployment resolves its namespace ID from OpenTofu output `oauth_kv_id`; do not paste deployed IDs into committed configuration. Public discovery, `/authorize`, `/oauth/token` and `/oauth/register` use Cloudflare OAuth. Platform uses `OAuthResourceServer` and the existing Auth Service Binding `validateToken` RPC, with the Auth origin as issuer and no Platform JWKS coordinate. Legacy Auth OAuth cleanup remains Task 240; do not deploy the intermediate state before Task 241.
+The Auth Worker owns `BETTER_AUTH_SECRET` and human identity/session behavior. Local/type Wrangler generation also includes locally simulated `OAUTH_KV` for the Cloudflare MCP OAuth provider. Deployment resolves its namespace ID from OpenTofu output `oauth_kv_id`; do not paste deployed IDs into committed configuration. Public discovery, `/authorize`, `/oauth/token` and `/oauth/register` use Cloudflare OAuth. Platform uses `OAuthResourceServer` and the existing Auth Service Binding `validateToken` RPC, with the Auth origin as issuer and no Platform JWKS coordinate. Better Auth MCP/CIMD/JWT plugins, legacy OAuth/JWKS endpoints and PostgreSQL OAuth tables are removed. Task 241 owns the coordinated development cutover.
 
 Run `corepack pnpm --filter @vibeeasy/auth test:worker` for isolated workerd OAuth discovery, CIMD negotiation, DCR, PKCE and KV/token proof. This uses local KV and substituted external metadata bytes, needs no PostgreSQL or public network, and does not prove a hosted ChatGPT connection.
 

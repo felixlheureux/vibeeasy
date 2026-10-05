@@ -17,7 +17,7 @@ export function createAuth(
   const lifecycle = createAdmissionLifecycleHooks(db, lifecycleOptions);
   const isProd = env.VIBEEASY_ENVIRONMENT === "production";
   return betterAuth({
-    ...authOptions(env.BETTER_AUTH_URL, env.MCP_RESOURCE_URL, {
+    ...authOptions(env.BETTER_AUTH_URL, {
       rateLimitEnabled: overrides?.rateLimitEnabled ?? isProd,
     }),
     ...lifecycle,

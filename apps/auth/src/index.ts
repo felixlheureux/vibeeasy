@@ -68,36 +68,7 @@ export function createAuthApp() {
   app.all("/.well-known/oauth-authorization-server", oauthHandler);
   app.all("/oauth/*", oauthHandler);
 
-  // Root OpenID Connect configuration forwarder
-  app.get("/.well-known/openid-configuration", async (c) => {
-    const forwarded = new Request(
-      new URL("/api/auth/.well-known/openid-configuration", c.req.url),
-      c.req.raw,
-    );
-    const db = createDb(c.env);
-    try {
-      return await createAuth(c.env, db).handler(forwarded);
-    } finally {
-      await db.$client.end();
-    }
-  });
-
-  // Root RFC 7591 OAuth registration endpoint forwarder
-  app.all("/oauth2/register", async (c) => {
-    const forwarded = new Request(
-      new URL("/api/auth/oauth2/register", c.req.url),
-      c.req.raw,
-    );
-    const db = createDb(c.env);
-    try {
-      return await createAuth(c.env, db).handler(forwarded);
-    } finally {
-      await db.$client.end();
-    }
-  });
-
   app.all("/api/auth/*", authHandler);
-  app.all("/.well-known/*", authHandler);
   app.route("/", createAuthPages());
 
   return app;

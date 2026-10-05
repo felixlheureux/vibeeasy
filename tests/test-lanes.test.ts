@@ -1,7 +1,6 @@
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import authEgress from "../apps/auth/vitest.cimd-egress.config.js";
 import authUnit from "../apps/auth/vitest.config.js";
 import authIntegration from "../apps/auth/vitest.integration.config.js";
 import authNoCimd from "../apps/auth/vitest.oauth-no-cimd.config.js";
@@ -32,10 +31,7 @@ function nativeSelector(path: string) {
 describe("test resource lane ownership", () => {
   it("gives every Auth and Platform test exactly one resource owner", () => {
     for (const [cwd, configs] of [
-      [
-        "apps/auth",
-        [authUnit, authIntegration, authWorker, authNoCimd, authEgress],
-      ],
+      ["apps/auth", [authUnit, authIntegration, authWorker, authNoCimd]],
       [
         "apps/platform",
         [

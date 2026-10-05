@@ -88,6 +88,21 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
     const cookie = sessionCookie(signup);
     expect(cookie).toContain("session_token");
 
+    const session = await request("/api/auth/get-session", { headers: { Cookie: cookie } });
+    expect(session.status).toBe(200);
+    expect(await session.json()).toMatchObject({ user: { email } });
+    const logout = await request("/api/auth/sign-out", {
+      method: "POST", headers: { Origin: base, Cookie: cookie },
+    });
+    expect(logout.status).toBe(200);
+    expect(await (await request("/api/auth/get-session", { headers: { Cookie: cookie } })).json()).toBeNull();
+    const signin = await request("/api/auth/sign-in/email", {
+      method: "POST", headers: { "Content-Type": "application/json", Origin: base },
+      body: JSON.stringify({ email, password }),
+    });
+    expect(signin.status).toBe(200);
+    expect(await (await request("/api/auth/get-session", { headers: { Cookie: sessionCookie(signin) } })).json()).toMatchObject({ user: { email } });
+
     // Verify user row exists
     const [user] = await db
       .select()
@@ -115,6 +130,13 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
       .where(eq(schema.workspaceMembers.userId, user!.id));
     expect(member?.workspaceId).toBe(workspace!.id);
     expect(member?.role).toBe("owner");
+  });
+
+  it("retired Better Auth OAuth and JWT endpoints have no handler", async () => {
+    for (const path of ["/api/auth/oauth2/register", "/api/auth/oauth2/token", "/api/auth/oauth2/authorize", "/api/auth/jwks", "/api/auth/token", "/api/auth/.well-known/openid-configuration"]) {
+      const response = await request(path, { method: path.endsWith("register") || path.endsWith("oauth2/token") ? "POST" : "GET" });
+      expect(response.status, path).toBe(404);
+    }
   });
 
   it("2. unadmitted establishment fails before usable session/account path completes", async () => {

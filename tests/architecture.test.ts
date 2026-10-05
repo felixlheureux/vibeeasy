@@ -61,6 +61,58 @@ describe("architecture and boundary enforcement", () => {
       ).toContain("Octokit dependency");
     });
 
+    it.each(["@better-auth/mcp", "@better-auth/cimd"])(
+      "rejects retired OAuth dependency and import: %s",
+      (dependency) => {
+        writeFileSync(
+          join(tempDir, "package.json"),
+          JSON.stringify({ dependencies: { [dependency]: "1.7.7" } }),
+        );
+        const dir = join(tempDir, "apps/auth/src");
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(
+          join(dir, "options.ts"),
+          `import { plugin } from "${dependency}";`,
+        );
+        const errors = checkArchitecture({ rootDir: tempDir }).errors.join(
+          "\n",
+        );
+        expect(errors).toContain("Retired Better Auth OAuth dependency");
+        expect(errors).toContain("Retired Better Auth OAuth import");
+      },
+    );
+
+    it("rejects a retained Better Auth OAuth helper in Platform", () => {
+      const dir = join(tempDir, "apps/platform/src/mcp");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        join(dir, "runner.ts"),
+        'import { createInsufficientScopeError } from "better-auth/oauth2";',
+      );
+      expect(
+        checkArchitecture({ rootDir: tempDir }).errors.join("\n"),
+      ).toContain("Retired Better Auth OAuth import");
+    });
+
+    it("rejects retired OAuth storage, configuration and custom transport", () => {
+      for (const [file, source] of [
+        [
+          "packages/db/src/schema/auth.ts",
+          'const legacy = pgTable("oauth_client", {}); const keys = pgTable("jwks", {});',
+        ],
+        ["packages/config/src/contract.ts", 'const key = "AUTH_JWKS_URL";'],
+        ["apps/auth/src/cimd.ts", "export const failClosedCimdFetch = fetch;"],
+      ] as const) {
+        const path = join(tempDir, file);
+        mkdirSync(join(path, ".."), { recursive: true });
+        writeFileSync(path, source);
+      }
+      const errors = checkArchitecture({ rootDir: tempDir }).errors.join("\n");
+      expect(errors).toContain("Retired Better Auth OAuth PostgreSQL table");
+      expect(errors).toContain("Retired Better Auth OAuth configuration");
+      expect(errors).toContain("CIMD transport must not exist");
+    });
+
     it("rejects restored starter publication tooling", () => {
       mkdirSync(join(tempDir, "scripts"));
       writeFileSync(join(tempDir, "scripts/sync-starter.ts"), "");

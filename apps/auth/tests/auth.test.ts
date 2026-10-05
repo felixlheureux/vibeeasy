@@ -89,6 +89,20 @@ describe("Auth Worker routing", () => {
     }
   });
 
+  it("does not forward retired OAuth registration or discovery routes", async () => {
+    for (const path of [
+      "/oauth2/register",
+      "/.well-known/openid-configuration",
+      "/.well-known/oauth-authorization-server/api/auth",
+    ]) {
+      const response = await app.request(path, { method: "GET" }, env);
+      expect(response.status).toBe(404);
+    }
+    expect(
+      (await app.request("/oauth2/register", { method: "POST" }, env)).status,
+    ).toBe(404);
+  });
+
   it("does not serve product or MCP routes", async () => {
     const mcp = await app.request("/mcp", { method: "POST" }, env);
     expect(mcp.status).toBe(404);

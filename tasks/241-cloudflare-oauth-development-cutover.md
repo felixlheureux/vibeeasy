@@ -171,6 +171,8 @@ foreign/missing Origin on Auth mutation → reject
 
 ## Milestone 1 — development cutover
 
+Task 240 regenerates the single pre-release PostgreSQL baseline without Better Auth OAuth/JWKS tables. Existing persistent local/Neon development journals are incompatible. Plan and explicitly authorize the development database reset/recreation and operator account/admission recreation before deploying consumers; Task 240 performs no persistent reset. Do not copy old OAuth clients/grants/tokens into KV.
+
 Apply/prove OAUTH_KV/config, deploy Auth then Platform via canonical scripts, inspect exact releases/readiness.
 
 ## Milestone 2 — metadata + fresh ChatGPT OAuth

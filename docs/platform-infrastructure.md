@@ -54,7 +54,7 @@ Provider names follow [`resource-naming.md`](resource-naming.md). Names are not 
 
 Current deployable application directories include:
 
-- `apps/auth` — Better Auth identity/session/OAuth authorization server, connected to PostgreSQL through Hyperdrive.
+- `apps/auth` — Better Auth human identity/session connected to PostgreSQL through Hyperdrive, plus Cloudflare MCP OAuth authorization server using Auth-only OAUTH_KV.
 - `apps/platform` — platform resource server/control plane: Projects, REST/MCP, headless IDE, Sandbox/provider adapters, deployments.
 - `apps/control-panel` — human SPA and same-origin session adapter. `dash.vibeeasy.dev` currently binds to development Platform through a service binding; its public origin stays fixed at production cutover.
 - `apps/preview` — non-canonical legacy `workers.dev` ingress application; canonical development preview hosts route to `apps/platform`.

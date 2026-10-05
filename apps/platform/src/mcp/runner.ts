@@ -1,5 +1,4 @@
-import { createInsufficientScopeError } from "better-auth/oauth2";
-import { mcpToolError } from "../errors.js";
+import { mcpToolError, VibeEasyError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
 
 type ToolSuccess = {
@@ -104,7 +103,12 @@ export function createMcpToolRunner(
     action: () => Promise<T>,
     options?: McpToolRunOptions<T>,
   ) => {
-    if (!scopes.has(scope)) throw createInsufficientScopeError([scope]);
+    if (!scopes.has(scope)) {
+      const error = new VibeEasyError("auth.insufficient_scope");
+      // Preserve the existing SDK tool-error presentation and required-scope guidance.
+      error.message = `access token is missing required scope: ${scope}`;
+      throw error;
+    }
 
     try {
       return toolResult(await action(), options);

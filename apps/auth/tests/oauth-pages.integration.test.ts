@@ -93,7 +93,7 @@ afterAll(async () => {
   await db.$client.end();
 });
 
-it("mounts provider discovery and preserves Better Auth identity/JWKS during staging", async () => {
+it("mounts provider discovery without a Better Auth JWKS endpoint", async () => {
   const response = await request("/.well-known/oauth-authorization-server");
   expect(await response.json()).toMatchObject({
     issuer: base,
@@ -102,7 +102,7 @@ it("mounts provider discovery and preserves Better Auth identity/JWKS during sta
     registration_endpoint: `${base}/oauth/register`,
     client_id_metadata_document_supported: true,
   });
-  expect((await request("/api/auth/jwks")).status).toBe(200);
+  expect((await request("/api/auth/jwks")).status).toBe(404);
   expect((await request("/.well-known/oauth-protected-resource")).status).toBe(
     404,
   );

@@ -221,9 +221,6 @@ export async function createFixture(
           await db
             .delete(schema.workspaces)
             .where(eq(schema.workspaces.id, workspace.id));
-        await db
-          .delete(schema.oauthClient)
-          .where(eq(schema.oauthClient.userId, user.id));
         await db.delete(schema.user).where(eq(schema.user.id, user.id));
       }
       await db

@@ -14,7 +14,7 @@ Project development source root = /workspace/project
 
 | Path | Purpose |
 | --- | --- |
-| `apps/auth` | Better Auth identity/session/OAuth authorization server |
+| `apps/auth` | Better Auth human identity/session + Cloudflare MCP OAuth authorization server |
 | `apps/platform` | Hono REST/MCP resource server, Projects, headless IDE, R2 source durability, Sandbox runtime adapters, deployments |
 | `apps/preview` | Development preview ingress application |
 | `apps/dispatch` | Production hostname routing to Workers for Platforms user Workers |

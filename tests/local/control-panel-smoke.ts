@@ -295,7 +295,7 @@ try {
     throw new Error("Onboarding overflowed the narrow viewport");
   await page.getByRole("link", { name: "All Projects" }).click();
   await page.setViewportSize({ width: 1280, height: 720 });
-  // Read-only fixture rows avoid GitHub provisioning; all browser reads still use
+  // Read-only fixture rows avoid compute provisioning; all browser reads still use
   // the real BFF, ProjectsService, authorization, cursor SQL and PostgreSQL.
   const fixtureUser = await db.query.user.findFirst({
     where: eq(schema.user.email, email),
@@ -312,6 +312,8 @@ try {
       workspaceId: workspace.id,
       name: `Read fixture ${String(index).padStart(2, "0")} 長い 🦊`,
       slug: `read-fixture-${id}`,
+      // Incomplete durable history must fail closed before workspace hydration.
+      developmentCheckpointSequence: 1,
       // UUIDs generated within one millisecond have random payload ordering.
       // Give this pagination fixture distinct authoritative activity timestamps.
       lastActivityAt: new Date(fixtureActivity + index),
@@ -370,7 +372,7 @@ try {
   await expect(
     page.getByRole("button", { name: "Open Preview" }),
   ).toBeVisible();
-  // These are DB read fixtures with no managed repository: observing them must not provision/wake compute.
+  // These are DB read fixtures with incomplete source history: observation must not wake compute.
   const workspaceResponse = await page.request.get(
     new URL(
       `/api/projects/${formatProjectId(first.id)}/workspace`,
@@ -501,7 +503,7 @@ try {
   await page.getByRole("link", { name: "Projects", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Sidebar" })).toHaveCount(0);
   await page.getByRole("link", { name: last.name }).click();
-  // Read fixture lacks a managed repository: real ensure must fail before any provider call.
+  // Incomplete durable history: real ensure must fail before compute hydration.
   const popup = page.waitForEvent("popup");
   await page.getByRole("button", { name: "Open Preview", exact: true }).click();
   const previewTab = await popup;

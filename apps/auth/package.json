@@ -11,16 +11,12 @@
     "test": "node --import tsx ../../scripts/repository-tasks.ts test:lanes --filter=@vibeeasy/auth",
     "test:unit": "vitest run --config vitest.config.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "test:cimd:egress": "vitest run --config vitest.cimd-egress.config.ts",
     "ui:build": "node --import tsx scripts/build-ui.ts",
     "ui:check": "node --import tsx scripts/build-ui.ts --check",
     "test:worker": "vitest run --config vitest.runtime.config.ts && vitest run --config vitest.oauth-no-cimd.config.ts"
   },
   "dependencies": {
-    "@better-auth/cimd": "1.7.7",
     "@better-auth/drizzle-adapter": "1.7.7",
-    "@better-auth/mcp": "1.7.7",
-    "@better-auth/utils": "0.4.2",
     "@cloudflare/workers-oauth-provider": "1.2.1",
     "@vibeeasy/config": "workspace:*",
     "@vibeeasy/contracts": "workspace:*",
