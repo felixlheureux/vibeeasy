@@ -11,31 +11,27 @@ import {
 import { describe, expect, it } from "vitest";
 
 describe("typed policy ownership", () => {
-  it("validates automatic checkpoint timing independently of operation/test budgets", () => {
+  it("validates retirement-only timing independently of operation/test budgets", () => {
     expect(DEFAULT_RUNTIME_CONFIG.maintenance).toEqual({
-      idleCheckpointDelayMs: 30_000,
       idleRetirementDelayMs: 90_000,
-      maxUncheckpointedAgeMs: 60_000,
       alarmRetryDelayMs: 30_000,
     });
-    expect(() =>
-      resolveRuntimeConfig({ maintenance: { idleCheckpointDelayMs: 0 } }),
-    ).toThrow();
-    expect(() =>
-      resolveRuntimeConfig({ maintenance: { maxUncheckpointedAgeMs: 30_000 } }),
-    ).toThrow();
-    expect(() =>
-      resolveRuntimeConfig({ maintenance: { idleRetirementDelayMs: 60_000 } }),
-    ).toThrow();
+    for (const idleRetirementDelayMs of [
+      0,
+      -1,
+      1.5,
+      Number.MAX_SAFE_INTEGER + 1,
+    ]) {
+      expect(() =>
+        resolveRuntimeConfig({ maintenance: { idleRetirementDelayMs } }),
+      ).toThrow();
+    }
     expect(() =>
       resolveRuntimeConfig({ maintenance: { alarmRetryDelayMs: -1 } }),
     ).toThrow();
     expect(
       resolveRuntimeConfig({
-        maintenance: {
-          idleCheckpointDelayMs: 1000,
-          maxUncheckpointedAgeMs: 2000,
-        },
+        maintenance: { idleRetirementDelayMs: 1000, alarmRetryDelayMs: 500 },
       }).operations,
     ).toEqual(DEFAULT_RUNTIME_CONFIG.operations);
   });

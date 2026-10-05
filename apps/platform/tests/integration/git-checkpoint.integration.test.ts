@@ -209,6 +209,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
   it("automatic system caller finalizes one current pair and reconciles a lost response with the same intent", async () => {
     const intent = newUuidV7();
     expect(await automatic().checkpoint(projectId, intent)).toEqual({
+      outcome: "checkpointed",
       backgroundActive: true,
     });
     const pointer = await current();
@@ -216,6 +217,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     runtime.captureSource.mockClear();
     snapshots.create.mockClear();
     expect(await automatic().checkpoint(projectId, intent)).toEqual({
+      outcome: "checkpointed",
       backgroundActive: true,
     });
     expect(await current()).toBe(pointer);
@@ -282,10 +284,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     expect(await rows()).toHaveLength(1);
   });
 
-  it("an active-preview veto persists before quiescence and prevents the idle continuation", async () => {
-    const defer = vi.fn(async () => {
-      expect(runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
-    });
+  it("an active-preview veto prevents checkpoint preparation, capture, restart and epoch durability", async () => {
     const retire = vi.fn(async () => true);
     const service = new AutomaticDevelopmentCheckpointService(
       createDatabaseScope({
@@ -308,14 +307,18 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       {
         retireVerified: retire,
         available: async () => false,
-        defer,
       },
     );
-    await service.checkpoint(projectId, newUuidV7(), true);
-    expect(defer).toHaveBeenCalledOnce();
+    expect(await service.checkpoint(projectId, newUuidV7(), true)).toEqual({
+      outcome: "deferred",
+    });
     expect(retire).not.toHaveBeenCalled();
-    expect(runtime.resumeAfterCheckpoint).toHaveBeenCalledOnce();
-    expect(await current()).not.toBeNull();
+    expect(runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
+    expect(runtime.captureSource).not.toHaveBeenCalled();
+    expect(snapshots.create).not.toHaveBeenCalled();
+    expect(runtime.resumeAfterCheckpoint).not.toHaveBeenCalled();
+    expect(await current()).toBeNull();
+    expect(await rows()).toHaveLength(0);
   });
 
   it("checkpoint failure cannot invoke the idle retirement continuation", async () => {

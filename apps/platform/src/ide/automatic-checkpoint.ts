@@ -6,10 +6,13 @@ import { VibeEasyError } from "../errors.js";
 import type { WorkspaceCoordinator } from "./admitted-operations.js";
 import type { DevelopmentCheckpointService } from "./development-checkpoint-service.js";
 
+export type AutomaticCheckpointResult =
+  | { outcome: "deferred" }
+  | { outcome: "checkpointed"; backgroundActive: boolean };
+
 export interface IdleCheckpointLifecycle {
   available(projectId: string, intentId: string): Promise<boolean>;
   retireVerified(projectId: string, intentId: string): Promise<boolean>;
-  defer(projectId: string, intentId: string): Promise<void>;
 }
 
 /** Trusted system caller: active Project truth is re-read after admission. */
@@ -29,7 +32,7 @@ export class AutomaticDevelopmentCheckpointService {
     projectId: string,
     intentId: string,
     retire = false,
-  ): Promise<{ backgroundActive: boolean }> {
+  ): Promise<AutomaticCheckpointResult> {
     return this.coordinator.withProjectLease(projectId, (lease) =>
       this.withDatabase(async (db) => {
         const [project] = await db
@@ -44,8 +47,7 @@ export class AutomaticDevelopmentCheckpointService {
         // close a socket or finish a request. A veto applies to this whole intent.
         const retireEligible =
           retire && (await this.retirement?.available(projectId, intentId));
-        if (retire && !retireEligible)
-          await this.retirement?.defer(projectId, intentId);
+        if (retire && !retireEligible) return { outcome: "deferred" as const };
         await this.createCheckpoint(db, {
           withProjectLease: async (id, run) => {
             if (id !== projectId) throw new VibeEasyError("project.not_found");
@@ -65,7 +67,10 @@ export class AutomaticDevelopmentCheckpointService {
               }
             : undefined,
         });
-        return { backgroundActive: await this.backgroundActive(projectId) };
+        return {
+          outcome: "checkpointed" as const,
+          backgroundActive: await this.backgroundActive(projectId),
+        };
       }),
     );
   }

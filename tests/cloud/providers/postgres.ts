@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { encodeId, newUuidV7 } from "../../../packages/contracts/src/index.js";
 import {
   createDb,
@@ -70,6 +70,17 @@ export class PostgresFixture {
       email: email.trim().toLowerCase(),
       note: "Cloud acceptance test admission",
     });
+  }
+
+  /** Observation only: never marks Project activity or changes maintenance. */
+  async developmentCheckpointCount(projectId: string): Promise<number> {
+    const [result] = await this.db
+      .select({ count: count() })
+      .from(schema.developmentCheckpoints)
+      .where(eq(schema.developmentCheckpoints.projectId, projectId));
+    if (!result)
+      throw new Error("PROVIDER_ASSERTION: checkpoint count missing");
+    return result.count;
   }
 
   /** Independent durable pair observation; never repairs a product checkpoint. */

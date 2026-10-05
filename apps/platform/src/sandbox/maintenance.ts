@@ -3,7 +3,10 @@ import { createDatabaseScope, type DatabaseScope } from "../database-scope.js";
 import { SourceBackupOperationIdSchema } from "../development-source-backups/record.js";
 import { type Env, getRuntimeConfig } from "../env.js";
 import { VibeEasyError } from "../errors.js";
-import { AutomaticDevelopmentCheckpointService } from "../ide/automatic-checkpoint.js";
+import {
+  type AutomaticCheckpointResult,
+  AutomaticDevelopmentCheckpointService,
+} from "../ide/automatic-checkpoint.js";
 import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
 import { DevelopmentCheckpointService } from "../ide/development-checkpoint-service.js";
 import { DevelopmentCheckpointLedger } from "../ide/development-checkpoints.js";
@@ -22,7 +25,7 @@ export class WorkspaceMaintenance extends WorkerEntrypoint<Env> {
     projectId: string,
     intentId: string,
     retire = false,
-  ): Promise<{ backgroundActive: boolean }> {
+  ): Promise<AutomaticCheckpointResult> {
     assertInternalProjectId(projectId);
     SourceBackupOperationIdSchema.parse(intentId);
     return createAutomaticCheckpointService(this.env).checkpoint(
@@ -86,8 +89,6 @@ export function createAutomaticCheckpointService(
     {
       available: async (id, intent) =>
         getProjectSandbox(env, id).idleComputeAvailable(intent),
-      defer: async (id, intent) =>
-        env.PROJECT_MAINTENANCE.getByName(id).deferIdleRetirement(intent),
       retireVerified: async (projectId, intentId) => {
         const maintenance = env.PROJECT_MAINTENANCE.getByName(projectId);
         if (!(await maintenance.coverIdleCheckpoint(intentId))) {

@@ -1,6 +1,6 @@
 # Task 252 — Retirement-only automatic development checkpointing
 
-**Status:** Ready — next executable task.
+**Status:** Complete — 2026-10-05; retirement-only policy, deterministic gate, focused native proofs and deployed development preview/lifecycle acceptance passed. Earlier failures remain recorded below.
 
 **Priority:** P0
 
@@ -988,14 +988,14 @@ Do not rewrite Tasks 233–236. They are historical implementation/completion ev
 
 # Acceptance criteria
 
-- [ ] Dirty/active Project state does not trigger an automatic checkpoint merely because 30 seconds of quiet or 60 seconds of dirty age elapsed; the normal scheduled deadline is idle retirement.
-- [ ] A retirement attempt vetoed by active preview/socket/request/native/work activity performs no DevelopmentCheckpointService checkpoint, no dev-server quiescence, no `checkpointedEpoch` advance, and no destruction.
-- [ ] Dirty, genuinely idle compute still uses the existing verified source+D1 checkpoint before retirement; clean idle compute retires without a redundant checkpoint.
-- [ ] Activity during checkpoint, lost checkpoint responses, DO eviction, and unknown checkpoint/destroy outcomes preserve Task-236 fencing and never falsely mark state durable/retired.
-- [ ] Explicit `workspace.checkpoint` behavior and its existing durability/recovery semantics are unchanged.
-- [ ] Obsolete active-checkpoint RuntimeConfig fields/validation/docs are removed rather than hidden behind larger values or feature flags, unless a current real consumer proves one is still needed.
-- [ ] Focused runtime/config tests, affected package checks, architecture/docs/config scans, and the full deterministic repository gate pass without timeout increases.
-- [ ] Development-cloud preview/HMR and explicit-checkpoint lifecycle acceptance pass on the deployed revision with owned cleanup; no checkpoint-caused 503/HMR interruption is observed.
+- [x] Dirty/active Project state does not trigger an automatic checkpoint merely because 30 seconds of quiet or 60 seconds of dirty age elapsed; the normal scheduled deadline is idle retirement.
+- [x] A retirement attempt vetoed by active preview/socket/request/native/work activity performs no DevelopmentCheckpointService checkpoint, no dev-server quiescence, no `checkpointedEpoch` advance, and no destruction.
+- [x] Dirty, genuinely idle compute still uses the existing verified source+D1 checkpoint before retirement; clean idle compute retires without a redundant checkpoint.
+- [x] Activity during checkpoint, lost checkpoint responses, DO eviction, and unknown checkpoint/destroy outcomes preserve Task-236 fencing and never falsely mark state durable/retired.
+- [x] Explicit `workspace.checkpoint` behavior and its existing durability/recovery semantics are unchanged.
+- [x] Obsolete active-checkpoint RuntimeConfig fields/validation/docs are removed rather than hidden behind larger values or feature flags, unless a current real consumer proves one is still needed.
+- [x] Focused runtime/config tests, affected package checks, architecture/docs/config scans, and the full deterministic repository gate pass without timeout increases.
+- [x] Development-cloud preview/HMR and explicit-checkpoint lifecycle acceptance pass on the deployed revision with owned cleanup; no checkpoint-caused 503/HMR interruption is observed.
 
 ---
 
@@ -1073,3 +1073,45 @@ Limitations:
 - no zero-loss claim
 - no production validation in this task
 ~~~
+
+
+## Execution evidence — 2026-10-05
+
+Implementation:
+- ProjectMaintenance now schedules normal activity only for idle retirement. New dirty intents have retirement semantics from creation; the 30s/60s trigger knobs and their cross-field validation are removed from RuntimeConfig.
+- AutomaticDevelopmentCheckpointService returns a private discriminated `checkpointed`/`deferred` outcome. Physical availability refusal returns before constructing/invoking DevelopmentCheckpointService, without preparing, capturing, stopping or restarting managed roles.
+- Deferred deliveries retain the exact pending identity and target for possible earlier lost-response inspection. Their bounded retry follows newer explicit activity; an early/duplicate alarm cannot bypass it. Uncertain clean retirement retains its retirement identity even if new dirtiness arrives.
+- Successful capture covers only its target. Resumed writers keep conservative dirty truth without synthetic activity epochs or periodic checkpoint timers. Final activity/physical fences and the persisted veto before writer restart remain intact.
+- Current origin/main was refreshed and matched checkout base `44ae029a1f0023a352db238af1a21e9081ba7d7d`. Read-only live inspection found development already running release `46d29503c2bf9d949241f0b4640e0bb4921a78fe` with the earlier maintenance implementation. Legacy timestamps/reasons/retirement flags are therefore retained solely for stored-intent reconciliation; no Durable Object storage or PostgreSQL schema was reset.
+
+Deterministic evidence:
+- Config: 24/24 tests passed.
+- Focused PostgreSQL checkpoint integration: 45/45 passed; physical availability veto creates no checkpoint row/current pointer and invokes no preparation/capture/snapshot/restart.
+- Focused workerd maintenance: final 16/16 passed, including deferred lost-response replay, eviction, newer activity, and uncertain clean-retirement identity preservation.
+- Platform typecheck, architecture checks, documentation checks, configuration scan and diff whitespace check passed.
+- The pre-deployment repository gate passed 26/26 uncached tasks and 1,213 tests, including Platform unit 474, integration 225 and workerd 53. The final closeout gate also passed 26/26 uncached tasks and 1,214 tests (workerd 54), in 1m16.825s, after adding the final focused race and correcting native fixture composition. Log: `/tmp/task252-check-closeout.log`.
+- The first full gate passed its tests/types but stopped on an existing formatting error in development-process-lifecycle.cloud.test.ts. Only that formatting was corrected; the subsequent gate passed. Sandbox-restricted local startup also failed localhost/log/Docker permissions; authorized local-runtime executions passed.
+
+Native evidence:
+- The initial two-case native invocation failed: retirement hit the unchanged 240-second outer test clock while awaiting the existing manual checkpoint; its pending phase later hit the unchanged 300-second checkpoint clock and reported native uncertainty. Automatic retirement was not reached in that case. The other case exposed an introduced fixture-context error: an outer RPC stub was called from another Durable Object. The fixture now calls its current ProjectMaintenance instance directly. Initial evidence remains in `/tmp/task252-native.log`; cleanup verified 5 owned creations and zero residue.
+- One isolated reproduction of the retirement case passed without a timeout change: 179.87-second body, manual checkpoint 57.240s, automatic checkpoint/retirement 41.267s, cold source+D1 recovery 40.913s. It preserves actual physical destruction, lost-destroy-response inspection, one destroy, exact restoration and passive ready-intent replay. Cleanup verified 4 owned creations and zero residue. Log: `/tmp/task252-native-retirement-isolated.log`.
+- The corrected fallback case passed: 189.90-second body, actual retirement checkpoint, final maintenance veto through real physical retirement checks, resumed writers, intentional unsaved edit and physical destruction, exact saved source+D1 recovery and discarded unsaved source. Cleanup verified 4 owned creations and zero residue. Log: `/tmp/task252-native-fallback-isolated.log`.
+- These are two focused native passes, not a passing native aggregate or a root-cause claim for the earlier manual-checkpoint timeout. No retry, sleep, worker cap or deadline was increased.
+
+Development publication and cloud evidence:
+- Published the changed local Platform source through `corepack pnpm deploy:development --platform-only`, after the passing deterministic gate. Development Worker version: `761564ea-315d-4c52-acab-45719b0b2cb3`. The standard launcher reports checkout base release `44ae029a1f0023a352db238af1a21e9081ba7d7d`; changes remain uncommitted, so that release alone is not their immutable source identity. SHA-256 over the ordered implementation files (automatic-checkpoint.ts, maintenance.ts, project-maintenance.ts, policy.ts, each path + NUL + bytes + NUL): `12aa54ef455cc458f4b075fcd27d9505437d36677488ef2bbbbc0d887d0bf5e5`. Deployment log: `/tmp/task252-deploy.log`.
+- Preview/HMR cloud regression passed in 310.31s. With no HTTP activity postponing retirement, an open HMR socket survived the 120-second retirement/retry observation window with zero checkpoint rows. Document/Vite/assets returned 200; interactive command admission and the source hot update succeeded without reload/socket loss. Standard fixture cleanup succeeded. Independent read-only inspection confirmed the recorded Project row was absent and the retained provider instance metadata was `stopped`, not active. Log: `/tmp/task252-cloud-preview.log`.
+- The first development-process lifecycle invocation failed on the first Project at explicit manual checkpoint (`workspace.outcome_unknown`) after successful cold startup, physical replacement, semantic readiness/restart and the shipped identity seam. Checkpoint returned in 2.356s; the 330.25s total was not a checkpoint deadline expiry. Owned cleanup verified success with zero failures; the second Project never began. Log: `/tmp/task252-cloud-lifecycle.log`.
+- Bounded read-only Cloudflare telemetry identifies the underlying cause as `Native supervision failed (role_identity_unknown)` in `quiesceDevServer`, before source/D1 capture. Error `7f83999c-ee66-4fbc-95c7-1c7447808ebf`, operation `cdbb4cbd-fa87-4791-abe8-45035813906a`, Worker version `761564ea-315d-4c52-acab-45719b0b2cb3`. The ordinary diagnostic renderer omitted the nested exception; direct provider telemetry retained it. No failed mutation was replayed. The unchanged fresh-Project reproduction passed after verified cleanup; the earlier failure is not erased or explained by that pass.
+
+- The unchanged isolated lifecycle suite passed 1/1 tests, containing two consecutive fresh owned Project journeys, in 602.61s (601.84s test body). Both performed cold startup/preview, actual physical replacement, semantic restart, shipped identity assertions, explicit checkpoint quiescence/resume and independent source+D1 verification. Its cleanup barrier passed after each journey. No timeout, retry, worker cap or supervision implementation changed. Log: `/tmp/task252-cloud-lifecycle-isolated.log`.
+- Independent final observation confirmed both reproduction Project rows absent and both provider instances `stopped`, with no inspection errors. Owned IDs: `01a10d94-9795-7898-b513-b3769d66a9b6` and `01a10d98-8257-7395-97ca-ee3e4426288a`. Retained provider metadata is not claimed absent. This passing reproduction satisfies the cloud gate but does not establish the cause/frequency of the earlier native role identity failure.
+
+Research:
+- Checked the current [Cloudflare alarm reference](https://developers.cloudflare.com/durable-objects/api/alarms/) and [Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/) against pinned Sandbox 1.0.0, Wrangler 4.147.0 and Miniflare 5.20261001.0-alpha. One alarm per object, at-least-once delivery and bounded provider retries remain the documented mechanisms. This change alters internal policy, not provider APIs/lifecycle primitives. Existing durable watchdogs, same-intent inspection and physical retirement ownership are preserved.
+
+Docs impact: architecture, code architecture, configuration, testing and local-development docs now describe retirement-only automatic durability, explicit active-development saves, pre-quiescence vetoes and accepted loss after the latest completed checkpoint on unexpected physical failure. Completed Tasks 233–236 remain untouched.
+
+Preserved invariants: manual checkpoint semantics; one exact source+D1 protocol; PostgreSQL current-pair authority; Project lease/admission/fencing; activity/physical destruction checks; unknown-outcome inspection; longer provider inactivity fallback; no production publication or deployment trigger.
+
+Limitations: no zero-loss active-session guarantee; no full native aggregate acceptance or explanation of the earlier manual timeout/cloud identity failure; no production/provider-infrastructure reset or Task-35 hosted-assistant acceptance.

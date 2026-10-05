@@ -1,3 +1,4 @@
+import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { describe, expect, it } from "vitest";
 import { parseId } from "../../packages/contracts/src/index.js";
 import { cloudTestConfig } from "./config.js";
@@ -188,6 +189,56 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
       ).toEqual([{ origin: expectedSocketOrigin, open: true, error: false }]);
       expect(hmrSockets[0]?.open).toBe(true);
       fullNavigations = 0;
+
+      // Cross the former quiet/max-age triggers and a real retirement deadline
+      // without HTTP activity postponing it. The open HMR socket must veto
+      // checkpoint quiescence itself, not merely physical destruction.
+      const observedAt = Date.now();
+      const observationWindow =
+        DEFAULT_RUNTIME_CONFIG.maintenance.idleRetirementDelayMs +
+        DEFAULT_RUNTIME_CONFIG.maintenance.alarmRetryDelayMs;
+      let uninterrupted = true;
+      let checkpointCount = 0;
+      await expect
+        .poll(
+          async () => {
+            checkpointCount = await world.postgres.developmentCheckpointCount(
+              parseId("project", projectIdA),
+            );
+            uninterrupted &&=
+              hmrSockets[0]?.open === true &&
+              hmrSockets[0]?.error === false &&
+              fullNavigations === 0;
+            return (
+              !uninterrupted ||
+              checkpointCount > 0 ||
+              Date.now() - observedAt >= observationWindow
+            );
+          },
+          { timeout: observationWindow + 10_000, interval: 1000 },
+        )
+        .toBe(true);
+      expect(uninterrupted).toBe(true);
+      expect(checkpointCount).toBe(0);
+      for (const path of ["/", "/@vite/client", "/src/main.tsx"]) {
+        expect(
+          (
+            await pageA.request.get(new URL(path, pageA.url()).toString())
+          ).status(),
+        ).toBe(200);
+      }
+      // Interactive admission must remain usable after the observation window.
+      expect(
+        await client.callTool("workspace.exec", {
+          project_id: projectIdA,
+          argv: ["true"],
+        }),
+      ).toMatchObject({
+        exit_code: 0,
+        execution_outcome: "completed",
+        timed_out: false,
+        truncated: false,
+      });
 
       // Place an in-memory JS sentinel that a full navigation/reload would destroy
       const sentinelValue = `sentinel_${crypto.randomUUID()}`;

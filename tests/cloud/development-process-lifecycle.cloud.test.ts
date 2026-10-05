@@ -361,12 +361,11 @@ describe("real-development process lifecycle", () => {
           await captureRoleIdentityDiagnostic(world.client, world.projectId);
         }
 
-        const pair =
-          world.projectId
-            ? await world.postgres
-                .currentDevelopmentCheckpoint(world.projectId)
-                .catch(() => null)
-            : null;
+        const pair = world.projectId
+          ? await world.postgres
+              .currentDevelopmentCheckpoint(world.projectId)
+              .catch(() => null)
+          : null;
         console.error(
           "CLOUD_PROCESS_LIFECYCLE_FAILURE",
           JSON.stringify({

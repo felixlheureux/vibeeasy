@@ -7,10 +7,13 @@ import { assertInternalProjectId } from "./runtime.js";
 type PendingCheckpoint = {
   intentId: string;
   targetEpoch: number;
-  reason: "idle" | "max_age";
+  /** Retained legacy values allow inspection of previously persisted effects. */
+  reason: "retirement" | "idle" | "max_age";
   retryAt: number;
   newerActivityAt: number | null;
   retire?: boolean;
+  /** No quiescence on this delivery; preserve identity in case an earlier return was lost. */
+  deferred?: boolean;
 };
 export type MaintenanceState = {
   activityEpoch: number;
@@ -18,13 +21,15 @@ export type MaintenanceState = {
   firstUncheckpointedAt: number | null;
   lastMutableActivityAt: number;
   pendingCheckpoint: PendingCheckpoint | null;
-  /** Explicit activity only; synthetic background intervals cannot postpone idle retirement. */
+  /** Explicit activity only; resumed writers cannot postpone idle retirement. */
   lastActivityAt?: number;
   pendingRetirement?: {
     intentId: string;
     targetEpoch: number;
     retryAt: number;
   };
+  /** A settled busy/deferred attempt must not be retried by an early alarm. */
+  retirementRetryAt?: number;
   lastRetirement?: "retired" | "cold" | "busy" | "unknown";
 };
 const STATE_KEY = "maintenance";
@@ -38,20 +43,24 @@ export class ProjectMaintenance extends DurableObject<Env> {
   }
 
   private due(state: MaintenanceState): number | null {
-    if (state.pendingCheckpoint) return state.pendingCheckpoint.retryAt;
-    if (state.pendingRetirement) return state.pendingRetirement.retryAt;
-    if (state.firstUncheckpointedAt === null) {
-      if (state.lastRetirement === "retired" || state.lastRetirement === "cold")
-        return null;
-      return (
-        (state.lastActivityAt ?? state.lastMutableActivityAt) +
-        getRuntimeConfig(this.env).maintenance.idleRetirementDelayMs
+    if (state.pendingCheckpoint)
+      return Math.max(
+        state.pendingCheckpoint.retryAt,
+        state.pendingCheckpoint.deferred
+          ? (state.lastActivityAt ?? state.lastMutableActivityAt) +
+              getRuntimeConfig(this.env).maintenance.idleRetirementDelayMs
+          : 0,
       );
-    }
-    const policy = getRuntimeConfig(this.env).maintenance;
-    return Math.min(
-      state.lastMutableActivityAt + policy.idleCheckpointDelayMs,
-      state.firstUncheckpointedAt + policy.maxUncheckpointedAgeMs,
+    if (state.pendingRetirement) return state.pendingRetirement.retryAt;
+    if (
+      state.firstUncheckpointedAt === null &&
+      (state.lastRetirement === "retired" || state.lastRetirement === "cold")
+    )
+      return null;
+    return Math.max(
+      (state.lastActivityAt ?? state.lastMutableActivityAt) +
+        getRuntimeConfig(this.env).maintenance.idleRetirementDelayMs,
+      state.retirementRetryAt ?? 0,
     );
   }
 
@@ -72,6 +81,7 @@ export class ProjectMaintenance extends DurableObject<Env> {
       state.lastMutableActivityAt = now;
       state.lastActivityAt = now;
       state.lastRetirement = undefined;
+      state.retirementRetryAt = undefined;
       if (state.pendingCheckpoint)
         state.pendingCheckpoint.newerActivityAt ??= now;
       await tx.put(STATE_KEY, state);
@@ -169,7 +179,10 @@ export class ProjectMaintenance extends DurableObject<Env> {
         await tx.setAlarm(due);
         return null;
       }
-      if (!state.pendingCheckpoint && state.firstUncheckpointedAt === null) {
+      if (
+        !state.pendingCheckpoint &&
+        (state.pendingRetirement || state.firstUncheckpointedAt === null)
+      ) {
         state.pendingRetirement ??= {
           intentId: newUuidV7(),
           targetEpoch: state.activityEpoch,
@@ -190,22 +203,14 @@ export class ProjectMaintenance extends DurableObject<Env> {
       state.pendingCheckpoint ??= {
         intentId: newUuidV7(),
         targetEpoch: state.activityEpoch,
-        reason:
-          state.firstUncheckpointedAt !== null &&
-          state.firstUncheckpointedAt +
-            policy.maintenance.maxUncheckpointedAgeMs <=
-            now
-            ? "max_age"
-            : "idle",
+        reason: "retirement",
         retryAt: now,
         newerActivityAt: null,
-        retire:
-          now >=
-          (state.lastActivityAt ?? state.lastMutableActivityAt) +
-            policy.maintenance.idleRetirementDelayMs,
+        retire: true,
       };
       // A crash/lost RPC cannot consume the last scheduled retry. Admission and
       // checkpoint clocks remain bounded independently of the alarm schedule.
+      state.pendingCheckpoint.deferred = false;
       state.pendingCheckpoint.retryAt =
         now +
         policy.coordinator.admissionWaitMs +
@@ -228,6 +233,8 @@ export class ProjectMaintenance extends DurableObject<Env> {
             return;
           state.lastRetirement = outcome;
           if (outcome !== "unknown") state.pendingRetirement = undefined;
+          state.retirementRetryAt =
+            Date.now() + policy.maintenance.alarmRetryDelayMs;
           await tx.put(STATE_KEY, state);
           if (
             (outcome === "retired" || outcome === "cold") &&
@@ -250,6 +257,21 @@ export class ProjectMaintenance extends DurableObject<Env> {
         const state = await tx.get<MaintenanceState>(STATE_KEY);
         if (!state || state.pendingCheckpoint?.intentId !== pending.intentId)
           return;
+        if (result.outcome === "deferred") {
+          // This delivery did not checkpoint. An earlier response may have
+          // been lost, so retain its exact intent and coverage for inspection.
+          state.pendingCheckpoint.deferred = true;
+          state.pendingCheckpoint.retryAt =
+            Date.now() + policy.maintenance.alarmRetryDelayMs;
+          await tx.put(STATE_KEY, state);
+          await tx.setAlarm(
+            Math.max(
+              Date.now() + policy.maintenance.alarmRetryDelayMs,
+              this.due(state) ?? 0,
+            ),
+          );
+          return;
+        }
         state.checkpointedEpoch = Math.max(
           state.checkpointedEpoch,
           pending.targetEpoch,
@@ -259,17 +281,20 @@ export class ProjectMaintenance extends DurableObject<Env> {
         state.pendingRetirement = undefined;
         if (!result.backgroundActive && state.lastRetirement !== "retired")
           state.lastRetirement = "cold";
-        // Running customer processes and sockets can change D1/source without
-        // another HTTP request. Conservatively begin a fresh dirty interval.
-        if (result.backgroundActive) {
-          state.activityEpoch++;
-          state.firstUncheckpointedAt ??= Date.now();
-          state.lastMutableActivityAt = Date.now();
+        // Resumed writers can mutate after the saved pair. Retain dirty truth
+        // for the next retirement attempt; never schedule periodic checkpoints.
+        if (result.backgroundActive && state.firstUncheckpointedAt === null) {
+          state.firstUncheckpointedAt = Date.now();
         }
+        state.retirementRetryAt =
+          Date.now() + policy.maintenance.alarmRetryDelayMs;
         await tx.put(STATE_KEY, state);
         const due = this.due(state);
         if (due === null) await tx.deleteAlarm();
-        else await tx.setAlarm(Math.max(Date.now(), due));
+        else
+          await tx.setAlarm(
+            Math.max(Date.now() + policy.maintenance.alarmRetryDelayMs, due),
+          );
       });
     } catch (cause) {
       requestTelemetry(this.env)

@@ -66,9 +66,7 @@ export const RuntimeConfigSchema = z
     }),
     deployments: z.object({ deploymentTimeoutMs: positive }),
     maintenance: z.object({
-      idleCheckpointDelayMs: positive,
       idleRetirementDelayMs: positive,
-      maxUncheckpointedAgeMs: positive,
       alarmRetryDelayMs: positive,
     }),
     workspace: z.object({
@@ -100,26 +98,6 @@ export const RuntimeConfigSchema = z
     }),
   })
   .superRefine((config, ctx) => {
-    if (
-      config.maintenance.maxUncheckpointedAgeMs <=
-      config.maintenance.idleCheckpointDelayMs
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["maintenance", "maxUncheckpointedAgeMs"],
-        message: "maxUncheckpointedAgeMs must exceed idleCheckpointDelayMs",
-      });
-    }
-    if (
-      config.maintenance.idleRetirementDelayMs <=
-      config.maintenance.maxUncheckpointedAgeMs
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["maintenance", "idleRetirementDelayMs"],
-        message: "idleRetirementDelayMs must exceed maxUncheckpointedAgeMs",
-      });
-    }
     if (
       config.browser.sessionIdleTimeoutMs > config.browser.maxSessionDurationMs
     ) {
@@ -249,10 +227,8 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
   }),
   deployments: Object.freeze({ deploymentTimeoutMs: 600_000 }),
   maintenance: Object.freeze({
-    // Regular checkpoints bound loss during work; retirement allows three idle intervals.
-    idleCheckpointDelayMs: 30_000,
+    // Automatic durability occurs only before eligible idle retirement.
     idleRetirementDelayMs: 90_000,
-    maxUncheckpointedAgeMs: 60_000,
     alarmRetryDelayMs: 30_000,
   }),
   workspace: Object.freeze({

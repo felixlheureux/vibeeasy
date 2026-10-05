@@ -615,7 +615,15 @@ it.each(["retirement", "fallback"] as const)(
           WORKSPACE_OPERATIONS: {
             retireWorkspaceCompute: (
               ...args: Parameters<WorkspaceOperations["retireWorkspaceCompute"]>
-            ) => operations.retireWorkspaceCompute(...args),
+            ) => {
+              // Preserve the fallback recovery case through a real final veto,
+              // after retirement-only capture has verified its source+D1 pair.
+              return (async () => {
+                if (mode === "fallback")
+                  await instance.deferIdleRetirement(args[2]);
+                return operations.retireWorkspaceCompute(...args);
+              })();
+            },
           },
         } as Env;
         Reflect.set(instance, "env", {
@@ -637,14 +645,10 @@ it.each(["retirement", "fallback"] as const)(
         if (!saved) throw new Error("maintenance state missing");
         saved.firstUncheckpointedAt =
           Date.now() -
-          DEFAULT_RUNTIME_CONFIG.maintenance.maxUncheckpointedAgeMs;
+          DEFAULT_RUNTIME_CONFIG.maintenance.idleRetirementDelayMs -
+          1;
         saved.lastMutableActivityAt = saved.firstUncheckpointedAt;
-        saved.lastActivityAt =
-          mode === "retirement"
-            ? Date.now() -
-              DEFAULT_RUNTIME_CONFIG.maintenance.idleRetirementDelayMs -
-              1
-            : Date.now();
+        saved.lastActivityAt = saved.firstUncheckpointedAt;
         await state.storage.put("maintenance", saved);
         await state.storage.setAlarm(Date.now() + 3_600_000);
       });
@@ -682,8 +686,7 @@ it.each(["retirement", "fallback"] as const)(
           expect(saved.firstUncheckpointedAt).toBeNull();
           expect(saved.lastRetirement).toBe("retired");
           expect(await state.storage.getAlarm()).toBeNull();
-        } else
-          expect(saved.activityEpoch).toBeGreaterThan(saved.checkpointedEpoch);
+        } else expect(saved.firstUncheckpointedAt).not.toBeNull();
         await state.storage.deleteAlarm();
       });
       const automaticRows = await db
@@ -783,7 +786,7 @@ it.each(["retirement", "fallback"] as const)(
       );
       await expect(
         coldAutomatic.checkpoint(id, latest.sourceBackupId),
-      ).resolves.toEqual({ backgroundActive: false });
+      ).resolves.toEqual({ outcome: "checkpointed", backgroundActive: false });
       await expect(
         coldAutomatic.checkpoint(id, newUuidV7()),
       ).rejects.toMatchObject({ code: "workspace.unavailable" });
