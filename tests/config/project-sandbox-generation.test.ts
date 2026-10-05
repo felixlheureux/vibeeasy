@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { getEnvironmentConfig, projectSandboxContainerConfig, productionMigrationContainerConfig } from "@vibeeasy/config";
+import { deploymentWorkflowConfig, getEnvironmentConfig, projectSandboxContainerConfig, productionMigrationContainerConfig } from "@vibeeasy/config";
 import { describe, expect, it } from "vitest";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -10,6 +10,7 @@ const platform = resolve(root, "apps/platform");
 describe("native ProjectSandbox Wrangler projection", () => {
   it("keeps base, local, types and deployment modes consistent without rewriting applied migrations", () => {
     const base = JSON.parse(readFileSync(resolve(platform, "wrangler.jsonc"), "utf8"));
+    expect(base.workflows).toEqual([deploymentWorkflowConfig(getEnvironmentConfig("local"))]);
     expect(base.containers).toEqual([projectSandboxContainerConfig(getEnvironmentConfig("local")), productionMigrationContainerConfig(getEnvironmentConfig("local"))]);
     expect(base.migrations).toEqual([
       { tag: "v1", new_sqlite_classes: ["Sandbox"] },
@@ -39,6 +40,8 @@ describe("native ProjectSandbox Wrangler projection", () => {
       });
       const generated = JSON.parse(readFileSync(resolve(platform, mode === "deploy" ? "wrangler.generated.jsonc" : `wrangler.${mode}.jsonc`), "utf8"));
       expect(generated.containers).toEqual([projectSandboxContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local")), productionMigrationContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local"))]);
+      expect(generated.workflows).toEqual([deploymentWorkflowConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local"))]);
+      expect(generated.queues).toBeUndefined();
       expect(Object.keys(generated.vars).some((key) => key.startsWith("GITHUB_"))).toBe(false);
       expect(generated.secrets.required).toEqual(["SANDBOX_ACCESS_SECRET"]);
       expect(generated.durable_objects).toEqual(base.durable_objects);

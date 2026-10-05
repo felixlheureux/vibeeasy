@@ -15,6 +15,7 @@
     "scripts/**/*.ts",
     "auth-schema.config.ts",
     "tests/runtime/project-sandbox-offline-worker.ts",
+    "tests/runtime/workflow-control.runtime.test.ts",
     "tests/runtime-node/admission-cancellation.runtime.test.ts"
   ]
 }

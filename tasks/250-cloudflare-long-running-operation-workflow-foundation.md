@@ -1,8 +1,9 @@
 # Task 250 — Cloudflare Long-Running Operation Workflow Foundation
 
 **Priority:** P0
+**Status:** Complete — 2026-10-05; local runtime and deterministic validation, no deployment.
 **Parent:** [32 — Production Deployment Workflow](32-production-deployment-workflow.md)
-**Successors:** [92 — Durable Deployment Workflow Orchestration](92-durable-deployment-workflow-orchestration.md), later [107 — Persistent Resource Purge](107-persistent-resource-purge.md)
+**Successors:** [91 — Checkpoint-Derived Deployment Intent](91-production-source-transition-and-deployment-intent.md), [92 — Durable Deployment Workflow Orchestration](92-durable-deployment-workflow-orchestration.md), later [107 — Persistent Resource Purge](107-persistent-resource-purge.md)
 
 ## Task-size gate — must pass before implementation
 
@@ -155,7 +156,10 @@ packages/config/src/**
 
 ## Current implementation / starting map
 
-No Workflow binding/class currently owns production deployments. DeploymentService executes build/publish inline and PostgreSQL already contains deployment rows.
+At task entry, no Workflow binding/class existed for production deployments.
+The completed foundation reserves a fail-closed `DeploymentWorkflow` and its
+binding. DeploymentService still executes build/publish inline; replacement of
+that execution owner belongs to Task 92. PostgreSQL deployment rows are unchanged.
 
 ## Locked decisions / invariants
 
@@ -312,14 +316,14 @@ Cloudflare Queue = intentionally not used yet
 
 # Acceptance criteria
 
-- [ ] canonical Platform Workflow binding/config exists;
-- [ ] deterministic domain-operation → Workflow instance identity is defined;
-- [ ] duplicate/lost-response Workflow start converges to one instance;
-- [ ] narrow status/restart/terminate control is reusable without a generic job framework;
-- [ ] PostgreSQL/product state remains independent of Workflow retention/status;
-- [ ] no Cloudflare Queue resource/dependency is introduced;
-- [ ] safe runtime/config tests pass;
-- [ ] full deterministic gate passes.
+- [x] canonical Platform Workflow binding/config exists;
+- [x] deterministic domain-operation → Workflow instance identity is defined;
+- [x] duplicate/lost-response Workflow start converges to one instance;
+- [x] narrow status/restart/terminate control is reusable without a generic job framework;
+- [x] PostgreSQL/product state remains independent of Workflow retention/status;
+- [x] no Cloudflare Queue resource/dependency is introduced;
+- [x] safe runtime/config tests pass;
+- [x] full deterministic gate passes.
 
 # Stop condition
 
@@ -339,20 +343,52 @@ Do not implement deployment or purge phases.
 
 # Completion report
 
-Report exactly:
-
-~~~text
 Implemented:
+
+- Platform `DEPLOYMENT_WORKFLOW`, generated binding types and an explicit reserved domain entrypoint. It validates immutable identity/version and instance-ID agreement, then fails closed until Task 92 implements phases. No public start path exists.
+- Internal `WorkflowControl`: deterministic identity, one create followed by exact-ID lookup on rejection, status-only observation, exact named-step restart, and terminal-race/lost-response termination inspection. Control uncertainty maps to the existing canonical inspect-first error with fixed diagnostic labels.
+
 Engineering evidence:
-- authoritative path reused:
-- Workflow identity/retry model:
-- config/constant ownership:
-- shortcuts explicitly avoided:
+
+- authoritative path reused: existing Platform exports, Wrangler generator, Config package, generated Env types, error boundary and Worker test lane. Domain state/schema and current inline executor are untouched.
+- Workflow identity/retry model: fixed operation kind + canonical lowercase internal UUID; payload version does not change identity. Domain callers must commit and freshly check eligible PostgreSQL intent before start, including after retention. The helper cannot authorize domain work or guarantee exactly-once effects.
+- config/constant ownership: `deploymentWorkflowConfig` owns environment naming, provider concurrency one, and explicit three-day success/error retention in base/local/types/deploy modes. No new env variable, per-instance override or OpenTofu resource.
+- shortcuts explicitly avoided: no Queue, jobs table, payload dispatcher, public Workflow IDs, raw status output/error projection, message-based duplicate classification, create replay, restart-from-beginning fallback or domain-state update.
+
 Research:
+
+- Checked current [Workers API](https://developers.cloudflare.com/workflows/build/workers-api/), [limits](https://developers.cloudflare.com/workflows/reference/limits/), [local development](https://developers.cloudflare.com/workflows/build/local-development/), [test APIs](https://developers.cloudflare.com/workers/testing/vitest-integration/test-apis/), [Workflows changelog](https://developers.cloudflare.com/changelog/product/workflows/) and [Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/).
+- Matched Wrangler 4.147.0 schema, generated workerd 1.20261001.1 types, Miniflare 5.20261001.0-alpha implementation and Vitest plugin 1.3.6. Kept compatibility date 2026-09-21. Explicit three-day retention avoids dependence on differing account/default-retention descriptions.
+
 Runtime/provider proof:
+
+- Eight actual local Workflow tests pass: reserved receiver, payload/identity rejection, concurrent/retained duplicate create, real step retry, lost create, lost create plus lookup outage, named restart/cache reuse, termination/terminal races, unresolved control and deleted-state absence. Fault decorators preserve real effects; controlled retry reaches attempt two.
+- Each fixture owns/deletes its exact instance and disposes introspection. Local absence after deletion is not elapsed cloud-retention proof. Hosted concurrency/hibernation/retention and deployment acceptance remain later domain/provider gates; no cloud publication was needed for the tested control APIs.
+
 Tests:
+
+- Platform typecheck and generated-types check passed, including the new runtime test file.
+- Pure identity/payload tests: 2/2; Config suite: 26/26. Root projection proof covers base/local/types/deploy consistency and absence of Queues.
+- `corepack pnpm test:worker`: all seven scheduled tasks passed; Platform runtime 61/61 at that checkpoint. Final full gate includes the strengthened 62/62 Platform runtime suite.
+- Final `corepack pnpm check --summarize`: **26/26 uncached tasks, 1,311 tests passed**, including real PostgreSQL integration, dashboard build, local D1 and static checks. Run summary: `.turbo/runs/3KIFCyfrRN69NH6oKGTVQMEMd2H.json`.
+- `config:scan`, architecture, docs, lint and `git diff --check` passed.
+
 Failure/recovery evidence:
+
+- Initial sandbox socket/log restrictions required ordinary test execution with localhost/log permission. No provider credentials or cloud effects were added.
+- Initial runtime run: 4/6 passed; the reserved receiver's NonRetryableError message assertion failed and the termination fixture hit its unchanged 30,000 ms test clock while awaiting `waiting`. Isolated unchanged termination also timed out after owned pool teardown. Pinned Miniflare's `waitForEvent` does not transition to that status; the fixture now observes an actual completed admission step before terminating. No timeout, retry count or scheduling limit changed. The reserved receiver uses a fixed top-level Error outside step retry, avoiding a needless Node import dependency and preserving fail-closed behavior.
+- Corrected runtime run: 6/6; strengthened runs: 7/7 and final 8/8. Expected provider errors/control/cleanup still emit local workerd diagnostics; none are suppressed or counted as hosted evidence.
+- First full gate: all 1,310 then-current tests passed, but 25/26 tasks passed because the new index export order failed lint. Fixed only that order; independent lint and the final 26/26 gate passed.
+
 Docs impact:
+
+- Updated architecture, code architecture, configuration, testing and resource naming with current foundation/truth/retention/control boundaries; queue advances to Task 91.
+
 Deviations from task:
+
+- Optional subscription is omitted until a bounded consumer requires it. No event history or arbitrary Workflow output is collected.
+- Foundation binding reserves the deployment-specific class without introducing deployment phases; it cannot silently report a successful release.
+
 Follow-ups intentionally not done:
-~~~
+
+- Task 91 durable intent/eligibility/start handoff; Task 92 explicit phases and inline-executor replacement; Task 81 product admission; later build/publish/health/activation and cloud acceptance. Project purge and public contracts remain unchanged.

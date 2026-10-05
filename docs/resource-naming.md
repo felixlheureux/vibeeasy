@@ -72,6 +72,15 @@ Human docs/UI may say “Development” or “Production”; generated provider 
 
 # 2. Character/style convention
 
+Platform-owned Cloudflare Workflows use a domain role and environment suffix:
+`deployment-dev`, `deployment-prd`, and `deployment-test`; local simulation uses
+`deployment-local`. Internal instance IDs use the fixed operation kind
+(`deployment` or `project-purge`) followed by the canonical lowercase internal
+UUID. They remain below Cloudflare's 100-character instance bound and never
+contain customer names or source. Payload version changes do not change instance
+identity. Domain records authorize work; neither names nor Workflow retention
+establish product ownership or eligibility.
+
 Default provider-visible generated names to:
 
 ```text

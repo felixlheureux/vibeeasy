@@ -321,6 +321,16 @@ Telemetry is likewise typed/allowlisted and must not serialize customer source/o
 
 ## 14. Long-running operation state is domain-owned
 
+`apps/platform/src/workflows` owns only deterministic internal identity and
+Cloudflare instance control. Explicit Workflow classes belong to their domains;
+there is no generic payload dispatcher or state machine. Parameters contain only
+an immutable canonical internal operation UUID and payload version. Callers own
+fresh domain eligibility and durable intent before start, including after
+Workflow retention expires. Status projection drops Workflow output and raw
+errors; control failures use the canonical inspect-first error boundary with
+fixed provider/operation diagnostic labels. There is no event subscription or
+unbounded history collection in this foundation.
+
 Deployment and future long-running operations own durable state independent of HTTP/MCP sessions.
 
 Protocol task/progress/cancellation features adapt onto domain state.

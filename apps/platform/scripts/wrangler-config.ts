@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  deploymentWorkflowConfig,
   getDerivedCoordinates,
   getEnvironmentConfig,
   productionMigrationContainerConfig,
@@ -38,6 +39,7 @@ const envConfig = getEnvironmentConfig(targetEnvironment);
 const derived = getDerivedCoordinates(envConfig);
 
 const base = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
+base.workflows = [deploymentWorkflowConfig(envConfig)];
 base.containers = [
   projectSandboxContainerConfig(envConfig),
   productionMigrationContainerConfig(envConfig),

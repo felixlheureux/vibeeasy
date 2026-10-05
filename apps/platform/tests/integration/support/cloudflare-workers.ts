@@ -15,3 +15,6 @@ export class WorkerEntrypoint<Env = unknown> {
     this.env = env;
   }
 }
+
+// Node transport tests load exports only; actual Workflow behavior uses workerd.
+export class WorkflowEntrypoint<Env = unknown> extends WorkerEntrypoint<Env> {}

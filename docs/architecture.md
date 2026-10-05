@@ -446,6 +446,22 @@ Generated application code still refers to its database binding as `env.DB`; tha
 
 ## Deployment architecture
 
+The Platform owns a `DEPLOYMENT_WORKFLOW` binding and an explicit
+`DeploymentWorkflow` entrypoint. The entrypoint currently fails closed until
+deployment phases are implemented; there is no public Workflow start path.
+The small internal Workflow control module derives one instance ID from the
+operation kind and canonical internal UUID. Callers commit and check eligible
+PostgreSQL domain intent before starting execution. A failed create is reconciled
+by exact-ID lookup, never another create in the same invocation.
+
+PostgreSQL domain rows are durable product truth; Workflow status and retained
+history are execution evidence. Retention may free an instance ID, so finished
+domain work must not be recreated merely because a lookup fails. Restart from a
+named historical step reuses earlier cached results, but domain/provider phases
+still require idempotency or inspect/reconcile behavior. Termination controls
+execution without establishing rollback or changing domain state. No Cloudflare
+Queue or generic jobs table/framework is used.
+
 Deployment is a separate durable domain. It consumes exact durable source; it does not build from dirty/live IDE state.
 
 Intended flow:

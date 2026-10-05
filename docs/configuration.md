@@ -24,6 +24,17 @@ The provider's `onError` hook suppresses default wire-error warnings, but pinned
 
 ## Central rule
 
+`deploymentWorkflowConfig` in `@vibeeasy/config` owns the Platform Workflow
+projection shared by base/local/type/deploy configuration. Wrangler deploys the
+domain class and Workflow resource together; no OpenTofu Workflow or Queue is
+introduced. Names use `deployment-local`, `deployment-dev`, `deployment-prd`,
+and `deployment-test`. The committed provider concurrency limit is one in all
+environments until deployment admission policy is implemented. This is an
+execution ceiling, not per-Project product authorization or Task-81 quota policy.
+Success/termination and error retention are explicitly three days, within both
+free and paid provider ceilings. PostgreSQL history outlives this execution
+evidence. No new environment override or per-instance retention setting exists.
+
 Before adding or changing a meaningful timeout, size, count, TTL, retry interval, concurrency limit, provider coordinate, hostname, feature/runtime knob, or other operational constant, classify it first:
 
 ```text

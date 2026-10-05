@@ -10,6 +10,18 @@
   "browser": {
     "binding": "BROWSER"
   },
+  "workflows": [
+    {
+      "binding": "DEPLOYMENT_WORKFLOW",
+      "name": "deployment-local",
+      "class_name": "DeploymentWorkflow",
+      "concurrency": { "limit": 1 },
+      "default_retention": {
+        "success_retention": "3 days",
+        "error_retention": "3 days"
+      }
+    }
+  ],
   "r2_buckets": [
     {
       "binding": "DEVELOPMENT_SOURCE_BACKUPS",

@@ -277,6 +277,18 @@ these are runner evidence, not real OAuth interoperability. See
 
 ### Cloudflare runtime
 
+The Platform runtime lane includes actual local Workflow instances in addition
+to Durable Objects. Isolated test-only Workflow classes execute real steps and
+controlled retries, proving duplicate/concurrent create convergence, lost-create
+response inspection, named-step restart cache reuse, termination races and
+absent-state handling. Fault decorators lose responses only after the real
+effect. Each fixture deletes its exact instance and disposes its introspector;
+no public network or database is required. Deleting retained state tests absence
+handling, not elapsed provider retention or cloud scheduling. Parameters and
+status use the production control module; no mock create/get substitutes for
+runtime identity semantics. Configuration projection and pure identity/payload
+checks run in their existing deterministic lanes.
+
 Purpose:
 
 ```text
