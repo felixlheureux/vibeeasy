@@ -19,7 +19,7 @@ Make unresolved deployment states from Tasks 92/94/95/97 converge monotonically 
 
 ## Why now / dependency
 
-Depends on Tasks 92, 94, 95, 97, and 104. It closes the deployment-specific maintenance part of Task 34.
+Depends on Tasks 91, 92, 94, 95, 97, 104, and the Task-250 Workflow foundation. It closes the deployment-specific maintenance part of Task 34.
 
 ## Required context
 
@@ -47,14 +47,20 @@ WfP provider truth
 - immutable deployment-specific candidate script exists or does not exist;
 - candidate settings/bindings/tags/content can be inspected by exact script identity.
 
-VibeEasy product activation truth
+VibeEasy product intent/activation truth
+- projects.desired_deployment_id is the authoritative latest desired release pointer;
 - projects.active_deployment_id is the authoritative Project production routing pointer;
-- deployment succeeded/current state must agree with that pointer;
+- a deployment may be desired but not current, current but no longer desired, or superseded;
+- deployment succeeded/current state must agree with the active pointer;
 - there is no separate WfP "active deployment/version" to discover for the candidate.
 
+Deployment-step truth
+- fixed PostgreSQL deployment steps record product-visible phase completion/failure/reconciling state;
+- a Workflow retry/restart must respect those durable step records.
+
 Workflow truth
-- deterministic Workflow instance/status shows orchestration progress/control only;
-- Workflow complete/terminated/error does not override DB cutover or external provider side-effect truth.
+- deterministic Workflow instance/status/history shows orchestration progress/control only;
+- Workflow complete/terminated/error does not override desired pointer, active pointer, durable step state, or external provider side-effect truth.
 ```
 
 Therefore reconciliation must never ask "which WfP version is active?" or infer production routing from the newest script. It repairs product state from the Project DB pointer and exact provider candidate identity.
@@ -64,6 +70,8 @@ Therefore reconciliation must never ask "which WfP version is active?" or infer 
 ```text
 - PostgreSQL Project/deployment state remains authoritative product truth;
 - `projects.active_deployment_id == deployment.id` is conclusive local evidence that Task-95 cutover transaction committed;
+- `projects.desired_deployment_id` is authoritative for whether an unresolved deployment is still eligible to continue/activate;
+- a deployment that is no longer desired can reconcile already-admitted effects but cannot be resurrected into activation by maintenance;
 - exact WfP candidate existence/ownership is provider-resource truth for candidate publish, not activation truth;
 - Workflow status is supporting orchestration evidence only;
 - `cancel_requested` never proves non-execution, rollback, or provider deletion;
@@ -72,6 +80,7 @@ Therefore reconciliation must never ask "which WfP version is active?" or infer 
 - an active Project DB pointer whose exact WfP candidate is missing is a production integrity incident/unavailable state; never fall back automatically to latest/previous candidate;
 - a non-active deployment candidate that exists after an ambiguous publish may allow publish phase repair/resume but does not imply successful deployment;
 - provider inspection unavailable/ambiguous leaves state reconciling with backoff/operator visibility;
+- fixed deployment-step state is consumed alongside Task-89 migration ledger/provenance, Task-94 candidate evidence and Task-95 active pointer;
 - D1 migration unknown outcome remains owned by Task-89 migration ledger/reconciliation contract; this task consumes its state rather than guessing from candidate existence;
 - provider calls happen outside DB transactions;
 - repeated reconciliation is idempotent and bounded;
@@ -208,10 +217,11 @@ A single DeploymentService reconciliation method evaluates durable Project point
 Gather evidence outside transaction:
 
 ```text
-load deployment/Project/current pointer
+load deployment/Project desired + active pointers
+load fixed deployment-step state
 inspect exact candidate if phase requires it
 inspect deterministic Workflow status when useful
-consume D1/migration phase state from owning records
+consume D1/migration provenance from owning records
 ```
 
 Then perform a short guarded DB transaction that re-reads current state/pointer and applies the transition only if assumptions still hold. If state changed meanwhile, discard/re-evaluate rather than overwrite newer truth.
@@ -258,8 +268,8 @@ Required focused coverage:
 
 ```text
 bounded claim/lease
-Project DB active pointer authoritative
-candidate existence repairs publish phase only
+Project DB desired + active pointers authoritative
+candidate existence repairs publish step only
 false cancelled/failed/succeeded states not fabricated
 stale Workflow cannot downgrade active success
 provider unavailable leaves reconciling
@@ -281,9 +291,11 @@ corepack pnpm check
 Update maintenance/deployment docs to state the exact reconciliation truth hierarchy:
 
 ```text
+projects.desired_deployment_id = latest release intent / activation eligibility
 projects.active_deployment_id = production cutover truth
+PostgreSQL deployment steps = product phase truth
 WfP exact candidate = candidate resource truth
-Workflow = orchestration evidence
+Workflow = queued/execution evidence
 unknown evidence = remain reconciling
 ```
 
