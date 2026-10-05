@@ -16,7 +16,6 @@ import {
   type WorkspaceTextSlice,
 } from "@vibeeasy/contracts";
 import type { Database } from "@vibeeasy/db";
-import type { DevelopmentSourceBackupService } from "../development-source-backups/service.js";
 import { VibeEasyError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
 import type { Principal } from "../principal.js";
@@ -26,16 +25,17 @@ import type {
 } from "../projects/service.js";
 import type { CodeIntelligenceRuntime } from "./code-intelligence.js";
 import type { SourceGenerationLease } from "./coordinator-client.js";
+import {
+  type CheckpointLedgerCapability,
+  type CheckpointSourceCapability,
+  DevelopmentCheckpointService,
+} from "./development-checkpoint-service.js";
 import { DevelopmentCheckpointLedger } from "./development-checkpoints.js";
 import { planExactEdit } from "./exact-edit.js";
-import {
-  type IOperationDeadline,
-  OperationDeadline,
-} from "./operation-deadline.js";
+import type { IOperationDeadline } from "./operation-deadline.js";
 import type {
   WorkspaceRuntime,
   WorkspaceSource,
-  WorkspaceSourceRuntime,
   WorkspaceState,
 } from "./runtime.js";
 import { WorkspaceSourceService } from "./workspace-source.js";
@@ -82,17 +82,10 @@ export class AdmittedIdeOperations {
     > = DEFAULT_RUNTIME_CONFIG,
     private readonly codeIntelligence?: CodeIntelligenceRuntime,
     private readonly checkpointSnapshots?: CheckpointSnapshotCapability,
-    private readonly checkpointLedger: Pick<
-      DevelopmentCheckpointLedger,
-      "stage" | "finalize" | "inspectStaged" | "inspectFinalized"
-    > = new DevelopmentCheckpointLedger(db),
-    private readonly checkpointSource?: {
-      runtime: WorkspaceSourceRuntime;
-      backups: Pick<
-        DevelopmentSourceBackupService,
-        "register" | "get" | "verify"
-      >;
-    },
+    private readonly checkpointLedger: CheckpointLedgerCapability = new DevelopmentCheckpointLedger(
+      db,
+    ),
+    private readonly checkpointSource?: CheckpointSourceCapability,
     private readonly sources: Pick<
       WorkspaceSourceService,
       "template" | "currentCheckpoint"
@@ -352,212 +345,24 @@ export class AdmittedIdeOperations {
     projectPublicId: string,
     message?: string,
   ) {
-    const { projectId, workspaceId, source } = await this.authorizedWorkspace(
+    const { id: projectId, workspaceId } = await this.authorizedProject(
       principal,
       projectPublicId,
     );
-    const deadline = new OperationDeadline(
-      this.runtimeConfig.operations.checkpointTimeoutMs,
-      Date.now(),
-      this.runtimeConfig.operations,
-    );
     const action = () =>
-      // Capture consumes prepared local source; it does not select cold recovery.
-      this.coordinator.withProjectLease(projectId, async (lease) => {
-        deadline.ensureHeadroom();
-        if (!this.checkpointSnapshots || !this.checkpointSource)
-          throw new VibeEasyError("workspace.unavailable", {
-            cause: new Error("checkpoint_snapshot_capability_missing"),
-          });
-        const checkpointSnapshots = this.checkpointSnapshots;
-        const checkpointSource = this.checkpointSource;
-        await lease.advance();
-        const prepared = await this.runtime.prepareLocalCheckpoint(
-          projectId,
-          source,
-          message,
-          deadline,
-        );
-        let failure: unknown;
-        let result: { commit_sha: string; branch: string } | undefined;
-        let finalized = false;
-        try {
-          deadline.ensureHeadroom();
-          const operationId = newUuidV7();
-          let captureFailure: unknown;
-          type Capture =
-            | {
-                status: "ready";
-                record: import("../development-source-backups/record.js").SourceBackupRecord;
-                commit_sha: string;
-              }
-            | { status: "failed" };
-          const captured = await lease.effect<Capture>(
-            "durable",
-            async () => {
-              try {
-                return {
-                  status: "ready",
-                  ...(await checkpointSource.runtime.captureSource(
-                    projectId,
-                    operationId,
-                    message,
-                    deadline,
-                  )),
-                };
-              } catch (cause) {
-                captureFailure = cause;
-                throw cause instanceof VibeEasyError
-                  ? cause
-                  : new VibeEasyError("workspace.outcome_unknown", { cause });
-              }
-            },
-            async () => {
-              const receipt =
-                await checkpointSource.runtime.inspectSourceCapture(
-                  projectId,
-                  operationId,
-                );
-              if (receipt?.status === "ready") return { value: receipt };
-              if (receipt?.status === "failed")
-                return { value: { status: "failed" } };
-              return null;
-            },
-          );
-          if (captured.status === "failed")
-            throw new VibeEasyError("workspace.unavailable", {
-              cause: captureFailure ?? new Error("checkpoint_capture_failed"),
-            });
-          if (captured.commit_sha !== prepared.commitSha)
-            throw new VibeEasyError("workspace.unavailable", {
-              cause: new Error("checkpoint_source_changed"),
-            });
-          deadline.ensureHeadroom();
-          const backup = await lease.effect(
-            "durable",
-            async () => {
-              try {
-                return await checkpointSource.backups.register(
-                  projectId,
-                  operationId,
-                  captured.commit_sha,
-                  captured.record,
-                );
-              } catch (cause) {
-                throw new VibeEasyError("workspace.outcome_unknown", {
-                  cause,
-                });
-              }
-            },
-            async () => {
-              const row = await checkpointSource.backups.get(
-                projectId,
-                operationId,
-              );
-              return row &&
-                row.gitCommitSha === captured.commit_sha &&
-                row.providerBackupId === captured.record.id &&
-                row.sha256 === captured.record.sha256 &&
-                row.sizeBytes === captured.record.size
-                ? { value: row }
-                : null;
-            },
-          );
-          await checkpointSource.backups.verify(
-            projectId,
-            backup.id,
-            prepared.commitSha,
-            deadline,
-          );
-          const snapshot = await lease.effect("durable", () =>
-            checkpointSnapshots.create(projectId, deadline),
-          );
-          deadline.ensureHeadroom();
-          await this.checkpointSnapshots.verify(
-            projectId,
-            snapshot.id,
-            deadline,
-          );
-          deadline.ensureHeadroom();
-          const staged = await lease.effect(
-            "durable",
-            () =>
-              this.checkpointLedger.stage(projectId, backup.id, snapshot.id),
-            () =>
-              this.checkpointLedger.inspectStaged(
-                projectId,
-                backup.id,
-                snapshot.id,
-              ),
-          );
-          await checkpointSource.backups.verify(
-            projectId,
-            backup.id,
-            prepared.commitSha,
-            deadline,
-          );
-          await checkpointSource.runtime.verifySource(
-            projectId,
-            prepared.commitSha,
-            deadline,
-          );
-          deadline.ensureHeadroom();
-          await this.checkpointSnapshots.verify(
-            projectId,
-            snapshot.id,
-            deadline,
-          );
-          try {
-            deadline.ensureHeadroom();
-            await lease.effect(
-              "durable",
-              () => this.checkpointLedger.finalize(projectId, staged.id),
-              () =>
-                this.checkpointLedger.inspectFinalized(projectId, staged.id),
-            );
-            finalized = true;
-            result = {
-              commit_sha: prepared.commitSha,
-              branch: source.branch,
-            };
-          } catch (error) {
-            throw error instanceof VibeEasyError
-              ? error
-              : new VibeEasyError("workspace.outcome_unknown", {
-                  cause: error,
-                });
-          }
-        } catch (error) {
-          failure = error;
-        }
-        // Unknown preparation/capture/export may still own runtime work.
-        if (
-          failure instanceof VibeEasyError &&
-          (failure.code === "workspace.outcome_unknown" ||
-            failure.code === "execution.outcome_unknown")
-        )
-          throw failure;
-        try {
-          await this.runtime.resumeAfterCheckpoint(
-            projectId,
-            prepared.wasRunning,
-            deadline,
-          );
-        } catch (error) {
-          if (!failure)
-            failure = new VibeEasyError(
-              finalized
-                ? "workspace.checkpoint_runtime_unavailable"
-                : "workspace.unavailable",
-              { cause: error },
-            );
-        }
-        if (failure) throw failure;
-        if (!result)
-          throw new VibeEasyError("workspace.outcome_unknown", {
-            cause: new Error("checkpoint_result_missing"),
-          });
-        return result;
+      new DevelopmentCheckpointService(
+        this.runtime,
+        this.coordinator,
+        this.checkpointLedger,
+        this.sources,
+        this.checkpointSnapshots,
+        this.checkpointSource,
+        this.runtimeConfig,
+      ).checkpoint({
+        projectId,
+        intentId: newUuidV7(),
+        reason: "manual",
+        message,
       });
     const telemetry = this.telemetry?.child({
       project_id: projectPublicId,

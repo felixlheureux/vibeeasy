@@ -15,6 +15,44 @@ function conflict(reason: string): VibeEasyError {
 export class DevelopmentCheckpointLedger {
   constructor(private readonly db: Database) {}
 
+  /** A source operation is the whole checkpoint intent. Ready history never rewinds current truth. */
+  async inspectIntent(projectId: string, intentId: string) {
+    const rows = await this.db
+      .select({
+        checkpoint: schema.developmentCheckpoints,
+        commitSha: schema.developmentSourceBackups.gitCommitSha,
+        sequence: schema.projects.developmentCheckpointSequence,
+      })
+      .from(schema.developmentCheckpoints)
+      .innerJoin(
+        schema.developmentSourceBackups,
+        and(
+          eq(
+            schema.developmentSourceBackups.id,
+            schema.developmentCheckpoints.sourceBackupId,
+          ),
+          eq(schema.developmentSourceBackups.projectId, projectId),
+        ),
+      )
+      .innerJoin(schema.projects, eq(schema.projects.id, projectId))
+      .where(
+        and(
+          eq(schema.developmentCheckpoints.projectId, projectId),
+          eq(schema.developmentCheckpoints.sourceBackupId, intentId),
+        ),
+      )
+      .limit(2);
+    if (rows.length > 1) throw conflict("checkpoint_intent_ambiguous");
+    const row = rows[0];
+    if (!row) return null;
+    if (
+      row.checkpoint.status !== "ready" &&
+      row.checkpoint.sequence !== row.sequence
+    )
+      throw conflict("checkpoint_intent_superseded");
+    return { checkpoint: row.checkpoint, commitSha: row.commitSha };
+  }
+
   /** Observation only: never retries a transaction or advances the pointer. */
   async inspectFinalized(
     projectId: string,

@@ -188,6 +188,9 @@ export class AxHarness {
                 },
                 inspectStaged: async () => null,
                 inspectFinalized: async () => null,
+                // Public manual calls always supply a fresh intent. Durable
+                // replay is proven by the real PostgreSQL integration lane.
+                inspectIntent: async () => null,
               },
               {
                 runtime,

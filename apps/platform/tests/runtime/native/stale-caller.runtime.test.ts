@@ -10,7 +10,9 @@ import {
   type SourceGenerationLease,
   withProjectLease,
 } from "../../../src/ide/coordinator-client.js";
+import { DevelopmentCheckpointService } from "../../../src/ide/development-checkpoint-service.js";
 import { DevelopmentCheckpointLedger } from "../../../src/ide/development-checkpoints.js";
+import { WorkspaceSourceService } from "../../../src/ide/workspace-source.js";
 import {
   STARTER_SOURCE_REF,
   STARTER_VERSION_ID,
@@ -546,6 +548,35 @@ it("checkpoints actual DirectoryBackup source and local D1 through the productio
       );
       expect(await response.json()).toMatchObject({ status: "ok", count: 1 });
     });
+    // The manual path supplied this durable source-operation identity. A trusted
+    // caller can recover the lost whole-service response after physical loss.
+    await destroy(id);
+    const runtime = new CloudflareWorkspaceRuntime(env);
+    const replay = new DevelopmentCheckpointService(
+      runtime,
+      {
+        withProjectLease: (project, action) =>
+          withProjectLease(env.PROJECT_COORDINATOR, project, action),
+      },
+      new DevelopmentCheckpointLedger(db),
+      new WorkspaceSourceService(db),
+      createDevelopmentDbSnapshotService(db, env),
+      createCheckpointSourceCapability(db, env),
+    );
+    await expect(
+      replay.checkpoint({
+        projectId: id,
+        intentId: checkpoint.sourceBackupId,
+        reason: "automatic",
+      }),
+    ).resolves.toEqual(result);
+    expect((await runtime.inspect(id)).status).toBe("cold");
+    expect(
+      await db
+        .select()
+        .from(schema.developmentCheckpoints)
+        .where(eq(schema.developmentCheckpoints.projectId, id)),
+    ).toHaveLength(1);
   } finally {
     await destroy(id);
     const backups = await db

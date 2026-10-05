@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
@@ -10,11 +11,19 @@ import {
   it,
   vi,
 } from "vitest";
+import { DevelopmentDbSnapshotService } from "../../src/development-db-snapshots/service.js";
+import type { SnapshotObject } from "../../src/development-db-snapshots/types.js";
+import type { SourceBackupReceipt } from "../../src/development-source-backups/record.js";
 import { DevelopmentSourceBackupService } from "../../src/development-source-backups/service.js";
 import { VibeEasyError } from "../../src/errors.js";
-import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
+import {
+  AdmittedIdeOperations,
+  type WorkspaceCoordinator,
+} from "../../src/ide/admitted-operations.js";
+import { DevelopmentCheckpointService } from "../../src/ide/development-checkpoint-service.js";
 import { DevelopmentCheckpointLedger } from "../../src/ide/development-checkpoints.js";
 import { DevelopmentDbRestoreService } from "../../src/ide/development-db-restore.js";
+import { WorkspaceSourceService } from "../../src/ide/workspace-source.js";
 import { SandboxDevelopmentDbImporter } from "../../src/sandbox/development-db-import.js";
 
 describe("DirectoryBackup checkpoint persistence boundary", () => {
@@ -49,14 +58,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     })),
     inspectSourceCapture: vi.fn(
       async (_project: string, _operation: string) =>
-        null as
-          | null
-          | { status: "failed" }
-          | {
-              status: "ready";
-              record: typeof record;
-              commit_sha: string;
-            },
+        null as SourceBackupReceipt | null,
     ),
     verifySource: vi.fn(async () => {}),
     restoreSource: vi.fn(async () => {}),
@@ -64,6 +66,26 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
   const verifyObject = vi.fn(async () => true);
   const backups = new DevelopmentSourceBackupService(db, verifyObject);
   const ledger = new DevelopmentCheckpointLedger(db);
+  const coordinator: WorkspaceCoordinator = {
+    withProjectLease: async (_id, action) =>
+      action({
+        current: async () => 0,
+        advance: async () => 1,
+        effect: async (
+          _kind: unknown,
+          run: () => Promise<unknown>,
+          inspect?: () => Promise<{ value: unknown } | null>,
+        ) => {
+          try {
+            return await run();
+          } catch (error) {
+            const committed = await inspect?.();
+            if (committed) return committed.value;
+            throw error;
+          }
+        },
+      } as never),
+  };
   const service = new AdmittedIdeOperations(
     db,
     {
@@ -75,26 +97,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       touchActivity: async () => {},
     } as never,
     runtime as never,
-    {
-      withProjectLease: async (_id, action) =>
-        action({
-          current: async () => 0,
-          advance: async () => 1,
-          effect: async (
-            _kind: unknown,
-            run: () => Promise<unknown>,
-            inspect?: () => Promise<{ value: unknown } | null>,
-          ) => {
-            try {
-              return await run();
-            } catch (error) {
-              const committed = await inspect?.();
-              if (committed) return committed.value;
-              throw error;
-            }
-          },
-        } as never),
-    },
+    coordinator,
     { issuePreviewUrl: async () => "" },
     undefined,
     undefined,
@@ -104,6 +107,16 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     ledger,
     { runtime, backups },
   );
+  const reusable = new DevelopmentCheckpointService(
+    runtime,
+    coordinator,
+    ledger,
+    new WorkspaceSourceService(db),
+    snapshots,
+    { runtime, backups },
+  );
+  const replay = (intentId: string) =>
+    reusable.checkpoint({ projectId, intentId, reason: "automatic" });
   const checkpoint = () =>
     service.checkpoint({ userId: "test" } as never, projectPublicId);
   const current = async () =>
@@ -249,14 +262,16 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
 
   it("reconciles completed capture with a lost RPC return without a second capture", async () => {
     runtime.captureSource.mockRejectedValueOnce(new Error("RPC lost"));
-    runtime.inspectSourceCapture.mockResolvedValueOnce({
-      status: "ready",
-      record,
-      commit_sha: sha,
-    });
+    runtime.inspectSourceCapture
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        status: "ready",
+        record,
+        commit_sha: sha,
+      });
     await expect(checkpoint()).resolves.toMatchObject({ commit_sha: sha });
     expect(runtime.captureSource).toHaveBeenCalledOnce();
-    expect(runtime.inspectSourceCapture).toHaveBeenCalledOnce();
+    expect(runtime.inspectSourceCapture).toHaveBeenCalledTimes(2);
     expect((await rows())[0]?.status).toBe("ready");
   });
 
@@ -280,7 +295,9 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
         cause: new Error("transfer failed"),
       }),
     );
-    runtime.inspectSourceCapture.mockResolvedValueOnce({ status: "failed" });
+    runtime.inspectSourceCapture
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ status: "failed" });
     await expect(checkpoint()).rejects.toMatchObject({
       code: "workspace.unavailable",
     });
@@ -452,6 +469,248 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       status: "ready",
       sequence: 2,
     });
+  });
+
+  it("returns the completed intent after response loss without any new side effect", async () => {
+    const intent = newUuidV7();
+    const completed = await replay(intent);
+    const pointer = await current();
+    runtime.prepareLocalCheckpoint.mockClear();
+    runtime.captureSource.mockClear();
+    runtime.resumeAfterCheckpoint.mockClear();
+    snapshots.create.mockClear();
+    const stage = vi.spyOn(ledger, "stage");
+    const finalize = vi.spyOn(ledger, "finalize");
+    await expect(replay(intent)).resolves.toEqual(completed);
+    expect(await current()).toBe(pointer);
+    expect(await rows()).toHaveLength(1);
+    expect(runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
+    expect(runtime.captureSource).not.toHaveBeenCalled();
+    expect(runtime.resumeAfterCheckpoint).not.toHaveBeenCalled();
+    expect(snapshots.create).not.toHaveBeenCalled();
+    expect(stage).not.toHaveBeenCalled();
+    expect(finalize).not.toHaveBeenCalled();
+  });
+
+  it("returns old completed history without rewinding a newer current pair", async () => {
+    const old = newUuidV7();
+    await replay(old);
+    const newerSha = "b".repeat(40);
+    runtime.prepareLocalCheckpoint.mockResolvedValueOnce({
+      commitSha: newerSha,
+      wasRunning: true,
+    });
+    runtime.captureSource.mockResolvedValueOnce({
+      record: { ...record, id: crypto.randomUUID() },
+      commit_sha: newerSha,
+    });
+    await expect(replay(newUuidV7())).resolves.toMatchObject({
+      commit_sha: newerSha,
+    });
+    const newer = await current();
+    const sequence = (await rows()).map((row) => row.sequence);
+    await expect(replay(old)).resolves.toMatchObject({ commit_sha: sha });
+    expect(await current()).toBe(newer);
+    expect((await rows()).map((row) => row.sequence)).toEqual(sequence);
+    expect(runtime.captureSource).toHaveBeenCalledTimes(2);
+  });
+
+  it("reuses a completed source receipt before registration after a lost response", async () => {
+    const intent = newUuidV7();
+    runtime.inspectSourceCapture.mockResolvedValueOnce({
+      status: "ready",
+      record,
+      commit_sha: sha,
+    });
+    await expect(replay(intent)).resolves.toMatchObject({ commit_sha: sha });
+    expect(runtime.captureSource).not.toHaveBeenCalled();
+    expect(await backups.get(projectId, intent)).toMatchObject({
+      gitCommitSha: sha,
+    });
+  });
+
+  it.each(["pending", "retiring", "failed"] as const)(
+    "never recaptures a %s intent",
+    async (status) => {
+      runtime.inspectSourceCapture.mockResolvedValueOnce(
+        status === "retiring" ? { status, record } : { status },
+      );
+      await expect(replay(newUuidV7())).rejects.toMatchObject({
+        code:
+          status === "failed"
+            ? "workspace.unavailable"
+            : "workspace.outcome_unknown",
+      });
+      expect(runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
+      expect(runtime.captureSource).not.toHaveBeenCalled();
+      expect(snapshots.create).not.toHaveBeenCalled();
+      expect(await current()).toBeNull();
+    },
+  );
+
+  it.each(["stage", "finalize"] as const)(
+    "observes a committed %s on the next same-intent call",
+    async (phase) => {
+      const intent = newUuidV7();
+      const lost = async <T>(run: () => Promise<T>): Promise<T> => {
+        await run();
+        throw new Error("committed response lost");
+      };
+      const stage = ledger.stage.bind(ledger);
+      const finalize = ledger.finalize.bind(ledger);
+      const mutation =
+        phase === "stage"
+          ? vi
+              .spyOn(ledger, "stage")
+              .mockImplementationOnce((...args) => lost(() => stage(...args)))
+          : vi
+              .spyOn(ledger, "finalize")
+              .mockImplementationOnce((...args) =>
+                lost(() => finalize(...args)),
+              );
+      const inspection =
+        phase === "stage"
+          ? vi.spyOn(ledger, "inspectStaged").mockResolvedValueOnce(null)
+          : vi.spyOn(ledger, "inspectFinalized").mockResolvedValueOnce(null);
+      await expect(replay(intent)).rejects.toThrow();
+      mutation.mockRestore();
+      inspection.mockRestore();
+      await expect(replay(intent)).resolves.toMatchObject({ commit_sha: sha });
+      expect(await rows()).toHaveLength(1);
+      expect((await rows())[0]?.status).toBe("ready");
+      expect(runtime.captureSource).toHaveBeenCalledOnce();
+      expect(snapshots.create).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("keeps a superseded staged intent fenced without runtime work or pointer rollback", async () => {
+    const intent = newUuidV7();
+    vi.spyOn(ledger, "finalize").mockRejectedValueOnce(
+      new Error("lost before commit"),
+    );
+    await expect(replay(intent)).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+    });
+    await replay(newUuidV7());
+    const newer = await current();
+    runtime.prepareLocalCheckpoint.mockClear();
+    await expect(replay(intent)).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+    });
+    expect(await current()).toBe(newer);
+    expect(runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
+    expect(await rows()).toHaveLength(2);
+  });
+
+  it("never pairs a captured intent with a changed source revision on replay", async () => {
+    const intent = newUuidV7();
+    await backups.register(projectId, intent, sha, record);
+    runtime.prepareLocalCheckpoint.mockResolvedValueOnce({
+      commitSha: "e".repeat(40),
+      wasRunning: true,
+    });
+    await expect(replay(intent)).rejects.toMatchObject({
+      code: "workspace.unavailable",
+    });
+    expect(runtime.captureSource).not.toHaveBeenCalled();
+    expect(snapshots.create).not.toHaveBeenCalled();
+    expect(await rows()).toEqual([]);
+  });
+
+  it("converges the same intent through immutable snapshot upload and service-return loss", async () => {
+    const intent = newUuidV7();
+    const bytes = new TextEncoder().encode(
+      "CREATE TABLE example (id INTEGER);",
+    );
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    const objects = new Map<string, SnapshotObject>();
+    let uploads = 0;
+    const exportSql = vi.fn(async () => ({
+      sizeBytes: bytes.length,
+      sha256: hash,
+      stream: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(bytes);
+          controller.close();
+        },
+      }),
+      cleanup: async () => {},
+    }));
+    const actualSnapshots = new DevelopmentDbSnapshotService(
+      db,
+      {
+        exportSql,
+        stageVerifiedSql: async () => {
+          throw new Error("not an import");
+        },
+      },
+      {
+        head: async (key) => objects.get(key) ?? null,
+        get: async () => {
+          throw new Error("not an import");
+        },
+        putIfAbsent: async (key, stream, expected) => {
+          const uploaded = new Uint8Array(
+            await new Response(stream).arrayBuffer(),
+          );
+          expect(createHash("sha256").update(uploaded).digest("hex")).toBe(
+            expected.sha256,
+          );
+          objects.set(key, expected);
+          uploads++;
+          throw new Error("upload committed; return lost");
+        },
+      },
+    );
+    const create = actualSnapshots.create.bind(actualSnapshots);
+    vi.spyOn(actualSnapshots, "create").mockImplementationOnce(
+      async (...args) => {
+        await create(...args);
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: new Error("snapshot service return lost"),
+        });
+      },
+    );
+    const durable = new DevelopmentCheckpointService(
+      runtime,
+      coordinator,
+      ledger,
+      new WorkspaceSourceService(db),
+      actualSnapshots,
+      { runtime, backups },
+    );
+    const run = () =>
+      durable.checkpoint({ projectId, intentId: intent, reason: "automatic" });
+    await expect(run()).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+    });
+    expect(await rows()).toEqual([]);
+    expect(runtime.resumeAfterCheckpoint).not.toHaveBeenCalled();
+    const [saved] = await db
+      .select()
+      .from(schema.developmentDbSnapshots)
+      .where(eq(schema.developmentDbSnapshots.sha256, hash));
+    expect(saved?.status).toBe("ready");
+    await expect(run()).resolves.toMatchObject({ commit_sha: sha });
+    expect((await rows())[0]?.snapshotId).toBe(saved?.id);
+    expect(await rows()).toHaveLength(1);
+    expect(runtime.captureSource).toHaveBeenCalledOnce();
+    expect(exportSql).toHaveBeenCalledTimes(2);
+    expect(uploads).toBe(1);
+    expect(objects.size).toBe(1);
+  });
+
+  it("recognizes ready intent completion after runtime resume failed", async () => {
+    const intent = newUuidV7();
+    runtime.resumeAfterCheckpoint.mockRejectedValueOnce(
+      new Error("port not ready"),
+    );
+    await expect(replay(intent)).rejects.toMatchObject({
+      code: "workspace.checkpoint_runtime_unavailable",
+    });
+    await expect(replay(intent)).resolves.toMatchObject({ commit_sha: sha });
+    expect(await rows()).toHaveLength(1);
+    expect(runtime.resumeAfterCheckpoint).toHaveBeenCalledOnce();
   });
 
   it("allows empty initialization only when no checkpoint metadata exists", async () => {

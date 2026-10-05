@@ -1,5 +1,7 @@
 # Task 234 — Reusable Caller-Identified Development Checkpoint Service
 
+**Status:** Complete — 2026-10-05; implementation, native and deterministic gates passed.
+
 **Priority:** P0  
 **Parent:** [233 — Automatic Development Checkpointing and Idle Sandbox Retirement](233-automatic-development-checkpointing.md)  
 **Depends on:** [249 — Shared Semantic Status System](249-semantic-status-system.md)  
@@ -373,14 +375,14 @@ Update code architecture only if ownership moves materially enough that current 
 
 # Acceptance criteria
 
-- [ ] one reusable application service owns the current checkpoint protocol;
-- [ ] manual workspace.checkpoint delegates to it with unchanged public behavior;
-- [ ] internal caller supplies durable intent identity;
-- [ ] same-intent lost-response replay reconciles rather than blindly duplicating;
-- [ ] old intent replay cannot move current checkpoint backward;
-- [ ] existing source+D1 verification/quiescence/fencing remains intact;
-- [ ] focused/native/full deterministic validation passes;
-- [ ] docs impact is handled.
+- [x] one reusable application service owns the current checkpoint protocol;
+- [x] manual workspace.checkpoint delegates to it with unchanged public behavior;
+- [x] internal caller supplies durable intent identity;
+- [x] same-intent lost-response replay reconciles rather than blindly duplicating;
+- [x] old intent replay cannot move current checkpoint backward;
+- [x] existing source+D1 verification/quiescence/fencing remains intact;
+- [x] focused/native/full deterministic validation passes;
+- [x] docs impact is handled.
 
 # Stop condition
 
@@ -421,3 +423,56 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ~~~
+
+## Completion evidence — 2026-10-05
+
+Implemented:
+- `DevelopmentCheckpointService` owns the single source + D1 checkpoint protocol. Its internal caller supplies an intent UUID, `manual`/`automatic` reason and optional message. The existing source-operation/backup UUID is the intent identity; existing checkpoint references provide whole-intent observation, with no new schema/table.
+- The admitted manual operation authorizes, generates a fresh intent, delegates and retains public telemetry/result/error mapping. HeadlessIdeService retains the fresh pre/post-admission DB and authorization boundary.
+
+Engineering evidence:
+- Authoritative path reused: HeadlessIdeService admission → AdmittedIdeOperations manual adapter → DevelopmentCheckpointService → existing runtime/source/snapshot capabilities and DevelopmentCheckpointLedger.
+- Invariants/atomicity/concurrency model: one Project lease encloses observation, quiescence, capture, verification, staging, finalization and resume. Only existing PostgreSQL finalization changes current-pair truth. No provider call is made inside a DB transaction. Existing lease effects and native receipt reconciliation remain intact.
+- Config/constant ownership: the existing RuntimeConfig checkpoint budget, phase deadlines and QuotaPolicy snapshot bounds are unchanged. Reasons are internal semantic values; no environment variable is added.
+- Applicable contract/frontend/developer rules and proof: public REST/MCP fields/results remain unchanged; authorization occurs before provider access; source/DB/provider records remain internal; real PostgreSQL and native DirectoryBackup/D1 prove durability. AX retains its assertions and now supplies the new ledger observation capability.
+- Shortcuts explicitly avoided: no second protocol, new checkpoint table, provider fallback, blind unknown-effect replay, timeout increase, retry, scheduling change or mocked replacement for native acceptance.
+
+Research:
+- Rechecked the current runtime, coordinator, source metadata/receipts, snapshot service, checkpoint ledger and completed Task-217/228 evidence. This is an internal extraction using the pinned existing provider behavior; no new external guarantee/API or upstream research was needed.
+
+Intent/reconciliation model:
+- Ready history is observed before compute: return the intent's recorded SHA and canonical branch without source capture, DB export, stage/finalize, runtime restart or pointer mutation. An older completed intent returns its older revision while a newer checkpoint remains current.
+- Current staged history reuses its exact source/snapshot pair, re-verifies and finalizes through the existing sequence fence. A superseded or ambiguous staged history stays `workspace.outcome_unknown`; it cannot rewind the pointer.
+- Registered source metadata or a completed native receipt prevents recapture. Pending/retiring receipts remain inspect-first; failed receipts are terminal unavailable. A changed local revision cannot be paired with a prior captured intent.
+- Before staging, the existing content-addressed DB export/upload/inspection converges immutable artifacts; no separate DB intent protocol is introduced. Whole-service snapshot-response loss may re-export, while the same SQL bytes reuse the same row/object. Unknown provider/native effects retain their coordinator fence; caller-identified replay does not bypass admission or establish settlement by itself.
+
+Manual adapter result:
+- Existing public checkpoint request/result, failure mapping and telemetry are preserved. Successful calls still return `commit_sha` and `branch`; finalization followed by resume failure still raises `workspace.checkpoint_runtime_unavailable`, with the checkpoint durable/current and `workspace.ensure` as runtime recovery.
+
+Tests:
+- Platform unit suite: **443/443**, 50 files, passed (`/tmp/task234-unit.log`).
+- Platform PostgreSQL integration suite: **209/209**, 23 files, passed (`/tmp/task234-integration.log`); the final full gate revalidated the strengthened distinct-revision replay assertion. Checkpoint file now has **37** cases, including 12 new replay/recovery cases.
+- Native aggregate: **52/52**, two uncached successful tasks, **11m34.748s**, retry zero (`/tmp/task234-native.log`); Turbo summary `.turbo/runs/3KHa8AWanOOOXy1howNcAi5wxRV.json`.
+- Final `corepack pnpm check`: **1,149 tests / 26 successful tasks**, zero cache hits, **58.971s**, exit 0 (`/tmp/task234-check-final.log`). Includes configured typechecks, integration/runtime suites, architecture, lint, docs, configuration, starter D1 and Sandbox parity checks.
+- Focused AX regression: **16/16**, including all **13 baseline scenarios** (`/tmp/task234-ax.log`). Source typecheck and focused integration-file typecheck passed. Final docs and whitespace checks passed after closeout.
+- Initial full gate: **24 successful / 25 executed tasks**, four root AX failures, preserved in `/tmp/task234-check.log`. The explicit AX ledger fixture lacked `inspectIntent`, producing internal errors before checkpointing. Adding that observation to the fixture fixed all four without modifying assertions or production behavior. Native code was unchanged by this fixture-only correction.
+- Initial sandboxed PostgreSQL preflight could not access Docker; the escalated supported invocation passed. Exploratory temporary typecheck configurations for native/support files encountered missing ambient context and Auth binding/URL type mismatches; they were discarded, with no repository type-policy change. The targeted integration-file check supplies only its Vitest DB context, and configured production/full typechecks passed.
+
+Failure/recovery evidence:
+- Real PostgreSQL cases prove completed capture reconciliation, pending/retiring/failed receipt handling, lost registration/stage/finalization responses, next-call staged/ready replay, superseded staged rejection, distinct-revision old-ready replay, changed-source rejection and ready completion after resume failure.
+- A real snapshot application service plus PostgreSQL and a narrow object-store seam proves committed upload-response loss is inspected, subsequent snapshot-service-response loss leaves no false checkpoint pointer, and the same-intent continuation exports twice but uploads once and finalizes the original immutable snapshot row.
+- Existing failure assertions preserve the previous current pair, no false ready result and no runtime restart after unknown work.
+
+Provider/cloud/AX evidence:
+- Actual native DirectoryBackup/R2/local D1 checkpoint path passed. Its new completed-intent replay after physical destruction returns the original result, leaves exactly one logical checkpoint and confirms compute remains cold. Existing native capture/lost-return, integrity, restore, quiescence, HMR, cleanup and fencing suites all passed.
+- Image unchanged: `sha256:3af1bd4755793657b74fc0ddd756838def0cb475b30bc437aaaa23934df10c7a`. Foundation **46/46**, DB/fencing **6/6**; receipt-owned cleanup verified **95 + 14 Docker creations, zero residue**.
+- No hosted/cloud acceptance, deployment or reset was performed. Deterministic AX passed through the unchanged public MCP path.
+
+Docs impact:
+- Updated `docs/code-architecture.md` and `docs/architecture.md` for service ownership and caller-identified observation/reconciliation. No configuration, public contract, testing-policy or automatic scheduling semantics changed.
+
+Deviations from task:
+- The task's starting map predates Task 244's split: the protocol actually lived in `admitted-operations.ts`, rather than `service.ts`. Extraction therefore changes that DB-scoped class; the fresh-admission HeadlessIdeService wrapper stays intact. The AX fixture needed the additional ledger observation method. No scope expansion or provider redesign was required.
+
+Follow-ups intentionally not done:
+- Task 235 scheduler/activity epochs and Task 236 idle retirement remain unimplemented. No alarms, maintenance DO, policy timings, Container snapshots, production deployment or runtime-plumbing simplification were added. Task 235 is next.
