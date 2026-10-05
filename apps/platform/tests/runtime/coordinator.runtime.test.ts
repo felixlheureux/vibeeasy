@@ -1,6 +1,7 @@
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
+import { describe, expect, it, vi } from "vitest";
 import { withProjectLease } from "../../src/ide/coordinator-client.js";
 
 const ticket = () => crypto.randomUUID();
@@ -53,7 +54,11 @@ describe("ProjectCoordinator binding", () => {
         throw error;
       }),
     ).rejects.toBe(error);
-    const next = await stub.acquire(ticket());
+    const next = await stub.acquire(
+      ticket(),
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
     if (next.status !== "acquired") throw new Error("next lease missing");
     expect(next.epoch).toBe(2);
     expect(await stub.sourceGeneration(next.token)).toBe(0);
@@ -101,7 +106,13 @@ describe("ProjectCoordinator binding", () => {
       const reloaded = coordinator(id);
       expect(await reloaded.release(token)).toBe(false);
       expect(await reloaded.revoke(token)).toBe(true);
-      expect(await reloaded.acquire(ticket())).toEqual({
+      expect(
+        await reloaded.acquire(
+          ticket(),
+          0,
+          Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+        ),
+      ).toEqual({
         status: "effects_pending",
       });
     },
@@ -110,11 +121,23 @@ describe("ProjectCoordinator binding", () => {
   it("persists queue epochs and rejects tickets from before state recovery", async () => {
     const id = ticket();
     const stub = coordinator(id);
-    const first = await stub.acquire(ticket());
+    const first = await stub.acquire(
+      ticket(),
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
     if (first.status !== "acquired") throw new Error("lease missing");
     await stub.advanceSourceGeneration(first.token);
     const queued = ticket();
-    expect((await stub.acquire(queued)).status).toBe("waiting");
+    expect(
+      (
+        await stub.acquire(
+          queued,
+          0,
+          Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+        )
+      ).status,
+    ).toBe("waiting");
     await stub.release(first.token);
     // Model an already completed operator recovery; native recycle is tested separately.
     await runInDurableObject(stub, async (_instance, state) => {
@@ -127,8 +150,18 @@ describe("ProjectCoordinator binding", () => {
     await evictDurableObject(stub);
     const reloaded = coordinator(id);
     expect(await reloaded.queueEpoch()).toBe(1);
-    expect(await reloaded.acquire(queued, 0)).toEqual({ status: "cancelled" });
-    const fresh = await reloaded.acquire(ticket(), 1);
+    expect(
+      await reloaded.acquire(
+        queued,
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      ),
+    ).toEqual({ status: "cancelled" });
+    const fresh = await reloaded.acquire(
+      ticket(),
+      1,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
     if (fresh.status !== "acquired") throw new Error("fresh lease missing");
     expect(fresh.epoch).toBeGreaterThan(first.epoch);
     expect(await reloaded.sourceGeneration(fresh.token)).toBe(1);
@@ -139,7 +172,11 @@ describe("ProjectCoordinator binding", () => {
   it("persists source generations across eviction and fences stale lease tokens", async () => {
     const id = ticket();
     const stub = coordinator(id);
-    const first = await stub.acquire(ticket());
+    const first = await stub.acquire(
+      ticket(),
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
     if (first.status !== "acquired") throw new Error("lease missing");
     expect(await stub.sourceGeneration(first.token)).toBe(0);
     expect(await stub.advanceSourceGeneration(first.token)).toBe(1);
@@ -147,7 +184,11 @@ describe("ProjectCoordinator binding", () => {
     expect(await stub.advanceSourceGeneration(first.token)).toBeNull();
     await evictDurableObject(stub);
     const reloaded = coordinator(id);
-    const next = await reloaded.acquire(ticket());
+    const next = await reloaded.acquire(
+      ticket(),
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
     if (next.status !== "acquired") throw new Error("next lease missing");
     expect(next.epoch).toBeGreaterThan(first.epoch);
     expect(next.token).not.toBe(first.token);
@@ -158,7 +199,11 @@ describe("ProjectCoordinator binding", () => {
 
   it("fences browser session publication and clears only the matching generation", async () => {
     const stub = coordinator(ticket());
-    const first = await stub.acquire(ticket());
+    const first = await stub.acquire(
+      ticket(),
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
     if (first.status !== "acquired") throw new Error("lease missing");
     const old = {
       sessionId: "provider-old",
@@ -170,7 +215,11 @@ describe("ProjectCoordinator binding", () => {
     await stub.release(first.token);
     expect(await stub.putBrowserSession(first.token, old)).toBe(false);
 
-    const next = await stub.acquire(ticket());
+    const next = await stub.acquire(
+      ticket(),
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
     if (next.status !== "acquired") throw new Error("next lease missing");
     const replacement = {
       ...old,
@@ -197,9 +246,21 @@ describe("ProjectCoordinator binding", () => {
       ticket(),
     ];
     const [first, second, third] = await Promise.all([
-      stub.acquire(firstTicket),
-      stub.acquire(secondTicket),
-      stub.acquire(thirdTicket),
+      stub.acquire(
+        firstTicket,
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      ),
+      stub.acquire(
+        secondTicket,
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      ),
+      stub.acquire(
+        thirdTicket,
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      ),
     ]);
     expect(first.status).toBe("acquired");
     expect(second).toMatchObject({ status: "waiting", position: 1 });
@@ -211,20 +272,44 @@ describe("ProjectCoordinator binding", () => {
     expect(await stub.release(first.token)).toBe(true);
     expect(await stub.release(first.token)).toBe(false);
 
-    expect(await stub.acquire(thirdTicket)).toMatchObject({
+    expect(
+      await stub.acquire(
+        thirdTicket,
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      ),
+    ).toMatchObject({
       status: "waiting",
       position: 2,
     });
-    const next = await stub.acquire(secondTicket);
+    const next = await stub.acquire(
+      secondTicket,
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
     expect(next.status).toBe("acquired");
     if (next.status !== "acquired") throw new Error("second lease missing");
     expect(await stub.release(first.token)).toBe(false);
-    expect(await stub.acquire(thirdTicket)).toMatchObject({
+    expect(
+      await stub.acquire(
+        thirdTicket,
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      ),
+    ).toMatchObject({
       status: "waiting",
       position: 1,
     });
     expect(await stub.release(next.token)).toBe(true);
-    expect((await stub.acquire(thirdTicket)).status).toBe("acquired");
+    expect(
+      (
+        await stub.acquire(
+          thirdTicket,
+          0,
+          Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+        )
+      ).status,
+    ).toBe("acquired");
   });
 
   it("persists the queue across eviction and isolates different project IDs", async () => {
@@ -233,32 +318,74 @@ describe("ProjectCoordinator binding", () => {
     const other = coordinator(ticket());
     const ownerTicket = ticket();
     const waiterTicket = ticket();
-    const lease = await first.acquire(ownerTicket);
+    const lease = await first.acquire(
+      ownerTicket,
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
     expect(lease.status).toBe("acquired");
     if (lease.status !== "acquired") throw new Error("lease missing");
-    expect(await first.acquire(waiterTicket)).toMatchObject({
+    expect(
+      await first.acquire(
+        waiterTicket,
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      ),
+    ).toMatchObject({
       status: "waiting",
       position: 1,
     });
-    expect((await other.acquire(ticket())).status).toBe("acquired");
+    expect(
+      (
+        await other.acquire(
+          ticket(),
+          0,
+          Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+        )
+      ).status,
+    ).toBe("acquired");
     await evictDurableObject(first);
     const reloaded = coordinator(firstId);
-    expect(await reloaded.acquire(ownerTicket)).toMatchObject({
+    expect(
+      await reloaded.acquire(
+        ownerTicket,
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      ),
+    ).toMatchObject({
       status: "acquired",
       token: lease.token,
     });
-    expect(await reloaded.acquire(waiterTicket)).toMatchObject({
+    expect(
+      await reloaded.acquire(
+        waiterTicket,
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      ),
+    ).toMatchObject({
       status: "waiting",
       position: 1,
     });
     expect(await reloaded.release(lease.token)).toBe(true);
-    expect((await reloaded.acquire(waiterTicket)).status).toBe("acquired");
+    expect(
+      (
+        await reloaded.acquire(
+          waiterTicket,
+          0,
+          Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+        )
+      ).status,
+    ).toBe("acquired");
   });
 
   it("supports heartbeat and handles idle cleanup", async () => {
     const stub = coordinator(ticket());
     const ownerTicket = ticket();
-    const lease = await stub.acquire(ownerTicket);
+    const lease = await stub.acquire(
+      ownerTicket,
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
     expect(lease.status).toBe("acquired");
     if (lease.status !== "acquired") throw new Error("lease missing");
 
@@ -272,7 +399,11 @@ describe("ProjectCoordinator binding", () => {
 it("persists admitted effects through revocation/eviction and refuses stale cleanup", async () => {
   const id = ticket();
   let stub = coordinator(id);
-  const first = await stub.acquire(ticket());
+  const first = await stub.acquire(
+    ticket(),
+    0,
+    Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+  );
   if (first.status !== "acquired") throw new Error("lease missing");
   const compute = ticket(),
     durable = ticket();
@@ -283,13 +414,25 @@ it("persists admitted effects through revocation/eviction and refuses stale clea
   expect(await stub.revoke(first.token)).toBe(true);
   expect(await stub.heartbeat(first.token)).toBe(false);
   const waiting = ticket();
-  expect(await stub.acquire(waiting)).toEqual({ status: "effects_pending" });
+  expect(
+    await stub.acquire(
+      waiting,
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    ),
+  ).toEqual({ status: "effects_pending" });
   await evictDurableObject(stub);
   stub = coordinator(id);
   expect(await stub.admitEffect(first.token, ticket(), "compute")).toBe(false);
   expect(await stub.settleEffect(ticket(), compute, false)).toBe(false);
   expect(await stub.settleEffect(first.token, compute, true)).toBe(true);
-  expect(await stub.acquire(waiting)).toEqual({ status: "effects_pending" });
+  expect(
+    await stub.acquire(
+      waiting,
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    ),
+  ).toEqual({ status: "effects_pending" });
   // Native destruction cannot settle durable publication. Its owner must return
   // confirmed completion, or the Project remains fail-closed for inspection.
   await runInDurableObject(stub, async (_instance, state) => {
@@ -303,4 +446,184 @@ it("persists admitted effects through revocation/eviction and refuses stale clea
   });
   expect(await stub.settleEffect(first.token, durable, false)).toBe(true);
   expect(await stub.settleEffect(first.token, durable, false)).toBe(false);
+});
+
+it("persists exact waiter cancellation across eviction and preserves later FIFO callers", async () => {
+  const id = ticket();
+  const stub = coordinator(id);
+  const deadline =
+    Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs;
+  const first = await stub.acquire(ticket(), 0, deadline);
+  if (first.status !== "acquired") throw new Error("Missing holder");
+  const abandoned = ticket();
+  const next = ticket();
+  expect((await stub.acquire(abandoned, 0, deadline)).status).toBe("waiting");
+  expect((await stub.acquire(next, 0, deadline)).status).toBe("waiting");
+  expect(await stub.cancelWaiter(abandoned, 0, deadline)).toEqual({
+    status: "cancelled",
+  });
+  await evictDurableObject(stub);
+  const reloaded = coordinator(id);
+  expect(await reloaded.acquire(abandoned, 0, deadline)).toEqual({
+    status: "cancelled",
+  });
+  expect(await reloaded.release(first.token)).toBe(true);
+  const granted = await reloaded.acquire(next, 0, deadline);
+  expect(granted.status).toBe("acquired");
+  if (granted.status === "acquired") await reloaded.release(granted.token);
+});
+
+it("linearizes cancel/acquire races without deleting an admitted holder", async () => {
+  const stub = coordinator(ticket());
+  const deadline =
+    Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs;
+  const caller = ticket();
+  const [acquired, cancelled] = await Promise.all([
+    stub.acquire(caller, 0, deadline),
+    stub.cancelWaiter(caller, 0, deadline),
+  ]);
+  if (acquired.status === "acquired") {
+    expect(cancelled).toEqual(acquired);
+    const effect = ticket();
+    expect(await stub.admitEffect(acquired.token, effect, "durable")).toBe(
+      true,
+    );
+    expect(await stub.cancelWaiter(caller, 0, deadline)).toEqual(acquired);
+    expect(await stub.release(acquired.token)).toBe(false);
+    await stub.settleEffect(acquired.token, effect, false);
+    await stub.release(acquired.token);
+  } else {
+    expect(acquired.status).toBe("cancelled");
+    expect(cancelled.status).toBe("cancelled");
+  }
+});
+
+it("rejects pre-cancelled and expired tickets and ignores cancellation from an old queue epoch", async () => {
+  const stub = coordinator(ticket());
+  const deadline =
+    Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs;
+  const cancelled = ticket();
+  expect(await stub.cancelWaiter(cancelled, 0, deadline)).toEqual({
+    status: "cancelled",
+  });
+  expect(await stub.acquire(cancelled, 0, deadline)).toEqual({
+    status: "cancelled",
+  });
+  expect(await stub.acquire(ticket(), 0, Date.now() - 1)).toEqual({
+    status: "cancelled",
+  });
+  await runInDurableObject(stub, async (_instance, state) => {
+    await state.storage.put("queue-epoch", 1);
+  });
+  const current = ticket();
+  const granted = await stub.acquire(current, 1, deadline);
+  if (granted.status !== "acquired")
+    throw new Error("Missing new epoch holder");
+  const waiter = ticket();
+  await stub.acquire(waiter, 1, deadline);
+  await stub.cancelWaiter(waiter, 0, deadline);
+  await stub.release(granted.token);
+  const next = await stub.acquire(waiter, 1, deadline);
+  expect(next.status).toBe("acquired");
+  if (next.status === "acquired") await stub.release(next.token);
+});
+
+it("cancels a recycle-pending waiter without clearing the recycle fence", async () => {
+  const stub = coordinator(ticket());
+  const deadline =
+    Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs;
+  const holder = await stub.acquire(ticket(), 0, deadline);
+  if (holder.status !== "acquired") throw new Error("Missing holder");
+  await runInDurableObject(stub, async (_instance, state) => {
+    const lease = await state.storage.get("lease-queue");
+    await state.storage.put("lease-queue", {
+      ...(lease as object),
+      needsRecycle: true,
+    });
+  });
+  const waiting = ticket();
+  expect((await stub.acquire(waiting, 0, deadline)).status).toBe(
+    "recycle_pending",
+  );
+  await stub.cancelWaiter(waiting, 0, deadline);
+  expect(await stub.acquire(waiting, 0, deadline)).toEqual({
+    status: "cancelled",
+  });
+  await runInDurableObject(stub, async (_instance, state) => {
+    expect(await state.storage.get("lease-queue")).toMatchObject({
+      waiters: [],
+      needsRecycle: true,
+      active: { token: holder.token },
+    });
+  });
+  await stub.release(holder.token);
+});
+
+it("admits a normal queued client within the independent admission budget", async () => {
+  const id = ticket();
+  const stub = coordinator(id);
+  const deadline =
+    Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs;
+  const holder = await stub.acquire(ticket(), 0, deadline);
+  if (holder.status !== "acquired") throw new Error("Missing holder");
+  const started = Date.now();
+  const pending = withProjectLease(
+    env.PROJECT_COORDINATOR,
+    id,
+    async () => "ready",
+  );
+  try {
+    await vi.waitFor(async () => {
+      await runInDurableObject(stub, async (_instance, state) => {
+        expect(
+          (await state.storage.get<LeaseState>("lease-queue"))?.waiters,
+        ).toHaveLength(1);
+      });
+    });
+    await stub.release(holder.token);
+    expect(await pending).toBe("ready");
+    const elapsed = Date.now() - started;
+    console.info("Project admission measurement: queued", elapsed);
+    expect(elapsed).toBeLessThan(
+      DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
+  } finally {
+    await stub.release(holder.token);
+  }
+});
+
+it("expires queued admission with a safe error and removes its waiter", async () => {
+  const id = ticket();
+  const stub = coordinator(id);
+  const holder = await stub.acquire(
+    ticket(),
+    0,
+    Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+  );
+  if (holder.status !== "acquired") throw new Error("Missing holder");
+  let executed = false;
+  try {
+    await expect(
+      withProjectLease(
+        env.PROJECT_COORDINATOR,
+        id,
+        async () => {
+          executed = true;
+        },
+        {
+          ...DEFAULT_RUNTIME_CONFIG.coordinator,
+          admissionWaitMs: DEFAULT_RUNTIME_CONFIG.coordinator.retryAfterMs * 2,
+        },
+      ),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    expect(executed).toBe(false);
+    await runInDurableObject(stub, async (_instance, state) => {
+      expect(await state.storage.get("lease-queue")).toMatchObject({
+        waiters: [],
+        active: { token: holder.token },
+      });
+    });
+  } finally {
+    await stub.release(holder.token);
+  }
 });

@@ -1,5 +1,6 @@
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
+import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 import { execNative, waitForNative } from "../../../src/sandbox/native-exec.js";
@@ -207,7 +208,11 @@ describe("native Project lease recycle fence", () => {
     const compute = env.PROJECT_SANDBOX.getByName(id);
     const coordinator = env.PROJECT_COORDINATOR.getByName(id);
     try {
-      const owner = await coordinator.acquire(crypto.randomUUID());
+      const owner = await coordinator.acquire(
+        crypto.randomUUID(),
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      );
       if (owner.status !== "acquired") throw new Error("lease missing");
       await compute.perform(owner.token, "mkdir", ["/workspace"]);
       await runInDurableObject(coordinator, async (_instance, state) => {
@@ -220,8 +225,16 @@ describe("native Project lease recycle fence", () => {
         await state.storage.put("lease-queue", lease);
       });
       const replies = await Promise.all([
-        coordinator.acquire(crypto.randomUUID()),
-        coordinator.acquire(crypto.randomUUID()),
+        coordinator.acquire(
+          crypto.randomUUID(),
+          0,
+          Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+        ),
+        coordinator.acquire(
+          crypto.randomUUID(),
+          0,
+          Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+        ),
       ]);
       expect(
         replies.filter((reply) => reply.status === "acquired"),

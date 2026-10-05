@@ -19,6 +19,8 @@ export function createHeadlessIdeService(
   env: Env,
   withDatabase: DatabaseScope,
   telemetry?: Telemetry,
+  admissionSignal?: AbortSignal,
+  retainAdmissionCleanup?: (pending: Promise<void>) => void,
 ) {
   return new HeadlessIdeService(
     (action) =>
@@ -65,6 +67,8 @@ export function createHeadlessIdeService(
     createWorkspaceCoordinator(
       env.PROJECT_COORDINATOR,
       getRuntimeConfig(env).coordinator,
+      admissionSignal,
+      retainAdmissionCleanup,
     ),
   );
 }

@@ -51,6 +51,7 @@ describe("typed policy ownership", () => {
       leaseDurationMs: 900_000,
       heartbeatExtensionMs: 900_000,
       waiterDurationMs: 30_000,
+      admissionWaitMs: 60_000,
       retryAfterMs: 500,
       clientHeartbeatIntervalMs: 30_000,
     });
@@ -152,4 +153,14 @@ describe("typed policy ownership", () => {
       }),
     ).toThrow(/one browser session per Project is fixed/);
   });
+});
+
+it("requires an admission budget larger than one polling interval", () => {
+  expect(() =>
+    resolveRuntimeConfig({
+      coordinator: {
+        admissionWaitMs: DEFAULT_RUNTIME_CONFIG.coordinator.retryAfterMs,
+      },
+    }),
+  ).toThrow();
 });

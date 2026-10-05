@@ -224,3 +224,80 @@ describe("per-Project lease queue", () => {
     ).toBe(55_000);
   });
 });
+
+it("cancels only the exact waiter, preserves FIFO and rejects delayed acquisition", async () => {
+  const { cancelLeaseWaiter } = await import("./coordinator-lease.js");
+  let state = acquireLease(empty(), "holder", 0, token("holder")).state;
+  state = acquireLease(
+    state,
+    "cancelled",
+    1,
+    token("unused"),
+    undefined,
+    1000,
+  ).state;
+  state = acquireLease(
+    state,
+    "next",
+    2,
+    token("unused"),
+    undefined,
+    1000,
+  ).state;
+  const cancelled = cancelLeaseWaiter(state, "cancelled", 3, 1000);
+  expect(cancelled.state.active).toEqual(state.active);
+  expect(cancelled.state.waiters.map((entry) => entry.ticket)).toEqual([
+    "next",
+  ]);
+  expect(state.waiters).toHaveLength(2);
+  state = releaseLease(cancelled.state, "holder", 4).state;
+  expect(
+    acquireLease(state, "cancelled", 5, token("unused"), undefined, 1000).result
+      .status,
+  ).toBe("cancelled");
+  expect(
+    acquireLease(state, "next", 5, token("next"), undefined, 1000).result
+      .status,
+  ).toBe("acquired");
+  const late = acquireLease(
+    state,
+    "cancelled",
+    1001,
+    token("unused"),
+    undefined,
+    1000,
+  );
+  expect(late.result.status).toBe("cancelled");
+  expect(late.state.cancelledTickets).toHaveLength(0);
+});
+
+it("does not revoke a granted holder when cancellation loses", async () => {
+  const { cancelLeaseWaiter } = await import("./coordinator-lease.js");
+  const granted = acquireLease(empty(), "holder", 0, token("holder"));
+  const cancelled = cancelLeaseWaiter(granted.state, "holder", 1, 1000);
+  expect(cancelled.result).toEqual(granted.result);
+  expect(cancelled.state).toBe(granted.state);
+});
+
+it("removes an expired admission without touching the active holder", () => {
+  const holder = acquireLease(empty(), "holder", 0, token("holder"));
+  const waiting = acquireLease(
+    holder.state,
+    "waiting",
+    1,
+    token("unused"),
+    undefined,
+    100,
+  );
+  const expired = acquireLease(
+    waiting.state,
+    "waiting",
+    100,
+    token("unused"),
+    undefined,
+    100,
+  );
+  expect(expired.result.status).toBe("cancelled");
+  expect(expired.state.waiters).toHaveLength(0);
+  expect(expired.state.active).toEqual(holder.state.active);
+});

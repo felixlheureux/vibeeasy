@@ -23,7 +23,11 @@ export async function leasedNativeSandbox(
 ): Promise<Stub> {
   if (!leases.has(id)) {
     const authority = env.PROJECT_COORDINATOR.getByName(id);
-    const lease = await authority.acquire(crypto.randomUUID());
+    const lease = await authority.acquire(
+      crypto.randomUUID(),
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
     if (lease.status !== "acquired")
       throw new Error("Native fixture lease unavailable");
     const heartbeat = setInterval(() => {

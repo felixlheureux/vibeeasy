@@ -9,6 +9,7 @@ import type { ProjectEffectKind } from "../ide/project-operation.js";
 import {
   type AcquireResult,
   acquireLease,
+  cancelLeaseWaiter,
   emptyState,
   heartbeatLease,
   type LeaseState,
@@ -346,13 +347,13 @@ export class ProjectCoordinator extends DurableObject<Env> {
     }
   }
 
-  async acquire(ticket: string, queueEpoch = 0): Promise<AcquireResult> {
-    if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
-        ticket,
-      )
-    )
-      throw new Error("Invalid lease ticket");
+  async acquire(
+    ticket: string,
+    queueEpoch: number,
+    admissionDeadline: number,
+  ): Promise<AcquireResult> {
+    this.validateTicket(ticket);
+    this.validateAdmissionDeadline(admissionDeadline);
 
     const result = await this.ctx.storage.transaction(async (transaction) => {
       if (
@@ -368,6 +369,7 @@ export class ProjectCoordinator extends DurableObject<Env> {
         Date.now(),
         () => crypto.randomUUID(),
         getRuntimeConfig(this.env).coordinator,
+        admissionDeadline,
       );
       if (
         next.result.status === "recycle_pending" &&
@@ -413,8 +415,49 @@ export class ProjectCoordinator extends DurableObject<Env> {
         Date.now(),
         () => crypto.randomUUID(),
         getRuntimeConfig(this.env).coordinator,
+        admissionDeadline,
       );
       await transaction.put(STATE_KEY, next.state);
+      return next.result;
+    });
+  }
+
+  private validateTicket(ticket: string): void {
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+        ticket,
+      )
+    )
+      throw new Error("Invalid lease ticket");
+  }
+
+  private validateAdmissionDeadline(deadline: number): void {
+    if (
+      !Number.isSafeInteger(deadline) ||
+      deadline >
+        Date.now() + getRuntimeConfig(this.env).coordinator.admissionWaitMs
+    )
+      throw new TypeError("Invalid admission deadline");
+  }
+
+  async cancelWaiter(
+    ticket: string,
+    queueEpoch: number,
+    admissionDeadline: number,
+  ): Promise<AcquireResult> {
+    this.validateTicket(ticket);
+    this.validateAdmissionDeadline(admissionDeadline);
+    return this.ctx.storage.transaction(async (tx) => {
+      if (queueEpoch !== ((await tx.get<number>(QUEUE_EPOCH_KEY)) ?? 0))
+        return { status: "cancelled" } as const;
+      const current = (await tx.get<LeaseState>(STATE_KEY)) ?? emptyState();
+      const next = cancelLeaseWaiter(
+        current,
+        ticket,
+        Date.now(),
+        admissionDeadline,
+      );
+      await tx.put(STATE_KEY, next.state);
       return next.result;
     });
   }

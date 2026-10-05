@@ -1,6 +1,6 @@
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import type { Env } from "../env.js";
-import { ownershipLost } from "../ide/project-operation.js";
+import { acquireProjectLease } from "../ide/lease-admission.js";
 
 export interface BrowserSessionRecord {
   sessionId: string;
@@ -30,6 +30,8 @@ export interface BrowserSessionCoordinator {
 export function createBrowserSessionCoordinator(
   coordinator: Env["PROJECT_COORDINATOR"],
   timing: RuntimeConfig["coordinator"] = DEFAULT_RUNTIME_CONFIG.coordinator,
+  admissionSignal?: AbortSignal,
+  retainAdmissionCleanup?: (pending: Promise<void>) => void,
 ): BrowserSessionCoordinator {
   return {
     async withBrowserLease<T>(
@@ -37,22 +39,13 @@ export function createBrowserSessionCoordinator(
       action: (lease: BrowserSessionLease) => Promise<T>,
     ): Promise<T> {
       const stub = coordinator.get(coordinator.idFromName(projectId));
-      const ticket = crypto.randomUUID();
-      const queueEpoch = await stub.queueEpoch();
-      let acquired = await stub.acquire(ticket, queueEpoch);
-      while (
-        acquired.status === "waiting" ||
-        acquired.status === "recycle_pending"
-      ) {
-        const delay = acquired.retryAfterMs;
-        await new Promise((resolve) => setTimeout(resolve, delay));
-        acquired = await stub.acquire(ticket, queueEpoch);
-      }
-      if (
-        acquired.status === "effects_pending" ||
-        acquired.status === "cancelled"
-      )
-        throw ownershipLost();
+      const acquired = await acquireProjectLease(
+        coordinator,
+        projectId,
+        timing,
+        admissionSignal,
+        retainAdmissionCleanup,
+      );
       const token = acquired.token;
       const heartbeat = setInterval(() => {
         stub.heartbeat(token).catch(() => {});

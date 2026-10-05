@@ -1,5 +1,6 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
+import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
@@ -58,7 +59,11 @@ it("releases a settled native rejection without rejectSettled", async () => {
         needsRecycle: true,
       });
     });
-    const next = await coordinator.acquire(crypto.randomUUID());
+    const next = await coordinator.acquire(
+      crypto.randomUUID(),
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
     if (next.status !== "acquired") throw new Error("Settled lease retained");
     expect(await coordinator.release(next.token)).toBe(true);
   } finally {
@@ -223,7 +228,11 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
         new_text: "unique",
       }),
     ).toMatchObject({ changed: false, replacements: 0 });
-    const owner = await coordinator.acquire(crypto.randomUUID());
+    const owner = await coordinator.acquire(
+      crypto.randomUUID(),
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
     if (owner.status !== "acquired")
       throw new Error("Clean lease not available");
     expect(await coordinator.sourceGeneration(owner.token)).toBe(0);
@@ -236,10 +245,18 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
     ).toBe(source);
     // F3: revoke a settled A, then admit B on this same Project. Revocation's
     // deliberate recycle is separate from ordinary conflict handling above.
-    const a = await coordinator.acquire(crypto.randomUUID());
+    const a = await coordinator.acquire(
+      crypto.randomUUID(),
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
     if (a.status !== "acquired") throw Error("A not admitted");
     await coordinator.revoke(a.token);
-    const b = await coordinator.acquire(crypto.randomUUID());
+    const b = await coordinator.acquire(
+      crypto.randomUUID(),
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
     if (b.status !== "acquired") throw Error("B not admitted");
     try {
       await compute.perform(b.token, "mkdir", ["/workspace/project"]);
@@ -391,7 +408,13 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
       retainedToken = retained.active.token;
     });
     expect(await coordinator.revoke(retainedToken)).toBe(true);
-    expect(await coordinator.acquire(crypto.randomUUID())).toEqual({
+    expect(
+      await coordinator.acquire(
+        crypto.randomUUID(),
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      ),
+    ).toEqual({
       status: "effects_pending",
     });
   } finally {

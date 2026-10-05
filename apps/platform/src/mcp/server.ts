@@ -21,6 +21,7 @@ export async function handleAuthorizedMcp(
   telemetry: Telemetry,
   actor: Principal,
   scopes: ReadonlySet<string>,
+  retainAdmissionCleanup?: (pending: Promise<void>) => void,
 ): Promise<Response> {
   const actorTelemetry = telemetry.child({
     actor_id: String(actor.userId),
@@ -39,7 +40,13 @@ export async function handleAuthorizedMcp(
       withDatabase,
       getQuotaPolicy(env).projects,
     );
-    const ide = createHeadlessIdeService(env, withDatabase, actorTelemetry);
+    const ide = createHeadlessIdeService(
+      env,
+      withDatabase,
+      actorTelemetry,
+      request.signal,
+      retainAdmissionCleanup,
+    );
     const browser = new BrowserService(
       projects,
       ide,
@@ -52,6 +59,8 @@ export async function handleAuthorizedMcp(
       createBrowserSessionCoordinator(
         env.PROJECT_COORDINATOR,
         getRuntimeConfig(env).coordinator,
+        request.signal,
+        retainAdmissionCleanup,
       ),
       env.PREVIEW_BASE_HOST ?? env.SANDBOX_HOSTNAME ?? "",
       getQuotaPolicy(env).observation,

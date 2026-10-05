@@ -1,6 +1,7 @@
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
+import { acquireProjectLease } from "./lease-admission.js";
 import {
   ownershipLost,
   type ProjectOperation,
@@ -13,19 +14,17 @@ export async function withProjectLease<T>(
   projectId: string,
   action: (lease: SourceGenerationLease) => Promise<T>,
   timing: RuntimeConfig["coordinator"] = DEFAULT_RUNTIME_CONFIG.coordinator,
+  admissionSignal?: AbortSignal,
+  retainAdmissionCleanup?: (pending: Promise<void>) => void,
 ): Promise<T> {
   const fresh = () => coordinator.get(coordinator.idFromName(projectId));
-  const stub = fresh();
-  const ticket = crypto.randomUUID();
-  const queueEpoch = await stub.queueEpoch();
-  let lease = await stub.acquire(ticket, queueEpoch);
-  while (lease.status === "waiting" || lease.status === "recycle_pending") {
-    const delay = lease.retryAfterMs;
-    await new Promise((resolve) => setTimeout(resolve, delay));
-    lease = await stub.acquire(ticket, queueEpoch);
-  }
-  if (lease.status === "effects_pending" || lease.status === "cancelled")
-    throw ownershipLost();
+  const lease = await acquireProjectLease(
+    coordinator,
+    projectId,
+    timing,
+    admissionSignal,
+    retainAdmissionCleanup,
+  );
   const token = lease.token;
 
   const controller = new AbortController();
@@ -165,6 +164,8 @@ export interface SourceGenerationLease {
 export function createWorkspaceCoordinator(
   coordinatorNamespace?: Env["PROJECT_COORDINATOR"],
   timing: RuntimeConfig["coordinator"] = DEFAULT_RUNTIME_CONFIG.coordinator,
+  admissionSignal?: AbortSignal,
+  retainAdmissionCleanup?: (pending: Promise<void>) => void,
 ) {
   return {
     withProjectLease: <T>(
@@ -178,7 +179,14 @@ export function createWorkspaceCoordinator(
           }),
         );
       }
-      return withProjectLease(coordinatorNamespace, projectId, action, timing);
+      return withProjectLease(
+        coordinatorNamespace,
+        projectId,
+        action,
+        timing,
+        admissionSignal,
+        retainAdmissionCleanup,
+      );
     },
   };
 }

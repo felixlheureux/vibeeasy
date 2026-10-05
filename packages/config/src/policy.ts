@@ -77,6 +77,7 @@ export const RuntimeConfigSchema = z
       leaseDurationMs: positive,
       heartbeatExtensionMs: positive,
       waiterDurationMs: positive,
+      admissionWaitMs: positive,
       retryAfterMs: positive,
       clientHeartbeatIntervalMs: positive,
     }),
@@ -133,6 +134,13 @@ export const RuntimeConfigSchema = z
         path: ["coordinator", "clientHeartbeatIntervalMs"],
         message:
           "clientHeartbeatIntervalMs must be at most half of leaseDurationMs and heartbeatExtensionMs",
+      });
+    }
+    if (config.coordinator.admissionWaitMs <= config.coordinator.retryAfterMs) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["coordinator", "admissionWaitMs"],
+        message: "admissionWaitMs must exceed retryAfterMs",
       });
     }
     if (
@@ -227,6 +235,7 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
     leaseDurationMs: 900_000,
     heartbeatExtensionMs: 900_000,
     waiterDurationMs: 30_000,
+    admissionWaitMs: 60_000,
     retryAfterMs: 500,
     clientHeartbeatIntervalMs: 30_000,
   }),

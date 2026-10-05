@@ -14,6 +14,7 @@ export type LeaseState = {
   waiters: Waiter[];
   currentEpoch: number;
   needsRecycle: boolean;
+  cancelledTickets?: Waiter[];
 };
 
 export type AcquireResult =
@@ -37,7 +38,26 @@ export function acquireLease(
   now: number,
   newToken: () => string,
   timing: CoordinatorTiming = DEFAULT_RUNTIME_CONFIG.coordinator,
+  admissionDeadline = Number.POSITIVE_INFINITY,
 ): { state: LeaseState; result: AcquireResult } {
+  const cancelledTickets = (previous.cancelledTickets ?? []).filter(
+    (entry) => entry.expiresAt > now,
+  );
+  previous = { ...previous, cancelledTickets };
+  if (
+    admissionDeadline <= now ||
+    cancelledTickets.some((entry) => entry.ticket === ticket)
+  ) {
+    return {
+      state: {
+        ...previous,
+        waiters: previous.waiters.filter(
+          (entry) => entry.ticket !== ticket && entry.expiresAt > now,
+        ),
+      },
+      result: { status: "cancelled" },
+    };
+  }
   // If active lease expired before clean release, physical compute was active and needs recycle
   const activeExpired =
     previous.active !== null && previous.active.expiresAt <= now;
@@ -69,9 +89,15 @@ export function acquireLease(
   if (waiting) {
     // Polling proves this caller still owns its place in the queue. A lost
     // connection must not leave a long-lived FIFO barrier for later callers.
-    waiting.expiresAt = now + timing.waiterDurationMs;
+    waiting.expiresAt = Math.min(
+      admissionDeadline,
+      now + timing.waiterDurationMs,
+    );
   } else {
-    waiters.push({ ticket, expiresAt: now + timing.waiterDurationMs });
+    waiters.push({
+      ticket,
+      expiresAt: Math.min(admissionDeadline, now + timing.waiterDurationMs),
+    });
   }
 
   // If physical recycle is required, do NOT grant next lease until recycled
@@ -180,5 +206,42 @@ export function releaseLease(
       needsRecycle,
     },
     released: isHolder,
+  };
+}
+
+/** Exact pre-admission cancellation; an already granted holder is never removed. */
+export function cancelLeaseWaiter(
+  previous: LeaseState,
+  ticket: string,
+  now: number,
+  admissionDeadline: number,
+): { state: LeaseState; result: AcquireResult } {
+  if (previous.active?.ticket === ticket && previous.active.expiresAt > now) {
+    return {
+      state: previous,
+      result: {
+        status: "acquired",
+        token: previous.active.token,
+        epoch: previous.active.epoch,
+        expiresAt: previous.active.expiresAt,
+      },
+    };
+  }
+  const cancelledTickets = (previous.cancelledTickets ?? []).filter(
+    (entry) => entry.expiresAt > now && entry.ticket !== ticket,
+  );
+  // Keep the tombstone until the original absolute deadline. Delayed RPCs carry
+  // that same deadline and are rejected after it, even once the record is pruned.
+  if (admissionDeadline > now)
+    cancelledTickets.push({ ticket, expiresAt: admissionDeadline });
+  return {
+    state: {
+      ...previous,
+      cancelledTickets,
+      waiters: previous.waiters.filter(
+        (entry) => entry.ticket !== ticket && entry.expiresAt > now,
+      ),
+    },
+    result: { status: "cancelled" },
   };
 }

@@ -41,6 +41,7 @@ export function handleMcp(
           telemetry,
           { userId: context.props.userId },
           new Set(context.auth.scope),
+          (pending) => ctx.waitUntil(pending),
         );
       },
     },

@@ -127,8 +127,8 @@ Required order:
 - [x] unresolved/unknown provider effects still prevent release and retain the existing recycle/reconciliation fence;
 - [x] no PostgreSQL client survives the Project admission wait;
 - [x] Project authorization and mutable source truth are re-read after admission on a fresh client;
-- [ ] a caller cancelled while queued is removed and cannot later execute;
-- [ ] queue admission has its own measured/bounded policy rather than borrowing lease/native/test clocks;
+- [x] a caller cancelled while queued is removed and cannot later execute;
+- [x] queue admission has its own measured/bounded policy rather than borrowing lease/native/test clocks;
 - [ ] caller disconnect after admission does not silently kill correctness-critical DO/native settlement;
 - [ ] Platform explicitly enables the current Cloudflare DO pending-I/O lifetime behavior without an unrelated compatibility-date jump;
 - [ ] development tracing can show Platform → ProjectCoordinator → ProjectSandbox RPC time without custom tracing plumbing;

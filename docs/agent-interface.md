@@ -349,7 +349,7 @@ The baseline is remote authorized tools and text conversation, with no required 
 
 Deployment/other long-running operations own durable state independent of HTTP/MCP sessions.
 
-Protocol progress/task/cancellation features are adapters over that state.
+Protocol progress/task/cancellation features are adapters over that state. Incoming HTTP/MCP disconnect can cancel a queued Project operation before lease admission. Admission waiting has its own bounded budget; expiry returns workspace unavailability with backoff, without executing the requested action. Once lease admission wins, request cancellation is not rollback and does not revoke the operation's private settlement/fencing context. Queue tickets, positions, epochs and lease tokens are never public selectors.
 
 Cancellation means:
 

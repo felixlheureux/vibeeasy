@@ -1,5 +1,6 @@
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
+import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
@@ -44,7 +45,11 @@ const barrier = () => {
 const authority = (id: string) => env.PROJECT_COORDINATOR.getByName(id);
 const raw = (id: string) => env.PROJECT_SANDBOX.getByName(id);
 async function owner(id: string, ticket = crypto.randomUUID()) {
-  const lease = await authority(id).acquire(ticket);
+  const lease = await authority(id).acquire(
+    ticket,
+    0,
+    Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+  );
   if (lease.status !== "acquired")
     throw new Error(`Lease refused: ${lease.status}`);
   return lease;
@@ -208,11 +213,23 @@ it("keeps a real admitted native process fenced until exit after A's ownership e
       Date.now() + 10_000,
     );
     await authority(id).revoke(a.token);
-    expect(await authority(id).acquire(waiting)).toEqual({
+    expect(
+      await authority(id).acquire(
+        waiting,
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      ),
+    ).toEqual({
       status: "effects_pending",
     });
     await evictDurableObject(authority(id));
-    expect(await authority(id).acquire(waiting)).toEqual({
+    expect(
+      await authority(id).acquire(
+        waiting,
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      ),
+    ).toEqual({
       status: "effects_pending",
     });
     expect(await raw(id).inspectGeneration(Date.now() + 10_000)).toBe(
@@ -317,7 +334,13 @@ it("serializes late source capture and PostgreSQL finalization, including a comm
     });
     await entered.wait;
     await authority(id).revoke(oldToken);
-    expect(await authority(id).acquire(crypto.randomUUID())).toEqual({
+    expect(
+      await authority(id).acquire(
+        crypto.randomUUID(),
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      ),
+    ).toEqual({
       status: "effects_pending",
     });
     const [before] = await db

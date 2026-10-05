@@ -80,6 +80,7 @@ describe("test resource lane ownership", () => {
       "src/browser/cloudflare-runtime-acquisition.test.ts",
     );
     expect(select("apps/platform", platformWorkerCli)).toEqual([
+      "tests/runtime-node/admission-cancellation.runtime.test.ts",
       "tests/runtime-node/local-d1-export.runtime.test.ts",
     ]);
   });

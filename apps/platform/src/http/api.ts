@@ -112,6 +112,8 @@ export function createApiApp() {
             c.env,
             createDatabaseScope(c.env),
             c.get("telemetry"),
+            c.req.raw.signal,
+            (pending) => c.executionCtx.waitUntil(pending),
           ),
           actor,
         ),
@@ -133,6 +135,8 @@ export function createApiApp() {
           c.env,
           withDatabase,
           c.get("telemetry"),
+          c.req.raw.signal,
+          (pending) => c.executionCtx.waitUntil(pending),
         );
         return action(
           new BrowserService(
@@ -147,6 +151,8 @@ export function createApiApp() {
             createBrowserSessionCoordinator(
               c.env.PROJECT_COORDINATOR,
               getRuntimeConfig(c.env).coordinator,
+              c.req.raw.signal,
+              (pending) => c.executionCtx.waitUntil(pending),
             ),
             previewBaseHost,
             getQuotaPolicy(c.env).observation,
