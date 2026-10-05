@@ -6,7 +6,7 @@ export default mergeConfig(
   defineConfig({
     test: {
       include: ["tests/**/*.test.ts"],
-      exclude: ["tests/**/*.integration.test.ts"],
+      exclude: ["tests/**/*.integration.test.ts", "tests/**/*.runtime.test.ts"],
     },
   }),
 );

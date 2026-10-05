@@ -30,7 +30,7 @@ Do **not** solve this by removing CIMD merely to force ChatGPT onto DCR. ChatGPT
 
 At authoring on 2026-10-04:
 
-- Better Auth latest stable is **1.7.7**. VibeEasy package specs still originate from the 1.7.5 line.
+- Better Auth latest stable is **1.7.7**. Task 230 completed the coherent exact 1.7.7 pins and audit; see its execution evidence.
 - OpenAI documents CIMD as the preferred registration mechanism when the authorization server supports it. ChatGPT prioritizes CIMD when advertised.
 - The stable ChatGPT client ID is:
   `https://chatgpt.com/oauth/client.json`
@@ -114,7 +114,7 @@ Required order:
 
 ## Parent acceptance
 
-- [ ] current stable Better Auth family is pinned/audited;
+- [x] current stable Better Auth family is pinned/audited;
 - [ ] VibeEasy truthfully advertises CIMD and actually supports it;
 - [ ] Worker metadata transport satisfies Better Auth's SSRF/TLS contract;
 - [ ] ChatGPT's stable client metadata resolves without DCR fallback;

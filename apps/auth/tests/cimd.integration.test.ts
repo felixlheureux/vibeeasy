@@ -63,8 +63,11 @@ describe("Better Auth CIMD Safe Transport & Fail-Closed Guardrails (apps/auth)",
     expect(discovery.status).toBe(200);
     const body = (await discovery.json()) as Record<string, unknown>;
     expect(body.issuer).toBe(`${base}/api/auth`);
-    expect(body.registration_endpoint).toBe(
-      `${base}/api/auth/oauth2/register`,
+    expect(body.registration_endpoint).toBe(`${base}/api/auth/oauth2/register`);
+    expect(body.client_id_metadata_document_supported).toBe(true);
+    expect(body.code_challenge_methods_supported).toEqual(["S256"]);
+    expect(body.token_endpoint_auth_methods_supported).toContain(
+      "private_key_jwt",
     );
   });
 

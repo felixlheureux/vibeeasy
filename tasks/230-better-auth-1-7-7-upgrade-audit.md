@@ -1,5 +1,7 @@
 # Task 230 — Upgrade Better Auth and Re-audit ChatGPT CIMD Behavior
 
+**Status:** Complete — 2026-10-04
+
 **Priority:** P0  
 **Parent:** [229](229-chatgpt-first-class-cimd-auth.md)  
 **Successor:** [231](231-worker-safe-cimd-metadata-transport.md)
@@ -318,14 +320,14 @@ Update active docs only if the pinned upgrade changes a durable Auth/OAuth contr
 
 ## Acceptance criteria
 
-- [ ] Better Auth/MCP/CIMD/adapter/tooling packages use one current stable compatible line;
-- [ ] lockfile contains the intended release;
-- [ ] generated Auth schema is coherent and any delta is explained;
-- [ ] exact current ChatGPT CIMD document is recorded safely;
-- [ ] pinned-source behavior for singular/plural auth methods is known;
-- [ ] pinned-source JWKS-fetch behavior is known;
-- [ ] no custom transport/negotiation workaround is added prematurely;
-- [ ] focused and full deterministic gates pass.
+- [x] Better Auth/MCP/CIMD/adapter/tooling packages use one current stable compatible line;
+- [x] lockfile contains the intended release;
+- [x] generated Auth schema is coherent and any delta is explained;
+- [x] exact current ChatGPT CIMD document is recorded safely;
+- [x] pinned-source behavior for singular/plural auth methods is known;
+- [x] pinned-source JWKS-fetch behavior is known;
+- [x] no custom transport/negotiation workaround is added prematurely;
+- [x] focused and full deterministic gates pass.
 
 ## Stop condition
 
@@ -369,3 +371,47 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ~~~
+
+## Execution evidence — 2026-10-04
+
+Implemented: exact 1.7.7 pins for `better-auth`, `@better-auth/mcp`, `@better-auth/cimd`, `@better-auth/drizzle-adapter` and the `auth` CLI in their existing manifest owners. Platform's shared Better Auth/MCP consumers also use 1.7.7, avoiding a mixed release family. The independently versioned `@better-auth/utils` remains 0.4.2. pnpm regenerated the lockfile; no unrelated package versions changed.
+
+Engineering evidence:
+
+- Authoritative path reused: Auth options → Better Auth MCP/CIMD discovery and canonical client registration → Drizzle/PostgreSQL. Production configuration and the fail-closed transport are unchanged.
+- Invariants/atomicity/concurrency model: no new mutation protocol; PostgreSQL remains client/replay authority, and manifests/lockfile remain dependency authority. The regression uses isolated PostgreSQL and ownership-scoped client/assertion cleanup.
+- Config/constant ownership: no runtime knobs, security defaults or environment variables changed. Synthetic key, assertion lifetime and endpoints are test fixtures only.
+- Applicable rules/proof: real SDK + PostgreSQL integration; only the owned metadata/JWKS transport is synthetic. Public metadata is untrusted input, never credential or authorization authority.
+- Shortcuts avoided: no node_modules patch, custom JWT verifier, transport implementation, DCR policy change, hostname exception, metadata rewrite or deployment.
+
+Research:
+
+| Dependency/capability | Pinned version/runtime | Official source/spec checked | Current supported mechanism | Task assumption valid? | Implementation consequence |
+| --- | --- | --- | --- | --- | --- |
+| Better Auth family | 1.7.7; Node 24 test tooling | [release notes](https://github.com/better-auth/better-auth/releases/tag/v1.7.7), npm stable dist-tag, installed manifests/source | Coherent family + generated Drizzle schema | Yes | Exact pins in Auth and Platform; leave unrelated packages alone |
+| CIMD client representation | `@better-auth/cimd` 1.7.7 | [official CIMD docs](https://better-auth.com/docs/plugins/cimd), pinned `dist/index.mjs`: `validateCimdMetadata`, `persistMetadataDocumentClient` | MCP profile and canonical provider registration | Yes | Synthetic public-document validation and real persisted-client regression |
+| Client auth negotiation | CIMD/OAuth provider 1.7.7 | [issue 10660](https://github.com/better-auth/better-auth/issues/10660), pinned CIMD validation/provider source | Singular method; absent singular defaults to `none` | Partially: plural negotiation remains absent, but current ChatGPT singular works | No shim needed for the observed ChatGPT document; re-check before Task 232 |
+| Metadata/JWKS transport | CIMD/OAuth provider 1.7.7; Worker implementation deferred | Pinned `createCimdClientDiscovery`, provider `fetchClientJwks`, `fetchJwksFromUri`, `refetchClientJwks`; official CIMD transport contract | Discovery-owned injected transport for metadata and JWKS, including key-rotation refresh | Yes | Task 231 must supply one secure transport for both resources |
+| ChatGPT OAuth | Live public metadata observed 2026-10-04 | [OpenAI auth contract](https://developers.openai.com/plugins/build/auth), [client document](https://chatgpt.com/oauth/client.json) | CIMD with singular preference plus plural capabilities, S256, signed assertions | Yes | Preserve `private_key_jwt`; hosted exchange remains Task 232 |
+
+Pinned Better Auth family: 1.7.7, including transitive OAuth provider/core/adapters/telemetry. No 1.7.5 family entries remain in the lockfile.
+
+ChatGPT metadata observed: the complete public document is retained in [the JSON fixture](../apps/auth/tests/fixtures/chatgpt-client.json). Singular method `private_key_jwt`; plural methods `["none", "private_key_jwt"]`; signing algorithm `RS256`; JWKS `https://chatgpt.com/oauth/jwks.json`. No tokens, authorization codes, cookies, signed continuations or real client assertions were captured.
+
+Singular/plural behavior: `validateCimdMetadata` preserves the singular preference; a plural-only document defaults to `none`, even if its list contains only `private_key_jwt`. The plural extension is not negotiated as client authentication authority. Issue 10660 was still open when checked. The real PostgreSQL regression proves ChatGPT-shaped singular metadata persists `tokenEndpointAuthMethod: "private_key_jwt"`, `clientDiscoveryId: "cimd"`, the expected JWKS URI and no client secret. CIMD leaves `requirePKCE` nullable; pinned `isPKCERequired` applies `client.requirePKCE ?? true`. An unauthenticated authorization request redirects to login before final PKCE validation; neither that redirect nor the nullable column is proof of a bypass.
+
+Metadata/JWKS ownership: both call the injected transport with `redirect: "error"` and an AbortSignal. A Worker global-fetch incompatibility with that option does not prevent an injected socket transport: it must interpret the request and itself refuse redirects, rather than forward it to global fetch. This task proves injection on Node, not Worker socket behavior. Discovery-owned JWKS cannot fall back to global fetch when its transport is absent.
+
+Auth schema generation result: `auth:generate` ran twice, both with zero diff against the existing generated schema. No migration required.
+
+Tests: Auth typecheck passed; Auth unit lane 14/14 passed; Auth integration lane 24/24 passed. Full `corepack pnpm check` passed: 25/25 scheduled tasks executed, zero cached, 70.934 seconds. This includes all workspace/tooling typechecks, deterministic unit/PostgreSQL/Worker tests, dashboard build, live local D1 and static architecture/docs/config/version checks. Existing lint warnings were non-fatal.
+
+Failure/recovery evidence: metadata/JWKS rejection remains fail-closed. The new regression rejects a failed JWKS fetch, verifies an RS256 assertion after transport recovery (then reaches deliberately invalid grant validation), and rejects assertion replay through PostgreSQL. Existing DCR registration, signed consent/code/token flow and unsafe CIMD URL tests passed. Initial sandbox Docker preflight failed; rerun with Docker access passed. Initial new-test PKCE storage/prelogin assumptions were corrected against pinned source; no production behavior, timeout or meaningful existing assertion was weakened.
+
+Provider/cloud/AX evidence: live public ChatGPT metadata and official docs inspected; SDK/PostgreSQL proof is synthetic-network evidence. No hosted ChatGPT connection, Worker egress, cloud deployment or AX execution.
+
+Docs impact: no durable active docs changed; dependency pins and tests preserve current architecture/configuration. Task evidence records the successor handoff.
+
+Deviations from task: Platform manifest pins updated as well to maintain the shared family; `@better-auth/utils` retains its independent version.
+
+Follow-ups intentionally not done: Task 231 owns Worker DNS/IP/TLS pinning, redirects, abort/cleanup and egress proof. Task 232 owns full CIMD authorization-code/token flow and fresh hosted ChatGPT acceptance; current public singular metadata does not justify a negotiation workaround.

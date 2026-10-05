@@ -1,4 +1,6 @@
+import { validateCimdMetadata } from "@better-auth/cimd";
 import { describe, expect, it } from "vitest";
+import chatgptMetadata from "./fixtures/chatgpt-client.json";
 import {
   CimdTransportUnavailableError,
   failClosedCimdFetch,
@@ -6,6 +8,34 @@ import {
 } from "../src/cimd.js";
 
 describe("CIMD Metadata Transport (apps/auth)", () => {
+  it("preserves ChatGPT's singular private_key_jwt preference", () => {
+    // Public document observed 2026-10-04; no live network or client credentials.
+    const result = validateCimdMetadata(
+      chatgptMetadata.client_id,
+      chatgptMetadata,
+      {
+        metadataProfile: "mcp-2026-07-28",
+      },
+    );
+    expect(result.valid).toBe(true);
+    expect(result.metadata?.token_endpoint_auth_method).toBe("private_key_jwt");
+  });
+
+  it("defaults to none rather than negotiating a plural-only method list", () => {
+    const { token_endpoint_auth_method: _singular, ...metadata } =
+      chatgptMetadata;
+    const result = validateCimdMetadata(
+      metadata.client_id,
+      {
+        ...metadata,
+        token_endpoint_auth_methods_supported: ["private_key_jwt"],
+      },
+      { metadataProfile: "mcp-2026-07-28" },
+    );
+    expect(result.valid).toBe(true);
+    expect(result.metadata?.token_endpoint_auth_method).toBe("none");
+  });
+
   it("exports failClosedCimdFetch and backwards-compatible rejectUnconfiguredCimdFetch", () => {
     expect(failClosedCimdFetch).toBeDefined();
     expect(rejectUnconfiguredCimdFetch).toBe(failClosedCimdFetch);
