@@ -1,299 +1,283 @@
 # Task 88 — Production D1 Resource Provisioning
 
 **Priority:** P0
+**Parent:** [31 — Production D1 Provisioning and Migration Safety](31-production-d1-and-migrations.md)
+**Depends on:** [87 — Development DB Restore and Cloud Acceptance](87-development-db-restore-and-cloud-acceptance.md)
+**Successor:** [89 — Exact-Checkpoint Production D1 Migrations](89-exact-source-d1-migrations.md)
 
 ## Task-size gate — must pass before implementation
 
-One outcome: durably ensure exactly one owned production D1 resource per Project with provider-create unknown-outcome reconciliation.
+~~~text
+[x] one dominant outcome: exactly one owned production D1 resource per Project
+[x] one provider-create/reconciliation failure model
+[x] PostgreSQL resource claim + narrow Cloudflare D1 control-plane adapter
+[x] no migration execution
+[x] no Worker publishing
+[x] <=3 milestones
+~~~
 
-```text
-- PostgreSQL production-resource intent + narrow D1 control-plane adapter
-- <=3 milestones
-- one provider-create/concurrency reconciliation model
-- no migration execution/publisher binding yet
-```
+---
+
+# Engineering-quality gate — mandatory before coding
+
+## A. Current authoritative path
+
+~~~text
+production deployment Workflow
+→ ProductionDatabaseService.ensure(projectId)
+→ PostgreSQL Project D1 claim
+→ Cloudflare D1 control-plane adapter
+→ exact provider UUID persisted after reconciliation
+~~~
+
+Development checkpoint/preview code cannot obtain this capability.
+
+## B. Known-good repository pattern
+
+Reuse current provider-port/application-service boundaries, typed Cloudflare configuration, PostgreSQL uniqueness/compare-and-set patterns, safe provider errors, and Task-104-compatible ownership evidence.
+
+## C. State, race, and retry model
+
+Current Cloudflare create API returns the database UUID; it does not currently document a caller-supplied UUID field. Therefore:
+
+~~~text
+first ensure
+→ transaction creates/loads durable claim with deterministic exact provider name
+→ commit
+→ list?name=<claimed-name>
+   zero → POST create claimed name
+   one compatible result → record exact UUID
+   multiple/mismatch → ownership conflict
+
+POST success response lost
+→ list exact claimed name
+→ converge to one provider UUID or remain explicit conflict/unknown
+
+provider UUID recorded
+→ later ensure uses GET exact UUID and validates expected name/config
+~~~
+
+Never generate a different name on retry. Never adopt a merely similar name.
+
+## D. Trust and data-boundary model
+
+Project internal ID, D1 deterministic name, provider UUID/account and API responses are internal. Public Project/deployment resources expose none of them. Only platform control-plane code holds D1 Write credentials.
+
+## E. External guarantees vs observations
+
+Re-check the current D1 create/list/get API. At authoring, create accepts name plus jurisdiction/location/read-replication and returns UUID; list accepts a name filter. Do not revive the stale caller-supplied-UUID assumption from the previous task text.
+
+## F. Configuration and constant ownership
+
+Account/token/provider coordinates use existing Cloudflare configuration owners. Product defaults such as jurisdiction/read replication are explicit code/policy decisions, not caller fields. Do not create per-request env knobs.
+
+## G. Applicable contract/developer rules
+
+~~~text
+resource ownership → PostgreSQL production-D1 record
+provider control → narrow Cloudflare D1 adapter
+retry truth → exact claim name before UUID, exact UUID after persistence
+public boundary → provider-neutral
+testing → PostgreSQL concurrency + real disposable D1 fixture
+~~~
 
 ## Goal
 
-Make production deployment able to ensure one real Cloudflare D1 database per Project only when production needs it, with a durable provider identity claimed before creation, safe retry after ambiguous provider outcomes, and no public provider-ID leakage.
+Ensure one persistent production D1 resource per Project with safe convergence when Cloudflare create succeeds but its response/local persistence is lost.
 
 ## Why now / dependency
 
-Depends on Task 87 proving development uses zero real Project-owned D1. Tasks 89–90 add exact-source migrations and production Worker binding.
+Development already proves local D1 + checkpoint snapshots without real Project D1. Production releases need one durable database before migrations/bindings can exist.
 
 ## Required context
 
-Read:
-
-```text
-tasks/31-production-d1-and-migrations.md
-tasks/87-development-db-restore-and-cloud-acceptance.md
-tasks/TEMPLATE.md engineering-quality gate
+~~~text
+AGENTS.md
+docs/architecture.md
 docs/code-architecture.md
+docs/configuration.md
 docs/testing.md
 docs/external-dependency-research.md
-current deployment provider-port/composition patterns
-packages/db schema/migrations
-Task-43 typed Cloudflare control-plane configuration
-```
+tasks/31-production-d1-and-migrations.md
+tasks/87-development-db-restore-and-cloud-acceptance.md
+tasks/104-maintenance-resource-ownership-foundation.md
+packages/db/src/schema/**
+current Cloudflare config/provider adapters
+~~~
 
-## Current upstream research — revalidate before implementation
+## Current implementation / starting map
 
-Current Cloudflare D1 control-plane API supports:
-
-```text
-POST /accounts/{account_id}/d1/database
-  body includes name and optional uuid, jurisdiction/location/read-replication fields;
-GET /accounts/{account_id}/d1/database/{database_id};
-GET /accounts/{account_id}/d1/database?name=...;
-DELETE /accounts/{account_id}/d1/database/{database_id};
-Create requires D1 Write; Get/List can use D1 Read/Write.
-```
-
-Important current fact:
-
-```text
-The official create schema documents an optional client-supplied `uuid`.
-If the designated account/provider contract proves Cloudflare honors this UUID for creation,
-VibeEasy can persist the expected provider UUID before the create side effect and reconcile
-ambiguous outcomes by exact GET-by-ID rather than unsafe name adoption.
-```
-
-Authoritative sources:
-
-```text
-https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/create/
-https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/get/
-https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/list/
-current Cloudflare TypeScript API types if a client package is used
-```
+No production-D1 resource table/service exists. Development D1 snapshots are a separate R2/PostgreSQL subsystem and must remain separate.
 
 ## Locked decisions / invariants
 
-```text
-- first real Project-owned D1 is created only for production deployment, never Project creation/preview/checkpoint;
-- PostgreSQL enforces at most one standard production-D1 intent/resource per Project;
-- durable intent exists before provider create;
-- provider calls happen outside PostgreSQL transactions;
-- prefer a persisted expected provider UUID supplied to D1 create **if current provider fixture confirms the documented UUID mechanism works**;
-- when expected provider UUID is supported, unknown create outcome is reconciled by exact GET(expected_uuid) and validation of expected name/ownership fields;
-- deterministic provider name still includes full internal Project identity for operations/debugging but name alone is not sufficient ownership proof when exact expected UUID is available;
-- if current provider does not honor client-supplied UUID, stop and document/research an equally strong ownership/reconciliation mechanism before falling back to name-only adoption;
-- never adopt/delete an arbitrary same-name D1 that cannot be tied to VibeEasy's durable Project creation intent;
-- repeated/concurrent ensure converges to one local/provider identity;
-- provider UUID/name remain internal trusted state and never ordinary REST/MCP fields;
-- create response/provider error bodies are normalized/redacted before application service sees public-safe results;
-- development paths cannot acquire this provider capability accidentally;
-- deletion remains Task 107 maintenance/purge responsibility and requires Project/resource ownership proof.
-```
+~~~text
+- one production D1 per Project
+- create only when a production Workflow needs it
+- deterministic provider name contains stable internal Project identity and environment namespace
+- durable claim exists before provider create
+- provider call outside transaction
+- exact-name reconciliation is permitted only for this already-durable creation claim in the designated account
+- zero result may retry same create; one compatible result converges; multiple/mismatch fail closed
+- after provider UUID is stored, exact UUID is authoritative
+- ordinary provider listing/name is never sufficient destructive purge proof
+- development paths cannot call production D1 ensure
+- no public provider ID/name leakage
+~~~
 
 ## Implementation decisions still open
 
-```text
-- focused production-D1 metadata table vs extending an existing explicit provider-resource table;
-- exact deterministic D1 name format and jurisdiction/location/read-replication beta defaults;
-- exact narrow Cloudflare adapter implementation (fetch/current official SDK), consistent with existing config/error patterns;
-- state names such as claimed/creating/ready/error/reconciling.
-```
+~~~text
+- exact production_database table name/fields and lifecycle enum
+- exact deterministic name encoding/length
+- beta jurisdiction/location/read-replication default
+- Cloudflare SDK versus narrow fetch adapter consistent with current repo dependencies
+~~~
 
 ## Scope
 
 ### Expected to change
 
-```text
-DB schema/migrations for one production D1 intent/resource per Project
-narrow deployment-owned ProductionDatabase/D1 provider port
-Cloudflare D1 control-plane adapter/composition
-focused PostgreSQL concurrency/reconciliation tests
-explicit real-provider D1 contract fixture
-```
+~~~text
+production D1 schema/migration
+ProductionDatabaseService/port
+Cloudflare D1 control-plane adapter
+provider/config composition
+concurrency/reconciliation tests
+real disposable D1 fixture
+~~~
+
+### May change if required
+
+~~~text
+Task-104 ownership inventory types
+docs/architecture.md
+docs/configuration.md
+~~~
 
 ### Do not change in this task
 
-```text
-migration bundle/execution
-Workers-for-Platforms publishing/binding
-Task-87 development snapshots
-maintenance deletion implementation
-public API fields containing D1 IDs
-```
+~~~text
+migration execution
+WfP binding/publishing
+development snapshots
+permanent purge implementation
+public D1 IDs
+~~~
 
 ## External research questions
 
-Before coding answer with current provider evidence:
+1. Are D1 names unique in the designated account, and what exact result is returned for duplicate-name create?
+2. Does `list?name=` behave as exact match or search; what additional exact equality check is required?
+3. What provider errors distinguish definitive create rejection from ambiguous transport failure?
+4. Which jurisdiction/location/read-replication fields must be persisted/validated?
+5. What current D1 API/SDK permissions are minimal for create/list/get?
 
-```text
-1. Does the designated Cloudflare account accept a VibeEasy-generated UUID in D1 Create and return/use that exact UUID?
-2. What response/error occurs when creating again with the same UUID/name, and what exact GET result proves the first create committed?
-3. What D1 name/UUID validation constraints apply?
-4. Which create fields (jurisdiction/location/read replication) are immutable or operationally important enough to persist/validate during reconciliation?
-5. What provider errors are definitive validation/auth failures versus retryable/ambiguous transport failures?
-```
+# Engineering proof obligations
 
-**Stop rule:** do not implement name-only adoption as a shortcut if exact UUID ownership is documented but unverified; provider fixture must decide the mechanism first.
-
-## Engineering proof obligations
-
-Prove:
-
-```text
-- two concurrent ensure calls for one Project create one durable intent and cannot choose competing expected provider IDs;
-- expected provider identity is persisted before POST create;
-- D1 Create runs after local claim and outside DB transaction;
-- create success + local ready update failure → retry GETs exact expected provider ID and converges;
-- create request timeout/disconnect → exact GET reconciliation distinguishes committed vs absent before any retry;
-- exact provider ID exists but name/ownership/config does not match expectation → hard ownership conflict, never adopt/delete;
-- provider definitively reports absent after ambiguous create → retry create uses the same expected identity/intent;
-- one provider result is persisted as ready with uniqueness enforced;
-- no public mapper/error/telemetry exposes provider UUID or account ID;
-- development create/ensure/checkpoint paths cannot call the ProductionDatabase provider port.
-```
+~~~text
+concurrent ensure → one durable claim/name
+claim committed before create
+create success + DB persistence failure → exact-name reconciliation
+create response loss → no new name/resource
+multiple exact-name/mismatched result → conflict, never adoption
+ready UUID + later name/config mismatch → integrity failure
+development ensure/checkpoint → zero production D1 calls
+public maps/logs → no provider UUID/account/token
+~~~
 
 # Implementation playbook
 
-## Milestone 1 — durable expected provider identity/claim
+## Milestone 1 — durable deterministic resource claim
 
-### Deliverable
+Add the one-per-Project production D1 record and transactionally claim its deterministic provider name before external work.
 
-One Project has one production-D1 intent row containing the expected immutable provider identity/name and explicit lifecycle state.
+## Milestone 2 — convergent provider ensure
 
-### Implementation direction
+Implement list/create/get reconciliation, then persist exact provider UUID. Once UUID exists, never fall back to a different list result.
 
-Create/resolve the row under a PostgreSQL uniqueness/serialization invariant. Generate the expected provider UUID once when the intent is first claimed if the provider contract is confirmed. A retry must reuse it; never generate a new UUID after an ambiguous provider call.
+## Milestone 3 — real provider contract fixture
 
-### Validate before continuing
+Create/reconcile/query/delete only one fixture-owned D1 in a designated non-production account. Capture exact duplicate-name/list semantics before finalizing algorithm.
 
-Concurrent Testcontainers tests produce one intent/expected provider identity per Project.
+# Cross-cutting implementation rules
 
-**Gate:** do not call D1 create until local identity is stable.
-
-## Milestone 2 — idempotent provider ensure/reconciliation
-
-### Deliverable
-
-Narrow adapter ensures the expected D1 exists and validates its identity/config without public/provider leakage.
-
-### Implementation direction
-
-Algorithm when client-supplied UUID is supported:
-
-```text
-load durable Project D1 intent
-→ GET expected UUID
-   → exists + expected identity: persist/reuse ready
-   → exists + mismatch: ownership conflict
-   → absent: POST create with exact expected UUID/name
-      → success: GET/validate exact UUID then persist ready
-      → ambiguous failure: GET exact UUID before deciding retry/fail
-      → definitive error: map canonical provider error
-```
-
-Never hold DB transaction across GET/POST.
-
-### Validate before continuing
-
-Failure-injection tests cover provider success/local DB failure, response-loss/timeout, concurrent ensure, mismatch conflict, and definitive failure.
-
-## Milestone 3 — real provider identity contract
-
-### Deliverable
-
-A destructive-test-safe D1 fixture proves the exact create-ID/reconciliation mechanism in the designated non-production account and cleans only the fixture-owned UUID.
-
-### Validate before continuing
-
-Create with expected UUID, retry/reconcile same UUID, GET exact resource, then delete exact owned fixture. If Cloudflare does not support the documented expected UUID behavior, stop/update task mechanism rather than weakening ownership silently.
-
-# Prohibited shortcuts specific to this task
-
-```text
-- create D1 before durable local intent;
-- generate a new provider UUID on retry;
-- name-only `list?name=` adoption when exact expected provider identity is available;
-- catch create error and immediately POST create again without GET reconciliation;
-- hold PostgreSQL transaction during Cloudflare API call;
-- expose database_id/account_id in public Project/deployment resources;
-- use Wrangler CLI from request handlers for runtime resource creation;
-- delete a conflicting resource simply because its deterministic-looking name matches.
-```
+~~~text
+- no caller-selected provider identity
+- no random name on retry
+- no DB transaction across Cloudflare calls
+- no broad list/adopt
+- no development capability leak
+- no public provider metadata
+~~~
 
 # Failure / recovery cases to implement
 
-```text
-concurrent ensure
-provider create succeeds, DB ready update fails
-provider timeout/disconnect after possible create
-provider exact UUID absent after ambiguous outcome
-provider UUID exists with unexpected name/config
-provider auth/rate-limit/validation failure
-Project inaccessible
-```
+~~~text
+concurrent first ensure
+create validation/auth failure
+create timeout/response loss
+create success/local write failure
+list returns zero/one/multiple
+persisted provider UUID later missing
+persisted UUID identity/config mismatch
+~~~
 
 # Tests
 
-```text
-one durable expected identity per Project
-true concurrent/retry convergence
-provider success/local failure recovery
-ambiguous-create GET reconciliation
-ownership mismatch fail-closed
-no development path provisioning
-provider identity absent from public contracts/telemetry
-real expected-UUID fixture
-```
+Real PostgreSQL for claims/concurrency and a real disposable D1 fixture for create/list/get ambiguity semantics. Mocks may cover provider error normalization only.
 
 # Verification ladder
 
-```bash
-corepack pnpm --filter @vibeeasy/platform test:unit
+~~~bash
 corepack pnpm --filter @vibeeasy/platform test:integration
+corepack pnpm config:scan
 corepack pnpm check
-
-# configured real D1 provisioning/reconciliation fixture
-```
+git diff --check
+~~~
 
 # Documentation impact
 
-Update architecture/platform-infrastructure docs for Project-owned production D1 ownership, expected-identity reconciliation, and least-privilege provider permission only.
+Document production D1 creation timing, one-per-Project ownership, current name→UUID reconciliation boundary, and independence from development snapshots.
 
 # Acceptance criteria
 
-- [ ] one durable production-D1 intent/identity is enforced per Project;
-- [ ] provider identity is claimed before create and reused on every retry;
-- [ ] ambiguous create outcomes reconcile by a proven owned identity rather than blind retry/name adoption;
-- [ ] development paths create no real D1;
-- [ ] provider identity remains private;
-- [ ] no generic cloud-resource framework is introduced;
-- [ ] real provider contract fixture passes or blocks implementation with an explicit researched alternative;
-- [ ] `corepack pnpm check` is green.
+- [ ] one Project has one durable production-D1 claim;
+- [ ] claim/name exists before provider create;
+- [ ] current API assumptions are verified against a real fixture;
+- [ ] create-response/local-write loss converges without duplicate D1;
+- [ ] exact UUID becomes authoritative once persisted;
+- [ ] development cannot provision production D1;
+- [ ] provider identity remains internal;
+- [ ] focused/full gates pass.
 
 # Stop condition
 
-Stop when Project production-D1 identity/provisioning is convergent and ownership-safe; do not implement migrations or Worker bindings.
+Stop when one production database can be safely ensured/reconciled. Do not execute migrations or publish Workers.
 
 # Non-goals
 
-```text
-- No migration execution.
-- No Workers-for-Platforms binding.
-- No production data browser/UI.
-```
+~~~text
+- No migrations
+- No production data copy
+- No WfP publishing
+- No purge
+~~~
 
 # Completion report
 
-Report exactly:
-
-```text
+~~~text
 Implemented:
 Engineering evidence:
-- durable expected provider identity:
-- unknown-create reconciliation:
-- ownership conflict proof:
+- resource claim/concurrency:
+- create reconciliation:
+- config/ownership boundary:
 Research:
+Real D1 fixture:
 Tests:
 Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
-```
+~~~
