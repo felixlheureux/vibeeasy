@@ -47,7 +47,7 @@ describe("Project lease completion fencing", () => {
     expect(stub.release).not.toHaveBeenCalled();
   });
   it.each(["reply", "throw", "transport"])(
-    "retains ownership for uncertain %s",
+    "asks the coordinator to release after uncertain %s",
     async (kind) => {
       const { stub, namespace } = fixture();
       const action = async () => {
@@ -61,7 +61,7 @@ describe("Project lease completion fencing", () => {
       await withProjectLease(namespace as never, "project", action).catch(
         () => {},
       );
-      expect(stub.release).not.toHaveBeenCalled();
+      expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
     },
   );
   it.each(["completed", "known_error", "historically_unknown", "nonzero"])(
@@ -88,18 +88,48 @@ describe("Project lease completion fencing", () => {
     },
   );
 
-  it("retains unclassified infrastructure failures regardless of public retry advice", async () => {
+  it("releases an application failure before any effect regardless of public retry advice", async () => {
     const { stub, namespace } = fixture();
     const error = new VibeEasyError("workspace.unavailable", {
-      cause: new Error("admitted write response lost"),
+      cause: new Error("database query failed before any effect"),
     });
     await expect(
       withProjectLease(namespace as never, "project", async () => {
         throw error;
       }),
     ).rejects.toBe(error);
-    expect(stub.release).not.toHaveBeenCalled();
+    expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
   });
+
+  it("releases after a settled effect followed by an ordinary exception", async () => {
+    const { stub, namespace } = fixture();
+    const error = new Error(
+      "application query failed after provider completion",
+    );
+    await expect(
+      withProjectLease(namespace as never, "project", async (lease) => {
+        await lease.effect("durable", async () => "committed");
+        throw error;
+      }),
+    ).rejects.toBe(error);
+    expect(stub.settleEffect).toHaveBeenCalledOnce();
+    expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
+  });
+
+  it.each(["refused", "lost"])(
+    "preserves an unknown result when final release is %s without retry",
+    async (failure) => {
+      const { stub, namespace } = fixture();
+      if (failure === "refused") stub.release.mockResolvedValue(false);
+      else stub.release.mockRejectedValue(new Error("release response lost"));
+      const result = { execution_outcome: "unknown" };
+      await expect(
+        withProjectLease(namespace as never, "project", async () => result),
+      ).resolves.toBe(result);
+      expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
+      expect(stub.acquire).toHaveBeenCalledOnce();
+    },
+  );
 
   it("preserves the primary error when an in-flight heartbeat and release fail", async () => {
     vi.useFakeTimers();
@@ -121,9 +151,9 @@ describe("Project lease completion fencing", () => {
       const pending = withProjectLease(
         namespace as never,
         "project",
-        async (lease) => {
+        async () => {
           await held;
-          lease.rejectSettled(error);
+          throw error;
         },
       );
       const assertion = expect(pending).rejects.toBe(error);
@@ -154,7 +184,7 @@ describe("Project lease completion fencing", () => {
     });
     const error = new VibeEasyError("edit.context_ambiguous");
     await expect(
-      withProjectLease(namespace as never, "project", async (lease) => {
+      withProjectLease(namespace as never, "project", async () => {
         state = releaseLease(state, "token", 1).state;
         state = acquireLease(
           state,
@@ -162,7 +192,7 @@ describe("Project lease completion fencing", () => {
           2,
           () => "replacement-token",
         ).state;
-        lease.rejectSettled(error);
+        throw error;
       }),
     ).rejects.toBe(error);
     expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
@@ -208,7 +238,7 @@ describe("revoked Project continuations", () => {
         await rejected;
         expect(write).not.toHaveBeenCalled();
         expect(stub.admitEffect).not.toHaveBeenCalled();
-        expect(stub.release).not.toHaveBeenCalled();
+        expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
       } finally {
         vi.useRealTimers();
       }
@@ -289,7 +319,7 @@ describe("revoked Project continuations", () => {
       ),
     ).rejects.toBe(lost);
     expect(stub.settleEffect).not.toHaveBeenCalled();
-    expect(stub.release).not.toHaveBeenCalled();
+    expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
   });
 
   it("rejects an obsolete completed response and preserves an explicitly unknown command", async () => {

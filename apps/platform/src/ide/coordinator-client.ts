@@ -101,10 +101,6 @@ export async function withProjectLease<T>(
     },
   };
 
-  let uncertain = false;
-  // Local to this invocation: neither error codes nor guest-returned metadata
-  // establish whether admitted work has settled.
-  let settledFailure: { error: unknown } | undefined;
   try {
     const requireGeneration = (generation: number | null): number => {
       if (generation === null) {
@@ -128,34 +124,31 @@ export async function withProjectLease<T>(
         signal: controller.signal,
         effect: operation.effect,
         rejectSettled: (error) => {
-          settledFailure = { error };
           throw error;
         },
       }),
     );
-    uncertain =
+    const unknownExecution =
       typeof result === "object" &&
       result !== null &&
       "execution_outcome" in result &&
       result.execution_outcome === "unknown";
-    if (!uncertain) {
+    if (!unknownExecution) {
       if (unresolvedEffect) throw ownershipLost();
       requireOwnership();
       requireGeneration(await fresh().sourceGeneration(token));
     }
     return result;
-  } catch (error) {
-    // A failed RPC can leave admitted work alive. Stop heartbeats, but retain
-    // ownership until the established expiry/recycle fence settles compute.
-    uncertain = !settledFailure || settledFailure.error !== error;
-    throw error;
   } finally {
     closed = true;
     clearInterval(heartbeatInterval);
-    if (!uncertain) {
-      try {
-        await fresh().release(token);
-      } catch {}
+    // The coordinator atomically checks ownership and durable admitted effects.
+    // Exceptions and guest results cannot prove settlement or override refusal.
+    try {
+      await fresh().release(token);
+    } catch {
+      // A lost release response cannot establish success. Keep existing fencing
+      // and preserve the operation's original result/error without replay.
     }
   }
 }
@@ -165,7 +158,7 @@ export interface SourceGenerationLease {
   effect: ProjectOperation["effect"];
   current(): Promise<number>;
   advance(): Promise<number>;
-  /** Reject only when the owner proves no admitted work remains unresolved. */
+  /** Compatibility helper; durable coordinator state still decides release. */
   rejectSettled(error: unknown): never;
 }
 

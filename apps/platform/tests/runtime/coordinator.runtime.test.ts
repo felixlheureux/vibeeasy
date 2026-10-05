@@ -1,12 +1,112 @@
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { withProjectLease } from "../../src/ide/coordinator-client.js";
 
 const ticket = () => crypto.randomUUID();
 const coordinator = (id: string) =>
   env.PROJECT_COORDINATOR.get(env.PROJECT_COORDINATOR.idFromName(id));
 
 describe("ProjectCoordinator binding", () => {
+  it.each(["expired", "revoked"])(
+    "refuses an %s token and preserves recycle state on final release",
+    async (failure) => {
+      const id = ticket();
+      const stub = coordinator(id);
+      const error = new Error("application failure after ownership lost");
+      let token!: string;
+      await expect(
+        withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+          await runInDurableObject(stub, async (_instance, state) => {
+            const lease = await state.storage.get<{
+              active: { token: string; expiresAt: number };
+            }>("lease-queue");
+            if (!lease?.active) throw new Error("lease missing");
+            token = lease.active.token;
+            if (failure === "expired") {
+              lease.active.expiresAt = 0;
+              await state.storage.put("lease-queue", lease);
+            }
+          });
+          if (failure === "revoked")
+            expect(await stub.revoke(token)).toBe(true);
+          throw error;
+        }),
+      ).rejects.toBe(error);
+      expect(await stub.release(token)).toBe(false);
+      await runInDurableObject(stub, async (_instance, state) => {
+        expect(await state.storage.get("lease-queue")).toMatchObject({
+          active: null,
+          needsRecycle: true,
+          currentEpoch: 1,
+        });
+      });
+    },
+  );
+
+  it("releases ordinary application failure without changing source or queue epochs", async () => {
+    const id = ticket();
+    const stub = coordinator(id);
+    const error = new Error("application query failed before provider work");
+    await expect(
+      withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+        throw error;
+      }),
+    ).rejects.toBe(error);
+    const next = await stub.acquire(ticket());
+    if (next.status !== "acquired") throw new Error("next lease missing");
+    expect(next.epoch).toBe(2);
+    expect(await stub.sourceGeneration(next.token)).toBe(0);
+    expect(await stub.queueEpoch()).toBe(0);
+    await stub.release(next.token);
+  });
+
+  it.each(["absent", "failed"])(
+    "refuses final release when durable commit inspection is %s",
+    async (inspection) => {
+      const id = ticket();
+      const stub = coordinator(id);
+      const error = new Error("commit response lost");
+      await expect(
+        withProjectLease(env.PROJECT_COORDINATOR, id, (lease) =>
+          lease.effect(
+            "durable",
+            async () => {
+              throw error;
+            },
+            async () => {
+              if (inspection === "failed") throw new Error("inspection lost");
+              return null;
+            },
+          ),
+        ),
+      ).rejects.toBe(error);
+      let token!: string;
+      await runInDurableObject(stub, async (_instance, state) => {
+        const lease = await state.storage.get<{ active: { token: string } }>(
+          "lease-queue",
+        );
+        if (!lease?.active) throw new Error("Unknown effect lost ownership");
+        const effects =
+          await state.storage.get<Record<string, { token: string }>>(
+            "admitted-effects",
+          );
+        expect(Object.values(effects ?? {})).toEqual([
+          { token: lease.active.token, kind: "durable" },
+        ]);
+        token = lease.active.token;
+      });
+      expect(await stub.release(token)).toBe(false);
+      await evictDurableObject(stub);
+      const reloaded = coordinator(id);
+      expect(await reloaded.release(token)).toBe(false);
+      expect(await reloaded.revoke(token)).toBe(true);
+      expect(await reloaded.acquire(ticket())).toEqual({
+        status: "effects_pending",
+      });
+    },
+  );
+
   it("persists queue epochs and rejects tickets from before state recovery", async () => {
     const id = ticket();
     const stub = coordinator(id);

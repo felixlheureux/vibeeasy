@@ -8,6 +8,7 @@ import {
   type SourceGenerationLease,
   withProjectLease,
 } from "../../src/ide/coordinator-client.js";
+import { requireProjectOperation } from "../../src/ide/project-operation.js";
 import { HeadlessIdeService } from "../../src/ide/service.js";
 import {
   acquireLease,
@@ -100,6 +101,7 @@ describe("HeadlessIdeService editFile", () => {
     let sourceGeneration = 0;
     let leaseState = emptyState();
     let leaseClock = 0;
+    const effects = new Map<string, string>();
     const stub = {
       queueEpoch: async () => 0,
       acquire: async (ticket: string) => {
@@ -109,7 +111,18 @@ describe("HeadlessIdeService editFile", () => {
         leaseState = transition.state;
         return transition.result;
       },
+      admitEffect: async (token: string, id: string) => {
+        if (leaseState.active?.token !== token || effects.has(id)) return false;
+        effects.set(id, token);
+        return true;
+      },
+      settleEffect: async (token: string, id: string) => {
+        if (effects.get(id) !== token) return false;
+        effects.delete(id);
+        return true;
+      },
       release: vi.fn(async (token: string) => {
+        if (effects.size) return false;
         const transition = releaseLease(leaseState, token, leaseClock);
         leaseState = transition.state;
         return transition.released;
@@ -236,8 +249,12 @@ describe("HeadlessIdeService editFile", () => {
       const { service, mockRuntime, getLeaseState } =
         createService("unsaved marker");
       const error = new VibeEasyError("request.validation_failed");
-      if (stage === "read") mockRuntime.readFile.mockRejectedValue(error);
-      else mockRuntime.writeFile.mockRejectedValue(error);
+      const unresolved = () =>
+        requireProjectOperation(internalId).effect("compute", async () => {
+          throw error;
+        });
+      if (stage === "read") mockRuntime.readFile.mockImplementation(unresolved);
+      else mockRuntime.writeFile.mockImplementation(unresolved);
       await expect(
         service.editFile(actor, projectId, {
           path: "index.ts",
@@ -252,7 +269,7 @@ describe("HeadlessIdeService editFile", () => {
   it.each(["completed", "unknown"] as const)(
     "preserves %s command outcome and its ownership protection",
     async (execution_outcome) => {
-      const { service, mockRuntime, getLeaseState, telemetryInfo } =
+      const { service, mockRuntime, getLeaseState, telemetryInfo, stub } =
         createService("unsaved marker");
       const result = {
         exit_code: execution_outcome === "completed" ? 1 : 0,
@@ -262,7 +279,14 @@ describe("HeadlessIdeService editFile", () => {
         timed_out: false,
         execution_outcome,
       };
-      mockRuntime.exec.mockResolvedValue(result);
+      mockRuntime.exec.mockImplementation(async () => {
+        const operation = requireProjectOperation(internalId);
+        const id = crypto.randomUUID();
+        expect(await stub.admitEffect(operation.token, id)).toBe(true);
+        if (execution_outcome === "completed")
+          expect(await stub.settleEffect(operation.token, id)).toBe(true);
+        return result;
+      });
       expect(await service.exec(actor, projectId, ["test-command"])).toEqual(
         result,
       );

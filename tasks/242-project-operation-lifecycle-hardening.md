@@ -123,8 +123,8 @@ Required order:
 
 ## Parent acceptance
 
-- [ ] arbitrary failures with no outstanding admitted effect cannot strand a Project lease;
-- [ ] unresolved/unknown provider effects still prevent release and retain the existing recycle/reconciliation fence;
+- [x] arbitrary failures with no outstanding admitted effect cannot strand a Project lease;
+- [x] unresolved/unknown provider effects still prevent release and retain the existing recycle/reconciliation fence;
 - [ ] no PostgreSQL client survives the Project admission wait;
 - [ ] Project authorization and mutable source truth are re-read after admission on a fresh client;
 - [ ] a caller cancelled while queued is removed and cannot later execute;

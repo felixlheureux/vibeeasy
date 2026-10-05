@@ -28,7 +28,44 @@ import {
   WorkspaceManager,
 } from "../../../src/sandbox/workspace.js";
 import { assertNativeCancellation } from "./cancellation-fixture.js";
+import { nativePhase } from "./phase-fixture.js";
 import { assertSemanticRestart } from "./semantic-restart-fixture.js";
+
+it("releases a settled native rejection without rejectSettled", async () => {
+  const id = newUuidV7();
+  const coordinator = env.PROJECT_COORDINATOR.getByName(id);
+  const compute = env.PROJECT_SANDBOX.getByName(id);
+  try {
+    await expect(
+      withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+        const owned = getProjectSandbox(env, id);
+        await owned.ensureCompute();
+        // Receiver admission precedes validation; its rejection settles the
+        // compute effect and requests recycle without retaining active ownership.
+        await owned.readSource(
+          "/workspace/outside-project",
+          1024,
+          Date.now() + 10000,
+        );
+      }),
+    ).rejects.toThrow("Invalid source path");
+    await runInDurableObject(coordinator, async (_instance, state) => {
+      expect(await state.storage.get("admitted-effects")).toBeUndefined();
+      expect(await state.storage.get<LeaseState>("lease-queue")).toMatchObject({
+        active: null,
+        needsRecycle: true,
+      });
+    });
+    const next = await coordinator.acquire(crypto.randomUUID());
+    if (next.status !== "acquired") throw new Error("Settled lease retained");
+    expect(await coordinator.release(next.token)).toBe(true);
+  } finally {
+    await compute.destroyCompute({
+      purpose: "owned_test_reset",
+      correlationId: crypto.randomUUID(),
+    });
+  }
+});
 
 it("combines F1–F5 on one owned Project with native compute and PostgreSQL", async () => {
   const db = createDb(inject("databaseUrl"));
@@ -221,10 +258,14 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
     }
     // F4: actual offline semantic installation, exited role and adapter restart.
     await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
-      await assertSemanticRestart(getProjectSandbox(env, id) as never, id);
+      await nativePhase("lease.semantic_restart", () =>
+        assertSemanticRestart(getProjectSandbox(env, id) as never, id),
+      );
     });
     // F5: held real output, deadline and guarded cleanup on the same native DO.
-    await assertNativeCancellation(compute);
+    await nativePhase("lease.native_cancellation", () =>
+      assertNativeCancellation(compute),
+    );
     expect(
       new TextDecoder().decode(
         await service.readFile(actor, projectId, "unsaved.txt"),
@@ -288,11 +329,17 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
             },
             branch: "vibeeasy/dev",
           };
-          await expect(manager.ensure(boundary, spec)).rejects.toMatchObject({
+          await expect(
+            nativePhase("lease.unknown_ensure", () =>
+              manager.ensure(boundary, spec),
+            ),
+          ).rejects.toMatchObject({
             code: "workspace.outcome_unknown",
           });
           await expect(
-            manager.prepareLocalCheckpoint(boundary, spec),
+            nativePhase("lease.unknown_checkpoint", () =>
+              manager.prepareLocalCheckpoint(boundary, spec),
+            ),
           ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
           expect(writes).not.toHaveBeenCalled();
           const [project] = await db
@@ -301,17 +348,19 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
             .where(eq(schema.projects.id, id));
           expect(project?.currentDevelopmentCheckpointId).toBeNull();
         } finally {
-          const cleanup = await owned.runCommand({
-            argv: [
-              "node",
-              "-e",
-              "const f=require('node:fs');process.kill(Number(f.readFileSync('escaped-pid','utf8')),'SIGKILL')",
-            ],
-            cwd: "/workspace/project",
-            env: executionEnvironment(),
-            deadlineMs: Date.now() + 10000,
-            maxOutputBytes: 4096,
-          });
+          const cleanup = await nativePhase("lease.unknown_cleanup", () =>
+            owned.runCommand({
+              argv: [
+                "node",
+                "-e",
+                "const f=require('node:fs');process.kill(Number(f.readFileSync('escaped-pid','utf8')),'SIGKILL')",
+              ],
+              cwd: "/workspace/project",
+              env: executionEnvironment(),
+              deadlineMs: Date.now() + 10000,
+              maxOutputBytes: 4096,
+            }),
+          );
           expect(cleanup).toMatchObject({
             kind: "result",
             exit_code: 0,

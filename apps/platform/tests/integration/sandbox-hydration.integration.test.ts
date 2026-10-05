@@ -13,6 +13,7 @@ import type { Env } from "../../src/env.js";
 import { VibeEasyError } from "../../src/errors.js";
 import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
 import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
+import { projectOperations } from "../../src/ide/project-operation.js";
 import { HeadlessIdeService } from "../../src/ide/service.js";
 import { requestTelemetry, type Telemetry } from "../../src/observability.js";
 import { ProjectsService } from "../../src/projects/service.js";
@@ -67,6 +68,7 @@ function coordinatorBinding() {
       : next.result;
   });
   const release = vi.fn(async (projectId: string, token: string) => {
+    if ([...effects.values()].includes(token)) return false;
     const current = states.get(projectId) ?? {
       active: null,
       waiters: [],
@@ -115,6 +117,9 @@ function coordinatorBinding() {
     reconcileExpired: (projectId: string) => {
       const previous = states.get(projectId);
       if (!previous?.active) throw new Error("Expected retained ownership");
+      // Model the compute owner confirming its continuation has stopped.
+      for (const [id, token] of effects)
+        if (token === previous.active.token) effects.delete(id);
       clockOffset += DEFAULT_RUNTIME_CONFIG.coordinator.leaseDurationMs + 1;
       const expired = heartbeatLease(
         previous,
@@ -411,10 +416,14 @@ describe("sandbox hydration semantics", () => {
     const entered = deferred();
     const finish = deferred();
     vi.mocked(workspace.prepare).mockImplementationOnce(async () => {
-      entered.resolve();
-      await finish.promise;
-      throw new VibeEasyError("workspace.unavailable", {
-        cause: new Error("hydration failed"),
+      const operation = projectOperations.getStore();
+      if (!operation) throw new Error("Project operation missing");
+      return operation.effect("compute", async () => {
+        entered.resolve();
+        await finish.promise;
+        throw new VibeEasyError("workspace.unavailable", {
+          cause: new Error("hydration failed"),
+        });
       });
     });
     const read = service.readFile(actor, projectPublicId, "first");
@@ -431,7 +440,8 @@ describe("sandbox hydration semantics", () => {
     expect(workspace.prepare).toHaveBeenCalledTimes(1);
     finish.resolve();
     await expect(read).rejects.toMatchObject({ code: "workspace.unavailable" });
-    expect(coordinator.release).not.toHaveBeenCalled();
+    expect(coordinator.release).toHaveBeenCalledTimes(1);
+    expect(await coordinator.release.mock.results[0]?.value).toBe(false);
     expect(workspace.prepare).toHaveBeenCalledTimes(1);
     const internalId = coordinator.acquire.mock.calls[0]?.[0];
     if (!internalId) throw new Error("Expected Project acquisition");
@@ -439,7 +449,7 @@ describe("sandbox hydration semantics", () => {
     coordinator.reconcileExpired(internalId);
     await write;
     expect(workspace.prepare).toHaveBeenCalledTimes(2);
-    expect(coordinator.release).toHaveBeenCalledTimes(1);
+    expect(coordinator.release).toHaveBeenCalledTimes(2);
   });
 
   it("allows different projects to operate independently", async () => {
