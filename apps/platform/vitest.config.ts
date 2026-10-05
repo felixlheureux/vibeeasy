@@ -15,6 +15,12 @@ export default mergeConfig(
     },
     resolve: {
       alias: {
+        "cloudflare:workflows": fileURLToPath(
+          new URL(
+            "./tests/integration/support/cloudflare-workers.ts",
+            import.meta.url,
+          ),
+        ),
         "cloudflare:workers": fileURLToPath(
           new URL(
             "./tests/integration/support/cloudflare-workers.ts",

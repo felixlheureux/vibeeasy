@@ -95,8 +95,6 @@ export class ProductionMigrationService {
     if (
       input?.checkpoint.status !== "ready" ||
       !input.checkpoint.readyAt ||
-      (input.deployment.sourceSha !== null &&
-        input.backup.gitCommitSha !== input.deployment.sourceSha) ||
       !input.database.readyAt ||
       !input.database.providerId ||
       input.database.accountId !== this.executor.accountId

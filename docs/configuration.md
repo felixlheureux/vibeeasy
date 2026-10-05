@@ -361,3 +361,14 @@ RuntimeConfig.maintenance owns idleRetirementDelayMs (90 seconds) and alarmRetry
 SANDBOX_SLEEP_AFTER remains git-owned and defaults to ten minutes in every environment. Environment/container projection validates that fallback exceeds normal idle retirement plus the existing admission (60 seconds), checkpoint (300 seconds) and retry (30 seconds) budgets: 600 seconds exceeds the combined 480-second window. This leaves one complete checkpoint/retry window for ordinary maintenance, while provider fallback can still stop compute during an extended outage. It is not an exact-time or zero-loss guarantee. The checkpoint operation budget is unchanged. ProjectSandbox reapplies fallback after restart; finite work alarms keep their existing owner.
 
 Outstanding intents persist a watchdog before RPC and retry with the same identity. Resumed writers retain conservative dirty truth for a future retirement attempt; no periodic checkpoint loop is scheduled. ProjectMaintenance retains SQLite migration v7; WorkspaceMaintenance and WorkspaceOperations are private self-service bindings in every generated mode, without public routes or new migrations.
+
+## Deployment step policy
+
+The deployment Workflow skeleton explicitly disables automatic retries (`limit: 0`)
+for every semantic phase until the owning provider tasks establish safe budgets.
+The required one-second delay field is inert at zero retries. Each step uses the
+existing `RuntimeConfig.deployments.deploymentTimeoutMs` ceiling. Concrete phase
+adapters must bound provider I/O and cleanup inside that ceiling; elapsed time cannot
+prove settlement. Safe failed steps support same-deployment restart, while running or
+unknown effects require exact inspection. Fixed step order, attempt guards and
+supersession/cancellation checks are correctness invariants, not environment knobs.

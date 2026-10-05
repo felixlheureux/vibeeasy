@@ -29,6 +29,13 @@
       "when": 1791237413295,
       "tag": "0003_serious_paladin",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1791239854170,
+      "tag": "0004_fine_lucky_pierre",
+      "breakpoints": true
     }
   ]
 }

@@ -17,7 +17,6 @@ import {
 } from "vitest";
 import { createDatabaseScope } from "../../src/database-scope.js";
 import { DeploymentIntentService } from "../../src/deployments/intent.js";
-import { DeploymentService } from "../../src/deployments/service.js";
 import { DevelopmentDbSnapshotService } from "../../src/development-db-snapshots/service.js";
 import type { SnapshotObject } from "../../src/development-db-snapshots/types.js";
 import type { SourceBackupReceipt } from "../../src/development-source-backups/record.js";
@@ -229,7 +228,6 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     const start = vi.fn(async ({ operationId }: { operationId: string }) => {
       const [deployment] = await deployments();
       expect(deployment?.id).toBe(operationId);
-      expect(deployment?.sourceSha).toBeNull();
       expect(await desired()).toBe(operationId);
       expect((await rows())[0]?.status).toBe("ready");
       expect(await current()).toBe(deployment?.sourceCheckpointId);
@@ -404,7 +402,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     ).toBe(older.id);
   });
 
-  it("preserves running releases as running and denies checkpoint releases the legacy activation path", async () => {
+  it("preserves running release state when a newer checkpoint becomes desired", async () => {
     const release = releaseService();
     const result = await release.checkpoint({
       projectId,
@@ -413,18 +411,6 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     });
     const [older] = await deployments();
     if (!older || !result.deployment) throw new Error("missing release");
-    const build = vi.fn();
-    const activate = vi.fn();
-    const inline = new DeploymentService(
-      db,
-      {} as never,
-      {} as never,
-      { build },
-      { stage: vi.fn(), verify: vi.fn(), activate },
-    );
-    await expect(
-      inline.execute(result.deployment.deployment_id),
-    ).rejects.toMatchObject({ code: "deployment.failed" });
     await db
       .update(schema.deployments)
       .set({ status: "building", startedAt: new Date() })
@@ -437,11 +423,6 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     expect(
       (await deployments()).find((row) => row.id === older.id)?.status,
     ).toBe("building");
-    await expect(
-      inline.execute(result.deployment.deployment_id),
-    ).rejects.toMatchObject({ code: "deployment.failed" });
-    expect(build).not.toHaveBeenCalled();
-    expect(activate).not.toHaveBeenCalled();
     expect(await desired()).not.toBe(older.id);
   });
 

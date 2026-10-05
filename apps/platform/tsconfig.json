@@ -17,6 +17,8 @@
     "tests/runtime/project-sandbox-offline-worker.ts",
     "tests/runtime/workflow-control.runtime.test.ts",
     "tests/integration/git-checkpoint.integration.test.ts",
+    "tests/integration/deployment-service.integration.test.ts",
+    "tests/integration/deployment-workflow.integration.test.ts",
     "tests/integration/support/integration-setup.ts",
     "tests/runtime-node/admission-cancellation.runtime.test.ts"
   ]

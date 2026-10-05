@@ -248,7 +248,8 @@ that exact checkpoint as the latest desired production release. It returns
 and `handoff` (`pending` or `accepted`). The deployment field is required; coordinate
 server/client rollout and refresh cached discovery schemas. Pending Workflow delivery does not undo the
 save; accepted handoff and queued state do not establish publication. The current
-Workflow entrypoint remains fail-closed until release phases land. New explicit
+Workflow has durable fixed steps; unconfigured phase providers fail closed.
+`reconciling` denotes an unresolved effect and requires inspection before retry. New explicit
 checkpoints supersede older queued intents. Unknown durability still requires
 inspection; callers supply no SHA, provider identity or idempotency UUID. Provider
 failure or physical loss can leave changes since the last completed checkpoint

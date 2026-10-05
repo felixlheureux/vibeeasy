@@ -19,7 +19,7 @@ const operation = (): WorkflowOperation => ({
   version: 1,
 });
 
-it("the configured deployment entrypoint fails closed until domain phases exist", async () => {
+it("the configured deployment entrypoint fails closed without durable domain state", async () => {
   const op = operation();
   const id = workflowInstanceId("deployment", op.operationId);
   await using proof = await introspectWorkflowInstance(
@@ -30,7 +30,9 @@ it("the configured deployment entrypoint fails closed until domain phases exist"
     await new WorkflowControl(env.DEPLOYMENT_WORKFLOW, "deployment").start(op);
     await proof.waitForStatus("errored");
     expect(await proof.getError()).toMatchObject({
-      message: "deployment_workflow_phases_not_implemented",
+      // The pinned runtime masks a step's NonRetryableError at instance status.
+      message:
+        "The execution of the Workflow instance was terminated, as a step threw an NonRetryableError and it was not handled",
     });
   } finally {
     await (await env.DEPLOYMENT_WORKFLOW.get(id)).delete();

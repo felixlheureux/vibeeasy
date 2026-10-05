@@ -27,6 +27,12 @@ export async function declareCheckpointDeployment(
     .returning();
   // Replay must never move desired truth back to an older release.
   if (!deployment) return;
+  await tx.insert(schema.deploymentSteps).values(
+    schema.deploymentStepKeys.map((key) => ({
+      deploymentId: deployment.id,
+      key,
+    })),
+  );
   await tx
     .update(schema.deployments)
     .set({ status: "superseded", finishedAt: new Date() })

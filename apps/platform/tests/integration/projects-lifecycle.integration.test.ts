@@ -8,7 +8,6 @@ import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
-import { DeploymentService } from "../../src/deployments/service.js";
 import type { VibeEasyError } from "../../src/errors.js";
 import type { AppBindings } from "../../src/http/context.js";
 import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
@@ -421,33 +420,6 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
         ideService.readText({ userId: actorId }, p.id, {
           path: "src/index.ts",
         }),
-      ).rejects.toMatchObject({
-        code: "project.archived",
-      } satisfies Partial<VibeEasyError>);
-    });
-
-    it("DeploymentService rejects deployment creation on archived project via active seam", async () => {
-      const p = await service.create(
-        { userId: actorId },
-        { name: `Deploy Archived Project ${newUuidV7().slice(-6)}` },
-      );
-
-      const deploymentService = new DeploymentService(
-        db,
-        service,
-        { verify: vi.fn() },
-        { build: vi.fn() },
-        { stage: vi.fn(), verify: vi.fn(), activate: vi.fn() },
-      );
-
-      await service.archive({ userId: actorId }, p.id);
-
-      await expect(
-        deploymentService.create(
-          { userId: actorId },
-          { project_id: p.id, source_sha: "a".repeat(40) },
-          newUuidV7(),
-        ),
       ).rejects.toMatchObject({
         code: "project.archived",
       } satisfies Partial<VibeEasyError>);

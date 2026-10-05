@@ -557,3 +557,10 @@ The native fixture includes complete starter/D1 restore, semantic generation, na
 Development deployment uses the canonical `deploy:development` launcher in Auth → Platform order. A failed or disconnected publication stops without automatic retry: inspect the live Worker version and configuration before resuming, since the provider may already have published it. Database reset remains an explicitly authorized cutover operation and is never performed by that launcher.
 
 Project maintenance checkpoints automatically only before eligible idle retirement, after 90 seconds of explicit inactivity. Active preview sockets/requests, native work and finite holds veto checkpoint quiescence itself; a bounded retry preserves dirty state. Dirty idle compute requires a verified source+D1 pair and final activity/physical fences before destruction; clean compute needs no redundant checkpoint. During active development, explicit workspace.checkpoint saves and queues a production release; obtain release intent before calling it. Unexpected physical loss can discard work since the latest completed manual/retirement checkpoint; beta does not promise zero loss. The ten-minute SANDBOX_SLEEP_AFTER policy is provider fallback only and is reapplied after DO restart. The latest completed checkpoint restores source and D1 after physical loss; newer uncheckpointed work can be lost. Run the native DB lane above for actual retirement and cold-recovery proof; local checks do not deploy this policy.
+
+Deployment orchestration adds a migration that requires checkpoint-backed deployments
+and removes the unused deployment SHA column. A retained source-only legacy row causes
+migration failure; it is not deleted or guessed into a checkpoint. Apply the ordinary
+committed migrations before running the changed local Worker. The current Workflow
+has durable phase state but no production provider composition, so release handoff
+still does not publish an application.

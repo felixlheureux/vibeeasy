@@ -18,7 +18,7 @@ it("applies the committed baseline and production database/migration and release
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(4);
+    expect(migrations.rows[0]?.count).toBe(5);
     const expectedTables = Object.values(schema)
       .filter((value) => is(value, PgTable))
       .map((table) => getTableConfig(table));

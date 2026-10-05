@@ -13,7 +13,8 @@ const mocks = vi.hoisted(() => ({
   processes: vi.fn(),
 }));
 
-vi.mock("@vibeeasy/db", () => ({
+vi.mock("@vibeeasy/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@vibeeasy/db")>()),
   createDb: () => ({ $client: { end: async () => {} } }),
 }));
 vi.mock("./service.js", () => ({

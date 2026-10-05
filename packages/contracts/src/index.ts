@@ -45,8 +45,6 @@ export {
 export {
   DeploymentStatusSchema,
   deploymentStatuses,
-  isSourceSha,
-  type SourceRevision,
 } from "./deployments.js";
 export {
   type CausePolicy,

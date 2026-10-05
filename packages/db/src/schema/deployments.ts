@@ -2,12 +2,14 @@ import { deploymentStatuses } from "@vibeeasy/contracts";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
-  char,
+  boolean,
   check,
   foreignKey,
   index,
+  integer,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -25,10 +27,7 @@ export const deployments = pgTable(
     projectId: uuid("project_id")
       .notNull()
       .references((): AnyPgColumn => projects.id, { onDelete: "cascade" }),
-    // Retained only for the legacy inline path until Task 92; new intents use the checkpoint.
-    sourceSha: char("source_sha", { length: 40 }),
-    // Legacy rows remain nullable until Task 92 retires inline admission.
-    sourceCheckpointId: uuid("source_checkpoint_id"),
+    sourceCheckpointId: uuid("source_checkpoint_id").notNull(),
     status: deploymentStatus("status").notNull().default("queued"),
     workerName: text("worker_name"),
     url: text("url"),
@@ -37,6 +36,7 @@ export const deployments = pgTable(
       .notNull()
       .defaultNow(),
     workflowStartedAt: timestamp("workflow_started_at", { withTimezone: true }),
+    cancelRequestedAt: timestamp("cancel_requested_at", { withTimezone: true }),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
@@ -50,18 +50,54 @@ export const deployments = pgTable(
       ],
     }),
     unique("deployments_source_checkpoint_unique").on(table.sourceCheckpointId),
-    check(
-      "deployments_source_required",
-      sql`${table.sourceCheckpointId} IS NOT NULL OR ${table.sourceSha} IS NOT NULL`,
-    ),
     unique("deployments_project_id_id_unique").on(table.projectId, table.id),
     index("deployments_project_id_created_at_idx").on(
       table.projectId,
       table.createdAt,
     ),
+  ],
+);
+
+export const deploymentStepKeys = [
+  "build",
+  "database",
+  "migrate",
+  "publish",
+  "health",
+  "activate",
+] as const;
+export const deploymentStepKey = pgEnum(
+  "deployment_step_key",
+  deploymentStepKeys,
+);
+export const deploymentStepStatus = pgEnum("deployment_step_status", [
+  "pending",
+  "running",
+  "succeeded",
+  "failed",
+  "reconciling",
+  "skipped",
+]);
+export const deploymentSteps = pgTable(
+  "deployment_steps",
+  {
+    deploymentId: uuid("deployment_id")
+      .notNull()
+      .references(() => deployments.id, { onDelete: "cascade" }),
+    key: deploymentStepKey("key").notNull(),
+    status: deploymentStepStatus("status").notNull().default("pending"),
+    attempt: integer("attempt").notNull().default(0),
+    retrySafe: boolean("retry_safe").notNull().default(false),
+    errorCode: text("error_code"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.deploymentId, table.key] }),
+    check("deployment_steps_attempt_nonnegative", sql`${table.attempt} >= 0`),
     check(
-      "deployments_source_sha_check",
-      sql`${table.sourceSha} ~ '^[0-9a-f]{40}$'`,
+      "deployment_steps_retry_safe_failed",
+      sql`NOT ${table.retrySafe} OR ${table.status} = 'failed'`,
     ),
   ],
 );

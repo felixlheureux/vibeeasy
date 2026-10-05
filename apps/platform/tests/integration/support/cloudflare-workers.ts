@@ -18,3 +18,6 @@ export class WorkerEntrypoint<Env = unknown> {
 
 // Node transport tests load exports only; actual Workflow behavior uses workerd.
 export class WorkflowEntrypoint<Env = unknown> extends WorkerEntrypoint<Env> {}
+
+// Import-only shim; retry/error semantics are exercised in actual workerd Workflows.
+export class NonRetryableError extends Error {}

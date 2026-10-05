@@ -970,3 +970,16 @@ handoff and intent, not publication or hosted release acceptance.
 ProjectMaintenance scheduler tests live in the ordinary workerd lane and use Cloudflare's runDurableObjectAlarm/evictDurableObject helpers with real SQLite storage. Explicit delivery keeps fixture alarms in the future to avoid competing wall-clock invocation. A narrow private-checkpoint binding seam proves retirement-only deadlines, durable pending intent before RPC, veto/deferred retries without epoch coverage, repeat failure/restart, newer activity during awaits and conservative dirtiness after resumed writers; it does not prove checkpoint artifacts. Real PostgreSQL checkpoint/admission tests prove active Project checks, one current source+D1 pair, ready-intent replay and activity-mark failure before effects. The explicit native DB lane additionally delivers a maintenance alarm through the real automatic application service and native DirectoryBackup/local D1/R2/PostgreSQL path, preserving the manual checkpoint/replay proof. Native fixture substitution is confined to the private binding call and offline container networking; no protocol implementation is mocked. Scheduler/native fixtures own their alarm cleanup. A skipped native path is not acceptance.
 
 Idle-retirement proof uses deterministic physical-lifecycle races plus real workerd/SQLite scheduler state. It covers newer activity during checkpoint and after coverage, active native work/requests/streams/sockets/holds, clean retirement without recapture and lost destroy response across restart. PostgreSQL integration checks that the retirement continuation runs only after verified current-pair finalization, keeps controlled writers quiesced on unknown destruction and replays without new artifacts. Two independently owned native DB cases physically retire through the production checkpoint/lifecycle owners and restore exact automatic source plus D1, or prove an uncheckpointed file is lost on unexpected destruction while the durable pair remains unchanged. Each retains the existing 240-second test bound and performs one complete cold recovery. Private binding invocation and offline networking are explicit fixture substitutions; hosted scheduling is separate evidence.
+
+Deployment orchestration integration runs the actual production Workflow receiver,
+runner and DeploymentService in local workerd with Hyperdrive connected to the owned
+PostgreSQL Testcontainer. Only narrow phase-provider ports are deterministic fakes.
+It proves safe automatic retry, named-step restart, PostgreSQL success reuse after
+cache reset, exact-effect reconciliation and complete-versus-superseded truth.
+Fixtures delete their exact Workflow instance, dispose Miniflare and close scoped DB
+clients. Node-only transport suites use import-only Cloudflare class/error shims;
+those shims are not Workflow evidence. PostgreSQL state-machine proof includes a real
+trigger rejection after provider success, independently connected duplicate callbacks,
+cancellation/supersession gates and unresolved-effect preservation. Hosted queue
+scheduling, retention, production providers and full release acceptance remain explicit
+later gates.

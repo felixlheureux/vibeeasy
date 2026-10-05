@@ -47,7 +47,6 @@ it("refreshes admitted checksum truth when another release completes after initi
     id: deploymentId,
     projectId: f.projectId,
     sourceCheckpointId: checkpointId,
-    sourceSha: "e".repeat(40),
   });
   f.setFiles([
     { name: "0001_notes.sql", sql: "CREATE TABLE notes(changed integer);" },
@@ -132,10 +131,6 @@ it("persists exact source/checksum provenance before SQL, proves readiness and c
 });
 it("uses checkpoint backup SHA for normalized intents without a duplicated deployment SHA", async () => {
   const f = await fixture();
-  await f.db
-    .update(schema.deployments)
-    .set({ sourceSha: null })
-    .where(eq(schema.deployments.id, f.deploymentId));
   await f.service().migrate(f.deploymentId);
   expect(await f.run()).toMatchObject({
     status: "ready",
@@ -187,7 +182,7 @@ it("retains partial ledger truth and fences retries and other releases after unk
   await f.db.insert(schema.deployments).values({
     id: another,
     projectId: f.projectId,
-    sourceSha: "a".repeat(40),
+
     sourceCheckpointId: nextCheckpointId,
   });
   await expect(f.service().migrate(another)).rejects.toMatchObject({
@@ -236,15 +231,10 @@ it("permits only the runner admission winner to apply under concurrent duplicate
   expect(f.apply).toHaveBeenCalledTimes(1);
   expect((await f.run())?.status).toBe("ready");
 });
-it.each(["sha", "checkpoint", "account", "source"])(
+it.each(["checkpoint", "account", "source"])(
   "rejects %s mismatch before executor contact",
   async (kind) => {
     const f = await fixture();
-    if (kind === "sha")
-      await f.db
-        .update(schema.deployments)
-        .set({ sourceSha: "d".repeat(40) })
-        .where(eq(schema.deployments.id, f.deploymentId));
     if (kind === "checkpoint")
       await f.db
         .update(schema.developmentCheckpoints)

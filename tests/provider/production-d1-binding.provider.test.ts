@@ -296,7 +296,6 @@ it("real WfP env.DB reads exact migrated production rows, replaces stale DB and 
       id: nextDeploymentId,
       projectId: f.projectId,
       sourceCheckpointId: nextCheckpointId,
-      sourceSha: "a".repeat(40),
     });
     await f.service().migrate(nextDeploymentId);
     const nextCap = await new ProductionDatabaseBindingResolver(

@@ -96,7 +96,7 @@ it.each([
   "deployment",
   "manifest",
   "checkpoint",
-  "sha",
+  "checkpoint_provenance",
   "backup",
   "provider",
   "account",
@@ -122,11 +122,21 @@ it.each([
         .update(schema.developmentCheckpoints)
         .set({ status: "staged", readyAt: null })
         .where(eq(schema.developmentCheckpoints.id, f.checkpointId));
-    if (kind === "sha")
+    if (kind === "checkpoint_provenance") {
+      const [prior] = await f.db
+        .select()
+        .from(schema.developmentCheckpoints)
+        .where(eq(schema.developmentCheckpoints.id, f.checkpointId));
+      if (!prior) throw new Error("Missing checkpoint");
+      const different = newUuidV7();
       await f.db
-        .update(schema.deployments)
-        .set({ sourceSha: "e".repeat(40) })
-        .where(eq(schema.deployments.id, f.deploymentId));
+        .insert(schema.developmentCheckpoints)
+        .values({ ...prior, id: different, sequence: prior.sequence + 1 });
+      await f.db
+        .update(schema.productionMigrationRuns)
+        .set({ checkpointId: different })
+        .where(eq(schema.productionMigrationRuns.deploymentId, f.deploymentId));
+    }
     if (kind === "backup")
       await f.db
         .update(schema.productionMigrationRuns)
@@ -172,10 +182,6 @@ it("requires a completed run for the exact existing deployment, including an emp
       resolver.resolve(projectId, f.deploymentId, digest),
     ).rejects.toMatchObject({ code: "deployment.failed" });
     f.setFiles([]);
-    await f.db
-      .update(schema.deployments)
-      .set({ sourceSha: null })
-      .where(eq(schema.deployments.id, f.deploymentId));
     await f.service().migrate(f.deploymentId);
     await expect(
       resolver.resolve(projectId, f.deploymentId, digest),
@@ -195,7 +201,7 @@ it("requires a completed run for the exact existing deployment, including an emp
     await f.db.insert(schema.deployments).values({
       id: another,
       projectId: f.projectId,
-      sourceSha: "a".repeat(40),
+
       sourceCheckpointId: nextCheckpointId,
     });
     await expect(

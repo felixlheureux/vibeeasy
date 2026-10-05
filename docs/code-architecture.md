@@ -131,8 +131,8 @@ ProjectCoordinator capability
 WorkspaceSourceRuntime
 PreviewUrlIssuer
 BrowserRuntime
-ProductionPublisher
-DeploymentBuilder
+DeploymentPhase
+DeploymentPhaseContext
 ```
 
 Composition/provider code may consume `Env` to construct those capabilities.
@@ -330,6 +330,14 @@ Workflow retention expires. Status projection drops Workflow output and raw
 errors; control failures use the canonical inspect-first error boundary with
 fixed provider/operation diagnostic labels. There is no event subscription or
 unbounded history collection in this foundation.
+
+Deployment orchestration calls one PostgreSQL application-service path with fixed
+phase keys. Narrow phase ports execute and inspect effects using immutable internal
+deployment/Project/checkpoint identity; phase artifacts stay in phase-owned durable
+storage. Workflow results carry only bounded outcome markers. There is no legacy
+SHA-selected creation/inline executor. Provider-specific adapters must prove settlement
+before reporting safe retry; absent or unknown proof retains `reconciling`. The
+activation port cannot mutate routing; guarded PostgreSQL settlement owns cutover.
 
 Deployment and future long-running operations own durable state independent of HTTP/MCP sessions.
 

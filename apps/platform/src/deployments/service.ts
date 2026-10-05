@@ -1,205 +1,339 @@
-import {
-  encodeId,
-  formatProjectId,
-  isSourceSha,
-  newUuidV7,
-  parseId,
-  type SourceRevision,
-} from "@vibeeasy/contracts";
 import { type Database, schema } from "@vibeeasy/db";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
-import type { Principal } from "../principal.js";
-import type { ProjectsService } from "../projects/service.js";
 
-export type Actor = Principal;
-
-/** Exact durable source intent; provider identity belongs inside source/build adapters. */
-export interface DeploymentSource {
-  revision: SourceRevision;
+export const deploymentStepKeys = schema.deploymentStepKeys;
+export type DeploymentStepKey = (typeof deploymentStepKeys)[number];
+export interface DeploymentPhaseContext {
+  deploymentId: string;
+  projectId: string;
+  checkpointId: string;
 }
-
-/** Restore/build the exact durable SHA in clean deployment-scoped compute. */
-export interface DeploymentBuilder {
-  build(source: DeploymentSource): Promise<unknown>;
+/** Results/artifacts belong to durable phase-owned storage, never Workflow payloads. */
+export interface DeploymentPhase {
+  execute(context: DeploymentPhaseContext): Promise<void>;
+  /** Read-only exact-effect inspection. retry_safe also proves old work has settled. */
+  reconcile(
+    context: DeploymentPhaseContext,
+  ): Promise<"succeeded" | "retry_safe" | "unknown">;
 }
+export type DeploymentPhases = Partial<
+  Record<DeploymentStepKey, DeploymentPhase>
+>;
 
-/** Verify Project-owned exact durable source before intent is stored. */
-export interface ProductionSource {
-  verify(revision: SourceRevision): Promise<void>;
+/** Only a phase adapter that has proved settlement may declare a safe failure. */
+export class DeploymentPhaseFailure extends VibeEasyError {
+  constructor(
+    readonly outcome: "safe" | "never" | "unknown",
+    cause: unknown,
+  ) {
+    super("deployment.failed", { cause });
+  }
 }
+export type DeploymentStepResult =
+  | "succeeded"
+  | "stopped"
+  | "failed"
+  | "reconciling";
 
-export interface ProductionPublisher {
-  stage(
-    projectId: string,
-    artifact: unknown,
-  ): Promise<{ workerName: string; url: string }>;
-  verify(url: string): Promise<void>;
-  activate(projectId: string, workerName: string): Promise<void>;
-}
-
-function replayDeploymentId(response: unknown): string {
-  if (
-    !response ||
-    typeof response !== "object" ||
-    !("deploymentId" in response) ||
-    typeof response.deploymentId !== "string"
-  )
-    throw new Error("Deployment idempotency record is invalid");
-  return `dep_${encodeId(response.deploymentId)}`;
-}
-
+/** PostgreSQL owns admission/settlement; the Workflow only schedules these methods. */
 export class DeploymentService {
   constructor(
     private readonly db: Database,
-    private readonly projects: ProjectsService,
-    private readonly source: ProductionSource,
-    private readonly builder: DeploymentBuilder,
-    private readonly publisher: ProductionPublisher,
+    private readonly phases: DeploymentPhases,
   ) {}
 
-  /** Create durable intent from a caller-selected, exact production source revision. */
-  async create(
-    actor: Principal,
-    revision: SourceRevision,
-    idempotencyKey: string,
-  ): Promise<string> {
-    if (
-      !isSourceSha(revision.source_sha) ||
-      !idempotencyKey ||
-      idempotencyKey.length > 255
-    )
-      throw new VibeEasyError("request.validation_failed");
-    const project = await this.projects.getAuthorizedActiveProject(
-      actor,
-      revision.project_id,
-    );
-    const projectId = project.id;
-    const workspaceId = project.workspaceId;
-    const scope = and(
-      eq(schema.idempotencyKeys.workspaceId, workspaceId),
-      eq(schema.idempotencyKeys.actorId, actor.userId),
-      eq(schema.idempotencyKeys.operation, "deployments.create"),
-      eq(schema.idempotencyKeys.key, idempotencyKey),
-    );
-    const requestHash = `${projectId}:${revision.source_sha}`;
-    const [prior] = await this.db
-      .select()
-      .from(schema.idempotencyKeys)
-      .where(scope)
-      .limit(1);
-    if (prior) {
-      if (prior.requestHash !== requestHash)
-        throw new VibeEasyError("request.idempotency_conflict");
-      return replayDeploymentId(prior.responseJson);
-    }
-    await this.source.verify(revision);
+  private async locked<T>(
+    id: string,
+    action: (
+      tx: Parameters<Parameters<Database["transaction"]>[0]>[0],
+      deployment: typeof schema.deployments.$inferSelect,
+      project: typeof schema.projects.$inferSelect,
+    ) => Promise<T>,
+  ): Promise<T> {
     return this.db.transaction(async (tx) => {
-      const deploymentId = newUuidV7();
-      const [claim] = await tx
-        .insert(schema.idempotencyKeys)
-        .values({
-          id: newUuidV7(),
-          workspaceId,
-          actorId: actor.userId,
-          operation: "deployments.create",
-          key: idempotencyKey,
-          requestHash,
-          responseJson: { deploymentId },
-          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-        })
-        .onConflictDoNothing()
-        .returning({ id: schema.idempotencyKeys.id });
-      if (!claim) {
-        const [prior] = await tx
-          .select()
-          .from(schema.idempotencyKeys)
-          .where(scope)
-          .limit(1);
-        if (!prior) throw new Error("Idempotency claim disappeared");
-        if (prior.requestHash !== requestHash)
-          throw new VibeEasyError("request.idempotency_conflict");
-        return replayDeploymentId(prior.responseJson);
-      }
-      await tx.insert(schema.deployments).values({
-        id: deploymentId,
-        projectId,
-        sourceSha: revision.source_sha,
-      });
-      return `dep_${encodeId(deploymentId)}`;
+      const [identity] = await tx
+        .select({ projectId: schema.deployments.projectId })
+        .from(schema.deployments)
+        .where(eq(schema.deployments.id, id));
+      if (!identity)
+        throw new VibeEasyError("deployment.failed", {
+          cause: new Error("deployment_missing"),
+        });
+      // Same lock order as checkpoint finalization: Project, then deployment.
+      const [project] = await tx
+        .select()
+        .from(schema.projects)
+        .where(eq(schema.projects.id, identity.projectId))
+        .for("update");
+      const [deployment] = await tx
+        .select()
+        .from(schema.deployments)
+        .where(eq(schema.deployments.id, id))
+        .for("update");
+      if (!project || !deployment)
+        throw new VibeEasyError("deployment.failed", {
+          cause: new Error("deployment_missing"),
+        });
+      return action(tx, deployment, project);
     });
   }
 
-  /** Run a queued deployment. Provider steps happen outside database transactions. */
-  async execute(deploymentPublicId: string): Promise<void> {
-    const deploymentId = parseId("deployment", deploymentPublicId);
-    const [deployment] = await this.db
-      .update(schema.deployments)
-      .set({ status: "building", startedAt: new Date() })
-      .where(
-        and(
-          eq(schema.deployments.id, deploymentId),
-          eq(schema.deployments.status, "queued"),
-          isNull(schema.deployments.sourceCheckpointId),
-        ),
-      )
-      .returning();
-    if (!deployment)
-      throw new VibeEasyError("deployment.failed", {
-        cause: new Error("deployment_not_queued"),
-      });
-    let activationStarted = false;
-    try {
-      if (!deployment.sourceSha)
-        throw new VibeEasyError("deployment.failed", {
-          cause: new Error("legacy_source_missing"),
-        });
-      const artifact = await this.builder.build({
-        revision: {
-          project_id: formatProjectId(deployment.projectId),
-          source_sha: deployment.sourceSha,
-        },
-      });
-      await this.db
-        .update(schema.deployments)
-        .set({ status: "deploying" })
-        .where(eq(schema.deployments.id, deploymentId));
-      const published = await this.publisher.stage(
-        deployment.projectId,
-        artifact,
-      );
-      await this.publisher.verify(published.url);
-      activationStarted = true;
-      await this.publisher.activate(deployment.projectId, published.workerName);
-      await this.db.transaction(async (tx) => {
+  async runPhase(
+    id: string,
+    key: DeploymentStepKey,
+  ): Promise<DeploymentStepResult> {
+    const admitted = await this.locked(id, async (tx, deployment, project) => {
+      await tx
+        .insert(schema.deploymentSteps)
+        .values(
+          deploymentStepKeys.map((step) => ({ deploymentId: id, key: step })),
+        )
+        .onConflictDoNothing();
+      const steps = await tx
+        .select()
+        .from(schema.deploymentSteps)
+        .where(eq(schema.deploymentSteps.deploymentId, id));
+      const current = steps.find((step) => step.key === key);
+      if (!current) throw new Error("deployment_step_missing");
+      // Never erase an unresolved in-flight effect, even after supersession/cancel.
+      if (current.status === "running" || current.status === "reconciling") {
+        await tx
+          .update(schema.deploymentSteps)
+          .set({ status: "reconciling", errorCode: "deployment.failed" })
+          .where(
+            and(
+              eq(schema.deploymentSteps.deploymentId, id),
+              eq(schema.deploymentSteps.key, key),
+            ),
+          );
         await tx
           .update(schema.deployments)
-          .set({
-            status: "succeeded",
-            workerName: published.workerName,
-            url: published.url,
-            finishedAt: new Date(),
-          })
-          .where(eq(schema.deployments.id, deploymentId));
+          .set({ status: "reconciling", finishedAt: null })
+          .where(eq(schema.deployments.id, id));
+        return {
+          mode: "inspect" as const,
+          attempt: current.attempt,
+          deployment,
+        };
+      }
+      if (current.status === "succeeded")
+        return { result: "succeeded" as const };
+      if (["succeeded", "cancelled", "superseded"].includes(deployment.status))
+        return { result: "stopped" as const };
+      if (
+        steps.some(
+          (step) => step.status === "running" || step.status === "reconciling",
+        )
+      )
+        return { result: "reconciling" as const };
+      const stopped =
+        deployment.cancelRequestedAt || project.archivedAt
+          ? "cancelled"
+          : project.desiredDeploymentId !== id
+            ? "superseded"
+            : undefined;
+      if (stopped) {
         await tx
-          .update(schema.projects)
-          .set({ activeDeploymentId: deploymentId })
-          .where(eq(schema.projects.id, deployment.projectId));
-      });
-    } catch (error) {
-      // Activation may have taken effect despite a timeout or database failure.
-      // Leave the durable operation in deploying for provider reconciliation.
-      if (activationStarted) throw error;
-      await this.db
+          .update(schema.deployments)
+          .set({ status: stopped, finishedAt: new Date() })
+          .where(eq(schema.deployments.id, id));
+        await tx
+          .update(schema.deploymentSteps)
+          .set({ status: "skipped", retrySafe: false, finishedAt: new Date() })
+          .where(
+            and(
+              eq(schema.deploymentSteps.deploymentId, id),
+              inArray(schema.deploymentSteps.status, ["pending", "failed"]),
+            ),
+          );
+        return { result: "stopped" as const };
+      }
+      if (
+        deploymentStepKeys
+          .slice(0, deploymentStepKeys.indexOf(key))
+          .some(
+            (prior) =>
+              steps.find((step) => step.key === prior)?.status !== "succeeded",
+          )
+      )
+        return { result: "failed" as const };
+      if (
+        current.status === "skipped" ||
+        (current.status === "failed" && !current.retrySafe)
+      )
+        return { result: "failed" as const };
+      if (!deployment.sourceCheckpointId)
+        throw new VibeEasyError("deployment.failed", {
+          cause: new Error("deployment_source_invalid"),
+        });
+      const [checkpoint] = await tx
+        .select()
+        .from(schema.developmentCheckpoints)
+        .where(
+          and(
+            eq(schema.developmentCheckpoints.id, deployment.sourceCheckpointId),
+            eq(schema.developmentCheckpoints.projectId, project.id),
+          ),
+        );
+      if (checkpoint?.status !== "ready" || checkpoint.reason !== "manual")
+        throw new VibeEasyError("deployment.failed", {
+          cause: new Error("deployment_source_invalid"),
+        });
+      await tx
+        .update(schema.deploymentSteps)
+        .set({
+          status: "running",
+          attempt: current.attempt + 1,
+          retrySafe: false,
+          errorCode: null,
+          startedAt: new Date(),
+          finishedAt: null,
+        })
+        .where(
+          and(
+            eq(schema.deploymentSteps.deploymentId, id),
+            eq(schema.deploymentSteps.key, key),
+          ),
+        );
+      await tx
         .update(schema.deployments)
         .set({
-          status: "failed",
-          errorCode:
-            error instanceof VibeEasyError ? error.code : "deployment.failed",
-          finishedAt: new Date(),
+          status: key === "build" ? "building" : "deploying",
+          startedAt: deployment.startedAt ?? new Date(),
+          finishedAt: null,
+          errorCode: null,
         })
-        .where(eq(schema.deployments.id, deploymentId));
-      throw error;
+        .where(eq(schema.deployments.id, id));
+      return {
+        mode: "execute" as const,
+        attempt: current.attempt + 1,
+        deployment,
+      };
+    });
+    if (admitted.result) return admitted.result;
+    if (!admitted.deployment.sourceCheckpointId)
+      throw new VibeEasyError("deployment.failed", {
+        cause: new Error("deployment_source_invalid"),
+      });
+    const context = {
+      deploymentId: id,
+      projectId: admitted.deployment.projectId,
+      checkpointId: admitted.deployment.sourceCheckpointId,
+    };
+    const phase = this.phases[key];
+    if (admitted.mode === "inspect") {
+      let observation: "succeeded" | "retry_safe" | "unknown" = "unknown";
+      try {
+        observation = (await phase?.reconcile(context)) ?? "unknown";
+      } catch {
+        /* inspection failure proves nothing */
+      }
+      if (observation === "unknown") return "reconciling";
+      return this.settle(
+        id,
+        key,
+        admitted.attempt,
+        observation === "succeeded" ? "succeeded" : "failed",
+        observation === "retry_safe",
+      );
     }
+    try {
+      if (!phase)
+        throw new DeploymentPhaseFailure(
+          "never",
+          new Error("deployment_phase_not_implemented"),
+        );
+      await phase.execute(context);
+    } catch (error) {
+      const outcome =
+        error instanceof DeploymentPhaseFailure ? error.outcome : "unknown";
+      return this.settle(
+        id,
+        key,
+        admitted.attempt,
+        outcome === "unknown" ? "reconciling" : "failed",
+        outcome === "safe",
+      );
+    }
+    // A failed local commit after provider success cannot authorize replay.
+    try {
+      return await this.settle(id, key, admitted.attempt, "succeeded", false);
+    } catch (error) {
+      try {
+        await this.settle(id, key, admitted.attempt, "reconciling", false);
+      } catch {
+        /* durable running claim remains inspect-first */
+      }
+      throw new VibeEasyError("deployment.failed", { cause: error });
+    }
+  }
+
+  private async settle(
+    id: string,
+    key: DeploymentStepKey,
+    attempt: number,
+    status: "succeeded" | "failed" | "reconciling",
+    retrySafe: boolean,
+  ): Promise<DeploymentStepResult> {
+    return this.locked(id, async (tx, deployment, project) => {
+      const [updated] = await tx
+        .update(schema.deploymentSteps)
+        .set({
+          status,
+          retrySafe,
+          errorCode: status === "succeeded" ? null : "deployment.failed",
+          finishedAt: status === "reconciling" ? null : new Date(),
+        })
+        .where(
+          and(
+            eq(schema.deploymentSteps.deploymentId, id),
+            eq(schema.deploymentSteps.key, key),
+            eq(schema.deploymentSteps.attempt, attempt),
+            inArray(schema.deploymentSteps.status, ["running", "reconciling"]),
+          ),
+        )
+        .returning();
+      if (!updated) return "reconciling";
+      const stopped =
+        deployment.cancelRequestedAt || project.archivedAt
+          ? "cancelled"
+          : project.desiredDeploymentId !== id
+            ? "superseded"
+            : undefined;
+      const productStatus =
+        status === "reconciling"
+          ? "reconciling"
+          : (stopped ??
+            (status === "failed"
+              ? "failed"
+              : key === "activate"
+                ? "succeeded"
+                : key === "build"
+                  ? "building"
+                  : "deploying"));
+      await tx
+        .update(schema.deployments)
+        .set({
+          status: productStatus,
+          errorCode: status === "succeeded" ? null : "deployment.failed",
+          finishedAt: [
+            "succeeded",
+            "failed",
+            "superseded",
+            "cancelled",
+          ].includes(productStatus)
+            ? new Date()
+            : null,
+        })
+        .where(eq(schema.deployments.id, id));
+      // Activation's provider port must only prepare/inspect the candidate. Routing is DB truth.
+      if (productStatus === "succeeded")
+        await tx
+          .update(schema.projects)
+          .set({ activeDeploymentId: id })
+          .where(eq(schema.projects.id, project.id));
+      return status === "succeeded" && stopped ? "stopped" : status;
+    });
   }
 }

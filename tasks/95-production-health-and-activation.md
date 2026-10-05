@@ -94,7 +94,7 @@ apps/platform/src/routing.ts
 
 ## Current implementation / starting map
 
-`ProductionPublisher.activate()` is currently an abstract inline-service concept. Final WfP model uses immutable candidates plus VibeEasy DB pointer dispatch; remove any provider-side activation fiction.
+`DeploymentService` now supplies guarded atomic activation settlement under the Project lock. The `activate` phase port must prepare/inspect the exact verified candidate and never change provider routing; this task supplies candidate provenance and health policy before composing that port. Immutable candidates plus the PostgreSQL active pointer remain routing truth.
 
 ## Locked decisions / invariants
 

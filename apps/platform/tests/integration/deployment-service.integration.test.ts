@@ -1,155 +1,488 @@
-import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
+import { newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
-import { eq } from "drizzle-orm";
-import { afterAll, describe, expect, inject, it, vi } from "vitest";
-import { DeploymentService } from "../../src/deployments/service.js";
-import { ProjectsService } from "../../src/projects/service.js";
+import { and, eq } from "drizzle-orm";
+import { describe, expect, inject, it, vi } from "vitest";
+import {
+  type DeploymentPhase,
+  DeploymentPhaseFailure,
+  DeploymentService,
+  deploymentStepKeys,
+} from "../../src/deployments/service.js";
+import { fixture } from "./support/production-migration-fixture.js";
 
-describe("deployment service with PostgreSQL", () => {
-  const db = createDb({
-    HYPERDRIVE: { connectionString: inject("databaseUrl") },
+async function setup() {
+  const f = await fixture(inject("databaseUrl"));
+  await f.db
+    .update(schema.developmentCheckpoints)
+    .set({ reason: "manual" })
+    .where(eq(schema.developmentCheckpoints.id, f.checkpointId));
+  await f.db
+    .update(schema.projects)
+    .set({ desiredDeploymentId: f.deploymentId })
+    .where(eq(schema.projects.id, f.projectId));
+  const fakePhase = (): DeploymentPhase => ({
+    execute: vi.fn(async () => {}),
+    reconcile: vi.fn(async () => "unknown" as const),
   });
-  const workspaceId = newUuidV7();
-  const projectId = newUuidV7();
-  const actorId = `test-${newUuidV7()}`;
-  const projectPublicId = formatProjectId(projectId);
-  const projects = new ProjectsService(db);
-  const verifySource = vi.fn(async () => {});
-  const build = vi.fn(async () => ({ artifact: "built" }));
-  const stage = vi.fn(async () => ({
-    workerName: "worker",
-    url: "https://project.example.test",
-  }));
-  const verify = vi.fn(async () => {});
-  const activate = vi.fn(async () => {});
-  const service = new DeploymentService(
-    db,
-    projects,
-    { verify: verifySource },
-    { build },
-    { stage, verify, activate },
+  const phases = {
+    build: fakePhase(),
+    database: fakePhase(),
+    migrate: fakePhase(),
+    publish: fakePhase(),
+    health: fakePhase(),
+    activate: fakePhase(),
+  };
+  const service = new DeploymentService(f.db, phases);
+  const step = async (key: (typeof deploymentStepKeys)[number]) =>
+    (
+      await f.db
+        .select()
+        .from(schema.deploymentSteps)
+        .where(
+          and(
+            eq(schema.deploymentSteps.deploymentId, f.deploymentId),
+            eq(schema.deploymentSteps.key, key),
+          ),
+        )
+    )[0];
+  const deployment = async () =>
+    (
+      await f.db
+        .select()
+        .from(schema.deployments)
+        .where(eq(schema.deployments.id, f.deploymentId))
+    )[0];
+  return { ...f, phases, service, step, deployment };
+}
+
+describe("durable deployment phases with PostgreSQL", () => {
+  it("queued intent stays queued until admitted; fixed ordered phases converge and terminal replay preserves active truth", async () => {
+    const f = await setup();
+    try {
+      expect((await f.deployment())?.status).toBe("queued");
+      expect(await f.service.runPhase(f.deploymentId, "publish")).toBe(
+        "failed",
+      );
+      expect(f.phases.publish?.execute).not.toHaveBeenCalled();
+      for (const key of deploymentStepKeys) {
+        expect(await f.service.runPhase(f.deploymentId, key)).toBe("succeeded");
+        expect(await f.service.runPhase(f.deploymentId, key)).toBe("succeeded");
+        expect(f.phases[key]?.execute).toHaveBeenCalledOnce();
+        expect(await f.step(key)).toMatchObject({
+          status: "succeeded",
+          attempt: 1,
+          retrySafe: false,
+          startedAt: expect.any(Date),
+          finishedAt: expect.any(Date),
+        });
+      }
+      expect((await f.deployment())?.status).toBe("succeeded");
+      await f.db
+        .update(schema.deployments)
+        .set({ cancelRequestedAt: new Date() })
+        .where(eq(schema.deployments.id, f.deploymentId));
+      expect(await f.service.runPhase(f.deploymentId, "activate")).toBe(
+        "succeeded",
+      );
+      expect((await f.deployment())?.status).toBe("succeeded");
+      expect(
+        (
+          await f.db
+            .select()
+            .from(schema.projects)
+            .where(eq(schema.projects.id, f.projectId))
+        )[0]?.activeDeploymentId,
+      ).toBe(f.deploymentId);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it.each(["superseded", "cancelled", "archived"] as const)(
+    "%s before start skips all phases without provider work",
+    async (reason) => {
+      const f = await setup();
+      try {
+        if (reason === "superseded")
+          await f.db
+            .update(schema.projects)
+            .set({ desiredDeploymentId: null })
+            .where(eq(schema.projects.id, f.projectId));
+        else if (reason === "archived")
+          await f.db
+            .update(schema.projects)
+            .set({ archivedAt: new Date() })
+            .where(eq(schema.projects.id, f.projectId));
+        else
+          await f.db
+            .update(schema.deployments)
+            .set({ cancelRequestedAt: new Date() })
+            .where(eq(schema.deployments.id, f.deploymentId));
+        expect(await f.service.runPhase(f.deploymentId, "build")).toBe(
+          "stopped",
+        );
+        expect((await f.deployment())?.status).toBe(
+          reason === "superseded" ? "superseded" : "cancelled",
+        );
+        expect(
+          (
+            await f.db
+              .select()
+              .from(schema.deploymentSteps)
+              .where(eq(schema.deploymentSteps.deploymentId, f.deploymentId))
+          ).every((step) => step.status === "skipped"),
+        ).toBe(true);
+        expect(f.phases.build?.execute).not.toHaveBeenCalled();
+      } finally {
+        await f.cleanup();
+      }
+    },
   );
 
-  afterAll(async () => {
-    await db
+  it.each(["database", "migrate", "publish", "health", "activate"] as const)(
+    "desired truth changes before %s; no new phase or activation",
+    async (next) => {
+      const f = await setup();
+      try {
+        for (const key of deploymentStepKeys.slice(
+          0,
+          deploymentStepKeys.indexOf(next),
+        ))
+          await f.service.runPhase(f.deploymentId, key);
+        await f.db
+          .update(schema.projects)
+          .set({ desiredDeploymentId: null })
+          .where(eq(schema.projects.id, f.projectId));
+        expect(await f.service.runPhase(f.deploymentId, next)).toBe("stopped");
+        expect(f.phases[next]?.execute).not.toHaveBeenCalled();
+        expect(
+          (
+            await f.db
+              .select()
+              .from(schema.projects)
+              .where(eq(schema.projects.id, f.projectId))
+          )[0]?.activeDeploymentId,
+        ).toBeNull();
+      } finally {
+        await f.cleanup();
+      }
+    },
+  );
+
+  it("safe failed restart keeps prior success and exact deployment/checkpoint identity", async () => {
+    const f = await setup();
+    try {
+      await f.service.runPhase(f.deploymentId, "build");
+      vi.mocked(f.phases.database.execute).mockRejectedValueOnce(
+        new DeploymentPhaseFailure("safe", new Error("settled_before_effect")),
+      );
+      expect(await f.service.runPhase(f.deploymentId, "database")).toBe(
+        "failed",
+      );
+      expect(await f.step("database")).toMatchObject({
+        retrySafe: true,
+        attempt: 1,
+      });
+      expect(await f.service.runPhase(f.deploymentId, "build")).toBe(
+        "succeeded",
+      );
+      expect(await f.service.runPhase(f.deploymentId, "database")).toBe(
+        "succeeded",
+      );
+      expect(f.phases.build?.execute).toHaveBeenCalledOnce();
+      expect(await f.step("database")).toMatchObject({
+        status: "succeeded",
+        attempt: 2,
+      });
+      expect(f.phases.database?.execute).toHaveBeenLastCalledWith({
+        projectId: f.projectId,
+        deploymentId: f.deploymentId,
+        checkpointId: f.checkpointId,
+      });
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it("unknown provider outcome blocks replay and later phases until exact inspection succeeds", async () => {
+    const f = await setup();
+    try {
+      vi.mocked(f.phases.build.execute).mockRejectedValueOnce(
+        new Error("untrusted provider body"),
+      );
+      expect(await f.service.runPhase(f.deploymentId, "build")).toBe(
+        "reconciling",
+      );
+      expect(await f.service.runPhase(f.deploymentId, "build")).toBe(
+        "reconciling",
+      );
+      expect(await f.service.runPhase(f.deploymentId, "database")).toBe(
+        "reconciling",
+      );
+      expect(f.phases.build?.execute).toHaveBeenCalledOnce();
+      expect(f.phases.database?.execute).not.toHaveBeenCalled();
+      expect(await f.step("build")).toMatchObject({
+        errorCode: "deployment.failed",
+        attempt: 1,
+      });
+      vi.mocked(f.phases.build.reconcile).mockResolvedValue("succeeded");
+      expect(await f.service.runPhase(f.deploymentId, "build")).toBe(
+        "succeeded",
+      );
+      expect(await f.service.runPhase(f.deploymentId, "database")).toBe(
+        "succeeded",
+      );
+      expect(f.phases.build?.execute).toHaveBeenCalledOnce();
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it("settled absence permits explicit retry; missing phase and nonretryable failure remain blocked", async () => {
+    const f = await setup();
+    try {
+      vi.mocked(f.phases.build.execute).mockRejectedValueOnce(
+        new Error("unknown"),
+      );
+      await f.service.runPhase(f.deploymentId, "build");
+      vi.mocked(f.phases.build.reconcile).mockResolvedValue("retry_safe");
+      expect(await f.service.runPhase(f.deploymentId, "build")).toBe("failed");
+      expect(await f.service.runPhase(f.deploymentId, "build")).toBe(
+        "succeeded",
+      );
+      const missing = new DeploymentService(f.db, { build: f.phases.build });
+      expect(await missing.runPhase(f.deploymentId, "database")).toBe("failed");
+      expect(await missing.runPhase(f.deploymentId, "database")).toBe("failed");
+      expect(await f.step("database")).toMatchObject({
+        retrySafe: false,
+        attempt: 1,
+      });
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it("concurrent callbacks never execute the same unresolved effect twice", async () => {
+    const f = await setup();
+    const entered = Promise.withResolvers<void>(),
+      release = Promise.withResolvers<void>();
+    let first: Promise<unknown> | undefined;
+    const independent = createDb(inject("databaseUrl"));
+    try {
+      vi.mocked(f.phases.build.execute).mockImplementation(async () => {
+        entered.resolve();
+        await release.promise;
+      });
+      first = f.service.runPhase(f.deploymentId, "build").catch((error) => {
+        entered.reject(error);
+        throw error;
+      });
+      await entered.promise;
+      expect(
+        await new DeploymentService(independent, f.phases).runPhase(
+          f.deploymentId,
+          "build",
+        ),
+      ).toBe("reconciling");
+      expect(f.phases.build?.execute).toHaveBeenCalledOnce();
+      release.resolve();
+      expect(await first).toBe("succeeded");
+      expect(await f.step("build")).toMatchObject({
+        status: "succeeded",
+        attempt: 1,
+      });
+    } finally {
+      release.resolve();
+      try {
+        await first;
+      } finally {
+        await independent.$client.end();
+        await f.cleanup();
+      }
+    }
+  });
+
+  it("provider success plus real DB rejection retains reconciling state and never re-executes", async () => {
+    const f = await setup();
+    const suffix = newUuidV7().replaceAll("-", "");
+    const fn = `reject_step_${suffix}`;
+    const trigger = `reject_step_${suffix}`;
+    try {
+      await f.db.$client.query(
+        `CREATE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.deployment_id = '${f.deploymentId}' AND NEW.status = 'succeeded' THEN RAISE EXCEPTION 'controlled persistence loss'; END IF; RETURN NEW; END $$`,
+      );
+      await f.db.$client.query(
+        `CREATE TRIGGER ${trigger} BEFORE UPDATE ON deployment_steps FOR EACH ROW EXECUTE FUNCTION ${fn}()`,
+      );
+      await expect(
+        f.service.runPhase(f.deploymentId, "build"),
+      ).rejects.toMatchObject({ code: "deployment.failed" });
+      expect(await f.step("build")).toMatchObject({
+        status: "reconciling",
+        attempt: 1,
+      });
+      expect(await f.service.runPhase(f.deploymentId, "database")).toBe(
+        "reconciling",
+      );
+      await f.db.$client.query(`DROP TRIGGER ${trigger} ON deployment_steps`);
+      vi.mocked(f.phases.build.reconcile).mockResolvedValue("succeeded");
+      expect(await f.service.runPhase(f.deploymentId, "build")).toBe(
+        "succeeded",
+      );
+      expect(f.phases.build?.execute).toHaveBeenCalledOnce();
+    } finally {
+      await f.db.$client.query(
+        `DROP TRIGGER IF EXISTS ${trigger} ON deployment_steps`,
+      );
+      await f.db.$client.query(`DROP FUNCTION IF EXISTS ${fn}()`);
+      await f.cleanup();
+    }
+  });
+
+  it("process loss leaves running truth; a fresh service inspects instead of repeating", async () => {
+    const f = await setup();
+    try {
+      await f.service.runPhase(f.deploymentId, "build");
+      await f.db
+        .update(schema.deploymentSteps)
+        .set({ status: "running", finishedAt: null })
+        .where(
+          and(
+            eq(schema.deploymentSteps.deploymentId, f.deploymentId),
+            eq(schema.deploymentSteps.key, "build"),
+          ),
+        );
+      expect(
+        await new DeploymentService(f.db, f.phases).runPhase(
+          f.deploymentId,
+          "build",
+        ),
+      ).toBe("reconciling");
+      expect(f.phases.build?.execute).toHaveBeenCalledOnce();
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it("activation completion racing newer desired truth cannot change active routing", async () => {
+    const f = await setup();
+    try {
+      for (const key of deploymentStepKeys.slice(0, -1))
+        await f.service.runPhase(f.deploymentId, key);
+      vi.mocked(f.phases.activate.execute).mockImplementation(async () => {
+        await f.db
+          .update(schema.projects)
+          .set({ desiredDeploymentId: null })
+          .where(eq(schema.projects.id, f.projectId));
+      });
+      expect(await f.service.runPhase(f.deploymentId, "activate")).toBe(
+        "stopped",
+      );
+      expect((await f.deployment())?.status).toBe("superseded");
+      expect(
+        (
+          await f.db
+            .select()
+            .from(schema.projects)
+            .where(eq(schema.projects.id, f.projectId))
+        )[0]?.activeDeploymentId,
+      ).toBeNull();
+    } finally {
+      await f.cleanup();
+    }
+  });
+});
+
+it("supersession cannot erase unresolved effects; cancellation of a safe failed step skips truthfully", async () => {
+  const f = await setup();
+  try {
+    vi.mocked(f.phases.build.execute).mockRejectedValueOnce(
+      new Error("unknown"),
+    );
+    expect(await f.service.runPhase(f.deploymentId, "build")).toBe(
+      "reconciling",
+    );
+    await f.db
       .update(schema.projects)
-      .set({ activeDeploymentId: null })
-      .where(eq(schema.projects.id, projectId));
-    await db
-      .delete(schema.workspaces)
-      .where(eq(schema.workspaces.id, workspaceId));
-    await db.delete(schema.user).where(eq(schema.user.id, actorId));
-    await db.$client.end();
-  });
+      .set({ desiredDeploymentId: null })
+      .where(eq(schema.projects.id, f.projectId));
+    expect(await f.service.runPhase(f.deploymentId, "database")).toBe(
+      "reconciling",
+    );
+    expect((await f.deployment())?.status).toBe("reconciling");
+    vi.mocked(f.phases.build.reconcile).mockResolvedValue("retry_safe");
+    expect(await f.service.runPhase(f.deploymentId, "build")).toBe("failed");
+    expect((await f.deployment())?.status).toBe("superseded");
+    expect(await f.service.runPhase(f.deploymentId, "database")).toBe(
+      "stopped",
+    );
+    expect(f.phases.database.execute).not.toHaveBeenCalled();
+  } finally {
+    await f.cleanup();
+  }
+  const cancelled = await setup();
+  try {
+    vi.mocked(cancelled.phases.build.execute).mockRejectedValueOnce(
+      new DeploymentPhaseFailure("safe", new Error("settled")),
+    );
+    await cancelled.service.runPhase(cancelled.deploymentId, "build");
+    await cancelled.db
+      .update(schema.deployments)
+      .set({ cancelRequestedAt: new Date() })
+      .where(eq(schema.deployments.id, cancelled.deploymentId));
+    expect(
+      await cancelled.service.runPhase(cancelled.deploymentId, "build"),
+    ).toBe("stopped");
+    expect(await cancelled.step("build")).toMatchObject({
+      status: "skipped",
+      retrySafe: false,
+      attempt: 1,
+    });
+  } finally {
+    await cancelled.cleanup();
+  }
+});
 
-  it("pins a durable SHA, keeps failed releases inactive, and activates only after verification", async () => {
-    await db.insert(schema.user).values({
-      id: actorId,
-      name: "Deployer",
-      email: `${actorId}@example.invalid`,
+it("unknown candidate work preserves a distinct prior active production deployment", async () => {
+  const f = await setup();
+  try {
+    const [checkpoint] = await f.db
+      .select()
+      .from(schema.developmentCheckpoints)
+      .where(eq(schema.developmentCheckpoints.id, f.checkpointId));
+    if (!checkpoint) throw new Error("Missing checkpoint");
+    const priorCheckpoint = newUuidV7(),
+      priorDeployment = newUuidV7();
+    await f.db.insert(schema.developmentCheckpoints).values({
+      ...checkpoint,
+      id: priorCheckpoint,
+      sequence: checkpoint.sequence + 1,
     });
-    await db.insert(schema.workspaces).values({
-      id: workspaceId,
-      name: "Deploy test",
-      slug: `test-${workspaceId}`,
+    await f.db.insert(schema.deployments).values({
+      id: priorDeployment,
+      projectId: f.projectId,
+      sourceCheckpointId: priorCheckpoint,
+      status: "succeeded",
     });
-    await db
-      .insert(schema.workspaceMembers)
-      .values({ workspaceId, userId: actorId, role: "owner" });
-    await db
-      .insert(schema.projects)
-      .values({ id: projectId, workspaceId, name: "Project", slug: "project" });
-    const actor = { userId: actorId };
-    const firstRevision = {
-      project_id: projectPublicId,
-      source_sha: "a".repeat(40),
-    };
-    verifySource.mockRejectedValueOnce(new Error("source SHA unavailable"));
-    await expect(service.create(actor, firstRevision, "first")).rejects.toThrow(
-      "source SHA unavailable",
+    await f.db
+      .update(schema.projects)
+      .set({ activeDeploymentId: priorDeployment })
+      .where(eq(schema.projects.id, f.projectId));
+    vi.mocked(f.phases.build.execute).mockRejectedValueOnce(
+      new Error("unknown_effect"),
+    );
+    expect(await f.service.runPhase(f.deploymentId, "build")).toBe(
+      "reconciling",
     );
     expect(
-      await db
-        .select()
-        .from(schema.deployments)
-        .where(eq(schema.deployments.projectId, projectId)),
-    ).toHaveLength(0);
-    const first = await service.create(actor, firstRevision, "first");
-    expect(verifySource).toHaveBeenCalledWith(firstRevision);
-    const sourceChecks = verifySource.mock.calls.length;
-    expect(await service.create(actor, firstRevision, "first")).toBe(first);
-    expect(verifySource).toHaveBeenCalledTimes(sourceChecks);
-    await expect(
-      service.create(
-        actor,
-        { ...firstRevision, source_sha: "b".repeat(40) },
-        "first",
-      ),
-    ).rejects.toMatchObject({ code: "request.idempotency_conflict" });
-    await expect(
-      service.create({ userId: "stranger" }, firstRevision, "stranger"),
-    ).rejects.toMatchObject({ code: "workspace.not_found" });
-
-    await service.execute(first);
-    expect(build).toHaveBeenCalledWith({
-      revision: firstRevision,
-    });
-    expect(stage).toHaveBeenCalledWith(projectId, { artifact: "built" });
-    expect(verify).toHaveBeenCalledWith("https://project.example.test");
-    expect(activate).toHaveBeenCalledWith(projectId, "worker");
-    const [active] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    const firstInternalId = (
-      await db
-        .select()
-        .from(schema.deployments)
-        .where(eq(schema.deployments.projectId, projectId))
-    )[0]?.id;
-    expect(active?.activeDeploymentId).toBe(firstInternalId);
-
-    verify.mockRejectedValueOnce(new Error("health failed"));
-    const second = await service.create(
-      actor,
-      { project_id: projectPublicId, source_sha: "b".repeat(40) },
-      "second",
-    );
-    await expect(service.execute(second)).rejects.toThrow("health failed");
-    expect(activate).toHaveBeenCalledTimes(1);
-    const [stillActive] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    expect(stillActive?.activeDeploymentId).toBe(firstInternalId);
-    const rows = await db
-      .select()
-      .from(schema.deployments)
-      .where(eq(schema.deployments.projectId, projectId));
-    expect(rows.find((row) => row.sourceSha === "b".repeat(40))?.status).toBe(
-      "failed",
-    );
-
-    activate.mockRejectedValueOnce(new Error("activation outcome unknown"));
-    const third = await service.create(
-      actor,
-      { project_id: projectPublicId, source_sha: "c".repeat(40) },
-      "third",
-    );
-    await expect(service.execute(third)).rejects.toThrow(
-      "activation outcome unknown",
-    );
-    const afterUnknown = await db
-      .select()
-      .from(schema.deployments)
-      .where(eq(schema.deployments.projectId, projectId));
-    expect(
-      afterUnknown.find((row) => row.sourceSha === "c".repeat(40))?.status,
-    ).toBe("deploying");
-    const [activeAfterUnknown] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId));
-    expect(activeAfterUnknown?.activeDeploymentId).toBe(firstInternalId);
-  });
+      (
+        await f.db
+          .select()
+          .from(schema.projects)
+          .where(eq(schema.projects.id, f.projectId))
+      )[0]?.activeDeploymentId,
+    ).toBe(priorDeployment);
+  } finally {
+    await f.cleanup();
+  }
 });

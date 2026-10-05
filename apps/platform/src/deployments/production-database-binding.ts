@@ -111,12 +111,10 @@ export class ProductionDatabaseBindingResolver {
         .limit(1);
       if (!input || !/^[0-9a-f]{64}$/.test(manifestSha256))
         throw productionDatabaseFailure("binding_not_ready");
-      const { deployment, checkpoint, backup, database, run } = input;
+      const { checkpoint, backup, database, run } = input;
       if (
         checkpoint.status !== "ready" ||
         !checkpoint.readyAt ||
-        (deployment.sourceSha !== null &&
-          backup.gitCommitSha !== deployment.sourceSha) ||
         !database.readyAt ||
         !database.providerId ||
         database.accountId !== this.resourceScope ||

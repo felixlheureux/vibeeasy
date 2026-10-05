@@ -1,7 +1,8 @@
 import { expect, it, vi } from "vitest";
 import app from "../../tests/integration/support/platform-request.js";
 
-vi.mock("@vibeeasy/db", () => ({
+vi.mock("@vibeeasy/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@vibeeasy/db")>()),
   createDb: () => {
     throw new Error("Rejected authentication must not open PostgreSQL");
   },

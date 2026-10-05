@@ -454,8 +454,9 @@ Generated application code still refers to its database binding as `env.DB`; tha
 ## Deployment architecture
 
 The Platform owns a `DEPLOYMENT_WORKFLOW` binding and an explicit
-`DeploymentWorkflow` entrypoint. The entrypoint currently fails closed until
-deployment phases are implemented. Explicit checkpoints now create durable intent
+`DeploymentWorkflow` entrypoint with fixed `build`, `database`, `migrate`,
+`publish`, `health`, and `activate` steps. Production phase capabilities remain
+unconfigured and fail closed until their provider tasks land. Explicit checkpoints create durable intent
 and attempt the deterministic post-commit Workflow start; accepted handoff is not
 publication.
 The small internal Workflow control module derives one instance ID from the
@@ -485,9 +486,27 @@ checks desired, ready and active-Project truth. Lost create responses reconcile 
 exact deterministic Workflow identity. A persisted accepted-start receipt prevents
 recreation after Workflow retention; pending delivery remains reconcilable by the
 internal deployment service and checkpoint-intent replay. Workflow failure never
-invalidates checkpoint durability. Checkpoint-linked releases cannot use the
-legacy inline executor; phase execution and atomic desired-gated activation remain
-unfinished release work.
+invalidates checkpoint durability. Deployment source identity is the required
+Project-owned checkpoint relation; there is no caller-SHA admission or inline executor.
+
+Each fixed step persists status, attempt, retry safety, safe error code and timestamps
+in PostgreSQL. Phase admission locks Project then deployment, checks current desired,
+cancellation, archive and ready manual-checkpoint truth, and requires prior success.
+Provider work runs outside transactions with the same deployment/checkpoint identity.
+Succeeded steps are reused even when Workflow caches are reset. Safe settled failures
+can re-enter; running or uncertain effects enter `reconciling` and permit only exact,
+read-only phase inspection. A retry-safe inspection must prove old work settled as
+well as absence of the effect. Unknown inspection blocks both replay and the suffix,
+including after cancellation or supersession. Completed effects remain recorded;
+stopping future work never claims rollback.
+
+The activation settlement seam rechecks eligibility under the same Project lock and
+atomically records step/deployment success and the active pointer. Its phase capability
+must prepare/inspect a verified candidate, never change provider routing. Concrete
+candidate provenance and health policy remain unfinished provider work; no production
+activation capability is composed yet. Each Workflow callback owns a fresh Hyperdrive
+client and closes it after settlement. Workflow errors/termination never overwrite
+terminal PostgreSQL truth.
 
 Deployment is a separate durable domain. It consumes exact durable source; it does not build from dirty/live IDE state.
 

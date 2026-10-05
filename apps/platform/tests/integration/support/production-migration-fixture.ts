@@ -77,7 +77,7 @@ export async function fixture(
     await db.insert(schema.deployments).values({
       id: deploymentId,
       projectId,
-      sourceSha: "a".repeat(40),
+
       sourceCheckpointId: checkpointId,
     });
     const accountId = options.accountId ?? "1".repeat(32);
