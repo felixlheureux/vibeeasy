@@ -1,317 +1,244 @@
-# Task 97 — Deployment Cancellation Semantics
+# Task 97 — Deployment Retry and Cancellation Semantics
 
 **Priority:** P0
+**Parent:** [32 — Automatic Production Release Workflow](32-production-deployment-workflow.md)
+**Depends on:** [96 — Production Deployment Observation Surface](96-production-deployment-public-surface.md)
+**Successor:** [98 — Production Deployment Cloud Acceptance](98-production-deployment-cloud-acceptance.md)
 
 ## Task-size gate — must pass before implementation
 
-One outcome: add truthful cooperative cancellation intent/state to the durable deployment model without fabricating rollback, provider undo, or proof of non-execution.
+~~~text
+[x] one dominant outcome: truthful control for retrying failed safe steps and cancelling future deployment work
+[x] one retry/cancel/activation-race state machine
+[x] Workflow restart/terminate as control assistance only
+[x] no rollback engine
+[x] <=3 milestones
+~~~
 
-```text
-- DeploymentService + Workflow termination/phase gates + public adapter
-- <=3 milestones
-- one cancellation/activation-race model
-- maintenance reconciliation remains separate
-```
+---
+
+# Engineering-quality gate — mandatory before coding
+
+## A. Current authoritative path
+
+~~~text
+PostgreSQL deployment + fixed step state
+→ DeploymentService retry/cancel classification
+→ Workflow restart(fromStep) / terminate where safe
+→ phase gates re-read durable state
+~~~
+
+## B. Known-good repository pattern
+
+Reuse fixed step keys, canonical consequence/retry metadata, compare-and-set durable intent before external Workflow control, inspect-first unknown outcomes and Task-95 desired/active pointers.
+
+## C. State, race, and retry model
+
+Retry is allowed only when the failed/reconciling step contract says the exact effect is safely retryable or has been reconciled. Restart reuses the same deployment and provider identities; it does not create a new release.
+
+Cancellation means stop future work where safe. It does not rollback D1 migrations, remove candidates, undo active production or prove an in-flight provider request did nothing.
+
+## D. Trust and data-boundary model
+
+Public control accepts VibeEasy deployment ID only. Caller cannot choose Workflow ID, arbitrary step name, provider identity or rollback flag. Server selects the validated safe restart point.
+
+## E. External guarantees vs observations
+
+Cloudflare Workflows supports restart from a named step and terminate/control; cached earlier step results may be reused. Termination/restart does not make external provider effects exactly-once or automatically compensate them.
+
+## F. Configuration and constant ownership
+
+Automatic step retry budgets are phase/task policy. User/operator retry availability is derived from durable step state, not env flags.
+
+## G. Applicable contract/developer rules
+
+~~~text
+retry/cancel truth → DeploymentService/PostgreSQL
+Workflow control → Task-250 helper
+step identity → fixed internal enum
+public consequence → PRODUCTION_WRITE
+~~~
 
 ## Goal
 
-Allow cancellation to stop future deployment work where safely possible, while preserving truthful durable state for already-completed/uncertain side effects and ensuring an activation that actually committed cannot later be overwritten by `cancelled`.
+Allow a failed automatic release to resume safely from its first retryable failed step, and allow users/operators to request stopping future work without lying about rollback.
 
 ## Why now / dependency
 
-Depends on Tasks 92, 95, and 96. Tasks 108–109 later reconcile provider or activation uncertainty over time.
+Automatic deployments need a recovery path when a step fails; forcing a new checkpoint for every transient provider failure is unnecessary, while blind Workflow restart is unsafe.
 
 ## Required context
 
-Read:
-
-```text
-tasks/TEMPLATE.md engineering-quality gate
-tasks/32-production-deployment-workflow.md
+~~~text
+AGENTS.md
+docs/agent-interface.md
 tasks/92-durable-deployment-workflow-orchestration.md
-tasks/94-workers-for-platforms-staging-publisher.md
 tasks/95-production-health-and-activation.md
 tasks/96-production-deployment-public-surface.md
-docs/agent-interface.md
-docs/testing.md
-docs/external-dependency-research.md
-current deployment state schema/service/Workflow class
-```
+tasks/109-deployment-outcome-reconciliation.md
+Task-250 Workflow control helper
+deployment schema/service
+~~~
 
-## Current upstream research — revalidate before implementation
+## Current implementation / starting map
 
-Current Cloudflare Workflows instance controls include:
-
-```text
-pause()
-resume()
-restart()
-terminate({ rollback?: boolean })
-status()
-```
-
-Current documented semantics:
-
-```text
-- terminate stops the Workflow instance and it cannot be resumed;
-- terminate({ rollback: true }) runs registered Workflow rollback handlers for eligible completed steps;
-- rollback handlers are application-defined compensations, not automatic undo of external provider side effects;
-- Workflow status may be queued/running/waiting/waitingForPause/paused/errored/terminated/complete/unknown (and provider API may expose rollingBack);
-- terminating a Workflow does not prove an in-flight external HTTP/provider request had no effect.
-```
-
-Authoritative references:
-
-```text
-https://developers.cloudflare.com/workflows/build/workers-api/
-https://developers.cloudflare.com/workflows/build/trigger-workflows/
-https://developers.cloudflare.com/api/resources/workflows/subresources/instances/subresources/status/
-```
-
-Do not use Workflow rollback as a generic production rollback engine.
+Old task handles cancellation only. New fixed step model and Workflows restart support make safe retry a first-class production control requirement.
 
 ## Locked decisions / invariants
 
-```text
-- cancellation begins as durable VibeEasy `cancel_requested` intent;
-- cancel requested != cancelled;
-- cancel requested != rollback;
-- cancel requested != proof a provider step never executed;
-- public cancellation never promises D1 migration rollback, Git rollback, candidate deletion, or production rollback;
-- Workflow termination is control-plane assistance for stopping future orchestration, not product truth;
-- Workflow rollback handlers may only be used for explicitly safe owned compensations and are not required for correctness;
-- before each new external semantic phase, Workflow/application service checks durable cancellation intent;
-- queued/not-started deployment can become cancelled only when no irreversible/uncertain phase needs reconciliation;
-- already-uploaded inactive candidate may remain as owned orphan for maintenance; it does not need destructive synchronous deletion to call the deployment cancelled;
-- activation is the Task-95 atomic DB pointer transaction; if it committed, succeeded/active truth wins over cancellation;
-- uncertain activation or uncertain provider side effect remains reconciling, not cancelled;
-- repeated cancellation request converges;
-- provider/Workflow identities remain private.
-```
+~~~text
+- retry operates on same deployment, not new intent
+- server chooses safe restart step from durable state
+- succeeded prior steps remain complete
+- unknown provider effect must reconcile before retry
+- failed pure/idempotent build can retry directly
+- D1 migration retry follows Task-89 ledger/provenance only
+- publish retry follows Task-94 exact candidate inspection
+- activation response loss reconciles DB before any retry
+- cancel_requested persisted before terminate/control
+- cancel requested != cancelled != rollback
+- active/succeeded truth wins over late cancellation
+- newer desired deployment may make retry obsolete; obsolete deployment cannot become desired/active
+- no arbitrary step-name/rollback input
+~~~
 
 ## Implementation decisions still open
 
-```text
-- exact minimal status/field additions (`cancel_requested_at`, terminal cancelled, reconciling reuse, etc.);
-- exact phase predicates for terminal cancelled vs reconciling;
-- whether to call Workflow terminate immediately after durable cancellation intent or rely on cooperative gates first for certain phases;
-- any narrow rollback handler only for proven-safe platform-owned temporary cleanup.
-```
+~~~text
+- exact public control names and compact result
+- exact retryable classification field exposed by Task 96
+- whether superseded deployments reject retry unconditionally (expected yes)
+- exact Workflow restart behavior when instance is terminal/expired; create a fresh deterministic execution attempt only if current Workflows contract requires it without creating a new deployment
+~~~
 
 ## Scope
 
 ### Expected to change
 
-```text
-deployment schema/status only if required
-DeploymentService cancellation method/state transitions
-Workflow phase cancellation gates + terminate integration
-protocol/MCP/REST cancellation operation and safe result
-focused race/failure tests
-```
+~~~text
+DeploymentService retry/cancel methods
+deployment state fields if needed
+Workflow restart/terminate integration
+REST/MCP controls
+race/failure tests
+~~~
 
 ### Do not change in this task
 
-```text
-candidate upload architecture
-activation routing model
-maintenance sweep implementation
-D1 migration rollback
-source-history rollback
-```
+~~~text
+provider phase algorithms
+production rollback
+new deployment source
+generic job retry UI/framework
+~~~
 
 ## External research questions
 
-Before coding verify pinned Workflows behavior for:
-
-```text
-terminate on queued/running/waiting/terminal instance
-status after terminate
-local test support
-errors when terminate races with completion
-whether in-flight step callback/provider I/O is actually interrupted or only Workflow execution state changes
-```
-
-Treat provider documentation gaps conservatively: termination cannot be proof an external side effect did not commit.
+1. Current Workflows restart(fromStep) behavior for errored/terminated/complete instances.
+2. Current terminate behavior during running step/provider I/O.
+3. Instance retention implications for late retry.
 
 # Engineering proof obligations
 
-Prove:
-
-```text
-- cancellation intent is persisted before attempting Workflow termination/control;
-- every later semantic phase reads durable cancellation state before beginning a new side effect;
-- cancel-before-start can reach terminal cancelled without executing build/provider phases;
-- candidate already published but not active can end cancelled while preserving owned candidate for later cleanup;
-- a provider step with unknown outcome causes reconciling/inspect-first state, not terminal cancelled;
-- Task-95 activation transaction committed before/racing cancel → succeeded/current production remains authoritative;
-- activation transaction did not commit → cancellation can prevent cutover;
-- response loss from Workflow terminate is reconciled through VibeEasy state + Workflow status but never used to infer provider rollback;
-- repeated cancel requests are idempotent/convergent;
-- public tool effect/retry metadata reflects a durable production-control mutation.
-```
-
-## Prohibited shortcuts for this task
-
-```text
-- set status=cancelled immediately when cancel request arrives;
-- terminate Workflow first and persist cancel intent afterward;
-- terminate({rollback:true}) as a generic undo mechanism;
-- delete candidate/D1/Git source synchronously to make cancellation look complete;
-- assume Workflow terminated means provider call did not happen;
-- overwrite succeeded/active deployment with cancelled after activation committed;
-- rely only on Workflow status rather than PostgreSQL deployment state;
-- blind retry of an uncertain provider phase after cancellation.
-```
+~~~text
+build failed safely → retry restarts build step same deployment
+migration failed before apply/known safe → retry through Task-89 semantics
+publish outcome unknown → retry refused until exact reconciliation
+activation commit response lost → retry resolves succeeded/current, does not activate twice
+superseded deployment → cannot retry to activation
+cancel before start → no external phase
+cancel during phase → no later phase after next gate
+cancel racing committed activation → succeeded/current wins
+repeated retry/cancel → convergent
+~~~
 
 # Implementation playbook
 
-## Milestone 1 — durable cancellation intent + state machine
+## Milestone 1 — durable retryability/cancellation classification
 
-### Deliverable
+Define server-owned control eligibility from deployment/step/current/desired state. Persist cancel intent before Workflow calls.
 
-One authorized cancellation request records durable intent and state-machine transitions reject impossible outcomes.
+## Milestone 2 — Workflow restart/terminate integration
 
-### Implementation direction
+Restart from server-selected fixed step or terminate future work; never expose arbitrary Workflow control publicly.
 
-Persist cancellation intent transactionally with a predicate against current product state. Terminal deployments return their existing truth; repeated cancel converges.
+## Milestone 3 — activation/unknown/supersession race proof
 
-### Validate before continuing
+Exercise retry/cancel against publish/migrate/activate uncertainty and desired-pointer changes.
 
-State-machine tests cover queued, running, reconciling, succeeded, failed, already-cancelled, repeated cancel.
+# Cross-cutting implementation rules
 
-## Milestone 2 — cooperative Workflow phase gates + termination
-
-### Deliverable
-
-Workflow stops beginning new external phases after cancellation intent and attempts provider Workflow termination where appropriate.
-
-### Implementation direction
-
-At every phase boundary:
-
-```text
-reload durable deployment
-if cancel requested:
-  classify completed/uncertain effects
-  either finalize cancelled, remain reconciling, or stop future work
-else:
-  continue next semantic phase
-```
-
-Call deterministic Workflow instance `terminate()` as control assistance, but classify product outcome independently.
-
-### Validate before continuing
-
-Inject cancel during build, migration/publish, and health. No later phase starts after the next cooperative gate.
-
-## Milestone 3 — activation race + public semantics
-
-### Deliverable
-
-Cancellation racing Task-95 atomic cutover yields truthful final public state.
-
-### Implementation direction
-
-Inject exact race orderings:
-
-```text
-cancel commits before activation transaction → activation predicate refuses cutover
-activation transaction commits before cancel predicate → deployment stays succeeded/current
-cancel + provider phase unknown → reconciling
-```
-
-Expose one compact cancellation tool/result through canonical service path.
+~~~text
+- no caller step name
+- no caller rollback flag
+- no retry of unresolved effect
+- no status=cancelled immediately on request
+- no new deployment for transient step retry
+- no succeeded/current downgrade
+~~~
 
 # Failure / recovery cases to implement
 
-```text
-cancel before Workflow starts
-cancel during pure build
-cancel during D1 migration or candidate upload
-cancel after candidate publish but before health
-cancel racing with activation transaction
-repeated cancel
-Workflow terminate response lost/throws because instance completed concurrently
-provider phase outcome unknown at cancellation time
-```
+~~~text
+Workflow instance expired/missing for retry
+retry response lost
+cancel response lost
+retry races newer desired release
+cancel races provider phase
+cancel races activation
+~~~
 
 # Tests
 
-Required coverage:
-
-```text
-durable intent-before-terminate ordering
-queued cancellation prevents execution
-phase gates stop future side effects
-published inactive candidate can be orphaned safely
-unknown side effect → reconciling, not cancelled
-activation-before-cancel stays succeeded
-cancel-before-activation blocks pointer update
-repeated cancel converges
-public metadata/result truthful
-```
+Real PostgreSQL state-machine tests and actual Workflows restart/terminate behavior with fake provider phase ports; concrete provider unknowns reuse owning task fixtures.
 
 # Verification ladder
 
-```bash
+~~~bash
 corepack pnpm --filter @vibeeasy/contracts test
 corepack pnpm --filter @vibeeasy/platform test:integration
+corepack pnpm test:worker
 corepack pnpm check
-# configured Workflow terminate/race smoke when useful
-```
-
-Cloudflare now supports Workflow instance lifecycle methods locally in current Wrangler; use local provider-lifecycle tests where they genuinely prove runtime semantics, and real cloud only for behavior local mode cannot establish.
+~~~
 
 # Documentation impact
 
-Update agent-interface/deployment docs with the exact distinction:
-
-```text
-cancel_requested = durable intent to stop future work
-cancelled = terminal product state only when safe to assert
-reconciling = side-effect truth still uncertain
-succeeded/current = activation actually committed
-```
+Document automatic retry versus user retry, same-deployment restart, and cancellation-not-rollback semantics.
 
 # Acceptance criteria
 
-- [ ] cancellation intent is durable before Workflow control calls;
-- [ ] future phases stop cooperatively after cancellation where safe;
-- [ ] unknown/in-flight provider effects are never mislabeled cancelled;
-- [ ] activation/cancellation race follows the atomic active-pointer truth;
-- [ ] Workflow rollback is not used as generic production rollback;
-- [ ] repeated cancel converges and public semantics are provider-neutral;
-- [ ] focused tests and `corepack pnpm check` are green.
+- [ ] safe failed step can retry same deployment from server-selected step;
+- [ ] unresolved effects block retry until reconciled;
+- [ ] superseded deployment cannot be resurrected;
+- [ ] cancellation stops future phases where safe without rollback claims;
+- [ ] activation/cancel race preserves active truth;
+- [ ] public controls expose no Workflow/provider/step-name plumbing;
+- [ ] full gates pass.
 
 # Stop condition
 
-Stop when cancellation semantics are truthful and race-safe. Do not implement long-term maintenance reconciliation or rollback features.
+Stop when automatic deployment failures have truthful bounded control. Long-term periodic reconciliation remains Task 109.
 
 # Non-goals
 
-```text
-- No production rollback engine.
-- No D1 migration rollback.
-- No generic cancellation framework.
-- No maintenance sweep.
-```
+~~~text
+- No production rollback
+- No arbitrary Workflow console
+- No generic jobs retry system
+~~~
 
 # Completion report
 
-Report exactly:
-
-```text
+~~~text
 Implemented:
 Engineering evidence:
+- retry classification/restart:
 - cancellation state machine:
-- Workflow/provider interaction:
-- activation race proof:
+- activation/supersession race:
 Research:
 Tests:
 Failure/recovery evidence:
-Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
-```
+~~~
