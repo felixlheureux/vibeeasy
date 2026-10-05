@@ -1,138 +1,137 @@
-# Task 229 — ChatGPT-First CIMD OAuth Interoperability
+# Task 229 — ChatGPT-First MCP OAuth Migration
 
-**Type:** Parent Plan / P0 launch-auth workstream — execute children, not this file.  
+**Type:** Parent Plan / P0 launch-auth workstream — execute children, not this file.
 **Priority:** P0 — ChatGPT is a first-class VibeEasy client.
 
 ## Goal
 
-Make ChatGPT connect to VibeEasy through the current MCP OAuth flow using Client ID Metadata Documents (CIMD) as the primary client-identification mechanism, with standards-correct authorization-code + PKCE and `private_key_jwt` client authentication when advertised by ChatGPT.
+Make ChatGPT a first-class MCP OAuth client while removing unnecessary custom protocol plumbing: Better Auth owns human identity/session; `@cloudflare/workers-oauth-provider` owns MCP OAuth and resource-token validation.
 
-DCR remains a compatibility path for other clients. Gemini-specific hosted acceptance is not a launch requirement for this parent.
+## Architecture decision — 2026-10-04
 
-## Current failure
+Task 230 upgraded/audited Better Auth 1.7.7. Task 231 then proved the planned raw Workers DNS/IP/TLS-pinning transport was the wrong boundary: DNS resolution worked, but pinned workerd rejected `node:tls.connect()` before TLS completed for ChatGPT and control hosts, and Workers socket policy can also block Cloudflare address ranges.
 
-Observed development trace:
+Cloudflare's own OAuth provider solves this at the runtime/provider layer instead:
 
 ~~~text
-ChatGPT
-→ client_id = https://chatgpt.com/oauth/client.json
-→ VibeEasy discovery advertises CIMD
-→ Better Auth invokes fetchClientMetadataResource(...)
-→ apps/auth/src/cimd.ts deliberately throws
-→ authorize returns HTTP 400 invalid_client
+Better Auth
+→ users/accounts/sessions
+→ email/password + future social identity
+→ dashboard/Auth browser session
+
+@cloudflare/workers-oauth-provider
+→ OAuth authorization server
+→ CIMD
+→ DCR compatibility
+→ S256 PKCE
+→ consent transactions
+→ authorization codes/grants/tokens
+→ OAuth resource-server validation
+
+OAUTH_KV
+→ OAuth protocol state
+
+Platform
+→ OAuthResourceServer
+→ Auth Service Binding validateToken()
+→ VibeEasy Principal + per-tool scopes/Project authorization
 ~~~
 
-This is a capability mismatch: VibeEasy advertises CIMD while its configured transport refuses every CIMD metadata fetch.
-
-Do **not** solve this by removing CIMD merely to force ChatGPT onto DCR. ChatGPT is the primary hosted client for this product.
+Do not build a custom CIMD fetcher, raw HTTP/TLS client, JWT verifier, OAuth storage adapter, or parallel OAuth state machine.
 
 ## Current external facts — re-check before each child
 
-At authoring on 2026-10-04:
+At planning time:
 
-- Better Auth latest stable is **1.7.7**. Task 230 completed the coherent exact 1.7.7 pins and audit; see its execution evidence.
-- OpenAI documents CIMD as the preferred registration mechanism when the authorization server supports it. ChatGPT prioritizes CIMD when advertised.
-- The stable ChatGPT client ID is:
-  `https://chatgpt.com/oauth/client.json`
-- The live ChatGPT CIMD document currently publishes:
-  - `token_endpoint_auth_method: "private_key_jwt"`
-  - `token_endpoint_auth_methods_supported: ["none", "private_key_jwt"]`
-  - `token_endpoint_auth_signing_alg: "RS256"`
-  - `jwks_uri: "https://chatgpt.com/oauth/jwks.json"`
-  - authorization-code + refresh-token grants and code response type.
-- Better Auth issue #10660 remains open for generic negotiation of the plural auth-method list, although the current ChatGPT document also publishes the legacy singular `private_key_jwt`.
-- Better Auth CIMD requires an injected secure metadata transport outside Node. The same transport owns metadata-document and discovery-owned JWKS fetches.
-- Cloudflare Workers now exposes `node:dns` resolution and `node:tls` `connect` / `checkServerIdentity` primitives under the repository's current compatibility date, making a Worker-native pinned transport technically feasible.
+- `@cloudflare/workers-oauth-provider` repository package version is 1.2.1.
+- Its documented split-worker architecture recommends `OAuthAuthorizationServer` for Auth and `OAuthResourceServer` for the MCP resource.
+- CIMD is enabled with `clientIdMetadataDocumentEnabled: true` plus the Workers compatibility flag `global_fetch_strictly_public` for SSRF protection.
+- The provider validates/bounds CIMD documents and currently supports public CIMD token authentication method `none`.
+- ChatGPT currently advertises both `none` and `private_key_jwt`; the provider explicitly negotiates that ChatGPT-style metadata to `none` + mandatory S256 PKCE.
+- DCR supports `none`, `client_secret_basic`, and `client_secret_post` for compatibility clients.
+- Provider OAuth state lives in `OAUTH_KV`; sensitive token/code/client-secret material is stored hashed and grant props are encrypted.
+- A separate resource Worker validates tokens through the Auth Worker's `validateToken()` Service Binding; Platform does not need JWKS/JWT plumbing.
 
-Official/current sources to re-check:
+Official/current sources:
 
 ~~~text
+https://github.com/cloudflare/workers-oauth-provider
+https://github.com/cloudflare/workers-oauth-provider/blob/main/docs/authorization-server.md
+https://github.com/cloudflare/workers-oauth-provider/blob/main/docs/resource-servers.md
+https://github.com/cloudflare/workers-oauth-provider/blob/main/docs/consent-page.md
+https://github.com/cloudflare/workers-oauth-provider/blob/main/storage-schema.md
 https://developers.openai.com/plugins/build/auth
 https://chatgpt.com/oauth/client.json
-https://better-auth.com/docs/plugins/cimd
-https://better-auth.com/docs/plugins/mcp
-https://github.com/better-auth/better-auth/releases
-https://github.com/better-auth/better-auth/issues/10660
-https://developers.cloudflare.com/workers/runtime-apis/nodejs/dns/
-https://developers.cloudflare.com/workers/runtime-apis/nodejs/tls/
 ~~~
 
-## Locked architecture
+## Superseded investigations
+
+- [230](230-better-auth-1-7-7-upgrade-audit.md) is complete and remains useful dependency research.
+- [231](231-worker-safe-cimd-metadata-transport.md) is closed as a superseded investigation. Its failed raw socket/TLS evidence is preserved; do not implement that custom transport.
+- [232](232-chatgpt-cimd-private-key-jwt-acceptance.md) is closed as superseded before implementation. `private_key_jwt` is not a launch requirement when the selected provider and ChatGPT mutually support `none` + S256.
+
+## Locked decisions / invariants
 
 ~~~text
-ChatGPT
-→ CIMD primary
-→ stable HTTPS client_id
-→ VibeEasy securely fetches client metadata
-→ private_key_jwt when ChatGPT advertises/uses it
-→ authorization code + S256 PKCE
-→ user sign-in + consent
-→ ChatGPT token exchange
-→ VibeEasy verifies client assertion from ChatGPT JWKS
-→ access/refresh token
-→ MCP bearer-token requests
-
-Generic/legacy hosted clients
-→ DCR remains available where supported
-~~~
-
-CIMD is not a vendor bypass. The implementation must remain standards-shaped and accept other valid CIMD clients under the same security policy.
-
-## Non-negotiable security properties
-
-~~~text
-- no DNS-precheck + global fetch TOCTOU
-- no hostname/vendor allowlist as the primary SSRF defense
-- no disabling Better Auth URL/metadata validation
-- no redirect following
-- no private/link-local/loopback/metadata/special-use target
-- no client secret for ChatGPT CIMD
-- mandatory S256 PKCE
-- exact redirect URI validation
-- exact resource/audience/scopes
-- user consent remains required
-- private_key_jwt signature, aud/iss/sub/exp/jti checks remain Better Auth-owned
-- JWKS fetch uses the same secure pinned transport as metadata
-- no raw OAuth continuation/client assertion/token logging
+- ChatGPT CIMD remains first-class and launch-critical
+- Better Auth remains human identity/session authority
+- Cloudflare Workers OAuth Provider owns MCP OAuth protocol/state
+- use split authorization-server/resource-server topology
+- OAUTH_KV owns OAuth clients/grants/tokens/transactions
+- global_fetch_strictly_public is the CIMD SSRF boundary
+- DCR remains compatibility
+- explicit consent remains
+- S256 PKCE remains mandatory
+- Platform Project ownership and per-tool scopes remain VibeEasy-owned
+- no Gemini-specific workaround is required for launch
+- no dual Better Auth + Cloudflare MCP OAuth stack after cleanup
 ~~~
 
 ## Execution plan
 
-1. [230 — Upgrade Better Auth and re-audit ChatGPT CIMD behavior](230-better-auth-1-7-7-upgrade-audit.md)
-2. [231 — Worker-safe CIMD metadata/JWKS transport](231-worker-safe-cimd-metadata-transport.md)
-3. [232 — ChatGPT CIMD private_key_jwt and hosted acceptance](232-chatgpt-cimd-private-key-jwt-acceptance.md)
+1. [x] [230 — Upgrade Better Auth and re-audit ChatGPT CIMD behavior](230-better-auth-1-7-7-upgrade-audit.md) — completed research/dependency upgrade.
+2. [x] [231 — Worker-safe CIMD metadata/JWKS transport](231-worker-safe-cimd-metadata-transport.md) — superseded investigation; raw socket path abandoned.
+3. [x] [232 — ChatGPT CIMD private_key_jwt acceptance](232-chatgpt-cimd-private-key-jwt-acceptance.md) — superseded before implementation.
+4. [ ] [237 — Cloudflare OAuth authorization-server foundation](237-cloudflare-oauth-provider-foundation.md)
+5. [ ] [238 — Better Auth identity with Cloudflare OAuth authorization and consent](238-better-auth-identity-cloudflare-oauth-consent.md)
+6. [ ] [239 — Platform Cloudflare OAuth resource server](239-platform-cloudflare-oauth-resource-server.md)
+7. [ ] [240 — Retire Better Auth MCP OAuth and PostgreSQL OAuth state](240-retire-better-auth-mcp-oauth.md)
+8. [ ] [241 — Cloudflare OAuth development cutover and ChatGPT acceptance](241-cloudflare-oauth-development-cutover.md)
 
 Required order:
 
 ~~~text
-230
-→ 231
-→ 232
+230 complete
+→ 231/232 superseded
+→ 237
+→ 238
+→ 239
+→ 240
+→ 241
 → close 229
-→ resume normal product queue
 ~~~
 
 ## Parent acceptance
 
-- [x] current stable Better Auth family is pinned/audited;
-- [ ] VibeEasy truthfully advertises CIMD and actually supports it;
-- [ ] Worker metadata transport satisfies Better Auth's SSRF/TLS contract;
-- [ ] ChatGPT's stable client metadata resolves without DCR fallback;
-- [ ] ChatGPT `private_key_jwt` code exchange succeeds when that remains its advertised singular method;
-- [ ] S256 PKCE/resource/scope/consent remain enforced;
-- [ ] real fresh ChatGPT connection completes and performs an authenticated MCP read;
-- [ ] DCR remains a generic compatibility path without becoming the ChatGPT primary path;
-- [ ] no Gemini-specific workaround is required for parent close.
+- [ ] Cloudflare OAuth Provider is the sole MCP OAuth protocol owner;
+- [ ] Better Auth remains the sole human identity/session owner;
+- [ ] CIMD works through `global_fetch_strictly_public` without custom network plumbing;
+- [ ] ChatGPT negotiates a supported public auth method and completes S256 PKCE;
+- [ ] Auth consent uses provider-owned validated transactions;
+- [ ] Platform validates tokens through Auth `validateToken()` Service Binding;
+- [ ] per-tool scopes and Project ownership remain enforced;
+- [ ] Better Auth MCP/CIMD/JWKS OAuth dependencies and no-owner PostgreSQL OAuth tables are removed;
+- [ ] DCR compatibility remains green;
+- [ ] fresh real ChatGPT connection completes OAuth and authenticated MCP read in development;
+- [ ] active docs/config describe only the final split.
 
 ## Non-goals
 
 ~~~text
-no ChatGPT hostname bypass
-no custom OAuth server
-no DCR removal
+no Better Auth human identity replacement
+no custom OAuth implementation
+no custom CIMD network transport
+no private_key_jwt implementation for launch
 no Gemini launch certification
-no OAuth UI redesign
-no mTLS rollout
-no API-key fallback
-no broad auth rewrite
+no production rollout
 ~~~
