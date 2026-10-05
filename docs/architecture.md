@@ -47,6 +47,30 @@ Project production application/User Worker
 
 Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may live natively in Cloudflare, but VibeEasy persists the ownership/identity needed to authorize, resume, and reconcile it.
 
+
+## Production migrations
+
+Production D1 migration is an internal deployment service, independent of the IDE.
+It resolves a deployment's Project-owned ready checkpoint, backup integrity and
+exact source SHA before provider access. `ProductionMigrationRunner` uses separate
+deployment-scoped native compute and a platform-owned image; it never executes
+customer code, hooks, scripts or config. Source restoration/reading has no D1
+credential; official `cf` receives the platform credential only in its trusted
+process environment after source compute has been destroyed. Observer compute
+can inspect the official ledger after an apply RPC is lost. Every action destroys
+its disposable compute; inactivity remains a fallback.
+
+PostgreSQL records the exact checkpoint/backup and ordered checksum manifest
+before apply. A unique non-ready Project run is the non-expiring mutation fence;
+only its insert winner may invoke the executor. A duplicate observes without
+repeating SQL. All ledger names must match the manifest prefix and retained
+checksums. Even CLI exit zero must be followed by a complete ledger inspection.
+Complete inspection can reconcile response loss to ready; missing/partial/unknown
+results remain blocked, preserving partial ledger truth and the prior active
+deployment. This task adds no publishing or activation path. See the
+[application standard](app-standard.md#production-migration-contract) for the
+enforced beta-compatible SQL subset.
+
 ## Canonical Project model
 
 The primary resource is a **Project**.

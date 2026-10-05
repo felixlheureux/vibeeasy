@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { getEnvironmentConfig, projectSandboxContainerConfig } from "@vibeeasy/config";
+import { getEnvironmentConfig, projectSandboxContainerConfig, productionMigrationContainerConfig } from "@vibeeasy/config";
 import { describe, expect, it } from "vitest";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -10,7 +10,7 @@ const platform = resolve(root, "apps/platform");
 describe("native ProjectSandbox Wrangler projection", () => {
   it("keeps base, local, types and deployment modes consistent without rewriting applied migrations", () => {
     const base = JSON.parse(readFileSync(resolve(platform, "wrangler.jsonc"), "utf8"));
-    expect(base.containers).toEqual([projectSandboxContainerConfig(getEnvironmentConfig("local"))]);
+    expect(base.containers).toEqual([projectSandboxContainerConfig(getEnvironmentConfig("local")), productionMigrationContainerConfig(getEnvironmentConfig("local"))]);
     expect(base.migrations).toEqual([
       { tag: "v1", new_sqlite_classes: ["Sandbox"] },
       { tag: "v2", new_sqlite_classes: ["AppCoordinator"] },
@@ -19,6 +19,7 @@ describe("native ProjectSandbox Wrangler projection", () => {
       { tag: "v5", new_sqlite_classes: ["ProjectSandbox"] },
       { tag: "v6", deleted_classes: ["Sandbox"] },
       { tag: "v7", new_sqlite_classes: ["ProjectMaintenance"] },
+      { tag: "v8", new_sqlite_classes: ["ProductionMigrationRunner"] },
     ]);
     const outputs = ["wrangler.types.jsonc", "wrangler.local.jsonc", "wrangler.generated.jsonc"].map((name) => resolve(platform, name));
     const originals = outputs.map((path) => existsSync(path) ? readFileSync(path) : null);
@@ -37,7 +38,7 @@ describe("native ProjectSandbox Wrangler projection", () => {
         stdio: "pipe",
       });
       const generated = JSON.parse(readFileSync(resolve(platform, mode === "deploy" ? "wrangler.generated.jsonc" : `wrangler.${mode}.jsonc`), "utf8"));
-      expect(generated.containers).toEqual([projectSandboxContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local"))]);
+      expect(generated.containers).toEqual([projectSandboxContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local")), productionMigrationContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local"))]);
       expect(Object.keys(generated.vars).some((key) => key.startsWith("GITHUB_"))).toBe(false);
       expect(generated.secrets.required).toEqual(["SANDBOX_ACCESS_SECRET"]);
       expect(generated.durable_objects).toEqual(base.durable_objects);

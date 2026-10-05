@@ -135,6 +135,35 @@ New Projects materialize a retained immutable starter artifact into local Git on
 
 The starter lockfile and pnpm workspace settings are product artifacts. Dependency installation should use the committed lockfile with frozen installs. The workspace settings approve only the build scripts needed by the starter and use a 60-minute release age so the current Cloudflare dependencies remain installable.
 
+
+## Production migration contract
+
+Production schema migrations use only the release's exact ready checkpoint and
+verified DirectoryBackup source. The platform reads top-level regular files named
+`NNNN_lowercase_name.sql` in `migrations/`, in numeric order. Sequence numbers must
+be unique. Drizzle's inert `migrations/meta/` directory is allowed; nested SQL,
+symlinks, hard links and uncommitted migration bytes are rejected. The fixed limits
+are 256 files, 256 KiB per file and 1 MiB total, measured in UTF-8 bytes.
+
+Beta migrations may create new ordinary tables and indexes on tables created in
+the **same migration**. SQLite's authorizer enforces this subset before provider
+access. Alter/drop/rename, indexes on older tables, triggers/views/virtual tables,
+data inserts/updates/deletes, PRAGMA, ATTACH and arbitrary expressions/functions
+are unsupported. This deliberately conservative expand-first policy preserves
+the still-active application's existing schema during a failed or superseded
+release. Application authors remain responsible for query/API compatibility and
+resource costs; schema permission alone does not prove application compatibility.
+
+The trusted runner uses pinned official `cf` migrations against the exact
+Project-owned D1 UUID, with the default `d1_migrations` ledger. Customer config,
+package scripts and development DB snapshots are never execution inputs. Applied
+migrations are immutable: changing/removing/reordering an applied file is drift,
+not an instruction to repair or roll back production. PostgreSQL retains ordered
+checksums and checkpoint/backup provenance, without SQL bodies. Partial failure
+does not roll back earlier migrations. A lost result requires ledger inspection;
+an unresolved or partial apply retains a durable fence and needs explicit
+reconciliation rather than automatic replay. Development rows are never imported.
+
 ## Database growth path
 
 Standard v1 is explicitly D1/SQLite. A future move to managed PostgreSQL is a real database-engine migration involving schema/query/data compatibility and cutover. It is not a transparent provider toggle.

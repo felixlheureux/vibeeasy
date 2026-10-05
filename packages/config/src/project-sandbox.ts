@@ -32,6 +32,21 @@ export function projectSandboxContainerConfig(config: EnvironmentConfig) {
   };
 }
 
+/** Trusted source/migration compute has no IDE or customer-code entrypoint. */
+export function productionMigrationContainerConfig(config: EnvironmentConfig) {
+  return {
+    class_name: "ProductionMigrationRunner",
+    name: `vibeeasy-${config.environment}-production-migrations`,
+    scheduling_policy: "durable_object" as const,
+    images: {
+      migration: {
+        dockerfile: "./Migrations.Dockerfile",
+        build_context: "../..",
+      },
+    },
+  };
+}
+
 /** Provider timeout ceiling is a correctness constraint, not a tuning knob. */
 export function sandboxInactivityTimeoutMs(duration: string): number {
   const match = /^(\d+)(s|m|h)$/.exec(duration);

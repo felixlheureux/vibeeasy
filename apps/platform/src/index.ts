@@ -11,8 +11,8 @@ import { createPreviewApp } from "./sandbox/preview-app.js";
 import { ProjectSandbox } from "./sandbox/project-sandbox.js";
 
 export { WorkspaceMaintenance } from "./sandbox/maintenance.js";
+export { ProductionMigrationRunner } from "./sandbox/production-migration-runner.js";
 export { ProjectMaintenance } from "./sandbox/project-maintenance.js";
-
 export { DirectoryBackupGateway } from "./sandbox/source-backups.js";
 
 export {

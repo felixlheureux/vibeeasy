@@ -1,5 +1,7 @@
 # Task 89 — Exact-Checkpoint Production D1 Migrations
 
+**Status:** Complete — 2026-10-05; no deployment or production cutover.
+
 **Priority:** P0
 **Parent:** [31 — Production D1 Provisioning and Migration Safety](31-production-d1-and-migrations.md)
 **Depends on:** [88 — Production D1 Resource Provisioning](88-production-d1-resource-provisioning.md)
@@ -256,16 +258,16 @@ Update app-standard/architecture docs for checkpoint-source migrations, official
 
 # Acceptance criteria
 
-- [ ] exact ready checkpoint/DirectoryBackup owns migration source;
-- [ ] migration bundle is bounded/ordered/checksummed;
-- [ ] platform-controlled official Cloudflare migration mechanism targets exact D1 UUID;
-- [ ] official ledger + VibeEasy checksum provenance make replay/drift explicit;
-- [ ] unknown result is inspected before retry;
-- [ ] failed/partial migration truth is preserved;
-- [ ] beta compatibility contract protects current production during pre-cutover migration;
-- [ ] dev data is never imported;
-- [ ] real provider fixture passes;
-- [ ] full gate passes.
+- [x] exact ready checkpoint/DirectoryBackup owns migration source;
+- [x] migration bundle is bounded/ordered/checksummed;
+- [x] platform-controlled official Cloudflare migration mechanism targets exact D1 UUID;
+- [x] official ledger + VibeEasy checksum provenance make replay/drift explicit;
+- [x] unknown result is inspected before retry;
+- [x] failed/partial migration truth is preserved;
+- [x] beta compatibility contract protects current production during pre-cutover migration;
+- [x] dev data is never imported;
+- [x] real provider fixture passes;
+- [x] full gate passes.
 
 # Stop condition
 
@@ -298,3 +300,40 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ~~~
+
+## Completion evidence — 2026-10-05
+
+Implemented:
+- Deployment-owned migration service resolves `sourceCheckpointId`, a ready same-Project checkpoint, exact backup record/SHA and the recorded production D1 UUID/account. The old admission service still leaves its checkpoint reference nullable; Task 92 owns replacement release admission. This service rejects that legacy incomplete intent rather than deriving source from live IDE state.
+- Separate `ProductionMigrationRunner` native class/image restores verified DirectoryBackup source, compares regular migration files to exact Git blobs and enforces unique numeric ordering, UTF-8 byte/count limits and checksum manifests. No GitHub, customer config/scripts/hooks, development snapshot data or application process participates.
+- Pinned official `cf@1.0.0-beta.12` applies migrations remotely by UUID with `d1_migrations`. Its package source sets SDK `maxRetries: 0`; migrations execute sequentially with the ledger insertion in each migration's query. The trusted child uses a fresh platform directory/config and isolated credential environment, with CLI telemetry disabled. The image dependency graph is locked with npm ci.
+- PostgreSQL stores exact checkpoint, backup digest, provider UUID, ordered manifest/checksum, observed applied names and readiness. One non-ready run per Project is a durable non-expiring fence. Only the insert winner applies; fresh admitted checksum/ledger reads prevent an earlier observation from bypassing another completed release's provenance.
+- Replay observes the ledger and unchanged provenance. A fully observed lost acknowledgement converges without SQL replay. Partial/missing/unknown results retain the fence and require explicit reconciliation; no expiry, blanket retry or schema rollback is provided.
+- SQLite's native authorizer permits ordinary new tables and indexes only on tables created in the same file. Destructive/alter/data-write/trigger/view/virtual-table/PRAGMA/ATTACH/function execution is rejected before D1 calls. This is a conservative beta subset, not a general SQL parser or a claim of application-level compatibility.
+
+Research:
+- Reviewed current [D1 migration documentation](https://developers.cloudflare.com/d1/reference/migrations/), [official cf command mapping](https://developers.cloudflare.com/cf/wrangler/reference/), current Workers guidance, Node SQLite authorizer documentation, pinned Sandbox 1.0.0 types/source and cf beta.12 package metadata/source.
+- Confirmed numeric ordering, exact UUID-only CLI targeting, default ledger schema, per-migration ledger insertion, no automatic SDK retry, and noninteractive JSON output. cf does **not** accept remembered Wrangler-style `--json`/`--yes` flags; the first fixture exposed that mismatch, corrected before final proof. Current cf is beta; its exact version is pinned rather than inferred from task prose.
+
+Engineering evidence:
+- 14 focused real-PostgreSQL tests: pre-apply provenance, exact source/account mismatch rejection, checksum/foreign-name/order/removal drift, winner-only concurrent delivery, completed-response loss, unavailable inspection, partial failure and cross-release stale-observation rejection.
+- Actual Node/SQLite source-policy tests cover committed bytes, symlink/directory/size/SHA rejection, compatible new tables/indexes, and unsupported SQL. Bundle tests prove ordering, checksums, duplicate sequences and UTF-8 limits.
+- Real disposable D1 suite: 2/2 passed. Official initial apply/replay, additive expansion, retained old-table reads and production rows, empty new-table data, and migration-N failure with earlier ledger entries preserved. Receipt-owned database deletion and absence checks passed. SQL/provenance drift is enforced by VibeEasy's PostgreSQL service; D1's own ledger does not store checksums.
+- Offline native source fixture: 1/1 passed against the locked linux/amd64 image and actual workerd/DirectoryBackup/R2 gateway. Later mutable SQL was discarded in favor of the exact backup; corrupt digest failed closed. Final cleanup verified three receipt-owned Docker creations and zero residue. The first native run exposed an omitted native stdin pipe; that was corrected without changing a timeout.
+- Starter production build passed. Final deterministic gate and diff/document checks are recorded below.
+
+Failure evidence and limits:
+- Early deterministic runs exposed the new migration-count assertion, missing explicit native-lane ownership and formatting/cleanup control-flow errors. These were corrected while preserving the exhaustive ownership and failure assertions; no test was replaced with a mock or weakened.
+- Source/runtime and real D1 proofs are separate explicit lanes. No hosted migration runner, production application publication, activation, development deployment, persistent database reset or WfP operation was performed.
+- Unresolved partial execution intentionally blocks later releases until explicit reconciliation. More permissive ALTER/data/schema-cutover support remains unsupported, not silently approved.
+
+Docs impact: updated architecture, app standard, configuration, resource naming, testing and local-development docs. Public tools/contracts are unchanged; AX-specific hosted evaluation was not required.
+
+Follow-ups intentionally not done: Task 90 binding capability, Task 92 release admission/orchestration, publishing/cutover and destructive migration recovery.
+
+Final validation:
+- `corepack pnpm check`: all 26 tasks passed, 1,285 deterministic tests, zero cache hits (65.7 seconds).
+- `corepack pnpm --filter @vibeeasy/platform test:runtime:migrations`: 1/1 passed; receipt-owned Docker cleanup confirmed zero residue.
+- `corepack pnpm test:provider:d1`: 2/2 passed; exact receipt-owned D1 deletion/absence checks passed.
+- `corepack pnpm --filter vibeeasy-starter build`: passed.
+- `corepack pnpm docs:check` and `git diff --check`: passed after completion-record updates.

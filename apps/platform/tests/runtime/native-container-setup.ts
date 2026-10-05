@@ -23,8 +23,9 @@ function docker(args: string[]): string {
   });
 }
 
-export function prepareNativeImage(): string {
-  const base = "vibeeasy-project-sandbox-native:local";
+export function prepareNativeImage(
+  base = "vibeeasy-project-sandbox-native:local",
+): string {
   docker(["image", "inspect", base]);
   const image = `vibeeasy-project-sandbox-native:${randomUUID()}`;
   docker(["tag", base, image]);

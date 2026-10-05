@@ -533,6 +533,15 @@ Is any remaining `app` terminology actually describing executable software/upstr
 
 If a new ownership prefix, abbreviation, or token scheme is required, update this document before introducing another naming dialect.
 
+
+Trusted production migration compute uses the separate
+`vibeeasy-<environment>-production-migrations` Containers application,
+`ProductionMigrationRunner` class, `PRODUCTION_MIGRATION_RUNNER` binding and
+`migration` image. Its lookup identity is the internal deployment UUID; the
+ledger observer uses that UUID plus `:observer`. These are private execution
+identities, never public selectors, mutable Project labels or production D1
+ownership evidence. This compute never hosts customer application processes.
+
 ## Native Project Sandbox identity
 
 The native Containers application is `vibeeasy-<environment>-project-sandbox`, derived by the canonical config owner, with permanent class `ProjectSandbox`, binding `PROJECT_SANDBOX` and image key `project`. DO lookup uses the canonical internal Project UUID, preserving logical Project ownership while a new namespace creates a new physical generation. Isolated cloud fixtures require distinct Worker and Containers application names; changing only the Worker name is insufficient isolation.

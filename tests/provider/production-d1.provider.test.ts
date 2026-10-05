@@ -10,7 +10,13 @@ import {
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { expect, inject, it } from "vitest";
+import {
+  applyMigrations,
+  inspectLedger,
+  runOfficialCf,
+} from "../../apps/platform/migration-tooling/runner.mjs";
 import { CloudflareD1 } from "../../apps/platform/src/deployments/cloudflare-d1.js";
+import { MIGRATION_LIMITS } from "../../apps/platform/src/deployments/migration-bundle.js";
 import {
   ProductionDatabaseService,
   productionD1Name,
@@ -20,6 +26,132 @@ import { d1ProviderTestConfig } from "../cloud/config.js";
 
 // Fixture-only network ceiling leaves time for receipt-owned cleanup inside 60s.
 const fixtureRequestTimeoutMs = 10_000;
+
+it("uses pinned official cf migrations on an owned disposable D1: replay, expansion, partial ledger and old schema compatibility", async () => {
+  const config = d1ProviderTestConfig();
+  const provider = new CloudflareD1(config);
+  const name = `e2e-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}-migrations`;
+  const directory = await mkdtemp(
+    join(tmpdir(), "vibeeasy-d1-migration-proof-"),
+  );
+  const cli = new URL("../../node_modules/cf/bin/cf", import.meta.url).pathname;
+  let id: string | undefined;
+  const deadline = Date.now() + 45_000;
+  const failures: unknown[] = [];
+  try {
+    await writeFile(
+      join(directory, "ownership.json"),
+      JSON.stringify({
+        accountId: config.accountId,
+        name,
+        createAttempted: true,
+      }),
+      { mode: 0o600 },
+    );
+    const created = await provider.create(
+      name,
+      AbortSignal.timeout(fixtureRequestTimeoutMs),
+    );
+    id = created.id;
+    await writeFile(
+      join(directory, "ownership.json"),
+      JSON.stringify({ accountId: config.accountId, name, id }),
+      { mode: 0o600 },
+    );
+    const first = [
+      {
+        name: "0001_notes.sql",
+        sql: "CREATE TABLE notes(id integer primary key, text text);",
+      },
+    ];
+    expect(
+      inspectLedger(cli, config, id, MIGRATION_LIMITS.count, deadline),
+    ).toEqual([]);
+    applyMigrations(cli, config, id, first, deadline);
+    applyMigrations(cli, config, id, first, deadline);
+    expect(
+      inspectLedger(cli, config, id, MIGRATION_LIMITS.count, deadline),
+    ).toEqual(["0001_notes.sql"]);
+    const query = (sql: string) =>
+      runOfficialCf(
+        cli,
+        config,
+        id ?? "",
+        () => ["d1", "query", id ?? "", "--sql", sql],
+        deadline,
+      );
+    // A representative still-active candidate continues its original read/write contract.
+    query(
+      "INSERT INTO notes(id,text) VALUES(1,'production'); CREATE TABLE collision(id integer)",
+    );
+    const files = [
+      ...first,
+      {
+        name: "0002_expand.sql",
+        sql: "CREATE TABLE extra(id integer primary key, value text); CREATE INDEX extra_value ON extra(value);",
+      },
+      {
+        name: "0003_collision.sql",
+        sql: "CREATE TABLE collision(id integer);",
+      },
+    ];
+    expect(() =>
+      applyMigrations(cli, config, id ?? "", files, deadline),
+    ).toThrow("migration_runner_rejected");
+    expect(
+      inspectLedger(cli, config, id, MIGRATION_LIMITS.count, deadline),
+    ).toEqual(["0001_notes.sql", "0002_expand.sql"]);
+    expect(query("SELECT id,text FROM notes")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ results: [{ id: 1, text: "production" }] }),
+      ]),
+    );
+    expect(query("SELECT count(*) AS count FROM extra")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ results: [{ count: 0 }] }),
+      ]),
+    );
+  } catch (error) {
+    failures.push(error);
+  } finally {
+    try {
+      if (!id)
+        failures.push(
+          new Error(
+            "CLEANUP: unresolved migration fixture create; private receipt retained",
+          ),
+        );
+      if (id) {
+        expect(
+          (await provider.get(id, AbortSignal.timeout(fixtureRequestTimeoutMs)))
+            ?.name,
+        ).toBe(name);
+        const response = await fetch(
+          `https://api.cloudflare.com/client/v4/accounts/${config.accountId}/d1/database/${id}`,
+          {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${config.apiToken}` },
+            signal: AbortSignal.timeout(fixtureRequestTimeoutMs),
+            redirect: "error",
+          },
+        );
+        expect(response.ok).toBe(true);
+        await response.body?.cancel();
+        expect(
+          await provider.get(id, AbortSignal.timeout(fixtureRequestTimeoutMs)),
+        ).toBeNull();
+        await rm(directory, { recursive: true });
+      }
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  if (failures.length)
+    throw new AggregateError(
+      failures,
+      `Migration provider proof/owned cleanup failed; private receipt: ${directory}`,
+    );
+});
 
 it("converges after an actual lost create response, proves exact/partial search and duplicate-name semantics, then deletes only the receipt-owned UUID", async () => {
   const config = d1ProviderTestConfig();

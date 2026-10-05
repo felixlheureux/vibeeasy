@@ -6,6 +6,7 @@ export * from "./development-db-snapshots.js";
 export * from "./development-source-backups.js";
 export * from "./idempotency.js";
 export * from "./production-databases.js";
+export * from "./production-migrations.js";
 export * from "./projects.js";
 export * from "./templates.js";
 export * from "./workspaces.js";

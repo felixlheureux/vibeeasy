@@ -1,5 +1,17 @@
 # Local development
 
+The explicit production-migration source proof has its own offline native lane:
+
+```bash
+docker build --platform linux/amd64 -f apps/platform/Migrations.Dockerfile -t vibeeasy-production-migrations-native:local .
+corepack pnpm --filter @vibeeasy/platform test:runtime:migrations
+```
+
+Image construction needs registry access. The proof uses real local native compute,
+DirectoryBackup and R2 with internet disabled; it requires no provider credential.
+Official remote migration semantics use the separate `corepack pnpm test:provider:d1`
+command and the existing test-config credential preflight.
+
 This document owns the developer setup/runtime workflow. For Project/application terminology, [`project-vocabulary.md`](project-vocabulary.md) is authoritative.
 
 Canonical Project development source root:

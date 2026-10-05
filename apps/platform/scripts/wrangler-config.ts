@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import {
   getDerivedCoordinates,
   getEnvironmentConfig,
+  productionMigrationContainerConfig,
   projectSandboxContainerConfig,
   requiredCoordinate,
 } from "@vibeeasy/config";
@@ -37,7 +38,10 @@ const envConfig = getEnvironmentConfig(targetEnvironment);
 const derived = getDerivedCoordinates(envConfig);
 
 const base = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
-base.containers = [projectSandboxContainerConfig(envConfig)];
+base.containers = [
+  projectSandboxContainerConfig(envConfig),
+  productionMigrationContainerConfig(envConfig),
+];
 base.hyperdrive = [{ binding: "HYPERDRIVE", id }];
 base.r2_buckets = [
   {

@@ -97,7 +97,9 @@
       "tests/test-lanes.test.ts",
       "tests/config/auth-oauth-generation.test.ts",
       "vitest.worker.shared.ts",
-      "vitest.starter.config.ts"
+      "vitest.starter.config.ts",
+      "apps/platform/migration-tooling/**",
+      "tests/production-migration-tooling.test.ts"
     ]
   },
   "formatter": {

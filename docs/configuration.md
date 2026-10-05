@@ -326,6 +326,23 @@ Local D1 CLI acceptance harnesses own `WRANGLER_SEND_METRICS=false` in their chi
 
 Unrestricted jurisdiction, omitted location hint and disabled read replication are fixed beta provisioning policy owned by the production-database domain/schema, not caller inputs or new environment knobs. `RuntimeConfig.operations.defaultOperationTimeoutMs` supplies the whole ensure provider deadline. The adapter owns fixed wire-validation bounds (64 KiB per response, ten items per page and ten search pages); incomplete inventory fails closed. The service has no automatic POST retry. Later Workflow retry must start with reconciliation of the durable claim.
 
+
+Production migration limits are fixed source correctness bounds owned by the
+deployment bundle module: 256 files, 256 KiB per file, 1 MiB total. They are passed
+into the immutable reader rather than duplicated in image tooling. The existing
+deployment timeout owns one absolute source/apply/inspection budget; child waits
+and CLI requests cannot extend it. Provider output has a fixed 128 KiB CLI cap;
+ledger SQL uses LIMIT before collection. PostgreSQL checksum observations use a
+bounded distinct query independent of the number of historical releases.
+
+The migration image locks `cf@1.0.0-beta.12` and its dependency graph with npm ci,
+and pins the same Node/shim generation as Project compute. This is control-plane
+tooling, not a customer dependency. `PRODUCTION_D1_API_TOKEN` stays Platform-only
+and reaches only the platform-controlled CLI process. `CF_SEND_TELEMETRY=false`
+is fixed runner isolation policy. No new environment-variable knobs are added.
+The non-expiring SQL fence and conservative compatibility subset are correctness
+and security policy, not time-based leases or operator overrides.
+
 ## Automatic checkpoint policy
 
 RuntimeConfig.maintenance owns idleRetirementDelayMs (90 seconds) and alarmRetryDelayMs (30 seconds), both positive safe integer milliseconds. Explicit Project activity schedules only retirement; active development has no quiet/max-age checkpoint policy or environment override. A physical veto defers the checkpoint itself and retries retirement at a bounded rate without acknowledging durability. These committed defaults are independent of Vitest budgets.

@@ -102,13 +102,13 @@ Required order:
 
 - [x] one Project converges to one exact production D1;
 - [x] create-response loss cannot create duplicate Project databases;
-- [ ] production migrations are derived from exact checkpoint source backup;
-- [ ] migration runner uses platform-controlled Cloudflare tooling/credentials;
-- [ ] official migration ledger + VibeEasy checksum/provenance prevent unsafe replay/drift;
-- [ ] beta migration compatibility policy protects the still-active Worker before cutover;
+- [x] production migrations are derived from exact checkpoint source backup;
+- [x] migration runner uses platform-controlled Cloudflare tooling/credentials;
+- [x] official migration ledger + VibeEasy checksum/provenance prevent unsafe replay/drift;
+- [x] beta migration compatibility policy protects the still-active Worker before cutover;
 - [ ] WfP candidate receives exactly the expected `DB` binding;
 - [ ] production data persists across later deployments;
-- [ ] development rows are never implicitly imported.
+- [x] development rows are never implicitly imported.
 
 ## Non-goals
 

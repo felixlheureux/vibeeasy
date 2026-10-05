@@ -902,6 +902,24 @@ Native foundation and DB/fencing use disjoint literal selectors and share only t
 
 Template admission tests use real PostgreSQL; architecture checks reject GitHub clients and repository reads. They prove capacity races, rollback, committed-response replay, immutable selection and missing-source rejection. Activation tests keep catalog changes inside an outer transaction with savepoints for deliberate constraint failures, so parallel fixtures retain the normal starter catalog. Native offline bootstrap proof uses the actual bundled manifest and Git, exercises interrupted staging and no-clobber promotion, and checks that preparation preserves unsaved source. This is local Docker/workerd evidence, not a deployed recovery claim.
 
+
+Production migration proof uses ordinary Node tests for committed file identity,
+path/link/count/UTF-8 bounds and the actual SQLite authorizer; real PostgreSQL
+tests own provenance, drift, duplicate delivery and unresolved-effect fencing.
+`test:provider:d1` additionally runs the pinned official CLI against receipt-owned
+disposable D1, proving replay, additive compatibility, preserved production rows
+and partial ledger truth. It is explicit, outside ordinary checks, and fails
+credential preflight.
+
+The separate `@vibeeasy/platform test:runtime:migrations` native lane needs a
+prebuilt `vibeeasy-production-migrations-native:local` linux/amd64 image from
+`apps/platform/Migrations.Dockerfile`. It restores a real DirectoryBackup via the
+actual R2 gateway, verifies immutable migration bytes after mutable edits and
+rejects corrupt integrity. The fixture disables internet only at native startup,
+uses no D1 credential and reuses receipt-owned Docker event cleanup. The image
+build is an explicit online prerequisite; source proof is offline. This lane is
+not implicitly included in the ProjectSandbox aggregate or default gate.
+
 ## Automatic checkpoint proof
 
 ProjectMaintenance scheduler tests live in the ordinary workerd lane and use Cloudflare's runDurableObjectAlarm/evictDurableObject helpers with real SQLite storage. Explicit delivery keeps fixture alarms in the future to avoid competing wall-clock invocation. A narrow private-checkpoint binding seam proves retirement-only deadlines, durable pending intent before RPC, veto/deferred retries without epoch coverage, repeat failure/restart, newer activity during awaits and conservative dirtiness after resumed writers; it does not prove checkpoint artifacts. Real PostgreSQL checkpoint/admission tests prove active Project checks, one current source+D1 pair, ready-intent replay and activity-mark failure before effects. The explicit native DB lane additionally delivers a maintenance alarm through the real automatic application service and native DirectoryBackup/local D1/R2/PostgreSQL path, preserving the manual checkpoint/replay proof. Native fixture substitution is confined to the private binding call and offline container networking; no protocol implementation is mocked. Scheduler/native fixtures own their alarm cleanup. A skipped native path is not acceptance.

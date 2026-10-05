@@ -31,6 +31,17 @@
           "build_context": "../.."
         }
       }
+    },
+    {
+      "class_name": "ProductionMigrationRunner",
+      "name": "vibeeasy-local-production-migrations",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "migration": {
+          "dockerfile": "./Migrations.Dockerfile",
+          "build_context": "../.."
+        }
+      }
     }
   ],
   "secrets": {
@@ -76,6 +87,10 @@
       {
         "name": "BROWSER_QUOTA",
         "class_name": "BrowserQuotaLedger"
+      },
+      {
+        "name": "PRODUCTION_MIGRATION_RUNNER",
+        "class_name": "ProductionMigrationRunner"
       }
     ]
   },
@@ -112,6 +127,10 @@
     {
       "tag": "v7",
       "new_sqlite_classes": ["ProjectMaintenance"]
+    },
+    {
+      "tag": "v8",
+      "new_sqlite_classes": ["ProductionMigrationRunner"]
     }
   ]
 }
