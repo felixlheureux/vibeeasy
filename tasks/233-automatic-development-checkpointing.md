@@ -148,12 +148,13 @@ provider inactivity fallback stops compute unexpectedly
 
 ## Prerequisite lifecycle gate
 
-Before executing this parent, complete [242 — Project Operation Lifecycle Hardening](242-project-operation-lifecycle-hardening.md) and children 243–246. Automatic checkpointing must build on the hardened lease/DB/admission/lifetime model rather than compensate for the October 4 incident class.
+Before executing this parent, complete [242 — Project Operation Lifecycle Hardening](242-project-operation-lifecycle-hardening.md) with children 243–246, then [247 — Preview Availability and Semantic Status UX](247-preview-availability-status-ux.md) with children 248–249. Automatic checkpointing must build on the hardened lease/DB/admission/lifetime model, and the dashboard must already obey the rule that cold/stopped preview cannot wake compute.
 
 Required prerequisite:
 
 ~~~text
 242 → 243 → 244 → 245 → 246 → close 242
+→ 248 → 249 → close 247
 ~~~
 
 ## Execution plan

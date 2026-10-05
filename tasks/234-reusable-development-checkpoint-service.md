@@ -2,7 +2,7 @@
 
 **Priority:** P0  
 **Parent:** [233 — Automatic Development Checkpointing and Idle Sandbox Retirement](233-automatic-development-checkpointing.md)  
-**Depends on:** [246 — Durable Object Post-Disconnect Lifetime and Tracing](246-durable-object-post-disconnect-lifetime.md)  
+**Depends on:** [249 — Shared Semantic Status System](249-semantic-status-system.md)  
 **Successor:** [235 — Durable Automatic Checkpoint Scheduler](235-durable-automatic-checkpoint-scheduler.md)
 
 ## Task-size gate — must pass before implementation
@@ -154,7 +154,7 @@ Move the existing source+D1 checkpoint protocol into one reusable caller-identif
 
 ## Why now / dependency
 
-Task 242 and children 243–246 must be complete first so automatic checkpointing inherits coordinator-authoritative lease settlement, fresh post-admission DB/authorization, cancellable bounded admission, and the current Durable Object post-disconnect lifetime behavior.
+Tasks 242–246 must be complete first so automatic checkpointing inherits coordinator-authoritative lease settlement, fresh post-admission DB/authorization, cancellable bounded admission, and the current Durable Object post-disconnect lifetime behavior. Tasks 247–249 must then be complete so the dashboard cannot wake cold compute while automatic idle retirement is being introduced.
 
 Automatic checkpoint alarms must not duplicate the large protocol currently embedded in HeadlessIdeService.checkpoint. This task creates the one internal operation both manual and automatic paths will call.
 
