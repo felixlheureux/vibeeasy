@@ -1,26 +1,17 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import { createDb } from "@vibeeasy/db";
 import { CloudflareBrowserRuntime } from "../browser/cloudflare-runtime.js";
 import { createBrowserSessionCoordinator } from "../browser/coordinator-client.js";
 import { registerBrowserMcpTools } from "../browser/mcp.js";
 import { createBrowserQuota } from "../browser/quota.js";
 import { BrowserService } from "../browser/service.js";
+import { createDatabaseScope } from "../database-scope.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
-import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
 import { registerIdeMcpTools } from "../ide/mcp.js";
-import { createPreviewUrlIssuer } from "../ide/preview-token.js";
-import { HeadlessIdeService } from "../ide/service.js";
 import type { Telemetry } from "../observability.js";
 import type { Principal } from "../principal.js";
 import { registerProjectsMcpTools } from "../projects/mcp.js";
-import { ProjectsService } from "../projects/service.js";
-import { CloudflareCodeIntelligenceRuntime } from "../sandbox/code-intelligence.js";
-import {
-  createDevelopmentDbRecovery,
-  createDevelopmentDbSnapshotService,
-} from "../sandbox/development-db-snapshot-service.js";
-import { createCheckpointSourceCapability } from "../sandbox/development-source-backup-service.js";
-import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
+import { createScopedProjects } from "../projects/scoped-service.js";
+import { createHeadlessIdeService } from "../sandbox/ide-service.js";
 import { MCP_SERVER_INSTRUCTIONS } from "./instructions.js";
 import { createMcpToolRunner, type McpToolRunner } from "./runner.js";
 
@@ -34,53 +25,21 @@ export async function handleAuthorizedMcp(
   const actorTelemetry = telemetry.child({
     actor_id: String(actor.userId),
   });
-  const db = createDb(env);
+  const withDatabase = createDatabaseScope(env);
   const activeTools = new Set<Promise<unknown>>();
   let cleanup: Promise<void> | undefined;
-  const closeDatabase = () =>
+  const settleTools = () =>
     (cleanup ??= (async () => {
-      // Disconnect is not rollback: let already-started actions settle before releasing their DB.
+      // Disconnect is not rollback: let already-started actions settle and close their owned DB scopes.
       await Promise.allSettled([...activeTools]);
-      await db.$client.end();
     })());
   let streaming = false;
   try {
-    const projects = new ProjectsService(db, getQuotaPolicy(env).projects);
-    const ide = new HeadlessIdeService(
-      db,
-      projects,
-      new CloudflareWorkspaceRuntime(
-        env,
-        undefined,
-        undefined,
-        undefined,
-        createDevelopmentDbRecovery(db, env),
-      ),
-      createWorkspaceCoordinator(
-        env.PROJECT_COORDINATOR,
-        getRuntimeConfig(env).coordinator,
-      ),
-      createPreviewUrlIssuer({
-        sandboxAccessSecret: env.SANDBOX_ACCESS_SECRET ?? "",
-        previewBaseHost: env.PREVIEW_BASE_HOST ?? env.SANDBOX_HOSTNAME ?? "",
-        previewHostPrefix: env.PREVIEW_HOST_PREFIX,
-        timing: getRuntimeConfig(env).preview,
-      }),
-      actorTelemetry,
-      getQuotaPolicy(env),
-      getRuntimeConfig(env),
-      new CloudflareCodeIntelligenceRuntime(
-        env,
-        undefined,
-        undefined,
-        getRuntimeConfig(env),
-        getQuotaPolicy(env).observation,
-        createDevelopmentDbRecovery(db, env),
-      ),
-      createDevelopmentDbSnapshotService(db, env),
-      undefined,
-      createCheckpointSourceCapability(db, env),
+    const projects = createScopedProjects(
+      withDatabase,
+      getQuotaPolicy(env).projects,
     );
+    const ide = createHeadlessIdeService(env, withDatabase, actorTelemetry);
     const browser = new BrowserService(
       projects,
       ide,
@@ -147,13 +106,13 @@ export async function handleAuthorizedMcp(
         try {
           const { done, value } = await reader.read();
           if (done) {
-            await closeDatabase();
+            await settleTools();
             controller.close();
           } else {
             controller.enqueue(value);
           }
         } catch (error) {
-          await closeDatabase();
+          await settleTools();
           controller.error(error);
         }
       },
@@ -161,13 +120,13 @@ export async function handleAuthorizedMcp(
         try {
           await reader.cancel(reason);
         } finally {
-          await closeDatabase();
+          await settleTools();
         }
       },
     });
     streaming = true;
     return new Response(body, response);
   } finally {
-    if (!streaming) await closeDatabase();
+    if (!streaming) await settleTools();
   }
 }

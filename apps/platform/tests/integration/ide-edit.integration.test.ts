@@ -4,12 +4,12 @@ import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { VibeEasyError } from "../../src/errors.js";
+import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
 import {
   type SourceGenerationLease,
   withProjectLease,
 } from "../../src/ide/coordinator-client.js";
 import { requireProjectOperation } from "../../src/ide/project-operation.js";
-import { HeadlessIdeService } from "../../src/ide/service.js";
 import {
   acquireLease,
   emptyState,
@@ -154,7 +154,7 @@ describe("HeadlessIdeService editFile", () => {
 
     const telemetryInfo = vi.fn();
     const telemetry = { child: () => ({ info: telemetryInfo }) };
-    const service = new HeadlessIdeService(
+    const service = new AdmittedIdeOperations(
       db,
       mockProjects as never,
       mockRuntime as never,

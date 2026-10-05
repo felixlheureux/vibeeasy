@@ -31,7 +31,10 @@ function projectsText(result: ProjectsListResult) {
 
 export function registerProjectsMcpTools(
   server: McpServer,
-  projects: ProjectsService,
+  projects: Pick<
+    ProjectsService,
+    "list" | "search" | "get" | "create" | "rename" | "archive" | "reopen"
+  >,
   actor: Principal,
   run: McpToolRunner,
 ) {

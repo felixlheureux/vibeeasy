@@ -3,7 +3,7 @@ import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { VibeEasyError } from "../../src/errors.js";
-import { HeadlessIdeService } from "../../src/ide/service.js";
+import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
 
 const db = createDb({
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
@@ -105,7 +105,7 @@ describe("HeadlessIdeService bounded reads", () => {
         "https://example.com/preview",
     };
 
-    const service = new HeadlessIdeService(
+    const service = new AdmittedIdeOperations(
       db,
       mockProjects as never,
       mockRuntime as never,

@@ -4,9 +4,9 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
 import type { Env } from "../../src/env.js";
 import type { VibeEasyError } from "../../src/errors.js";
+import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
 import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
 import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
-import { HeadlessIdeService } from "../../src/ide/service.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import {
   STARTER_SOURCE_REF,
@@ -99,7 +99,7 @@ describe("projects service with PostgreSQL", () => {
         }),
       },
     } as unknown as Env;
-    const ide = new HeadlessIdeService(
+    const ide = new AdmittedIdeOperations(
       db,
       service,
       new CloudflareWorkspaceRuntime(env, sandboxForProject, workspace),

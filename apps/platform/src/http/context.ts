@@ -64,3 +64,16 @@ export async function withPrincipal<T>(
 }
 
 export const withActor = withPrincipal;
+
+/** Identity/telemetry only; Project operations own their independent DB scopes. */
+export async function withActorIdentity<T>(
+  c: AppContext,
+  action: (principal: Principal) => Promise<T>,
+): Promise<T> {
+  const principal = await resolvePrincipal(c);
+  if (!principal?.userId) throw new VibeEasyError("auth.required");
+  const telemetry = c.get("telemetry");
+  if (telemetry)
+    c.set("telemetry", telemetry.child({ actor_id: String(principal.userId) }));
+  return action(principal);
+}

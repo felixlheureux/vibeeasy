@@ -4,6 +4,8 @@ import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { expect, inject, it, vi } from "vitest";
+import { createDatabaseScope } from "../../../src/database-scope.js";
+import { AdmittedIdeOperations } from "../../../src/ide/admitted-operations.js";
 import {
   createWorkspaceCoordinator,
   withProjectLease,
@@ -136,7 +138,6 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
       return value;
     };
     const originalGeneration = await generation();
-    const projects = new ProjectsService(db);
     // Hydration is outside this regression. Source I/O uses the actual native
     // descriptor-pinned path; authorization/repository lookup use PostgreSQL.
     const runtime = {
@@ -145,16 +146,28 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
       writeFile: async (_id, _source, path, bytes) =>
         writeWorkspaceFile(getProjectSandbox(env, id), path, bytes),
     } satisfies Pick<WorkspaceRuntime, "readFile" | "writeFile">;
+    const withDatabase = createDatabaseScope(inject("databaseUrl"));
     const service = new HeadlessIdeService(
-      db,
-      projects,
-      runtime as WorkspaceRuntime,
+      (action) =>
+        withDatabase(async (fresh) => {
+          const projects = new ProjectsService(fresh);
+          return action({
+            projects,
+            operations: (lease) =>
+              new AdmittedIdeOperations(
+                fresh,
+                projects,
+                runtime as WorkspaceRuntime,
+                lease,
+                {
+                  issuePreviewUrl: async () => {
+                    throw new Error("Unexpected preview issuance");
+                  },
+                },
+              ),
+          });
+        }),
       createWorkspaceCoordinator(env.PROJECT_COORDINATOR),
-      {
-        issuePreviewUrl: async () => {
-          throw new Error("Unexpected preview issuance");
-        },
-      },
     );
     // A confirmed absent file is settled observation, not lost runtime work.
     await expect(

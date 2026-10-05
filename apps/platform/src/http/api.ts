@@ -7,23 +7,16 @@ import { createBrowserSessionCoordinator } from "../browser/coordinator-client.j
 import { createBrowserHttp } from "../browser/http.js";
 import { createBrowserQuota } from "../browser/quota.js";
 import { BrowserService } from "../browser/service.js";
+import { createDatabaseScope } from "../database-scope.js";
 import { getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { enrichError, restError, VibeEasyError } from "../errors.js";
-import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
 import { createIdeHttp } from "../ide/http.js";
-import { createPreviewUrlIssuer } from "../ide/preview-token.js";
-import { HeadlessIdeService } from "../ide/service.js";
 import { handleMcp } from "../mcp/resource-server.js";
 import { requestTelemetry } from "../observability.js";
 import { createProjectsHttp } from "../projects/http.js";
-import { CloudflareCodeIntelligenceRuntime } from "../sandbox/code-intelligence.js";
-import {
-  createDevelopmentDbRecovery,
-  createDevelopmentDbSnapshotService,
-} from "../sandbox/development-db-snapshot-service.js";
-import { createCheckpointSourceCapability } from "../sandbox/development-source-backup-service.js";
-import { CloudflareWorkspaceRuntime } from "../sandbox/ide-runtime.js";
-import { type AppBindings, withActor } from "./context.js";
+import { createScopedProjects } from "../projects/scoped-service.js";
+import { createHeadlessIdeService } from "../sandbox/ide-service.js";
+import { type AppBindings, withActorIdentity } from "./context.js";
 import { createControlPanelIdentity } from "./control-panel-identity.js";
 import { createSessionFacade } from "./session-facade.js";
 
@@ -113,43 +106,12 @@ export function createApiApp() {
   api.route(
     "/v1/projects",
     createIdeHttp((c, action) =>
-      withActor(c, (db, projects, actor) =>
+      withActorIdentity(c, (actor) =>
         action(
-          new HeadlessIdeService(
-            db,
-            projects,
-            new CloudflareWorkspaceRuntime(
-              c.env,
-              undefined,
-              undefined,
-              undefined,
-              createDevelopmentDbRecovery(db, c.env),
-            ),
-            createWorkspaceCoordinator(
-              c.env.PROJECT_COORDINATOR,
-              getRuntimeConfig(c.env).coordinator,
-            ),
-            createPreviewUrlIssuer({
-              sandboxAccessSecret: c.env.SANDBOX_ACCESS_SECRET ?? "",
-              previewBaseHost:
-                c.env.PREVIEW_BASE_HOST ?? c.env.SANDBOX_HOSTNAME ?? "",
-              previewHostPrefix: c.env.PREVIEW_HOST_PREFIX,
-              timing: getRuntimeConfig(c.env).preview,
-            }),
+          createHeadlessIdeService(
+            c.env,
+            createDatabaseScope(c.env),
             c.get("telemetry"),
-            getQuotaPolicy(c.env),
-            getRuntimeConfig(c.env),
-            new CloudflareCodeIntelligenceRuntime(
-              c.env,
-              undefined,
-              undefined,
-              getRuntimeConfig(c.env),
-              getQuotaPolicy(c.env).observation,
-              createDevelopmentDbRecovery(db, c.env),
-            ),
-            createDevelopmentDbSnapshotService(db, c.env),
-            undefined,
-            createCheckpointSourceCapability(db, c.env),
           ),
           actor,
         ),
@@ -159,32 +121,18 @@ export function createApiApp() {
   api.route(
     "/v1/projects",
     createBrowserHttp((c, action) =>
-      withActor(c, (db, projects, actor) => {
+      withActorIdentity(c, (actor) => {
+        const withDatabase = createDatabaseScope(c.env);
+        const projects = createScopedProjects(
+          withDatabase,
+          getQuotaPolicy(c.env).projects,
+        );
         const previewBaseHost =
           c.env.PREVIEW_BASE_HOST ?? c.env.SANDBOX_HOSTNAME ?? "";
-        const ide = new HeadlessIdeService(
-          db,
-          projects,
-          new CloudflareWorkspaceRuntime(
-            c.env,
-            undefined,
-            undefined,
-            undefined,
-            createDevelopmentDbRecovery(db, c.env),
-          ),
-          createWorkspaceCoordinator(
-            c.env.PROJECT_COORDINATOR,
-            getRuntimeConfig(c.env).coordinator,
-          ),
-          createPreviewUrlIssuer({
-            sandboxAccessSecret: c.env.SANDBOX_ACCESS_SECRET ?? "",
-            previewBaseHost,
-            previewHostPrefix: c.env.PREVIEW_HOST_PREFIX,
-            timing: getRuntimeConfig(c.env).preview,
-          }),
+        const ide = createHeadlessIdeService(
+          c.env,
+          withDatabase,
           c.get("telemetry"),
-          getQuotaPolicy(c.env),
-          getRuntimeConfig(c.env),
         );
         return action(
           new BrowserService(

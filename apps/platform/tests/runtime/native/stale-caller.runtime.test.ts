@@ -4,12 +4,12 @@ import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { expect, inject, it, vi } from "vitest";
+import { AdmittedIdeOperations } from "../../../src/ide/admitted-operations.js";
 import {
   type SourceGenerationLease,
   withProjectLease,
 } from "../../../src/ide/coordinator-client.js";
 import { DevelopmentCheckpointLedger } from "../../../src/ide/development-checkpoints.js";
-import { HeadlessIdeService } from "../../../src/ide/service.js";
 import {
   STARTER_SOURCE_REF,
   STARTER_VERSION_ID,
@@ -471,7 +471,7 @@ it("checkpoints actual DirectoryBackup source and local D1 through the productio
         timeoutMs: deadline.remainingMs(60_000),
       });
     });
-    const service = new HeadlessIdeService(
+    const service = new AdmittedIdeOperations(
       db,
       {
         getAuthorizedActiveProject: async () => ({

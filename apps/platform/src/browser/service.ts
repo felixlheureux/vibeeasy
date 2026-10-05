@@ -20,7 +20,10 @@ import type { BrowserRuntime } from "./runtime.js";
 /** One logical browser session per authorized Project. */
 export class BrowserService {
   constructor(
-    private readonly projects: ProjectsService,
+    private readonly projects: Pick<
+      ProjectsService,
+      "getAuthorizedActiveProject"
+    >,
     private readonly ide: HeadlessIdeService,
     private readonly runtime: BrowserRuntime,
     private readonly coordinator: BrowserSessionCoordinator,
@@ -30,6 +33,26 @@ export class BrowserService {
     private readonly browserPolicy: QuotaPolicy["browser"],
     private readonly previewHostPrefix: PreviewHostPrefix = "project-",
   ) {}
+
+  private async projectIdentity(principal: Principal, publicId: string) {
+    const project = await this.projects.getAuthorizedActiveProject(
+      principal,
+      publicId,
+    );
+    return { id: project.id, publicId: project.publicId };
+  }
+
+  private async reauthorize(
+    principal: Principal,
+    publicId: string,
+    expectedId: string,
+  ) {
+    const current = await this.projects.getAuthorizedActiveProject(
+      principal,
+      publicId,
+    );
+    if (current.id !== expectedId) throw new VibeEasyError("project.not_found");
+  }
 
   private async claim(
     userId: string,
@@ -68,10 +91,7 @@ export class BrowserService {
     principal: Principal,
     projectPublicId: string,
   ): Promise<{ status: "open" }> {
-    const project = await this.projects.getAuthorizedActiveProject(
-      principal,
-      projectPublicId,
-    );
+    const project = await this.projectIdentity(principal, projectPublicId);
     // Ensure the generated application is actually ready before spending a browser session.
     const { preview_url: bootstrapUrl } = await this.ide.ensure(
       principal,
@@ -101,6 +121,7 @@ export class BrowserService {
     }
     const origin = preview.origin;
     return this.coordinator.withBrowserLease(project.id, async (lease) => {
+      await this.reauthorize(principal, project.publicId, project.id);
       const old = await lease.get();
       if (
         old &&
@@ -195,11 +216,9 @@ export class BrowserService {
       max_events: maxEvents,
     });
     if (!parsed.success) throw new VibeEasyError("request.validation_failed");
-    const project = await this.projects.getAuthorizedActiveProject(
-      principal,
-      projectPublicId,
-    );
+    const project = await this.projectIdentity(principal, projectPublicId);
     return this.coordinator.withBrowserLease(project.id, async (lease) => {
+      await this.reauthorize(principal, project.publicId, project.id);
       const existing = await lease.get();
       if (!existing)
         throw new VibeEasyError("preview.unavailable", {
@@ -222,11 +241,9 @@ export class BrowserService {
     principal: Principal,
     projectPublicId: string,
   ): Promise<{ status: "closed" }> {
-    const project = await this.projects.getAuthorizedActiveProject(
-      principal,
-      projectPublicId,
-    );
+    const project = await this.projectIdentity(principal, projectPublicId);
     return this.coordinator.withBrowserLease(project.id, async (lease) => {
+      await this.reauthorize(principal, project.publicId, project.id);
       const existing = await lease.get();
       if (existing) {
         await this.runtime.close(existing.sessionId);
@@ -248,11 +265,9 @@ export class BrowserService {
   ) {
     if (!BrowserActionSchema.safeParse(action).success)
       throw new VibeEasyError("request.validation_failed");
-    const project = await this.projects.getAuthorizedActiveProject(
-      principal,
-      projectPublicId,
-    );
+    const project = await this.projectIdentity(principal, projectPublicId);
     return this.coordinator.withBrowserLease(project.id, async (lease) => {
+      await this.reauthorize(principal, project.publicId, project.id);
       const existing = await lease.get();
       if (!existing)
         throw new VibeEasyError("preview.unavailable", {
@@ -271,11 +286,9 @@ export class BrowserService {
     const parsed = BrowserScreenshotInputSchema.safeParse(input);
     if (!parsed.success) throw new VibeEasyError("request.validation_failed");
     const { project_id, width, height } = parsed.data;
-    const project = await this.projects.getAuthorizedActiveProject(
-      principal,
-      project_id,
-    );
+    const project = await this.projectIdentity(principal, project_id);
     return this.coordinator.withBrowserLease(project.id, async (lease) => {
+      await this.reauthorize(principal, project.publicId, project.id);
       const existing = await lease.get();
       const origin = `https://${buildPreviewHost(project.publicId, this.previewBaseHost, this.previewHostPrefix)}`;
       if (!existing || existing.origin !== origin)

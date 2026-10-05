@@ -1,0 +1,334 @@
+import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
+import { createDb, type Database, schema } from "@vibeeasy/db";
+import { eq } from "drizzle-orm";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+  vi,
+} from "vitest";
+import { createDatabaseScope } from "../../src/database-scope.js";
+import { DevelopmentSourceBackupService } from "../../src/development-source-backups/service.js";
+import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
+import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
+import { DevelopmentCheckpointLedger } from "../../src/ide/development-checkpoints.js";
+import {
+  HeadlessIdeService,
+  type IdeDatabaseScope,
+} from "../../src/ide/service.js";
+import { ProjectsService } from "../../src/projects/service.js";
+
+const databaseUrl = inject("databaseUrl");
+const admin = createDb(databaseUrl);
+const releaseAdmissions: (() => void)[] = [];
+const ownedOperations: Promise<unknown>[] = [];
+function track<T>(pending: Promise<T>): Promise<T> {
+  ownedOperations.push(pending);
+  void pending.catch(() => {});
+  return pending;
+}
+let projectId: string;
+let workspaceId: string;
+let userId: string;
+
+beforeEach(async () => {
+  projectId = newUuidV7();
+  workspaceId = newUuidV7();
+  userId = `admission-${newUuidV7()}`;
+  await admin.insert(schema.user).values({
+    id: userId,
+    name: "Admission",
+    email: `${userId}@example.invalid`,
+  });
+  await admin
+    .insert(schema.workspaces)
+    .values({ id: workspaceId, name: "Admission", slug: workspaceId });
+  await admin
+    .insert(schema.workspaceMembers)
+    .values({ workspaceId, userId, role: "owner" });
+  await admin.insert(schema.projects).values({
+    id: projectId,
+    workspaceId,
+    name: "Admission",
+    slug: "admission",
+  });
+});
+afterEach(async () => {
+  for (const release of releaseAdmissions.splice(0)) release();
+  await Promise.allSettled(ownedOperations.splice(0));
+  await admin
+    .delete(schema.workspaces)
+    .where(eq(schema.workspaces.id, workspaceId));
+  await admin.delete(schema.user).where(eq(schema.user.id, userId));
+});
+
+import { afterAll } from "vitest";
+
+afterAll(() => admin.$client.end());
+
+/** Controlled admission barrier, actual application authorization and real clients. */
+function fixture(
+  options: { breakPre?: boolean; failPost?: boolean; mismatch?: boolean } = {},
+) {
+  const queued = Promise.withResolvers<void>();
+  const admit = Promise.withResolvers<void>();
+  releaseAdmissions.push(() => admit.resolve());
+  const scopes: Database[] = [];
+  let live = 0;
+  let admitted = false;
+  const runtime = {
+    readFile: vi.fn(async () => new TextEncoder().encode("fresh")),
+    ensure: vi.fn(async () => ({ status: "ready" as const })),
+    exec: vi.fn(async () => ({
+      exit_code: 0,
+      execution_outcome: "completed" as const,
+    })),
+    prepareLocalCheckpoint: vi.fn(async () => {
+      throw new Error("unexpected capture");
+    }),
+  };
+  const release = vi.fn(async () => {
+    admitted = false;
+    return true;
+  });
+  const stub = {
+    queueEpoch: async () => 0,
+    acquire: async () => {
+      expect(live).toBe(0);
+      expect(scopes).toHaveLength(1);
+      // Scope cleanup has actually disconnected PostgreSQL before queue admission.
+      expect(
+        (scopes[0]?.$client as unknown as { _ending: boolean } | undefined)
+          ?._ending,
+      ).toBe(true);
+      queued.resolve();
+      await admit.promise;
+      expect(live).toBe(0);
+      admitted = true;
+      return {
+        status: "acquired",
+        token: crypto.randomUUID(),
+        expiresAt: Date.now() + 60_000,
+      };
+    },
+    release,
+    heartbeat: async () => true,
+    sourceGeneration: async () => 0,
+    advanceSourceGeneration: async () => 1,
+  };
+  const coordinator = createWorkspaceCoordinator({
+    idFromName: () => "id",
+    get: () => stub,
+  } as never);
+  const unavailableUrl = new URL(databaseUrl);
+  unavailableUrl.pathname = `/missing_${projectId.replaceAll("-", "")}`;
+  const scope: IdeDatabaseScope = async (action) => {
+    const index = scopes.length;
+    try {
+      const databaseScope = createDatabaseScope(
+        options.failPost && index > 0 ? unavailableUrl.toString() : databaseUrl,
+      );
+      return await databaseScope(async (db) => {
+        scopes.push(db);
+        live++;
+        if (index > 0) expect(admitted).toBe(true);
+        const projects = new ProjectsService(db);
+        const result = await action({
+          projects,
+          operations: (lease) =>
+            new AdmittedIdeOperations(db, projects, runtime as never, lease, {
+              issuePreviewUrl: async () => "https://preview.example.invalid",
+            }),
+        });
+        if (index === 0 && options.breakPre) {
+          const { rows } = await db.$client.query<{ pid: number }>(
+            "SELECT pg_backend_pid() AS pid",
+          );
+          const failed = new Promise<Error>((resolve) =>
+            db.$client.once("error", resolve),
+          );
+          await admin.$client.query("SELECT pg_terminate_backend($1)", [
+            rows[0]?.pid,
+          ]);
+          await failed;
+          await expect(db.$client.query("SELECT 1")).rejects.toThrow(
+            "not queryable",
+          );
+        }
+        return result;
+      });
+    } finally {
+      live--;
+    }
+  };
+  // Failure injection stays at the application-owned scope boundary, never a fake DB.
+  const withScope: IdeDatabaseScope = async (action) => {
+    return scope(async (context) => {
+      if (scopes.length > 1 && options.mismatch) {
+        const authorize = context.projects.getAuthorizedActiveProject.bind(
+          context.projects,
+        );
+        context.projects.getAuthorizedActiveProject = async (...args) => ({
+          ...(await authorize(...args)),
+          id: newUuidV7() as never,
+        });
+      }
+      return action(context);
+    });
+  };
+  const service = new HeadlessIdeService(withScope, coordinator);
+  const read = () =>
+    track(
+      service.readText({ userId }, formatProjectId(projectId), "README.md"),
+    );
+  return {
+    service,
+    read,
+    runtime,
+    queued,
+    admit,
+    release,
+    scopes,
+    live: () => live,
+  };
+}
+
+describe("Project admission PostgreSQL and authorization lifetime", () => {
+  it("discards a broken pre-admission client and reads on a fresh client", async () => {
+    const f = fixture({ breakPre: true });
+    const pending = f.read();
+    await f.queued.promise;
+    expect(f.live()).toBe(0);
+    f.admit.resolve();
+    expect(await pending).toMatchObject({ content: "fresh" });
+    expect(f.scopes).toHaveLength(2);
+    expect(f.scopes[0]?.$client).not.toBe(f.scopes[1]?.$client);
+    expect(f.live()).toBe(0);
+    expect(f.release).toHaveBeenCalledOnce();
+  });
+
+  it.each(["membership", "archive"])(
+    "rejects %s changed while queued before runtime access",
+    async (change) => {
+      const f = fixture();
+      const pending = f.read();
+      const rejected = expect(pending).rejects.toMatchObject({
+        code: change === "archive" ? "project.archived" : "workspace.not_found",
+      });
+      await f.queued.promise;
+      if (change === "archive")
+        await admin
+          .update(schema.projects)
+          .set({ archivedAt: new Date() })
+          .where(eq(schema.projects.id, projectId));
+      else
+        await admin
+          .delete(schema.workspaceMembers)
+          .where(eq(schema.workspaceMembers.workspaceId, workspaceId));
+      f.admit.resolve();
+      await rejected;
+      expect(f.runtime.readFile).not.toHaveBeenCalled();
+      expect(f.release).toHaveBeenCalledOnce();
+      expect(f.live()).toBe(0);
+    },
+  );
+
+  it.each(["failure", "identity"])(
+    "releases a clean lease on post-admission %s rejection",
+    async (reason) => {
+      const f = fixture({
+        failPost: reason === "failure",
+        mismatch: reason === "identity",
+      });
+      const pending = f.read();
+      const rejected =
+        reason === "failure"
+          ? expect(pending).rejects.toThrow("Failed query")
+          : expect(pending).rejects.toMatchObject({
+              code: "project.not_found",
+            });
+      await f.queued.promise;
+      f.admit.resolve();
+      await rejected;
+      expect(f.runtime.readFile).not.toHaveBeenCalled();
+      expect(f.release).toHaveBeenCalledOnce();
+      expect(f.live()).toBe(0);
+    },
+  );
+
+  it("loads a checkpoint finalized while queued from post-admission truth", async () => {
+    const f = fixture();
+    const pending = f.read();
+    await f.queued.promise;
+    const backup = await new DevelopmentSourceBackupService(admin).register(
+      projectId,
+      newUuidV7(),
+      "a".repeat(40),
+      {
+        id: crypto.randomUUID(),
+        dir: "/workspace/project",
+        size: 10,
+        sha256: "b".repeat(64),
+        format: "tar+zstd/1",
+      },
+    );
+    const snapshotId = newUuidV7();
+    await admin.insert(schema.developmentDbSnapshots).values({
+      id: snapshotId,
+      projectId,
+      objectKey: `admission/${snapshotId}`,
+      sha256: "c".repeat(64),
+      sizeBytes: 10,
+      formatVersion: 1,
+      status: "ready",
+      readyAt: new Date(),
+    });
+    const ledger = new DevelopmentCheckpointLedger(admin);
+    const staged = await ledger.stage(projectId, backup.id, snapshotId);
+    await ledger.finalize(projectId, staged.id);
+    f.admit.resolve();
+    await pending;
+    expect(f.runtime.readFile).toHaveBeenCalledWith(
+      projectId,
+      expect.objectContaining({
+        checkpoint: expect.objectContaining({ commitSha: "a".repeat(40) }),
+        template: expect.objectContaining({ bootstrapAllowed: false }),
+      }),
+      "README.md",
+    );
+    expect(f.release).toHaveBeenCalledOnce();
+  });
+
+  it.each(["ensure", "exec", "checkpoint"])(
+    "%s also reauthorizes after admission",
+    async (operation) => {
+      const f = fixture();
+      const actor = { userId };
+      const publicId = formatProjectId(projectId);
+      const pending = track(
+        operation === "ensure"
+          ? f.service.ensure(actor, publicId)
+          : operation === "exec"
+            ? f.service.exec(actor, publicId, ["true"])
+            : f.service.checkpoint(actor, publicId),
+      );
+      const rejected = expect(pending).rejects.toMatchObject({
+        code: "project.archived",
+      });
+      await f.queued.promise;
+      await admin
+        .update(schema.projects)
+        .set({ archivedAt: new Date() })
+        .where(eq(schema.projects.id, projectId));
+      f.admit.resolve();
+      await rejected;
+      expect(f.runtime.ensure).not.toHaveBeenCalled();
+      expect(f.runtime.exec).not.toHaveBeenCalled();
+      expect(f.runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
+      expect(f.release).toHaveBeenCalledOnce();
+    },
+  );
+});

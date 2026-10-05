@@ -11,10 +11,10 @@ import { afterAll, describe, expect, inject, it, vi } from "vitest";
 import { DevelopmentSourceBackupService } from "../../src/development-source-backups/service.js";
 import type { Env } from "../../src/env.js";
 import { VibeEasyError } from "../../src/errors.js";
+import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
 import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
 import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
 import { projectOperations } from "../../src/ide/project-operation.js";
-import { HeadlessIdeService } from "../../src/ide/service.js";
 import { requestTelemetry, type Telemetry } from "../../src/observability.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import {
@@ -267,7 +267,7 @@ async function createTestServices(options?: {
     SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
     PROJECT_COORDINATOR: coordinator.binding,
   } as Env;
-  const service = new HeadlessIdeService(
+  const service = new AdmittedIdeOperations(
     db,
     projects,
     new CloudflareWorkspaceRuntime(env, sandboxForProject, workspace),

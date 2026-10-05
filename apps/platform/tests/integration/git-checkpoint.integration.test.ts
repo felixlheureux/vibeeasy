@@ -12,9 +12,9 @@ import {
 } from "vitest";
 import { DevelopmentSourceBackupService } from "../../src/development-source-backups/service.js";
 import { VibeEasyError } from "../../src/errors.js";
+import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
 import { DevelopmentCheckpointLedger } from "../../src/ide/development-checkpoints.js";
 import { DevelopmentDbRestoreService } from "../../src/ide/development-db-restore.js";
-import { HeadlessIdeService } from "../../src/ide/service.js";
 import { SandboxDevelopmentDbImporter } from "../../src/sandbox/development-db-import.js";
 
 describe("DirectoryBackup checkpoint persistence boundary", () => {
@@ -64,7 +64,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
   const verifyObject = vi.fn(async () => true);
   const backups = new DevelopmentSourceBackupService(db, verifyObject);
   const ledger = new DevelopmentCheckpointLedger(db);
-  const service = new HeadlessIdeService(
+  const service = new AdmittedIdeOperations(
     db,
     {
       getAuthorizedActiveProject: async () => ({

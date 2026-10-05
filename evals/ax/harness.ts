@@ -2,6 +2,7 @@ import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { McpServer } from "@modelcontextprotocol/server";
 import { registerBrowserMcpTools } from "../../apps/platform/src/browser/mcp.js";
 import type { DevelopmentSourceBackupService } from "../../apps/platform/src/development-source-backups/service.js";
+import { AdmittedIdeOperations } from "../../apps/platform/src/ide/admitted-operations.js";
 import type { SourceGenerationLease } from "../../apps/platform/src/ide/coordinator-client.js";
 import { registerIdeMcpTools } from "../../apps/platform/src/ide/mcp.js";
 import { HeadlessIdeService } from "../../apps/platform/src/ide/service.js";
@@ -126,9 +127,9 @@ export class AxHarness {
 
     let sourceGeneration = 0;
     const coordinator = {
-      withProjectLease: async (
+      withProjectLease: async <T>(
         _projectId: string,
-        action: (lease: SourceGenerationLease) => Promise<unknown>,
+        action: (lease: SourceGenerationLease) => Promise<T>,
       ) =>
         action({
           signal: new AbortController().signal,
@@ -155,65 +156,75 @@ export class AxHarness {
       Awaited<ReturnType<DevelopmentSourceBackupService["register"]>>
     >();
     const ide = new HeadlessIdeService(
-      undefined as never, // Durable selection/checkpoint capabilities below are explicit AX fixtures.
-      mockProjects as never,
-      runtime,
-      coordinator,
-      previewIssuer,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      {
-        create: async () => ({ id: "01933f7b-687e-7c59-a29d-54188078f333" }),
-        verify: async () => {},
-      },
-      {
-        stage: async (_projectId, sourceBackupId) =>
-          ({
-            id: "01933f7b-687e-7c59-a29d-54188078f444",
-            sourceBackupId,
-          }) as never,
-        finalize: async () => {
-          runtime.recordFinalizedCheckpoint();
-          return {} as never;
-        },
-        inspectStaged: async () => null,
-        inspectFinalized: async () => null,
-      },
-      {
-        runtime,
-        backups: {
-          register: async (projectId, id, gitCommitSha, record) => {
-            const row = {
-              id,
-              projectId,
-              gitCommitSha,
-              providerBackupId: record.id,
-              dir: record.dir,
-              sizeBytes: record.size,
-              sha256: record.sha256,
-              format: record.format,
-              createdAt: new Date(),
-            };
-            sourceBackups.set(id, row);
-            return row;
-          },
-          get: async (_projectId, id) => sourceBackups.get(id) ?? null,
-          verify: async () => {},
-        },
-      },
-      {
-        template: async () => ({
-          branch: "vibeeasy/dev",
-          template: {
-            versionId: STARTER_VERSION_ID,
-            sourceRef: STARTER_SOURCE_REF,
-            bootstrapAllowed: false,
-          },
+      async (action) =>
+        action({
+          projects: mockProjects as never,
+          operations: (lease) =>
+            new AdmittedIdeOperations(
+              undefined as never, // Durable selection/checkpoint capabilities below are explicit AX fixtures.
+              mockProjects as never,
+              runtime,
+              lease,
+              previewIssuer,
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              {
+                create: async () => ({
+                  id: "01933f7b-687e-7c59-a29d-54188078f333",
+                }),
+                verify: async () => {},
+              },
+              {
+                stage: async (_projectId, sourceBackupId) =>
+                  ({
+                    id: "01933f7b-687e-7c59-a29d-54188078f444",
+                    sourceBackupId,
+                  }) as never,
+                finalize: async () => {
+                  runtime.recordFinalizedCheckpoint();
+                  return {} as never;
+                },
+                inspectStaged: async () => null,
+                inspectFinalized: async () => null,
+              },
+              {
+                runtime,
+                backups: {
+                  register: async (projectId, id, gitCommitSha, record) => {
+                    const row = {
+                      id,
+                      projectId,
+                      gitCommitSha,
+                      providerBackupId: record.id,
+                      dir: record.dir,
+                      sizeBytes: record.size,
+                      sha256: record.sha256,
+                      format: record.format,
+                      createdAt: new Date(),
+                    };
+                    sourceBackups.set(id, row);
+                    return row;
+                  },
+                  get: async (_projectId, id) => sourceBackups.get(id) ?? null,
+                  verify: async () => {},
+                },
+              },
+              {
+                template: async () => ({
+                  branch: "vibeeasy/dev",
+                  template: {
+                    versionId: STARTER_VERSION_ID,
+                    sourceRef: STARTER_SOURCE_REF,
+                    bootstrapAllowed: false,
+                  },
+                }),
+                currentCheckpoint: async () => null,
+              },
+            ),
         }),
-        currentCheckpoint: async () => null,
-      },
+      coordinator,
     );
 
     const runner = createMcpToolRunner(

@@ -125,8 +125,8 @@ Required order:
 
 - [x] arbitrary failures with no outstanding admitted effect cannot strand a Project lease;
 - [x] unresolved/unknown provider effects still prevent release and retain the existing recycle/reconciliation fence;
-- [ ] no PostgreSQL client survives the Project admission wait;
-- [ ] Project authorization and mutable source truth are re-read after admission on a fresh client;
+- [x] no PostgreSQL client survives the Project admission wait;
+- [x] Project authorization and mutable source truth are re-read after admission on a fresh client;
 - [ ] a caller cancelled while queued is removed and cannot later execute;
 - [ ] queue admission has its own measured/bounded policy rather than borrowing lease/native/test clocks;
 - [ ] caller disconnect after admission does not silently kill correctness-critical DO/native settlement;

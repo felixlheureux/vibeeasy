@@ -11,9 +11,9 @@ import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { DeploymentService } from "../../src/deployments/service.js";
 import type { VibeEasyError } from "../../src/errors.js";
 import type { AppBindings } from "../../src/http/context.js";
+import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
 import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
 import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
-import { HeadlessIdeService } from "../../src/ide/service.js";
 import { createMcpToolRunner } from "../../src/mcp/runner.js";
 import { createProjectsHttp } from "../../src/projects/http.js";
 import { registerProjectsMcpTools } from "../../src/projects/mcp.js";
@@ -398,7 +398,7 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
         PROJECT_SANDBOX: { getByName: vi.fn() },
       } as unknown as WorkspaceManager);
 
-      const ideService = new HeadlessIdeService(
+      const ideService = new AdmittedIdeOperations(
         db,
         service,
         runtime,

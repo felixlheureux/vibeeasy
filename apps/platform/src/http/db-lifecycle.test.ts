@@ -2,16 +2,32 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   mcpFetch: vi.fn(async () => new Response("ok")),
+  callTool: undefined as undefined | (() => Promise<unknown>),
 }));
 
 vi.mock("@modelcontextprotocol/server", () => ({
   McpServer: class {
     tool = vi.fn();
   },
-  createMcpHandler: vi.fn(() => ({
-    fetch: mocks.mcpFetch,
-  })),
+  createMcpHandler: vi.fn((factory: () => unknown) => {
+    factory();
+    return { fetch: mocks.mcpFetch };
+  }),
 }));
+
+vi.mock("../projects/mcp.js", () => ({
+  registerProjectsMcpTools: (
+    _server: unknown,
+    projects: ProjectsService,
+    actor: never,
+    run: (scope: string, action: () => Promise<unknown>) => Promise<unknown>,
+  ) => {
+    mocks.callTool = () => run("projects:read", () => projects.list(actor));
+  },
+}));
+
+vi.mock("../ide/mcp.js", () => ({ registerIdeMcpTools: () => {} }));
+vi.mock("../browser/mcp.js", () => ({ registerBrowserMcpTools: () => {} }));
 
 import * as dbModule from "@vibeeasy/db";
 import { handleMcp } from "../mcp/resource-server.js";
@@ -185,7 +201,7 @@ describe("Database client request lifecycle and ownership invariants (platform)"
     expect(withActorClosed).toBe(true);
   });
 
-  it("4. MCP handler closes/releases handle", async () => {
+  it("MCP allocates no database for authentication/discovery without a tool", async () => {
     let mcpDbClosed = false;
     const endSpy = vi.fn(async () => {
       mcpDbClosed = true;
@@ -219,28 +235,39 @@ describe("Database client request lifecycle and ownership invariants (platform)"
     });
 
     await handleMcp(authReq, dummyEnv, telemetry, {} as never);
-    expect(endSpy).toHaveBeenCalledTimes(1);
-    expect(mcpDbClosed).toBe(true);
+    expect(endSpy).not.toHaveBeenCalled();
+    expect(mcpDbClosed).toBe(false);
   });
 
   it.each(["complete", "cancel", "failure"])(
-    "keeps the MCP database alive until streamed response %s",
+    "settles a started tool and closes its scope after streamed response %s",
     async (outcome) => {
       const endSpy = vi.fn(async () => {});
       vi.spyOn(dbModule, "createDb").mockReturnValue({
         $client: { end: endSpy },
       } as never);
+      const toolStarted = Promise.withResolvers<void>();
+      const finishTool = Promise.withResolvers<void>();
+      vi.spyOn(ProjectsService.prototype, "list").mockImplementation(
+        async () => {
+          toolStarted.resolve();
+          await finishTool.promise;
+          return { projects: [], has_more: false, next_cursor: null };
+        },
+      );
       let controller!: ReadableStreamDefaultController<Uint8Array>;
       const stream = new ReadableStream<Uint8Array>({
         start(value) {
           controller = value;
         },
       });
-      mocks.mcpFetch.mockResolvedValueOnce(
-        new Response(stream, {
+      mocks.mcpFetch.mockImplementationOnce(async () => {
+        void mocks.callTool?.();
+        await toolStarted.promise;
+        return new Response(stream, {
           headers: { "Content-Type": "text/event-stream" },
-        }),
-      );
+        });
+      });
       const telemetry = new Telemetry({
         service: "platform",
         environment: "test",
@@ -260,16 +287,25 @@ describe("Database client request lifecycle and ownership invariants (platform)"
       if (!response.body) throw new Error("Expected streamed response");
       const reader = response.body.getReader();
       if (outcome === "cancel") {
-        await reader.cancel();
+        const cancelled = reader.cancel();
+        expect(endSpy).not.toHaveBeenCalled();
+        finishTool.resolve();
+        await cancelled;
       } else if (outcome === "failure") {
         controller.error(new Error("Stream interrupted"));
-        await expect(reader.read()).rejects.toThrow("Stream interrupted");
+        const reading = reader.read();
+        expect(endSpy).not.toHaveBeenCalled();
+        finishTool.resolve();
+        await expect(reading).rejects.toThrow("Stream interrupted");
       } else {
         controller.enqueue(new TextEncoder().encode("data: result\n\n"));
         expect((await reader.read()).done).toBe(false);
         expect(endSpy).not.toHaveBeenCalled();
         controller.close();
-        expect((await reader.read()).done).toBe(true);
+        const reading = reader.read();
+        expect(endSpy).not.toHaveBeenCalled();
+        finishTool.resolve();
+        expect((await reading).done).toBe(true);
       }
       expect(endSpy).toHaveBeenCalledTimes(1);
     },

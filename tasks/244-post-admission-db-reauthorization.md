@@ -1,5 +1,7 @@
 # Task 244 — Fresh Post-Admission PostgreSQL and Project Reauthorization
 
+**Status:** Complete — 2026-10-05. Fresh admission scopes, PostgreSQL regression proof, native DB gate and full deterministic gate passed.
+
 **Priority:** P0
 **Parent:** [242 — Project Operation Lifecycle Hardening](242-project-operation-lifecycle-hardening.md)
 **Depends on:** [243 — Effect-Ledger-Authoritative Safe Project Lease Release](243-effect-ledger-safe-lease-release.md)
@@ -22,7 +24,7 @@
 
 ## A. Current authoritative path
 
-Current:
+Historical starting path (replaced by this task):
 
 ~~~text
 transport/MCP request
@@ -35,7 +37,7 @@ transport/MCP request
 → runtime operation
 ~~~
 
-Target:
+Implemented authoritative path:
 
 ~~~text
 short DB scope before admission
@@ -148,7 +150,7 @@ https://github.com/brianc/node-postgres
 
 ## Current implementation / starting map
 
-`withActor()` opens one Database for the complete HTTP action. MCP likewise creates one Database before constructing Projects/IDE services. `authorizedWorkspace()` and `serialized()` therefore share the same request-scoped `pg.Client` across queue admission.
+`withActor()` still owns the short non-queued Project CRUD path. REST IDE/browser composition now resolves identity without opening a request-wide DB. MCP owns no shared DB. `HeadlessIdeService` closes its initial authorization scope before admission and constructs `AdmittedIdeOperations` with fresh DB-backed capabilities after reauthorization. Browser authorization also uses independent scopes and rechecks the Project after admission. The old request-scoped client path described above is historical incident context only.
 
 ## Locked decisions / invariants
 
@@ -287,14 +289,14 @@ Update code architecture to state that Project lease waits do not retain DB conn
 
 # Acceptance criteria
 
-- [ ] no Database/pg.Client is retained across Project lease waiting;
-- [ ] post-admission authorization is performed on a fresh DB scope;
-- [ ] same internal Project identity is revalidated;
-- [ ] mutable source/checkpoint truth is resolved after admission;
-- [ ] revoked membership/archive during wait prevents runtime execution;
-- [ ] broken pre-admission client cannot poison post-admission work;
-- [ ] no reconnect/pool workaround is introduced;
-- [ ] integration/native/full gates pass.
+- [x] no Database/pg.Client is retained across Project lease waiting;
+- [x] post-admission authorization is performed on a fresh DB scope;
+- [x] same internal Project identity is revalidated;
+- [x] mutable source/checkpoint truth is resolved after admission;
+- [x] revoked membership/archive during wait prevents runtime execution;
+- [x] broken pre-admission client cannot poison post-admission work;
+- [x] no reconnect/pool workaround is introduced;
+- [x] integration/native/full gates pass.
 
 # Stop condition
 
@@ -332,3 +334,47 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ~~~
+
+## Completion evidence — 2026-10-05
+
+Implemented:
+- `createDatabaseScope` owns a new `createDb` client and awaited cleanup for each invocation. Initial Project authorization returns only the expected internal identity; no DB-backed service, source row or client crosses the coordinator wait.
+- `HeadlessIdeService` snapshots the principal identity, re-authorizes through `ProjectsService` after admission, verifies the same internal Project and constructs the existing workspace algorithms in `AdmittedIdeOperations` under the exact admitted lease. Template/checkpoint selection, recovery, snapshots, backup persistence and checkpoint ledger use that fresh scope.
+- REST and MCP use the same provider composition. MCP Project tools own individual scopes, discovery opens no database, and started tools retain their own scopes until settlement through stream EOF/failure/cancellation. Browser composition no longer holds its authorization client across IDE or browser admission; browser actions re-authorize before provider/session access.
+
+Engineering evidence:
+- PostgreSQL remains authorization/source/checkpoint truth. ProjectCoordinator remains lease/effect authority; its Task-243 release logic, fencing and unknown-outcome semantics are unchanged. No transaction crosses queue admission or provider work.
+- No new configuration, operational value, pool, keepalive, reconnect loop, queue budget, cancellation policy or compatibility flag was added. Public REST/MCP contracts remain unchanged.
+- Existing editing/hydration/checkpoint integration tests continue to prove their algorithms at the admitted boundary. The AX harness and native combined source-preservation journey traverse the admission service.
+
+Hyperdrive/node-postgres research:
+- Checked current [Hyperdrive connection lifecycle](https://developers.cloudflare.com/hyperdrive/concepts/connection-lifecycle/) and [release notes](https://developers.cloudflare.com/hyperdrive/platform/release-notes/). Hyperdrive owns origin pooling; short Worker-side clients are appropriate. Automatic end-of-invocation cleanup does not replace deliberate closure before an in-invocation admission wait.
+- Inspected exact lockfile/runtime `pg@8.23.0` and its client implementation, plus [upstream client source](https://github.com/brianc/node-postgres/blob/master/packages/pg/lib/client.js). Connection errors leave a client non-queryable; no attempt was made to reconnect that instance. The upstream releases page contains no published releases.
+
+DB scope, authorization and recovery proof:
+- Nine real PostgreSQL/Testcontainers cases use controlled admission barriers without arbitrary sleeps. They observe actual pre-admission client closure, terminate the exact fixture backend after initial authorization and prove fresh-client success, revoke membership/archive while queued, reject internal identity mismatch, fail a real fresh connection against a nonexistent database, observe clean release without runtime work, and resolve a checkpoint finalized during the wait.
+- Ensure, exec and checkpoint also reject an archive introduced while queued. Request-owned scopes and pending fixture operations are drained before fixture removal.
+- Native F1–F5 retains unsaved source and physical generation through settled rejection and unknown-work fencing while using fresh authorization scopes and the actual coordinator/native filesystem boundary.
+
+Tests:
+- Platform PostgreSQL integration: **191/191 passed**, 22 files; focused admission regression **9/9 passed** after strengthening post-admission failure to a real connection failure.
+- Platform unit: **429/429 passed**, 49 files. MCP stream lifecycle proves started-tool settlement and scope cleanup for completion/cancellation/failure.
+- Native DB aggregate: **6/6 passed**, 2 files, 165.97 seconds. Fixture cleanup verified **14 owned creations, zero residue**. Log: `/tmp/vibeeasy-task244-native.log`.
+- AX: **16/16 tests passed**, including **13/13 baseline scenarios**, with unchanged outcome assertions.
+- Final `corepack pnpm check`: **1,090 tests passed; 26/26 tasks successful**, zero cache hits, 56.766 seconds. Includes typechecks, local workerd/PostgreSQL/starter D1, dashboard build, architecture/conventions/lint/docs/config/version checks. Log: `/tmp/vibeeasy-task244-check-complete.log`.
+- `git diff --check` passed.
+
+First-failure evidence and corrections:
+- Initial unit run found four obsolete stream-wide DB expectations. During their migration, three tests hit their unchanged 5-second deadline because the SDK mock never invoked the server factory and therefore never registered/started the controlled tool. The mock now invokes that factory; the unchanged settlement assertions pass. No runtime/test clock increased.
+- Initial PostgreSQL proof used the wrong expected membership error; the existing canonical rejection is `workspace.not_found`, and provider exclusion/release assertions remain intact.
+- First full-gate attempt retained the old simulated DB-failure wording after changing the fixture to a real fresh-client connection failure. The actual failure was the expected PostgreSQL query rejection; its expectation was corrected.
+- Next full gate exposed the AX harness's old constructor composition. It now uses the same admission service with its established explicit AX capabilities; no scenario or assertion was weakened. Logs remain `/tmp/vibeeasy-task244-check.log` and `/tmp/vibeeasy-task244-check-final.log`.
+- Initial sandboxed PostgreSQL preflight could not access Docker; all required PostgreSQL/native/full validation subsequently ran with approved local-runtime access.
+
+Provider/cloud/AX evidence: actual local native/workerd/PostgreSQL executed; remote Hyperdrive/cloud/hosted-client acceptance was not run. No deployment or persistent environment reset.
+
+Docs impact: updated `docs/code-architecture.md`, `docs/architecture.md` and `docs/testing.md` for admission/resource lifetime and MCP settlement. Task queue and parent acceptance reflect completion.
+
+Deviations: browser and scoped MCP Project composition were included because they otherwise retained the old shared client across IDE/browser waits. No separate business semantics were introduced.
+
+Follow-ups intentionally not done: Task 245 admission cancellation/budget, Task 246 DO lifetime/tracing, and automatic checkpointing. Parent 242 remains open.
