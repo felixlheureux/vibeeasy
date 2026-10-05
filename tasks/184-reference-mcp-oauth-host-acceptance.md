@@ -1,6 +1,6 @@
 # Task 184 — Reference MCP OAuth Host Acceptance
 
-**Status:** Runner implemented; full hosted acceptance pending an upstream Inspector issuer-scoped stored-auth compatibility correction.
+**Status:** Runner implemented; upstream Inspector #2517 is fixed by merged PR #2572, but full hosted acceptance remains suspended until the first tagged supported Inspector release containing that fix.
 
 **Priority:** P1 acceptance task — after Task 178. This task replaces the former LM Studio-specific host acceptance.
 
@@ -703,14 +703,16 @@ Deviations from task:
 Follow-ups intentionally not done:
 ```
 
-## Upstream blocker — MCP Inspector #2517
+## Upstream release gate — MCP Inspector #2517 / PR #2572
 
-Task 184 is currently **blocked upstream**, not incomplete because of a VibeEasy implementation gap.
+Task 184 is **no longer waiting for an upstream code fix**. Inspector issue #2517 was closed as completed on 2026-10-05 by merged PR #2572. The remaining gate is publication of the first tagged supported Inspector release that contains merge commit `ff8f590b919557f96e6a9a87903270601d250891` (or an equivalent later commit containing the same fix).
 
-Upstream issue:
+Upstream references:
 
-- https://github.com/modelcontextprotocol/inspector/issues/2517
-- "CLI stored-auth flags (--use-stored-auth, --list-stored-auth, --wait-for-auth) miss tokens stored under byIssuer"
+- https://github.com/modelcontextprotocol/inspector/issues/2517 — closed as completed
+- https://github.com/modelcontextprotocol/inspector/pull/2572 — merged 2026-10-05 into `v2/main`
+- merge commit: `ff8f590b919557f96e6a9a87903270601d250891`
+- latest tagged release at this verification: **2.9.0**, which predates #2572
 
 VibeEasy's real development acceptance independently reproduced the same defect on published Inspector 2.9.0:
 
@@ -737,7 +739,7 @@ stored-auth-only projects.list
 → exit 3 / no_stored_token
 ```
 
-Source inspection confirms the cause exists in current Inspector main as well:
+Historical source inspection of Inspector 2.9.0 confirmed the cause:
 
 ```text
 shared OAuth storage
@@ -751,44 +753,23 @@ CLI stored-auth helper paths
 → legacy top-level state.tokens / state.clientInformation only
 ```
 
-The required upstream correction is:
+PR #2572 implements the required correction through a shared issuer-aware credential resolver and routes listing, reuse, refresh and wait behavior through it. Its merged regression coverage includes:
 
 ```text
-- reuse existing issuer-aware storage semantics;
-- resolve tokens and client information from the same issuer;
-- prefer the active issuer when present;
-- never select an arbitrary issuer;
-- preserve legacy top-level compatibility;
-- refresh with issuer-matched client information/metadata;
-- persist rotated tokens back to the same issuer slot;
-- make list/use/wait paths share the same issuer-aware resolver.
+[x] issuer-scoped credentials appear in --list-stored-auth
+[x] --use-stored-auth reuses issuer-scoped access credentials
+[x] refresh uses matching issuer-specific client information
+[x] refresh persists token rotation to the same issuer
+[x] --wait-for-auth observes newly persisted issuer-scoped credentials
+[x] legacy top-level credentials still work
+[x] multiple issuers never cause arbitrary credential selection
+[x] missing credentials remain explicit
+[x] refresh failures remain safe/explicit
 ```
 
-Required upstream regressions:
+The fix lives in the Inspector CLI stored-auth path and its tests. VibeEasy requires no Auth/token-store workaround.
 
-```text
-[ ] issuer-scoped credentials appear in --list-stored-auth
-[ ] --use-stored-auth reuses issuer-scoped access credentials
-[ ] refresh uses matching issuer-specific client information
-[ ] refresh persists token rotation to the same issuer
-[ ] --wait-for-auth observes newly persisted issuer-scoped credentials
-[ ] legacy top-level credentials still work
-[ ] multiple issuers never cause arbitrary credential selection
-[ ] missing credentials remain explicit
-[ ] refresh failures remain safe/explicit
-```
-
-The existing Inspector CLI tests under:
-
-```text
-clients/cli/__tests__/stored-auth.test.ts
-```
-
-currently cover legacy top-level fixtures and need issuer-scoped cases.
-
-A VibeEasy reproduction comment with these requirements has been added to upstream issue #2517.
-
-### Task-184 policy while blocked
+### Task-184 policy while awaiting a tagged release
 
 Do **not**:
 
@@ -807,14 +788,15 @@ Do:
 
 ```text
 - keep the current VibeEasy runner/tests/docs;
-- monitor #2517 / a linked fix PR;
-- when an exact Inspector release containing the fix exists, update the pinned Inspector version only after source/release verification;
-- rerun the same isolated-store fresh-browser-OAuth acceptance;
+- monitor Inspector releases for the first tagged version containing #2572 / merge commit ff8f590b...;
+- do not switch the durable acceptance pin to v2/main, a branch, or an arbitrary Git SHA as final acceptance;
+- once a tagged supported release contains the fix, verify release/source ancestry and update the exact Inspector pin;
+- rerun the same isolated-store fresh-browser-OAuth acceptance unchanged;
 - require --list-stored-auth, --use-stored-auth, stored-auth-only tools/list and projects.list all to pass;
 - record actual refresh behavior if exercised.
 ```
 
-Task 184 completes only after a fixed supported Inspector release passes the existing gate without VibeEasy-specific workarounds.
+Task 184 completes only after a tagged supported Inspector release containing #2572 passes the existing gate without VibeEasy-specific workarounds.
 
 ---
 
@@ -941,3 +923,26 @@ server state using top-level tokens/clientInformation and performs the legacy-on
 lookup. No fixed supported release was found, so the pin and acceptance assertions
 remain unchanged. No new hosted OAuth run or full repository check was needed;
 this follow-up changes only task evidence. Task 184 remains pending upstream.
+
+
+### Upstream follow-up verification — 2026-10-05
+
+Rechecked after the upstream notification:
+
+```text
+Inspector issue #2517
+→ closed as completed
+
+PR #2572
+→ merged into v2/main on 2026-10-05
+→ merge commit ff8f590b919557f96e6a9a87903270601d250891
+
+latest tagged release
+→ 2.9.0
+→ published 2026-09-30
+→ predates #2572
+```
+
+PR #2572 directly covers the VibeEasy-reported failure class: issuer-keyed listing, stored-auth reuse, matching client information during refresh, rotation write-back, wait-for-auth, legacy fallback, and multiple-issuer safety. The upstream implementation gap is therefore closed.
+
+No hosted acceptance rerun is justified yet because the current durable runner intentionally pins a tagged supported release, and 2.9.0 does not contain the fix. Task 184 remains suspended only on **release publication**, not on further Inspector implementation work. When the first tagged release containing #2572 is available, verify the release contains the merge/fix, update the exact pin, and run the existing acceptance gate without VibeEasy-specific OAuth changes.
