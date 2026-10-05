@@ -475,8 +475,10 @@ interoperability, provider provisioning, preview or production deployment.
 ## Reference MCP OAuth host acceptance
 
 Run `corepack pnpm test:mcp:oauth-host` on a machine with a browser and a dedicated
-admitted development account. This explicit command uses official MCP Inspector
-**2.9.0**, downloaded through pinned `pnpm dlx`; it needs Corepack/pnpm and registry
+admitted development account. This explicit command currently uses official MCP Inspector
+**2.9.0**, downloaded through pinned `pnpm dlx`. Upstream issue #2517 is fixed by
+merged PR #2572, but 2.9.0 predates that fix; do not change the durable pin until a
+tagged supported release containing #2572 is verified; it needs Corepack/pnpm and registry
 access. Inspector is optional for ordinary development. No deployment, local model,
 provider mutation credentials or database credential is required.
 
@@ -492,11 +494,12 @@ support scraping codes or copying tokens.
 After consent it checks stored authorization, negotiated protocol, expected
 Project tool discovery and canonical structured `projects.list` data. It repeats
 the call through `--use-stored-auth --stored-auth-only`; that path can
-refresh but success alone does not prove a refresh grant. **Inspector 2.9.0 currently
-fails the full gate:** native stored-auth-only calls pass, but list-stored-auth and
-use-stored-auth ignore issuer-scoped tokens. The runner records the native positive
-proof and fails explicitly on this upstream compatibility gap. Task 184 remains
-pending; do not interpret successful discovery/calls as a full acceptance pass. No explicit static
+refresh but success alone does not prove a refresh grant. **Inspector 2.9.0 still fails the full gate:** native stored-auth-only calls pass,
+but list-stored-auth and use-stored-auth ignore issuer-scoped tokens. PR #2572 fixes
+that defect on `v2/main`; Task 184 now remains pending only until the first tagged
+supported Inspector release containing #2572 is available. Then update the exact
+pin and rerun the existing gate unchanged. Do not interpret successful discovery/calls
+on 2.9.0 as a full acceptance pass. No explicit static
 client or CIMD is supplied; registration is reported as unobserved unless separately
 established. Project names/content and raw Inspector output are suppressed.
 
