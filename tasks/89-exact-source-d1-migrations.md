@@ -1,296 +1,300 @@
-# Task 89 — Exact-Source D1 Migrations
+# Task 89 — Exact-Checkpoint Production D1 Migrations
 
 **Priority:** P0
+**Parent:** [31 — Production D1 Provisioning and Migration Safety](31-production-d1-and-migrations.md)
+**Depends on:** [88 — Production D1 Resource Provisioning](88-production-d1-resource-provisioning.md)
+**Successor:** [90 — Production D1 Binding Integration](90-production-d1-binding-integration.md)
 
 ## Task-size gate — must pass before implementation
 
-One outcome: apply ordered production D1 migrations from a trusted exact Project source revision with safe ledger/replay/failure semantics and no customer access to Cloudflare control-plane credentials.
+~~~text
+[x] one dominant outcome: safely migrate the Project production D1 from one exact durable checkpoint source
+[x] exact DirectoryBackup source + official Cloudflare migration executor
+[x] one replay/unknown-result model
+[x] no Worker publishing
+[x] <=3 milestones
+~~~
 
-```text
-- exact-source migration bundle + narrow trusted migration executor
-- <=3 milestones
-- one migration replay/ambiguous-result failure model
-- no Worker publishing/activation
-```
+---
+
+# Engineering-quality gate — mandatory before coding
+
+## A. Current authoritative path
+
+~~~text
+deployment.sourceCheckpointId
+→ development_checkpoints ready row
+→ exact development_source_backups record
+→ immutable DirectoryBackup object in R2
+→ exact gitCommitSha + backup SHA-256
+→ trusted deployment/migration runner restores/extracts source
+→ migrations/
+→ official Cloudflare D1 migration mechanism
+→ exact Task-88 production D1 UUID
+~~~
+
+No GitHub/repository fetch participates.
+
+## B. Known-good repository pattern
+
+Reuse verified DirectoryBackup metadata/store, immutable checkpoint relations, bounded source handling, platform-controlled process execution, current Cloudflare tooling pinning, safe provider diagnostics, and D1's official migration ledger.
+
+## C. State, race, and retry model
+
+Each deployment records migration provenance for exact checkpoint/source-backup + ordered migration manifest/checksums.
+
+~~~text
+before apply
+→ read d1_migrations/current VibeEasy provenance
+→ classify pending/already-applied/drift
+
+apply result lost
+→ inspect official ledger + checksum/provenance before any replay
+
+migration N fails after earlier migrations
+→ preserve truthful partial official ledger
+→ deployment fails/reconciles
+→ never claim whole batch rollback
+~~~
+
+## D. Trust and data-boundary model
+
+Migration SQL is customer source data. It may be executed only against the exact Project-owned production D1 by a platform-controlled runner. SQL bodies and Cloudflare credentials never enter generic telemetry/public errors/generated application environment.
+
+## E. External guarantees vs observations
+
+Current Cloudflare D1 docs use ordered SQL migrations and `d1_migrations`. Current `cf d1 migrations apply <DATABASE_ID> --dir ...` accepts an exact database ID and targets remote D1 by default. Re-check the pinned/current CLI and D1 behavior before implementation; do not shell to stale remembered Wrangler behavior.
+
+## F. Configuration and constant ownership
+
+Cloudflare credential/account and migration runner tooling version belong to control-plane config/tooling. Migration count/file/total-byte correctness bounds belong to code/QuotaPolicy if already defined; do not make SQL safety policy operator-tunable.
+
+## G. Applicable contract/developer rules
+
+~~~text
+source truth → exact ready checkpoint + DirectoryBackup
+DB identity → Task-88 exact provider UUID
+migration semantics → official Cloudflare ledger/tooling
+checksum provenance → PostgreSQL internal deployment/migration records
+credential isolation → platform-controlled runner only
+testing → immutable-source tests + real disposable D1 migration fixture
+~~~
 
 ## Goal
 
-Given an internally trusted exact Project source SHA and the Task-88 Project-owned production D1 resource, derive the exact `migrations/` bundle for that SHA and apply only pending migrations through Cloudflare's supported migration mechanism before production code can be considered migration-ready.
+Apply production schema changes from exactly the source captured by a release deployment, with replay-safe official D1 migration semantics and a beta migration policy that cannot silently break the still-active production Worker.
 
 ## Why now / dependency
 
-Depends on Task 88 and the existing deployment domain's exact `SourceRevision` concept. **Do not depend on Task 91 being implemented yet**; Task 91 later becomes the normal producer of the exact production SHA.
-
-Task 90 consumes the migration-ready production DB binding; Tasks 91–98 compose it into the deployment workflow.
+Task 88 provides the real production database. Production release Workflows need migration readiness before publishing/activating a candidate.
 
 ## Required context
 
-Read:
-
-```text
-tasks/31-production-d1-and-migrations.md
-tasks/88-production-d1-resource-provisioning.md
-tasks/TEMPLATE.md engineering-quality gate
+~~~text
+AGENTS.md
 docs/app-standard.md
+docs/architecture.md
 docs/code-architecture.md
 docs/testing.md
 docs/external-dependency-research.md
-apps/platform/src/deployments/service.ts current exact SourceRevision/ports
-apps/platform/src/github/** trusted source adapter
-pinned Wrangler 4.134 D1 migration implementation/types
-current Sandbox outbound/credential-isolation patterns
-```
+tasks/31-production-d1-and-migrations.md
+tasks/88-production-d1-resource-provisioning.md
+tasks/215-directorybackup-source-persistence-foundation.md
+packages/db/src/schema/development-checkpoints.ts
+packages/db/src/schema/development-source-backups.ts
+current SourceBackupStore / DirectoryBackup restore path
+pinned Cloudflare CLI/tooling
+~~~
 
-## Current upstream research — revalidate before implementation
+## Current implementation / starting map
 
-Current D1 migration contract:
-
-```text
-- official Wrangler migration system uses ordered flat `.sql` migration files and records applied names in the D1 migration ledger;
-- `wrangler d1 migrations apply <database-or-binding> --remote` applies pending migrations and Cloudflare documents per-migration rollback/failure behavior plus a backup before apply;
-- the CLI still relies on trusted config/binding information rather than a clean `--database-id + --migrations-dir` standalone interface;
-- current 2026 Wrangler/D1 has recent remote SQL-splitting/provider edge cases (for example trigger `BEGIN` parsing issues reported against 4.125) that local D1 validation may not reproduce;
-- therefore VibeEasy must pin/use its exact Wrangler version, test the production-supported migration subset against real D1, and return migration failure rather than silently implementing a home-grown SQL parser/ledger to work around upstream bugs;
-- D1 REST `/import` exists for bulk SQL files, but it is not automatically equivalent to Wrangler's ordered migration ledger/replay semantics.
-```
-
-Authoritative sources to re-check:
-
-```text
-https://developers.cloudflare.com/d1/reference/migrations/
-https://developers.cloudflare.com/d1/wrangler-commands/
-pinned workers-sdk Wrangler D1 migration source/types
-current workers-sdk D1 migration issues/changelog affecting the pinned version
-real provider fixture against the designated D1 account
-```
+Production migration task text still references GitHub exact SHA; backend source durability is now DirectoryBackup + R2 + checkpoint metadata. Current D1 migration docs/CLI have also evolved.
 
 ## Locked decisions / invariants
 
-```text
-- migration input is an internal exact Project `SourceRevision`/SHA, never the mutable live workspace/branch;
-- canonical generated-application path remains flat ordered `migrations/*.sql` unless app-standard explicitly changes it;
-- bundle is resolved/fetched by trusted VibeEasy source adapter at exact SHA and copied into a runtime-owned trusted directory; customer Wrangler config is not trusted deployment configuration;
-- migration filenames/order are validated deterministically before provider work (no duplicate names, path traversal, nested surprises unless current supported app-standard explicitly allows them);
-- migration file count + individual/total bytes are bounded before execution;
-- no arbitrary repository scripts, package scripts, shell hooks, or `npm run migrate` are executed;
-- use Cloudflare's supported D1 migration ledger/mechanism rather than a new VibeEasy SQL parser/transaction engine unless official/pinned behavior is proven insufficient and the task is explicitly replanned;
-- control-plane D1 credential never becomes available to generated application code/build scripts/background processes;
-- if Wrangler CLI is the chosen mechanism, run it in a **platform-controlled isolated migration runner** containing only pinned Wrangler + trusted generated config + copied migration files, with no customer processes; inject credential only to that operation or via an existing credential-interception boundary;
-- generated trusted Wrangler config binds `DB` to the exact Task-88 provider database ID and exact copied migrations directory; never use customer-controlled Wrangler deployment config for production resource selection;
-- migration result is tied to exact Project source SHA and production DB identity in internal durable deployment/resource state where later tasks need it;
-- already-applied migration names replay/skip through official ledger semantics;
-- modified/reused applied migration name is detected by VibeEasy checksum metadata when Cloudflare's ledger does not record checksums;
-- production code rollback never automatically rolls back D1 schema/data;
-- Task-87 local development snapshot/data is never imported to production;
-- migration output/errors are bounded/redacted; SQL bodies and Cloudflare token are never telemetry/public errors.
-```
+~~~text
+- exact checkpoint/source backup is the migration source
+- no live Sandbox/mutable workspace source
+- no GitHub
+- no customer wrangler config
+- migrations are bounded regular source files under the app-standard migration path
+- no arbitrary package migration scripts/hooks
+- use official Cloudflare D1 migration ledger/mechanism
+- platform runner selects exact provider database ID
+- production D1 credentials never enter customer build/runtime
+- migration manifest/checksum is persisted as internal provenance
+- unchanged applied migration replay is safe
+- applied migration name with changed checksum is a hard drift error
+- unknown apply result is inspect-first
+- development DB snapshot data is never imported
+- beta production migrations must be forward-compatible with the currently active candidate until cutover
+- destructive/incompatible schema changes are unsupported unless a later explicit schema/data cutover design exists
+~~~
 
 ## Implementation decisions still open
 
-```text
-- exact trusted source-bundle fetch method at immutable SHA;
-- direct supported Cloudflare migration API versus isolated pinned-Wrangler runner after inspecting current source; default preference is official migration semantics without exposing credentials to customer execution;
-- exact internal VibeEasy migration-checksum metadata location for applied-name checksum drift detection;
-- exact timeout/polling/reconciliation behavior for an ambiguous remote migration request;
-- exact allowed app-standard migration SQL constraints needed because of current known provider/tooling limitations (do not over-restrict without evidence).
-```
+~~~text
+- exact official CLI package/version (`cf` preferred if current supported command remains suitable) versus a directly reusable official library seam
+- exact trusted source restore/extraction location
+- exact internal migration provenance table/fields
+- enforceable subset of forward-compatible app-standard migrations and what must remain documented review responsibility
+~~~
+
+Do not build a home-grown SQL parser simply to pretend arbitrary migration compatibility can be proven.
 
 ## Scope
 
 ### Expected to change
 
-```text
-trusted exact-source migration bundle reader/validator
-small internal migration manifest/checksum type/state
-narrow ProductionMigrationExecutor port + Cloudflare implementation
-focused exact-source/replay/failure tests
-real disposable D1 migration contract fixture
-starter/app-standard migration fixture only if needed
-```
+~~~text
+exact checkpoint migration-bundle reader
+migration manifest/checksum state
+platform-controlled D1 migration runner
+production migration service/port
+replay/drift/failure tests
+real disposable D1 migration fixture
+app-standard docs/tests for production migration compatibility
+~~~
+
+### May change if required
+
+~~~text
+starter migration conventions
+QuotaPolicy bounds
+deployment phase state consumed by Task 92
+~~~
 
 ### Do not change in this task
 
-```text
-Task-88 resource identity
-Workers-for-Platforms publisher
-public production.deploy intent
-activation/cancellation
-Task-87 development snapshot restore
-customer-controlled deploy scripts
-```
+~~~text
+production D1 creation algorithm
+WfP publishing
+development snapshot restore
+dev→prod data copy
+production rollback engine
+~~~
 
 ## External research questions
 
-Before coding answer against **Wrangler 4.134 / current D1**:
+1. What current official Cloudflare command/library gives migration apply/list against exact database ID without customer config?
+2. What exact `d1_migrations` ordering/failure/retry semantics does the current tool implement?
+3. How should ambiguous command/API outcome be inspected before replay?
+4. Which migration constructs are incompatible with keeping the currently active Worker healthy before cutover?
+5. What beta-safe app-standard restrictions can be enforced without an unsafe regex SQL parser?
 
-```text
-1. What exact ledger table/name semantics does pinned `d1 migrations apply` use and what happens on failure/retry?
-2. Does pinned Wrangler still have the reported remote trigger/SQL-splitting limitations; what migration fixture proves the subset VibeEasy's app standard supports?
-3. Can official migration semantics be invoked safely from platform code without exposing D1 Write credentials to a customer build runtime? If not, what minimal isolated trusted runner is required?
-4. How can an ambiguous timeout/result be inspected (migration ledger/query/provider status) before retrying?
-5. What exact provider operation deadline/backoff is appropriate and which failures are terminal versus retryable/inspect-first?
-```
+# Engineering proof obligations
 
-**Stop rule:** if the only implementation would put a broad Cloudflare D1 Write token inside a runtime where customer code/background processes can read it, do not ship that shortcut. Split/add a trusted migration-runner mechanism instead.
-
-## Engineering proof obligations
-
-Prove:
-
-```text
-- modifying mutable Project source after exact SHA resolution cannot alter the migration bundle;
-- source adapter rejects path traversal/symlink/outside-bundle ambiguity and validates ordered filenames/count/bytes;
-- exact migration bundle checksum/manifest is known before provider apply;
-- control-plane credential is absent from generated-application/build process environment/filesystem/argv/logs;
-- first apply records migrations and resulting schema on the exact Task-88 DB;
-- rerun against unchanged exact SHA safely skips already applied migrations;
-- same migration name with different checksum fails before provider mutation (or at least before being accepted as already-applied);
-- failed migration never records VibeEasy migration readiness and blocks later publishing/activation;
-- successful earlier migrations + failed later migration are represented truthfully according to Cloudflare's real ledger semantics; do not claim all-or-nothing batch rollback if provider is per-migration;
-- timeout/unknown provider result is inspected against migration ledger/schema/checksum state before any blind re-apply;
-- no dev snapshot rows/data are sent to production;
-- migration SQL/provider messages remain out of generic telemetry; safe migration filename/code/stage is enough for diagnostics.
-```
+~~~text
+mutable source changes after checkpoint → migration bundle unchanged
+backup SHA/source relation mismatch → no provider call
+path/symlink/size/count violation → no provider call
+unchanged replay → skip/converge
+same applied name + changed checksum → fail
+migration N failure → no migration-ready result
+apply response loss → ledger/provenance inspection before replay
+active old candidate remains schema-compatible after permitted migration fixture
+development rows → absent from production
+credentials/SQL bodies → absent from public/generic telemetry
+~~~
 
 # Implementation playbook
 
-## Milestone 1 — immutable trusted migration bundle + checksums
+## Milestone 1 — immutable checkpoint migration bundle
 
-### Deliverable
+Restore/read the exact DirectoryBackup source for the deployment checkpoint, validate migration paths/bounds/order and compute file + ordered-manifest checksums.
 
-Exact Project `SourceRevision` produces one validated ordered migration manifest and runtime-owned files, independent of live Project workspace/mutable branch.
+## Milestone 2 — trusted official migration executor
 
-### Implementation direction
+Apply only pending migrations to exact Task-88 database with platform credentials and official Cloudflare ledger semantics. Persist/check VibeEasy provenance for checksum drift and inspect ambiguous outcomes.
 
-Use the trusted GitHub/source adapter at exact SHA or an existing immutable source artifact. Canonicalize paths, reject non-regular/symlink/path-escape entries as appropriate, enforce flat app-standard naming/order and Task-78-like count/byte safety. SHA-256 each file and the ordered manifest.
+## Milestone 3 — real D1 + compatibility fixture
 
-### Validate before continuing
+Prove initial apply, replay, drift detection, partial failure truth, and a representative old-candidate-compatible migration against disposable D1.
 
-Tests mutate live Project source after SHA selection and prove bundle unchanged; duplicate/order/path/size/checksum cases fail before provider call.
+# Cross-cutting implementation rules
 
-**Gate:** provider migration cannot read customer mutable working-tree/config paths.
-
-## Milestone 2 — trusted replay-safe production migration executor
-
-### Deliverable
-
-One narrow executor applies pending official migrations to the exact Task-88 DB with credential isolation, checksum drift protection, deadline, and inspect-first handling of ambiguous outcomes.
-
-### Implementation direction
-
-If using Wrangler, generate a platform-owned temporary config with exact account/database/binding/migrations directory and invoke pinned Wrangler only inside the trusted migration runner. Never execute package/customer scripts. Persist/check VibeEasy checksums outside the D1 official ledger as needed to detect modified applied files.
-
-### Validate before continuing
-
-Failure injection covers replay, modified applied file, migration N failure after earlier success, provider timeout after possible apply, credential redaction, and retry inspection.
-
-## Milestone 3 — real provider migration fixture
-
-### Deliverable
-
-Disposable Task-88 D1 proves the exact production mechanism with representative starter migration plus at least one migration construct affected by current Wrangler/D1 limitations when relevant.
-
-### Validate before continuing
-
-Create owned D1, apply, query resulting schema/data, replay unchanged, exercise known-sensitive syntax fixture or document unsupported constraint, then cleanup exact owned DB.
-
-# Prohibited shortcuts specific to this task
-
-```text
-- read migrations from live Sandbox/branch after source SHA selection;
-- run customer `npm run migrate` / arbitrary scripts;
-- use customer-controlled wrangler config to choose production database/account;
-- put D1 Write token into a customer build/runtime environment;
-- implement a regex SQL splitter/custom migration engine because Wrangler has a bug;
-- trust migration filename alone when an already-applied file's contents changed;
-- blind rerun after remote timeout without inspecting ledger/state;
-- claim whole migration batch rolled back when provider only rolls back the failed migration;
-- import development snapshot/data into production.
-```
+~~~text
+- no live workspace source
+- no GitHub
+- no customer config/scripts
+- no Cloudflare token in build/customer process
+- no custom general SQL engine
+- no blind retry after unknown apply
+- no false all-or-nothing rollback claim
+~~~
 
 # Failure / recovery cases to implement
 
-```text
-missing/invalid/oversized migration bundle
-path/symlink escape
-migration filename/order conflict
+~~~text
+missing/invalid source backup
+migration path/symlink/bounds violation
 already-applied unchanged migration
-already-applied name with changed checksum
-migration N fails after prior migrations succeeded
-provider timeout/unknown result
-credential/config mismatch
-current provider known SQL-splitting limitation
-```
+applied-name checksum drift
+migration N failure after prior success
+runner timeout/response loss
+provider/credential mismatch
+migration deemed unsupported for backward compatibility
+~~~
 
 # Tests
 
-```text
-exact-SHA immutable bundle
-ordered/checksummed manifest
-safe replay
-checksum drift rejection
-failed migration blocks migration-ready state
-partial earlier-success semantics truthful
-unknown-result ledger reconciliation
-credential isolation/redaction
-no development snapshot import
-real D1 provider fixture
-```
+Use exact source-backup fixtures, real PostgreSQL provenance state and a real disposable D1. Unit fakes do not establish Cloudflare migration semantics.
 
 # Verification ladder
 
-```bash
+~~~bash
 corepack pnpm --filter @vibeeasy/platform test:unit
 corepack pnpm --filter @vibeeasy/platform test:integration
 corepack pnpm --filter vibeeasy-starter build
 corepack pnpm check
-
-# configured real D1 migration fixture
-```
+git diff --check
+~~~
 
 # Documentation impact
 
-Update app-standard/architecture docs for flat migration layout, exact-Project-source semantics, checksum immutability, and any provider-confirmed SQL constraints.
+Update app-standard/architecture docs for checkpoint-source migrations, official tooling, forward-compatible/expand-first beta policy, and unsupported destructive migration behavior.
 
 # Acceptance criteria
 
-- [ ] migration bundle comes from one trusted exact Project source SHA and is immutable/bounded/checksummed;
-- [ ] production migration mechanism uses official/pinned D1 semantics through a credential-isolated platform-owned path;
-- [ ] replay and modified-applied-migration behavior are deterministic;
-- [ ] ambiguous results are inspected before retry;
-- [ ] migration failure blocks migration-ready state without false rollback claims;
-- [ ] development DB data is never imported;
-- [ ] real provider fixture passes or current provider limitation is explicitly captured/fail-closed;
-- [ ] `corepack pnpm check` is green.
+- [ ] exact ready checkpoint/DirectoryBackup owns migration source;
+- [ ] migration bundle is bounded/ordered/checksummed;
+- [ ] platform-controlled official Cloudflare migration mechanism targets exact D1 UUID;
+- [ ] official ledger + VibeEasy checksum provenance make replay/drift explicit;
+- [ ] unknown result is inspected before retry;
+- [ ] failed/partial migration truth is preserved;
+- [ ] beta compatibility contract protects current production during pre-cutover migration;
+- [ ] dev data is never imported;
+- [ ] real provider fixture passes;
+- [ ] full gate passes.
 
 # Stop condition
 
-Stop when exact-Project-source production migrations are independently proven; do not publish/activate production code.
+Stop when exact-checkpoint schema migration is safe and independently proven. Do not publish/activate code.
 
 # Non-goals
 
-```text
-- No automatic DB rollback.
-- No Worker publishing.
-- No dev→prod data copy.
-- No custom general SQL migration framework.
-```
+~~~text
+- No destructive schema rollback
+- No dev→prod data copy
+- No WfP publishing
+- No generic SQL migration framework
+~~~
 
 # Completion report
 
-Report exactly:
-
-```text
+~~~text
 Implemented:
 Engineering evidence:
-- exact-source bundle/checksum:
-- credential-isolated migration mechanism:
-- replay/unknown-outcome model:
+- exact checkpoint source/provenance:
+- official migration mechanism:
+- replay/unknown outcome:
+- migration compatibility policy:
 Research:
+Real D1 fixture:
 Tests:
 Failure/recovery evidence:
 Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
-```
+~~~
