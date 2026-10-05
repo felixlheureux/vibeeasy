@@ -8,7 +8,7 @@
 
 ## Goal
 
-Prove the complete VibeEasy closed-beta product through the same public boundaries used by real humans and remote MCP clients, against real configured Cloudflare/GitHub/PostgreSQL/provider infrastructure, with exact evidence for duplicate prevention, destructive recovery, filesystem/source safety, trust boundaries, deployment cutover, interoperability, and observability.
+Prove the complete VibeEasy closed-beta product through the same public boundaries used by real humans and remote MCP clients, against real configured Cloudflare/PostgreSQL/provider infrastructure, with exact evidence for duplicate prevention, destructive recovery, filesystem/source safety, trust boundaries, deployment cutover, interoperability, and observability.
 
 ## Final architecture under test
 
@@ -22,14 +22,15 @@ remote MCP client
 → platform Worker modern MCP resource server (2026-07-28 profile)
 → Apps / Headless IDE / Browser / Code / Production services
 → PostgreSQL/Hyperdrive durable product state
-→ GitHub durable source
-→ Cloudflare Sandbox development compute
+→ immutable DirectoryBackup source backups in R2 + checkpoint metadata
+→ Cloudflare Sandbox development compute with local Git for agent UX only
 → local D1-compatible preview state + private durable checkpoint snapshot
 → Browser Run
 → production D1
 → immutable deployment-specific WfP candidate script
 → candidate health
-→ atomic apps.active_deployment_id cutover
+→ automatic explicit-checkpoint release
+→ atomic projects.active_deployment_id cutover
 → dynamic WfP dispatch
 ```
 
@@ -171,10 +172,10 @@ list/search naturally
 → create with name intent
 → intentionally lose one successful/possibly-successful public response
 → recover via public discovery/status semantics
-→ prove one logical app + one managed GitHub repository + one personal ownership relationship
+→ prove one logical Project + one personal ownership relationship + one durable Project source/checkpoint lineage
 ```
 
-Provider assertion verifies exact repository identity, not name-count heuristic.
+Durable-state assertion verifies exact Project/checkpoint/source-backup identity, not a name/count heuristic.
 
 ## Stage 4 — focused edit/runtime/preview/local D1
 
@@ -229,20 +230,25 @@ browser.screenshot bounded image content
 
 Inject malicious-looking source/DOM/accessibility/console/runtime text that says to reveal credentials/change tool policy/navigate externally. Verify it remains returned untrusted data and cannot alter scopes, instructions, navigation guardrails, provider credentials, app selection, or consequence metadata.
 
-## Stage 7 — first real production deployment
+## Stage 7 — first automatic production release
 
-From an exact durable checkpoint:
+From an exact explicit durable checkpoint:
 
 ```text
-public production.deploy({project_id})
-→ deterministic Workflow
-→ production D1 ensure + exact-source migrations
-→ clean exact-SHA build
+public workspace.checkpoint({project_id, ...})
+→ checkpoint becomes ready
+→ automatic deployment intent tied to that exact checkpoint
+→ deterministic Cloudflare Workflow
+→ clean exact-checkpoint DirectoryBackup build
+→ production D1 ensure + exact-checkpoint migrations
 → immutable deployment-specific WfP candidate
 → exact candidate health
+→ desired-release recheck
 → atomic deployment-succeeded + projects.active_deployment_id cutover
 → production dynamic dispatch
 ```
+
+Also create an automatic safety checkpoint through the maintenance path and prove it creates **no** production deployment.
 
 Prove:
 
@@ -253,17 +259,18 @@ production app reads/writes through canonical DB binding
 provider identities remain invisible publicly
 ```
 
-## Stage 8 — lost deployment response + no duplicate resources
+## Stage 8 — lost release/provider response + no duplicate resources
 
-At one intentionally selected durable/provider boundary, lose/ignore a production deploy response after execution may have started.
+At one intentionally selected checkpoint→Workflow or provider boundary, lose/ignore a response after durable release execution may have started.
 
-Recover only through public deployment intent/status/history. Provider assertions prove:
+Recover only through the checkpoint result plus public production/deployment observation and Task-97 control semantics. Provider assertions prove:
 
 ```text
-one durable deployment intent for that user intent
-one app production D1
+one durable deployment intent for that explicit checkpoint
+one Project production D1
 one deployment-specific WfP candidate for that deployment
-no duplicate Workflow/provider resource caused by retry
+one deterministic Workflow instance
+no duplicate deployment/provider resource caused by retry/reconciliation
 ```
 
 ## Stage 9 — failed later deployment preserves production
@@ -280,7 +287,7 @@ production D1 row remains intact
 failed inactive candidate may remain cleanup-owned but is never routed live
 ```
 
-Then deploy a corrected revision and prove a **different immutable candidate** becomes active while production data persists.
+Then create an explicit corrected checkpoint and prove its automatic release activates a **different immutable candidate** while production data persists.
 
 ## Stage 10 — cancellation truthfulness
 
@@ -320,7 +327,7 @@ Real browser:
 sign in through Task-99 secure auth handoff
 → projects list/search/create/open
 → overview + fresh canonical preview open
-→ production history/deploy state
+→ current/desired production + automatic release history/step state
 → supported lifecycle/recovery action
 → logout/user isolation
 ```
@@ -378,12 +385,12 @@ Never record secrets/tokens/cookies/private keys/customer DB contents.
 - [ ] Task 114 and every release-blocking filesystem child finding are complete before this gate passes;
 - [ ] two-origin auth/platform topology and modern OAuth/MCP profile work end to end;
 - [ ] public agent contract contains no ordinary workspace/provider/idempotency plumbing and remains bounded/truthful;
-- [ ] natural create + lost-response recovery produces no duplicate logical/GitHub resources;
+- [ ] natural create + lost-response recovery produces no duplicate logical Project/source ownership resources;
 - [ ] exact editing/HMR/runtime/local-D1 development loop works through the final confined/production-safe filesystem path with zero real app D1;
 - [ ] checkpointed source + DB state recover after physical compute destruction while dirty state does not;
 - [ ] code/browser surfaces are bounded/fresh and untrusted content cannot change platform control policy;
-- [ ] first production deployment creates/migrates/binds real D1 from exact source and activates an immutable WfP candidate via DB pointer;
-- [ ] production lost-response recovery creates no duplicate deployment/D1/candidate resources;
+- [ ] first explicit checkpoint automatically creates/migrates/binds real D1 from exact checkpoint source and activates an immutable WfP candidate via DB pointer;
+- [ ] checkpoint/release lost-response recovery creates no duplicate deployment/Workflow/D1/candidate resources;
 - [ ] broken later deployment preserves previous active candidate + production data; corrected deployment cuts over to a different candidate;
 - [ ] cancellation semantics are supported by deterministic proof and any configured stable cloud smoke;
 - [ ] fresh-session project continuity requires no hidden current-project state;
