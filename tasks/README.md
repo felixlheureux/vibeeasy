@@ -460,8 +460,9 @@ Cloudflare **Workflows** is the queue + durable multi-step runner. Do not add Cl
 
 1. [`250-cloudflare-long-running-operation-workflow-foundation.md`](250-cloudflare-long-running-operation-workflow-foundation.md) — minimal reusable Workflow instance/control foundation; PostgreSQL remains domain truth, no generic jobs framework.
 2. [`91-production-source-transition-and-deployment-intent.md`](91-production-source-transition-and-deployment-intent.md) — checkpoint-derived deployment intent, `projects.desired_deployment_id`, latest-wins supersession and post-commit Workflow handoff; no GitHub source transition.
-3. [`92-durable-deployment-workflow-orchestration.md`](92-durable-deployment-workflow-orchestration.md) — fixed product steps + Cloudflare Workflow retry/restart/supersession gates.
-4. [`81-deployment-concurrency-quota.md`](81-deployment-concurrency-quota.md) — one running deployment per Project, latest desired backlog coalescing and global Workflow concurrency from beta policy.
+3. [`253-production-migration-pre-apply-recovery.md`](253-production-migration-pre-apply-recovery.md) — Task-89 follow-up: distinguish persisted migration provenance from durable provider-apply admission so Workflow retries can safely recover only the pre-admission gap.
+4. [`92-durable-deployment-workflow-orchestration.md`](92-durable-deployment-workflow-orchestration.md) — fixed product steps + Cloudflare Workflow retry/restart/supersession gates.
+5. [`81-deployment-concurrency-quota.md`](81-deployment-concurrency-quota.md) — one running deployment per Project, latest desired backlog coalescing and global Workflow concurrency from beta policy.
 5. [`93-clean-exact-sha-deployment-builder.md`](93-clean-exact-sha-deployment-builder.md) — clean exact-checkpoint DirectoryBackup restore/build, immutable provider-neutral artifact; filename retained for task-history stability.
 6. [`94-workers-for-platforms-staging-publisher.md`](94-workers-for-platforms-staging-publisher.md) — immutable deployment-specific WfP candidate; publishing never activates production.
 7. [`95-production-health-and-activation.md`](95-production-health-and-activation.md) — health exact candidate, re-check latest desired release, then atomically set succeeded + `projects.active_deployment_id`.
@@ -472,7 +473,7 @@ Cloudflare **Workflows** is the queue + durable multi-step runner. Do not add Cl
 Required order after Phase I:
 
 ```text
-250 → 91 → 92 → 81 → 93 → 94 → 95 → 96 → 97 → 98 → close 32
+250 → 91 → 253 → 92 → 81 → 93 → 94 → 95 → 96 → 97 → 98 → close 32
 ```
 
 Final production truth hierarchy:
