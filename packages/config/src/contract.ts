@@ -284,28 +284,13 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     description: "Optional validated platform quota or runtime override",
   },
   {
-    key: "VIBEEASY_QUOTA_MAX_ACTIVE_DEPLOYMENTS_PER_PROJECT",
+    key: "VIBEEASY_QUOTA_MAX_CONCURRENT_DEPLOYMENTS",
     kind: "public_config",
     source: "git",
     owner: "platform",
     destinations: ["platform_var"],
-    description: "Optional validated platform quota or runtime override",
-  },
-  {
-    key: "VIBEEASY_QUOTA_MAX_QUEUED_DEPLOYMENTS_PER_PROJECT",
-    kind: "public_config",
-    source: "git",
-    owner: "platform",
-    destinations: ["platform_var"],
-    description: "Optional validated platform quota or runtime override",
-  },
-  {
-    key: "VIBEEASY_QUOTA_MAX_QUEUED_DEPLOYMENTS_PER_USER",
-    kind: "public_config",
-    source: "git",
-    owner: "platform",
-    destinations: ["platform_var"],
-    description: "Optional validated platform quota or runtime override",
+    description:
+      "Validated deployment Workflow concurrency, default one, maximum 100",
   },
   {
     key: "VIBEEASY_QUOTA_WORKSPACE_MAX_OUTPUT_LINES",

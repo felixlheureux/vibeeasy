@@ -1,5 +1,6 @@
 # Task 81 — Deployment Execution Concurrency and Backlog Bounds
 
+**Status:** Complete — 2026-10-05
 **Priority:** P0
 **Parent:** [32 — Automatic Production Release Workflow](32-production-deployment-workflow.md)
 **Depends on:** [92 — Durable Deployment Workflow and Step Orchestration](92-durable-deployment-workflow-orchestration.md)
@@ -206,12 +207,12 @@ Document latest-wins per-Project backlog and Cloudflare Workflow as global queue
 
 # Acceptance criteria
 
-- [ ] one Project cannot run two deployments concurrently;
-- [ ] stale queued releases are superseded;
-- [ ] global execution uses configured Workflow concurrency;
-- [ ] no Cloudflare Queue/custom scheduler exists;
-- [ ] superseded deployments cannot consume expensive phases when later scheduled;
-- [ ] full gates pass.
+- [x] one Project cannot run two deployments concurrently;
+- [x] stale queued releases are superseded;
+- [x] global execution uses configured Workflow concurrency;
+- [x] no Cloudflare Queue/custom scheduler exists;
+- [x] superseded deployments cannot consume expensive phases when later scheduled;
+- [x] full gates pass.
 
 # Stop condition
 
@@ -227,16 +228,98 @@ Stop when automatic deployment load is bounded and coalesced. Do not implement b
 
 # Completion report
 
-~~~text
 Implemented:
+
+- Typed `deployments.maxConcurrentDeployments` replaces the unused tunable
+  per-Project/per-user deployment queue knobs. Default one, validated 1–100;
+  generated local/deploy Workflow configuration and Worker policy agree, while
+  type generation remains independent of ambient overrides. Retired variables
+  fail closed. No Queue, scheduler or process-global semaphore exists.
+- PostgreSQL active statuses (`building`, `deploying`, `reconciling`) retain one
+  Project execution claim, with a generated partial unique index and Project-first
+  lock order. Phase admission rechecks other owners even after cached Workflow
+  admission. Failed suffixes must prove retry safety before reacquiring a claim.
+- A native Workflow admission step retries only known Project contention, using
+  typed 30-second/10,000-retry defaults. DB/unknown admission failures stop for
+  inspection. Exhaustion preserves queued truth; restart admission only after
+  prior ownership settles. Unknown provider effects never expire or free claims.
+- Existing checkpoint intent coalescing is reused without another backlog store.
+  Superseded instances self-skip; running old effects settle without activation.
+
 Engineering evidence:
-- global concurrency:
-- per-Project serialization:
-- backlog supersession:
+
+- Twelve independently connected concurrent checkpoint declarations leave one
+  latest desired queued release and eleven superseded releases behind the running
+  owner. Direct conflicting status writes fail the real PostgreSQL unique index.
+- Latest execution remains blocked while an older build runs or its response is
+  unknown. Fresh services retain that fence. Exact settlement releases it; only
+  the latest release can progress and become active.
+- Actual workerd Workflow contention retries exhaust without phase calls or false
+  product failure, then a named admission restart progresses after settlement.
+  A smaller test-only retry budget exercises exhaustion within the existing test
+  clock; production retry, timeout and scheduling behavior are not substituted.
+
 Research:
+
+- Checked current [Workflow create/modify API](https://developers.cloudflare.com/api/resources/workflows/methods/update/):
+  `concurrency.limit` queues excess instances and must not exceed account capacity.
+- Checked [Workflow limits](https://developers.cloudflare.com/workflows/reference/limits/)
+  and the [April 2026 limit increase](https://developers.cloudflare.com/changelog/post/2026-04-15-workflows-limits-raised/):
+  current ceilings are 100 Free / 50,000 Paid. The limits page's explanatory prose
+  still mentions 10,000; policy uses the current table and a conservative default.
+- Inspected pinned Wrangler 4.147.0 schema/validation and Miniflare
+  5.20261001.0-alpha types/runtime. Local Miniflare accepts concurrency configuration
+  but was observed executing a second Project while a first phase was held; its
+  Workflow runtime does not enforce the hosted global cap. No fake cap was added.
+- Checked Workflow trigger/status/retry documentation and Workers best practices.
+
 Tests:
+
+- Focused PostgreSQL/native Workflow: 25/25 passed.
+- Config package: 28/28 passed; generated configuration override proof passed.
+- Final `corepack pnpm check --summarize`: **26/26 uncached tasks and 1,357 tests passed**. Includes all 313 Platform PostgreSQL tests, 62 Platform Worker tests, typechecks, local live D1, dashboard build and static checks. Summary: `.turbo/runs/3KIO4gS6A7dfpVNuzxuzk3DgGpi.json`.
+- Separate complete Platform integration gate: 313/313 passed. `check:static`, configuration scan and `git diff --check` passed. No hosted provider/cloud suite ran.
+
 Failure/recovery evidence:
+
+- Sandbox Docker access required ordinary local execution escalation. No approval
+  rejection or provider mutation occurred.
+- New race fixture initially reused one request-scoped connection for concurrent
+  transactions; corrected to independent scoped connections with owned cleanup.
+- Real constraint assertions inspect PostgreSQL's nested 23505 cause. Short native
+  retries do not imply a `waiting` state; exhaustion/restart proves the applicable
+  admission behavior instead. No existing timeout or assertion was weakened.
+- An initial full gate hit the unchanged Auth concurrent-sign-in five-second test
+  deadline; isolated unchanged reproduction passed in 268 ms. Original evidence is
+  retained at `/tmp/vibeeasy-task81-check.log`; cause remains unconfirmed.
+- A later full run observed two `created` dispositions in the unchanged Task-250
+  concurrent-create test. Unchanged isolated reproduction passed; pinned Miniflare
+  checks instance existence before separate asynchronous initialization, suggesting
+  a provider-emulator race (inference, not hosted evidence). The original assertion
+  remains intact; failure evidence is `/tmp/vibeeasy-task81-check-final2.log`.
+  The final normal gate passed without timeout, retry or scheduling changes to
+  existing suites. Neither earlier intermittent failure is claimed fixed.
+- Final projection order changed the generated-type hash; regenerated Worker types
+  rather than bypassing `wrangler types --check`.
+
 Docs impact:
+
+- Updated architecture, configuration, local development and testing for claim
+  ownership, latest-wins backlog, native contention retry bounds and local/provider
+  evidence limits. Task 98 explicitly retains hosted global concurrency proof.
+
 Deviations from task:
+
+- Global default stays one until build-cost evidence justifies increasing it.
+- Active deployment status is sufficient for the durable claim; no new claim table.
+- Superseded queued instances self-skip; proactive termination is unnecessary.
+- Native global queue proof is unavailable in the pinned local runtime. Generated
+  configuration and current documented provider behavior are verified; hosted proof
+  remains Task 98, not a claimed local result.
+
 Follow-ups intentionally not done:
-~~~
+
+- No concrete build, D1, publication, health or activation provider phase, deployment
+  or live database migration. Task 93 is the next implementation task after the gate.
+- Task 97 must select admission restart when a queued contention budget exhausts;
+  no new public retry/cancel surface is introduced here.

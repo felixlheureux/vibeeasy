@@ -28,12 +28,23 @@ The provider's `onError` hook suppresses default wire-error warnings, but pinned
 projection shared by base/local/type/deploy configuration. Wrangler deploys the
 domain class and Workflow resource together; no OpenTofu Workflow or Queue is
 introduced. Names use `deployment-local`, `deployment-dev`, `deployment-prd`,
-and `deployment-test`. The committed provider concurrency limit is one in all
-environments until deployment admission policy is implemented. This is an
-execution ceiling, not per-Project product authorization or Task-81 quota policy.
-Success/termination and error retention are explicitly three days, within both
-free and paid provider ceilings. PostgreSQL history outlives this execution
-evidence. No new environment override or per-instance retention setting exists.
+and `deployment-test`. `QuotaPolicy.deployments.maxConcurrentDeployments` projects
+into native Workflow `concurrency.limit` and the same Worker variable. The beta
+default remains one; the validated range is 1–100, within the current Free account
+ceiling (Paid accounts have a larger ceiling). Generation validates the canonical
+policy before emitting configuration; type generation always uses the default.
+One active deployment and one latest desired queued release per Project are fixed
+correctness invariants, enforced by Project-row locking and a PostgreSQL partial
+unique index, not tunable quotas. The old per-Project/per-user deployment queue
+variables are rejected as obsolete.
+
+`RuntimeConfig.deployments` owns contention-only admission retries: a 30-second
+constant delay and 10,000 retries. Exhaustion leaves durable queued truth and
+requires a Workflow restart at admission after the blocking claim settles.
+Uncertain provider work keeps its claim; no expiry releases it. Admission DB errors
+stop for inspection instead of entering the contention retry path. Phase retry and
+cancellation semantics remain independent. Success/termination and error retention
+are explicitly three days; PostgreSQL history outlives this execution evidence.
 
 Before adding or changing a meaningful timeout, size, count, TTL, retry interval, concurrency limit, provider coordinate, hostname, feature/runtime knob, or other operational constant, classify it first:
 

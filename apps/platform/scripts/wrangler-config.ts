@@ -9,6 +9,7 @@ import {
   productionMigrationContainerConfig,
   projectSandboxContainerConfig,
   requiredCoordinate,
+  resolvePolicyFromEnv,
 } from "@vibeeasy/config";
 
 const directory = dirname(fileURLToPath(import.meta.url));
@@ -39,7 +40,9 @@ const envConfig = getEnvironmentConfig(targetEnvironment);
 const derived = getDerivedCoordinates(envConfig);
 
 const base = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
-base.workflows = [deploymentWorkflowConfig(envConfig)];
+const policyEnv = mode === "types" ? {} : process.env;
+const policy = resolvePolicyFromEnv(policyEnv).quota;
+base.workflows = [deploymentWorkflowConfig(envConfig, policy)];
 base.containers = [
   projectSandboxContainerConfig(envConfig),
   productionMigrationContainerConfig(envConfig),
@@ -102,6 +105,9 @@ if (mode === "deploy") {
 
 base.vars = {
   ...base.vars,
+  VIBEEASY_QUOTA_MAX_CONCURRENT_DEPLOYMENTS: String(
+    policy.deployments.maxConcurrentDeployments,
+  ),
   BETTER_AUTH_URL: envConfig.authUrl,
   MCP_RESOURCE_URL: derived.mcpResourceUrl,
   AUTH_ISSUER_URL: derived.authIssuerUrl,

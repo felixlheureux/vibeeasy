@@ -112,9 +112,9 @@ describe("typed policy ownership", () => {
     expect(parsePositiveInteger(" 42 ", "limit")).toBe(42);
     expect(() =>
       resolveQuotaPolicy({
-        deployments: { maxQueuedDeploymentsPerProject: 6 },
+        deployments: { maxConcurrentDeployments: 101 },
       }),
-    ).toThrow(/cannot exceed/);
+    ).toThrow();
     expect(() =>
       resolveRuntimeConfig({ browser: { sessionIdleTimeoutMs: 700_000 } }),
     ).toThrow(/cannot exceed/);
@@ -186,5 +186,24 @@ it("requires an admission budget larger than one polling interval", () => {
         admissionWaitMs: DEFAULT_RUNTIME_CONFIG.coordinator.retryAfterMs,
       },
     }),
+  ).toThrow();
+});
+
+it("rejects retired deployment controls and invalid admission retry budgets", () => {
+  for (const key of [
+    "VIBEEASY_QUOTA_MAX_ACTIVE_DEPLOYMENTS_PER_PROJECT",
+    "VIBEEASY_QUOTA_MAX_QUEUED_DEPLOYMENTS_PER_PROJECT",
+    "VIBEEASY_QUOTA_MAX_QUEUED_DEPLOYMENTS_PER_USER",
+  ])
+    expect(() => resolvePolicyFromEnv({ [key]: "2" })).toThrow(/Obsolete/);
+  expect(
+    resolvePolicyFromEnv({ VIBEEASY_QUOTA_MAX_CONCURRENT_DEPLOYMENTS: "3" })
+      .quota.deployments.maxConcurrentDeployments,
+  ).toBe(3);
+  expect(() =>
+    resolveRuntimeConfig({ deployments: { admissionRetryLimit: 10_001 } }),
+  ).toThrow();
+  expect(() =>
+    resolveRuntimeConfig({ deployments: { admissionRetryDelayMs: 0 } }),
   ).toThrow();
 });

@@ -1,5 +1,5 @@
 import { type Database, schema } from "@vibeeasy/db";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
 
 export const deploymentStepKeys = schema.deploymentStepKeys;
@@ -76,6 +76,63 @@ export class DeploymentService {
           cause: new Error("deployment_missing"),
         });
       return action(tx, deployment, project);
+    });
+  }
+
+  /** A retained active status is the Project execution claim, including unknown effects. */
+  async admit(id: string): Promise<"ready" | "queued" | "stopped"> {
+    return this.locked(id, async (tx, deployment, project) => {
+      if (["succeeded", "cancelled", "superseded"].includes(deployment.status))
+        return "stopped";
+      // Existing owners must reach their phase settlement/supersession gate.
+      if (["building", "deploying", "reconciling"].includes(deployment.status))
+        return "ready";
+      if (
+        project.desiredDeploymentId !== id ||
+        deployment.cancelRequestedAt ||
+        project.archivedAt
+      )
+        return "ready"; // runPhase records skipped/terminal truth without claiming compute.
+      const [owner] = await tx
+        .select({ id: schema.deployments.id })
+        .from(schema.deployments)
+        .where(
+          and(
+            eq(schema.deployments.projectId, project.id),
+            ne(schema.deployments.id, id),
+            inArray(schema.deployments.status, [
+              "building",
+              "deploying",
+              "reconciling",
+            ]),
+          ),
+        )
+        .limit(1);
+      if (owner) return "queued";
+      const [checkpoint] = await tx
+        .select()
+        .from(schema.developmentCheckpoints)
+        .where(
+          and(
+            eq(schema.developmentCheckpoints.id, deployment.sourceCheckpointId),
+            eq(schema.developmentCheckpoints.projectId, project.id),
+          ),
+        );
+      if (checkpoint?.status !== "ready" || checkpoint.reason !== "manual")
+        throw new VibeEasyError("deployment.failed", {
+          cause: new Error("deployment_source_invalid"),
+        });
+      // A failed suffix must prove retry safety in runPhase before reacquiring ownership.
+      if (deployment.status === "failed") return "ready";
+      await tx
+        .update(schema.deployments)
+        .set({
+          status: "building",
+          startedAt: deployment.startedAt ?? new Date(),
+          finishedAt: null,
+        })
+        .where(eq(schema.deployments.id, id));
+      return "ready";
     });
   }
 
@@ -180,6 +237,24 @@ export class DeploymentService {
         throw new VibeEasyError("deployment.failed", {
           cause: new Error("deployment_source_invalid"),
         });
+      // Recheck even when Workflow admission is cached after a named restart.
+      // The Project lock serializes this query + claim; the unique index is the backstop.
+      const [owner] = await tx
+        .select({ id: schema.deployments.id })
+        .from(schema.deployments)
+        .where(
+          and(
+            eq(schema.deployments.projectId, project.id),
+            ne(schema.deployments.id, id),
+            inArray(schema.deployments.status, [
+              "building",
+              "deploying",
+              "reconciling",
+            ]),
+          ),
+        )
+        .limit(1);
+      if (owner) return { result: "reconciling" as const };
       await tx
         .update(schema.deploymentSteps)
         .set({

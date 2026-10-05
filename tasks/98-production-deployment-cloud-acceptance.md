@@ -202,7 +202,11 @@ Execute Scenario 3, then cleanup only inactive/fixture-owned resources while pre
 # Failure / recovery cases to exercise
 
 ~~~text
-Workflow queued/concurrency
+Workflow queued/concurrency: hold enough real running instances across distinct Projects
+→ additional instance stays provider-queued and product-queued with no phase effects
+→ running instances never exceed the configured beta budget
+→ release owned hold; queued latest eligible release progresses
+(Pinned Miniflare does not enforce this global cap; local Task-81 config/admission proof is not hosted acceptance.)
 build failure
 migration/apply behavior
 publish or persistence response loss

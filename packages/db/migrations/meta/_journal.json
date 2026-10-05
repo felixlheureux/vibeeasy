@@ -36,6 +36,13 @@
       "when": 1791239854170,
       "tag": "0004_fine_lucky_pierre",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1791240677807,
+      "tag": "0005_fresh_ser_duncan",
+      "breakpoints": true
     }
   ]
 }

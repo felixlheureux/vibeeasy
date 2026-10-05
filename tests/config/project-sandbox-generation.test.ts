@@ -34,13 +34,15 @@ describe("native ProjectSandbox Wrangler projection", () => {
           VIBEEASY_RELEASE: "a".repeat(40),
           VIBEEASY_HYPERDRIVE_ID: "1".repeat(32),
           CLOUDFLARE_ACCOUNT_ID: "2".repeat(32),
+          VIBEEASY_QUOTA_MAX_CONCURRENT_DEPLOYMENTS: "3",
         },
         timeout: 10_000,
         stdio: "pipe",
       });
       const generated = JSON.parse(readFileSync(resolve(platform, mode === "deploy" ? "wrangler.generated.jsonc" : `wrangler.${mode}.jsonc`), "utf8"));
       expect(generated.containers).toEqual([projectSandboxContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local")), productionMigrationContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local"))]);
-      expect(generated.workflows).toEqual([deploymentWorkflowConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local"))]);
+      expect(generated.workflows[0].concurrency.limit).toBe(mode === "types" ? 1 : 3);
+      expect(generated.vars.VIBEEASY_QUOTA_MAX_CONCURRENT_DEPLOYMENTS).toBe(mode === "types" ? "1" : "3");
       expect(generated.queues).toBeUndefined();
       expect(Object.keys(generated.vars).some((key) => key.startsWith("GITHUB_"))).toBe(false);
       expect(generated.secrets.required).toEqual(["SANDBOX_ACCESS_SECRET"]);

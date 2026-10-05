@@ -2,6 +2,7 @@ import { newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, inject, it, vi } from "vitest";
+import { declareCheckpointDeployment } from "../../src/deployments/intent.js";
 import {
   type DeploymentPhase,
   DeploymentPhaseFailure,
@@ -252,6 +253,8 @@ describe("durable deployment phases with PostgreSQL", () => {
       );
       const missing = new DeploymentService(f.db, { build: f.phases.build });
       expect(await missing.runPhase(f.deploymentId, "database")).toBe("failed");
+      expect(await missing.admit(f.deploymentId)).toBe("ready");
+      expect((await f.deployment())?.status).toBe("failed");
       expect(await missing.runPhase(f.deploymentId, "database")).toBe("failed");
       expect(await f.step("database")).toMatchObject({
         retrySafe: false,
@@ -482,6 +485,143 @@ it("unknown candidate work preserves a distinct prior active production deployme
           .where(eq(schema.projects.id, f.projectId))
       )[0]?.activeDeploymentId,
     ).toBe(priorDeployment);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+async function declareReleases(
+  f: Awaited<ReturnType<typeof setup>>,
+  count: number,
+) {
+  const [checkpoint] = await f.db
+    .select()
+    .from(schema.developmentCheckpoints)
+    .where(eq(schema.developmentCheckpoints.id, f.checkpointId));
+  if (!checkpoint) throw new Error("missing checkpoint");
+  const ids = Array.from({ length: count }, () => newUuidV7());
+  await f.db.insert(schema.developmentCheckpoints).values(
+    ids.map((id, index) => ({
+      ...checkpoint,
+      id,
+      sequence: checkpoint.sequence + index + 1,
+    })),
+  );
+  const connections = ids.map(() => createDb(inject("databaseUrl")));
+  try {
+    await Promise.all(
+      ids.map((id, index) => {
+        const connection = connections[index];
+        if (!connection) throw new Error("missing connection");
+        return connection.transaction(async (tx) => {
+          await tx
+            .select()
+            .from(schema.projects)
+            .where(eq(schema.projects.id, f.projectId))
+            .for("update");
+          await declareCheckpointDeployment(tx, f.projectId, id);
+        });
+      }),
+    );
+  } finally {
+    await Promise.all(
+      connections.map((connection) => connection.$client.end()),
+    );
+  }
+  const [project] = await f.db
+    .select()
+    .from(schema.projects)
+    .where(eq(schema.projects.id, f.projectId));
+  if (!project?.desiredDeploymentId) throw new Error("missing desired");
+  return project.desiredDeploymentId;
+}
+
+it("coalesces concurrent checkpoint releases behind one running Project claim and admits only the latest", async () => {
+  const f = await setup();
+  const independent = createDb(inject("databaseUrl"));
+  const entered = Promise.withResolvers<void>(),
+    release = Promise.withResolvers<void>();
+  let running: Promise<unknown> | undefined;
+  try {
+    vi.mocked(f.phases.build.execute).mockImplementationOnce(async () => {
+      entered.resolve();
+      await release.promise;
+    });
+    running = f.service.runPhase(f.deploymentId, "build").catch((error) => {
+      entered.reject(error);
+      throw error;
+    });
+    await entered.promise;
+    const latest = await declareReleases(f, 12);
+    const service = new DeploymentService(independent, f.phases);
+    const rows = await f.db
+      .select()
+      .from(schema.deployments)
+      .where(eq(schema.deployments.projectId, f.projectId));
+    expect(
+      rows.filter((row) => row.status === "queued").map((row) => row.id),
+    ).toEqual([latest]);
+    expect(rows.filter((row) => row.status === "superseded")).toHaveLength(11);
+    expect(await service.admit(latest)).toBe("queued");
+    expect(await service.runPhase(latest, "build")).toBe("reconciling");
+    expect(f.phases.build.execute).toHaveBeenCalledOnce();
+    for (const row of rows.filter((row) => row.status === "superseded")) {
+      expect(await service.admit(row.id)).toBe("stopped");
+      expect(await service.runPhase(row.id, "build")).toBe("stopped");
+    }
+    await expect(
+      f.db
+        .update(schema.deployments)
+        .set({ status: "building" })
+        .where(eq(schema.deployments.id, latest)),
+    ).rejects.toMatchObject({
+      cause: {
+        code: "23505",
+        constraint: "deployments_one_running_per_project",
+      },
+    });
+    release.resolve();
+    expect(await running).toBe("stopped");
+    expect((await f.deployment())?.status).toBe("superseded");
+    expect(await service.admit(latest)).toBe("ready");
+    for (const key of deploymentStepKeys)
+      expect(await service.runPhase(latest, key)).toBe("succeeded");
+    const [project] = await f.db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, f.projectId));
+    expect(project?.activeDeploymentId).toBe(latest);
+  } finally {
+    release.resolve();
+    try {
+      await running;
+    } finally {
+      await independent.$client.end();
+      await f.cleanup();
+    }
+  }
+});
+
+it("retains an uncertain claim across fresh services until exact old-effect settlement", async () => {
+  const f = await setup();
+  try {
+    vi.mocked(f.phases.build.execute).mockRejectedValueOnce(
+      new Error("lost process response"),
+    );
+    expect(await f.service.runPhase(f.deploymentId, "build")).toBe(
+      "reconciling",
+    );
+    const latest = await declareReleases(f, 3);
+    const fresh = new DeploymentService(f.db, f.phases);
+    expect(await fresh.admit(latest)).toBe("queued");
+    expect(await fresh.runPhase(latest, "build")).toBe("reconciling");
+    expect(await fresh.runPhase(f.deploymentId, "build")).toBe("reconciling");
+    expect(await fresh.admit(latest)).toBe("queued");
+    vi.mocked(f.phases.build.reconcile).mockResolvedValueOnce("succeeded");
+    expect(await fresh.runPhase(f.deploymentId, "build")).toBe("stopped");
+    expect(await fresh.admit(latest)).toBe("ready");
+    expect(await fresh.runPhase(latest, "build")).toBe("succeeded");
+    expect(f.phases.build.execute).toHaveBeenCalledTimes(2);
   } finally {
     await f.cleanup();
   }

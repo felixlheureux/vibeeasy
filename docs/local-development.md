@@ -214,6 +214,7 @@ The authoritative schema and conservative defaults are exported from `@vibeeasy/
 ```text
 VIBEEASY_QUOTA_MAX_PROJECTS_PER_WORKSPACE               # default: 5 retained projects per ownership workspace
 VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER     # default: 2 sessions
+VIBEEASY_QUOTA_MAX_CONCURRENT_DEPLOYMENTS               # default: 1; range 1–100 native Workflow executions
 VIBEEASY_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS             # default: 60000 (60s)
 VIBEEASY_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES               # default: 1048576 (1 MiB)
 ```
@@ -564,3 +565,12 @@ migration failure; it is not deleted or guessed into a checkpoint. Apply the ord
 committed migrations before running the changed local Worker. The current Workflow
 has durable phase state but no production provider composition, so release handoff
 still does not publish an application.
+
+Deployment execution migration `0005_fresh_ser_duncan` enforces one retained active
+claim per Project. Existing conflicting active rows cause migration failure and
+require inspection/settlement; the migration does not reset business state.
+Wrangler generation validates and projects the global deployment budget into both
+Workflow configuration and the Worker policy variable. Retired per-Project/per-user
+deployment quota overrides are rejected. Waiting contention retries do not authorize
+provider execution or release uncertain claims. No control-plane deployment is
+required to run the owned PostgreSQL/workerd proof.

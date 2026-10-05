@@ -489,6 +489,23 @@ internal deployment service and checkpoint-intent replay. Workflow failure never
 invalidates checkpoint durability. Deployment source identity is the required
 Project-owned checkpoint relation; there is no caller-SHA admission or inline executor.
 
+Native Workflow concurrency supplies the global execution queue using the typed
+beta policy (default one). Before phase execution, an admission step claims the
+Project in PostgreSQL. `building`, `deploying` and `reconciling` statuses retain
+that claim, with a partial unique index enforcing one owner per Project. Admission
+locks Project then deployment; blocked latest releases remain queued and use native
+Workflow contention retries. Superseded queued instances self-skip without provider
+work. No custom scheduler or process-global semaphore exists.
+
+Claims persist between phases and after process loss or uncertain provider outcomes.
+Only settled terminal state releases ownership; a timeout or Workflow termination
+is not settlement proof. A prior owner that loses desired eligibility may settle its
+already-admitted effect, but cannot start another phase or activate. Phase admission
+also checks other owners, including after a named restart reuses cached admission.
+If cached admission is no longer sufficient, restart from admission after inspection
+and settlement; no competing provider work is admitted. The bounded contention retry
+budget can exhaust while product truth remains queued.
+
 Each fixed step persists status, attempt, retry safety, safe error code and timestamps
 in PostgreSQL. Phase admission locks Project then deployment, checks current desired,
 cancellation, archive and ready manual-checkpoint truth, and requires prior success.

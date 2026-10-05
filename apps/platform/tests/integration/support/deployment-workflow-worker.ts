@@ -10,6 +10,12 @@ import type { Env } from "../../../src/env.js";
 
 /** Actual production receiver/runner/service; only phase-provider capabilities are fake. */
 export class DeploymentProof extends DeploymentWorkflow {
+  protected override admissionConfig(): WorkflowStepConfig {
+    return {
+      ...super.admissionConfig(),
+      retries: { limit: 2, delay: 100, backoff: "constant" },
+    };
+  }
   protected override stepConfig(): WorkflowStepConfig {
     const automatic =
       (this.env as Env & { AUTOMATIC_RETRY: string }).AUTOMATIC_RETRY === "yes";

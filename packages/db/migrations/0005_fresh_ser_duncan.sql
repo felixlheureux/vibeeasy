@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "deployments_one_running_per_project" ON "deployments" USING btree ("project_id") WHERE "deployments"."status" IN ('building', 'deploying', 'reconciling');

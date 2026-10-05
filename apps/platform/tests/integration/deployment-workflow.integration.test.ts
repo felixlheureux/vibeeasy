@@ -1,8 +1,11 @@
+import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
+import { newUuidV7 } from "@vibeeasy/contracts";
 import { schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { build } from "esbuild";
 import { Miniflare, Response as MiniflareResponse } from "miniflare";
 import { expect, inject, it } from "vitest";
+import { DeploymentService } from "../../src/deployments/service.js";
 import {
   WorkflowControl,
   type WorkflowOperation,
@@ -14,6 +17,7 @@ async function setup(
     failure?: "safe" | "unknown";
     superseded?: boolean;
     automatic?: boolean;
+    blocked?: boolean;
   } = {},
 ) {
   const f = await fixture(inject("databaseUrl"));
@@ -28,6 +32,26 @@ async function setup(
       .update(schema.projects)
       .set({ desiredDeploymentId: options.superseded ? null : f.deploymentId })
       .where(eq(schema.projects.id, f.projectId));
+    let blockerId: string | undefined;
+    if (options.blocked) {
+      const [checkpoint] = await f.db
+        .select()
+        .from(schema.developmentCheckpoints)
+        .where(eq(schema.developmentCheckpoints.id, f.checkpointId));
+      if (!checkpoint) throw new Error("missing checkpoint");
+      const checkpointId = newUuidV7();
+      blockerId = newUuidV7();
+      await f.db
+        .insert(schema.developmentCheckpoints)
+        .values({ ...checkpoint, id: checkpointId, sequence: 2 });
+      await f.db.insert(schema.deployments).values({
+        id: blockerId,
+        projectId: f.projectId,
+        sourceCheckpointId: checkpointId,
+        status: "building",
+        startedAt: new Date(),
+      });
+    }
     const calls: string[] = [];
     const effects = new Set<string>();
     let fail = options.failure;
@@ -56,7 +80,14 @@ async function setup(
             compatibilityDate: "2026-09-21",
             compatibilityFlags: ["nodejs_compat"],
             exports: {
-              DeploymentProof: { type: "workflow", name: "deployment-proof" },
+              DeploymentProof: {
+                type: "workflow",
+                name: "deployment-proof",
+                concurrency: {
+                  limit:
+                    DEFAULT_QUOTA_POLICY.deployments.maxConcurrentDeployments,
+                },
+              },
             },
             manifest: {
               mainModule: "index.js",
@@ -85,6 +116,7 @@ async function setup(
                   const [, id, key, operation] = new URL(
                     request.url,
                   ).pathname.split("/");
+                  if (!id) throw new Error("Invalid deployment");
                   expect(id).toBe(f.deploymentId);
                   if (!key) throw new Error("Invalid phase");
                   if (operation === "inspect")
@@ -128,6 +160,7 @@ async function setup(
     return {
       ...f,
       control,
+      blockerId,
       instance,
       calls,
       product,
@@ -256,6 +289,36 @@ it("actual step retry re-enters a settled safe failure and preserves earlier Pos
       status: "succeeded",
       attempt: 1,
     });
+  } finally {
+    await f.cleanup();
+  }
+});
+
+it("actual Workflow exhausts only contention retries with queued truth and restarts after claim settlement", async () => {
+  const f = await setup({ blocked: true });
+  try {
+    await expect.poll(() => f.control.status(f.deploymentId)).toBe("errored");
+    expect(await f.product()).toMatchObject({
+      status: "queued",
+      startedAt: null,
+    });
+    expect(f.calls).toEqual([]);
+    if (!f.blockerId) throw new Error("missing blocker");
+    // A prior claim between phases can settle supersession without another provider effect.
+    expect(
+      await new DeploymentService(f.db, {}).runPhase(f.blockerId, "build"),
+    ).toBe("stopped");
+    await f.control.restartFrom(f.deploymentId, { name: "admission" });
+    await expect.poll(() => f.control.status(f.deploymentId)).toBe("complete");
+    expect((await f.product())?.status).toBe("succeeded");
+    expect(f.calls).toEqual([
+      "build",
+      "database",
+      "migrate",
+      "publish",
+      "health",
+      "activate",
+    ]);
   } finally {
     await f.cleanup();
   }

@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { developmentCheckpoints } from "./development-checkpoints.js";
@@ -49,6 +50,9 @@ export const deployments = pgTable(
         developmentCheckpoints.id,
       ],
     }),
+    uniqueIndex("deployments_one_running_per_project")
+      .on(table.projectId)
+      .where(sql`${table.status} IN ('building', 'deploying', 'reconciling')`),
     unique("deployments_source_checkpoint_unique").on(table.sourceCheckpointId),
     unique("deployments_project_id_id_unique").on(table.projectId, table.id),
     index("deployments_project_id_created_at_idx").on(

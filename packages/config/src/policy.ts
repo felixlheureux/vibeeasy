@@ -2,51 +2,36 @@ import * as z from "zod";
 
 const positive = z.number().int().safe().positive();
 
-export const QuotaPolicySchema = z
-  .object({
-    projects: z.object({ maxProjectsPerWorkspace: positive }),
-    browser: z.object({
-      maxActiveSessionsPerUser: positive,
-    }),
-    deployments: z.object({
-      maxActiveDeploymentsPerProject: positive,
-      maxQueuedDeploymentsPerProject: positive,
-      maxQueuedDeploymentsPerUser: positive,
-    }),
-    workspace: z.object({
-      maxOutputBytes: positive,
-      maxOutputLines: positive,
-      maxPreviewConnections: positive,
-      maxPreviewFrameBytes: positive,
-    }),
-    observation: z.object({
-      maxBrowserScreenshotBytes: positive,
-      maxBrowserConsoleEvents: positive,
-      maxBrowserNetworkEvents: positive,
-      maxBrowserDomBytes: positive.min(2),
-      maxBrowserRetainedEvents: positive,
-      maxBrowserScannedElements: positive,
-      maxCodeOutlineDepth: positive,
-      maxCodeOutlineItems: positive,
-      maxCodeOutlineTextBytes: positive,
-      maxCodeReferences: positive,
-      maxCodeDiagnostics: positive,
-      maxCodeDiagnosticTextBytes: positive,
-    }),
-    snapshots: z.object({ maxSnapshotBytes: positive }),
-  })
-  .superRefine((policy, ctx) => {
-    if (
-      policy.deployments.maxQueuedDeploymentsPerProject >
-      policy.deployments.maxQueuedDeploymentsPerUser
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["deployments", "maxQueuedDeploymentsPerProject"],
-        message: `maxQueuedDeploymentsPerProject (${policy.deployments.maxQueuedDeploymentsPerProject}) cannot exceed maxQueuedDeploymentsPerUser (${policy.deployments.maxQueuedDeploymentsPerUser})`,
-      });
-    }
-  });
+export const QuotaPolicySchema = z.object({
+  projects: z.object({ maxProjectsPerWorkspace: positive }),
+  browser: z.object({
+    maxActiveSessionsPerUser: positive,
+  }),
+  deployments: z.object({
+    maxConcurrentDeployments: positive.max(100),
+  }),
+  workspace: z.object({
+    maxOutputBytes: positive,
+    maxOutputLines: positive,
+    maxPreviewConnections: positive,
+    maxPreviewFrameBytes: positive,
+  }),
+  observation: z.object({
+    maxBrowserScreenshotBytes: positive,
+    maxBrowserConsoleEvents: positive,
+    maxBrowserNetworkEvents: positive,
+    maxBrowserDomBytes: positive.min(2),
+    maxBrowserRetainedEvents: positive,
+    maxBrowserScannedElements: positive,
+    maxCodeOutlineDepth: positive,
+    maxCodeOutlineItems: positive,
+    maxCodeOutlineTextBytes: positive,
+    maxCodeReferences: positive,
+    maxCodeDiagnostics: positive,
+    maxCodeDiagnosticTextBytes: positive,
+  }),
+  snapshots: z.object({ maxSnapshotBytes: positive }),
+});
 export type QuotaPolicy = z.infer<typeof QuotaPolicySchema>;
 export type ProjectQuota = QuotaPolicy["projects"];
 export type QuotaPolicyOverrides = {
@@ -64,7 +49,11 @@ export const RuntimeConfigSchema = z
       screenshotTimeoutMs: positive,
       observerAttachmentTimeoutMs: positive,
     }),
-    deployments: z.object({ deploymentTimeoutMs: positive }),
+    deployments: z.object({
+      deploymentTimeoutMs: positive,
+      admissionRetryDelayMs: positive,
+      admissionRetryLimit: positive.max(10_000),
+    }),
     maintenance: z.object({
       idleRetirementDelayMs: positive,
       alarmRetryDelayMs: positive,
@@ -190,9 +179,7 @@ export const DEFAULT_QUOTA_POLICY: QuotaPolicy = Object.freeze({
     maxActiveSessionsPerUser: 2,
   }),
   deployments: Object.freeze({
-    maxActiveDeploymentsPerProject: 1,
-    maxQueuedDeploymentsPerProject: 2,
-    maxQueuedDeploymentsPerUser: 5,
+    maxConcurrentDeployments: 1,
   }),
   workspace: Object.freeze({
     maxOutputBytes: 1024 * 1024,
@@ -225,7 +212,11 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
     screenshotTimeoutMs: 10_000,
     observerAttachmentTimeoutMs: 600_000,
   }),
-  deployments: Object.freeze({ deploymentTimeoutMs: 600_000 }),
+  deployments: Object.freeze({
+    deploymentTimeoutMs: 600_000,
+    admissionRetryDelayMs: 30_000,
+    admissionRetryLimit: 10_000,
+  }),
   maintenance: Object.freeze({
     // Automatic durability occurs only before eligible idle retirement.
     idleRetirementDelayMs: 90_000,
@@ -343,20 +334,10 @@ export const POLICY_ENV_KEYS = {
     "browser",
     "maxSessionDurationMs",
   ],
-  VIBEEASY_QUOTA_MAX_ACTIVE_DEPLOYMENTS_PER_PROJECT: [
+  VIBEEASY_QUOTA_MAX_CONCURRENT_DEPLOYMENTS: [
     "quota",
     "deployments",
-    "maxActiveDeploymentsPerProject",
-  ],
-  VIBEEASY_QUOTA_MAX_QUEUED_DEPLOYMENTS_PER_PROJECT: [
-    "quota",
-    "deployments",
-    "maxQueuedDeploymentsPerProject",
-  ],
-  VIBEEASY_QUOTA_MAX_QUEUED_DEPLOYMENTS_PER_USER: [
-    "quota",
-    "deployments",
-    "maxQueuedDeploymentsPerUser",
+    "maxConcurrentDeployments",
   ],
   VIBEEASY_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS: [
     "runtime",
@@ -409,10 +390,15 @@ export function resolvePolicyFromEnv(
   for (const key of Object.keys(rawEnv)) {
     if (
       key.startsWith("BETA_QUOTA_") ||
+      [
+        "VIBEEASY_QUOTA_MAX_ACTIVE_DEPLOYMENTS_PER_PROJECT",
+        "VIBEEASY_QUOTA_MAX_QUEUED_DEPLOYMENTS_PER_PROJECT",
+        "VIBEEASY_QUOTA_MAX_QUEUED_DEPLOYMENTS_PER_USER",
+      ].includes(key) ||
       key === "VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT"
     )
       throw new Error(
-        `Obsolete configuration variable ${key}; one browser session per Project is fixed`,
+        `Obsolete configuration variable ${key}; per-Project admission is fixed; one browser session per Project is fixed`,
       );
   }
   const quota = structuredClone(quotaOverrides) as Record<
