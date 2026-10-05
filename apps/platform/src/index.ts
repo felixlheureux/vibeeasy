@@ -38,8 +38,16 @@ app.all("*", async (c) => {
   try {
     const classification = classifyRequestHost(url, c.env);
     switch (classification.kind) {
-      case "control_plane":
-        return await api.fetch(c.req.raw, c.env);
+      case "control_plane": {
+        // Node HTTP harnesses omit the Worker context; deployed fetch forwards it.
+        let executionCtx: ExecutionContext | undefined;
+        try {
+          executionCtx = c.executionCtx as ExecutionContext;
+        } catch {
+          executionCtx = undefined;
+        }
+        return await api.fetch(c.req.raw, c.env, executionCtx);
+      }
 
       case "preview_project": {
         const envWithProject = {

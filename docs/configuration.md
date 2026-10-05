@@ -313,3 +313,7 @@ The Platform migration history preserves v1–v5 and appends v6 to delete the re
 The MCP tool text wire cap is public-contract-owned: `MAX_MCP_MODEL_TEXT_BYTES` in `@vibeeasy/contracts` limits each rendered text result to 32 KiB UTF-8. This is a compact model-context guarantee, not an environment variable or a replacement for source/output/list producer limits. The MCP renderer reserves truncation guidance and retains canonical structured results; presentation truncation never changes domain truth.
 
 Local D1 CLI acceptance harnesses own `WRANGLER_SEND_METRICS=false` in their child-process environments. It is a fixed test isolation policy for pinned Wrangler, not a product/runtime knob or deployed Worker variable.
+
+## MCP OAuth coordinates
+
+`EnvironmentConfig.authUrl` is the canonical Cloudflare authorization-server issuer. `getDerivedCoordinates` projects it to Platform's `AUTH_ISSUER_URL` and derives the exact `MCP_RESOURCE_URL` from `platformUrl`. `AUTH_JWKS_URL` and the derived JWKS coordinate are retired. The existing `AUTH` Service Binding supplies both Better Auth human-session HTTP and private Cloudflare token-validation RPC. No introspection URL, secret or token-verification timing knob is added. Auth's `OAUTH_KV` remains Auth-only; Platform never reads OAuth storage directly.

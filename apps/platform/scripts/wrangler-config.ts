@@ -82,7 +82,6 @@ base.vars = {
   BETTER_AUTH_URL: envConfig.authUrl,
   MCP_RESOURCE_URL: derived.mcpResourceUrl,
   AUTH_ISSUER_URL: derived.authIssuerUrl,
-  AUTH_JWKS_URL: derived.authJwksUrl,
   SANDBOX_SLEEP_AFTER: envConfig.sandboxSleepAfter,
   SANDBOX_HOSTNAME: envConfig.sandboxHostname,
   PREVIEW_HOST_PREFIX: envConfig.previewHostPrefix,

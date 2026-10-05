@@ -1,6 +1,6 @@
 {
   "name": "vibeeasy-auth",
-  "main": "src/index.ts",
+  "main": "src/entrypoint.ts",
   "compatibility_date": "2026-09-21",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "observability": { "enabled": false, "logs": { "invocation_logs": false } },

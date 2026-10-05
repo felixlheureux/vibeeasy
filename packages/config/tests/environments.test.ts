@@ -18,8 +18,7 @@ describe("committed environments configuration", () => {
       // Derived URLs
       const derived = getDerivedCoordinates(config);
       expect(derived.mcpResourceUrl).toBe(`${config.platformUrl}/mcp`);
-      expect(derived.authIssuerUrl).toBe(`${config.authUrl}/api/auth`);
-      expect(derived.authJwksUrl).toBe(`${config.authUrl}/api/auth/jwks`);
+      expect(derived.authIssuerUrl).toBe(config.authUrl);
     }
   });
 
@@ -40,8 +39,7 @@ describe("committed environments configuration", () => {
       expect(config.appsDomain).toBe("apps.vibeeasy.dev");
       expect(getDerivedCoordinates(config)).toEqual({
         mcpResourceUrl: "https://api-dev.vibeeasy.dev/mcp",
-        authIssuerUrl: "https://auth-dev.vibeeasy.dev/api/auth",
-        authJwksUrl: "https://auth-dev.vibeeasy.dev/api/auth/jwks",
+        authIssuerUrl: "https://auth-dev.vibeeasy.dev",
       });
     }
     expect(getEnvironmentConfig("production").authUrl).toBe(

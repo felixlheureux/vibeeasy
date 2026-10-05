@@ -1,9 +1,15 @@
 import { readFile } from "node:fs/promises";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { build } from "esbuild";
-import { Miniflare } from "miniflare";
+import { Miniflare, type MiniflareOptions } from "miniflare";
 
 /** Full Auth Worker, real workerd crypto/KV and PostgreSQL; only CIMD response bytes substituted. */
-export async function startOAuthWorker(databaseUrl: string, origin?: string) {
+export async function startOAuthWorker(
+  databaseUrl: string,
+  origin?: string,
+  resource = "http://localhost:8787/mcp",
+  withResourceWorker = false,
+) {
   const wrangler = JSON.parse(
     await readFile(new URL("../../wrangler.jsonc", import.meta.url), "utf8"),
   );
@@ -13,22 +19,82 @@ export async function startOAuthWorker(databaseUrl: string, origin?: string) {
       "utf8",
     ),
   );
-  const bundle = await build({
-    entryPoints: [new URL("../../src/index.ts", import.meta.url).pathname],
+  const buildOptions = {
     bundle: true,
-    write: false,
-    format: "esm",
-    platform: "node",
+    write: false as const,
+    format: "esm" as const,
+    platform: "node" as const,
     banner: {
       js: 'import { createRequire } from "node:module"; const require = createRequire("/");',
     },
     conditions: ["workerd", "worker", "browser"],
     external: ["node:*", "cloudflare:*"],
+  };
+  const bundle = await build({
+    ...buildOptions,
+    entryPoints: [new URL("../../src/entrypoint.ts", import.meta.url).pathname],
   });
+  const resourceBundle = withResourceWorker
+    ? await build({
+        ...buildOptions,
+        entryPoints: [
+          new URL("../../../platform/src/index.ts", import.meta.url).pathname,
+        ],
+      })
+    : undefined;
   const output = bundle.outputFiles[0];
   if (!output) throw new Error("Auth Worker bundle missing");
+  const resourceOutput = resourceBundle?.outputFiles[0];
+  if (withResourceWorker && !resourceOutput)
+    throw new Error("Platform Worker bundle missing");
+  const resourceWorker:
+    | NonNullable<MiniflareOptions["workers"]>[number]
+    | undefined = resourceOutput
+    ? {
+        config: {
+          name: "platform-oauth-fixture",
+          compatibilityDate: wrangler.compatibility_date,
+          compatibilityFlags: ["nodejs_compat"],
+          manifest: {
+            mainModule: "index.js",
+            modules: {
+              "index.js": {
+                type: "esm" as const,
+                contents: resourceOutput.text,
+              },
+            },
+          },
+          env: {
+            AUTH: { type: "worker" as const, worker: "auth-oauth-fixture" },
+            HYPERDRIVE: {
+              type: "hyperdrive" as const,
+              id: "fixture",
+              dev: { connectionString: databaseUrl },
+            },
+            BETTER_AUTH_URL: {
+              type: "json" as const,
+              value: origin ?? "http://localhost:8788",
+            },
+            AUTH_ISSUER_URL: {
+              type: "json" as const,
+              value: origin ?? "http://localhost:8788",
+            },
+            MCP_RESOURCE_URL: { type: "json" as const, value: resource },
+          },
+        },
+        dev: {
+          outboundService: {
+            type: "node-handler" as const,
+            handler(_request: IncomingMessage, response: ServerResponse) {
+              response.writeHead(502).end("Unexpected Platform fixture egress");
+            },
+          },
+        },
+      }
+    : undefined;
   const mf = new Miniflare({
     workers: [
+      ...(resourceWorker ? [resourceWorker] : []),
       {
         config: {
           name: "auth-oauth-fixture",
@@ -55,7 +121,7 @@ export async function startOAuthWorker(databaseUrl: string, origin?: string) {
             },
             MCP_RESOURCE_URL: {
               type: "json",
-              value: "http://localhost:8787/mcp",
+              value: resource,
             },
           },
         },

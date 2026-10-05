@@ -3,63 +3,42 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 import { agentScopes } from "@vibeeasy/contracts";
-import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, describe, expect, inject, it } from "vitest";
-import app from "../../src/index.js";
 import { MCP_SERVER_INSTRUCTIONS } from "../../src/mcp/instructions.js";
+import app from "./support/platform-request.js";
 
 describe("MCP Server Operating Instructions (Task 64)", () => {
   const authBase = "http://localhost:8788";
   const platformBase = "http://localhost:8787";
   const resource = `${platformBase}/mcp`;
-  const issuer = `${authBase}/api/auth`;
-  const jwksUrl = `${authBase}/api/auth/jwks`;
+  const issuer = authBase;
 
   let token: string;
   let env: never;
 
   beforeAll(async () => {
-    const keyPair = await generateKeyPair("RS256");
-    const publicJwk = await exportJWK(keyPair.publicKey);
-    publicJwk.kid = "test-mcp-inst-key";
-    publicJwk.alg = "RS256";
-    publicJwk.use = "sig";
-    const jwksResponse = { keys: [publicJwk] };
-
     env = {
       HYPERDRIVE: { connectionString: inject("databaseUrl") },
       BETTER_AUTH_URL: authBase,
       AUTH_ISSUER_URL: issuer,
-      AUTH_JWKS_URL: jwksUrl,
       MCP_RESOURCE_URL: resource,
       AUTH: {
-        fetch: async (req: Request | string | URL) => {
-          const urlStr =
-            typeof req === "string"
-              ? req
-              : req instanceof URL
-                ? req.toString()
-                : (req as Request).url;
-          if (urlStr === jwksUrl) {
-            return new Response(JSON.stringify(jwksResponse), {
-              status: 200,
-              headers: { "Content-Type": "application/json" },
-            });
-          }
+        // Narrow Auth capability fixture; real split-worker proof lives in mcp-auth.
+        validateToken: async (audience: string, presented: string) =>
+          presented === token
+            ? {
+                props: { userId: "instructions-user" },
+                audience,
+                scope: [...agentScopes],
+              }
+            : null,
+        fetch: async () => {
           return new Response("Not found", { status: 404 });
         },
       },
     } as never;
 
-    token = await new SignJWT({
-      sub: "usr_01933f7b687e7c59a29d54188078f111",
-      scope: agentScopes.join(" "),
-    })
-      .setProtectedHeader({ alg: "RS256", kid: "test-mcp-inst-key" })
-      .setIssuer(issuer)
-      .setAudience(resource)
-      .setExpirationTime("1h")
-      .sign(keyPair.privateKey);
+    token = "owned-mcp-capability-fixture";
   });
 
   it("serves standard instructions via server/discover to official v2 client pinned to 2026-07-28", async () => {
@@ -141,7 +120,7 @@ describe("MCP Server Operating Instructions (Task 64)", () => {
   it("serves operating instructions through supported stateless legacy initialize", async () => {
     // Task 172 enabled the SDK's stateless compatibility on the same verifier/factory.
     const response = await app.request(
-      "/mcp",
+      resource,
       {
         method: "POST",
         headers: {

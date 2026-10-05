@@ -1,260 +1,108 @@
-import { agentScopes } from "@vibeeasy/contracts";
-import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { describe, expect, it, vi } from "vitest";
-import app from "../index.js";
+import { expect, it, vi } from "vitest";
+import app from "../../tests/integration/support/platform-request.js";
 
 vi.mock("@vibeeasy/db", () => ({
-  createDb: () => ({ $client: { end: async () => {} } }),
+  createDb: () => {
+    throw new Error("Rejected authentication must not open PostgreSQL");
+  },
 }));
 
-describe("MCP resource server and Task 46 separation contracts", () => {
-  const authBase = "https://auth.vibeeasy.dev";
-  const platformBase = "https://api.vibeeasy.dev";
-  const resource = `${platformBase}/mcp`;
-  const issuer = `${authBase}/api/auth`;
-  const jwksUrl = `${authBase}/api/auth/jwks`;
+const platformBase = "https://api.vibeeasy.dev";
+const resource = `${platformBase}/mcp`;
+const issuer = "https://auth.vibeeasy.dev";
+const env = { MCP_RESOURCE_URL: resource, AUTH_ISSUER_URL: issuer };
+const send = (
+  token?: string,
+  bindings: Parameters<typeof app.request>[2] = env as never,
+) =>
+  app.request(
+    resource,
+    {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    },
+    bindings,
+  );
 
-  it("serves RFC 9728 protected-resource metadata referencing the auth worker via GET and HEAD", async () => {
-    const env = {
-      MCP_RESOURCE_URL: resource,
-      AUTH_ISSUER_URL: issuer,
-      BETTER_AUTH_URL: authBase,
-    } as never;
-
-    for (const path of [
-      "/.well-known/oauth-protected-resource",
-      "/.well-known/oauth-protected-resource/mcp",
-    ]) {
-      const getRes = await app.request(path, { method: "GET" }, env);
-      expect(getRes.status).toBe(200);
-      expect(getRes.headers.get("Cache-Control")).toContain("public");
-      const body = await getRes.json();
-      expect(body).toEqual({
-        resource,
-        authorization_servers: [issuer],
-        bearer_methods_supported: ["header"],
-        scopes_supported: [...agentScopes],
-      });
-
-      const headRes = await app.request(path, { method: "HEAD" }, env);
-      expect(headRes.status).toBe(200);
-      expect(headRes.headers.get("Content-Type")).toBe("application/json");
-      expect(headRes.headers.get("Cache-Control")).toContain("public");
-    }
+it("publishes provider-owned metadata only at the canonical origin and path", async () => {
+  const metadata = `${platformBase}/.well-known/oauth-protected-resource/mcp`;
+  const response = await app.request(metadata, {}, env as never);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Cache-Control")).toContain("no-store");
+  expect(await response.json()).toEqual({
+    resource,
+    authorization_servers: [issuer],
+    bearer_methods_supported: ["header"],
   });
+  const head = await app.request(metadata, { method: "HEAD" }, env as never);
+  expect(head.status).toBe(200);
+  expect(await head.text()).toBe("");
+  for (const url of [
+    `${platformBase}/.well-known/oauth-protected-resource`,
+    `${platformBase}/.well-known/oauth-protected-resource/other`,
+    "https://other.example.com/.well-known/oauth-protected-resource/mcp",
+  ])
+    expect((await app.request(url, {}, env as never)).status).toBe(404);
+});
 
-  it("challenges unauthenticated MCP requests with RFC 9728 resource_metadata", async () => {
-    const env = {
-      MCP_RESOURCE_URL: resource,
-      AUTH_ISSUER_URL: issuer,
-      BETTER_AUTH_URL: authBase,
-    } as never;
-
-    const res = await app.request(
-      "/mcp",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "MCP-Protocol-Version": "2026-07-28",
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "tools/list",
-          params: {
-            _meta: {
-              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-              "io.modelcontextprotocol/clientCapabilities": {},
-            },
-          },
-        }),
-      },
-      env,
+it("challenges missing/unknown tokens without asking for the entire scope catalogue", async () => {
+  for (const token of [undefined, "unknown"]) {
+    const response = await send(token, {
+      ...env,
+      AUTH: { validateToken: async () => null },
+    } as never);
+    expect(response.status).toBe(401);
+    const challenge = response.headers.get("WWW-Authenticate");
+    expect(challenge).toContain(
+      `resource_metadata="${platformBase}/.well-known/oauth-protected-resource/mcp"`,
     );
-    expect(res.status).toBe(401);
-    const authHeader = res.headers.get("WWW-Authenticate");
-    expect(authHeader).toBeTruthy();
-    expect(authHeader).toContain("Bearer");
-    expect(authHeader).toContain(
-      `resource_metadata="${resource.replace(/\/mcp$/, "")}/.well-known/oauth-protected-resource/mcp"`,
-    );
-  });
+    expect(challenge).not.toContain('scope="');
+  }
+});
 
-  it("does not expose auth authorization server, JWKS, or sign-in/consent routes", async () => {
-    const env = {
-      MCP_RESOURCE_URL: resource,
-      AUTH_ISSUER_URL: issuer,
-    } as never;
-
-    const routes = [
-      { path: "/api/auth/jwks", method: "GET" },
-      { path: "/api/auth/token", method: "POST" },
-      { path: "/api/auth/sign-in/email", method: "POST" },
-      { path: "/sign-in", method: "GET" },
-      { path: "/consent", method: "GET" },
-      { path: "/.well-known/oauth-authorization-server", method: "GET" },
-      { path: "/.well-known/openid-configuration", method: "GET" },
-    ];
-
-    for (const r of routes) {
-      const res = await app.request(r.path, { method: r.method }, env);
-      expect(res.status, `Expected 404 for ${r.method} ${r.path}`).toBe(404);
-    }
-  });
-
-  it("rejects tokens with wrong issuer, wrong audience, or invalid signatures", async () => {
-    const keyPair = await generateKeyPair("RS256");
-    const publicJwk = await exportJWK(keyPair.publicKey);
-    publicJwk.kid = "test-key-id";
-    publicJwk.alg = "RS256";
-    publicJwk.use = "sig";
-
-    const jwksResponse = {
-      keys: [publicJwk],
-    };
-
-    const env = {
-      MCP_RESOURCE_URL: resource,
-      AUTH_ISSUER_URL: issuer,
-      AUTH_JWKS_URL: jwksUrl,
-      BETTER_AUTH_URL: authBase,
+it("returns 503 for an absent or unavailable Auth binding without leaking its error", async () => {
+  for (const bindings of [
+    env as never,
+    {
+      ...env,
       AUTH: {
-        fetch: async (req: Request | string | URL, init?: RequestInit) => {
-          const urlStr =
-            typeof req === "string"
-              ? req
-              : req instanceof URL
-                ? req.toString()
-                : (req as Request).url;
-          if (urlStr === jwksUrl) {
-            return new Response(JSON.stringify(jwksResponse), {
-              status: 200,
-              headers: { "Content-Type": "application/json" },
-            });
-          }
-          return new Response("Not found", { status: 404 });
+        validateToken: async () => {
+          throw new Error("private provider credentials");
         },
       },
-    } as never;
+    } as never,
+  ]) {
+    const response = await send("presented-token", bindings);
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("private provider credentials");
+  }
+});
 
-    // Helper to send request to /mcp with bearer token
-    async function sendMcp(token: string) {
-      return app.request(
-        "/mcp",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-            "MCP-Protocol-Version": "2026-07-28",
-          },
-          body: JSON.stringify({
-            jsonrpc: "2.0",
-            id: 1,
-            method: "tools/list",
-            params: {
-              _meta: {
-                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-                "io.modelcontextprotocol/clientCapabilities": {},
-              },
-            },
-          }),
-        },
-        env,
-      );
-    }
+it("refuses wrong audiences and expired validation results before database access", async () => {
+  for (const validation of [
+    { props: { userId: "actor" }, audience: "https://other.example.com/mcp" },
+    { props: { userId: "actor" }, audience: resource, expiresAt: 1 },
+  ]) {
+    const validateToken = vi.fn(async () => validation);
+    const response = await send("presented-token", {
+      ...env,
+      AUTH: { validateToken },
+    } as never);
+    expect(response.status).toBe(401);
+    expect(validateToken).toHaveBeenCalledWith(resource, "presented-token");
+  }
+});
 
-    // 1. Wrong issuer
-    const wrongIssuerToken = await new SignJWT({
-      sub: "user-1",
-      scope: "projects:read",
-    })
-      .setProtectedHeader({ alg: "RS256", kid: "test-key-id" })
-      .setIssuer("https://malicious.issuer.invalid/api/auth")
-      .setAudience(resource)
-      .setExpirationTime("1h")
-      .sign(keyPair.privateKey);
-
-    const wrongIssuerRes = await sendMcp(wrongIssuerToken);
-    expect(wrongIssuerRes.status).toBe(401);
-
-    // 2. Wrong audience
-    const wrongAudienceToken = await new SignJWT({
-      sub: "user-1",
-      scope: "projects:read",
-    })
-      .setProtectedHeader({ alg: "RS256", kid: "test-key-id" })
-      .setIssuer(issuer)
-      .setAudience("https://other-service.invalid/mcp")
-      .setExpirationTime("1h")
-      .sign(keyPair.privateKey);
-
-    const wrongAudienceRes = await sendMcp(wrongAudienceToken);
-    expect(wrongAudienceRes.status).toBe(401);
-
-    // 3. Expired token
-    const expiredToken = await new SignJWT({
-      sub: "user-1",
-      scope: "projects:read",
-    })
-      .setProtectedHeader({ alg: "RS256", kid: "test-key-id" })
-      .setIssuer(issuer)
-      .setAudience(resource)
-      .setExpirationTime("-1h")
-      .sign(keyPair.privateKey);
-
-    const expiredRes = await sendMcp(expiredToken);
-    expect(expiredRes.status).toBe(401);
-
-    // 4. Token signed with wrong key
-    const differentKeyPair = await generateKeyPair("RS256");
-    const badKeyToken = await new SignJWT({
-      sub: "user-1",
-      scope: "projects:read",
-    })
-      .setProtectedHeader({ alg: "RS256", kid: "test-key-id" })
-      .setIssuer(issuer)
-      .setAudience(resource)
-      .setExpirationTime("1h")
-      .sign(differentKeyPair.privateKey);
-
-    const badKeyRes = await sendMcp(badKeyToken);
-    expect(badKeyRes.status).toBe(401);
-
-    // 5. Token with future nbf (not before)
-    const futureNbfToken = await new SignJWT({
-      sub: "user-1",
-      scope: "projects:read",
-    })
-      .setProtectedHeader({ alg: "RS256", kid: "test-key-id" })
-      .setIssuer(issuer)
-      .setAudience(resource)
-      .setNotBefore("1h")
-      .setExpirationTime("2h")
-      .sign(keyPair.privateKey);
-
-    const futureNbfRes = await sendMcp(futureNbfToken);
-    expect(futureNbfRes.status).toBe(401);
-
-    // 6. Unknown authorization scheme
-    const unknownSchemeRes = await app.request(
-      "/mcp",
-      {
-        method: "POST",
-        headers: {
-          Authorization: "Basic dXNlcjpwYXNz",
-          "Content-Type": "application/json",
-          "MCP-Protocol-Version": "2026-07-28",
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "tools/list",
-        }),
-      },
-      env,
-    );
-    expect(unknownSchemeRes.status).toBe(401);
-  });
+it("does not expose Auth protocol or credential routes", async () => {
+  for (const path of [
+    "/api/auth/jwks",
+    "/api/auth/token",
+    "/sign-in",
+    "/consent",
+    "/.well-known/oauth-authorization-server",
+  ]) {
+    expect(
+      (await app.request(`${platformBase}${path}`, {}, env as never)).status,
+    ).toBe(404);
+  }
 });

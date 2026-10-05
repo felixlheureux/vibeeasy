@@ -276,3 +276,7 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ~~~
+
+## Task 239 handoff
+
+Platform now validates only Cloudflare-provider tokens over Auth RPC. The deployed-cloud fixture in `tests/cloud/oauth.ts` and its discovery assertions in `tests/cloud/auth-boundary.cloud.test.ts` still target the pre-cutover deployment; migrate them to provider DCR, native consent, the Auth-origin issuer and path-specific provider metadata before cutover acceptance. They were not executed as Task 239 evidence. Platform `AUTH_JWKS_URL` and its derived coordinate are already retired; basic resource discovery advertises no mandatory operation scopes.

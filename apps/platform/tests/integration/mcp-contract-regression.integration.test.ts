@@ -21,7 +21,6 @@ import {
 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
-import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import {
   DRIFT_FIXTURES,
@@ -43,15 +42,14 @@ const { mockProjectSandbox } = vi.hoisted(() => ({
 }));
 
 import { verifyPreviewToken } from "../../src/ide/preview-token.js";
-import app from "../../src/index.js";
 import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
+import app from "./support/platform-request.js";
 
 describe("MCP Operating Contract Regression (Task 66)", () => {
   const authBase = "http://localhost:8788";
   const platformBase = "http://localhost:8787";
   const resource = `${platformBase}/mcp`;
-  const issuer = `${authBase}/api/auth`;
-  const jwksUrl = `${authBase}/api/auth/jwks`;
+  const issuer = authBase;
 
   const db = createDb({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
@@ -162,20 +160,13 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       ) => Reflect.apply(mockSandbox[operation], mockSandbox, args),
     });
 
-    // 3. Setup cryptographic key pair and JWKS
-    const keyPair = await generateKeyPair("RS256");
-    const publicJwk = await exportJWK(keyPair.publicKey);
-    publicJwk.kid = "test-mcp-regression-key";
-    publicJwk.alg = "RS256";
-    publicJwk.use = "sig";
-    const jwksResponse = { keys: [publicJwk] };
+    // 3. Compose the narrow Auth capability for protocol/domain regression.
 
     env = {
       PROJECT_SANDBOX: { getByName: mockProjectSandbox },
       HYPERDRIVE: { connectionString: inject("databaseUrl") },
       BETTER_AUTH_URL: authBase,
       AUTH_ISSUER_URL: issuer,
-      AUTH_JWKS_URL: jwksUrl,
       MCP_RESOURCE_URL: resource,
       SANDBOX_ACCESS_SECRET: "test-preview-secret",
       SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
@@ -193,6 +184,15 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         }),
       },
       AUTH: {
+        // Narrow Auth capability fixture; real split-worker proof lives in mcp-auth.
+        validateToken: async (audience: string, presented: string) =>
+          presented === token
+            ? {
+                props: { userId: actorId },
+                audience,
+                scope: [...agentScopes],
+              }
+            : null,
         fetch: async (req: Request | string | URL) => {
           const urlStr =
             typeof req === "string"
@@ -208,26 +208,12 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           ) {
             return Response.json({ user: { id: actorId } });
           }
-          if (urlStr === jwksUrl) {
-            return new Response(JSON.stringify(jwksResponse), {
-              status: 200,
-              headers: { "Content-Type": "application/json" },
-            });
-          }
           return new Response("Not found", { status: 404 });
         },
       },
     } as never;
 
-    token = await new SignJWT({
-      sub: actorId,
-      scope: agentScopes.join(" "),
-    })
-      .setProtectedHeader({ alg: "RS256", kid: "test-mcp-regression-key" })
-      .setIssuer(issuer)
-      .setAudience(resource)
-      .setExpirationTime("1h")
-      .sign(keyPair.privateKey);
+    token = "owned-mcp-capability-fixture";
   });
 
   afterAll(async () => {

@@ -113,7 +113,7 @@ Local Auth Worker secrets live in ignored:
 apps/auth/.dev.vars
 ```
 
-The Auth Worker owns `BETTER_AUTH_SECRET` and human identity/session behavior. Local/type Wrangler generation also includes locally simulated `OAUTH_KV` for the Cloudflare MCP OAuth provider. Deployment resolves its namespace ID from OpenTofu output `oauth_kv_id`; do not paste deployed IDs into committed configuration. Public discovery, `/authorize`, `/oauth/token` and `/oauth/register` use Cloudflare OAuth. Platform token verification remains legacy until Task 239, so do not deploy this intermediate state.
+The Auth Worker owns `BETTER_AUTH_SECRET` and human identity/session behavior. Local/type Wrangler generation also includes locally simulated `OAUTH_KV` for the Cloudflare MCP OAuth provider. Deployment resolves its namespace ID from OpenTofu output `oauth_kv_id`; do not paste deployed IDs into committed configuration. Public discovery, `/authorize`, `/oauth/token` and `/oauth/register` use Cloudflare OAuth. Platform uses `OAuthResourceServer` and the existing Auth Service Binding `validateToken` RPC, with the Auth origin as issuer and no Platform JWKS coordinate. Legacy Auth OAuth cleanup remains Task 240; do not deploy the intermediate state before Task 241.
 
 Run `corepack pnpm --filter @vibeeasy/auth test:worker` for isolated workerd OAuth discovery, CIMD negotiation, DCR, PKCE and KV/token proof. This uses local KV and substituted external metadata bytes, needs no PostgreSQL or public network, and does not prove a hosted ChatGPT connection.
 

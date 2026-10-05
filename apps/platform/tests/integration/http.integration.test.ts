@@ -1,12 +1,11 @@
 import { describe, expect, inject, it } from "vitest";
 
-import app from "../../src/index.js";
+import app from "./support/platform-request.js";
 
 const env = {
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
   BETTER_AUTH_URL: "http://localhost:8788",
-  AUTH_ISSUER_URL: "http://localhost:8788/api/auth",
-  AUTH_JWKS_URL: "http://localhost:8788/api/auth/jwks",
+  AUTH_ISSUER_URL: "http://localhost:8788",
   MCP_RESOURCE_URL: "http://localhost:8787/mcp",
 } as never;
 
@@ -34,7 +33,7 @@ describe("Platform HTTP and resource server boundary", () => {
 
   it("challenges an unauthenticated MCP request with resource metadata", async () => {
     const response = await app.request(
-      "/mcp",
+      "http://localhost:8787/mcp",
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -53,14 +52,14 @@ describe("Platform HTTP and resource server boundary", () => {
 
   it("serves MCP protected resource metadata and does not serve auth endpoints", async () => {
     const response = await app.request(
-      "/.well-known/oauth-protected-resource",
+      "http://localhost:8787/.well-known/oauth-protected-resource/mcp",
       { method: "GET" },
       env,
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       resource: "http://localhost:8787/mcp",
-      authorization_servers: ["http://localhost:8788/api/auth"],
+      authorization_servers: ["http://localhost:8788"],
     });
 
     const discovery = await app.request(

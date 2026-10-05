@@ -1,3 +1,4 @@
+import type { AuthorizationServerBinding } from "@cloudflare/workers-oauth-provider";
 import {
   type QuotaPolicy,
   type RuntimeConfig,
@@ -5,7 +6,8 @@ import {
 } from "@vibeeasy/config";
 import type { ParsedPreviewHost, PreviewHostPrefix } from "@vibeeasy/contracts";
 
-export type Env = Cloudflare.Env & {
+export type Env = Omit<Cloudflare.Env, "AUTH"> & {
+  AUTH: Fetcher & AuthorizationServerBinding<{ userId: string }>;
   PLATFORM_URL?: string;
   PREVIEW_BASE_HOST?: string;
   PREVIEW_HOST_PREFIX?: PreviewHostPrefix;

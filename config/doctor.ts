@@ -51,7 +51,6 @@ for (const [envName, envConfig] of Object.entries(ENVIRONMENTS)) {
 
     const derived = getDerivedCoordinates(envConfig);
     new URL(derived.authIssuerUrl);
-    new URL(derived.authJwksUrl);
     new URL(derived.mcpResourceUrl);
   } catch (err) {
     console.error(

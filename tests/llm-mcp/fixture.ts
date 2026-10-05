@@ -13,8 +13,7 @@ import {
   schema,
 } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
-import authApp from "../../apps/auth/src/index.js";
-import platformApp from "../../apps/platform/src/index.js";
+import { startOAuthWorker } from "../../apps/auth/tests/support/oauth-worker.js";
 import { MAX_RESPONSE_BYTES, MAX_TOOL_CALLS } from "./config.js";
 import { boundedJson, boundedText } from "./llama-cpp.js";
 
@@ -160,8 +159,41 @@ export async function createFixture(
   let receivedCalls = 0;
   let exceededBudget = false;
   let activeAllowedTools = new Set<string>();
-  let authEnv: Parameters<typeof authApp.request>[2];
-  let platformEnv: Parameters<typeof platformApp.request>[2];
+  let worker: Awaited<ReturnType<typeof startOAuthWorker>> | undefined;
+  let authBinding: Awaited<ReturnType<NonNullable<typeof worker>["getWorker"]>>;
+  let platformBinding: typeof authBinding;
+  async function bindingFetch(binding: typeof authBinding, request: Request) {
+    const response = await binding.fetch(request.url, {
+      method: request.method,
+      headers: [...request.headers],
+      ...(request.body ? { body: await request.arrayBuffer() } : {}),
+      redirect: "manual",
+    });
+    const headers = new Headers();
+    for (const [name, value] of response.headers) {
+      if (name !== "set-cookie") headers.append(name, value);
+    }
+    for (const value of response.headers.getSetCookie())
+      headers.append("set-cookie", value);
+    const reader = response.body?.getReader();
+    const body = reader
+      ? new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            try {
+              const { done, value } = await reader.read();
+              if (done) controller.close();
+              else controller.enqueue(value);
+            } catch (error) {
+              controller.error(error);
+            }
+          },
+          async cancel(reason) {
+            await reader.cancel(reason);
+          },
+        })
+      : null;
+    return new Response(body, { status: response.status, headers });
+  }
   let closed = false;
   let phase = "localhost listeners";
   const close = async () => {
@@ -177,6 +209,8 @@ export async function createFixture(
     };
     for (const connected of clients) await cleanup(() => connected.close());
     for (const server of listeners.reverse()) await cleanup(() => stop(server));
+    const ownedWorker = worker;
+    if (ownedWorker) await cleanup(() => ownedWorker.dispose());
     await cleanup(async () => {
       const user = await db.query.user.findFirst({
         where: eq(schema.user.email, email),
@@ -204,7 +238,7 @@ export async function createFixture(
   };
   try {
     const auth = await listen(async (request) =>
-      authApp.request(request, {}, authEnv),
+      bindingFetch(authBinding, request),
     );
     listeners.push(auth.server);
     const platform = await listen(async (request) => {
@@ -229,7 +263,7 @@ export async function createFixture(
           );
         }
       }
-      const response = await platformApp.request(request, {}, platformEnv);
+      const response = await bindingFetch(platformBinding, request);
       if (record) {
         // Read tools are bounded by product schemas; observe only this small owned suite.
         const body = await boundedText(response.clone());
@@ -254,21 +288,9 @@ export async function createFixture(
     });
     listeners.push(platform.server);
     const mcpUrl = `${platform.origin}/mcp`;
-    authEnv = {
-      HYPERDRIVE: { connectionString: databaseUrl },
-      BETTER_AUTH_URL: auth.origin,
-      // Ordinary integration files share one migrated test DB/JWKS table.
-      // Reuse their established test-only secret; per-user credentials remain unique.
-      BETTER_AUTH_SECRET: "test-secret-at-least-thirty-two-characters",
-      MCP_RESOURCE_URL: mcpUrl,
-    } as never;
-    platformEnv = {
-      HYPERDRIVE: { connectionString: databaseUrl },
-      BETTER_AUTH_URL: auth.origin,
-      AUTH_ISSUER_URL: `${auth.origin}/api/auth`,
-      AUTH_JWKS_URL: `${auth.origin}/api/auth/jwks`,
-      MCP_RESOURCE_URL: mcpUrl,
-    } as never;
+    worker = await startOAuthWorker(databaseUrl, auth.origin, mcpUrl, true);
+    authBinding = await worker.getWorker("auth-oauth-fixture");
+    platformBinding = await worker.getWorker("platform-oauth-fixture");
     phase = "beta admission";
     await createBetaAdmission(db, { email });
     phase = "signup";
@@ -293,7 +315,7 @@ export async function createFixture(
     const callback = `${auth.origin}/owned-test-callback`;
     phase = "OAuth registration";
     const registration = await ok(
-      await localFetch(`${auth.origin}/api/auth/oauth2/create-client`, {
+      await localFetch(`${auth.origin}/oauth/register`, {
         method: "POST",
         headers: {
           Origin: auth.origin,
@@ -329,10 +351,9 @@ export async function createFixture(
       resource: mcpUrl,
     });
     phase = "OAuth authorize";
-    const authorize = await localFetch(
-      `${auth.origin}/api/auth/oauth2/authorize?${query}`,
-      { headers: { Accept: "text/html" } },
-    );
+    const authorize = await localFetch(`${auth.origin}/authorize?${query}`, {
+      headers: { Accept: "text/html" },
+    });
     const signIn = await redirect(authorize, auth.origin, "/sign-in");
     const form = (path: string, fields: Record<string, string>, session = "") =>
       localFetch(`${auth.origin}${path}`, {
@@ -344,29 +365,29 @@ export async function createFixture(
         },
         body: new URLSearchParams(fields),
       });
-    // Platform remains the legacy JWT resource server until Task 239. Use the actual
-    // Better Auth SDK continuation here; Task 238 separately proves the new native browser path.
-    const sdkPost = (path: string, body: object) =>
-      localFetch(`${auth.origin}${path}`, {
-        method: "POST",
-        headers: {
-          Origin: auth.origin,
-          Cookie: cookie,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      });
     phase = "OAuth session continuation";
-    const continued = await sdkPost("/api/auth/oauth2/continue", {
-      selected: true,
-      oauth_query: signIn.search.slice(1),
+    const continued = await form(
+      "/sign-in",
+      { oauth_query: signIn.search.slice(1) },
+      cookie,
+    );
+    const consentUrl = await redirect(continued, auth.origin, "/authorize");
+    const consent = await localFetch(consentUrl.toString(), {
+      headers: { Cookie: cookie },
     });
-    const consent = await redirect(continued, auth.origin, "/consent");
+    const consentHtml = await boundedText(consent);
+    const handle = /name="handle" value="([^"]+)"/.exec(consentHtml)?.[1];
+    if (!handle) throw new Error("PRODUCT fixture consent handle missing");
+    const consentCookies = consent.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
     phase = "OAuth consent";
-    const approved = await sdkPost("/api/auth/oauth2/consent", {
-      accept: true,
-      oauth_query: consent.search.slice(1),
-    });
+    const approved = await form(
+      "/consent",
+      { handle, decision: "approve" },
+      `${cookie}; ${consentCookies}`,
+    );
     const authorized = await redirect(
       approved,
       auth.origin,
@@ -374,13 +395,13 @@ export async function createFixture(
     );
     if (
       authorized.searchParams.get("state") !== state ||
-      authorized.searchParams.get("iss") !== `${auth.origin}/api/auth` ||
+      authorized.searchParams.get("iss") !== auth.origin ||
       !authorized.searchParams.get("code")
     )
       throw new Error("PRODUCT fixture OAuth state/issuer/code mismatch");
     phase = "OAuth token exchange";
     const exchanged = await ok(
-      await form("/api/auth/oauth2/token", {
+      await form("/oauth/token", {
         grant_type: "authorization_code",
         client_id: registered.client_id,
         code: authorized.searchParams.get("code") as string,

@@ -17,7 +17,6 @@ export interface EnvironmentConfig {
 export interface DerivedEnvironmentCoordinates {
   readonly mcpResourceUrl: string;
   readonly authIssuerUrl: string;
-  readonly authJwksUrl: string;
 }
 
 export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
@@ -92,7 +91,6 @@ export function getDerivedCoordinates(
 ): DerivedEnvironmentCoordinates {
   return {
     mcpResourceUrl: new URL("/mcp", config.platformUrl).toString(),
-    authIssuerUrl: new URL("/api/auth", config.authUrl).toString(),
-    authJwksUrl: new URL("/api/auth/jwks", config.authUrl).toString(),
+    authIssuerUrl: config.authUrl,
   };
 }

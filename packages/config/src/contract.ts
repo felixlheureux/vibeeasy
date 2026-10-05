@@ -367,16 +367,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     source: "git",
     owner: "auth",
     destinations: ["platform_var"],
-    description:
-      "Derived Better Auth issuer endpoint: BETTER_AUTH_URL + '/api/auth'",
-  },
-  {
-    key: "AUTH_JWKS_URL",
-    kind: "derived",
-    source: "git",
-    owner: "auth",
-    destinations: ["platform_var"],
-    description: "Derived JWKS keyset URL: BETTER_AUTH_URL + '/api/auth/jwks'",
+    description: "Canonical Cloudflare OAuth issuer: BETTER_AUTH_URL",
   },
   {
     key: "VIBEEASY_ENVIRONMENT",

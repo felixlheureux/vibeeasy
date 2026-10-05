@@ -7,7 +7,11 @@ export default mergeConfig(
   defineConfig({
     test: {
       include: ["src/**/*.test.ts"],
-      server: { deps: { inline: ["@cloudflare/sandbox"] } },
+      server: {
+        deps: {
+          inline: ["@cloudflare/sandbox", "@cloudflare/workers-oauth-provider"],
+        },
+      },
     },
     resolve: {
       alias: {

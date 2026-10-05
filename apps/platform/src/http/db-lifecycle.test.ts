@@ -4,25 +4,6 @@ const mocks = vi.hoisted(() => ({
   mcpFetch: vi.fn(async () => new Response("ok")),
 }));
 
-vi.mock("@better-auth/mcp", () => ({
-  createMcpProtectedRequestHandler: vi.fn(
-    (
-      _config: unknown,
-      callback: (
-        req: Request,
-        claims: { sub: string; scope: string },
-      ) => Promise<Response>,
-    ) => {
-      return async (req: Request) => {
-        if (!req.headers.has("Authorization")) {
-          return new Response("Unauthorized", { status: 401 });
-        }
-        return callback(req, { sub: "agent-1", scope: "vibeeasy:read" });
-      };
-    },
-  ),
-}));
-
 vi.mock("@modelcontextprotocol/server", () => ({
   McpServer: class {
     tool = vi.fn();
@@ -33,7 +14,7 @@ vi.mock("@modelcontextprotocol/server", () => ({
 }));
 
 import * as dbModule from "@vibeeasy/db";
-import { handleMcp } from "../mcp/server.js";
+import { handleMcp } from "../mcp/resource-server.js";
 import { Telemetry } from "../observability.js";
 import { ProjectsService } from "../projects/service.js";
 import { createApiApp } from "./api.js";
@@ -48,6 +29,14 @@ describe("Database client request lifecycle and ownership invariants (platform)"
   const dummyEnv = {
     HYPERDRIVE: {
       connectionString: "postgres://fake:fake@127.0.0.1:5432/fake",
+    },
+    AUTH_ISSUER_URL: "http://localhost:8788",
+    AUTH: {
+      validateToken: async (audience: string) => ({
+        props: { userId: "agent-1" },
+        audience,
+        scope: ["projects:read"],
+      }),
     },
     BETTER_AUTH_URL: "http://localhost:8788",
     BETTER_AUTH_SECRET: "test-secret-thirty-two-characters-long",
@@ -219,7 +208,7 @@ describe("Database client request lifecycle and ownership invariants (platform)"
     const unauthReq = new Request("http://localhost:8787/mcp", {
       method: "POST",
     });
-    const res = await handleMcp(unauthReq, dummyEnv, telemetry);
+    const res = await handleMcp(unauthReq, dummyEnv, telemetry, {} as never);
     expect(res.status).toBe(401);
     expect(endSpy).not.toHaveBeenCalled();
 
@@ -229,7 +218,7 @@ describe("Database client request lifecycle and ownership invariants (platform)"
       headers: { Authorization: "Bearer test-token" },
     });
 
-    await handleMcp(authReq, dummyEnv, telemetry);
+    await handleMcp(authReq, dummyEnv, telemetry, {} as never);
     expect(endSpy).toHaveBeenCalledTimes(1);
     expect(mcpDbClosed).toBe(true);
   });
@@ -265,6 +254,7 @@ describe("Database client request lifecycle and ownership invariants (platform)"
         }),
         dummyEnv,
         telemetry,
+        {} as never,
       );
       expect(endSpy).not.toHaveBeenCalled();
       if (!response.body) throw new Error("Expected streamed response");

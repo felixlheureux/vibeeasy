@@ -1,8 +1,4 @@
-import {
-  agentScopes,
-  CONTROL_PLANE_CONTRACT_VERSION,
-  newId,
-} from "@vibeeasy/contracts";
+import { CONTROL_PLANE_CONTRACT_VERSION, newId } from "@vibeeasy/contracts";
 import { createDb } from "@vibeeasy/db";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -17,7 +13,7 @@ import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
 import { createIdeHttp } from "../ide/http.js";
 import { createPreviewUrlIssuer } from "../ide/preview-token.js";
 import { HeadlessIdeService } from "../ide/service.js";
-import { handleMcp } from "../mcp/server.js";
+import { handleMcp } from "../mcp/resource-server.js";
 import { requestTelemetry } from "../observability.js";
 import { createProjectsHttp } from "../projects/http.js";
 import { CloudflareCodeIntelligenceRuntime } from "../sandbox/code-intelligence.js";
@@ -94,39 +90,22 @@ export function createApiApp() {
     }
   });
 
-  api.post("/mcp", (c) => handleMcp(c.req.raw, c.env, c.get("telemetry")));
-  api.on(["GET", "DELETE"], "/mcp", (c) => c.text("Method Not Allowed", 405));
-
-  api.on(["GET", "HEAD"], "/.well-known/oauth-protected-resource*", (c) => {
-    const resource =
-      (c.env as { MCP_RESOURCE_URL?: string }).MCP_RESOURCE_URL ??
-      new URL("/mcp", c.req.url).toString();
-    const authUrl =
-      (c.env as { AUTH_ISSUER_URL?: string }).AUTH_ISSUER_URL ??
-      new URL(
-        "/api/auth",
-        (c.env as { BETTER_AUTH_URL?: string }).BETTER_AUTH_URL ??
-          "http://localhost:8788",
-      ).toString();
-    const metadata = {
-      resource,
-      authorization_servers: [authUrl],
-      bearer_methods_supported: ["header"],
-      scopes_supported: [...agentScopes],
-    };
-    if (c.req.method === "HEAD") {
-      return new Response(null, {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json",
-          "Cache-Control": "public, max-age=15, stale-while-revalidate=15",
-        },
-      });
-    }
-    return c.json(metadata, 200, {
-      "Cache-Control": "public, max-age=15, stale-while-revalidate=15",
-    });
-  });
+  api.all("/mcp", (c) =>
+    handleMcp(
+      c.req.raw,
+      c.env,
+      c.get("telemetry"),
+      c.executionCtx as ExecutionContext,
+    ),
+  );
+  api.all("/.well-known/oauth-protected-resource*", (c) =>
+    handleMcp(
+      c.req.raw,
+      c.env,
+      c.get("telemetry"),
+      c.executionCtx as ExecutionContext,
+    ),
+  );
 
   api.route("/session", createSessionFacade());
   api.route("/v1/control-panel", createControlPanelIdentity());
