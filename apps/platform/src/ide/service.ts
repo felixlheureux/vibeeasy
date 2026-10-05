@@ -628,7 +628,15 @@ export class HeadlessIdeService {
     );
     return this.serialized(
       projectId,
-      () => this.runtime.readFile(projectId, source, path),
+      async (lease) => {
+        const bytes = await this.runtime.readFile(projectId, source, path);
+        // An acknowledged absence has no outstanding provider continuation.
+        if (bytes === null)
+          return lease.rejectSettled(
+            new VibeEasyError("workspace.file_not_found"),
+          );
+        return bytes;
+      },
       source,
     );
   }
@@ -766,6 +774,10 @@ export class HeadlessIdeService {
           source,
           input.path,
         );
+        if (bytes === null)
+          return lease.rejectSettled(
+            new VibeEasyError("workspace.file_not_found"),
+          );
         if (bytes.byteLength > MAX_FILE_BYTES) {
           return lease.rejectSettled(
             new VibeEasyError("request.validation_failed"),

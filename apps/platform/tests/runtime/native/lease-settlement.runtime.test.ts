@@ -119,6 +119,30 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
         },
       },
     );
+    // A confirmed absent file is settled observation, not lost runtime work.
+    await expect(
+      service.readText(actor, projectId, "PROJECT.md"),
+    ).rejects.toMatchObject({ code: "workspace.file_not_found" });
+    await runInDurableObject(coordinator, async (_instance, state) => {
+      expect(await state.storage.get<LeaseState>("lease-queue")).toMatchObject({
+        active: null,
+        needsRecycle: false,
+      });
+    });
+    expect(await generation()).toBe(originalGeneration);
+    await expect(
+      service.editFile(actor, projectId, {
+        path: "PROJECT.md",
+        old_text: "missing",
+        new_text: "replacement",
+      }),
+    ).rejects.toMatchObject({ code: "workspace.file_not_found" });
+    await runInDurableObject(coordinator, async (_instance, state) => {
+      expect(await state.storage.get<LeaseState>("lease-queue")).toMatchObject({
+        active: null,
+        needsRecycle: false,
+      });
+    });
     for (const [old_text, code] of [
       ["missing", "edit.context_not_found"],
       ["repeat", "edit.context_ambiguous"],

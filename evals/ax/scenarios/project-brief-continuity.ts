@@ -22,10 +22,10 @@ export const projectBriefContinuityScenario: AxScenario = {
       if (
         !missing.isError ||
         JSON.parse(String(missing.content[0]?.text)).code !==
-          "workspace.unavailable"
+          "workspace.file_not_found"
       )
-        throw new Error("Failed brief read must remain an error");
-      // A failed read alone is not absence: inspect the complete root listing.
+        throw new Error("Missing brief must return the specific file error");
+      // Inspect surrounding source before reconstructing the absent brief.
       const listed = await agent.callTool("workspace.list", {
         project_id: projectId,
       });

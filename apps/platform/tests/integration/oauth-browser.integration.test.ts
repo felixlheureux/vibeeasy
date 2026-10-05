@@ -11,6 +11,9 @@ import {
 } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { z } from "zod";
+import { CloudOAuthFlow } from "../../../../tests/cloud/oauth.js";
+import { PostgresFixture } from "../../../../tests/cloud/providers/postgres.js";
 import { startOAuthWorker } from "../../../auth/tests/support/oauth-worker.js";
 
 const db = createDb({
@@ -122,6 +125,83 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
         .where(eq(schema.betaAdmissions.email, actorEmail));
     }
     await db.$client.end();
+  });
+
+  it("runs the deployed acceptance fixture through provider DCR, native consent and code exchange", async () => {
+    const postgres = new PostgresFixture({
+      databaseUrl: inject("databaseUrl"),
+      destructiveTestsAllowed: true,
+    });
+    let ownedEmail: string | undefined;
+    let ownedWorkspace: string | undefined;
+    try {
+      const flow = await CloudOAuthFlow.create(
+        base,
+        "oauth-cloud-fixture",
+        postgres,
+        (email) => {
+          ownedEmail = email;
+        },
+      );
+      ownedWorkspace = (await postgres.personalWorkspace(flow.email))
+        .internalId;
+      const client = flow.provider.clientInformation();
+      const verifier = "c".repeat(43);
+      flow.provider.saveCodeVerifier(verifier);
+      const authorization = new URL("/authorize", base);
+      authorization.search = new URLSearchParams({
+        client_id: client.client_id,
+        redirect_uri: flow.provider.redirectUrl,
+        response_type: "code",
+        scope: flow.provider.clientMetadata.scope ?? "",
+        resource,
+        state: flow.provider.state(),
+        code_challenge: createHash("sha256")
+          .update(verifier)
+          .digest("base64url"),
+        code_challenge_method: "S256",
+      }).toString();
+      flow.provider.redirectToAuthorization(authorization);
+      const callbackUrl = await flow.completeAuthorization();
+      const exchanged = await request("/oauth/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          client_id: client.client_id,
+          redirect_uri: flow.provider.redirectUrl,
+          code: callbackUrl.searchParams.get("code") ?? "",
+          code_verifier: verifier,
+          resource,
+        }).toString(),
+      });
+      expect(exchanged.status).toBe(200);
+      flow.provider.saveTokens(
+        z
+          .object({
+            access_token: z.string().min(1),
+            token_type: z.string(),
+            refresh_token: z.string().optional(),
+            scope: z.string().optional(),
+          })
+          .parse(await exchanged.json()),
+      );
+      expect(flow.identity().accessToken.length).toBeGreaterThan(0);
+      const session = await request("/api/auth/get-session", {
+        headers: { Cookie: flow.identity().sessionCookie },
+      });
+      expect(
+        z
+          .object({ user: z.object({ email: z.string() }) })
+          .parse(await session.json()).user.email,
+      ).toBe(flow.email);
+    } finally {
+      await postgres.cleanup({
+        userEmail: ownedEmail,
+        workspaceId: ownedWorkspace,
+      });
+      await postgres.close();
+    }
   });
 
   it("proves native CIMD/public/confidential login, signup, explicit consent and callback navigation", async () => {

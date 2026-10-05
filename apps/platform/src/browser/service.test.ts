@@ -147,6 +147,7 @@ describe("Project browser session lifecycle", () => {
     async (code) => {
       let state = emptyState();
       const stub = {
+        queueEpoch: async () => 0,
         acquire: async (ticket: string) => {
           const next = acquireLease(state, ticket, Date.now(), () =>
             crypto.randomUUID(),

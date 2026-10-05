@@ -32,26 +32,27 @@ describe("real-cloud auth and platform worker boundary", () => {
         issuer: string;
         authorization_endpoint: string;
         token_endpoint: string;
-        jwks_uri: string;
+        registration_endpoint: string;
+        client_id_metadata_document_supported: boolean;
+        code_challenge_methods_supported: string[];
       };
-      expect(authMetadata.issuer).toBe(
-        new URL("/api/auth", config.authUrl).toString(),
-      );
+      expect(authMetadata.issuer).toBe(config.authUrl);
       expect(authMetadata.authorization_endpoint).toBe(
-        new URL("/api/auth/oauth2/authorize", config.authUrl).toString(),
+        new URL("/authorize", config.authUrl).toString(),
       );
       expect(authMetadata.token_endpoint).toBe(
-        new URL("/api/auth/oauth2/token", config.authUrl).toString(),
+        new URL("/oauth/token", config.authUrl).toString(),
       );
-      expect(authMetadata.jwks_uri).toBe(
-        new URL("/api/auth/jwks", config.authUrl).toString(),
+      expect(authMetadata.registration_endpoint).toBe(
+        new URL("/oauth/register", config.authUrl).toString(),
       );
+      expect(authMetadata.client_id_metadata_document_supported).toBe(true);
+      expect(authMetadata.code_challenge_methods_supported).toEqual(["S256"]);
+      expect(authMetadata).not.toHaveProperty("jwks_uri");
       expect(JSON.stringify(authMetadata)).not.toContain("workers.dev");
-      const jwks = await fetch(authMetadata.jwks_uri);
-      expect(jwks.status).toBe(200);
       expect(
-        ((await jwks.json()) as { keys: unknown[] }).keys.length,
-      ).toBeGreaterThan(0);
+        (await fetch(new URL("/api/auth/jwks", config.authUrl))).status,
+      ).toBe(404);
 
       const platformHealth = await fetch(
         new URL("/health", config.platformUrl),
@@ -82,7 +83,10 @@ describe("real-cloud auth and platform worker boundary", () => {
 
       // 2. Platform exposes RFC 9470/9728 OAuth protected resource metadata pointing to Auth Worker
       const metadataResponse = await fetch(
-        new URL("/.well-known/oauth-protected-resource", config.platformUrl),
+        new URL(
+          "/.well-known/oauth-protected-resource/mcp",
+          config.platformUrl,
+        ),
       );
       expect(metadataResponse.status).toBe(200);
       const metadata = (await metadataResponse.json()) as {
@@ -93,11 +97,9 @@ describe("real-cloud auth and platform worker boundary", () => {
       expect(metadata.resource).toBe(
         new URL("/mcp", config.platformUrl).toString(),
       );
-      expect(metadata.authorization_servers).toContain(
-        new URL("/api/auth", config.authUrl).toString(),
-      );
+      expect(metadata.authorization_servers).toContain(config.authUrl);
       expect(JSON.stringify(metadata)).not.toContain("workers.dev");
-      expect(metadata.scopes_supported).toContain("workspace:read");
+      expect(metadata.scopes_supported ?? []).toEqual([]);
 
       // 3. Unauthenticated request to /mcp challenges with WWW-Authenticate header
       const mcpChallenge = await fetch(new URL("/mcp", config.platformUrl), {
@@ -111,7 +113,14 @@ describe("real-cloud auth and platform worker boundary", () => {
       expect(authHeader).toContain("Bearer");
 
       // 4. Sign up and mint token via Auth Worker
-      const oauth = await CloudOAuthFlow.create(config.authUrl, runId);
+      const oauth = await CloudOAuthFlow.create(
+        config.authUrl,
+        runId,
+        world.postgres,
+        (email) => {
+          world.userEmail = email;
+        },
+      );
       world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
       const identity = oauth.identity();
       world.userEmail = identity.email;
@@ -121,11 +130,11 @@ describe("real-cloud auth and platform worker boundary", () => {
       expect(tools.length).toBeGreaterThan(0);
       expect(tools.some((t) => t.name === "projects.create")).toBe(true);
 
+      const listed = await world.client.callTool("projects.list", {});
+      expect(Array.isArray(listed.projects)).toBe(true);
+
       // 6. Direct REST call to Platform Worker with session cookie validates through Auth Worker
-      const workspace = await world.postgres.createPersonalWorkspace(
-        identity.email,
-        runId,
-      );
+      const workspace = await world.postgres.personalWorkspace(identity.email);
       world.workspaceId = workspace.internalId;
 
       const listProjectsResponse = await fetch(

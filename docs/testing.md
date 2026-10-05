@@ -329,6 +329,8 @@ The public journey is black-box. Privileged provider/database helpers are fixtur
 
 Owned OAuth fixture identities are recorded before admission/signup/client registration can fail, so failure cleanup retains the exact test identity. Native development-D1 recovery acceptance checks the actual account, container application scheduling policy and `PROJECT_SANDBOX` namespace binding before creating fixtures. The existing D1 recovery suite repeats three physical replacements of one owned logical Project, checks the ready PostgreSQL source/snapshot pair against immutable source-backup metadata and the exact R2 object, verifies discarded dirty source/D1 rows and runs semantics, source reads, typecheck/build and real preview after each replacement. This is a bounded regression sample; it does not prove DO-only interruption, lost RPC response or historical incident causality.
 
+The real-cloud OAuth fixture registers a public client through Cloudflare `/oauth/register`, then uses the official MCP SDK for discovery, S256 PKCE, state and token exchange. Chromium submits the real sign-in form through Enter in the password field and the provider-bound consent form; it verifies the Secure HttpOnly consent binding and its consumption before returning the owned callback to the SDK. Only human session cookies enter the REST/session checks. An explicit local OAuth browser case exercises this same fixture against the real Auth Worker, KV and PostgreSQL before deployment. Cloud discovery assertions use the Auth-origin issuer and Platform's path-specific `/.well-known/oauth-protected-resource/mcp`; no JWKS endpoint is expected. Synthetic DCR and local CIMD evidence do not replace fresh hosted ChatGPT acceptance.
+
 The separate development process-lifecycle suite runs two sequential fresh owned
 Projects and stops on the first failure, including cleanup. Each journey proves
 cold preview readiness, one physical replacement, semantic-role restart, and one
@@ -502,6 +504,18 @@ Do not mock PostgreSQL/Drizzle for behavior whose correctness depends on transac
 Do not call real providers from a unit test merely because the adapter makes it easy.
 
 ## 9. PostgreSQL integration isolation
+
+Missing-file regression coverage uses the real native descriptor-pinned read,
+ProjectCoordinator storage and PostgreSQL authorization. Both a missing read
+and an edit of a missing file must return `workspace.file_not_found`, release
+the lease, preserve the physical generation and admit the next operation
+immediately. A separate integration case keeps runtime exceptions outside the
+settled absence path, even when their public code resembles a not-found error.
+
+Workerd coverage proves that queue epochs survive eviction, reject callers from
+before state recovery, preserve monotonic lease/source generations and isolate
+Projects. Helper coverage proves a cancelled queued caller cannot run its action.
+
 
 A suite may reuse one PostgreSQL Testcontainer for efficiency, but test data is not shared state.
 

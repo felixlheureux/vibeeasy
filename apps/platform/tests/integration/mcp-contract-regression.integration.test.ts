@@ -173,6 +173,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       PROJECT_COORDINATOR: {
         idFromName: (name: string) => name,
         get: () => ({
+          queueEpoch: async () => 0,
           acquire: async () => ({
             status: "acquired",
             token: crypto.randomUUID(),

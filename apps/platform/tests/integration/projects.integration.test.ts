@@ -88,6 +88,7 @@ describe("projects service with PostgreSQL", () => {
       PROJECT_COORDINATOR: {
         idFromName: (name: string) => name,
         get: () => ({
+          queueEpoch: async () => 0,
           acquire: async () => ({
             status: "acquired",
             token: crypto.randomUUID(),

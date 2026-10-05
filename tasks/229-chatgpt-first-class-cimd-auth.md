@@ -1,6 +1,8 @@
 # Task 229 — ChatGPT-First MCP OAuth Migration
 
 **Type:** Parent Plan / P0 launch-auth workstream — execute children, not this file.
+**Status:** Complete — 2026-10-04; Tasks 237–241 and fresh hosted ChatGPT acceptance completed.
+
 **Priority:** P0 — ChatGPT is a first-class VibeEasy client.
 
 ## Goal
@@ -96,7 +98,7 @@ https://chatgpt.com/oauth/client.json
 5. [x] [238 — Better Auth identity with Cloudflare OAuth authorization and consent](238-better-auth-identity-cloudflare-oauth-consent.md)
 6. [x] [239 — Platform Cloudflare OAuth resource server](239-platform-cloudflare-oauth-resource-server.md)
 7. [x] [240 — Retire Better Auth MCP OAuth and PostgreSQL OAuth state](240-retire-better-auth-mcp-oauth.md)
-8. [ ] [241 — Cloudflare OAuth development cutover and ChatGPT acceptance](241-cloudflare-oauth-development-cutover.md)
+8. [x] [241 — Cloudflare OAuth development cutover and ChatGPT acceptance](241-cloudflare-oauth-development-cutover.md)
 
 Required order:
 
@@ -113,17 +115,17 @@ Required order:
 
 ## Parent acceptance
 
-- [ ] Cloudflare OAuth Provider is the sole MCP OAuth protocol owner;
-- [ ] Better Auth remains the sole human identity/session owner;
-- [ ] CIMD works through `global_fetch_strictly_public` without custom network plumbing;
-- [ ] ChatGPT negotiates a supported public auth method and completes S256 PKCE;
-- [ ] Auth consent uses provider-owned validated transactions;
-- [ ] Platform validates tokens through Auth `validateToken()` Service Binding;
-- [ ] per-tool scopes and Project ownership remain enforced;
+- [x] Cloudflare OAuth Provider is the sole MCP OAuth protocol owner;
+- [x] Better Auth remains the sole human identity/session owner;
+- [x] CIMD works through `global_fetch_strictly_public` without custom network plumbing;
+- [x] ChatGPT negotiates a supported public auth method and completes S256 PKCE;
+- [x] Auth consent uses provider-owned validated transactions;
+- [x] Platform validates tokens through Auth `validateToken()` Service Binding;
+- [x] per-tool scopes and Project ownership remain enforced;
 - [x] Better Auth MCP/CIMD/JWKS OAuth dependencies and no-owner PostgreSQL OAuth tables are removed;
-- [ ] DCR compatibility remains green;
-- [ ] fresh real ChatGPT connection completes OAuth and authenticated MCP read in development;
-- [ ] active docs/config describe only the final split.
+- [x] DCR compatibility remains green;
+- [x] fresh real ChatGPT connection completes OAuth and authenticated MCP read in development;
+- [x] active docs/config describe only the final split.
 
 ## Non-goals
 
@@ -139,3 +141,5 @@ no production rollout
 Task 239 completed on 2026-10-04: Platform provider resource host/private Auth validation RPC, real split-worker/PostgreSQL/browser proof and the 1,084-test deterministic gate passed. No deployment. Task 240 is next; legacy OAuth cleanup and deployed ChatGPT acceptance remain open.
 
 Task 240 completed on 2026-10-04: retired Better Auth MCP/CIMD/JWT stack and eight no-owner PostgreSQL protocol tables; preserved human identity/session/admission and regenerated the single pre-release baseline. Local PostgreSQL/workerd/Chromium and deterministic proof passed. No persistent reset/deployment. Task 241 is next; hosted acceptance and coordinated development cutover remain open.
+
+Task 241 completed on 2026-10-04: authorized persistent local/development reset to the identity-only baseline, recorded-user recreation in both environments, matching development publication, migrated real DCR/MCP fixture and native Enter-key login correction. The final 26-task/1,069-test deterministic gate, actual browser regression and deployed DCR/MCP read passed. The operator confirmed a fresh ChatGPT CIMD sign-in/consent/return/Project-read journey after the correction. This is operator-observed hosted acceptance; local/cloud traces are separate evidence. All parent criteria are satisfied. No production or Gemini rollout occurred; Task 184's Inspector limitation remains independent. Task 234 is the next executable task.

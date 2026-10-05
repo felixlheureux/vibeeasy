@@ -7,6 +7,35 @@ const coordinator = (id: string) =>
   env.PROJECT_COORDINATOR.get(env.PROJECT_COORDINATOR.idFromName(id));
 
 describe("ProjectCoordinator binding", () => {
+  it("persists queue epochs and rejects tickets from before state recovery", async () => {
+    const id = ticket();
+    const stub = coordinator(id);
+    const first = await stub.acquire(ticket());
+    if (first.status !== "acquired") throw new Error("lease missing");
+    await stub.advanceSourceGeneration(first.token);
+    const queued = ticket();
+    expect((await stub.acquire(queued)).status).toBe("waiting");
+    await stub.release(first.token);
+    // Model an already completed operator recovery; native recycle is tested separately.
+    await runInDurableObject(stub, async (_instance, state) => {
+      const lease = await state.storage.get<{ waiters: unknown[] }>(
+        "lease-queue",
+      );
+      await state.storage.put("lease-queue", { ...lease, waiters: [] });
+      await state.storage.put("queue-epoch", 1);
+    });
+    await evictDurableObject(stub);
+    const reloaded = coordinator(id);
+    expect(await reloaded.queueEpoch()).toBe(1);
+    expect(await reloaded.acquire(queued, 0)).toEqual({ status: "cancelled" });
+    const fresh = await reloaded.acquire(ticket(), 1);
+    if (fresh.status !== "acquired") throw new Error("fresh lease missing");
+    expect(fresh.epoch).toBeGreaterThan(first.epoch);
+    expect(await reloaded.sourceGeneration(fresh.token)).toBe(1);
+    expect(await reloaded.heartbeat(first.token)).toBe(false);
+    await reloaded.release(fresh.token);
+    expect(await coordinator(ticket()).queueEpoch()).toBe(0);
+  });
   it("persists source generations across eviction and fences stale lease tokens", async () => {
     const id = ticket();
     const stub = coordinator(id);

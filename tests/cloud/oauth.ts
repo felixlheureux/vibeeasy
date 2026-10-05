@@ -11,57 +11,12 @@ import { cloudTestConfig } from "./config.js";
 import { PostgresFixture } from "./providers/postgres.js";
 
 async function responseBody(response: Response): Promise<string> {
-  const body = await response.text();
   if (!response.ok) {
     throw new Error(
-      `PRODUCT: request failed (${response.status} ${response.statusText}): ${body.slice(0, 1_000)}`,
+      `PRODUCT: OAuth request failed (HTTP ${response.status}); body suppressed`,
     );
   }
-  return body;
-}
-
-function sessionCookie(response: Response): string {
-  const cookie = response.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
-  if (!cookie) throw new Error("PRODUCT: auth response set no session cookie");
-  return cookie;
-}
-
-async function resolveRedirect(
-  response: Response,
-  baseUrl: string,
-): Promise<URL> {
-  const location = response.headers.get("location");
-  if (location) return new URL(location, baseUrl);
-  if (response.ok) {
-    try {
-      const data = (await response.clone().json()) as {
-        redirect?: boolean;
-        url?: string;
-        redirect_uri?: string;
-      };
-      const target = data.url ?? data.redirect_uri;
-      if (data.redirect && target) return new URL(target, baseUrl);
-    } catch {}
-  }
-  throw new Error("PRODUCT: OAuth response included no redirect");
-}
-
-async function formPost(
-  baseUrl: string,
-  path: string,
-  fields: Record<string, string>,
-  cookie = "",
-) {
-  return fetch(new URL(path, baseUrl), {
-    method: "POST",
-    redirect: "manual",
-    headers: {
-      Origin: baseUrl,
-      Cookie: cookie,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: new URLSearchParams(fields),
-  });
+  return response.text();
 }
 
 const callback = "http://127.0.0.1:39487/callback";
@@ -165,25 +120,21 @@ export class CloudOAuthFlow {
     recordOwnedIdentity?.(email);
     const password = `cloud-${randomUUID()}-${randomUUID()}`;
     const pg = postgres ?? new PostgresFixture(cloudTestConfig());
-    await pg.admitEmail(email);
-    const signup = await fetch(new URL("/api/auth/sign-up/email", authUrl), {
-      method: "POST",
-      headers: { Origin: authUrl, "Content-Type": "application/json" },
-      body: JSON.stringify({ name: `VibeEasy ${runId}`, email, password }),
-    });
-    await responseBody(signup.clone());
-    const ownerCookie = sessionCookie(signup);
+    try {
+      await pg.admitEmail(email);
+      const signup = await fetch(new URL("/api/auth/sign-up/email", authUrl), {
+        method: "POST",
+        headers: { Origin: authUrl, "Content-Type": "application/json" },
+        body: JSON.stringify({ name: `VibeEasy ${runId}`, email, password }),
+      });
+      await responseBody(signup.clone());
 
-    // Better Auth has DCR disabled and CIMD is fail-closed today, so the fixture
-    // pre-registers its native client. The SDK owns discovery, PKCE, state,
-    // authorization construction, token exchange, and token persistence.
-    const response = await fetch(
-      new URL("/api/auth/oauth2/create-client", authUrl),
-      {
+      // Provider-native DCR compatibility. The MCP SDK owns discovery, PKCE,
+      // state, authorization construction, token exchange and token persistence.
+      const response = await fetch(new URL("/oauth/register", authUrl), {
         method: "POST",
         headers: {
           Origin: authUrl,
-          Cookie: ownerCookie,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -193,85 +144,112 @@ export class CloudOAuthFlow {
           token_endpoint_auth_method: "none",
           scope,
         }),
-      },
-    );
-    const information = JSON.parse(
-      await responseBody(response),
-    ) as StoredOAuthClientInformation;
-    if (!information.client_id) {
-      throw new Error(
-        "PRODUCT: OAuth client registration returned no client_id",
+      });
+      const information = JSON.parse(
+        await responseBody(response),
+      ) as StoredOAuthClientInformation;
+      if (!information.client_id) {
+        throw new Error(
+          "PRODUCT: OAuth client registration returned no client_id",
+        );
+      }
+      return new CloudOAuthFlow(
+        authUrl,
+        email,
+        password,
+        new CloudOAuthProvider(information),
       );
+    } finally {
+      if (!postgres) await pg.close();
     }
-    return new CloudOAuthFlow(
-      authUrl,
-      email,
-      password,
-      new CloudOAuthProvider(information),
-    );
   }
 
   async completeAuthorization(): Promise<URL> {
-    const authorization = await fetch(this.provider.authorizationUrl(), {
-      redirect: "manual",
-      headers: {
-        Accept:
-          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      },
-    });
-    const signInUrl = await resolveRedirect(authorization, this.authUrl);
-    if (signInUrl.pathname !== "/sign-in") {
-      throw new Error(
-        `PRODUCT: OAuth authorization bypassed sign-in: ${signInUrl.toString()}`,
-      );
-    }
+    const authorization = this.provider.authorizationUrl();
+    if (authorization.searchParams.get("code_challenge_method") !== "S256")
+      throw new Error("PRODUCT: MCP SDK did not request S256 PKCE");
     const browser = await chromium.launch();
+    let phase = "sign-in";
     try {
-      const page = await browser.newPage();
-      const response = await page.goto(signInUrl.toString(), {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      page.setDefaultTimeout(30_000);
+      let callbackUrl: URL | undefined;
+      // Observe only our registered callback, without sending its code to a listener.
+      await page.route(`${callback}**`, async (route) => {
+        callbackUrl = new URL(route.request().url());
+        await route.fulfill({
+          contentType: "text/html",
+          body: "Callback reached",
+        });
+      });
+      await page.goto(authorization.toString(), {
         waitUntil: "domcontentloaded",
         timeout: 30_000,
       });
-      if (response?.status() !== 200)
-        throw new Error("PRODUCT: OAuth sign-in page did not render");
-      // Prove the current shared credential form, rather than historical copy.
+      if (new URL(page.url()).pathname !== "/sign-in")
+        throw new Error("Unexpected sign-in route");
       const form = page.locator('form[action="/sign-in"][method="post"]');
-      await form.locator('input[name="email"][type="email"]').waitFor();
-      await form.locator('input[name="password"][type="password"]').waitFor();
-      await form
-        .locator('button[type="submit"]:not([name="provider"])')
-        .waitFor();
+      await form.locator('input[name="email"]').fill(this.email);
+      await form.locator('input[name="password"]').fill(this.password);
+      await form.locator('input[name="password"]').press("Enter");
+      phase = "consent";
+      const consent = page.locator('form[action="/consent"][method="post"]');
+      await consent.waitFor();
+      phase = "consent content";
+      const text = await page.locator("body").textContent();
+      if (
+        !text?.includes("VibeEasy cloud acceptance") ||
+        !text.includes("workspace:exec")
+      )
+        throw new Error("Consent omitted client or scopes");
+      phase = "consent binding";
+      const cookies = (await context.cookies()).filter(
+        (cookie) => cookie.domain === new URL(this.authUrl).hostname,
+      );
+      if (
+        !cookies.some(
+          (cookie) =>
+            cookie.name.startsWith("__Host-oauth-consent-") &&
+            cookie.secure &&
+            cookie.httpOnly,
+        )
+      )
+        throw new Error("Missing bound consent cookie");
+      phase = "human session cookie";
+      this.cookie = cookies
+        .filter((cookie) => cookie.name.endsWith("better-auth.session_token"))
+        .map((cookie) => `${cookie.name}=${cookie.value}`)
+        .join("; ");
+      if (!this.cookie) throw new Error("Missing human session cookie");
+      phase = "callback";
+      await consent.locator('button[name="decision"][value="approve"]').click();
+      await page.waitForURL(
+        (url) =>
+          url.origin === new URL(callback).origin &&
+          url.pathname === new URL(callback).pathname,
+      );
+      if (
+        !callbackUrl?.searchParams.has("code") ||
+        callbackUrl.searchParams.get("state") !== this.provider.state() ||
+        callbackUrl.searchParams.get("iss") !== this.authUrl
+      )
+        throw new Error("Invalid callback");
+      if (
+        (await context.cookies()).some((cookie) =>
+          cookie.name.startsWith("__Host-oauth-consent-"),
+        )
+      )
+        throw new Error("Consent binding was not consumed");
+      return callbackUrl;
+    } catch {
+      // Browser errors can contain authorization URLs, codes and form values.
+      throw new Error(
+        `PRODUCT: native OAuth ${phase} failed; browser details suppressed`,
+      );
     } finally {
       await browser.close();
     }
-
-    const signedIn = await formPost(this.authUrl, "/sign-in", {
-      oauth_query: signInUrl.search.slice(1),
-      email: this.email,
-      password: this.password,
-    });
-    this.cookie = sessionCookie(signedIn);
-    const consentUrl = await resolveRedirect(signedIn, this.authUrl);
-    if (consentUrl.pathname !== "/consent") {
-      throw new Error("PRODUCT: OAuth sign-in bypassed consent");
-    }
-    const consentPage = await fetch(consentUrl, {
-      headers: { Cookie: this.cookie },
-    });
-    const consentHtml = await responseBody(consentPage);
-    if (
-      !consentHtml.includes("VibeEasy cloud acceptance") ||
-      !consentHtml.includes("workspace:exec")
-    ) {
-      throw new Error("PRODUCT: OAuth consent omitted client or scopes");
-    }
-    const approved = await formPost(
-      this.authUrl,
-      "/consent",
-      { oauth_query: consentUrl.search.slice(1), decision: "approve" },
-      this.cookie,
-    );
-    return resolveRedirect(approved, this.authUrl);
   }
 
   identity(): CloudIdentity {

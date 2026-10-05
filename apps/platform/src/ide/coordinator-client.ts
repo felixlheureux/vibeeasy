@@ -17,13 +17,15 @@ export async function withProjectLease<T>(
   const fresh = () => coordinator.get(coordinator.idFromName(projectId));
   const stub = fresh();
   const ticket = crypto.randomUUID();
-  let lease = await stub.acquire(ticket);
+  const queueEpoch = await stub.queueEpoch();
+  let lease = await stub.acquire(ticket, queueEpoch);
   while (lease.status === "waiting" || lease.status === "recycle_pending") {
     const delay = lease.retryAfterMs;
     await new Promise((resolve) => setTimeout(resolve, delay));
-    lease = await stub.acquire(ticket);
+    lease = await stub.acquire(ticket, queueEpoch);
   }
-  if (lease.status === "effects_pending") throw ownershipLost();
+  if (lease.status === "effects_pending" || lease.status === "cancelled")
+    throw ownershipLost();
   const token = lease.token;
 
   const controller = new AbortController();

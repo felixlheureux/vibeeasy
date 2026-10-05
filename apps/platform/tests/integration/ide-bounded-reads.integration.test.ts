@@ -2,6 +2,7 @@ import { DEFAULT_READ_LINES, newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
+import { VibeEasyError } from "../../src/errors.js";
 import { HeadlessIdeService } from "../../src/ide/service.js";
 
 const db = createDb({
@@ -33,7 +34,7 @@ describe("HeadlessIdeService bounded reads", () => {
   const actor = { userId: "user-1" };
   const projectId = "prj_01m39z16jyecrtbqaa3803s7gj";
 
-  function createService(fileContent: string | Uint8Array) {
+  function createService(fileContent: string | Uint8Array | null) {
     const bytes =
       typeof fileContent === "string"
         ? new TextEncoder().encode(fileContent)
@@ -74,6 +75,9 @@ describe("HeadlessIdeService bounded reads", () => {
       processes: vi.fn(),
     };
 
+    const rejectSettled = vi.fn((error: unknown): never => {
+      throw error;
+    });
     const coordinator = {
       withProjectLease: async <T>(
         _projectId: string,
@@ -93,9 +97,7 @@ describe("HeadlessIdeService bounded reads", () => {
           effect: async (_kind, action) => action(),
           current: async () => 0,
           advance: async () => 0,
-          rejectSettled: (error: unknown): never => {
-            throw error;
-          },
+          rejectSettled,
         }),
     };
     const previewIssuer = {
@@ -111,8 +113,26 @@ describe("HeadlessIdeService bounded reads", () => {
       previewIssuer,
     );
 
-    return { service, mockRuntime };
+    return { service, mockRuntime, rejectSettled };
   }
+
+  it("releases a confirmed missing-file read through the settled rejection path", async () => {
+    const { service, rejectSettled } = createService(null);
+    await expect(
+      service.readText(actor, projectId, "PROJECT.md"),
+    ).rejects.toMatchObject({ code: "workspace.file_not_found" });
+    expect(rejectSettled).toHaveBeenCalledOnce();
+  });
+
+  it("does not infer settlement from a runtime error code", async () => {
+    const { service, mockRuntime, rejectSettled } = createService(null);
+    const error = new VibeEasyError("request.not_found");
+    mockRuntime.readFile.mockRejectedValue(error);
+    await expect(service.readText(actor, projectId, "PROJECT.md")).rejects.toBe(
+      error,
+    );
+    expect(rejectSettled).not.toHaveBeenCalled();
+  });
 
   it("bounds a large file to DEFAULT_READ_LINES by default", async () => {
     const total = 750;

@@ -67,6 +67,9 @@ export function credentialMarkup({
       }
     >
       <form method="post" action={signup ? "/sign-up" : "/sign-in"}>
+        {/* Native implicit submission activates the first submit control.
+            Keep Enter on the credential path ahead of optional provider buttons. */}
+        <input type="submit" hidden tabIndex={-1} aria-hidden="true" />
         <input type="hidden" name="oauth_query" value={query} />
         <AuthCredentialsFields
           signup={signup}

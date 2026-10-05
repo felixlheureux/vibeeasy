@@ -82,12 +82,10 @@ const baseChildEnv = getSanitizedBaseEnv(process.env);
 function deployWorker({
   name,
   appDir,
-  maxAttempts = 1,
   secretsToPush,
 }: {
   name: string;
   appDir: string;
-  maxAttempts?: number;
   secretsToPush: Record<string, string>;
 }) {
   console.log(`\n=== Deploying ${name} (${appDir}) ===`);
@@ -144,31 +142,18 @@ function deployWorker({
   }
 
   console.log(`Deploying ${name} to Cloudflare...`);
-  let deployResult: ReturnType<typeof spawnSync> | undefined;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    if (attempt > 1) {
-      console.log(
-        `\nRetrying deploy of ${name} (attempt ${attempt}/${maxAttempts})...`,
-      );
-    }
-    deployResult = spawnSync(
-      "corepack",
-      ["pnpm", "exec", "wrangler", "deploy", "--config", wranglerConfigPath],
-      {
-        stdio: "inherit",
-        env: wranglerDeployEnv,
-      },
+  // A lost deploy response may already have published a version. Stop so the
+  // operator can inspect that version/configuration before retrying.
+  const deployResult = spawnSync(
+    "corepack",
+    ["pnpm", "exec", "wrangler", "deploy", "--config", wranglerConfigPath],
+    { stdio: "inherit", env: wranglerDeployEnv },
+  );
+  if (deployResult.status !== 0) {
+    console.error(
+      `Inspect the deployed ${name} version/configuration before retrying.`,
     );
-    if (deployResult.status === 0) break;
-    if (attempt < maxAttempts) {
-      console.log(
-        "Deploy attempt failed, waiting 5 seconds before retrying...",
-      );
-      spawnSync("sleep", ["5"]);
-    }
-  }
-  if (deployResult?.status !== 0) {
-    process.exit(deployResult?.status ?? 1);
+    process.exit(deployResult.status ?? 1);
   }
 }
 
@@ -178,7 +163,6 @@ if (!platformOnly) {
   deployWorker({
     name: "Auth Worker",
     appDir: "apps/auth",
-    maxAttempts: 1,
     secretsToPush: authSecrets,
   });
 }
@@ -188,7 +172,6 @@ const platformSecrets = buildPlatformSecretProjection(process.env);
 deployWorker({
   name: "Platform Worker",
   appDir: "apps/platform",
-  maxAttempts: 3,
   secretsToPush: platformSecrets,
 });
 

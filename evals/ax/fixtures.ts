@@ -270,14 +270,10 @@ export class FixtureWorkspaceRuntime
     _projectId: string,
     _source: WorkspaceSource,
     path: string,
-  ): Promise<Uint8Array> {
+  ): Promise<Uint8Array | null> {
     const key = normalizePath(path);
     const bytes = this.files.get(key);
-    if (!bytes) {
-      throw new VibeEasyError("workspace.unavailable", {
-        cause: new Error(`File not found: ${path}`),
-      });
-    }
+    if (!bytes) return null;
     return bytes;
   }
 

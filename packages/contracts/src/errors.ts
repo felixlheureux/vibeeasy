@@ -177,6 +177,14 @@ export const errors = {
     retry: "after_user_action",
     reporting: "expected",
   },
+  "workspace.file_not_found": {
+    cause: "forbidden",
+    title: "File not found",
+    detail: "The requested file does not exist in this Project's source.",
+    status: 404,
+    retry: "never",
+    reporting: "expected",
+  },
   "workspace.unavailable": {
     cause: "required",
     title: "Workspace unavailable",

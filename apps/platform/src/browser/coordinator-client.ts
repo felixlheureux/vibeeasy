@@ -38,16 +38,21 @@ export function createBrowserSessionCoordinator(
     ): Promise<T> {
       const stub = coordinator.get(coordinator.idFromName(projectId));
       const ticket = crypto.randomUUID();
-      let acquired = await stub.acquire(ticket);
+      const queueEpoch = await stub.queueEpoch();
+      let acquired = await stub.acquire(ticket, queueEpoch);
       while (
         acquired.status === "waiting" ||
         acquired.status === "recycle_pending"
       ) {
         const delay = acquired.retryAfterMs;
         await new Promise((resolve) => setTimeout(resolve, delay));
-        acquired = await stub.acquire(ticket);
+        acquired = await stub.acquire(ticket, queueEpoch);
       }
-      if (acquired.status === "effects_pending") throw ownershipLost();
+      if (
+        acquired.status === "effects_pending" ||
+        acquired.status === "cancelled"
+      )
+        throw ownershipLost();
       const token = acquired.token;
       const heartbeat = setInterval(() => {
         stub.heartbeat(token).catch(() => {});

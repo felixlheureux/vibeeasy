@@ -10,7 +10,11 @@ import { withProjectLease } from "./coordinator-client.js";
 
 function fixture() {
   const stub = {
-    acquire: vi.fn(async () => ({ status: "acquired", token: "token" })),
+    queueEpoch: vi.fn(async () => 0),
+    acquire: vi.fn(async (_ticket: string, _queueEpoch: number) => ({
+      status: "acquired",
+      token: "token",
+    })),
     sourceGeneration: vi.fn(async () => 1),
     release: vi.fn(async (_token: string) => true),
     heartbeat: vi.fn(async () => true),
@@ -28,6 +32,20 @@ function fixture() {
   };
 }
 describe("Project lease completion fencing", () => {
+  it("stops a queued caller after an operator changes its queue epoch", async () => {
+    const { stub, namespace } = fixture();
+    stub.queueEpoch.mockResolvedValue(7);
+    stub.acquire
+      .mockResolvedValueOnce({ status: "waiting", retryAfterMs: 0 } as never)
+      .mockResolvedValueOnce({ status: "cancelled" } as never);
+    const action = vi.fn();
+    await expect(
+      withProjectLease(namespace as never, "project", action),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(action).not.toHaveBeenCalled();
+    expect(stub.acquire.mock.calls.every((call) => call[1] === 7)).toBe(true);
+    expect(stub.release).not.toHaveBeenCalled();
+  });
   it.each(["reply", "throw", "transport"])(
     "retains ownership for uncertain %s",
     async (kind) => {

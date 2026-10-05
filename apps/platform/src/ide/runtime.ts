@@ -76,7 +76,7 @@ export interface WorkspaceRuntime {
     projectId: string,
     source: WorkspaceSource,
     path: string,
-  ): Promise<Uint8Array>;
+  ): Promise<Uint8Array | null>;
   writeFile(
     projectId: string,
     source: WorkspaceSource,

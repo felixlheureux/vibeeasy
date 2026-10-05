@@ -47,7 +47,7 @@ export async function readWorkspaceFile(
   sandbox: SandboxIo,
   relativePath: string,
   deadline?: IOperationDeadline,
-): Promise<Uint8Array> {
+): Promise<Uint8Array | null> {
   const fullPath = resolveWorkspacePath(relativePath);
   const bytes = await sandbox.readSource(
     fullPath,
@@ -55,7 +55,6 @@ export async function readWorkspaceFile(
     deadline?.deadlineMs ??
       Date.now() + DEFAULT_RUNTIME_CONFIG.workspace.commandTimeoutMs,
   );
-  if (bytes === null) throw new VibeEasyError("request.not_found");
   return bytes;
 }
 

@@ -20,6 +20,7 @@ const BROWSER_KEY = "browser-session";
 const SOURCE_GENERATION_KEY = "source-generation";
 const EFFECTS_KEY = "admitted-effects";
 const RECYCLE_KEY = "recycle-identity";
+const QUEUE_EPOCH_KEY = "queue-epoch";
 type AdmittedEffect = {
   token: string;
   kind: ProjectEffectKind;
@@ -31,6 +32,10 @@ type AdmittedEffects = Record<string, AdmittedEffect>;
 export class ProjectCoordinator extends DurableObject<Env> {
   private browserObserver?: BrowserObserver;
   private recycling?: Promise<boolean>;
+
+  async queueEpoch(): Promise<number> {
+    return (await this.ctx.storage.get<number>(QUEUE_EPOCH_KEY)) ?? 0;
+  }
 
   async admitRecycle(id: string): Promise<boolean> {
     return this.ctx.storage.transaction(async (tx) => {
@@ -341,7 +346,7 @@ export class ProjectCoordinator extends DurableObject<Env> {
     }
   }
 
-  async acquire(ticket: string): Promise<AcquireResult> {
+  async acquire(ticket: string, queueEpoch = 0): Promise<AcquireResult> {
     if (
       !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
         ticket,
@@ -350,6 +355,11 @@ export class ProjectCoordinator extends DurableObject<Env> {
       throw new Error("Invalid lease ticket");
 
     const result = await this.ctx.storage.transaction(async (transaction) => {
+      if (
+        queueEpoch !== ((await transaction.get<number>(QUEUE_EPOCH_KEY)) ?? 0)
+      ) {
+        return { status: "cancelled" } as const;
+      }
       const current =
         (await transaction.get<LeaseState>(STATE_KEY)) ?? emptyState();
       const next = acquireLease(
@@ -390,6 +400,11 @@ export class ProjectCoordinator extends DurableObject<Env> {
     });
     if (!(await this.recycling)) return result;
     return this.ctx.storage.transaction(async (transaction) => {
+      if (
+        queueEpoch !== ((await transaction.get<number>(QUEUE_EPOCH_KEY)) ?? 0)
+      ) {
+        return { status: "cancelled" } as const;
+      }
       const current =
         (await transaction.get<LeaseState>(STATE_KEY)) ?? emptyState();
       const next = acquireLease(

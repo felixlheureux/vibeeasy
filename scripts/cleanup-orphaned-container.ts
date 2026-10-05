@@ -4,7 +4,7 @@ import { CloudflareFixture } from '../tests/cloud/providers/cloudflare.js';
 async function main() {
   const config = cloudTestConfig();
   const fixture = new CloudflareFixture(config.cloudflare);
-  const targetAppId = '01a10832-03b6-76bb-84dc-feb792ca1ac0';
+  const targetAppId = '01a109d2-fd60-775d-b68a-cc1924e09338';
   console.log(`Starting cleanup for orphaned app: ${targetAppId}...`);
   try {
     await fixture.cleanup(targetAppId);
