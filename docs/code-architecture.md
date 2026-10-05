@@ -161,6 +161,8 @@ Project and deployment state.
 ProjectCoordinator also owns the connected observer for that session. Its event ring is volatile and bounded; cursor epochs expose reconnection and eviction gaps. The observer normalizes event metadata before retention and has a ten-minute attachment limit. No transient event history is stored in PostgreSQL.
 Browser interaction uses the same authorized Project lease, so open, close, and actions serialize. The Cloudflare runtime owns semantic Playwright locators and the preview-origin request/new-page policy; the service returns only compact product outcomes and canonical errors.
 
+Production database binding capabilities stay in the deployment domain. They use internal Project/deployment/checkpoint identity and provider-neutral resource references, never Cloudflare binding payloads or public DTOs. Issuance is read-only against exact PostgreSQL migration provenance. Only the WfP adapter encodes and verifies `type: d1`, `name: DB`, `database_id` and explicit binding replacement. Development-domain imports of provisioning and binding capabilities are rejected by the architecture checker.
+
 Do not create one-method interfaces around every local helper for purity. Boundaries are for real external/volatile/trust concerns.
 
 ## 6. Application services are the provider-leak firewall

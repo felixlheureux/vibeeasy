@@ -1,12 +1,17 @@
-import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { newUuidV7 } from "@vibeeasy/contracts";
-import { createDb, type Database, schema } from "@vibeeasy/db";
+import { schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
-import { afterEach, expect, inject, it, vi } from "vitest";
-import { ProductionMigrationService } from "../../src/deployments/production-migrations.js";
+import { afterEach, expect, inject, it } from "vitest";
 import { publicError } from "../../src/errors.js";
 
-const fixtures: { db: Database; workspaceId: string; projectId: string }[] = [];
+import { fixture as createFixture } from "./support/production-migration-fixture.js";
+
+const fixtures: Awaited<ReturnType<typeof createFixture>>[] = [];
+async function fixture() {
+  const f = await createFixture(inject("databaseUrl"));
+  fixtures.push(f);
+  return f;
+}
 
 it("refreshes admitted checksum truth when another release completes after initial observation", async () => {
   const f = await fixture();
@@ -93,135 +98,8 @@ it("refreshes admitted checksum truth when another release completes after initi
     .where(eq(schema.productionMigrationRuns.deploymentId, deploymentId));
   expect(run?.status).toBe("blocked");
 });
-async function fixture() {
-  const db = createDb(inject("databaseUrl"));
-  const workspaceId = newUuidV7(),
-    projectId = newUuidV7(),
-    checkpointId = newUuidV7(),
-    sourceBackupId = newUuidV7(),
-    snapshotId = newUuidV7(),
-    deploymentId = newUuidV7(),
-    providerId = newUuidV7();
-  fixtures.push({ db, workspaceId, projectId });
-  await db
-    .insert(schema.workspaces)
-    .values({ id: workspaceId, name: "Migration", slug: workspaceId });
-  await db.insert(schema.projects).values({
-    id: projectId,
-    workspaceId,
-    name: "Migration",
-    slug: "migration",
-  });
-  await db.insert(schema.developmentSourceBackups).values({
-    id: sourceBackupId,
-    projectId,
-    providerBackupId: newUuidV7(),
-    dir: "/workspace/project",
-    sizeBytes: 100,
-    sha256: "b".repeat(64),
-    format: "tar+zstd/1",
-    gitCommitSha: "a".repeat(40),
-  });
-  await db.insert(schema.developmentDbSnapshots).values({
-    id: snapshotId,
-    projectId,
-    objectKey: snapshotId,
-    sizeBytes: 100,
-    sha256: "c".repeat(64),
-    formatVersion: 1,
-    status: "ready",
-    readyAt: new Date(),
-  });
-  await db.insert(schema.developmentCheckpoints).values({
-    id: checkpointId,
-    projectId,
-    sourceBackupId,
-    snapshotId,
-    sequence: 1,
-    status: "ready",
-    readyAt: new Date(),
-  });
-  await db.insert(schema.deployments).values({
-    id: deploymentId,
-    projectId,
-    sourceSha: "a".repeat(40),
-    sourceCheckpointId: checkpointId,
-  });
-  const accountId = "1".repeat(32);
-  await db.insert(schema.productionDatabases).values({
-    projectId,
-    accountId,
-    name: `projdb-${"a".repeat(20)}-test`,
-    jurisdiction: "none",
-    readReplication: "disabled",
-    providerId,
-    readyAt: new Date(),
-  });
-  let ledger: string[] = [];
-  let files = [
-    {
-      name: "0001_notes.sql",
-      sql: "CREATE TABLE notes(id integer primary key, text text);",
-    },
-    {
-      name: "0002_other.sql",
-      sql: "CREATE TABLE other(id integer primary key);",
-    },
-  ];
-  const read = vi.fn(async () => files);
-  const inspect = vi.fn(async () => [...ledger]);
-  const apply = vi.fn(async (_id, bundle) => {
-    ledger = bundle.files.map((file: { name: string }) => file.name);
-  });
-  const executor = { accountId, inspect, apply };
-  const service = () =>
-    new ProductionMigrationService(
-      db,
-      { read },
-      executor,
-      DEFAULT_RUNTIME_CONFIG.deployments.deploymentTimeoutMs,
-    );
-  const run = async () =>
-    (
-      await db
-        .select()
-        .from(schema.productionMigrationRuns)
-        .where(eq(schema.productionMigrationRuns.deploymentId, deploymentId))
-    )[0];
-  return {
-    db,
-    projectId,
-    checkpointId,
-    deploymentId,
-    providerId,
-    sourceBackupId,
-    read,
-    inspect,
-    apply,
-    executor,
-    service,
-    run,
-    setLedger: (names: string[]) => {
-      ledger = names;
-    },
-    setFiles: (value: typeof files) => {
-      files = value;
-    },
-  };
-}
 afterEach(async () => {
-  for (const f of fixtures.splice(0)) {
-    try {
-      await f.db
-        .delete(schema.productionDatabases)
-        .where(eq(schema.productionDatabases.projectId, f.projectId));
-      await f.db
-        .delete(schema.workspaces)
-        .where(eq(schema.workspaces.id, f.workspaceId));
-    } finally {
-      await f.db.$client.end();
-    }
-  }
+  for (const f of fixtures.splice(0)) await f.cleanup();
 });
 it("persists exact source/checksum provenance before SQL, proves readiness and converges replay", async () => {
   const f = await fixture();

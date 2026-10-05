@@ -80,7 +80,7 @@ current WfP API/types/config
 
 ## Current implementation / starting map
 
-No concrete WfP publisher exists. Current deployment service interface still models stage/verify/activate together; split provider publication from Task-95 health/activation ownership.
+No concrete product WfP publisher exists. Task 90 now provides `ProductionDatabaseBindingResolver`, `cloudflareProductionUploadMetadata` and `verifyCloudflareProductionDatabaseBinding`; resolve fresh exact readiness for each publication attempt and reuse the strict binding metadata/settings path. Current deployment service interface still models stage/verify/activate together; split provider publication from Task-95 health/activation ownership.
 
 ## Locked decisions / invariants
 

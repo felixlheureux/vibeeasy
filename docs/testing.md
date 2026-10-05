@@ -911,6 +911,18 @@ disposable D1, proving replay, additive compatibility, preserved production rows
 and partial ledger truth. It is explicit, outside ordinary checks, and fails
 credential preflight.
 
+The same explicit provider gate includes `production-d1-binding.provider.test.ts`.
+It requires Account → Workers Scripts → Edit permission as well as D1
+Write and fails read preflight before mutation when they are absent. It uses real
+PostgreSQL readiness and official remote migrations, then creates a receipt-owned
+disposable namespace/User Worker and workers.dev dispatcher to query `env.DB`.
+It checks explicit replacement of a stale D1 binding, settings identity and
+retained rows across distinct deployment candidates. The fixture waits for SQL-free marked GET readiness on the exact candidate URL/method, then performs a single unmarked database read; mutation and SQL retries remain disabled. These disposable provider uploads do not prove
+product release orchestration/activation. Local integration separately proves
+missing/foreign/stale provenance rejection and metadata/settings failure cases.
+The fixture owns exact returned database/namespace identities and dispatcher
+upload receipts; unresolved effects retain the private receipt for inspection.
+
 The separate `@vibeeasy/platform test:runtime:migrations` native lane needs a
 prebuilt `vibeeasy-production-migrations-native:local` linux/amd64 image from
 `apps/platform/Migrations.Dockerfile`. It restores a real DirectoryBackup via the

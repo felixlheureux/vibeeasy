@@ -76,6 +76,21 @@ describe("architecture and boundary enforcement", () => {
       },
     );
 
+    it.each(["production-database-binding", "cloudflare-production-bindings"])(
+      "rejects production binding capabilities from development paths: %s",
+      (module) => {
+        const dir = join(tempDir, "apps/platform/src/ide");
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(
+          join(dir, "service.ts"),
+          `import { capability } from "../deployments/${module}.js";`,
+        );
+        expect(
+          checkArchitecture({ rootDir: tempDir }).errors.join("\n"),
+        ).toContain("Development paths cannot provision production D1");
+      },
+    );
+
     it.each(["@better-auth/mcp", "@better-auth/cimd"])(
       "rejects retired OAuth dependency and import: %s",
       (dependency) => {

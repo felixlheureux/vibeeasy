@@ -106,8 +106,8 @@ Required order:
 - [x] migration runner uses platform-controlled Cloudflare tooling/credentials;
 - [x] official migration ledger + VibeEasy checksum/provenance prevent unsafe replay/drift;
 - [x] beta migration compatibility policy protects the still-active Worker before cutover;
-- [ ] WfP candidate receives exactly the expected `DB` binding;
-- [ ] production data persists across later deployments;
+- [x] WfP candidate receives exactly the expected `DB` binding;
+- [x] production data persists across later deployments;
 - [x] development rows are never implicitly imported.
 
 ## Non-goals
@@ -119,3 +119,7 @@ no per-deployment production database
 no customer Cloudflare credentials
 no database resource creation from preview/checkpoint paths
 ~~~
+
+## Parent closeout — 2026-10-05
+
+Tasks 88–90 complete the independently tested production-D1 foundation: persistent resource claims, exact-checkpoint migration provenance and internal binding issuance/WfP mapping. Task 90's real disposable proof verified stale-binding replacement, migrated `env.DB` reads and retained production rows across distinct deployment candidates, with receipt-owned cleanup; its earlier ingress failure evidence remains recorded. Automatic product release integration, candidate publication and activation remain Task 32's children. This closeout does not claim that those queued paths are deployed.

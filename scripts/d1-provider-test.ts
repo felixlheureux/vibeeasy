@@ -9,6 +9,7 @@ const command = [
   "run",
   "--config",
   "vitest.d1-provider.config.ts",
+  ...process.argv.slice(2),
 ];
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: This explicit provider command runs outside Turbo and has no cache.
 const dopplerConfig = process.env.DOPPLER_CONFIG;

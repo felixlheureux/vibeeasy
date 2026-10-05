@@ -164,6 +164,18 @@ does not roll back earlier migrations. A lost result requires ledger inspection;
 an unresolved or partial apply retains a durable fence and needs explicit
 reconciliation rather than automatic replay. Development rows are never imported.
 
+## Production binding contract
+
+Production publication uses the Project's persistent production database through
+exactly one platform-owned `DB` binding. The internal capability requires completed
+migration readiness for the deployment's exact checkpoint and expected manifest.
+Customer Wrangler configuration cannot select a production database, override
+`DB`, or preserve a prior candidate's database binding. Upload metadata explicitly
+replaces bindings and the provider settings must verify the intended identity.
+Development `DB` remains local and its rows are never imported into production.
+Publication/activation integration is still queued work; these are the implemented
+binding foundation's requirements for that publisher.
+
 ## Database growth path
 
 Standard v1 is explicitly D1/SQLite. A future move to managed PostgreSQL is a real database-engine migration involving schema/query/data compatibility and cutover. It is not a transparent provider toggle.

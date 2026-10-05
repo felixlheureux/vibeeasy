@@ -400,7 +400,7 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
       ) {
         for (const imp of imports) {
           if (
-            /deployments\/(production-database(?:-composition)?|cloudflare-d1)(?:\.|$)/.test(
+            /deployments\/(production-database(?:-composition|-binding)?|cloudflare-d1|cloudflare-production-bindings)(?:\.|$)/.test(
               imp,
             )
           )

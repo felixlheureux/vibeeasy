@@ -79,7 +79,7 @@ current WfP adapter/provider types
 
 ## Current implementation / starting map
 
-No production D1 capability/binding adapter exists. Current WfP publishing tasks are planned only.
+`ProductionDatabaseBindingResolver` now validates exact PostgreSQL migration provenance and issues an immutable internal capability. `cloudflareProductionUploadMetadata` and `verifyCloudflareProductionDatabaseBinding` own WfP mapping/replacement and settings verification. Product publishing/activation remain Tasks 94–95.
 
 ## Locked decisions / invariants
 
@@ -189,12 +189,12 @@ Update app-standard/architecture for final production `DB` binding semantics and
 
 # Acceptance criteria
 
-- [ ] provider-neutral migration-ready DB capability exists;
-- [ ] WfP adapter maps it to current exact DB binding;
-- [ ] stale/wrong binding cannot be preserved;
-- [ ] provider identity remains internal;
-- [ ] real bind/query fixture passes;
-- [ ] full gate passes.
+- [x] provider-neutral migration-ready DB capability exists;
+- [x] WfP adapter maps it to current exact DB binding;
+- [x] stale/wrong binding cannot be preserved;
+- [x] provider identity remains internal;
+- [x] real bind/query fixture passes;
+- [x] full gate passes.
 
 # Stop condition
 
@@ -224,3 +224,33 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ~~~
+
+## Completion evidence — 2026-10-05
+
+Implemented:
+- Read-only binding resolver joins the same authorized Project's deployment, ready checkpoint, exact source backup, persistent production resource and completed migration run in one PostgreSQL snapshot. It checks source SHA, checkpoint identity, backup digest, configured resource scope, exact resource identity, caller-expected manifest digest and complete ordered ledger observations.
+- The provider-neutral capability has immutable internal Project/deployment/checkpoint and resource references. A private runtime brand prevents caller-created or copied objects from bypassing issuance. Public contracts/tools/results are unchanged.
+- The WfP adapter alone emits exactly one `{ type: "d1", name: "DB", database_id: <exact UUID> }` and explicit `keep_bindings: []`. Strict artifact metadata rejects customer Wrangler/bindings, duplicate/conflicting DB, inherited bindings and retention overrides. Post-upload settings verification rejects missing, duplicate, wrong-type, deprecated-field-only and wrong-identity DB settings.
+- The architecture gate now excludes production binding capabilities from development domains. Shared migration fixtures retain explicit database injection, canonical unique Project resource names and owned setup/teardown.
+
+Research:
+- Reviewed current [WfP upload API](https://developers.cloudflare.com/api/resources/workers_for_platforms/subresources/dispatch/subresources/namespaces/subresources/scripts/methods/update/), [bindings guide](https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/configuration/bindings/), [namespace API](https://developers.cloudflare.com/api/resources/workers_for_platforms/subresources/dispatch/subresources/namespaces/methods/create/), workers.dev routing/subdomain API and Cloudflare changelogs against pinned Wrangler 4.147.0/source and the existing official cf 1.0.0-beta.12 runner.
+- The endpoint documents `database_id` and deprecated `id`; the generic multipart example still shows `id`. Real WfP upload/settings/query proved `database_id` without that alias. `keep_bindings` retains binding types from prior uploads; this adapter explicitly retains none.
+- Account → Workers Scripts → Edit authorizes WfP operations; there is no separate WfP API-token permission. The account needs the Workers for Platforms subscription. Initial permission/entitlement preflights returned HTTP 403 before mutation; operator configuration and later successful endpoint preflight are recorded without a propagation-time guarantee.
+
+Engineering evidence:
+- 13 new real-PostgreSQL integration cases prove exact readiness, missing/foreign resource/deployment, wrong manifest/checkpoint readiness/source SHA/backup/resource/account, blocked or incomplete ledger, uncompleted existing deployment, empty-manifest readiness, immutable issued capability, strict metadata and settings mismatch rejection. Existing 14 migration cases are preserved. Architecture regressions cover both new capability modules.
+- Real disposable proof uses official migrations plus PostgreSQL provenance, uploads a stale-bound User Worker and replaces it with the exact intended DB. It verifies provider settings, queries migrated production rows through a real dispatcher, admits a distinct second deployment/candidate with the same persistent resource and verifies both candidates retain that row. No development rows are imported.
+- Final `corepack pnpm test:provider:d1`: 3/3 passed (two files). Both databases, the dispatcher and namespace/candidates were deleted by exact private receipts; provider absence was verified. No existing production namespace/application or control-plane deployment was changed.
+- `corepack pnpm check`: 26/26 tasks, 1,300 deterministic tests, zero cache hits (70.221 seconds). Final tooling typecheck covers the subsequent provider-fixture-only changes. Focused architecture/lane checks: 41/41 passed. Documentation and diff checks are recorded below.
+
+Failure evidence and limits:
+- First local invocation lacked sandbox Docker access; the authorized Docker invocation exposed shared fixture account/name collisions. Canonical per-Project names corrected isolation without changing database constraints or test scheduling. Another deterministic invocation caught RequestInit exact-optional typing; the next caught the explicit database-injection lane convention. These were corrected without weakening gates.
+- Immediate workers.dev GET assertions intermittently received Cloudflare HTML `Page not found` 404s. Safe marker diagnostics showed failed responses did not reach the dispatcher. A dispatcher-only probe and then HEAD readiness were insufficient to establish GET readiness. The final fixture observes SQL-free marked GET readiness on the exact candidate URL/method before its single unmarked database query; it never retries mutations or SQL. Focused real proofs and the final aggregate passed with the existing 10-second request/readiness and 60-second test bounds. No clock expired or was increased.
+- Earlier failed invocations and private bounded HTTP evidence remain preserved; successful final runs do not establish a universal Cloudflare ingress root cause or a reliability/propagation guarantee. Cleanup succeeded in those real failure cases. This foundation does not implement product candidate publication, health or activation.
+
+Docs impact: updated architecture, application standard, code architecture, testing and local-development docs. No public contract, new environment knob, source/runtime or AX behavior changed.
+
+Follow-ups intentionally not done: Workflow/release admission, exact-source builder, product publisher/health/activation (Tasks 250/91–98), persistent resource purge, and any dev→prod data-copy feature.
+
+Final closeout checks: `corepack pnpm docs:check`, focused Biome check and `git diff --check` passed after the completion-record updates; final `corepack pnpm typecheck:tooling` passed after provider-fixture changes.
