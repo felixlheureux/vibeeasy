@@ -417,37 +417,70 @@ Phase H
 → 102 → 103
 ```
 
-Tasks 159–163 leave auth topology and Project D1/process work unchanged. Task 161 owns developer launcher processes/local-cloud target configuration and the subsequent preset/Form sign-in corrections; `docs/local-development.md` owns setup and the frontend guide owns durable UI/Form rules. Task 163 extends that same launcher for local logs/DB controls, not a second supervisor or remote observability system. Task 162 owns remaining sign-in contract conformance only; `docs/code-architecture.md` owns the shared schema/type rule and the template maps applicable rules to owners/proof. Task 159 remains completed and Task 161's scope is unchanged. Task 158 extends the existing MCP operating contract; Task 157 owns dashboard connection guidance rather than a second conversational workflow. Tasks 102–103 remain after production primitives because they surface deployment/lifecycle state. Task 112 later integrates browser Sentry through the foundation's single reporting seam; Task 111 remains server-side.
+Tasks 159–163 leave auth topology and Project D1/process work unchanged. Task 161 owns developer launcher processes/local-cloud target configuration and the subsequent preset/Form sign-in corrections; `docs/local-development.md` owns setup and the frontend guide owns durable UI/Form rules. Task 163 extends that same launcher for local logs/DB controls, not a second supervisor or remote observability system. Task 162 owns remaining sign-in contract conformance only; `docs/code-architecture.md` owns the shared schema/type rule and the template maps applicable rules to owners/proof. Task 159 remains completed and Task 161's scope is unchanged. Task 158 extends the existing MCP operating contract; Task 157 owns dashboard connection guidance rather than a second conversational workflow. Tasks 102–103 remain after production primitives because they surface automatic deployment/lifecycle state. Task 102 observes current/desired release progress and safe retry/cancel controls; it does not add a manual Deploy button. Task 112 later integrates browser Sentry through the foundation's single reporting seam; Task 111 remains server-side.
 
 ## Phase I — Production D1
 
 Parent: [`31-production-d1-and-migrations.md`](31-production-d1-and-migrations.md)
 
-1. [`88-production-d1-resource-provisioning.md`](88-production-d1-resource-provisioning.md)
-2. [`89-exact-source-d1-migrations.md`](89-exact-source-d1-migrations.md)
-3. [`90-production-d1-binding-integration.md`](90-production-d1-binding-integration.md)
+Production D1 is **one persistent database per Project**, created lazily by the first real production release. Development checkpoints never create it and development DB rows are never imported implicitly.
 
-## Phase J — Production deployment
+1. [`88-production-d1-resource-provisioning.md`](88-production-d1-resource-provisioning.md) — deterministic Project-owned D1 claim/name, current API research, exact-name create-response reconciliation, then exact provider UUID ownership.
+2. [`89-exact-source-d1-migrations.md`](89-exact-source-d1-migrations.md) — migrations from the exact ready checkpoint/DirectoryBackup source, official Cloudflare migration ledger/tooling, checksum provenance and forward-compatible beta migration policy.
+3. [`90-production-d1-binding-integration.md`](90-production-d1-binding-integration.md) — provider-neutral migration-ready capability mapped by the WfP adapter to the canonical production `DB` binding.
+
+Required order:
+
+```text
+88 → 89 → 90 → close 31
+```
+
+## Phase J — Automatic production releases
 
 Parent: [`32-production-deployment-workflow.md`](32-production-deployment-workflow.md)
 
-1. [`91-production-source-transition-and-deployment-intent.md`](91-production-source-transition-and-deployment-intent.md)
-2. [`92-durable-deployment-workflow-orchestration.md`](92-durable-deployment-workflow-orchestration.md)
-3. [`81-deployment-concurrency-quota.md`](81-deployment-concurrency-quota.md)
-4. [`93-clean-exact-sha-deployment-builder.md`](93-clean-exact-sha-deployment-builder.md)
-5. [`94-workers-for-platforms-staging-publisher.md`](94-workers-for-platforms-staging-publisher.md) — immutable deployment-specific WfP candidate; publishing never activates production.
-6. [`95-production-health-and-activation.md`](95-production-health-and-activation.md) — after Task 115's vocabulary migration this uses `projects.active_deployment_id`; health exact candidate, then atomically set succeeded + active project deployment pointer.
-7. [`96-production-deployment-public-surface.md`](96-production-deployment-public-surface.md)
-8. [`97-deployment-cancellation-semantics.md`](97-deployment-cancellation-semantics.md)
-9. [`98-production-deployment-cloud-acceptance.md`](98-production-deployment-cloud-acceptance.md)
-
-Final production truth hierarchy after Task 115:
+An **explicit** `workspace.checkpoint` is the normal release action once this phase lands:
 
 ```text
-projects.active_deployment_id = routing/cutover truth
-exact WfP candidate existence = provider resource truth
-Workflow state = orchestration evidence
+explicit checkpoint
+→ save durable development state
+→ automatically queue the exact checkpoint for production
+
+automatic safety checkpoint
+→ recovery only
+→ never production
 ```
+
+Cloudflare **Workflows** is the queue + durable multi-step runner. Do not add Cloudflare Queues unless a later measured fan-out/buffering/high-throughput need justifies a second primitive.
+
+1. [`250-cloudflare-long-running-operation-workflow-foundation.md`](250-cloudflare-long-running-operation-workflow-foundation.md) — minimal reusable Workflow instance/control foundation; PostgreSQL remains domain truth, no generic jobs framework.
+2. [`91-production-source-transition-and-deployment-intent.md`](91-production-source-transition-and-deployment-intent.md) — checkpoint-derived deployment intent, `projects.desired_deployment_id`, latest-wins supersession and post-commit Workflow handoff; no GitHub source transition.
+3. [`92-durable-deployment-workflow-orchestration.md`](92-durable-deployment-workflow-orchestration.md) — fixed product steps + Cloudflare Workflow retry/restart/supersession gates.
+4. [`81-deployment-concurrency-quota.md`](81-deployment-concurrency-quota.md) — one running deployment per Project, latest desired backlog coalescing and global Workflow concurrency from beta policy.
+5. [`93-clean-exact-sha-deployment-builder.md`](93-clean-exact-sha-deployment-builder.md) — clean exact-checkpoint DirectoryBackup restore/build, immutable provider-neutral artifact; filename retained for task-history stability.
+6. [`94-workers-for-platforms-staging-publisher.md`](94-workers-for-platforms-staging-publisher.md) — immutable deployment-specific WfP candidate; publishing never activates production.
+7. [`95-production-health-and-activation.md`](95-production-health-and-activation.md) — health exact candidate, re-check latest desired release, then atomically set succeeded + `projects.active_deployment_id`.
+8. [`96-production-deployment-public-surface.md`](96-production-deployment-public-surface.md) — read-only current/desired/step/history observation; no normal manual Deploy mutation.
+9. [`97-deployment-cancellation-semantics.md`](97-deployment-cancellation-semantics.md) — server-selected safe step retry + truthful cooperative cancellation; no rollback fiction.
+10. [`98-production-deployment-cloud-acceptance.md`](98-production-deployment-cloud-acceptance.md) — real explicit-checkpoint → Workflow → D1 → WfP → health → cutover acceptance, including supersession and unknown-response convergence.
+
+Required order after Phase I:
+
+```text
+250 → 91 → 92 → 81 → 93 → 94 → 95 → 96 → 97 → 98 → close 32
+```
+
+Final production truth hierarchy:
+
+```text
+projects.desired_deployment_id = latest release intent / activation eligibility
+projects.active_deployment_id = routing/cutover truth
+PostgreSQL deployment steps = product phase truth
+exact WfP candidate = provider resource truth
+Cloudflare Workflow state/events = queued/execution evidence
+```
+
+A newer desired release can supersede older queued work. A running older release may reconcile its already-admitted phase, but it cannot activate after the desired pointer advances.
 
 ## Phase K — Human control panel
 
@@ -455,7 +488,7 @@ Parent: [`33-control-panel-mvp.md`](33-control-panel-mvp.md) — do not assign d
 
 Tasks 159–163, 99–101 and 157–158 follow the post-Phase-H development-loop gate above. After Production D1/deployment primitives exist, finish:
 
-4. [`102-control-panel-deployments.md`](102-control-panel-deployments.md)
+4. [`102-control-panel-deployments.md`](102-control-panel-deployments.md) — automatic release/current/history/step UX; no manual Deploy action.
 5. [`103-control-panel-lifecycle-and-recovery.md`](103-control-panel-lifecycle-and-recovery.md)
 
 ## Phase L — Maintenance and reconciliation
@@ -465,7 +498,7 @@ Parent: [`34-maintenance-and-reconciliation.md`](34-maintenance-and-reconciliati
 1. [`104-maintenance-resource-ownership-foundation.md`](104-maintenance-resource-ownership-foundation.md)
 2. [`105-ephemeral-resource-cleanup-workflow.md`](105-ephemeral-resource-cleanup-workflow.md)
 3. [`106-development-snapshot-retention-cleanup.md`](106-development-snapshot-retention-cleanup.md)
-4. [`107-persistent-resource-purge.md`](107-persistent-resource-purge.md)
+4. [`107-persistent-resource-purge.md`](107-persistent-resource-purge.md) — when permanent delete exists, reuse Task 250's Cloudflare Workflow foundation for resumable Project purge; no Queue/generic job framework.
 5. [`108-provider-orphan-quarantine-and-reconciliation.md`](108-provider-orphan-quarantine-and-reconciliation.md)
 6. [`109-deployment-outcome-reconciliation.md`](109-deployment-outcome-reconciliation.md)
 
