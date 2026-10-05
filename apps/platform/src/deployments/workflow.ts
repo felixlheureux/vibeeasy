@@ -6,7 +6,7 @@ import {
   workflowInstanceId,
 } from "../workflows/control.js";
 
-/** Reserved domain entrypoint. Task 92 supplies phases; no public start path yet. */
+/** Reserved domain entrypoint. Task 92 supplies phases; checkpoint intent owns the post-commit start path. */
 export class DeploymentWorkflow extends WorkflowEntrypoint<
   Env,
   WorkflowOperation

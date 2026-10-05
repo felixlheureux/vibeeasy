@@ -281,10 +281,21 @@ it("real WfP env.DB reads exact migrated production rows, replaces stale DB and 
     };
     await query();
     const nextDeploymentId = newUuidV7();
+    const nextCheckpointId = newUuidV7();
+    const [priorCheckpoint] = await f.db
+      .select()
+      .from(schema.developmentCheckpoints)
+      .where(eq(schema.developmentCheckpoints.id, f.checkpointId));
+    if (!priorCheckpoint) throw new Error("Missing checkpoint fixture");
+    await f.db.insert(schema.developmentCheckpoints).values({
+      ...priorCheckpoint,
+      id: nextCheckpointId,
+      sequence: priorCheckpoint.sequence + 1,
+    });
     await f.db.insert(schema.deployments).values({
       id: nextDeploymentId,
       projectId: f.projectId,
-      sourceCheckpointId: f.checkpointId,
+      sourceCheckpointId: nextCheckpointId,
       sourceSha: "a".repeat(40),
     });
     await f.service().migrate(nextDeploymentId);

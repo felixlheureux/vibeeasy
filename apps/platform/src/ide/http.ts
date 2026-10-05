@@ -3,6 +3,7 @@ import {
   CodeOutlineInputSchema,
   MAX_FILE_BYTES,
   WorkspaceCheckpointInputSchema,
+  WorkspaceCheckpointResultSchema,
   WorkspaceEditInputSchema,
   WorkspaceExecInputSchema,
   WorkspaceListInputSchema,
@@ -152,10 +153,15 @@ export function createIdeHttp(
     );
     if (!parsed.success) validationFailed();
 
-    await withIde(c, (service, actor) =>
+    const result = await withIde(c, (service, actor) =>
       service.checkpoint(actor, parsed.data.project_id, parsed.data.message),
     );
-    return c.json({ checkpointed: true });
+    return c.json(
+      WorkspaceCheckpointResultSchema.parse({
+        checkpointed: true,
+        deployment: result.deployment,
+      }),
+    );
   });
 
   app.get("/:projectId/workspace/files", async (c) => {

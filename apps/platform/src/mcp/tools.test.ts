@@ -165,8 +165,13 @@ const presentation = {
   },
   "workspace.checkpoint": {
     category: "mutation",
-    fields: ["checkpointed"],
-    values: ["Saved development checkpoint"],
+    fields: ["checkpointed", "deployment"],
+    values: [
+      "Saved development checkpoint",
+      "dep_01m39z16jyecrtbqaa3803s7gj",
+      "queued",
+      "pending",
+    ],
   },
   "code.outline": {
     category: "symbols",
@@ -390,7 +395,13 @@ describe("MCP domain adapters", () => {
             cwd: "/workspace/project",
           },
         ]),
-        checkpoint: vi.fn().mockResolvedValue(undefined),
+        checkpoint: vi.fn().mockResolvedValue({
+          deployment: {
+            deployment_id: "dep_01m39z16jyecrtbqaa3803s7gj",
+            status: "queued",
+            handoff: "pending",
+          },
+        }),
         outline: vi.fn().mockResolvedValue({
           path: "src/a.ts",
           symbols: [
@@ -1149,6 +1160,11 @@ describe("MCP domain adapters", () => {
       checkpoint: vi.fn().mockResolvedValue({
         commit_sha: "a".repeat(40),
         branch: "vibeeasy/dev",
+        deployment: {
+          deployment_id: "dep_01m39z16jyecrtbqaa3803s7gj",
+          status: "queued",
+          handoff: "pending",
+        },
       }),
     };
 
@@ -1310,6 +1326,11 @@ describe("MCP domain adapters", () => {
       checkpoint: vi.fn().mockResolvedValue({
         commit_sha: "a".repeat(40),
         branch: "vibeeasy/dev",
+        deployment: {
+          deployment_id: "dep_01m39z16jyecrtbqaa3803s7gj",
+          status: "queued",
+          handoff: "pending",
+        },
       }),
     } as never;
 
@@ -1346,7 +1367,14 @@ describe("MCP domain adapters", () => {
         },
       ],
     });
-    expect(checkpoint.structuredContent).toEqual({ checkpointed: true });
+    expect(checkpoint.structuredContent).toEqual({
+      checkpointed: true,
+      deployment: {
+        deployment_id: "dep_01m39z16jyecrtbqaa3803s7gj",
+        status: "queued",
+        handoff: "pending",
+      },
+    });
   });
 
   it("preserves unknown exec outcomes and marks exec non-idempotent", async () => {

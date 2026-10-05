@@ -241,7 +241,18 @@ Project source is rooted at `/workspace/project` via `PROJECT_DIR`.
 
 `workspace.checkpoint` succeeds after the Project's exact source revision and quiesced development DB snapshot are verified durable and their pair is current in PostgreSQL. An uncertain capture or metadata finalization remains an inspect-first/unknown outcome. The ordinary result does not expose source-backup or snapshot storage identities.
 
-Project-scoped maintenance automatically checkpoints mutable development activity after an idle delay or maximum uncheckpointed age. Manual checkpoint is no longer required for ordinary durability. Use `workspace.checkpoint` when an explicit verified save or exact revision handoff is needed; elapsed time or a working preview does not prove that an automatic checkpoint completed. Provider failures or physical compute loss can still leave uncheckpointed changes ephemeral.
+Project-scoped maintenance checkpoints only before eligible idle retirement; these
+safety saves are recovery-only. `workspace.checkpoint` explicitly saves and declares
+that exact checkpoint as the latest desired production release. It returns
+`checkpointed: true` and `deployment` with public `deployment_id`, product `status`
+and `handoff` (`pending` or `accepted`). The deployment field is required; coordinate
+server/client rollout and refresh cached discovery schemas. Pending Workflow delivery does not undo the
+save; accepted handoff and queued state do not establish publication. The current
+Workflow entrypoint remains fail-closed until release phases land. New explicit
+checkpoints supersede older queued intents. Unknown durability still requires
+inspection; callers supply no SHA, provider identity or idempotency UUID. Provider
+failure or physical loss can leave changes since the last completed checkpoint
+ephemeral.
 
 Cold source operations recover the current internal DirectoryBackup checkpoint and its paired development DB, or the exact selected immutable template only when the Project has no checkpoint history. GitHub and repository identity do not participate. Missing/corrupt or unfinished durable state fails readiness with inspection guidance; it never silently boots a template or an empty DB. Active prepared unsaved source remains intact. Checkpoint preparation requires prepared source. Uncheckpointed source and local DB changes can disappear after physical replacement. This contract covers the [checkpoint-portable D1 subset](app-standard.md#checkpoint-portable-development-d1-subset), not production data.
 
@@ -320,7 +331,7 @@ The same static server playbook teaches an adaptive conversation. Begin when the
 
 Ask only missing questions material to the first useful version (users, main action, constraints), reusing prior answers. Summarize the increment and distinguish suggested defaults from user decisions. Explicit build intent needs no redundant approval; publishing or unrelated costs require their own authorization. Authentication stays in the host's connection/OAuth interface, never passwords/tokens/cookies in chat; dashboard login does not establish assistant connection.
 
-The development loop uses existing tools: resolve/create → inspect brief/source → implement → check and verify behavior → update verified brief → checkpoint → show the actual preview and explain. Source/code tools prepare cold source; browser.open prepares preview for browser testing. Use ensure independently when a preview URL/runtime is needed. A working preview, a saved development version, and production publication are distinct. Claim saved only after checkpoint success, including the existing saved-but-runtime-restart-failed error distinction. Unknown outcomes require inspection before mutation replay. Closing a mobile app does not certify unfinished work was saved.
+The development loop uses existing tools: resolve/create → inspect brief/source → implement → check and verify behavior → update verified brief → checkpoint when release is authorized → show the actual preview and explain. Source/code tools prepare cold source; browser.open prepares preview for browser testing. Use ensure independently when a preview URL/runtime is needed. A working preview, a saved development version, and production publication are distinct. Claim saved only after checkpoint success, including the existing saved-but-runtime-restart-failed error distinction; that durable save also declared the release. Explicit checkpoint requires production-release intent. Unknown outcomes require inspection before mutation replay. Closing a mobile app does not certify unfinished work was saved.
 
 `PROJECT.md` at the Project source root is an ordinary small Markdown handoff brief, maintained by the assistant through authorized read/edit/write tools and normal checkpoints. Use a Project-name heading and these sections:
 
@@ -374,7 +385,7 @@ Agent operations declare truthful consequence classes, such as:
 ```text
 workspace.read         → READ
 workspace.edit         → DEVELOPMENT_WRITE
-workspace.checkpoint   → DURABLE_DEVELOPMENT_WRITE
+workspace.checkpoint   → PRODUCTION_WRITE
 production.deploy      → PRODUCTION_WRITE
 projects.archive/purge → LIFECYCLE_DESTRUCTIVE
 ```
@@ -383,7 +394,7 @@ Approval annotations/UX do not replace authorization.
 
 OAuth scopes and Project ownership authorize server access; host per-tool confirmation and model conversational questions are separate controls. For explicit new-application build intent, call `projects.create` directly and let the host apply its confirmation policy. Exploration or ambiguous intent does not authorize creation. Once a Project is created/selected for requested work, call routine workspace/code/browser development tools without redundant conversational approval. This does not authorize unrelated lifecycle changes, production publication, paid resources or secret grants. Recommend host confirmation for create/rename/archive/reopen; annotations remain truthful regardless of that policy.
 
-`workspace.ensure` prepares/starts the development runtime, installs dependencies and starts the dev server as needed, then returns `preview_url`. Source/code operations prepare cold source themselves. For browser testing call `browser.open` directly: it owns preview readiness, so an ensure immediately beforehand solely for readiness is redundant. Both ensure and browser open advertise an open-world preparation boundary because dependency installation and customer code may contact external entities; the browser itself remains restricted to the Project preview. Ordinary build/test checks, browser verification and inspection before replaying unknown mutations remain required. Automatic checkpointing owns ordinary development durability; use manual checkpoint for an explicit verified save or revision handoff. Optional [Gemini CLI policy guidance](local-development.md#gemini-cli-reduce-repeated-build-confirmations) changes host prompts, not server permissions or annotations.
+`workspace.ensure` prepares/starts the development runtime, installs dependencies and starts the dev server as needed, then returns `preview_url`. Source/code operations prepare cold source themselves. For browser testing call `browser.open` directly: it owns preview readiness, so an ensure immediately beforehand solely for readiness is redundant. Both ensure and browser open advertise an open-world preparation boundary because dependency installation and customer code may contact external entities; the browser itself remains restricted to the Project preview. Ordinary build/test checks, browser verification and inspection before replaying unknown mutations remain required. Retirement checkpoints provide recovery durability; manual checkpoint also declares a production release and requires release intent. Optional [Gemini CLI policy guidance](local-development.md#gemini-cli-reduce-repeated-build-confirmations) changes host prompts, not server permissions or annotations.
 
 Never encode human approval as an agent-controlled `confirm: true`/`approved: true` field.
 

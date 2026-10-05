@@ -1,8 +1,12 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { URL } from "node:url";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { Miniflare } from "miniflare";
 import {
+  afterAll,
   afterEach,
   beforeEach,
   describe,
@@ -12,6 +16,8 @@ import {
   vi,
 } from "vitest";
 import { createDatabaseScope } from "../../src/database-scope.js";
+import { DeploymentIntentService } from "../../src/deployments/intent.js";
+import { DeploymentService } from "../../src/deployments/service.js";
 import { DevelopmentDbSnapshotService } from "../../src/development-db-snapshots/service.js";
 import type { SnapshotObject } from "../../src/development-db-snapshots/types.js";
 import type { SourceBackupReceipt } from "../../src/development-source-backups/record.js";
@@ -28,6 +34,10 @@ import { DevelopmentDbRestoreService } from "../../src/ide/development-db-restor
 import { IdleRetirementService } from "../../src/ide/idle-retirement.js";
 import { WorkspaceSourceService } from "../../src/ide/workspace-source.js";
 import { SandboxDevelopmentDbImporter } from "../../src/sandbox/development-db-import.js";
+import {
+  WorkflowControl,
+  type WorkflowOperation,
+} from "../../src/workflows/control.js";
 
 describe("DirectoryBackup checkpoint persistence boundary", () => {
   const db = createDb({
@@ -179,10 +189,467 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     });
     await snapshot();
   });
+  afterAll(async () => {
+    await db.$client.end();
+  });
   afterEach(async () => {
     await db
       .delete(schema.workspaces)
       .where(eq(schema.workspaces.id, workspaceId));
+  });
+
+  const deployments = () =>
+    db
+      .select()
+      .from(schema.deployments)
+      .where(eq(schema.deployments.projectId, projectId));
+  const desired = async () =>
+    (
+      await db
+        .select()
+        .from(schema.projects)
+        .where(eq(schema.projects.id, projectId))
+    )[0]?.desiredDeploymentId;
+  const releaseService = (
+    handoff?: (projectId: string, checkpointId: string) => Promise<boolean>,
+  ) =>
+    new DevelopmentCheckpointService(
+      runtime,
+      coordinator,
+      ledger,
+      new WorkspaceSourceService(db),
+      snapshots,
+      { runtime, backups },
+      undefined,
+      handoff,
+    );
+
+  it("atomically declares manual release and delivers only after commit; ready replay converges", async () => {
+    const intentId = newUuidV7();
+    const start = vi.fn(async ({ operationId }: { operationId: string }) => {
+      const [deployment] = await deployments();
+      expect(deployment?.id).toBe(operationId);
+      expect(deployment?.sourceSha).toBeNull();
+      expect(await desired()).toBe(operationId);
+      expect((await rows())[0]?.status).toBe("ready");
+      expect(await current()).toBe(deployment?.sourceCheckpointId);
+      return {
+        instanceId: `deployment-${operationId}`,
+        disposition: "created" as const,
+      };
+    });
+    const intents = new DeploymentIntentService(db, { start });
+    const release = releaseService((id, checkpointId) =>
+      intents.handoff(id, checkpointId),
+    );
+    const result = await release.checkpoint({
+      projectId,
+      intentId,
+      reason: "manual",
+    });
+    expect(result.deployment).toMatchObject({
+      status: "queued",
+      handoff: "accepted",
+    });
+    expect(
+      await release.checkpoint({ projectId, intentId, reason: "manual" }),
+    ).toEqual(result);
+    expect(start).toHaveBeenCalledOnce();
+    expect(await deployments()).toHaveLength(1);
+    expect(runtime.captureSource).toHaveBeenCalledOnce();
+  });
+
+  it("reconciles a lost actual workerd Workflow create after PostgreSQL intent commit", async () => {
+    const worker = new Miniflare({
+      workers: [
+        {
+          config: {
+            name: "checkpoint-release-proof",
+            compatibilityDate: "2026-09-21",
+            exports: {
+              WorkflowProof: {
+                type: "workflow",
+                name: "checkpoint-release-proof",
+              },
+            },
+            manifest: {
+              mainModule: "index.js",
+              modules: {
+                "index.js": {
+                  type: "esm",
+                  contents: readFileSync(
+                    new URL(
+                      "../runtime/workflow-proof-worker.js",
+                      import.meta.url,
+                    ),
+                    "utf8",
+                  ),
+                },
+              },
+            },
+            env: {
+              RELEASE_PROOF: {
+                type: "workflow",
+                name: "checkpoint-release-proof",
+                worker: "checkpoint-release-proof",
+                exportName: "WorkflowProof",
+              },
+            },
+          },
+        },
+      ],
+    });
+    let instance: WorkflowInstance | undefined;
+    let operationId: string | undefined;
+    let creates = 0;
+    try {
+      const { RELEASE_PROOF: binding } = await worker.getBindings<{
+        RELEASE_PROOF: Workflow<WorkflowOperation>;
+      }>("checkpoint-release-proof");
+      const control = new WorkflowControl(
+        {
+          create: async (options) => {
+            creates++;
+            const [release] = await deployments();
+            expect(release?.id).toBe(options?.params?.operationId);
+            expect(await desired()).toBe(release?.id);
+            expect((await rows())[0]?.status).toBe("ready");
+            operationId = release?.id;
+            instance = await binding.create(options);
+            throw new Error("controlled_real_create_response_loss");
+          },
+          get: (id) => binding.get(id),
+        },
+        "deployment",
+      );
+      const intents = new DeploymentIntentService(db, control);
+      const release = releaseService((id, checkpointId) =>
+        intents.handoff(id, checkpointId),
+      );
+      const intentId = newUuidV7();
+      const result = await release.checkpoint({
+        projectId,
+        intentId,
+        reason: "manual",
+      });
+      expect(result.deployment).toMatchObject({
+        status: "queued",
+        handoff: "accepted",
+      });
+      expect((await deployments())[0]?.workflowStartedAt).toBeInstanceOf(Date);
+      expect(
+        await release.checkpoint({ projectId, intentId, reason: "manual" }),
+      ).toEqual(result);
+      expect(creates).toBe(1);
+      expect(instance?.id).toBe(`deployment-${operationId}`);
+      if (operationId) await control.terminate(operationId);
+    } finally {
+      try {
+        await instance?.delete();
+      } finally {
+        await worker.dispose();
+      }
+    }
+  });
+
+  it("does not promote automatic checkpoint replay to production", async () => {
+    const intentId = newUuidV7();
+    await replay(intentId);
+    expect(await deployments()).toHaveLength(0);
+    await expect(
+      releaseService().checkpoint({ projectId, intentId, reason: "manual" }),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(await deployments()).toHaveLength(0);
+    expect(await desired()).toBeNull();
+  });
+
+  it("supersedes queued releases, preserves active production and never rewinds on old ready replay", async () => {
+    const release = releaseService();
+    const a = newUuidV7();
+    const first = await release.checkpoint({
+      projectId,
+      intentId: a,
+      reason: "manual",
+    });
+    const [older] = await deployments();
+    if (!older) throw new Error("missing release");
+    await db
+      .update(schema.projects)
+      .set({ activeDeploymentId: older.id })
+      .where(eq(schema.projects.id, projectId));
+    const second = await release.checkpoint({
+      projectId,
+      intentId: newUuidV7(),
+      reason: "manual",
+    });
+    expect(second.deployment?.deployment_id).not.toBe(
+      first.deployment?.deployment_id,
+    );
+    expect(
+      (await deployments()).find((row) => row.id === older.id)?.status,
+    ).toBe("superseded");
+    const latest = await desired();
+    expect(
+      (await release.checkpoint({ projectId, intentId: a, reason: "manual" }))
+        .deployment?.status,
+    ).toBe("superseded");
+    expect(await desired()).toBe(latest);
+    expect(
+      (
+        await db
+          .select()
+          .from(schema.projects)
+          .where(eq(schema.projects.id, projectId))
+      )[0]?.activeDeploymentId,
+    ).toBe(older.id);
+  });
+
+  it("preserves running releases as running and denies checkpoint releases the legacy activation path", async () => {
+    const release = releaseService();
+    const result = await release.checkpoint({
+      projectId,
+      intentId: newUuidV7(),
+      reason: "manual",
+    });
+    const [older] = await deployments();
+    if (!older || !result.deployment) throw new Error("missing release");
+    const build = vi.fn();
+    const activate = vi.fn();
+    const inline = new DeploymentService(
+      db,
+      {} as never,
+      {} as never,
+      { build },
+      { stage: vi.fn(), verify: vi.fn(), activate },
+    );
+    await expect(
+      inline.execute(result.deployment.deployment_id),
+    ).rejects.toMatchObject({ code: "deployment.failed" });
+    await db
+      .update(schema.deployments)
+      .set({ status: "building", startedAt: new Date() })
+      .where(eq(schema.deployments.id, older.id));
+    await release.checkpoint({
+      projectId,
+      intentId: newUuidV7(),
+      reason: "manual",
+    });
+    expect(
+      (await deployments()).find((row) => row.id === older.id)?.status,
+    ).toBe("building");
+    await expect(
+      inline.execute(result.deployment.deployment_id),
+    ).rejects.toMatchObject({ code: "deployment.failed" });
+    expect(build).not.toHaveBeenCalled();
+    expect(activate).not.toHaveBeenCalled();
+    expect(await desired()).not.toBe(older.id);
+  });
+
+  it("retains durable success on Workflow outage, then reconciles the same pending release on replay", async () => {
+    const intentId = newUuidV7();
+    const start = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("workflow unavailable"))
+      .mockResolvedValue({ disposition: "existing" });
+    const intents = new DeploymentIntentService(db, { start });
+    const release = releaseService((id, checkpointId) =>
+      intents.handoff(id, checkpointId),
+    );
+    const first = await release.checkpoint({
+      projectId,
+      intentId,
+      reason: "manual",
+    });
+    expect(first.deployment).toMatchObject({
+      status: "queued",
+      handoff: "pending",
+    });
+    expect(await current()).toBeTruthy();
+    const again = await release.checkpoint({
+      projectId,
+      intentId,
+      reason: "manual",
+    });
+    expect(again.deployment?.deployment_id).toBe(
+      first.deployment?.deployment_id,
+    );
+    expect(again.deployment?.handoff).toBe("accepted");
+    expect(start.mock.calls[0]).toEqual(start.mock.calls[1]);
+    expect(await deployments()).toHaveLength(1);
+  });
+
+  it("does not start an older queued release superseded before delivery", async () => {
+    const release = releaseService();
+    await release.checkpoint({
+      projectId,
+      intentId: newUuidV7(),
+      reason: "manual",
+    });
+    const [older] = await deployments();
+    if (!older?.sourceCheckpointId)
+      throw new Error("missing release checkpoint");
+    await release.checkpoint({
+      projectId,
+      intentId: newUuidV7(),
+      reason: "manual",
+    });
+    const start = vi.fn();
+    await new DeploymentIntentService(db, { start }).handoff(
+      projectId,
+      older.sourceCheckpointId,
+    );
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("records start evidence when supersession races an already-admitted Workflow create", async () => {
+    const release = releaseService();
+    await release.checkpoint({
+      projectId,
+      intentId: newUuidV7(),
+      reason: "manual",
+    });
+    const [older] = await deployments();
+    if (!older?.sourceCheckpointId)
+      throw new Error("missing release checkpoint");
+    const start = vi.fn(async () => {
+      await release.checkpoint({
+        projectId,
+        intentId: newUuidV7(),
+        reason: "manual",
+      });
+      return { disposition: "created" as const, instanceId: "private" };
+    });
+    await new DeploymentIntentService(db, { start }).handoff(
+      projectId,
+      older.sourceCheckpointId,
+    );
+    expect(
+      (await deployments()).find((row) => row.id === older.id),
+    ).toMatchObject({
+      status: "superseded",
+      workflowStartedAt: expect.any(Date),
+    });
+    expect(await desired()).not.toBe(older.id);
+  });
+
+  it("enforces unique checkpoint release and same-Project desired references in PostgreSQL", async () => {
+    await checkpoint();
+    const [release] = await deployments();
+    if (!release) throw new Error("missing release");
+    await expect(
+      db.insert(schema.deployments).values({
+        id: newUuidV7(),
+        projectId,
+        sourceCheckpointId: release.sourceCheckpointId,
+      }),
+    ).rejects.toThrow();
+    const otherProject = newUuidV7();
+    await db
+      .insert(schema.projects)
+      .values({ id: otherProject, workspaceId, name: "Other", slug: "other" });
+    await expect(
+      db
+        .update(schema.projects)
+        .set({ desiredDeploymentId: release.id })
+        .where(eq(schema.projects.id, otherProject)),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(schema.deployments).values({
+        id: newUuidV7(),
+        projectId: otherProject,
+        sourceCheckpointId: release.sourceCheckpointId,
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("rolls back ready checkpoint and desired truth when deployment insertion fails in PostgreSQL", async () => {
+    const backup = await backups.register(projectId, newUuidV7(), sha, {
+      ...record,
+      id: crypto.randomUUID(),
+    });
+    const staged = await ledger.stage(
+      projectId,
+      backup.id,
+      snapshotId,
+      "manual",
+    );
+    const role = `release_${newUuidV7().replaceAll("-", "")}`;
+    const restricted = createDb(inject("databaseUrl"));
+    await db.execute(sql.raw(`CREATE ROLE ${role}`));
+    try {
+      await db.execute(sql.raw(`GRANT USAGE ON SCHEMA public TO ${role}`));
+      await db.execute(
+        sql.raw(`GRANT SELECT ON ALL TABLES IN SCHEMA public TO ${role}`),
+      );
+      await db.execute(
+        sql.raw(
+          `GRANT UPDATE ON projects, development_checkpoints, deployments TO ${role}`,
+        ),
+      );
+      await restricted.execute(sql.raw(`SET ROLE ${role}`));
+      await expect(
+        new DevelopmentCheckpointLedger(restricted).finalize(
+          projectId,
+          staged.id,
+        ),
+      ).rejects.toThrow();
+      expect((await rows())[0]?.status).toBe("staged");
+      expect(await current()).toBeNull();
+      expect(await desired()).toBeNull();
+      expect(await deployments()).toHaveLength(0);
+    } finally {
+      await restricted.$client.end();
+      await db.execute(sql.raw(`DROP OWNED BY ${role}`));
+      await db.execute(sql.raw(`DROP ROLE ${role}`));
+    }
+  });
+
+  it("serializes concurrent finalization/replay using independent PostgreSQL connections", async () => {
+    const firstBackup = await backups.register(projectId, newUuidV7(), sha, {
+      ...record,
+      id: crypto.randomUUID(),
+    });
+    const a = await ledger.stage(
+      projectId,
+      firstBackup.id,
+      snapshotId,
+      "manual",
+    );
+    const secondDb = createDb(inject("databaseUrl"));
+    try {
+      const secondLedger = new DevelopmentCheckpointLedger(secondDb);
+      await Promise.all([
+        ledger.finalize(projectId, a.id),
+        secondLedger.finalize(projectId, a.id),
+      ]);
+      expect(await deployments()).toHaveLength(1);
+      const secondBackup = await backups.register(projectId, newUuidV7(), sha, {
+        ...record,
+        id: crypto.randomUUID(),
+      });
+      const b = await secondLedger.stage(
+        projectId,
+        secondBackup.id,
+        snapshotId,
+        "manual",
+      );
+      const results = await Promise.allSettled([
+        ledger.finalize(projectId, a.id),
+        secondLedger.finalize(projectId, b.id),
+      ]);
+      expect(results[1]?.status).toBe("fulfilled");
+      const releases = await deployments();
+      expect(releases).toHaveLength(2);
+      const latest = releases.find((row) => row.sourceCheckpointId === b.id);
+      expect(await desired()).toBe(latest?.id);
+      expect(
+        releases.find((row) => row.sourceCheckpointId === a.id)?.status,
+      ).toBe("superseded");
+      expect(await current()).toBe(b.id);
+      expect(await ledger.inspectFinalized(projectId, a.id)).toBeTruthy();
+    } finally {
+      await secondDb.$client.end();
+    }
   });
 
   const automatic = () =>
@@ -394,7 +861,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
           args,
         );
       });
-    await expect(checkpoint()).resolves.toEqual({
+    await expect(checkpoint()).resolves.toMatchObject({
       commit_sha: sha,
       branch: "vibeeasy/dev",
     });

@@ -16,6 +16,7 @@ import {
   type WorkspaceTextSlice,
 } from "@vibeeasy/contracts";
 import type { Database } from "@vibeeasy/db";
+import type { DeploymentIntentService } from "../deployments/intent.js";
 import { VibeEasyError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
 import type { Principal } from "../principal.js";
@@ -90,6 +91,10 @@ export class AdmittedIdeOperations {
       WorkspaceSourceService,
       "template" | "currentCheckpoint"
     > = new WorkspaceSourceService(db),
+    private readonly deploymentIntents?: Pick<
+      DeploymentIntentService,
+      "handoff"
+    >,
   ) {}
 
   async outline(principal: Principal, projectPublicId: string, path: string) {
@@ -349,6 +354,7 @@ export class AdmittedIdeOperations {
       principal,
       projectPublicId,
     );
+    const deploymentIntents = this.deploymentIntents;
     const action = () =>
       new DevelopmentCheckpointService(
         this.runtime,
@@ -358,6 +364,10 @@ export class AdmittedIdeOperations {
         this.checkpointSnapshots,
         this.checkpointSource,
         this.runtimeConfig,
+        deploymentIntents
+          ? (id, checkpointId) => deploymentIntents.handoff(id, checkpointId)
+          : undefined,
+        (error) => this.telemetry?.capture(error),
       ).checkpoint({
         projectId,
         intentId: newUuidV7(),

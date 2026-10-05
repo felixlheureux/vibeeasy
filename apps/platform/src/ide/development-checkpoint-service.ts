@@ -1,4 +1,5 @@
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
+import type { CheckpointDeployment } from "../deployments/intent.js";
 import { SourceBackupOperationIdSchema } from "../development-source-backups/record.js";
 import {
   type DevelopmentSourceBackupService,
@@ -21,8 +22,19 @@ export type CheckpointSourceCapability = {
 };
 export type CheckpointLedgerCapability = Pick<
   DevelopmentCheckpointLedger,
-  "stage" | "finalize" | "inspectStaged" | "inspectFinalized" | "inspectIntent"
+  | "stage"
+  | "finalize"
+  | "inspectStaged"
+  | "inspectFinalized"
+  | "inspectIntent"
+  | "inspectDeployment"
 >;
+
+type CheckpointCompletion = {
+  commit_sha: string;
+  branch: string;
+  deployment?: CheckpointDeployment;
+};
 
 /** Internal application service. Trusted callers authorize/admit before creating DB-scoped capabilities. */
 export class DevelopmentCheckpointService {
@@ -40,7 +52,30 @@ export class DevelopmentCheckpointService {
       RuntimeConfig,
       "operations"
     > = DEFAULT_RUNTIME_CONFIG,
+    private readonly releaseHandoff?: (
+      projectId: string,
+      checkpointId: string,
+    ) => Promise<boolean>,
+    private readonly reportHandoffFailure?: (error: unknown) => void,
   ) {}
+
+  private async releaseResult(projectId: string, checkpointId: string) {
+    // Read durable product identity before delivery. A lost provider/receipt response
+    // cannot require another DB read or turn the completed save into failure.
+    const deployment = await this.ledger.inspectDeployment(
+      projectId,
+      checkpointId,
+    );
+    try {
+      if (await this.releaseHandoff?.(projectId, checkpointId))
+        return deployment
+          ? { ...deployment, handoff: "accepted" as const }
+          : undefined;
+    } catch (error) {
+      this.reportHandoffFailure?.(error);
+    }
+    return deployment;
+  }
 
   checkpoint(input: {
     projectId: string;
@@ -49,7 +84,7 @@ export class DevelopmentCheckpointService {
     message?: string;
     /** Trusted lifecycle continuation under this same lease; true skips restart. */
     retireAfterVerified?: () => Promise<boolean>;
-  }): Promise<{ commit_sha: string; branch: string }> {
+  }): Promise<CheckpointCompletion> {
     const { projectId, message } = input;
     const operationId = SourceBackupOperationIdSchema.parse(input.intentId);
     const deadline = new OperationDeadline(
@@ -69,9 +104,25 @@ export class DevelopmentCheckpointService {
       // Observe whole-intent truth before touching runtime or creating artifacts.
       const existing = await this.ledger.inspectIntent(projectId, operationId);
       if (existing?.checkpoint.status === "ready") {
+        if (existing.checkpoint.reason !== input.reason)
+          throw new VibeEasyError("workspace.outcome_unknown", {
+            cause: new Error("checkpoint_reason_mismatch"),
+          });
         await input.retireAfterVerified?.();
-        return { commit_sha: existing.commitSha, branch: "vibeeasy/dev" };
+        const deployment =
+          input.reason === "manual"
+            ? await this.releaseResult(projectId, existing.checkpoint.id)
+            : undefined;
+        return {
+          commit_sha: existing.commitSha,
+          branch: "vibeeasy/dev",
+          ...(deployment ? { deployment } : {}),
+        };
       }
+      if (existing && existing.checkpoint.reason !== input.reason)
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: new Error("checkpoint_reason_mismatch"),
+        });
       const source = await this.sources.template(projectId);
       const registered = await checkpointSource.backups.get(
         projectId,
@@ -104,7 +155,7 @@ export class DevelopmentCheckpointService {
         deadline,
       );
       let failure: unknown;
-      let result: { commit_sha: string; branch: string } | undefined;
+      let result: CheckpointCompletion | undefined;
       let finalized = false;
       try {
         deadline.ensureHeadroom();
@@ -210,7 +261,13 @@ export class DevelopmentCheckpointService {
           existing?.checkpoint ??
           (await lease.effect(
             "durable",
-            () => this.ledger.stage(projectId, backup.id, snapshot.id),
+            () =>
+              this.ledger.stage(
+                projectId,
+                backup.id,
+                snapshot.id,
+                input.reason,
+              ),
             () => this.ledger.inspectStaged(projectId, backup.id, snapshot.id),
           ));
         await checkpointSource.backups.verify(
@@ -234,7 +291,12 @@ export class DevelopmentCheckpointService {
             () => this.ledger.inspectFinalized(projectId, staged.id),
           );
           finalized = true;
+          const deployment =
+            input.reason === "manual"
+              ? await this.releaseResult(projectId, staged.id)
+              : undefined;
           result = {
+            ...(deployment ? { deployment } : {}),
             commit_sha: prepared.commitSha,
             branch: source.branch,
           };

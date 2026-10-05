@@ -1,3 +1,4 @@
+import { deploymentStatuses } from "@vibeeasy/contracts";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -15,14 +16,7 @@ import {
 import { developmentCheckpoints } from "./development-checkpoints.js";
 import { projects } from "./projects.js";
 
-export const deploymentStatus = pgEnum("deployment_status", [
-  "queued",
-  "building",
-  "deploying",
-  "succeeded",
-  "failed",
-  "cancelled",
-]);
+export const deploymentStatus = pgEnum("deployment_status", deploymentStatuses);
 
 export const deployments = pgTable(
   "deployments",
@@ -31,8 +25,9 @@ export const deployments = pgTable(
     projectId: uuid("project_id")
       .notNull()
       .references((): AnyPgColumn => projects.id, { onDelete: "cascade" }),
-    sourceSha: char("source_sha", { length: 40 }).notNull(),
-    // Legacy intent remains nullable until Task 92 replaces release admission.
+    // Retained only for the legacy inline path until Task 92; new intents use the checkpoint.
+    sourceSha: char("source_sha", { length: 40 }),
+    // Legacy rows remain nullable until Task 92 retires inline admission.
     sourceCheckpointId: uuid("source_checkpoint_id"),
     status: deploymentStatus("status").notNull().default("queued"),
     workerName: text("worker_name"),
@@ -41,6 +36,7 @@ export const deployments = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    workflowStartedAt: timestamp("workflow_started_at", { withTimezone: true }),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
@@ -53,6 +49,11 @@ export const deployments = pgTable(
         developmentCheckpoints.id,
       ],
     }),
+    unique("deployments_source_checkpoint_unique").on(table.sourceCheckpointId),
+    check(
+      "deployments_source_required",
+      sql`${table.sourceCheckpointId} IS NOT NULL OR ${table.sourceSha} IS NOT NULL`,
+    ),
     unique("deployments_project_id_id_unique").on(table.projectId, table.id),
     index("deployments_project_id_created_at_idx").on(
       table.projectId,

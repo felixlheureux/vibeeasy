@@ -68,6 +68,11 @@ describe("workspace REST surface", () => {
     mocks.checkpoint.mockResolvedValue({
       commit_sha: "a".repeat(40),
       branch: "vibeeasy/dev",
+      deployment: {
+        deployment_id: "dep_01m39z16jyecrtbqaa3803s7gj",
+        status: "queued",
+        handoff: "pending",
+      },
     });
     mocks.readFile.mockResolvedValue(new TextEncoder().encode("hello"));
     mocks.listFiles.mockResolvedValue({
@@ -146,7 +151,14 @@ describe("workspace REST surface", () => {
       projectId,
       "save",
     );
-    expect(await checkpoint.json()).toEqual({ checkpointed: true });
+    expect(await checkpoint.json()).toEqual({
+      checkpointed: true,
+      deployment: {
+        deployment_id: "dep_01m39z16jyecrtbqaa3803s7gj",
+        status: "queued",
+        handoff: "pending",
+      },
+    });
 
     const file = await request("/files?path=a.txt");
     expect(await file.text()).toBe("hello");

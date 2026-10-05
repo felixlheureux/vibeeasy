@@ -42,7 +42,12 @@ export {
   MAX_OUTLINE_NAME_LENGTH,
   MAX_OUTLINE_SYMBOLS,
 } from "./code.js";
-export { isSourceSha, type SourceRevision } from "./deployments.js";
+export {
+  DeploymentStatusSchema,
+  deploymentStatuses,
+  isSourceSha,
+  type SourceRevision,
+} from "./deployments.js";
 export {
   type CausePolicy,
   CausePolicySchema,

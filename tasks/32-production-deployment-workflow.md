@@ -143,15 +143,16 @@ Workflow step history is execution evidence; PostgreSQL deployment/step state is
 
 1. [250 — Cloudflare long-running-operation Workflow foundation](250-cloudflare-long-running-operation-workflow-foundation.md)
 2. [91 — Checkpoint-derived automatic deployment intent and supersession](91-production-source-transition-and-deployment-intent.md)
-3. [92 — Durable deployment Workflow and step orchestration](92-durable-deployment-workflow-orchestration.md)
-4. [81 — Deployment execution concurrency and backlog bounds](81-deployment-concurrency-quota.md)
-5. [93 — Clean exact-checkpoint deployment builder](93-clean-exact-sha-deployment-builder.md)
-6. Phase I: [88](88-production-d1-resource-provisioning.md) → [89](89-exact-source-d1-migrations.md) → [90](90-production-d1-binding-integration.md)
-7. [94 — Workers for Platforms candidate publisher](94-workers-for-platforms-staging-publisher.md)
-8. [95 — Production candidate health and activation](95-production-health-and-activation.md)
-9. [96 — Production deployment observation surface](96-production-deployment-public-surface.md)
-10. [97 — Deployment retry and cancellation semantics](97-deployment-cancellation-semantics.md)
-11. [98 — Production deployment cloud acceptance](98-production-deployment-cloud-acceptance.md)
+3. [253 — Production migration pre-apply recovery](253-production-migration-pre-apply-recovery.md)
+4. [92 — Durable deployment Workflow and step orchestration](92-durable-deployment-workflow-orchestration.md)
+5. [81 — Deployment execution concurrency and backlog bounds](81-deployment-concurrency-quota.md)
+6. [93 — Clean exact-checkpoint deployment builder](93-clean-exact-sha-deployment-builder.md)
+7. Phase I: [88](88-production-d1-resource-provisioning.md) → [89](89-exact-source-d1-migrations.md) → [90](90-production-d1-binding-integration.md)
+8. [94 — Workers for Platforms candidate publisher](94-workers-for-platforms-staging-publisher.md)
+9. [95 — Production candidate health and activation](95-production-health-and-activation.md)
+10. [96 — Production deployment observation surface](96-production-deployment-public-surface.md)
+11. [97 — Deployment retry and cancellation semantics](97-deployment-cancellation-semantics.md)
+12. [98 — Production deployment cloud acceptance](98-production-deployment-cloud-acceptance.md)
 
 Recommended implementation order:
 
@@ -159,6 +160,7 @@ Recommended implementation order:
 Phase I: 88 → 89 → 90 → close 31
 → 250
 → 91
+→ 253
 → 92
 → 81
 → 93

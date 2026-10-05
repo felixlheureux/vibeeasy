@@ -7,7 +7,7 @@ import {
   type SourceRevision,
 } from "@vibeeasy/contracts";
 import { type Database, schema } from "@vibeeasy/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
 import type { Principal } from "../principal.js";
 import type { ProjectsService } from "../projects/service.js";
@@ -140,6 +140,7 @@ export class DeploymentService {
         and(
           eq(schema.deployments.id, deploymentId),
           eq(schema.deployments.status, "queued"),
+          isNull(schema.deployments.sourceCheckpointId),
         ),
       )
       .returning();
@@ -149,6 +150,10 @@ export class DeploymentService {
       });
     let activationStarted = false;
     try {
+      if (!deployment.sourceSha)
+        throw new VibeEasyError("deployment.failed", {
+          cause: new Error("legacy_source_missing"),
+        });
       const artifact = await this.builder.build({
         revision: {
           project_id: formatProjectId(deployment.projectId),

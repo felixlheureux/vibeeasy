@@ -27,6 +27,7 @@ export const projects = pgTable(
       .notNull()
       .default("01995b6f-0000-7000-8000-000000000001")
       .references(() => projectTemplateVersions.id),
+    desiredDeploymentId: uuid("desired_deployment_id"),
     activeDeploymentId: uuid("active_deployment_id"),
     currentDevelopmentCheckpointId: uuid("current_development_checkpoint_id"),
     developmentCheckpointSequence: bigint("development_checkpoint_sequence", {
@@ -50,6 +51,11 @@ export const projects = pgTable(
       table.workspaceId,
       table.slug,
     ),
+    foreignKey({
+      name: "projects_desired_deployment_same_project_fk",
+      columns: [table.id, table.desiredDeploymentId],
+      foreignColumns: [deployments.projectId, deployments.id],
+    }),
     foreignKey({
       name: "projects_active_deployment_same_project_fk",
       columns: [table.id, table.activeDeploymentId],

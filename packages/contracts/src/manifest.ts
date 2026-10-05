@@ -441,10 +441,10 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "workspace.checkpoint",
     description:
-      "Save source/PROJECT.md and local D1, not production. checkpoint_runtime_unavailable means saved: ensure preview, do not resave. Unknown durability needs inspection.",
+      "Save source/local D1 and queue production. Queued is unpublished. checkpoint_runtime_unavailable means saved. Inspect unknown durability.",
     scope: "workspace:write",
-    consequence: "DURABLE_DEVELOPMENT_WRITE",
-    retry: "safe",
+    consequence: "PRODUCTION_WRITE",
+    retry: "durable_intent",
     bounded: false,
     annotations: {
       readOnlyHint: false,
@@ -453,7 +453,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       openWorldHint: true,
     },
     inputSchemaKeys: ["project_id", "message"],
-    outputSchemaKeys: ["checkpointed"],
+    outputSchemaKeys: ["checkpointed", "deployment"],
   },
   {
     name: "browser.open",

@@ -944,6 +944,21 @@ uses no D1 credential and reuses receipt-owned Docker event cleanup. The image
 build is an explicit online prerequisite; source proof is offline. This lane is
 not implicitly included in the ProjectSandbox aggregate or default gate.
 
+## Explicit checkpoint release-intent proof
+
+The PostgreSQL checkpoint suite verifies atomic ready-pair/release/desired-pointer
+commit, rollback on real deployment-insert permission failure, checkpoint release
+uniqueness and same-Project constraints, independent-connection finalization races,
+queued supersession and ready-history replay without pointer rewind. Automatic
+reasons cannot create or promote a release. A joined PostgreSQL/Miniflare test
+observes committed intent before the actual Workflow create, loses that real
+response and reconciles by exact ID through WorkflowControl; its fixture owns and
+deletes the instance and disposes the local Worker. No provider account is used.
+MCP/REST and AX proof require public deployment identity/state and truthful
+production consequence within the existing context budgets. The Workflow receiver
+remains fail-closed until domain phases are implemented; these tests establish
+handoff and intent, not publication or hosted release acceptance.
+
 ## Automatic checkpoint proof
 
 ProjectMaintenance scheduler tests live in the ordinary workerd lane and use Cloudflare's runDurableObjectAlarm/evictDurableObject helpers with real SQLite storage. Explicit delivery keeps fixture alarms in the future to avoid competing wall-clock invocation. A narrow private-checkpoint binding seam proves retirement-only deadlines, durable pending intent before RPC, veto/deferred retries without epoch coverage, repeat failure/restart, newer activity during awaits and conservative dirtiness after resumed writers; it does not prove checkpoint artifacts. Real PostgreSQL checkpoint/admission tests prove active Project checks, one current source+D1 pair, ready-intent replay and activity-mark failure before effects. The explicit native DB lane additionally delivers a maintenance alarm through the real automatic application service and native DirectoryBackup/local D1/R2/PostgreSQL path, preserving the manual checkpoint/replay proof. Native fixture substitution is confined to the private binding call and offline container networking; no protocol implementation is mocked. Scheduler/native fixtures own their alarm cleanup. A skipped native path is not acceptance.

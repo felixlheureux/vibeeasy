@@ -1,4 +1,5 @@
 import type { DatabaseScope } from "../database-scope.js";
+import { DeploymentIntentService } from "../deployments/intent.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { AdmittedIdeOperations } from "../ide/admitted-operations.js";
 import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
@@ -6,6 +7,7 @@ import { createPreviewUrlIssuer } from "../ide/preview-token.js";
 import { HeadlessIdeService } from "../ide/service.js";
 import type { Telemetry } from "../observability.js";
 import { ProjectsService } from "../projects/service.js";
+import { WorkflowControl } from "../workflows/control.js";
 import { CloudflareCodeIntelligenceRuntime } from "./code-intelligence.js";
 import {
   createDevelopmentDbRecovery,
@@ -62,6 +64,11 @@ export function createHeadlessIdeService(
               createDevelopmentDbSnapshotService(db, env),
               undefined,
               createCheckpointSourceCapability(db, env),
+              undefined,
+              new DeploymentIntentService(
+                db,
+                new WorkflowControl(env.DEPLOYMENT_WORKFLOW, "deployment"),
+              ),
             ),
         });
       }),

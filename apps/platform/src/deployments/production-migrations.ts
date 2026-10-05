@@ -95,7 +95,8 @@ export class ProductionMigrationService {
     if (
       input?.checkpoint.status !== "ready" ||
       !input.checkpoint.readyAt ||
-      input.backup.gitCommitSha !== input.deployment.sourceSha ||
+      (input.deployment.sourceSha !== null &&
+        input.backup.gitCommitSha !== input.deployment.sourceSha) ||
       !input.database.readyAt ||
       !input.database.providerId ||
       input.database.accountId !== this.executor.accountId
@@ -112,7 +113,7 @@ export class ProductionMigrationService {
       format: backup.format,
     });
     const bundle = migrationBundle(
-      await this.source.read(record, deployment.sourceSha, deadlineMs),
+      await this.source.read(record, backup.gitCommitSha, deadlineMs),
     );
     const [prior] = await this.db
       .select()

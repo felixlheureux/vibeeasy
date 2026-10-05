@@ -115,7 +115,8 @@ export class ProductionDatabaseBindingResolver {
       if (
         checkpoint.status !== "ready" ||
         !checkpoint.readyAt ||
-        backup.gitCommitSha !== deployment.sourceSha ||
+        (deployment.sourceSha !== null &&
+          backup.gitCommitSha !== deployment.sourceSha) ||
         !database.readyAt ||
         !database.providerId ||
         database.accountId !== this.resourceScope ||

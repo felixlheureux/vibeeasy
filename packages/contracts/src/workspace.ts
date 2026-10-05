@@ -1,4 +1,6 @@
 import * as z from "zod";
+import { DeploymentStatusSchema } from "./deployments.js";
+import { parseId } from "./ids.js";
 import { ProjectIdSchema } from "./projects.js";
 
 export const DEFAULT_READ_LINES = 500;
@@ -257,6 +259,18 @@ export type WorkspaceCheckpointInput = z.infer<
 
 export const WorkspaceCheckpointResultSchema = z.object({
   checkpointed: z.literal(true),
+  deployment: z.object({
+    deployment_id: z.string().refine((value) => {
+      try {
+        parseId("deployment", value);
+        return true;
+      } catch {
+        return false;
+      }
+    }, "Invalid deployment ID"),
+    status: DeploymentStatusSchema,
+    handoff: z.enum(["pending", "accepted"]),
+  }),
 });
 export type WorkspaceCheckpointResult = z.infer<
   typeof WorkspaceCheckpointResultSchema

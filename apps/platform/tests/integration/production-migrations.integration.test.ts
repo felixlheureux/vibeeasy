@@ -129,6 +129,18 @@ it("persists exact source/checksum provenance before SQL, proves readiness and c
   ]);
   expect(JSON.stringify(await f.run())).not.toContain("CREATE TABLE");
 });
+it("uses checkpoint backup SHA for normalized intents without a duplicated deployment SHA", async () => {
+  const f = await fixture();
+  await f.db
+    .update(schema.deployments)
+    .set({ sourceSha: null })
+    .where(eq(schema.deployments.id, f.deploymentId));
+  await f.service().migrate(f.deploymentId);
+  expect(await f.run()).toMatchObject({
+    status: "ready",
+    checkpointId: f.checkpointId,
+  });
+});
 it("inspects a lost successful apply acknowledgement without executing again", async () => {
   const f = await fixture();
   f.apply.mockImplementationOnce(async (_id, bundle) => {
@@ -160,11 +172,22 @@ it("retains partial ledger truth and fences retries and other releases after unk
     code: "deployment.failed",
   });
   const another = newUuidV7();
+  const nextCheckpointId = newUuidV7();
+  const [priorCheckpoint] = await f.db
+    .select()
+    .from(schema.developmentCheckpoints)
+    .where(eq(schema.developmentCheckpoints.id, f.checkpointId));
+  if (!priorCheckpoint) throw new Error("Missing checkpoint fixture");
+  await f.db.insert(schema.developmentCheckpoints).values({
+    ...priorCheckpoint,
+    id: nextCheckpointId,
+    sequence: priorCheckpoint.sequence + 1,
+  });
   await f.db.insert(schema.deployments).values({
     id: another,
     projectId: f.projectId,
     sourceSha: "a".repeat(40),
-    sourceCheckpointId: f.checkpointId,
+    sourceCheckpointId: nextCheckpointId,
   });
   await expect(f.service().migrate(another)).rejects.toMatchObject({
     code: "deployment.failed",

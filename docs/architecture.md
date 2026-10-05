@@ -448,7 +448,9 @@ Generated application code still refers to its database binding as `env.DB`; tha
 
 The Platform owns a `DEPLOYMENT_WORKFLOW` binding and an explicit
 `DeploymentWorkflow` entrypoint. The entrypoint currently fails closed until
-deployment phases are implemented; there is no public Workflow start path.
+deployment phases are implemented. Explicit checkpoints now create durable intent
+and attempt the deterministic post-commit Workflow start; accepted handoff is not
+publication.
 The small internal Workflow control module derives one instance ID from the
 operation kind and canonical internal UUID. Callers commit and check eligible
 PostgreSQL domain intent before starting execution. A failed create is reconciled
@@ -461,6 +463,24 @@ named historical step reuses earlier cached results, but domain/provider phases
 still require idempotency or inspect/reconcile behavior. Termination controls
 execution without establishing rollback or changing domain state. No Cloudflare
 Queue or generic jobs table/framework is used.
+
+Explicit checkpoint finalization locks the Project and commits the ready source+D1
+pair, one checkpoint-linked deployment and `projects.desired_deployment_id` in one
+transaction. The checkpoint stores its trusted manual/automatic reason; only
+manual finalization declares a release. Automatic retirement checkpoints remain
+recovery-only. The normalized checkpoint/source-backup relation owns source
+identity; new intents do not copy a SHA.
+
+New intent supersedes older queued, not-started releases while leaving running
+work and the prior active production pointer intact. Ready-intent replay returns
+the same deployment without rewinding desired state. Post-commit handoff freshly
+checks desired, ready and active-Project truth. Lost create responses reconcile by
+exact deterministic Workflow identity. A persisted accepted-start receipt prevents
+recreation after Workflow retention; pending delivery remains reconcilable by the
+internal deployment service and checkpoint-intent replay. Workflow failure never
+invalidates checkpoint durability. Checkpoint-linked releases cannot use the
+legacy inline executor; phase execution and atomic desired-gated activation remain
+unfinished release work.
 
 Deployment is a separate durable domain. It consumes exact durable source; it does not build from dirty/live IDE state.
 

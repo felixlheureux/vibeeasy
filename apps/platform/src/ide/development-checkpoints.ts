@@ -1,6 +1,10 @@
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { type Database, schema } from "@vibeeasy/db";
 import { and, desc, eq } from "drizzle-orm";
+import {
+  DeploymentIntentService,
+  declareCheckpointDeployment,
+} from "../deployments/intent.js";
 import { VibeEasyError } from "../errors.js";
 
 type Checkpoint = typeof schema.developmentCheckpoints.$inferSelect;
@@ -61,20 +65,6 @@ export class DevelopmentCheckpointLedger {
     const [row] = await this.db
       .select({ checkpoint: schema.developmentCheckpoints })
       .from(schema.developmentCheckpoints)
-      .innerJoin(
-        schema.projects,
-        and(
-          eq(schema.projects.id, schema.developmentCheckpoints.projectId),
-          eq(
-            schema.projects.currentDevelopmentCheckpointId,
-            schema.developmentCheckpoints.id,
-          ),
-          eq(
-            schema.projects.developmentCheckpointSequence,
-            schema.developmentCheckpoints.sequence,
-          ),
-        ),
-      )
       .where(
         and(
           eq(schema.developmentCheckpoints.projectId, projectId),
@@ -182,6 +172,7 @@ export class DevelopmentCheckpointLedger {
     projectId: string,
     sourceBackupId: string,
     snapshotId: string,
+    reason: "manual" | "automatic" = "automatic",
   ): Promise<Checkpoint> {
     return this.db.transaction(async (tx) => {
       const [project] = await tx
@@ -257,12 +248,20 @@ export class DevelopmentCheckpointLedger {
           projectId,
           snapshotId,
           sourceBackupId,
+          reason,
           sequence,
         })
         .returning();
       if (!staged) throw conflict("checkpoint_stage_missing");
       return staged;
     });
+  }
+
+  inspectDeployment(projectId: string, checkpointId: string) {
+    return new DeploymentIntentService(this.db).inspectCheckpoint(
+      projectId,
+      checkpointId,
+    );
   }
 
   async finalize(projectId: string, checkpointId: string): Promise<Checkpoint> {
@@ -342,6 +341,8 @@ export class DevelopmentCheckpointLedger {
             ),
           ),
         );
+      if (ready.reason === "manual")
+        await declareCheckpointDeployment(tx, projectId, checkpointId);
       return ready;
     });
   }

@@ -7,6 +7,7 @@ import {
   index,
   pgEnum,
   pgTable,
+  text,
   timestamp,
   unique,
   uuid,
@@ -30,6 +31,9 @@ export const developmentCheckpoints = pgTable(
       .references((): AnyPgColumn => projects.id, { onDelete: "cascade" }),
     snapshotId: uuid("snapshot_id").notNull(),
     sourceBackupId: uuid("source_backup_id").notNull(),
+    reason: text("reason", { enum: ["manual", "automatic"] })
+      .notNull()
+      .default("automatic"),
     sequence: bigint("sequence", { mode: "number" }).notNull(),
     status: developmentCheckpointStatus("status").notNull().default("staged"),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -66,6 +70,10 @@ export const developmentCheckpoints = pgTable(
         developmentSourceBackups.id,
       ],
     }),
+    check(
+      "development_checkpoints_reason_check",
+      sql`${table.reason} IN ('manual', 'automatic')`,
+    ),
     check(
       "development_checkpoints_ready_check",
       sql`(${table.status} = 'staged' AND ${table.readyAt} IS NULL) OR (${table.status} = 'ready' AND ${table.readyAt} IS NOT NULL)`,

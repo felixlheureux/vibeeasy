@@ -414,21 +414,24 @@ export function registerIdeMcpTools(
     {
       name: "workspace.checkpoint",
       description:
-        "Save source/PROJECT.md and local D1, not production. checkpoint_runtime_unavailable means saved: ensure preview, do not resave. Unknown durability needs inspection.",
+        "Save source/local D1 and queue production. Queued is unpublished. checkpoint_runtime_unavailable means saved. Inspect unknown durability.",
       scope: "workspace:write",
       inputSchema: WorkspaceCheckpointInputSchema,
       outputSchema: WorkspaceCheckpointResultSchema,
-      consequence: "DURABLE_DEVELOPMENT_WRITE",
-      retry: "safe",
+      consequence: "PRODUCTION_WRITE",
+      retry: "durable_intent",
       bounded: false,
     },
     async ({ project_id, message }) => {
-      await ide.checkpoint(actor, project_id, message);
-      return { checkpointed: true as const };
+      const result = await ide.checkpoint(actor, project_id, message);
+      return WorkspaceCheckpointResultSchema.parse({
+        checkpointed: true,
+        deployment: result.deployment,
+      });
     },
     {
-      summary: () =>
-        "Saved development checkpoint; not published to production.",
+      summary: (result) =>
+        `Saved development checkpoint; production release ${result.deployment.deployment_id}: ${result.deployment.status}; handoff: ${result.deployment.handoff}. Queued is not published.`,
     },
   );
 

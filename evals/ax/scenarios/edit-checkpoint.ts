@@ -4,7 +4,7 @@ import type { AxScenario, AxScenarioResult } from "../types.js";
 export const editCheckpointScenario: AxScenario = {
   name: "edit-checkpoint",
   description:
-    "Edit configuration with workspace.edit and save durable Project source and development DB with workspace.checkpoint",
+    "Edit configuration with workspace.edit and save durable Project source/development DB and queue production with workspace.checkpoint",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
     const { agent, projectId, metrics, runtime } = harness;
@@ -37,11 +37,21 @@ export const editCheckpointScenario: AxScenario = {
       }
 
       const structured = checkpointResult.structuredContent as
-        | { checkpointed?: boolean }
+        | {
+            checkpointed?: boolean;
+            deployment?: {
+              deployment_id?: string;
+              status?: string;
+              handoff?: string;
+            };
+          }
         | undefined;
 
       const success =
         structured?.checkpointed === true &&
+        structured.deployment?.deployment_id?.startsWith("dep_") === true &&
+        structured.deployment.status === "queued" &&
+        structured.deployment.handoff === "pending" &&
         runtime.checkpoints.length === 1 &&
         runtime.checkpoints[0]?.message === "disable debug in config" &&
         runtime.getFile("src/config.ts").includes("debug: false");

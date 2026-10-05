@@ -1,9 +1,10 @@
 # Task 91 — Checkpoint-Derived Automatic Deployment Intent and Supersession
 
 **Priority:** P0
+**Status:** Complete — 2026-10-05; local PostgreSQL/workerd and deterministic validation, no deployment.
 **Parent:** [32 — Automatic Production Release Workflow](32-production-deployment-workflow.md)
 **Depends on:** [236 — Checkpoint-Before-Idle Sandbox Retirement](236-checkpoint-before-idle-sandbox-retirement.md)
-**Successor:** [92 — Durable Deployment Workflow and Step Orchestration](92-durable-deployment-workflow-orchestration.md)
+**Successor:** [253 — Production Migration Pre-Apply Recovery](253-production-migration-pre-apply-recovery.md), then [92 — Durable Deployment Workflow and Step Orchestration](92-durable-deployment-workflow-orchestration.md)
 
 ## Task-size gate — must pass before implementation
 
@@ -129,7 +130,12 @@ packages/db/src/schema/development-checkpoints.ts
 
 ## Current implementation / starting map
 
-`DeploymentService.create()` currently accepts caller-selected SourceRevision + idempotency key and stores only sourceSha. `execute()` runs inline. Those are stale pre-checkpoint/provider assumptions and must not define the new public release path.
+Manual checkpoint finalization now creates normalized checkpoint-linked deployment
+intent and advances the same-Project desired pointer in one PostgreSQL transaction.
+The deployment-owned intent service attempts deterministic post-commit delivery.
+Automatic reasons remain recovery-only. Legacy caller-SHA admission/inline execution
+is isolated from every checkpoint-linked deployment and has no production composition;
+Task 92 must remove it when implementing Workflow phase ownership.
 
 ## Locked decisions / invariants
 
@@ -276,14 +282,14 @@ Update agent-interface/product docs: explicit checkpoint now means save + releas
 
 # Acceptance criteria
 
-- [ ] explicit checkpoint creates one checkpoint-linked deployment automatically;
-- [ ] safety checkpoints create none;
-- [ ] desired deployment pointer and supersession are atomic;
-- [ ] same checkpoint replay cannot duplicate release;
-- [ ] running superseded deployment cannot activate;
-- [ ] Workflow handoff is post-commit and deterministic;
-- [ ] workspace.checkpoint contract truthfully exposes production consequence;
-- [ ] focused/full gates pass.
+- [x] explicit checkpoint creates one checkpoint-linked deployment automatically;
+- [x] safety checkpoints create none;
+- [x] desired deployment pointer and supersession are atomic;
+- [x] same checkpoint replay cannot duplicate release;
+- [x] running superseded deployment cannot activate;
+- [x] Workflow handoff is post-commit and deterministic;
+- [x] workspace.checkpoint contract truthfully exposes production consequence;
+- [x] focused/full gates pass.
 
 # Stop condition
 
@@ -300,17 +306,98 @@ Stop when automatic release intent creation is durable and supersession-safe. Do
 
 # Completion report
 
-~~~text
 Implemented:
+
+- Persisted manual/automatic checkpoint reason, unique checkpoint→deployment relation,
+  same-Project desired pointer, superseded status and accepted Workflow-start receipt.
+  New releases use the normalized ready checkpoint/source-backup relation without a
+  duplicate SHA. Migration `0003_serious_paladin` preserves existing legacy rows as
+  recovery-only checkpoints; no database reset or deployment was performed.
+- Checkpoint finalization reuses the Project row lock to atomically commit ready
+  source+D1 truth, one deployment and desired pointer. Older queued/not-started
+  releases become superseded. Running release state and active production remain
+  intact; checkpoint-linked releases cannot enter the legacy inline activation path.
+- Post-commit delivery freshly checks ready/manual/desired/active-Project truth,
+  reuses Task-250 exact-ID create/get reconciliation and records accepted start.
+  Receipt/Workflow failure leaves queued durable intent. Ready replay returns the
+  same release, cannot promote a safety save and cannot rewind desired/current state.
+- REST/MCP share the required deployment result (public ID, product status,
+  pending/accepted handoff). MCP consequence is PRODUCTION_WRITE with durable-intent
+  retry semantics. Content-only summaries, instructions and Gemini policy guidance
+  distinguish saved/queued from published and require release intent.
+
 Engineering evidence:
-- checkpoint/release atomicity:
-- desired/supersession state:
-- Workflow handoff:
-- public consequence update:
+
+- Real PostgreSQL proves same-Project/unique constraints, independent-connection
+  finalization races and full rollback when deployment insertion lacks permission.
+  The fixture removes its exact temporary role and closes independent connections.
+- PostgreSQL replay/intent tests cover safety isolation, older ready history,
+  supersession before/during start, prior active-pointer preservation, no running-state
+  cancellation fiction, unavailable start and retry with the same internal identity.
+- Joined PostgreSQL/workerd proof observes committed product intent before an actual
+  Workflow create, deliberately loses that response, converges by exact lookup and
+  proves one create across ready replay. It terminates/deletes its exact owned instance
+  and disposes Miniflare. Workflow retention/status cannot change product truth.
+- Normalized no-SHA deployment intent is consumed by the existing exact-source migration
+  and production-binding services. Legacy duplicate-release fixtures now use distinct
+  checkpoints while preserving their migration-fence/readiness assertions.
+
 Research:
+
+- Rechecked current [Workflow Workers API](https://developers.cloudflare.com/workflows/build/workers-api/),
+  [Workflows changelog](https://developers.cloudflare.com/changelog/product/workflows/)
+  and [Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/).
+  Documented create rejects a retained duplicate ID, get resolves exact identity,
+  and retention can free IDs; PostgreSQL accepted-start evidence prevents recreation.
+- Inspected Task-250 control/runtime proof, pinned Wrangler 4.147.0, Miniflare
+  5.20261001.0-alpha, Vitest plugin 1.3.6 and generated Workflow types. The joined
+  fixture uses Miniflare 5's worker-config/export/env shape, not obsolete top-level
+  configuration. Hosted retention and production effects were not tested.
+
 Tests:
+
+- Focused PostgreSQL contract/provenance gate: 102/102 at its checkpoint.
+- Final checkpoint suite: 56/56, including real PostgreSQL/workerd handoff.
+- Worker gate: 7/7 tasks, including 62/62 Platform runtime tests and the actual
+  Task-250 create/get/retry/restart/terminate/lost-response suite.
+- AX: 13/13 scenarios; checkpoint scenario asserts queued public deployment identity.
+- Final `corepack pnpm check --summarize`: **26/26 uncached tasks and 1,323 tests passed**,
+  including 281 PostgreSQL Platform integration tests, all typechecks, dashboard build,
+  live local D1, architecture, docs, lint, config and version checks. Summary:
+  `.turbo/runs/3KIHnrLjNKxHIq1wJkjO3RrGNZc.json`.
+- `git diff --check` passed. No hosted provider/cloud suite or deployment ran.
+
 Failure/recovery evidence:
+
+- Initial sandboxed integration preflight could not access the local container runtime;
+  ordinary local Docker/localhost execution permission resolved it.
+- Earlier gates caught intentionally obsolete duplicate-checkpoint fixtures, migration
+  count, public REST result fixture and context budgets. Corrected fixtures, retained
+  the unique constraint and shortened guidance within existing budgets; no assertions,
+  timeouts, retries or scheduling limits were weakened.
+- Initial joined-fixture configuration used an unsupported older Miniflare shape;
+  corrected it from the pinned current types. The real combined case passes in under
+  one second. No timeout was changed.
+
 Docs impact:
+
+- Updated architecture, agent interface, code architecture, local development and
+  testing for atomic release intent, normalized source, post-commit delivery, required
+  public result/production consequence and real PostgreSQL/workerd proof.
+
 Deviations from task:
+
+- Accepted Workflow handoff is durable evidence, separate from deployment status, so
+  retention cannot recreate already-accepted work. No new timeout/configuration exists.
+- Legacy SHA admission/inline implementation remains only until Task 92, as required
+  by the phase boundary; it rejects checkpoint-linked release intents. Full desired
+  gating before every phase and desired-gated atomic activation remain Tasks 92/95.
+
 Follow-ups intentionally not done:
-~~~
+
+- Workflow phases, concrete build/publish/health/activation, public deployment observation
+  and hosted production acceptance. DeploymentWorkflow remains fail-closed; queued or
+  accepted handoff is not a successful production release.
+- Pending handoff is reconcilable through the internal intent service and checkpoint
+  intent replay; a periodic delivery/recovery owner belongs to Workflow orchestration.
+- Next executable queue task is 253, before Task 92.

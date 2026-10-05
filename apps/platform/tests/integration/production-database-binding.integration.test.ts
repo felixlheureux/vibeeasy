@@ -172,16 +172,31 @@ it("requires a completed run for the exact existing deployment, including an emp
       resolver.resolve(projectId, f.deploymentId, digest),
     ).rejects.toMatchObject({ code: "deployment.failed" });
     f.setFiles([]);
+    await f.db
+      .update(schema.deployments)
+      .set({ sourceSha: null })
+      .where(eq(schema.deployments.id, f.deploymentId));
     await f.service().migrate(f.deploymentId);
     await expect(
       resolver.resolve(projectId, f.deploymentId, digest),
     ).resolves.toMatchObject({ resourceId: f.providerId });
     const another = newUuidV7();
+    const nextCheckpointId = newUuidV7();
+    const [priorCheckpoint] = await f.db
+      .select()
+      .from(schema.developmentCheckpoints)
+      .where(eq(schema.developmentCheckpoints.id, f.checkpointId));
+    if (!priorCheckpoint) throw new Error("Missing checkpoint fixture");
+    await f.db.insert(schema.developmentCheckpoints).values({
+      ...priorCheckpoint,
+      id: nextCheckpointId,
+      sequence: priorCheckpoint.sequence + 1,
+    });
     await f.db.insert(schema.deployments).values({
       id: another,
       projectId: f.projectId,
       sourceSha: "a".repeat(40),
-      sourceCheckpointId: f.checkpointId,
+      sourceCheckpointId: nextCheckpointId,
     });
     await expect(
       resolver.resolve(projectId, another, digest),

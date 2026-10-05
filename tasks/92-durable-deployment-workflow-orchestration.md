@@ -107,7 +107,7 @@ apps/platform/src/deployments/service.ts
 
 ## Current implementation / starting map
 
-`DeploymentService.execute()` currently performs build/stage/verify/activate inline with coarse statuses. Replace that as the execution owner; do not keep a parallel inline path.
+Task 91 now commits ready checkpoint-linked intent and desired/superseded truth before deterministic Workflow handoff. `workflow_started_at` records accepted handoff only; it is not phase execution or product success. Pending delivery is reconcilable through `DeploymentIntentService.handoff`. `DeploymentWorkflow` still fails closed. Legacy caller-SHA `DeploymentService.create/execute` has no production composition and rejects checkpoint-linked intents; remove it when replacing execution ownership rather than keeping a parallel path.
 
 ## Locked decisions / invariants
 
