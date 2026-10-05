@@ -1,5 +1,7 @@
 # Task 232 — ChatGPT CIMD private_key_jwt and Hosted Acceptance
 
+**Status:** Superseded before implementation — 2026-10-04. Cloudflare's OAuth provider explicitly negotiates current ChatGPT CIMD metadata to the mutually supported public method `none` with S256 PKCE; private_key_jwt is not a launch requirement. Hosted ChatGPT acceptance moves to Task 241.
+
 **Priority:** P0  
 **Parent:** [229](229-chatgpt-first-class-cimd-auth.md)  
 **Depends on:** [231](231-worker-safe-cimd-metadata-transport.md)
