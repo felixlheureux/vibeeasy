@@ -246,8 +246,10 @@ prerequisites fail preflight and are not passes. See
 
 ### Reference MCP OAuth host acceptance (explicit only)
 
-`corepack pnpm test:mcp:oauth-host` runs pinned official MCP Inspector 2.9.0
-against canonical deployed development Auth/MCP. It is excluded from ordinary
+`corepack pnpm test:mcp:oauth-host` currently runs pinned official MCP Inspector 2.9.0
+against canonical deployed development Auth/MCP. Inspector #2517 is fixed on `v2/main`
+by merged PR #2572, but 2.9.0 predates that fix; keep this pin until the first tagged
+supported release containing #2572 is verified. It is excluded from ordinary
 checks and unattended CI. A dedicated admitted account and browser sign-in/consent
 are required; absent prerequisites or denied authorization are failures, never
 passing skips. No local LLM or injected bearer token is involved.
@@ -258,8 +260,9 @@ stored-auth-only initialization, tools/list and canonical structured projects.li
 A later use-stored-auth call checks Inspector's reuse/refresh path without
 claiming an independently observed refresh grant. Inspector 2.9.0's listing and
 use-stored-auth helpers miss issuer-scoped tokens; the native stored-auth-only
-path passed in development, while the full gate fails explicitly. Task 184 stays
-pending until a supported pinned Inspector release passes that gate. Empty Project lists are valid;
+path passed in development, while the full gate fails explicitly. Upstream PR
+#2572 fixes those helpers and is merged, so Task 184 now waits only for a tagged
+supported Inspector release containing that fix, after which the same gate is rerun. Empty Project lists are valid;
 this read acceptance does not create destructive fixtures or assert account
 membership through a second database path.
 
