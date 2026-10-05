@@ -1,334 +1,269 @@
-# Task 93 — Clean Exact-SHA Deployment Builder
+# Task 93 — Clean Exact-Checkpoint Deployment Builder
 
 **Priority:** P0
+**Parent:** [32 — Automatic Production Release Workflow](32-production-deployment-workflow.md)
+**Depends on:** [81 — Deployment Execution Concurrency and Backlog Bounds](81-deployment-concurrency-quota.md)
+**Successor:** [88 — Production D1 Resource Provisioning](88-production-d1-resource-provisioning.md)
 
 ## Task-size gate — must pass before implementation
 
-One outcome: implement the concrete deployment-scoped builder for one exact Task-91 source SHA and produce one bounded provider-neutral immutable build artifact.
+~~~text
+[x] one dominant outcome: build one immutable production artifact from one exact ready checkpoint source
+[x] clean deployment-scoped compute only
+[x] no GitHub checkout
+[x] no D1/provider publication
+[x] <=3 milestones
+~~~
 
-```text
-- DeploymentBuilder + clean build Sandbox/runtime + artifact contract
-- <=3 milestones
-- one build/source-integrity failure model
-- no publisher/activation work
-```
+---
 
-If implementation starts routing production traffic, uploading WfP scripts, or redesigning project source policy, stop.
+# Engineering-quality gate — mandatory before coding
+
+## A. Current authoritative path
+
+~~~text
+deployment.source_checkpoint_id
+→ ready development checkpoint
+→ source_backup_id
+→ immutable DirectoryBackup object in R2
+→ clean deployment Sandbox/container
+→ restore exact source backup
+→ verify source backup metadata/gitCommitSha
+→ frozen install/build
+→ immutable artifact + migration manifest
+~~~
+
+## B. Known-good repository pattern
+
+Reuse existing DirectoryBackup restore verification, Sandbox process execution, package-manager/lockfile policy, bounded output collection, deployment-scoped ownership/cleanup and Task-89 migration-bundle reader.
+
+## C. State, race, and retry model
+
+Build is pure with respect to product/provider state except temporary build compute/artifact storage. Retrying the same deployment must restore the same exact source and either reproduce the same artifact fingerprint or fail deterministically.
+
+Supersession is checked before acquiring expensive build compute and again before handing the artifact to later phases.
+
+## D. Trust and data-boundary model
+
+Customer source is untrusted build input. Build runs without Cloudflare control-plane D1/WfP credentials. Artifact/log output is bounded; source bodies/env/secrets never enter generic telemetry.
+
+## E. External guarantees vs observations
+
+Re-check current Sandbox container/build APIs and current starter production build contract. No Git provider guarantee is required.
+
+## F. Configuration and constant ownership
+
+Build deadline/output/artifact bounds use existing RuntimeConfig/QuotaPolicy owners. Build command/package manager is app-standard code, not caller-configurable.
+
+## G. Applicable contract/developer rules
+
+~~~text
+source truth → checkpoint/DirectoryBackup
+build compute → clean deployment-scoped Sandbox
+migration manifest → Task-89 exact checkpoint reader
+artifact → provider-neutral internal type
+~~~
 
 ## Goal
 
-Build production artifacts from a clean deployment-scoped checkout of the exact persisted source SHA, never from the mutable interactive workspace or branch head, and emit a content-identifiable artifact whose provenance can be verified by downstream deployment phases.
+Produce a bounded immutable production artifact from exactly the source saved in the deployment's checkpoint, independent of mutable development compute.
 
 ## Why now / dependency
 
-Depends on Tasks 91–92. Task 94 consumes the resulting artifact for Workers for Platforms publishing.
+Task 92 provides the `build` phase and Task 81 bounds execution. This task supplies that phase without relying on removed GitHub source infrastructure.
 
 ## Required context
 
-Read:
-
-```text
-tasks/TEMPLATE.md engineering-quality gate
-tasks/32-production-deployment-workflow.md
-tasks/91-production-source-transition-and-deployment-intent.md
-tasks/92-durable-deployment-workflow-orchestration.md
+~~~text
+AGENTS.md
 docs/app-standard.md
 docs/code-architecture.md
 docs/testing.md
-docs/external-dependency-research.md
-apps/platform/src/deployments/service.ts
-apps/platform/src/sandbox/runtime.ts
-apps/platform/src/sandbox/git.ts
-apps/platform/src/sandbox/deadlines.ts
-current Sandbox image/build tooling
-```
+tasks/92-durable-deployment-workflow-orchestration.md
+tasks/89-exact-source-d1-migrations.md
+packages/db/src/schema/development-checkpoints.ts
+packages/db/src/schema/development-source-backups.ts
+current DirectoryBackup restore/source store
+current Sandbox process/image/build helpers
+starter production build contract
+~~~
 
 ## Current implementation / starting map
 
-Current deployment domain already owns a narrow:
-
-```text
-DeploymentBuilder.build(DeploymentSource)
-```
-
-Current interactive workspace Git/runtime code is useful for:
-
-```text
-- repository outbound credential isolation;
-- exact SHA verification commands;
-- absolute operation deadlines;
-- Sandbox lifecycle/error normalization.
-```
-
-Do not call `HeadlessIdeService.ensure()` and then build from the interactive workspace. Build compute is deployment-scoped and disposable.
-
-## Current upstream/provider research — revalidate before implementation
-
-Cloudflare Sandbox/container behavior relevant to the builder must be checked against the pinned `@cloudflare/sandbox` version before coding:
-
-```text
-- creation/acquisition semantics for deployment-scoped Sandbox compute;
-- command timeout/output bounds;
-- file streaming/read APIs used to collect build outputs;
-- physical destroy semantics;
-- runtime/image compatibility expectations.
-```
-
-Use Task-48 lifecycle principles: provider/control-plane telemetry is diagnostic, not a synchronization primitive. Successful SDK operations + runtime-local evidence are authoritative where available.
+Old task text assumes exact Git SHA checkout and repository credentials. Current durable source is DirectoryBackup/R2 with a recorded Git commit SHA used as provenance, not as a remote fetch coordinate.
 
 ## Locked decisions / invariants
 
-```text
-- build compute is separate from interactive development compute;
-- source identity is the exact persisted Task-91 SHA;
-- mutable branch state is never authoritative after deployment intent creation;
-- the checkout verifies `git rev-parse HEAD == expected SHA` before install/build;
-- repository credentials are injected only through the existing narrow outbound Git mechanism, never argv/env/artifact/log output;
-- package installation uses the canonical package manager and frozen lockfile contract;
-- no install script may silently mutate durable source; build compute is disposable;
-- build command is the app-standard production build contract, not caller-supplied arbitrary shell;
-- all command phases consume one absolute deployment/build deadline rather than resetting timeouts per retry;
-- build output/logs are bounded at collection time;
-- the final artifact includes exact source SHA + deterministic manifest/checksum metadata;
-- artifact is provider-neutral; Cloudflare multipart payloads/API IDs belong to Task 94 adapter;
-- migration bundle in the artifact is exactly the Task-89 trusted bundle for the same SHA, not re-read from mutable development state;
-- build compute cleanup failure is observable/reconcilable but cannot turn a successful artifact into unknown source identity.
-```
+~~~text
+- build source = exact deployment checkpoint source backup
+- no live Project Sandbox source
+- no GitHub/repository fetch
+- restore verifies backup identity/hash/format before build
+- clean deployment compute is separate from interactive workspace
+- frozen lockfile/package-manager policy
+- no caller arbitrary build command
+- no Cloudflare control-plane credentials in customer build runtime
+- one absolute build deadline, not reset per subcommand retry
+- output/artifact collection bounded before buffering
+- artifact includes source checkpoint ID, source backup hash/gitCommitSha provenance, build manifest/checksum, static assets/modules and Task-89 migration manifest
+- artifact is provider-neutral
+- cleanup is ownership-scoped and observable
+~~~
 
 ## Implementation decisions still open
 
-```text
-- exact deployment-scoped Sandbox naming/ownership scheme;
-- exact artifact byte representation and internal storage/streaming strategy;
-- exact SHA-256 manifest fields for Worker module/assets/migration bundle;
-- whether build artifact persists temporarily in platform-owned storage or is passed directly to next Workflow phase, provided bounds/provenance remain explicit.
-```
+~~~text
+- exact deployment Sandbox ownership/name identity
+- exact artifact byte/storage representation
+- whether artifact is persisted temporarily in R2 or passed through Workflow step result, subject to Workflow result-size limits
+- exact reproducibility expectation for source-equivalent build outputs
+~~~
+
+Prefer external artifact storage if Workflow step result limits make in-memory/result transport inappropriate.
 
 ## Scope
 
 ### Expected to change
 
-```text
-DeploymentBuilder concrete adapter
-internal immutable build artifact type
-build compute/runtime helper
-focused exact-SHA/build/failure tests
-canonical starter fixture if needed
-```
+~~~text
+DeploymentBuilder implementation
+clean deployment runtime/composition
+artifact manifest/storage type
+Task-89 migration-manifest integration
+build/cleanup tests
+real clean-build fixture
+~~~
 
 ### May change if required
 
-```text
-small deployment build telemetry events
-small reusable exact-SHA checkout helper owned by deployment/runtime layer
-```
+~~~text
+temporary deployment artifact storage ownership
+maintenance ownership metadata for abandoned build compute/artifacts
+~~~
 
 ### Do not change in this task
 
-```text
-Workers-for-Platforms publisher
-production routing/activation
-public deployment tools
-D1 resource provisioning
-interactive workspace build semantics
-```
+~~~text
+production D1 provider
+WfP publishing
+activation
+public deployment API
+~~~
 
 ## External research questions
 
-Before coding verify:
-
-```text
-1. Pinned Sandbox lifecycle/create/destroy behavior suitable for disposable build compute.
-2. Supported streaming/file APIs for bounded artifact collection.
-3. Current canonical starter build output paths and Worker/static-assets contract.
-4. Whether deployment build needs a newer explicit runtime/image compatibility marker to prevent building with an image different from the tested app standard.
-```
+1. What current Workflow step result size makes direct artifact return inappropriate?
+2. What Sandbox/runtime primitive is best for clean deployment-scoped restore/build?
+3. Which production build outputs/static asset shapes Task 94 needs?
+4. Which dependencies can use prefetched/offline store versus public registry during production build?
 
 # Engineering proof obligations
 
-Prove:
-
-```text
-- dirty/uncheckpointed interactive changes cannot enter the artifact;
-- a moving branch after Task 91 cannot change the checkout;
-- exact HEAD SHA is verified before dependency install/build;
-- install/build use one absolute deadline budget;
-- stdout/stderr/artifact collection is bounded before memory growth becomes unbounded;
-- credentials/tokens are absent from argv, returned artifact, public errors, and generic telemetry;
-- broken/missing build output never produces a valid artifact object;
-- artifact manifest/checksum changes when build bytes/assets change and records exact source SHA;
-- cleanup is attempted for both success and failure with fixture ownership identity.
-```
-
-## Prohibited shortcuts for this task
-
-```text
-- building inside the interactive Sandbox;
-- `git checkout branch` without proving exact SHA;
-- fetching latest branch at build time;
-- `pnpm install` without frozen lockfile;
-- caller-provided arbitrary build command;
-- collecting unlimited build logs and truncating later;
-- embedding Cloudflare upload request structures in DeploymentBuilder artifact;
-- returning a path to mutable Sandbox build output as if it were an immutable artifact;
-- treating cleanup dashboard status as proof compute was destroyed.
-```
+~~~text
+dirty/uncheckpointed dev changes → absent from build
+later checkpoint/source changes → do not alter prior deployment build
+backup metadata/hash mismatch → fail before install/build
+frozen install/build only
+superseded before build → no build compute
+build output missing/invalid → no artifact
+artifact fingerprint binds exact checkpoint/source/build bytes
+migration manifest matches same checkpoint
+Cloudflare control credentials absent from build env/files/argv
+cleanup attempted on success/failure
+~~~
 
 # Implementation playbook
 
-## Milestone 1 — clean exact-SHA compute + source proof
+## Milestone 1 — clean exact checkpoint restore
 
-### Deliverable
+Acquire deployment-owned compute, restore exact DirectoryBackup source, verify metadata/provenance and reject any live-workspace fallback.
 
-DeploymentBuilder can create/acquire deployment-owned compute, hydrate only the managed repository, checkout the exact SHA, and prove HEAD identity.
+## Milestone 2 — frozen build + immutable artifact
 
-### Implementation direction
+Install/build under one deadline; create bounded manifest/checksum plus migration manifest and persist/return through the smallest provider-neutral mechanism.
 
-Prefer deterministic narrow Git steps, for example:
+## Milestone 3 — cleanup + real build proof
 
-```text
-create empty deployment workdir
-→ configure narrow Git outbound policy
-→ fetch managed repository objects/ref needed for exact SHA
-→ checkout/detach exact SHA
-→ verify rev-parse HEAD == expected SHA
-```
+Exercise generated starter from exact checkpoint through real clean compute, including failure and supersession before build.
 
-Do not let a mutable production branch become the build selector.
+# Cross-cutting implementation rules
 
-### Validate before continuing
-
-Test that:
-
-```text
-branch advances after intent creation → artifact still uses old intended SHA
-dirty interactive workspace exists → clean build unaffected
-wrong/unavailable SHA → fail before install/build
-```
-
-**Gate:** exact source identity must be proven before build work.
-
-## Milestone 2 — frozen build + immutable artifact manifest
-
-### Deliverable
-
-Run canonical frozen dependency install/build under absolute deadline and produce a bounded artifact with provenance.
-
-### Implementation direction
-
-Artifact should contain only what downstream phases need, conceptually:
-
-```text
-source_sha
-worker entry/module bytes or bounded internal reference
-static asset manifest + content identities
-trusted migration bundle identity from same SHA
-compatibility/build metadata required by app standard
-artifact SHA-256/content manifest
-```
-
-Hash raw bytes, not filenames/timestamps alone. Keep timestamps out of content identity if they would make identical builds appear different without semantic reason.
-
-### Validate before continuing
-
-Broken lockfile/install/build/missing output/oversized artifact must produce stage-specific canonical errors and no valid artifact.
-
-## Milestone 3 — cleanup + real clean-build smoke
-
-### Deliverable
-
-Compute is cleaned on success/failure and the canonical starter builds from exact SHA in real Sandbox compute.
-
-### Implementation direction
-
-Capture useful diagnostics before destructive cleanup. Destroy only fixture/deployment-owned compute. Do not wait on laggy control-plane status to decide whether build acceptance passed.
+~~~text
+- no GitHub
+- no interactive workspace build
+- no caller shell command
+- no unbounded logs/artifact memory
+- no provider upload types in artifact
+- no Cloudflare control credentials in customer runtime
+~~~
 
 # Failure / recovery cases to implement
 
-```text
-exact SHA unavailable/mismatch
-Git fetch/auth failure
-absolute deadline exhaustion during install/build
-frozen install failure
-build command failure
-missing/invalid/oversized output
-artifact collection interrupted
-cleanup fails after artifact success
-build Sandbox dies mid-build
-```
+~~~text
+source backup missing/corrupt
+restore interrupted
+dependency install failure
+build timeout/nonzero/unknown outcome
+artifact storage response loss
+cleanup failure
+superseded before/after build
+~~~
 
 # Tests
 
-Required deterministic coverage:
-
-```text
-exact SHA proof
-branch race isolation
-dirty interactive workspace isolation
-frozen install/build
-bounded logs/output
-artifact provenance/checksum
-provider type isolation
-cleanup on success/failure
-absolute deadline not reset by retries
-```
-
-Real Sandbox build smoke should use the actual canonical starter and exact commit identity.
+Use deterministic source-backup fixtures plus real Sandbox clean-build smoke. Mock-only source restoration is insufficient.
 
 # Verification ladder
 
-```bash
+~~~bash
 corepack pnpm --filter @vibeeasy/platform test:integration
+corepack pnpm test:native
 corepack pnpm --filter vibeeasy-starter build
-corepack pnpm check:architecture
 corepack pnpm check
-# configured real exact-SHA clean-build smoke
-```
+git diff --check
+~~~
 
 # Documentation impact
 
-Update app-standard/architecture/local-development docs for production build semantics only if the implementation changes the durable build contract or required image/configuration.
+Update architecture/app-standard to state production builds restore checkpoint DirectoryBackup source, not Git/branches.
 
 # Acceptance criteria
 
+- [ ] exact checkpoint backup is the only build source;
 - [ ] build uses clean deployment-scoped compute;
-- [ ] exact persisted SHA is verified before build;
-- [ ] frozen canonical build produces a bounded immutable/provenance-aware artifact;
-- [ ] interactive workspace/mutable branches cannot affect artifact contents;
-- [ ] deadlines/logs/artifact collection are bounded at the lowest practical layer;
-- [ ] credentials and provider upload types do not leak;
-- [ ] cleanup is attempted safely with diagnostics captured first;
-- [ ] real build smoke passes or is reported accurately;
-- [ ] `corepack pnpm check` is green.
+- [ ] no GitHub credential/fetch remains;
+- [ ] artifact is bounded/provider-neutral/fingerprinted;
+- [ ] migration manifest comes from same source;
+- [ ] control-plane credentials are absent from customer build;
+- [ ] superseded deployment can avoid expensive build;
+- [ ] real clean-build fixture and full gate pass.
 
 # Stop condition
 
-Stop when one exact SHA can be built into one provider-neutral immutable artifact. Do not publish or activate it.
+Stop when Task-92 build phase can produce one immutable artifact. Do not provision/migrate/publish production resources.
 
 # Non-goals
 
-```text
-- No WfP upload.
-- No production activation/routing.
-- No build farm/microservice.
-- No generalized artifact service.
-```
+~~~text
+- No WfP publish
+- No production D1 mutation
+- No activation
+- No source repository
+~~~
 
 # Completion report
 
-Report exactly:
-
-```text
+~~~text
 Implemented:
 Engineering evidence:
-- exact source proof:
-- artifact identity/bounds:
-- cleanup/lifecycle proof:
+- source restore/provenance:
+- build/artifact bounds:
+- credential isolation:
 Research:
+Real build proof:
 Tests:
 Failure/recovery evidence:
-Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
-```
+~~~
