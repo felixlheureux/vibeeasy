@@ -37,6 +37,8 @@ beforeAll(async () => {
           compatibilityFlags: config.compatibility_flags,
           exports: {
             ProjectCoordinator: { type: "durable-object", storage: "sqlite" },
+            SettlementRunner: { type: "durable-object", storage: "sqlite" },
+            SettlementReceiver: { type: "durable-object", storage: "sqlite" },
           },
           manifest: {
             mainModule: "index.js",
@@ -47,6 +49,16 @@ beforeAll(async () => {
               type: "durable-object",
               worker: "admission-fixture",
               exportName: "ProjectCoordinator",
+            },
+            SETTLEMENT_RUNNER: {
+              type: "durable-object",
+              worker: "admission-fixture",
+              exportName: "SettlementRunner",
+            },
+            SETTLEMENT_RECEIVER: {
+              type: "durable-object",
+              worker: "admission-fixture",
+              exportName: "SettlementReceiver",
             },
           },
         },
@@ -143,6 +155,70 @@ it.each(["http", "mcp"])(
       request.destroy();
       await closed;
       await json(`/__test/release?id=${id}&token=${holder.token}`);
+    }
+  },
+);
+
+it.each(["succeeded", "failed", "unknown"])(
+  "preserves admitted DO RPC settlement after disconnect: %s",
+  async (mode) => {
+    const id = crypto.randomUUID();
+    const request = httpRequest(
+      `${origin}/__test/settlement?id=${id}&mode=${mode}`,
+    );
+    const closed = new Promise<void>((resolve) =>
+      request.once("close", resolve),
+    );
+    request.on("error", () => {});
+    request.on("response", (response) => response.resume());
+    request.end();
+    const inspect = () =>
+      json(`/__test/settlement-state?id=${id}`) as Promise<{
+        pending: boolean;
+        outcome?: string;
+        effects: Record<string, { token: string; kind: string }>;
+      }>;
+    try {
+      await vi.waitFor(async () => {
+        const observed = await inspect();
+        expect(observed.pending).toBe(true);
+        expect(Object.values(observed.effects)).toHaveLength(1);
+      });
+      const admitted = await state(id);
+      expect(admitted.active).not.toBeNull();
+      if (!request.socket) throw new Error("Fixture socket missing");
+      request.socket.resetAndDestroy();
+      await closed;
+      expect(
+        await json(
+          `/__test/settlement-finish?id=${id}&unknown=${mode === "unknown"}`,
+        ),
+      ).toBe(true);
+      await vi.waitFor(async () =>
+        expect((await inspect()).outcome).toBe(mode),
+      );
+      const observed = await inspect();
+      expect(observed.pending).toBe(false);
+      const final = await state(id);
+      if (mode === "unknown") {
+        expect(final.active?.token).toBe(admitted.active?.token);
+        expect(Object.values(observed.effects)).toEqual([
+          { token: admitted.active?.token, kind: "durable" },
+        ]);
+        expect(
+          await json(
+            `/__test/release?id=${id}&token=${admitted.active?.token}`,
+          ),
+        ).toBe(false);
+      } else {
+        expect(final.active).toBeNull();
+        expect(observed.effects).toEqual({});
+        expect(final.needsRecycle).toBe(false);
+      }
+    } finally {
+      request.destroy();
+      await closed;
+      await json(`/__test/settlement-finish?id=${id}&unknown=true`);
     }
   },
 );

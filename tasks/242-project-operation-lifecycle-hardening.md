@@ -2,6 +2,7 @@
 
 **Type:** Parent Plan / P0 lifecycle prerequisite — execute children, not this file.
 **Priority:** P0 — prevent queued Project work from compounding into stale-resource and retained-lease failures.
+**Status:** Complete — 2026-10-05; Tasks 243–246 and their local/native/development proof are complete.
 
 ## Goal
 
@@ -115,6 +116,9 @@ Required order:
 → 245
 → 246
 → close 242
+→ 248
+→ 249
+→ close 247
 → 234
 → 235
 → 236
@@ -129,10 +133,11 @@ Required order:
 - [x] Project authorization and mutable source truth are re-read after admission on a fresh client;
 - [x] a caller cancelled while queued is removed and cannot later execute;
 - [x] queue admission has its own measured/bounded policy rather than borrowing lease/native/test clocks;
-- [ ] caller disconnect after admission does not silently kill correctness-critical DO/native settlement;
-- [ ] Platform explicitly enables the current Cloudflare DO pending-I/O lifetime behavior without an unrelated compatibility-date jump;
-- [ ] development tracing can show Platform → ProjectCoordinator → ProjectSandbox RPC time without custom tracing plumbing;
-- [ ] Tasks 234–236 consume the hardened lifecycle instead of compensating for old behavior.
+- [x] caller disconnect after admission does not silently kill correctness-critical DO/native settlement;
+- [x] Platform explicitly enables the current Cloudflare DO pending-I/O lifetime behavior without an unrelated compatibility-date jump;
+- [x] development tracing can show Platform → ProjectCoordinator → ProjectSandbox RPC time without custom tracing plumbing;
+
+Successor obligation (not an unfinished lifecycle implementation): Tasks 234–236 must consume the hardened lifecycle instead of compensating for old behavior, after preview/status parent 247 closes.
 
 ## Non-goals
 
@@ -146,3 +151,9 @@ no preview-marker timing fix without separate evidence
 no automatic checkpoint implementation in this parent
 no production rollout
 ~~~
+
+## Parent closeout — 2026-10-05
+
+Tasks 243–246 close this prerequisite: effect-ledger-authoritative release, fresh post-admission authorization/source truth, cancellable bounded waiting and explicit post-disconnect DO lifetime protection. Task 246 passed the 1,116-test deterministic gate, 6/6 native DB tests, 4/4 idle/restart lifecycle tests and exact hosted ProjectCoordinator/ProjectSandbox RPC trace inspection. Development Platform is published with the unchanged compatibility date and both lifecycle flags; production is excluded. The runtime flag remains a safety net, not a replacement for durable effects/fencing/reconciliation. Short local disconnect proof and explicit native eviction do not claim a measured natural hosted eviction window. Detailed evidence and harness limitations are retained in [Task 246](246-durable-object-post-disconnect-lifetime.md).
+
+Current queue successor is Task 248, then 249 and parent 247 closure before Task 234. No automatic checkpoint behavior is claimed by closing this parent.

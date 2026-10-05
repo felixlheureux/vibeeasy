@@ -32,15 +32,15 @@
     "zod": "^4.5.4"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.2.2",
+    "@cloudflare/vitest-plugin": "1.3.6",
     "@modelcontextprotocol/client": "^2.0.0",
     "@testcontainers/postgresql": "^12.1.0",
     "@types/node": "^24.5.2",
     "esbuild": "0.28.2",
     "jose": "^6.2.12",
-    "miniflare": "5.20260921.0-alpha",
+    "miniflare": "5.20261001.0-alpha",
     "typescript": "^5.7.2",
     "vitest": "^4.1.11",
-    "wrangler": "4.136.2"
+    "wrangler": "4.147.0"
   }
 }

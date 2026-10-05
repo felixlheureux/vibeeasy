@@ -67,9 +67,14 @@ if (mode === "deploy") {
     base.name = "api-dev";
     base.observability = {
       enabled: true,
+      redact_query_string: true,
       logs: {
         enabled: true,
         invocation_logs: true,
+        head_sampling_rate: 1,
+      },
+      traces: {
+        enabled: true,
         head_sampling_rate: 1,
       },
     };

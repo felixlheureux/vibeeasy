@@ -3,7 +3,8 @@
 **Priority:** P0
 **Parent:** [242 — Project Operation Lifecycle Hardening](242-project-operation-lifecycle-hardening.md)
 **Depends on:** [245 — Cancellable and Bounded Project Lease Admission](245-cancellable-bounded-project-admission.md)
-**Successor:** [234 — Reusable Caller-Identified Development Checkpoint Service](234-reusable-development-checkpoint-service.md)
+**Successor:** [248 — Warm-Only Dashboard Preview Capability](248-warm-only-dashboard-preview.md), followed by 249 before automatic checkpointing.
+**Status:** Complete — 2026-10-05; deterministic, native and development tracing proof passed.
 
 ## Task-size gate — must pass before implementation
 
@@ -257,20 +258,20 @@ Document the explicit compatibility flags and the distinction between pre-admiss
 
 # Acceptance criteria
 
-- [ ] `durable_object_io_tasks_prevent_eviction` is enabled at the canonical Platform config owner;
-- [ ] request-signal compatibility is enabled only if current runtime requires it;
-- [ ] compatibility date is not broadly bumped;
-- [ ] caller disconnect after admission does not prematurely strand the tested internal settlement path;
-- [ ] durable effect/recycle semantics remain authoritative;
-- [ ] development RPC session tracing is observable without custom tracing plumbing;
-- [ ] trace data obeys safe telemetry boundaries;
-- [ ] workerd/native/config/full gates pass.
+- [x] `durable_object_io_tasks_prevent_eviction` is enabled at the canonical Platform config owner;
+- [x] request-signal compatibility is enabled only if current runtime requires it;
+- [x] compatibility date is not broadly bumped;
+- [x] caller disconnect after admission does not prematurely strand the tested internal settlement path;
+- [x] durable effect/recycle semantics remain authoritative;
+- [x] development RPC session tracing is observable without custom tracing plumbing;
+- [x] trace data obeys safe telemetry boundaries;
+- [x] workerd/native/config/full gates pass.
 
 # Stop condition
 
 Stop when the runtime lifetime safety net is explicitly enabled and proven.
 
-Then resume Task 234.
+Then close parent 242 and resume Task 248 in the current queue; automatic checkpointing resumes at Task 234 after parent 247 closes.
 
 # Non-goals
 
@@ -303,3 +304,46 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ~~~
+
+## Completion evidence — 2026-10-05
+
+Implemented:
+- Canonical Platform Wrangler config now enables `durable_object_io_tasks_prevent_eviction` alongside the already-required `enable_request_signal`; compatibility date remains `2026-09-21`.
+- The existing development deployment generator explicitly enables automatic traces at full sampling and redacts request URL queries. No tracing SDK, span payloads, new secret, environment knob or production rollout was introduced.
+- Platform/local root tooling now pins Wrangler `4.147.0`, Miniflare `5.20261001.0-alpha` and Vitest plugin `1.3.6`, using workerd `1.20261001.1`. Regenerated runtime types and lockfile are committed-source changes. Auth's separately pinned test runtime and the Sandbox SDK/image remain unchanged.
+
+Engineering evidence:
+- Reused committed Wrangler config, environment-specific observability projection, the production Project lease helper and actual coordinator storage/RPC. No coordinator, queue, DB, lease-clock or native operation algorithm changed.
+- Test-only runner/receiver DOs hold a controlled outbound RPC behind a finite barrier. After direct HTTP socket reset, successful work settles the admitted effect, advances source generation and releases the lease; settled application failure releases cleanly; provider rejection leaves the durable effect and refuses release. The Worker adds no `waitUntil` for the admitted operation. Existing queued HTTP/MCP disconnect tests still pass.
+- Fixture deadlines/heartbeat handles are cleared by their owners. The unchanged native lifecycle suite proves idle compute can stop, explicit DO eviction preserves live container files/finite holds, attributed destruction works, and replacement waits for physical shutdown. Explicit eviction is a test action, not proof of natural hosted eviction timing.
+- Pending-I/O lifetime complements durable admitted effects and reconciliation. Disconnect is not rollback, expiry is not settlement, and the flag is not exactly-once or durable job execution.
+
+Cloudflare runtime research:
+- [October 1 pending-I/O changelog](https://developers.cloudflare.com/changelog/post/2026-10-01-pending-io-keep-alive/) and current compatibility docs confirm the exact flag, October 1 default-date boundary and protection for DO RPC/fetch, Service Bindings, container monitor, `waitUntil` and timers. Protection is bounded to 15 minutes per pending operation and incurs duration usage; no full-window latency/eviction measurement is claimed.
+- [Incoming cancellation](https://developers.cloudflare.com/changelog/post/2025-05-22-handle-request-cancellation/) still requires explicit `enable_request_signal` at the pinned date.
+- [RPC session spans](https://developers.cloudflare.com/changelog/post/2026-09-17-javascript-rpc-session-spans/), [trace attributes](https://developers.cloudflare.com/workers/observability/traces/spans-and-attributes/) and the installed Wrangler schema confirm explicit `observability.traces.enabled`, automatic method/session spans and URL-query redaction. RPC attributes describe methods/operations/target kinds/caller spans, not arguments/results.
+- The original pinned September workerd rejected the required flag during type generation with `No such compatibility flag: durable_object_io_tasks_prevent_eviction`. October 1 tooling accepted it without changing the Worker compatibility date. This is observed pinned-runtime evidence, not merely a documentation assumption.
+
+Development publication and tracing proof:
+- Published Platform only to development with the existing deployment script; version `1cc86bf6-2e98-484e-8d28-e314c0d46b5a`. No Auth/preview/production publication or database reset. Provider inspection confirms both lifecycle flags, the unchanged date, tracing/log sampling of 1, persistence enabled and query redaction enabled.
+- Fresh owned account/Project used actual DCR/S256 browser OAuth, MCP creation/ensure and human-session REST execution. Run `cloud-8b2a2aa3`, Project `prj_01m46aba3ket6rjc4my1qq17qz`, request `req_01m46acky5fefac34af6mhby1g`.
+- Hosted trace `91fe2ca72e2e1dfadc722f491d2bc088` contains 100 spans, duration 1,082 ms and no trace errors. Observed `jsRpcSession`, `jsRpcCall`, `jsrpc`, both Project DO entrypoints and methods including `acquire`, `admitEffect`, `perform`, `settleEffect`, `sourceGeneration` and `release`.
+- RPC attribute keys are exactly `method`, `operation`, `target_kind` and `caller_span_id`. Private comparisons found no OAuth token, human password/session cookie, output canary or URL-query canary in the exact trace records. Only safe identifiers/labels/counts were reported; no raw trace payload or credentials were retained in repository artifacts.
+- Cloud inspection used a temporary diagnostic harness and the existing receipt-owned acceptance/cleanup fixtures, with bounded queries against the documented telemetry API. The initial harness incorrectly used an MCP OAuth token on a human-session REST endpoint and looked for `X-Request-Id`; its failure and cleanup were preserved. Correcting it to the established session cookie and `Request-Id` produced the successful proof above. This was a harness correction, not a product change or command replay after unknown execution.
+- Corrected cloud harness exited zero; physical compute, Project/Workspace/account/admission records and temporary operator fixtures were cleaned by the established owners. Native fixtures verified zero residue. No hosted idle-eviction-window or arbitrary external failure exactly-once guarantee is claimed.
+
+Validation:
+- Platform runtime type generation and `types:check` passed with October 1 workerd; full gate also passed Platform/tooling typechecks.
+- Focused socket-disconnect fixture: 5/5 passed.
+- `corepack pnpm test:worker`: all seven scheduled tasks passed (38 Platform Worker, 8 CLI and 1 starter tests).
+- `corepack pnpm test:native:db`: 6/6 passed; 14 owned creations, zero residue.
+- Focused unchanged native ProjectSandbox lifecycle: 4/4 passed; 9 owned creations, zero residue.
+- `corepack pnpm config:scan`: zero errors.
+- `corepack pnpm check`: all 26 tasks passed uncached, 1,116 tests; typechecks, dashboard build, live starter D1, architecture, lint, docs/config and Sandbox parity checks passed. No timeout increases, retries or worker-cap changes.
+- Final task/docs link and diff checks passed after recording this evidence.
+
+Docs impact: updated `docs/architecture.md`, `docs/configuration.md` and `docs/testing.md` for lifetime/config ownership, tracing redaction and the precise proof boundaries; reconciled task/queue successor ordering.
+
+Deviations: a narrow October 1 Platform tooling update was necessary because the old local runtime rejected the required flag. The user confirmed October 1 runtime selection. The current queue inserts Tasks 248–249 before Task 234, superseding this task's original direct successor wording. Hosted acceptance uses a temporary narrow probe rather than a new general tracing/diagnostic framework.
+
+Follow-ups intentionally not done: automatic checkpointing, preview/status UX, custom tracing, full-window natural eviction measurement, production rollout and unrelated Auth/MCP fixture warning remediation.
