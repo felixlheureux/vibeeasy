@@ -1,5 +1,7 @@
 # Task 231 — Worker-Safe CIMD Metadata and JWKS Transport
 
+**Status:** Superseded / closed as investigation — 2026-10-04. No production implementation landed. The native DNS + node:tls IP-pinning approach failed in pinned workerd and is replaced by Tasks 237–241 using Cloudflare's OAuth provider and `global_fetch_strictly_public`. Preserve this file as investigation evidence; do not execute its implementation playbook.
+
 **Priority:** P0  
 **Parent:** [229](229-chatgpt-first-class-cimd-auth.md)  
 **Depends on:** [230](230-better-auth-1-7-7-upgrade-audit.md)  
