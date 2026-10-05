@@ -113,7 +113,7 @@ Local Auth Worker secrets live in ignored:
 apps/auth/.dev.vars
 ```
 
-The Auth Worker owns `BETTER_AUTH_SECRET` and human/OAuth identity behavior. Local/type Wrangler generation also includes locally simulated `OAUTH_KV` for the staged Cloudflare OAuth provider foundation. Deployment resolves its namespace ID from OpenTofu output `oauth_kv_id`; do not paste deployed IDs into committed configuration. Public OAuth routes still use Better Auth.
+The Auth Worker owns `BETTER_AUTH_SECRET` and human identity/session behavior. Local/type Wrangler generation also includes locally simulated `OAUTH_KV` for the Cloudflare MCP OAuth provider. Deployment resolves its namespace ID from OpenTofu output `oauth_kv_id`; do not paste deployed IDs into committed configuration. Public discovery, `/authorize`, `/oauth/token` and `/oauth/register` use Cloudflare OAuth. Platform token verification remains legacy until Task 239, so do not deploy this intermediate state.
 
 Run `corepack pnpm --filter @vibeeasy/auth test:worker` for isolated workerd OAuth discovery, CIMD negotiation, DCR, PKCE and KV/token proof. This uses local KV and substituted external metadata bytes, needs no PostgreSQL or public network, and does not prove a hosted ChatGPT connection.
 
@@ -121,7 +121,7 @@ For native OAuth form regressions, run `corepack pnpm test:auth:browser` with Do
 
 Run `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy-postgres corepack pnpm test:dashboard:local` against `pnpm dev:local` for the built React dashboard → BFF → Platform → Auth → PostgreSQL journey. Dashboard credentials stay on the dashboard origin and sign-out renders login in place. The browser receives only host-only HttpOnly cookies and safe identity; lost mutation responses recover by inspecting identity. Auth browser OAuth regressions remain separate in `test:auth:browser`.
 
-When diagnosing browser OAuth, distinguish native `/sign-in`, `/sign-up` or `/consent` rejection from SDK admission/credential errors, callback navigation and subsequent Platform authorization. Record only method, query-free route, HTTP status, Origin category, effective referrer policy, CSP violation category and release. `Origin: null` with a native 403 can indicate a stale `no-referrer` interactive page. `form-action` violations after successful consent indicate callback navigation is still part of a form redirect. Do not record signed URLs, credential bodies, cookies or token responses. Fresh hosted acceptance must start a new connection rather than replay an old authorization URL.
+When diagnosing browser OAuth, distinguish native `/sign-in`, `/sign-up` or `/consent` rejection from SDK admission/credential errors, callback navigation and subsequent Platform authorization. Record only method, query-free route, HTTP status, Origin category, effective referrer policy, CSP violation category and release. `Origin: null` with a native 403 can indicate a stale `no-referrer` interactive page. `form-action` violations after successful consent indicate callback navigation is still part of a form redirect. Do not record authorization URLs, credential bodies, cookies or token responses. Fresh hosted acceptance must start a new connection rather than replay an old authorization URL.
 
 Use the repository's current Auth Worker dev script (currently exposed through root/package scripts) rather than inventing a second startup path.
 
@@ -486,7 +486,7 @@ proves an empty temporary OAuth store through `--list-stored-auth`, and requires
 Inspector opens the browser and owns discovery, registration, PKCE, the loopback
 callback (`http://127.0.0.1:6276/oauth/callback`), exchange and persistence. Complete
 VibeEasy sign-in and consent in that browser. Keep callback port 6276 free. Run on
-the same machine as the browser; the runner suppresses signed URLs and does not
+the same machine as the browser; the runner suppresses authorization URLs and does not
 support scraping codes or copying tokens.
 
 After consent it checks stored authorization, negotiated protocol, expected

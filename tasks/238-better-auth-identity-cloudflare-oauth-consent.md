@@ -1,5 +1,7 @@
 # Task 238 — Better Auth Identity with Cloudflare OAuth Authorization and Consent
 
+**Status:** Complete — 2026-10-04
+
 **Priority:** P0  
 **Parent:** [229 — ChatGPT-First CIMD OAuth Interoperability](229-chatgpt-first-class-cimd-auth.md)  
 **Depends on:** [237 — Cloudflare OAuth Authorization-Server Foundation](237-cloudflare-oauth-provider-foundation.md)  
@@ -345,16 +347,16 @@ Update Auth architecture/browser-auth docs to state Better Auth owns identity/se
 
 # Acceptance criteria
 
-- [ ] public authorization endpoint is Cloudflare-provider owned;
-- [ ] Better Auth session supplies the user identity only;
-- [ ] current sign-in/signup UX continues through OAuth;
-- [ ] provider consent transaction helpers replace Better Auth OAuth continuation plumbing;
-- [ ] safe consent displays client/scopes/redirect/CIMD identity details;
-- [ ] approve/deny and error redirects follow provider trust rules;
-- [ ] ChatGPT-shaped CIMD browser authorization passes;
-- [ ] DCR confidential/public authorization remains green;
-- [ ] Platform verifier is intentionally unchanged;
-- [ ] focused/browser/full gates pass.
+- [x] public authorization endpoint is Cloudflare-provider owned;
+- [x] Better Auth session supplies the user identity only;
+- [x] current sign-in/signup UX continues through OAuth;
+- [x] provider consent transaction helpers replace Better Auth OAuth continuation plumbing;
+- [x] safe consent displays client/scopes/redirect/CIMD identity details;
+- [x] approve/deny and error redirects follow provider trust rules;
+- [x] ChatGPT-shaped CIMD browser authorization passes;
+- [x] DCR confidential/public authorization remains green;
+- [x] Platform verifier is intentionally unchanged;
+- [x] focused/browser/full gates pass.
 
 # Stop condition
 
@@ -395,3 +397,54 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ~~~
+
+
+## Implementation evidence — 2026-10-04
+
+Implemented:
+- Root discovery and `/oauth/*` use the existing Cloudflare authorization server. `/authorize` bridges a real Better Auth human session to provider consent; `/consent` accepts only the provider handle and decision.
+- Credential pages preserve/revalidate a bounded original query without sending OAuth fields into Better Auth credential handlers. Existing shared presentation, CSP, same-origin POST policy and callback-navigation document remain.
+
+Engineering evidence:
+- Authoritative path reused: `createOAuthAuthorizationServer` + provider helpers; `createAuth` + existing credential/admission/session behavior; shared React SSR credential UI.
+- Invariants/atomicity/concurrency model: encrypted ten-minute provider KV transaction and independent per-transaction host-only binding cookie; sequential replay fails after consumption. No VibeEasy OAuth records, custom token/code issuance or custom KV transaction protocol. Provider KV consumption is the pinned helper's read/delete behavior; this evidence does not claim globally atomic consumption of simultaneous duplicate POSTs.
+- Config/constant ownership: existing 64 KiB encoded form cap also bounds query bytes before parsing; shared `agentScopes` descriptions reject unsupported scopes. Provider owns cookie/transaction/token lifetimes. No new environment variable or secret. Miniflare/esbuild are pinned test dependencies matching the installed toolchain.
+- Applicable rules and proof: actual PostgreSQL identity/admission, actual workerd KV/crypto/Hyperdrive and native Chromium submissions; only external CIMD bytes/callbacks are substituted. Added lint ownership for new Auth fixtures/configs.
+- Shortcuts avoided: no reconstructed consent request/scopes from forms, implicit approval, custom OAuth validator, parent-domain cookie, CSP relaxation, mocked PostgreSQL or mocked provider protocol.
+
+Research:
+- Checked current official [authorization-server reference](https://github.com/cloudflare/workers-oauth-provider/blob/main/docs/authorization-server.md), [consent helpers](https://github.com/cloudflare/workers-oauth-provider/blob/main/docs/consent-page.md), Cloudflare Workers best practices and OpenAI plugin authentication docs against pinned provider 1.2.1 source/types.
+- Confirmed `/authorize`, typed errors with trusted redirect context, ConsentDescription fields, encrypted browser-bound handle and provider cookies. Checked installed Miniflare 5 types/source for worker manifest/Hyperdrive/KV/outbound setup; current upstream README still describes older constructor examples, so the pinned supported types govern this fixture.
+
+Better Auth identity bridge:
+- Signup/login and admitted personal Workspace lifecycle stay authoritative. Lost navigation recovers by inspecting the established session and returning to the revalidated authorization request; no repeated signup is required.
+
+Consent transaction model:
+- React escapes client metadata; presentation includes requested scopes, redirect host, CIMD publisher domain/self-registration notice and loopback warning. Approval uses only stored provider request state; denial preserves state/issuer. Provider binding cookies are preserved/cleared and anti-framing headers coexist with the stronger existing CSP.
+
+CIMD/DCR browser proof:
+- Chromium passed ChatGPT-shaped CIMD and synthetic public/confidential DCR login → explicit consent → approve/deny → owned callback → actual provider token exchange. Browser-generated Origin/Referer, CSP, cookie attributes/clearance, long/repeated continuation parameters, safe metadata, returning-user consent, admitted/denied signup and signup recovery-to-token exchange passed.
+
+Tests:
+- Auth unit: 14 tests passed.
+- Auth integration: 28 tests across 5 files passed; strengthened six-case provider page suite additionally passed token-exchange negative matrices.
+- Platform retained legacy verifier: 2 tests passed; local OAuth-to-MCP fixture: 1 test passed.
+- Browser acceptance: passed, including final strengthened signup callback/token proof.
+- Final `corepack pnpm check`: passed, 26/26 Turbo tasks and 1,077 tests, plus live local-D1/static checks. `git diff --check` passed. Final docs/queue link validation passed after closeout.
+
+Failure/recovery evidence:
+- Local failure for unknown client/invalid redirect/CIMD outage; trusted scope/resource/PKCE errors preserve error/state/issuer redirects. Wrong verifier/secret/redirect/resource and code reuse fail. Tampered, unbound and reused handles fail locally; missing human session fails. Verified ten-minute KV expiration metadata and deterministic missing-record expiry boundary (no ten-minute sleep).
+- Initial full gate found the local LLM fixture still using the superseded native envelope; corrected it to actual legacy SDK continuation, retaining real JWT-to-MCP proof. A subsequent full run passed all test/typecheck tasks but failed final formatting on the modified LLM Vitest config; corrected that file. No timeout increase or blanket retry was added.
+
+Provider/cloud/AX evidence:
+- Local actual Cloudflare provider/workerd and Chromium proof only. No cloud deployment, hosted ChatGPT acceptance or real CIMD network claim; hosted cutover remains Task 241. Agent tool semantics are unchanged; no AX change is required.
+
+Docs impact:
+- Updated architecture, code architecture, configuration, local development and testing docs to describe the Auth public provider flow and the intentionally incomplete Platform migration.
+
+Deviations from task:
+- `/authorize` owns GET consent presentation; `/consent` is POST-only. No legacy GET alias is retained.
+- Browser acceptance now runs the whole Auth Worker in workerd with real KV/Hyperdrive rather than importing Hono into Node. The old JWT resource browser assertions belong to the separately retained actual legacy SDK verifier/fixture tests until Task 239; no mock replaces their token or MCP path.
+
+Follow-ups intentionally not done:
+- Tasks 239–241: Platform validation, Better Auth OAuth/plugin/schema/config retirement, local LLM/cloud acceptance migration and coordinated development deployment/hosted ChatGPT proof. No database reset, production change or consent auto-skip.

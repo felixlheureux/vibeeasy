@@ -1,5 +1,10 @@
 import {
-  agentScopes,
+  AuthorizationError,
+  authorizationErrorRedirect,
+  CimdFetchError,
+} from "@cloudflare/workers-oauth-provider";
+import {
+  type agentScopes,
   ControlPanelSignInSchema,
   ControlPanelSignUpSchema,
 } from "@vibeeasy/contracts";
@@ -10,6 +15,7 @@ import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createAuth } from "./auth.js";
 import type { Env } from "./env.js";
+import { createOAuthAuthorizationServer } from "./oauth.js";
 import {
   authFrame,
   type CredentialPresentation,
@@ -32,7 +38,7 @@ export const pageHeaders = {
   "X-Content-Type-Options": "nosniff",
 };
 
-// Signed OAuth envelopes include long state and repeated SDK parameters.
+// OAuth continuations include long state and repeated request parameters.
 // Bound encoded bytes before parsing, separately from credential-only ingress.
 export const MAX_OAUTH_FORM_BYTES = 64 * 1024;
 
@@ -97,16 +103,45 @@ export function credentialInput(form: FormData, signup: boolean) {
     : undefined;
 }
 
-export async function validatedOAuthClient(
-  auth: ReturnType<typeof createAuth>,
-  query: string,
-) {
-  const clientId = new URLSearchParams(query).get("client_id");
-  if (!clientId) throw new Error("Invalid authorization request");
-  // The SDK validates its signature/expiry before any client context is displayed.
-  return auth.api.getOAuthClientPublicPrelogin({
-    body: { client_id: clientId, oauth_query: query },
-  });
+async function validatedAuthorization(env: Env, query: string) {
+  if (new TextEncoder().encode(query).byteLength > MAX_OAUTH_FORM_BYTES)
+    throw new AuthorizationError("invalid_request", {
+      description: "Authorization request is too large",
+    });
+  const oauth = createOAuthAuthorizationServer(env).getOAuthApi(env);
+  const request = await oauth.parseAuthRequest(
+    new Request(new URL(`/authorize?${query}`, env.BETTER_AUTH_URL)),
+  );
+  if (request.scope.some((scope) => !Object.hasOwn(scopeDescriptions, scope))) {
+    // The provider leaves the grant's scope policy to the application.
+    return { oauth, request, invalidScope: true };
+  }
+  return { oauth, request, invalidScope: false };
+}
+
+async function requireValidAuthorization(env: Env, query: string) {
+  const parsed = await validatedAuthorization(env, query);
+  if (parsed.invalidScope)
+    throw new AuthorizationError("invalid_scope", {
+      description: "Unsupported authorization scope",
+    });
+  return parsed;
+}
+
+function navigation(target: string, cookies: Headers): Response {
+  const document = page("Return to your assistant", "", target);
+  document.headers.set("Location", target);
+  for (const cookie of cookies.getSetCookie())
+    document.headers.append("Set-Cookie", cookie);
+  return document;
+}
+
+function returnToAuthorization(query: string, cookies?: Headers): Response {
+  const headers = new Headers(pageHeaders);
+  headers.set("Location", `/authorize?${query}`);
+  for (const cookie of cookies?.getSetCookie() ?? [])
+    headers.append("Set-Cookie", cookie);
+  return new Response(null, { status: 303, headers });
 }
 
 export async function dispatchAuth(
@@ -135,65 +170,6 @@ export async function dispatchAuth(
   }
 }
 
-async function authorizationResponse(
-  response: Response,
-  authOrigin: string,
-  navigateFromDocument = false,
-): Promise<Response> {
-  const redirect = response.status >= 300 && response.status < 400;
-  if (!redirect && !response.ok) {
-    const document = page(
-      "Authorization could not continue",
-      '<h1>Authorization could not continue</h1><p role="alert">Restart the connection from your assistant.</p>',
-    );
-    return new Response(document.body, {
-      status: response.status >= 500 ? 503 : 400,
-      headers: document.headers,
-    });
-  }
-  const headers = new Headers(response.headers);
-  headers.set("Referrer-Policy", pageHeaders["Referrer-Policy"]);
-  headers.set("Cache-Control", "no-store");
-  const result = redirect
-    ? undefined
-    : ((await response.json()) as {
-        redirect_uri?: string;
-        url?: string;
-      });
-  const target = redirect
-    ? headers.get("Location")
-    : (result?.redirect_uri ?? result?.url);
-  if (!target)
-    return new Response("Authorization could not continue", {
-      status: 502,
-      headers: pageHeaders,
-    });
-  headers.delete("Content-Length");
-  headers.set("Location", target);
-  if (
-    navigateFromDocument ||
-    new URL(target, authOrigin).origin !== authOrigin
-  ) {
-    // Only an SDK-validated result can navigate outside Auth, including
-    // sign-in when an existing consent grant makes another prompt unnecessary.
-    // A new document avoids CSP treating the callback as a form redirect.
-    const document = page(
-      "Return to your assistant",
-      `<h1>Return to your assistant</h1><p><a href="${escapeHtml(target)}">Continue</a></p>`,
-      target,
-    );
-    document.headers.forEach((value, key) => {
-      headers.set(key, value);
-    });
-    return new Response(document.body, { status: 200, headers });
-  }
-  headers.delete("Content-Type");
-  return new Response(null, {
-    status: redirect ? response.status : 303,
-    headers,
-  });
-}
-
 const scopeDescriptions = {
   "projects:read": "View your Projects (projects:read)",
   "projects:write": "Create and manage your Projects (projects:write)",
@@ -207,13 +183,23 @@ const scopeDescriptions = {
 
 export function createAuthPages() {
   const routes = new Hono<AuthBindings>();
+  routes.use("*", async (c, next) => {
+    for (const [name, value] of Object.entries(pageHeaders))
+      c.header(name, value);
+    await next();
+  });
   const boundedForm = bodyLimit({
     maxSize: MAX_OAUTH_FORM_BYTES,
     onError: (c) => c.text("Payload Too Large", 413, pageHeaders),
   });
 
   routes.onError((error) => {
-    const status = isAPIError(error) && error.statusCode < 500 ? 400 : 503;
+    const status =
+      error instanceof AuthorizationError ||
+      error instanceof CimdFetchError ||
+      (isAPIError(error) && error.statusCode < 500)
+        ? 400
+        : 503;
     const document = page(
       "Authentication unavailable",
       '<h1>Authentication could not continue</h1><p role="alert">Restart sign-in from your dashboard or assistant.</p>',
@@ -228,18 +214,14 @@ export function createAuthPages() {
       const db = createDb(c.env);
       try {
         const auth = createAuth(c.env, db);
-        if (query) await validatedOAuthClient(auth, query);
+        if (query) await requireValidAuthorization(c.env, query);
         const session = await auth.api.getSession({
           headers: c.req.raw.headers,
         });
-        const parameters = new URLSearchParams(query);
-        const requiresLogin =
-          (parameters.get("prompt") ?? "").split(" ").includes("login") ||
-          parameters.has("max_age");
         return credentialPage({
           signup,
           query,
-          authenticated: !!session && !requiresLogin,
+          authenticated: !!session,
         });
       } finally {
         await db.$client.end();
@@ -252,7 +234,7 @@ export function createAuthPages() {
       const db = createDb(c.env);
       try {
         const auth = createAuth(c.env, db);
-        if (query) await validatedOAuthClient(auth, query);
+        if (query) await requireValidAuthorization(c.env, query);
         const provider = form.get("provider");
         if (!signup && (provider === "Apple" || provider === "Google"))
           return credentialPage({ query, provider });
@@ -266,12 +248,7 @@ export function createAuthPages() {
               "Signed in",
               "<h1>You’re signed in</h1><p>Return to your dashboard to continue.</p>",
             );
-          response = await dispatchAuth(
-            c.req.raw,
-            "/api/auth/oauth2/continue",
-            { selected: true, oauth_query: query },
-            c.env,
-          );
+          return returnToAuthorization(query);
         } else {
           const credentials = credentialInput(form, signup);
           if (!credentials)
@@ -279,14 +256,13 @@ export function createAuthPages() {
           response = await dispatchAuth(
             c.req.raw,
             signup ? "/api/auth/sign-up/email" : "/api/auth/sign-in/email",
-            { ...credentials, ...(query ? { oauth_query: query } : {}) },
+            credentials,
             c.env,
           );
         }
         if (!response.ok && response.status !== 302)
           return credentialPage({ signup, query, error: true });
-        if (query)
-          return authorizationResponse(response, new URL(c.req.url).origin);
+        if (query) return returnToAuthorization(query, response.headers);
         const document = page(
           "Signed in",
           "<h1>You’re signed in</h1><p>Return to your dashboard to continue.</p>",
@@ -300,58 +276,92 @@ export function createAuthPages() {
     });
   }
 
-  routes.get("/consent", async (c) => {
+  routes.get("/authorize", async (c) => {
+    let parsed: Awaited<ReturnType<typeof validatedAuthorization>>;
+    try {
+      parsed = await validatedAuthorization(c.env, oauthQuery(c.req.raw));
+    } catch (error) {
+      // Only parseAuthRequest attaches a trusted redirect context.
+      if (error instanceof AuthorizationError && error.redirectTo)
+        return c.redirect(error.redirectTo, 302);
+      throw error;
+    }
+    const { oauth, request, invalidScope } = parsed;
+    if (invalidScope)
+      return c.redirect(
+        authorizationErrorRedirect(request, "invalid_scope"),
+        302,
+      );
     const db = createDb(c.env);
     try {
-      const auth = createAuth(c.env, db);
-      const session = await auth.api.getSession({ headers: c.req.raw.headers });
+      const session = await createAuth(c.env, db).api.getSession({
+        headers: c.req.raw.headers,
+      });
       if (!session?.user)
         return c.redirect(`/sign-in?${oauthQuery(c.req.raw)}`, 303);
-      const query = new URL(c.req.url).searchParams;
-      const clientId = query.get("client_id");
-      if (!clientId || !query.has("sig"))
-        return c.text("Invalid authorization request", 400);
-      const client = await validatedOAuthClient(auth, oauthQuery(c.req.raw));
-      const requested = (query.get("scope") ?? "").split(" ").filter(Boolean);
-      const scopes = requested.filter(
-        (scope) =>
-          scope === "offline_access" ||
-          agentScopes.includes(scope as (typeof agentScopes)[number]),
-      );
-      if (scopes.length !== requested.length)
-        return c.text("Invalid authorization request", 400);
-      return page(
+      const details = await oauth.describeConsent(request);
+      const consent = await oauth.beginConsent(request);
+      const document = page(
         "Authorize access",
         consentMarkup(
-          client.client_name ?? "Your assistant",
-          scopes.map(
+          details,
+          details.scope.map(
             (scope) =>
               scopeDescriptions[scope as keyof typeof scopeDescriptions],
           ),
-          oauthQuery(c.req.raw),
+          consent.handle,
         ),
       );
+      // Preserve the stronger VibeEasy CSP and the provider's binding cookie/anti-frame headers.
+      for (const cookie of consent.headers.getSetCookie())
+        document.headers.append("Set-Cookie", cookie);
+      document.headers.set("X-Frame-Options", "DENY");
+      return document;
     } finally {
       await db.$client.end();
     }
   });
 
   routes.post("/consent", boundedForm, async (c) => {
-    if (!sameOrigin(c.req.raw)) return c.text("Forbidden", 403);
+    if (!sameOrigin(c.req.raw)) return c.text("Forbidden", 403, pageHeaders);
     const form = await c.req.formData();
     const decision = form.get("decision");
     if (decision !== "approve" && decision !== "deny")
-      return c.text("Invalid decision", 400);
-    const response = await dispatchAuth(
-      c.req.raw,
-      "/api/auth/oauth2/consent",
-      {
-        accept: decision === "approve",
-        oauth_query: String(form.get("oauth_query") ?? ""),
-      },
-      c.env,
-    );
-    return authorizationResponse(response, new URL(c.req.url).origin, true);
+      return c.text("Invalid decision", 400, pageHeaders);
+    const db = createDb(c.env);
+    try {
+      const session = await createAuth(c.env, db).api.getSession({
+        headers: c.req.raw.headers,
+      });
+      if (!session?.user)
+        return c.text("Sign in and restart authorization", 401, pageHeaders);
+      const oauth = createOAuthAuthorizationServer(c.env).getOAuthApi(c.env);
+      const handle = String(form.get("handle") ?? "");
+      if (decision === "deny") {
+        const denied = await oauth.denyConsent(c.req.raw, handle);
+        return navigation(denied.redirectTo, denied.headers);
+      }
+      // No scope or request reconstruction from form values. The page approved the stored request.
+      const approved = await oauth.approveConsent(c.req.raw, handle);
+      if (
+        approved.request.scope.some(
+          (scope) => !Object.hasOwn(scopeDescriptions, scope),
+        )
+      )
+        throw new AuthorizationError("invalid_scope", {
+          description: "Unsupported authorization scope",
+        });
+      const { redirectTo } = await oauth.completeAuthorization({
+        request: approved.request,
+        userId: session.user.id,
+        scope: approved.request.scope,
+        metadata: {},
+        props: { userId: session.user.id },
+      });
+      return navigation(redirectTo, approved.headers);
+    } finally {
+      await db.$client.end();
+    }
   });
 
   return routes;

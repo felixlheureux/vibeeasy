@@ -75,15 +75,6 @@ describe("Better Auth DCR Compatibility (apps/auth)", () => {
     expect(body.token_endpoint_auth_methods_supported).toEqual(
       expect.arrayContaining(["none", "client_secret_post"]),
     );
-
-    const rootDiscovery = await request(
-      "/.well-known/oauth-authorization-server",
-    );
-    expect(rootDiscovery.status).toBe(200);
-    const rootBody = (await rootDiscovery.json()) as Record<string, unknown>;
-    expect(rootBody.registration_endpoint).toBe(
-      `${base}/api/auth/oauth2/register`,
-    );
   });
 
   it("accepts valid narrow public client registration and persists PKCE-bound client without client_secret", async () => {
@@ -473,41 +464,40 @@ describe("Better Auth DCR Compatibility (apps/auth)", () => {
     const signInUrl = new URL(authRes.headers.get("location") ?? "", base);
     expect(signInUrl.pathname).toBe("/sign-in");
 
-    // Submit sign in
-    const signedIn = await request("/sign-in", {
+    // This retained legacy provider test is separate from the new public browser path.
+    const continued = await request("/api/auth/oauth2/continue", {
       method: "POST",
       headers: {
         Origin: base,
-        "Content-Type": "application/x-www-form-urlencoded",
+        Cookie: userCookie,
+        "Content-Type": "application/json",
       },
-      body: new URLSearchParams({
+      body: JSON.stringify({
+        selected: true,
         oauth_query: signInUrl.search.slice(1),
-        email,
-        password,
       }),
     });
-    expect(signedIn.status).toBe(302);
-    const freshCookie = sessionCookie(signedIn);
-    expect(freshCookie).toContain("session_token");
-    const consentUrl = new URL(signedIn.headers.get("location") ?? "", base);
-    expect(consentUrl.pathname).toBe("/consent");
-
-    // Approve consent
-    const approved = await request("/consent", {
+    const continuation = (await continued.json()) as {
+      redirect_uri?: string;
+      url?: string;
+    };
+    const consentQuery = new URL(
+      continuation.redirect_uri ?? continuation.url ?? "",
+      base,
+    ).search.slice(1);
+    const approved = await request("/api/auth/oauth2/consent", {
       method: "POST",
       headers: {
         Origin: base,
-        Cookie: freshCookie,
-        "Content-Type": "application/x-www-form-urlencoded",
+        Cookie: userCookie,
+        "Content-Type": "application/json",
       },
-      body: new URLSearchParams({
-        oauth_query: consentUrl.search.slice(1),
-        decision: "approve",
-      }),
+      body: JSON.stringify({ accept: true, oauth_query: consentQuery }),
     });
     expect(approved.status).toBe(200);
-    const redirectUrl = new URL(approved.headers.get("location")!);
-    const code = redirectUrl.searchParams.get("code")!;
+    const result = (await approved.json()) as { url: string };
+    expect(Object.keys(result)).toContain("url");
+    const code = new URL(result.url).searchParams.get("code")!;
     expect(code).toBeTruthy();
 
     // 4. Exchange code without verifier -> must fail because PKCE is required

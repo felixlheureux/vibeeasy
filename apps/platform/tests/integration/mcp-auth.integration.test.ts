@@ -265,44 +265,50 @@ describe("MCP token verification across auth boundary", () => {
       authEnv,
     );
     const signInUrl = new URL(authReq.headers.get("location") ?? "", authBase);
-    const signedIn = await authApp.request(
-      `${authBase}/sign-in`,
-      {
-        method: "POST",
-        headers: {
-          Origin: authBase,
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: new URLSearchParams({
-          oauth_query: signInUrl.search.slice(1),
-          email,
-          password,
-        }),
-      },
-      authEnv,
-    );
-    const userCookie = sessionCookie(signedIn);
-    const consentUrl = new URL(
-      signedIn.headers.get("location") ?? "",
-      authBase,
-    );
-    const approved = await authApp.request(
-      `${authBase}/consent`,
+    // Task 239 owns resource-server migration. Retain real legacy token proof through its SDK,
+    // while Task 238's browser suite proves the new public authorization path separately.
+    const userCookie = ownerCookie;
+    const continued = await authApp.request(
+      `${authBase}/api/auth/oauth2/continue`,
       {
         method: "POST",
         headers: {
           Origin: authBase,
           Cookie: userCookie,
-          "Content-Type": "application/x-www-form-urlencoded",
+          "Content-Type": "application/json",
         },
-        body: new URLSearchParams({
-          oauth_query: consentUrl.search.slice(1),
-          decision: "approve",
+        body: JSON.stringify({
+          selected: true,
+          oauth_query: signInUrl.search.slice(1),
         }),
       },
       authEnv,
     );
-    const approvedLocation = new URL(approved.headers.get("location") ?? "");
+    const continuation = (await continued.json()) as {
+      redirect_uri?: string;
+      url?: string;
+    };
+    const consentQuery = new URL(
+      continuation.redirect_uri ?? continuation.url ?? "",
+      authBase,
+    ).search.slice(1);
+    const approved = await authApp.request(
+      `${authBase}/api/auth/oauth2/consent`,
+      {
+        method: "POST",
+        headers: {
+          Origin: authBase,
+          Cookie: userCookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ accept: true, oauth_query: consentQuery }),
+      },
+      authEnv,
+    );
+    expect(approved.status).toBe(200);
+    const approval = (await approved.json()) as { url: string };
+    expect(Object.keys(approval)).toContain("url");
+    const approvedLocation = new URL(approval.url);
     const code = approvedLocation.searchParams.get("code");
     expect(code).toBeTruthy();
 
@@ -351,24 +357,25 @@ describe("MCP token verification across auth boundary", () => {
         };
       }
       const consentApproved = await authApp.request(
-        `${authBase}/consent`,
+        `${authBase}/api/auth/oauth2/consent`,
         {
           method: "POST",
           headers: {
             Origin: authBase,
             Cookie: userCookie,
-            "Content-Type": "application/x-www-form-urlencoded",
+            "Content-Type": "application/json",
           },
-          body: new URLSearchParams({
+          body: JSON.stringify({
+            accept: true,
             oauth_query: loc.search.slice(1),
-            decision: "approve",
           }),
         },
         authEnv,
       );
-      const approvedLoc = new URL(
-        consentApproved.headers.get("location") ?? "",
-      );
+      const consentResult = (await consentApproved.json()) as {
+        redirect_uri: string;
+      };
+      const approvedLoc = new URL(consentResult.url);
       return {
         code: approvedLoc.searchParams.get("code")!,
         iss: approvedLoc.searchParams.get("iss"),

@@ -344,23 +344,29 @@ export async function createFixture(
         },
         body: new URLSearchParams(fields),
       });
-    phase = "OAuth sign-in";
-    const signedIn = await form("/sign-in", {
+    // Platform remains the legacy JWT resource server until Task 239. Use the actual
+    // Better Auth SDK continuation here; Task 238 separately proves the new native browser path.
+    const sdkPost = (path: string, body: object) =>
+      localFetch(`${auth.origin}${path}`, {
+        method: "POST",
+        headers: {
+          Origin: auth.origin,
+          Cookie: cookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+    phase = "OAuth session continuation";
+    const continued = await sdkPost("/api/auth/oauth2/continue", {
+      selected: true,
       oauth_query: signIn.search.slice(1),
-      email,
-      password,
     });
-    const session = signedIn.headers
-      .getSetCookie()
-      .map((value) => value.split(";", 1)[0])
-      .join("; ");
-    const consent = await redirect(signedIn, auth.origin, "/consent");
+    const consent = await redirect(continued, auth.origin, "/consent");
     phase = "OAuth consent";
-    const approved = await form(
-      "/consent",
-      { oauth_query: consent.search.slice(1), decision: "approve" },
-      session,
-    );
+    const approved = await sdkPost("/api/auth/oauth2/consent", {
+      accept: true,
+      oauth_query: consent.search.slice(1),
+    });
     const authorized = await redirect(
       approved,
       auth.origin,

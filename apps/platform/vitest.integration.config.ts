@@ -16,7 +16,11 @@ export default mergeConfig(
       },
     },
     test: {
-      server: { deps: { inline: ["@cloudflare/sandbox"] } },
+      server: {
+        deps: {
+          inline: ["@cloudflare/sandbox", "@cloudflare/workers-oauth-provider"],
+        },
+      },
       include: ["tests/integration/**/*.integration.test.ts"],
       exclude: ["tests/integration/oauth-browser.integration.test.ts"],
       globalSetup: ["./tests/integration/support/integration-setup.ts"],

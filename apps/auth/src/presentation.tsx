@@ -1,3 +1,4 @@
+import type { ConsentDescription } from "@cloudflare/workers-oauth-provider";
 import { Alert, AlertDescription } from "@vibeeasy/ui/alert";
 import {
   AuthCredentialField,
@@ -95,9 +96,9 @@ export function credentialMarkup({
 }
 
 export function consentMarkup(
-  client: string,
+  details: ConsentDescription,
   scopes: readonly string[],
-  query: string,
+  handle: string,
 ): string {
   return renderToStaticMarkup(
     <>
@@ -106,16 +107,33 @@ export function consentMarkup(
           <h1>Authorize access</h1>
         </CardTitle>
         <CardDescription>
-          <strong>{client}</strong> requests access to your VibeEasy account.
+          <strong>{details.clientName}</strong> requests access to your VibeEasy
+          account.
         </CardDescription>
       </CardHeader>
+      <p className="text-sm">
+        {details.clientDomain ? (
+          <>
+            Published by <strong>{details.clientDomain}</strong>.
+          </>
+        ) : (
+          "This client registered itself; its name is not verified."
+        )}{" "}
+        Access will be sent to <strong>{details.redirectHost}</strong>.
+      </p>
+      {details.redirectIsLoopback && (
+        <p className="text-sm">
+          This sends access to an application on your computer. Continue only if
+          you started signing in from it.
+        </p>
+      )}
       <ul className="list-disc space-y-2 pl-5 text-sm">
         {scopes.map((scope) => (
           <li key={scope}>{scope}</li>
         ))}
       </ul>
       <form method="post" action="/consent">
-        <input type="hidden" name="oauth_query" value={query} />
+        <input type="hidden" name="handle" value={handle} />
         <fieldset className="flex gap-3">
           <Button
             name="decision"

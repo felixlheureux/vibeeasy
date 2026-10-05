@@ -7,7 +7,7 @@ export type OAuthBindings = Pick<
   "BETTER_AUTH_URL" | "MCP_RESOURCE_URL" | "OAUTH_KV"
 >;
 
-/** Auth-owned protocol foundation. Public routing remains Better Auth until Task 238. */
+/** Auth-owned MCP OAuth authority; Better Auth supplies human sessions. */
 export function createOAuthAuthorizationServer(env: OAuthBindings) {
   if (!env.OAUTH_KV) throw new TypeError("Auth requires the OAUTH_KV binding");
   return new OAuthAuthorizationServer<OAuthBindings>({

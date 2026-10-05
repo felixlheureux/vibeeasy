@@ -3,6 +3,7 @@ import { createDb } from "@vibeeasy/db";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createAuth } from "./auth.js";
+import { createOAuthAuthorizationServer } from "./oauth.js";
 import {
   type AuthBindings,
   type AuthContext,
@@ -63,19 +64,9 @@ export function createAuthApp() {
     c.text("Not Found", 404),
   );
 
-  // Root RFC 8414 OAuth authorization-server metadata forwarder
-  app.get("/.well-known/oauth-authorization-server", async (c) => {
-    const forwarded = new Request(
-      new URL("/.well-known/oauth-authorization-server/api/auth", c.req.url),
-      c.req.raw,
-    );
-    const db = createDb(c.env);
-    try {
-      return await createAuth(c.env, db).handler(forwarded);
-    } finally {
-      await db.$client.end();
-    }
-  });
+  // Protocol-owned endpoints bypass Better Auth; /authorize is handled by the pages below.
+  app.all("/.well-known/oauth-authorization-server", oauthHandler);
+  app.all("/oauth/*", oauthHandler);
 
   // Root OpenID Connect configuration forwarder
   app.get("/.well-known/openid-configuration", async (c) => {
@@ -110,6 +101,15 @@ export function createAuthApp() {
   app.route("/", createAuthPages());
 
   return app;
+}
+
+async function oauthHandler(c: AuthContext) {
+  return createOAuthAuthorizationServer(c.env).fetch(
+    c.req.raw,
+    c.env,
+    // Hono exposes a smaller context type; the Worker supplies the generated full context.
+    c.executionCtx as ExecutionContext,
+  );
 }
 
 async function authHandler(c: AuthContext) {
