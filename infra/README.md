@@ -5,7 +5,7 @@ OpenTofu provisions the long-lived platform foundation only. Customer and app re
 ## Layout
 
 - `modules/neon-postgres`: one control-plane Neon project.
-- `modules/cloudflare-platform`: Hyperdrive, private development-DB snapshot R2 bucket, dispatch namespace, and preview routing infrastructure.
+- `modules/cloudflare-platform`: Hyperdrive, Auth-only OAuth KV, private development-DB snapshot R2 bucket, dispatch namespace, and preview routing infrastructure.
 
 The development ingress uses exact Custom Domains for `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, `dash.vibeeasy.dev`, and the `vibeeasy.dev` Sandbox preview base. A proxied `*.vibeeasy.dev` record and Worker route serve first-level `p-<Project payload>.vibeeasy.dev` previews. Exact no-script routes keep reserved service hosts out of the preview route. Universal SSL covers first-level preview hosts, so development requires no Advanced Certificate Manager pack or Total TLS resource. The apex is dedicated to the Sandbox preview base during closed beta; another apex website would need a new routing/domain decision.
 - `environments/{development,production}`: independent roots and state.
@@ -37,6 +37,8 @@ The development ingress uses exact Custom Domains for `auth-dev.vibeeasy.dev`, `
 4. Set `cloudflare_account_id` and `neon_region_id` for the selected environment. Inspect existing resources and import them first if they already exist.
 5. From the selected environment root, run `tofu init -reconfigure`, `tofu plan`, review the plan, and only then `tofu apply`. If state already exists locally, use `tofu init -migrate-state` instead and verify the migration before deleting any local state.
 6. Feed the resulting Hyperdrive ID into the control-plane Wrangler configuration and deploy Worker code separately.
+
+The Auth-only `oauth-dev` / `oauth-prd` KV namespace is protected against destruction and exported as `oauth_kv_id`. The deploy launcher resolves this output into `VIBEEASY_OAUTH_KV_ID` only for Auth's generated `OAUTH_KV` binding; Platform and Dispatch receive no KV coordinate or binding. Provision dependencies before Worker deployment. Public OAuth routing remains Better Auth until the sequenced cutover.
 
 The former workspace backup bucket and lifecycle rule are no longer declared. Existing buckets in OpenTofu state require a reviewed plan before any apply because removal would delete provider resources. The private `snapshots-dev` bucket is bound only to the Platform Worker for development-D1 snapshots and the DirectoryBackup source foundation, with separate typed bindings and object prefixes. Its enabled default multipart abort rule covers all prefixes after seven days. The separate R2 bucket used for OpenTofu state remains required.
 

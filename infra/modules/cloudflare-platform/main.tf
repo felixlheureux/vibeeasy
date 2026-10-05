@@ -1,3 +1,13 @@
+# Auth-only OAuth protocol storage; application business state stays in PostgreSQL.
+resource "cloudflare_workers_kv_namespace" "oauth" {
+  account_id = var.account_id
+  title      = "oauth-${var.environment == "production" ? "prd" : "dev"}"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 resource "cloudflare_workers_for_platforms_dispatch_namespace" "production" {
   count      = var.enable_dispatch_namespace ? 1 : 0
   account_id = var.account_id

@@ -204,6 +204,8 @@ Do not create a development/staging WfP namespace merely for naming symmetry.
 
 ---
 
+Auth OAuth protocol storage uses environment-scoped KV namespaces `oauth-dev` and `oauth-prd`, owned by OpenTofu.
+
 Project source archives use `development-source/v1/<provider-backup-uuid>.tar.zst` in the environment-owned private bucket. PostgreSQL artifact records establish Project ownership; names alone do not. Local `vibeeasy/dev` has no required remote.
 
 # 6. Stable per-Project identity token

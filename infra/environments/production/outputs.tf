@@ -38,3 +38,8 @@ output "preview_dns_record_id" {
   description = "DNS record ID for the preview wildcard"
   value       = module.cloudflare_platform.preview_dns_record_id
 }
+
+output "oauth_kv_id" {
+  description = "Auth Worker OAUTH_KV namespace ID"
+  value       = module.cloudflare_platform.oauth_kv_id
+}

@@ -13,35 +13,37 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:cimd:egress": "vitest run --config vitest.cimd-egress.config.ts",
     "ui:build": "node --import tsx scripts/build-ui.ts",
-    "ui:check": "node --import tsx scripts/build-ui.ts --check"
+    "ui:check": "node --import tsx scripts/build-ui.ts --check",
+    "test:worker": "vitest run --config vitest.runtime.config.ts && vitest run --config vitest.oauth-no-cimd.config.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.7",
     "@better-auth/drizzle-adapter": "1.7.7",
     "@better-auth/mcp": "1.7.7",
     "@better-auth/utils": "0.4.2",
-    "@vibeeasy/db": "workspace:*",
+    "@cloudflare/workers-oauth-provider": "1.2.1",
+    "@vibeeasy/config": "workspace:*",
     "@vibeeasy/contracts": "workspace:*",
+    "@vibeeasy/db": "workspace:*",
+    "@vibeeasy/ui": "workspace:*",
     "better-auth": "1.7.7",
     "drizzle-orm": "^0.45.3",
     "hono": "^4.10.0",
-    "zod": "^4.5.4",
-    "@vibeeasy/config": "workspace:*",
-    "@vibeeasy/ui": "workspace:*",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "zod": "^4.5.4"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.2.2",
+    "@tailwindcss/vite": "^4.3.3",
     "@testcontainers/postgresql": "^12.1.0",
     "@types/node": "^24.5.2",
-    "auth": "1.7.7",
-    "typescript": "^5.7.2",
-    "vitest": "^4.1.11",
-    "wrangler": "^4.134.0",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
+    "auth": "1.7.7",
+    "typescript": "^5.7.2",
     "vite": "^6.0.7",
-    "@tailwindcss/vite": "^4.3.3"
+    "vitest": "^4.1.11",
+    "wrangler": "^4.134.0"
   }
 }

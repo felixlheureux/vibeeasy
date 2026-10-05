@@ -113,7 +113,9 @@ Local Auth Worker secrets live in ignored:
 apps/auth/.dev.vars
 ```
 
-The Auth Worker owns `BETTER_AUTH_SECRET` and human/OAuth identity behavior.
+The Auth Worker owns `BETTER_AUTH_SECRET` and human/OAuth identity behavior. Local/type Wrangler generation also includes locally simulated `OAUTH_KV` for the staged Cloudflare OAuth provider foundation. Deployment resolves its namespace ID from OpenTofu output `oauth_kv_id`; do not paste deployed IDs into committed configuration. Public OAuth routes still use Better Auth.
+
+Run `corepack pnpm --filter @vibeeasy/auth test:worker` for isolated workerd OAuth discovery, CIMD negotiation, DCR, PKCE and KV/token proof. This uses local KV and substituted external metadata bytes, needs no PostgreSQL or public network, and does not prove a hosted ChatGPT connection.
 
 For native OAuth form regressions, run `corepack pnpm test:auth:browser` with Docker and Playwright Chromium installed. It uses an isolated migrated PostgreSQL container and ephemeral localhost Auth listener; no development provider credentials are used. See [testing.md](testing.md#12-browser-tests) for the fixture boundary and cleanup.
 

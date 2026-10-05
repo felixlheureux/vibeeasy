@@ -54,6 +54,27 @@ if (!/^[0-9a-f]{32}$/i.test(hyperdriveId)) {
 }
 console.log(`Resolved Hyperdrive ID: ${hyperdriveId}`);
 
+// Resolve Auth's protocol store only when deploying Auth; never project it to Platform.
+let oauthKvId: string | undefined;
+if (!platformOnly) {
+  const oauthKvOut = spawnSync(
+    process.execPath,
+    ["--import", "tsx", "scripts/infra.ts", "output", env, "oauth_kv_id"],
+    { encoding: "utf8" },
+  );
+  if (oauthKvOut.status !== 0) {
+    console.error(
+      "Failed to fetch OAuth KV ID from OpenTofu output:",
+      oauthKvOut.stderr,
+    );
+    process.exit(1);
+  }
+  oauthKvId = oauthKvOut.stdout.trim().replace(/^"|"$/g, "");
+  if (!/^[0-9a-f]{32}$/i.test(oauthKvId)) {
+    throw new Error("Invalid OAuth KV ID resolved from OpenTofu output");
+  }
+}
+
 const wranglerDeployEnv = buildWranglerDeployEnv(process.env);
 const baseChildEnv = getSanitizedBaseEnv(process.env);
 
@@ -80,6 +101,7 @@ function deployWorker({
       env: {
         ...baseChildEnv,
         VIBEEASY_HYPERDRIVE_ID: hyperdriveId,
+        ...(appDir === "apps/auth" ? { VIBEEASY_OAUTH_KV_ID: oauthKvId } : {}),
         VIBEEASY_ENVIRONMENT: env,
         CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
       },

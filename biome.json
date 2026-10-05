@@ -69,6 +69,9 @@
       "apps/auth/src/dashboard-pages.ts",
       "apps/auth/src/index.ts",
       "apps/auth/src/options.ts",
+      "apps/auth/src/oauth.ts",
+      "apps/auth/tests/runtime/**",
+      "apps/auth/scripts/wrangler-config.ts",
       "apps/auth/tests/auth.test.ts",
       "apps/auth/scripts/build-ui.ts",
       "tests/llm-mcp/**",
@@ -84,6 +87,7 @@
       "apps/dispatch/vitest.config.ts",
       "packages/db/vitest.config.ts",
       "tests/test-lanes.test.ts",
+      "tests/config/auth-oauth-generation.test.ts",
       "vitest.worker.shared.ts",
       "vitest.starter.config.ts"
     ]

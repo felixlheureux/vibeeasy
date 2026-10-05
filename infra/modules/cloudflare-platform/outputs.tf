@@ -34,3 +34,8 @@ output "preview_dns_record_id" {
   description = "DNS record ID for the preview wildcard"
   value       = try(cloudflare_dns_record.preview_wildcard[0].id, null)
 }
+
+output "oauth_kv_id" {
+  description = "Auth Worker OAUTH_KV namespace ID"
+  value       = cloudflare_workers_kv_namespace.oauth.id
+}

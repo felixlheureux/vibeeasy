@@ -1,8 +1,11 @@
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import authEgress from "../apps/auth/vitest.cimd-egress.config.js";
 import authUnit from "../apps/auth/vitest.config.js";
 import authIntegration from "../apps/auth/vitest.integration.config.js";
+import authNoCimd from "../apps/auth/vitest.oauth-no-cimd.config.js";
+import authWorker from "../apps/auth/vitest.runtime.config.js";
 import platformUnit from "../apps/platform/vitest.config.js";
 import platformIntegration from "../apps/platform/vitest.integration.config.js";
 import oauthBrowser from "../apps/platform/vitest.oauth-browser.config.js";
@@ -29,7 +32,10 @@ function nativeSelector(path: string) {
 describe("test resource lane ownership", () => {
   it("gives every Auth and Platform test exactly one resource owner", () => {
     for (const [cwd, configs] of [
-      ["apps/auth", [authUnit, authIntegration]],
+      [
+        "apps/auth",
+        [authUnit, authIntegration, authWorker, authNoCimd, authEgress],
+      ],
       [
         "apps/platform",
         [
@@ -170,7 +176,7 @@ describe("test resource lane ownership", () => {
   it("exposes actual lanes to Turbo without running the package aggregate again", () => {
     const { tasks } = JSON.parse(read("turbo.json"));
     for (const [name, lanes] of [
-      ["auth", ["test:unit", "test:integration"]],
+      ["auth", ["test:unit", "test:integration", "test:worker"]],
       [
         "platform",
         ["test:unit", "test:integration", "test:worker", "test:worker:cli"],

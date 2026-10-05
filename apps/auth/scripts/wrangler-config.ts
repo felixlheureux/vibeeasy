@@ -2,10 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  getDerivedCoordinates,
-  getEnvironmentConfig,
-} from "@vibeeasy/config";
+import { getDerivedCoordinates, getEnvironmentConfig } from "@vibeeasy/config";
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const root = join(directory, "..");
@@ -13,7 +10,8 @@ const mode = process.argv[2];
 if (mode !== "local" && mode !== "types" && mode !== "deploy")
   throw new Error("Expected local, types or deploy mode");
 
-const configuredId = mode === "types" ? undefined : process.env.VIBEEASY_HYPERDRIVE_ID;
+const configuredId =
+  mode === "types" ? undefined : process.env.VIBEEASY_HYPERDRIVE_ID;
 const placeholder = "00000000000000000000000000000000";
 const id = (configuredId ?? (mode !== "deploy" ? placeholder : "")).replace(
   /-/g,
@@ -27,12 +25,26 @@ if (mode === "deploy" && id === placeholder)
   throw new Error("A real Hyperdrive ID is required for deployment");
 
 const targetEnvironment =
-  mode !== "deploy" ? "local" : (process.env.VIBEEASY_ENVIRONMENT ?? "development");
+  mode !== "deploy"
+    ? "local"
+    : (process.env.VIBEEASY_ENVIRONMENT ?? "development");
 const envConfig = getEnvironmentConfig(targetEnvironment);
 const derived = getDerivedCoordinates(envConfig);
 
 const base = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
 base.hyperdrive = [{ binding: "HYPERDRIVE", id }];
+const oauthKvId =
+  mode === "deploy" ? process.env.VIBEEASY_OAUTH_KV_ID : placeholder;
+if (
+  !oauthKvId ||
+  !/^[0-9a-f]{32}$/i.test(oauthKvId) ||
+  (mode === "deploy" && oauthKvId === placeholder)
+) {
+  throw new Error(
+    "VIBEEASY_OAUTH_KV_ID must be a real 32-hex ID from OpenTofu output for deployment",
+  );
+}
+base.kv_namespaces = [{ binding: "OAUTH_KV", id: oauthKvId }];
 const release =
   mode !== "deploy"
     ? "local"
@@ -61,12 +73,21 @@ base.vars = {
 };
 if (mode === "local") {
   const url = new URL(envConfig.authUrl);
-  base.dev = { ip: url.hostname, port: Number(url.port), local_protocol: "http" };
+  base.dev = {
+    ip: url.hostname,
+    port: Number(url.port),
+    local_protocol: "http",
+  };
 }
 
 writeFileSync(
-  join(root, mode === "deploy" ? "wrangler.generated.jsonc" : `wrangler.${mode}.jsonc`),
+  join(
+    root,
+    mode === "deploy" ? "wrangler.generated.jsonc" : `wrangler.${mode}.jsonc`,
+  ),
   `${JSON.stringify(base, null, 2)}\n`,
   { mode: 0o600 },
 );
-console.log(`Generated ${mode} Wrangler config with a Hyperdrive binding`);
+console.log(
+  `Generated ${mode} Wrangler config with Hyperdrive and OAuth KV bindings`,
+);

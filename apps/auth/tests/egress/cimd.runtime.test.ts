@@ -18,16 +18,14 @@ it.each(["chatgpt.com", "github.com", "www.google.com"])(
     ]);
     expect(answers[0].length + answers[1].length).toBeGreaterThan(0);
     const address = answers[0][0] ?? answers[1][0]!;
-    const controller = new AbortController();
-    // Test-only observation budget within the shared five-second test clock.
-    const timer = setTimeout(() => controller.abort(), 4_000);
     const socket = connect({
       host: address,
       port: 443,
       servername: host,
       rejectUnauthorized: true,
-      signal: controller.signal,
     });
+    // Test-only observation budget within the shared five-second test clock.
+    const timer = setTimeout(() => socket.destroy(new Error("TLS probe deadline expired")), 4_000);
     try {
       await new Promise<void>((resolve, reject) => {
         socket.once("error", reject);

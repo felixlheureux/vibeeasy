@@ -87,7 +87,7 @@
     },
     "@vibeeasy/auth#test:lanes": {
       "cache": false,
-      "dependsOn": ["test:unit", "test:integration"]
+      "dependsOn": ["test:unit", "test:integration", "test:worker"]
     },
     "@vibeeasy/platform#test:lanes": {
       "cache": false,

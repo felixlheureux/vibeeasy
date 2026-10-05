@@ -11,6 +11,7 @@ OpenTofu owns resources such as:
 ```text
 control-plane Neon PostgreSQL project
 Cloudflare Hyperdrive connection
+Auth-only OAuth KV namespace (`oauth-dev` / `oauth-prd`)
 Workers for Platforms dispatch namespace
 development Auth, API, dashboard, and preview-base Worker Custom Domains
 development preview wildcard DNS and Worker route (*.vibeeasy.dev)

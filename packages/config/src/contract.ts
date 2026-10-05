@@ -404,6 +404,16 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
       "Cloudflare Hyperdrive configuration ID resolved from OpenTofu output",
   },
   {
+    key: "VIBEEASY_OAUTH_KV_ID",
+    kind: "derived",
+    source: "opentofu",
+    owner: "auth",
+    destinations: ["wrangler_binding"],
+    forbiddenDestinations: ["platform", "dispatch", "cloud_test"],
+    description:
+      "Auth-only OAuth KV namespace ID resolved from OpenTofu output",
+  },
+  {
     key: "VIBEEASY_DISPATCH_NAMESPACE",
     kind: "derived",
     source: "opentofu",

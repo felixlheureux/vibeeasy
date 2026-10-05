@@ -92,7 +92,7 @@ https://chatgpt.com/oauth/client.json
 1. [x] [230 — Upgrade Better Auth and re-audit ChatGPT CIMD behavior](230-better-auth-1-7-7-upgrade-audit.md) — completed research/dependency upgrade.
 2. [x] [231 — Worker-safe CIMD metadata/JWKS transport](231-worker-safe-cimd-metadata-transport.md) — superseded investigation; raw socket path abandoned.
 3. [x] [232 — ChatGPT CIMD private_key_jwt acceptance](232-chatgpt-cimd-private-key-jwt-acceptance.md) — superseded before implementation.
-4. [ ] [237 — Cloudflare OAuth authorization-server foundation](237-cloudflare-oauth-provider-foundation.md)
+4. [x] [237 — Cloudflare OAuth authorization-server foundation](237-cloudflare-oauth-provider-foundation.md)
 5. [ ] [238 — Better Auth identity with Cloudflare OAuth authorization and consent](238-better-auth-identity-cloudflare-oauth-consent.md)
 6. [ ] [239 — Platform Cloudflare OAuth resource server](239-platform-cloudflare-oauth-resource-server.md)
 7. [ ] [240 — Retire Better Auth MCP OAuth and PostgreSQL OAuth state](240-retire-better-auth-mcp-oauth.md)
