@@ -82,6 +82,7 @@ export const telemetryEvents = {
         "cleanup",
         "lease_recovery",
         "operator_retirement",
+        "idle_retirement",
       ]),
       outcome: OutcomeSchema,
     })

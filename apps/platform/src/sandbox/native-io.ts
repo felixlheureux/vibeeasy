@@ -203,8 +203,12 @@ export const NATIVE_OPERATIONS = [
   "releaseWork",
   "fetchSemantic",
   "refreshWork",
+  "retireIdleCompute",
 ] as const;
 export type NativeOperation = (typeof NATIVE_OPERATIONS)[number];
+export type { IdleRetirementOutcome } from "../ide/idle-retirement.js";
+
+import type { IdleRetirementOutcome } from "../ide/idle-retirement.js";
 export type NativeOperationResult =
   | SourceCapture
   | CommandReply
@@ -214,6 +218,7 @@ export type NativeOperationResult =
   | Uint8Array
   | { exists: boolean }
   | { status: "available" }
+  | { retirement: IdleRetirementOutcome }
   | { kind: "ownership_revoked" }
   | boolean
   | null

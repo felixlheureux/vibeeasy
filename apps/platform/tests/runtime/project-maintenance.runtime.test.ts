@@ -79,14 +79,24 @@ async function bind(
     intent: string,
     instance: ProjectMaintenance,
     state: DurableObjectState,
+    retire: boolean,
   ) => Promise<{ backgroundActive: boolean }>,
+  retireCompute?: (
+    project: string,
+    intent: string,
+    instance: ProjectMaintenance,
+  ) => Promise<"retired" | "cold" | "busy" | "unknown">,
 ) {
   await runInDurableObject(stub, (instance, state) => {
     Reflect.set(instance, "env", {
       ...Reflect.get(instance, "env"),
       WORKSPACE_MAINTENANCE: {
-        checkpoint: (project: string, intent: string) =>
-          checkpoint(project, intent, instance, state),
+        checkpoint: (project: string, intent: string, retire = false) =>
+          checkpoint(project, intent, instance, state, retire),
+        retire: (project: string, intent: string) => {
+          if (!retireCompute) throw new Error("Unexpected retirement");
+          return retireCompute(project, intent, instance);
+        },
       },
     });
   });
@@ -246,4 +256,163 @@ it("an early or duplicate alarm preserves the deadline without invoking checkpoi
   expect(checkpoint).not.toHaveBeenCalled();
   expect((await read(stub)).state?.checkpointedEpoch).toBe(0);
   expect((await read(stub)).alarm).toBeGreaterThan(Date.now());
+});
+
+async function makeRetirementDue(
+  stub: ReturnType<typeof fixture>,
+  clean = false,
+) {
+  await runInDurableObject(stub, async (_instance, state) => {
+    const saved = requiredState(
+      await state.storage.get<MaintenanceState>("maintenance"),
+    );
+    saved.lastActivityAt = Date.now() - policy.idleRetirementDelayMs - 1;
+    saved.lastMutableActivityAt = saved.lastActivityAt;
+    saved.firstUncheckpointedAt = clean ? null : saved.lastActivityAt;
+    if (clean) saved.checkpointedEpoch = saved.activityEpoch;
+    saved.lastRetirement = undefined;
+    if (saved.pendingCheckpoint) saved.pendingCheckpoint.retryAt = 0;
+    if (saved.pendingRetirement) saved.pendingRetirement.retryAt = 0;
+    await state.storage.put("maintenance", saved);
+    await state.storage.setAlarm(Date.now() + 3_600_000);
+  });
+}
+
+it("idle dirty compute is covered before final retirement permission and stops scheduling after retirement", async () => {
+  const stub = fixture();
+  await stub.markMutableActivity();
+  await makeRetirementDue(stub);
+  await bind(stub, async (_project, intent, instance, _state, retire) => {
+    expect(retire).toBe(true);
+    expect(await instance.retirementAllowed(intent)).toBe(false);
+    expect(await instance.coverIdleCheckpoint(intent)).toBe(true);
+    expect(await instance.retirementAllowed(intent)).toBe(true);
+    return { backgroundActive: false };
+  });
+  await runDurableObjectAlarm(stub);
+  const saved = await read(stub);
+  expect(saved.state?.activityEpoch).toBe(saved.state?.checkpointedEpoch);
+  expect(saved.state?.pendingCheckpoint).toBeNull();
+  expect(saved.alarm).toBeNull();
+});
+
+it.each(["during_checkpoint", "after_coverage"])(
+  "new activity %s prevents idle retirement",
+  async (phase) => {
+    const stub = fixture();
+    await stub.markMutableActivity();
+    await makeRetirementDue(stub);
+    await bind(stub, async (_project, intent, instance) => {
+      if (phase === "during_checkpoint") await instance.markMutableActivity();
+      expect(await instance.coverIdleCheckpoint(intent)).toBe(
+        phase !== "during_checkpoint",
+      );
+      if (phase === "after_coverage") await instance.markMutableActivity();
+      expect(await instance.retirementAllowed(intent)).toBe(false);
+      return { backgroundActive: true };
+    });
+    await runDurableObjectAlarm(stub);
+    const saved = await read(stub);
+    expect(saved.state?.activityEpoch).toBeGreaterThan(
+      saved.state?.checkpointedEpoch ?? 0,
+    );
+    expect(saved.alarm).toBeGreaterThan(Date.now());
+  },
+);
+
+it("synthetic background intervals cannot postpone the real activity retirement deadline", async () => {
+  const stub = fixture();
+  await stub.markMutableActivity();
+  const initial = requiredState((await read(stub)).state).lastActivityAt;
+  await makeDue(stub);
+  await bind(stub, async () => ({ backgroundActive: true }));
+  await runDurableObjectAlarm(stub);
+  expect((await read(stub)).state?.lastActivityAt).toBe(initial);
+  await makeRetirementDue(stub);
+  await bind(stub, async (_project, intent, instance, _state, retire) => {
+    expect(retire).toBe(true);
+    expect(await instance.coverIdleCheckpoint(intent)).toBe(true);
+    return { backgroundActive: false };
+  });
+  await runDurableObjectAlarm(stub);
+  expect((await read(stub)).alarm).toBeNull();
+});
+
+it("clean idle compute retires without another checkpoint and preserves an uncertain identity through eviction", async () => {
+  const stub = fixture();
+  await stub.markMutableActivity();
+  await makeRetirementDue(stub, true);
+  const checkpoint = vi.fn(async () => ({ backgroundActive: true }));
+  const intents: string[] = [];
+  const unknown = async (
+    _project: string,
+    intent: string,
+    instance: ProjectMaintenance,
+  ) => {
+    intents.push(intent);
+    expect(await instance.retirementAllowed(intent)).toBe(true);
+    return "unknown" as const;
+  };
+  await bind(stub, checkpoint, unknown);
+  await runDurableObjectAlarm(stub);
+  expect((await read(stub)).state?.pendingRetirement?.intentId).toBe(
+    intents[0],
+  );
+  await evictDurableObject(stub);
+  await makeRetirementDue(stub, true);
+  await bind(stub, checkpoint, async (_project, intent) => {
+    intents.push(intent);
+    return "retired";
+  });
+  await runDurableObjectAlarm(stub);
+  expect(checkpoint).not.toHaveBeenCalled();
+  expect(new Set(intents).size).toBe(1);
+  expect((await read(stub)).state?.lastRetirement).toBe("retired");
+  expect((await read(stub)).alarm).toBeNull();
+});
+
+it("a failed idle checkpoint retains dirty state and cannot authorize destruction", async () => {
+  const stub = fixture();
+  await stub.markMutableActivity();
+  await makeRetirementDue(stub);
+  let intent = "";
+  await bind(stub, async (_project, id, instance) => {
+    intent = id;
+    expect(await instance.retirementAllowed(id)).toBe(false);
+    throw new Error("checkpoint unknown");
+  });
+  await runDurableObjectAlarm(stub);
+  expect((await read(stub)).state?.checkpointedEpoch).toBe(0);
+  expect(await stub.retirementAllowed(intent)).toBe(false);
+});
+
+it("a persisted retirement veto survives response loss and eviction before ready-intent replay", async () => {
+  const stub = fixture();
+  await stub.markMutableActivity();
+  await makeRetirementDue(stub);
+  let original = "";
+  await bind(stub, async (_project, intent, instance, _state, retire) => {
+    original = intent;
+    expect(retire).toBe(true);
+    await instance.deferIdleRetirement(intent);
+    throw new Error("checkpoint committed and writers resumed; response lost");
+  });
+  await runDurableObjectAlarm(stub);
+  expect((await read(stub)).state?.pendingCheckpoint?.retire).toBe(false);
+  await evictDurableObject(stub);
+  await makeRetirementDue(stub);
+  await bind(stub, async (_project, intent, instance, _state, retire) => {
+    expect(intent).toBe(original);
+    expect(retire).toBe(false);
+    expect(await instance.coverIdleCheckpoint(intent)).toBe(false);
+    expect(await instance.retirementAllowed(intent)).toBe(false);
+    return { backgroundActive: true };
+  });
+  await runDurableObjectAlarm(stub);
+  const saved = await read(stub);
+  expect(saved.state?.pendingCheckpoint).toBeNull();
+  expect(saved.state?.activityEpoch).toBeGreaterThan(
+    saved.state?.checkpointedEpoch ?? 0,
+  );
+  expect(saved.alarm).toBeGreaterThan(Date.now());
 });

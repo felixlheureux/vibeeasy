@@ -52,6 +52,9 @@ function fixture(running = false) {
     }),
     exec: vi.fn(async () => ({ exitCode: Promise.resolve(0) })),
     interceptOutboundHttp: vi.fn(async () => {}),
+    getTcpPort: vi.fn(() => ({
+      fetch: vi.fn(async () => new Response("application")),
+    })),
     setInactivityTimeout: vi.fn(async () => {}),
     destroy: vi.fn(async () => {
       container.running = false;
@@ -75,7 +78,14 @@ function fixture(running = false) {
     settleEffect: vi.fn(async () => true),
     durableReceiverSettled: vi.fn(async () => true),
   };
+  const retirementAllowed = vi.fn(async () => true);
   const env = {
+    PROJECT_MAINTENANCE: {
+      getByName: () => ({
+        retirementAllowed,
+        markMutableActivity: vi.fn(async () => {}),
+      }),
+    },
     SANDBOX_SLEEP_AFTER: "2m",
     PROJECT_COORDINATOR: { getByName: () => authority },
   };
@@ -114,6 +124,7 @@ function fixture(running = false) {
     env,
     data,
     authority,
+    retirementAllowed,
     create,
     alarm: () => alarm,
     reconstruction: () => reconstruction,
@@ -481,4 +492,207 @@ describe("native ProjectSandbox lifecycle", () => {
       "internal Project ID",
     );
   });
+});
+
+describe("checkpoint-covered idle retirement", () => {
+  it("retires once and observes the same identity after replacement without destroying it", async () => {
+    const f = fixture();
+    const sandbox = f.create();
+    await sandbox.ensureCompute();
+    const intent = crypto.randomUUID();
+    expect(await sandbox.retireIdleCompute(intent)).toEqual({
+      retirement: "retired",
+    });
+    await sandbox.ensureCompute();
+    expect(await sandbox.retireIdleCompute(intent)).toEqual({
+      retirement: "retired",
+    });
+    expect(f.container.running).toBe(true);
+    expect(f.container.destroy).toHaveBeenCalledOnce();
+  });
+  it.each(["activity", "hold", "socket", "request", "native"])(
+    "rejects retirement behind the %s fence",
+    async (fence) => {
+      const f = fixture();
+      const sandbox = f.create();
+      await sandbox.ensureCompute();
+      if (fence === "activity") f.retirementAllowed.mockResolvedValue(false);
+      if (fence === "hold")
+        f.data.set("active-work", {
+          token: crypto.randomUUID(),
+          deadlineMs: Date.now() + 1000,
+        });
+      if (fence === "socket") Reflect.set(sandbox, "previewSockets", 1);
+      if (fence === "request") Reflect.set(sandbox, "previewRequests", 1);
+      if (fence === "native") Reflect.set(sandbox, "nativeCalls", 2);
+      expect(await sandbox.retireIdleCompute(crypto.randomUUID())).toEqual({
+        retirement: "busy",
+      });
+      expect(f.container.destroy).not.toHaveBeenCalled();
+    },
+  );
+  it("physical activity arriving during the final maintenance await wins admission", async () => {
+    const f = fixture();
+    const sandbox = f.create();
+    await sandbox.ensureCompute();
+    let release!: (allowed: boolean) => void;
+    f.retirementAllowed.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    const retiring = sandbox.retireIdleCompute(crypto.randomUUID());
+    await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+    Reflect.set(
+      sandbox,
+      "physicalActivity",
+      Reflect.get(sandbox, "physicalActivity") + 1,
+    );
+    release(true);
+    expect(await retiring).toEqual({ retirement: "busy" });
+    expect(f.container.destroy).not.toHaveBeenCalled();
+  });
+  it.each([true, false])(
+    "inspects a lost destroy response with physical cold=%s and never repeats it across reconstruction",
+    async (cold) => {
+      const f = fixture();
+      const sandbox = f.create();
+      await sandbox.ensureCompute();
+      const intent = crypto.randomUUID();
+      f.container.destroy.mockImplementationOnce(async () => {
+        if (cold) f.container.running = false;
+        throw new Error("destroy response lost");
+      });
+      expect(await sandbox.retireIdleCompute(intent)).toEqual({
+        retirement: cold ? "retired" : "unknown",
+      });
+      const restored = f.create();
+      await f.reconstruction();
+      expect(await restored.retireIdleCompute(intent)).toEqual({
+        retirement: cold ? "retired" : "unknown",
+      });
+      expect(f.container.destroy).toHaveBeenCalledOnce();
+      if (!cold) {
+        expect(
+          await restored.perform(crypto.randomUUID(), "ensureCompute", []),
+        ).toEqual({ kind: "ownership_revoked" });
+        f.container.running = false;
+        expect(await restored.inspectIdleRetirement(intent)).toBe("retired");
+      }
+    },
+  );
+  it("observes fallback cold compute without destruction or fabricated retirement receipt", async () => {
+    const f = fixture();
+    const sandbox = f.create();
+    expect(await sandbox.retireIdleCompute(crypto.randomUUID())).toEqual({
+      retirement: "cold",
+    });
+    expect(f.container.destroy).not.toHaveBeenCalled();
+    expect(f.data.has("idle-retirement")).toBe(false);
+  });
+});
+
+it("an actual preview response stream vetoes retirement before quiescence and through consumption", async () => {
+  const f = fixture();
+  const sandbox = f.create();
+  await sandbox.ensureCompute();
+  let producer!: ReadableStreamDefaultController<Uint8Array>;
+  f.container.getTcpPort.mockReturnValue({
+    fetch: vi.fn(
+      async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              producer = controller;
+            },
+          }),
+        ),
+    ),
+  });
+  const response = await sandbox.fetch(
+    new Request("https://preview.example.com/stream"),
+  );
+  expect(await sandbox.idleComputeAvailable()).toBe(false);
+  expect(await sandbox.retireIdleCompute(crypto.randomUUID())).toEqual({
+    retirement: "busy",
+  });
+  producer.enqueue(new TextEncoder().encode("application"));
+  producer.close();
+  expect(await response.text()).toBe("application");
+  expect(await sandbox.idleComputeAvailable()).toBe(true);
+  expect(await sandbox.retireIdleCompute(crypto.randomUUID())).toEqual({
+    retirement: "retired",
+  });
+});
+
+it("cold observation during DO restart reconciles an unknown destroy before permitting a replacement", async () => {
+  const f = fixture();
+  const sandbox = f.create();
+  await sandbox.ensureCompute();
+  const intent = crypto.randomUUID();
+  f.container.destroy.mockRejectedValueOnce(new Error("lost destroy"));
+  expect(await sandbox.retireIdleCompute(intent)).toEqual({
+    retirement: "unknown",
+  });
+  expect(await sandbox.idleComputeAvailable()).toBe(false);
+  expect(await sandbox.idleComputeAvailable(intent)).toBe(true);
+  expect(await sandbox.inspectIdleRetirement(intent)).toBe("unknown");
+  f.container.running = false;
+  const restored = f.create();
+  await f.reconstruction();
+  await restored.ensureCompute();
+  expect(await restored.inspectIdleRetirement(intent)).toBe("retired");
+  expect(f.container.running).toBe(true);
+  expect(f.container.destroy).toHaveBeenCalledOnce();
+});
+
+it("lost retirement receipt persistence cannot request a blind lease-recovery destroy", async () => {
+  const f = fixture();
+  const sandbox = f.create();
+  await sandbox.ensureCompute();
+  const put = f.ctx.storage.put;
+  f.ctx.storage.put = async (key, value) => {
+    if (
+      key === "idle-retirement" &&
+      Reflect.get(value as object, "status") === "retired"
+    )
+      throw new Error("receipt storage unavailable");
+    return put(key, value);
+  };
+  const intent = crypto.randomUUID();
+  const token = crypto.randomUUID();
+  await expect(
+    sandbox.perform(token, "retireIdleCompute", [intent]),
+  ).rejects.toThrow("receipt storage unavailable");
+  expect(f.container.destroy).toHaveBeenCalledOnce();
+  expect(f.authority.settleEffect).toHaveBeenLastCalledWith(
+    token,
+    expect.any(String),
+    false,
+  );
+  f.ctx.storage.put = put;
+  expect(await sandbox.inspectIdleRetirement(intent)).toBe("retired");
+  expect(f.container.destroy).toHaveBeenCalledOnce();
+});
+
+it("physical fallback clears a pre-destroy receipt-storage fence before replacement work", async () => {
+  const f = fixture();
+  const sandbox = f.create();
+  await sandbox.ensureCompute();
+  const put = f.ctx.storage.put;
+  f.ctx.storage.put = async (key, value) => {
+    if (key === "idle-retirement") throw new Error("receipt write unavailable");
+    return put(key, value);
+  };
+  expect(await sandbox.retireIdleCompute(crypto.randomUUID())).toEqual({
+    retirement: "unknown",
+  });
+  expect(f.container.destroy).not.toHaveBeenCalled();
+  expect(await sandbox.idleComputeAvailable()).toBe(false);
+  f.ctx.storage.put = put;
+  f.container.running = false;
+  await sandbox.perform(crypto.randomUUID(), "ensureCompute", []);
+  expect(f.container.running).toBe(true);
+  expect(await sandbox.idleComputeAvailable()).toBe(true);
 });

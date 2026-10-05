@@ -1,4 +1,5 @@
 import type { EnvironmentConfig } from "./environments.ts";
+import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "./policy.ts";
 
 /** Native Container startup policy, shared by runtime and generated config. */
 export const PROJECT_SANDBOX_POLICY = Object.freeze({
@@ -14,6 +15,10 @@ export const PROJECT_SANDBOX_POLICY = Object.freeze({
 });
 
 export function projectSandboxContainerConfig(config: EnvironmentConfig) {
+  validateSandboxMaintenanceTiming(
+    config.sandboxSleepAfter,
+    DEFAULT_RUNTIME_CONFIG,
+  );
   return {
     class_name: "ProjectSandbox",
     name: `vibeeasy-${config.environment}-project-sandbox`,
@@ -42,4 +47,21 @@ export function sandboxInactivityTimeoutMs(duration: string): number {
       "Sandbox inactivity duration must be positive and at most six hours",
     );
   return milliseconds;
+}
+
+/** Deployment projection must leave one complete admission/checkpoint/retry window before fallback. */
+export function validateSandboxMaintenanceTiming(
+  duration: string,
+  runtime: RuntimeConfig,
+): void {
+  const fallbackMs = sandboxInactivityTimeoutMs(duration);
+  const requiredMs =
+    runtime.maintenance.idleRetirementDelayMs +
+    runtime.coordinator.admissionWaitMs +
+    runtime.operations.checkpointTimeoutMs +
+    runtime.maintenance.alarmRetryDelayMs;
+  if (fallbackMs <= requiredMs)
+    throw new RangeError(
+      "Sandbox inactivity fallback must exceed idle retirement plus admission, checkpoint and retry budgets",
+    );
 }

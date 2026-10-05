@@ -86,6 +86,11 @@ if (mode === "deploy") {
       service: base.name,
       entrypoint: "WorkspaceMaintenance",
     },
+    {
+      binding: "WORKSPACE_OPERATIONS",
+      service: base.name,
+      entrypoint: "WorkspaceOperations",
+    },
   ];
 }
 

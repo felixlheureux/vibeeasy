@@ -7,10 +7,13 @@ import { AutomaticDevelopmentCheckpointService } from "../ide/automatic-checkpoi
 import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
 import { DevelopmentCheckpointService } from "../ide/development-checkpoint-service.js";
 import { DevelopmentCheckpointLedger } from "../ide/development-checkpoints.js";
+import { IdleRetirementService } from "../ide/idle-retirement.js";
+import { projectOperations } from "../ide/project-operation.js";
 import { WorkspaceSourceService } from "../ide/workspace-source.js";
 import { createDevelopmentDbSnapshotService } from "./development-db-snapshot-service.js";
 import { createCheckpointSourceCapability } from "./development-source-backup-service.js";
 import { CloudflareWorkspaceRuntime } from "./ide-runtime.js";
+import type { IdleRetirementOutcome } from "./native-io.js";
 import { assertInternalProjectId, getProjectSandbox } from "./runtime.js";
 
 /** Binding-only entrypoint; no HTTP route and no public maintenance selectors. */
@@ -18,13 +21,30 @@ export class WorkspaceMaintenance extends WorkerEntrypoint<Env> {
   async checkpoint(
     projectId: string,
     intentId: string,
+    retire = false,
   ): Promise<{ backgroundActive: boolean }> {
     assertInternalProjectId(projectId);
     SourceBackupOperationIdSchema.parse(intentId);
     return createAutomaticCheckpointService(this.env).checkpoint(
       projectId,
       intentId,
+      retire,
     );
+  }
+  async retire(
+    projectId: string,
+    intentId: string,
+  ): Promise<IdleRetirementOutcome> {
+    assertInternalProjectId(projectId);
+    SourceBackupOperationIdSchema.parse(intentId);
+    return new IdleRetirementService(
+      createDatabaseScope(this.env),
+      createWorkspaceCoordinator(
+        this.env.PROJECT_COORDINATOR,
+        getRuntimeConfig(this.env).coordinator,
+      ),
+      (project, intent) => retireProjectCompute(this.env, project, intent),
+    ).retire(projectId, intentId);
   }
 }
 
@@ -63,5 +83,48 @@ export function createAutomaticCheckpointService(
         getRuntimeConfig(env),
       ),
     async (id) => getProjectSandbox(env, id).mutableRuntimeActive(),
+    {
+      available: async (id, intent) =>
+        getProjectSandbox(env, id).idleComputeAvailable(intent),
+      defer: async (id, intent) =>
+        env.PROJECT_MAINTENANCE.getByName(id).deferIdleRetirement(intent),
+      retireVerified: async (projectId, intentId) => {
+        const maintenance = env.PROJECT_MAINTENANCE.getByName(projectId);
+        if (!(await maintenance.coverIdleCheckpoint(intentId))) {
+          await maintenance.deferIdleRetirement(intentId);
+          return false;
+        }
+        const outcome = await retireProjectCompute(env, projectId, intentId);
+        await maintenance.recordIdleRetirement(intentId, outcome);
+        if (outcome === "unknown")
+          throw new VibeEasyError("workspace.outcome_unknown", {
+            cause: new Error("idle_retirement_unknown"),
+          });
+        if (outcome === "busy") await maintenance.deferIdleRetirement(intentId);
+        return outcome === "retired" || outcome === "cold";
+      },
+    },
+  );
+}
+
+/** Only called while the existing Project lease is held, including checkpoint continuation. */
+export async function retireProjectCompute(
+  env: Env,
+  projectId: string,
+  intentId: string,
+): Promise<IdleRetirementOutcome> {
+  const operation = projectOperations.getStore();
+  if (
+    !operation ||
+    operation.projectId !== projectId ||
+    operation.signal.aborted
+  )
+    throw new VibeEasyError("workspace.unavailable", {
+      cause: new Error("maintenance_lease_missing"),
+    });
+  return env.WORKSPACE_OPERATIONS.retireWorkspaceCompute(
+    projectId,
+    operation.token,
+    intentId,
   );
 }

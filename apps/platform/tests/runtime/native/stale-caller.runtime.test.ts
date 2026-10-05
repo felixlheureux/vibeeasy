@@ -1,4 +1,5 @@
 import {
+  createExecutionContext,
   evictDurableObject,
   runDurableObjectAlarm,
   runInDurableObject,
@@ -24,13 +25,17 @@ import {
   STARTER_VERSION_ID,
 } from "../../../src/projects/templates/registry.js";
 import { OperationDeadline } from "../../../src/sandbox/deadlines.js";
-import { createDevelopmentDbSnapshotService } from "../../../src/sandbox/development-db-snapshot-service.js";
+import {
+  createDevelopmentDbRecovery,
+  createDevelopmentDbSnapshotService,
+} from "../../../src/sandbox/development-db-snapshot-service.js";
 import { createCheckpointSourceCapability } from "../../../src/sandbox/development-source-backup-service.js";
 import { CloudflareWorkspaceRuntime } from "../../../src/sandbox/ide-runtime.js";
 import { applyLocalD1Migrations } from "../../../src/sandbox/local-d1.js";
 import { createAutomaticCheckpointService } from "../../../src/sandbox/maintenance.js";
 import { nativeFiles } from "../../../src/sandbox/native-files.js";
 import { executionEnvironment } from "../../../src/sandbox/native-io.js";
+import { WorkspaceOperations } from "../../../src/sandbox/operations.js";
 import {
   LOCAL_D1_PERSIST_PATH,
   startDevServer,
@@ -43,6 +48,7 @@ import {
   RUNTIME_COMPATIBILITY_VERSION,
   WorkspaceManager,
 } from "../../../src/sandbox/workspace.js";
+import { nativePhase } from "./phase-fixture.js";
 
 const encoder = new TextEncoder();
 const barrier = () => {
@@ -417,161 +423,64 @@ it("serializes late source capture and PostgreSQL finalization, including a comm
   }
 });
 
-it("checkpoints actual DirectoryBackup source and local D1 through the production orchestrator with GitHub absent", async () => {
-  const db = createDb(inject("databaseUrl"));
-  const id = newUuidV7(),
-    workspaceId = newUuidV7();
-  const deadline = new OperationDeadline(180_000);
-  try {
-    await db.insert(schema.workspaces).values({
-      id: workspaceId,
-      name: "Native checkpoint",
-      slug: `checkpoint-${workspaceId}`,
-    });
-    await db.insert(schema.projects).values({
-      id,
-      workspaceId,
-      name: "Native checkpoint",
-      slug: "checkpoint",
-    });
-    await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
-      const sandbox = getProjectSandbox(env, id);
-      await sandbox.mkdir("/workspace/project", deadline.deadlineMs);
-      for (const [name, content] of Object.entries(
-        inject("starterApplication"),
-      )) {
+it.each(["retirement", "fallback"] as const)(
+  "physically recovers automatic source+D1 after %s through the production path",
+  async (mode) => {
+    const db = createDb(inject("databaseUrl"));
+    const id = newUuidV7(),
+      workspaceId = newUuidV7();
+    const deadline = new OperationDeadline(180_000);
+    try {
+      await db.insert(schema.workspaces).values({
+        id: workspaceId,
+        name: "Native checkpoint",
+        slug: `checkpoint-${workspaceId}`,
+      });
+      await db.insert(schema.projects).values({
+        id,
+        workspaceId,
+        name: "Native checkpoint",
+        slug: "checkpoint",
+      });
+      await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+        const sandbox = getProjectSandbox(env, id);
+        await sandbox.mkdir("/workspace/project", deadline.deadlineMs);
+        for (const [name, content] of Object.entries(
+          inject("starterApplication"),
+        )) {
+          await sandbox.writeSource(
+            `/workspace/project/${name}`,
+            encoder.encode(content),
+            deadline.deadlineMs,
+          );
+        }
         await sandbox.writeSource(
-          `/workspace/project/${name}`,
-          encoder.encode(content),
+          "/workspace/project/.gitignore",
+          encoder.encode("node_modules/\n.wrangler/\ndist/\n"),
           deadline.deadlineMs,
         );
-      }
-      await sandbox.writeSource(
-        "/workspace/project/.gitignore",
-        encoder.encode("node_modules/\n.wrangler/\ndist/\n"),
-        deadline.deadlineMs,
-      );
-      const run = async (argv: [string, ...string[]]) => {
-        const result = await sandbox.runCommand({
-          ...command(argv),
-          deadlineMs: deadline.deadlineMs,
-        });
-        expect(result).toMatchObject({
-          kind: "result",
-          exit_code: 0,
-          execution_outcome: "completed",
-        });
-      };
-      await run(["git", "init", "-b", "vibeeasy/dev"]);
-      await run([
-        "pnpm",
-        "install",
-        "--offline",
-        "--frozen-lockfile",
-        "--store-dir",
-        "/pnpm/store",
-      ]);
-      await applyLocalD1Migrations(sandbox, deadline);
-      await run([
-        "pnpm",
-        "exec",
-        "wrangler",
-        "d1",
-        "execute",
-        "DB",
-        "--local",
-        `--persist-to=${LOCAL_D1_PERSIST_PATH}`,
-        "--command=INSERT INTO notes (text) VALUES ('native checkpoint')",
-      ]);
-      await sandbox.writeFile(
-        WorkspaceManager.preparedMarker,
-        encoder.encode(
-          JSON.stringify({
-            runtime_generation: await sandbox.inspectGeneration(
-              deadline.deadlineMs,
-            ),
-            schema_version: PREPARED_STATE_SCHEMA_VERSION,
-            runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-            template_source_ref: STARTER_SOURCE_REF,
-            template_version_id: STARTER_VERSION_ID,
-            branch: "vibeeasy/dev",
-            dependencies: true,
-          }),
-        ),
-        deadline.deadlineMs,
-      );
-      await startDevServer(sandbox, {
-        timeoutMs: deadline.remainingMs(60_000),
-      });
-    });
-    const service = new AdmittedIdeOperations(
-      db,
-      {
-        getAuthorizedActiveProject: async () => ({
-          id,
-          workspaceId,
-          publicId: formatProjectId(id),
-        }),
-      } as never,
-      new CloudflareWorkspaceRuntime(env),
-      {
-        withProjectLease: (project, action) =>
-          withProjectLease(env.PROJECT_COORDINATOR, project, action),
-      },
-      { issuePreviewUrl: async () => "" },
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      createDevelopmentDbSnapshotService(db, env),
-      undefined,
-      createCheckpointSourceCapability(db, env),
-    );
-    const result = await service.checkpoint(
-      { userId: "native-fixture" } as never,
-      formatProjectId(id),
-    );
-    const [project] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, id));
-    const [checkpoint] = await db
-      .select()
-      .from(schema.developmentCheckpoints)
-      .where(eq(schema.developmentCheckpoints.projectId, id));
-    expect(checkpoint).toMatchObject({ status: "ready" });
-    expect(project?.currentDevelopmentCheckpointId).toBe(checkpoint?.id);
-    if (!checkpoint?.sourceBackupId)
-      throw new Error("native source backup missing");
-    const [backup] = await db
-      .select()
-      .from(schema.developmentSourceBackups)
-      .where(eq(schema.developmentSourceBackups.id, checkpoint.sourceBackupId));
-    expect(backup?.gitCommitSha).toBe(result.commit_sha);
-    await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
-      const sandbox = getProjectSandbox(env, id);
-      expect((await sandbox.inspectRole("dev"))?.state).toBe("running");
-      const response = await sandbox.fetch(
-        new Request("http://localhost:5173/api/database"),
-      );
-      expect(await response.json()).toMatchObject({ status: "ok", count: 1 });
-    });
-    // The manual path supplied this durable source-operation identity. A trusted
-    // caller can recover the lost whole-service response after physical loss.
-    // Also prove an actual maintenance alarm invokes the same application
-    // protocol with native DirectoryBackup/local D1 and real PostgreSQL.
-    const maintenance = env.PROJECT_MAINTENANCE.getByName(id);
-    const databaseUrl = inject("databaseUrl");
-    await maintenance.markMutableActivity();
-    await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
-      const sandbox = getProjectSandbox(env, id);
-      await sandbox.writeSource(
-        "/workspace/project/automatic.txt",
-        encoder.encode("automatic source"),
-        deadline.deadlineMs,
-      );
-      const mutation = await sandbox.runCommand({
-        ...command([
+        const run = async (argv: [string, ...string[]]) => {
+          const result = await sandbox.runCommand({
+            ...command(argv),
+            deadlineMs: deadline.deadlineMs,
+          });
+          expect(result).toMatchObject({
+            kind: "result",
+            exit_code: 0,
+            execution_outcome: "completed",
+          });
+        };
+        await run(["git", "init", "-b", "vibeeasy/dev"]);
+        await run([
+          "pnpm",
+          "install",
+          "--offline",
+          "--frozen-lockfile",
+          "--store-dir",
+          "/pnpm/store",
+        ]);
+        await applyLocalD1Migrations(sandbox, deadline);
+        await run([
           "pnpm",
           "exec",
           "wrangler",
@@ -580,143 +489,392 @@ it("checkpoints actual DirectoryBackup source and local D1 through the productio
           "DB",
           "--local",
           `--persist-to=${LOCAL_D1_PERSIST_PATH}`,
-          "--command=INSERT INTO notes (text) VALUES ('automatic checkpoint')",
-        ]),
-        deadlineMs: deadline.deadlineMs,
+          "--command=INSERT INTO notes (text) VALUES ('native checkpoint')",
+        ]);
+        await sandbox.writeFile(
+          WorkspaceManager.preparedMarker,
+          encoder.encode(
+            JSON.stringify({
+              runtime_generation: await sandbox.inspectGeneration(
+                deadline.deadlineMs,
+              ),
+              schema_version: PREPARED_STATE_SCHEMA_VERSION,
+              runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
+              template_source_ref: STARTER_SOURCE_REF,
+              template_version_id: STARTER_VERSION_ID,
+              branch: "vibeeasy/dev",
+              dependencies: true,
+            }),
+          ),
+          deadline.deadlineMs,
+        );
+        await startDevServer(sandbox, {
+          timeoutMs: deadline.remainingMs(60_000),
+        });
       });
-      expect(mutation).toMatchObject({
-        kind: "result",
-        exit_code: 0,
-        timed_out: false,
-        execution_outcome: "completed",
-      });
-    });
-    await evictDurableObject(maintenance);
-    await runInDurableObject(maintenance, async (instance, state) => {
-      const localEnv = Reflect.get(instance, "env") as Env;
-      Reflect.set(instance, "env", {
-        ...localEnv,
-        WORKSPACE_MAINTENANCE: {
-          checkpoint: async (projectId: string, intentId: string) => {
-            return createAutomaticCheckpointService(
-              localEnv,
-              createDatabaseScope(databaseUrl),
-            ).checkpoint(projectId, intentId);
-          },
+      const service = new AdmittedIdeOperations(
+        db,
+        {
+          getAuthorizedActiveProject: async () => ({
+            id,
+            workspaceId,
+            publicId: formatProjectId(id),
+          }),
+        } as never,
+        new CloudflareWorkspaceRuntime(env),
+        {
+          withProjectLease: (project, action) =>
+            withProjectLease(env.PROJECT_COORDINATOR, project, action),
         },
-      });
-      const saved = await state.storage.get<MaintenanceState>("maintenance");
-      if (!saved) throw new Error("maintenance state missing");
-      saved.firstUncheckpointedAt =
-        Date.now() - DEFAULT_RUNTIME_CONFIG.maintenance.maxUncheckpointedAgeMs;
-      saved.lastMutableActivityAt = saved.firstUncheckpointedAt;
-      await state.storage.put("maintenance", saved);
-      await state.storage.setAlarm(Date.now() + 3_600_000);
-    });
-    expect(await runDurableObjectAlarm(maintenance)).toBe(true);
-    await runInDurableObject(maintenance, async (_instance, state) => {
-      const saved = await state.storage.get<MaintenanceState>("maintenance");
-      expect(saved?.checkpointedEpoch).toBeGreaterThan(0);
-      expect(saved?.pendingCheckpoint).toBeNull();
-      // Compute remains running, so background activity starts a new interval.
-      if (!saved) throw new Error("maintenance state missing");
-      expect(saved.activityEpoch).toBeGreaterThan(saved.checkpointedEpoch);
-      await state.storage.deleteAlarm();
-    });
-    const automaticRows = await db
-      .select()
-      .from(schema.developmentCheckpoints)
-      .where(eq(schema.developmentCheckpoints.projectId, id));
-    expect(automaticRows).toHaveLength(2);
-    expect(automaticRows.every((row) => row.status === "ready")).toBe(true);
-    const [automaticProject] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, id));
-    const latest = automaticRows.find(
-      (row) => row.id === automaticProject?.currentDevelopmentCheckpointId,
-    );
-    if (!latest?.sourceBackupId || latest.id === checkpoint.id)
-      throw new Error("automatic current checkpoint missing");
-    const [automaticBackup] = await db
-      .select()
-      .from(schema.developmentSourceBackups)
-      .where(eq(schema.developmentSourceBackups.id, latest.sourceBackupId));
-    expect(automaticBackup?.gitCommitSha).not.toBe(result.commit_sha);
-    expect(
-      await (
-        await raw(id).fetch(new Request("http://localhost:5173/api/database"))
-      ).json(),
-    ).toMatchObject({ status: "ok", count: 2 });
-    await destroy(id);
-    const runtime = new CloudflareWorkspaceRuntime(env);
-    const replay = new DevelopmentCheckpointService(
-      runtime,
-      {
-        withProjectLease: (project, action) =>
-          withProjectLease(env.PROJECT_COORDINATOR, project, action),
-      },
-      new DevelopmentCheckpointLedger(db),
-      new WorkspaceSourceService(db),
-      createDevelopmentDbSnapshotService(db, env),
-      createCheckpointSourceCapability(db, env),
-    );
-    await expect(
-      replay.checkpoint({
-        projectId: id,
-        intentId: checkpoint.sourceBackupId,
-        reason: "automatic",
-      }),
-    ).resolves.toEqual(result);
-    expect((await runtime.inspect(id)).status).toBe("cold");
-    const coldAutomatic = createAutomaticCheckpointService(
-      env,
-      createDatabaseScope(databaseUrl),
-    );
-    await expect(
-      coldAutomatic.checkpoint(id, latest.sourceBackupId),
-    ).resolves.toEqual({ backgroundActive: false });
-    await expect(
-      coldAutomatic.checkpoint(id, newUuidV7()),
-    ).rejects.toMatchObject({ code: "workspace.unavailable" });
-    expect((await runtime.inspect(id)).status).toBe("cold");
-    const [afterReplay] = await db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, id));
-    expect(afterReplay?.currentDevelopmentCheckpointId).toBe(latest.id);
-    expect(
-      await db
+        { issuePreviewUrl: async () => "" },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        createDevelopmentDbSnapshotService(db, env),
+        undefined,
+        createCheckpointSourceCapability(db, env),
+      );
+      const result = await nativePhase("manual verified checkpoint", () =>
+        service.checkpoint(
+          { userId: "native-fixture" } as never,
+          formatProjectId(id),
+        ),
+      );
+      const [project] = await db
+        .select()
+        .from(schema.projects)
+        .where(eq(schema.projects.id, id));
+      const [checkpoint] = await db
         .select()
         .from(schema.developmentCheckpoints)
-        .where(eq(schema.developmentCheckpoints.projectId, id)),
-    ).toHaveLength(2);
-  } finally {
-    await runInDurableObject(
-      env.PROJECT_MAINTENANCE.getByName(id),
-      async (_instance, state) => {
-        await state.storage.deleteAll();
+        .where(eq(schema.developmentCheckpoints.projectId, id));
+      expect(checkpoint).toMatchObject({ status: "ready" });
+      expect(project?.currentDevelopmentCheckpointId).toBe(checkpoint?.id);
+      if (!checkpoint?.sourceBackupId)
+        throw new Error("native source backup missing");
+      const [backup] = await db
+        .select()
+        .from(schema.developmentSourceBackups)
+        .where(
+          eq(schema.developmentSourceBackups.id, checkpoint.sourceBackupId),
+        );
+      expect(backup?.gitCommitSha).toBe(result.commit_sha);
+      await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+        const sandbox = getProjectSandbox(env, id);
+        expect((await sandbox.inspectRole("dev"))?.state).toBe("running");
+        const response = await sandbox.fetch(
+          new Request("http://localhost:5173/api/database"),
+        );
+        expect(await response.json()).toMatchObject({ status: "ok", count: 1 });
+      });
+      // The manual path supplied this durable source-operation identity. A trusted
+      // caller can recover the lost whole-service response after physical loss.
+      // Also prove an actual maintenance alarm invokes the same application
+      // protocol with native DirectoryBackup/local D1 and real PostgreSQL.
+      const maintenance = env.PROJECT_MAINTENANCE.getByName(id);
+      const databaseUrl = inject("databaseUrl");
+      await maintenance.markMutableActivity();
+      await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+        const sandbox = getProjectSandbox(env, id);
+        await sandbox.writeSource(
+          "/workspace/project/automatic.txt",
+          encoder.encode("automatic source"),
+          deadline.deadlineMs,
+        );
+        const mutation = await sandbox.runCommand({
+          ...command([
+            "pnpm",
+            "exec",
+            "wrangler",
+            "d1",
+            "execute",
+            "DB",
+            "--local",
+            `--persist-to=${LOCAL_D1_PERSIST_PATH}`,
+            "--command=INSERT INTO notes (text) VALUES ('automatic checkpoint')",
+          ]),
+          deadlineMs: deadline.deadlineMs,
+        });
+        expect(mutation).toMatchObject({
+          kind: "result",
+          exit_code: 0,
+          timed_out: false,
+          execution_outcome: "completed",
+        });
+      });
+      await evictDurableObject(maintenance);
+      await runInDurableObject(maintenance, async (instance, state) => {
+        const localEnv = Reflect.get(instance, "env") as Env;
+        const operations = new WorkspaceOperations(
+          createExecutionContext(),
+          localEnv,
+        );
+        const retirementEnv = {
+          ...localEnv,
+          WORKSPACE_OPERATIONS: {
+            retireWorkspaceCompute: (
+              ...args: Parameters<WorkspaceOperations["retireWorkspaceCompute"]>
+            ) => operations.retireWorkspaceCompute(...args),
+          },
+        } as Env;
+        Reflect.set(instance, "env", {
+          ...retirementEnv,
+          WORKSPACE_MAINTENANCE: {
+            checkpoint: async (
+              projectId: string,
+              intentId: string,
+              retire = false,
+            ) => {
+              return createAutomaticCheckpointService(
+                retirementEnv,
+                createDatabaseScope(databaseUrl),
+              ).checkpoint(projectId, intentId, retire);
+            },
+          },
+        });
+        const saved = await state.storage.get<MaintenanceState>("maintenance");
+        if (!saved) throw new Error("maintenance state missing");
+        saved.firstUncheckpointedAt =
+          Date.now() -
+          DEFAULT_RUNTIME_CONFIG.maintenance.maxUncheckpointedAgeMs;
+        saved.lastMutableActivityAt = saved.firstUncheckpointedAt;
+        saved.lastActivityAt =
+          mode === "retirement"
+            ? Date.now() -
+              DEFAULT_RUNTIME_CONFIG.maintenance.idleRetirementDelayMs -
+              1
+            : Date.now();
+        await state.storage.put("maintenance", saved);
+        await state.storage.setAlarm(Date.now() + 3_600_000);
+      });
+      // Fault only the completed native destroy response, retaining actual physical
+      // destruction. Inspection must converge without issuing another destroy.
+      if (mode === "retirement")
+        await runInDurableObject(raw(id), (instance, state) => {
+          if (!state.container) throw new Error("container missing");
+          const original = state.container.destroy.bind(state.container);
+          Reflect.set(instance, "originalTestDestroy", original);
+          Reflect.set(instance, "testDestroyCalls", 0);
+          state.container.destroy = async (...args) => {
+            Reflect.set(
+              instance,
+              "testDestroyCalls",
+              Reflect.get(instance, "testDestroyCalls") + 1,
+            );
+            await original(...args);
+            throw new Error("owned completed destroy response lost");
+          };
+        });
+      expect(
+        await nativePhase("automatic checkpoint lifecycle", () =>
+          runDurableObjectAlarm(maintenance),
+        ),
+      ).toBe(true);
+      await runInDurableObject(maintenance, async (_instance, state) => {
+        const saved = await state.storage.get<MaintenanceState>("maintenance");
+        expect(saved?.checkpointedEpoch).toBeGreaterThan(0);
+        expect(saved?.pendingCheckpoint).toBeNull();
+        // Verified idle capture retires while controlled writers stay quiesced.
+        if (!saved) throw new Error("maintenance state missing");
+        if (mode === "retirement") {
+          expect(saved.activityEpoch).toBe(saved.checkpointedEpoch);
+          expect(saved.firstUncheckpointedAt).toBeNull();
+          expect(saved.lastRetirement).toBe("retired");
+          expect(await state.storage.getAlarm()).toBeNull();
+        } else
+          expect(saved.activityEpoch).toBeGreaterThan(saved.checkpointedEpoch);
         await state.storage.deleteAlarm();
-      },
-    );
-    await destroy(id);
-    const backups = await db
-      .select()
-      .from(schema.developmentSourceBackups)
-      .where(eq(schema.developmentSourceBackups.projectId, id));
-    for (const backup of backups)
-      await env.DEVELOPMENT_SOURCE_BACKUPS.delete(
-        `${SOURCE_BACKUP_STORAGE.prefix}${backup.providerBackupId}.tar.zst`,
+      });
+      const automaticRows = await db
+        .select()
+        .from(schema.developmentCheckpoints)
+        .where(eq(schema.developmentCheckpoints.projectId, id));
+      expect(automaticRows).toHaveLength(2);
+      expect(automaticRows.every((row) => row.status === "ready")).toBe(true);
+      const [automaticProject] = await db
+        .select()
+        .from(schema.projects)
+        .where(eq(schema.projects.id, id));
+      const latest = automaticRows.find(
+        (row) => row.id === automaticProject?.currentDevelopmentCheckpointId,
       );
-    const snapshots = await db
-      .select()
-      .from(schema.developmentDbSnapshots)
-      .where(eq(schema.developmentDbSnapshots.projectId, id));
-    for (const snapshot of snapshots)
-      await env.DEVELOPMENT_DB_SNAPSHOTS.delete(snapshot.objectKey);
-    await db
-      .delete(schema.workspaces)
-      .where(eq(schema.workspaces.id, workspaceId));
-    await db.$client.end();
-  }
-}, 240_000);
+      if (!latest?.sourceBackupId || latest.id === checkpoint.id)
+        throw new Error("automatic current checkpoint missing");
+      const [automaticBackup] = await db
+        .select()
+        .from(schema.developmentSourceBackups)
+        .where(eq(schema.developmentSourceBackups.id, latest.sourceBackupId));
+      expect(automaticBackup?.gitCommitSha).not.toBe(result.commit_sha);
+      if (mode === "retirement")
+        await runInDurableObject(raw(id), (instance, state) => {
+          if (!state.container) throw new Error("container missing");
+          expect(Reflect.get(instance, "testDestroyCalls")).toBe(1);
+          state.container.destroy = Reflect.get(
+            instance,
+            "originalTestDestroy",
+          );
+          Reflect.deleteProperty(instance, "originalTestDestroy");
+          Reflect.deleteProperty(instance, "testDestroyCalls");
+        });
+      if (mode === "fallback") {
+        await maintenance.markMutableActivity();
+        await withProjectLease(env.PROJECT_COORDINATOR, id, () =>
+          getProjectSandbox(env, id).writeSource(
+            "/workspace/project/uncheckpointed.txt",
+            encoder.encode("ephemeral"),
+            Date.now() + 10_000,
+          ),
+        );
+        const durableEpoch = await runInDurableObject(
+          maintenance,
+          async (_instance, state) => {
+            const saved =
+              await state.storage.get<MaintenanceState>("maintenance");
+            await state.storage.deleteAlarm();
+            return saved?.checkpointedEpoch;
+          },
+        );
+        await nativePhase("unexpected physical loss", () => destroy(id));
+        await runInDurableObject(maintenance, async (_instance, state) => {
+          expect(
+            (await state.storage.get<MaintenanceState>("maintenance"))
+              ?.checkpointedEpoch,
+          ).toBe(durableEpoch);
+        });
+      }
+      expect(await raw(id).inspectCompute()).toEqual({ status: "cold" });
+      if (mode === "retirement")
+        await runInDurableObject(raw(id), async (_instance, state) => {
+          expect(await state.storage.get("last-destruction")).toMatchObject({
+            purpose: "idle_retirement",
+            correlationId: latest.sourceBackupId,
+          });
+        });
+      const runtime = new CloudflareWorkspaceRuntime(
+        env,
+        getProjectSandbox,
+        undefined,
+        undefined,
+        createDevelopmentDbRecovery(db, env),
+      );
+      const replay = new DevelopmentCheckpointService(
+        runtime,
+        {
+          withProjectLease: (project, action) =>
+            withProjectLease(env.PROJECT_COORDINATOR, project, action),
+        },
+        new DevelopmentCheckpointLedger(db),
+        new WorkspaceSourceService(db),
+        createDevelopmentDbSnapshotService(db, env),
+        createCheckpointSourceCapability(db, env),
+      );
+      await expect(
+        replay.checkpoint({
+          projectId: id,
+          intentId: checkpoint.sourceBackupId,
+          reason: "automatic",
+        }),
+      ).resolves.toEqual(result);
+      expect((await runtime.inspect(id)).status).toBe("cold");
+      const coldAutomatic = createAutomaticCheckpointService(
+        env,
+        createDatabaseScope(databaseUrl),
+      );
+      await expect(
+        coldAutomatic.checkpoint(id, latest.sourceBackupId),
+      ).resolves.toEqual({ backgroundActive: false });
+      await expect(
+        coldAutomatic.checkpoint(id, newUuidV7()),
+      ).rejects.toMatchObject({ code: "workspace.unavailable" });
+      expect((await runtime.inspect(id)).status).toBe("cold");
+      const [afterReplay] = await db
+        .select()
+        .from(schema.projects)
+        .where(eq(schema.projects.id, id));
+      expect(afterReplay?.currentDevelopmentCheckpointId).toBe(latest.id);
+      expect(
+        await db
+          .select()
+          .from(schema.developmentCheckpoints)
+          .where(eq(schema.developmentCheckpoints.projectId, id)),
+      ).toHaveLength(2);
+      const recover = () =>
+        withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+          const sourceService = new WorkspaceSourceService(db);
+          const source = {
+            ...(await sourceService.template(id)),
+            checkpoint:
+              (await sourceService.currentCheckpoint(id)) ?? undefined,
+          };
+          expect(
+            (
+              await nativePhase("cold source+D1 ensure", () =>
+                runtime.ensure(id, source),
+              )
+            ).status,
+          ).toBe("ready");
+          const sandbox = getProjectSandbox(env, id);
+          expect(
+            new TextDecoder().decode(
+              (await sandbox.readSource(
+                "/workspace/project/automatic.txt",
+                100,
+                Date.now() + 10_000,
+              )) ?? undefined,
+            ),
+          ).toBe("automatic source");
+          expect(
+            await (
+              await sandbox.fetch(
+                new Request("http://localhost:5173/api/database"),
+              )
+            ).json(),
+          ).toMatchObject({ status: "ok", count: 2 });
+        });
+      await recover();
+      if (mode === "fallback")
+        await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+          expect(
+            await getProjectSandbox(env, id).readSource(
+              "/workspace/project/uncheckpointed.txt",
+              100,
+              Date.now() + 10_000,
+            ),
+          ).toBeNull();
+        });
+    } finally {
+      await runInDurableObject(
+        env.PROJECT_MAINTENANCE.getByName(id),
+        async (_instance, state) => {
+          await state.storage.deleteAll();
+          await state.storage.deleteAlarm();
+        },
+      );
+      await runInDurableObject(raw(id), (instance, state) => {
+        const original = Reflect.get(instance, "originalTestDestroy");
+        if (original && state.container) state.container.destroy = original;
+      });
+      await destroy(id);
+      const backups = await db
+        .select()
+        .from(schema.developmentSourceBackups)
+        .where(eq(schema.developmentSourceBackups.projectId, id));
+      for (const backup of backups)
+        await env.DEVELOPMENT_SOURCE_BACKUPS.delete(
+          `${SOURCE_BACKUP_STORAGE.prefix}${backup.providerBackupId}.tar.zst`,
+        );
+      const snapshots = await db
+        .select()
+        .from(schema.developmentDbSnapshots)
+        .where(eq(schema.developmentDbSnapshots.projectId, id));
+      for (const snapshot of snapshots)
+        await env.DEVELOPMENT_DB_SNAPSHOTS.delete(snapshot.objectKey);
+      await db
+        .delete(schema.workspaces)
+        .where(eq(schema.workspaces.id, workspaceId));
+      await db.$client.end();
+    }
+  },
+  240_000,
+);

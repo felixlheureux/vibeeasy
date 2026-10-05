@@ -43,6 +43,8 @@ describe("native ProjectSandbox Wrangler projection", () => {
       expect(generated.durable_objects).toEqual(base.durable_objects);
       expect(generated.migrations).toEqual(base.migrations);
       expect(generated.services).toContainEqual({ binding: "WORKSPACE_MAINTENANCE", service: generated.name, entrypoint: "WorkspaceMaintenance" });
+      expect(generated.services).toContainEqual({ binding: "WORKSPACE_OPERATIONS", service: generated.name, entrypoint: "WorkspaceOperations" });
+      expect(generated.vars.SANDBOX_SLEEP_AFTER).toBe(getEnvironmentConfig(mode === "deploy" ? "development" : "local").sandboxSleepAfter);
       expect(generated.compatibility_flags).toContain("nodejs_compat");
     }
     } finally {

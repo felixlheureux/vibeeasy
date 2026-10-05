@@ -1,6 +1,7 @@
 # Task 233 — Automatic Development Checkpointing and Idle Sandbox Retirement
 
-**Type:** Parent Plan / P0 durability workstream — execute children, not this file.  
+**Type:** Parent Plan / P0 durability workstream — complete, 2026-10-05.
+
 **Priority:** P0 — user work must not depend on an agent remembering to checkpoint.
 
 ## Goal
@@ -11,24 +12,32 @@ The existing DirectoryBackup source + R2 D1 snapshot + PostgreSQL current-pointe
 
 ## Why now
 
-Today:
+The former manual-only checkpoint model left durability dependent on the caller remembering `workspace.checkpoint`. Tasks 234–236 replace it with one reusable checkpoint protocol, durable automatic maintenance and checkpoint-first normal idle retirement.
+
+Current behavior:
 
 ~~~text
-workspace.checkpoint
-→ explicit caller/agent action
-→ durable source + D1 pair
+mutable Project activity
+→ durable maintenance epoch
+→ 30-second quiet / 60-second maximum-age checkpoint trigger
+→ verified DirectoryBackup source + R2 D1 pair
+→ atomic PostgreSQL current pointer
 
-no explicit checkpoint
-→ mutable /workspace/project and current D1 may remain only in physical Sandbox state
+90-second explicit-activity idle decision
+→ checkpoint if dirty
+→ final activity and physical work-fence checks
+→ platform-owned retirement
+
+unexpected physical loss
+→ recover latest completed checkpoint
+→ work after that checkpoint may be lost
 ~~~
 
-That leaves too much correctness responsibility with the agent/client. The user may close ChatGPT, a hosted client may disconnect, an agent may forget to checkpoint, the Durable Object may restart, a deploy may occur, the provider inactivity timeout may fire, or physical compute may fail.
-
-Automatic durability should make those ordinary events survivable without requiring perfect agent behavior.
+Explicit `workspace.checkpoint` remains available when the caller needs an exact durable boundary. Ten-minute provider inactivity is fallback only; automatic policy does not promise zero loss under sudden physical failure.
 
 ## Current external guarantees — re-check before each child
 
-Cloudflare current guidance reviewed 2026-10-04:
+Cloudflare current guidance reviewed 2026-10-05:
 
 - Durable Object alarms wake an object without an incoming request.
 - Each Durable Object has one scheduled alarm at a time.
@@ -174,15 +183,15 @@ Required order:
 
 ## Parent acceptance
 
-- [ ] manual and automatic checkpointing use one application-service protocol;
-- [ ] automatic checkpoint attempts have durable caller-owned identities and are safe under at-least-once alarms/lost RPC;
-- [ ] mutable activity is conservatively tracked without trusting agents;
-- [ ] idle and maximum-uncheckpointed-age triggers create verified source+D1 checkpoints;
-- [ ] activity during a checkpoint cannot be falsely marked durable;
-- [ ] normal idle retirement occurs only after a safe durability decision and a final activity recheck;
-- [ ] provider inactivity remains a fallback and cannot silently replace the normal retirement path;
-- [ ] unexpected physical loss recovers from the most recent automatic/manual checkpoint;
-- [ ] no Container snapshot becomes source of truth.
+- [x] manual and automatic checkpointing use one application-service protocol;
+- [x] automatic checkpoint attempts have durable caller-owned identities and are safe under at-least-once alarms/lost RPC;
+- [x] mutable activity is conservatively tracked without trusting agents;
+- [x] idle and maximum-uncheckpointed-age triggers create verified source+D1 checkpoints;
+- [x] activity during a checkpoint cannot be falsely marked durable;
+- [x] normal idle retirement occurs only after a safe durability decision and a final activity recheck;
+- [x] provider inactivity remains a fallback and cannot silently replace the normal retirement path;
+- [x] unexpected physical loss recovers from the most recent automatic/manual checkpoint;
+- [x] no Container snapshot becomes source of truth.
 
 ## Non-goals
 
@@ -195,3 +204,10 @@ no global Cron scan of all Projects
 no generic job scheduler framework
 no production deployment until child acceptance explicitly authorizes it
 ~~~
+
+
+## Completion — 2026-10-05
+
+Tasks 234–236 are complete. Manual and automatic checkpoint callers share the same verified source/D1 protocol; durable maintenance epochs and intent replay preserve activity and unknown outcomes. Normal idle retirement holds the existing Project lease through verified capture, final activity/physical checks and private physical destruction. Provider inactivity is a ten-minute fallback; unexpected loss restores the latest completed pair.
+
+Final Task-236 acceptance: 1,192 deterministic tests across 26 uncached repository tasks and 53/53 native tests passed. Both actual physical retirement with lost destroy response and unexpected-stop source/D1 recovery passed. Owned fixture cleanup verified zero residue. Earlier native failures, the corrected keepalive-admission regression and fixture split without timeout increases remain in [Task 236's evidence](236-checkpoint-before-idle-sandbox-retirement.md#implementation-evidence--2026-10-05). Architecture/configuration/testing/local-development docs are current. No deployment/reset, Container snapshots or zero-loss claim.

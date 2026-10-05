@@ -183,7 +183,8 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     source: "git",
     owner: "platform",
     destinations: ["platform_var"],
-    description: "Duration before idle development containers are paused",
+    description:
+      "Provider inactivity fallback after normal checkpoint-covered retirement",
   },
   {
     key: "CLOUDFLARE_ACCOUNT_ID",

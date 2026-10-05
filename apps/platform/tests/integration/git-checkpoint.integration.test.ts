@@ -25,6 +25,7 @@ import { AutomaticDevelopmentCheckpointService } from "../../src/ide/automatic-c
 import { DevelopmentCheckpointService } from "../../src/ide/development-checkpoint-service.js";
 import { DevelopmentCheckpointLedger } from "../../src/ide/development-checkpoints.js";
 import { DevelopmentDbRestoreService } from "../../src/ide/development-db-restore.js";
+import { IdleRetirementService } from "../../src/ide/idle-retirement.js";
 import { WorkspaceSourceService } from "../../src/ide/workspace-source.js";
 import { SandboxDevelopmentDbImporter } from "../../src/sandbox/development-db-import.js";
 
@@ -222,6 +223,133 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     expect(runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
     expect(runtime.captureSource).not.toHaveBeenCalled();
     expect(snapshots.create).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])(
+    "runs verified retirement before controlled restart (retired=%s)",
+    async (retired) => {
+      const retire = vi.fn(async () => {
+        const pointer = await current();
+        const history = await rows();
+        expect(history).toHaveLength(1);
+        expect(history[0]?.id).toBe(pointer);
+        expect(history[0]?.status).toBe("ready");
+        expect(runtime.resumeAfterCheckpoint).not.toHaveBeenCalled();
+        return retired;
+      });
+      await reusable.checkpoint({
+        projectId,
+        intentId: newUuidV7(),
+        reason: "automatic",
+        retireAfterVerified: retire,
+      });
+      expect(retire).toHaveBeenCalledOnce();
+      expect(runtime.resumeAfterCheckpoint).toHaveBeenCalledTimes(
+        retired ? 0 : 1,
+      );
+    },
+  );
+
+  it("retains quiescence and replays a verified checkpoint after an unknown retirement result", async () => {
+    const intent = newUuidV7();
+    const retire = vi.fn(async () => {
+      throw new VibeEasyError("workspace.outcome_unknown", {
+        cause: new Error("destroy response lost"),
+      });
+    });
+    await expect(
+      reusable.checkpoint({
+        projectId,
+        intentId: intent,
+        reason: "automatic",
+        retireAfterVerified: retire,
+      }),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    const pointer = await current();
+    expect(pointer).not.toBeNull();
+    expect(runtime.resumeAfterCheckpoint).not.toHaveBeenCalled();
+    runtime.captureSource.mockClear();
+    snapshots.create.mockClear();
+    await reusable.checkpoint({
+      projectId,
+      intentId: intent,
+      reason: "automatic",
+      retireAfterVerified: async () => true,
+    });
+    expect(runtime.captureSource).not.toHaveBeenCalled();
+    expect(snapshots.create).not.toHaveBeenCalled();
+    expect(await current()).toBe(pointer);
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it("an active-preview veto persists before quiescence and prevents the idle continuation", async () => {
+    const defer = vi.fn(async () => {
+      expect(runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
+    });
+    const retire = vi.fn(async () => true);
+    const service = new AutomaticDevelopmentCheckpointService(
+      createDatabaseScope({
+        HYPERDRIVE: { connectionString: inject("databaseUrl") },
+      }),
+      coordinator,
+      (scopedDb, admitted) =>
+        new DevelopmentCheckpointService(
+          runtime,
+          admitted,
+          new DevelopmentCheckpointLedger(scopedDb),
+          new WorkspaceSourceService(scopedDb),
+          snapshots,
+          {
+            runtime,
+            backups: new DevelopmentSourceBackupService(scopedDb, verifyObject),
+          },
+        ),
+      async () => true,
+      {
+        retireVerified: retire,
+        available: async () => false,
+        defer,
+      },
+    );
+    await service.checkpoint(projectId, newUuidV7(), true);
+    expect(defer).toHaveBeenCalledOnce();
+    expect(retire).not.toHaveBeenCalled();
+    expect(runtime.resumeAfterCheckpoint).toHaveBeenCalledOnce();
+    expect(await current()).not.toBeNull();
+  });
+
+  it("checkpoint failure cannot invoke the idle retirement continuation", async () => {
+    snapshots.verify.mockRejectedValueOnce(new Error("snapshot unavailable"));
+    const retire = vi.fn(async () => true);
+    await expect(
+      reusable.checkpoint({
+        projectId,
+        intentId: newUuidV7(),
+        reason: "automatic",
+        retireAfterVerified: retire,
+      }),
+    ).rejects.toThrow();
+    expect(retire).not.toHaveBeenCalled();
+    expect(await current()).toBeNull();
+  });
+
+  it("clean retirement rereads active Project truth after admission before any compute call", async () => {
+    const retire = vi.fn(async () => "retired" as const);
+    const service = new IdleRetirementService(
+      createDatabaseScope({
+        HYPERDRIVE: { connectionString: inject("databaseUrl") },
+      }),
+      coordinator,
+      retire,
+    );
+    await db
+      .update(schema.projects)
+      .set({ archivedAt: new Date() })
+      .where(eq(schema.projects.id, projectId));
+    await expect(service.retire(projectId, newUuidV7())).rejects.toMatchObject({
+      code: "project.archived",
+    });
+    expect(retire).not.toHaveBeenCalled();
   });
 
   it("automatic checkpoint checks fresh active Project truth before touching runtime", async () => {

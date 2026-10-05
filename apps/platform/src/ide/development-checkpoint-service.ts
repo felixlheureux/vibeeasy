@@ -47,6 +47,8 @@ export class DevelopmentCheckpointService {
     intentId: string;
     reason: DevelopmentCheckpointReason;
     message?: string;
+    /** Trusted lifecycle continuation under this same lease; true skips restart. */
+    retireAfterVerified?: () => Promise<boolean>;
   }): Promise<{ commit_sha: string; branch: string }> {
     const { projectId, message } = input;
     const operationId = SourceBackupOperationIdSchema.parse(input.intentId);
@@ -66,8 +68,10 @@ export class DevelopmentCheckpointService {
       const checkpointSource = this.sourceCapture;
       // Observe whole-intent truth before touching runtime or creating artifacts.
       const existing = await this.ledger.inspectIntent(projectId, operationId);
-      if (existing?.checkpoint.status === "ready")
+      if (existing?.checkpoint.status === "ready") {
+        await input.retireAfterVerified?.();
         return { commit_sha: existing.commitSha, branch: "vibeeasy/dev" };
+      }
       const source = await this.sources.template(projectId);
       const registered = await checkpointSource.backups.get(
         projectId,
@@ -251,12 +255,17 @@ export class DevelopmentCheckpointService {
           failure.code === "execution.outcome_unknown")
       )
         throw failure;
+      // Retirement runs only after verified finalization, while controlled writers
+      // remain quiesced and the original Project lease still excludes IDE work.
+      const retired =
+        !failure && finalized && (await input.retireAfterVerified?.());
       try {
-        await this.runtime.resumeAfterCheckpoint(
-          projectId,
-          prepared.wasRunning,
-          deadline,
-        );
+        if (!retired)
+          await this.runtime.resumeAfterCheckpoint(
+            projectId,
+            prepared.wasRunning,
+            deadline,
+          );
       } catch (error) {
         if (!failure)
           failure = new VibeEasyError(

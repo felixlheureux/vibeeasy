@@ -67,6 +67,7 @@ export const RuntimeConfigSchema = z
     deployments: z.object({ deploymentTimeoutMs: positive }),
     maintenance: z.object({
       idleCheckpointDelayMs: positive,
+      idleRetirementDelayMs: positive,
       maxUncheckpointedAgeMs: positive,
       alarmRetryDelayMs: positive,
     }),
@@ -107,6 +108,16 @@ export const RuntimeConfigSchema = z
         code: "custom",
         path: ["maintenance", "maxUncheckpointedAgeMs"],
         message: "maxUncheckpointedAgeMs must exceed idleCheckpointDelayMs",
+      });
+    }
+    if (
+      config.maintenance.idleRetirementDelayMs <=
+      config.maintenance.maxUncheckpointedAgeMs
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["maintenance", "idleRetirementDelayMs"],
+        message: "idleRetirementDelayMs must exceed maxUncheckpointedAgeMs",
       });
     }
     if (
@@ -238,8 +249,9 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
   }),
   deployments: Object.freeze({ deploymentTimeoutMs: 600_000 }),
   maintenance: Object.freeze({
-    // Both triggers precede the existing two-minute inactivity fallback.
+    // Regular checkpoints bound loss during work; retirement allows three idle intervals.
     idleCheckpointDelayMs: 30_000,
+    idleRetirementDelayMs: 90_000,
     maxUncheckpointedAgeMs: 60_000,
     alarmRetryDelayMs: 30_000,
   }),

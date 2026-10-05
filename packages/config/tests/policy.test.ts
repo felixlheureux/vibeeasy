@@ -14,6 +14,7 @@ describe("typed policy ownership", () => {
   it("validates automatic checkpoint timing independently of operation/test budgets", () => {
     expect(DEFAULT_RUNTIME_CONFIG.maintenance).toEqual({
       idleCheckpointDelayMs: 30_000,
+      idleRetirementDelayMs: 90_000,
       maxUncheckpointedAgeMs: 60_000,
       alarmRetryDelayMs: 30_000,
     });
@@ -22,6 +23,9 @@ describe("typed policy ownership", () => {
     ).toThrow();
     expect(() =>
       resolveRuntimeConfig({ maintenance: { maxUncheckpointedAgeMs: 30_000 } }),
+    ).toThrow();
+    expect(() =>
+      resolveRuntimeConfig({ maintenance: { idleRetirementDelayMs: 60_000 } }),
     ).toThrow();
     expect(() =>
       resolveRuntimeConfig({ maintenance: { alarmRetryDelayMs: -1 } }),

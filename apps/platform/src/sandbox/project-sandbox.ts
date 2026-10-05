@@ -43,6 +43,7 @@ import {
   decodeBytes,
   fromBase64,
   GROUP_CLEANUP_MS,
+  type IdleRetirementOutcome,
   type ManagedRole,
   NATIVE_OPERATIONS,
   type NativeOperation,
@@ -59,6 +60,7 @@ import {
   supervisedJson,
   withNativeDeadline,
 } from "./native-process.js";
+import { retainPreviewResponse } from "./preview-lifetime.js";
 import { bridgePreviewWebSocket } from "./preview-websocket.js";
 import { runCommand as runLocalCommand } from "./processes.js";
 import { markProjectMutableActivity } from "./project-maintenance.js";
@@ -74,13 +76,19 @@ export type ComputeDestruction = {
     | "owned_test_reset"
     | "cleanup"
     | "lease_recovery"
-    | "operator_retirement";
+    | "operator_retirement"
+    | "idle_retirement";
   correlationId: string;
 };
 
 type WorkHold = { token: string; deadlineMs: number };
 const WORK_KEY = "active-work";
 const DESTRUCTION_KEY = "last-destruction";
+const IDLE_RETIREMENT_KEY = "idle-retirement";
+type IdleRetirementReceipt = {
+  intentId: string;
+  status: "requested" | "retired";
+};
 const CORRELATION_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -91,6 +99,10 @@ export class ProjectSandbox extends DurableObject<Env> {
   private generation = 0;
   private destroying = false;
   private previewSockets = 0;
+  private previewRequests = 0;
+  private physicalActivity = 0;
+  private nativeCalls = 0;
+  private retirementUncertain = false;
   private sourceBackupsValue: DirectoryBackup | null = null;
   private readonly sourceBackupReceipts: SourceBackupReceipts;
   private readonly settledSourceFailures = new WeakSet<object>();
@@ -101,9 +113,20 @@ export class ProjectSandbox extends DurableObject<Env> {
     this.sourceBackupReceipts = new SourceBackupReceipts(ctx.storage);
     // A waiting monitor disables native inactivity shutdown. Reinitialization
     // changes runtime policy, never prepared Project files.
-    if (ctx.container?.running) {
-      void ctx.blockConcurrencyWhile(() => this.configureRunning());
-    }
+    if (ctx.container)
+      void ctx.blockConcurrencyWhile(async () => {
+        const receipt =
+          await ctx.storage.get<IdleRetirementReceipt>(IDLE_RETIREMENT_KEY);
+        this.retirementUncertain =
+          receipt?.status === "requested" && !!ctx.container?.running;
+        if (receipt?.status === "requested" && !ctx.container?.running) {
+          await ctx.storage.put(IDLE_RETIREMENT_KEY, {
+            intentId: receipt.intentId,
+            status: "retired",
+          });
+        }
+        if (ctx.container?.running) await this.configureRunning();
+      });
   }
 
   private requireOperation(): NativeAdmission {
@@ -115,6 +138,34 @@ export class ProjectSandbox extends DurableObject<Env> {
 
   /** The only mutation RPC. Admission stays held across every internal await. */
   async perform(
+    token: string,
+    operation: NativeOperation,
+    args: unknown[],
+  ): Promise<NativeOperationResult> {
+    this.physicalActivity++;
+    this.nativeCalls++;
+    try {
+      if (this.retirementUncertain && !this.container.running) {
+        const receipt =
+          await this.ctx.storage.get<IdleRetirementReceipt>(
+            IDLE_RETIREMENT_KEY,
+          );
+        if (receipt) await this.inspectIdleRetirement(receipt.intentId);
+        else this.retirementUncertain = false;
+      }
+      if (
+        this.retirementUncertain &&
+        this.container.running &&
+        operation !== "retireIdleCompute"
+      )
+        return { kind: "ownership_revoked" };
+      return await this.performAdmitted(token, operation, args);
+    } finally {
+      this.nativeCalls--;
+    }
+  }
+
+  private async performAdmitted(
     token: string,
     operation: NativeOperation,
     args: unknown[],
@@ -157,6 +208,9 @@ export class ProjectSandbox extends DurableObject<Env> {
       return result;
     } catch (error) {
       failed = true;
+      // Retirement owns a persistent inspect-first fence. Storage/RPC failure
+      // cannot authorize lease-recovery to issue a second destructive action.
+      if (operation === "retireIdleCompute") preserveSource = true;
       if (operation === "backupSource" && typeof args[0] === "string") {
         // A provider rejection with no ready record is observable. Uncertain
         // helper cleanup/storage failures remain durable fenced effects.
@@ -368,8 +422,18 @@ export class ProjectSandbox extends DurableObject<Env> {
     port: number,
     deadlineMs?: number,
   ): Promise<Response> {
-    if (!this.container.running || this.destroying)
+    if (!this.container.running || this.destroying || this.retirementUncertain)
       return new Response("Preview unavailable", { status: 503 });
+    this.physicalActivity++;
+    this.previewRequests++;
+    let released = false;
+    let streaming = false;
+    const release = () => {
+      if (!released) {
+        released = true;
+        this.previewRequests--;
+      }
+    };
     const headers = new Headers(request.headers);
     for (const name of [
       "cf-container-target-port",
@@ -403,13 +467,20 @@ export class ProjectSandbox extends DurableObject<Env> {
       signal: controller.signal,
     };
     try {
-      return await this.container
+      const response = await this.container
         .getTcpPort(port)
         .fetch(new Request(url, init));
+      if (response.webSocket) {
+        release();
+        return response;
+      }
+      streaming = true;
+      return retainPreviewResponse(response, release);
     } catch {
       return new Response("Application transport unavailable", { status: 503 });
     } finally {
       clearTimeout(timer);
+      if (!streaming) release();
     }
   }
 
@@ -419,7 +490,17 @@ export class ProjectSandbox extends DurableObject<Env> {
     const quota = getQuotaPolicy(this.env).workspace;
     if (upgrade && this.previewSockets >= quota.maxPreviewConnections)
       return new Response("Preview connection limit", { status: 503 });
+    this.physicalActivity++;
+    this.previewRequests++;
     if (upgrade) this.previewSockets++;
+    let requestReleased = false;
+    let streaming = false;
+    const releaseRequest = () => {
+      if (!requestReleased) {
+        requestReleased = true;
+        this.previewRequests--;
+      }
+    };
     let released = false;
     const release = () => {
       if (!released && upgrade) {
@@ -428,23 +509,32 @@ export class ProjectSandbox extends DurableObject<Env> {
       }
     };
     try {
+      if (this.retirementUncertain && this.container.running) {
+        release();
+        return new Response("Preview unavailable", { status: 503 });
+      }
       if (this.container.running && !this.destroying) {
         const projectId = this.ctx.id.name;
         if (!projectId) throw new Error("Project identity is missing");
         await markProjectMutableActivity(this.env, projectId);
       }
       const response = await this.forwardPort(request, DEV_SERVER_PORT);
-      if (response.webSocket)
+      if (response.webSocket) {
+        releaseRequest();
         return bridgePreviewWebSocket(
           response,
           release,
           quota.maxPreviewFrameBytes,
         );
+      }
       release();
-      return response;
+      streaming = true;
+      return retainPreviewResponse(response, releaseRequest);
     } catch (error) {
       release();
       throw error;
+    } finally {
+      if (!streaming) releaseRequest();
     }
   }
 
@@ -1038,8 +1128,100 @@ export class ProjectSandbox extends DurableObject<Env> {
       await this.container.setInactivityTimeout(this.inactivityMs);
   }
 
+  /** Pre-quiescence veto: checkpointing must not erase evidence of active preview/work. */
+  async idleComputeAvailable(intentId?: string): Promise<boolean> {
+    // An existing receipt means inspection of an already-verified intent, never
+    // a fresh destroy. Uncertainty must remain fenced and inspectable on replay.
+    if (intentId && (await this.inspectIdleRetirement(intentId)) !== null)
+      return true;
+    const activity = this.physicalActivity;
+    const hold = await this.ctx.storage.get<WorkHold>(WORK_KEY);
+    return (
+      !this.destroying &&
+      !this.retirementUncertain &&
+      this.previewSockets === 0 &&
+      this.previewRequests === 0 &&
+      this.nativeCalls === 0 &&
+      activity === this.physicalActivity &&
+      (!hold || hold.deadlineMs <= Date.now())
+    );
+  }
+
+  /** Receipt inspection never wakes compute or repeats an uncertain destroy. */
+  async inspectIdleRetirement(
+    intentId: string,
+  ): Promise<IdleRetirementOutcome | null> {
+    if (!CORRELATION_PATTERN.test(intentId))
+      throw new TypeError("Invalid retirement identity");
+    const receipt =
+      await this.ctx.storage.get<IdleRetirementReceipt>(IDLE_RETIREMENT_KEY);
+    if (receipt?.intentId !== intentId) return null;
+    if (receipt.status === "retired") return "retired";
+    if (this.destroying || this.container.running) return "unknown";
+    await this.ctx.storage.put(IDLE_RETIREMENT_KEY, {
+      intentId,
+      status: "retired",
+    });
+    this.retirementUncertain = false;
+    return "retired";
+  }
+
+  /** Lease-admitted private retirement. Maintenance truth and physical fences must agree. */
+  async retireIdleCompute(
+    intentId: string,
+  ): Promise<{ retirement: IdleRetirementOutcome }> {
+    this.requireOperation();
+    const previous = await this.inspectIdleRetirement(intentId);
+    if (previous !== null) return { retirement: previous };
+    if (!this.container.running) return { retirement: "cold" };
+    const activity = this.physicalActivity;
+    const projectId = this.ctx.id.name;
+    if (!projectId) throw new Error("Project identity is missing");
+    const hold = await this.ctx.storage.get<WorkHold>(WORK_KEY);
+    const allowed =
+      await this.env.PROJECT_MAINTENANCE.getByName(projectId).retirementAllowed(
+        intentId,
+      );
+    if (
+      !allowed ||
+      this.destroying ||
+      this.previewSockets > 0 ||
+      this.previewRequests > 0 ||
+      this.nativeCalls > 1 ||
+      activity !== this.physicalActivity ||
+      (hold && hold.deadlineMs > Date.now())
+    )
+      return { retirement: "busy" };
+    // Publish the physical fence synchronously before storage or provider awaits.
+    // No admitted source operation or preview forwarding can cross it.
+    this.retirementUncertain = true;
+    try {
+      await this.ctx.storage.put(IDLE_RETIREMENT_KEY, {
+        intentId,
+        status: "requested",
+      });
+      await this.destroyCompute({
+        purpose: "idle_retirement",
+        correlationId: intentId,
+      });
+      await this.ctx.storage.put(IDLE_RETIREMENT_KEY, {
+        intentId,
+        status: "retired",
+      });
+      this.retirementUncertain = false;
+      return { retirement: "retired" };
+    } catch {
+      const observed = await this.inspectIdleRetirement(intentId);
+      return { retirement: observed ?? "unknown" };
+    }
+  }
+
   async destroyCompute(reason: ComputeDestruction): Promise<void> {
-    if (reason?.purpose === "lease_recovery") this.requireOperation();
+    if (
+      reason?.purpose === "lease_recovery" ||
+      reason?.purpose === "idle_retirement"
+    )
+      this.requireOperation();
     if (
       !reason ||
       ![
@@ -1047,6 +1229,7 @@ export class ProjectSandbox extends DurableObject<Env> {
         "cleanup",
         "lease_recovery",
         "operator_retirement",
+        "idle_retirement",
       ].includes(reason.purpose) ||
       !CORRELATION_PATTERN.test(reason.correlationId)
     )

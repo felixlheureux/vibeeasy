@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { getEnvironmentConfig } from "../src/environments.ts";
+import { DEFAULT_RUNTIME_CONFIG } from "../src/policy.ts";
 import {
   projectSandboxContainerConfig,
   sandboxInactivityTimeoutMs,
+  validateSandboxMaintenanceTiming,
 } from "../src/project-sandbox.ts";
 
 describe("ProjectSandbox native policy", () => {
@@ -38,4 +40,20 @@ describe("ProjectSandbox native policy", () => {
     ])
       expect(() => sandboxInactivityTimeoutMs(invalid)).toThrow();
   });
+});
+
+it("leaves a full checkpoint retry window between normal retirement and every environment fallback", () => {
+  for (const name of ["local", "development", "production", "test"])
+    expect(() =>
+      validateSandboxMaintenanceTiming(
+        getEnvironmentConfig(name).sandboxSleepAfter,
+        DEFAULT_RUNTIME_CONFIG,
+      ),
+    ).not.toThrow();
+  expect(() =>
+    validateSandboxMaintenanceTiming("8m", DEFAULT_RUNTIME_CONFIG),
+  ).toThrow();
+  expect(() =>
+    validateSandboxMaintenanceTiming("2m", DEFAULT_RUNTIME_CONFIG),
+  ).toThrow();
 });

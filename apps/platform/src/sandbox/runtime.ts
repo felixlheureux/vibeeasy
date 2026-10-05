@@ -1,7 +1,7 @@
 import { formatProjectId, parseProjectId } from "@vibeeasy/contracts";
 import type { Env } from "../env.js";
 import { ownershipLost, projectOperations } from "../ide/project-operation.js";
-import { NATIVE_OPERATIONS } from "./native-io.js";
+import { type IdleRetirementOutcome, NATIVE_OPERATIONS } from "./native-io.js";
 import type { ComputeDestruction } from "./project-sandbox.js";
 
 export function assertInternalProjectId(projectId: string): void {
@@ -69,6 +69,32 @@ export function getProjectSandbox(env: Env, projectId: string) {
 
 export class CloudflareWorkspaceComputeControl {
   constructor(private readonly env: Env) {}
+
+  async retire(
+    projectId: string,
+    token: string,
+    intentId: string,
+  ): Promise<IdleRetirementOutcome> {
+    assertInternalProjectId(projectId);
+    const inspect = () =>
+      this.env.PROJECT_SANDBOX.getByName(projectId).inspectIdleRetirement(
+        intentId,
+      );
+    const previous = await inspect();
+    if (previous !== null) return previous;
+    try {
+      const result = await this.env.PROJECT_SANDBOX.getByName(
+        projectId,
+      ).perform(token, "retireIdleCompute", [intentId]);
+      if (result && typeof result === "object" && "retirement" in result)
+        return result.retirement;
+      throw ownershipLost();
+    } catch (cause) {
+      const outcome = await inspect();
+      if (outcome !== null) return outcome;
+      throw cause;
+    }
+  }
 
   async destroy(projectId: string, reason: ComputeDestruction): Promise<void> {
     assertInternalProjectId(projectId);
