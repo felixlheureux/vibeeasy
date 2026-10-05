@@ -1,347 +1,273 @@
-# Task 92 — Durable Deployment Workflow Orchestration
+# Task 92 — Durable Deployment Workflow and Step Orchestration
 
 **Priority:** P0
+**Parent:** [32 — Automatic Production Release Workflow](32-production-deployment-workflow.md)
+**Depends on:** [250 — Cloudflare Long-Running Operation Workflow Foundation](250-cloudflare-long-running-operation-workflow-foundation.md), [91 — Checkpoint-Derived Automatic Deployment Intent](91-production-source-transition-and-deployment-intent.md)
+**Successor:** [81 — Deployment Execution Concurrency and Backlog Bounds](81-deployment-concurrency-quota.md)
 
 ## Task-size gate — must pass before implementation
 
-One outcome: execute Task-91 deployment intents through one durable Cloudflare Workflow-owned orchestration path with persisted product phase state.
+~~~text
+[x] one dominant outcome: one deployment-specific Cloudflare Workflow with durable product step state and safe retry boundaries
+[x] no concrete build/D1/publish provider implementation beyond narrow phase ports
+[x] one retry/restart/supersession model
+[x] <=3 milestones
+~~~
 
-```text
-- Workflow binding/class + DeploymentService phase persistence
-- <=3 milestones
-- one retry/resume/unknown-step-outcome model
-- no concrete build/publisher implementation beyond narrow ports
-```
+---
 
-If implementation starts designing builder internals, Workers-for-Platforms upload payloads, activation, cancellation policy, or public history, stop. Those are separate tasks.
+# Engineering-quality gate — mandatory before coding
+
+## A. Current authoritative path
+
+~~~text
+deployment row + desired pointer
+→ deterministic DeploymentWorkflow instance
+→ deployment step records in PostgreSQL
+→ narrow DeploymentService phase methods
+→ later Tasks 93/88/89/94/95 providers
+~~~
+
+Workflow state is orchestration evidence; PostgreSQL deployment + deployment-step rows are product truth.
+
+## B. Known-good repository pattern
+
+Reuse Task-250 Workflow control, explicit domain service methods, short DB transitions around external work, fixed step keys, compare-and-set state, and safe error categories.
+
+## C. State, race, and retry model
+
+Use a small fixed step set:
+
+~~~text
+build
+database
+migrate
+publish
+health
+activate
+~~~
+
+Each Workflow step:
+
+~~~text
+reload deployment + desired/cancel state
+→ if no longer eligible: mark skipped/superseded/cancelled as truthful
+→ atomically enter domain step running/attempt
+→ execute one narrow phase outside DB tx
+→ persist succeeded OR failed/reconciling
+~~~
+
+Workflow retry/restart may re-enter a phase callback; the domain method must inspect its durable/provider effect and converge rather than blindly repeat unknown side effects.
+
+## D. Trust and data-boundary model
+
+Workflow params carry only deployment internal ID + schema/version marker. Step results contain bounded internal descriptors, never source bodies, migration SQL, build logs, credentials or provider secrets.
+
+## E. External guarantees vs observations
+
+Cloudflare Workflows provides queued/running/waiting lifecycle, durable `step.do`, retries, restart from a named step, terminate/control and concurrency limits. None imply exactly-once external provider mutation.
+
+## F. Configuration and constant ownership
+
+Workflow step retry/timeouts should be explicit per semantic phase using current provider behavior, but concrete phase values may land with owning Tasks 93/88/89/94/95. Do not make all step settings generic env variables.
+
+## G. Applicable contract/developer rules
+
+~~~text
+Workflow lifecycle → Task-250 foundation
+deployment/step truth → PostgreSQL deployment domain
+phase execution → narrow DeploymentService methods/ports
+public status → later Task 96 projection from PostgreSQL
+testing → Workflows runtime + real PostgreSQL
+~~~
 
 ## Goal
 
-Make deployment execution survive request/Worker loss by starting exactly one recoverable Workflow instance per durable Project deployment intent and by treating every external phase as a resumable/reconcilable semantic operation rather than assuming Workflow retries make provider side effects exactly-once.
+Create one durable deployment Workflow that exposes stable product steps, survives retries/restarts, respects latest-desired/cancellation gates, and gives later phase tasks safe idempotency/reconciliation seams.
 
 ## Why now / dependency
 
-Depends on Task 91. Task 81 consumes the durable queued/executing model; Tasks 93–95 plug concrete build/publish/activation implementations into the orchestration seam.
+Task 91 creates automatic release intents; Task 250 provides Workflows control. This task turns them into a durable queued execution skeleton before expensive/provider phases are implemented.
 
 ## Required context
 
-Read:
-
-```text
-tasks/TEMPLATE.md engineering-quality gate
-tasks/32-production-deployment-workflow.md
-tasks/91-production-source-transition-and-deployment-intent.md
+~~~text
+AGENTS.md
+docs/architecture.md
 docs/code-architecture.md
 docs/testing.md
-docs/external-dependency-research.md
-apps/platform/src/deployments/service.ts
+tasks/250-cloudflare-long-running-operation-workflow-foundation.md
+tasks/91-production-source-transition-and-deployment-intent.md
+tasks/81-deployment-concurrency-quota.md
+tasks/97-deployment-cancellation-semantics.md
 packages/db/src/schema/deployments.ts
-current wrangler/config/generated Worker bindings
-```
+apps/platform/src/deployments/service.ts
+~~~
 
 ## Current implementation / starting map
 
-Today `DeploymentService.execute()` is an in-request imperative chain:
-
-```text
-queued → building
-builder.build
-status=deploying
-publisher.stage
-publisher.verify
-publisher.activate
-transaction: succeeded + projects.active_deployment_id
-```
-
-The code already has useful narrow ports:
-
-```text
-DeploymentBuilder
-ProductionSource
-ProductionPublisher
-```
-
-Preserve that application/provider separation. Replace the request-lifetime orchestration, not the domain ports with a generic Workflow abstraction.
-
-## Current upstream research — revalidate before implementation
-
-Current Cloudflare Workflows behavior relevant to this task:
-
-```text
-- a Worker binding can create/get Workflow instances;
-- create({ id, params }) accepts a caller-provided ID up to the documented limit;
-- create with an already-used retained ID throws rather than silently creating another instance;
-- get(id) retrieves that specific instance;
-- step.do persists a successful step result and resumes after completed steps;
-- Workflow event params are effectively immutable across execution; durable evolving state must not live only in the event object;
-- step retries do NOT by themselves make an external provider side effect exactly-once when the provider committed but the step callback failed before Workflow persisted success;
-- Workflow status/history is provider orchestration evidence, not VibeEasy product truth.
-```
-
-Authoritative sources to re-check:
-
-```text
-https://developers.cloudflare.com/workflows/build/workers-api/
-https://developers.cloudflare.com/workflows/get-started/guide/
-https://developers.cloudflare.com/workflows/build/events-and-parameters/
-pinned generated Workflow binding types
-```
+`DeploymentService.execute()` currently performs build/stage/verify/activate inline with coarse statuses. Replace that as the execution owner; do not keep a parallel inline path.
 
 ## Locked decisions / invariants
 
-```text
-- PostgreSQL deployment state is authoritative product state;
-- Workflow instance/history is orchestration state, not public source of truth;
-- one durable deployment ID deterministically maps to one internal Workflow instance ID;
-- public request returns only after deployment intent is durable and Workflow start is known/reconcilable;
-- Workflow/provider calls never run inside a DB transaction;
-- each semantic external phase has a durable before/after state or an explicit inspect/reconcile contract;
-- a completed Workflow step result may prevent re-running pure/idempotent preparation work, but does not replace provider reconciliation for uncertain side effects;
-- provider/Workflow IDs remain internal;
-- Workflow params carry immutable identifiers only; mutable orchestration truth is read from PostgreSQL/step results;
-- Project identity/ownership comes from the durable deployment record, never Workflow parameters supplied by a caller;
-- no deployment microservice is introduced.
-```
+~~~text
+- one deployment → one deterministic Workflow
+- Cloudflare Workflow queued state is the execution queue; no Cloudflare Queue
+- fixed deployment-specific step keys, not arbitrary jobs
+- PostgreSQL owns deployment + per-step status/attempt/error/timestamps
+- Workflow first/each step reloads desired pointer and cancellation state
+- superseded deployment never starts a new external phase
+- superseded deployment never activates
+- completed external effect + lost local write becomes reconciling, not blind replay
+- step retry/restart uses exact same deployment/provider identities
+- Workflow complete/error/terminated does not directly overwrite product state
+- Workflow IDs/events remain internal
+~~~
 
 ## Implementation decisions still open
 
-```text
-- exact deterministic Workflow instance-ID encoding derived from deployment internal ID;
-- exact minimal deployment phase enum/fields needed for later tasks;
-- exact step boundaries after inspecting provider port contracts;
-- whether Workflow instance ID is derivable only or also persisted for diagnostics.
-```
+~~~text
+- exact deployment_steps schema versus compact fixed columns; prefer a table if it materially simplifies status/history/retry
+- minimal high-level deployment statuses versus phase/step statuses
+- exact first-step behavior for already-superseded queued Workflow
+- safe policy for automatic retry counts before a step becomes operator/user retryable
+~~~
 
 ## Scope
 
 ### Expected to change
 
-```text
-apps/platform deployment orchestration/service
-Cloudflare Workflow class/binding/config
-packages/db deployment phase/state fields only if required
-focused Workflow start/retry/resume integration tests
-```
+~~~text
+DeploymentWorkflow class/binding
+deployment step/status schema
+DeploymentService phase orchestration API
+remove inline execute ownership
+Workflow/PostgreSQL integration tests
+~~~
 
 ### May change if required
 
-```text
-small deployment execution port interfaces so concrete phases can expose inspect/reconcile semantics later
-```
+~~~text
+safe deployment telemetry
+Task-250 helper additions proven genuinely reusable
+~~~
 
 ### Do not change in this task
 
-```text
-clean builder implementation
-Workers-for-Platforms concrete upload/staging
-D1 migration implementation
-health/activation implementation
-public deployment history surface
-cancellation behavior
-```
+~~~text
+concrete build
+D1 provider calls
+WfP upload
+health/routing
+public UI/API
+~~~
 
 ## External research questions
 
-Before coding, verify against the pinned runtime/types:
-
-```text
-1. Exact create/get semantics for caller-supplied Workflow instance IDs.
-2. Exact retained-ID conflict/error behavior and retention implication for deterministic IDs.
-3. step.do retry/timeout semantics and what counts as a persisted completed step.
-4. Workflow instance status values useful for diagnostics only.
-5. Local/test support for Workflows and what must be tested with a real Cloudflare fixture instead.
-```
-
-Do not infer external-side-effect exactly-once behavior from `step.do` durability.
+1. Reconfirm step naming/retry/restart semantics against pinned Workflows.
+2. Reconfirm local Workflows testing support for retry/restart/termination.
+3. Determine the minimum persisted step fields needed for user-visible progress and safe retry.
 
 # Engineering proof obligations
 
-Prove:
-
-```text
-- the deployment DB row exists before Workflow creation is attempted;
-- two concurrent start attempts for one deployment derive the same Workflow ID;
-- if create succeeds but its response is lost, get(deterministicId) reconciles the existing instance instead of creating a second one;
-- provider/network calls happen outside transactions;
-- restart/retry resumes from persisted semantic phase state;
-- a phase port can represent/handle `provider committed + local phase persistence missing` without the Workflow blindly repeating it;
-- Workflow status cannot overwrite newer PostgreSQL product truth;
-- no public result contains Workflow instance identity.
-```
-
-## Prohibited shortcuts for this task
-
-```text
-- random Workflow ID generated on every retry;
-- `try create; catch => create again`;
-- storing all mutable deployment progress only in Workflow event params;
-- assuming step.do makes external APIs exactly-once;
-- one giant step.do callback containing build + migrate + upload + activate;
-- direct provider calls from the Workflow class that bypass DeploymentService/domain ports;
-- mapping Workflow `errored` directly to product `failed` without considering unknown external outcomes.
-```
+~~~text
+two start attempts → same Workflow
+Cloudflare queues because concurrency full → product remains queued
+Workflow starts superseded deployment → exits/skips without provider phase
+new desired release arrives between phases → no next external phase
+step provider success + DB success → step succeeded once
+provider success + DB write loss → step reconciling, later phase blocked
+Workflow callback crashes after step persisted success → retry skips/reuses completed phase
+restart from failed safe step → prior succeeded steps remain succeeded
+Workflow status contradiction → PostgreSQL product truth wins
+~~~
 
 # Implementation playbook
 
-## Milestone 1 — deterministic Workflow start/reconciliation
+## Milestone 1 — deployment step schema/state machine
 
-### Deliverable
+Define fixed step keys/statuses and guarded transitions with product-level deployment status projection.
 
-One durable Task-91 deployment intent maps to one deterministic Workflow instance.
+## Milestone 2 — DeploymentWorkflow skeleton
 
-### Implementation direction
+Implement deterministic Workflow using Task 250 and narrow fake phase ports, with desired/cancel gate before every external semantic phase.
 
-```text
-durable deployment row exists
-→ derive deterministic internal workflow ID from deployment ID
-→ create({ id, params: immutable deployment identity })
-→ on ambiguous/error start, inspect get(id)
-→ persist/emit only internal diagnostic linkage as needed
-```
+## Milestone 3 — retry/restart/unknown-outcome proof
 
-Validate payload with current protocol/runtime validation rather than trusting TypeScript generics alone.
+Inject step retries, process loss, provider-success/local-write-loss and supersession. Prove no blind replay/activation.
 
-### Validate before continuing
+# Cross-cutting implementation rules
 
-Inject concurrent start and lost-create-response behavior. Exactly one Workflow identity must be observed.
-
-**Gate:** do not implement phase flow until start/reconciliation is deterministic.
-
-## Milestone 2 — persisted semantic phase orchestration
-
-### Deliverable
-
-The Workflow calls narrow deployment phase methods/stubs and persists product phase transitions in PostgreSQL around those calls.
-
-### Implementation direction
-
-Keep Workflow steps small enough that retry scope matches one semantic phase. Prefer a pattern conceptually like:
-
-```text
-step: load durable deployment state
-step: build phase application call
-step: resource/migration phase application call
-step: publish phase application call
-step: health/activation phase application call
-```
-
-Each application call must be able to see whether its semantic effect is already complete or needs reconciliation.
-
-Do not freeze speculative provider details in this task; concrete Tasks 93–95 own those contracts.
-
-### Validate before continuing
-
-Fake ports prove a completed semantic phase is not re-executed after Workflow retry/restart.
-
-## Milestone 3 — crash/unknown-outcome orchestration tests
-
-### Deliverable
-
-Deterministic tests cover failure between an external semantic success and local phase persistence.
-
-### Implementation direction
-
-Inject at least:
-
-```text
-provider phase reports success then DB update fails
-provider phase throws outcome-unknown
-Workflow callback throws after application service recorded completion
-Worker/request disappears after Workflow create
-```
-
-The next attempt must inspect durable state/reconcile rather than reset the deployment or replay blindly.
+~~~text
+- no Cloudflare Queue
+- no generic job table
+- no one giant Workflow step
+- no Workflow status as public truth
+- no provider call in DB transaction
+- no replay of reconciling external effect
+~~~
 
 # Failure / recovery cases to implement
 
-```text
-Workflow create succeeds, response lost
-Workflow start called concurrently
-request disappears immediately after start
-step retried after process/runtime interruption
-provider phase success + local phase persistence failure
-provider phase outcome unknown
-Workflow instance missing unexpectedly for a durable queued deployment
-```
-
-For each case, define whether the result is:
-
-```text
-reuse existing Workflow
-resume from PostgreSQL
-inspect/reconcile provider phase
-terminal failure
-explicit reconciling state
-```
+~~~text
+Workflow create loss
+Workflow process interruption
+step retry
+provider success/local persistence failure
+provider outcome unknown
+superseded before start
+superseded between phases
+Workflow runtime error after product terminal state
+~~~
 
 # Tests
 
-Use deterministic fake phase ports for orchestration semantics. Concrete Cloudflare/GitHub/D1 behavior belongs to Tasks 93–95 and Task 98.
-
-Required coverage:
-
-```text
-deterministic instance identity
-concurrent/lost-response start convergence
-step retry after completed semantic phase
-provider-success/local-persistence-failure recovery seam
-Workflow provider state never becomes public product state
-```
+Use real PostgreSQL + Cloudflare Workflows runtime with deterministic fake phase ports. Concrete providers are later tasks.
 
 # Verification ladder
 
-```bash
-# focused deployment/Workflow unit + integration tests
+~~~bash
 corepack pnpm --filter @vibeeasy/platform test:integration
-corepack pnpm check:architecture
+corepack pnpm test:worker
 corepack pnpm check
-```
-
-Run a small configured real Workflow start/get/retry smoke if the local runtime cannot prove the pinned provider behavior. Report skipped/unavailable accurately.
+git diff --check
+~~~
 
 # Documentation impact
 
-Update architecture/platform-infrastructure docs for:
-
-```text
-PostgreSQL = product source of truth
-Workflow = durable orchestration engine
-external phases still require explicit idempotency/reconciliation
-```
+Document fixed release steps, PostgreSQL/Workflow truth split, supersession gates and restart semantics.
 
 # Acceptance criteria
 
-- [ ] one durable deployment maps to one deterministic/recoverable Workflow instance;
-- [ ] create-response loss/concurrent start does not create a second orchestration instance;
-- [ ] PostgreSQL remains authoritative product state;
-- [ ] phase calls happen outside DB transactions and resume through narrow application ports;
-- [ ] Workflow retries do not blindly duplicate uncertain provider side effects;
-- [ ] Workflow/provider identities remain internal;
-- [ ] focused tests and `corepack pnpm check` are green.
+- [ ] deployment-specific Workflow replaces inline executor;
+- [ ] fixed per-step PostgreSQL state exists;
+- [ ] Workflow queued execution requires no Cloudflare Queue;
+- [ ] desired/superseded gates run before every new external phase;
+- [ ] unknown provider outcomes block replay/next phase;
+- [ ] restart/retry reuses prior completed steps safely;
+- [ ] Workflow status remains internal evidence;
+- [ ] focused/full gates pass.
 
 # Stop condition
 
-Stop when deployment orchestration is durable, restart-safe, and provider-port-driven. Do not implement builder, WfP publishing, health/activation, public API, or cancellation details.
+Stop when phase ports can be filled by Tasks 93/88/89/94/95 without changing orchestration semantics.
 
 # Non-goals
 
-```text
-- No concrete build runtime.
-- No WfP publisher/activation implementation.
-- No deployment microservice.
-- No generic saga/workflow framework.
-```
+~~~text
+- No concrete providers
+- No public deployment UI
+- No generic jobs framework
+~~~
 
 # Completion report
 
-Report exactly:
-
-```text
+~~~text
 Implemented:
 Engineering evidence:
-- authoritative path reused:
-- Workflow identity/retry model:
-- external-side-effect reconciliation seam:
+- step state machine:
+- Workflow retry/restart:
+- supersession/unknown outcome:
 Research:
 Tests:
 Failure/recovery evidence:
@@ -349,4 +275,4 @@ Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
-```
+~~~
