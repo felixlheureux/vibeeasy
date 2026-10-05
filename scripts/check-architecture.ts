@@ -395,6 +395,29 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
       const imports = extractImportSources(content);
       const relPath = relative(rootDir, file);
 
+      if (
+        /^apps\/platform\/src\/(projects|ide|sandbox|browser)\//.test(relPath)
+      ) {
+        for (const imp of imports) {
+          if (
+            /deployments\/(production-database(?:-composition)?|cloudflare-d1)(?:\.|$)/.test(
+              imp,
+            )
+          )
+            errors.push(
+              `Development paths cannot provision production D1 in ${relPath}: "${imp}"`,
+            );
+        }
+        if (
+          /\b(?:new\s+ProductionDatabaseService|new\s+CloudflareD1)\b/.test(
+            content,
+          )
+        )
+          errors.push(
+            `Development paths cannot provision production D1 in ${relPath}`,
+          );
+      }
+
       // Project is the VibeEasy resource. Application/app remains valid only when it
       // truly describes executable/generated software or an upstream product term.
       // These legacy identifiers/literals have no legitimate meaning in active
@@ -600,6 +623,7 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
     "No better-auth server imports in product domains (projects, ide, deployments)",
     "No @cloudflare/sandbox imports outside apps/platform/src/sandbox/",
     "No IDE imports in deployments",
+    "Development paths cannot provision production D1",
     "No database imports in transports",
     "No runtime/provider/database imports in packages/contracts",
     "Shared React UI stays presentation-only without backend or application-state imports",

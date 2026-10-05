@@ -56,6 +56,10 @@ describe("configuration contract", () => {
     expect(sandboxSecret?.forbiddenDestinations).toContain("auth");
 
     const cfToken = CONFIG_BY_KEY.get("CLOUDFLARE_API_TOKEN");
+    const d1Token = CONFIG_BY_KEY.get("PRODUCTION_D1_API_TOKEN");
+    expect(d1Token?.optional).toBe(true);
+    expect(d1Token?.destinations).toEqual(["platform_secret"]);
+    expect(d1Token?.forbiddenDestinations).toContain("auth");
     expect(cfToken?.destinations).not.toContain("auth_secret");
     expect(cfToken?.destinations).not.toContain("platform_secret");
     expect(cfToken?.forbiddenDestinations).toContain("auth");

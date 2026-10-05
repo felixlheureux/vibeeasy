@@ -45,6 +45,7 @@ export interface ConfigKeyDefinition {
   readonly destinations: readonly ConfigDestination[];
   readonly forbiddenDestinations?: readonly string[];
   readonly description: string;
+  readonly optional?: boolean;
 }
 
 export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
@@ -70,6 +71,17 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
   },
 
   // 2. Operator Credentials (Doppler)
+  {
+    key: "PRODUCTION_D1_API_TOKEN",
+    optional: true,
+    kind: "secret",
+    source: "doppler",
+    owner: "platform",
+    destinations: ["platform_secret"],
+    forbiddenDestinations: ["auth", "dispatch", "cloud_test", "infra"],
+    description:
+      "Account-scoped D1 Write credential for deployment-only production database provisioning",
+  },
   {
     key: "CLOUDFLARE_API_TOKEN",
     kind: "operator_credential",
@@ -122,7 +134,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     destinations: ["cloud_test_config"],
     forbiddenDestinations: ["auth", "platform", "infra", "dispatch"],
     description:
-      "Cloudflare API token for cloud acceptance Container inspection and temporary cleanup-Worker deploy/delete",
+      "Cloudflare API token for cloud acceptance Container inspection, temporary cleanup-Worker deploy/delete and disposable D1 contract fixtures",
   },
   {
     key: "VIBEEASY_CLOUD_TEST_CONTAINER_APPLICATION_ID",
@@ -191,7 +203,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     kind: "public_config",
     source: "doppler",
     owner: "infra",
-    destinations: ["tofu_env", "cloud_test_config"],
+    destinations: ["tofu_env", "cloud_test_config", "platform_var"],
     description: "Cloudflare account ID coordinate",
   },
   {

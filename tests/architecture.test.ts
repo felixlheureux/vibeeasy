@@ -61,6 +61,21 @@ describe("architecture and boundary enforcement", () => {
       ).toContain("Octokit dependency");
     });
 
+    it.each(["projects", "ide", "sandbox", "browser"])(
+      "rejects production D1 provisioning from %s",
+      (domain) => {
+        const dir = join(tempDir, "apps/platform/src", domain);
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(
+          join(dir, "service.ts"),
+          'import { createProductionDatabaseService } from "../deployments/production-database-composition.js";',
+        );
+        expect(
+          checkArchitecture({ rootDir: tempDir }).errors.join("\n"),
+        ).toContain("Development paths cannot provision production D1");
+      },
+    );
+
     it.each(["@better-auth/mcp", "@better-auth/cimd"])(
       "rejects retired OAuth dependency and import: %s",
       (dependency) => {

@@ -15,6 +15,7 @@ export type Env = Omit<Cloudflare.Env, "AUTH"> & {
   PROJECT_PREVIEW?: ParsedPreviewHost;
   QUOTA_POLICY?: QuotaPolicy;
   RUNTIME_CONFIG?: RuntimeConfig;
+  PRODUCTION_D1_API_TOKEN?: string;
 } & Partial<
     Record<keyof typeof import("@vibeeasy/config").POLICY_ENV_KEYS, string>
   >;

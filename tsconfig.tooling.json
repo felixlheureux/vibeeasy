@@ -18,6 +18,7 @@
     "scripts/check-test-conventions.ts",
     "scripts/cloud-preflight.ts",
     "scripts/cloud-test.ts",
+    "scripts/d1-provider-test.ts",
     "scripts/deploy-platform.ts",
     "scripts/dashboard-dev.ts",
     "scripts/local-db.ts",

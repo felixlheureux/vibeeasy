@@ -23,6 +23,7 @@ projects:
       dev:
         BETTER_AUTH_SECRET: ''
         SANDBOX_ACCESS_SECRET: ''
+        PRODUCTION_D1_API_TOKEN: ''
         CLOUDFLARE_API_TOKEN: ''
         NEON_API_KEY: ''
         DATABASE_URL: ''
@@ -35,5 +36,6 @@ projects:
       prd:
         BETTER_AUTH_SECRET: ''
         SANDBOX_ACCESS_SECRET: ''
+        PRODUCTION_D1_API_TOKEN: ''
         CLOUDFLARE_API_TOKEN: ''
         NEON_API_KEY: ''

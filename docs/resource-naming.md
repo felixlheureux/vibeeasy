@@ -284,6 +284,8 @@ projdb-<provider_project_token>-prd
 
 Task 36 uses local D1 simulation and creates no real development D1.
 
+The deployment adapter implements `providerProjectToken` once from the canonical public Project ID. PostgreSQL claims this name with the designated account before creation, then records Cloudflare's returned UUID. Exact-name reconciliation applies only while that durable creation claim lacks a UUID; later operations use the UUID exclusively. No mutable Project label, raw UUID, fallback suffix or retry timestamp enters the name.
+
 ## Preview hostname label
 
 Use:

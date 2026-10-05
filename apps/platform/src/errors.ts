@@ -228,7 +228,7 @@ type ConstructorArgs<C extends ErrorCode> =
 
 export class VibeEasyError<C extends ErrorCode = ErrorCode> extends Error {
   readonly definition: ErrorDefinition;
-  readonly safeDetails?: SafeDetailsFor<C>;
+  readonly safeDetails: SafeDetailsFor<C> | undefined;
   diagnostic?: DiagnosticContext;
 
   get status(): number {

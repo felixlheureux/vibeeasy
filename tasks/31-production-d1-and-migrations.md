@@ -100,8 +100,8 @@ Required order:
 
 ## Parent acceptance
 
-- [ ] one Project converges to one exact production D1;
-- [ ] create-response loss cannot create duplicate Project databases;
+- [x] one Project converges to one exact production D1;
+- [x] create-response loss cannot create duplicate Project databases;
 - [ ] production migrations are derived from exact checkpoint source backup;
 - [ ] migration runner uses platform-controlled Cloudflare tooling/credentials;
 - [ ] official migration ledger + VibeEasy checksum/provenance prevent unsafe replay/drift;

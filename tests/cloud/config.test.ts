@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cloudTestConfig } from "./config.js";
+import { cloudTestConfig, d1ProviderTestConfig } from "./config.js";
 
 afterEach(() => vi.unstubAllEnvs());
 function configure(id: string) {
@@ -12,6 +12,22 @@ function configure(id: string) {
 }
 
 describe("cloud application identity configuration", () => {
+  it("fails D1 preflight without credentials or for a production/local environment", () => {
+    const config = {
+      VIBEEASY_CLOUD_TEST_CLOUDFLARE_ACCOUNT_ID: "1".repeat(32),
+      VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN: "fixture-token",
+    };
+    expect(d1ProviderTestConfig(config).accountId).toBe(
+      config.VIBEEASY_CLOUD_TEST_CLOUDFLARE_ACCOUNT_ID,
+    );
+    expect(() => d1ProviderTestConfig({})).toThrow("PREFLIGHT");
+    expect(() =>
+      d1ProviderTestConfig({ ...config, VIBEEASY_ENVIRONMENT: "production" }),
+    ).toThrow("PREFLIGHT");
+    expect(() =>
+      d1ProviderTestConfig({ ...config, VIBEEASY_ENVIRONMENT: "local" }),
+    ).toThrow("PREFLIGHT");
+  });
   it.each([
     "d5bc37ac9c6c4ac8995c36678baabeff",
     "a03acadc-51a0-4d1d-9d4a-0004892bba08",

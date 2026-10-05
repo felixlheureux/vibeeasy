@@ -406,7 +406,13 @@ Passive receipt inspection works after DO restart or physical compute destructio
 
 Production D1 is Project-owned provider state and is separate from development preview data.
 
-A real production D1 is provisioned only when the production deployment path requires it. Migrations execute from the exact trusted deployment source revision—not a moving development checkout.
+A real production D1 is provisioned only when the production deployment path requires it. `ProductionDatabaseService` is a deployment-only capability; Project creation, preview and development checkpoints cannot construct it. Workflow integration and exact-checkpoint migration execution remain queued work.
+
+PostgreSQL `production_databases` owns one persistent resource claim per Project. Before any provider call, it commits the deterministic name, controlled account and fixed configuration (unrestricted jurisdiction, no location hint, disabled read replication). Provider calls run outside transactions. Name-filtered inventory is searched to exhaustion within bounded pages, and only exact-name equality can reconcile an already-durable creation claim. One compatible candidate is verified with GET; multiple candidates or incompatible identity/configuration fail closed. Cloudflare rejects a duplicate name within the account; concurrent create calls and lost responses converge through that same claimed name. An exhausted operation budget retains unresolved intent for later inspection.
+
+Once the exact provider UUID is persisted, ensure uses only GET of that UUID. Missing resources and name/configuration drift never trigger replacement or adoption. PostgreSQL compare-and-set and account/name/UUID uniqueness prevent conflicting ownership. Archive and failed releases preserve the claim; the restrictive Project foreign key prevents deletion from erasing cleanup identity. Names alone never authorize destructive cleanup. Provider identity, credentials and response bodies stay internal; later migration/binding capabilities consume a provider-neutral Project reference. Development snapshot data is never imported implicitly.
+
+Production migrations will execute from the exact trusted deployment source revision, independently of the live development checkout.
 
 Generated application code still refers to its database binding as `env.DB`; that is legitimate application terminology and independent from the Project control-plane vocabulary.
 

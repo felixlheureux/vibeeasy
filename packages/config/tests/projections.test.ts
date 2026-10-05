@@ -72,6 +72,23 @@ describe("configuration projections and allowlisting", () => {
     ).toEqual({ SANDBOX_ACCESS_SECRET: "preview-signing" });
   });
 
+  it("projects an optional dedicated production D1 credential only to Platform", () => {
+    const input = { ...dummySecrets, PRODUCTION_D1_API_TOKEN: "d1-only-token" };
+    expect(buildPlatformSecretProjection(input)).toEqual({
+      SANDBOX_ACCESS_SECRET: dummySecrets.SANDBOX_ACCESS_SECRET,
+      PRODUCTION_D1_API_TOKEN: "d1-only-token",
+    });
+    expect(buildAuthSecretProjection(input)).not.toHaveProperty(
+      "PRODUCTION_D1_API_TOKEN",
+    );
+    expect(buildWranglerDeployEnv(input)).not.toHaveProperty(
+      "PRODUCTION_D1_API_TOKEN",
+    );
+    expect(buildTofuChildEnv(input)).not.toHaveProperty(
+      "PRODUCTION_D1_API_TOKEN",
+    );
+  });
+
   it("throws when platform secrets are missing", () => {
     expect(() => buildPlatformSecretProjection({})).toThrow(
       /Missing required platform secrets/,

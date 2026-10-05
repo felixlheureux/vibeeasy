@@ -99,6 +99,7 @@ if (!isOffline) {
       const requiredSecrets = CONFIG_CONTRACT.filter(
         (c) =>
           c.kind === "secret" &&
+          !c.optional &&
           c.destinations.some((d) => d.includes("secret")),
       );
 

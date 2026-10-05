@@ -35,6 +35,34 @@ const requiredTestSecretKeys = [
 
 let cached: CloudTestConfig | undefined;
 
+/** Focused provider proof shares the existing cloud credential/config owner. */
+export function d1ProviderTestConfig(source: NodeJS.ProcessEnv = process.env) {
+  const environment = getEnvironmentConfig(
+    source.VIBEEASY_ENVIRONMENT ?? "test",
+  );
+  const accountId = (
+    source.VIBEEASY_CLOUD_TEST_CLOUDFLARE_ACCOUNT_ID ||
+    source.CLOUDFLARE_ACCOUNT_ID ||
+    ""
+  ).trim();
+  const apiToken =
+    source.VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN?.trim() ?? "";
+  if (
+    !environment.destructiveTestsAllowed ||
+    environment.environment === "local" ||
+    !/^[0-9a-f]{32}$/.test(accountId) ||
+    !apiToken
+  )
+    throw new Error(
+      "PREFLIGHT: D1 provider tests require a non-production environment, test account and D1 Write test credential",
+    );
+  return Object.freeze({
+    accountId,
+    apiToken,
+    destructiveTestsAllowed: true as const,
+  });
+}
+
 function credentialFreeHttpsOrigin(
   value: string,
   varName: string,

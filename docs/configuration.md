@@ -320,6 +320,12 @@ Local D1 CLI acceptance harnesses own `WRANGLER_SEND_METRICS=false` in their chi
 
 `EnvironmentConfig.authUrl` is the canonical Cloudflare authorization-server issuer. `getDerivedCoordinates` projects it to Platform's `AUTH_ISSUER_URL` and derives the exact `MCP_RESOURCE_URL` from `platformUrl`. `AUTH_JWKS_URL` and the derived JWKS coordinate are retired. The existing `AUTH` Service Binding supplies both Better Auth human-session HTTP and private Cloudflare token-validation RPC. No introspection URL, secret or token-verification timing knob is added. Auth's `OAUTH_KV` remains Auth-only; Platform never reads OAuth storage directly.
 
+## Production database configuration
+
+`PRODUCTION_D1_API_TOKEN` is an optional Platform-only secret in `CONFIG_CONTRACT`, projected by the existing allowlisted deployment secret loader when present. The deployment-only composition requires it before provisioning; development Project/IDE operations need no D1 credential. It must have account-scoped D1 Write permission, which also permits list/get. The broader operator `CLOUDFLARE_API_TOKEN` is never projected into Platform. `CLOUDFLARE_ACCOUNT_ID` reuses the existing validated Platform variable and is retained in each durable resource claim; an account/environment change cannot adopt another database.
+
+Unrestricted jurisdiction, omitted location hint and disabled read replication are fixed beta provisioning policy owned by the production-database domain/schema, not caller inputs or new environment knobs. `RuntimeConfig.operations.defaultOperationTimeoutMs` supplies the whole ensure provider deadline. The adapter owns fixed wire-validation bounds (64 KiB per response, ten items per page and ten search pages); incomplete inventory fails closed. The service has no automatic POST retry. Later Workflow retry must start with reconciliation of the durable claim.
+
 ## Automatic checkpoint policy
 
 RuntimeConfig.maintenance owns idleRetirementDelayMs (90 seconds) and alarmRetryDelayMs (30 seconds), both positive safe integer milliseconds. Explicit Project activity schedules only retirement; active development has no quiet/max-age checkpoint policy or environment override. A physical veto defers the checkpoint itself and retries retirement at a bounded rate without acknowledging durability. These committed defaults are independent of Vitest budgets.

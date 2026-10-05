@@ -313,7 +313,9 @@ Record exact date, client product, account/plan, region, protocol/auth behavior,
 
 ### Task 158 development-only handoff gate
 
-**Status: not tested.** Run after Tasks 99, 100, 158, 157, and 101 are deployed, before production work. Task 158 deterministic implementation is separate evidence, not hosted acceptance.
+**Status: complete by operator confirmation on 2026-10-05.** The operator confirmed that this development-only acceptance was done and directed the queue to proceed to Task 31 / Phase I production D1. No client/version/surface details or traces were supplied in this session; do not infer them from deterministic checks. This confirmation closes only the pre-production handoff gate. Task 35's broader production/release acceptance remains open.
+
+The gate runs after Tasks 99, 100, 158, 157, and 101 are deployed, before production work. Task 158 deterministic implementation is separate evidence, not hosted acceptance.
 
 Use beginner-facing setup without private coaching, a required skill, a transferred transcript, a local terminal, or a desktop bridge. Exercise ambiguous and explicit existing/new intent, material missing questions, build/verify, PROJECT.md update, successful checkpoint, and actual preview. Independently authorize a different hosted assistant in a fresh chat, rediscover the same Project, read brief/source, change/verify/checkpoint. Continue on an actual supported mobile surface and inspect state after interruption/expiry before replaying any mutation.
 

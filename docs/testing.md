@@ -19,7 +19,7 @@ Central rule:
 
 > **Test at the lowest-cost, highest-fidelity boundary that proves the behavior. Make remote/provider tests explicit.**
 
-Template activation and Project template selection use PostgreSQL integration tests. Fresh Testcontainers apply the single committed Drizzle baseline, including its template bootstrap/trigger supplement. The migration test verifies all current schema tables/columns, declared indexes and constraints, source-backup requirements and same-template activation. Project admission tests prove immutable template versions and Project selection. There is no dependency on the deleted pre-release migration journal or publication state.
+Template activation and Project template selection use PostgreSQL integration tests. Fresh Testcontainers apply the committed Drizzle baseline, including its template bootstrap/trigger supplement, and subsequent migrations. The migration test verifies all current schema tables/columns, declared indexes and constraints, source-backup requirements and same-template activation. Project admission tests prove immutable template versions and Project selection. There is no dependency on the deleted pre-release migration journal or publication state.
 
 Workspace unit tests cover internal source/template hydration, interrupted staging cleanup, checkout validation, deadline and local Git failure classification, frozen dependency installation, warm prepared-marker reuse, and fail-closed incompatible-marker preservation. Task 138 owns real-cloud proof after physical Sandbox destruction.
 Real-cloud cold acceptance repeats fresh Project creation and physical Sandbox resets because one successful run does not prove intermittent reliability.
@@ -313,6 +313,8 @@ Potential convention:
 ```
 
 Provider tests are explicit and opt-in. They are not normal `pnpm check` work.
+
+`corepack pnpm test:provider:d1` is the focused production-D1 contract gate. It uses the existing Doppler `test` credential/account loader, fails preflight for missing or production configuration, and creates one Project-owned `-test` D1 through the actual adapter/service and an isolated PostgreSQL Testcontainer. Its private creation receipt is retained while the product create response is deliberately discarded. It proves concurrent first creates, exact-name recovery, duplicate-name rejection, partial-filter semantics, exact UUID/configuration and a query. Private receipts remain outside the disposable database on unresolved failure, and fixture requests have a ten-second ceiling within the existing sixty-second proof budget. Teardown validates the receipt-owned UUID/name, deletes that exact database and verifies absence before removing local ownership records; it never selects cleanup targets by inventory/name. The explicit fixture has a 60-second test budget, retry zero, and stays outside deterministic lanes. Local integration separately proves concurrent claims, real PostgreSQL persistence rejection, identity/configuration conflicts and restrictive cleanup ownership; its narrow provider fault seam is not cloud evidence.
 
 Use them only when a focused provider contract adds evidence beyond the broader real-cloud acceptance suite.
 

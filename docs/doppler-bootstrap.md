@@ -61,6 +61,7 @@ UPPER_SNAKE_CASE
 | --- | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | yes | Auth Worker | High-entropy auth session/token signing secret. |
 | `SANDBOX_ACCESS_SECRET` | yes | Platform Worker | High-entropy secret for signing Sandbox preview tokens. |
+| `PRODUCTION_D1_API_TOKEN` | yes | Platform Worker | Optional dedicated account-scoped D1 Write token; required by deployment-only database provisioning, unused by development. |
 | `CLOUDFLARE_API_TOKEN` | yes | Deploy / Infra | Least-privilege token for Cloudflare deployment & infrastructure. |
 | `NEON_API_KEY` | yes | Infra | Neon management API key for provisioning. |
 | `DATABASE_URL` | yes | Local tooling | Direct PostgreSQL URL for Drizzle migrations / local Hyperdrive proxy. |
@@ -83,7 +84,7 @@ The Test environment is **only for real-cloud acceptance**. Public URLs use cano
 | Key | Secret? | Description |
 | --- | --- | --- |
 | `VIBEEASY_CLOUD_TEST_DATABASE_URL` | yes | Direct PostgreSQL URL for temporary cloud fixture setup/cleanup. |
-| `VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN` | yes | Isolated-account API token for Container inspection and temporary cleanup-Worker deploy/delete. |
+| `VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN` | yes | Test-account API token for Container inspection, temporary cleanup-Worker deploy/delete and disposable D1 contract fixtures (D1 Write). |
 | `VIBEEASY_CLOUD_TEST_CONTAINER_APPLICATION_ID` | yes | Cloudflare Container application UUID. |
 
 ---
@@ -94,6 +95,7 @@ The Test environment is **only for real-cloud acceptance**. Public URLs use cano
 | --- | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | yes | Auth Worker | Production Better Auth signing secret. |
 | `SANDBOX_ACCESS_SECRET` | yes | Platform Worker | Production Sandbox preview token signing secret. |
+| `PRODUCTION_D1_API_TOKEN` | yes | Platform Worker | Dedicated account-scoped D1 Write token for production database provisioning; configure before enabling releases. |
 | `CLOUDFLARE_API_TOKEN` | yes | Deploy / Infra | Production Cloudflare deployment/infra token. |
 | `NEON_API_KEY` | yes | Infra | Production Neon management API key for provisioning. |
 

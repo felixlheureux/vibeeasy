@@ -1,6 +1,7 @@
 # Task 88 — Production D1 Resource Provisioning
 
 **Priority:** P0
+**Status:** Complete — 2026-10-05.
 **Parent:** [31 — Production D1 Provisioning and Migration Safety](31-production-d1-and-migrations.md)
 **Depends on:** [87 — Development DB Restore and Cloud Acceptance](87-development-db-restore-and-cloud-acceptance.md)
 **Successor:** [89 — Exact-Checkpoint Production D1 Migrations](89-exact-source-d1-migrations.md)
@@ -107,7 +108,7 @@ current Cloudflare config/provider adapters
 
 ## Current implementation / starting map
 
-No production-D1 resource table/service exists. Development D1 snapshots are a separate R2/PostgreSQL subsystem and must remain separate.
+The deployment-owned `ProductionDatabaseService`, narrow Cloudflare D1 adapter and PostgreSQL `production_databases` claim table are implemented. Lazy composition is available only to deployment code; no public/development path constructs it. Development D1 snapshots remain a separate R2/PostgreSQL subsystem. Workflow integration, migration execution and publishing remain successor work.
 
 ## Locked decisions / invariants
 
@@ -242,14 +243,14 @@ Document production D1 creation timing, one-per-Project ownership, current name�
 
 # Acceptance criteria
 
-- [ ] one Project has one durable production-D1 claim;
-- [ ] claim/name exists before provider create;
-- [ ] current API assumptions are verified against a real fixture;
-- [ ] create-response/local-write loss converges without duplicate D1;
-- [ ] exact UUID becomes authoritative once persisted;
-- [ ] development cannot provision production D1;
-- [ ] provider identity remains internal;
-- [ ] focused/full gates pass.
+- [x] one Project has one durable production-D1 claim;
+- [x] claim/name exists before provider create;
+- [x] current API assumptions are verified against a real fixture;
+- [x] create-response/local-write loss converges without duplicate D1;
+- [x] exact UUID becomes authoritative once persisted;
+- [x] development cannot provision production D1;
+- [x] provider identity remains internal;
+- [x] focused/full gates pass.
 
 # Stop condition
 
@@ -266,18 +267,30 @@ Stop when one production database can be safely ensured/reconciled. Do not execu
 
 # Completion report
 
-~~~text
-Implemented:
+Implemented: one persistent production-D1 claim per Project, deterministic `projdb-<100-bit Project token>-<env>` naming, account/config retention, exact-name create reconciliation and exact-UUID validation after persistence. The additive Drizzle migration preserves the existing baseline and creates no provider resources. PostgreSQL uniqueness, ready-pair checks, compare-and-set and a restrictive Project foreign key preserve ownership through concurrent calls, archive and failed releases. Only deployment composition can construct the capability. The dedicated optional `PRODUCTION_D1_API_TOKEN` is allowlisted to Platform; ordinary development still needs only its preview signing secret. Config doctor recognizes the optional secret and provisioning requires it explicitly. Provider responses and Drizzle parameter-bearing failures are normalized without leaking account/UUID/token into errors or telemetry.
+
 Engineering evidence:
-- resource claim/concurrency:
-- create reconciliation:
-- config/ownership boundary:
-Research:
-Real D1 fixture:
+
+- Resource claim/concurrency: 17 real-PostgreSQL cases passed, including independent-client first claims, competing UUID observations, alternate-unique-index contention, provider ownership uniqueness and ready-pair constraints. The first race run exposed a target-only `ON CONFLICT` failure on the account/name index; unqualified conflict handling plus stored-claim validation fixed it, without weakening the constraints or test.
+- Create reconciliation: actual concurrent Cloudflare creates returned one resource; the successful response was deliberately discarded after retaining private fixture ownership. Both service invocations converged on its UUID, and later ensure made no create call. A PostgreSQL trigger independently rejected persistence after successful creation; retry recovered the exact existing resource without another POST.
+- Failure/recovery: zero/one/multiple exact results, similar names, definite validation/auth rejection, unresolved create, missing recorded UUID, changed name/configuration/account and mismatched UUID all retain truthful state or fail closed. Ready resources never fall back to inventory or replacement. Private fixture receipts outlive the disposable Testcontainer on unresolved cleanup, and test/cleanup failures are retained together.
+- Config/ownership boundary: account-scoped D1 Write is isolated inside the adapter; the existing operator token is not projected into Platform. Environment naming/configuration is not a caller field. Service results carry only a provider-neutral internal Project reference. Architecture tests reject provisioning imports/construction from Projects, IDE, Sandbox and browser domains. No migration/publish/development-snapshot behavior changed.
+
+Research: checked current official [create](https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/create/), [list](https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/list/), [get](https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/get/), [data location](https://developers.cloudflare.com/d1/configuration/data-location/), D1 changelog, Worker best practices and pinned Wrangler 4.147.0/configuration. Documented create supplies the UUID rather than accepting caller identity; list describes a search and omits complete replication details, so exact equality and GET validation are required. `total_count` is documented as unfiltered; bounded page exhaustion is used instead. Beta policy is unrestricted jurisdiction, no location hint and disabled read replication. GET missing remains an integrity failure after UUID persistence.
+
+Real D1 fixture: initial credentials returned HTTP 401/code 10000. The operator added D1 Write to the existing token; both test/development credential read preflights then passed. Disposable test-account observations confirmed duplicate create HTTP 400/code 7502, partial and exact name search, unrestricted jurisdiction returned as `null`, disabled read replication, production version and exact UUID GET. `SELECT 1` succeeded. Each fixture's exact receipt-owned UUID was deleted and GET confirmed HTTP 404/code 7404. These are observed provider behaviors, not claims of documented exactly-once or list consistency guarantees. No production database, account reset or Worker deployment was performed.
+
 Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-~~~
+
+- `corepack pnpm --filter @vibeeasy/platform test:integration production-database migrations`: passed; final full gate includes all 17 provisioning cases plus migration/schema proof.
+- `corepack pnpm --filter @vibeeasy/platform test:unit cloudflare-d1`: 10 tests passed, covering naming, bounded framing/search, config/version checks and safe failure normalization.
+- `corepack pnpm test:provider:d1`: final concurrent actual-provider/PostgreSQL proof passed, with verified cleanup; retry zero. The new explicit fixture owns a 60-second budget and 10-second request ceiling, separate from unchanged production runtime timing.
+- `corepack pnpm --filter @vibeeasy/config test`: 25 passed.
+- `corepack pnpm check`: final deterministic gate passed, 1,247 tests across 26 uncached successful tasks; includes Platform 242-test integration, local Worker/starter proof, typechecks, architecture/config/docs/lint and the existing 13-scenario deterministic AX corpus.
+- `git diff --check`: passed.
+
+Docs impact: updated architecture, code architecture, configuration, resource naming, testing, local setup and Doppler bootstrap to describe the implemented ownership/reconciliation boundary and explicit provider gate.
+
+Deviations from task: deterministic PostgreSQL failure/concurrency cases use a narrow owned provider-port fault seam for controlled impossible/conflicting states; actual concurrent create/list/get/response-loss behavior is independently proven against real D1. No provider availability enters ordinary checks. Optional credential projection is staged without requiring unused D1 credentials for existing development paths. The only shared error change corrects its explicit `undefined` type for strict tooling compilation; public error semantics are unchanged.
+
+Follow-ups intentionally not done: Task 89 exact-checkpoint migrations, Task 90 production `DB` binding, Workflow release integration, persistent purge and production rollout. Configure the dedicated deployment credential before enabling production releases; the broad operator credential remains tooling-only.

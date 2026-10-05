@@ -357,6 +357,8 @@ Clean build compute may use Sandbox behind a deployment-owned port, but it is no
 
 Production activation is represented by `projects.active_deployment_id`, not duplicated provider “active version” assumptions.
 
+Production database provisioning lives under `deployments/`, behind a narrow control-plane provider port. Development domains cannot import or construct that capability; the architecture checker enforces this direction. The service returns a provider-neutral internal Project reference, while PostgreSQL retains exact account/resource ownership. Its dedicated credential is constructed only at the lazy deployment composition boundary.
+
 ## 17. Architecture checks enforce dependency direction
 
 `scripts/check-architecture.ts` and its tests should remain lightweight but meaningful.
