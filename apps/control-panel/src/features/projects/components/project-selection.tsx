@@ -1,32 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftIcon, RefreshCwIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { useAccountScope } from "@/lib/query/scope";
 import { projectQuery, workspaceQuery } from "../queries";
+import { developmentStates, projectLifecycleStates } from "../status";
 import { PreviewOpen } from "./preview-open";
 import { ReadError } from "./read-error";
-
-const developmentStates = {
-  ready: {
-    label: "Ready",
-    copy: "Development workspace is ready. Open Preview to see your latest changes.",
-  },
-  cold: {
-    label: "Asleep",
-    copy: "Development workspace is asleep. Ask your assistant to start development before opening a preview.",
-  },
-  stopped: {
-    label: "Stopped",
-    copy: "Development workspace is stopped. Ask your assistant to start development before opening a preview.",
-  },
-  unknown: {
-    label: "Unavailable",
-    copy: "Development status is unavailable. Refresh or ask your assistant to inspect it.",
-  },
-} as const;
 
 function Development({ projectId }: { projectId: string }) {
   const scope = useAccountScope();
@@ -42,7 +24,9 @@ function Development({ projectId }: { projectId: string }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Development</h2>
-        {!result.isPending && <Badge variant="outline">{status.label}</Badge>}
+        {!result.isPending && (
+          <StatusBadge tone={status.tone} label={status.label} />
+        )}
       </div>
       {result.isPending ? (
         <div role="status" className="space-y-2">
@@ -114,11 +98,11 @@ export function ProjectSelection({ projectId }: { projectId: string }) {
                   <h1 className="min-w-0 break-words text-2xl font-semibold">
                     {result.data.name}
                   </h1>
-                  <Badge
-                    variant={result.data.archived_at ? "secondary" : "outline"}
-                  >
-                    {result.data.archived_at ? "Archived" : "Active"}
-                  </Badge>
+                  <StatusBadge
+                    {...projectLifecycleStates[
+                      result.data.archived_at ? "archived" : "active"
+                    ]}
+                  />
                 </div>
                 <p className="break-words text-sm text-muted-foreground">
                   {result.data.slug}

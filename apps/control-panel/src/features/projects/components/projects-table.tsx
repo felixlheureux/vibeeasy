@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ProjectSummary } from "@vibeeasy/contracts";
 import { format, isValid } from "date-fns";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import {
   Table,
   TableBody,
@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { projectLifecycleStates } from "../status";
 
 function ProjectDate({ value }: { value: string }) {
   const date = new Date(value);
@@ -63,9 +64,11 @@ export function ProjectsTable({
                 </div>
               </TableCell>
               <TableCell>
-                <Badge variant={project.archived_at ? "secondary" : "outline"}>
-                  {project.archived_at ? "Archived" : "Active"}
-                </Badge>
+                <StatusBadge
+                  {...projectLifecycleStates[
+                    project.archived_at ? "archived" : "active"
+                  ]}
+                />
               </TableCell>
               <TableCell className="text-muted-foreground">
                 <ProjectDate value={project.last_activity_at} />

@@ -113,8 +113,12 @@ it("preserves loaded pages on a partial failure, retries the cursor, and opens a
   expect(
     within(rows[1]).getByRole("link", { name: "Updated Project" }),
   ).toBeTruthy();
-  expect(within(rows[1]).getByText("Archived")).toBeTruthy();
-  expect(within(rows[2]).getByText("Active")).toBeTruthy();
+  expect(within(rows[1]).getByText("Archived").getAttribute("data-tone")).toBe(
+    "neutral",
+  );
+  expect(within(rows[2]).getByText("Active").getAttribute("data-tone")).toBe(
+    "success",
+  );
   expect(screen.getByText("2 Projects loaded")).toBeTruthy();
   expect(screen.getAllByRole("link", { name: "Updated Project" })).toHaveLength(
     1,

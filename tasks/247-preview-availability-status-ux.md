@@ -1,6 +1,7 @@
 # Task 247 — Preview Availability and Semantic Status UX
 
 **Type:** Parent Plan / product UX workstream — execute children, not this file.
+**Status:** Complete — 2026-10-05
 **Priority:** P0 — preview affordance must reflect actual development availability and status semantics must be consistent.
 
 ## Goal
@@ -165,11 +166,11 @@ Task 249 is presentation-only and must not introduce lifecycle semantics.
 - [x] server enforces warm-only preview issuance even if browser state is stale;
 - [x] agent `workspace.ensure` still starts/prepares development and exposes preview URL;
 - [x] cold/stopped dashboard copy directs the user back to the connected assistant rather than offering a start action;
-- [ ] one semantic status vocabulary owns status colors;
-- [ ] status colors are implemented through canonical tokens/component ownership, not feature-local color classes;
-- [ ] visible labels continue conveying meaning without color;
-- [ ] existing Project/development status surfaces use the shared presentation consistently;
-- [ ] desktop/mobile/accessibility behavior is verified.
+- [x] one semantic status vocabulary owns status colors;
+- [x] status colors are implemented through canonical tokens/component ownership, not feature-local color classes;
+- [x] visible labels continue conveying meaning without color;
+- [x] existing Project/development status surfaces use the shared presentation consistently;
+- [x] desktop/mobile/accessibility behavior is verified.
 
 
 ## Non-goals
@@ -187,4 +188,7 @@ no redesign of dashboard shell
 
 ## Child progress — 2026-10-05
 
-Task 248 is complete: server-authorized warm-only preview, dashboard cutover and disabled/error/stale-ready behavior passed the full deterministic gate, real local Chromium desktop/mobile/reflow proof and AX regression. Agent workspace.ensure remains unchanged. Task 249 is next; semantic status presentation and parent closeout remain pending. See Task 248 for exact evidence and limitations.
+Task 248 is complete: server-authorized warm-only preview, dashboard cutover and disabled/error/stale-ready behavior passed the full deterministic gate, real local Chromium desktop/mobile/reflow proof and AX regression. Agent workspace.ensure remains unchanged. Task 249 is now complete; the semantic status system and parent acceptance are closed. See Task 248 for exact evidence and limitations.
+
+
+Task 249 is complete: one shared Vega StatusBadge and canonical five-tone light/dark tokens, typed Projects/Development mappings, visible labels and long-label wrapping. The final 1,137-test deterministic gate and all 26 repository tasks passed. Real local Chromium verified light/dark desktop/mobile/reflow, all five token contrast pairs, settled compiled badge colors and table/card layouts. Ready/stopped/error observations are controlled frontend presentation fixtures, not provider readiness proof; cold and archived reads use real services. No deployment or provider provisioning was performed. See Task 249 for first-failure history and exact evidence. Parent 247 is complete; automatic checkpointing resumes with executable Task 234.

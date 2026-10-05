@@ -1,5 +1,6 @@
 # Task 249 — Shared Semantic Status System
 
+**Status:** Complete — 2026-10-05
 **Priority:** P0
 **Parent:** [247 — Preview Availability and Semantic Status UX](247-preview-availability-status-ux.md)
 **Depends on:** [248 — Warm-Only Dashboard Preview Capability](248-warm-only-dashboard-preview.md)
@@ -339,14 +340,14 @@ color never stands alone
 
 # Acceptance criteria
 
-- [ ] one shared semantic status primitive/variant exists;
-- [ ] five semantic tones have one canonical light/dark token owner;
-- [ ] Development Ready/Asleep/Stopped/error use typed semantic mappings;
-- [ ] Project Active/Archived use the same shared status presentation;
-- [ ] no feature-local semantic green/yellow/red class recipe remains for migrated surfaces;
-- [ ] visible text conveys every status without color;
-- [ ] representative light/dark/mobile states remain accessible and coherent;
-- [ ] shared UI/control-panel/full checks pass.
+- [x] one shared semantic status primitive/variant exists;
+- [x] five semantic tones have one canonical light/dark token owner;
+- [x] Development Ready/Asleep/Stopped/error use typed semantic mappings;
+- [x] Project Active/Archived use the same shared status presentation;
+- [x] no feature-local semantic green/yellow/red class recipe remains for migrated surfaces;
+- [x] visible text conveys every status without color;
+- [x] representative light/dark/mobile states remain accessible and coherent;
+- [x] shared UI/control-panel/full checks pass.
 
 # Stop condition
 
@@ -385,3 +386,44 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ~~~
+
+## Implementation and verification — 2026-10-05
+
+Implemented:
+- Promoted the existing Vega Badge to `@vibeeasy/ui/badge`, preserving the dashboard re-export. `@vibeeasy/ui/status-badge` composes it with a required visible label and typed tone; no default icon or live-region announcement is added.
+- Added one light/dark background/foreground/border token set in `packages/ui/style.css` for success, warning, danger, information and neutral. Rebuilt Auth's generated assets because Auth consumes the same theme.
+- Projects owns exhaustive readonly Development mappings using canonical `WorkspaceStatus` plus the local unavailable presentation, and one Project lifecycle mapping reused by the table and overview.
+
+Engineering evidence:
+- Authoritative path reused: validated Query/product data → feature-owned label/tone mapping → shared StatusBadge → canonical theme tokens.
+- Invariants/atomicity/concurrency model: presentation only; existing workspace/preview/lifecycle/Query behavior and loading skeletons remain authoritative. No new mutation, distributed state, retry or polling.
+- Config/constant ownership: semantic colors are UI design tokens, not runtime configuration or environment variables. Feature mappings contain no literal color recipes or arbitrary server-string style keys.
+- Contract/frontend proof: required visible label, exhaustive workspace-state typing, canonical shared exports, and repeated lifecycle mappings have one owner. The inherited Vega shape is retained; long labels wrap without clipping.
+- Shortcuts avoided: no generic status registry/framework, new component library, fabricated product states, copied primitives, color-only meaning or snapshots.
+
+Research:
+- Rechecked current [Atlassian Lozenge appearances](https://atlassian.design/components/lozenge): neutral, success, warning, danger and information remain supported semantic terminology. This is a design reference, not an added dependency.
+- Rechecked [WCAG use of color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color) and [minimum contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). Labels retain exact meaning without color; the browser verifies every light/dark token text pairing meets 4.5:1. Decorative badge borders additionally meet the test's 3:1 border/fill target.
+
+Accessibility and failure/recovery evidence:
+- 85 dashboard tests passed, including all five shared tones, Ready/Asleep/Stopped/Unavailable, malformed future-state responses, HTTP query errors, Active/Archived in the overview and table, and pending reads without semantic status.
+- The final local Chromium journey passed at 1280×720, 375×812 and 640×360 zoom-equivalent reflow in light/dark themes. It verifies actual compiled token colors on rendered badges, all five token contrast pairs, long-label wrapping, table/card contexts and existing keyboard/disabled-action behavior.
+- Real dashboard BFF/Platform/Auth/PostgreSQL paths and owned Project read fixtures remain in that journey. Ready/stopped/error observations are controlled browser response fixtures for presentation only; cold and archived Project reads use actual services. Temporary visual probes and browser routes are removed; owned user/Project fixtures are cleaned up by the existing harness. Viewport emulation is not native-mobile compatibility proof.
+- Initial browser measurement failed because tsx's nested named-function transform referenced `__name` in the browser. The helper now uses serializable inline callbacks. The strengthened exact-color assertion initially observed inherited Badge transition interpolation; condition-based polling now observes settled colors without sleeps or changed deadlines.
+- The first full gate found stale generated Auth assets; rebuilt them. The next gate passed all 1,137 deterministic tests but live-D1 seeding returned 404 because the concurrently running local dashboard occupied its fixed 5173 port. Stopped the owned local services and verified the listener was absent before final verification. No product/test timeout or scheduling policy changed.
+
+Tests:
+- `corepack pnpm --filter @vibeeasy/ui typecheck`: passed.
+- `corepack pnpm --filter @vibeeasy/control-panel test`: 85 passed.
+- `corepack pnpm --filter @vibeeasy/control-panel typecheck`: passed.
+- `DATABASE_URL=<local vibeeasy-postgres> corepack pnpm test:dashboard:local`: passed; final strengthened browser proof described above.
+- Final `corepack pnpm check`: passed; 1,137 deterministic tests, all 26 Turbo tasks, production builds/typechecks, real PostgreSQL/workerd lanes, live-D1 coherence and static architecture/lint/docs/config/Sandbox checks.
+- `git diff --check`: passed.
+
+Provider/cloud/AX evidence: no provider provisioning, cloud deployment, database reset or AX run; this task changes presentation only and no agent-facing contracts. Local real services/Chromium and the deterministic repository gate own the required proof. Existing manual-only CI trigger policy remains unchanged.
+
+Docs impact: updated `docs/control-panel-frontend.md` for semantic vocabulary/theme/component/feature ownership and `docs/testing.md` for the existing browser journey's status-presentation proof and fixture classification.
+
+Deviations: none; promoting Badge itself preserves one Vega foundation, and StatusBadge remains a narrow composition. Auth generated assets are the required consequence of changing its shared theme.
+
+Follow-ups intentionally not done: runtime plumbing, automatic checkpoints/idle retirement, future deployment/build statuses and broad dashboard redesign. Parent 247 is complete; Task 234 is the next executable task.

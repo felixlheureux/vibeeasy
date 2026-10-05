@@ -105,6 +105,109 @@ async function reviewOnboarding(page: Page) {
   await page.setViewportSize({ width: 1280, height: 720 });
 }
 
+// Measure actual compiled CSS in Chromium, including every reserved semantic tone.
+// These temporary spans exercise visual tokens only, not invented product states.
+async function reviewStatusTheme(page: Page) {
+  const ratios = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("Missing color measurement canvas");
+    const probe = document.createElement("span");
+    document.body.append(probe);
+    try {
+      return ["success", "warning", "danger", "information", "neutral"].map(
+        (tone) => {
+          probe.style.backgroundColor = `var(--status-${tone})`;
+          probe.style.color = `var(--status-${tone}-foreground)`;
+          probe.style.border = `1px solid var(--status-${tone}-border)`;
+          const style = getComputedStyle(probe);
+          const luminances = [
+            style.color,
+            style.backgroundColor,
+            style.borderTopColor,
+          ].map((color) => {
+            context.clearRect(0, 0, 1, 1);
+            context.fillStyle = color;
+            context.fillRect(0, 0, 1, 1);
+            const linear = Array.from(context.getImageData(0, 0, 1, 1).data)
+              .slice(0, 3)
+              .map((value) => {
+                const srgb = value / 255;
+                return srgb <= 0.04045
+                  ? srgb / 12.92
+                  : ((srgb + 0.055) / 1.055) ** 2.4;
+              });
+            return (
+              (linear[0] ?? 0) * 0.2126 +
+              (linear[1] ?? 0) * 0.7152 +
+              (linear[2] ?? 0) * 0.0722
+            );
+          });
+          const [text = 0, background = 0, border = 0] = luminances;
+          return {
+            tone,
+            color: style.color,
+            backgroundColor: style.backgroundColor,
+            borderColor: style.borderTopColor,
+            text:
+              (Math.max(text, background) + 0.05) /
+              (Math.min(text, background) + 0.05),
+            border:
+              (Math.max(border, background) + 0.05) /
+              (Math.min(border, background) + 0.05),
+          };
+        },
+      );
+    } finally {
+      probe.remove();
+    }
+  });
+  for (const ratio of ratios) {
+    expect(ratio.text, `${ratio.tone} text contrast`).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    // Border is decorative; verify it remains distinguishable against the badge fill.
+    expect(
+      ratio.border,
+      `${ratio.tone} border contrast`,
+    ).toBeGreaterThanOrEqual(3);
+  }
+  for (const badge of await page.locator('[data-slot="status-badge"]').all()) {
+    await expect(badge).toBeVisible();
+    const tone = await badge.getAttribute("data-tone");
+    const expected = ratios.find((ratio) => ratio.tone === tone);
+    if (!expected) throw new Error("Unknown rendered status tone");
+    // The inherited Badge transition briefly exposes interpolated colors after
+    // a tone/theme change. Observe its settled recipe instead of sleeping.
+    await expect
+      .poll(() =>
+        badge.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {
+            color: style.color,
+            backgroundColor: style.backgroundColor,
+            borderColor: style.borderTopColor,
+            wraps:
+              style.whiteSpace === "normal" &&
+              element.scrollWidth <= element.clientWidth,
+          };
+        }),
+      )
+      .toEqual({
+        color: expected.color,
+        backgroundColor: expected.backgroundColor,
+        borderColor: expected.borderColor,
+        wraps: true,
+      });
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+}
+
 try {
   await postgres.admitEmail(email);
   await postgres.admitEmail(secondEmail);
@@ -571,6 +674,68 @@ try {
       await page.unroute(statusUrl);
     }
   }
+  // Frontend fixture evidence for presentation only: actual workspace reads above
+  // prove the cold state; these controlled observations exercise other visual states.
+  for (const dark of [false, true]) {
+    await page.evaluate(
+      (dark) => document.documentElement.classList.toggle("dark", dark),
+      dark,
+    );
+    for (const viewport of [
+      { width: 1280, height: 720 },
+      { width: 375, height: 812 },
+      { width: 640, height: 360 },
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const [status, label, tone] of [
+        ["ready", "Ready", "success"],
+        ["cold", "Asleep", "neutral"],
+        ["stopped", "Stopped", "neutral"],
+        ["query-error", "Unavailable", "danger"],
+      ]) {
+        await page.route(statusUrl, (route) =>
+          status === "query-error"
+            ? route.fulfill({ status: 503, json: {} })
+            : route.fulfill({ json: { workspace: { status } } }),
+        );
+        try {
+          await page
+            .getByRole("button", {
+              name: "Refresh development status",
+              exact: true,
+            })
+            .click();
+          await expect(page.getByText(label, { exact: true })).toHaveAttribute(
+            "data-tone",
+            tone ?? "",
+          );
+          await expect(
+            page.getByText("Active", { exact: true }),
+          ).toHaveAttribute("data-tone", "success");
+          await reviewStatusTheme(page);
+          const badge = page.getByText(label, { exact: true });
+          // Synthetic future/localized label stress; restore before later interactions.
+          await badge.evaluate((element) => {
+            element.textContent =
+              "A much longer localized development status label ".repeat(6);
+          });
+          try {
+            await reviewStatusTheme(page);
+          } finally {
+            await page
+              .locator('[data-slot="status-badge"]')
+              .last()
+              .evaluate((element, label) => {
+                element.textContent = label ?? "";
+              }, label);
+          }
+        } finally {
+          await page.unroute(statusUrl);
+        }
+      }
+    }
+  }
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await page.getByRole("link", { name: "All Projects" }).click();
   // Change only owned read fixtures; the list's archived filter remains server-owned.
   await db
@@ -592,12 +757,35 @@ try {
     .getByRole("button", { name: "Include archived Projects", exact: true })
     .click();
   await expect(page.getByRole("link", { name: last.name })).toBeVisible();
+  for (const dark of [false, true]) {
+    await page.evaluate(
+      (dark) => document.documentElement.classList.toggle("dark", dark),
+      dark,
+    );
+    await expect(
+      page.getByText("Archived", { exact: true }).first(),
+    ).toHaveAttribute("data-tone", "neutral");
+    await reviewStatusTheme(page);
+  }
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await page.getByRole("link", { name: last.name }).click();
   await expect(page.getByRole("heading", { name: last.name })).toBeVisible();
   await page
     .getByRole("button", { name: "Refresh Project", exact: true })
     .click();
   await expect(page.getByText("Archived", { exact: true })).toBeVisible();
+  for (const dark of [false, true]) {
+    await page.evaluate(
+      (dark) => document.documentElement.classList.toggle("dark", dark),
+      dark,
+    );
+    await expect(page.getByText("Archived", { exact: true })).toHaveAttribute(
+      "data-tone",
+      "neutral",
+    );
+    await reviewStatusTheme(page);
+  }
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await page
     .getByRole("button", { name: "Refresh development status", exact: true })
     .click();
@@ -747,7 +935,7 @@ try {
   await deniedContext.close();
   await context.close();
   console.log(
-    "Local dashboard auth/Projects/onboarding browser smoke passed (Chromium, 1280x720, 375x812 and 640x360 zoom-equivalent reflow; owned DB read fixtures, no provider provisioning).",
+    "Local dashboard auth/Projects/onboarding/status browser smoke passed (Chromium, light/dark, 1280x720, 375x812 and 640x360 zoom-equivalent reflow; all five status tokens text contrast >=4.5:1, border/fill >=3:1, exact rendered token colors and long-label wrapping; owned DB read fixtures, no provider provisioning).",
   );
 } finally {
   await browser.close();

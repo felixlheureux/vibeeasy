@@ -15,7 +15,9 @@
     "./loading-document": "./src/loading-document.ts",
     "./social-login": "./src/social-login.tsx",
     "./alert": "./src/alert.tsx",
-    "./auth-credentials": "./src/auth-credentials.tsx"
+    "./auth-credentials": "./src/auth-credentials.tsx",
+    "./badge": "./src/badge.tsx",
+    "./status-badge": "./src/status-badge.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

@@ -206,30 +206,55 @@ it("discards a late capability on route departure and cancels the browser wait",
   expect(target.location.replace).not.toHaveBeenCalled();
 });
 
-it.each(["ready", "stopped", "future-state"])(
-  "renders safe development status for %s",
-  async (status) => {
+it.each([
+  ["ready", "Ready", "success"],
+  ["cold", "Asleep", "neutral"],
+  ["stopped", "Stopped", "neutral"],
+  ["future-state", "Unavailable", "danger"],
+  ["query-error", "Unavailable", "danger"],
+])("renders safe development status for %s", async (status, label, tone) => {
+  server.use(
+    http.get(`/api/projects/${id}/workspace`, () =>
+      status === "query-error"
+        ? HttpResponse.json({}, { status: 503 })
+        : HttpResponse.json({ workspace: { status } }),
+    ),
+  );
+  mount();
+  const badge = await screen.findByText(label, { exact: true });
+  expect(badge.getAttribute("data-slot")).toBe("status-badge");
+  expect(badge.getAttribute("data-tone")).toBe(tone);
+  if (tone === "danger") {
+    await screen.findByRole("alert");
+    expect(screen.getByText(/Development status is unavailable/)).toBeTruthy();
+    expect(document.body.textContent).not.toContain(status);
+  }
+});
+
+it.each([
+  [undefined, "Active", "success"],
+  ["2026-10-01T00:00:00Z", "Archived", "neutral"],
+])(
+  "maps Project lifecycle %s in the overview",
+  async (archived_at, label, tone) => {
     server.use(
-      http.get(`/api/projects/${id}/workspace`, () =>
-        HttpResponse.json({ workspace: { status } }),
+      http.get(`/api/projects/${id}`, () =>
+        HttpResponse.json({
+          id,
+          object: "project",
+          name: "Overview Project",
+          slug: "test",
+          created_at: "now",
+          updated_at: "now",
+          last_activity_at: "now",
+          archived_at,
+        }),
       ),
     );
     mount();
-    if (status === "future-state") {
-      await screen.findByRole("alert");
-      expect(screen.getByText("Unavailable", { exact: true })).toBeTruthy();
-      expect(
-        screen.getByText(/Development status is unavailable/),
-      ).toBeTruthy();
-      expect(document.body.textContent).not.toContain(status);
-    } else {
-      await screen.findByText(new RegExp(`workspace is ${status}`));
-      expect(
-        screen.getByText(status === "ready" ? "Ready" : "Stopped", {
-          exact: true,
-        }),
-      ).toBeTruthy();
-    }
+    const badge = await screen.findByText(label, { exact: true });
+    expect(badge.getAttribute("data-slot")).toBe("status-badge");
+    expect(badge.getAttribute("data-tone")).toBe(tone);
   },
 );
 
