@@ -143,7 +143,7 @@ Workflow step history is execution evidence; PostgreSQL deployment/step state is
 
 1. [250 — Cloudflare long-running-operation Workflow foundation](250-cloudflare-long-running-operation-workflow-foundation.md)
 2. [91 — Checkpoint-derived automatic deployment intent and supersession](91-production-source-transition-and-deployment-intent.md)
-3. [253 — Production migration pre-apply recovery](253-production-migration-pre-apply-recovery.md)
+3. [x] [253 — Production migration pre-apply recovery](253-production-migration-pre-apply-recovery.md) — complete; exact pre-admission recovery and durable runner replay fencing proven. Task 92 is next.
 4. [92 — Durable deployment Workflow and step orchestration](92-durable-deployment-workflow-orchestration.md)
 5. [81 — Deployment execution concurrency and backlog bounds](81-deployment-concurrency-quota.md)
 6. [93 — Clean exact-checkpoint deployment builder](93-clean-exact-sha-deployment-builder.md)

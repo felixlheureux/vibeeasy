@@ -1,5 +1,7 @@
 # Task 253 — Production Migration Pre-Apply Recovery
 
+**Status:** Complete — 2026-10-05; no deployment or production cutover.
+
 **Priority:** P0
 **Follow-up to:** [89 — Exact-Checkpoint Production D1 Migrations](89-exact-source-d1-migrations.md)
 **Blocks:** [92 — Durable Deployment Workflow and Step Orchestration](92-durable-deployment-workflow-orchestration.md)
@@ -225,7 +227,7 @@ apply admitted, outcome may be unknown
 
 Task 109 explicitly consumes Task-89 migration reconciliation rather than owning it, so deferring this distinction to generic deployment reconciliation would put the invariant in the wrong domain.
 
-Task 250 remains the next executable task. This task must complete after 91 and before 92.
+Tasks 250 and 91 are complete. This task completes the migration re-entry prerequisite before Task 92.
 
 ## Required context
 
@@ -544,15 +546,15 @@ Do not rewrite Task 89's completion record.
 
 # Acceptance criteria
 
-- [ ] an exact run interrupted after PostgreSQL claim but before runner admission can safely resume;
-- [ ] concurrent/retried callers can cross first apply admission only once;
-- [ ] a durable matching runner receipt prevents all later provider apply replay;
-- [ ] partial/unknown ledger after admission remains blocked/reconciling;
-- [ ] provenance/provider/manifest mismatch prevents new admission;
-- [ ] runner admission receipt survives the relevant runtime restart/eviction boundary;
-- [ ] migration readiness still requires complete official ledger + exact provenance;
-- [ ] no new public contract/configuration/timeout is introduced;
-- [ ] focused and full deterministic gates pass.
+- [x] an exact run interrupted after PostgreSQL claim but before runner admission can safely resume;
+- [x] concurrent/retried callers can cross first apply admission only once;
+- [x] a durable matching runner receipt prevents all later provider apply replay;
+- [x] partial/unknown ledger after admission remains blocked/reconciling;
+- [x] provenance/provider/manifest mismatch prevents new admission;
+- [x] runner admission receipt survives the relevant runtime restart/eviction boundary;
+- [x] migration readiness still requires complete official ledger + exact provenance;
+- [x] no new public contract/configuration/timeout is introduced;
+- [x] focused and full deterministic gates pass.
 
 # Stop condition
 
@@ -589,3 +591,46 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ~~~
+
+## Completion evidence — 2026-10-05
+
+Implemented:
+- Exact prior runs can reach the existing deployment-named runner after fresh PostgreSQL provenance and official-ledger validation. An insert loser reloads the committed exact run even when its earlier observation saw no row; the unique non-ready Project fence remains unchanged.
+- The existing `apply-started` receipt binds provider UUID and manifest digest. The runner's synchronous busy admission plus default storage input gates serialize its read/write decision; `storage.sync()` confirms disk durability before compute/provider work. Matching receipts return the bounded internal `already_admitted` outcome; mismatches fail closed. Neither outcome proves migration readiness.
+- No schema, public contract, provider CLI, credential, configuration, timeout or Workflow change.
+
+Engineering evidence:
+- Pre-apply recovery: real PostgreSQL fixtures persist an applying run with no executor admission, then recover it; a dispatch rejection before admission also recovers from blocked state through the same atomic runner operation.
+- Durable admission/replay fence: concurrent persisted retries and callers that both initially saw no run execute one provider apply. Lost responses and empty/partial ledgers never authorize another apply.
+- Provenance/ledger preservation: checkpoint, backup, provider, manifest and foreign-ledger drift reject before admission. Existing checksum/order/source/account checks, cross-release fencing and ledger-based lost-success convergence remain green.
+
+Research:
+- Checked pinned Sandbox 1.0.0, Wrangler 4.147.0, Miniflare 5.20261001.0-alpha, Workers Vitest plugin 1.3.6, the September 21 compatibility date and the existing pending-I/O eviction protection flag. Provider tooling remains cf beta.12.
+- Current [SQLite storage documentation](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) and [storage input/output gate documentation](https://developers.cloudflare.com/durable-objects/api/legacy-kv-storage-api/) support strongly consistent receipt state and disk synchronization. No allowConcurrency/allowUnconfirmed opt-out is introduced.
+- Checked [RPC lifecycle](https://developers.cloudflare.com/workers/runtime-apis/rpc/lifecycle/), [DO error handling](https://developers.cloudflare.com/durable-objects/best-practices/error-handling/), [DO release notes](https://developers.cloudflare.com/durable-objects/release-notes/) and [Workflow retry rules](https://developers.cloudflare.com/workflows/build/rules-of-workflows/). Callback re-entry requires domain idempotency; RPC rejection never proves non-execution. Admission precedes container startup, so supervision failure remains conservatively admitted.
+
+Runtime proof:
+- Actual workerd SQLite receipt storage, explicit runner eviction and production apply admission method prove one first admission, lost-response persistence, exact matching replay and conflicting provider/manifest rejection. Only compute/provider execution is substituted for these cases; this is not remote D1 effect proof.
+- The existing offline native DirectoryBackup/exact-source/corrupt-integrity case remains intact. Receipt-owned Docker cleanup verified three owned creations and zero residue.
+
+Tests:
+- Focused PostgreSQL migration integration: 25/25 passed.
+- Explicit native migration lane: 4/4 passed, zero unhandled errors and verified cleanup.
+- Full deterministic repository gate, docs and diff checks: final results recorded below.
+- Real D1 suite not rerun: no provider CLI, SQL, ledger-query or remote execution assumption changed; Task 89's real-provider evidence is preserved.
+
+Failure/recovery evidence:
+- Initial sandboxed Docker tests failed preflight on socket access. Authorized local execution passed; no infrastructure/data reset was performed.
+- The first native run passed all four assertions but failed the suite due to two uncaught remote rejection reports from new RPC conflict assertions. Capturing those expected failures inside `runInDurableObject`, following the existing corrupt-source assertion pattern, preserved the actual production method and eviction checks and eliminated the unhandled reports. Cleanup succeeded on both runs. No timeout or retry policy changed.
+
+Docs impact: updated `docs/architecture.md` and `docs/testing.md` to distinguish PostgreSQL provenance/Project fencing, runner admission and official-ledger completion. Queue and parent sequencing updated; completed Task 89 evidence unchanged.
+
+Deviations from task: none; runtime admission proof substitutes the narrow provider/compute boundary while using actual durable runtime storage and eviction as required.
+
+Follow-ups intentionally not done: Task 92 Workflow phases, publication, activation, generic reconciliation, operator UI and cloud deployment.
+
+Final validation:
+- `corepack pnpm check --summarize`: all 26 tasks passed; 1,333 deterministic tests, zero cache hits, 80.0 seconds.
+- `corepack pnpm --filter @vibeeasy/platform test:integration production-migrations`: 25/25 passed.
+- `corepack pnpm --filter @vibeeasy/platform test:runtime:migrations`: 4/4 passed, receipt-owned cleanup verified zero residue.
+- `corepack pnpm docs:check` and `git diff --check`: passed after completion updates.

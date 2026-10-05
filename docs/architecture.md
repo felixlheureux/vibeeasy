@@ -61,10 +61,17 @@ can inspect the official ledger after an apply RPC is lost. Every action destroy
 its disposable compute; inactivity remains a fallback.
 
 PostgreSQL records the exact checkpoint/backup and ordered checksum manifest
-before apply. A unique non-ready Project run is the non-expiring mutation fence;
-only its insert winner may invoke the executor. A duplicate observes without
-repeating SQL. All ledger names must match the manifest prefix and retained
-checksums. Even CLI exit zero must be followed by a complete ledger inspection.
+before apply. A unique non-ready Project run is the non-expiring mutation fence,
+not proof of provider admission. Exact re-entry revalidates persisted provenance
+and the official ledger, then may invoke the same deployment-named runner if
+the ledger is incomplete. The runner serializes admission and durably flushes
+its exact provider UUID + manifest receipt before compute/provider work. A
+matching receipt returns already-admitted without repeating SQL, including after
+eviction; a conflicting receipt fails closed. Thus a committed PostgreSQL claim
+whose continuation never reached runner admission can safely resume. RPC failure
+alone never proves non-admission. All ledger names must match the manifest prefix
+and retained checksums. Neither receipt presence nor CLI exit zero proves
+readiness: both must be followed by a complete ledger inspection.
 Complete inspection can reconcile response loss to ready; missing/partial/unknown
 results remain blocked, preserving partial ledger truth and the prior active
 deployment. This task adds no publishing or activation path. See the

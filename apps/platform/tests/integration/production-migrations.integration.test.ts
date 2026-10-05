@@ -2,6 +2,7 @@ import { newUuidV7 } from "@vibeeasy/contracts";
 import { schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterEach, expect, inject, it } from "vitest";
+import { migrationBundle } from "../../src/deployments/migration-bundle.js";
 import { publicError } from "../../src/errors.js";
 
 import { fixture as createFixture } from "./support/production-migration-fixture.js";
@@ -208,7 +209,7 @@ it("reconciles completed apply after unavailable inspection, without replay", as
   expect((await f.run())?.status).toBe("ready");
   expect(f.apply).toHaveBeenCalledTimes(1);
 });
-it("permits only the durable claim winner to apply under concurrent duplicate delivery", async () => {
+it("permits only the runner admission winner to apply under concurrent duplicate delivery", async () => {
   const f = await fixture();
   let entered!: () => void, release!: () => void;
   const started = new Promise<void>((resolve) => {
@@ -281,3 +282,169 @@ it.each(["checksum", "missing", "foreign", "order"])(
     expect(f.apply).toHaveBeenCalledTimes(1);
   },
 );
+
+async function persistUnadmittedRun(f: Awaited<ReturnType<typeof fixture>>) {
+  const bundle = migrationBundle(await f.read());
+  await f.db.insert(schema.productionMigrationRuns).values({
+    deploymentId: f.deploymentId,
+    projectId: f.projectId,
+    checkpointId: f.checkpointId,
+    providerId: f.providerId,
+    backupSha256: "b".repeat(64),
+    manifestSha256: bundle.sha256,
+    manifest: bundle.manifest,
+  });
+}
+
+it("recovers a committed applying run whose continuation never reached runner admission", async () => {
+  const f = await fixture();
+  await persistUnadmittedRun(f);
+  expect(await f.run()).toMatchObject({ status: "applying", appliedNames: [] });
+  expect(f.admit).not.toHaveBeenCalled();
+  await f.service().migrate(f.deploymentId);
+  expect(f.apply).toHaveBeenCalledTimes(1);
+  expect(await f.run()).toMatchObject({ status: "ready" });
+});
+
+it("recovers a dispatch rejection before admission without interpreting the transport error as certainty", async () => {
+  const f = await fixture();
+  f.admit.mockRejectedValueOnce(
+    new Error("RPC never delivered in this fixture"),
+  );
+  await expect(f.service().migrate(f.deploymentId)).rejects.toMatchObject({
+    code: "deployment.failed",
+  });
+  expect(await f.run()).toMatchObject({ status: "blocked", appliedNames: [] });
+  expect(f.apply).not.toHaveBeenCalled();
+  await f.service().migrate(f.deploymentId);
+  expect(f.apply).toHaveBeenCalledTimes(1);
+  expect(await f.run()).toMatchObject({ status: "ready" });
+});
+
+it("concurrent retries of a persisted unadmitted run reach the same admission fence", async () => {
+  const f = await fixture();
+  await persistUnadmittedRun(f);
+  let entered!: () => void, release!: () => void;
+  const started = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const barrier = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  f.apply.mockImplementationOnce(async (_id, bundle) => {
+    entered();
+    await barrier;
+    f.setLedger(bundle.files.map((file: { name: string }) => file.name));
+  });
+  const first = f.service().migrate(f.deploymentId);
+  await started;
+  try {
+    await expect(f.service().migrate(f.deploymentId)).rejects.toMatchObject({
+      code: "deployment.failed",
+    });
+  } finally {
+    release();
+  }
+  await first;
+  expect(f.admit).toHaveBeenCalledTimes(2);
+  expect(f.apply).toHaveBeenCalledTimes(1);
+  expect(await f.run()).toMatchObject({ status: "ready" });
+});
+
+it.each(["checkpoint", "provider", "backup", "manifest", "ledger"])(
+  "rejects %s drift on an unadmitted persisted run",
+  async (kind) => {
+    const f = await fixture();
+    await persistUnadmittedRun(f);
+    if (kind === "checkpoint") {
+      const [checkpoint] = await f.db
+        .select()
+        .from(schema.developmentCheckpoints)
+        .where(eq(schema.developmentCheckpoints.id, f.checkpointId));
+      if (!checkpoint) throw new Error("Missing checkpoint fixture");
+      const changed = newUuidV7();
+      await f.db
+        .insert(schema.developmentCheckpoints)
+        .values({ ...checkpoint, id: changed, sequence: 2 });
+      await f.db
+        .update(schema.productionMigrationRuns)
+        .set({ checkpointId: changed })
+        .where(eq(schema.productionMigrationRuns.deploymentId, f.deploymentId));
+    }
+    if (kind === "provider")
+      await f.db
+        .update(schema.productionMigrationRuns)
+        .set({ providerId: newUuidV7() })
+        .where(eq(schema.productionMigrationRuns.deploymentId, f.deploymentId));
+    if (kind === "backup")
+      await f.db
+        .update(schema.productionMigrationRuns)
+        .set({ backupSha256: "d".repeat(64) })
+        .where(eq(schema.productionMigrationRuns.deploymentId, f.deploymentId));
+    if (kind === "manifest")
+      await f.db
+        .update(schema.productionMigrationRuns)
+        .set({ manifestSha256: "d".repeat(64) })
+        .where(eq(schema.productionMigrationRuns.deploymentId, f.deploymentId));
+    if (kind === "ledger") f.setLedger(["0001_foreign.sql"]);
+    await expect(f.service().migrate(f.deploymentId)).rejects.toMatchObject({
+      code: "deployment.failed",
+    });
+    expect(f.admit).not.toHaveBeenCalled();
+    expect(f.apply).not.toHaveBeenCalled();
+  },
+);
+
+it("revalidates a concurrent insert loser even when neither caller initially observed a run", async () => {
+  const f = await fixture();
+  let observed = 0,
+    release!: () => void,
+    both!: () => void;
+  const barrier = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const started = new Promise<void>((resolve) => {
+    both = resolve;
+  });
+  const initialInspection = async () => {
+    if (++observed === 2) both();
+    await barrier;
+    return [];
+  };
+  f.inspect
+    .mockImplementationOnce(initialInspection)
+    .mockImplementationOnce(initialInspection);
+  const results = Promise.allSettled([
+    f.service().migrate(f.deploymentId),
+    f.service().migrate(f.deploymentId),
+  ]);
+  await started;
+  release();
+  expect((await results).every((result) => result.status === "fulfilled")).toBe(
+    true,
+  );
+  expect(f.apply).toHaveBeenCalledTimes(1);
+  expect(await f.run()).toMatchObject({ status: "ready" });
+});
+
+it("never replays an admitted apply with an empty ledger, even when later inspection fails", async () => {
+  const f = await fixture();
+  f.apply.mockRejectedValueOnce(new Error("lost admitted apply outcome"));
+  await expect(f.service().migrate(f.deploymentId)).rejects.toMatchObject({
+    code: "deployment.failed",
+  });
+  await expect(f.service().migrate(f.deploymentId)).rejects.toMatchObject({
+    code: "deployment.failed",
+  });
+  f.inspect.mockRejectedValueOnce(new Error("ledger unavailable"));
+  await expect(f.service().migrate(f.deploymentId)).rejects.toMatchObject({
+    code: "deployment.failed",
+  });
+  expect(f.admit).toHaveBeenCalledTimes(2);
+  expect(f.apply).toHaveBeenCalledTimes(1);
+  expect(await f.run()).toMatchObject({
+    status: "blocked",
+    readyAt: null,
+    appliedNames: [],
+  });
+});

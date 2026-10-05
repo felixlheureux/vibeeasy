@@ -7,6 +7,7 @@ import {
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { vi } from "vitest";
+import type { MigrationBundle } from "../../../src/deployments/migration-bundle.js";
 import { productionD1Name } from "../../../src/deployments/production-database.js";
 import { ProductionMigrationService } from "../../../src/deployments/production-migrations.js";
 
@@ -108,14 +109,34 @@ export async function fixture(
     const apply = vi.fn(async (_id, bundle) => {
       ledger = bundle.files.map((file: { name: string }) => file.name);
     });
-    const executor = { accountId, inspect, apply };
-    const service = () =>
-      new ProductionMigrationService(
-        db,
-        { read },
-        executor,
-        DEFAULT_RUNTIME_CONFIG.deployments.deploymentTimeoutMs,
-      );
+    // Narrow runner substitute. Real receipt durability is proved in workerd.
+    const admissions = new Map<
+      string,
+      { providerId: string; digest: string }
+    >();
+    const admit = vi.fn(
+      async (deployment: string, id: string, bundle: MigrationBundle) => {
+        const admission = admissions.get(deployment);
+        if (admission) {
+          if (admission.providerId !== id || admission.digest !== bundle.sha256)
+            throw new Error("Conflicting admission");
+          return "already_admitted" as const;
+        }
+        admissions.set(deployment, { providerId: id, digest: bundle.sha256 });
+        await apply(id, bundle);
+        return "applied" as const;
+      },
+    );
+    const executor = { accountId, inspect };
+    const service = () => ({
+      migrate: (deployment: string) =>
+        new ProductionMigrationService(
+          db,
+          { read },
+          { ...executor, apply: (id, bundle) => admit(deployment, id, bundle) },
+          DEFAULT_RUNTIME_CONFIG.deployments.deploymentTimeoutMs,
+        ).migrate(deployment),
+    });
     const run = async () =>
       (
         await db
@@ -135,6 +156,7 @@ export async function fixture(
       read,
       inspect,
       apply,
+      admit,
       executor,
       service,
       run,

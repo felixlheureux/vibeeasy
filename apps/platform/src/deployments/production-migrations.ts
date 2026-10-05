@@ -27,7 +27,7 @@ export interface ProductionMigrationExecutor {
     providerId: string,
     bundle: MigrationBundle,
     deadlineMs: number,
-  ): Promise<void>;
+  ): Promise<"applied" | "already_admitted">;
 }
 export interface MigrationReadyDatabase {
   projectId: ProjectInternalId;
@@ -172,7 +172,7 @@ export class ProductionMigrationService {
     )
       throw migrationFailure("migration_provenance_drift");
     // The unique non-ready Project fence prevents different releases overlapping.
-    // An exact duplicate can inspect, but only the insert winner may execute SQL.
+    // PostgreSQL owns provenance; the deployment runner owns apply admission.
     const [winner] = await this.db
       .insert(schema.productionMigrationRuns)
       .values({
@@ -187,29 +187,41 @@ export class ProductionMigrationService {
       })
       .onConflictDoNothing()
       .returning();
-    if (!winner && !prior) throw migrationFailure("migration_project_fenced");
-    if (winner) {
-      // Admission can follow another release's completion after our first read.
-      // Refresh provenance under the durable fence before executing SQL.
-      try {
-        await loadKnown();
-        appliedNames = await inspect();
-      } catch {
-        await this.db
-          .update(schema.productionMigrationRuns)
-          .set({ status: "blocked" })
-          .where(
-            and(
-              eq(schema.productionMigrationRuns.deploymentId, deploymentId),
-              eq(schema.productionMigrationRuns.status, "applying"),
-            ),
-          );
-        throw migrationFailure("migration_admitted_provenance_drift");
-      }
+    const [run] = winner
+      ? [winner]
+      : await this.db
+          .select()
+          .from(schema.productionMigrationRuns)
+          .where(eq(schema.productionMigrationRuns.deploymentId, deploymentId))
+          .limit(1);
+    if (!run) throw migrationFailure("migration_project_fenced");
+    if (
+      run.providerId !== providerId ||
+      run.checkpointId !== checkpoint.id ||
+      run.backupSha256 !== backup.sha256 ||
+      run.manifestSha256 !== bundle.sha256
+    )
+      throw migrationFailure("migration_provenance_drift");
+    // Admission can follow another release's completion after our first read.
+    // Refresh provenance under the durable fence before executing SQL.
+    try {
+      await loadKnown();
+      appliedNames = await inspect();
+    } catch {
+      await this.db
+        .update(schema.productionMigrationRuns)
+        .set({ status: "blocked" })
+        .where(
+          and(
+            eq(schema.productionMigrationRuns.deploymentId, deploymentId),
+            eq(schema.productionMigrationRuns.status, "applying"),
+          ),
+        );
+      throw migrationFailure("migration_admitted_provenance_drift");
     }
     for (const entry of bundle.manifest) known.set(entry.name, entry.sha256);
     let applyRejected = false;
-    if (winner && appliedNames.length < bundle.files.length) {
+    if (appliedNames.length < bundle.files.length) {
       try {
         await this.executor.apply(providerId, bundle, deadlineMs);
       } catch {

@@ -6,6 +6,7 @@ import {
   migrationBundle,
 } from "../deployments/migration-bundle.js";
 import { migrationFailure } from "../deployments/migration-errors.js";
+import type { ProductionMigrationExecutor } from "../deployments/production-migrations.js";
 import type { SourceBackupRecord } from "../development-source-backups/record.js";
 import { SourceBackupRecordSchema } from "../development-source-backups/record.js";
 import { type Env, getRuntimeConfig } from "../env.js";
@@ -175,16 +176,28 @@ export class ProductionMigrationRunner extends DurableObject<Env> {
     providerId: string,
     files: unknown,
     deadlineMs: number,
-  ): Promise<void> {
+  ): ReturnType<ProductionMigrationExecutor["apply"]> {
     return this.exclusive(deadlineMs, async () => {
       const bundle = migrationBundle(files);
       // Durable compute receipt survives an RPC/DO restart. No repeat execution.
-      if (await this.ctx.storage.get("apply-started"))
-        throw migrationFailure("migration_apply_requires_inspection");
+      const receipt = await this.ctx.storage.get<{
+        providerId: string;
+        manifestSha256: string;
+      }>("apply-started");
+      if (receipt !== undefined) {
+        if (
+          receipt.providerId !== providerId ||
+          receipt.manifestSha256 !== bundle.sha256
+        )
+          throw migrationFailure("migration_admission_identity_drift");
+        return "already_admitted";
+      }
       await this.ctx.storage.put("apply-started", {
         providerId,
         manifestSha256: bundle.sha256,
       });
+      // Container side effects must follow disk durability, not a buffered write.
+      await this.ctx.storage.sync();
       await this.start(deadlineMs);
       await this.command(
         {
@@ -196,6 +209,7 @@ export class ProductionMigrationRunner extends DurableObject<Env> {
         deadlineMs,
         true,
       );
+      return "applied";
     });
   }
 }

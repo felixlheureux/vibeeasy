@@ -917,7 +917,9 @@ Template admission tests use real PostgreSQL; architecture checks reject GitHub 
 
 Production migration proof uses ordinary Node tests for committed file identity,
 path/link/count/UTF-8 bounds and the actual SQLite authorizer; real PostgreSQL
-tests own provenance, drift, duplicate delivery and unresolved-effect fencing.
+tests own provenance, drift, duplicate delivery and unresolved-effect fencing,
+including committed pre-admission claims and interrupted runner dispatch. Their
+narrow executor substitute separates admission attempts from provider applies.
 `test:provider:d1` additionally runs the pinned official CLI against receipt-owned
 disposable D1, proving replay, additive compatibility, preserved production rows
 and partial ledger truth. It is explicit, outside ordinary checks, and fails
@@ -939,7 +941,11 @@ The separate `@vibeeasy/platform test:runtime:migrations` native lane needs a
 prebuilt `vibeeasy-production-migrations-native:local` linux/amd64 image from
 `apps/platform/Migrations.Dockerfile`. It restores a real DirectoryBackup via the
 actual R2 gateway, verifies immutable migration bytes after mutable edits and
-rejects corrupt integrity. The fixture disables internet only at native startup,
+rejects corrupt integrity. It also runs the production runner admission method
+against real workerd SQLite storage, proving duplicate exclusion, response loss,
+exact receipt identity and replay protection after explicit DO eviction. Only
+compute/provider execution is substituted for these admission cases; they do
+not claim real D1 effects. The fixture disables internet only at native startup,
 uses no D1 credential and reuses receipt-owned Docker event cleanup. The image
 build is an explicit online prerequisite; source proof is offline. This lane is
 not implicitly included in the ProjectSandbox aggregate or default gate.

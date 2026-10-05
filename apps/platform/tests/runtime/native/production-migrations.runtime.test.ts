@@ -1,10 +1,140 @@
-import { runInDurableObject } from "cloudflare:test";
+import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { DirectoryBackup } from "@cloudflare/sandbox";
 import { PROJECT_SANDBOX_POLICY } from "@vibeeasy/config";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { migrationBundle } from "../../../src/deployments/migration-bundle.js";
 import type { SourceBackupRecord } from "../../../src/development-source-backups/record.js";
 import { SOURCE_BACKUP_STORAGE } from "../../../src/sandbox/source-backups.js";
+
+const files = [
+  { name: "0001_notes.sql", sql: "CREATE TABLE notes(id integer);" },
+];
+
+// Substitute only compute/provider execution; admission uses the production
+// method and actual workerd SQLite storage, including explicit DO eviction.
+type ComputeSeams = {
+  start(deadlineMs: number): Promise<void>;
+  command(
+    input: object,
+    deadlineMs: number,
+    credentials?: boolean,
+  ): Promise<unknown>;
+};
+
+it("admits apply once under concurrency and retains its exact receipt after response loss and eviction", async () => {
+  const runner = env.PRODUCTION_MIGRATION_RUNNER.getByName(crypto.randomUUID());
+  const providerId = crypto.randomUUID();
+  const digest = migrationBundle(files).sha256;
+  try {
+    await runInDurableObject(runner, async (instance, state) => {
+      const seams = instance as unknown as ComputeSeams;
+      const start = vi.spyOn(seams, "start").mockResolvedValue();
+      let entered!: () => void, release!: () => void;
+      const started = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const barrier = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const command = vi
+        .spyOn(seams, "command")
+        .mockImplementation(async () => {
+          expect(await state.storage.get("apply-started")).toEqual({
+            providerId,
+            manifestSha256: digest,
+          });
+          await state.storage.put("fixture-provider-calls", 1);
+          entered();
+          await barrier;
+          throw new Error("owned lost provider response");
+        });
+      const first = instance
+        .apply(providerId, files, Date.now() + 10_000)
+        .catch((error) => error);
+      await started;
+      try {
+        await expect(
+          instance.apply(providerId, files, Date.now() + 10_000),
+        ).rejects.toMatchObject({ code: "deployment.failed" });
+      } finally {
+        release();
+      }
+      try {
+        expect(await first).toMatchObject({ code: "deployment.failed" });
+        expect(command).toHaveBeenCalledTimes(1);
+      } finally {
+        command.mockRestore();
+        start.mockRestore();
+      }
+    });
+    await evictDurableObject(runner);
+    expect(await runner.apply(providerId, files, Date.now() + 10_000)).toBe(
+      "already_admitted",
+    );
+    await runInDurableObject(runner, async (_instance, state) => {
+      expect(await state.storage.get("fixture-provider-calls")).toBe(1);
+      expect(await state.storage.get("apply-started")).toEqual({
+        providerId,
+        manifestSha256: digest,
+      });
+      expect(state.container?.running).toBe(false);
+    });
+  } finally {
+    await runInDurableObject(runner, async (_instance, state) => {
+      await state.container?.destroy();
+    });
+  }
+});
+
+it.each(["provider", "manifest"])(
+  "fails closed on conflicting %s admission after eviction",
+  async (kind) => {
+    const runner = env.PRODUCTION_MIGRATION_RUNNER.getByName(
+      crypto.randomUUID(),
+    );
+    const providerId = crypto.randomUUID();
+    const receipt = {
+      providerId,
+      manifestSha256: migrationBundle(files).sha256,
+    };
+    try {
+      await runInDurableObject(runner, async (instance, state) => {
+        const seams = instance as unknown as ComputeSeams;
+        const start = vi.spyOn(seams, "start").mockResolvedValue();
+        const command = vi.spyOn(seams, "command").mockResolvedValue(null);
+        try {
+          expect(
+            await instance.apply(providerId, files, Date.now() + 10_000),
+          ).toBe("applied");
+          expect(command).toHaveBeenCalledTimes(1);
+        } finally {
+          command.mockRestore();
+          start.mockRestore();
+        }
+        expect(await state.storage.get("apply-started")).toEqual(receipt);
+      });
+      await evictDurableObject(runner);
+      await runInDurableObject(runner, async (instance, state) => {
+        await expect(
+          instance.apply(
+            kind === "provider" ? crypto.randomUUID() : providerId,
+            kind === "manifest"
+              ? [{ ...files[0], sql: "CREATE TABLE other(id integer);" }]
+              : files,
+            Date.now() + 10_000,
+          ),
+        ).rejects.toMatchObject({ code: "deployment.failed" });
+        expect(await state.storage.get("apply-started")).toEqual(receipt);
+        expect(state.container?.running).toBe(false);
+      });
+    } finally {
+      await runInDurableObject(runner, async (_instance, state) => {
+        await state.container?.destroy();
+      });
+    }
+  },
+);
 
 it("reads exact migration bytes from a real DirectoryBackup despite later mutable changes and rejects corrupt integrity", async () => {
   const runner = env.PRODUCTION_MIGRATION_RUNNER.getByName(crypto.randomUUID());
