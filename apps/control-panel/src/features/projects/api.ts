@@ -4,8 +4,8 @@ import {
   ProjectResourceSchema,
   ProjectsListRestResponseSchema,
   SearchProjectsInputSchema,
-  WorkspaceEnsureInputSchema,
-  WorkspaceEnsureResultSchema,
+  WorkspacePreviewInputSchema,
+  WorkspacePreviewResultSchema,
   WorkspaceStateSchema,
 } from "@vibeeasy/contracts";
 import { getJson, postJson } from "@/lib/api/client";
@@ -52,12 +52,12 @@ export function readWorkspace(projectId: string, signal: AbortSignal) {
 }
 
 // Deliberately outside Query/mutation caches: the result contains a navigation capability.
-export function preparePreview(projectId: string, signal: AbortSignal) {
+export function requestPreviewUrl(projectId: string, signal: AbortSignal) {
   return postJson(
-    `/api/projects/${asProjectId(projectId)}/workspace/ensure`,
+    `/api/projects/${asProjectId(projectId)}/workspace/preview-url`,
     { project_id: projectId },
-    WorkspaceEnsureInputSchema,
-    WorkspaceEnsureResultSchema,
+    WorkspacePreviewInputSchema,
+    WorkspacePreviewResultSchema,
     signal,
   );
 }

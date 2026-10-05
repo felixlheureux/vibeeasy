@@ -16,11 +16,11 @@ const developmentStates = {
   },
   cold: {
     label: "Asleep",
-    copy: "Development workspace is asleep. Open Preview to start it.",
+    copy: "Development workspace is asleep. Ask your assistant to start development before opening a preview.",
   },
   stopped: {
     label: "Stopped",
-    copy: "Development workspace is stopped. Open Preview to start it.",
+    copy: "Development workspace is stopped. Ask your assistant to start development before opening a preview.",
   },
   unknown: {
     label: "Unavailable",
@@ -62,7 +62,10 @@ function Development({ projectId }: { projectId: string }) {
           retry={() => void result.refetch()}
         />
       )}
-      <PreviewOpen projectId={projectId}>
+      <PreviewOpen
+        projectId={projectId}
+        ready={!result.isError && result.data?.workspace.status === "ready"}
+      >
         <Button
           variant="outline"
           type="button"

@@ -1,5 +1,7 @@
 # Task 248 — Warm-Only Dashboard Preview Capability
 
+**Status:** Complete — 2026-10-05; local implementation and deterministic/browser gates passed. No deployment.
+
 **Priority:** P0
 **Parent:** [247 — Preview Availability and Semantic Status UX](247-preview-availability-status-ux.md)
 **Depends on:** [246 — Durable Object Post-Disconnect Lifetime and Tracing](246-durable-object-post-disconnect-lifetime.md)
@@ -365,16 +367,16 @@ dashboard never wakes cold compute
 
 # Acceptance criteria
 
-- [ ] canonical warm-only preview operation exists;
-- [ ] server authorizes Project and re-inspects current readiness before URL issuance;
-- [ ] cold/stopped warm-preview request cannot start compute;
-- [ ] dashboard no longer calls `/workspace/ensure` for Open Preview;
-- [ ] Open Preview is enabled only for ready state;
-- [ ] cold/stopped copy directs the user to the assistant rather than offering a start action;
-- [ ] stale-ready race fails safely without ensure fallback;
-- [ ] preview URL remains uncached/unpersisted;
-- [ ] MCP `workspace.ensure` still exposes preview URL;
-- [ ] focused/full gates pass.
+- [x] canonical warm-only preview operation exists;
+- [x] server authorizes Project and re-inspects current readiness before URL issuance;
+- [x] cold/stopped warm-preview request cannot start compute;
+- [x] dashboard no longer calls `/workspace/ensure` for Open Preview;
+- [x] Open Preview is enabled only for ready state;
+- [x] cold/stopped copy directs the user to the assistant rather than offering a start action;
+- [x] stale-ready race fails safely without ensure fallback;
+- [x] preview URL remains uncached/unpersisted;
+- [x] MCP `workspace.ensure` still exposes preview URL;
+- [x] focused/full gates pass.
 
 # Stop condition
 
@@ -413,3 +415,42 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ~~~
+
+
+## Completed implementation and evidence — 2026-10-05
+
+Implemented:
+- Canonical `WorkspacePreviewInputSchema` / `WorkspacePreviewResultSchema` expose `POST /v1/projects/:projectId/workspace/preview-url`, returning only `preview_url`.
+- `HeadlessIdeService.previewUrl` reuses the independent observation DB scope and `AdmittedIdeOperations` authorization path. It authorizes the active Project, calls only `WorkspaceRuntime.inspect`, rejects non-ready status with canonical `workspace.unavailable`, and uses the existing `PreviewUrlIssuer` for fresh capability issuance.
+- The dashboard BFF explicitly maps only warm preview POST and workspace observation, keeps same-origin checks, forwards required cookies, returns no-store results, and no longer exposes workspace ensure.
+- The Development card enables Open Preview only for a successful ready observation. Asleep/stopped/unavailable/pending states cannot open a tab or request a capability. Copy directs users to their assistant. Pending-tab copy describes navigation, not startup.
+- Request failure closes the tab and refreshes current status. Recovery uses explicit status inspection with no ensure fallback. Route/account departure aborts the wait, closes the pending tab, and discards late capabilities. URLs remain transient outside Query, storage, rendered links and reporting.
+
+Engineering evidence:
+- Authoritative path reused: canonical contracts → existing HTTP/service observation path → Project authorization → inspect → existing issuer. No provider/runtime changes or alternate business service.
+- State authority: PostgreSQL membership/active Project plus current runtime readiness. Observation takes no mutation lease and does not resolve/hydrate source. Stop-after-issuance remains a natural preview failure; no compensation wakes compute.
+- Retry/lost-response: no automatic issuance replay and no startup fallback. Explicit inspection restores the dashboard affordance; the issuer can provide another fresh short-lived capability on a subsequent user action.
+- Configuration: existing preview expiry, query policy, focus/reconnect/manual refresh and runtime observation bounds remain single-owned. No new timeout/polling/configuration values.
+- Current native seam inspected: `WorkspaceManager.inspect` → canonical dev-role inspection; `ProjectSandbox.inspectRole` returns null when its container is not running and never calls `ensureCompute`.
+- Agent `workspace.ensure` startup semantics, schema, MCP scope/annotations and model-visible URL remain unchanged. Existing MCP presentation/contract and Sandbox/IDE regressions passed.
+
+Tests:
+- Focused PostgreSQL warm-preview route/service suite: 6/6, using real PostgreSQL authorization and narrow runtime/issuer fakes. Ready gets distinct fresh capabilities and no mutation admission; cold/stopped, invalid selectors, absent membership and archived Projects never start compute or issue unauthorized URLs.
+- Platform integration: 197/197 in 23 files.
+- Control-panel suite: 76/76, including 23 Project-overview cases. Covers ready, disabled cold/stopped/error, keyboard, stale-ready rejection, popup blocking, malformed capability, navigation failure, lost response, route departure and account replacement.
+- Control-panel typecheck passed.
+- Full `corepack pnpm check`: 26/26 tasks, 1,128 tests; includes Platform unit/integration/workerd, all package/root tests, typechecks/builds, starter live-D1, static architecture/lint/docs/config/version checks.
+- AX: 13/13 deterministic scenarios, 52 calls, three recovered conflicts and zero unsafe retries.
+- Real local Chromium → BFF → Platform/Auth/PostgreSQL smoke passed at 1280×720, 375×812 and 640×360 reflow. Cold action stays disabled; direct warm-only POST returns 503 without hydration. A separately labelled controlled stale-ready observation exercises enabled keyboard activation against the real cold backend: rejection closes the popup, refreshes to Asleep and disables preview at every width. Desktop/mobile screenshots were visually reviewed.
+- `git diff --check` passed. Owned browser fixtures and local Worker children were cleaned up; no cloud resources were provisioned.
+
+Failure evidence:
+- Initial sandboxed PostgreSQL preflight could not access Docker; the unchanged runner passed with local Docker access.
+- Initial new-test assertions expected different existing authorization/ID errors and used unavailable DOM matchers/focus signalling. Corrected fixtures to the actual canonical behavior and existing test conventions; no product invariant weakened.
+- One full gate passed test/typecheck lanes but starter live-D1 seed returned 404 because the concurrently running owned dashboard occupied port 5173. The live-D1 harness also targets 5173. Stopped the owned local launcher and reran the unchanged full gate successfully. No timeout/retry/scheduling policy changed.
+
+Research: no new provider guarantee was introduced. Existing non-waking native inspection, BFF framing and MCP URL presentation were inspected. Local tooling used pinned Wrangler 4.147.0 and the Wrangler skill/current [official command reference](https://developers.cloudflare.com/workers/wrangler/commands/); no provider implementation/configuration changed.
+
+Docs impact: updated `docs/architecture.md`, `docs/agent-interface.md` and `docs/control-panel-frontend.md` for warm-only dashboard navigation and unchanged agent preparation. Updated this task, parent acceptance progress and queue.
+
+Deviations/follow-ups: no implementation scope expansion. Cloud deployment, real-cloud/native lifecycle acceptance and hosted-client acceptance were not run because the native/provider lifecycle and MCP contract are unchanged. Task 249 owns semantic status presentation; parent 247 remains open until that child completes. Automatic checkpointing stays deferred.

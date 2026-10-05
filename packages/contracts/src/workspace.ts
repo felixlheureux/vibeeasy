@@ -37,6 +37,19 @@ export const WorkspaceEnsureResultSchema = z.object({
 });
 export type WorkspaceEnsureResult = z.infer<typeof WorkspaceEnsureResultSchema>;
 
+/** Fresh navigation capability for an already-ready development workspace. */
+export const WorkspacePreviewInputSchema = z.object({
+  project_id: ProjectIdSchema,
+});
+export type WorkspacePreviewInput = z.infer<typeof WorkspacePreviewInputSchema>;
+
+export const WorkspacePreviewResultSchema = z.object({
+  preview_url: z.string(),
+});
+export type WorkspacePreviewResult = z.infer<
+  typeof WorkspacePreviewResultSchema
+>;
+
 export const WorkspaceReadInputSchema = z
   .object({
     project_id: ProjectIdSchema,

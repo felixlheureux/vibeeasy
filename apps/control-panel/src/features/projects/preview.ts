@@ -22,11 +22,11 @@ export function showPreviewLoading(tab: Window): void {
   const status = page.createElement("p");
   status.setAttribute("role", "status");
   status.textContent =
-    "Starting your development workspace. This can take a minute or two.";
+    "Checking development availability and opening fresh preview access.";
   const help = page.createElement("p");
   help.className = "text-sm text-muted-foreground";
   help.textContent =
-    "Your preview will open here automatically. Keep the VibeEasy dashboard open while it starts.";
+    "Your preview will open here automatically. Keep the VibeEasy dashboard open while it opens.";
   main.append(heading, status, help);
   page.body.replaceChildren(main);
 }

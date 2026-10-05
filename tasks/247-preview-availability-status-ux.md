@@ -160,16 +160,17 @@ Task 249 is presentation-only and must not introduce lifecycle semantics.
 
 ## Parent acceptance
 
-- [ ] dashboard cannot start a cold/stopped workspace through preview;
-- [ ] dashboard offers preview only from current ready state;
-- [ ] server enforces warm-only preview issuance even if browser state is stale;
-- [ ] agent `workspace.ensure` still starts/prepares development and exposes preview URL;
-- [ ] cold/stopped dashboard copy directs the user back to the connected assistant rather than offering a start action;
+- [x] dashboard cannot start a cold/stopped workspace through preview;
+- [x] dashboard offers preview only from current ready state;
+- [x] server enforces warm-only preview issuance even if browser state is stale;
+- [x] agent `workspace.ensure` still starts/prepares development and exposes preview URL;
+- [x] cold/stopped dashboard copy directs the user back to the connected assistant rather than offering a start action;
 - [ ] one semantic status vocabulary owns status colors;
 - [ ] status colors are implemented through canonical tokens/component ownership, not feature-local color classes;
 - [ ] visible labels continue conveying meaning without color;
 - [ ] existing Project/development status surfaces use the shared presentation consistently;
 - [ ] desktop/mobile/accessibility behavior is verified.
+
 
 ## Non-goals
 
@@ -182,3 +183,8 @@ no preview persistence
 no production deployment UI
 no redesign of dashboard shell
 ~~~
+
+
+## Child progress — 2026-10-05
+
+Task 248 is complete: server-authorized warm-only preview, dashboard cutover and disabled/error/stale-ready behavior passed the full deterministic gate, real local Chromium desktop/mobile/reflow proof and AX regression. Agent workspace.ensure remains unchanged. Task 249 is next; semantic status presentation and parent closeout remain pending. See Task 248 for exact evidence and limitations.

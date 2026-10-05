@@ -455,10 +455,15 @@ try {
       name: "Open Preview",
       exact: true,
     });
-    await previewAction.focus();
-    await expect(previewAction).toBeFocused();
+    await expect(previewAction).toBeDisabled();
+    const refreshAction = page.getByRole("button", {
+      name: "Refresh development status",
+      exact: true,
+    });
+    await refreshAction.focus();
+    await expect(refreshAction).toBeFocused();
     expect(
-      await previewAction.evaluate(
+      await refreshAction.evaluate(
         (element) => getComputedStyle(element).boxShadow,
       ),
     ).not.toBe("none");
@@ -503,18 +508,69 @@ try {
   await page.getByRole("link", { name: "Projects", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Sidebar" })).toHaveCount(0);
   await page.getByRole("link", { name: last.name }).click();
-  // Incomplete durable history: real ensure must fail before compute hydration.
-  const popup = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Open Preview", exact: true }).click();
-  const previewTab = await popup;
-  await expect(page.getByRole("alert")).toContainText(
-    "Preview could not be loaded",
+  // Cold development remains navigation-only even when a caller bypasses the disabled button.
+  await expect(
+    page.getByRole("button", { name: "Open Preview", exact: true }),
+  ).toBeDisabled();
+  const coldPreview = await page.request.post(
+    new URL(
+      `/api/projects/${formatProjectId(last.id)}/workspace/preview-url`,
+      dashboardUrl,
+    ).toString(),
+    { headers: { Origin: new URL(dashboardUrl).origin } },
   );
-  await expect.poll(() => previewTab.isClosed()).toBe(true);
+  expect(coldPreview.status()).toBe(503);
+  expect((await coldPreview.json()).code).toBe("workspace.unavailable");
   await page
-    .getByRole("button", { name: "Refresh development status before retrying" })
+    .getByRole("button", { name: "Refresh development status", exact: true })
     .click();
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByText("Asleep", { exact: true })).toBeVisible();
+  // Controlled stale browser observation only; capability rejection remains the real BFF/Platform path.
+  const statusUrl = new URL(
+    `/api/projects/${formatProjectId(last.id)}/workspace`,
+    dashboardUrl,
+  ).toString();
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 375, height: 812 },
+    { width: 640, height: 360 },
+  ]) {
+    await page.setViewportSize(viewport);
+    let staleReady = true;
+    await page.route(statusUrl, async (route) => {
+      if (staleReady)
+        await route.fulfill({ json: { workspace: { status: "ready" } } });
+      else await route.continue();
+    });
+    try {
+      await page.reload();
+      await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+      const action = page.getByRole("button", {
+        name: "Open Preview",
+        exact: true,
+      });
+      await expect(action).toBeEnabled();
+      await action.focus();
+      await expect(action).toBeFocused();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      staleReady = false;
+      const popup = page.waitForEvent("popup");
+      await page.keyboard.press("Enter");
+      const pendingTab = await popup;
+      await expect(page.getByRole("alert")).toContainText(
+        "Preview could not be loaded",
+      );
+      await expect.poll(() => pendingTab.isClosed()).toBe(true);
+      await expect(page.getByText("Asleep", { exact: true })).toBeVisible();
+      await expect(action).toBeDisabled();
+    } finally {
+      await page.unroute(statusUrl);
+    }
+  }
   await page.getByRole("link", { name: "All Projects" }).click();
   // Change only owned read fixtures; the list's archived filter remains server-owned.
   await db

@@ -272,6 +272,19 @@ export class AdmittedIdeOperations {
     };
   }
 
+  /** Navigation only: never hydrate source, acquire a mutation lease, or start compute. */
+  async previewUrl(principal: Principal, projectPublicId: string) {
+    const project = await this.authorizedProject(principal, projectPublicId);
+    const state = await this.runtime.inspect(project.id);
+    if (state.status !== "ready")
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("preview_workspace_not_ready"),
+      });
+    return {
+      preview_url: await this.previewIssuer.issuePreviewUrl(project.id),
+    };
+  }
+
   async ensure(principal: Principal, projectPublicId: string) {
     const { projectId, workspaceId, source } = await this.authorizedWorkspace(
       principal,

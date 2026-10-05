@@ -151,6 +151,11 @@ export class HeadlessIdeService {
     );
   }
 
+  previewUrl(...args: Parameters<AdmittedIdeOperations["previewUrl"]>) {
+    args[0] = { userId: args[0].userId };
+    return this.observed((operations) => operations.previewUrl(...args));
+  }
+
   state(...args: Parameters<AdmittedIdeOperations["state"]>) {
     args[0] = { userId: args[0].userId };
     return this.observed((operations) => operations.state(...args));

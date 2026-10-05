@@ -6,6 +6,7 @@ import {
   WorkspaceEditInputSchema,
   WorkspaceExecInputSchema,
   WorkspaceListInputSchema,
+  WorkspacePreviewInputSchema,
   WorkspaceReadInputSchema,
 } from "@vibeeasy/contracts";
 import { Hono } from "hono";
@@ -98,6 +99,18 @@ export function createIdeHttp(
     const result = await withIde(c, (service, actor) =>
       service.state(actor, c.req.param("projectId")),
     );
+    return c.json(result);
+  });
+
+  app.post("/:projectId/workspace/preview-url", async (c) => {
+    const parsed = WorkspacePreviewInputSchema.safeParse({
+      project_id: c.req.param("projectId"),
+    });
+    if (!parsed.success) validationFailed();
+    const result = await withIde(c, (service, actor) =>
+      service.previewUrl(actor, parsed.data.project_id),
+    );
+    c.header("Cache-Control", "no-store");
     return c.json(result);
   });
 

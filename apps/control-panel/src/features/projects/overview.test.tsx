@@ -1,3 +1,4 @@
+import { focusManager } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildPreviewHost, newId } from "@vibeeasy/contracts";
@@ -27,7 +28,7 @@ const server = setupServer(
   ),
   http.get(`/api/projects/${id}/workspace`, () =>
     HttpResponse.json({
-      workspace: { status: "cold" },
+      workspace: { status: "ready" },
     }),
   ),
 );
@@ -37,6 +38,7 @@ beforeAll(() => {
 });
 afterEach(() => {
   cleanup();
+  focusManager.setFocused(undefined);
   server.resetHandlers();
   vi.restoreAllMocks();
   window.history.replaceState({}, "", "/");
@@ -58,40 +60,37 @@ function tab() {
   return target;
 }
 
-it.each(["current", "older"])(
+it.each(["minimal", "extra-fields"])(
   "observes and opens a fresh preview with %s server results",
   async (version) => {
-    let starts = 0;
+    let requests = 0;
     const target = tab();
     const store = vi.spyOn(Storage.prototype, "setItem");
     server.use(
       http.get(`/api/projects/${id}/workspace`, () =>
         HttpResponse.json({
           workspace: {
-            status: "cold",
-            ...(version === "older"
+            status: "ready",
+            ...(version === "extra-fields"
               ? { workspace_id: "hidden-workspace-id" }
               : {}),
           },
         }),
       ),
-      http.post(`/api/projects/${id}/workspace/ensure`, () => {
-        starts++;
+      http.post(`/api/projects/${id}/workspace/preview-url`, () => {
+        requests++;
         expect(target.opener).toBeNull();
         return HttpResponse.json({
-          workspace: {
-            status: "ready",
-            ...(version === "older"
-              ? { workspace_id: "hidden-workspace-id" }
-              : {}),
-          },
           preview_url: url,
+          ...(version === "extra-fields"
+            ? { workspace_id: "hidden-workspace-id" }
+            : {}),
         });
       }),
     );
     mount();
-    await screen.findByText(/workspace is asleep/);
-    expect(starts).toBe(0);
+    await screen.findByText(/workspace is ready/);
+    expect(requests).toBe(0);
     expect(screen.getByText(/Production status is unavailable/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Getting started" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
@@ -105,7 +104,7 @@ it.each(["current", "older"])(
     );
     expect(document.body.textContent).not.toContain("hidden-workspace-id");
     await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
-    await waitFor(() => expect(starts).toBe(2));
+    await waitFor(() => expect(requests).toBe(2));
   },
 );
 
@@ -120,9 +119,8 @@ it.each([
   async (preview_url) => {
     const target = tab();
     server.use(
-      http.post(`/api/projects/${id}/workspace/ensure`, () =>
+      http.post(`/api/projects/${id}/workspace/preview-url`, () =>
         HttpResponse.json({
-          workspace: { status: "ready" },
           preview_url,
         }),
       ),
@@ -147,17 +145,16 @@ it("does not request a capability when the browser blocks the tab", async () => 
   await screen.findByText(/Allow new tabs/);
 });
 
-it("shows startup progress in the isolated tab until the preview is ready", async () => {
+it("shows navigation progress in the isolated tab until the preview is ready", async () => {
   const target = tab();
   let release: () => void = () => {};
   const startup = new Promise<void>((resolve) => {
     release = resolve;
   });
   server.use(
-    http.post(`/api/projects/${id}/workspace/ensure`, async () => {
+    http.post(`/api/projects/${id}/workspace/preview-url`, async () => {
       await startup;
       return HttpResponse.json({
-        workspace: { status: "ready" },
         preview_url: url,
       });
     }),
@@ -169,7 +166,7 @@ it("shows startup progress in the isolated tab until the preview is ready", asyn
     expect(target.document.title).toBe("Opening preview · VibeEasy");
     expect(target.document.body.textContent).toContain("Opening your preview…");
     expect(target.document.body.textContent).toContain(
-      "Starting your development workspace",
+      "Checking development availability",
     );
     expect(target.opener).toBeNull();
     expect(target.location.replace).not.toHaveBeenCalled();
@@ -189,12 +186,11 @@ it("discards a late capability on route departure and cancels the browser wait",
   let release: (() => void) | undefined;
   const target = tab();
   server.use(
-    http.post(`/api/projects/${id}/workspace/ensure`, async () => {
+    http.post(`/api/projects/${id}/workspace/preview-url`, async () => {
       await new Promise<void>((resolve) => {
         release = resolve;
       });
       return HttpResponse.json({
-        workspace: { status: "ready" },
         preview_url: url,
       });
     }),
@@ -243,9 +239,8 @@ it("closes a failed navigation without leaking the capability or losing the Proj
     throw new Error("navigation failed");
   });
   server.use(
-    http.post(`/api/projects/${id}/workspace/ensure`, () =>
+    http.post(`/api/projects/${id}/workspace/preview-url`, () =>
       HttpResponse.json({
-        workspace: { status: "ready" },
         preview_url: url,
       }),
     ),
@@ -258,11 +253,11 @@ it("closes a failed navigation without leaking the capability or losing the Proj
   expect(document.body.textContent).not.toContain("private-signed-capability");
 });
 
-it("does not replay a lost ensure response and offers authoritative inspection", async () => {
+it("does not replay a lost capability response and offers authoritative inspection", async () => {
   let calls = 0;
   const target = tab();
   server.use(
-    http.post(`/api/projects/${id}/workspace/ensure`, () => {
+    http.post(`/api/projects/${id}/workspace/preview-url`, () => {
       calls++;
       return HttpResponse.error();
     }),
@@ -270,7 +265,7 @@ it("does not replay a lost ensure response and offers authoritative inspection",
   mount();
   await screen.findByRole("heading", { name: "Overview Project" });
   await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
-  await screen.findByText(/startup may have continued/);
+  await screen.findByText(/Preview access could not be confirmed/);
   expect(calls).toBe(1);
   expect(target.close).toHaveBeenCalled();
   await userEvent.click(
@@ -284,7 +279,7 @@ it("does not replay a lost ensure response and offers authoritative inspection",
 it("closes an unauthorized preview tab and returns to the shell's expired-session flow", async () => {
   const target = tab();
   server.use(
-    http.post(`/api/projects/${id}/workspace/ensure`, () => {
+    http.post(`/api/projects/${id}/workspace/preview-url`, () => {
       server.use(
         http.get("/api/identity", () => HttpResponse.json({}, { status: 401 })),
       );
@@ -372,4 +367,100 @@ it("does not imply lifecycle or readiness while Project and workspace observatio
     releaseProject();
     releaseWorkspace();
   }
+});
+
+it.each(["cold", "stopped", "unavailable"])(
+  "makes preview unavailable for %s and cannot open a tab or request startup",
+  async (status) => {
+    const target = tab();
+    let requests = 0;
+    server.use(
+      http.get(`/api/projects/${id}/workspace`, () =>
+        status === "unavailable"
+          ? HttpResponse.json({}, { status: 503 })
+          : HttpResponse.json({ workspace: { status } }),
+      ),
+      http.post(`/api/projects/${id}/workspace/preview-url`, () => {
+        requests++;
+        return HttpResponse.json({ preview_url: url });
+      }),
+      http.post(`/api/projects/${id}/workspace/ensure`, () => {
+        throw new Error("Dashboard must never start development");
+      }),
+    );
+    mount();
+    if (status === "unavailable") await screen.findByRole("alert");
+    else
+      await screen.findByText(status === "cold" ? "Asleep" : "Stopped", {
+        exact: true,
+      });
+    const button = screen.getByRole("button", { name: "Open Preview" });
+    expect(button.hasAttribute("disabled")).toBe(true);
+    await userEvent.click(button);
+    button.focus();
+    expect(document.activeElement).not.toBe(button);
+    await userEvent.keyboard("{Enter}");
+    expect(window.open).not.toHaveBeenCalled();
+    expect(requests).toBe(0);
+    expect(target.location.replace).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(/Preview is available when development is ready/),
+    ).toBeTruthy();
+  },
+);
+
+it("refreshes stale ready state after server rejection without starting development", async () => {
+  const target = tab();
+  let status = "ready";
+  let requests = 0;
+  server.use(
+    http.get(`/api/projects/${id}/workspace`, () =>
+      HttpResponse.json({ workspace: { status } }),
+    ),
+    http.post(`/api/projects/${id}/workspace/preview-url`, () => {
+      requests++;
+      status = "cold";
+      return HttpResponse.json({}, { status: 503 });
+    }),
+    http.post(`/api/projects/${id}/workspace/ensure`, () => {
+      throw new Error("No ensure fallback");
+    }),
+  );
+  mount();
+  await screen.findByText("Ready", { exact: true });
+  const button = screen.getByRole("button", { name: "Open Preview" });
+  button.focus();
+  await userEvent.keyboard("{Enter}");
+  await screen.findByText("Asleep", { exact: true });
+  expect(button.hasAttribute("disabled")).toBe(true);
+  expect(target.close).toHaveBeenCalled();
+  expect(target.location.replace).not.toHaveBeenCalled();
+  expect(requests).toBe(1);
+});
+
+it("discards a pending preview capability on account scope replacement", async () => {
+  const target = tab();
+  let release: (() => void) | undefined;
+  server.use(
+    http.post(`/api/projects/${id}/workspace/preview-url`, async () => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return HttpResponse.json({ preview_url: url });
+    }),
+  );
+  mount();
+  await screen.findByText("Ready", { exact: true });
+  await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
+  await waitFor(() => expect(release).toBeTypeOf("function"));
+  server.use(
+    http.get("/api/identity", () =>
+      HttpResponse.json({ authenticated: true, accountScope: "b".repeat(64) }),
+    ),
+  );
+  focusManager.setFocused(false);
+  focusManager.setFocused(true);
+  await waitFor(() => expect(target.close).toHaveBeenCalled());
+  release?.();
+  expect(target.location.replace).not.toHaveBeenCalled();
 });

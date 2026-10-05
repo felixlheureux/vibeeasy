@@ -254,6 +254,8 @@ The Project coordinator persists a monotonic IDE source generation. Write/edit a
 
 REST workspace state/ensure and MCP `workspace.status`/`workspace.ensure` share the IDE service projection and contracts. Public `workspace` contains only `status`; ensure additionally issues a fresh Project-scoped `preview_url`. Ownership Workspace IDs remain internal to authorization, quotas and permitted diagnostics. Status observes without hydration or a mutation lease.
 
+Dashboard preview navigation uses the dedicated REST `POST /projects/:projectId/workspace/preview-url` capability operation. The IDE service authorizes the active Project and inspects current runtime readiness; only ready workspaces receive a fresh preview URL. This path never starts compute or acquires a mutation lease. Dashboard status can become stale between observation and click, so rejection refreshes status without ensure fallback. URLs remain transient and uncached. Agent `workspace.ensure` retains development startup/preparation and its structured/model-visible `preview_url`; no new MCP tool is needed.
+
 A generic native/RPC rejection cannot prove non-admission, including initial directory admission. Unknown ensure outcomes permit fresh same-Project observational reconciliation only after the DB restore/migration phases have completed and the operation reached dev-server readiness. The original deadline bounds marker, physical generation, role and HTTP readiness observation. A fresh observation failure retains the initiating cause with a bounded reconciliation classification; it never repeats preparation or destroys compute automatically.
 
 

@@ -2,18 +2,20 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ExternalLinkIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ContractFailure, MutationOutcomeUnknown } from "@/lib/api/client";
+import { MutationOutcomeUnknown } from "@/lib/api/client";
 import { useAccountScope } from "@/lib/query/scope";
-import { preparePreview } from "../api";
+import { requestPreviewUrl } from "../api";
 import { previewNavigationUrl, showPreviewLoading } from "../preview";
 import { workspaceQuery } from "../queries";
 import { ReadError } from "./read-error";
 
 export function PreviewOpen({
   projectId,
+  ready,
   children,
 }: {
   projectId: string;
+  ready: boolean;
   children?: ReactNode;
 }) {
   const scope = useAccountScope();
@@ -34,7 +36,7 @@ export function PreviewOpen({
   );
 
   async function open() {
-    if (pending.current || !scope.isCurrent()) return;
+    if (!ready || pending.current || !scope.isCurrent()) return;
     setError(null);
     setNotice("");
     let tab: Window | null = null;
@@ -52,12 +54,11 @@ export function PreviewOpen({
       const operation = { controller, tab };
       pending.current = operation;
       setBusy(true);
-      const result = await preparePreview(projectId, controller.signal);
+      const result = await requestPreviewUrl(projectId, controller.signal);
       if (pending.current !== operation || !scope.isCurrent() || tab.closed) {
         tab.close();
         return;
       }
-      if (result.workspace.status !== "ready") throw new ContractFailure();
       const url = previewNavigationUrl(result.preview_url, projectId);
       tab.location.replace(url);
       pending.current = null;
@@ -71,9 +72,12 @@ export function PreviewOpen({
       tab?.close();
       if (scope.isCurrent() && !pending.current?.controller.signal.aborted) {
         setError(failure);
+        void client.invalidateQueries(
+          workspaceQuery(scope.accountScope, projectId),
+        );
         if (failure instanceof MutationOutcomeUnknown)
           setNotice(
-            "Workspace startup may have continued. Refresh development status before trying again.",
+            "Preview access could not be confirmed. Refresh development status before trying again.",
           );
       }
     } finally {
@@ -86,7 +90,7 @@ export function PreviewOpen({
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
-          disabled={busy || error instanceof MutationOutcomeUnknown}
+          disabled={!ready || busy || error !== null}
           onClick={() => void open()}
         >
           <ExternalLinkIcon aria-hidden="true" />
@@ -95,7 +99,9 @@ export function PreviewOpen({
         {children}
       </div>
       <p className="text-sm text-muted-foreground">
-        Opens in a new tab and starts the development workspace if needed.
+        {ready
+          ? "Opens your ready development preview in a new tab."
+          : "Preview is available when development is ready. Ask your assistant to start development."}
       </p>
       {notice && (
         <p role="status" className="text-sm">

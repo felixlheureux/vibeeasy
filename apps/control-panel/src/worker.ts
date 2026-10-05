@@ -6,6 +6,7 @@ import {
   MAX_SIGN_IN_REQUEST_BYTES,
   parseProjectId,
   SessionSignOutSchema,
+  WorkspacePreviewInputSchema,
 } from "@vibeeasy/contracts";
 
 const noStore = {
@@ -219,20 +220,26 @@ export async function handleControlPanel(
     }
   }
   const projectMatch =
-    /^\/api\/projects\/([^/]+)(\/workspace(?:\/ensure)?)?$/.exec(
+    /^\/api\/projects\/([^/]+)(\/workspace(?:\/preview-url)?)?$/.exec(
       incoming.pathname,
     );
-  const ensure = projectMatch?.[2] === "/workspace/ensure";
-  if (ensure && request.method === "POST" && !originMatches(request, dashboard))
+  const preview = projectMatch?.[2] === "/workspace/preview-url";
+  if (
+    preview &&
+    request.method === "POST" &&
+    !originMatches(request, dashboard)
+  )
     return new Response("Forbidden", { status: 403, headers: noStore });
   if (
     (request.method === "GET" &&
-      (incoming.pathname === "/api/projects" || (projectMatch && !ensure))) ||
-    (request.method === "POST" && ensure)
+      (incoming.pathname === "/api/projects" || (projectMatch && !preview))) ||
+    (request.method === "POST" && preview)
   ) {
     if (projectMatch) {
       try {
-        parseProjectId(projectMatch[1] ?? "");
+        if (preview)
+          WorkspacePreviewInputSchema.parse({ project_id: projectMatch[1] });
+        else parseProjectId(projectMatch[1] ?? "");
       } catch {
         return problem("request.validation_failed");
       }
@@ -241,14 +248,12 @@ export async function handleControlPanel(
     const headers = new Headers({ Accept: "application/json" });
     const cookie = request.headers.get("Cookie");
     if (cookie) headers.set("Cookie", cookie);
-    // Existing ensure framing; convergence and Project coordination remain Platform-owned.
-    if (ensure) headers.set("Idempotency-Key", crypto.randomUUID());
     try {
       const result = await env.PLATFORM.fetch(
         upstreamRequest(
           env,
           `/v1${incoming.pathname.slice(4)}${incoming.search}`,
-          { method: ensure ? "POST" : "GET", headers, signal: request.signal },
+          { method: preview ? "POST" : "GET", headers, signal: request.signal },
         ),
       );
       const responseHeaders = new Headers(noStore);

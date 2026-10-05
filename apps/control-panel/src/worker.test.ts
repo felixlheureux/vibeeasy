@@ -177,7 +177,7 @@ describe("dashboard Projects read adapter", () => {
   });
 });
 
-it("maps workspace observation and explicit same-origin ensure to Platform without accepting client headers", async () => {
+it("maps workspace observation and explicit same-origin warm preview to Platform without accepting client headers", async () => {
   const id = newId("project");
   const { env, fetch } = environment(() => Response.json({}));
   await handleControlPanel(
@@ -187,7 +187,7 @@ it("maps workspace observation and explicit same-origin ensure to Platform witho
   expect(fetch.mock.calls[0]?.[0].url).toBe(
     `https://api-dev.vibeeasy.dev/v1/projects/${id}/workspace`,
   );
-  const path = `/api/projects/${id}/workspace/ensure`;
+  const path = `/api/projects/${id}/workspace/preview-url`;
   expect(
     (
       await handleControlPanel(
@@ -202,9 +202,9 @@ it("maps workspace observation and explicit same-origin ensure to Platform witho
   await handleControlPanel(post(path), env);
   expect(fetch.mock.calls[1]?.[0].method).toBe("POST");
   expect(fetch.mock.calls[1]?.[0].url).toBe(
-    `https://api-dev.vibeeasy.dev/v1/projects/${id}/workspace/ensure`,
+    `https://api-dev.vibeeasy.dev/v1/projects/${id}/workspace/preview-url`,
   );
-  expect(fetch.mock.calls[1]?.[0].headers.get("Idempotency-Key")).toBeTruthy();
+  expect(fetch.mock.calls[1]?.[0].headers.get("Idempotency-Key")).toBeNull();
   expect(
     (await handleControlPanel(new Request(`${dashboard}${path}`), env)).status,
   ).toBe(404);
@@ -335,4 +335,19 @@ describe("SPA credential mutations", () => {
     expect(response.headers.has("Set-Cookie")).toBe(false);
     expect(await response.text()).not.toContain("provider-secret");
   });
+});
+
+it("does not expose workspace startup to the dashboard", async () => {
+  const id = newId("project");
+  const { env, fetch } = environment(() => Response.json({}));
+  for (const method of ["GET", "POST"]) {
+    const result = await handleControlPanel(
+      new Request(`${dashboard}/api/projects/${id}/workspace/ensure`, {
+        method,
+      }),
+      env,
+    );
+    expect(result.status).toBe(404);
+  }
+  expect(fetch).not.toHaveBeenCalled();
 });
