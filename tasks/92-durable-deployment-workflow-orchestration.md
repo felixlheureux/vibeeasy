@@ -2,7 +2,7 @@
 
 **Priority:** P0
 **Parent:** [32 — Automatic Production Release Workflow](32-production-deployment-workflow.md)
-**Depends on:** [250 — Cloudflare Long-Running Operation Workflow Foundation](250-cloudflare-long-running-operation-workflow-foundation.md), [91 — Checkpoint-Derived Automatic Deployment Intent](91-production-source-transition-and-deployment-intent.md)
+**Depends on:** [250 — Cloudflare Long-Running Operation Workflow Foundation](250-cloudflare-long-running-operation-workflow-foundation.md), [91 — Checkpoint-Derived Automatic Deployment Intent](91-production-source-transition-and-deployment-intent.md), [253 — Production Migration Pre-Apply Recovery](253-production-migration-pre-apply-recovery.md)
 **Successor:** [81 — Deployment Execution Concurrency and Backlog Bounds](81-deployment-concurrency-quota.md)
 
 ## Task-size gate — must pass before implementation
@@ -87,7 +87,7 @@ Create one durable deployment Workflow that exposes stable product steps, surviv
 
 ## Why now / dependency
 
-Task 91 creates automatic release intents; Task 250 provides Workflows control. This task turns them into a durable queued execution skeleton before expensive/provider phases are implemented.
+Task 91 creates automatic release intents; Task 250 provides Workflows control. Task 253 makes the existing Task-89 migration phase safe to re-enter after a persisted run but before provider-apply admission. This task turns those prerequisites into a durable queued execution skeleton before remaining expensive/provider phases are implemented.
 
 ## Required context
 
@@ -98,6 +98,7 @@ docs/code-architecture.md
 docs/testing.md
 tasks/250-cloudflare-long-running-operation-workflow-foundation.md
 tasks/91-production-source-transition-and-deployment-intent.md
+tasks/253-production-migration-pre-apply-recovery.md
 tasks/81-deployment-concurrency-quota.md
 tasks/97-deployment-cancellation-semantics.md
 packages/db/src/schema/deployments.ts
