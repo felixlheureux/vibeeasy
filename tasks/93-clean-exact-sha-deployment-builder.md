@@ -3,7 +3,7 @@
 **Priority:** P0
 **Parent:** [32 — Automatic Production Release Workflow](32-production-deployment-workflow.md)
 **Depends on:** [81 — Deployment Execution Concurrency and Backlog Bounds](81-deployment-concurrency-quota.md)
-**Successor:** [88 — Production D1 Resource Provisioning](88-production-d1-resource-provisioning.md)
+**Successor:** [94 — Workers for Platforms Immutable Candidate Publisher](94-workers-for-platforms-staging-publisher.md)
 
 ## Task-size gate — must pass before implementation
 
