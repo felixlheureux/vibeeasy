@@ -1,44 +1,121 @@
-# Task 31 — Production D1 Provisioning and Migrations — Parent Plan
+# Task 31 — Production D1 Provisioning and Migration Safety — Parent Plan
 
 **Priority:** P0
 
 > **Parent plan — do not assign directly.**
 >
-> The original Task 31 combined durable provider-resource identity, Cloudflare D1 provisioning/reconciliation, exact-source migration bundles, migration replay semantics, deployment binding integration, and real provider acceptance. These are separate executable outcomes.
+> The production database lifecycle is independent from development D1 snapshots. It is composed into automatic production releases by Task 32.
 
 ## Goal
 
-Provision the first real per-app D1 only during production deployment, migrate it from the exact deployed source, and attach it to the production Worker as the canonical `DB` binding without importing development preview rows.
+Give each Project exactly one persistent production D1 database, provisioned lazily by the first production release, migrated from the exact durable checkpoint source, and attached to every production Worker through the canonical `DB` binding.
+
+## Current architecture
+
+~~~text
+development
+→ Sandbox-local D1-compatible persistence
+→ checkpoint logical SQL snapshot in R2
+
+production
+→ one real Cloudflare D1 per Project
+→ independent rows/data
+→ schema advances through production migrations from exact release checkpoint source
+→ every WfP candidate receives binding DB
+~~~
+
+Development snapshot bytes are never copied into production implicitly.
+
+## Current Cloudflare facts — re-check in children
+
+Reviewed 2026-10-05:
+
+~~~text
+D1 create request currently accepts name/jurisdiction/location/read-replication fields
+→ provider UUID is returned by Cloudflare
+→ current documented create request does NOT accept a caller-selected UUID
+
+D1 list accepts a name filter
+→ deterministic Project-owned name can be used to reconcile an ambiguous create
+→ multiple/mismatched exact-name results are conflicts, never arbitrary adoption
+
+official D1 migrations
+→ ordered SQL files
+→ applied names tracked in d1_migrations by default
+
+current Cloudflare cf CLI
+→ cf d1 migrations apply <DATABASE_ID> --dir <trusted-dir>
+→ remote by default
+→ avoids customer-controlled Wrangler binding/config for selecting production DB
+
+Workers for Platforms D1 binding
+→ type=d1
+→ name=DB
+→ database_id=<Cloudflare UUID>
+~~~
+
+Official references:
+
+~~~text
+https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/create/
+https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/list/
+https://developers.cloudflare.com/d1/reference/migrations/
+https://developers.cloudflare.com/cf/wrangler/migrate/
+https://developers.cloudflare.com/api/resources/workers_for_platforms/
+~~~
 
 ## Locked product invariants
 
-```text
-- ordinary development/preview/checkpoint creates zero real app D1 databases;
-- exactly one standard production D1 resource is owned per app;
-- durable expected provider identity/claim exists before provider creation where the current D1 API supports client-supplied UUID creation;
-- provider calls happen outside DB transactions after durable intent/claim;
-- provider create timeout/lost response is reconciled by exact expected identity/GET when supported, not by creating a new random DB or adopting a similar name;
-- deterministic names/tags are diagnostics/ownership support, never sole ownership proof;
-- migrations come from the exact intended production source SHA/bundle, never mutable interactive workspace/current branch;
-- migration ordering/replay is deterministic and failure/unknown outcome blocks later activation until reconciled;
-- production migration implementation uses the pinned/current supported D1 mechanism after inspecting Wrangler/API source/behavior; do not blindly shell to a remembered `wrangler d1 migrations apply` path if its SQL splitting/trigger/replay semantics are unsuitable;
-- already-applied migration identity/ledger semantics are verified rather than re-running arbitrary repository scripts;
-- production source rollback does not imply database rollback;
-- development DB snapshot data is never implicitly imported into production;
-- production binding name is exactly `DB`;
-- WfP provider upload payload/binding types stay inside the production publisher adapter;
-- D1 provider IDs/names never become ordinary public agent/user fields;
-- per-app D1 creation is dynamic platform runtime infrastructure, not OpenTofu.
-```
+~~~text
+- Project creation, preview, automatic safety checkpoint and explicit checkpoint create zero production D1 resources by themselves;
+- first actual production Workflow lazily ensures the Project production D1;
+- one durable Project resource claim owns one deterministic production D1 name and later one exact provider UUID;
+- provider create happens outside PostgreSQL transactions;
+- ambiguous create reconciles through the deterministic claimed name in the designated account before any retry;
+- zero exact-name results permits retry; one compatible exact result may converge; multiple/conflicting results are ownership conflicts;
+- once provider UUID is recorded, all later operations use exact UUID;
+- production D1 persists across deployments;
+- production source rollback never implies DB rollback;
+- production migrations come from the deployment's exact ready checkpoint/source backup, never live Sandbox source;
+- development DB snapshot data never enters production unless a future explicit data-copy feature is designed;
+- production migration runner is platform-controlled and never exposes D1 Write credentials to generated/customer code;
+- production migration policy for beta is forward-compatible/expand-first: a failed or superseded release must not rely on destructive schema rollback;
+- arbitrary destructive migrations that can break the currently active Worker are unsupported for beta unless a later task designs a safe data/schema cutover mechanism;
+- production binding is exactly DB;
+- Cloudflare provider IDs/payload types remain internal;
+- persistent D1 purge belongs to explicit tombstone/purge workflow, never archive or failed deployment cleanup.
+~~~
 
-## Executable child tasks
+## Executable children
 
-1. [`88-production-d1-resource-provisioning.md`](88-production-d1-resource-provisioning.md) — durable one-per-app production D1 identity + exact-identity convergent provider provisioning.
-2. [`89-exact-source-d1-migrations.md`](89-exact-source-d1-migrations.md) — exact-SHA migration bundle + researched ordered replay-safe production migration execution/ledger semantics.
-3. [`90-production-d1-binding-integration.md`](90-production-d1-binding-integration.md) — provider-neutral internal `DB` binding descriptor and Workers-for-Platforms publisher integration fixture.
+1. [88 — Production D1 resource provisioning](88-production-d1-resource-provisioning.md)
+2. [89 — Exact-checkpoint production D1 migrations](89-exact-source-d1-migrations.md)
+3. [90 — Production D1 binding integration](90-production-d1-binding-integration.md)
 
-## Parent completion condition
+Required order:
 
-Task 31 is complete when Tasks 88–90 are complete and a real disposable production Worker candidate can bind/query the migrated app D1 while development remains independent and provider create/migration retries are proven duplicate-safe.
+~~~text
+88 → 89 → 90 → close 31
+~~~
 
-Do not implement this parent directly.
+## Parent acceptance
+
+- [ ] one Project converges to one exact production D1;
+- [ ] create-response loss cannot create duplicate Project databases;
+- [ ] production migrations are derived from exact checkpoint source backup;
+- [ ] migration runner uses platform-controlled Cloudflare tooling/credentials;
+- [ ] official migration ledger + VibeEasy checksum/provenance prevent unsafe replay/drift;
+- [ ] beta migration compatibility policy protects the still-active Worker before cutover;
+- [ ] WfP candidate receives exactly the expected `DB` binding;
+- [ ] production data persists across later deployments;
+- [ ] development rows are never implicitly imported.
+
+## Non-goals
+
+~~~text
+no dev→prod data copy
+no automatic destructive schema rollback
+no per-deployment production database
+no customer Cloudflare credentials
+no database resource creation from preview/checkpoint paths
+~~~
