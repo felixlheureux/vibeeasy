@@ -1,306 +1,277 @@
-# Task 98 — Production Deployment Cloud Acceptance
+# Task 98 — Automatic Production Release Cloud Acceptance
 
 **Priority:** P0
+**Parent:** [32 — Automatic Production Release Workflow](32-production-deployment-workflow.md)
+**Depends on:** [97 — Deployment Retry and Cancellation Semantics](97-deployment-cancellation-semantics.md)
 
 ## Task-size gate — must pass before implementation
 
-One outcome: prove Tasks 91–97 as one real production deployment contract against Cloudflare/GitHub/D1 through the public product surface, with no architectural redesign unless the evidence exposes a concrete correctness bug.
+~~~text
+[x] one dominant outcome: prove real explicit-checkpoint → automatic production release end to end
+[x] real Cloudflare Workflow + D1 + Sandbox build + WfP + routing
+[x] no new product feature
+[x] <=3 scenario milestones
+~~~
 
-```text
-- explicit real-cloud acceptance fixture + diagnostics
-- <=3 scenario milestones
-- one end-to-end provider/distributed failure model
-- no new product features
-```
+---
+
+# Engineering-quality gate — mandatory before coding
+
+## A. Current authoritative path
+
+~~~text
+public MCP/REST checkpoint
+→ exact durable checkpoint
+→ automatic deployment intent
+→ Workflow queue/steps
+→ clean build
+→ persistent production D1 + migration
+→ immutable WfP candidate
+→ health
+→ atomic desired-gated activation
+→ production URL
+~~~
+
+## B. Known-good repository pattern
+
+Reuse existing explicit cloud-test preflight, fixture ownership/cleanup, safe diagnostics, public API entry, bounded polling with absolute deadlines and direct runtime/provider proof where needed.
+
+## C. State, race, and retry model
+
+Scenarios must inject at least one response-loss/unknown boundary and one supersession race. Tests observe durable product state; they do not synchronize on Cloudflare dashboard lag.
+
+## D. Trust and data-boundary model
+
+Safe evidence includes public Project/deployment IDs, step/status, release marker and correlation IDs. No source body, SQL, token, provider UUID/script/Workflow ID is emitted as ordinary test output.
+
+## E. External guarantees vs observations
+
+Use real current Cloudflare account primitives. A skipped/unconfigured provider scenario is not a pass.
+
+## F. Configuration and constant ownership
+
+Cloud test targets are explicit non-production coordinates. Scenario deadlines are acceptance bounds, not product timeout changes.
+
+## G. Applicable contract/developer rules
+
+~~~text
+entry → public product checkpoint operation
+state → public deployment observation
+provider diagnostics → internal fixture only
+cleanup → exact fixture ownership
+~~~
 
 ## Goal
 
-Prove checkpointed Project source deploys through the public API into a real deployment-specific Workers-for-Platforms candidate + Project production D1, health-verified DB-pointer cutover works, lost responses/retries do not duplicate durable/provider resources, and a broken later deployment preserves the previous production/data.
+Prove that a user/agent checkpoint automatically and safely releases a real Cloudflare-hosted production application, while automatic safety checkpoints do not deploy and newer checkpoints supersede stale queued work.
 
 ## Why now / dependency
 
-Depends on Tasks 91–97 and Task 81 deployment concurrency quota. It closes the Task-32 parent plan before control-panel/maintenance work depends on production state.
+This closes Phase I/J by exercising the actual Cloudflare primitives and the product semantics introduced by the rewritten tasks.
 
 ## Required context
 
-Read:
-
-```text
-tasks/TEMPLATE.md engineering-quality gate
-tasks/32-production-deployment-workflow.md
-tasks/91-production-source-transition-and-deployment-intent.md
-tasks/92-durable-deployment-workflow-orchestration.md
-tasks/81-deployment-concurrency-quota.md
-tasks/93-clean-exact-sha-deployment-builder.md
-tasks/94-workers-for-platforms-staging-publisher.md
-tasks/95-production-health-and-activation.md
-tasks/96-production-deployment-public-surface.md
-tasks/97-deployment-cancellation-semantics.md
+~~~text
+AGENTS.md
 docs/testing.md
-docs/external-dependency-research.md
-tests/cloud/**
-current cloud preflight/resource ownership helpers from Tasks 47–48
-```
+docs/architecture.md
+tasks/31-production-d1-and-migrations.md
+tasks/32-production-deployment-workflow.md
+tasks/88-97
+current cloud test/preflight/cleanup helpers
+~~~
 
 ## Current implementation / starting map
 
-Reuse established real-cloud principles:
-
-```text
-- destructive target preflight must fail closed;
-- fixture-owned resources have deterministic ownership identity/tags/names;
-- capture diagnostics before cleanup;
-- product/runtime-local evidence is authoritative;
-- laggy dashboard/CLI control-plane telemetry is diagnostic only;
-- skipped external suite is not a pass.
-```
-
-## Current provider model to prove
-
-The expected implemented production path is:
-
-```text
-durable Project checkpoint exact SHA
-→ Task 91 durable deployment/source transition
-→ Task 92 deterministic Workflow
-→ Task 89 production D1 migrations
-→ Task 93 clean exact-SHA artifact
-→ Task 94 immutable deployment-specific WfP candidate script
-→ internal exact-candidate /health
-→ Task 95 atomic deployment-succeeded + projects.active_deployment_id cutover
-→ dynamic dispatcher env.DISPATCHER.get(activeCandidate)
-```
-
-A later deployment creates a **new candidate script**, not an in-place overwrite of the active one.
+Old acceptance assumed a public deploy request, Git source and lost-response replay of that mutation. Replace with explicit checkpoint as the production trigger and DirectoryBackup source provenance.
 
 ## Locked decisions / invariants
 
-```text
-- acceptance begins through public REST/MCP product APIs, not direct DeploymentService/provider calls;
-- provider setup/diagnostic fixture helpers may inspect provider resources but cannot bypass product execution;
-- real clean build, real D1, real WfP asset/binding upload, Workflow, candidate health, and dynamic dispatch are exercised;
-- production DB data persists across later code deployments;
-- broken deployment before cutover leaves `projects.active_deployment_id` and production response on previous candidate;
-- deployment/provider IDs remain absent from ordinary public results except VibeEasy public deployment ID;
-- lost-response retry converges to same durable deployment + same WfP candidate + same Project D1;
-- destructive test target is explicit and fail-closed;
-- cleanup deletes only fixture-owned inactive/candidate/test resources and never current unrelated production;
-- provider control-plane status is never the sole synchronization condition.
-```
+~~~text
+- acceptance begins through public explicit checkpoint, never direct DeploymentService/provider calls
+- automatic safety checkpoint creates no deployment/provider production work
+- exact checkpoint source marker appears in production; uncheckpointed change does not
+- one Project production D1 persists across releases
+- development DB rows are absent from production
+- newer explicit checkpoint can supersede stale queued release
+- broken/superseded release never changes active pointer
+- production migration fixture respects forward-compatible beta migration policy
+- retry control reuses same deployment/provider identities
+- provider/Workflow IDs remain non-public
+- cleanup never deletes current unrelated production
+~~~
 
 ## Implementation decisions still open
 
-```text
-- exact fixture source changes/migrations/health failure mechanism;
-- exact public status polling cadence bounded by absolute scenario timeout;
-- exact network fault/lost-response injection seam from existing cloud harness;
-- whether one deterministic cancellation scenario is stable enough to include without making the suite flaky.
-```
+~~~text
+- exact release marker fixture
+- deterministic way to hold Workflow queued/running for supersession test
+- exact provider response-loss injection seam
+- whether cancellation scenario is stable enough for mandatory acceptance or remains focused integration
+~~~
 
 ## Scope
 
 ### Expected to change
 
-```text
-tests/cloud production deployment fixture/providers
-diagnostics/failure injection helpers
-small production code only for evidence-backed correctness bugs discovered by acceptance
-```
+~~~text
+explicit production cloud acceptance suite
+cloud preflight for Workflow/D1/WfP/build resources
+safe diagnostics/cleanup helpers
+docs/testing.md
+task completion evidence
+~~~
 
 ### Do not change in this task
 
-```text
-deployment architecture preemptively
-public API vocabulary
-provider safety gates
-product feature scope
-```
+~~~text
+product architecture
+production environment
+manual provider dashboard state
+new rollback feature
+~~~
+
+## External research questions
+
+Immediately before execution re-check current Workflows/D1/WfP/Sandbox limits and APIs only where test orchestration depends on them.
 
 # Engineering proof obligations
 
-The cloud acceptance must prove the following with direct evidence.
+## Scenario 1 — first automatic release
 
-## Durable/product identity
+~~~text
+explicit checkpoint A
+→ deployment automatically appears
+→ Workflow/steps complete
+→ real D1 created+migrated
+→ real candidate built/published/health checked
+→ active pointer A
+→ production response marker A
+→ production DB write/read works
+→ development fixture row not copied
+~~~
 
-```text
-- one public Project deploy request yields one durable VibeEasy deployment ID;
-- lost response + same user intent rediscovers/resumes that deployment rather than creating a duplicate intent;
-- provider inspection shows one production D1 for the Project and one candidate script for that deployment;
-- candidate script ownership/source metadata matches intended Project/deployment.
-```
+## Scenario 2 — supersession + failed next release
 
-## Exact source/build
+~~~text
+arrange release B queued/not activated
+→ explicit checkpoint C becomes desired
+→ B superseded/skips activation
+→ C broken build/health fails
+→ A remains current/serving production data
+~~~
 
-```text
-- production response identifies fixture release content that exists only in checkpointed exact SHA;
-- dirty/uncheckpointed Project workspace content is not deployed;
-- candidate release metadata/artifact identity agrees with durable source intent where inspectable internally.
-```
+## Scenario 3 — successful later release + unknown/retry
 
-## D1
+~~~text
+checkpoint D
+→ inject one response loss after a provider/durable side effect
+→ same deployment reconciles/retries safely
+→ D becomes active
+→ original production D1 row still present
+→ exact new code marker served
+~~~
 
-```text
-- exact-source migration exists in real production D1;
-- generated application writes/reads production row through canonical `DB` binding;
-- later code deployment preserves that production row;
-- development snapshot rows were not copied implicitly.
-```
-
-## Candidate + cutover
-
-```text
-- first successful deployment candidate becomes active through Project product pointer;
-- second deployment uses a different candidate script;
-- broken second candidate fails health/pre-cutover;
-- first candidate remains production-active and continues serving production DB data;
-- successful later candidate cutover switches production without overwriting/removing previous candidate synchronously.
-```
-
-## Distributed failure
-
-```text
-- at least one lost-response boundary is injected after a durable/provider side effect;
-- retry/status path converges without duplicate provider resource;
-- public product state does not derive success from provider telemetry lag.
-```
-
-## Safety/diagnostics
-
-```text
-- no secret/provider ID/customer SQL appears in generic cloud logs/errors captured by the test;
-- on failure, fixture prints correlation/deployment IDs and direct provider diagnostics before cleanup;
-- cleanup is ownership-scoped and reports leftovers rather than deleting ambiguous resources.
-```
+Also prove automatic safety checkpoint creates no deployment row/Workflow/D1/candidate.
 
 # Implementation playbook
 
-## Milestone 1 — successful exact-source production path + lost-response convergence
+## Milestone 1 — first release + production D1
 
-### Scenario
+Execute Scenario 1 from public checkpoint and record public plus internal provider evidence.
 
-```text
-create/resolve fixture Project
-→ write migration + release marker + generated-application health
-→ checkpoint Project source
-→ create a dirty uncheckpointed marker that must NOT deploy
-→ call public production.deploy with an injected lost response at one durable boundary
-→ rediscover/resume through public status/history
-→ wait on public durable state with absolute deadline
-→ call production URL
-→ prove exact release marker and dirty marker absent
-→ write/read production D1 row through generated application
-→ inspect fixture-owned provider resources for one D1 + one candidate for deployment
-```
+## Milestone 2 — supersession/broken release preservation
 
-**Gate:** no failure scenario until the normal/lost-response path is green.
+Execute Scenario 2 with deterministic barriers; no sleeps-as-synchronization.
 
-## Milestone 2 — broken next deployment preserves old production/data
+## Milestone 3 — unknown response + successful cutover/cleanup
 
-### Scenario
+Execute Scenario 3, then cleanup only inactive/fixture-owned resources while preserving any fixture production needed until assertions finish.
 
-```text
-checkpoint second revision that deterministically fails build, migration, or candidate /health before cutover
-→ deploy publicly
-→ wait for terminal failed/reconcilable state as appropriate
-→ verify Project active production still first successful deployment
-→ production URL still serves first release
-→ production D1 row still present
-→ provider may contain inactive failed candidate if phase reached upload, but it is not routed as active
-```
+# Cross-cutting implementation rules
 
-Prefer a deterministic health failure after candidate publication if you need to prove the immutable-candidate/active-pointer separation specifically.
-
-## Milestone 3 — successful second cutover + cleanup; optional deterministic cancellation
-
-### Scenario
-
-```text
-checkpoint fixed third revision
-→ deploy
-→ verify distinct candidate becomes active
-→ production DB row persists
-→ optionally run one cancellation-before-activation scenario only if deterministic
-→ capture final resource inventory
-→ cleanup only fixture-owned resources in safe dependency order
-```
-
-Do not make cancellation mandatory if provider timing makes the test intrinsically race-flaky; Task 97 deterministic integration tests remain authoritative for race semantics and a real cloud cancellation smoke can be separately explicit.
+~~~text
+- no direct provider call as product trigger
+- no manual deploy API
+- no fixed sleeps for convergence
+- no provider dashboard status as sole truth
+- no secret/provider IDs in normal output
+- no cleanup by name prefix
+~~~
 
 # Failure / recovery cases to exercise
 
-```text
-public response lost after durable/provider side effect
-build/migration/health failure before cutover
-provider status/control-plane lag
-production candidate missing/unhealthy
-cleanup failure
-optional cancel/activation race
-```
+~~~text
+Workflow queued/concurrency
+build failure
+migration/apply behavior
+publish or persistence response loss
+health failure
+supersession before activation
+retry safe step
+cleanup partial failure
+~~~
 
-# Test synchronization rules
+# Tests
 
-```text
-- poll public durable deployment status with bounded backoff + absolute deadline;
-- use direct production HTTP/D1 behavior as runtime proof;
-- use deterministic provider resource identity for diagnostics/reconciliation;
-- never sleep a fixed number of seconds and assume convergence;
-- never wait for dashboard/wrangler status to become a particular value when product/runtime evidence is stronger.
-```
+This is explicit real-cloud acceptance outside ordinary deterministic CI. Deterministic/focused gates remain prerequisites and rerun after any code correction.
 
 # Verification ladder
 
-```bash
+~~~bash
+corepack pnpm cloud:preflight
 corepack pnpm check
-# configured real production deployment cloud acceptance
-```
-
-If the suite is unavailable because credentials/account configuration are absent, report it as unavailable. Do not mark Task 98 complete.
+# explicit Phase-I/J cloud acceptance command created by task
+~~~
 
 # Documentation impact
 
-Update cloud-test/operator documentation only for the final fixture requirements, destructive target configuration, and diagnostic workflow. Product docs should already reflect Tasks 91–97.
+Record exact cloud acceptance command, required account resources/permissions, cleanup and automatic checkpoint→production semantics.
 
 # Acceptance criteria
 
-- [ ] public Project deployment reaches real production dynamic dispatch successfully;
-- [ ] exact checkpointed source and clean build are proven; dirty Project workspace state is excluded;
-- [ ] real Project production D1 migration/binding/read-write path works and data persists across deploys;
-- [ ] lost-response retry does not create duplicate deployment/D1/candidate resources;
-- [ ] broken later candidate preserves previous active production and data;
-- [ ] later healthy deployment cuts over to a distinct candidate through durable `projects.active_deployment_id`;
-- [ ] public state remains provider-neutral/truthful and control-plane telemetry is diagnostic only;
-- [ ] destructive fixture safety/cleanup is fail-closed and ownership-scoped;
-- [ ] real cloud acceptance passes;
-- [ ] `corepack pnpm check` is green.
+- [ ] public explicit checkpoint automatically deploys;
+- [ ] safety checkpoint does not;
+- [ ] exact checkpoint source builds/releases;
+- [ ] real persistent production D1 migrates/binds and preserves rows across releases;
+- [ ] development rows are not imported;
+- [ ] superseded/broken next release preserves prior production;
+- [ ] unknown provider result converges without duplicate D1/candidate/deployment;
+- [ ] later successful release cuts over atomically;
+- [ ] safe retry works for same deployment;
+- [ ] provider/Workflow IDs remain internal;
+- [ ] cleanup is ownership-scoped;
+- [ ] deterministic gate remains green.
 
 # Stop condition
 
-Stop when Task 32 is proven end to end against the real provider environment. Do not begin control-panel/maintenance work automatically or add deployment features discovered during the test; report narrow follow-ups instead.
+Stop when the real automatic production release lifecycle is proven. Do not add production rollback/billing/custom domains.
 
 # Non-goals
 
-```text
-- No custom domains.
-- No canary/traffic-split product.
-- No new deployment architecture without evidence-backed bug.
-- No mock-only completion.
-```
+~~~text
+- No production rollout
+- No custom domains
+- No rollback engine
+- No billing
+~~~
 
 # Completion report
 
-Report exactly:
-
-```text
+~~~text
 Implemented:
-Engineering evidence:
-- exact-source/provider identity:
-- lost-response convergence:
-- blue/green cutover preservation:
-Research:
+Research/current provider versions:
+Scenario 1:
+Scenario 2:
+Scenario 3:
+Automatic safety-checkpoint proof:
+D1 persistence/provenance:
+Supersession/routing proof:
+Unknown/retry proof:
+Secrets/privacy:
+Cleanup:
 Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
 Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
-```
+~~~
