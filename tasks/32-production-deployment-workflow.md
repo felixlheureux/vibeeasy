@@ -156,19 +156,21 @@ Workflow step history is execution evidence; PostgreSQL deployment/step state is
 Recommended implementation order:
 
 ~~~text
-250
+Phase I: 88 → 89 → 90 → close 31
+→ 250
 → 91
 → 92
 → 81
 → 93
-→ 88 → 89 → 90
 → 94
 → 95
 → 96
 → 97
 → 98
-→ close 31 + 32
+→ close 32
 ~~~
+
+Runtime phase order is independent of implementation order: the deployment Workflow may build first and only then ensure/migrate D1 so a broken build does not create or mutate production infrastructure unnecessarily.
 
 Task 109 later reconciles unresolved provider/Workflow outcomes; stable operation must not depend on periodic reconciliation for ordinary success.
 
