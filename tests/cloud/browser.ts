@@ -27,21 +27,54 @@ export class PreviewBrowser {
     this.browser ??= await chromium.launch();
     this.context = await this.browser.newContext();
     const page = await this.context.newPage();
-    const response = await page.goto(previewUrl, {
-      waitUntil: "networkidle",
-      timeout: 120_000,
-    });
-    if (response?.status() !== 200) {
-      throw new Error(
-        `Preview navigation failed: HTTP ${response?.status() ?? "no response"} at ${new URL(page.url()).origin}`,
+    const failedResponses: { resourceType: string; status: number }[] = [];
+    let failedRequests = 0;
+    let pageErrors = 0;
+    const responseListener = (
+      response: import("@playwright/test").Response,
+    ) => {
+      if (response.status() >= 400 && failedResponses.length < 16)
+        failedResponses.push({
+          resourceType: response.request().resourceType(),
+          status: response.status(),
+        });
+    };
+    const requestListener = () => {
+      failedRequests++;
+    };
+    const errorListener = () => {
+      pageErrors++;
+    };
+    page.on("response", responseListener);
+    page.on("requestfailed", requestListener);
+    page.on("pageerror", errorListener);
+    try {
+      const response = await page.goto(previewUrl, {
+        waitUntil: "networkidle",
+        timeout: 120_000,
+      });
+      if (response?.status() !== 200) {
+        throw new Error(
+          `Preview navigation failed: HTTP ${response?.status() ?? "no response"} at ${new URL(page.url()).origin}`,
+        );
+      }
+      await expect
+        .poll(() => page.locator("#e2e-marker").textContent(), {
+          timeout: 60_000,
+        })
+        .toBe(expectedMarker);
+      return page;
+    } catch (cause) {
+      console.info(
+        "CLOUD_PREVIEW_LOAD_FAILURE",
+        JSON.stringify({ failedResponses, failedRequests, pageErrors }),
       );
+      throw cause;
+    } finally {
+      page.off("response", responseListener);
+      page.off("requestfailed", requestListener);
+      page.off("pageerror", errorListener);
     }
-    await expect
-      .poll(() => page.locator("#e2e-marker").textContent(), {
-        timeout: 60_000,
-      })
-      .toBe(expectedMarker);
-    return page;
   }
 
   async assertHmr(

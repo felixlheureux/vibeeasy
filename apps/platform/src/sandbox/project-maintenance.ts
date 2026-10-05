@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { newUuidV7 } from "@vibeeasy/contracts";
+import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { type Env, getRuntimeConfig } from "../env.js";
 import { requestTelemetry } from "../observability.js";
 import { assertInternalProjectId } from "./runtime.js";
@@ -272,7 +272,9 @@ export class ProjectMaintenance extends DurableObject<Env> {
         else await tx.setAlarm(Math.max(Date.now(), due));
       });
     } catch (cause) {
-      requestTelemetry(this.env).capture(cause);
+      requestTelemetry(this.env)
+        .child({ project_id: formatProjectId(projectId) })
+        .capture(cause);
       // Retain even terminal/unknown intents; only verified completion advances
       // durability. Explicit rescheduling outlives Cloudflare's six retries.
       await this.ctx.storage.transaction(async (tx) => {

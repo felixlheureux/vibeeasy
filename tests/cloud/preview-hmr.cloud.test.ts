@@ -5,6 +5,7 @@ import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { CloudflareFixture } from "./providers/cloudflare.js";
+import { captureRoleIdentityDiagnostic } from "./role-diagnostics.js";
 
 const config = cloudTestConfig();
 const runId = createRunId();
@@ -80,7 +81,15 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
       // =======================================================================
       const initialMarker = "VIBEEASY_E2E_INITIAL";
       const browser = world.browser;
-      const pageA = await browser.open(previewUrlA, initialMarker);
+      const pageA = await browser
+        .open(previewUrlA, initialMarker)
+        .catch(async (cause) => {
+          await captureRoleIdentityDiagnostic(
+            client,
+            parseId("project", projectIdA),
+          );
+          throw cause;
+        });
 
       // Verify canonical URL/origin after redirects
       const pageOrigin = new URL(pageA.url()).origin;

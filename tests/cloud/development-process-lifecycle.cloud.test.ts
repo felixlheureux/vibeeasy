@@ -139,6 +139,23 @@ describe("real-development process lifecycle", () => {
             project_id: projectId,
             argv,
           });
+          if (result.exit_code !== 0) {
+            const stderr =
+              typeof result.stderr === "string" ? result.stderr : "";
+            console.info(
+              "CLOUD_PROCESS_COMMAND_FAILURE",
+              JSON.stringify({
+                exitCode: result.exit_code,
+                category:
+                  [
+                    "ENOENT",
+                    "owned role mismatch",
+                    "owned process birth mismatch",
+                    "owned supervisor mismatch",
+                  ].find((value) => stderr.includes(value)) ?? "other",
+              }),
+            );
+          }
           expect(result).toMatchObject({
             exit_code: 0,
             timed_out: false,
@@ -340,16 +357,12 @@ describe("real-development process lifecycle", () => {
         primary = error;
         // Observations only: never replay an uncertain checkpoint mutation.
 
-        if (
-          /semantic|checkpoint/.test(phase) &&
-          world.projectId &&
-          world.client
-        ) {
+        if (world.projectId && world.client) {
           await captureRoleIdentityDiagnostic(world.client, world.projectId);
         }
 
         const pair =
-          checkpointAttempted && world.projectId
+          world.projectId
             ? await world.postgres
                 .currentDevelopmentCheckpoint(world.projectId)
                 .catch(() => null)

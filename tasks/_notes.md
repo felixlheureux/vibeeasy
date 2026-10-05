@@ -11,3 +11,5 @@ We need to rework provider MCP connection, for exemple chagopt changed how to ad
 We need to accelerate considerably the speed of a developement snadbox startup, and add better feedback to the user when the sandbox is starting up. This could include a progress bar, estimated time remaining, or other visual indicators of progress.
 
 We need a discussions on UI UX of the dashboard, not sure im a fan of a side bar navigation, maybe a top navigation bar with a dropdown for the different sections of the dashboard would be better, we need to research best practices. the ui also needs more basic things, like profile settings, security settings.
+
+We need to keep track of which llm had MCP connection and be able to manage that in the dashboard.
