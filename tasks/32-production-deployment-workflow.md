@@ -1,98 +1,201 @@
-# Task 32 — Production Deployment Workflow — Parent Plan
+# Task 32 — Automatic Production Release Workflow — Parent Plan
 
 **Priority:** P0
 
 > **Parent plan — do not assign directly.**
->
-> Task 32 describes the complete deployment product contract. Its source transition, durable orchestration, clean build, production D1, immutable Workers-for-Platforms candidate publishing, health/cutover, public surface, cancellation, and real-cloud acceptance are separate executable child tasks.
 
 ## Goal
 
-Turn one durable checkpointed Project into a real production deployment through exact source, durable orchestration, clean build, migrated production D1, immutable deployment-specific WfP candidate publishing, direct candidate health verification, and an atomic VibeEasy-controlled production routing cutover.
+Turn an explicit durable development checkpoint into an automatic, observable, retryable production release using Cloudflare Workflows, one persistent Project production D1, clean exact-checkpoint build compute, immutable WfP candidates, health verification, and atomic routing cutover.
 
-## Final deployment model
+## Product trigger model
 
-Current Workers for Platforms research establishes that dispatch-namespace user Workers are addressed by `script_name` and dynamically invoked through the dispatch binding; WfP does not currently provide the ordinary Workers per-script Versions/Deployments activation model assumed by the older parent wording.
+~~~text
+explicit workspace.checkpoint
+→ durable ready checkpoint
+→ automatic production deployment intent
+→ Cloudflare Workflow
 
-The VibeEasy beta model is therefore:
+automatic safety checkpoint
+(idle / max-dirty-age / pre-retirement)
+→ durable recovery point only
+→ NO production deployment
+~~~
 
-```text
-durable exact Project checkpoint SHA
-→ durable deployment intent
-→ deterministic Cloudflare Workflow
-→ exact-source D1 migrations
-→ clean exact-SHA build artifact
-→ immutable deployment-specific WfP candidate script
-→ direct health check of that candidate
-→ atomic transaction:
+Once this phase lands, the public explicit checkpoint operation must truthfully communicate that it queues production. It is no longer merely a durable-development write.
+
+## Cloudflare-native orchestration decision
+
+Use **Cloudflare Workflows as both the durable execution engine and the lightweight queue**.
+
+Do not add Cloudflare Queues for this phase.
+
+Reason:
+
+~~~text
+deployment/purge work
+→ dependent multi-step jobs
+→ durable retries/status/control
+→ Workflows are the intended primitive
+
+Queues in front of Workflows
+→ second at-least-once handoff
+→ another duplicate/reconciliation boundary
+→ no current fan-out/high-throughput need
+~~~
+
+Task 250 establishes the small reusable Workflow control foundation. Domain Workflows remain explicit; there is no generic jobs framework.
+
+## Final release model
+
+~~~text
+explicit release checkpoint finalized
+→ transaction creates deployment tied to exact checkpoint
+→ projects.desired_deployment_id = new deployment
+→ older not-yet-running desired/queued deployment(s) become superseded
+
+start deterministic Workflow instance
+→ Cloudflare concurrency may queue instance
+
+Workflow
+1. reload deployment + desired pointer
+2. clean exact-checkpoint build
+3. ensure one Project production D1
+4. apply exact migration bundle
+5. publish immutable deployment-specific WfP candidate
+6. health exact candidate
+7. final desired/cancel/reconciliation gate
+8. atomic activation:
      deployment=succeeded
-     projects.active_deployment_id=candidate deployment
-→ production dispatcher resolves Project active deployment to internal candidate script name
-```
+     projects.active_deployment_id=deployment
 
-A new deployment publishes a **different candidate script**. It does not overwrite the currently active candidate before health/cutover.
+normal production dispatch
+→ Project
+→ active_deployment_id
+→ exact internal candidate script
+~~~
+
+## Desired/latest-wins semantics
+
+~~~text
+new explicit checkpoint while old deployment is queued
+→ old queued deployment superseded
+→ new deployment becomes desired
+
+new explicit checkpoint while old deployment is running
+→ running deployment may continue its current already-admitted phase
+→ before the next external phase it rechecks desired state
+→ if safely superseded, it stops future work
+→ it MUST NOT activate unless it is still desired
+
+provider effect already happened before supersession
+→ preserve/reconcile exact effect
+→ do not pretend rollback
+~~~
+
+This bounds useful queue depth per Project without a separate queue product.
+
+## Deployment step model
+
+PostgreSQL exposes product-visible phase truth with a small deployment-specific step set, for example:
+
+~~~text
+build
+database
+migrate
+publish
+health
+activate
+~~~
+
+Each step can be pending/running/succeeded/failed/reconciling/skipped as actually required by the implementation. Do not create a generic arbitrary job-step framework.
+
+Workflow step history is execution evidence; PostgreSQL deployment/step state is public product truth.
 
 ## Locked product invariants
 
-```text
-- normal deploy input is Project-level intent, not Git/branch/SHA/provider plumbing;
-- production deploy uses durable checkpointed Project source only;
-- durable deployment/source-transition intent exists before external Git transition side effects;
-- one exact immutable source SHA owns each deployment intent;
-- long-running execution is durable and PostgreSQL product state remains authoritative;
-- Workflow is orchestration evidence, not public product truth;
-- Workflow step durability does not make external provider side effects exactly-once; phases still reconcile unknown outcomes;
-- build compute is clean/deployment-scoped, never the dirty interactive Project workspace;
-- provider/resource calls happen outside DB transactions;
-- Project production D1 migrations from the exact source complete before candidate activation;
-- every deployment publishes to one deterministic deployment-specific WfP candidate identity;
-- publishing a candidate does not activate production;
-- candidate health is verified directly before active production changes;
-- `projects.active_deployment_id` is the production cutover/routing source of truth;
-- succeeded status + Project active pointer change commit atomically;
-- failed pre-cutover deployment preserves the previous active candidate + production data;
-- response loss after cutover is reconciled from durable DB state, not by republishing;
-- active candidate missing is an integrity incident, not permission to route newest/previous heuristically;
-- cancel requested is durable cooperative stop intent, never rollback or proof of non-execution;
-- public deployment contracts omit Workflow/Cloudflare/repository/D1/source internals;
-- no fake `confirm`/`approved` boolean represents human approval.
-```
+~~~text
+- deployment source is one exact ready development checkpoint and its DirectoryBackup source record;
+- no GitHub branch/source transition exists;
+- explicit checkpoint automatically creates release intent; safety checkpoints never do;
+- deployment intent and checkpoint relationship are durable before Workflow start;
+- one Project has one latest desired deployment pointer;
+- older queued releases are superseded rather than accumulating;
+- one running deployment per Project for beta;
+- global execution concurrency uses Cloudflare Workflow concurrency plus Task-81 product policy;
+- PostgreSQL remains authoritative product/step state;
+- Workflows provide durable queueing/execution/retry, not exactly-once provider effects;
+- every external phase has idempotency or inspect/reconcile semantics;
+- D1 persists across deployments and migrations are forward-compatible with current production before cutover;
+- build compute is clean and restores exact DirectoryBackup checkpoint source;
+- every WfP candidate has deterministic deployment-specific identity;
+- publish never activates;
+- only a still-desired deployment may activate;
+- exact candidate health precedes atomic DB cutover;
+- projects.active_deployment_id is routing truth;
+- failed/superseded pre-activation release preserves previous active pointer;
+- cancellation/retry never fabricate rollback/non-execution;
+- public interfaces expose deployment + step state, not provider/Workflow IDs;
+- no manual deploy action is the normal product path.
+~~~
 
-## Executable child tasks
+## Executable tasks
 
-1. [`91-production-source-transition-and-deployment-intent.md`](91-production-source-transition-and-deployment-intent.md) — persist durable deploy/source-transition intent first, merge the exact checkpoint SHA, reconcile lost GitHub responses, and bind one immutable production SHA to the deployment.
-2. [`92-durable-deployment-workflow-orchestration.md`](92-durable-deployment-workflow-orchestration.md) — deterministic Workflow instance + persisted semantic phases; external side effects retain explicit idempotency/reconciliation contracts.
-3. [`93-clean-exact-sha-deployment-builder.md`](93-clean-exact-sha-deployment-builder.md) — clean deployment compute, exact-SHA proof, frozen build, bounded immutable artifact/provenance.
-4. [`94-workers-for-platforms-staging-publisher.md`](94-workers-for-platforms-staging-publisher.md) — publish one immutable deployment-specific WfP candidate with assets/bindings/tags; publication never changes active routing.
-5. [`95-production-health-and-activation.md`](95-production-health-and-activation.md) — health the exact candidate, then atomically update succeeded + `projects.active_deployment_id`; dynamic dispatch resolves that durable pointer.
-6. [`96-production-deployment-public-surface.md`](96-production-deployment-public-surface.md) — bounded provider-neutral REST/MCP deploy/status/history surface with truthful reconciling state.
-7. [`97-deployment-cancellation-semantics.md`](97-deployment-cancellation-semantics.md) — durable cooperative cancellation, Workflow control, unknown-outcome preservation, and cutover-race truth.
-8. [`98-production-deployment-cloud-acceptance.md`](98-production-deployment-cloud-acceptance.md) — real-provider exact-source/D1/candidate/cutover/lost-response/broken-next-deploy acceptance.
+1. [250 — Cloudflare long-running-operation Workflow foundation](250-cloudflare-long-running-operation-workflow-foundation.md)
+2. [91 — Checkpoint-derived automatic deployment intent and supersession](91-production-source-transition-and-deployment-intent.md)
+3. [92 — Durable deployment Workflow and step orchestration](92-durable-deployment-workflow-orchestration.md)
+4. [81 — Deployment execution concurrency and backlog bounds](81-deployment-concurrency-quota.md)
+5. [93 — Clean exact-checkpoint deployment builder](93-clean-exact-sha-deployment-builder.md)
+6. Phase I: [88](88-production-d1-resource-provisioning.md) → [89](89-exact-source-d1-migrations.md) → [90](90-production-d1-binding-integration.md)
+7. [94 — Workers for Platforms candidate publisher](94-workers-for-platforms-staging-publisher.md)
+8. [95 — Production candidate health and activation](95-production-health-and-activation.md)
+9. [96 — Production deployment observation surface](96-production-deployment-public-surface.md)
+10. [97 — Deployment retry and cancellation semantics](97-deployment-cancellation-semantics.md)
+11. [98 — Production deployment cloud acceptance](98-production-deployment-cloud-acceptance.md)
 
-Task 81 deployment-concurrency quota executes after Task 92 establishes durable queued/executing state and before expensive build/publish rollout is considered complete.
+Recommended implementation order:
 
-Task 109 later provides maintenance reconciliation for explicit unresolved states under the final truth hierarchy:
+~~~text
+250
+→ 91
+→ 92
+→ 81
+→ 93
+→ 88 → 89 → 90
+→ 94
+→ 95
+→ 96
+→ 97
+→ 98
+→ close 31 + 32
+~~~
 
-```text
-projects.active_deployment_id = production cutover truth
-exact WfP candidate = provider candidate-resource truth
-Workflow status = orchestration evidence
-```
+Task 109 later reconciles unresolved provider/Workflow outcomes; stable operation must not depend on periodic reconciliation for ordinary success.
 
-## Parent completion condition
+## Parent acceptance
 
-Task 32 is complete when Tasks 91–98 and Task 81 are complete and the real-cloud public deployment path proves:
+- [ ] explicit checkpoint automatically creates one durable release intent;
+- [ ] safety checkpoints never deploy;
+- [ ] newer release intent supersedes stale queued work and cannot be overwritten by older activation;
+- [ ] Cloudflare Workflows supplies durable queued execution without Cloudflare Queues;
+- [ ] per-step PostgreSQL status is truthful and retryable;
+- [ ] exact checkpoint/DirectoryBackup source builds cleanly;
+- [ ] one persistent production D1 is provisioned/migrated/bound;
+- [ ] immutable candidate publishes without cutover;
+- [ ] direct health + desired gate precedes atomic activation;
+- [ ] previous production remains routed after failed/superseded next release;
+- [ ] bounded history/current/step status is observable by agents/humans;
+- [ ] failed safe steps can be retried without creating duplicate provider effects;
+- [ ] real cloud acceptance proves automatic checkpoint→production.
 
-```text
-exact durable Project source
-one Project production D1
-deterministic Workflow
-immutable candidate per deployment
-health-before-cutover
-atomic DB-controlled routing switch
-lost-response duplicate resistance
-failed-next-deploy preservation
-truthful cancellation/reconciling semantics
-```
+## Non-goals
 
-Do not implement this parent directly.
+~~~text
+no Cloudflare Queue
+no generic jobs/saga framework
+no GitHub source transition
+no manual Deploy button as normal workflow
+no production DB rollback engine
+no blue/green database copies
+no production data copy from development
+~~~
