@@ -65,6 +65,11 @@ export const RuntimeConfigSchema = z
       observerAttachmentTimeoutMs: positive,
     }),
     deployments: z.object({ deploymentTimeoutMs: positive }),
+    maintenance: z.object({
+      idleCheckpointDelayMs: positive,
+      maxUncheckpointedAgeMs: positive,
+      alarmRetryDelayMs: positive,
+    }),
     workspace: z.object({
       commandTimeoutMs: positive,
       devServerReadyTimeoutMs: positive,
@@ -94,6 +99,16 @@ export const RuntimeConfigSchema = z
     }),
   })
   .superRefine((config, ctx) => {
+    if (
+      config.maintenance.maxUncheckpointedAgeMs <=
+      config.maintenance.idleCheckpointDelayMs
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["maintenance", "maxUncheckpointedAgeMs"],
+        message: "maxUncheckpointedAgeMs must exceed idleCheckpointDelayMs",
+      });
+    }
     if (
       config.browser.sessionIdleTimeoutMs > config.browser.maxSessionDurationMs
     ) {
@@ -222,6 +237,12 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
     observerAttachmentTimeoutMs: 600_000,
   }),
   deployments: Object.freeze({ deploymentTimeoutMs: 600_000 }),
+  maintenance: Object.freeze({
+    // Both triggers precede the existing two-minute inactivity fallback.
+    idleCheckpointDelayMs: 30_000,
+    maxUncheckpointedAgeMs: 60_000,
+    alarmRetryDelayMs: 30_000,
+  }),
   workspace: Object.freeze({
     commandTimeoutMs: 60_000,
     devServerReadyTimeoutMs: 60_000,

@@ -11,6 +11,30 @@ import {
 import { describe, expect, it } from "vitest";
 
 describe("typed policy ownership", () => {
+  it("validates automatic checkpoint timing independently of operation/test budgets", () => {
+    expect(DEFAULT_RUNTIME_CONFIG.maintenance).toEqual({
+      idleCheckpointDelayMs: 30_000,
+      maxUncheckpointedAgeMs: 60_000,
+      alarmRetryDelayMs: 30_000,
+    });
+    expect(() =>
+      resolveRuntimeConfig({ maintenance: { idleCheckpointDelayMs: 0 } }),
+    ).toThrow();
+    expect(() =>
+      resolveRuntimeConfig({ maintenance: { maxUncheckpointedAgeMs: 30_000 } }),
+    ).toThrow();
+    expect(() =>
+      resolveRuntimeConfig({ maintenance: { alarmRetryDelayMs: -1 } }),
+    ).toThrow();
+    expect(
+      resolveRuntimeConfig({
+        maintenance: {
+          idleCheckpointDelayMs: 1000,
+          maxUncheckpointedAgeMs: 2000,
+        },
+      }).operations,
+    ).toEqual(DEFAULT_RUNTIME_CONFIG.operations);
+  });
   it("keeps original resource and runtime defaults under separate owners", () => {
     expect(DEFAULT_QUOTA_POLICY.projects.maxProjectsPerWorkspace).toBe(5);
     expect(DEFAULT_QUOTA_POLICY.browser).toEqual({

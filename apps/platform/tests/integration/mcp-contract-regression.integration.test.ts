@@ -163,6 +163,10 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
     // 3. Compose the narrow Auth capability for protocol/domain regression.
 
     env = {
+      // Durable scheduler semantics have their own real workerd alarm suite.
+      PROJECT_MAINTENANCE: {
+        getByName: () => ({ markMutableActivity: async () => {} }),
+      },
       PROJECT_SANDBOX: { getByName: mockProjectSandbox },
       HYPERDRIVE: { connectionString: inject("databaseUrl") },
       BETTER_AUTH_URL: authBase,

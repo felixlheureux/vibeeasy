@@ -228,6 +228,7 @@ export class AxHarness {
             ),
         }),
       coordinator,
+      async () => {}, // AX uses explicit runtime fixtures; DO scheduling has its own proof.
     );
 
     const runner = createMcpToolRunner(

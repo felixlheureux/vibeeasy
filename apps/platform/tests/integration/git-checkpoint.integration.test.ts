@@ -11,6 +11,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { createDatabaseScope } from "../../src/database-scope.js";
 import { DevelopmentDbSnapshotService } from "../../src/development-db-snapshots/service.js";
 import type { SnapshotObject } from "../../src/development-db-snapshots/types.js";
 import type { SourceBackupReceipt } from "../../src/development-source-backups/record.js";
@@ -20,6 +21,7 @@ import {
   AdmittedIdeOperations,
   type WorkspaceCoordinator,
 } from "../../src/ide/admitted-operations.js";
+import { AutomaticDevelopmentCheckpointService } from "../../src/ide/automatic-checkpoint.js";
 import { DevelopmentCheckpointService } from "../../src/ide/development-checkpoint-service.js";
 import { DevelopmentCheckpointLedger } from "../../src/ide/development-checkpoints.js";
 import { DevelopmentDbRestoreService } from "../../src/ide/development-db-restore.js";
@@ -180,6 +182,58 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     await db
       .delete(schema.workspaces)
       .where(eq(schema.workspaces.id, workspaceId));
+  });
+
+  const automatic = () =>
+    new AutomaticDevelopmentCheckpointService(
+      createDatabaseScope({
+        HYPERDRIVE: { connectionString: inject("databaseUrl") },
+      }),
+      coordinator,
+      (scopedDb, admitted) =>
+        new DevelopmentCheckpointService(
+          runtime,
+          admitted,
+          new DevelopmentCheckpointLedger(scopedDb),
+          new WorkspaceSourceService(scopedDb),
+          snapshots,
+          {
+            runtime,
+            backups: new DevelopmentSourceBackupService(scopedDb, verifyObject),
+          },
+        ),
+      async () => true,
+    );
+
+  it("automatic system caller finalizes one current pair and reconciles a lost response with the same intent", async () => {
+    const intent = newUuidV7();
+    expect(await automatic().checkpoint(projectId, intent)).toEqual({
+      backgroundActive: true,
+    });
+    const pointer = await current();
+    runtime.prepareLocalCheckpoint.mockClear();
+    runtime.captureSource.mockClear();
+    snapshots.create.mockClear();
+    expect(await automatic().checkpoint(projectId, intent)).toEqual({
+      backgroundActive: true,
+    });
+    expect(await current()).toBe(pointer);
+    expect(await rows()).toHaveLength(1);
+    expect(runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
+    expect(runtime.captureSource).not.toHaveBeenCalled();
+    expect(snapshots.create).not.toHaveBeenCalled();
+  });
+
+  it("automatic checkpoint checks fresh active Project truth before touching runtime", async () => {
+    await db
+      .update(schema.projects)
+      .set({ archivedAt: new Date() })
+      .where(eq(schema.projects.id, projectId));
+    await expect(
+      automatic().checkpoint(projectId, newUuidV7()),
+    ).rejects.toMatchObject({ code: "project.archived" });
+    expect(runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
+    expect(await current()).toBeNull();
   });
 
   it("finalizes only the verified exact source/DB pair with no GitHub calls", async () => {

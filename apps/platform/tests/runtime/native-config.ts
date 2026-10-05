@@ -16,6 +16,10 @@ export function nativeContainerFixture(offline = false) {
           bindings: { SANDBOX_SLEEP_AFTER: "2s" },
           r2Buckets: ["DEVELOPMENT_SOURCE_BACKUPS", "DEVELOPMENT_DB_SNAPSHOTS"],
           durableObjects: {
+            PROJECT_MAINTENANCE: {
+              className: "ProjectMaintenance",
+              useSQLite: true,
+            },
             PROJECT_COORDINATOR: {
               className: "ProjectCoordinator",
               useSQLite: true,

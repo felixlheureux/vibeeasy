@@ -173,6 +173,7 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
           });
         }),
       createWorkspaceCoordinator(env.PROJECT_COORDINATOR),
+      async () => {}, // This fixture isolates lease settlement; scheduler proof is separate.
     );
     // A confirmed absent file is settled observation, not lost runtime work.
     await expect(

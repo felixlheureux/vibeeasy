@@ -18,6 +18,7 @@ describe("native ProjectSandbox Wrangler projection", () => {
       { tag: "v4", new_sqlite_classes: ["BrowserQuotaLedger"] },
       { tag: "v5", new_sqlite_classes: ["ProjectSandbox"] },
       { tag: "v6", deleted_classes: ["Sandbox"] },
+      { tag: "v7", new_sqlite_classes: ["ProjectMaintenance"] },
     ]);
     const outputs = ["wrangler.types.jsonc", "wrangler.local.jsonc", "wrangler.generated.jsonc"].map((name) => resolve(platform, name));
     const originals = outputs.map((path) => existsSync(path) ? readFileSync(path) : null);
@@ -41,6 +42,7 @@ describe("native ProjectSandbox Wrangler projection", () => {
       expect(generated.secrets.required).toEqual(["SANDBOX_ACCESS_SECRET"]);
       expect(generated.durable_objects).toEqual(base.durable_objects);
       expect(generated.migrations).toEqual(base.migrations);
+      expect(generated.services).toContainEqual({ binding: "WORKSPACE_MAINTENANCE", service: generated.name, entrypoint: "WorkspaceMaintenance" });
       expect(generated.compatibility_flags).toContain("nodejs_compat");
     }
     } finally {

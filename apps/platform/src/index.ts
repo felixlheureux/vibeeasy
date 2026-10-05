@@ -10,6 +10,9 @@ import { WorkspaceOperations } from "./sandbox/operations.js";
 import { createPreviewApp } from "./sandbox/preview-app.js";
 import { ProjectSandbox } from "./sandbox/project-sandbox.js";
 
+export { WorkspaceMaintenance } from "./sandbox/maintenance.js";
+export { ProjectMaintenance } from "./sandbox/project-maintenance.js";
+
 export { DirectoryBackupGateway } from "./sandbox/source-backups.js";
 
 export {

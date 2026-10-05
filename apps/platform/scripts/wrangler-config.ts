@@ -79,7 +79,14 @@ if (mode === "deploy") {
       },
     };
   }
-  base.services = [{ binding: "AUTH", service: envConfig.authServiceName }];
+  base.services = [
+    { binding: "AUTH", service: envConfig.authServiceName },
+    {
+      binding: "WORKSPACE_MAINTENANCE",
+      service: base.name,
+      entrypoint: "WorkspaceMaintenance",
+    },
+  ];
 }
 
 base.vars = {

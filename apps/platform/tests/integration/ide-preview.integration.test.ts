@@ -72,6 +72,7 @@ function fixture(status: "ready" | "cold" | "stopped", actor = userId) {
           ),
       }),
     coordinator,
+    async () => {}, // Scheduling has its own real DO/native proof.
   );
   const app = new Hono<AppBindings>();
   app.onError((error, c) =>

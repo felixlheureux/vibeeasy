@@ -2,6 +2,7 @@ import type { Env } from "../../src/env.js";
 import { ProjectSandbox as NativeProjectSandbox } from "../../src/sandbox/project-sandbox.js";
 
 export { ProjectCoordinator } from "../../src/sandbox/coordinator.js";
+export { ProjectMaintenance } from "../../src/sandbox/project-maintenance.js";
 export { DirectoryBackupGateway } from "../../src/sandbox/source-backups.js";
 
 // Retain the real production admission/I/O/lifecycle, changing only native

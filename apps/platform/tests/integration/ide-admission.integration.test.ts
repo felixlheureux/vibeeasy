@@ -71,7 +71,12 @@ afterAll(() => admin.$client.end());
 
 /** Controlled admission barrier, actual application authorization and real clients. */
 function fixture(
-  options: { breakPre?: boolean; failPost?: boolean; mismatch?: boolean } = {},
+  options: {
+    breakPre?: boolean;
+    failPost?: boolean;
+    mismatch?: boolean;
+    failMark?: boolean;
+  } = {},
 ) {
   const queued = Promise.withResolvers<void>();
   const admit = Promise.withResolvers<void>();
@@ -179,13 +184,22 @@ function fixture(
       return action(context);
     });
   };
-  const service = new HeadlessIdeService(withScope, coordinator);
+  const mark = vi.fn(async () => {
+    expect(admitted).toBe(true);
+    if (options.failMark) throw new Error("maintenance unavailable");
+  });
+  runtime.exec.mockImplementation(async () => {
+    expect(mark).toHaveBeenCalledWith(projectId);
+    return { exit_code: 0, execution_outcome: "completed" as const };
+  });
+  const service = new HeadlessIdeService(withScope, coordinator, mark);
   const read = () =>
     track(
       service.readText({ userId }, formatProjectId(projectId), "README.md"),
     );
   return {
     service,
+    mark,
     read,
     runtime,
     queued,
@@ -197,6 +211,19 @@ function fixture(
 }
 
 describe("Project admission PostgreSQL and authorization lifetime", () => {
+  it("blocks runtime side effects when the durable activity mark fails", async () => {
+    const f = fixture({ failMark: true });
+    const pending = track(
+      f.service.exec({ userId }, formatProjectId(projectId), ["true"]),
+    );
+    const rejected = expect(pending).rejects.toThrow("maintenance unavailable");
+    await f.queued.promise;
+    expect(f.mark).not.toHaveBeenCalled();
+    f.admit.resolve();
+    await rejected;
+    expect(f.runtime.exec).not.toHaveBeenCalled();
+    expect(f.release).toHaveBeenCalledOnce();
+  });
   it("discards a broken pre-admission client and reads on a fresh client", async () => {
     const f = fixture({ breakPre: true });
     const pending = f.read();

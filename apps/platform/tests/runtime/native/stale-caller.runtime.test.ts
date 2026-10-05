@@ -1,10 +1,16 @@
-import { evictDurableObject, runInDurableObject } from "cloudflare:test";
+import {
+  evictDurableObject,
+  runDurableObjectAlarm,
+  runInDurableObject,
+} from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { expect, inject, it, vi } from "vitest";
+import { createDatabaseScope } from "../../../src/database-scope.js";
+import type { Env } from "../../../src/env.js";
 import { AdmittedIdeOperations } from "../../../src/ide/admitted-operations.js";
 import {
   type SourceGenerationLease,
@@ -22,12 +28,14 @@ import { createDevelopmentDbSnapshotService } from "../../../src/sandbox/develop
 import { createCheckpointSourceCapability } from "../../../src/sandbox/development-source-backup-service.js";
 import { CloudflareWorkspaceRuntime } from "../../../src/sandbox/ide-runtime.js";
 import { applyLocalD1Migrations } from "../../../src/sandbox/local-d1.js";
+import { createAutomaticCheckpointService } from "../../../src/sandbox/maintenance.js";
 import { nativeFiles } from "../../../src/sandbox/native-files.js";
 import { executionEnvironment } from "../../../src/sandbox/native-io.js";
 import {
   LOCAL_D1_PERSIST_PATH,
   startDevServer,
 } from "../../../src/sandbox/processes.js";
+import type { MaintenanceState } from "../../../src/sandbox/project-maintenance.js";
 import { getProjectSandbox } from "../../../src/sandbox/runtime.js";
 import { SOURCE_BACKUP_STORAGE } from "../../../src/sandbox/source-backups.js";
 import {
@@ -550,6 +558,96 @@ it("checkpoints actual DirectoryBackup source and local D1 through the productio
     });
     // The manual path supplied this durable source-operation identity. A trusted
     // caller can recover the lost whole-service response after physical loss.
+    // Also prove an actual maintenance alarm invokes the same application
+    // protocol with native DirectoryBackup/local D1 and real PostgreSQL.
+    const maintenance = env.PROJECT_MAINTENANCE.getByName(id);
+    const databaseUrl = inject("databaseUrl");
+    await maintenance.markMutableActivity();
+    await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+      const sandbox = getProjectSandbox(env, id);
+      await sandbox.writeSource(
+        "/workspace/project/automatic.txt",
+        encoder.encode("automatic source"),
+        deadline.deadlineMs,
+      );
+      const mutation = await sandbox.runCommand({
+        ...command([
+          "pnpm",
+          "exec",
+          "wrangler",
+          "d1",
+          "execute",
+          "DB",
+          "--local",
+          `--persist-to=${LOCAL_D1_PERSIST_PATH}`,
+          "--command=INSERT INTO notes (text) VALUES ('automatic checkpoint')",
+        ]),
+        deadlineMs: deadline.deadlineMs,
+      });
+      expect(mutation).toMatchObject({
+        kind: "result",
+        exit_code: 0,
+        timed_out: false,
+        execution_outcome: "completed",
+      });
+    });
+    await evictDurableObject(maintenance);
+    await runInDurableObject(maintenance, async (instance, state) => {
+      const localEnv = Reflect.get(instance, "env") as Env;
+      Reflect.set(instance, "env", {
+        ...localEnv,
+        WORKSPACE_MAINTENANCE: {
+          checkpoint: async (projectId: string, intentId: string) => {
+            return createAutomaticCheckpointService(
+              localEnv,
+              createDatabaseScope(databaseUrl),
+            ).checkpoint(projectId, intentId);
+          },
+        },
+      });
+      const saved = await state.storage.get<MaintenanceState>("maintenance");
+      if (!saved) throw new Error("maintenance state missing");
+      saved.firstUncheckpointedAt =
+        Date.now() - DEFAULT_RUNTIME_CONFIG.maintenance.maxUncheckpointedAgeMs;
+      saved.lastMutableActivityAt = saved.firstUncheckpointedAt;
+      await state.storage.put("maintenance", saved);
+      await state.storage.setAlarm(Date.now() + 3_600_000);
+    });
+    expect(await runDurableObjectAlarm(maintenance)).toBe(true);
+    await runInDurableObject(maintenance, async (_instance, state) => {
+      const saved = await state.storage.get<MaintenanceState>("maintenance");
+      expect(saved?.checkpointedEpoch).toBeGreaterThan(0);
+      expect(saved?.pendingCheckpoint).toBeNull();
+      // Compute remains running, so background activity starts a new interval.
+      if (!saved) throw new Error("maintenance state missing");
+      expect(saved.activityEpoch).toBeGreaterThan(saved.checkpointedEpoch);
+      await state.storage.deleteAlarm();
+    });
+    const automaticRows = await db
+      .select()
+      .from(schema.developmentCheckpoints)
+      .where(eq(schema.developmentCheckpoints.projectId, id));
+    expect(automaticRows).toHaveLength(2);
+    expect(automaticRows.every((row) => row.status === "ready")).toBe(true);
+    const [automaticProject] = await db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, id));
+    const latest = automaticRows.find(
+      (row) => row.id === automaticProject?.currentDevelopmentCheckpointId,
+    );
+    if (!latest?.sourceBackupId || latest.id === checkpoint.id)
+      throw new Error("automatic current checkpoint missing");
+    const [automaticBackup] = await db
+      .select()
+      .from(schema.developmentSourceBackups)
+      .where(eq(schema.developmentSourceBackups.id, latest.sourceBackupId));
+    expect(automaticBackup?.gitCommitSha).not.toBe(result.commit_sha);
+    expect(
+      await (
+        await raw(id).fetch(new Request("http://localhost:5173/api/database"))
+      ).json(),
+    ).toMatchObject({ status: "ok", count: 2 });
     await destroy(id);
     const runtime = new CloudflareWorkspaceRuntime(env);
     const replay = new DevelopmentCheckpointService(
@@ -571,13 +669,36 @@ it("checkpoints actual DirectoryBackup source and local D1 through the productio
       }),
     ).resolves.toEqual(result);
     expect((await runtime.inspect(id)).status).toBe("cold");
+    const coldAutomatic = createAutomaticCheckpointService(
+      env,
+      createDatabaseScope(databaseUrl),
+    );
+    await expect(
+      coldAutomatic.checkpoint(id, latest.sourceBackupId),
+    ).resolves.toEqual({ backgroundActive: false });
+    await expect(
+      coldAutomatic.checkpoint(id, newUuidV7()),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    expect((await runtime.inspect(id)).status).toBe("cold");
+    const [afterReplay] = await db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, id));
+    expect(afterReplay?.currentDevelopmentCheckpointId).toBe(latest.id);
     expect(
       await db
         .select()
         .from(schema.developmentCheckpoints)
         .where(eq(schema.developmentCheckpoints.projectId, id)),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
   } finally {
+    await runInDurableObject(
+      env.PROJECT_MAINTENANCE.getByName(id),
+      async (_instance, state) => {
+        await state.storage.deleteAll();
+        await state.storage.deleteAlarm();
+      },
+    );
     await destroy(id);
     const backups = await db
       .select()

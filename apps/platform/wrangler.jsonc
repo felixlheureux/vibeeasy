@@ -47,6 +47,11 @@
     {
       "binding": "AUTH",
       "service": "vibeeasy-auth"
+    },
+    {
+      "binding": "WORKSPACE_MAINTENANCE",
+      "service": "vibeeasy-platform",
+      "entrypoint": "WorkspaceMaintenance"
     }
   ],
   "durable_objects": {
@@ -58,6 +63,10 @@
       {
         "name": "PROJECT_COORDINATOR",
         "class_name": "ProjectCoordinator"
+      },
+      {
+        "name": "PROJECT_MAINTENANCE",
+        "class_name": "ProjectMaintenance"
       },
       {
         "name": "BROWSER_QUOTA",
@@ -94,6 +103,10 @@
     {
       "tag": "v6",
       "deleted_classes": ["Sandbox"]
+    },
+    {
+      "tag": "v7",
+      "new_sqlite_classes": ["ProjectMaintenance"]
     }
   ]
 }

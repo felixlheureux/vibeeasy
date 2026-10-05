@@ -1,3 +1,4 @@
+import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { afterEach } from "vitest";
@@ -79,6 +80,13 @@ afterEach(async () => {
   for (const [id, lease] of leases) {
     clearInterval(lease.heartbeat);
     await env.PROJECT_COORDINATOR.getByName(id).release(lease.token);
+    await runInDurableObject(
+      env.PROJECT_MAINTENANCE.getByName(id),
+      async (_instance, state) => {
+        await state.storage.deleteAll();
+        await state.storage.deleteAlarm();
+      },
+    );
   }
   leases.clear();
 });

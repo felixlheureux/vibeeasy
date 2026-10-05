@@ -25,6 +25,7 @@ export class HeadlessIdeService {
   constructor(
     private readonly withDatabase: IdeDatabaseScope,
     private readonly coordinator: WorkspaceCoordinator,
+    private readonly markMutableActivity: (projectId: string) => Promise<void>,
   ) {}
 
   private async admitted<T>(
@@ -45,6 +46,9 @@ export class HeadlessIdeService {
         );
         if (current.id !== expectedId)
           throw new VibeEasyError("project.not_found");
+        // Even source reads can hydrate/install/start runtime code. Persist before
+        // entering it, after the fresh authorization check and lease admission.
+        await this.markMutableActivity(expectedId);
         // The admitted operation reuses this exact lease; it cannot queue again.
         return action(
           operations({

@@ -61,6 +61,7 @@ import {
 } from "./native-process.js";
 import { bridgePreviewWebSocket } from "./preview-websocket.js";
 import { runCommand as runLocalCommand } from "./processes.js";
+import { markProjectMutableActivity } from "./project-maintenance.js";
 import {
   SOURCE_BACKUP_EXCLUSIONS,
   SOURCE_BACKUP_STORAGE,
@@ -427,6 +428,11 @@ export class ProjectSandbox extends DurableObject<Env> {
       }
     };
     try {
+      if (this.container.running && !this.destroying) {
+        const projectId = this.ctx.id.name;
+        if (!projectId) throw new Error("Project identity is missing");
+        await markProjectMutableActivity(this.env, projectId);
+      }
       const response = await this.forwardPort(request, DEV_SERVER_PORT);
       if (response.webSocket)
         return bridgePreviewWebSocket(
@@ -440,6 +446,11 @@ export class ProjectSandbox extends DurableObject<Env> {
       release();
       throw error;
     }
+  }
+
+  /** Passive conservative observation includes unmanaged/background writers and sockets. */
+  mutableRuntimeActive(): boolean {
+    return this.container.running && !this.destroying;
   }
 
   /** Separate trusted call path; a visitor header can never select this port. */
