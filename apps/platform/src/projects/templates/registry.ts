@@ -1,5 +1,5 @@
 import { VibeEasyError } from "../../errors.js";
-import starterV1 from "./starter-v1.json";
+import starterV1 from "./starter-v1.json" with { type: "json" };
 
 // Retain this artifact when templates/starter evolves. New versions need new artifacts.
 export const STARTER_VERSION_ID = "01995b6f-0000-7000-8000-000000000001";

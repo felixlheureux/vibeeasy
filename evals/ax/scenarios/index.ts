@@ -7,6 +7,7 @@ import { editCheckpointScenario } from "./edit-checkpoint.js";
 import { editExecTestScenario } from "./edit-exec-test.js";
 import { invalidArgRecoveryScenario } from "./invalid-arg-recovery.js";
 import { multilineLiteralEditScenario } from "./multiline-literal-edit.js";
+import { productionObservationScenario } from "./production-observation.js";
 import { projectBriefContinuityScenario } from "./project-brief-continuity.js";
 import { projectDiscoveryScenario } from "./project-discovery.js";
 import { readEditScenario } from "./read-edit.js";
@@ -28,6 +29,7 @@ export const BASELINE_SCENARIOS: readonly AxScenario[] = [
   invalidArgRecoveryScenario,
   boundedReadPaginationScenario,
   multilineLiteralEditScenario,
+  productionObservationScenario,
 ];
 
 export async function runScenario(

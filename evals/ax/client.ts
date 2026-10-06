@@ -1,7 +1,10 @@
 import type { Client } from "@modelcontextprotocol/client";
 import {
   CreateProjectInputSchema,
+  InspectDeploymentInputSchema,
+  InspectProductionInputSchema,
   InspectProjectInputSchema,
+  ListDeploymentsInputSchema,
   ListProjectsInputSchema,
   SearchProjectsInputSchema,
   WorkspaceCheckpointInputSchema,
@@ -20,6 +23,9 @@ import type { MetricCollector } from "./metrics.js";
 import type { AxToolCallRecord } from "./types.js";
 
 const TOOL_INPUT_SCHEMAS: Record<string, z.ZodType> = {
+  "production.inspect": InspectProductionInputSchema,
+  "deployments.inspect": InspectDeploymentInputSchema,
+  "deployments.list": ListDeploymentsInputSchema,
   "projects.list": ListProjectsInputSchema,
   "projects.search": SearchProjectsInputSchema,
   "projects.inspect": InspectProjectInputSchema,

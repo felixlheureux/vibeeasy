@@ -548,6 +548,77 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     inputSchemaKeys: ["project_id", "action"],
     outputSchemaKeys: ["status", "url"],
   },
+  {
+    name: "production.inspect",
+    description:
+      "Observe confirmed current, desired and latest releases. Queued is unpublished; no live health lookup.",
+    scope: "projects:read",
+    consequence: "READ",
+    retry: "safe",
+    bounded: true,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["project_id"],
+    outputSchemaKeys: [
+      "object",
+      "project_id",
+      "production_url",
+      "current",
+      "desired",
+      "latest",
+    ],
+  },
+  {
+    name: "deployments.inspect",
+    description:
+      "Inspect a Project release and fixed steps. Unknown effects require inspection before retry.",
+    scope: "projects:read",
+    consequence: "READ",
+    retry: "safe",
+    bounded: true,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["project_id", "deployment_id"],
+    outputSchemaKeys: [
+      "id",
+      "object",
+      "project_id",
+      "status",
+      "current",
+      "desired",
+      "created_at",
+      "started_at",
+      "finished_at",
+      "cancel_requested_at",
+      "error",
+      "steps",
+    ],
+  },
+  {
+    name: "deployments.list",
+    description:
+      "List bounded Project release history, newest first. Keep Project unchanged when following next_cursor.",
+    scope: "projects:read",
+    consequence: "READ",
+    retry: "safe",
+    bounded: true,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["project_id", "cursor", "limit"],
+    outputSchemaKeys: ["deployments", "next_cursor", "has_more"],
+  },
 ] as const;
 
 export function getPublicContractManifest(): readonly AgentToolManifestEntry[] {

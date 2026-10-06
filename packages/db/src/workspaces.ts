@@ -42,7 +42,7 @@ function extractUserId(user: UserPrincipalLike): string {
  * Returns the earliest workspace where the user is an owner/member, or null if none.
  */
 export async function resolveUserWorkspace(
-  db: Database,
+  db: Pick<Database, "select">,
   user: UserPrincipalLike,
 ): Promise<WorkspaceRecord | null> {
   const userId = extractUserId(user);

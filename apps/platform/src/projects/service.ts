@@ -114,7 +114,9 @@ function pendingProjectId(value: unknown): string {
 
 export class ProjectsService {
   constructor(
-    private readonly db: Database,
+    private readonly db:
+      | Database
+      | Parameters<Parameters<Database["transaction"]>[0]>[0],
     private readonly quotaPolicy: Readonly<ProjectQuota> = DEFAULT_QUOTA_POLICY.projects,
   ) {}
 

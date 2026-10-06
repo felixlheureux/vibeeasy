@@ -14,6 +14,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { registerBrowserMcpTools } from "../browser/mcp.js";
+import { registerDeploymentsMcpTools } from "../deployments/mcp.js";
 import { VibeEasyError } from "../errors.js";
 import { registerIdeMcpTools } from "../ide/mcp.js";
 import { registerProjectsMcpTools } from "../projects/mcp.js";
@@ -69,7 +70,51 @@ function passthroughRunner(calls: string[]): McpToolRunner {
 
 // Explicit presentation audit, checked against live SDK discovery below. A new
 // registration must choose a disposition and prove its continuation values.
+const observationProjectId = "prj_01m39z16jyecrtbqaa3803s7gj";
+const observationDeploymentId = "dep_01m39z16jyecrtbqaa3803s7gj";
+const observationDeployment = {
+  id: observationDeploymentId,
+  object: "deployment" as const,
+  project_id: observationProjectId,
+  status: "queued" as const,
+  current: false,
+  desired: true,
+  created_at: "2026-10-05T12:00:00.000Z",
+  started_at: null,
+  finished_at: null,
+  cancel_requested_at: null,
+  error: null,
+  steps: (
+    ["build", "database", "migrate", "publish", "health", "activate"] as const
+  ).map((key) => ({
+    key,
+    status: "pending" as const,
+    started_at: null,
+    finished_at: null,
+    error: null,
+  })),
+};
 const presentation = {
+  "production.inspect": {
+    category: "status",
+    fields: ["current", "desired", "latest", "production_url"],
+    values: [
+      "current: none",
+      observationDeploymentId,
+      "queued",
+      "build=pending",
+    ],
+  },
+  "deployments.inspect": {
+    category: "status",
+    fields: ["status", "steps", "error"],
+    values: [observationDeploymentId, "queued", "build=pending"],
+  },
+  "deployments.list": {
+    category: "collection",
+    fields: ["deployments", "next_cursor"],
+    values: [observationDeploymentId, "next_cursor: none"],
+  },
   "projects.list": {
     category: "collection",
     fields: ["projects", "next_cursor"],
@@ -517,6 +562,27 @@ describe("MCP domain adapters", () => {
             name: "vibeeasy-test",
             version: "0.1.0",
           });
+          registerDeploymentsMcpTools(
+            server,
+            {
+              production: async () => ({
+                object: "production",
+                project_id: observationProjectId,
+                production_url: null,
+                current: null,
+                desired: observationDeployment,
+                latest: observationDeployment,
+              }),
+              inspect: async () => observationDeployment,
+              history: async () => ({
+                deployments: [observationDeployment],
+                next_cursor: null,
+                has_more: false,
+              }),
+            },
+            { userId: "user-1" },
+            runner,
+          );
           registerProjectsMcpTools(
             server,
             projects as never,
@@ -593,6 +659,9 @@ describe("MCP domain adapters", () => {
           "code.diagnostics",
           "code.outline",
           "code.references",
+          "deployments.inspect",
+          "deployments.list",
+          "production.inspect",
           "projects.archive",
           "projects.create",
           "projects.inspect",
@@ -854,6 +923,12 @@ describe("MCP domain adapters", () => {
         const location = { ...file, line: 1, character: 1 };
         // Adapter fixtures replace domain boundaries; SDK input/default parsing and output validation are real.
         const minimal: Record<string, Record<string, unknown>> = {
+          "production.inspect": { project_id: observationProjectId },
+          "deployments.inspect": {
+            project_id: observationProjectId,
+            deployment_id: observationDeploymentId,
+          },
+          "deployments.list": { project_id: observationProjectId },
           "projects.list": {},
           "projects.search": { query: "Project" },
           "projects.create": { name: "New Project" },

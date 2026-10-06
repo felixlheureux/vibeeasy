@@ -1,6 +1,8 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { McpServer } from "@modelcontextprotocol/server";
+import { deploymentStepKeys } from "@vibeeasy/contracts";
 import { registerBrowserMcpTools } from "../../apps/platform/src/browser/mcp.js";
+import { registerDeploymentsMcpTools } from "../../apps/platform/src/deployments/mcp.js";
 import type { DevelopmentSourceBackupService } from "../../apps/platform/src/development-source-backups/service.js";
 import { AdmittedIdeOperations } from "../../apps/platform/src/ide/admitted-operations.js";
 import type { SourceGenerationLease } from "../../apps/platform/src/ide/coordinator-client.js";
@@ -261,6 +263,47 @@ export class AxHarness {
     );
 
     registerProjectsMcpTools(server, mockProjects as never, actor, runner);
+    const release = {
+      id: "dep_01m39z16jyecrtbqaa3803s7gj",
+      object: "deployment" as const,
+      project_id: FIXTURE_PROJECT_ID,
+      status: "queued" as const,
+      current: false,
+      desired: true,
+      created_at: "2026-10-05T00:00:00.000Z",
+      started_at: null,
+      finished_at: null,
+      cancel_requested_at: null,
+      error: null,
+      steps: deploymentStepKeys.map((key) => ({
+        key,
+        status: "pending" as const,
+        started_at: null,
+        finished_at: null,
+        error: null,
+      })),
+    };
+    registerDeploymentsMcpTools(
+      server,
+      {
+        production: async () => ({
+          object: "production",
+          project_id: FIXTURE_PROJECT_ID,
+          production_url: null,
+          current: null,
+          desired: release,
+          latest: release,
+        }),
+        inspect: async () => release,
+        history: async () => ({
+          deployments: [release],
+          next_cursor: null,
+          has_more: false,
+        }),
+      },
+      actor,
+      runner,
+    );
     registerIdeMcpTools(server, ide, actor, runner);
     registerBrowserMcpTools(
       server,

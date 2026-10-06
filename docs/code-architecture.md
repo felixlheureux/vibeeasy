@@ -1,5 +1,9 @@
 # Code architecture and enforcement guardrails
 
+## Deployment observation boundary
+
+`DeploymentService` owns production/inspect/history reads through one deployment-domain mapper. REST and MCP share strict contracts and resource-based Projects authorization. Each operation uses a short read-only repeatable-read PostgreSQL transaction for authorization, pointers, deployment and fixed step state; provider work never participates. Request/tool DB scopes close on settlement. Public selectors/cursors contain canonical public IDs; stored provider/error strings are not copied to resources. The fixed step vocabulary is shared with the database schema, rather than duplicated by transports. Production URL derivation uses the canonical generated-application address contract and the committed environment domain.
+
 This document owns durable **code-structure rules** for `vibeeasy/platform`.
 
 `docs/project-vocabulary.md` owns canonical Project/application terminology. `docs/architecture.md` owns product/runtime architecture. `docs/agent-interface.md` owns the machine interface.
@@ -266,7 +270,7 @@ Examples:
 workspace.read         → READ
 workspace.edit         → DEVELOPMENT_WRITE
 workspace.checkpoint   → DURABLE_DEVELOPMENT_WRITE
-production.deploy      → PRODUCTION_WRITE
+workspace.checkpoint   → PRODUCTION_WRITE
 projects.archive/purge → LIFECYCLE_DESTRUCTIVE
 ```
 

@@ -1,5 +1,26 @@
 # VibeEasy architecture
 
+## Automatic production release observation
+
+Manual checkpoint queues an exact release; there is no ordinary public Deploy mutation.
+`GET /v1/projects/:projectId/production` and MCP `production.inspect` expose confirmed
+current, desired and latest releases plus the current production URL.
+`GET /v1/projects/:projectId/deployments` / MCP `deployments.list` expose bounded
+newest-first keyset history; `GET /v1/projects/:projectId/deployments/:deploymentId`
+/ MCP `deployments.inspect` expose one Project-owned release. All share
+DeploymentService authorization/mapping and PostgreSQL snapshot truth, including
+archived Project observation. MCP uses the existing `projects:read` scope.
+
+The fixed build/database/migrate/publish/health/activate steps report durable
+progress and safe error/retry classifications. Public running combines internal
+building/deploying. Current follows the confirmed active pointer, independently
+of newest/desired release status; a failed or superseded new release preserves
+the prior current resource. Reconciling remains uncertainty, including a possible
+admitted serving cutover awaiting business confirmation. These reads do not query
+R2, Workflow, candidate health or mutable workspace state. The production URL
+does not guarantee provider reachability. Retry/cancel controls and dashboard UI
+remain separate work.
+
 This document describes the **current product/runtime architecture**. For naming, [`project-vocabulary.md`](project-vocabulary.md) is authoritative.
 
 ```text

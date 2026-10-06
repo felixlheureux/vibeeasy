@@ -1,0 +1,100 @@
+import type { McpServer } from "@modelcontextprotocol/server";
+import {
+  type DeploymentResource,
+  DeploymentResourceSchema,
+  DeploymentsListResultSchema,
+  InspectDeploymentInputSchema,
+  InspectProductionInputSchema,
+  ListDeploymentsInputSchema,
+  ProductionResourceSchema,
+} from "@vibeeasy/contracts";
+import { modelRows } from "../mcp/model-text.js";
+import { registerVibeEasyTool } from "../mcp/registry.js";
+import type { McpToolRunner } from "../mcp/runner.js";
+import type { Principal } from "../principal.js";
+import type { DeploymentObservationService } from "./scoped-service.js";
+
+function releaseText(deployment: DeploymentResource): string {
+  return `deployment_id: ${deployment.id}; status: ${deployment.status}; current: ${deployment.current}; desired: ${deployment.desired}; created_at: ${deployment.created_at}; error: ${deployment.error?.code ?? "none"}; retry: ${deployment.error?.retry ?? "none"}; steps: ${deployment.steps.map((step) => `${step.key}=${step.status}${step.error ? `(${step.error.code},retry=${step.error.retry})` : ""}`).join(", ")}`;
+}
+export function registerDeploymentsMcpTools(
+  server: McpServer,
+  service: DeploymentObservationService,
+  actor: Principal,
+  run: McpToolRunner,
+) {
+  const read = {
+    scope: "projects:read",
+    consequence: "READ",
+    retry: "safe",
+    bounded: true,
+  } as const;
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      ...read,
+      name: "production.inspect",
+      description:
+        "Observe confirmed current, desired and latest releases. Queued is unpublished; no live health lookup.",
+      inputSchema: InspectProductionInputSchema,
+      outputSchema: ProductionResourceSchema,
+    },
+    ({ project_id }) => service.production(actor, project_id),
+    {
+      summary: (result) =>
+        modelRows(
+          `project_id: ${result.project_id}; production_url: ${result.production_url ?? "none"}`,
+          [
+            `current: ${result.current ? releaseText(result.current) : "none"}`,
+            `desired: ${result.desired ? releaseText(result.desired) : "none"}`,
+            `latest: ${result.latest ? releaseText(result.latest) : "none"}`,
+          ],
+          "Use deployments.inspect for a specific release.",
+        ),
+    },
+  );
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      ...read,
+      name: "deployments.inspect",
+      description:
+        "Inspect a Project release and fixed steps. Unknown effects require inspection before retry.",
+      inputSchema: InspectDeploymentInputSchema,
+      outputSchema: DeploymentResourceSchema,
+    },
+    ({ project_id, deployment_id }) =>
+      service.inspect(actor, project_id, deployment_id),
+    {
+      summary: (result) =>
+        modelRows(
+          `project_id: ${result.project_id}; ${releaseText(result)}`,
+          [],
+          "Inspect production for confirmed current and desired releases.",
+        ),
+    },
+  );
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      ...read,
+      name: "deployments.list",
+      description:
+        "List bounded Project release history, newest first. Keep Project unchanged when following next_cursor.",
+      inputSchema: ListDeploymentsInputSchema,
+      outputSchema: DeploymentsListResultSchema,
+    },
+    (input) => service.history(actor, input),
+    {
+      summary: (result) =>
+        modelRows(
+          `Found ${result.deployments.length} deployment(s). More results available: ${result.has_more ? "yes" : "no"}\nnext_cursor: ${result.next_cursor ?? "none"}`,
+          result.deployments.map(releaseText),
+          "Request a smaller limit to inspect omitted releases; next_cursor advances beyond this page.",
+        ),
+    },
+  );
+}

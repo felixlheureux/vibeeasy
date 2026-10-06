@@ -1,6 +1,9 @@
+import type { ListDeploymentsInput } from "@vibeeasy/contracts";
 import { type Database, schema } from "@vibeeasy/db";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
+import type { Principal } from "../principal.js";
+import { readDeploymentObservation } from "./observation.js";
 import { DeploymentPhaseFailure } from "./phase-failure.js";
 
 export { DeploymentPhaseFailure } from "./phase-failure.js";
@@ -34,8 +37,34 @@ export type DeploymentStepResult =
 export class DeploymentService {
   constructor(
     private readonly db: Database,
-    private readonly phases: DeploymentPhases,
+    private readonly phases: DeploymentPhases = {},
+    private readonly appsDomain?: string,
   ) {}
+
+  production(actor: Principal, projectId: string) {
+    return readDeploymentObservation(
+      this.db,
+      actor,
+      { kind: "production", project_id: projectId },
+      this.appsDomain,
+    );
+  }
+  inspect(actor: Principal, projectId: string, deploymentId: string) {
+    return readDeploymentObservation(
+      this.db,
+      actor,
+      { kind: "inspect", project_id: projectId, deployment_id: deploymentId },
+      this.appsDomain,
+    );
+  }
+  history(actor: Principal, input: ListDeploymentsInput) {
+    return readDeploymentObservation(
+      this.db,
+      actor,
+      { kind: "history", ...input },
+      this.appsDomain,
+    );
+  }
 
   private async locked<T>(
     id: string,

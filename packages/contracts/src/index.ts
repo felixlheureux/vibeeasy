@@ -42,10 +42,7 @@ export {
   MAX_OUTLINE_NAME_LENGTH,
   MAX_OUTLINE_SYMBOLS,
 } from "./code.js";
-export {
-  DeploymentStatusSchema,
-  deploymentStatuses,
-} from "./deployments.js";
+export * from "./deployments.js";
 export {
   type CausePolicy,
   CausePolicySchema,
@@ -129,6 +126,7 @@ export {
 export {
   type ProductionRoute,
   parseProductionRoute,
+  productionApplicationUrl,
   productionCandidateScriptName,
   productionRouteBody,
   productionRouteKey,

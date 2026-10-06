@@ -14,6 +14,7 @@ export const REQUIRED_INSTRUCTION_CONCEPTS = [
   "workspace.write",
   "workspace.exec",
   "workspace.checkpoint",
+  "production.inspect",
   "queues exact production release",
   "requires release intent",
   "queued is not published",
@@ -64,6 +65,9 @@ export const EXPECTED_BOUNDED_TOOLS = [
   "code.diagnostics",
   "code.outline",
   "code.references",
+  "production.inspect",
+  "deployments.inspect",
+  "deployments.list",
   "projects.list",
   "projects.search",
   "workspace.edit",
@@ -76,9 +80,9 @@ export const EXPECTED_BOUNDED_TOOLS = [
 
 export const MAX_INSTRUCTION_BYTES = 2048;
 export const MIN_INSTRUCTION_BYTES = 500;
-export const MAX_MANIFEST_CHARACTERS = 5250;
-export const MAX_MANIFEST_TOKENS = 1320;
-export const EXPECTED_TOOL_COUNT = 26;
+export const MAX_MANIFEST_CHARACTERS = 5900;
+export const MAX_MANIFEST_TOKENS = 1475;
+export const EXPECTED_TOOL_COUNT = 29;
 
 export interface RemoteToolSummary {
   readonly name: string;

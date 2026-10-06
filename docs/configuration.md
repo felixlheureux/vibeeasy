@@ -1,5 +1,14 @@
 # Configuration and policy ownership
 
+Deployment observation uses the existing committed `VIBEEASY_APPS_DOMAIN` for
+canonical public production URLs; it is projected to Platform as well as dispatch.
+It adds no provider coordinates, secrets or polling knobs. The public history
+allocation lives in contracts: default 20, maximum 100 releases, cursor maximum
+512 characters, and exactly six steps per release. SQL bounds the page and step
+collection before serialization. Provider/output quotas do not govern a database
+history page. Discovery context ceilings track the three added observation
+decisions, not an operator-tunable runtime budget.
+
 This document owns the repository rule for **where configurable values, product safety limits, runtime tuning, public contract bounds, and hard security/correctness invariants belong**.
 
 The objective is not to make every number configurable. The objective is to prevent operational/product behavior from being scattered across unrelated hard-coded literals while also preventing security and protocol invariants from becoming casually operator-tunable.

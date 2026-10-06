@@ -134,6 +134,7 @@ if (mode === "deploy") {
 
 base.vars = {
   ...base.vars,
+  VIBEEASY_APPS_DOMAIN: envConfig.appsDomain,
   VIBEEASY_QUOTA_MAX_CONCURRENT_DEPLOYMENTS: String(
     policy.deployments.maxConcurrentDeployments,
   ),

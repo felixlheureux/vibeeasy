@@ -1,5 +1,18 @@
 # Local development
 
+## Deployment observation proof
+
+Deployment observation integration uses isolated real PostgreSQL and the actual
+DeploymentService/REST/MCP adapters, with no provider network. It proves distinct
+active/desired/latest state, failed first releases, cancellation/uncertainty,
+authorization on every read, archived observation and unchanged activity.
+Keysets retain PostgreSQL microseconds and continue across equal timestamps/new
+insertion; an independent writer committing activation during a read proves one
+coherent snapshot. Modern and legacy SDK calls discard structured content to
+select a deployment and follow a cursor from model text. Contract/privacy checks
+reject internal selectors/fields and bound pages and fixed steps. Hosted rollout
+and full release acceptance remain separate.
+
 The explicit production-migration source proof has its own offline native lane:
 
 ```bash

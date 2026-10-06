@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { DeploymentStatusSchema } from "./deployments.js";
+import { PublicDeploymentStatusSchema } from "./deployments.js";
 import { parseId } from "./ids.js";
 import { ProjectIdSchema } from "./projects.js";
 
@@ -268,7 +268,7 @@ export const WorkspaceCheckpointResultSchema = z.object({
         return false;
       }
     }, "Invalid deployment ID"),
-    status: DeploymentStatusSchema,
+    status: PublicDeploymentStatusSchema,
     handoff: z.enum(["pending", "accepted"]),
   }),
 });

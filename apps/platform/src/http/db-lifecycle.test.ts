@@ -28,6 +28,9 @@ vi.mock("../projects/mcp.js", () => ({
 
 vi.mock("../ide/mcp.js", () => ({ registerIdeMcpTools: () => {} }));
 vi.mock("../browser/mcp.js", () => ({ registerBrowserMcpTools: () => {} }));
+vi.mock("../deployments/mcp.js", () => ({
+  registerDeploymentsMcpTools: () => {},
+}));
 
 import * as dbModule from "@vibeeasy/db";
 import { handleMcp } from "../mcp/resource-server.js";

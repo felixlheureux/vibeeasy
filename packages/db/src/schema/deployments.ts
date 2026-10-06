@@ -1,4 +1,8 @@
-import { deploymentStatuses } from "@vibeeasy/contracts";
+import {
+  deploymentStatuses,
+  deploymentStepKeys,
+  deploymentStepStatuses,
+} from "@vibeeasy/contracts";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -62,26 +66,15 @@ export const deployments = pgTable(
   ],
 );
 
-export const deploymentStepKeys = [
-  "build",
-  "database",
-  "migrate",
-  "publish",
-  "health",
-  "activate",
-] as const;
+export { deploymentStepKeys };
 export const deploymentStepKey = pgEnum(
   "deployment_step_key",
   deploymentStepKeys,
 );
-export const deploymentStepStatus = pgEnum("deployment_step_status", [
-  "pending",
-  "running",
-  "succeeded",
-  "failed",
-  "reconciling",
-  "skipped",
-]);
+export const deploymentStepStatus = pgEnum(
+  "deployment_step_status",
+  deploymentStepStatuses,
+);
 export const deploymentSteps = pgTable(
   "deployment_steps",
   {

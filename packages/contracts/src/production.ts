@@ -1,5 +1,23 @@
 import { parseId } from "./ids.js";
 
+/** Public generated-application address; never a provider candidate URL. */
+export function productionApplicationUrl(
+  projectId: string,
+  appsDomain: string,
+): string {
+  parseId("project", projectId);
+  const domain = appsDomain.toLowerCase();
+  if (
+    !domain ||
+    `${projectId}.${domain}`.length > 253 ||
+    domain
+      .split(".")
+      .some((label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+  )
+    throw new Error("production_domain_invalid");
+  return `https://${projectId}.${domain}`;
+}
+
 /** Immutable candidate identity shared only by production runtime boundaries. */
 export function productionCandidateScriptName(
   projectId: string,

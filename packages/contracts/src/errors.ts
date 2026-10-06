@@ -337,6 +337,14 @@ export const errors = {
     retry: "inspect_first",
     reporting: "expected",
   },
+  "deployment.not_found": {
+    cause: "forbidden",
+    title: "Deployment not found",
+    detail: "Deployment not found in this Project.",
+    status: 404,
+    retry: "never",
+    reporting: "expected",
+  },
   "deployment.failed": {
     cause: "required",
     title: "Deployment failed",

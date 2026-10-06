@@ -26,7 +26,7 @@ workspace.exec
 workspace.checkpoint
 browser.inspect
 code.diagnostics
-production.deploy
+production.inspect
 ```
 
 Bad public decomposition:
@@ -131,7 +131,7 @@ projects.list/search → compact summaries
 projects.inspect     → richer Project state
 workspace.ensure     → readiness + preview URL + useful workspace state
 browser.inspect      → bounded browser evidence
-production.deploy    → public deployment identity/state
+production.inspect   → confirmed current/desired/latest releases
 ```
 
 `workspace.status` returns `{ "workspace": { "status": "cold" } }` (or `ready`/`stopped`); `workspace.ensure` returns the same state nesting plus a fresh `preview_url`. Both select the development workspace through explicit `project_id`. Ownership Workspace IDs, compute handles and repository/process metadata stay internal. Compatible clients accept and strip extra observation fields from older servers; this differs from strict mutation inputs such as Project creation. Deploy compatible consumers before removing the server field, then reconnect hosts to refresh cached MCP output schemas. Old consumers requiring `workspace_id` cannot parse the simplified response.
@@ -387,7 +387,7 @@ Agent operations declare truthful consequence classes, such as:
 workspace.read         → READ
 workspace.edit         → DEVELOPMENT_WRITE
 workspace.checkpoint   → PRODUCTION_WRITE
-production.deploy      → PRODUCTION_WRITE
+production.inspect     → READ
 projects.archive/purge → LIFECYCLE_DESTRUCTIVE
 ```
 
@@ -481,7 +481,13 @@ Diagnostics freshness uses a request/response barrier after current content is o
 
 ## 19. Production semantics
 
-`production.deploy` expresses Project-level deployment intent. The agent does not supply Git branches, raw SHAs, provider namespace IDs, Workflow instance IDs, D1 IDs, or WfP script plumbing in the ordinary path.
+Manual `workspace.checkpoint` saves the exact source/local D1 pair and queues a production release; release intent is required. There is no normal manual Deploy tool. `production.inspect` reads confirmed current, desired and latest releases for explicit `project_id`; these can all differ. `deployments.inspect` selects a specific public `deployment_id` within that Project, and `deployments.list` returns newest-first bounded history with `next_cursor`. All three use `projects:read` and safe retry semantics; they neither wake compute nor query provider/Workflow health.
+
+The public states are `queued`, `running`, `succeeded`, `failed`, `superseded`, `cancel_requested`, `cancelled`, and `reconciling`. Internal building/deploying map to running; the ordered build/database/migrate/publish/health/activate steps distinguish progress. Missing unstarted step rows appear pending. Cancellation intent never overrides reconciling or implies rollback. Safe phase error/retry fields describe durable settlement, not an instruction to repeat checkpoint or a public retry action.
+
+Current derives from the confirmed active pointer, desired from the desired pointer, and latest from creation order. The production URL is exposed only with confirmed current state and is not live health evidence; R2 may have an admitted effect awaiting business confirmation. PostgreSQL snapshot reads keep pointers/steps coherent. History uses `(created_at,id)` keysets with full timestamp precision, up to 100 releases (default 20), so new insertions do not shift continuation. Follow the exact returned cursor with the same Project; each page reflects newly observed statuses/current indicators rather than a frozen multi-page snapshot. Model text retains release IDs, statuses, current/desired flags, steps, safe errors and continuation cursors without source/provider identities.
+
+The three observation decisions increase discovery from 26 to 29 tools. The compact manifest measures 5,890 characters / 1,473 estimated tokens; regression ceilings are 5,900 / 1,475. New tools still require an explicit content-only presentation audit.
 
 Public deployment state reflects durable VibeEasy truth. Provider orchestration details remain internal.
 

@@ -8,6 +8,7 @@ import { createBrowserHttp } from "../browser/http.js";
 import { createBrowserQuota } from "../browser/quota.js";
 import { BrowserService } from "../browser/service.js";
 import { createDatabaseScope } from "../database-scope.js";
+import { createDeploymentsHttp } from "../deployments/http.js";
 import { getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { enrichError, restError, VibeEasyError } from "../errors.js";
 import { createIdeHttp } from "../ide/http.js";
@@ -103,6 +104,7 @@ export function createApiApp() {
   api.route("/session", createSessionFacade());
   api.route("/v1/control-panel", createControlPanelIdentity());
   api.route("/v1/projects", createProjectsHttp());
+  api.route("/v1/projects", createDeploymentsHttp());
   api.route(
     "/v1/projects",
     createIdeHttp((c, action) =>

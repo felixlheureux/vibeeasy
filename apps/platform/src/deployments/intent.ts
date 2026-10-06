@@ -6,6 +6,7 @@ import {
 import { type Database, schema } from "@vibeeasy/db";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import type { WorkflowControl } from "../workflows/control.js";
+import { publicDeploymentStatus } from "./public-status.js";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export type CheckpointDeployment = WorkspaceCheckpointResult["deployment"];
@@ -74,7 +75,7 @@ export class DeploymentIntentService {
     return row
       ? {
           deployment_id: `dep_${encodeId(row.id)}`,
-          status: row.status,
+          status: publicDeploymentStatus(row),
           handoff: row.workflowStartedAt ? "accepted" : "pending",
         }
       : undefined;

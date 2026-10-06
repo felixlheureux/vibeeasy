@@ -5,6 +5,8 @@ import { registerBrowserMcpTools } from "../browser/mcp.js";
 import { createBrowserQuota } from "../browser/quota.js";
 import { BrowserService } from "../browser/service.js";
 import { createDatabaseScope } from "../database-scope.js";
+import { registerDeploymentsMcpTools } from "../deployments/mcp.js";
+import { createScopedDeploymentObservation } from "../deployments/scoped-service.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { registerIdeMcpTools } from "../ide/mcp.js";
 import type { Telemetry } from "../observability.js";
@@ -92,6 +94,15 @@ export async function handleAuthorizedMcp(
           },
         );
         registerProjectsMcpTools(server, projects, actor, run);
+        registerDeploymentsMcpTools(
+          server,
+          createScopedDeploymentObservation(
+            withDatabase,
+            env.VIBEEASY_APPS_DOMAIN,
+          ),
+          actor,
+          run,
+        );
         registerIdeMcpTools(server, ide, actor, run);
         registerBrowserMcpTools(server, browser, actor, run);
         return server;
