@@ -747,4 +747,16 @@ Contracts preserve legacy consumers and reject contradictory preview status/reas
 
 After matching development publication, run `corepack pnpm test:cloud tests/cloud/workspace-readiness.cloud.test.ts`. This owned OAuth/MCP fixture proves cold status, reachable preview, a fixture application's controlled HEAD rejection while its dev process stays running, browser-open rejection, and restored reachability after removing the fixture flag. It creates no checkpoint/production release and uses the existing verified resource cleanup. Local tests do not establish external routing reachability; failed or unconfigured cloud evidence is not a pass.
 
-The dashboard preview cloud fixture first proves cold preview is disabled, then starts development through the real MCP workspace.ensure operation and refreshes status. Open Preview must use only the warm preview-url endpoint; browser-origin ensure requests are forbidden. The release cloud fixture checks the canonical Live URL, HTML/assets/API and stable URL across successive releases with persistent production D1 data. These suites retain receipt-owned cleanup and run only through explicit cloud commands.
+The dashboard preview cloud fixture first proves cold preview is disabled, then starts development through the real MCP workspace.ensure operation and refreshes status. The embedded working app must use only the warm preview-url endpoint; browser-origin ensure requests are forbidden. The release cloud fixture checks the canonical Live URL, HTML/assets/API and stable URL across successive releases with persistent production D1 data. These suites retain receipt-owned cleanup and run only through explicit cloud commands.
+
+
+Task 261's local dashboard journey adds owned HTTP fixtures for the iframe security
+boundary: real Chromium loads the viewer, enforces parent isolation and blocked
+top navigation, permits forms, and rejects attacker framing using the actual
+preview header transformer. These fixtures do not prove provider bootstrap or
+HMR. `tests/cloud/control-panel-preview.cloud.test.ts` owns actual signed bootstrap,
+host-only HttpOnly cookie isolation, clean preview path, embedded starter interaction
+and exact-source HMR without iframe reload. Run it against the canonical deployed
+dashboard after matching Platform/dashboard publication; localhost hybrid origins
+are deliberately outside deployed preview frame-ancestors. No checkpoint or
+production release is needed for this acceptance.

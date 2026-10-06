@@ -16,7 +16,7 @@ export function ReadError({
   resource?:
     | "Projects"
     | "Development status"
-    | "Preview"
+    | "Working app"
     | "Production"
     | "Deployment history"
     | "Deployment";

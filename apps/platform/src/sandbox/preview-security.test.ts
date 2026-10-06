@@ -6,6 +6,7 @@ import {
 } from "@vibeeasy/contracts";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createPreviewToken } from "../ide/preview-token.js";
+import { previewEmbeddingResponse } from "./preview-embedding.js";
 import { SandboxProxyHandler } from "./proxy.js";
 import { getProjectSandbox } from "./runtime.js";
 import type { WorkspaceStatusResult } from "./workspace.js";
@@ -298,6 +299,7 @@ describe("host-based routing", () => {
   const env = {
     PREVIEW_BASE_HOST: "preview.vibeeasy.dev",
     PREVIEW_HOST_PREFIX: "prj-",
+    DASHBOARD_URL: "https://dash.vibeeasy.dev",
     SANDBOX_ACCESS_SECRET: "preview-secret-at-least-thirty-two-bytes",
   };
 
@@ -384,6 +386,9 @@ describe("host-based routing", () => {
           env as never,
         );
         expect(response.status).toBe(200);
+        expect(response.headers.get("Content-Security-Policy")).toContain(
+          "frame-ancestors https://dash.vibeeasy.dev",
+        );
         const proxied = sandbox.fetch.mock.lastCall?.[0] as Request;
         expect(
           `${new URL(proxied.url).pathname}${new URL(proxied.url).search}`,
@@ -453,6 +458,7 @@ describe("per-project preview origin authorization and cookie isolation (Task 68
 
   const env = {
     PREVIEW_BASE_HOST: "sandbox.vibeeasy.dev",
+    DASHBOARD_URL: "https://dash.vibeeasy.dev",
     SANDBOX_ACCESS_SECRET: "preview-secret-at-least-thirty-two-bytes",
   };
 
@@ -684,4 +690,51 @@ describe("per-project preview origin authorization and cookie isolation (Task 68
         .some((c) => c.includes(`__Host-ve_preview=${tokenA}`)),
     ).toBe(true);
   });
+});
+
+describe("preview embedding headers", () => {
+  it.each([
+    undefined,
+    "default-src 'self'; frame-ancestors *; img-src data:",
+    "script-src 'self'; FRAME-ANCESTORS 'none', connect-src wss:; frame-ancestors https://old.invalid",
+  ])("preserves customer policy except framing: %s", async (policy) => {
+    const headers = new Headers({
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Frame-Options": "DENY",
+      ETag: "exact",
+      "Set-Cookie": "app=ok",
+    });
+    if (policy) headers.set("Content-Security-Policy", policy);
+    const original = new Response("<h1>App</h1>", { headers });
+    const response = previewEmbeddingResponse(
+      original,
+      "https://dash.vibeeasy.dev/path",
+    );
+    const csp = response.headers.get("Content-Security-Policy") ?? "";
+    for (const part of csp.split(","))
+      expect(part).toContain("frame-ancestors https://dash.vibeeasy.dev");
+    expect(csp).not.toMatch(/frame-ancestors (\*|'none'|https:\/\/old)/i);
+    if (policy?.includes("img-src")) expect(csp).toContain("img-src data:");
+    if (policy?.includes("connect-src"))
+      expect(csp).toContain("connect-src wss:");
+    expect(response.headers.get("X-Frame-Options")).toBeNull();
+    expect(response.headers.get("ETag")).toBe("exact");
+    expect(response.headers.getSetCookie()).toEqual(["app=ok"]);
+    expect(response.body).toBe(original.body);
+    expect(await response.text()).toBe("<h1>App</h1>");
+  });
+  it.each(["text/javascript", "text/css", "application/json"])(
+    "leaves %s responses untouched",
+    (type) => {
+      const response = new Response("asset", {
+        headers: {
+          "Content-Type": type,
+          "Content-Security-Policy": "default-src 'none'",
+        },
+      });
+      expect(
+        previewEmbeddingResponse(response, "https://dash.vibeeasy.dev"),
+      ).toBe(response);
+    },
+  );
 });

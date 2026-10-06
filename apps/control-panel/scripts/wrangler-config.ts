@@ -19,12 +19,15 @@ const config = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
 config.name = mode === "deploy" ? "dash-dev" : "vibeeasy-control-panel";
 if (mode === "cloud") config.account_id = process.env.CLOUDFLARE_ACCOUNT_ID;
 config.workers_dev = false;
+// Built documents must pass through the Worker-owned CSP; Vite owns local HTML.
+config.assets.run_worker_first = mode === "deploy" ? true : ["/api/*"];
 config.vars = {
   DASHBOARD_URL:
     mode === "deploy"
       ? upstream.dashboardUrl
       : dashboardDevelopmentProfile("cloud").dashboardUrl,
   PLATFORM_URL: upstream.platformUrl,
+  PREVIEW_BASE_HOST: upstream.previewDomain,
 };
 config.services = [
   {

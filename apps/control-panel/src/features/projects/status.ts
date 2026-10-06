@@ -14,7 +14,7 @@ export const developmentStates = {
   ready: {
     label: "Ready",
     tone: "success",
-    copy: "Development workspace is ready. Open Preview to see your latest changes.",
+    copy: "Development workspace is ready. Open working app to see your latest changes.",
   },
   cold: {
     label: "Asleep",

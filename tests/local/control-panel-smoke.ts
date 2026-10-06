@@ -10,11 +10,13 @@ import {
   formatDeploymentId,
   formatProjectId,
   newUuidV7,
+  WorkspaceStateSchema,
 } from "@vibeeasy/contracts";
 import { createDb, resolveUserWorkspace, schema } from "@vibeeasy/db";
 import { eq, inArray } from "drizzle-orm";
 import { reviewDashboardAppearance } from "../cloud/dashboard-appearance.ts";
 import { PostgresFixture } from "../cloud/providers/postgres.ts";
+import { reviewWorkingAppEmbedding } from "./working-app-embedding.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl || new URL(databaseUrl).pathname !== "/vibeeasy-postgres")
@@ -864,7 +866,7 @@ try {
   ).toBeVisible();
   await expect(page.getByText(/No production release yet/)).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Open Preview" }),
+    page.getByRole("button", { name: "Open working app" }),
   ).toBeVisible();
   // These are DB read fixtures with incomplete source history: observation must not wake compute.
   const workspaceResponse = await page.request.get(
@@ -878,7 +880,12 @@ try {
       `Workspace observation failed: ${workspaceResponse.status()}`,
     );
   const workspaceState = await workspaceResponse.json();
-  expect(Object.keys(workspaceState)).toEqual(["workspace"]);
+  expect(WorkspaceStateSchema.parse(workspaceState)).toEqual(workspaceState);
+  expect(workspaceState.development_process).toEqual({ status: "not_running" });
+  expect(workspaceState.preview).toEqual({
+    status: "unavailable",
+    reason: "workspace_not_ready",
+  });
   expect(Object.keys(workspaceState.workspace)).toEqual(["status"]);
   const otherWorkspace = await page.request.get(
     new URL(
@@ -946,7 +953,7 @@ try {
     await expect(page.getByText("Asleep", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     const previewAction = page.getByRole("button", {
-      name: "Open Preview",
+      name: "Open working app",
       exact: true,
     });
     await expect(previewAction).toBeDisabled();
@@ -962,7 +969,7 @@ try {
       ),
     ).not.toBe("none");
     for (const name of [
-      "Open Preview",
+      "Open working app",
       "Refresh development status",
       "Overview",
     ]) {
@@ -1007,7 +1014,7 @@ try {
   await page.getByRole("link", { name: last.name }).click();
   // Cold development remains navigation-only even when a caller bypasses the disabled button.
   await expect(
-    page.getByRole("button", { name: "Open Preview", exact: true }),
+    page.getByRole("button", { name: "Open working app", exact: true }),
   ).toBeDisabled();
   const coldPreview = await page.request.post(
     new URL(
@@ -1043,7 +1050,7 @@ try {
       await page.reload();
       await expect(page.getByText("Ready", { exact: true })).toBeVisible();
       const action = page.getByRole("button", {
-        name: "Open Preview",
+        name: "Open working app",
         exact: true,
       });
       await expect(action).toBeEnabled();
@@ -1055,19 +1062,18 @@ try {
         ),
       ).toBe(true);
       staleReady = false;
-      const popup = page.waitForEvent("popup");
       await page.keyboard.press("Enter");
-      const pendingTab = await popup;
       await expect(page.getByRole("alert")).toContainText(
-        "Preview could not be loaded",
+        "Working app could not be loaded",
       );
-      await expect.poll(() => pendingTab.isClosed()).toBe(true);
+      await expect(page.locator('iframe[title="Working app"]')).toHaveCount(0);
       await expect(page.getByText("Asleep", { exact: true })).toBeVisible();
       await expect(action).toBeDisabled();
     } finally {
       await page.unroute(statusUrl);
     }
   }
+  await reviewWorkingAppEmbedding(page, formatProjectId(last.id));
   // Frontend fixture evidence for presentation only: actual workspace reads above
   // prove the cold state; these controlled observations exercise other visual states.
   for (const dark of [false, true]) {

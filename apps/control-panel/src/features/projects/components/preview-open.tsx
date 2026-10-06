@@ -1,15 +1,29 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ExternalLinkIcon } from "lucide-react";
+import { MonitorIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { MutationOutcomeUnknown } from "@/lib/api/client";
 import { useAccountScope } from "@/lib/query/scope";
 import { requestPreviewUrl } from "../api";
-import { previewNavigationUrl, showPreviewLoading } from "../preview";
+import { previewNavigationUrl } from "../preview";
 import { workspaceQuery } from "../queries";
 import { ReadError } from "./read-error";
 
-export function PreviewOpen({
+export function PreviewOpen(props: {
+  projectId: string;
+  ready: boolean;
+  children?: ReactNode;
+}) {
+  const scope = useAccountScope();
+  return (
+    <WorkingAppViewer
+      key={`${scope.accountScope}:${props.projectId}`}
+      {...props}
+    />
+  );
+}
+
+function WorkingAppViewer({
   projectId,
   ready,
   children,
@@ -20,69 +34,67 @@ export function PreviewOpen({
 }) {
   const scope = useAccountScope();
   const client = useQueryClient();
-  const pending = useRef<{ controller: AbortController; tab: Window } | null>(
-    null,
-  );
+  const pending = useRef<{ controller: AbortController } | null>(null);
+  const [source, setSource] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState("");
   useEffect(
     () => () => {
       pending.current?.controller.abort();
-      pending.current?.tab.close();
       pending.current = null;
     },
     [],
   );
+  useEffect(() => {
+    if (!ready) {
+      pending.current?.controller.abort();
+      pending.current = null;
+      setBusy(false);
+      setSource(null);
+    }
+  }, [ready]);
 
   async function open() {
     if (!ready || pending.current || !scope.isCurrent()) return;
     setError(null);
     setNotice("");
-    let tab: Window | null = null;
+    const controller = new AbortController();
+    const operation = { controller };
     try {
-      // Preserve user activation and detect blocking before requesting any capability.
-      tab = window.open("about:blank", "_blank");
-      if (!tab) {
-        setNotice("Allow new tabs for VibeEasy, then try Open Preview again.");
-        return;
-      }
-      tab.opener = null;
-      if (tab.opener !== null) throw new Error("Window isolation unavailable");
-      showPreviewLoading(tab);
-      const controller = new AbortController();
-      const operation = { controller, tab };
       pending.current = operation;
       setBusy(true);
       const result = await requestPreviewUrl(projectId, controller.signal);
-      if (pending.current !== operation || !scope.isCurrent() || tab.closed) {
-        tab.close();
+      if (pending.current !== operation || !scope.isCurrent()) {
         return;
       }
       const url = previewNavigationUrl(result.preview_url, projectId);
-      tab.location.replace(url);
-      pending.current = null;
-      setNotice(
-        "Preview opened in a new tab. If access has expired, open a fresh preview here.",
-      );
+      setSource(url);
+
       void client.invalidateQueries(
         workspaceQuery(scope.accountScope, projectId),
       );
     } catch (failure) {
-      tab?.close();
-      if (scope.isCurrent() && !pending.current?.controller.signal.aborted) {
+      if (
+        pending.current === operation &&
+        scope.isCurrent() &&
+        !controller.signal.aborted
+      ) {
+        setSource(null);
         setError(failure);
         void client.invalidateQueries(
           workspaceQuery(scope.accountScope, projectId),
         );
         if (failure instanceof MutationOutcomeUnknown)
           setNotice(
-            "Preview access could not be confirmed. Refresh development status before trying again.",
+            "Working app access could not be confirmed. Refresh development status before trying again.",
           );
       }
     } finally {
-      if (pending.current) pending.current = null;
-      if (scope.isCurrent()) setBusy(false);
+      if (pending.current === operation) {
+        pending.current = null;
+        if (scope.isCurrent()) setBusy(false);
+      }
     }
   }
   return (
@@ -90,19 +102,38 @@ export function PreviewOpen({
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
-          disabled={!ready || busy || error !== null}
+          disabled={!ready || busy || source !== null || error !== null}
           onClick={() => void open()}
         >
-          <ExternalLinkIcon aria-hidden="true" />
-          {busy ? "Opening preview…" : "Open Preview"}
+          <MonitorIcon aria-hidden="true" />
+          {busy ? "Opening working app…" : "Open working app"}
         </Button>
+        {source && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setSource(null)}
+          >
+            Close working app
+          </Button>
+        )}
         {children}
       </div>
       <p className="text-sm text-muted-foreground">
         {ready
-          ? "Opens your ready development preview in a new tab."
-          : "Preview is available when development is ready. Ask your assistant to start development."}
+          ? "Your working app opens privately here. If it cannot load, refresh development status."
+          : "Your working app is available when development is ready. Ask your assistant to start development."}
       </p>
+      {ready && source && (
+        <iframe
+          title="Working app"
+          src={source}
+          sandbox="allow-scripts allow-same-origin allow-forms"
+          referrerPolicy="no-referrer"
+          allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-write 'none'; payment 'none'; fullscreen 'none'"
+          className="h-[32rem] w-full rounded-md border bg-background"
+        />
+      )}
       {notice && (
         <p role="status" className="text-sm">
           {notice}
@@ -111,7 +142,7 @@ export function PreviewOpen({
       {error !== null && (
         <ReadError
           error={error}
-          resource="Preview"
+          resource="Working app"
           retryLabel="Refresh development status before retrying"
           retry={() => {
             void client

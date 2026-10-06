@@ -1,6 +1,6 @@
 # Task 262 — Project Overview Working/Live Product Model
 
-**Status:** Queued — execute after Task 261.
+**Status:** Queued — next executable after completed Task 261.
 
 **Priority:** P0
 

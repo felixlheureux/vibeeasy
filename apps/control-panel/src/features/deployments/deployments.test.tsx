@@ -105,7 +105,7 @@ it("shows a neutral Overview and useful empty history with URL-owned navigation"
   expect(screen.queryByRole("link", { name: "Open production" })).toBeNull();
   expect(
     screen
-      .getByRole("button", { name: "Open Preview" })
+      .getByRole("button", { name: "Open working app" })
       .hasAttribute("disabled"),
   ).toBe(true);
   await userEvent.click(

@@ -449,3 +449,13 @@ CSS owns browser color-scheme and no private Query/auth state is persisted.
 ## Workspace preview observation
 
 Platform enables `global_fetch_strictly_public` so its single readiness HEAD request traverses public preview ingress even within the same Cloudflare zone, rather than bypassing Worker routes to the zone origin. The target derives only from the existing signed PreviewUrlIssuer capability; redirects remain manual and credentials never follow them. The probe reuses `RuntimeConfig.operations.defaultOperationTimeoutMs`, the existing preview HTTP admission deadline, and clears its timer on settlement. No timeout increase, retry interval, new environment variable or independent timeout default is introduced. The fixed internal observation/result headers are preview trust-boundary metadata, not runtime knobs; generated application headers cannot override the classification.
+
+
+Working-app embedding projects `EnvironmentConfig.dashboardUrl` into Platform as
+`DASHBOARD_URL`, and `previewDomain` into the dashboard Worker as
+`PREVIEW_BASE_HOST`. Preview HTML uses the exact dashboard origin for
+frame-ancestors; dashboard frame-src uses only the dedicated preview namespace.
+The iframe sandbox/referrer/permission restrictions are fixed security invariants,
+not operator toggles. Cloud-backed local dashboard development can inspect remote
+state, but the deployed preview's canonical dashboard-only framing policy does
+not grant localhost embedding permission.

@@ -64,23 +64,10 @@ function mount() {
   window.history.replaceState({}, "", `/projects/${id}`);
   render(<App />);
 }
-function tab() {
-  const target = {
-    document: document.implementation.createHTMLDocument(),
-    opener: window,
-    closed: false,
-    close: vi.fn(),
-    location: { replace: vi.fn() },
-  };
-  vi.spyOn(window, "open").mockReturnValue(target as unknown as Window);
-  return target;
-}
-
 it.each(["minimal", "extra-fields"])(
   "observes and opens a fresh preview with %s server results",
   async (version) => {
     let requests = 0;
-    const target = tab();
     const store = vi.spyOn(Storage.prototype, "setItem");
     server.use(
       http.get(`/api/projects/${id}/workspace`, () =>
@@ -95,7 +82,6 @@ it.each(["minimal", "extra-fields"])(
       ),
       http.post(`/api/projects/${id}/workspace/preview-url`, () => {
         requests++;
-        expect(target.opener).toBeNull();
         return HttpResponse.json({
           preview_url: url,
           ...(version === "extra-fields"
@@ -109,17 +95,29 @@ it.each(["minimal", "extra-fields"])(
     expect(requests).toBe(0);
     expect(screen.getByText(/No production release yet/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Getting started" })).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
-    await waitFor(() =>
-      expect(target.location.replace).toHaveBeenCalledWith(url),
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open working app" }),
     );
-    expect(window.open).toHaveBeenCalledWith("about:blank", "_blank");
+    const frame = await screen.findByTitle("Working app");
+    expect(frame.getAttribute("src")).toBe(url);
+    expect(frame.getAttribute("sandbox")).toBe(
+      "allow-scripts allow-same-origin allow-forms",
+    );
+    expect(frame.getAttribute("referrerpolicy")).toBe("no-referrer");
+    expect(frame.getAttribute("allow")).toContain("fullscreen 'none'");
+    expect(document.querySelector(`a[href="${url}"]`)).toBeNull();
     expect(store).not.toHaveBeenCalled();
     expect(document.body.textContent).not.toContain(
       "private-signed-capability",
     );
     expect(document.body.textContent).not.toContain("hidden-workspace-id");
-    await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Close working app" }),
+    );
+    expect(screen.queryByTitle("Working app")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open working app" }),
+    );
     await waitFor(() => expect(requests).toBe(2));
   },
 );
@@ -131,9 +129,8 @@ it.each([
   `https://${buildPreviewHost(newId("project"), previewCoordinates.baseHost, "prj-")}/s/private`,
   "not a url",
 ])(
-  "rejects malformed/wrong-origin capabilities and closes its tab: %s",
+  "rejects malformed/wrong-origin capabilities before mounting the viewer: %s",
   async (preview_url) => {
-    const target = tab();
     server.use(
       http.post(`/api/projects/${id}/workspace/preview-url`, () =>
         HttpResponse.json({
@@ -143,83 +140,42 @@ it.each([
     );
     mount();
     await screen.findByRole("heading", { name: "Overview Project" });
-    await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open working app" }),
+    );
     await screen.findByRole("alert");
-    expect(target.close).toHaveBeenCalled();
-    expect(target.location.replace).not.toHaveBeenCalled();
+    expect(screen.queryByTitle("Working app")).toBeNull();
     expect(
       screen.getByRole("heading", { name: "Overview Project" }),
     ).toBeTruthy();
   },
 );
 
-it("does not request a capability when the browser blocks the tab", async () => {
-  vi.spyOn(window, "open").mockReturnValue(null);
-  mount();
-  await screen.findByRole("heading", { name: "Overview Project" });
-  await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
-  await screen.findByText(/Allow new tabs/);
-});
-
-it("shows navigation progress in the isolated tab until the preview is ready", async () => {
-  const target = tab();
-  let release: () => void = () => {};
-  const startup = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  server.use(
-    http.post(`/api/projects/${id}/workspace/preview-url`, async () => {
-      await startup;
-      return HttpResponse.json({
-        preview_url: url,
-      });
-    }),
-  );
-  mount();
-  try {
-    await screen.findByRole("heading", { name: "Overview Project" });
-    await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
-    expect(target.document.title).toBe("Opening preview · VibeEasy");
-    expect(target.document.body.textContent).toContain("Opening your preview…");
-    expect(target.document.body.textContent).toContain(
-      "Checking development availability",
-    );
-    expect(target.opener).toBeNull();
-    expect(target.location.replace).not.toHaveBeenCalled();
-    expect(target.document.documentElement.innerHTML).not.toContain(
-      "private-signed-capability",
-    );
-    release();
-    await waitFor(() =>
-      expect(target.location.replace).toHaveBeenCalledWith(url),
-    );
-  } finally {
-    release();
-  }
-});
-
-it("discards a late capability on route departure and cancels the browser wait", async () => {
+it("discards a pending capability on route teardown", async () => {
   let release: (() => void) | undefined;
-  const target = tab();
   server.use(
     http.post(`/api/projects/${id}/workspace/preview-url`, async () => {
       await new Promise<void>((resolve) => {
         release = resolve;
       });
-      return HttpResponse.json({
-        preview_url: url,
-      });
+      return HttpResponse.json({ preview_url: url });
     }),
   );
   mount();
-  await screen.findByRole("heading", { name: "Overview Project" });
-  await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
+  await screen.findByText("Ready", { exact: true });
+  await userEvent.click(
+    screen.getByRole("button", { name: "Open working app" }),
+  );
   await waitFor(() => expect(release).toBeTypeOf("function"));
+  expect(
+    screen
+      .getByRole("button", { name: "Opening working app…" })
+      .hasAttribute("disabled"),
+  ).toBe(true);
   await userEvent.click(screen.getByRole("link", { name: "Getting started" }));
   await screen.findByRole("heading", { name: "Getting started" });
   release?.();
-  expect(target.close).toHaveBeenCalled();
-  expect(target.location.replace).not.toHaveBeenCalled();
+  expect(screen.queryByTitle("Working app")).toBeNull();
 });
 
 it.each([
@@ -274,29 +230,8 @@ it.each([
   },
 );
 
-it("closes a failed navigation without leaking the capability or losing the Project", async () => {
-  const target = tab();
-  target.location.replace.mockImplementation(() => {
-    throw new Error("navigation failed");
-  });
-  server.use(
-    http.post(`/api/projects/${id}/workspace/preview-url`, () =>
-      HttpResponse.json({
-        preview_url: url,
-      }),
-    ),
-  );
-  mount();
-  await screen.findByRole("heading", { name: "Overview Project" });
-  await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
-  await screen.findByRole("alert");
-  expect(target.close).toHaveBeenCalled();
-  expect(document.body.textContent).not.toContain("private-signed-capability");
-});
-
 it("does not replay a lost capability response and offers authoritative inspection", async () => {
   let calls = 0;
-  const target = tab();
   server.use(
     http.post(`/api/projects/${id}/workspace/preview-url`, () => {
       calls++;
@@ -305,10 +240,12 @@ it("does not replay a lost capability response and offers authoritative inspecti
   );
   mount();
   await screen.findByRole("heading", { name: "Overview Project" });
-  await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
-  await screen.findByText(/Preview access could not be confirmed/);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Open working app" }),
+  );
+  await screen.findByText(/Working app access could not be confirmed/);
   expect(calls).toBe(1);
-  expect(target.close).toHaveBeenCalled();
+  expect(screen.queryByTitle("Working app")).toBeNull();
   await userEvent.click(
     screen.getByRole("button", {
       name: "Refresh development status before retrying",
@@ -317,8 +254,7 @@ it("does not replay a lost capability response and offers authoritative inspecti
   expect(calls).toBe(1);
 });
 
-it("closes an unauthorized preview tab and returns to the shell's expired-session flow", async () => {
-  const target = tab();
+it("discards unauthorized viewer state and returns to the shell's expired-session flow", async () => {
   server.use(
     http.post(`/api/projects/${id}/workspace/preview-url`, () => {
       server.use(
@@ -329,9 +265,11 @@ it("closes an unauthorized preview tab and returns to the shell's expired-sessio
   );
   mount();
   await screen.findByRole("heading", { name: "Overview Project" });
-  await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Open working app" }),
+  );
   await screen.findByRole("heading", { name: "Welcome back" });
-  expect(target.close).toHaveBeenCalled();
+  expect(screen.queryByTitle("Working app")).toBeNull();
 });
 
 it("shows archived lifecycle beside Project identity with no unsupported actions", async () => {
@@ -418,9 +356,8 @@ it("does not imply lifecycle or readiness while Project and workspace observatio
 });
 
 it.each(["cold", "stopped", "unavailable"])(
-  "makes preview unavailable for %s and cannot open a tab or request startup",
+  "makes preview unavailable for %s and cannot mount a viewer or request startup",
   async (status) => {
-    const target = tab();
     let requests = 0;
     server.use(
       http.get(`/api/projects/${id}/workspace`, () =>
@@ -442,23 +379,21 @@ it.each(["cold", "stopped", "unavailable"])(
       await screen.findByText(status === "cold" ? "Asleep" : "Stopped", {
         exact: true,
       });
-    const button = screen.getByRole("button", { name: "Open Preview" });
+    const button = screen.getByRole("button", { name: "Open working app" });
     expect(button.hasAttribute("disabled")).toBe(true);
     await userEvent.click(button);
     button.focus();
     expect(document.activeElement).not.toBe(button);
     await userEvent.keyboard("{Enter}");
-    expect(window.open).not.toHaveBeenCalled();
+    expect(screen.queryByTitle("Working app")).toBeNull();
     expect(requests).toBe(0);
-    expect(target.location.replace).not.toHaveBeenCalled();
     expect(
-      screen.getByText(/Preview is available when development is ready/),
+      screen.getByText(/working app is available when development is ready/),
     ).toBeTruthy();
   },
 );
 
 it("refreshes stale ready state after server rejection without starting development", async () => {
-  const target = tab();
   let status = "ready";
   let requests = 0;
   server.use(
@@ -476,18 +411,16 @@ it("refreshes stale ready state after server rejection without starting developm
   );
   mount();
   await screen.findByText("Ready", { exact: true });
-  const button = screen.getByRole("button", { name: "Open Preview" });
+  const button = screen.getByRole("button", { name: "Open working app" });
   button.focus();
   await userEvent.keyboard("{Enter}");
   await screen.findByText("Asleep", { exact: true });
   expect(button.hasAttribute("disabled")).toBe(true);
-  expect(target.close).toHaveBeenCalled();
-  expect(target.location.replace).not.toHaveBeenCalled();
+  expect(screen.queryByTitle("Working app")).toBeNull();
   expect(requests).toBe(1);
 });
 
 it("discards a pending preview capability on account scope replacement", async () => {
-  const target = tab();
   let release: (() => void) | undefined;
   server.use(
     http.post(`/api/projects/${id}/workspace/preview-url`, async () => {
@@ -499,7 +432,9 @@ it("discards a pending preview capability on account scope replacement", async (
   );
   mount();
   await screen.findByText("Ready", { exact: true });
-  await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Open working app" }),
+  );
   await waitFor(() => expect(release).toBeTypeOf("function"));
   server.use(
     http.get("/api/identity", () =>
@@ -508,14 +443,16 @@ it("discards a pending preview capability on account scope replacement", async (
   );
   focusManager.setFocused(false);
   focusManager.setFocused(true);
-  await waitFor(() => expect(target.close).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("button", { name: "Opening working app…" }),
+    ).toBeNull(),
+  );
   release?.();
-  expect(target.location.replace).not.toHaveBeenCalled();
 });
 
 it("closes a pending preview when navigating directly to a cached Project", async () => {
   const other = newId("project");
-  const target = tab();
   let settle = () => {};
   let requested = false;
   const pending = new Promise<void>((resolve) => {
@@ -561,13 +498,18 @@ it("closes a pending preview when navigating directly to a cached Project", asyn
     await screen.findByText("Ready", { exact: true });
     window.history.back();
     await screen.findByRole("heading", { name: "Overview Project" });
-    await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open working app" }),
+    );
     await waitFor(() => expect(requested).toBe(true));
     window.history.forward();
     await screen.findByRole("heading", { name: "Cached Project" });
-    await waitFor(() => expect(target.close).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Opening working app…" }),
+      ).toBeNull(),
+    );
     settle();
-    expect(target.location.replace).not.toHaveBeenCalled();
   } finally {
     settle();
   }

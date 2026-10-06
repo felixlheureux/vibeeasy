@@ -73,7 +73,10 @@ async function identityBody(
   return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
 }
 
-type ControlPanelRuntime = Pick<Env, "DASHBOARD_URL" | "PLATFORM_URL"> & {
+type ControlPanelRuntime = Pick<
+  Env,
+  "DASHBOARD_URL" | "PLATFORM_URL" | "PREVIEW_BASE_HOST"
+> & {
   PLATFORM: { fetch(request: Request): Promise<Response> };
   ASSETS: { fetch(request: Request): Promise<Response> };
 };
@@ -300,7 +303,7 @@ export async function handleControlPanel(
   const headers = new Headers(asset.headers);
   headers.set(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src https://*.${env.PREVIEW_BASE_HOST}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
   );
   headers.set("Referrer-Policy", "same-origin");
   headers.set("X-Content-Type-Options", "nosniff");

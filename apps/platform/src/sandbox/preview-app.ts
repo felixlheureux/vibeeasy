@@ -4,6 +4,7 @@ import { restError, VibeEasyError } from "../errors.js";
 import type { AppBindings, AppContext } from "../http/context.js";
 import { verifyPreviewToken } from "../ide/preview-token.js";
 import { requestTelemetry } from "../observability.js";
+import { previewEmbeddingResponse } from "./preview-embedding.js";
 import {
   isPreviewObservation,
   PREVIEW_RESULT_HEADER,
@@ -140,7 +141,7 @@ export function createPreviewApp() {
       subpath,
     );
 
-    return response;
+    return previewEmbeddingResponse(response, c.env.DASHBOARD_URL);
   }
 
   // Path-based bootstrap: /s/:token

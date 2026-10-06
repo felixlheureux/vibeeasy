@@ -289,13 +289,34 @@ Project content is primary once Projects exist. A successfully empty account sho
 
 Projects uses the shell title with concise feature context, a dominant search filter and secondary archive/refresh controls. Initial loading preserves table geometry with decorative skeletons and one status announcement; background refresh retains real rows and does not move focus. Search-empty and active-only-empty offer filter recovery; failed reads never render account onboarding. The loaded count describes retrieved rows, not an account total. The semantic table retains server order, real Project links and a keyboard-scrollable region on narrow screens.
 
-Selected Project identity shows name, slug and Active/Archived lifecycle together. Development is the primary actionable section: Ready, Asleep, Stopped and Unavailable labels come only from the workspace observation; pending reads imply no status. Open Preview is primary, status refresh is secondary, and Project metadata refresh stays a separate quiet action. Production uses the canonical read-only current/desired/latest deployment resources. Inline preview notices/errors and inspection after failed preview requests stay beside the action.
+Selected Project identity shows name, slug and Active/Archived lifecycle together. Development is the primary actionable section: Ready, Asleep, Stopped and Unavailable labels come only from the workspace observation; pending reads imply no status. Open working app is primary, status refresh is secondary, and Project metadata refresh stays a separate quiet action. Production uses the canonical read-only current/desired/latest deployment resources. Inline preview notices/errors and inspection after failed preview requests stay beside the action.
 
 The selected Project overview observes the canonical workspace resource without waking compute. Shared response schemas retain only development status and the on-demand preview capability; selection comes from the route's Project context. Parsing accepts and strips older servers' extra ownership fields. Roll out this compatible dashboard build before Platform removes those fields, and reload existing tabs still running the older required-field parser. Development status and manual/focus/reconnect refresh use account/Project-scoped cancellable Query options. Production observes its own canonical public resource with independent loading/error/refresh state. Current production comes only from `current`, never history order or desired/latest success. A failed or superseded next release leaves the confirmed current release visible; a production link is offered only when current and a safe HTTPS public URL exist.
 
-Open Preview is enabled only when the current workspace observation is ready; pending, failed, asleep or stopped observations leave it disabled and direct the user to their assistant. Explicit action requests `POST /workspace/preview-url`. Platform authorizes the active Project, inspects current runtime readiness without starting compute, and issues a fresh URL only if ready. The dashboard adapter exposes this same-origin POST and does not expose workspace ensure. Agent `workspace.ensure` still starts/prepares development and returns a preview URL. A stale-ready request fails safely and refreshes status; there is no ensure fallback or extra polling.
+Open working app is enabled only when the current workspace observation is ready; pending, failed, asleep or stopped observations leave it disabled and direct the user to their assistant. Explicit action requests `POST /workspace/preview-url`. Platform authorizes the active Project, inspects current runtime readiness without starting compute, and issues a fresh URL only if ready. The dashboard adapter exposes this same-origin POST and does not expose workspace ensure. Agent `workspace.ensure` still starts/prepares development and returns a preview URL. A stale-ready request fails safely and refreshes status; there is no ensure fallback or extra polling.
 
-Open a tab synchronously, detach and verify its opener, and display static navigation progress before requesting the capability. Its content contains no Project data or signed capability. Replace its location only after validating HTTPS, exact configured canonical Project host and bootstrap path with no credentials/port/query/fragment. Public preview coordinates are projected from the same selected environment as the connection URL. A blocked tab makes no request; failures or account/route departure close the pending tab and abort the browser wait. Keep the capability only in the action's transient local variables, outside Query/mutation caches, rendered links, storage and reporting. Expired preview access requires another explicit fresh open.
+The working app runs directly at the exact Project preview origin in a cross-origin
+iframe. Validate HTTPS, canonical selected-Project host and bootstrap path before
+mounting it. The sandbox permits only scripts, same-origin application behavior
+and forms; no top navigation, popups, downloads or permission delegation. Use a
+meaningful title and no-referrer. The signed capability exists only in the request
+result and component-local navigation state, never visible text/links, Query,
+storage or reporting. Route/account teardown aborts pending requests and discards
+late results and the frame. Unknown capability outcomes require status inspection
+before another explicit open; there is no automatic replay. Cross-origin iframe
+load events cannot prove application health or reliably reveal navigation errors;
+keep status refresh and close/reopen available inside the viewer surface.
+
+Built/deployed dashboard assets run through the Worker, whose CSP allows frames only from the
+configured dedicated preview namespace (`https://*.preview.vibeeasy.dev` in
+development). SPA Project navigation needs no document reload; exact Project
+validation remains mandatory. Preview HTML replaces only customer CSP
+frame-ancestors directives with the exact configured dashboard origin and removes
+conflicting X-Frame-Options. Other CSP directives, streamed bodies and application
+headers remain intact; non-HTML assets and websocket upgrades are unchanged.
+Dashboard documents retain frame-ancestors none. Vite development keeps its
+existing local HTML/refresh routing; its inline preamble is not a deployed asset. Generated application bytes never
+pass through the dashboard BFF.
 
 Preview capabilities are fetched on demand from Platform, not reconstructed from provider IDs. Tokenized links are short-lived, never persisted in browser storage/query persistence/analytics or eagerly prefetched as ordinary data. Open generated applications isolated from the dashboard (`noopener`); obtain a fresh capability when needed and handle popup blocking without leaking credentials. Preview origins receive no dashboard auth credentials.
 

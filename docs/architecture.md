@@ -773,3 +773,17 @@ Native source reads pin directory components and the final regular file without 
 Dev and semantic roles keep physical-generation records outside Project source. A generation/role-scoped native file lock serializes launch and retirement; the detached supervisor does not inherit that lock. Start reuses live roles and retires exited roles only after confirming supervisor identity and absence of surviving group members. Before spawning application code, the supervisor publishes its launch identity; an explicit spawn failure with the supervisor gone permits replacement. Missing/corrupt records, reused identities and interrupted launches with uncertain child admission remain unknown, without deletion or signaling. Supervisor birth/command/token and child birth/group observations support rediscovery after DO-only restart. Readiness cleanup supplies the returned role token so delayed cleanup cannot stop a replacement. Physical replacement discards those records. Readiness requires the actual configured HTTP port and semantic health generation, not a record alone. Managed processes have no permanent DO stream, monitor or alarm; only finite owned work extends native inactivity.
 
 Public preview always selects the development port in code; incoming port/control headers never select a port. Semantic access uses a separate internal method fixed to port 5174, retaining generation checks and bounded, timed JSON consumption. Browser Run remains a client of the canonical signed preview route.
+
+
+## Private working-app embedding
+
+The dashboard embeds warm Project previews directly at their isolated preview
+origins, with only scripts, application-origin behavior and forms enabled in the
+iframe sandbox. The same authorized warm-only capability/cookie path remains
+in force. Dashboard CSP confines frame destinations to its environment's dedicated
+preview namespace; exact selected-Project URL validation precedes navigation.
+Preview HTML permits only the canonical dashboard origin as frame ancestor while
+preserving other customer CSP directives. Dashboard documents cannot be framed.
+Capabilities remain transient component navigation state, never product links,
+shared caches, storage or telemetry. This boundary introduces no compute startup,
+readiness polling, production embedding or HMR transport.

@@ -181,7 +181,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     kind: "public_config",
     source: "git",
     owner: "dashboard",
-    destinations: ["dashboard_var"],
+    destinations: ["dashboard_var", "platform_var"],
     description: "Canonical single human control-panel origin",
   },
   {
@@ -189,7 +189,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     kind: "public_config",
     source: "git",
     owner: "platform",
-    destinations: ["platform_var", "preview_var"],
+    destinations: ["platform_var", "preview_var", "dashboard_var"],
     description:
       "Canonical Project preview domain, independent of Sandbox provider URLs",
   },

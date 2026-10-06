@@ -144,6 +144,7 @@ base.vars = {
   MCP_RESOURCE_URL: derived.mcpResourceUrl,
   AUTH_ISSUER_URL: derived.authIssuerUrl,
   SANDBOX_SLEEP_AFTER: envConfig.sandboxSleepAfter,
+  DASHBOARD_URL: envConfig.dashboardUrl,
   PREVIEW_BASE_HOST: envConfig.previewDomain,
   PREVIEW_HOST_PREFIX: envConfig.previewHostPrefix,
   CLOUDFLARE_ACCOUNT_ID:
