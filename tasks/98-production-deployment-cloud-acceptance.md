@@ -29,8 +29,10 @@ public MCP/REST checkpoint
 → immutable WfP candidate
 → health
 → desired-gated durable activation intent
-→ conditional R2 route update + exact inspection
-→ atomic PostgreSQL active confirmation
+→ single-writer KV route update
+→ eventual serving-plane convergence
+→ exact inspect-first recovery after unknown write outcome
+→ PostgreSQL active confirmation
 → production URL
 ~~~
 
@@ -80,6 +82,7 @@ docs/architecture.md
 tasks/31-production-d1-and-migrations.md
 tasks/32-production-deployment-workflow.md
 tasks/88-97
+tasks/255-workers-kv-production-routing-cutover.md
 current cloud test/preflight/cleanup helpers
 ~~~
 
@@ -243,7 +246,7 @@ Record exact cloud acceptance command, required account resources/permissions, c
 - [ ] development rows are not imported;
 - [ ] superseded/broken next release preserves prior production;
 - [ ] unknown provider result converges without duplicate D1/candidate/deployment;
-- [ ] later successful release cuts over atomically;
+- [ ] later successful release becomes control-plane active and its KV route converges without any claim of simultaneous global cutover;
 - [ ] safe retry works for same deployment;
 - [ ] provider/Workflow IDs remain internal;
 - [ ] cleanup is ownership-scoped;
