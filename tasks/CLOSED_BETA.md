@@ -541,7 +541,7 @@ sign out other sessions
 
 The executable dashboard foundation is Tasks 261–269. Task 269 is the integrated human-control-plane beta acceptance gate.
 
-Task 270 is an immediate prerequisite to Task 261: development previews first move to the dedicated `*.preview.vibeeasy.dev` TLS/routing namespace.
+Task 270 is followed immediately by Task 271 before Task 261: development previews first move to the dedicated `*.preview.vibeeasy.dev` TLS/routing namespace, then Live applications move to the dedicated `*.apps.vibeeasy.dev` namespace with the legacy first-level production URL removed.
 
 
 ### 14. Closed-beta cost and safety boundaries
@@ -630,18 +630,19 @@ Then execute the closed-beta product queue:
 11. `33-control-panel-mvp.md`
 12. `258-mcp-development-readiness-and-release-clarity.md`
 13. `270-dedicated-preview-namespace-tls-cutover.md`
-14. `261-secure-embedded-working-app-viewer.md`
-15. `262-project-overview-working-live-product-model.md`
-16. `263-working-app-startup-and-recovery-ux.md`
-17. `264-working-app-hmr-status-bridge.md`
-18. `265-compact-top-navigation-dashboard-shell.md`
-19. `266-dashboard-guide-and-prompt-recipes.md`
-20. `267-dashboard-account-and-appearance.md`
-21. `268-dashboard-security-basics.md`
-22. `269-closed-beta-dashboard-ux-acceptance.md`
-23. `37-agent-first-api-ergonomics.md`
-24. `16-sentry-and-otel-export.md`
-25. `35-closed-beta-product-golden-e2e.md`
+14. `271-dedicated-live-app-namespace-cutover.md`
+15. `261-secure-embedded-working-app-viewer.md`
+16. `262-project-overview-working-live-product-model.md`
+17. `263-working-app-startup-and-recovery-ux.md`
+18. `264-working-app-hmr-status-bridge.md`
+19. `265-compact-top-navigation-dashboard-shell.md`
+20. `266-dashboard-guide-and-prompt-recipes.md`
+21. `267-dashboard-account-and-appearance.md`
+22. `268-dashboard-security-basics.md`
+23. `269-closed-beta-dashboard-ux-acceptance.md`
+24. `37-agent-first-api-ergonomics.md`
+25. `16-sentry-and-otel-export.md`
+26. `35-closed-beta-product-golden-e2e.md`
 
 Tasks 38/40/39 are an early foundation pass, not a broad backend rewrite. They establish canonical public contracts, bounded reads, structural boundary enforcement, precise source editing, and AX evaluation before later tools multiply.
 

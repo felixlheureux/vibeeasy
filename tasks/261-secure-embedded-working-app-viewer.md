@@ -1,10 +1,10 @@
 # Task 261 — Secure Embedded Working-App Viewer
 
-**Status:** Queued — blocked on Task 270 preview-namespace cutover.
+**Status:** Queued — blocked on Tasks 270–271 preview/Live namespace cutovers.
 
 **Priority:** P0
 
-**Depends on:** [270 — Dedicated Preview Namespace, TLS, and Hostname Cutover](270-dedicated-preview-namespace-tls-cutover.md), completed warm-preview Task 248, and the post-270 Project preview security model.
+**Depends on:** completed [270 — Dedicated Preview Namespace, TLS, and Hostname Cutover](270-dedicated-preview-namespace-tls-cutover.md), completed [271 — Dedicated Live App Namespace and Legacy Production URL Cutover](271-dedicated-live-app-namespace-cutover.md), completed warm-preview Task 248, and the post-270 Project preview security model.
 
 **Successor:** [262 — Project Overview Working/Live Product Model](262-project-overview-working-live-product-model.md).
 
