@@ -514,18 +514,40 @@ Required Phase-K order:
 
 UX direction is intentionally Project-centered rather than one long detail page: `/projects/:projectId` is Overview, Deployments has its own Router-owned subsection/history/detail, Task 103 is superseded; do not add a Settings/lifecycle surface in Phase K. Preserve the Vega/dashboard-01 design language, Task-249 status semantics, current auth/query/preview boundaries and server-owned product truth. Do not add fake metrics, raw provider consoles, embedded IDE/chat, manual Deploy, or a second mobile UI.
 
-## P0 MCP dogfood corrections — before Sentry
+## P0 dogfood corrections and Working-app redesign — before Sentry
 
-Real end-to-end MCP dogfood found two concrete agent-efficiency/readiness gaps. Fix them before freezing the beta observability surface:
+Real end-to-end dogfood found two MCP efficiency/readiness gaps and exposed a larger non-technical preview UX problem. Fix these before freezing the beta observability surface:
 
 1. [`258-mcp-development-readiness-and-release-clarity.md`](258-mcp-development-readiness-and-release-clarity.md) — **next executable P0**; separate workspace/runtime/preview truth and make checkpoint → deployment follow-up obvious without new status tools or retries.
 2. [`259-workspace-edit-atomic-multi-edit.md`](259-workspace-edit-atomic-multi-edit.md) — **P0**; evolve the existing workspace.edit into one bounded atomic multi-replacement operation; no workspace.edit_many.
+3. [`261-secure-embedded-working-app-viewer.md`](261-secure-embedded-working-app-viewer.md) — securely embed the private working app inside the dashboard; raw preview capability never becomes a shareable product URL.
+4. [`262-project-overview-working-live-product-model.md`](262-project-overview-working-live-product-model.md) — redesign Project Overview around one app with Working · Private and Live · Public states.
+5. [`263-working-app-startup-and-recovery-ux.md`](263-working-app-startup-and-recovery-ux.md) — readiness-driven resting/starting/connecting/ready UX and automatic initial recovery without blind retries.
+6. [`264-working-app-hmr-status-bridge.md`](264-working-app-hmr-status-bridge.md) — reflect Vite Ready/Updating/Reconnecting/Needs-attention state through a strict development-only exact-origin bridge without reloading the iframe.
 
 Required order:
 
 ```text
 258
 → 259
+→ 261
+→ 262
+→ 263
+→ 264
+```
+
+Product direction:
+
+```text
+Project Overview
+→ Your app
+→ Working · Private
+   embedded, ephemeral, never shareable
+→ Live · Public
+   stable public URL, open/copy/share
+
+"Preview", "Development" and "Production" are implementation/advanced concepts,
+not the primary non-technical Project mental model.
 ```
 
 ## Phase M — Sentry observability and beta release proof
@@ -536,7 +558,7 @@ The previous generic maintenance/reconciliation Phase L (Tasks 34, 104–109) wa
 
 Task 110's Cloudflare→Sentry OTLP export plan is also cancelled for beta. Cloudflare native Workers Logs/traces remain the existing server diagnostic layer.
 
-Execute after Task 259:
+Execute after Task 264:
 
 1. [`111-sentry-defect-capture-and-source-maps.md`](111-sentry-defect-capture-and-source-maps.md) — Auth + Platform Sentry defects, separate DSNs/projects, exact release source maps, strict privacy and tooling-only upload credentials.
 2. [`112-control-panel-observability-and-privacy.md`](112-control-panel-observability-and-privacy.md) — control-panel React/browser Sentry through the existing reporting seam, exact Vite source maps, public browser DSN and strict auth/form/preview privacy.
@@ -545,7 +567,7 @@ Execute after Task 259:
 Required order:
 
 ```text
-259
+264
 → 111
 → 112
 → 113
