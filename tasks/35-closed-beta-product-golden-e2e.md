@@ -333,11 +333,21 @@ sign in through Task-99 secure auth handoff
 
 Prove no broad-domain auth cookie leaks to preview origins, no preview token is persisted, and UI shows public product truth only.
 
-## Stage 13 — observability/maintenance evidence
+## Stage 13 — Sentry defect evidence
 
-Reuse Task-17 evidence plus one representative golden-run error/correlation path. Prove fixture cleanup/maintenance ownership metadata can identify every created provider resource.
+Reuse Tasks 111–113 evidence plus one representative golden-run defect/correlation path.
 
-Do not rerun the entire Task-17 failure matrix unless the release/config changed materially.
+Prove:
+
+~~~text
+unexpected first-party defect
+→ correct Auth / Platform / control-panel Sentry project
+→ exact release/source-map attribution
+→ no sensitive customer/auth/provider content
+→ minimal Sentry alert/runbook path remains usable
+~~~
+
+Cloudflare native diagnostics may support server-side investigation, but the golden test does not require a separate OTel export pipeline or generic maintenance/reconciliation subsystem.
 
 # Failure routing rule
 
@@ -374,7 +384,7 @@ stage pass/fail
 Task-114 filesystem readiness evidence reference
 provider fixture ownership/cleanup result
 hosted-client interoperability environment/results
-Task-17 observability gate reference
+Tasks 111–113 observability gate reference
 ```
 
 Never record secrets/tokens/cookies/private keys/customer DB contents.
