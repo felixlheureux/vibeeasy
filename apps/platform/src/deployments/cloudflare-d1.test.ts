@@ -115,7 +115,7 @@ describe("D1 control-plane framing and error normalization", () => {
     expect(cancel).toHaveBeenCalledTimes(1);
   });
 
-  it.each([400, 401, 403, 429, 500])(
+  it.each([301, 302, 307, 308, 400, 401, 403, 429, 500])(
     "normalizes HTTP %s without storing provider bodies or retrying POST",
     async (status) => {
       const fetcher = vi
@@ -135,6 +135,7 @@ describe("D1 control-plane framing and error normalization", () => {
       );
       expect(String(error.cause)).not.toContain(apiToken);
       expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(fetcher.mock.calls[0]?.[1]?.redirect).toBe("manual");
       expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({
         name: "claimed",
         read_replication: { mode: "disabled" },

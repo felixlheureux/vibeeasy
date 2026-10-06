@@ -93,6 +93,40 @@ describe("production database claims with real PostgreSQL", () => {
     }
   });
 
+  it("inspection never creates a claim or POSTs when create truth is absent or unknown", async () => {
+    const f = await fixture();
+    expect(await f.service().inspect(f.projectId)).toBe("unknown");
+    expect(await f.claim()).toBeUndefined();
+    expect(f.provider.list).not.toHaveBeenCalled();
+    f.provider.create.mockRejectedValueOnce(
+      productionDatabaseFailure("outcome_unknown"),
+    );
+    await expect(f.service().ensure(f.projectId)).rejects.toMatchObject({
+      code: "deployment.failed",
+    });
+    f.provider.create.mockClear();
+    expect(await f.service().inspect(f.projectId)).toBe("unknown");
+    expect(f.provider.create).not.toHaveBeenCalled();
+    expect(await f.claim()).toMatchObject({ providerId: null, readyAt: null });
+  });
+
+  it("inspection validates a ready UUID without name search or create", async () => {
+    const f = await fixture();
+    await f.service().ensure(f.projectId);
+    const readyAt = (await f.claim())?.readyAt;
+    f.provider.create.mockClear();
+    f.provider.list.mockClear();
+    expect(await f.service().inspect(f.projectId)).toBe("succeeded");
+    expect(f.provider.create).not.toHaveBeenCalled();
+    expect(f.provider.list).not.toHaveBeenCalled();
+    expect((await f.claim())?.readyAt).toEqual(readyAt);
+    f.provider.rows = [];
+    await expect(f.service().inspect(f.projectId)).rejects.toMatchObject({
+      code: "deployment.failed",
+    });
+    expect(f.provider.create).not.toHaveBeenCalled();
+  });
+
   it("commits one deterministic claim before concurrent provider work and converges on one UUID", async () => {
     const f = await fixture();
     let release!: () => void;
@@ -185,7 +219,7 @@ describe("production database claims with real PostgreSQL", () => {
       );
       await f.db.execute(sql.raw(`DROP FUNCTION ${trigger}()`));
     }
-    await f.service().ensure(f.projectId);
+    expect(await f.service().inspect(f.projectId)).toBe("succeeded");
     expect(f.provider.create).toHaveBeenCalledTimes(1);
     expect((await f.claim())?.providerId).toBe(f.provider.rows[0]?.id);
   });
@@ -219,6 +253,12 @@ describe("production database claims with real PostgreSQL", () => {
       });
       expect(f.provider.create).not.toHaveBeenCalled();
       expect(await f.claim()).toMatchObject({ providerId: null });
+      if (kind === "name" || kind === "identity")
+        f.provider.get.mockResolvedValueOnce({ ...row, name: "wrong" });
+      await expect(f.service().inspect(f.projectId)).rejects.toMatchObject({
+        code: "deployment.failed",
+      });
+      expect(f.provider.create).not.toHaveBeenCalled();
     },
   );
 

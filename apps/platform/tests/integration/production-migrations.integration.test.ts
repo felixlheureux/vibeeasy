@@ -1,8 +1,12 @@
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
-import { afterEach, expect, inject, it } from "vitest";
+import { afterEach, expect, inject, it, vi } from "vitest";
 import { migrationBundle } from "../../src/deployments/migration-bundle.js";
+import {
+  productionDatabasePhase,
+  productionMigrationPhase,
+} from "../../src/deployments/production-phases.js";
 import { publicError } from "../../src/errors.js";
 
 import { fixture as createFixture } from "./support/production-migration-fixture.js";
@@ -13,6 +17,34 @@ async function fixture() {
   fixtures.push(f);
   return f;
 }
+
+it.each(["projectId", "checkpointId", "deploymentId"] as const)(
+  "phase adapters reject mismatched %s before constructing a provider capability",
+  async (field) => {
+    const f = await fixture();
+    const context = {
+      deploymentId: f.deploymentId,
+      projectId: f.projectId,
+      checkpointId: f.checkpointId,
+      [field]: newUuidV7(),
+    };
+    const database = vi.fn(() => ({ ensure: vi.fn(), inspect: vi.fn() }));
+    const migrations = vi.fn(() => ({ migrate: vi.fn(), reconcile: vi.fn() }));
+    for (const phase of [
+      productionDatabasePhase(f.db, database),
+      productionMigrationPhase(f.db, f.deploymentId, migrations),
+    ]) {
+      await expect(phase.execute(context)).rejects.toMatchObject({
+        code: "deployment.failed",
+      });
+      await expect(phase.reconcile(context)).rejects.toMatchObject({
+        code: "deployment.failed",
+      });
+    }
+    expect(database).not.toHaveBeenCalled();
+    expect(migrations).not.toHaveBeenCalled();
+  },
+);
 
 it("refreshes admitted checksum truth when another release completes after initial observation", async () => {
   const f = await fixture();
@@ -438,3 +470,75 @@ it("never replays an admitted apply with an empty ledger, even when later inspec
     appliedNames: [],
   });
 });
+
+it.each([false, true])(
+  "inspection proves pre-admission retry safety with persisted run=%s without admitting SQL",
+  async (persisted) => {
+    const f = await fixture();
+    if (persisted) await persistUnadmittedRun(f);
+    expect(await f.service().reconcile(f.deploymentId)).toBe("retry_safe");
+    expect(f.admit).not.toHaveBeenCalled();
+    expect(f.apply).not.toHaveBeenCalled();
+    expect((await f.run())?.status).toBe(persisted ? "applying" : undefined);
+  },
+);
+
+it.each(["complete", "empty", "partial", "unavailable"])(
+  "inspection of admitted %s ledger cannot replay SQL",
+  async (kind) => {
+    const f = await fixture();
+    f.apply.mockRejectedValueOnce(new Error("lost admitted response"));
+    await expect(f.service().migrate(f.deploymentId)).rejects.toMatchObject({
+      code: "deployment.failed",
+    });
+    if (kind === "complete") f.setLedger(["0001_notes.sql", "0002_other.sql"]);
+    if (kind === "partial") f.setLedger(["0001_notes.sql"]);
+    if (kind === "unavailable")
+      f.inspect.mockRejectedValueOnce(new Error("lost ledger"));
+    if (kind === "unavailable")
+      await expect(f.service().reconcile(f.deploymentId)).rejects.toMatchObject(
+        { code: "deployment.failed" },
+      );
+    else
+      expect(await f.service().reconcile(f.deploymentId)).toBe(
+        kind === "complete" ? "succeeded" : "unknown",
+      );
+    expect(f.admit).toHaveBeenCalledTimes(1);
+    expect(f.apply).toHaveBeenCalledTimes(1);
+    expect((await f.run())?.status).toBe(
+      kind === "complete" ? "ready" : "blocked",
+    );
+  },
+);
+
+it.each(["source", "receipt", "ledger", "checksum"])(
+  "inspection fails closed on %s drift without modifying provenance",
+  async (kind) => {
+    const f = await fixture();
+    await f.service().migrate(f.deploymentId);
+    const prior = await f.run();
+    if (kind === "source")
+      f.setFiles([
+        { name: "0001_notes.sql", sql: "CREATE TABLE other(id integer);" },
+      ]);
+    if (kind === "receipt")
+      f.admission.mockRejectedValueOnce(
+        new Error("Conflicting exact runner receipt"),
+      );
+    if (kind === "ledger") f.setLedger(["0001_foreign.sql"]);
+    if (kind === "checksum")
+      await f.db
+        .update(schema.productionMigrationRuns)
+        .set({ manifestSha256: "d".repeat(64) })
+        .where(eq(schema.productionMigrationRuns.deploymentId, f.deploymentId));
+    await expect(f.service().reconcile(f.deploymentId)).rejects.toMatchObject({
+      code: "deployment.failed",
+    });
+    expect(f.admit).toHaveBeenCalledTimes(1);
+    expect(f.apply).toHaveBeenCalledTimes(1);
+    expect(await f.run()).toMatchObject({
+      status: prior?.status,
+      readyAt: prior?.readyAt,
+    });
+  },
+);

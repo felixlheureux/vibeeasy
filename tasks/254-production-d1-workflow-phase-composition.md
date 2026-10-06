@@ -1,6 +1,6 @@
 # Task 254 — Production D1 Workflow Phase Composition
 
-**Status:** Ready — next executable task.
+**Status:** Complete — implemented and validated on 2026-10-05. Task 94 is next.
 
 **Priority:** P0
 
@@ -1126,16 +1126,16 @@ Preserve predecessor completion history. Do not rewrite Tasks 88/89/90/92/93/253
 
 # Acceptance criteria
 
-- [ ] `DeploymentWorkflow.phases()` wires the real Task-88 production database phase and Task-89/253 migration phase in addition to Task-93 build.
-- [ ] Database `execute` uses the existing production-D1 claim/create/reconciliation domain; database `reconcile` is read-only and issues no D1 create/POST.
-- [ ] Database reconciliation returns `succeeded` only for exact validated provider truth, `retry_safe` only when non-execution is actually proven, and otherwise `unknown`/fail-closed.
-- [ ] Migration `execute` reuses Task-253's atomic durable apply-admission path; migration `reconcile` never creates first apply admission and never replays SQL.
-- [ ] Complete exact migration ledger/provenance converges succeeded; admitted-but-incomplete/unknown/partial migration truth cannot become retry-safe.
-- [ ] Workflow restart/re-entry at database or migrate converges through DeploymentService without duplicate D1 resources or duplicate migration apply.
-- [ ] Supersession/cancellation gates still prevent new database/migrate effects, while already-admitted effects may settle/reconcile without permitting later publish.
-- [ ] The canonical Workflow can progress through build → database → migrate and then stops at the intentionally unimplemented publish phase; no WfP candidate is created and `projects.active_deployment_id` is unchanged.
-- [ ] No public contract, provider identity exposure, new configuration knob, timeout increase, Cloudflare Queue, or generic orchestration framework is introduced.
-- [ ] Focused database/migration/Workflow tests, Platform integration/typecheck, architecture/config/docs checks, diff check and the full deterministic repository gate pass.
+- [x] `DeploymentWorkflow.phases()` wires the real Task-88 production database phase and Task-89/253 migration phase in addition to Task-93 build.
+- [x] Database `execute` uses the existing production-D1 claim/create/reconciliation domain; database `reconcile` is read-only and issues no D1 create/POST.
+- [x] Database reconciliation returns `succeeded` only for exact validated provider truth, `retry_safe` only when non-execution is actually proven, and otherwise `unknown`/fail-closed.
+- [x] Migration `execute` reuses Task-253's atomic durable apply-admission path; migration `reconcile` never creates first apply admission and never replays SQL.
+- [x] Complete exact migration ledger/provenance converges succeeded; admitted-but-incomplete/unknown/partial migration truth cannot become retry-safe.
+- [x] Workflow restart/re-entry at database or migrate converges through DeploymentService without duplicate D1 resources or duplicate migration apply.
+- [x] Supersession/cancellation gates still prevent new database/migrate effects, while already-admitted effects may settle/reconcile without permitting later publish.
+- [x] The canonical Workflow can progress through build → database → migrate and then stops at the intentionally unimplemented publish phase; no WfP candidate is created and `projects.active_deployment_id` is unchanged.
+- [x] No public contract, provider identity exposure, new configuration knob, timeout increase, Cloudflare Queue, or generic orchestration framework is introduced.
+- [x] Focused database/migration/Workflow tests, Platform integration/typecheck, architecture/config/docs checks, diff check and the full deterministic repository gate pass.
 
 ---
 
@@ -1169,45 +1169,45 @@ If safe read-only reconciliation cannot be expressed using current Task-88/89/25
 
 # Completion report
 
-When complete, append:
+Implemented on 2026-10-05:
 
-~~~text
-Implemented:
-- database phase adapter:
-- database read-only reconcile seam:
-- migration phase adapter:
-- migration read-only reconcile seam:
-- DeploymentWorkflow composition:
+- Small database/migration phase adapters validate exact deployment/Project/checkpoint context before constructing capabilities. The unmodified DeploymentWorkflow composes build → database → migrate; DeploymentService retains admission, attempt, settlement and supersession/cancellation ownership.
+- Database execute reuses Task-88 ensure. Inspection never inserts a claim or calls create; it validates exact account/name/configuration/UUID, reuses the domain compare-and-set to persist observed ready truth, and keeps missing/unresolved claims unknown.
+- Migration execute reuses Tasks 89/253. Reconcile shares exact source/provenance/checksum/ledger validation but exits before claim insertion or apply. It can persist exact complete ledger truth as ready. Empty ledger + verified absent admission permits retry through the same runner fence; admitted incomplete, partial, unavailable or conflicting evidence stays unknown/fail-closed.
+- ProductionMigrationRunner exposes storage-only admission observation without compute or writes. Absence while busy/uncertain cannot authorize retry; exact receipts survive eviction and conflicting receipts fail closed. Independent observer compute reads source as well as ledger so uncertain execution cannot prevent exact observation solely by fencing the apply runner.
+- Actual workerd execution exposed two latent D1 transport defects: using global fetch as an instance method caused Illegal invocation, then redirect:error was rejected by the pinned runtime. A lexical fetch wrapper and manual redirect rejection fix both without changing the provisioning protocol or forwarding credentials to redirects.
 
 Engineering evidence:
-- exact D1 execute/reconcile:
-- migration admission/reconcile:
-- Workflow ordering/restart/supersession:
-- no publication/activation:
+
+- Nine actual Workflow cases use the production composition and PostgreSQL services, with only D1 HTTP and deployment compute ports substituted. They prove build/database/migrate ordering, named/full restart, lost create/apply recovery, pre-admission inspection before retry, partial-ledger fencing, and cancellation/supersession during both database and migration effects.
+- Successful database/migrate phases reach only the intentionally missing publish phase. No candidate is created; active_deployment_id is unchanged. Already-admitted effects can settle while eligibility gates prevent the successor.
+- Real PostgreSQL proves claim convergence, create success/local persistence loss, exact identity/configuration conflicts, absent/admitted migration outcomes, provenance drift and adapter rejection before provider construction.
+- Five native workerd/SQLite/image cases prove receipt absence, unsettled-state rejection, exact/conflicting receipt observation after eviction, once-only admission under concurrent/lost-response delivery, and exact DirectoryBackup source reading with corrupt-integrity rejection. Final cleanup verified three owned creations and zero residue.
+
+Research:
+
+- Reviewed pinned CloudflareD1 GET/list/POST separation, runner durable flush/admission code, generated native RPC types and Miniflare 5.20261001.0-alpha schema.
+- Checked current [Workflow rules](https://developers.cloudflare.com/workflows/build/rules-of-workflows/), [D1 GET API](https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/get/), [Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/) and [Request redirect documentation](https://developers.cloudflare.com/workers/runtime-apis/request/). Request documentation lists redirect:error, but the pinned actual workerd fetch rejected it; manual mode is documented and observed to return redirects for fail-closed status handling. No new D1 provider guarantee was inferred.
 
 Tests:
-- focused database:
-- focused migrations:
-- migration runtime:
-- Workflow integration:
-- Platform integration/typecheck:
-- static/docs/config:
-- full repository gate:
+
+- Focused database/migrations/binding/Workflow run: 78/78 passed before the final five added adapter/migration-race cases. Final full integration: 343/343 passed, including those additions and all nine composition Workflow cases.
+- D1 framing/redirect unit suite: 14/14 passed.
+- Native migration suite: final 5/5 passed (35.26s), existing deadlines/retry zero preserved, image sha256:f8f406a7f5e993a29d50a8585010bb375c8854796f187e73cb0777cf9a44c82b; owned cleanup verified.
+- Platform generated-types check and TypeScript pass; affected production integration/runtime fixtures now participate in typechecking. SourceBackupRecordSchema validates the native backup record instead of assigning a broad provider type to the confined internal type.
+- Architecture, config scan, docs, lint and diff checks passed. Full corepack pnpm check: 26/26 tasks, 1,405 deterministic tests, 1m23.721s; no cache hits.
+- Evidence logs: /tmp/vibeeasy-task254-focused3.log, /tmp/vibeeasy-task254-integration.log, /tmp/vibeeasy-task254-check.log, /tmp/vibeeasy-task254-native-final.log and /tmp/vibeeasy-task254-typecheck-final.log.
+- Live provider/cloud suites were not run: D1 provider algorithms/guarantees are unchanged; current HTTP framing is exercised through actual workerd with owned local boundaries. No deployment or live migration.
 
 Failure/recovery evidence:
-- D1 lost create/persistence:
-- migration pre-admission:
-- migration admitted unknown:
-- partial ledger:
-- restart/supersession:
 
-Docs impact:
+- Initial sandbox run could not reach local Docker; the authorized local tests then ran through the actual PostgreSQL path. No DB mock replaced them.
+- New Workflow fixture initially used obsolete Miniflare export/binding keys; corrected against pinned types. Subsequent failure evidence isolated the two real transport defects above. The lost-create fixture was corrected to fail after POST admission rather than before its first list. Retained diagnostic logs are /tmp/vibeeasy-task254-workflow-diagnostic3.log and /tmp/vibeeasy-task254-workflow-diagnostic4.log; temporary diagnostic code was removed.
+- Native runner proof passed twice with exact owned cleanup; final repetition includes the busy/uncertain guard. No timeout increase, blanket retry, sleep, worker cap or assertion weakening was introduced.
+- Task 93's historical native aggregate uncertainty remains unchanged; its unrelated aggregate was not rerun or reclassified here.
 
-Deviations from task:
+Docs impact: updated architecture.md, code-architecture.md and testing.md for concrete phase composition, read-only reconciliation and independent observer ownership. Local-development/configuration were audited; setup, infrastructure and operational value ownership are unchanged. Parent Task 32 and the queue now identify Task 94 as next; predecessor completion evidence is preserved.
 
-Follow-ups intentionally not done:
-- Task 94 publisher
-- Task 95 health/activation
-- Task 96/97 surfaces
-- Task 98 hosted release acceptance
-~~~
+Deviations: the narrow workerd transport corrections and observer source-read composition were necessary to make the canonical real phase path operate; no domain protocol redesign.
+
+Follow-ups intentionally not done: Task 94 publisher, Task 95 health/activation, Task 96/97 surfaces, Task 98 hosted release acceptance. No public DTO, configuration knob, schema migration, Queue or generic phase framework was added.

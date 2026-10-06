@@ -379,6 +379,14 @@ Production activation is represented by `projects.active_deployment_id`, not dup
 
 Production database provisioning lives under `deployments/`, behind a narrow control-plane provider port. Development domains cannot import or construct that capability; the architecture checker enforces this direction. The service returns a provider-neutral internal Project reference, while PostgreSQL retains exact account/resource ownership. Its dedicated credential is constructed only at the lazy deployment composition boundary.
 
+The Deployment Workflow composes database/migration phases through small adapters
+over those domain services. Adapters validate deployment/Project/checkpoint
+identity; DeploymentService owns admission and settlement. Reconcile methods
+may record exact observed completion, but cannot call ensure/create or
+migrate/apply. Runner receipt inspection is storage-only; independent observer
+compute can read exact source/ledger after execution uncertainty. No provider
+request or credential mapping belongs in the Workflow class.
+
 ## 17. Architecture checks enforce dependency direction
 
 `scripts/check-architecture.ts` and its tests should remain lightweight but meaningful.

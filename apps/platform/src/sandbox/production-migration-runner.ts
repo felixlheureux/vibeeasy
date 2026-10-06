@@ -212,4 +212,29 @@ export class ProductionMigrationRunner extends DurableObject<Env> {
       return "applied";
     });
   }
+
+  /** Storage-only observation; no compute, SQL or new durable admission. */
+  async admission(
+    providerId: string,
+    manifestSha256: string,
+    deadlineMs: number,
+  ): Promise<"admitted" | "not_admitted"> {
+    if (deadlineMs <= Date.now()) throw migrationFailure("migration_deadline");
+    const receipt = await this.ctx.storage.get<{
+      providerId: string;
+      manifestSha256: string;
+    }>("apply-started");
+    if (receipt === undefined) {
+      // Absence during an unsettled continuation cannot authorize phase replay.
+      if (this.busy || this.uncertain)
+        throw migrationFailure("migration_runner_busy_or_unknown");
+      return "not_admitted";
+    }
+    if (
+      receipt.providerId !== providerId ||
+      receipt.manifestSha256 !== manifestSha256
+    )
+      throw migrationFailure("migration_admission_identity_drift");
+    return "admitted";
+  }
 }

@@ -4,12 +4,59 @@ import { DirectoryBackup } from "@cloudflare/sandbox";
 import { PROJECT_SANDBOX_POLICY } from "@vibeeasy/config";
 import { expect, it, vi } from "vitest";
 import { migrationBundle } from "../../../src/deployments/migration-bundle.js";
-import type { SourceBackupRecord } from "../../../src/development-source-backups/record.js";
+import {
+  type SourceBackupRecord,
+  SourceBackupRecordSchema,
+} from "../../../src/development-source-backups/record.js";
 import { SOURCE_BACKUP_STORAGE } from "../../../src/sandbox/source-backups.js";
 
 const files = [
   { name: "0001_notes.sql", sql: "CREATE TABLE notes(id integer);" },
 ];
+
+it("observes admission absence and exact receipt without starting compute or changing storage", async () => {
+  const runner = env.PRODUCTION_MIGRATION_RUNNER.getByName(crypto.randomUUID());
+  const providerId = crypto.randomUUID();
+  const manifestSha256 = migrationBundle(files).sha256;
+  expect(
+    await runner.admission(providerId, manifestSha256, Date.now() + 10_000),
+  ).toBe("not_admitted");
+  await runInDurableObject(runner, async (_instance, state) => {
+    expect(await state.storage.get("apply-started")).toBeUndefined();
+    expect(state.container?.running).toBe(false);
+    for (const field of ["busy", "uncertain"]) {
+      Reflect.set(_instance, field, true);
+      try {
+        await expect(
+          _instance.admission(providerId, manifestSha256, Date.now() + 10_000),
+        ).rejects.toMatchObject({ code: "deployment.failed" });
+      } finally {
+        Reflect.set(_instance, field, false);
+      }
+    }
+    await state.storage.put("apply-started", { providerId, manifestSha256 });
+    await state.storage.sync();
+  });
+  await evictDurableObject(runner);
+  expect(
+    await runner.admission(providerId, manifestSha256, Date.now() + 10_000),
+  ).toBe("admitted");
+  await runInDurableObject(runner, async (instance, state) => {
+    for (const [id, digest] of [
+      [crypto.randomUUID(), manifestSha256],
+      [providerId, "0".repeat(64)],
+    ] as const) {
+      await expect(
+        instance.admission(id, digest, Date.now() + 10_000),
+      ).rejects.toMatchObject({ code: "deployment.failed" });
+    }
+    expect(await state.storage.get("apply-started")).toEqual({
+      providerId,
+      manifestSha256,
+    });
+    expect(state.container?.running).toBe(false);
+  });
+});
 
 // Substitute only compute/provider execution; admission uses the production
 // method and actual workerd SQLite storage, including explicit DO eviction.
@@ -69,6 +116,9 @@ it("admits apply once under concurrency and retains its exact receipt after resp
       }
     });
     await evictDurableObject(runner);
+    expect(
+      await runner.admission(providerId, digest, Date.now() + 10_000),
+    ).toBe("admitted");
     expect(await runner.apply(providerId, files, Date.now() + 10_000)).toBe(
       "already_admitted",
     );
@@ -185,7 +235,7 @@ it("reads exact migration bytes from a real DirectoryBackup despite later mutabl
         return { sha, backup };
       },
     );
-    record = capture.backup;
+    record = SourceBackupRecordSchema.parse(capture.backup);
     expect(await runner.read(record, capture.sha, Date.now() + 20_000)).toEqual(
       [
         {
@@ -197,7 +247,10 @@ it("reads exact migration bytes from a real DirectoryBackup despite later mutabl
     await runInDurableObject(runner, async (instance) => {
       await expect(
         instance.read(
-          { ...capture.backup, sha256: "0".repeat(64) },
+          SourceBackupRecordSchema.parse({
+            ...capture.backup,
+            sha256: "0".repeat(64),
+          }),
           capture.sha,
           Date.now() + 10_000,
         ),

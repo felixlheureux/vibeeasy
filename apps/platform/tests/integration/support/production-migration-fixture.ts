@@ -128,14 +128,31 @@ export async function fixture(
       },
     );
     const executor = { accountId, inspect };
+    const admission = vi.fn(
+      async (deployment: string, id: string, digest: string) => {
+        const receipt = admissions.get(deployment);
+        if (!receipt) return "not_admitted" as const;
+        if (receipt.providerId !== id || receipt.digest !== digest)
+          throw new Error("Conflicting admission");
+        return "admitted" as const;
+      },
+    );
+    const migrationService = (deployment: string) =>
+      new ProductionMigrationService(
+        db,
+        { read },
+        {
+          ...executor,
+          admission: (id, digest) => admission(deployment, id, digest),
+          apply: (id, bundle) => admit(deployment, id, bundle),
+        },
+        DEFAULT_RUNTIME_CONFIG.deployments.deploymentTimeoutMs,
+      );
     const service = () => ({
       migrate: (deployment: string) =>
-        new ProductionMigrationService(
-          db,
-          { read },
-          { ...executor, apply: (id, bundle) => admit(deployment, id, bundle) },
-          DEFAULT_RUNTIME_CONFIG.deployments.deploymentTimeoutMs,
-        ).migrate(deployment),
+        migrationService(deployment).migrate(deployment),
+      reconcile: (deployment: string) =>
+        migrationService(deployment).reconcile(deployment),
     });
     const run = async () =>
       (
@@ -158,6 +175,7 @@ export async function fixture(
       apply,
       admit,
       executor,
+      admission,
       service,
       run,
       setLedger: (names: string[]) => {

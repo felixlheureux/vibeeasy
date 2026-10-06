@@ -50,7 +50,8 @@ export class CloudflareD1 implements ProductionDatabaseProvider {
   readonly accountId: string;
   constructor(
     private readonly config: { accountId: string; apiToken: string },
-    private readonly fetcher: typeof fetch = fetch,
+    private readonly fetcher: typeof fetch = (input, init) =>
+      fetch(input, init),
   ) {
     if (!/^[0-9a-f]{32}$/.test(config.accountId) || !config.apiToken.trim())
       throw productionDatabaseFailure("configuration");
@@ -73,7 +74,7 @@ export class CloudflareD1 implements ProductionDatabaseProvider {
           },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
           signal,
-          redirect: "error",
+          redirect: "manual",
         },
       );
       if (!response.ok) {

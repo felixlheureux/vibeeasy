@@ -97,6 +97,39 @@ export class ProductionDatabaseService {
     private readonly operationTimeoutMs: number,
   ) {}
 
+  /** Inspect an admitted phase without inserting a claim or issuing create. */
+  async inspect(
+    projectId: ProjectInternalId,
+  ): Promise<"succeeded" | "unknown"> {
+    try {
+      const signal = AbortSignal.timeout(this.operationTimeoutMs);
+      const [claim] = await this.db
+        .select()
+        .from(schema.productionDatabases)
+        .where(eq(schema.productionDatabases.projectId, projectId))
+        .limit(1);
+      // Absence is not an admission receipt: a prior continuation may still run.
+      if (!claim) return "unknown";
+      if (
+        claim.accountId !== this.provider.accountId ||
+        claim.name !== (await productionD1Name(projectId, this.environment)) ||
+        claim.jurisdiction !== "none" ||
+        claim.readReplication !== "disabled"
+      )
+        throw productionDatabaseFailure("claim_conflict");
+      const observed = claim.providerId
+        ? await this.provider.get(claim.providerId, signal)
+        : await this.reconcile(claim, signal);
+      if (!observed && !claim.providerId) return "unknown";
+      validate(claim, observed);
+      await this.persist(claim, observed);
+      return "succeeded";
+    } catch (error) {
+      if (error instanceof VibeEasyError) throw error;
+      throw productionDatabaseFailure("persistence_unknown");
+    }
+  }
+
   async ensure(projectId: ProjectInternalId): Promise<ProductionDatabase> {
     try {
       return await this.ensureClaim(projectId);
@@ -161,6 +194,11 @@ export class ProductionDatabaseService {
       validate({ ...claim, providerId: created.id }, observed);
     }
     validate(claim, observed);
+    await this.persist(claim, observed);
+    return { projectId };
+  }
+
+  private async persist(claim: Claim, observed: ProductionDatabaseObservation) {
     const [ready] = await this.db
       .update(schema.productionDatabases)
       .set({
@@ -169,7 +207,7 @@ export class ProductionDatabaseService {
       })
       .where(
         and(
-          eq(schema.productionDatabases.projectId, projectId),
+          eq(schema.productionDatabases.projectId, claim.projectId),
           eq(schema.productionDatabases.accountId, claim.accountId),
           eq(schema.productionDatabases.name, claim.name),
           or(
@@ -180,7 +218,6 @@ export class ProductionDatabaseService {
       )
       .returning();
     if (!ready) throw productionDatabaseFailure("identity_conflict");
-    return { projectId };
   }
 
   private async reconcile(

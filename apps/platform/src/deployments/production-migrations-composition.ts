@@ -20,15 +20,22 @@ export function createProductionMigrationService(
   const service = new ProductionMigrationService(
     db,
     {
-      read: (record, sha, deadlineMs) => runner.read(record, sha, deadlineMs),
+      // An uncertain apply can fence its runner until eviction. Source observation
+      // uses the independent observer, whose read destroys compute before ledger.
+      read: (record, sha, deadlineMs) => observer.read(record, sha, deadlineMs),
     },
     {
       accountId: env.CLOUDFLARE_ACCOUNT_ID,
+      admission: (id, digest, deadlineMs) =>
+        runner.admission(id, digest, deadlineMs),
       inspect: (id, deadlineMs) => observer.inspect(id, deadlineMs),
       apply: (id, bundle, deadlineMs) =>
         runner.apply(id, bundle.files, deadlineMs),
     },
     getRuntimeConfig(env).deployments.deploymentTimeoutMs,
   );
-  return { migrate: () => service.migrate(deploymentId) };
+  return {
+    migrate: () => service.migrate(deploymentId),
+    reconcile: () => service.reconcile(deploymentId),
+  };
 }

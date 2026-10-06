@@ -50,14 +50,27 @@ Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may 
 
 ## Production migrations
 
+The canonical Deployment Workflow composes build, database and migrate phases
+through their deployment services. Publication, health and activation remain
+unconfigured. Database execution uses the persistent Project claim; reconciliation
+only lists/gets exact provider truth and may persist that verified observation.
+A missing claim or unresolved create remains unknown, never permission for a
+second create. Migration reconciliation validates the checkpoint, checksum
+provenance, runner receipt and official ledger without creating apply admission.
+It may persist a complete exact run as ready; missing/partial/unknown admitted
+SQL remains unknown. Only verified absence of admission with an empty ledger
+permits retry through the same durable runner fence.
+
 Production D1 migration is an internal deployment service, independent of the IDE.
 It resolves a deployment's Project-owned ready checkpoint, backup integrity and
 exact source SHA before provider access. `ProductionMigrationRunner` uses separate
 deployment-scoped native compute and a platform-owned image; it never executes
 customer code, hooks, scripts or config. Source restoration/reading has no D1
 credential; official `cf` receives the platform credential only in its trusted
-process environment after source compute has been destroyed. Observer compute
-can inspect the official ledger after an apply RPC is lost. Every action destroys
+process environment after source compute has been destroyed. Independent observer
+compute reads the exact source and official ledger even when uncertain apply has
+fenced the execution runner. Storage-only receipt inspection wakes no compute and
+never writes admission. Every compute action destroys
 its disposable compute; inactivity remains a fallback.
 
 PostgreSQL records the exact checkpoint/backup and ordered checksum manifest

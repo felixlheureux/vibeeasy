@@ -22,6 +22,11 @@ export interface CheckpointMigrationSource {
 /** Trusted official executor, separate from customer build/runtime. */
 export interface ProductionMigrationExecutor {
   readonly accountId: string;
+  admission(
+    providerId: string,
+    manifestSha256: string,
+    deadlineMs: number,
+  ): Promise<"admitted" | "not_admitted">;
   inspect(providerId: string, deadlineMs: number): Promise<string[]>;
   apply(
     providerId: string,
@@ -41,17 +46,36 @@ export class ProductionMigrationService {
     private readonly timeoutMs: number,
   ) {}
 
-  /** Trusted release caller authorizes the deployment before entering this internal domain. */
-  async migrate(deploymentId: string): Promise<MigrationReadyDatabase> {
+  /** Revalidate exact source/provenance and inspect; never admit provider apply. */
+  async reconcile(
+    deploymentId: string,
+  ): Promise<"succeeded" | "retry_safe" | "unknown"> {
     try {
-      return await this.execute(deploymentId);
+      const result = await this.execute(deploymentId, true);
+      return typeof result === "string" ? result : "succeeded";
     } catch (error) {
       if (error instanceof VibeEasyError) throw error;
       throw migrationFailure("migration_persistence_or_outcome_unknown");
     }
   }
 
-  private async execute(deploymentId: string): Promise<MigrationReadyDatabase> {
+  /** Trusted release caller authorizes the deployment before entering this internal domain. */
+  async migrate(deploymentId: string): Promise<MigrationReadyDatabase> {
+    try {
+      const result = await this.execute(deploymentId);
+      if (typeof result === "string")
+        throw migrationFailure("migration_outcome_invalid");
+      return result;
+    } catch (error) {
+      if (error instanceof VibeEasyError) throw error;
+      throw migrationFailure("migration_persistence_or_outcome_unknown");
+    }
+  }
+
+  private async execute(
+    deploymentId: string,
+    inspectOnly = false,
+  ): Promise<MigrationReadyDatabase | "succeeded" | "retry_safe" | "unknown"> {
     const deadlineMs = Date.now() + this.timeoutMs;
     const [input] = await this.db
       .select({
@@ -166,9 +190,58 @@ export class ProductionMigrationService {
       (prior.providerId !== providerId ||
         prior.checkpointId !== checkpoint.id ||
         prior.backupSha256 !== backup.sha256 ||
-        prior.manifestSha256 !== bundle.sha256)
+        prior.manifestSha256 !== bundle.sha256 ||
+        prior.projectId !== deployment.projectId ||
+        prior.manifest.length !== bundle.manifest.length ||
+        prior.manifest.some(
+          (entry, index) =>
+            entry.name !== bundle.manifest[index]?.name ||
+            entry.sha256 !== bundle.manifest[index]?.sha256,
+        ))
     )
       throw migrationFailure("migration_provenance_drift");
+    if (inspectOnly) {
+      const admission = await this.executor.admission(
+        providerId,
+        bundle.sha256,
+        deadlineMs,
+      );
+      if (!prior) {
+        // No ready provenance may be manufactured from provider ledger alone.
+        return admission === "not_admitted" && appliedNames.length === 0
+          ? "retry_safe"
+          : "unknown";
+      }
+      if (appliedNames.length === bundle.files.length) {
+        const [ready] = await this.db
+          .update(schema.productionMigrationRuns)
+          .set({
+            appliedNames,
+            status: "ready",
+            readyAt: prior.readyAt ?? new Date(),
+          })
+          .where(
+            and(
+              eq(schema.productionMigrationRuns.deploymentId, deploymentId),
+              eq(schema.productionMigrationRuns.providerId, providerId),
+              eq(schema.productionMigrationRuns.checkpointId, checkpoint.id),
+              eq(schema.productionMigrationRuns.backupSha256, backup.sha256),
+              eq(schema.productionMigrationRuns.manifestSha256, bundle.sha256),
+            ),
+          )
+          .returning({
+            deploymentId: schema.productionMigrationRuns.deploymentId,
+          });
+        if (!ready) throw migrationFailure("migration_provenance_drift");
+        return "succeeded";
+      }
+      // Partial SQL remains unknown even when no receipt is observed.
+      return admission === "not_admitted" &&
+        appliedNames.length === 0 &&
+        prior.status !== "ready"
+        ? "retry_safe"
+        : "unknown";
+    }
     // The unique non-ready Project fence prevents different releases overlapping.
     // PostgreSQL owns provenance; the deployment runner owns apply admission.
     const [winner] = await this.db

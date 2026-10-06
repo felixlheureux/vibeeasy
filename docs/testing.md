@@ -563,8 +563,17 @@ Deployment orchestration adds a migration that requires checkpoint-backed deploy
 and removes the unused deployment SHA column. A retained source-only legacy row causes
 migration failure; it is not deleted or guessed into a checkpoint. Apply the ordinary
 committed migrations before running the changed local Worker. The current Workflow
-has durable phase state but no production provider composition, so release handoff
-still does not publish an application.
+composes exact-checkpoint build, production database and migration domains; release
+handoff stops at the unimplemented publish phase and does not activate an application.
+
+`production-workflow.integration.test.ts` runs the actual unmodified Workflow
+composition and PostgreSQL services in workerd, substituting only D1 HTTP and
+deployment-owned compute capabilities. It proves phase order, exact-name/UUID
+recovery after lost create, admission-safe migration retry, inspection without SQL
+replay and cancellation/supersession fences. The native migration lane separately
+proves the production runner's SQLite receipt observation after eviction without
+starting compute or changing admission. These local proofs do not claim hosted
+D1/WfP publication or activation.
 
 Deployment execution migration `0005_fresh_ser_duncan` enforces one retained active
 claim per Project. Existing conflicting active rows cause migration failure and
