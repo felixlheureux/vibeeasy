@@ -4,7 +4,7 @@
 **Status:** Complete — 2026-10-05; no deployment or live migration.
 **Parent:** [32 — Automatic Production Release Workflow](32-production-deployment-workflow.md)
 **Depends on:** [95 — Production Candidate Health and Desired-Gated Activation](95-production-health-and-activation.md)
-**Successor:** [97 — Deployment Retry and Cancellation Semantics](97-deployment-cancellation-semantics.md)
+**Successor:** [255 — Workers KV Production Routing Cutover](255-workers-kv-production-routing-cutover.md)
 
 ## Task-size gate — must pass before implementation
 
