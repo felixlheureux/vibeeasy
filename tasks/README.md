@@ -426,7 +426,7 @@ Tasks 159–163 leave auth topology and Project D1/process work unchanged. Task 
 
 ## Phase I — Production D1 — complete
 
-Parent: [`31-production-d1-and-migrations.md`](31-production-d1-and-migrations.md). Tasks 88–90 and parent 31 are complete. Task 250 is complete. Task 91 is complete. Tasks 253, 92 and 81 are complete; the next executable task is [Task 93](93-clean-exact-sha-deployment-builder.md) under Task 32; release execution/publication/activation remain queued.
+Parent: [`31-production-d1-and-migrations.md`](31-production-d1-and-migrations.md). Tasks 88–90 and parent 31 are complete. Task 250 is complete. Task 91 is complete. Tasks 253, 92, 81 and 93 are complete; the next executable task is [Task 254](254-production-d1-workflow-phase-composition.md) under Task 32; WfP publication/health/activation remain queued.
 
 Production D1 is **one persistent database per Project**, created lazily by the first real production release. Development checkpoints never create it and development DB rows are never imported implicitly.
 
@@ -463,17 +463,18 @@ Cloudflare **Workflows** is the queue + durable multi-step runner. Do not add Cl
 3. [x] [`253-production-migration-pre-apply-recovery.md`](253-production-migration-pre-apply-recovery.md) — complete; exact pre-admission recovery, atomic runner receipt identity/replay fencing, 25 PostgreSQL tests and 4 native/runtime tests with owned cleanup passed; no deployment. Workflow orchestration remains Task 92.
 4. [x] [`92-durable-deployment-workflow-orchestration.md`](92-durable-deployment-workflow-orchestration.md) — complete; fixed PostgreSQL phase truth, actual Workflow retry/restart, supersession/cancellation/unknown-effect gates and checkpoint-only source. The 26-task/1,352-test deterministic gate passed; no deployment or live migration. Task 81 is complete; next execute Task 93.
 5. [x] [`81-deployment-concurrency-quota.md`](81-deployment-concurrency-quota.md) — complete; typed native global concurrency, PostgreSQL one-running claims, latest-wins backlog and contention retry/restart proof. The 26-task/1,357-test deterministic gate passed; no deployment or live migration. Hosted global queue proof remains Task 98. Next execute Task 93.
-5. [`93-clean-exact-sha-deployment-builder.md`](93-clean-exact-sha-deployment-builder.md) — implemented: exact-checkpoint build, immutable artifacts, seven real build/recovery cases and the 1,377-test deterministic gate pass. Verification remains open: the existing native aggregate has intermittent source/startup failures; the corrected manual-replay fixture is recorded in the task. Do not advance to Task 94 until native verification is resolved or explicitly accepted. Filename retained for task-history stability.
-6. [`94-workers-for-platforms-staging-publisher.md`](94-workers-for-platforms-staging-publisher.md) — immutable deployment-specific WfP candidate; publishing never activates production.
-7. [`95-production-health-and-activation.md`](95-production-health-and-activation.md) — health exact candidate, re-check latest desired release, then atomically set succeeded + `projects.active_deployment_id`.
-8. [`96-production-deployment-public-surface.md`](96-production-deployment-public-surface.md) — read-only current/desired/step/history observation; no normal manual Deploy mutation.
-9. [`97-deployment-cancellation-semantics.md`](97-deployment-cancellation-semantics.md) — server-selected safe step retry + truthful cooperative cancellation; no rollback fiction.
-10. [`98-production-deployment-cloud-acceptance.md`](98-production-deployment-cloud-acceptance.md) — real explicit-checkpoint → Workflow → D1 → WfP → health → cutover acceptance, including supersession and unknown-response convergence.
+6. [x] [`93-clean-exact-sha-deployment-builder.md`](93-clean-exact-sha-deployment-builder.md) — complete by explicit operator acceptance: exact-checkpoint build, immutable artifacts, seven real build/recovery cases, corrected native DB proof and the 1,377-test deterministic gate are accepted. The rotating standard native aggregate failure remains recorded as unresolved evidence and was not reclassified as passed. Filename retained for task-history stability.
+7. [ ] [`254-production-d1-workflow-phase-composition.md`](254-production-d1-workflow-phase-composition.md) — **next executable P0**; wire the completed production-D1 database and migration domains into the real Deployment Workflow with inspection-only reconciliation before WfP publication.
+8. [`94-workers-for-platforms-staging-publisher.md`](94-workers-for-platforms-staging-publisher.md) — immutable deployment-specific WfP candidate; publishing never activates production.
+9. [`95-production-health-and-activation.md`](95-production-health-and-activation.md) — health exact candidate, re-check latest desired release, then atomically set succeeded + `projects.active_deployment_id`.
+10. [`96-production-deployment-public-surface.md`](96-production-deployment-public-surface.md) — read-only current/desired/step/history observation; no normal manual Deploy mutation.
+11. [`97-deployment-cancellation-semantics.md`](97-deployment-cancellation-semantics.md) — server-selected safe step retry + truthful cooperative cancellation; no rollback fiction.
+12. [`98-production-deployment-cloud-acceptance.md`](98-production-deployment-cloud-acceptance.md) — real explicit-checkpoint → Workflow → D1 → WfP → health → cutover acceptance, including supersession and unknown-response convergence.
 
 Required order after Phase I:
 
 ```text
-250 → 91 → 253 → 92 → 81 → 93 → 94 → 95 → 96 → 97 → 98 → close 32
+250 → 91 → 253 → 92 → 81 → 93 → 254 → 94 → 95 → 96 → 97 → 98 → close 32
 ```
 
 Final production truth hierarchy:
