@@ -15,7 +15,9 @@
       "binding": "DEPLOYMENT_WORKFLOW",
       "name": "deployment-local",
       "class_name": "DeploymentWorkflow",
-      "concurrency": { "limit": 1 },
+      "concurrency": {
+        "limit": 1
+      },
       "default_retention": {
         "success_retention": "3 days",
         "error_retention": "3 days"
@@ -29,6 +31,10 @@
     },
     {
       "binding": "DEVELOPMENT_DB_SNAPSHOTS",
+      "bucket_name": "snapshots-local"
+    },
+    {
+      "binding": "DEPLOYMENT_ARTIFACTS",
       "bucket_name": "snapshots-local"
     }
   ],
@@ -51,6 +57,17 @@
       "images": {
         "migration": {
           "dockerfile": "./Migrations.Dockerfile",
+          "build_context": "../.."
+        }
+      }
+    },
+    {
+      "class_name": "DeploymentBuildRunner",
+      "name": "vibeeasy-local-deployment-builds",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "build": {
+          "dockerfile": "./Builds.Dockerfile",
           "build_context": "../.."
         }
       }
@@ -103,6 +120,10 @@
       {
         "name": "PRODUCTION_MIGRATION_RUNNER",
         "class_name": "ProductionMigrationRunner"
+      },
+      {
+        "name": "DEPLOYMENT_BUILD_RUNNER",
+        "class_name": "DeploymentBuildRunner"
       }
     ]
   },
@@ -143,6 +164,10 @@
     {
       "tag": "v8",
       "new_sqlite_classes": ["ProductionMigrationRunner"]
+    },
+    {
+      "tag": "v9",
+      "new_sqlite_classes": ["DeploymentBuildRunner"]
     }
   ]
 }

@@ -20,6 +20,9 @@
     "tests/integration/deployment-service.integration.test.ts",
     "tests/integration/deployment-workflow.integration.test.ts",
     "tests/integration/support/integration-setup.ts",
-    "tests/runtime-node/admission-cancellation.runtime.test.ts"
+    "tests/runtime-node/admission-cancellation.runtime.test.ts",
+    "tests/integration/deployment-builder.integration.test.ts",
+    "tests/runtime/build-runner-worker.ts",
+    "tests/runtime/native/deployment-build.runtime.test.ts"
   ]
 }

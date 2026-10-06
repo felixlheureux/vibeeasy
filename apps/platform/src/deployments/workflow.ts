@@ -12,6 +12,7 @@ import {
   WorkflowOperationSchema,
   workflowInstanceId,
 } from "../workflows/control.js";
+import { createDeploymentBuilder } from "./build-composition.js";
 import { type DeploymentPhases, DeploymentService } from "./service.js";
 import { runDeploymentWorkflow } from "./workflow-runner.js";
 
@@ -19,9 +20,8 @@ export class DeploymentWorkflow extends WorkflowEntrypoint<
   Env,
   WorkflowOperation
 > {
-  protected phases(_db: Database, _deploymentId: string): DeploymentPhases {
-    // Concrete phases are deliberately unavailable until their owning tasks land.
-    return {};
+  protected phases(db: Database, deploymentId: string): DeploymentPhases {
+    return { build: createDeploymentBuilder(db, this.env, deploymentId) };
   }
   protected stepConfig(): WorkflowStepConfig {
     return {

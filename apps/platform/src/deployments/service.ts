@@ -12,7 +12,7 @@ export interface DeploymentPhaseContext {
 /** Results/artifacts belong to durable phase-owned storage, never Workflow payloads. */
 export interface DeploymentPhase {
   execute(context: DeploymentPhaseContext): Promise<void>;
-  /** Read-only exact-effect inspection. retry_safe also proves old work has settled. */
+  /** Exact-effect inspection may settle owned temporary compute, never repeat phase work. */
   reconcile(
     context: DeploymentPhaseContext,
   ): Promise<"succeeded" | "retry_safe" | "unknown">;

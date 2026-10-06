@@ -1,0 +1,175 @@
+import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
+import { schema } from "@vibeeasy/db";
+import { eq } from "drizzle-orm";
+import { afterEach, expect, inject, it, vi } from "vitest";
+import {
+  artifactFingerprint,
+  artifactKey,
+  type BuildArtifact,
+  type BuildProvenance,
+  digest,
+} from "../../src/deployments/build-artifact.js";
+import { DeploymentBuilder } from "../../src/deployments/builder.js";
+import { migrationBundle } from "../../src/deployments/migration-bundle.js";
+import { DeploymentService } from "../../src/deployments/service.js";
+import { fixture as createFixture } from "./support/production-migration-fixture.js";
+
+const fixtures: Awaited<ReturnType<typeof createFixture>>[] = [];
+afterEach(async () => {
+  for (const f of fixtures.splice(0)) await f.cleanup();
+});
+async function fixture() {
+  const f = await createFixture(inject("databaseUrl"));
+  fixtures.push(f);
+  await f.db
+    .update(schema.developmentCheckpoints)
+    .set({ reason: "manual" })
+    .where(eq(schema.developmentCheckpoints.id, f.checkpointId));
+  await f.db
+    .update(schema.projects)
+    .set({ desiredDeploymentId: f.deploymentId })
+    .where(eq(schema.projects.id, f.projectId));
+  let artifact: BuildArtifact | undefined;
+  const build = vi.fn(async (identity: BuildProvenance) => {
+    const bundle = migrationBundle([
+      { name: "0001_notes.sql", sql: "CREATE TABLE notes(id);" },
+    ]);
+    const content = {
+      version: 1 as const,
+      ...identity,
+      payloadSha256: digest("bytes"),
+      sizeBytes: 5,
+      migrationManifest: bundle.manifest,
+      migrationManifestSha256: bundle.sha256,
+    };
+    artifact = {
+      ...content,
+      objectKey: artifactKey(identity.deploymentId),
+      fingerprint: artifactFingerprint(content),
+    };
+    return artifact;
+  });
+  const inspect = vi.fn(async () =>
+    artifact
+      ? { status: "ready" as const, artifact }
+      : { status: "retry_safe" as const },
+  );
+  const builder = new DeploymentBuilder(
+    f.db,
+    { build, inspect },
+    DEFAULT_RUNTIME_CONFIG.deployments.deploymentTimeoutMs,
+  );
+  const service = new DeploymentService(f.db, { build: builder });
+  return { ...f, build, inspect, builder, service };
+}
+it("builds only the deployment checkpoint and persists immutable PostgreSQL provenance", async () => {
+  const f = await fixture();
+  expect(await f.service.runPhase(f.deploymentId, "build")).toBe("succeeded");
+  expect(f.build.mock.calls[0]?.[0]).toMatchObject({
+    checkpointId: f.checkpointId,
+    sourceBackupId: f.sourceBackupId,
+    gitCommitSha: "a".repeat(40),
+    backupSha256: "b".repeat(64),
+  });
+  const [artifact] = await f.db
+    .select()
+    .from(schema.deploymentBuildArtifacts)
+    .where(eq(schema.deploymentBuildArtifacts.deploymentId, f.deploymentId));
+  expect(artifact?.checkpointId).toBe(f.checkpointId);
+  expect(await f.service.runPhase(f.deploymentId, "build")).toBe("succeeded");
+  expect(f.build).toHaveBeenCalledTimes(1);
+});
+it("supersession before build avoids compute", async () => {
+  const f = await fixture();
+  await f.db
+    .update(schema.projects)
+    .set({ desiredDeploymentId: null })
+    .where(eq(schema.projects.id, f.projectId));
+  expect(await f.service.runPhase(f.deploymentId, "build")).toBe("stopped");
+  expect(f.build).not.toHaveBeenCalled();
+});
+it("supersession during build preserves ownership and stops the next phase", async () => {
+  const f = await fixture();
+  const original = f.build.getMockImplementation();
+  if (!original) throw new Error("Missing build fixture");
+  f.build.mockImplementation(async (identity) => {
+    const artifact = await original(identity);
+    await f.db
+      .update(schema.projects)
+      .set({ desiredDeploymentId: null })
+      .where(eq(schema.projects.id, f.projectId));
+    return artifact;
+  });
+  expect(await f.service.runPhase(f.deploymentId, "build")).toBe("stopped");
+  expect(await f.service.runPhase(f.deploymentId, "database")).toBe("stopped");
+  const rows = await f.db
+    .select()
+    .from(schema.deploymentBuildArtifacts)
+    .where(eq(schema.deploymentBuildArtifacts.deploymentId, f.deploymentId));
+  expect(rows).toHaveLength(1);
+});
+it("lost build response reconciles exact completed artifact without executing again", async () => {
+  const f = await fixture();
+  const original = f.build.getMockImplementation();
+  if (!original) throw new Error("Missing build fixture");
+  f.build.mockImplementation(async (identity) => {
+    await original(identity);
+    throw new Error("lost response");
+  });
+  expect(await f.service.runPhase(f.deploymentId, "build")).toBe("reconciling");
+  expect(await f.service.runPhase(f.deploymentId, "build")).toBe("succeeded");
+  expect(f.build).toHaveBeenCalledTimes(1);
+});
+it("rejects an artifact belonging to another checkpoint", async () => {
+  const f = await fixture();
+  const original = f.build.getMockImplementation();
+  if (!original) throw new Error("Missing build fixture");
+  f.build.mockImplementation(async (identity) => ({
+    ...(await original(identity)),
+    checkpointId: crypto.randomUUID(),
+  }));
+  expect(await f.service.runPhase(f.deploymentId, "build")).toBe("failed");
+  expect(
+    await f.db
+      .select()
+      .from(schema.deploymentBuildArtifacts)
+      .where(eq(schema.deploymentBuildArtifacts.deploymentId, f.deploymentId)),
+  ).toHaveLength(0);
+});
+
+it("later current checkpoints cannot change an earlier deployment's build source", async () => {
+  const f = await fixture();
+  const [old] = await f.db
+    .select()
+    .from(schema.developmentCheckpoints)
+    .where(eq(schema.developmentCheckpoints.id, f.checkpointId));
+  if (!old) throw new Error("Missing checkpoint fixture");
+  const backupId = crypto.randomUUID(),
+    checkpointId = crypto.randomUUID();
+  await f.db.insert(schema.developmentSourceBackups).values({
+    id: backupId,
+    projectId: f.projectId,
+    providerBackupId: crypto.randomUUID(),
+    dir: "/workspace/project",
+    sizeBytes: 101,
+    sha256: "d".repeat(64),
+    format: "tar+zstd/1",
+    gitCommitSha: "e".repeat(40),
+  });
+  await f.db.insert(schema.developmentCheckpoints).values({
+    ...old,
+    id: checkpointId,
+    sourceBackupId: backupId,
+    sequence: 2,
+  });
+  await f.db
+    .update(schema.projects)
+    .set({ currentDevelopmentCheckpointId: checkpointId })
+    .where(eq(schema.projects.id, f.projectId));
+  expect(await f.service.runPhase(f.deploymentId, "build")).toBe("succeeded");
+  expect(f.build.mock.calls[0]?.[0]).toMatchObject({
+    checkpointId: f.checkpointId,
+    sourceBackupId: f.sourceBackupId,
+    backupSha256: "b".repeat(64),
+  });
+});

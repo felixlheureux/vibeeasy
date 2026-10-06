@@ -574,3 +574,19 @@ Workflow configuration and the Worker policy variable. Retired per-Project/per-u
 deployment quota overrides are rejected. Waiting contention retries do not authorize
 provider execution or release uncertain claims. No control-plane deployment is
 required to run the owned PostgreSQL/workerd proof.
+
+The deployment build phase additionally requires committed migration
+`0006_careful_scream` for immutable artifact metadata. It does not provision production
+resources. Its Wrangler projection adds a separate `DeploymentBuildRunner` native
+class/image and `DEPLOYMENT_ARTIFACTS` binding to the existing snapshots bucket.
+For owned native build acceptance, prepare the image and run:
+
+```bash
+docker build --platform linux/amd64 -f apps/platform/Builds.Dockerfile -t vibeeasy-deployment-builds-native:local .
+corepack pnpm --filter @vibeeasy/platform test:runtime:builds
+```
+
+The image prefetches the pinned pnpm binary, package store and registry policy metadata
+for its unprivileged build user. The test uses no external registry access or hosted
+credentials. Build support alone does not publish an application; later production
+phases remain unavailable.

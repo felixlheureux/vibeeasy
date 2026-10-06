@@ -80,3 +80,15 @@ export function validateSandboxMaintenanceTiming(
       "Sandbox inactivity fallback must exceed idle retirement plus admission, checkpoint and retry budgets",
     );
 }
+
+/** Credential-free deployment compute, never reused for migration execution. */
+export function deploymentBuildContainerConfig(config: EnvironmentConfig) {
+  return {
+    class_name: "DeploymentBuildRunner",
+    name: `vibeeasy-${config.environment}-deployment-builds`,
+    scheduling_policy: "durable_object" as const,
+    images: {
+      build: { dockerfile: "./Builds.Dockerfile", build_context: "../.." },
+    },
+  };
+}

@@ -9,6 +9,9 @@ export const QuotaPolicySchema = z.object({
   }),
   deployments: z.object({
     maxConcurrentDeployments: positive.max(100),
+    maxBuildArtifactBytes: positive,
+    maxBuildFileBytes: positive,
+    maxBuildFiles: positive,
   }),
   workspace: z.object({
     maxOutputBytes: positive,
@@ -180,6 +183,9 @@ export const DEFAULT_QUOTA_POLICY: QuotaPolicy = Object.freeze({
   }),
   deployments: Object.freeze({
     maxConcurrentDeployments: 1,
+    maxBuildArtifactBytes: 8 * 1024 * 1024,
+    maxBuildFileBytes: 4 * 1024 * 1024,
+    maxBuildFiles: 1024,
   }),
   workspace: Object.freeze({
     maxOutputBytes: 1024 * 1024,

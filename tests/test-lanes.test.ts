@@ -44,6 +44,7 @@ describe("test resource lane ownership", () => {
           nativeSelector("apps/platform/vitest.sandbox-native-db.config.ts"),
           nativeSelector("apps/platform/vitest.sandbox-egress.config.ts"),
           nativeSelector("apps/platform/vitest.migrations-native.config.ts"),
+          nativeSelector("apps/platform/vitest.builds-native.config.ts"),
         ],
       ],
     ] as const) {

@@ -512,7 +512,7 @@ cancellation, archive and ready manual-checkpoint truth, and requires prior succ
 Provider work runs outside transactions with the same deployment/checkpoint identity.
 Succeeded steps are reused even when Workflow caches are reset. Safe settled failures
 can re-enter; running or uncertain effects enter `reconciling` and permit only exact,
-read-only phase inspection. A retry-safe inspection must prove old work settled as
+phase inspection. Build inspection may retire only its owned temporary compute; it cannot repeat customer execution or publication. A retry-safe inspection must prove old work settled as
 well as absence of the effect. Unknown inspection blocks both replay and the suffix,
 including after cancellation or supersession. Completed effects remain recorded;
 stopping future work never claims rollback.
@@ -526,6 +526,26 @@ client and closes it after settlement. Workflow errors/termination never overwri
 terminal PostgreSQL truth.
 
 Deployment is a separate durable domain. It consumes exact durable source; it does not build from dirty/live IDE state.
+
+The build phase loads the deployment's ready manual checkpoint and its exact
+DirectoryBackup record from PostgreSQL, verifies R2 integrity, and restores into
+fresh deployment-owned compute. It materializes only verified committed regular
+files into a separate build directory, then runs the fixed frozen pnpm install
+and Vite production build as an unprivileged user. No interactive Project compute,
+Git provider, production database credential or publishing token participates.
+Migration provenance is read with the same immutable checkpoint reader before
+customer code executes.
+
+Build modules/assets are bounded and stored as one immutable, checksummed R2
+payload. PostgreSQL records deployment/checkpoint/backup ownership, source SHA,
+payload checksum, migration manifest and artifact fingerprint. Workflow results
+carry no artifact bytes or source. A durable runner receipt precedes execution
+and artifact upload. A lost upload response inspects the exact object; absence
+while upload outcome is unknown never authorizes a fresh build. Inspection may
+destroy only that deployment's compute to prove settlement. Cleanup failure keeps
+the build fenced. A superseded build can retain its owned artifact but cannot
+start the next phase or activate. Publication/health/activation remain queued.
+
 
 Intended flow:
 

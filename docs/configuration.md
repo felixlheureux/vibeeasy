@@ -22,6 +22,19 @@ Auth's OAuth provider foundation binds `OAUTH_KV` from OpenTofu's `oauth_kv_id` 
 
 The provider's `onError` hook suppresses default wire-error warnings, but pinned 1.2.1 also emits CIMD/client-renewal/revocation warnings outside that hook. Auth keeps observability/log collection disabled; no protocol payload is passed to VibeEasy telemetry. Do not enable raw provider logs at cutover without reviewing those warnings and the upstream logging boundary.
 
+`QuotaPolicy.deployments` owns build allocations: 8 MiB total decoded source/artifact
+bytes, 4 MiB per regular file and 1,024 files/entries. Encoded artifact transport is
+bounded separately for base64/JSON expansion. Build log collection reuses the workspace
+output allocation, and build lifetime reuses the deployment timeout. The existing
+native group-cleanup budget is reserved within that absolute deadline. These defaults
+have no environment-variable overrides. Package manager, build command, user isolation,
+regular-file policy, format and cryptographic provenance are correctness contracts.
+
+The Platform-only `DEPLOYMENT_ARTIFACTS` R2 binding uses the existing OpenTofu-owned
+snapshots bucket with a distinct deployment artifact prefix. It is not forwarded to
+customer compute. `DeploymentBuildRunner` owns separate credential-free compute/image;
+it never reuses `ProductionMigrationRunner` or the mutable Project Sandbox.
+
 ## Central rule
 
 `deploymentWorkflowConfig` in `@vibeeasy/config` owns the Platform Workflow

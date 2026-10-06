@@ -144,9 +144,9 @@ Workflow step history is execution evidence; PostgreSQL deployment/step state is
 1. [250 — Cloudflare long-running-operation Workflow foundation](250-cloudflare-long-running-operation-workflow-foundation.md)
 2. [91 — Checkpoint-derived automatic deployment intent and supersession](91-production-source-transition-and-deployment-intent.md)
 3. [x] [253 — Production migration pre-apply recovery](253-production-migration-pre-apply-recovery.md) — complete; exact pre-admission recovery and durable runner replay fencing proven. Tasks 92 and 81 are complete; Task 93 is next.
-4. [x] [92 — Durable deployment Workflow and step orchestration](92-durable-deployment-workflow-orchestration.md) — complete; fixed PostgreSQL steps, actual Workflow retry/restart and unknown-effect/supersession gates passed the deterministic gate; production ports remain unconfigured.
+4. [x] [92 — Durable deployment Workflow and step orchestration](92-durable-deployment-workflow-orchestration.md) — complete; fixed PostgreSQL steps, actual Workflow retry/restart and unknown-effect/supersession gates passed the deterministic gate; the build port is now implemented by Task 93; other production ports remain unconfigured.
 5. [x] [81 — Deployment execution concurrency and backlog bounds](81-deployment-concurrency-quota.md) — complete; typed global concurrency, one-running PostgreSQL claims, latest-wins backlog and native contention retry/restart proof passed the deterministic gate. Hosted global queue proof remains Task 98.
-6. [93 — Clean exact-checkpoint deployment builder](93-clean-exact-sha-deployment-builder.md)
+6. [93 — Clean exact-checkpoint deployment builder](93-clean-exact-sha-deployment-builder.md) — implemented; deterministic/new native build proof passes, existing native regression verification remains open. This remains the executable task before Task 94.
 7. Phase I: [88](88-production-d1-resource-provisioning.md) → [89](89-exact-source-d1-migrations.md) → [90](90-production-d1-binding-integration.md)
 8. [94 — Workers for Platforms candidate publisher](94-workers-for-platforms-staging-publisher.md)
 9. [95 — Production candidate health and activation](95-production-health-and-activation.md)

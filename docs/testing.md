@@ -586,3 +586,11 @@ Workflow concurrency configuration but was observed to execute a second Project
 while the first was held in a phase; its Workflow runtime does not enforce the hosted
 global cap. Local proof therefore does not claim hosted queue behavior. Real global
 queue/concurrency acceptance remains part of Task 98; no local semaphore emulates it.
+
+The explicit `@vibeeasy/platform test:runtime:builds` lane requires the prebuilt
+`vibeeasy-deployment-builds-native:local` image and Docker. It uses workerd, the real
+DirectoryBackup/R2 gateway and separate deployment compute to prove an offline frozen
+starter build, immutable artifact bytes, source separation and credential isolation.
+It shares receipt-owned native container/image cleanup and stays outside ordinary
+`check`. Node tooling tests prove source/file/output bounds; real PostgreSQL tests
+prove checkpoint selection, artifact ownership, supersession and reconciliation.

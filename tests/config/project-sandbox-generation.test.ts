@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { deploymentWorkflowConfig, getEnvironmentConfig, projectSandboxContainerConfig, productionMigrationContainerConfig } from "@vibeeasy/config";
+import { deploymentBuildContainerConfig, deploymentWorkflowConfig, getEnvironmentConfig, projectSandboxContainerConfig, productionMigrationContainerConfig } from "@vibeeasy/config";
 import { describe, expect, it } from "vitest";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -11,7 +11,7 @@ describe("native ProjectSandbox Wrangler projection", () => {
   it("keeps base, local, types and deployment modes consistent without rewriting applied migrations", () => {
     const base = JSON.parse(readFileSync(resolve(platform, "wrangler.jsonc"), "utf8"));
     expect(base.workflows).toEqual([deploymentWorkflowConfig(getEnvironmentConfig("local"))]);
-    expect(base.containers).toEqual([projectSandboxContainerConfig(getEnvironmentConfig("local")), productionMigrationContainerConfig(getEnvironmentConfig("local"))]);
+    expect(base.containers).toEqual([projectSandboxContainerConfig(getEnvironmentConfig("local")), productionMigrationContainerConfig(getEnvironmentConfig("local")), deploymentBuildContainerConfig(getEnvironmentConfig("local"))]);
     expect(base.migrations).toEqual([
       { tag: "v1", new_sqlite_classes: ["Sandbox"] },
       { tag: "v2", new_sqlite_classes: ["AppCoordinator"] },
@@ -21,6 +21,7 @@ describe("native ProjectSandbox Wrangler projection", () => {
       { tag: "v6", deleted_classes: ["Sandbox"] },
       { tag: "v7", new_sqlite_classes: ["ProjectMaintenance"] },
       { tag: "v8", new_sqlite_classes: ["ProductionMigrationRunner"] },
+      { tag: "v9", new_sqlite_classes: ["DeploymentBuildRunner"] },
     ]);
     const outputs = ["wrangler.types.jsonc", "wrangler.local.jsonc", "wrangler.generated.jsonc"].map((name) => resolve(platform, name));
     const originals = outputs.map((path) => existsSync(path) ? readFileSync(path) : null);
@@ -40,7 +41,7 @@ describe("native ProjectSandbox Wrangler projection", () => {
         stdio: "pipe",
       });
       const generated = JSON.parse(readFileSync(resolve(platform, mode === "deploy" ? "wrangler.generated.jsonc" : `wrangler.${mode}.jsonc`), "utf8"));
-      expect(generated.containers).toEqual([projectSandboxContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local")), productionMigrationContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local"))]);
+      expect(generated.containers).toEqual([projectSandboxContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local")), productionMigrationContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local")), deploymentBuildContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local"))]);
       expect(generated.workflows[0].concurrency.limit).toBe(mode === "types" ? 1 : 3);
       expect(generated.vars.VIBEEASY_QUOTA_MAX_CONCURRENT_DEPLOYMENTS).toBe(mode === "types" ? "1" : "3");
       expect(generated.queues).toBeUndefined();

@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  deploymentBuildContainerConfig,
   deploymentWorkflowConfig,
   getDerivedCoordinates,
   getEnvironmentConfig,
@@ -46,9 +47,14 @@ base.workflows = [deploymentWorkflowConfig(envConfig, policy)];
 base.containers = [
   projectSandboxContainerConfig(envConfig),
   productionMigrationContainerConfig(envConfig),
+  deploymentBuildContainerConfig(envConfig),
 ];
 base.hyperdrive = [{ binding: "HYPERDRIVE", id }];
 base.r2_buckets = [
+  {
+    binding: "DEPLOYMENT_ARTIFACTS",
+    bucket_name: `snapshots-${targetEnvironment === "production" ? "prd" : targetEnvironment === "development" ? "dev" : "local"}`,
+  },
   {
     binding: "DEVELOPMENT_SOURCE_BACKUPS",
     bucket_name: `snapshots-${targetEnvironment === "production" ? "prd" : targetEnvironment === "development" ? "dev" : "local"}`,

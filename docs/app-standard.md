@@ -131,10 +131,30 @@ limitations](https://developers.cloudflare.com/d1/best-practices/import-export-d
 
 ## Source and deployment expectations
 
-New Projects materialize a retained immutable starter artifact into local Git on `vibeeasy/dev`, without a required remote. Later edits do not change that template artifact; checkpoints persist Project source through DirectoryBackup/R2 and PostgreSQL. GitHub has no Project source role. Production must consume exact durable source and never depend on mutable state from the interactive Sandbox.
+New Projects materialize a retained immutable starter artifact into local Git on `vibeeasy/dev`, without a required remote. Later edits do not change that template artifact; checkpoints persist Project source through DirectoryBackup/R2 and PostgreSQL. GitHub has no Project source role. Production builds restore the release checkpoint's exact DirectoryBackup source into fresh deployment-owned compute and never depend on mutable state from the interactive Sandbox.
 
 The starter lockfile and pnpm workspace settings are product artifacts. Dependency installation should use the committed lockfile with frozen installs. The workspace settings approve only the build scripts needed by the starter and use a 60-minute release age so the current Cloudflare dependencies remain installable.
 
+
+## Production build contract
+
+Production uses Node.js 24 and pinned pnpm 12.5.1. The committed package must declare
+that package manager and Node `24.x`, with `build` equal to `vite build`. The platform
+runs a frozen-lockfile install and `pnpm exec vite build`; callers cannot choose a
+command. The image prefetches the starter's package store and registry policy
+metadata. Native acceptance installs offline; deployed builds permit registry
+access for other committed dependencies. Frozen install never updates the lockfile.
+
+The supported output is `dist/client/` (including `index.html`) plus one Worker
+output directory containing `index.js` and Vite's generated `wrangler.json`.
+Regular module/asset bytes and compatibility date/flags enter the internal artifact;
+customer binding/provider coordinates and absolute config paths do not. Symlinks,
+hardlinks, unsafe paths, missing output and oversized artifacts fail closed. The
+publisher must supply platform-owned production bindings; generated config cannot
+select them. Build code runs as an unprivileged user without control-plane secrets,
+source Git metadata or writable platform tooling. Logs are drained under byte bounds
+and do not enter generic telemetry. One absolute deadline covers restore, install,
+build, collection/storage and owned cleanup.
 
 ## Production migration contract
 

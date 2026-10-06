@@ -49,7 +49,8 @@
     "tests/native-command-result.test.ts",
     "apps/platform/vitest.sandbox-native.config.ts",
     "apps/platform/vitest.sandbox-egress.config.ts",
-    "apps/platform/vitest.sandbox-native-db.config.ts"
-    , "apps/platform/vitest.migrations-native.config.ts"
+    "apps/platform/vitest.sandbox-native-db.config.ts",
+    "apps/platform/vitest.migrations-native.config.ts",
+    "apps/platform/vitest.builds-native.config.ts"
   ]
 }

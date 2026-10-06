@@ -772,11 +772,21 @@ it.each(["retirement", "fallback"] as const)(
         createDevelopmentDbSnapshotService(db, env),
         createCheckpointSourceCapability(db, env),
       );
+      // Replay preserves the original manual release intent. A reason mismatch
+      // remains rejected before cold compute is touched.
       await expect(
         replay.checkpoint({
           projectId: id,
           intentId: checkpoint.sourceBackupId,
           reason: "automatic",
+        }),
+      ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+      expect((await runtime.inspect(id)).status).toBe("cold");
+      await expect(
+        replay.checkpoint({
+          projectId: id,
+          intentId: checkpoint.sourceBackupId,
+          reason: "manual",
         }),
       ).resolves.toEqual(result);
       expect((await runtime.inspect(id)).status).toBe("cold");

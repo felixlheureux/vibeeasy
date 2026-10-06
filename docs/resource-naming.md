@@ -554,3 +554,10 @@ ownership evidence. This compute never hosts customer application processes.
 ## Native Project Sandbox identity
 
 The native Containers application is `vibeeasy-<environment>-project-sandbox`, derived by the canonical config owner, with permanent class `ProjectSandbox`, binding `PROJECT_SANDBOX` and image key `project`. DO lookup uses the canonical internal Project UUID, preserving logical Project ownership while a new namespace creates a new physical generation. Isolated cloud fixtures require distinct Worker and Containers application names; changing only the Worker name is insufficient isolation.
+
+Deployment build compute is selected by the internal deployment UUID in the separate
+`DEPLOYMENT_BUILD_RUNNER` namespace. Its image role is `build`, using the canonical
+container configuration helper. Immutable build objects use
+`deployment-build/v1/<deployment-internal-uuid>.json` in the snapshots bucket.
+PostgreSQL artifact provenance establishes ownership; the key alone does not. Durable
+runner receipts retain exact orphan/upload identity for interruption recovery.

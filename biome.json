@@ -99,6 +99,8 @@
       "vitest.worker.shared.ts",
       "vitest.starter.config.ts",
       "apps/platform/migration-tooling/**",
+      "apps/platform/build-tooling/**",
+      "tests/deployment-build-tooling.test.ts",
       "tests/production-migration-tooling.test.ts"
     ]
   },

@@ -1,6 +1,7 @@
 # Task 93 — Clean Exact-Checkpoint Deployment Builder
 
 **Priority:** P0
+**Status:** Implemented; native regression verification pending (2026-10-05).
 **Parent:** [32 — Automatic Production Release Workflow](32-production-deployment-workflow.md)
 **Depends on:** [81 — Deployment Execution Concurrency and Backlog Bounds](81-deployment-concurrency-quota.md)
 **Successor:** [94 — Workers for Platforms Immutable Candidate Publisher](94-workers-for-platforms-staging-publisher.md)
@@ -229,13 +230,13 @@ Update architecture/app-standard to state production builds restore checkpoint D
 
 # Acceptance criteria
 
-- [ ] exact checkpoint backup is the only build source;
-- [ ] build uses clean deployment-scoped compute;
-- [ ] no GitHub credential/fetch remains;
-- [ ] artifact is bounded/provider-neutral/fingerprinted;
-- [ ] migration manifest comes from same source;
-- [ ] control-plane credentials are absent from customer build;
-- [ ] superseded deployment can avoid expensive build;
+- [x] exact checkpoint backup is the only build source;
+- [x] build uses clean deployment-scoped compute;
+- [x] no GitHub credential/fetch remains;
+- [x] artifact is bounded/provider-neutral/fingerprinted;
+- [x] migration manifest comes from same source;
+- [x] control-plane credentials are absent from customer build;
+- [x] superseded deployment can avoid expensive build;
 - [ ] real clean-build fixture and full gate pass.
 
 # Stop condition
@@ -253,17 +254,45 @@ Stop when Task-92 build phase can produce one immutable artifact. Do not provisi
 
 # Completion report
 
-~~~text
-Implemented:
+Implemented on 2026-10-05:
+
+- Task-92's canonical build phase now selects only `deployment.source_checkpoint_id` and its ready manual, same-Project source backup. It checks supersession before compute; the existing locked phase settlement checks it again before any successor.
+- A separate `DeploymentBuildRunner` Durable Object/image restores verified DirectoryBackup source, verifies Git/blob identity, materializes only committed regular files, removes the restored checkout, and runs fixed frozen pnpm install/Vite build as UID/GID 1000. Task-89 reads the exact migration manifest before customer execution.
+- Provider-neutral modules/assets and compatibility metadata live in an immutable checksummed R2 JSON object. PostgreSQL migration `0006_careful_scream.sql` records deployment/Project/checkpoint/backup ownership and the accepted fingerprint; it was generated, not applied to a live database.
+- A synced Durable Object admission/upload receipt fences interrupted work. Exact-byte inspection reconciles a lost R2 acknowledgement without rerunning customer code. Missing/corrupt upload or failed cleanup remains unknown. Compute is destroyed on successful and failed attempts; inspection can retire only its own temporary compute.
+
 Engineering evidence:
-- source restore/provenance:
-- build/artifact bounds:
-- credential isolation:
+
+- Source restoration/provenance: real DirectoryBackup capture/restore, exact committed Git blobs, dirty/untracked-source exclusion, later-checkpoint independence, same-Project PostgreSQL constraints and digest/provenance rejection.
+- Bounds: typed QuotaPolicy owns 8 MiB total decoded source/artifact bytes, 4 MiB per file and 1,024 files. JSON/base64 transport is separately bounded before buffering. Existing deployment lifetime and command-output bounds apply; one absolute deadline reserves the existing 10s cleanup budget. No new environment override.
+- Credential isolation: customer execution receives an environment allowlist, no Worker bindings, provider credentials, source Git metadata or original restored directory; image tooling and the pinned pnpm executable are read-only to the customer user. Native Vite assertions prove these boundaries even with fake control credentials configured on the Worker.
+- Immutable acceptance: object naming is deployment-scoped, conditional R2 put cannot overwrite it, and PostgreSQL insert/replay requires the same source and fingerprint. Completed artifacts are reused rather than promising deterministic reproduction of arbitrary customer builds.
+
 Research:
+
+- [Workflow limits](https://developers.cloudflare.com/workflows/reference/limits/): non-streaming step results are limited to 1 MiB; artifact bytes therefore remain outside Workflow results.
+- [DirectoryBackup](https://developers.cloudflare.com/sandbox/reference/directory-backups/), [native commands](https://developers.cloudflare.com/sandbox/commands/), and [Sandbox security](https://developers.cloudflare.com/sandbox/concepts/security/) checked against pinned Sandbox 1.0.0 and installed native Container types/source. The September 30 [1.0 release](https://developers.cloudflare.com/changelog/post/2026-09-30-sandbox-sdk-1-0/) supersedes the local skill's older preview API examples.
+- [R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/) checked for conditional writes and inspection; [Vite output API](https://developers.cloudflare.com/workers/vite-plugin/reference/api/) and pinned starter outputs establish the module/static-asset shape. [pnpm install](https://pnpm.io/cli/install) and pinned implementation establish frozen/offline behavior.
+- Final [Workers best-practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/) and [Durable Objects](https://developers.cloudflare.com/durable-objects/best-practices/) review checked generated Wrangler 4.147.0 native Container/binding types, durable-before-provider receipts, awaited effects, bounded reads and cleared timers; no additional changes required.
+
 Real build proof:
-Tests:
-Failure/recovery evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-~~~
+
+- Seven native workerd/Container/R2 cases pass against image `sha256:7ed25b91fe6d5b3c1ae9e2b9ce74f22d8a03b4ee24bce1e35136ab89c2f4216d`: actual starter build, lost-upload acknowledgement/recovery/eviction/reuse, interrupted receipt inspection, missing/corrupt artifact, cleanup fencing and missing/corrupt backup. Four owned compute creations were removed with zero residue.
+- The complete corrected native DB lane passes 7/7 tests (7m19.715s), including both physical recovery modes, mismatch rejection/cold manual replay and effect-ledger/lease recovery. Eighteen owned creations were removed with zero residue (`/tmp/vibeeasy-task93-native-db-complete.log`).
+- Six real PostgreSQL builder cases and the schema migration suite pass (7/7 focused); eight tooling cases and six artifact validation cases pass. The starter production build passes.
+- `corepack pnpm check` passes all 26 tasks and 1,377 deterministic tests, including the full 319-test Platform PostgreSQL integration suite, builds, typechecks, architecture, lint, docs and starter live-local-D1 checks. `git diff --check` passes. The final full-gate repetition after the native replay correction also passes all 26 tasks in 1m23.602s (`/tmp/vibeeasy-task93-check-complete.log`).
+
+Failure/recovery evidence retained:
+
+- Initial real build failures exposed unprivileged-user package-manager/cache ownership: Corepack's binary and pnpm registry-policy cache had been prefetched only for root. The image now provides a fixed read-only pnpm executable and the build user's prefetched cache. Unsupported `--cache-dir` and ineffective cache environment settings were removed after pinned-CLI proof; no install policy or timeout was weakened.
+- Completed-build eviction initially hit the existing 30s bound because runner-owned timeout signals remained live. Explicitly cleared timers fixed eviction at the same bound. Expected negative RPC assertions were moved to actual Durable Object instance calls to avoid the runtime test plugin treating handled remote exceptions as unhandled; the production path remains real.
+- The first existing native foundation run passed 42/46 tests and cleaned 95 owned creations. Two source-backup cases exceeded their outer 30s test clock; two failed in `backupSource` at their existing 20s operation deadlines with native/command completion unknown. That run overlapped deterministic/build verification. After cleanup, all four cases passed unchanged in isolation (81.75s total; ten owned creations removed). This is scheduling-sensitive evidence, not a proved root cause. All original timeouts, assertions and fixture scheduling remain unchanged; the first failure log is `/tmp/vibeeasy-task93-native.log`, and the focused proof is `/tmp/vibeeasy-task93-native-focused.log`.
+- The third standard aggregate passed 45/46 foundation tests and removed 92 owned creations. The four original failing source-backup cases passed; a different case failed in `ensureCompute` before its body because the unchanged `ProjectSandbox.startAndConfigure` readiness probe observed a container that was no longer running. That case then passed unchanged in isolation (43.44s; four owned creations removed). The container stop cause is not proved; neither inactivity nor contention is claimed as its root cause. Records: `/tmp/vibeeasy-task93-native-complete.log` and `/tmp/vibeeasy-task93-native-startup-focused.log`. The standard aggregate remains **failed**, not waived or passed. Task 93 stays open and the queue is not advanced.
+- The second aggregate started the DB lane first and passed 5/7 tests, cleaning sixteen owned creations. Both physical recovery cases failed deterministically at the old fixture's replay request: it reused a **manual** checkpoint identity with `reason: automatic`, correctly receiving `checkpoint_reason_mismatch`. The fixture now proves that mismatch remains rejected with cold compute, then replays the original `manual` intent. This preserves the canonical reason-binding invariant and restores the intended lost-response test; no product behavior or timeout changed. The failure record is `/tmp/vibeeasy-task93-native-final.log`. Both corrected physical recovery cases then passed through actual cold replay/source+D1 hydration in 373.67s, with seven owned creations removed and zero residue (`/tmp/vibeeasy-task93-native-db-focused.log`).
+- Full-gate failures identified an obsolete migration-count assertion (6 → 7), a missing test type import, and a container/migration projection expectation that omitted the newly added runner. These were corrected to assert the new behavior, preserving prior migrations. No timeout increase, blanket retry or sleep was introduced.
+
+Docs impact: architecture, app-standard, configuration, resource naming, testing and local-development now describe the checkpoint build path, artifact/ownership/recovery contract, separate image/bindings, quota owners and explicit native build proof.
+
+Deviations: bounded R2 JSON/base64 storage instead of returning artifact bytes through Workflow; native stable Sandbox 1.0 Container APIs instead of obsolete preview wrappers. Production installs may access the public registry; the checked-in starter native proof uses the prefetched store offline. Migration manifest is read before customer execution, and arbitrary caller build commands remain unsupported.
+
+Follow-ups intentionally not done: Task 94 publication, production D1 provisioning/migrations, activation, hosted provider acceptance, live schema migration and deployment. No production resources were mutated.

@@ -4,7 +4,7 @@ import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { expect, inject, it } from "vitest";
 import { STARTER_SOURCE_REF } from "../../src/projects/templates/registry.js";
 
-it("applies the committed baseline and production database/migration and release-intent provenance changes to fresh PostgreSQL 18", async () => {
+it("applies the committed baseline and production database/migration, release-intent and build-artifact provenance changes to fresh PostgreSQL 18", async () => {
   const db = createDb({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
   });
@@ -18,7 +18,7 @@ it("applies the committed baseline and production database/migration and release
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(6);
+    expect(migrations.rows[0]?.count).toBe(7);
     const expectedTables = Object.values(schema)
       .filter((value) => is(value, PgTable))
       .map((table) => getTableConfig(table));
