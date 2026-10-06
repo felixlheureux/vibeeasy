@@ -51,9 +51,9 @@ resource "cloudflare_r2_bucket" "development_db_snapshots" {
 }
 
 # Serving-plane routing is independent of the Platform Worker and PostgreSQL.
-resource "cloudflare_r2_bucket" "production_routes" {
+resource "cloudflare_workers_kv_namespace" "production_routes" {
   account_id = var.account_id
-  name       = "production-routes-${var.environment == "production" ? "prd" : "dev"}"
+  title      = "production-routes-${var.environment == "production" ? "prd" : "dev"}"
 
   lifecycle {
     prevent_destroy = true

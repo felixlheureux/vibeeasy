@@ -44,35 +44,46 @@ export function productionRouteKey(projectId: string): string {
 
 /** Strict tiny internal serving contract; never a public deployment DTO. */
 export function parseProductionRoute(
-  metadata: Record<string, string> | undefined,
+  serialized: string,
   projectId: string,
 ): ProductionRoute {
   if (
-    !metadata ||
-    Object.keys(metadata).length !== 6 ||
-    metadata.version !== "1" ||
-    metadata.project !== projectId ||
-    !metadata.deployment ||
-    metadata.script !==
-      productionCandidateScriptName(projectId, metadata.deployment) ||
-    !/^[0-9a-f]{64}$/.test(metadata.fingerprint ?? "") ||
-    !/^[1-9][0-9]{0,15}$/.test(metadata.generation ?? "") ||
-    !Number.isSafeInteger(Number(metadata.generation))
+    typeof serialized !== "string" ||
+    new TextEncoder().encode(serialized).length > 512
+  )
+    throw new Error("production_route_invalid");
+  const metadata: unknown = JSON.parse(serialized);
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata))
+    throw new Error("production_route_invalid");
+  const value = metadata as Record<string, unknown>;
+  if (
+    typeof value.deployment !== "string" ||
+    typeof value.fingerprint !== "string" ||
+    typeof value.generation !== "string" ||
+    Object.keys(value).length !== 6 ||
+    value.version !== "1" ||
+    value.project !== projectId ||
+    !value.deployment ||
+    value.script !==
+      productionCandidateScriptName(projectId, value.deployment) ||
+    !/^[0-9a-f]{64}$/.test(value.fingerprint ?? "") ||
+    !/^[1-9][0-9]{0,15}$/.test(value.generation ?? "") ||
+    !Number.isSafeInteger(Number(value.generation))
   )
     throw new Error("production_route_invalid");
   return {
     version: "1",
     project: projectId,
-    deployment: metadata.deployment,
-    script: metadata.script,
-    fingerprint: metadata.fingerprint ?? "",
-    generation: metadata.generation ?? "",
+    deployment: value.deployment,
+    script: value.script,
+    fingerprint: value.fingerprint ?? "",
+    generation: value.generation ?? "",
   };
 }
 
-/** Nonempty activation-specific bytes make each conditional ETag fence distinct. */
+/** Canonical bounded JSON for the internal KV serving projection. */
 export function productionRouteBody(route: ProductionRoute): string {
-  const value = parseProductionRoute({ ...route }, route.project);
+  const value = parseProductionRoute(JSON.stringify(route), route.project);
   return JSON.stringify(value);
 }
 

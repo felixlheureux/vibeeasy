@@ -6,7 +6,7 @@
 
 ## Goal
 
-Turn an explicit durable development checkpoint into an automatic, observable, retryable production release using Cloudflare Workflows, one persistent Project production D1, clean exact-checkpoint build compute, immutable WfP candidates, health verification, and atomic routing cutover.
+Turn an explicit durable development checkpoint into an automatic, observable, retryable production release using Cloudflare Workflows, one persistent Project production D1, clean exact-checkpoint build compute, immutable WfP candidates, health verification, and eventual serving convergence after atomic business confirmation.
 
 ## Product trigger model
 
@@ -65,14 +65,14 @@ Workflow
 5. publish immutable deployment-specific WfP candidate
 6. health exact candidate
 7. desired/cancel/reconciliation admission gate + durable PostgreSQL activation intent
-8. conditional R2 serving-route update and exact inspection
+8. one admitted KV serving-route write; exact read-only reconciliation after uncertainty
 9. atomic PostgreSQL activation confirmation:
      deployment=succeeded
      projects.active_deployment_id=deployment
 
 normal production dispatch
 → Project
-→ private R2 route metadata
+→ strict Workers KV route JSON
 → exact immutable internal candidate script
 ~~~
 
@@ -209,3 +209,6 @@ no production DB rollback engine
 no blue/green database copies
 no production data copy from development
 ~~~
+
+
+Task-255 rollout note (2026-10-05): KV implementation and deterministic/provider proof passed; development routing KV and committed migration 0009 are applied. The dedicated routing R2 bucket was already absent. Matching Platform/Dispatch rollout remains pending a decision on the missing development dispatch namespace. Do not start the successor task until Task 255 closes.

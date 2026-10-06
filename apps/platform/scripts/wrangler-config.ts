@@ -8,7 +8,7 @@ import {
   getDerivedCoordinates,
   getEnvironmentConfig,
   productionMigrationContainerConfig,
-  productionRoutesBucketName,
+  productionRouteKvId,
   projectSandboxContainerConfig,
   requiredCoordinate,
   resolvePolicyFromEnv,
@@ -69,11 +69,13 @@ base.dispatch_namespaces =
         },
       ]
     : [];
-base.r2_buckets = [
+base.kv_namespaces = [
   {
     binding: "PRODUCTION_ROUTES",
-    bucket_name: productionRoutesBucketName(envConfig),
+    id: productionRouteKvId(process.env, mode === "deploy"),
   },
+];
+base.r2_buckets = [
   {
     binding: "DEPLOYMENT_ARTIFACTS",
     bucket_name: `snapshots-${targetEnvironment === "production" ? "prd" : targetEnvironment === "development" ? "dev" : "local"}`,

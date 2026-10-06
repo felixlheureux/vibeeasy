@@ -284,3 +284,6 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ~~~
+
+
+Task-255 rollout note (2026-10-05): KV implementation and deterministic/provider proof passed; development routing KV and committed migration 0009 are applied. The dedicated routing R2 bucket was already absent. Matching Platform/Dispatch rollout remains pending a decision on the missing development dispatch namespace. Do not start the successor task until Task 255 closes.

@@ -72,9 +72,7 @@ export async function activationReceipt(
       deploymentId: context.deploymentId,
       projectId: context.projectId,
       previousDeploymentId: project.activeDeploymentId,
-      expectedEtag: prior?.appliedEtag ?? null,
       generation: (prior?.generation ?? 0) + 1,
-      appliedEtag: `fixture-${context.deploymentId}`,
       appliedAt: new Date(),
     })
     .onConflictDoNothing();

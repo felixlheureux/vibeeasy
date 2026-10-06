@@ -88,6 +88,41 @@ function staticImports(path: string, content: string): string[] {
   return imports;
 }
 
+/** Dispatch may import only the code-owned cache policy from config. */
+function dispatchConfigPolicyOnly(path: string, content: string): boolean {
+  const source = ts.createSourceFile(
+    path,
+    content,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const declarations = source.statements.filter(
+    (node): node is ts.ImportDeclaration =>
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      node.moduleSpecifier.text === "@vibeeasy/config",
+  );
+  return (
+    declarations.length > 0 &&
+    declarations.length ===
+      staticImports(path, content).filter(
+        (value) => value === "@vibeeasy/config",
+      ).length &&
+    declarations.every((node) => {
+      const clause = node.importClause;
+      const bindings = clause?.namedBindings;
+      return (
+        !clause?.name &&
+        bindings &&
+        ts.isNamedImports(bindings) &&
+        bindings.elements.length === 1 &&
+        (bindings.elements[0]?.propertyName ?? bindings.elements[0]?.name)
+          ?.text === "PRODUCTION_ROUTE_CACHE_TTL_SECONDS"
+      );
+    })
+  );
+}
+
 /**
  * Enforces VibeEasy architecture rules and boundaries:
  * 1. Platform product domains do not import apps/auth implementation or Better Auth server.
@@ -122,6 +157,8 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
     for (const imp of staticImports(file, content)) {
       const allowed =
         imp === "@vibeeasy/contracts" ||
+        (imp === "@vibeeasy/config" &&
+          dispatchConfigPolicyOnly(file, content)) ||
         imp === "cloudflare:workers" ||
         (imp.startsWith(".") &&
           relative(

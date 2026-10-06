@@ -13,3 +13,13 @@ We need to accelerate considerably the speed of a developement snadbox startup, 
 We need a discussions on UI UX of the dashboard, not sure im a fan of a side bar navigation, maybe a top navigation bar with a dropdown for the different sections of the dashboard would be better, we need to research best practices. the ui also needs more basic things, like profile settings, security settings.
 
 We need to keep track of which llm had MCP connection and be able to manage that in the dashboard.
+
+add auth plumbing in the app starter, base logo and favicon. base code template and design.
+
+add a website starter. probably a static site using react, nextjs, or astro. the starter should include a basic landing page, about page, contact page, and a blog section. it should also have a responsive design and be optimized for SEO. and a simple backend for form submissions and email notifications. the dash will eventually able to show form submissions.
+
+consider VibeEasy SDK as a standalone product, for sure emails, maybe jobs, maybe payments, maybe notifications.
+
+add cron job starter.
+
+Add logo and favicon input in the dashboard.

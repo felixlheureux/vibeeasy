@@ -3,9 +3,8 @@ import {
   formatProjectId,
   newUuidV7,
   type ProductionRoute,
-  productionRouteBody,
 } from "@vibeeasy/contracts";
-import { schema } from "@vibeeasy/db";
+import { createDb, schema } from "@vibeeasy/db";
 import { eq, sql } from "drizzle-orm";
 import { expect, inject, it, vi } from "vitest";
 import {
@@ -72,21 +71,14 @@ async function setup() {
         fingerprint: candidate.artifactFingerprint,
         generation: "1",
       },
-      etag: `fixture-${priorId}`,
     };
     let serving: RouteObservation | null = initial;
     const inspect = vi.fn(
       async (_project: string, _signal: AbortSignal) => serving,
     );
     const replace = vi.fn(
-      async (
-        route: ProductionRoute,
-        expected: string | null,
-        _signal: AbortSignal,
-      ) => {
-        if ((serving?.etag ?? null) !== expected)
-          throw new Error("CAS conflict");
-        serving = { route, etag: productionRouteBody(route) };
+      async (route: ProductionRoute, _signal: AbortSignal) => {
+        serving = { route };
       },
     );
     const probe = vi.fn(async (_candidate: string, _signal: AbortSignal) => {});
@@ -186,9 +178,8 @@ it("healths exact B while A serves, then confirms route generation and success a
     expect((await f.project())?.activeDeploymentId).toBe(f.deploymentId);
     expect((await f.deployment())?.status).toBe("succeeded");
     expect(f.provider.upload).toHaveBeenCalledOnce();
-    await expect(
-      f.replace(f.initial.route, f.initial.etag, new AbortController().signal),
-    ).rejects.toThrow("CAS");
+    expect(f.inspect).not.toHaveBeenCalled();
+    expect(f.replace).toHaveBeenCalledOnce();
   } finally {
     await f.cleanup();
   }
@@ -225,9 +216,11 @@ it.each(["during_health", "before_admission"])(
         when === "during_health" ? "stopped" : "succeeded",
       );
       if (when === "before_admission")
-        f.inspect.mockImplementationOnce(async () => {
+        f.verified.mockImplementationOnce(async () => {
           await supersede();
-          return f.initial;
+          const candidate = await f.candidate();
+          if (!candidate) throw new Error("Missing candidate");
+          return candidate.scriptName;
         });
       expect(await f.service.runPhase(f.deploymentId, "activate")).toBe(
         when === "during_health" ? "stopped" : "failed",
@@ -296,7 +289,7 @@ it("unknown route write cannot be repeated or release the Project activation fen
     await f.cleanup();
   }
 });
-it("R2 success plus DB confirmation rejection retains A business truth and resumes by exact route inspection", async () => {
+it("KV success plus DB confirmation rejection retains A business truth and resumes by exact route inspection", async () => {
   const f = await setup();
   const constraint = `fixture_${f.deploymentId.replaceAll("-", "")}`;
   try {
@@ -361,6 +354,127 @@ it("a lost actual activation commit response reconciles from PostgreSQL without 
     );
     expect(f.replace).toHaveBeenCalledOnce();
     expect(f.verified).toHaveBeenCalledTimes(2);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+it.each(["stale", "null", "unavailable", "malformed"])(
+  "lost KV response followed by %s reads stays unknown until exact observation, with one put",
+  async (kind) => {
+    const f = await setup();
+    try {
+      await f.service.runPhase(f.deploymentId, "health");
+      const write = f.replace.getMockImplementation();
+      if (!write) throw new Error("Missing writer");
+      f.replace.mockImplementationOnce(async (...args) => {
+        await write(...args);
+        throw new Error("lost accepted KV response");
+      });
+      expect(await f.service.runPhase(f.deploymentId, "activate")).toBe(
+        "reconciling",
+      );
+      const exact = f.serving();
+      if (kind === "stale") f.inspect.mockResolvedValue(f.initial);
+      if (kind === "null") f.inspect.mockResolvedValue(null);
+      if (kind === "unavailable" || kind === "malformed")
+        f.inspect.mockRejectedValue(new Error(kind));
+      expect(await f.service.runPhase(f.deploymentId, "activate")).toBe(
+        "reconciling",
+      );
+      expect((await f.project())?.activeDeploymentId).toBe(f.priorId);
+      const [intent] = await f.db
+        .select()
+        .from(schema.deploymentActivations)
+        .where(eq(schema.deploymentActivations.deploymentId, f.deploymentId));
+      expect(intent?.appliedAt).toBeNull();
+      expect(intent?.confirmedAt).toBeNull();
+      f.inspect.mockResolvedValue(exact);
+      expect(await f.service.runPhase(f.deploymentId, "activate")).toBe(
+        "succeeded",
+      );
+      expect((await f.project())?.activeDeploymentId).toBe(f.deploymentId);
+      expect(f.replace).toHaveBeenCalledOnce();
+    } finally {
+      await f.cleanup();
+    }
+  },
+);
+
+it("same-deployment concurrent activation admission creates one intent and one writer", async () => {
+  const f = await setup();
+  const independent = createDb(inject("databaseUrl"));
+  try {
+    await f.service.runPhase(f.deploymentId, "health");
+    // Exercise domain admission directly with a real DB running-step precondition.
+    await f.db
+      .update(schema.deployments)
+      .set({ status: "deploying" })
+      .where(eq(schema.deployments.id, f.deploymentId));
+    await f.db
+      .insert(schema.deploymentSteps)
+      .values({
+        deploymentId: f.deploymentId,
+        key: "activate",
+        status: "running",
+      })
+      .onConflictDoUpdate({
+        target: [
+          schema.deploymentSteps.deploymentId,
+          schema.deploymentSteps.key,
+        ],
+        set: { status: "running" },
+      });
+    const script = (await f.candidate())?.scriptName;
+    if (!script) throw new Error("Missing candidate");
+    const concurrent = new DeploymentActivation(
+      independent,
+      { verifiedCandidate: async () => script },
+      { inspect: f.inspect, replace: f.replace },
+      DEFAULT_RUNTIME_CONFIG.deployments.deploymentTimeoutMs,
+    );
+    const results = await Promise.allSettled([
+      f.activation.execute(f.context),
+      concurrent.execute(f.context),
+    ]);
+    if (results.every((result) => result.status === "rejected"))
+      throw new AggregateError(
+        results.map((result) =>
+          result.status === "rejected" ? result.reason : undefined,
+        ),
+        "Both activation attempts failed",
+      );
+    expect(f.replace).toHaveBeenCalledOnce();
+    const intents = await f.db
+      .select()
+      .from(schema.deploymentActivations)
+      .where(eq(schema.deploymentActivations.deploymentId, f.deploymentId));
+    expect(intents).toHaveLength(1);
+    expect(intents[0]?.generation).toBe(2);
+  } finally {
+    await independent.$client.end();
+    await f.cleanup();
+  }
+});
+
+it("an uncertain predecessor blocks a newer desired activation from writing", async () => {
+  const f = await setup();
+  try {
+    await f.service.runPhase(f.deploymentId, "health");
+    f.replace.mockRejectedValueOnce(new Error("unknown PUT"));
+    expect(await f.service.runPhase(f.deploymentId, "activate")).toBe(
+      "reconciling",
+    );
+    const nextId = await newerRelease(f);
+    const [next] = await f.db
+      .select()
+      .from(schema.deployments)
+      .where(eq(schema.deployments.id, nextId));
+    if (!next?.sourceCheckpointId) throw new Error("Missing successor");
+    expect(await f.service.admit(nextId)).toBe("queued");
+
+    expect(f.replace).toHaveBeenCalledOnce();
+    expect((await f.project())?.activeDeploymentId).toBe(f.priorId);
   } finally {
     await f.cleanup();
   }

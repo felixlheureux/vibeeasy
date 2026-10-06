@@ -23,47 +23,46 @@ const setup = () => {
       new Response(`${request.method} ${new URL(request.url).pathname}`),
   );
   const get = vi.fn(() => ({ fetch }));
-  const head = vi.fn(
-    async (
-      _key: string,
-    ): Promise<{ customMetadata: Record<string, string> } | null> => ({
-      customMetadata: { ...metadata },
-    }),
+  const read = vi.fn(
+    async (_key: string): Promise<string | null> => JSON.stringify(metadata),
   );
   return {
     fetch,
     get,
-    head,
+    read,
     env: {
       APPS_DOMAIN: "apps.vibeeasy.dev",
       DISPATCHER: { get },
-      PRODUCTION_ROUTES: { head },
+      PRODUCTION_ROUTES: { get: read },
     },
   };
 };
-it("reads current R2 metadata on every request and forwards to its exact candidate without control-plane bindings", async () => {
+it("reads KV with the canonical cache policy on every request and forwards to its exact candidate without control-plane bindings", async () => {
   const f = setup();
   expect(
     await (
       await dispatch.fetch(new Request(url, { method: "POST" }), f.env)
     ).text(),
   ).toBe("POST /a");
-  expect(f.head).toHaveBeenCalledWith(productionRouteKey(project));
+  expect(f.read).toHaveBeenCalledWith(productionRouteKey(project), {
+    type: "text",
+    cacheTtl: 30,
+  });
   expect(f.get).toHaveBeenCalledWith(metadata.script);
   const next = newId("deployment");
-  f.head.mockResolvedValue({
-    customMetadata: {
+  f.read.mockResolvedValue(
+    JSON.stringify({
       ...metadata,
       deployment: next,
       script: productionCandidateScriptName(project, next),
       generation: "2",
-    },
-  });
+    }),
+  );
   await dispatch.fetch(new Request(url), f.env);
   expect(f.get).toHaveBeenLastCalledWith(
     productionCandidateScriptName(project, next),
   );
-  expect(f.head).toHaveBeenCalledTimes(2);
+  expect(f.read).toHaveBeenCalledTimes(2);
 });
 it("rejects unrelated hosts without reading storage", async () => {
   const f = setup();
@@ -71,7 +70,7 @@ it("rejects unrelated hosts without reading storage", async () => {
     (await dispatch.fetch(new Request("https://api.apps.vibeeasy.dev/"), f.env))
       .status,
   ).toBe(404);
-  expect(f.head).not.toHaveBeenCalled();
+  expect(f.read).not.toHaveBeenCalled();
 });
 it.each([
   "missing",
@@ -82,21 +81,17 @@ it.each([
   "candidate_missing",
 ])("%s fails closed without a candidate fallback", async (kind) => {
   const f = setup();
-  if (kind === "missing") f.head.mockResolvedValue(null);
+  if (kind === "missing") f.read.mockResolvedValue(null);
   else if (kind === "wrong_project")
-    f.head.mockResolvedValue({
-      customMetadata: { ...metadata, project: newId("project") },
-    });
+    f.read.mockResolvedValue(
+      JSON.stringify({ ...metadata, project: newId("project") }),
+    );
   else if (kind === "wrong_script")
-    f.head.mockResolvedValue({
-      customMetadata: { ...metadata, script: "latest" },
-    });
+    f.read.mockResolvedValue(JSON.stringify({ ...metadata, script: "latest" }));
   else if (kind === "malformed")
-    f.head.mockResolvedValue({
-      customMetadata: { ...metadata, generation: "01" },
-    });
+    f.read.mockResolvedValue(JSON.stringify({ ...metadata, generation: "01" }));
   else if (kind === "storage_unavailable")
-    f.head.mockRejectedValue(new Error("untrusted storage data"));
+    f.read.mockRejectedValue(new Error("untrusted storage data"));
   else f.fetch.mockRejectedValue(new Error("untrusted customer data"));
   const result = await dispatch.fetch(new Request(url), f.env);
   expect(result.status).toBe(kind === "missing" ? 404 : 502);

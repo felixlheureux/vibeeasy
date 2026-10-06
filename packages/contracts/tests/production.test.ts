@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { encodeId, newUuidV7 } from "../src/ids.js";
 import {
+  parseProductionRoute,
   productionApplicationUrl,
   productionCandidateScriptName,
+  productionRouteBody,
   projectIdFromProductionHost,
 } from "../src/production.js";
 
@@ -68,4 +70,34 @@ describe("production routing", () => {
       productionCandidateScriptName(projectId.toUpperCase(), deploymentId),
     ).toThrow();
   });
+});
+
+it("round-trips strict bounded route JSON and rejects untrusted framing/identity/types", () => {
+  const project = `prj_${encodeId(newUuidV7())}`;
+  const deployment = `dep_${encodeId(newUuidV7())}`;
+  const route = {
+    version: "1" as const,
+    project,
+    deployment,
+    script: productionCandidateScriptName(project, deployment),
+    fingerprint: "a".repeat(64),
+    generation: "9007199254740991",
+  };
+  expect(parseProductionRoute(productionRouteBody(route), project)).toEqual(
+    route,
+  );
+  for (const raw of [
+    "null",
+    "[]",
+    "{",
+    JSON.stringify({ ...route, extra: "field" }),
+    JSON.stringify({ ...route, generation: 2 }),
+    JSON.stringify({ ...route, fingerprint: 1 }),
+    JSON.stringify({ ...route, generation: "9007199254740992" }),
+    JSON.stringify({ ...route, generation: "01" }),
+    JSON.stringify({ ...route, script: "latest" }),
+    JSON.stringify({ ...route, project: `prj_${encodeId(newUuidV7())}` }),
+    " ".repeat(513) + productionRouteBody(route),
+  ])
+    expect(() => parseProductionRoute(raw, project)).toThrow();
 });

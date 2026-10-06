@@ -5,17 +5,17 @@ import {
   type CandidateDispatcher,
   CloudflareCandidateHealth,
 } from "../../../apps/platform/src/deployments/cloudflare-health.js";
-import { publicationBytes } from "../../../apps/platform/src/deployments/publication.js";
 import {
-  type ProductionRouteBucket,
-  R2ProductionRoutes,
-} from "../../../apps/platform/src/deployments/r2-routes.js";
+  KVProductionRoutes,
+  type ProductionRouteKV,
+} from "../../../apps/platform/src/deployments/kv-routes.js";
+import { publicationBytes } from "../../../apps/platform/src/deployments/publication.js";
 
 interface Env {
   ACCESS: string;
   FIXTURE_PROJECT: string;
   FIXTURE_CANDIDATES: string;
-  PRODUCTION_ROUTES: ProductionRouteBucket & {
+  PRODUCTION_ROUTES: ProductionRouteKV & {
     delete(key: string): Promise<void>;
   };
   DISPATCHER: CandidateDispatcher;
@@ -28,15 +28,13 @@ export default {
     const signal = AbortSignal.timeout(
       DEFAULT_RUNTIME_CONFIG.deployments.healthTimeoutMs,
     );
-    const routes = new R2ProductionRoutes(env.PRODUCTION_ROUTES);
+    const routes = new KVProductionRoutes(env.PRODUCTION_ROUTES);
     try {
       if (path === "/ready") return new Response(env.ACCESS);
       if (path === "/clear" && request.method === "POST") {
         await env.PRODUCTION_ROUTES.delete(
           productionRouteKey(env.FIXTURE_PROJECT),
         );
-        if (await routes.inspect(env.FIXTURE_PROJECT, signal))
-          throw new Error("Route cleanup failed");
         return new Response(null, { status: 204 });
       }
       if (path === "/head")
@@ -56,16 +54,14 @@ export default {
           new TextDecoder().decode(
             await publicationBytes(request.body, 1024, signal),
           ),
-        ) as { route: Record<string, string>; expectedEtag: string | null };
-        const route = parseProductionRoute(input.route, env.FIXTURE_PROJECT);
-        if (
-          !env.FIXTURE_CANDIDATES.split(",").includes(route.script) ||
-          (input.expectedEtag !== null &&
-            (typeof input.expectedEtag !== "string" ||
-              input.expectedEtag.length > 128))
-        )
+        ) as { route: Record<string, string> };
+        const route = parseProductionRoute(
+          JSON.stringify(input.route),
+          env.FIXTURE_PROJECT,
+        );
+        if (!env.FIXTURE_CANDIDATES.split(",").includes(route.script))
           return new Response(null, { status: 400 });
-        await routes.replace(route, input.expectedEtag, signal);
+        await routes.replace(route, signal);
         return new Response(null, { status: 204 });
       }
       if (path === "/serve") {

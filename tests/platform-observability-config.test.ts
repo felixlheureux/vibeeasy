@@ -9,6 +9,7 @@ describe("development Platform observability deployment", () => {
       env: {
         PATH: process.env.PATH ?? "",
         VIBEEASY_ENVIRONMENT: "development",
+          VIBEEASY_PRODUCTION_ROUTE_KV_ID: "3".repeat(32),
         VIBEEASY_HYPERDRIVE_ID: "11111111111111111111111111111111",
         VIBEEASY_RELEASE: "a".repeat(40),
         CLOUDFLARE_ACCOUNT_ID: "1".repeat(32),

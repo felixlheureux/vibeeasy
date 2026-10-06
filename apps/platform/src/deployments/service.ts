@@ -419,7 +419,7 @@ export class DeploymentService {
         activation?.previousDeploymentId !== project.activeDeploymentId
       )
         throw new Error("activation_business_pointer_conflict");
-      // Admitted R2 cutover may be serving even after desired/cancel changes.
+      // Admitted KV route may be serving even after desired/cancel changes.
       // Confirm observed reality; supersession cannot fabricate external rollback.
       const servingConfirmed =
         key === "activate" && status === "succeeded" && !!activation?.appliedAt;

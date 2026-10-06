@@ -7,9 +7,9 @@ import {
   productionRouteKey,
 } from "@vibeeasy/contracts";
 import { expect, it } from "vitest";
-import { R2ProductionRoutes } from "../../src/deployments/r2-routes.js";
+import { KVProductionRoutes } from "../../src/deployments/kv-routes.js";
 
-it("real R2 binding fences initial creation, exact metadata replacement and delayed old writes with distinct ETags", async () => {
+it("real KV binding stores canonical routes and validates exact successor generations", async () => {
   const project = newId("project"),
     deployment = newId("deployment");
   const a: ProductionRoute = {
@@ -27,25 +27,22 @@ it("real R2 binding fences initial creation, exact metadata replacement and dela
     script: productionCandidateScriptName(project, next),
     generation: "2",
   };
-  const routes = new R2ProductionRoutes(env.PRODUCTION_ROUTES),
+  const routes = new KVProductionRoutes(env.PRODUCTION_ROUTES),
     signal = new AbortController().signal;
   const key = productionRouteKey(project);
   try {
     expect(await routes.inspect(project, signal)).toBeNull();
-    await routes.replace(a, null, signal);
+    await routes.replace(a, signal);
     const first = await routes.inspect(project, signal);
     expect(first?.route).toEqual(a);
-    expect(await (await env.PRODUCTION_ROUTES.get(key))?.text()).toBe(
-      productionRouteBody(a),
-    );
-    await expect(routes.replace(b, null, signal)).rejects.toThrow();
-    if (!first) throw new Error("Missing initial route");
-    await routes.replace(b, first.etag, signal);
-    const second = await routes.inspect(project, signal);
-    expect(second?.route).toEqual(b);
-    expect(second?.etag).not.toBe(first.etag);
-    await expect(routes.replace(a, first.etag, signal)).rejects.toThrow();
+    expect(await env.PRODUCTION_ROUTES.get(key)).toBe(productionRouteBody(a));
+    await routes.replace(b, signal);
     expect((await routes.inspect(project, signal))?.route).toEqual(b);
+    await env.PRODUCTION_ROUTES.put(
+      key,
+      JSON.stringify({ ...b, project: newId("project") }),
+    );
+    await expect(routes.inspect(project, signal)).rejects.toThrow();
   } finally {
     await env.PRODUCTION_ROUTES.delete(key);
   }

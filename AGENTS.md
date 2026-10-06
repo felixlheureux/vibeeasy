@@ -394,19 +394,18 @@ health exact candidate
   ↓
 PostgreSQL activation intent + desired/cancellation admission fence
   ↓
-conditional R2 Project route update + exact uncertain-outcome inspection
+one admitted Workers KV route write + read-only uncertain-outcome inspection
   ↓
 atomic PostgreSQL confirmation:
   deployment succeeded
   projects.active_deployment_id = deployment
   ↓
-dynamic dispatch reads R2 route metadata and invokes the exact candidate
+dynamic dispatch reads canonical KV route JSON and invokes the exact candidate
 ```
 
-PostgreSQL is deployment/business truth. `projects.active_deployment_id` is the control-plane-confirmed active deployment. The private R2 Project route pointer is authoritative serving-plane routing truth; WfP candidate existence is execution/provider truth. Workflow status/history is orchestration evidence, not product truth.
+PostgreSQL is deployment/business truth. `projects.active_deployment_id` is the control-plane-confirmed active deployment. Workers KV is the eventually-consistent serving-plane route projection; WfP candidates are immutable execution resources. Workflow history is orchestration evidence, not product truth.
 
-PostgreSQL and R2 cannot commit atomically. Activation persists durable intent under the Project lock, verifies latest desired eligibility before admitting the conditional route mutation, inspects exact route identity after uncertainty, then confirms PostgreSQL success + active pointer together. Desired changes after route admission cannot undo an external cutover; reconcile that admitted effect before another activation. Never silently overwrite unexpected route state or claim rollback. Preserve the previous immutable candidate and route until cutover is conclusively reconciled.
-
+Activation persists durable intent under the Project lock and rechecks desired/cancel/archive eligibility. The one-unconfirmed activation constraint admits one writer per Project. Each admitted activation performs at most one automatic KV put outside the transaction. An accepted put establishes applied truth without read-after-write. A lost response reconciles by exact route reads only: old/null/malformed/unavailable reads remain unknown and never authorize another put. PostgreSQL atomically confirms success and the active pointer. Later admission waits for prior confirmation. Retain both candidates during eventual propagation; activation is not a globally atomic serving cutover.
 A failed new deployment must leave the previous active production deployment serving traffic.
 
 Cancellation is cooperative and never means rollback or proof that external side effects never occurred.
@@ -426,12 +425,12 @@ canonical Project public ID
 canonical production script naming
 generated-application domain
 dispatch namespace
-private production-routing R2 binding and canonical route metadata contract
+production-routing KV binding and canonical serialized route contract
 ```
 
 It must not acquire PostgreSQL/Hyperdrive, GitHub, Better Auth, Sandbox, billing, Project lifecycle, or workspace business logic.
 
-Production host parsing, immutable candidate naming and route metadata validation use canonical helpers from `@vibeeasy/contracts`; do not duplicate the mapping. Dispatch reads strongly consistent R2 `head()` metadata for each request, without a route cache, Platform/Auth call, PostgreSQL/Hyperdrive, KV or per-request routing Durable Object. Missing/malformed route or missing candidate fails closed without a latest-candidate fallback. OpenTofu owns the dedicated private production-routing bucket; Platform writes and dispatch reads through bindings. Route bodies must vary with activation identity so ETag conditions fence metadata changes; a zero-byte object with mutable metadata alone is insufficient.
+Production host parsing, immutable candidate naming and strict route validation use canonical helpers from `@vibeeasy/contracts`. Dispatch performs one KV text `get()` per request with the code-owned 30-second cache TTL from `@vibeeasy/config`, without another route cache, Platform/Auth call, PostgreSQL/Hyperdrive, list or routing Durable Object. Missing route returns 404; malformed/unavailable route or missing exact candidate fails closed without a latest fallback. A stale valid generation is legitimate during propagation. OpenTofu owns the dedicated production-routing KV namespace; Platform and Dispatch bind the same namespace as `PRODUCTION_ROUTES`. No routing R2 fallback or CAS exists.
 
 ---
 

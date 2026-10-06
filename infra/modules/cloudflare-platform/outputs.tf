@@ -2,8 +2,8 @@ output "dispatch_namespace" {
   value = try(cloudflare_workers_for_platforms_dispatch_namespace.production[0].name, null)
 }
 
-output "production_route_bucket_name" {
-  value = cloudflare_r2_bucket.production_routes.name
+output "production_route_kv_id" {
+  value = cloudflare_workers_kv_namespace.production_routes.id
 }
 
 output "hyperdrive_id" {

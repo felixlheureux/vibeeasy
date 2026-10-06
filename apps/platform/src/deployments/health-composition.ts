@@ -3,8 +3,8 @@ import { type Env, getRuntimeConfig } from "../env.js";
 import { DeploymentActivation } from "./activation.js";
 import { CloudflareCandidateHealth } from "./cloudflare-health.js";
 import { productionHealthPhase } from "./health.js";
+import { KVProductionRoutes } from "./kv-routes.js";
 import { createDeploymentPublisher } from "./publish-composition.js";
-import { R2ProductionRoutes } from "./r2-routes.js";
 import type { DeploymentPhaseContext } from "./service.js";
 
 /** Lazy construction keeps configuration/provider failures in canonical phase settlement. */
@@ -22,7 +22,7 @@ export function productionHealthAndActivation(db: Database, env: Env) {
     new DeploymentActivation(
       db,
       createDeploymentPublisher(db, env),
-      new R2ProductionRoutes(env.PRODUCTION_ROUTES),
+      new KVProductionRoutes(env.PRODUCTION_ROUTES),
       getRuntimeConfig(env).deployments.deploymentTimeoutMs,
     );
   return {

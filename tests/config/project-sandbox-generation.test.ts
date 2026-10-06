@@ -32,6 +32,7 @@ describe("native ProjectSandbox Wrangler projection", () => {
         env: {
           PATH: process.env.PATH,
           VIBEEASY_ENVIRONMENT: "development",
+          VIBEEASY_PRODUCTION_ROUTE_KV_ID: "3".repeat(32),
           VIBEEASY_RELEASE: "a".repeat(40),
           VIBEEASY_HYPERDRIVE_ID: "1".repeat(32),
           CLOUDFLARE_ACCOUNT_ID: "2".repeat(32),
@@ -44,6 +45,8 @@ describe("native ProjectSandbox Wrangler projection", () => {
       expect(generated.containers).toEqual([projectSandboxContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local")), productionMigrationContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local")), deploymentBuildContainerConfig(getEnvironmentConfig(mode === "deploy" ? "development" : "local"))]);
       expect(generated.workflows[0].concurrency.limit).toBe(mode === "types" ? 1 : 3);
       expect(generated.vars.VIBEEASY_QUOTA_MAX_CONCURRENT_DEPLOYMENTS).toBe(mode === "types" ? "1" : "3");
+      expect(generated.kv_namespaces).toEqual([{ binding: "PRODUCTION_ROUTES", id: mode === "deploy" ? "3".repeat(32) : "0".repeat(32) }]);
+      expect(generated.r2_buckets.some((bucket: {binding: string}) => bucket.binding === "PRODUCTION_ROUTES")).toBe(false);
       expect(generated.queues).toBeUndefined();
       expect(Object.keys(generated.vars).some((key) => key.startsWith("GITHUB_"))).toBe(false);
       expect(generated.secrets.required).toEqual(["SANDBOX_ACCESS_SECRET"]);

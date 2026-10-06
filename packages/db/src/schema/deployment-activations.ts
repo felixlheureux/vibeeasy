@@ -4,7 +4,6 @@ import {
   check,
   foreignKey,
   pgTable,
-  text,
   timestamp,
   uniqueIndex,
   uuid,
@@ -21,9 +20,7 @@ export const deploymentActivations = pgTable(
       .references(() => deploymentCandidates.deploymentId),
     projectId: uuid("project_id").notNull(),
     previousDeploymentId: uuid("previous_deployment_id"),
-    expectedEtag: text("expected_etag"),
     generation: bigint("generation", { mode: "number" }).notNull(),
-    appliedEtag: text("applied_etag"),
     appliedAt: timestamp("applied_at", { withTimezone: true }),
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -49,14 +46,6 @@ export const deploymentActivations = pgTable(
     check(
       "deployment_activations_generation_valid",
       sql`${table.generation} > 0 AND ${table.generation} <= 9007199254740991`,
-    ),
-    check(
-      "deployment_activations_previous",
-      sql`(${table.previousDeploymentId} IS NULL) = (${table.expectedEtag} IS NULL)`,
-    ),
-    check(
-      "deployment_activations_applied",
-      sql`(${table.appliedAt} IS NULL) = (${table.appliedEtag} IS NULL)`,
     ),
     check(
       "deployment_activations_confirmed",

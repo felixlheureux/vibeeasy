@@ -413,6 +413,15 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
       "Auth-only OAuth KV namespace ID resolved from OpenTofu output",
   },
   {
+    key: "VIBEEASY_PRODUCTION_ROUTE_KV_ID",
+    kind: "derived",
+    source: "opentofu",
+    owner: "deploy",
+    destinations: ["wrangler_binding"],
+    description:
+      "Shared production routing KV namespace ID resolved from OpenTofu output",
+  },
+  {
     key: "VIBEEASY_DISPATCH_NAMESPACE",
     optional: true,
     kind: "derived",

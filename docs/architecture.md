@@ -550,9 +550,9 @@ well as absence of the effect. Unknown inspection blocks both replay and the suf
 including after cancellation or supersession. Completed effects remain recorded;
 stopping future work never claims rollback.
 
-Activation healths the exact immutable candidate using internal dispatch and the application-standard read-only `/health` JSON contract, without caller headers or secrets. Candidate provenance is inspected before health and before new activation admission. Admission rechecks desired state, cancellation and archival under the Project/deployment lock and persists the prior route ETag, previous confirmed deployment and next generation. Provider calls run outside transactions.
+Activation healths the exact immutable candidate using internal dispatch and the application-standard read-only `/health` JSON contract, without caller headers or secrets. Admission rechecks desired state, cancellation and archival under Project/deployment locks and persists the previous confirmed deployment and next generation. PostgreSQL's one-unconfirmed intent constraint serializes the Project writer stream. Provider calls run outside transactions.
 
-The private R2 Project route is serving-plane truth. A conditional create/update changes the exact route; activation-specific body bytes ensure ETags change with identity even though dispatch reads metadata only. PostgreSQL intent permanently fences uncertain route mutations. A lost write response inspects the exact route, never blindly repeats PUT. Missing/old/conflicting post-admission route stays unknown; a verified target route permits confirmation. PostgreSQL then atomically records step/deployment success, the confirmed active pointer and activation confirmation. If desired/cancellation changes after route admission, observed serving reality still wins; it cannot be rolled back by pretending B never served. A later release waits for that intent to settle. New admission is forbidden after supersession.
+Workers KV is the eventual serving projection. Each admitted activation makes at most one automatic put of strict canonical route JSON. A successful put persists `applied_at` without read-after-write. After a lost response, exact intended route observation permits confirmation; old/null/malformed/unavailable reads remain unknown and never permit another put. PostgreSQL atomically confirms deployment/step success, the active pointer and the activation. Desired/cancel changes after admission cannot erase the effect. Later admission waits for confirmation. Both immutable candidates remain available while locations converge; confirmed active state does not promise globally simultaneous cutover.
 
 A lost PostgreSQL confirmation response converges through its terminal state without moving either pointer again, republishing or re-healthing. Each Workflow callback owns and closes a fresh Hyperdrive client. Workflow state never overrides business or serving truth.
 
@@ -597,13 +597,13 @@ health exact candidate
   ↓
 PostgreSQL activation intent + desired admission
   ↓
-conditional R2 route mutation + exact inspection
+one admitted KV route write + exact uncertain-outcome inspection
   ↓
 PostgreSQL confirmation transaction:
   deployment = succeeded
   projects.active_deployment_id = deployment
   ↓
-dispatch reads R2 route metadata and invokes its exact candidate
+dispatch reads strict KV route JSON and invokes its exact candidate
 ```
 
 Important truth hierarchy:
@@ -611,7 +611,7 @@ Important truth hierarchy:
 ```text
 PostgreSQL deployment state   = business truth
 projects.active_deployment_id = control-plane-confirmed active deployment
-R2 Project route pointer      = serving-plane routing truth
+Workers KV Project route     = eventual serving-plane projection
 WfP candidate existence        = provider resource truth
 Workflow state/history         = orchestration evidence
 ```
@@ -641,7 +641,7 @@ Verified provider immutable tag/etag are persisted internally. Existing conflict
 candidates are never overwritten or adopted. Publication prepares an inactive
 resource and never changes `projects.active_deployment_id` or production routing.
 
-Workers for Platforms does not provide VibeEasy's product activation state. VibeEasy owns cutover through a conditional R2 serving pointer and durable PostgreSQL activation confirmation.
+Workers for Platforms does not provide VibeEasy's product activation state. VibeEasy owns activation through a single admitted KV route write and durable PostgreSQL confirmation; global serving convergence is eventual.
 
 A failed candidate never replaces a healthy active production deployment.
 
@@ -651,9 +651,9 @@ Cancellation is cooperative. `cancel_requested` does not mean rollback or proof 
 
 `apps/dispatch` is deliberately tiny.
 
-It parses the canonical Project public ID from the production hostname, reads `PRODUCTION_ROUTES.head(projects/<public Project ID>)` on every request and validates version, Project/deployment identity, exact immutable candidate script, artifact fingerprint and routing generation through shared contracts. It invokes only that candidate using `DISPATCHER.get(script)`. No route cache, latest heuristic, KV, extra routing Worker or routing Durable Object participates. Missing route returns 404; malformed route, unavailable R2 or missing candidate returns a safe unavailable response and an integrity diagnostic. Customer exceptions/bodies never enter dispatch logs.
+Dispatch parses the canonical Project public ID from the hostname, performs one `PRODUCTION_ROUTES.get(projects/<public Project ID>, { type: "text", cacheTtl: 30 })` and validates bounded JSON version, Project/deployment identity, exact script, fingerprint and generation through shared contracts. It invokes only that immutable candidate. The TTL has one code owner in `@vibeeasy/config`; no additional route cache, list, latest heuristic, routing Worker or routing Durable Object exists. Missing route returns 404; malformed/unavailable route or missing exact candidate returns safe 502. A stale valid generation can legitimately serve during propagation. Customer exceptions/bodies never enter dispatch logs.
 
-OpenTofu owns the dedicated private `production-routes-dev`/`production-routes-prd` bucket. Platform writes; dispatch only reads. No PostgreSQL/Hyperdrive, Platform/Auth call, GitHub, Better Auth, Sandbox, billing or Project lifecycle logic exists on the production request path. Already-deployed applications continue serving through R2/WfP during a control-plane or Neon outage. R2/WfP availability remains a serving dependency.
+OpenTofu owns the dedicated `production-routes-dev`/`production-routes-prd` KV namespace. Platform writes and Dispatch reads the same binding. Already-deployed applications serve independently of Platform/Auth/PostgreSQL; KV/WfP availability remains a serving dependency. No routing R2 fallback exists.
 
 Immutable candidate scripts encode the complete canonical Project and deployment payloads (`p-<project>-d-<deployment>`). Generated-application domain configuration may legitimately use `apps` terminology.
 

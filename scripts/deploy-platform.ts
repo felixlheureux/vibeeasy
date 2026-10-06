@@ -6,6 +6,7 @@ import {
   buildWranglerDeployEnv,
   type EnvironmentName,
   ensureDopplerEnvironment,
+  getEnvironmentConfig,
   getSanitizedBaseEnv,
 } from "@vibeeasy/config";
 
@@ -77,30 +78,25 @@ if (!platformOnly) {
 
 const wranglerDeployEnv = buildWranglerDeployEnv(process.env);
 const baseChildEnv = getSanitizedBaseEnv(process.env);
-// Publication reuses the existing OpenTofu namespace; it creates no dev namespace.
-let publicationNamespace = "";
-// biome-ignore lint/suspicious/noUndeclaredEnvVars: Explicit deployment tooling is outside Turbo and never cached.
-if (process.env.PRODUCTION_WFP_API_TOKEN?.trim()) {
-  const namespaceOut = spawnSync(
+// Both serving Workers receive exactly the same OpenTofu-owned coordinates.
+function infrastructureOutput(name: string): string {
+  const result = spawnSync(
     process.execPath,
-    [
-      "--import",
-      "tsx",
-      "scripts/infra.ts",
-      "output",
-      env,
-      "dispatch_namespace",
-    ],
+    ["--import", "tsx", "scripts/infra.ts", "output", env, name],
     { encoding: "utf8" },
   );
-  if (namespaceOut.status !== 0)
-    throw new Error("Cannot resolve publication namespace from OpenTofu");
-  publicationNamespace = namespaceOut.stdout.trim().replace(/^"|"$/g, "");
-  if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(publicationNamespace))
-    throw new Error(
-      "Publication requires an existing OpenTofu dispatch namespace",
-    );
+  if (result.status !== 0)
+    throw new Error(`Cannot resolve ${name} from OpenTofu`);
+  return result.stdout.trim().replace(/^"|"$/g, "");
 }
+const publicationNamespace = infrastructureOutput("dispatch_namespace");
+if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(publicationNamespace))
+  throw new Error(
+    "Deployment requires the existing OpenTofu dispatch namespace",
+  );
+const routeKvId = infrastructureOutput("production_route_kv_id");
+if (!/^[0-9a-f]{32}$/i.test(routeKvId) || /^0+$/.test(routeKvId))
+  throw new Error("Invalid production routing KV ID from OpenTofu");
 
 // 3. Deploy helper with exact secret projection
 function deployWorker({
@@ -124,8 +120,12 @@ function deployWorker({
         ...baseChildEnv,
         VIBEEASY_HYPERDRIVE_ID: hyperdriveId,
         ...(appDir === "apps/auth" ? { VIBEEASY_OAUTH_KV_ID: oauthKvId } : {}),
-        ...(appDir === "apps/platform"
-          ? { VIBEEASY_DISPATCH_NAMESPACE: publicationNamespace }
+        ...(appDir !== "apps/auth"
+          ? {
+              VIBEEASY_DISPATCH_NAMESPACE: publicationNamespace,
+              VIBEEASY_PRODUCTION_ROUTE_KV_ID: routeKvId,
+              VIBEEASY_APPS_DOMAIN: getEnvironmentConfig(env).appsDomain,
+            }
           : {}),
         VIBEEASY_ENVIRONMENT: env,
         CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
@@ -200,6 +200,13 @@ deployWorker({
   name: "Platform Worker",
   appDir: "apps/platform",
   secretsToPush: platformSecrets,
+});
+
+// Production ingress uses the same KV namespace as Platform, including platform-only rollouts.
+deployWorker({
+  name: "Dispatch Worker",
+  appDir: "apps/dispatch",
+  secretsToPush: {},
 });
 
 // 6. Deploy preview ingress Worker in development

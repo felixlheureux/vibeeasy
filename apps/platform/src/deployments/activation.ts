@@ -2,7 +2,6 @@ import {
   formatDeploymentId,
   formatProjectId,
   type ProductionRoute,
-  parseDeploymentId,
   productionCandidateScriptName,
 } from "@vibeeasy/contracts";
 import { type Database, schema } from "@vibeeasy/db";
@@ -13,21 +12,16 @@ import type { DeploymentPhase, DeploymentPhaseContext } from "./service.js";
 
 export interface RouteObservation {
   route: ProductionRoute;
-  etag: string;
 }
 export interface ProductionRoutes {
   inspect(
     projectId: string,
     signal: AbortSignal,
   ): Promise<RouteObservation | null>;
-  replace(
-    route: ProductionRoute,
-    expectedEtag: string | null,
-    signal: AbortSignal,
-  ): Promise<void>;
+  replace(route: ProductionRoute, signal: AbortSignal): Promise<void>;
 }
 
-/** PostgreSQL intent → conditional serving effect → exact receipt. Settlement confirms business truth. */
+/** PostgreSQL intent → single admitted KV write → accepted/observed receipt. Settlement confirms business truth. */
 export class DeploymentActivation implements DeploymentPhase {
   constructor(
     private readonly db: Database,
@@ -83,10 +77,7 @@ export class DeploymentActivation implements DeploymentPhase {
   }
 
   /** Final desired/cancellation fence. No provider I/O inside this transaction. */
-  private async admit(
-    context: DeploymentPhaseContext,
-    prior: RouteObservation | null,
-  ) {
+  private async admit(context: DeploymentPhaseContext) {
     return this.db.transaction(async (tx) => {
       const [project] = await tx
         .select()
@@ -169,27 +160,14 @@ export class DeploymentActivation implements DeploymentPhase {
             )
         : [];
       if (
-        project.activeDeploymentId
-          ? !prior ||
-            !confirmed?.confirmedAt ||
-            !candidate?.readyAt ||
-            prior.route.deployment !==
-              formatDeploymentId(project.activeDeploymentId) ||
-            prior.route.project !== formatProjectId(project.id) ||
-            prior.route.script !== candidate.scriptName ||
-            prior.route.fingerprint !== candidate.artifactFingerprint ||
-            prior.route.generation !== String(confirmed.generation) ||
-            prior.etag !== confirmed.appliedEtag
-          : prior !== null
+        project.activeDeploymentId &&
+        (!confirmed?.confirmedAt || !candidate?.readyAt)
       )
-        throw publicationFailure("activation_prior_route_integrity");
+        throw publicationFailure("activation_prior_integrity");
       await tx.insert(schema.deploymentActivations).values({
         deploymentId: deployment.id,
         projectId: project.id,
-        previousDeploymentId: prior
-          ? parseDeploymentId(prior.route.deployment)
-          : null,
-        expectedEtag: prior?.etag ?? null,
+        previousDeploymentId: project.activeDeploymentId,
         generation: (confirmed?.generation ?? 0) + 1,
       });
       return true;
@@ -202,20 +180,24 @@ export class DeploymentActivation implements DeploymentPhase {
   ): Promise<"succeeded" | "unknown"> {
     const intent = await this.intent(context);
     if (!intent) return "unknown";
-    const value = await this.routes.inspect(intent.route.project, signal);
+    if (intent.appliedAt) return "succeeded";
+    let value: RouteObservation | null;
+    try {
+      value = await this.routes.inspect(intent.route.project, signal);
+    } catch {
+      return "unknown";
+    }
     if (
       !value ||
       Object.entries(intent.route).some(
         ([key, expected]) =>
           value.route[key as keyof ProductionRoute] !== expected,
-      ) ||
-      (intent.appliedEtag && intent.appliedEtag !== value.etag)
+      )
     )
       return "unknown";
     const [receipt] = await this.db
       .update(schema.deploymentActivations)
       .set({
-        appliedEtag: value.etag,
         appliedAt: intent.appliedAt ?? new Date(),
       })
       .where(
@@ -237,15 +219,26 @@ export class DeploymentActivation implements DeploymentPhase {
       // Permanent intent is inspect-first, including lost admission/PUT responses.
       if (!(await this.intent(context))) {
         await this.publisher.verifiedCandidate(context, signal);
-        const prior = await this.routes.inspect(
-          formatProjectId(context.projectId),
-          signal,
-        );
         signal.throwIfAborted();
-        if (await this.admit(context, prior)) {
+        if (await this.admit(context)) {
           const intent = await this.intent(context);
           if (!intent) throw publicationFailure("activation_intent_missing");
-          await this.routes.replace(intent.route, intent.expectedEtag, signal);
+          await this.routes.replace(intent.route, signal);
+          // Accepted write is sufficient. KV read-after-write may still return old/null.
+          const [receipt] = await this.db
+            .update(schema.deploymentActivations)
+            .set({ appliedAt: new Date() })
+            .where(
+              and(
+                eq(
+                  schema.deploymentActivations.deploymentId,
+                  context.deploymentId,
+                ),
+                eq(schema.deploymentActivations.generation, intent.generation),
+              ),
+            )
+            .returning();
+          if (!receipt) throw publicationFailure("activation_receipt_missing");
         }
       }
       if ((await this.observe(context, signal)) !== "succeeded")

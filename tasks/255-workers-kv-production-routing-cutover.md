@@ -1,6 +1,6 @@
 # Task 255 — Workers KV Production Routing Cutover
 
-**Status:** Ready — next executable task.
+**Status:** In progress — implementation, deterministic/provider gates, development KV provisioning and migration complete; Platform/Dispatch rollout awaits an explicit decision on the missing development dispatch namespace.
 
 **Priority:** P0
 
@@ -729,14 +729,14 @@ Do not rewrite Task 95 historical completion evidence. Task 255 supersedes only 
 
 # Acceptance criteria
 
-- [ ] Workers KV is the sole production route store; no R2 routing code/binding/resource/fallback remains.
-- [ ] Dispatch performs canonical host → one KV read with 30-second cache TTL → strict route validation → exact WfP candidate, with no control-plane dependency.
-- [ ] PostgreSQL one-unconfirmed activation is the single-writer invariant; one admitted activation issues at most one automatic KV put.
-- [ ] Successful KV put finalizes without read-after-write; unknown put reconciles by reads only and stale/null reads remain unknown.
-- [ ] R2-specific activation ETag fields/checks are removed by a new migration after 0008 while generation/lineage/applied/confirmed invariants remain.
+- [x] Workers KV is the sole production route store; no R2 routing code/binding/resource/fallback remains.
+- [x] Dispatch performs canonical host → one KV read with 30-second cache TTL → strict route validation → exact WfP candidate, with no control-plane dependency.
+- [x] PostgreSQL one-unconfirmed activation is the single-writer invariant; one admitted activation issues at most one automatic KV put.
+- [x] Successful KV put finalizes without read-after-write; unknown put reconciles by reads only and stale/null reads remain unknown.
+- [x] R2-specific activation ETag fields/checks are removed by a new migration after 0008 while generation/lineage/applied/confirmed invariants remain.
 - [ ] OpenTofu owns one dedicated routing KV namespace and both Workers receive its exact ID; routing R2 infrastructure is removed.
 - [ ] Development routing R2 resource is retired, KV exists, snapshot R2 is untouched, migration is applied, and Platform + Dispatch are deployed with KV.
-- [ ] Focused/full deterministic and real KV/WfP proof pass without claiming simultaneous global convergence.
+- [x] Focused/full deterministic and real KV/WfP proof pass without claiming simultaneous global convergence.
 
 # Stop condition
 
@@ -802,3 +802,33 @@ Follow-ups intentionally not done:
 - Task 98
 - production rollout
 ~~~
+
+
+## Implementation preflight — 2026-10-05
+
+The operator explicitly confirmed that this task supersedes AGENTS.md's R2-only routing invariant. HEAD matched refreshed origin/main. Existing unrelated deletions under discussions/ and tasks/_notes.md edits are preserved.
+
+Live development inspection found the dedicated `production-routes-dev` bucket already absent, no dispatch namespace, no Dispatch Worker, and no Platform production routing binding. The snapshot bucket and Hyperdrive exist. The reviewed initial OpenTofu plan adds only the routing KV namespace; no R2 resource is present in development state to destroy. This contradicts the task's "deployed R2" premise; no data migration or bucket deletion is necessary. Completing rollout requires resolution of the missing development dispatch prerequisite.
+
+Research: pinned Wrangler 4.147.0, Miniflare 5.20261001.0-alpha, Cloudflare provider 5.23.0, generated KV types/config and current official KV/WfP docs checked. KV minimum cache TTL is 30 seconds, same-key write limit 1/second, cached misses and stale reads are expected, and no CAS/transaction exists. Platform emits one admitted write and never repeats it after uncertainty. Provider fixtures use the supported `/storage/kv/namespaces` API; legacy routes retire October 15. Current official sources: [consistency](https://developers.cloudflare.com/kv/concepts/how-kv-works/), [read API](https://developers.cloudflare.com/kv/api/read-key-value-pairs/), [write API](https://developers.cloudflare.com/kv/api/write-key-value-pairs/), [limits](https://developers.cloudflare.com/kv/platform/limits/), [hostname routing](https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/configuration/hostname-routing/), [dynamic dispatch](https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/configuration/dynamic-dispatch/), [OpenTofu provider resource](https://developers.cloudflare.com/api/terraform/resources/kv/subresources/namespaces/), [KV changelog](https://developers.cloudflare.com/changelog/product/kv/), [R2 deletion](https://developers.cloudflare.com/r2/buckets/delete-buckets/).
+
+Provider proof policy: the migrated KV/WfP case alone uses a 180-second outer test deadline (previous R2 case: 60 seconds). Task 95 measured the base provider path at 45.36 seconds; KV adds documented cached old/missing values that may last 60 seconds or more for each route transition. Polls observe conditions with 90-second local bounds, and the existing 10-second HTTP/product health/activation bounds remain unchanged. This is a new consistency mechanism budget, not remediation for an unexplained timeout, and not a propagation SLA.
+
+
+## Execution report — 2026-10-05
+
+Implemented KVProductionRoutes, one-write accepted/observed activation, strict bounded canonical route JSON, 30-second Dispatch reads, ETag schema removal in generated migration `0009`, OpenTofu resource/output replacement, matching validated binding generation, and canonical Platform → Dispatch deployment. AGENTS.md now reflects the explicitly approved KV design. No routing R2 fallback, CAS, data import or compatibility flag remains. Candidate publication and public DTOs are unchanged.
+
+Passed: full `corepack pnpm check`, 26/26 tasks and 1,484 tests; Contracts 51, Config 30, Dispatch 8; 16 focused real-PostgreSQL activation cases; actual workerd KV binding proof; Cloudflare/tooling and Platform typechecks; architecture/config/docs checks; development OpenTofu validation and recursive format check; diff whitespace check. The additional architecture cases prove Dispatch cannot use the cache-policy import to acquire broader configuration. Focused tests proved both independent PostgreSQL admissions share one intent/writer, accepted puts do not read back, and stale/null/unavailable/malformed observations never advance business truth or authorize another put.
+
+Real `test:provider:wfp`: 1/1 passed, 41.88 seconds test execution (44.82 seconds total). Receipt-owned KV namespace/key, immutable A/B candidates, D1 and fixture bridge proved cached missing first route, direct B health while A serves, observed A → B transition at one location, lost accepted B response, one put per activation (two total), exact read-only reconciliation and owned cleanup. No global convergence claim. The fixture uses actual KV/health/Dispatch code, without a control-plane request dependency.
+
+Development cutover completed so far: reviewed OpenTofu plan added only `production-routes-dev` KV; apply added one resource, changed/destroyed none. The dedicated routing R2 bucket was independently already absent, so there was nothing to retire. Snapshot creation identity, Hyperdrive identity and dispatch inventory were compared before/after and remained unchanged. The live database was still at baseline `0000`; committed `0001`–`0009` were applied unchanged through Drizzle, one migration per commit, without reset or deleting retained data. Journal now contains ten entries and activation fields are exactly deployment/project/previous/generation/applied/confirmed/created. Committing each prefix avoids using a newly added existing enum value before its transaction commits ([PostgreSQL guarantee](https://www.postgresql.org/docs/current/sql-altertype.html)); pinned Drizzle's ordinary migrator wraps pending migrations in one transaction. This was an operator execution detail, not a new runtime migration framework or historical migration rewrite.
+
+Remaining: the live development account has no dispatch namespace or Dispatch Worker, and Platform previously had no production route binding. The task's "deployed R2" premise was false. A user decision is pending on provisioning the missing OpenTofu-owned development namespace so Platform + Dispatch can be published. Current dev_ops also lacks dedicated PRODUCTION_WFP_API_TOKEN/PRODUCTION_D1_API_TOKEN; no operator/test token was copied into Worker secrets. Full hosted release provisioning remains Task 98. No Platform/Dispatch publication or final hosted routing smoke is claimed.
+
+Failure evidence: initial local runtime/DB attempts were blocked by sandbox socket/Docker restrictions; authorized unsandboxed focused runs passed. New concurrent test initially reused one request-scoped PostgreSQL client; independent sessions corrected transaction interleaving. Existing generator fixtures initially lacked the newly required KV coordinate; they were corrected. Earlier red gate logs remain under private temporary task paths; no timeout increase hid those errors. The provider-only propagation budget change is documented above; product clocks remain unchanged.
+
+Docs impact: updated AGENTS.md, architecture, code architecture, configuration, infrastructure, resource naming, testing, local development, agent-interface serving-state wording, infra README and production task queue/parent/successor context. Application starter conventions are unchanged; app-standard reviewed and needs no edit.
+
+Task 255 remains unfinished until the matching development Worker rollout and final verification complete. Task 97, Task 98 and production rollout have not begun.

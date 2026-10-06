@@ -27,11 +27,10 @@
   "dispatch_namespaces": [
     { "binding": "DISPATCHER", "namespace": "vibeeasy-local" }
   ],
+  "kv_namespaces": [
+    { "binding": "PRODUCTION_ROUTES", "id": "00000000000000000000000000000000" }
+  ],
   "r2_buckets": [
-    {
-      "binding": "PRODUCTION_ROUTES",
-      "bucket_name": "production-routes-local"
-    },
     {
       "binding": "DEVELOPMENT_SOURCE_BACKUPS",
       "bucket_name": "snapshots-local"

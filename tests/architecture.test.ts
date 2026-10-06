@@ -36,6 +36,10 @@ describe("architecture and boundary enforcement", () => {
 
     it.each([
       'import { createDb } from "@vibeeasy/db";',
+      'import { getEnvironmentConfig } from "@vibeeasy/config";',
+      'import { PRODUCTION_ROUTE_CACHE_TTL_SECONDS } from "@vibeeasy/config"; import * as config from "@vibeeasy/config";',
+      'import { PRODUCTION_ROUTE_CACHE_TTL_SECONDS } from "@vibeeasy/config"; import("@vibeeasy/config");',
+
       'import { resolve } from "../../platform/src/routing.js";',
       "env.HYPERDRIVE.connectionString;",
       "env.PLATFORM.fetch(request);",

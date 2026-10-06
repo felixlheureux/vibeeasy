@@ -49,6 +49,6 @@ output "oauth_kv_id" {
   value       = module.cloudflare_platform.oauth_kv_id
 }
 
-output "production_route_bucket_name" {
-  value = module.cloudflare_platform.production_route_bucket_name
+output "production_route_kv_id" {
+  value = module.cloudflare_platform.production_route_kv_id
 }
