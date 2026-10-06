@@ -1,10 +1,10 @@
 # Task 261 — Secure Embedded Working-App Viewer
 
-**Status:** Queued — execute after Task 259.
+**Status:** Queued — blocked on Task 270 preview-namespace cutover.
 
 **Priority:** P0
 
-**Depends on:** [259 — Atomic Multi-Edit workspace.edit](259-workspace-edit-atomic-multi-edit.md), completed warm-preview Task 248, and the current Project preview security model.
+**Depends on:** [270 — Dedicated Preview Namespace, TLS, and Hostname Cutover](270-dedicated-preview-namespace-tls-cutover.md), completed warm-preview Task 248, and the post-270 Project preview security model.
 
 **Successor:** [262 — Project Overview Working/Live Product Model](262-project-overview-working-live-product-model.md).
 
@@ -151,16 +151,27 @@ Two directions must be enforced.
 
 ### Dashboard → preview
 
-Dashboard CSP must permit frames only from the canonical Project preview host family for the selected environment.
+Task 270 establishes the dedicated development preview namespace:
 
-Current default-src self is insufficient.
+~~~text
+prj-<canonical Project payload>.preview.vibeeasy.dev
+~~~
 
-Use canonical environment preview coordinates; do not hard-code development hostnames in React.
+Dashboard CSP must use the stable namespace family:
 
-If the Worker needs one additional public coordinate such as PREVIEW_BASE_HOST, add it through @vibeeasy/config and generated Wrangler configuration.
+~~~text
+frame-src https://*.preview.vibeeasy.dev
+~~~
 
-Do not loosen CSP to frame-src *.
+Do not generate an exact per-Project CSP that requires a full dashboard document reload when entering or switching Projects. Preserve ordinary SPA Project navigation.
 
+The CSP wildcard is a namespace-level defense-in-depth boundary, not Project authorization.
+
+Before assigning iframe src, application code must still validate that the URL is the exact canonical prj-<payload>.preview.vibeeasy.dev host for the currently selected Project using the canonical post-270 parser.
+
+Use typed environment preview coordinates; do not hard-code development hostnames in React.
+
+Do not loosen CSP to frame-src https://*.vibeeasy.dev or frame-src *.
 ### Preview → dashboard
 
 Preview HTML responses must carry:
@@ -272,6 +283,8 @@ store capability in Query/localStorage/Zustand
 allow top-level navigation from iframe
 allow arbitrary popups/downloads/permissions
 set frame-src *
+use frame-src https://*.vibeeasy.dev
+force full-document Project navigation for per-Project CSP
 set frame-ancestors *
 disable preview auth for embedding
 reuse production/live URL as working app
@@ -305,6 +318,7 @@ docs/testing.md
 docs/configuration.md
 docs/external-dependency-research.md
 tasks/248-warm-only-dashboard-preview.md
+tasks/270-dedicated-preview-namespace-tls-cutover.md
 tasks/258-mcp-development-readiness-and-release-clarity.md
 tasks/257-phase-k-project-workspace-ux-coherence.md
 apps/control-panel/src/features/projects/components/preview-open.tsx
@@ -326,7 +340,7 @@ existing signed preview capability/cookie model remains
 dashboard never wakes cold compute
 iframe is sandboxed
 preview permits framing only by exact VibeEasy dashboard origin
-dashboard CSP permits only canonical preview-origin family
+dashboard CSP permits only https://*.preview.vibeeasy.dev and exact application validation binds the selected Project
 no postMessage/HMR bridge
 no production/live embedding
 no new preview proxy
@@ -401,8 +415,10 @@ attacker origin tries framing preview
 → blocked by frame-ancestors
 
 dashboard Project route
-→ CSP allows canonical preview frame
-→ does not allow arbitrary external frames
+→ CSP allows https://*.preview.vibeeasy.dev
+→ exact application validator accepts only the selected Project canonical prj- host
+→ SPA Project switching does not require full-document reload
+→ arbitrary external and sibling-invalid preview hosts are never mounted
 
 account/Project navigation during pending capability
 → late capability discarded
