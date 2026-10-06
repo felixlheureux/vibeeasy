@@ -1,3 +1,5 @@
+> **2026-10-06 update:** This file is retained as historical control-panel product thinking. The current dashboard UI/UX foundation, navigation recommendation, account/security scope, Guide/prompt model and beta/post-beta roadmap are in [dashboard-ui-ux-foundation.md](dashboard-ui-ux-foundation.md). Where the two conflict, that newer discussion should guide future planning; do not infer implementation work from either discussion without a numbered task.
+
 For VibeEasy, the control panel MVP should be **small and operational**, not a browser IDE.
 
 The human control panel has a different job from the agent:
