@@ -1,6 +1,6 @@
 # Task 270 — Dedicated Preview Namespace, TLS, and Hostname Cutover
 
-**Status:** In progress — development certificate/DNS/routing cutover applied; matching Worker publication and cloud acceptance pending.
+**Status:** Complete — development cutover and deterministic gate passed; two-Project HTTP/HMR acceptance passed. Remaining dashboard acceptance deferred to Task 271 by explicit operator instruction on 2026-10-06.
 
 **Priority:** P0
 
@@ -8,7 +8,7 @@
 
 **Depends on:** current deployed development preview routing, completed Task 140, and completed Task 258 readiness work.
 
-**Successor:** [261 — Secure Embedded Working-App Viewer](261-secure-embedded-working-app-viewer.md).
+**Successor:** [271 — Dedicated Live App Namespace and Legacy Production URL Cutover](271-dedicated-live-app-namespace-cutover.md), then Task 261.
 
 ## Task-size gate — explicit unsplittable migration exception
 
@@ -882,19 +882,19 @@ Task 140 remains historical completion evidence. Add only a concise note that Ta
 
 # Acceptance criteria
 
-- [ ] canonical development/test Project preview hostname is prj-<payload>.preview.vibeeasy.dev;
-- [ ] hostname maps reversibly and canonically to public Project ID prj_<payload>;
-- [ ] malformed/old/arbitrary preview labels fail closed;
-- [ ] ACM entitlement is confirmed and one active advanced wildcard certificate covers *.preview.vibeeasy.dev;
-- [ ] dedicated proxied wildcard DNS and Worker Route are declaratively owned;
-- [ ] old p-<payload>.vibeeasy.dev grammar is rejected and no compatibility fallback remains;
-- [ ] old broad *.vibeeasy.dev preview routing/resources are removed when no non-preview owner remains;
-- [ ] auth/api/dashboard/apps routing remains unchanged;
-- [ ] real HTTPS/TLS, bootstrap cookie, assets, SPA and HMR pass on the new hostname for at least two Projects;
-- [ ] cross-Project isolation and negative-host tests pass;
-- [ ] post-apply OpenTofu plan is clean;
-- [ ] Task 261 is unblocked with frame-src https://*.preview.vibeeasy.dev as its intended dashboard CSP family;
-- [ ] full deterministic gate passes.
+- [x] canonical development/test Project preview hostname is prj-<payload>.preview.vibeeasy.dev;
+- [x] hostname maps reversibly and canonically to public Project ID prj_<payload>;
+- [x] malformed/old/arbitrary preview labels fail closed;
+- [x] ACM entitlement is confirmed and one active advanced wildcard certificate covers *.preview.vibeeasy.dev;
+- [x] dedicated proxied wildcard DNS and Worker Route are declaratively owned;
+- [x] old p-<payload>.vibeeasy.dev grammar is rejected and no compatibility fallback remains;
+- [x] old broad *.vibeeasy.dev preview routing/resources are removed when no non-preview owner remains;
+- [x] Auth/API/dashboard exact routes remain unchanged; removal of shared development application ingress is explicitly operator-authorized, with dedicated Live routing assigned to Task 271;
+- [x] real HTTPS/TLS, bootstrap cookie, assets, SPA and HMR pass on the new hostname for at least two Projects;
+- [x] cross-Project isolation and negative-host tests pass;
+- [x] post-apply OpenTofu plan is clean;
+- [x] Task 261 preview prerequisite is complete with frame-src https://*.preview.vibeeasy.dev; Task 261 remains blocked on Task 271;
+- [x] full deterministic gate passes.
 
 # Stop condition
 
@@ -943,7 +943,7 @@ Manual billing/provider action required:
 Follow-ups intentionally not done:
 - Task 261 iframe implementation
 ~~~
-## Implementation evidence — 2026-10-06 (in progress)
+## Implementation evidence — 2026-10-06
 
 - Research: current [Sandbox separate-hostname guidance](https://developers.cloudflare.com/sandbox/previews/serve-previews-on-their-own-hostnames/) recommends proxied wildcard DNS and direct `getTcpPort` forwarding. The pinned Sandbox 1.0.0 ProjectSandbox already uses this mechanism; `exposePort` and a provider base hostname have no runtime role.
 - Pinned provider: cloudflare/cloudflare 5.23.0 schema/source supports advanced packs, apex + wildcard host sets, create/delete/import and computed status. [Pinned resource documentation](https://raw.githubusercontent.com/cloudflare/terraform-provider-cloudflare/v5.23.0/docs/resources/certificate_pack.md) warns that packs cannot update in place. Google/TXT/90 days matches the current [CA constraints](https://developers.cloudflare.com/ssl/reference/certificate-authorities/). Rotation requires explicit active-first two-phase ownership; create-before-destroy is only the creation ordering primitive.
@@ -954,5 +954,15 @@ Follow-ups intentionally not done:
 - Canonical development/test host is `prj-<payload>.preview.vibeeasy.dev`; typed `previewDomain` projects as `PREVIEW_BASE_HOST`. No SANDBOX_HOSTNAME coordinate, p-prefix parser, shared-host issuer/router, v1 token or legacy-cookie authorization remains. Current v2 Project/purpose/signature/expiry and host-only bootstrap cookie semantics remain.
 - Real random canonical Project host: DNS resolution, TLS 1.3 with the exact wildcard SAN and fail-closed unissued-host HTTP response passed. Random, legacy-prefix, underscore and invalid-ID namespace labels returned 404. This is ingress/TLS proof, not yet real application/HMR acceptance.
 - Focused contracts 52/52, config 30/30, Platform preview 38/38, readiness/security 32/32, dashboard 112/112, ingress 5/5, hydration/PostgreSQL 21/21 and AX 15/15 passed. Infrastructure mock tests 3/3 and development validate passed with pinned provider.
-- Initial full checks exposed retained shared-host readiness/URL fixtures. Fixtures now use the actual canonical router/builder; no product test or assertion was weakened. The corrected full gate is running.
+- Initial full checks exposed retained shared-host readiness/URL fixtures. Fixtures now use the actual canonical router/builder; no product test or assertion was weakened. The corrected full deterministic gate passed: 26 tasks, 1,579 tests.
 - Docs impact: architecture, configuration, infrastructure, resource naming, testing, local setup, infra runbook and Task 261 coordinate assumptions updated; Task 140 evidence remains historical.
+
+## Closeout — 2026-10-06
+
+- Matching development publication completed for Auth, Platform, Dispatch, preview ingress and dashboard. Production-environment infrastructure/publication was excluded. Final development OpenTofu plan returned no changes; exact API inspection confirmed the active certificate, dedicated wildcard DNS/route and canonical Platform/ingress variables. Auth/API readiness and dashboard HTTP checks passed.
+- Real-cloud run finished naturally without interruption on operator instruction, including owned fixture cleanup. The two-Project preview test passed: distinct canonical origins, signed bootstrap, host-only cookies, clean redirects, HTML/assets/SPA, same-origin WebSockets, persistent-page HMR and cross-Project capability/source isolation. Both Project cleanup worlds completed through their awaited finally paths.
+- The dashboard cloud test failed before opening preview on its stale `Production status is unavailable` expectation; its explicit CLOUD_CLEANUP receipt was emitted. The suite also still expects Open Preview to call workspace.ensure, contrary to Task 248's warm-only preview-url contract. Preserve that first failure; update the fixture to real agent-started compute/current dashboard semantics during Task 271 acceptance. The combined cloud command exited 1 (one passed, one failed), not an aggregate acceptance pass.
+- The operator explicitly directed skipping further acceptance because Task 271 must repeat it, and letting the in-flight run finish cleanup. Remaining dashboard acceptance is deferred, not passed; no further acceptance run or timeout/retry change was made.
+- Full deterministic gate passed (26 tasks, 1,579 tests). An earlier unchanged production Workflow integration poll failed with status running instead of errored at its default 1,000ms bound; the unchanged isolated case and subsequent normal full gate passed. Cause remains unclassified; no timeout/retry/scheduling policy was changed. Final configuration inventory metadata checks passed after the gate.
+- Provider permission/billing action: none needed. Existing Cloudflare token successfully performed certificate/DNS/route provisioning and Worker publication. Certificate management requires Zone → SSL and Certificates → Edit scoped to vibeeasy.dev; existing token already had it.
+- Follow-ups: Task 271 owns dedicated Live ingress and combined Working/Live acceptance; Task 261 owns the iframe. Task 270 introduces no iframe or production-environment deployment.

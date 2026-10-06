@@ -1,6 +1,6 @@
 # Task 271 — Dedicated Live App Namespace and Legacy Production URL Cutover
 
-**Status:** Queued — execute immediately after Task 270 and before Task 261.
+**Status:** Queued — next executable task after completed Task 270 and before Task 261.
 
 **Priority:** P0
 
@@ -897,6 +897,8 @@ do not blindly repeat
 ~~~
 
 ## Milestone 3 — real Live/Working acceptance + convergence
+
+Task 270 acceptance handoff (2026-10-06): its two-Project Working HTTP/assets/SPA/HMR and isolation cloud test passed. The dashboard cloud test failed on a stale `Production status is unavailable` expectation and still expects Open Preview to call workspace.ensure, contrary to the implemented warm-only Task-248 contract. Its owned cleanup completed. The operator deferred further acceptance to this task. Correct that fixture using real agent-started workspace readiness and the current preview-url endpoint before running dashboard acceptance; preserve the prior failure evidence and do not weaken product assertions or increase timeouts.
 
 Run the smallest existing real development release/route acceptance that proves the new public Live URL, stable active deployment/data behavior and direct Dispatch routing.
 
