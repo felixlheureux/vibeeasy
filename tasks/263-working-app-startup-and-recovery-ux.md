@@ -1,6 +1,6 @@
 # Task 263 — Working-App Startup and Automatic Recovery UX
 
-**Status:** Queued — execute after Task 262.
+**Status:** Complete — readiness-driven automatic startup/recovery, deterministic gate and real local Chromium HTTP 503 recovery proof passed on 2026-10-06; no deployment.
 
 **Priority:** P0
 
@@ -518,14 +518,14 @@ Run the focused deployed-development preview journey after deterministic gates i
 
 # Acceptance criteria
 
-- [ ] Working viewer has truthful resting/starting/connecting/ready/unavailable states;
-- [ ] iframe is not mounted until Task-258 preview readiness is available;
-- [ ] transient preview convergence is handled by observational refetch, not blind retry;
-- [ ] capability issuance is at most once per authoritative available transition;
-- [ ] a healthy loaded iframe is not repeatedly reloaded by readiness polling;
-- [ ] startup/failure states use useful in-canvas affordances rather than generic text/toast errors;
-- [ ] dashboard never starts compute;
-- [ ] real browser startup/recovery proof passes.
+- [x] Working viewer has truthful resting/starting/connecting/ready/unavailable states;
+- [x] iframe is not mounted until Task-258 preview readiness is available;
+- [x] transient preview convergence is handled by observational refetch, not blind retry;
+- [x] capability issuance is at most once per authoritative available transition;
+- [x] a healthy loaded iframe is not repeatedly reloaded by readiness polling;
+- [x] startup/failure states use useful in-canvas affordances rather than generic text/toast errors;
+- [x] dashboard never starts compute;
+- [x] real browser startup/recovery proof passes.
 
 # Stop condition
 
@@ -559,3 +559,129 @@ Deviations:
 Follow-ups intentionally not done:
 - Task 264 HMR bridge
 ~~~
+
+
+## Implementation — 2026-10-06
+
+Implemented:
+- The existing scoped workspace query and WorkingAppViewer now drive an automatic
+  Working-app canvas. The dashboard issues no workspace start/ensure request.
+- Removed the manual Open/Close flow and obsolete workspace-only status presenter;
+  retained private full-size navigation and the established iframe restrictions.
+
+Readiness mapping:
+- Cold/stopped → resting, without a capability or active timer.
+- Missing layered fields/non-running or unknown process → starting.
+- Ready workspace + running process + transient route/observation failure → connecting.
+- Available preview admits one capability; initial iframe load triggers one fresh
+  readiness inspection before the overlay clears. A load event alone is not health.
+- Settled application rejection/read/access/security failures → inline unavailable,
+  with safe inspection copy and no inference that customer code is broken.
+- A loaded frame survives transient observations; definitive cold/stopped,
+  authorization or contract failure clears it.
+
+Refresh policy/evidence:
+- Existing browser policy: five-second active-release refresh, 30-second product
+  freshness, one transient read retry, no background interval.
+- Prior Task-258/261 evidence establishes reachable previews, but contains no
+  quantitative provider convergence distribution. No two-second convergence
+  guarantee is assumed. The independent browser-safe
+  dashboardQueryPolicy.workingAppReadinessRefreshMs uses the conservative existing
+  five-second cadence, with no environment override or provider timeout increase.
+- TanStack Query owns the one adaptive readiness interval. Only successful
+  starting/connecting observations enable it; stable/error/loaded states and
+  observer teardown disable it. This is a frequency bound and state-lifetime
+  policy, not a provider-convergence deadline.
+- The local Chromium controlled-readiness fixture observed 4,848ms from availability
+  to rendered app, five readiness reads including first-load inspection, and one
+  capability. This measures browser scheduling over HTTP fixtures, not cloud latency.
+
+Capability-attempt model:
+- Component-local controller plus an admission flag permits one pending request
+  per observed availability transition. Unchanged available reads do not replay
+  failed capability issuance. POST outcomes never enter Query/mutation caches.
+- Unknown response → authoritative read first. A later unavailable→available
+  observation permits a fresh attempt. A human's successful explicit status
+  inspection after a recoverable failure can permit one fresh attempt; unsafe
+  navigation envelopes and settled authorization failures remain blocked.
+- Account/Project/route replacement aborts and discards pending capability state.
+  Source/capabilities remain transient local navigation state only.
+
+Startup affordance:
+- Fixed canvas with decorative layout skeletons, announced state, inline safe
+  failure, shared StatusBadge and one status-refresh action. Desktop/mobile
+  startup and failure screenshots use the existing browser journey.
+
+Automatic recovery:
+- First-load readiness inspection detects unavailable routes even though Chromium
+  emits load for HTTP 503. It discards the failed frame and waits for later observed
+  availability before issuing one fresh capability. Delivered navigation errors
+  also clear and inspect; no blind iframe/capability retry exists.
+- Healthy frames retain identity through transient readiness observations and
+  manual refresh. Subsequent application navigations do not restart startup handling.
+
+Research:
+- Installed TanStack Query/core 5.104.0 and official
+  [cancellation](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation)
+  documentation and [release notes](https://github.com/TanStack/query/releases)
+  checked; pinned queryObserver source confirms functional interval selection,
+  visible-tab gating and timer disposal. No dependency upgrade.
+- Official polling/reference retrieval failed; the pinned authoritative source
+  and actual jsdom observers establish those mechanisms.
+- [MDN iframe event behavior](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#error_and_load_event_behavior)
+  documents that browsers suppress iframe error events and emit load even on
+  failure. The task's navigation-error assumption is handled by fresh first-load
+  readiness inspection, without a prohibited event/HMR bridge.
+
+Docs impact: updated control-panel-frontend.md, configuration.md and testing.md
+for startup ownership, browser-safe refresh policy and evidence classification.
+
+Deviations: use the existing five-second cadence rather than the candidate two
+seconds; first iframe load performs a fresh authoritative readiness read because
+browser events cannot establish successful navigation. Controlled local Chromium
+HTTP fixtures prove browser behavior; no provider-routing change or cloud latency
+claim. The hosted journey is updated for automatic viewing but is not a pass until
+run against a published matching dashboard.
+
+Follow-ups intentionally not done:
+- Task 264 HMR bridge.
+- Provider/routing changes, workspace.ensure changes, production/deployment controls.
+
+Final verification:
+- Control-panel typecheck and build passed. Existing bundle-size warning remains.
+- Final dashboard suite passed 134 tests, including scoped pending capability,
+  repeated available observations, stable/hidden/error timer behavior, late-read
+  cancellation, unsafe navigation, account/Project/route replacement, first-load
+  inspection, HTTP/access failure and healthy-frame preservation.
+- `corepack pnpm test:dashboard:local` passed against actual local dashboard,
+  Auth, Platform and PostgreSQL. Startup and actual Chromium HTTP 503 frame
+  recovery use explicit HTTP fixtures; stale capability rejection uses real
+  BFF/Platform against cold owned Projects. Existing light/dark, contrast,
+  keyboard, auth, navigation and 1280/375/640px reflow proof passed.
+- Final browser log: `/tmp/vibeeasy-263-browser-final.log`. Startup and failure
+  screenshots: `/tmp/vibeeasy-263-connecting-{1280,375}.png` and
+  `/tmp/vibeeasy-263-unavailable-{1280,375}.png`; both mobile canvases reviewed.
+- Browser fixtures/accounts were cleaned by the existing finally path. Stopped
+  the owned launcher and verified ports 5173/8787/8788 free before the full gate;
+  the developer PostgreSQL retains its normal lifetime.
+- `corepack pnpm check` passed all 26 Turbo tasks and 1,614 deterministic tests,
+  including PostgreSQL/workerd, tooling typechecks, builds and static checks.
+  Evidence: `/tmp/vibeeasy-263-check.log` (1m28.655s, no cached tasks).
+- Architecture, tooling typecheck, docs checks and diff whitespace checks passed.
+- No native/provider/cloud/AX run: browser lifecycle changed, with no new public
+  agent contract or provider/routing behavior. No deployment or database reset.
+
+Failure evidence:
+- Initial UI failures were an obsolete manual-Open assertion in deployment tests
+  and a synthetic non-bubbling iframe error not reaching React's bubble handler.
+  Updated the action assertion and used capture for delivered error events; added
+  actual first-load inspection and real Chromium 503 proof rather than depending
+  on an event browsers suppress.
+- Local browser attempts one and two stopped at stale manual-Open assertions.
+  Attempt three completed startup/security/full-size proof, then identified
+  duplicate failure alerts and the old status-error wording. Consolidated alert
+  announcements and updated the owning assertion. Final browser acceptance passed.
+- No test or provider timeout was increased, no retry/sleep was added, and the
+  observed failures were not attributed to provider slowness.
+
+Task 263 is complete. Next execute Task 264; its HMR bridge remains unimplemented.

@@ -1,17 +1,37 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { MonitorIcon } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { RefreshCwIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { MutationOutcomeUnknown } from "@/lib/api/client";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StatusBadge } from "@/components/ui/status-badge";
+import {
+  ApiFailure,
+  ContractFailure,
+  HttpFailure,
+  MutationOutcomeUnknown,
+} from "@/lib/api/client";
 import { useAccountScope } from "@/lib/query/scope";
 import { requestPreviewUrl } from "../api";
 import { previewNavigationUrl } from "../preview";
 import { workspaceQuery } from "../queries";
+import { workingAppState } from "../readiness";
 import { ReadError } from "./read-error";
+
+function settledAccessFailure(error: unknown) {
+  const status =
+    error instanceof ApiFailure
+      ? error.problem.status
+      : error instanceof HttpFailure
+        ? error.status
+        : undefined;
+  return (
+    error instanceof ContractFailure ||
+    (status !== undefined && [401, 403, 404].includes(status))
+  );
+}
 
 export function PreviewOpen(props: {
   projectId: string;
-  ready: boolean;
   children?: ReactNode;
 }) {
   const scope = useAccountScope();
@@ -25,155 +45,245 @@ export function PreviewOpen(props: {
 
 function WorkingAppViewer({
   projectId,
-  ready,
   children,
 }: {
   projectId: string;
-  ready: boolean;
   children?: ReactNode;
 }) {
   const scope = useAccountScope();
-  const client = useQueryClient();
-  const pending = useRef<{ controller: AbortController } | null>(null);
   const [source, setSource] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [notice, setNotice] = useState("");
+  const [failedNavigation, setFailedNavigation] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const inspectingLoad = useRef(false);
+  // One attempt per observed unavailable -> available transition. A failed POST
+  // cannot re-arm itself through an unchanged available inspection.
+  const armed = useRef(true);
+  const result = useQuery(
+    workspaceQuery(scope.accountScope, projectId, loaded),
+  );
+  const observed = result.isError
+    ? "unavailable"
+    : workingAppState(result.data);
+  const state =
+    loaded && observed !== "resting" && !settledAccessFailure(result.error)
+      ? "ready"
+      : error || failedNavigation
+        ? "unavailable"
+        : observed;
+  const refetch = result.refetch;
+
   useEffect(
     () => () => {
-      pending.current?.controller.abort();
+      pending.current?.abort();
       pending.current = null;
     },
     [],
   );
+
   useEffect(() => {
-    if (!ready) {
-      pending.current?.controller.abort();
+    const definitiveStop =
+      observed === "resting" || settledAccessFailure(result.error);
+    if (definitiveStop || (!loaded && observed !== "ready")) {
+      pending.current?.abort();
       pending.current = null;
-      setBusy(false);
       setSource(null);
+      setLoaded(false);
     }
-  }, [ready]);
-
-  async function open() {
-    if (!ready || pending.current || !scope.isCurrent()) return;
-    setError(null);
-    setNotice("");
+    if (result.isSuccess && observed !== "ready") {
+      armed.current = true;
+      setFailedNavigation(false);
+      if (!settledAccessFailure(error)) setError(null);
+    }
+    if (
+      observed !== "ready" ||
+      source ||
+      pending.current ||
+      !armed.current ||
+      settledAccessFailure(error) ||
+      !scope.isCurrent()
+    )
+      return;
+    armed.current = false;
     const controller = new AbortController();
-    const operation = { controller };
-    try {
-      pending.current = operation;
-      setBusy(true);
-      const result = await requestPreviewUrl(projectId, controller.signal);
-      if (pending.current !== operation || !scope.isCurrent()) {
-        return;
-      }
-      const url = previewNavigationUrl(result.preview_url, projectId);
-      setSource(url);
-
-      void client.invalidateQueries(
-        workspaceQuery(scope.accountScope, projectId),
-      );
-    } catch (failure) {
-      if (
-        pending.current === operation &&
-        scope.isCurrent() &&
-        !controller.signal.aborted
-      ) {
-        setSource(null);
+    pending.current = controller;
+    setError(null);
+    setFailedNavigation(false);
+    void requestPreviewUrl(projectId, controller.signal)
+      .then((response) => {
+        if (pending.current !== controller || !scope.isCurrent()) return;
+        setSource(previewNavigationUrl(response.preview_url, projectId));
+      })
+      .catch((failure: unknown) => {
+        if (
+          pending.current !== controller ||
+          !scope.isCurrent() ||
+          controller.signal.aborted
+        )
+          return;
         setError(failure);
-        void client.invalidateQueries(
-          workspaceQuery(scope.accountScope, projectId),
-        );
-        if (failure instanceof MutationOutcomeUnknown)
-          setNotice(
-            "Working app access could not be confirmed. Refresh working app status before trying again.",
-          );
-      }
-    } finally {
-      if (pending.current === operation) {
-        pending.current = null;
-        if (scope.isCurrent()) setBusy(false);
-      }
+        // Inspect, never replay the POST because its response was lost.
+        void refetch();
+      })
+      .finally(() => {
+        if (pending.current === controller) pending.current = null;
+      });
+  }, [
+    observed,
+    result.isSuccess,
+    result.error,
+    loaded,
+    source,
+    error,
+    scope,
+    projectId,
+    refetch,
+  ]);
+
+  async function refresh() {
+    const inspection = await refetch();
+    if (!scope.isCurrent() || !inspection.isSuccess) return;
+    // An explicit inspection permits one new access attempt after failure.
+    if (!settledAccessFailure(error) && (error || failedNavigation)) {
+      armed.current = true;
+      setError(null);
+      setFailedNavigation(false);
     }
   }
+
+  const labels = {
+    resting: result.data?.workspace.status === "stopped" ? "Stopped" : "Asleep",
+    starting: "Starting",
+    connecting: "Connecting",
+    ready: loaded ? "Ready" : "Connecting",
+    unavailable: "Unavailable",
+  } as const;
+  const waiting =
+    state === "starting" ||
+    state === "connecting" ||
+    (state === "ready" && !loaded);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge
+          label={labels[state]}
+          tone={
+            state === "unavailable"
+              ? "danger"
+              : state === "ready" && loaded
+                ? "success"
+                : "neutral"
+          }
+        />
         <Button
           type="button"
-          disabled={!ready || busy || source !== null || error !== null}
-          onClick={() => void open()}
+          variant="outline"
+          disabled={result.isFetching}
+          onClick={() => void refresh()}
         >
-          <MonitorIcon aria-hidden="true" />
-          {busy ? "Opening working app…" : "Open working app"}
+          <RefreshCwIcon aria-hidden="true" />
+          Refresh working app status
         </Button>
-        {source && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setSource(null)}
-          >
-            Close working app
-          </Button>
-        )}
         {children}
       </div>
-      <p className="text-sm text-muted-foreground">
-        {ready
-          ? "Your working app opens privately here. If it cannot load, refresh working app status."
-          : "Your working app is available while your assistant is working. Ask your assistant to start it."}
-      </p>
-      {ready && source && (
-        <iframe
-          title="Working app"
-          src={source}
-          sandbox="allow-scripts allow-same-origin allow-forms"
-          referrerPolicy="no-referrer"
-          allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-write 'none'; payment 'none'; fullscreen 'none'"
-          className="h-[32rem] w-full rounded-md border bg-background"
-        />
-      )}
-      {!source && (
-        <section
-          className="flex min-h-80 items-center justify-center rounded-md border bg-muted/30 p-6 text-center"
-          aria-label="Working app canvas"
-        >
-          <p className="text-sm text-muted-foreground">
-            {busy
-              ? "Opening your working app…"
-              : "Your private working app appears here when opened."}
-          </p>
-        </section>
-      )}
-      {notice && (
-        <p role="status" className="text-sm">
-          {notice}
-        </p>
-      )}
-      {error !== null && (
-        <ReadError
-          error={error}
-          resource="Working app"
-          retryLabel="Refresh working app status before retrying"
-          retry={() => {
-            void client
-              .fetchQuery({
-                ...workspaceQuery(scope.accountScope, projectId),
-                staleTime: 0,
-              })
-              .then(() => {
-                if (scope.isCurrent()) {
-                  setError(null);
-                  setNotice("");
+      <section
+        className="relative min-h-80 overflow-hidden rounded-md border bg-muted/30"
+        aria-label="Working app canvas"
+        aria-busy={waiting}
+      >
+        {source && state === "ready" && (
+          <iframe
+            title="Working app"
+            src={source}
+            sandbox="allow-scripts allow-same-origin allow-forms"
+            referrerPolicy="no-referrer"
+            allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-write 'none'; payment 'none'; fullscreen 'none'"
+            className="h-[32rem] w-full bg-background"
+            onLoad={async (event) => {
+              if (loaded || inspectingLoad.current) return;
+              inspectingLoad.current = true;
+              const frame = event.currentTarget;
+              try {
+                // Browsers also emit load for failed iframe navigations. Inspect
+                // the authoritative route before accepting this first load.
+                const inspection = await refetch();
+                if (!frame.isConnected || !scope.isCurrent()) return;
+                if (
+                  inspection.isSuccess &&
+                  workingAppState(inspection.data) === "ready"
+                ) {
+                  setLoaded(true);
+                } else {
+                  setSource(null);
+                  armed.current = true;
                 }
-              })
-              .catch(() => {
-                /* Preserve the original safe failure until inspection succeeds. */
-              });
-          }}
-        />
-      )}
+              } finally {
+                inspectingLoad.current = false;
+              }
+            }}
+            onErrorCapture={() => {
+              setSource(null);
+              setLoaded(false);
+              armed.current = false;
+              setFailedNavigation(true);
+              void refetch();
+            }}
+          />
+        )}
+        {!(loaded && state === "ready") && (
+          <div
+            className={`${source ? "absolute inset-0 bg-background/95" : "min-h-80"} flex flex-col items-center justify-center gap-5 p-6 text-center`}
+          >
+            {waiting && (
+              <div aria-hidden="true" className="w-full max-w-lg space-y-3">
+                <Skeleton className="h-8 w-1/3" />
+                <Skeleton className="h-24 w-full" />
+                <div className="flex gap-3">
+                  <Skeleton className="h-16 w-1/2" />
+                  <Skeleton className="h-16 w-1/2" />
+                </div>
+              </div>
+            )}
+            <div
+              role={
+                state === "unavailable" && !result.isError && error === null
+                  ? "alert"
+                  : "status"
+              }
+              className="space-y-2"
+            >
+              <p className="font-medium">
+                {state === "resting"
+                  ? "Your app is resting"
+                  : state === "starting"
+                    ? "Starting your app…"
+                    : waiting
+                      ? "Connecting to your app…"
+                      : "The working app could not be reached."}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {state === "resting"
+                  ? "Continue building with your AI assistant to start it again."
+                  : state === "starting"
+                    ? "Preparing the latest changes."
+                    : state === "unavailable"
+                      ? "Refresh working app status or continue building with your assistant."
+                      : "Waiting for your app to become available."}
+              </p>
+            </div>
+            {(result.isError || error !== null) && (
+              <ReadError resource="Working app" error={error ?? result.error} />
+            )}
+            {error instanceof MutationOutcomeUnknown && (
+              <p className="text-sm">
+                Working app access could not be confirmed. Refresh working app
+                status before another attempt.
+              </p>
+            )}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

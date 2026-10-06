@@ -57,6 +57,15 @@ production preserved through running/failed next releases at desktop/mobile
 widths. Overview additionally proves URL-owned Working/Live selection through
 reload/back/forward, unpublished state without a share link, exact confirmed Live
 URL copying, and current Live preserved through running/failed updates. The
+Working embedding fixture observes resting→starting→connecting→available in real
+Chromium through controlled HTTP readiness fixtures. It proves automatic mounting,
+one capability, retained loaded frames, and desktop/mobile private canvas layout.
+A real 503 iframe navigation emits load; a fresh readiness inspection discards it
+and a later available observation automatically recovers with one fresh capability.
+These controlled transitions prove browser scheduling/presentation, not provider
+convergence. Focused jsdom observers prove hidden-tab gating, stable/error stop and
+consumed-signal teardown; component failures prove unknown access outcomes inspect
+without replay and initial navigation-failure recovery. The
 Working embedding fixture exercises the authenticated full-size dashboard route,
 Private labeling, hidden capability and desktop/mobile canvas layout with owned
 HTTP content; actual provider bootstrap/HMR remains the explicit cloud journey.

@@ -303,16 +303,28 @@ Projects uses the shell title with concise feature context, a dominant search fi
 
 Selected Project identity shows name, slug and Active/Archived lifecycle together.
 Overview presents Your app with Working/Private and Live/Public version links.
-Working’s Ready, Asleep, Stopped and Unavailable labels come only from the
-workspace observation; pending reads imply no status. Open working app is primary,
-status refresh is secondary, and Project metadata refresh stays a separate quiet
-action. Live uses canonical read-only current/desired/latest resources, while
-technical release history remains on Deployments. Inline working-app notices,
-errors and inspection after failed access requests stay beside the viewer.
+Working derives resting, starting, connecting, ready and unavailable presentation
+from the canonical scoped workspace query plus the iframe's local lifecycle.
+Cold/stopped workspaces rest without a timer, capability or compute start.
+Missing readiness fields and non-running development processes show a startup
+canvas; running processes with transient route/observation failures show Connecting.
+Known application-unavailable observations and failed reads show an inline,
+reachable-state failure without blaming customer code. Starting/connecting views
+refresh at the browser policy cadence through TanStack Query, with background
+polling disabled. Stable states, failed reads, loaded frames and observer teardown
+stop startup polling; focus/reconnect/manual inspection retain their normal policy.
+Live uses canonical read-only current/desired/latest resources; detailed release
+history remains on Deployments.
 
-The selected Project’s Working view observes the canonical workspace resource without waking compute. Shared response schemas retain only development status and the on-demand preview capability; selection comes from the route's Project context. Parsing accepts and strips older servers' extra ownership fields. Roll out this compatible dashboard build before Platform removes those fields, and reload existing tabs still running the older required-field parser. Development status and manual/focus/reconnect refresh use account/Project-scoped cancellable Query options. Production observes its own canonical public resource with independent loading/error/refresh state. Current production comes only from `current`, never history order or desired/latest success. A failed or superseded next release leaves the confirmed current release visible; a production link is offered only when current and a safe HTTPS public URL exist.
-
-Open working app is enabled only when the current workspace observation is ready; pending, failed, asleep or stopped observations leave it disabled and direct the user to their assistant. Explicit action requests `POST /workspace/preview-url`. Platform authorizes the active Project, inspects current runtime readiness without starting compute, and issues a fresh URL only if ready. The dashboard adapter exposes this same-origin POST and does not expose workspace ensure. Agent `workspace.ensure` still starts/prepares development and returns a preview URL. A stale-ready request fails safely and refreshes status; there is no ensure fallback or extra polling.
+Only ready workspace + running development process + available preview admits a
+fresh warm capability. Availability transitions admit at most one pending request;
+unchanged available observations never replay a failed request. Unknown capability
+outcomes first inspect status. A later unavailable-to-available observation, or an
+explicit successful status inspection after a recoverable failure, admits one
+fresh attempt. Invalid navigation envelopes remain settled security failures.
+There is no dashboard ensure fallback. The viewer is an app canvas with layout
+skeletons and useful status copy, with Refresh working app status and the private
+full-size route alongside it. No startup state is persisted.
 
 The working app runs directly at the exact Project preview origin in a cross-origin
 iframe. Validate HTTPS, canonical selected-Project host and bootstrap path before
@@ -320,11 +332,16 @@ mounting it. The sandbox permits only scripts, same-origin application behavior
 and forms; no top navigation, popups, downloads or permission delegation. Use a
 meaningful title and no-referrer. The signed capability exists only in the request
 result and component-local navigation state, never visible text/links, Query,
-storage or reporting. Route/account teardown aborts pending requests and discards
-late results and the frame. Unknown capability outcomes require status inspection
-before another explicit open; there is no automatic replay. Cross-origin iframe
-load events cannot prove application health or reliably reveal navigation errors;
-keep status refresh and close/reopen available inside the viewer surface.
+storage or reporting. Route/account/Project teardown aborts pending requests and
+discards late results and the frame. Initial load triggers one fresh readiness
+inspection before removing the startup overlay; the load event itself cannot
+prove customer application health. Browsers do not reliably emit iframe
+navigation errors, so the viewer uses authoritative readiness to avoid opening
+too early. A delivered navigation failure, or a failed first-load readiness inspection,
+clears the frame and waits for new authoritative availability before another
+attempt. Once loaded, transient observations retain the same frame;
+definitive cold/stopped state or security failure clears it. HMR state belongs to
+Task 264, with no event bridge in startup handling.
 
 Built/deployed dashboard assets run through the Worker, whose CSP allows frames only from the
 configured dedicated preview namespace (`https://*.preview.vibeeasy.dev` in
@@ -337,7 +354,10 @@ Dashboard documents retain frame-ancestors none. Vite development keeps its
 existing local HTML/refresh routing; its inline preamble is not a deployed asset. Generated application bytes never
 pass through the dashboard BFF.
 
-Preview capabilities are fetched on demand from Platform, not reconstructed from provider IDs. Tokenized links are short-lived, never persisted in browser storage/query persistence/analytics or eagerly prefetched as ordinary data. Open generated applications isolated from the dashboard (`noopener`); obtain a fresh capability when needed and handle popup blocking without leaking credentials. Preview origins receive no dashboard auth credentials.
+Preview capabilities are fetched only after observed availability from Platform.
+They are never reconstructed from provider IDs, persisted in browser storage,
+Query persistence or analytics, or eagerly prefetched as ordinary data. Preview
+origins receive no dashboard auth credentials.
 
 Test built assets under actual Worker headers/CSP, including fonts, portals, styles, and navigation. Keep CSP/header generation single-owned; no blanket script/CSP relaxation for a component. Browser-only network destinations require an explicit allowlist when introduced. Support a safe recoverable stale-deployment/chunk-load failure without repeated auto-reloads or silent loss of form input. Prefer route-level lazy loading for substantial features; devtools/optional heavy packages stay out of the initial production bundle. Measure before adding virtualization or memoization ceremony.
 

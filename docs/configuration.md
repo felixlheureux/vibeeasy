@@ -26,6 +26,15 @@ The browser imports only `@vibeeasy/config/browser`. Its committed dashboard que
 `dashboardQueryPolicy.activeReleaseRefreshMs` owns the five-second visible-tab
 deployment refresh interval. Only observed unstable releases enable it;
 terminal/empty views and failed reads stop polling. It has no environment override.
+`dashboardQueryPolicy.workingAppReadinessRefreshMs` independently owns the
+five-second visible-tab startup observation cadence. It follows the existing
+conservative active-release cadence. Provider convergence has no assumed
+two-second guarantee. Only starting/connecting views enable it; cold/stopped, available,
+settled application failure, failed reads and loaded frames disable it. It bounds
+observation frequency, not provider convergence latency, and has no environment
+override. Read retries retain the common bounded policy; capability POSTs never
+poll or retry on a timer.
+
 
 Project template source descriptors are immutable PostgreSQL catalog metadata backed by retained platform build artifacts. They are not Worker environment coordinates or R2 publication secrets. Initial Git identity/date, artifact digest and reserved staging path are correctness constants owned by the registry/bootstrap, not runtime tuning. Bootstrap reuses the existing Git operation deadline and headroom. No legacy source-repository metadata remains. The Worker environment-read scan checks executable JS/TS source; retained template JSON is customer application data, whose embedded build scripts may read Node environment variables. The tracked-secret-file scan still covers every file.
 

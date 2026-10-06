@@ -1,22 +1,47 @@
 import { focusManager } from "@tanstack/react-query";
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { buildPreviewHost, newId } from "@vibeeasy/contracts";
+import {
+  buildPreviewHost,
+  newId,
+  type WorkspaceState,
+} from "@vibeeasy/contracts";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { App } from "@/app/app";
 import { previewCoordinates } from "@/lib/env";
 
 const id = newId("project");
 const host = buildPreviewHost(id, previewCoordinates.baseHost, "prj-");
 const url = `https://${host}/s/private-signed-capability`;
+const available: WorkspaceState = {
+  workspace: { status: "ready" },
+  development_process: { status: "running" },
+  preview: { status: "available", reason: "none" },
+};
+const connecting: WorkspaceState = {
+  ...available,
+  preview: { status: "unavailable", reason: "preview_route_unavailable" },
+};
+let readiness: WorkspaceState;
+let requests = 0;
+let reads = 0;
 const server = setupServer(
   http.get("/api/identity", () =>
     HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) }),
@@ -42,11 +67,17 @@ const server = setupServer(
       latest: null,
     }),
   ),
-  http.get(`/api/projects/${id}/workspace`, () =>
-    HttpResponse.json({
-      workspace: { status: "ready" },
-    }),
-  ),
+  http.get(`/api/projects/${id}/workspace`, () => {
+    reads++;
+    return HttpResponse.json(readiness);
+  }),
+  http.post(`/api/projects/${id}/workspace/preview-url`, () => {
+    requests++;
+    return HttpResponse.json({ preview_url: url });
+  }),
+  http.post(`/api/projects/${id}/workspace/ensure`, () => {
+    throw new Error("Dashboard must never start compute");
+  }),
 );
 beforeAll(() => {
   window.scrollTo = () => {};
@@ -59,19 +90,107 @@ afterEach(() => {
   vi.restoreAllMocks();
   window.history.replaceState({}, "", "/");
 });
+beforeEach(() => {
+  readiness = { workspace: { status: "cold" } };
+});
 afterAll(() => server.close());
-function mount() {
-  window.history.replaceState({}, "", `/projects/${id}`);
-  render(<App />);
+function mount(search = "") {
+  readiness ??= { workspace: { status: "cold" } };
+  requests = 0;
+  reads = 0;
+  window.history.replaceState({}, "", `/projects/${id}${search}`);
+  return render(<App />);
 }
+async function refresh() {
+  await userEvent.click(
+    screen.getByRole("button", { name: "Refresh working app status" }),
+  );
+}
+
+it.each(["cold", "stopped"] as const)(
+  "rests for %s without a capability or compute start",
+  async (status) => {
+    readiness = { workspace: { status } };
+    mount();
+    await screen.findByText("Your app is resting");
+    expect(screen.queryByTitle("Working app")).toBeNull();
+    expect(requests).toBe(0);
+    expect(
+      screen.getByText(
+        "Continue building with your AI assistant to start it again.",
+      ),
+    ).toBeTruthy();
+  },
+);
+it.each([
+  [{ workspace: { status: "ready" } }, "Starting your app…"],
+  [
+    { ...available, development_process: { status: "not_running" } },
+    "Starting your app…",
+  ],
+  [connecting, "Connecting to your app…"],
+  [
+    {
+      ...available,
+      preview: { status: "unknown", reason: "observation_failed" },
+    },
+    "Connecting to your app…",
+  ],
+] as const)(
+  "waits on layered readiness %j without opening too early",
+  async (state, copy) => {
+    readiness = state;
+    mount();
+    await screen.findByText(copy);
+    expect(requests).toBe(0);
+    expect(screen.queryByTitle("Working app")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      screen
+        .getByRole("region", { name: "Working app canvas" })
+        .getAttribute("aria-busy"),
+    ).toBe("true");
+  },
+);
+it("automatically recovers resting -> starting -> connecting -> available, then keeps a healthy frame", async () => {
+  readiness = { workspace: { status: "cold" } };
+  mount();
+  await screen.findByText("Your app is resting");
+  readiness = { ...available, development_process: { status: "not_running" } };
+  await refresh();
+  await screen.findByText("Starting your app…");
+  readiness = connecting;
+  await refresh();
+  await screen.findByText("Connecting to your app…");
+  expect(requests).toBe(0);
+  readiness = available;
+  await refresh();
+  const frame = await screen.findByTitle("Working app");
+  expect(requests).toBe(1);
+  expect(screen.getByText("Connecting to your app…")).toBeTruthy();
+  fireEvent.load(frame);
+  await screen.findByText("Ready", { exact: true });
+  readiness = connecting;
+  await refresh();
+  expect(screen.getByTitle("Working app")).toBe(frame);
+  readiness = available;
+  await refresh();
+  expect(screen.getByTitle("Working app")).toBe(frame);
+  expect(requests).toBe(1);
+  readiness = { workspace: { status: "stopped" } };
+  await refresh();
+  await screen.findByText("Your app is resting");
+  expect(screen.queryByTitle("Working app")).toBeNull();
+});
 it.each(["minimal", "extra-fields"])(
-  "observes and opens a fresh preview with %s server results",
+  "validates and isolates a fresh automatic capability from %s server results",
   async (version) => {
-    let requests = 0;
+    readiness = available;
     const store = vi.spyOn(Storage.prototype, "setItem");
     server.use(
       http.get(`/api/projects/${id}/workspace`, () =>
         HttpResponse.json({
+          ...available,
           workspace: {
             status: "ready",
             ...(version === "extra-fields"
@@ -80,34 +199,8 @@ it.each(["minimal", "extra-fields"])(
           },
         }),
       ),
-      http.post(`/api/projects/${id}/workspace/preview-url`, () => {
-        requests++;
-        return HttpResponse.json({
-          preview_url: url,
-          ...(version === "extra-fields"
-            ? { workspace_id: "hidden-workspace-id" }
-            : {}),
-        });
-      }),
     );
     mount();
-    await screen.findByText(/working app is ready/);
-    expect(requests).toBe(0);
-    expect(screen.getByRole("heading", { name: "Your app" })).toBeTruthy();
-    expect(
-      screen
-        .getByRole("link", { name: "Working · Private" })
-        .getAttribute("aria-current"),
-    ).toBe("page");
-    expect(screen.getByText("Private", { exact: true })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Copy|Share/ })).toBeNull();
-    expect(document.body.textContent).not.toMatch(
-      /Preview|Development|Production|Checkpoint|HMR/,
-    );
-    expect(screen.getByRole("link", { name: "Getting started" })).toBeTruthy();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Open working app" }),
-    );
     const frame = await screen.findByTitle("Working app");
     expect(frame.getAttribute("src")).toBe(url);
     expect(frame.getAttribute("sandbox")).toBe(
@@ -117,100 +210,204 @@ it.each(["minimal", "extra-fields"])(
     expect(frame.getAttribute("allow")).toContain("fullscreen 'none'");
     expect(document.querySelector(`a[href="${url}"]`)).toBeNull();
     expect(store).not.toHaveBeenCalled();
-    expect(document.body.textContent).not.toContain(
-      "private-signed-capability",
+    expect(document.body.textContent).not.toMatch(
+      /private-signed-capability|hidden-workspace-id|Preview|Development|Production|Checkpoint|HMR/,
     );
-    expect(document.body.textContent).not.toContain("hidden-workspace-id");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Close working app" }),
-    );
-    expect(screen.queryByTitle("Working app")).toBeNull();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Open working app" }),
-    );
-    await waitFor(() => expect(requests).toBe(2));
+    expect(screen.queryByRole("button", { name: /Copy|Share/ })).toBeNull();
+    await refresh();
+    expect(requests).toBe(1);
   },
 );
-
 it.each([
   "https://attacker.invalid/s/private",
   `https://${host}/s/private?copy=1`,
   `https://${host}/s/private#fragment`,
   `https://${buildPreviewHost(newId("project"), previewCoordinates.baseHost, "prj-")}/s/private`,
   "not a url",
-])(
-  "rejects malformed/wrong-origin capabilities before mounting the viewer: %s",
-  async (preview_url) => {
-    server.use(
-      http.post(`/api/projects/${id}/workspace/preview-url`, () =>
-        HttpResponse.json({
-          preview_url,
-        }),
-      ),
-    );
-    mount();
-    await screen.findByRole("heading", { name: "Overview Project" });
-    await userEvent.click(
-      screen.getByRole("button", { name: "Open working app" }),
-    );
-    await screen.findByRole("alert");
-    expect(screen.queryByTitle("Working app")).toBeNull();
-    expect(
-      screen.getByRole("heading", { name: "Overview Project" }),
-    ).toBeTruthy();
-  },
-);
-
-it("discards a pending capability on route teardown", async () => {
-  let release: (() => void) | undefined;
+])("rejects unsafe capabilities without replay: %s", async (preview_url) => {
+  readiness = available;
   server.use(
-    http.post(`/api/projects/${id}/workspace/preview-url`, async () => {
-      await new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      return HttpResponse.json({ preview_url: url });
+    http.post(`/api/projects/${id}/workspace/preview-url`, () => {
+      requests++;
+      return HttpResponse.json({ preview_url });
     }),
   );
   mount();
-  await screen.findByText("Ready", { exact: true });
-  await userEvent.click(
-    screen.getByRole("button", { name: "Open working app" }),
-  );
-  await waitFor(() => expect(release).toBeTypeOf("function"));
-  expect(
-    screen
-      .getByRole("button", { name: "Opening working app…" })
-      .hasAttribute("disabled"),
-  ).toBe(true);
-  await userEvent.click(screen.getByRole("link", { name: "Getting started" }));
-  await screen.findByRole("heading", { name: "Getting started" });
-  release?.();
+  await screen.findByText("The working app could not be reached.");
   expect(screen.queryByTitle("Working app")).toBeNull();
+  await refresh();
+  expect(requests).toBe(1); // Invalid navigation is a settled security failure.
 });
-
-it.each([
-  ["ready", "Ready", "success"],
-  ["cold", "Asleep", "neutral"],
-  ["stopped", "Stopped", "neutral"],
-  ["future-state", "Unavailable", "danger"],
-  ["query-error", "Unavailable", "danger"],
-])("renders safe development status for %s", async (status, label, tone) => {
+it("does not replay unknown capability outcomes on unchanged available inspections", async () => {
+  readiness = available;
   server.use(
-    http.get(`/api/projects/${id}/workspace`, () =>
-      status === "query-error"
-        ? HttpResponse.json({}, { status: 503 })
-        : HttpResponse.json({ workspace: { status } }),
-    ),
+    http.post(`/api/projects/${id}/workspace/preview-url`, () => {
+      requests++;
+      return HttpResponse.error();
+    }),
   );
   mount();
-  const badge = await screen.findByText(label, { exact: true });
-  expect(badge.getAttribute("data-slot")).toBe("status-badge");
-  expect(badge.getAttribute("data-tone")).toBe(tone);
-  if (tone === "danger") {
-    await screen.findByRole("alert");
-    expect(screen.getByText(/Working app status is unavailable/)).toBeTruthy();
-    expect(document.body.textContent).not.toContain(status);
-  }
+  await screen.findByText(/Working app access could not be confirmed/);
+  await waitFor(() => expect(reads).toBeGreaterThan(1));
+  expect(requests).toBe(1);
+  readiness = connecting;
+  await refresh();
+  await screen.findByText("Connecting to your app…");
+  server.use(
+    http.post(`/api/projects/${id}/workspace/preview-url`, () => {
+      requests++;
+      return HttpResponse.json({ preview_url: url });
+    }),
+  );
+  readiness = available;
+  await refresh();
+  await screen.findByTitle("Working app");
+  expect(requests).toBe(2);
+});
+it("inspects initial frame failure and waits for a later unavailable-to-available transition", async () => {
+  readiness = available;
+  mount();
+  const frame = await screen.findByTitle("Working app");
+  readiness = connecting;
+  fireEvent.error(frame);
+  await waitFor(() => expect(screen.queryByTitle("Working app")).toBeNull());
+  await screen.findByText("Connecting to your app…");
+  expect(requests).toBe(1);
+  readiness = available;
+  await refresh();
+  await screen.findByTitle("Working app");
+  expect(requests).toBe(2);
+});
+it("shows settled application-unavailable evidence without blaming customer code", async () => {
+  readiness = {
+    ...available,
+    preview: { status: "unavailable", reason: "application_unavailable" },
+  };
+  mount();
+  await screen.findByText("The working app could not be reached.");
+  expect(requests).toBe(0);
+  expect(document.body.textContent).not.toMatch(/broken|code failed/i);
+});
+it.each(["route", "live", "project", "account"])(
+  "fences a pending capability on %s replacement",
+  async (replacement) => {
+    readiness = available;
+    let settle = () => {};
+    const pending = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    server.use(
+      http.post(`/api/projects/${id}/workspace/preview-url`, async () => {
+        requests++;
+        await pending;
+        return HttpResponse.json({ preview_url: url });
+      }),
+    );
+    mount();
+    try {
+      await waitFor(() => expect(requests).toBe(1));
+      if (replacement === "route") {
+        await userEvent.click(
+          screen.getByRole("link", { name: "Getting started" }),
+        );
+        await screen.findByRole("heading", { name: "Getting started" });
+      } else if (replacement === "live") {
+        await userEvent.click(
+          screen.getByRole("link", { name: "Live · Public" }),
+        );
+        await screen.findByText("Not published yet");
+      } else if (replacement === "project") {
+        const other = newId("project");
+        server.use(
+          http.get(`/api/projects/${other}`, () =>
+            HttpResponse.json({
+              id: other,
+              object: "project",
+              name: "Other Project",
+              slug: "other",
+              created_at: "now",
+              updated_at: "now",
+              last_activity_at: "now",
+            }),
+          ),
+          http.get(`/api/projects/${other}/workspace`, () =>
+            HttpResponse.json({ workspace: { status: "cold" } }),
+          ),
+        );
+        window.history.pushState({}, "", `/projects/${other}`);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+        await screen.findByRole("heading", { name: "Other Project" });
+        await screen.findByText("Your app is resting");
+      } else {
+        readiness = { workspace: { status: "cold" } };
+        server.use(
+          http.get("/api/identity", () =>
+            HttpResponse.json({
+              authenticated: true,
+              accountScope: "b".repeat(64),
+            }),
+          ),
+        );
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+        await screen.findByText("Your app is resting");
+      }
+      settle();
+      await waitFor(() =>
+        expect(screen.queryByTitle("Working app")).toBeNull(),
+      );
+    } finally {
+      settle();
+    }
+  },
+);
+it("discards unauthorized state through the expired-session flow", async () => {
+  readiness = available;
+  server.use(
+    http.post(`/api/projects/${id}/workspace/preview-url`, () => {
+      server.use(
+        http.get("/api/identity", () => HttpResponse.json({}, { status: 401 })),
+      );
+      return HttpResponse.json({}, { status: 401 });
+    }),
+  );
+  mount();
+  await screen.findByRole("heading", { name: "Welcome back" });
+  expect(screen.queryByTitle("Working app")).toBeNull();
+});
+it.each(["", "?app=working", "?app=unexpected"])(
+  "preserves URL-owned Working/Live selection for %s",
+  async (search) => {
+    readiness = { workspace: { status: "cold" } };
+    mount(search);
+    await screen.findByText("Your app is resting");
+    expect(
+      screen
+        .getByRole("link", { name: "Working · Private" })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+    await userEvent.click(screen.getByRole("link", { name: "Live · Public" }));
+    await screen.findByText("Not published yet");
+    expect(window.location.search).toBe("?app=live");
+    window.history.back();
+    await screen.findByText("Your app is resting");
+    window.history.forward();
+    await screen.findByText("Not published yet");
+  },
+);
+it("opens full size within the private shell and discards the old frame", async () => {
+  readiness = available;
+  mount();
+  const frame = await screen.findByTitle("Working app");
+  await userEvent.click(screen.getByRole("link", { name: "Open full size" }));
+  expect(window.location.pathname).toBe(`/projects/${id}/app`);
+  const fullFrame = await screen.findByTitle("Working app");
+  expect(fullFrame).not.toBe(frame);
+  expect(fullFrame.getAttribute("src")).toBe(url);
+  expect(screen.getByText("Private", { exact: true })).toBeTruthy();
+  await userEvent.click(screen.getByRole("link", { name: "Back to your app" }));
+  await screen.findByRole("link", { name: "Working · Private" });
+  expect(requests).toBeGreaterThanOrEqual(2);
 });
 
 it.each([
@@ -239,48 +436,6 @@ it.each([
     expect(badge.getAttribute("data-tone")).toBe(tone);
   },
 );
-
-it("does not replay a lost capability response and offers authoritative inspection", async () => {
-  let calls = 0;
-  server.use(
-    http.post(`/api/projects/${id}/workspace/preview-url`, () => {
-      calls++;
-      return HttpResponse.error();
-    }),
-  );
-  mount();
-  await screen.findByRole("heading", { name: "Overview Project" });
-  await userEvent.click(
-    screen.getByRole("button", { name: "Open working app" }),
-  );
-  await screen.findByText(/Working app access could not be confirmed/);
-  expect(calls).toBe(1);
-  expect(screen.queryByTitle("Working app")).toBeNull();
-  await userEvent.click(
-    screen.getByRole("button", {
-      name: "Refresh working app status before retrying",
-    }),
-  );
-  expect(calls).toBe(1);
-});
-
-it("discards unauthorized viewer state and returns to the shell's expired-session flow", async () => {
-  server.use(
-    http.post(`/api/projects/${id}/workspace/preview-url`, () => {
-      server.use(
-        http.get("/api/identity", () => HttpResponse.json({}, { status: 401 })),
-      );
-      return HttpResponse.json({}, { status: 401 });
-    }),
-  );
-  mount();
-  await screen.findByRole("heading", { name: "Overview Project" });
-  await userEvent.click(
-    screen.getByRole("button", { name: "Open working app" }),
-  );
-  await screen.findByRole("heading", { name: "Welcome back" });
-  expect(screen.queryByTitle("Working app")).toBeNull();
-});
 
 it("shows archived lifecycle beside Project identity with no unsupported actions", async () => {
   server.use(
@@ -353,11 +508,11 @@ it("does not imply lifecycle or readiness while Project and workspace observatio
       ),
     ).toBeTruthy();
     releaseProject();
-    await screen.findByText("Loading working app status…");
+    await screen.findByText("Starting your app…");
     expect(screen.queryByText("Ready")).toBeNull();
     expect(screen.queryByText("Unavailable")).toBeNull();
     releaseWorkspace();
-    await screen.findByText("Ready", { exact: true });
+    await screen.findByText("Starting your app…");
   } finally {
     view.unmount();
     releaseProject();
@@ -365,267 +520,101 @@ it("does not imply lifecycle or readiness while Project and workspace observatio
   }
 });
 
-it.each(["cold", "stopped", "unavailable"])(
-  "makes preview unavailable for %s and cannot mount a viewer or request startup",
-  async (status) => {
-    let requests = 0;
-    server.use(
-      http.get(`/api/projects/${id}/workspace`, () =>
-        status === "unavailable"
-          ? HttpResponse.json({}, { status: 503 })
-          : HttpResponse.json({ workspace: { status } }),
-      ),
-      http.post(`/api/projects/${id}/workspace/preview-url`, () => {
-        requests++;
-        return HttpResponse.json({ preview_url: url });
-      }),
-      http.post(`/api/projects/${id}/workspace/ensure`, () => {
-        throw new Error("Dashboard must never start development");
-      }),
-    );
-    mount();
-    if (status === "unavailable") await screen.findByRole("alert");
-    else
-      await screen.findByText(status === "cold" ? "Asleep" : "Stopped", {
-        exact: true,
-      });
-    const button = screen.getByRole("button", { name: "Open working app" });
-    expect(button.hasAttribute("disabled")).toBe(true);
-    await userEvent.click(button);
-    button.focus();
-    expect(document.activeElement).not.toBe(button);
-    await userEvent.keyboard("{Enter}");
-    expect(screen.queryByTitle("Working app")).toBeNull();
-    expect(requests).toBe(0);
-    expect(
-      screen.getByText(
-        /working app is available while your assistant is working/,
-      ),
-    ).toBeTruthy();
-  },
-);
-
-it("refreshes stale ready state after server rejection without starting development", async () => {
-  let status = "ready";
-  let requests = 0;
+it("clears an already-loaded frame on an authorization-invalidating read", async () => {
+  readiness = available;
+  mount();
+  fireEvent.load(await screen.findByTitle("Working app"));
+  await screen.findByText("Ready", { exact: true });
   server.use(
-    http.get(`/api/projects/${id}/workspace`, () =>
-      HttpResponse.json({ workspace: { status } }),
-    ),
-    http.post(`/api/projects/${id}/workspace/preview-url`, () => {
-      requests++;
-      status = "cold";
-      return HttpResponse.json({}, { status: 503 });
-    }),
-    http.post(`/api/projects/${id}/workspace/ensure`, () => {
-      throw new Error("No ensure fallback");
+    http.get(`/api/projects/${id}/workspace`, () => {
+      server.use(
+        http.get("/api/identity", () => HttpResponse.json({}, { status: 401 })),
+      );
+      return HttpResponse.json({}, { status: 401 });
     }),
   );
-  mount();
-  await screen.findByText("Ready", { exact: true });
-  const button = screen.getByRole("button", { name: "Open working app" });
-  button.focus();
-  await userEvent.keyboard("{Enter}");
-  await screen.findByText("Asleep", { exact: true });
-  expect(button.hasAttribute("disabled")).toBe(true);
+  await refresh();
+  await screen.findByRole("heading", { name: "Welcome back" });
   expect(screen.queryByTitle("Working app")).toBeNull();
+});
+
+it("retains a healthy frame through a transient failed readiness read", async () => {
+  readiness = available;
+  mount();
+  const frame = await screen.findByTitle("Working app");
+  fireEvent.load(frame);
+  await screen.findByText("Ready", { exact: true });
+  server.use(
+    http.get(`/api/projects/${id}/workspace`, () =>
+      HttpResponse.json({}, { status: 503 }),
+    ),
+  );
+  await refresh();
+  expect(screen.getByTitle("Working app")).toBe(frame);
   expect(requests).toBe(1);
 });
 
-it("discards a pending preview capability on account scope replacement", async () => {
-  let release: (() => void) | undefined;
-  server.use(
-    http.post(`/api/projects/${id}/workspace/preview-url`, async () => {
-      await new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      return HttpResponse.json({ preview_url: url });
-    }),
-  );
+it("inspects first load because an iframe load event can represent a failed navigation", async () => {
+  readiness = available;
   mount();
-  await screen.findByText("Ready", { exact: true });
-  await userEvent.click(
-    screen.getByRole("button", { name: "Open working app" }),
-  );
-  await waitFor(() => expect(release).toBeTypeOf("function"));
-  server.use(
-    http.get("/api/identity", () =>
-      HttpResponse.json({ authenticated: true, accountScope: "b".repeat(64) }),
-    ),
-  );
-  focusManager.setFocused(false);
-  focusManager.setFocused(true);
-  await waitFor(() =>
-    expect(
-      screen.queryByRole("button", { name: "Opening working app…" }),
-    ).toBeNull(),
-  );
-  release?.();
-});
-
-it("closes a pending preview when navigating directly to a cached Project", async () => {
-  const other = newId("project");
-  let settle = () => {};
-  let requested = false;
-  const pending = new Promise<void>((resolve) => {
-    settle = resolve;
-  });
-  server.use(
-    http.get(`/api/projects/${other}`, () =>
-      HttpResponse.json({
-        id: other,
-        object: "project",
-        name: "Cached Project",
-        slug: "cached",
-        created_at: "now",
-        updated_at: "now",
-        last_activity_at: "now",
-      }),
-    ),
-    http.get(`/api/projects/${other}/workspace`, () =>
-      HttpResponse.json({ workspace: { status: "ready" } }),
-    ),
-    http.get(`/api/projects/${other}/production`, () =>
-      HttpResponse.json({
-        object: "production",
-        project_id: other,
-        production_url: null,
-        current: null,
-        desired: null,
-        latest: null,
-      }),
-    ),
-    http.post(`/api/projects/${id}/workspace/preview-url`, async () => {
-      requested = true;
-      await pending;
-      return HttpResponse.json({ preview_url: url });
-    }),
-  );
-  mount();
-  try {
-    await screen.findByText("Ready", { exact: true });
-    window.history.pushState({}, "", `/projects/${other}`);
-    window.dispatchEvent(new PopStateEvent("popstate"));
-    await screen.findByRole("heading", { name: "Cached Project" });
-    await screen.findByText("Ready", { exact: true });
-    window.history.back();
-    await screen.findByRole("heading", { name: "Overview Project" });
-    await userEvent.click(
-      screen.getByRole("button", { name: "Open working app" }),
-    );
-    await waitFor(() => expect(requested).toBe(true));
-    window.history.forward();
-    await screen.findByRole("heading", { name: "Cached Project" });
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("button", { name: "Opening working app…" }),
-      ).toBeNull(),
-    );
-    settle();
-  } finally {
-    settle();
-  }
-});
-
-it.each(["", "?app=working", "?app=unexpected"])(
-  "defaults safely to Working from %s and preserves URL-owned navigation",
-  async (search) => {
-    window.history.replaceState({}, "", `/projects/${id}${search}`);
-    render(<App />);
-    await screen.findByText("Ready", { exact: true });
-    const working = screen.getByRole("link", { name: "Working · Private" });
-    expect(working.getAttribute("aria-current")).toBe("page");
-    expect(
-      screen.getByRole("region", { name: "Working app canvas" }),
-    ).toBeTruthy();
-    await userEvent.click(screen.getByRole("link", { name: "Live · Public" }));
-    await screen.findByText("Not published yet");
-    expect(window.location.search).toBe("?app=live");
-    expect(
-      screen
-        .getByRole("link", { name: "Overview", exact: true })
-        .getAttribute("aria-current"),
-    ).toBe("page");
-    expect(
-      screen.queryByRole("button", { name: "Open working app" }),
-    ).toBeNull();
-    window.history.back();
-    await screen.findByText("Ready", { exact: true });
-    expect(working.getAttribute("aria-current")).toBe("page");
-    window.history.forward();
-    await screen.findByText("Not published yet");
-    expect(
-      screen
-        .getByRole("link", { name: "Live · Public" })
-        .getAttribute("aria-current"),
-    ).toBe("page");
-  },
-);
-
-it("opens full size inside the private dashboard with the same secure viewer", async () => {
-  let calls = 0;
-  server.use(
-    http.post(`/api/projects/${id}/workspace/preview-url`, () => {
-      calls++;
-      return HttpResponse.json({ preview_url: url });
-    }),
-  );
-  mount();
-  await screen.findByText("Ready", { exact: true });
-  const fullSize = screen.getByRole("link", { name: "Open full size" });
-  expect(fullSize.getAttribute("href")).toBe(`/projects/${id}/app`);
-  await userEvent.click(fullSize);
-  expect(window.location.pathname).toBe(`/projects/${id}/app`);
-  await screen.findByText("Private", { exact: true });
-  expect(
-    screen.getByRole("heading", { name: "Overview Project" }),
-  ).toBeTruthy();
-  await userEvent.click(
-    screen.getByRole("button", { name: "Open working app" }),
-  );
   const frame = await screen.findByTitle("Working app");
-  expect(frame.getAttribute("src")).toBe(url);
-  expect(frame.getAttribute("sandbox")).toBe(
-    "allow-scripts allow-same-origin allow-forms",
-  );
-  expect(document.body.textContent).not.toContain("private-signed-capability");
-  expect(screen.queryByRole("button", { name: /Copy|Share/ })).toBeNull();
-  await userEvent.click(screen.getByRole("link", { name: "Back to your app" }));
-  await screen.findByRole("link", { name: "Working · Private" });
-  expect(screen.queryByTitle("Working app")).toBeNull();
-  expect(calls).toBe(1);
+  readiness = connecting;
+  fireEvent.load(frame);
+  await waitFor(() => expect(screen.queryByTitle("Working app")).toBeNull());
+  await screen.findByText("Connecting to your app…");
+  expect(requests).toBe(1);
+  readiness = available;
+  await refresh();
+  const next = await screen.findByTitle("Working app");
+  expect(next).not.toBe(frame);
+  fireEvent.load(next);
+  await screen.findByText("Ready", { exact: true });
+  expect(requests).toBe(2);
 });
 
-it("discards a pending Working capability when selecting Live", async () => {
+it("does not duplicate a pending capability during repeated available observations", async () => {
+  readiness = available;
   let settle = () => {};
-  let requested = false;
   const pending = new Promise<void>((resolve) => {
     settle = resolve;
   });
   server.use(
     http.post(`/api/projects/${id}/workspace/preview-url`, async () => {
-      requested = true;
+      requests++;
       await pending;
       return HttpResponse.json({ preview_url: url });
     }),
   );
-  mount();
+  const view = mount();
   try {
-    await screen.findByText("Ready", { exact: true });
-    await userEvent.click(
-      screen.getByRole("button", { name: "Open working app" }),
-    );
-    await waitFor(() => expect(requested).toBe(true));
-    await userEvent.click(screen.getByRole("link", { name: "Live · Public" }));
-    await screen.findByText("Not published yet");
+    await waitFor(() => expect(requests).toBe(1));
+    await refresh();
+    await refresh();
+    expect(requests).toBe(1);
     settle();
-    expect(screen.queryByTitle("Working app")).toBeNull();
-    await userEvent.click(
-      screen.getByRole("link", { name: "Working · Private" }),
-    );
+    const frame = await screen.findByTitle("Working app");
+    fireEvent.load(frame);
     await screen.findByText("Ready", { exact: true });
-    expect(screen.queryByTitle("Working app")).toBeNull();
+    expect(requests).toBe(1);
   } finally {
     settle();
+    view.unmount();
   }
+});
+
+it("clears a loaded frame after a malformed readiness response", async () => {
+  readiness = available;
+  mount();
+  fireEvent.load(await screen.findByTitle("Working app"));
+  await screen.findByText("Ready", { exact: true });
+  server.use(
+    http.get(`/api/projects/${id}/workspace`, () =>
+      HttpResponse.json({ unexpected: "private provider payload" }),
+    ),
+  );
+  await refresh();
+  await screen.findByText("The working app could not be reached.");
+  expect(screen.queryByTitle("Working app")).toBeNull();
+  expect(document.body.textContent).not.toContain("private provider payload");
+  expect(requests).toBe(1);
 });

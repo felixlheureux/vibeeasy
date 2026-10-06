@@ -911,9 +911,7 @@ try {
     page.getByRole("button", { name: "Copy live link" }),
   ).toHaveCount(0);
   await page.getByRole("link", { name: "Working · Private" }).click();
-  await expect(
-    page.getByRole("button", { name: "Open working app" }),
-  ).toBeVisible();
+  await expect(page.getByText("Your app is resting")).toBeVisible();
   // These are DB read fixtures with incomplete source history: observation must not wake compute.
   const workspaceResponse = await page.request.get(
     new URL(
@@ -1006,11 +1004,8 @@ try {
     await expect(page.getByText("Active", { exact: true })).toBeVisible();
     await expect(page.getByText("Asleep", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-    const previewAction = page.getByRole("button", {
-      name: "Open working app",
-      exact: true,
-    });
-    await expect(previewAction).toBeDisabled();
+    await expect(page.locator('iframe[title="Working app"]')).toHaveCount(0);
+    await expect(page.getByText("Your app is resting")).toBeVisible();
     const refreshAction = page.getByRole("button", {
       name: "Refresh working app status",
       exact: true,
@@ -1022,11 +1017,7 @@ try {
         (element) => getComputedStyle(element).boxShadow,
       ),
     ).not.toBe("none");
-    for (const name of [
-      "Open working app",
-      "Refresh working app status",
-      "Overview",
-    ]) {
+    for (const name of ["Refresh working app status", "Overview"]) {
       const action =
         name === "Overview"
           ? page.getByRole("link", { name })
@@ -1066,10 +1057,9 @@ try {
   await page.getByRole("link", { name: "Projects", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Sidebar" })).toHaveCount(0);
   await page.getByRole("link", { name: last.name }).click();
-  // Cold development remains navigation-only even when a caller bypasses the disabled button.
-  await expect(
-    page.getByRole("button", { name: "Open working app", exact: true }),
-  ).toBeDisabled();
+  // Cold development never issues a capability; direct POST still fails at Platform.
+  await expect(page.getByText("Your app is resting")).toBeVisible();
+  await expect(page.locator('iframe[title="Working app"]')).toHaveCount(0);
   const coldPreview = await page.request.post(
     new URL(
       `/api/projects/${formatProjectId(last.id)}/workspace/preview-url`,
@@ -1096,33 +1086,32 @@ try {
     await page.setViewportSize(viewport);
     let staleReady = true;
     await page.route(statusUrl, async (route) => {
-      if (staleReady)
-        await route.fulfill({ json: { workspace: { status: "ready" } } });
-      else await route.continue();
+      if (staleReady) {
+        staleReady = false;
+        await route.fulfill({
+          json: {
+            workspace: { status: "ready" },
+            development_process: { status: "running" },
+            preview: { status: "available", reason: "none" },
+          },
+        });
+      } else await route.continue();
     });
     try {
+      const rejection = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+          `/api/projects/${formatProjectId(last.id)}/workspace/preview-url`,
+      );
       await page.reload();
-      await expect(page.getByText("Ready", { exact: true })).toBeVisible();
-      const action = page.getByRole("button", {
-        name: "Open working app",
-        exact: true,
-      });
-      await expect(action).toBeEnabled();
-      await action.focus();
-      await expect(action).toBeFocused();
+      expect((await rejection).status()).toBe(503);
+      await expect(page.getByText("Your app is resting")).toBeVisible();
+      await expect(page.locator('iframe[title="Working app"]')).toHaveCount(0);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= window.innerWidth,
         ),
       ).toBe(true);
-      staleReady = false;
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("alert")).toContainText(
-        "Working app could not be loaded",
-      );
-      await expect(page.locator('iframe[title="Working app"]')).toHaveCount(0);
-      await expect(page.getByText("Asleep", { exact: true })).toBeVisible();
-      await expect(action).toBeDisabled();
     } finally {
       await page.unroute(statusUrl);
     }
@@ -1142,7 +1131,7 @@ try {
     ]) {
       await page.setViewportSize(viewport);
       for (const [status, label, tone] of [
-        ["ready", "Ready", "success"],
+        ["ready", "Starting", "neutral"],
         ["cold", "Asleep", "neutral"],
         ["stopped", "Stopped", "neutral"],
         ["query-error", "Unavailable", "danger"],
@@ -1248,7 +1237,7 @@ try {
     .click();
   await expect(page.getByText("Unavailable", { exact: true })).toBeVisible();
   await expect(page.getByRole("alert")).toContainText(
-    "Working app status could not be loaded. Try again.",
+    "Working app could not be loaded. Try again.",
   );
   await page
     .getByRole("navigation", { name: "Breadcrumb" })

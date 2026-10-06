@@ -109,11 +109,8 @@ it("shows a neutral Overview and useful empty history with URL-owned navigation"
     screen.getByRole("link", { name: "Working · Private" }),
   );
   expect(screen.queryByRole("link", { name: "Open production" })).toBeNull();
-  expect(
-    screen
-      .getByRole("button", { name: "Open working app" })
-      .hasAttribute("disabled"),
-  ).toBe(true);
+  await screen.findByText("Your app is resting");
+  expect(screen.queryByTitle("Working app")).toBeNull();
   await userEvent.click(
     screen.getByRole("link", { name: "Deployments", exact: true }),
   );

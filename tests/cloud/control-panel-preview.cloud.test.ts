@@ -94,10 +94,10 @@ describe("dashboard canonical Project preview", () => {
         page.getByRole("button", { name: "Copy live link" }),
       ).toHaveCount(0);
       await page.getByRole("link", { name: "Working · Private" }).click();
-      const openPreview = page.getByRole("button", {
-        name: "Open working app",
-      });
-      await browserExpect(openPreview).toBeDisabled();
+      await browserExpect(page.getByText("Your app is resting")).toBeVisible();
+      await browserExpect(
+        page.locator('iframe[title="Working app"]'),
+      ).toHaveCount(0);
       let dashboardEnsureRequests = 0;
       page.on("request", (request) => {
         if (
@@ -110,19 +110,17 @@ describe("dashboard canonical Project preview", () => {
         project_id: projectId,
       });
       expect(ensured).toMatchObject({ workspace: { status: "ready" } });
+      const previewResponse = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+          `/api/projects/${projectId}/workspace/preview-url`,
+      );
       await page
         .getByRole("button", {
           name: "Refresh working app status",
           exact: true,
         })
         .click();
-      await browserExpect(openPreview).toBeEnabled();
-      const previewResponse = page.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname ===
-          `/api/projects/${projectId}/workspace/preview-url`,
-      );
-      await page.getByRole("button", { name: "Open working app" }).click();
       expect((await previewResponse).status()).toBe(200);
       expect(dashboardEnsureRequests).toBe(0);
       const origin = `https://${buildPreviewHost(projectId, getEnvironmentConfig("development").previewDomain, "prj-")}`;
