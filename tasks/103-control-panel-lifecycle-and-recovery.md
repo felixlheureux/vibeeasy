@@ -1,6 +1,6 @@
 # Task 103 — Control Panel Project Settings and Recovery UX
 
-**Status:** Queued — execute after Task 256.
+**Status:** Queued — next after Task 256’s completed live-refresh scope. Retry/cancel controls were explicitly deferred by the user on 2026-10-06 and do not block Settings.
 **Priority:** P0
 **Parent:** [33 — Closed-Beta Human Control Panel](33-control-panel-mvp.md)
 **Depends on:** [63 — Project Rename, Archive, and Reopen Lifecycle](63-project-rename-and-archive-lifecycle.md), [102 — Control Panel Production Overview and Deployment History](102-control-panel-deployments.md), and [256 — Control Panel Deployment Controls and Live Release UX](256-control-panel-deployment-controls-live-release-ux.md).

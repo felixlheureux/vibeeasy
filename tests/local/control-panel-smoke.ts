@@ -4,6 +4,7 @@ import {
   dashboardDevelopmentProfile,
   getEnvironmentConfig,
 } from "@vibeeasy/config";
+import { dashboardQueryPolicy } from "@vibeeasy/config/browser";
 import {
   deploymentStepKeys,
   formatDeploymentId,
@@ -308,6 +309,64 @@ async function reviewDeployments(page: Page, projectId: string) {
         ),
       ).toBe(true);
     }
+    // Real BFF/Platform/PostgreSQL reads: active history and detail converge
+    // without manual refresh. No Workflow/provider effects are created.
+    await db
+      .update(schema.deployments)
+      .set({ status: "building" })
+      .where(eq(schema.deployments.id, desiredId));
+    await page.goto(
+      new URL(`/projects/${publicId}/deployments`, dashboardUrl).href,
+    );
+    const history = page.getByRole("region", {
+      name: "Deployment history",
+      exact: true,
+    });
+    const row = history
+      .getByRole("row")
+      .filter({ hasText: formatDeploymentId(desiredId) });
+    await expect(row.getByText("Releasing", { exact: true })).toBeVisible();
+    await db
+      .update(schema.deployments)
+      .set({ status: "failed" })
+      .where(eq(schema.deployments.id, desiredId));
+    await expect(row.getByText("Failed", { exact: true })).toBeVisible({
+      timeout: dashboardQueryPolicy.activeReleaseRefreshMs * 2,
+    });
+    await db
+      .update(schema.deployments)
+      .set({ status: "building" })
+      .where(eq(schema.deployments.id, desiredId));
+    await row
+      .getByRole("link", { name: formatDeploymentId(desiredId) })
+      .click();
+    const detail = page.getByRole("region", {
+      name: "Deployment detail",
+      exact: true,
+    });
+    await expect(detail.getByText("Releasing", { exact: true })).toBeVisible();
+    await db.transaction(async (tx) => {
+      await tx
+        .update(schema.deploymentSteps)
+        .set({ status: "succeeded" })
+        .where(eq(schema.deploymentSteps.deploymentId, desiredId));
+      await tx
+        .update(schema.deployments)
+        .set({ status: "succeeded", finishedAt: new Date() })
+        .where(eq(schema.deployments.id, desiredId));
+      await tx
+        .update(schema.projects)
+        .set({ activeDeploymentId: desiredId })
+        .where(eq(schema.projects.id, projectId));
+    });
+    await expect(
+      detail.getByText("Succeeded", { exact: true }).first(),
+    ).toBeVisible({
+      timeout: dashboardQueryPolicy.activeReleaseRefreshMs * 2,
+    });
+    await expect(
+      detail.getByText("Current production", { exact: true }),
+    ).toBeVisible();
   } finally {
     await db
       .update(schema.projects)
@@ -1171,7 +1230,7 @@ try {
   await deniedContext.close();
   await context.close();
   console.log(
-    "Local dashboard auth/Projects/deployments/onboarding/status browser smoke passed (Chromium, light/dark, 1280x720, 375x812 and 640x360 zoom-equivalent reflow; all five status tokens text contrast >=4.5:1, border/fill >=3:1, exact rendered token colors and long-label wrapping; owned DB read fixtures, no provider provisioning).",
+    "Local dashboard auth/Projects/deployments/live-release-refresh/onboarding/status browser smoke passed (Chromium, light/dark, 1280x720, 375x812 and 640x360 zoom-equivalent reflow; all five status tokens text contrast >=4.5:1, border/fill >=3:1, exact rendered token colors and long-label wrapping; owned DB read fixtures, no provider provisioning).",
   );
 } finally {
   await browser.close();

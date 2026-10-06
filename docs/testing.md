@@ -202,6 +202,14 @@ Both modes use the dashboard Worker's `/api/identity`, `/api/sign-in`, `/api/sig
 `corepack pnpm --filter @vibeeasy/control-panel build` creates the Worker and static asset output.
 The control-panel package also runs `typecheck` across separate browser, Worker, and tooling configs and `test` across Node Worker and jsdom UI projects. The root `corepack pnpm check` includes its production build. TanStack Router regenerates the committed `src/routeTree.gen.ts` during Vite builds; change route files, not the generated tree.
 
+Deployment Query
+observer tests run in jsdom because server-side Query observers intentionally
+disable polling. Fake clocks prove hidden-tab pause, terminal stop and observer
+teardown; cancellable reads prove late route data is discarded. The local
+dashboard browser journey changes only owned PostgreSQL release fixtures and
+observes active-to-terminal history/detail convergence through real BFF/Platform
+reads without manual refresh or provider effects.
+
 The deployed beta origin is always `https://dash.vibeeasy.dev`, currently bound to development Auth/Platform infrastructure. Its session cookie is host scoped and HttpOnly; preview hosts do not receive it.
 
 Worker binding/runtime types are generated from the current Wrangler configuration and committed as the corresponding `worker-configuration.d.ts`.

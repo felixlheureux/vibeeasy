@@ -34,8 +34,15 @@ keys and propagate cancellation through the same-origin transport. Infinite
 history uses server cursor page parameters, preserves first-seen order with later
 metadata for duplicates, and never fetches all pages or invents totals. A failed
 continuation preserves rows and offers one cursor retry. Manual refresh and the
-existing focus/reconnect policy observe assistant changes; there is no polling,
-Deploy action, retry/cancel control, raw log or provider identifier presentation.
+existing focus/reconnect policy observe assistant changes. Production summaries,
+loaded history pages and release detail refresh every five seconds only while
+an observed release is queued, running, reconciling or awaiting cancellation.
+TanStack Query owns the adaptive timers, disables background polling and cancels
+reads on route/account teardown. Terminal state or a failed read stops its timer
+after bounded read retries; stable or empty views retain normal focus/reconnect/manual refresh. The browser-safe query policy
+owns the interval. There is no Deploy action, retry/cancel control, raw log or
+provider identifier presentation; controls are deferred pending public
+server-owned eligibility.
 Status labels/tones remain owned by the deployment feature and shared StatusBadge.
 
 The dashboard Worker explicitly maps only production/history/detail GETs to

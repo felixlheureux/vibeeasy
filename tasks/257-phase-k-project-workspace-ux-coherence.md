@@ -23,7 +23,7 @@
 
 ## A. Current authoritative path
 
-This task starts only after Tasks 102, 256 and 103 are implemented.
+This task starts only after Tasks 102, 256 (live refresh scope) and 103 are implemented. Task-256 retry/cancel controls were deferred by the user on 2026-10-06 and are not required or authorized here.
 
 Expected Project workspace:
 
@@ -41,7 +41,7 @@ Overview
 Deployments
 → current/desired/history
 → deployment detail + fixed steps
-→ Task-256 controls only when server-authorized
+→ Task-256 live release refresh; controls remain deferred
 
 Settings
 → rename

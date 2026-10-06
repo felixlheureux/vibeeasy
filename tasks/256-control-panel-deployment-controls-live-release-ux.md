@@ -1,6 +1,13 @@
 # Task 256 — Control Panel Deployment Controls and Live Release UX
 
-**Status:** Queued — execute after Task 102.
+**Status:** Live-refresh implementation complete; retry/cancel controls deferred by the user on 2026-10-06.
+
+> Current authorized scope: Milestone 1 and its polling/browser proof only. The
+> user explicitly chose “defer controls” after inspection found no public
+> server-owned cancel/retry eligibility field. Do not infer eligibility in the
+> browser or expand public schemas as part of this task. The control/mutation
+> requirements below are preserved as deferred follow-up, not passed acceptance.
+> Task 103 follows the completed refresh scope.
 **Priority:** P0
 **Parent:** [33 — Closed-Beta Human Control Panel](33-control-panel-mvp.md)
 **Depends on:** [102 — Control Panel Production Overview and Deployment History](102-control-panel-deployments.md), [97 — Deployment Retry and Cancellation Semantics](97-deployment-cancellation-semantics.md), and [98 — Automatic Production Release Cloud Acceptance](98-production-deployment-cloud-acceptance.md).
@@ -223,14 +230,14 @@ Task 257 owns the final combined visual/accessibility acceptance.
 
 # Acceptance criteria
 
-- [ ] automatic refresh runs only while deployment state is unstable and stops when stable;
+- [x] automatic refresh runs only while deployment state is unstable and stops when stable;
 - [ ] retry/cancel exactly match server eligibility;
 - [ ] production mutations are single-send and never automatically replayed after uncertainty;
 - [ ] cancellation wording never claims rollback;
 - [ ] races converge to server truth;
-- [ ] account/route teardown removes old polling/action presentation;
-- [ ] no provider/internal details appear;
-- [ ] focused/browser/full gates pass.
+- [x] account/route teardown removes old polling; action presentation is deferred;
+- [x] no provider/internal details appear;
+- [x] focused/browser/full gates pass for live refresh; control proof is deferred.
 
 # Stop condition
 
@@ -262,3 +269,79 @@ Docs impact:
 Deviations:
 Follow-ups intentionally not done:
 ~~~
+
+
+## Implementation — 2026-10-06
+
+Implemented:
+- Adaptive refresh for production summaries, loaded deployment history and detail
+  through existing scoped TanStack Query options and cancellable feature APIs.
+- One browser-safe `dashboardQueryPolicy.activeReleaseRefreshMs` owner (5 seconds).
+  Queued/running/reconciling/cancel-requested observations enable the interval;
+  terminal/empty views disable it. Background polling is disabled. Read failure
+  stops the interval after existing bounded read retries; normal focus/manual
+  inspection can recover it.
+
+Engineering evidence:
+- PostgreSQL/DeploymentService/public schemas retain observation truth. No backend,
+  BFF, schema, mutation, provider or runtime change.
+- Query observers own timers; consumed AbortSignal, observer teardown and existing
+  private-cache disposal prevent route/account results from leaking forward.
+- Seven focused observer tests prove each unstable state, hidden-tab pause,
+  terminal stop, disposal, cancelled late reads, account replacement and recovery
+  from malformed responses without interval retries.
+- Retry/cancel eligibility, mutation reconciliation and control races are deferred
+  by direct user instruction. Public error retry guidance already exists, but the
+  public response does not expose a complete controls eligibility contract.
+
+Research:
+- Checked installed TanStack Query 5.104.0, official
+  [cancellation](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation),
+  [focus refetching](https://tanstack.com/query/latest/docs/framework/react/guides/window-focus-refetching)
+  and [mutations](https://tanstack.com/query/latest/docs/framework/react/guides/mutations)
+  documentation. Pinned queryObserver source confirms functional intervals,
+  visible-tab gating and timer disposal; Node/server observers do not schedule
+  timers, so browser polling tests use the existing jsdom lane.
+- The task's polling reference could not be retrieved; pinned authoritative source
+  establishes the mechanism. No framework upgrade was needed.
+
+Browser evidence:
+- The local Chromium journey uses real dashboard/BFF/Platform/Auth/PostgreSQL
+  reads and owned release metadata fixtures, without Workflow/provider effects.
+  It observes history running→failed and detail running→succeeded/current without
+  manual refresh. Existing desktop/mobile/auth/privacy assertions remain intact.
+- First browser assertion incorrectly expected the production-summary label Live
+  in release detail. Its captured snapshot already showed Succeeded/current and
+  six succeeded steps. Corrected the assertion to the existing detail label;
+  no timeout or product behavior changed. Existing fixture cleanup runs in finally.
+
+Docs impact: updated control-panel-frontend.md, configuration.md and testing.md
+for adaptive refresh ownership, lifecycle/error policy and proof classification.
+
+Deviations: controls explicitly deferred by the user. No Deploy button, rollback,
+control eligibility inference, new public schemas or deployment mutations.
+
+Follow-ups intentionally not done: retry/cancel UI and associated mutation/race
+proof, pending a separately authorized server-owned eligibility contract;
+Task 103 Settings and Task 257 combined visual/accessibility acceptance.
+
+
+Verification:
+- `corepack pnpm --filter @vibeeasy/control-panel typecheck`: passed.
+- `corepack pnpm --filter @vibeeasy/control-panel test`: 111 passed (seven new
+  polling/cancellation/account/error tests).
+- `corepack pnpm --filter @vibeeasy/control-panel build`: passed; existing bundle
+  size warning remains.
+- `DATABASE_URL=<canonical local database> corepack pnpm test:dashboard:local`:
+  passed after the label correction above, including real active-to-terminal
+  history/detail convergence and owned fixture cleanup.
+- Stopped the owned local launcher and verified ports 5173/8787/8788 were free
+  before the full gate; local PostgreSQL retains its normal developer lifetime.
+- `corepack pnpm check`: passed, all 26 Turbo tasks and 1,552 deterministic tests,
+  including PostgreSQL/workerd, builds, typechecks, live-D1 and static gates.
+- `corepack pnpm docs:check` and `git diff --check`: passed.
+- No cloud/provider acceptance, deployment, schema change, database reset or AX
+  run; this is dashboard read freshness with no agent-facing contract change.
+
+Live-refresh scope is complete. Controls remain deferred, not accepted as passed.
+The next executable task is Task 103.

@@ -4,7 +4,7 @@ Deployment observation uses the existing committed `VIBEEASY_APPS_DOMAIN` for
 canonical public production URLs; it is projected to Platform and Dispatch. The
 development shared ingress receives the same domain as `APPS_DOMAIN`, selecting
 first-level `prj_<payload>.vibeeasy.dev` hosts before forwarding previews to Platform.
-It adds no provider coordinates, secrets or polling knobs. The public history
+It adds no provider coordinates or secrets. The public history
 allocation lives in contracts: default 20, maximum 100 releases, cursor maximum
 512 characters, and exactly six steps per release. SQL bounds the page and step
 collection before serialization. Provider/output quotas do not govern a database
@@ -24,6 +24,10 @@ The dashboard's developer profile is separate from deployment environment select
 `DASHBOARD_URL` is projected only to the dashboard Worker; `BETTER_AUTH_URL` belongs to Auth and Platform. Dashboard credentials travel through the same-origin BFF and Platform service binding, so cloud-backed loopback development does not require an Auth browser callback coordinate.
 
 The browser imports only `@vibeeasy/config/browser`. Its committed dashboard query policy uses zero identity freshness so each mount/focus can verify the session, 30-second product freshness, five-minute inactive retention, and at most one transient read retry. These are typed product defaults, not browser environment variables. Dashboard routing uses same-origin `/api/` and Worker bindings. Vite projects only the public, copy-only assistant connection URL from `getDerivedCoordinates(getEnvironmentConfig(...))` for the selected local/cloud/deploy profile through `lib/env.ts`. This URL is not a browser fetch target or credential; no secret-bearing `VITE_*` input is added. Cloud and deployed dashboard builds use development coordinates, matching the enforced Worker deployment selection. Vite also projects the public preview base host and prefix from that same environment through `lib/env.ts`; these validate on-demand preview navigation and are neither credentials nor browser fetch destinations.
+
+`dashboardQueryPolicy.activeReleaseRefreshMs` owns the five-second visible-tab
+deployment refresh interval. Only observed unstable releases enable it;
+terminal/empty views and failed reads stop polling. It has no environment override.
 
 Project template source descriptors are immutable PostgreSQL catalog metadata backed by retained platform build artifacts. They are not Worker environment coordinates or R2 publication secrets. Initial Git identity/date, artifact digest and reserved staging path are correctness constants owned by the registry/bootstrap, not runtime tuning. Bootstrap reuses the existing Git operation deadline and headroom. No legacy source-repository metadata remains. The Worker environment-read scan checks executable JS/TS source; retained template JSON is customer application data, whose embedded build scripts may read Node environment variables. The tracked-secret-file scan still covers every file.
 

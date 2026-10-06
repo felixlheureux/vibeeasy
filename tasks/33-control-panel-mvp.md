@@ -38,7 +38,7 @@ Task 99's deployed auth proof remains completed. It is not evidence that the she
 5. [157 — Beginner onboarding and persistent help](157-beginner-first-project-onboarding-and-persistent-help.md) — client-specific connection guidance and AI-first start flow, using [Task 158's conversational playbook](158-conversational-project-workflow-and-continuity.md).
 6. [101 — Project overview and preview](101-control-panel-project-overview-and-preview.md) — truthful development/production summary and fresh canonical preview capability.
 7. [102 — Production overview and deployment history](102-control-panel-deployments.md) — establish the Project Overview/Deployments information architecture and read-only current/history/step UX after Task 98.
-8. [256 — Deployment controls and live release UX](256-control-panel-deployment-controls-live-release-ux.md) — adaptive active-release observation plus server-authorized retry/cancel with inspect-first uncertainty handling.
+8. [256 — Deployment controls and live release UX](256-control-panel-deployment-controls-live-release-ux.md) — adaptive active-release observation; retry/cancel controls deferred by direct user instruction on 2026-10-06.
 9. [103 — Project Settings and recovery](103-control-panel-lifecycle-and-recovery.md) — Router-owned Settings, rename/archive/reopen and closed canonical recovery mapping.
 10. [257 — Phase K Project workspace UX coherence](257-phase-k-project-workspace-ux-coherence.md) — final desktop/mobile/accessibility/visual acceptance across Overview, Deployments and Settings.
 
