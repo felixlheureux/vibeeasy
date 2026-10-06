@@ -541,6 +541,8 @@ sign out other sessions
 
 The executable dashboard foundation is Tasks 261–269. Task 269 is the integrated human-control-plane beta acceptance gate.
 
+Task 270 is an immediate prerequisite to Task 261: development previews first move to the dedicated `*.preview.vibeeasy.dev` TLS/routing namespace. Task 259 is intentionally deferred to the end of dogfood pending human research because the current single-edit contract is working well and is not a beta blocker.
+
 
 ### 14. Closed-beta cost and safety boundaries
 
@@ -627,7 +629,7 @@ Then execute the closed-beta product queue:
 10. `32-production-deployment-workflow.md`
 11. `33-control-panel-mvp.md`
 12. `258-mcp-development-readiness-and-release-clarity.md`
-13. `259-workspace-edit-atomic-multi-edit.md`
+13. `270-dedicated-preview-namespace-tls-cutover.md`
 14. `261-secure-embedded-working-app-viewer.md`
 15. `262-project-overview-working-live-product-model.md`
 16. `263-working-app-startup-and-recovery-ux.md`
