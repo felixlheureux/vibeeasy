@@ -496,6 +496,52 @@ It may also provide vendor-specific connection instructions/deep links when usef
 
 The conversation/coding experience remains in the user's chosen LLM/client.
 
+### 13A. Closed-beta dashboard UX foundation — 2026-10-06 amendment
+
+The beta human control plane is intentionally non-technical and compact.
+
+Before the first cohort, the dashboard must converge on:
+
+~~~text
+global navigation
+→ compact top bar
+→ Projects
+→ Guide
+→ account menu
+
+Project
+→ one app mental model
+→ Working · Private
+→ Live · Public
+
+Account
+→ signed-in email
+→ Appearance
+→ Security basics
+
+Guide
+→ assistant connection
+→ start / continue / change prompt recipes
+→ Working vs Live guidance
+→ common recovery help
+~~~
+
+The persistent global sidebar is not a beta requirement. With only Projects and Guide as primary global destinations, both stay directly visible on desktop; mobile may collapse the same labels/order into an accessible menu.
+
+The primary Project experience must not require users to understand Preview, Development environment, Production environment, Sandbox, HMR, checkpointing, Cloudflare provider resources, or internal IDs. Only the Live/Public app is presented as shareable.
+
+Closed-beta security scope is deliberately narrow:
+
+~~~text
+change password
+sign out other sessions
+~~~
+
+2FA, email change, session/device inventory, account deletion, billing, teams, custom domains, global activity and command/search systems remain post-beta unless explicitly promoted by a later requirement.
+
+The executable dashboard foundation is Tasks 261–269. Task 269 is the integrated human-control-plane beta acceptance gate.
+
+
 ### 14. Closed-beta cost and safety boundaries
 
 The beta needs explicit admission and small hard limits before external testers receive access.
@@ -580,11 +626,20 @@ Then execute the closed-beta product queue:
 9. `31-production-d1-and-migrations.md`
 10. `32-production-deployment-workflow.md`
 11. `33-control-panel-mvp.md`
-12. `34-maintenance-and-reconciliation.md`
-13. `37-agent-first-api-ergonomics.md`
-14. `16-sentry-and-otel-export.md`
-15. `35-closed-beta-product-golden-e2e.md`
-16. `17-pre-beta-observability-validation.md`
+12. `258-mcp-development-readiness-and-release-clarity.md`
+13. `259-workspace-edit-atomic-multi-edit.md`
+14. `261-secure-embedded-working-app-viewer.md`
+15. `262-project-overview-working-live-product-model.md`
+16. `263-working-app-startup-and-recovery-ux.md`
+17. `264-working-app-hmr-status-bridge.md`
+18. `265-compact-top-navigation-dashboard-shell.md`
+19. `266-dashboard-guide-and-prompt-recipes.md`
+20. `267-dashboard-account-and-appearance.md`
+21. `268-dashboard-security-basics.md`
+22. `269-closed-beta-dashboard-ux-acceptance.md`
+23. `37-agent-first-api-ergonomics.md`
+24. `16-sentry-and-otel-export.md`
+25. `35-closed-beta-product-golden-e2e.md`
 
 Tasks 38/40/39 are an early foundation pass, not a broad backend rewrite. They establish canonical public contracts, bounded reads, structural boundary enforcement, precise source editing, and AX evaluation before later tools multiply.
 
@@ -592,7 +647,7 @@ Task 36 intentionally precedes Task 31 so the development-vs-production DB bound
 
 Task 37 intentionally runs after the feature tasks so it audits the **actual complete beta machine surface**, reusing/extending Tasks 38–40 and Task 39 rather than creating a second schema/evaluation system.
 
-Tasks 16 and 17 remain the existing observability release gates. They are intentionally late so the final product flows exist before vendor instrumentation and integrated failure validation are completed.
+Task 16 is the remaining Sentry observability release gate and stays late so final product flows exist before defect instrumentation. The former Task 17 validation gate was cancelled because Tasks 111–113 now require their own real development ingestion/source-map/alert proof.
 
 ## Final automated product journey
 

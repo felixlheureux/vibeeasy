@@ -524,6 +524,11 @@ Real end-to-end dogfood found two MCP efficiency/readiness gaps and exposed a la
 4. [`262-project-overview-working-live-product-model.md`](262-project-overview-working-live-product-model.md) — redesign Project Overview around one app with Working · Private and Live · Public states.
 5. [`263-working-app-startup-and-recovery-ux.md`](263-working-app-startup-and-recovery-ux.md) — readiness-driven resting/starting/connecting/ready UX and automatic initial recovery without blind retries.
 6. [`264-working-app-hmr-status-bridge.md`](264-working-app-hmr-status-bridge.md) — reflect Vite Ready/Updating/Reconnecting/Needs-attention state through a strict development-only exact-origin bridge without reloading the iframe.
+7. [`265-compact-top-navigation-dashboard-shell.md`](265-compact-top-navigation-dashboard-shell.md) — replace the low-density global sidebar with compact Projects / Guide / account top navigation.
+8. [`266-dashboard-guide-and-prompt-recipes.md`](266-dashboard-guide-and-prompt-recipes.md) — persistent non-technical Guide with setup, recurring prompt recipes and Working/Live help.
+9. [`267-dashboard-account-and-appearance.md`](267-dashboard-account-and-appearance.md) — email-only Account surface and permanent Appearance home without widening the global identity cache.
+10. [`268-dashboard-security-basics.md`](268-dashboard-security-basics.md) — password change + sign-out-other-sessions through the existing Better Auth/session facade; no 2FA expansion.
+11. [`269-closed-beta-dashboard-ux-acceptance.md`](269-closed-beta-dashboard-ux-acceptance.md) — integrated beta discoverability, feedback, responsive/accessibility and non-technical-language acceptance.
 
 Required order:
 
@@ -534,6 +539,11 @@ Required order:
 → 262
 → 263
 → 264
+→ 265
+→ 266
+→ 267
+→ 268
+→ 269
 ```
 
 Product direction:
@@ -558,7 +568,7 @@ The previous generic maintenance/reconciliation Phase L (Tasks 34, 104–109) wa
 
 Task 110's Cloudflare→Sentry OTLP export plan is also cancelled for beta. Cloudflare native Workers Logs/traces remain the existing server diagnostic layer.
 
-Execute after Task 264:
+Execute after Task 269:
 
 1. [`111-sentry-defect-capture-and-source-maps.md`](111-sentry-defect-capture-and-source-maps.md) — Auth + Platform Sentry defects, separate DSNs/projects, exact release source maps, strict privacy and tooling-only upload credentials.
 2. [`112-control-panel-observability-and-privacy.md`](112-control-panel-observability-and-privacy.md) — control-panel React/browser Sentry through the existing reporting seam, exact Vite source maps, public browser DSN and strict auth/form/preview privacy.
@@ -567,7 +577,7 @@ Execute after Task 264:
 Required order:
 
 ```text
-264
+269
 → 111
 → 112
 → 113
